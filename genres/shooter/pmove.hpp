@@ -46,6 +46,8 @@
 
 namespace ge::shooter {
 
+struct CollisionSet;
+
 enum class MoveType : uint8_t {
   normal,         // alive, walking
   dead,           // friction and collision, no acceleration; a held jump is remembered
@@ -118,6 +120,9 @@ struct MoveSettings {
   // of the origin at `waterjump_lip` up and open at `waterjump_open` up (24, 8, 32; Quake II's
   // 30, 4, 20: a lip more than 20 over a chest-deep swimmer's origin is no way out there).
   float waterjump_reach = 24, waterjump_lip = 8, waterjump_open = 32;
+  // THE COLLISION the move runs over (collision.hpp): another game's slide, step and ground
+  // check, with that set's own switches. Null: Quake's own, under the switches above.
+  const CollisionSet* collision = nullptr;
 };
 
 inline constexpr float kLandPauseSpeed = 200;

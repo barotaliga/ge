@@ -15,6 +15,7 @@
 
 #include "net/voice_trial.hpp"
 #include "progs/text.hpp"
+#include "shooter/settings.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/classic/protocol/lag_turn.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
@@ -37,6 +38,15 @@ namespace wd = ge::classic::content;
 namespace cp = ge::classic::protocol;
 
 namespace {
+
+// The move's settings the server info tells, read afresh: a key gone is its default again.
+void read_told_move(QwClientEnd& c) {
+  sh::ServerSettings told;
+  std::vector<std::pair<std::string, std::string>> pairs;
+  if (info_pairs(c.serverinfo, pairs))
+    for (const auto& [key, value] : pairs) sh::take_told(told, key, value);
+  c.told_move = told.move;
+}
 
 constexpr double kRetry = 1.0;       // s between connectionless retries
 constexpr double kChunkRetry = 0.5;  // s before a chunk is asked for again
@@ -391,6 +401,7 @@ void on_stufftext(QwClientEnd& c, const std::string& text) {
       c.bytes_out += static_cast<int64_t>(b.size());
     } else if (cmd == "fullserverinfo") {
       c.serverinfo = pg::word(w, 1);
+      read_told_move(c);
       // The web address files are fetched from: the server's, else the player's own.
       // A server that names its address the other engines' way (`sv_dlURL`) is read too.
       std::string dl = info_get(c.serverinfo, "*dlserver");
@@ -844,8 +855,10 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
         ge::server::sheet_take(c.sheet, m.ints[0], m.strings[0]);
       break;
     case svc::serverinfo:  // one key changed (a match's `status`, a new limit)
-      if (m.strings.size() == 2)
+      if (m.strings.size() == 2) {
         info_set(c.serverinfo, m.strings[0], m.strings[1], kServerInfoBytes);
+        read_told_move(c);
+      }
       break;
     case svc::disconnect: {
       // The server's reason, printed in the same packet as the drop ("Map model file does not
@@ -1178,7 +1191,7 @@ void client_upload_start(QwClientEnd& c, std::vector<uint8_t> picture) {
 }
 
 sh::MoveSettings client_move_settings(const QwClientEnd& c) {
-  sh::MoveSettings m;
+  sh::MoveSettings m = c.told_move;
   const float* v = c.movevars;
   m.gravity = v[0];
   m.stopspeed = v[1];

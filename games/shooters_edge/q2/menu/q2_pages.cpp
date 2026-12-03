@@ -64,6 +64,9 @@ constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
+// Whose the movement is: a body needs none of its game's content, so every game's is offered.
+constexpr Choice kRemixMoves[] = {
+    {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Quake III Arena", "q3"}};
 constexpr Choice kRemixOnOff[] = {{"no", "0"}, {"yes", "1"}};
 
 // A toggle of client cvar `id`.
@@ -460,7 +463,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_items", "items", kRemixWhose),
     spin("remix", "cr_monsters", "monsters", kRemixWhose),
     spin("remix", "cr_models", "player figures", kRemixWhose),
-    spin("remix", "cr_physics", "movement", kRemixWhose),
+    spin("remix", "cr_physics", "movement", kRemixMoves),
     spin("remix", "cr_sounds", "sounds", kRemixWhose),
     spin("remix", "cr_menu", "menu", kRemixWhose),
     spin("remix", "cr_over_mods", "over mods", kRemixOnOff),

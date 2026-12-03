@@ -7,6 +7,7 @@
 // ge:test tests/morph_read_test.cpp
 #include "morph/read.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <utility>
@@ -17,6 +18,7 @@ namespace {
 
 constexpr int kMaxSide = 4096;      // a skin or a sprite frame larger than this is damage
 constexpr int kMaxCount = 1 << 20;  // so is a count of vertices, triangles or frames past this
+constexpr int kMaxTags3 = 64;       // the third family's tags a frame (its tools write 16 at most)
 
 class Cursor {
  public:
@@ -211,21 +213,33 @@ bool read_model2(std::span<const uint8_t> bytes, const std::string& where, Model
   return true;
 }
 
-// The third family's model (model.hpp): surfaces, each its own vertices, triangles and texture
-// coordinates, read one after another into one mesh; each frame's positions are 16-bit, a 64th
-// of a unit each; the first surface's first shader names the skin. Tags are not read.
+// A surface's name as a skin file names it: lower case, a trailing `_1` or `_2` cut (any last
+// character after an underscore: the files' own levels of detail carry them).
+std::string surface_name(const uint8_t* field) {
+  std::string name = name_of(field, 64);
+  for (char& ch : name) ch = (ch >= 'A' && ch <= 'Z') ? char(ch - 'A' + 'a') : ch;
+  if (name.size() > 2 && name[name.size() - 2] == '_') name.resize(name.size() - 2);
+  return name;
+}
+
+// The third family's model (model.hpp): its tags a frame, then its surfaces, each its own
+// vertices, triangles and texture coordinates, read one after another into one mesh; each
+// frame's positions are 16-bit, a 64th of a unit each, beside a packed normal; the first
+// surface's first material names the skin. A model with tags may have no surface.
 bool read_model3(std::span<const uint8_t> bytes, const std::string& where, Model* out,
                  std::string* error) {
   Cursor c(bytes, where, error);
   if (!magic(c, "IDP3", 15)) return false;
   (void)c.bytes(64, "the model's name");
   (void)c.i32("the flags");
-  const int frames = c.count("the frame count", 1, kMaxCount);
-  (void)c.count("the tag count", 0, kMaxCount);
-  const int surfaces = c.count("the surface count", 1, 256);
+  // A frame's record is 56 bytes, so the file's size bounds the count before anything is kept.
+  const int frames =
+      c.count("the frame count", 1, int(std::min<size_t>(bytes.size() / 56, kMaxCount)));
+  const int tags = c.count("the tag count", 0, kMaxTags3);
+  const int surfaces = c.count("the surface count", tags > 0 ? 0 : 1, 256);
   (void)c.i32("the skin count");
   const int32_t at_frames = c.i32("the frames' offset");
-  (void)c.i32("the tags' offset");
+  const int32_t at_tags = c.i32("the tags' offset");
   const int32_t at_surfaces = c.i32("the surfaces' offset");
   if (!c.ok()) return false;
   Model m;
@@ -240,13 +254,31 @@ bool read_model3(std::span<const uint8_t> bytes, const std::string& where, Model
     if (name != nullptr) fr.name = name_of(name, 16);
     fr.group = f;
   }
+  // The tags: every frame's in turn, each a name, a place and three axes.
+  if (tags > 0) c.seek(at_tags, "the tags");
+  for (int f = 0; f < frames && tags > 0 && c.ok(); f++) {
+    Frame& fr = m.frames[size_t(f)];
+    fr.tags.resize(size_t(tags));
+    for (int t = 0; t < tags && c.ok(); t++) {
+      const uint8_t* name = c.bytes(64, "a tag's name");
+      if (name == nullptr) break;
+      if (f == 0) m.tag_names.push_back(name_of(name, 64));
+      TagPose& pose = fr.tags[size_t(t)];
+      for (float& v : pose.origin) v = c.f32("a tag's place");
+      for (auto& axis : pose.axis) {
+        for (float& v : axis) v = c.f32("a tag's axis");
+      }
+    }
+  }
   int64_t at = at_surfaces;
   for (int s = 0; s < surfaces && c.ok(); s++) {
     c.seek(at, "a surface");
     const uint8_t* id = c.bytes(4, "a surface's magic");
     if (id != nullptr && std::memcmp(id, "IDP3", 4) != 0) c.refuse("a surface without its magic");
     if (!c.ok()) return false;
-    (void)c.bytes(64, "a surface's name");
+    Surface part;
+    const uint8_t* called = c.bytes(64, "a surface's name");
+    if (called != nullptr) part.name = surface_name(called);
     (void)c.i32("a surface's flags");
     const int sf = c.count("a surface's frame count", frames, frames);
     const int shaders = c.count("a surface's shader count", 0, 256);
@@ -259,11 +291,16 @@ bool read_model3(std::span<const uint8_t> bytes, const std::string& where, Model
     const int32_t size = c.count("a surface's size", 1, int(bytes.size()));
     if (!c.ok()) break;
     const auto base = uint32_t(m.source_vertex.size());
-    if (s == 0 && shaders > 0) {
-      c.seek(at + at_shaders, "a surface's shaders");
+    part.first_vertex = base;
+    part.vertex_count = uint32_t(verts);
+    part.first_index = uint32_t(m.indices.size());
+    part.index_count = uint32_t(tris) * 3;
+    if (shaders > 0) c.seek(at + at_shaders, "a surface's shaders");
+    for (int k = 0; k < shaders && c.ok(); k++) {
       const uint8_t* p = c.bytes(68, "a shader");
-      if (p != nullptr) m.skin_paths.push_back(name_of(p, 64));
+      if (p != nullptr) part.materials.push_back(name_of(p, 64));
     }
+    if (s == 0 && !part.materials.empty()) m.skin_paths.push_back(part.materials.front());
     c.seek(at + at_tris, "a surface's triangles");
     for (int t = 0; t < tris && c.ok(); t++) {
       int v[3];
@@ -287,12 +324,13 @@ bool read_model3(std::span<const uint8_t> bytes, const std::string& where, Model
     }
     c.seek(at + at_xyz, "a surface's positions");
     for (int f = 0; f < sf && c.ok(); f++) {
-      std::vector<float>& pos = m.frames[size_t(f)].positions;
+      Frame& fr = m.frames[size_t(f)];
       for (int v = 0; v < verts && c.ok(); v++) {
-        for (int k = 0; k < 3; k++) pos.push_back(float(c.i16("a position")) / 64.0f);
-        (void)c.i16("a packed normal");
+        for (int k = 0; k < 3; k++) fr.positions.push_back(float(c.i16("a position")) / 64.0f);
+        fr.packed_normals.push_back(uint16_t(c.i16("a packed normal")));
       }
     }
+    m.surfaces.push_back(std::move(part));
     at += size;
   }
   if (!c.ok()) return false;

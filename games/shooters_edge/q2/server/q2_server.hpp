@@ -691,10 +691,11 @@ struct Q2Server : RulesCommon {
   // own). Read as a map starts.
   std::span<const profiles::Look> looks;
   std::vector<const profiles::Look*> model_looks;
-  // The players' bodies' physics (`sv_physics`): Quake II's own, or Quake's (classic
-  // remix's `cr_physics`): its ground, air, landing and water, and no harm from a fall. Read as a
-  // map starts.
-  bool q1_physics = false;
+  // The players' bodies' physics (`sv_physics`): Quake II's own, or another game's (classic
+  // remix's `cr_physics`): its ground, air, landing and water and its collision set
+  // (`worn_feel`, null the game's own), and under Quake's (`&profiles::kQ1Feel`) no harm from a
+  // fall. Read as a map starts.
+  const profiles::MoveFeel* worn_feel = nullptr;
   // Quake's weapons fired whole (classic remix's `cr_items q1`, the `sv_wear q1` the rules wear,
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
   bool quake_arms = false;

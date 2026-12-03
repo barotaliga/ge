@@ -81,6 +81,14 @@ The rules' settings are the game's own names (`fraglimit`, `timelimit`, `g_gamet
 `g_speed`), set with `+set` before the first map and by name on the console after; `map <name>`
 serves another map to whoever is in, a vote's map and a match's end (the next of
 `sv_maprotation`) do the same, `clientkick <slot>` drops a client, `status` lists them.
+It answers the game's server lists on its port (the short info and the full status with each
+player's score and ping, under a flood limit) and beats to the masters `sv_master1` to
+`sv_master5` name, port 27950 unless one is given (`q3/net/q3_browse.hpp`).
+With `sv_pure 1` (the default, from the next map) every client proves it plays out of the
+server's own pk3 files before it is let in, and one whose files differ is told so and dropped; a
+server whose packs do not hold the game's two programs says on its console that it checks
+nothing. A pk3 the level needs that a client lacks is sent down the connection unless
+`sv_allowdownload 0`; the game's own packs are never sent (`q3/net/q3_packs.hpp`).
 
 Classic remix plays on a dedicated server too (`games/shooters_edge/client/remix_dedicated.hpp`):
 the window's `cr_` settings are the server's rules, and the other full game's install is its own
@@ -340,6 +348,16 @@ A mod reads the server it runs on by its game's names too: before the rules star
 `hostname`, `maxclients` and `maxspectators` in the rules' own table, so a bytecode or compiled
 mod's `cvar("maxclients")` reads the real number, not a default of its own. A rule only one
 game's mods know (Quake II's `dmflags`) is left alone by a map of the other.
+
+**A setting `set` made stays live.** A name no code registered, made with `set` (a `server.cfg`
+line `set fraglimit 30`), is the game's rules' own: the game reads every such setting once when it
+is created (`ServerConfig::created`). From then on the console knows the name, so a line that
+moves it (`fraglimit 50`, `set fraglimit 50`, rcon, a vote) is no longer a line the console does
+not know and would never reach the game by that road. So before a frame, whenever the console set
+anything since the last, the dedicated server offers each created setting whose value moved, and
+each new one, to the game as the line `<name> <value>` (`sync_created`, `engine/server/main.hpp`):
+the same line the game takes when the name was never `set` at all. A game that does not take the
+line (a setting that is not its rule) is left alone, and the console keeps the value.
 
 ## Meta-cvars: one switch for a group
 

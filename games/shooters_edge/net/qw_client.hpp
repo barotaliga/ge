@@ -355,6 +355,9 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int set_kind = -1;
   float set_turn = 0;
   float movevars[10] = {800, 100, 320, 500, 10, 10, 10, 4, 4, 1};  // serverdata's, in its order
+  // The move's settings the server info tells (its `pm_` switches, the collision set it runs),
+  // read off `serverinfo` whenever it changes; `client_move_settings` lays `movevars` over them.
+  sh::MoveSettings told_move;
   sh::MoveCmd sent[64];        // each move's newest command, by its packet's sequence mod 64
   uint32_t sent_seq[64] = {};  // the sequence each `sent` slot holds (0: none)
   double sent_at[64] = {};     // the network's time each `sent` slot went, s

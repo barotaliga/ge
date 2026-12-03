@@ -59,6 +59,9 @@
 namespace ge::brush {
 class BrushTracer;
 }
+namespace ge::shooter {
+struct CollisionSet;
+}
 
 namespace ge::classic {
 
@@ -101,6 +104,32 @@ struct Q3World {
 
 inline constexpr int kQ3MaxTouch = 32;
 
+// The ground, air and water a server runs its players' bodies on, the game's own by default.
+// Classic remix's `sv_physics` gives a body another game's: Quake's brakes at 4 and steers the air
+// at 10 against a wish held to 30 (its strafing rule), swims at 0.7 of the run through water that
+// brakes at 4 and leaves the water at 310; Quake II's waits out a landing before the next jump.
+// Both add a jump to a rise the body still has (the stair's double jump, with a collision set
+// that climbs a step in the air). A client predicts on the feel its server names.
+struct Q3Feel {
+  float friction = kQ3Friction;
+  float stop_speed = kQ3StopSpeed;  // friction brakes as if at least this fast
+  float accelerate = kQ3Accelerate;
+  float air_accelerate = kQ3AirAccelerate;
+  float air_wish_cap = 0;  // above 0: the air's gain is measured against a wish held to this
+  float swim_scale = kQ3SwimScale;
+  float water_friction = kQ3WaterFriction;
+  float water_jump = 350;  // the speed up a jump out of water onto a bank gives
+  float water_accelerate = kQ3WaterAccelerate;
+  // A jump from ground met while still rising adds to the rise, never less than the jump's own
+  // speed. False: the jump's speed whatever the body had.
+  bool jump_adds = false;
+  // The landing pause, ms: after landing faster than 200 down (`land_pause_ms`) or 400 down
+  // (`hard_land_pause_ms`) the next jump waits this long. 0: the next jump comes at once.
+  int16_t land_pause_ms = 0, hard_land_pause_ms = 0;
+
+  bool operator==(const Q3Feel&) const = default;
+};
+
 struct Q3Move {
   // In. The move may rewrite `cmd` (a talking player's wishes, a held jump's up wish) and
   // `trace_mask` (a dead player's).
@@ -109,6 +138,9 @@ struct Q3Move {
   bool no_footsteps = false;  // the server's setting: no footstep events
   bool gauntlet_hit = false;  // the gauntlet touches someone: it only fires then
   int32_t fixed_msec = 0;     // above 0: steps of this length, not of up to 66 ms
+  // The collision set the body runs over (shooter/collision.hpp); null: the game's own.
+  const ge::shooter::CollisionSet* collision = nullptr;
+  Q3Feel feel{};
   // Out, of the last step run.
   int32_t touch_count = 0;
   int32_t touch[kQ3MaxTouch] = {};  // the entities touched, each once; never the world

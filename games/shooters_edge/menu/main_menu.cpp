@@ -72,6 +72,9 @@ constexpr Choice kFall[] = {{"SNOW", "0"}, {"SLEET", "0.5"}, {"RAIN", "1"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
+// Whose the movement is: a body needs none of its game's content, so every game's is offered.
+constexpr Choice kRemixMoves[] = {
+    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
 
 // The menu, page by page. A row's `needs` dims it while the console knows no such name.
 constexpr Entry kEntries[] = {
@@ -535,10 +538,11 @@ constexpr Entry kEntries[] = {
      .id = "cr_physics",
      .text = "MOVEMENT",
      .kind = ItemKind::choice,
-     .hint = "Whose running, jumping and strafing the players move with, from the next map.",
+     .hint = "Whose running, jumping, strafing and collision the players move with, from the "
+             "next map.",
      .needs = "cr_physics",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixMoves},
     {.page = "remix",
      .id = "cr_sounds",
      .text = "SOUNDS",

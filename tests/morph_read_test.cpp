@@ -7,6 +7,7 @@
 // ge:summary Tests the model and sprite readers: round trips, the seam, groups, refused damage
 // ge:keywords test morph read write mdl spr seam group interval truncated refuse fixture
 // ge:skill morph testing
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -196,4 +197,82 @@ TEST(third_family_model_round_trips_its_surface) {
   mo::Model m;
   CHECK(!mo::read_model(bad, "v16.md3", &m, &error) &&
         error.find("version 16") != std::string::npos);
+}
+
+// The third family's parts: each surface keeps its name as a skin file names it and the
+// materials it lists, a frame keeps the file's packed normals and the model's tags.
+TEST(third_family_model_keeps_its_surfaces_tags_and_normals) {
+  mo::Model in;
+  in.tag_names = {"tag_torso", "tag_weapon"};
+  in.st = {0, 0, 1, 0, 0, 1, 0.25f, 0.5f, 0.75f, 0.5f, 0.5f, 1};
+  in.indices = {0, 1, 2, 3, 4, 5};
+  in.surfaces.resize(2);
+  in.surfaces[0] = {
+      "H_Head_1", {"models/players/sample/head", "models/players/sample/red"}, 0, 3, 0, 3};
+  in.surfaces[1] = {"u_torso", {"models/players/sample/body"}, 3, 3, 3, 3};
+  for (int f = 0; f < 3; f++) {
+    mo::Frame frame;
+    frame.name = "run" + std::to_string(f);
+    for (int v = 0; v < 6; v++) {
+      frame.positions.insert(frame.positions.end(),
+                             {float(v) + float(f) * 0.5f, float(v * 2), float(f) - 0.25f});
+      frame.packed_normals.push_back(uint16_t(v * 4000 + f * 37));
+    }
+    mo::TagPose torso, weapon;
+    torso.origin = {1.5f, float(f), -3};
+    weapon.origin = {float(f) * 2, 4, 8.25f};
+    weapon.axis = {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}};
+    frame.tags = {torso, weapon};
+    in.frames.push_back(std::move(frame));
+  }
+  const std::vector<uint8_t> bytes = mo::write_model3(in);
+  mo::Model out;
+  std::string error;
+  CHECK_MSG(mo::read_model(bytes, "figure.md3", &out, &error), error);
+  CHECK(out.tag_names == in.tag_names);
+  CHECK(out.surfaces.size() == 2);
+  CHECK(out.surfaces[0].name == "h_head" && out.surfaces[1].name == "u_torso");
+  CHECK(out.surfaces[0].materials == in.surfaces[0].materials);
+  CHECK(out.surfaces[1].first_vertex == 3 && out.surfaces[1].vertex_count == 3);
+  CHECK(out.surfaces[1].first_index == 3 && out.surfaces[1].index_count == 3);
+  CHECK(out.skin_paths == std::vector<std::string>{"models/players/sample/head"});
+  CHECK(out.indices == in.indices && out.st == in.st);
+  CHECK(out.frames.size() == 3);
+  for (size_t f = 0; f < out.frames.size(); f++) {
+    CHECK(out.frames[f].packed_normals == in.frames[f].packed_normals);
+    CHECK(out.frames[f].positions == in.frames[f].positions);  // quarters and halves pack exactly
+    CHECK(out.frames[f].tags.size() == 2);
+    for (size_t t = 0; t < 2; t++) {
+      CHECK(out.frames[f].tags[t].origin == in.frames[f].tags[t].origin);
+      CHECK(out.frames[f].tags[t].axis == in.frames[f].tags[t].axis);
+    }
+  }
+  for (size_t n = 0; n < bytes.size(); n += 5) {
+    mo::Model m;
+    CHECK(!mo::read_model({bytes.data(), n}, "cut.md3", &m, &error));
+  }
+}
+
+// A model of tags alone (the place a held weapon's parts are hung in the hand) has no mesh.
+TEST(third_family_model_of_tags_alone_reads) {
+  mo::Model in;
+  in.tag_names = {"tag_weapon", "tag_barrel"};
+  in.frames.resize(2);
+  for (size_t f = 0; f < 2; f++) {
+    in.frames[f].name = "hand";
+    in.frames[f].tags.resize(2);
+    in.frames[f].tags[1].origin = {float(f) + 1, 2, 3};
+  }
+  const std::vector<uint8_t> bytes = mo::write_model3(in);
+  mo::Model out;
+  std::string error;
+  CHECK_MSG(mo::read_model(bytes, "weapon_hand.md3", &out, &error), error);
+  CHECK(out.vertex_count() == 0 && out.surfaces.empty() && out.indices.empty());
+  CHECK(out.tag_names == in.tag_names && out.frames.size() == 2);
+  CHECK(out.frames[1].tags[1].origin == (std::array<float, 3>{2, 2, 3}));
+  // A model with neither mesh nor tags is refused.
+  mo::Model none;
+  none.frames.resize(1);
+  mo::Model m;
+  CHECK(!mo::read_model(mo::write_model3(none), "none.md3", &m, &error));
 }

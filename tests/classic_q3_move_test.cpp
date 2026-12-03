@@ -57,6 +57,8 @@ struct Run {
   Q3World world;
   Q3PlayerState ps;
   Q3Move m{};
+  Q3Feel
+      feel{};  // the ground, air and water the move runs on: the game's own unless a test sets it
   int32_t time;
   int msec = 8;
 
@@ -67,6 +69,7 @@ struct Run {
       c.server_time = time;
       m = {};
       m.cmd = c;
+      m.feel = feel;
       q3_move(ps, m, world);
     }
   }
@@ -257,6 +260,54 @@ TEST(a_landing_says_how_hard_it_was_and_holds_no_jump_back) {
   CHECK((r.ps.move_flags & kQ3MfTimeLand) && r.ps.move_time > 200 && r.grounded());
   r.step(cmd(0, 0, 127));
   CHECK(!r.grounded() && r.ps.velocity[2] == 264);
+}
+
+// Another game's feel on the body: a jump that adds to the rise the player still carries, a
+// landing that holds the next jump back (longer after a hard fall), and that game's pull in water.
+TEST(a_worn_feel_adds_the_jump_to_a_rise_holds_a_landing_and_pulls_harder_in_water) {
+  for (const bool adds : {false, true}) {
+    Run r(q3_flat_world(), {0, 0, kRest});
+    r.feel.jump_adds = adds;
+    r.step(cmd(), 4);
+    r.ps.velocity[2] = 8;  // a rise too slow to lift the feet
+    r.step(cmd(0, 0, 127));
+    CHECK(!r.grounded());
+    CHECK_MSG(r.ps.velocity[2] == (adds ? 272 : 264), std::to_string(r.ps.velocity[2]));
+  }
+  const auto c = course();
+  if (!c) return;
+  for (const bool hard : {false, true}) {
+    Run r(c->world(), {1792, 0, (hard ? 512.0f : 0.0f) + kRest + (hard ? 0.0f : 40.0f)});
+    r.feel.land_pause_ms = 144;
+    r.feel.hard_land_pause_ms = 200;
+    if (hard) {
+      r.step(cmd(), 4);
+      r.step(cmd(0, 127), 80);  // off the tower's side
+    }
+    bool down = false;
+    for (int i = 0; i < 400 && !down; ++i) {
+      r.step(cmd());
+      down = r.grounded() && (r.ps.move_flags & kQ3MfTimeLand) != 0;
+    }
+    CHECK(down);
+    const int pause = hard ? 200 : 144;
+    CHECK_MSG(r.ps.move_time > pause - 8 && r.ps.move_time <= pause,
+              std::to_string(r.ps.move_time));
+    r.step(cmd(0, 0, 127));  // refused while the pause lasts
+    CHECK(r.grounded());
+    r.step(cmd(), pause / 8 + 1);
+    CHECK(!(r.ps.move_flags & kQ3MfTimeLand));
+    r.step(cmd(0, 0, 127));
+    CHECK(!r.grounded() && r.ps.velocity[2] == 264);
+  }
+  float early[2] = {};
+  for (int i = 0; i < 2; ++i) {
+    Run swim(c->world(), {-512, 0, -60});
+    if (i == 1) swim.feel.water_accelerate = 10;
+    swim.step(cmd(127), 10);
+    early[i] = swim.speed();
+  }
+  CHECK_MSG(early[1] > early[0] * 1.5f, std::to_string(early[0]) + " " + std::to_string(early[1]));
 }
 
 TEST(an_old_command_does_nothing_and_a_far_one_is_cut_to_a_second) {

@@ -61,6 +61,8 @@
 
 #include "core/prng.hpp"
 #include "net/address.hpp"
+#include "shooters_edge/q3/net/q3_browse.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_channel.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
@@ -121,6 +123,12 @@ struct Q3ServerSlot {
   int32_t rate = 3000;        // bytes a second
   int32_t snapshot_ms = 50;   // the least time between its snapshots
   bool rate_delayed = false;  // its last message was held back by its rate
+  // His score and ping as the game last said them, for a browser's status ask.
+  int32_t score = 0, ping = 999;
+  // On a pure server: whether it has answered this game state with its packs' proof, and
+  // whether the proof held. A pack going down to it.
+  bool pure_claimed = false, pure_proved = false;
+  Q3Sending sending;
 
   // Server commands to it, by sequence.
   std::array<std::string, kQ3ReliableCommands> commands;
@@ -178,6 +186,19 @@ struct Q3ServerEnd {
   ge::core::Rng rng{1};
   std::vector<Q3ServerEvent> events;
 
+  // A browser's asks (q3_browse.hpp): what is not in the server info, and the answers' bucket.
+  std::string game_folder;
+  bool pure = false;
+  Q3BrowseBucket browse;
+
+  // The packs clients are told (q3_packs.hpp; the host fills them before a level and writes
+  // `q3_packs_tell` into the system info), and the bytes of the pack a client names
+  // ("baseq3/arena.pk3"), empty for one we do not hold. Unset: nothing is sent.
+  Q3PackList packs;
+  std::function<std::span<const uint8_t>(std::string_view name)> pack_bytes;
+  int32_t proof_level_id = 0;  // the id the level began under: a proof for one before is stale
+  uint64_t packs_sent = 0, unpure = 0;
+
   uint64_t challenges_sent = 0, connects = 0, refused = 0, strangers = 0, damaged = 0;
 };
 
@@ -190,6 +211,10 @@ void q3_server_level(Q3ServerEnd& end, int32_t server_id);
 // old id are ignored rather than answered with a game state. The caller then sets the system
 // info's string to carry the new id.
 void q3_server_restart(Q3ServerEnd& end, int32_t server_id);
+
+// What the end tells a browser of itself now (q3_browse.hpp): off the server info, the slots
+// and each client's score and ping as the game last wrote them.
+Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end);
 
 // One datagram from `from` at the server's clock `now_ms`.
 void q3_server_receive(Q3ServerEnd& end, const ge::net::Address& from,

@@ -1224,13 +1224,17 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   Quake's, `q2` Quake II's) draws every player as that game's figure from the next map, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
   classic game's players; the classic figure, its weapon in its own mesh, on Quake II's).
-  So is the body's physics: `cr_physics` gives the played game's move the other game's running
-  speed, friction, air, landing pause, swimming and harm from a fall from the next map (the
-  classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
-  `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_airclimb` (the
-  Quake II's stair jump: a ledge reached still rising climbed and the rise kept) and the arena's
-  `sv_falldamage`; Quake II's by `sv_physics q1`), each move keeping its own code, and
-  nothing a weapon does; lab `se-remix-physics` compares them. A remixed map keeps at most
+  So is the body's physics: `cr_physics` (`q1`, `q2` or `q3`; a body needs none of the named
+  game's content) gives the played game's move another game's running
+  speed, friction, air, landing pause, swimming, harm from a fall and collision from the next map
+  (the classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
+  `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_collision` and the
+  arena's `sv_falldamage`; Quake II's and Quake III Arena's by `sv_physics`), each move keeping
+  its own code, and nothing a weapon does. The collision is a game's whole set
+  (`shooter/collision.hpp`): how a blocked slide turns, where a step is climbed (Quake II's stair
+  jump: a ledge reached still rising climbed and the rise kept), how far under the feet the
+  ground is looked for, and the rules its trace keeps on a map of brushes. Lab
+  `se-remix-physics` runs the nine pairings of body and physics. A remixed map keeps at most
   `cr_items_weak_same` copies of a weak weapon, the rest laid down as its ammunition.
   `cr_expansions` (on by default) takes the mission packs in: the other game's installed packs
   are mounted under its base game, so their maps load too and their own weapons and items are

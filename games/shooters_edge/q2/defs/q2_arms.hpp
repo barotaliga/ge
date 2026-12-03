@@ -504,17 +504,23 @@ struct Q2KickBlend {
   Q2Kick prev, cur;
   double at = -1;  // when `cur`'s frame began, s; -1 none
 };
-constexpr Q2Kick q2_kick_at(const Q2KickBlend& b, double t) {
-  Q2Kick out;
-  if (b.at < 0) return out;
-  double f = (t - b.at) / kQ2KickFrameS;
-  f = f < 0 ? 0 : f > 1 ? 1 : f;
-  const auto g = static_cast<float>(f);
-  for (int i = 0; i < 3; i++) {
-    out.angles[i] = b.prev.angles[i] + (b.cur.angles[i] - b.prev.angles[i]) * g;
-    out.origin[i] = b.prev.origin[i] + (b.cur.origin[i] - b.prev.origin[i]) * g;
+// One kick eased toward another by a share (0: all `from`, 1: all `to`).
+constexpr Q2Kick q2_kick_mix(const Q2Kick& from, const Q2Kick& to, float share) {
+  const auto eased = [share](float a, float b) { return a + (b - a) * share; };
+  Q2Kick mixed;
+  for (int axis = 0; axis < 3; ++axis) {
+    mixed.angles[axis] = eased(from.angles[axis], to.angles[axis]);
+    mixed.origin[axis] = eased(from.origin[axis], to.origin[axis]);
   }
-  return out;
+  return mixed;
+}
+constexpr Q2Kick q2_kick_at(const Q2KickBlend& b, double t) {
+  if (b.at < 0) return {};
+  const double through = (t - b.at) / kQ2KickFrameS;  // of the frame `cur` began
+  return q2_kick_mix(b.prev, b.cur,
+                     static_cast<float>(through < 0   ? 0
+                                        : through > 1 ? 1
+                                                      : through));
 }
 // The frames up to `t`: each one with no shot eases back toward none.
 constexpr void q2_kick_advance(Q2KickBlend& b, double t) {

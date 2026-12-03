@@ -324,8 +324,10 @@ size_t records_of(const SceneMaterial& m) {
 }  // namespace
 
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& d,
-                          const MaterialScene& scene, uint32_t width, uint32_t height) {
+                          const MaterialScene& scene, uint32_t width, uint32_t height,
+                          const MeshRoom& meshes) {
   d.scene = &scene;
+  d.mesh_room = meshes;
   d.width = width;
   d.height = height;
   d.colour = gpu::create_target(device, "material.colour", width, height);
@@ -361,6 +363,10 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     if (d.model_runs.size() <= run.model) d.model_runs.resize(size_t(run.model) + 1);
     d.model_runs[run.model].push_back(uint32_t(r));
   }
+  // And the meshes that are not the map, each drawn by any material the scene holds.
+  size_t widest = 0;
+  for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m));
+  most += size_t(meshes.meshes) * widest;
   most *= views;
   d.record_room = uint32_t(most);
   d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
@@ -415,14 +421,20 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     d.sprite_room += run.quad_count;
     if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m));
   }
-  const uint64_t vertex_room =
-      (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices + uint64_t(d.sprite_room) * 4) * views;
+  // A mesh may lie in any of the map's fog volumes.
+  for (const auto& [name, row] : scene.entity_materials) {
+    const Material& m = scene.materials[row].material;
+    if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m));
+  }
+  const uint64_t vertex_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
+                                uint64_t(d.sprite_room) * 4 + meshes.vertices) *
+                               views;
   d.own_vertex_room = vertex_room;
   // Any run may be drawn by indices of its own: what of it is in sight, its patches thinned.
   uint64_t thinned_room = 0;
   for (const SceneRun& run : scene.runs) thinned_room += run.count;
   const uint64_t index_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
-                               uint64_t(d.sprite_room) * 6 + thinned_room) *
+                               uint64_t(d.sprite_room) * 6 + thinned_room + meshes.indices) *
                               views;
   d.own_index_room = index_room;
   d.own_vertices = r::make_buffer(device, "material.own.vertices",
@@ -479,6 +491,67 @@ float far_from(const MaterialScene& scene, const float at[3]) {
   return float(std::sqrt(far_sq)) + 64.0f;
 }
 
+// Stages one mesh that is not the map for a view: its vertices and indices into the frame's
+// own buffers, a draw a stage of its material, and the fog's pass where it lies in fog.
+void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, const PlacedMesh& mesh,
+                const float forward[3]) {
+  const MaterialScene& scene = *d.scene;
+  const SceneMaterial& sm = scene.materials[mesh.material];
+  const Material& m = sm.material;
+  const bool own_view = pass.frame == 0;
+  if ((mesh.shown == 1 && !own_view) || (mesh.shown == 2 && own_view)) return;
+  if (m.sky || mesh.indices.empty() || mesh.vertices.empty()) return;
+  if (d.staged.size() + records_of(sm) > d.record_room ||
+      d.own_staged.size() + mesh.vertices.size() > d.own_vertex_room ||
+      d.own_index_staged.size() + mesh.indices.size() > d.own_index_room) {
+    return;
+  }
+  const auto base = uint32_t(d.own_staged.size());
+  const auto first = uint32_t(d.own_index_staged.size());
+  d.own_staged.insert(d.own_staged.end(), mesh.vertices.begin(), mesh.vertices.end());
+  for (const uint32_t i : mesh.indices) d.own_index_staged.push_back(base + i);
+  ++d.meshes_drawn;
+
+  const bool in_fog = mesh.fog >= 0 && size_t(mesh.fog) < scene.fogs.size();
+  StageFog fog;
+  if (in_fog) fog = fog_on_frame(scene.fogs[size_t(mesh.fog)], pass.eye.at, forward, &mesh.place);
+  StageEntity entity;
+  std::copy_n(mesh.colour, 4, entity.colour);
+  const SceneRun unlit;  // a mesh has no lightmap page: a layer asking for one reads white
+  const float clock = view.seconds - mesh.clock_from;
+  const float seconds = m.clamp_time != 0 && clock >= m.clamp_time ? m.clamp_time : clock;
+  MaterialDraw::Call call;
+  call.first = first;
+  call.count = uint32_t(mesh.indices.size());
+  call.from = 1;
+  const auto keep = [&](StageRecord record) {
+    place_record(pass.eye.at, &mesh.place, &record);
+    d.staged.push_back(record);
+    d.calls.push_back(call);
+  };
+  const auto pipe = [&](const MaterialDraw::State& state) {
+    return d.pipelines.at(pass.mirrored ? flipped(state) : state);
+  };
+  for (int s = 0; s < m.drawn(); ++s) {
+    const Stage& stage = m.stages[size_t(s)];
+    call.pipeline = pipe(state_of(m, stage));
+    call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
+    call.second_picture = kWhitePicture;
+    if (s == 0 && m.combine != Combine::none) {
+      call.second_picture =
+          shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
+    }
+    keep(fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity));
+  }
+  if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m)) != 0) {
+    call.pipeline = pipe(fog_state(m));
+    call.first_picture = kFogPicture;
+    call.second_picture = kWhitePicture;
+    keep(fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock));
+    ++d.fog_passes;
+  }
+}
+
 // Stages one view's draws and records after whatever the frame holds already.
 void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, const Pass& pass) {
   const MaterialScene& scene = *d.scene;
@@ -507,6 +580,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   const SceneSight sight = sight_of(pass, view);
   uint32_t sky_runs = 0;
   for (const MaterialDraw::Item& item : d.items) {
+    if (item.mesh >= 0) {
+      stage_mesh(d, view, pass, view.meshes[size_t(item.mesh)], axes.forward);
+      continue;
+    }
     const SceneRun& run = scene.runs[item.run];
     const SceneMaterial& sm = scene.materials[run.material];
     const Material& m = sm.material;
@@ -694,6 +771,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.sky_faces_drawn = 0;
   d.fog_passes = 0;
   d.sprites_drawn = 0;
+  d.meshes_drawn = 0;
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = 0;
   d.portal_drawn = -1;
@@ -703,7 +781,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.places.clear();
   if (!d.model_runs.empty()) {
     for (const uint32_t r : d.model_runs[0]) {
-      d.items.push_back({scene.runs[r].order, ~0u, scene.runs[r].fog, r, -1});
+      d.items.push_back({scene.runs[r].order * 2 + 2, 0.0f, ~0u, scene.runs[r].fog, r, -1, -1});
     }
   }
   for (size_t p = 0; p < view.models.size(); ++p) {
@@ -719,13 +797,24 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     d.places.push_back(place);
     if (placed.model == 0 || placed.model >= d.model_runs.size()) continue;
     for (const uint32_t r : d.model_runs[placed.model]) {
-      d.items.push_back({scene.runs[r].order, uint32_t(p), scene.runs[r].fog, r, int32_t(p)});
+      d.items.push_back(
+          {scene.runs[r].order * 2 + 2, 0.0f, uint32_t(p), scene.runs[r].fog, r, int32_t(p), -1});
     }
   }
-  std::sort(
-      d.items.begin(), d.items.end(), [](const MaterialDraw::Item& a, const MaterialDraw::Item& b) {
-        return std::tie(a.order, a.rank, a.fog, a.run) < std::tie(b.order, b.rank, b.fog, b.run);
-      });
+  // A mesh that is not the map: after the runs that sort no later than its material, among
+  // meshes by the sort, then the material, then the game's order.
+  for (size_t i = 0; i < view.meshes.size() && i < d.mesh_room.meshes; ++i) {
+    const PlacedMesh& mesh = view.meshes[i];
+    if (mesh.material >= scene.materials.size()) continue;
+    const float sort = scene.materials[mesh.material].material.sort;
+    d.items.push_back({orders_up_to(scene, sort) * 2 + 1, sort, mesh.material, mesh.fog,
+                       uint32_t(i), -1, int32_t(i)});
+  }
+  std::sort(d.items.begin(), d.items.end(),
+            [](const MaterialDraw::Item& a, const MaterialDraw::Item& b) {
+              return std::tie(a.order, a.sort, a.rank, a.fog, a.run) <
+                     std::tie(b.order, b.sort, b.rank, b.fog, b.run);
+            });
 
   // The view through a portal or a mirror first, then the frame's own over it.
   Pass own;

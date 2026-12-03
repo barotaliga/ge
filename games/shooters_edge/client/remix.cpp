@@ -82,6 +82,10 @@ void write_block(const ge::progs::EntityBlock& b, std::string& out) {
 constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
+// cr_physics names a game by its body alone, so a game with no content loaded may be named too.
+constexpr std::string_view kPhysicsValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
+
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   // The server's settings (M18u13c): the window's own match plays them and tells them to everyone
   // who joins (`remix_info_lines`); kept in the player's config for the next match hosted.
@@ -118,9 +122,10 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose movement the players run, jump and strafe with under classic remix, "
-                      "from the next map.",
+                      "and whose collision carries them along walls, up steps and onto the "
+                      "ground, from the next map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kPhysicsValues,
               .related = "cr_items"},
              &out->physics);
   cvars.bind({.name = "cr_sounds",
@@ -307,9 +312,8 @@ const profiles::RemixFigure* worn_figure(const RemixSettings& s, const RemixStat
 const profiles::RemixPhysics* worn_physics(const RemixSettings& s, const RemixState& state,
                                            std::string_view played) {
   if (!state.on) return nullptr;
-  RemixSettings of_physics = s;
-  of_physics.items = s.physics;
-  return profiles::remix_physics(played, items_game(of_physics, played));
+  // A body needs none of its game's content, so the table answers for every game it has a row for.
+  return profiles::remix_physics(played, s.physics);
 }
 
 std::string_view heard_game(const RemixSettings& s, const RemixState& state,
@@ -418,7 +422,8 @@ std::string worn_line(const RemixFiles& r) {
                                                       : std::string_view();
   const auto whose = [](std::string_view id) {
     const ge::classic::content::Profile* other = ge::classic::content::find_profile(id);
-    return (other != nullptr ? std::string(other->what) : std::string(id)) + "'s";
+    const std::string_view named = other != nullptr ? other->what : profiles::physics_game(id);
+    return std::string(named.empty() ? id : named) + "'s";
   };
   std::string line = items.empty() ? "From the next map the weapons and armour are the game's own"
                                    : "From the next map the weapons and armour are " + whose(items);

@@ -790,17 +790,7 @@ void run_pmove(Block* pm) {
     const int protocol = h.s->clients[size_t(h.thinking)].protocol;
     if (protocol != 0) ge::classic::q2_fly_for_protocol(m, protocol);
   }
-  if (h.q1_physics) {  // Quake's ground and air, as Quake II runner moves them
-    const shooters_edge::profiles::MoveFeel& f = shooters_edge::profiles::kQ1Feel;
-    m.max_speed = f.max_speed;
-    m.friction = f.friction;
-    m.air_accelerate = f.air_accelerate;
-    m.land_pause = f.land_pause;
-    m.swim_scale = f.swim_scale;
-    m.water_friction = f.water_friction;
-    m.water_jump = f.water_jump;
-    m.air_step = f.air_step;
-  }
+  if (h.worn_feel != nullptr) ge::classic::q2_feel(m, *h.worn_feel);  // another game's physics
   ge::classic::Q2World world{pm, move_trace, move_contents<Block>};
   if constexpr (kNew) {
     world.trace = move_trace_new;
@@ -1275,7 +1265,7 @@ void native_set(NativeHost& h, NativeSetting& c, const std::string& value, bool 
   }
   c.has_latched = false;
   c.rec.latched_string = nullptr;
-  if (c.name == "sv_physics") h.q1_physics = value == "q1";
+  if (c.name == "sv_physics") h.asked_feel = shooters_edge::profiles::q2_feel_as(value);
   if (value == c.value) return;
   c.value = value;
   c.rec.string = c.value.data();

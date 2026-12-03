@@ -11,13 +11,16 @@
 //   and fires; seeing nobody he walks on and turns where he is stopped; dead, he presses to come
 //   back. The table is the scoreboard; the pictures are the scores over time and the map from
 //   above with every player's path and every death.
+// - **The map's curved walls**: a small box swept through the middle of each curved surface from
+//   both sides by the game's own trace rules: of those solid to a player by their material, how
+//   many stop it and how many let it through.
 //
 // Every number is deterministic: the players are scripted from the match itself and their aim
 // comes from the engine's own arithmetic.
 //
 // ge:summary Lab: Quake III Arena's rules on the runner: each weapon's damage, a jump, a match
 // ge:keywords lab q3 se-q3-fight fight weapons damage-rate rocket-jump match scripted-players
-// ge:keywords scoreboard plan-view paths deaths pk3 real-map free-for-all
+// ge:keywords scoreboard plan-view paths deaths pk3 real-map free-for-all curved-walls patches
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include <algorithm>
@@ -28,6 +31,7 @@
 #include <vector>
 
 #include "brush/read.hpp"
+#include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
@@ -35,6 +39,7 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
@@ -316,6 +321,76 @@ bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
   return false;
 }
 
+// THE WORLD'S CURVED WALLS, probed as a move meets them: a small box swept 40 units through the
+// middle of each curved surface along its normal, from either side, by the rules the match is
+// played on. A surface whose material is solid to a player must stop the box (stopped); one that
+// lets it through both ways is a fault (passed). A stop more than 16 units off the drawn curve is
+// also counted (far): a brush set in front of the curve, or a wide bend, whose solid follows it
+// loosely. A curve nothing stops at, with no room on either side of it, lies outside the map
+// (outside). The rest are open by their material and are only counted.
+void curves(gl::Lab& lab, const br::Map& map) {
+  br::BrushTracer tracer(map, sh::q3_collision().trace_rules);
+  constexpr float kReach = 40, kNear = 16, kHalf = 2;
+  const float lo[3] = {-kHalf, -kHalf, -kHalf}, hi[3] = {kHalf, kHalf, kHalf};
+  const br::Model& world = map.models[0];
+  int count = 0, stopped = 0, far = 0, passed = 0, open = 0, outside = 0;
+  for (const br::PatchGrid& grid : map.patch_grids) {
+    if (grid.surface - world.first_surface >= world.surface_count) continue;  // a mover's
+    if (grid.cols < 2 || grid.rows < 2) continue;
+    ++count;
+    if (!(map.textures[map.surfaces[grid.surface].texture].contents & gc::kQ3MaskPlayerSolid)) {
+      ++open;
+      continue;
+    }
+    // The middle of the grid's middle cell: inside the surface, never on its edge.
+    const uint32_t col = (grid.cols - 1u) / 2, row = (grid.rows - 1u) / 2;
+    float at[3] = {}, out[3] = {};
+    for (const uint32_t corner : {0u, 1u, uint32_t{grid.cols}, grid.cols + 1u}) {
+      const br::Vertex& v = map.vertices[grid.mesh_vertex + row * grid.cols + col + corner];
+      for (int k = 0; k < 3; ++k) {
+        at[k] += v.pos[k] * 0.25f;
+        out[k] += v.nrm[k];
+      }
+    }
+    const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    if (!(length > 0)) {
+      --count;
+      continue;
+    }
+    for (float& o : out) o /= length;
+    float nearest = -1;    // how far from the surface the nearer of the two sweeps stopped
+    bool reached = false;  // a sweep starts where a player can be
+    for (const float side : {1.0f, -1.0f}) {
+      float from[3], to[3];
+      for (int k = 0; k < 3; ++k) {
+        from[k] = at[k] + out[k] * kReach * side;
+        to[k] = at[k] - out[k] * kReach * side;
+      }
+      reached = reached || map.leaves[br::leaf_at(map, from)].cluster >= 0;
+      const br::Trace t = tracer.trace(from, to, lo, hi, gc::kQ3MaskPlayerSolid);
+      if (t.fraction >= 1) continue;
+      const float left = kReach * (1 - 2 * t.fraction);  // short of the surface
+      const float gap = left < 0 ? -left : left;
+      if (nearest < 0 || gap < nearest) nearest = gap;
+    }
+    if (nearest < 0) {
+      ++(reached ? passed : outside);
+      continue;
+    }
+    ++stopped;
+    if (nearest > kNear) ++far;
+  }
+  lab.metric("curves.count", count, "count");
+  lab.metric("curves.open", open, "count");
+  lab.metric("curves.stopped", stopped, "count");
+  lab.metric("curves.far", far, "count");
+  lab.metric("curves.passed", passed, "count");
+  lab.metric("curves.outside", outside, "count");
+  if (passed > 0)
+    lab.fail(std::to_string(passed) + " of the map's curved walls let a move through",
+             "next: sweep them with `ge map trace` and read genres/brush/trace.hpp. Skill: brush.");
+}
+
 // What a scripted player keeps between steps.
 struct Seat {
   float heading = 0;  // where he walks while he sees nobody, degrees
@@ -517,6 +592,7 @@ void match(gl::Lab& lab) {
   m.r.console("fraglimit 0");
   m.r.console("timelimit 0");
   if (!start_match(lab, m)) return;
+  curves(lab, *m.spec.brushes);
   const char* const names[8] = {"Ana", "Ben", "Cyd", "Dov", "Eli", "Fay", "Gus", "Hal"};
   for (int i = 0; i < m.players; ++i) {
     m.r.connect(i, names[i], false, false);

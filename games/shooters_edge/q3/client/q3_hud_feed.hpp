@@ -1,0 +1,64 @@
+// WHAT QUAKE III ARENA'S HUD IS FED: the snapshot `q3_hud_layout` reads (hud/q3_hud.hpp), put
+// together from a player's state, the item table's names and what the client remembers of the
+// moments that pass. The server sends states, not moments, so the client keeps them itself:
+//
+// - **a weapon change**: the weapon in the state is another than last time; the weapon bar shows.
+// - **a pickup**: an item event on the state names the item; its icon and name show at the lower
+//   left, the crosshair swells, and a power picked up pulses in its row.
+// - **a blow**: the state's hurt counter moved; the head jolts away from the side it came from
+//   and the attacker's head shows in the corner.
+// - **low ammunition**: the shots every owned gun still holds, as seconds of fire, fall under
+//   five (out: none at all).
+// - **the head** looks about on its own: a new place to look every tenth of a second to two
+//   seconds, eased into, from the memory's own random stream.
+// - **a centred message** the server printed, with when.
+//
+// ge:summary What Quake III Arena's HUD is fed: a player state, item names and remembered moments
+// ge:keywords q3 hud feed q3_hud_see q3_hud_fill q3_hud_names hud-memory pickup weapon-change
+// ge:keywords low-ammo attacker damage-side head-sway centre-print player-state
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_hud_feed_test.cpp
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include "core/prng.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/q3/hud/q3_hud.hpp"
+
+namespace shooters_edge::client {
+
+// What the client remembers between states (times in ms on the clock handed to `q3_hud_see`).
+struct Q3HudMemory {
+  bool begun = false;  // a state has been seen: changes from here on are moments
+  int32_t weapon = 0, event_sequence = 0, damage_event = 0;
+  int select_since = 0, selected = 0;
+  int pickup_since = 0, pickup_item = 0;  // a row of the item table
+  int hurt_since = 0;
+  float hurt_side = 0;
+  int attacker_since = 0;
+  int power_gained = 0, power_gained_since = 0;
+  int low_ammo = 0;
+  // The head: from where to where it turns, and over what time.
+  float head_from[2] = {180, 0}, head_to[2] = {180, 0};  // yaw, pitch
+  int head_start = 0, head_end = 0;
+  ge::core::Rng random = ge::core::make_rng(1);
+  std::string centre;
+  int centre_since = 0, centre_y = 144, centre_cell = 16;
+};
+
+// The moments in `ps`, the state at `time`, against the one seen before. True when ammunition
+// just ran low or out (the warning's sound is the caller's).
+bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);
+// A message for the middle of the screen, from now.
+void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y = 144, int cell = 16);
+
+// The item table's names and pictures for every slot of `in` (once; they never change).
+void q3_hud_names(hud::Q3HudInput& in);
+// The player's half of `in` from `ps` and `m` at `time`. The match's half (scores, limits, the
+// other players, the vote, the warm-up, the switches) is the caller's.
+void q3_hud_fill(const Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time,
+                 hud::Q3HudInput& in);
+
+}  // namespace shooters_edge::client

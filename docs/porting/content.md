@@ -96,8 +96,10 @@ places the pieces.
   refused with the reason (its packs hold neither). `known_sets.hpp` has no set for it yet: its
   release is told by its first zip's size (`install_search.hpp`).
 - Quake III Arena's models: one whose surfaces name no picture (a player's parts) or name a
-  material of a script takes its picture from a skin file or that script, which the model row and
-  the script row read (M65e, M65c); until then `open_model` reads the pictures that are files.
+  material of a script takes its picture from a skin file or that script. A figure opens whole
+  through `open_q3_figure` (`content/q3_figure_files.hpp`: parts, coarser levels, skin files,
+  the table) and is drawn through the classic picture's materials; `open_model` still reads
+  only the pictures that are files.
 - The engine keeps two JPEG readers: screenshots' (`engine/capture/jpeg.hpp`, integer transform,
   no restart intervals) and the textures' (`genres/brush/jpeg.hpp`). One reader for both in
   `engine/assets` is a lift row of its own (a clean-room rewrite: the brush plugin's is GPL).

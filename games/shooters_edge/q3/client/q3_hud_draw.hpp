@@ -1,0 +1,50 @@
+// QUAKE III ARENA'S HUD DRAWN: the list `q3_hud_layout` works out (hud/q3_hud.hpp), put on the
+// 2D layer with the player's own pictures. The 640 by 480 field is stretched over the whole
+// screen, each way by its own factor, as the game does it. A picture's name finds, when the game's
+// materials are given, the first picture of the material a script gives that name, and otherwise
+// the picture file of that name; one that is nowhere is drawn as nothing. A material whose
+// colour is plain white by its script takes no tint and no fade, and is drawn `white_gain` times
+// as bright: the game's picture is lit that much brighter than its 2D layer's own colours (the
+// crosshairs are such). A line of text is cut from the game's sheet of letters, 16 by 16 of
+// them. A figure is drawn as its `fallback` picture: the 2D layer turns no models.
+//
+// ge:summary Quake III Arena's HUD list drawn on the 2D layer with the packs' pictures and letters
+// ge:keywords q3 hud draw_q3_hud q3_hud_picture hud-art bigchars letters field-640 stretch
+// ge:keywords material-picture fallback figure draw-list
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_hud_draw_test.cpp
+#pragma once
+
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "brush/material.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/q3/hud/q3_hud.hpp"
+#include "ui/draw.hpp"
+
+namespace shooters_edge::client {
+
+struct Q3HudPicture {
+  ge::ui::Image image;      // empty: not in the files
+  bool own_colour = false;  // white by its script: drawn untinted, `white_gain` times as bright
+};
+
+// The pictures a HUD has asked for so far, each read once.
+struct Q3HudArt {
+  const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
+  const ge::brush::MaterialBook* materials = nullptr;       // its materials; null: files only
+  float white_gain = 2;  // how much brighter a plain white material is than a tinted picture
+  std::map<std::string, Q3HudPicture, std::less<>> pictures;
+};
+
+// The picture `name` stands for, or null when the files hold none.
+const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name);
+
+// `ops` drawn over a `width` by `height` screen.
+void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
+                 int height);
+
+}  // namespace shooters_edge::client

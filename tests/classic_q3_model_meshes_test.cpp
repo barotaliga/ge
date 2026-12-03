@@ -1,0 +1,213 @@
+// Quake III models as meshes of the classic picture
+// (shooters_edge/classic/app/q3_model_meshes.hpp), on the fixture figure: a model's look in a
+// scene, a model on a frame (its level, its frames, its light, its materials), a figure's three
+// parts where its pose puts them.
+//
+// ge:summary Tests: Quake III models built as lit meshes for the classic picture, a figure's parts
+// ge:keywords test q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list detail-level
+// ge:skill classic brush morph
+#include <array>
+#include <cstring>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "brush/app/grid_light.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/material.hpp"
+#include "check.hpp"
+#include "shooters_edge/classic/app/q3_model_meshes.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace ca = ge::classic::app;
+namespace ct = ge::classic::content;
+namespace ba = ge::brush::app;
+namespace br = ge::brush;
+
+// A picture source that has every file.
+bool any_picture(std::string_view, ge::assets::Image* out) {
+  out->width = out->height = 4;
+  out->rgba.assign(64, 180);
+  return true;
+}
+
+ct::Q3FigureFiles fixture_figure(bool coarser) {
+  ct::SearchPath path;
+  std::string error;
+  CHECK_MSG(
+      ct::add_archive(path, "pak0.pk3",
+                      ge::vfs::write_stored_zip(ct::q3_figure_fixture("sarge", coarser)), error),
+      error);
+  ct::Q3FigureFiles figure;
+  CHECK_MSG(ct::open_q3_figure(path, {}, figure, error), error);
+  return figure;
+}
+
+const br::LightGrid kNoGrid;
+
+TEST(a_models_look_is_a_material_a_surface_at_each_level) {
+  const ct::Q3FigureFiles figure = fixture_figure(true);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  CHECK(look.legs.rows.size() == 2 && look.torso.rows.size() == 1 && look.head.rows.size() == 1);
+  CHECK(look.legs.rows[0].size() == 1 && look.legs.rows[0] == look.legs.rows[1]);
+  // Three pictures, three materials, each lit by the light the figure stands in.
+  CHECK(scene.materials.size() == 3);
+  CHECK(look.legs.rows[0][0] != look.torso.rows[0][0] &&
+        look.torso.rows[0][0] != look.head.rows[0][0]);
+  const br::Material& legs = scene.materials[look.legs.rows[0][0]].material;
+  CHECK(legs.stages.size() == 1 && legs.stages[0].colour == br::ColourFrom::diffuse_light);
+
+  // A surface its skin file does not name is left out; with no skin file, the model's own.
+  ge::morph::SkinFile other;
+  other.pairs.push_back({"h_other", "models/players/sarge/face.tga"});
+  const ca::Q3ModelLook bare = ca::q3_model_look(scene, book, any_picture, figure.head, &other);
+  CHECK(bare.rows.size() == 1 && bare.rows[0][0] == ca::kQ3NoMaterial);
+  const size_t before = scene.materials.size();
+  const ca::Q3ModelLook own = ca::q3_model_look(scene, book, any_picture, figure.head, nullptr);
+  CHECK(own.rows[0][0] != ca::kQ3NoMaterial && scene.materials.size() == before + 1);
+
+  // A skin file's material whose definition did not read is the stages read before the fault
+  // (none: not drawn); the model's own material in that state is the scene's stand-in.
+  const br::ScriptFile script{
+      "scripts/hat.shader",
+      "models/players/sarge/hat\n{\n  nosuchword\n}\n"
+      "models/players/sarge/cap\n{\n  cull none\n"
+      "  {\n    map models/players/sarge/face.tga\n  }\n"
+      "  {\n    map models/players/sarge/glow.tga\n    nosuchword\n  }\n}\n"};
+  const br::MaterialBook written = br::read_materials(std::span(&script, 1), {}, {});
+  const br::Material* hat = written.find("models/players/sarge/hat.tga");
+  CHECK(hat != nullptr && hat->refused() && written.find_part_read(hat->name) == nullptr);
+  const std::string& surface = figure.head.levels[0].surfaces[0].name;
+  ge::morph::SkinFile hatted;
+  hatted.pairs.push_back({surface, "models/players/sarge/hat.tga"});
+  const ca::Q3ModelLook none = ca::q3_model_look(scene, written, any_picture, figure.head, &hatted);
+  CHECK(none.rows[0][0] == ca::kQ3NoMaterial);
+  ge::morph::SkinFile capped;
+  capped.pairs.push_back({surface, "models/players/sarge/cap.tga"});
+  const ca::Q3ModelLook part = ca::q3_model_look(scene, written, any_picture, figure.head, &capped);
+  CHECK(part.rows[0][0] != ca::kQ3NoMaterial);
+  const br::Material& cap = scene.materials[part.rows[0][0]].material;
+  CHECK(!cap.refused() && cap.stages.size() == 1 && cap.cull == br::Cull::none);
+  ct::Q3Model own_cap = figure.head;
+  own_cap.levels[0].surfaces[0].materials.assign(1, "models/players/sarge/cap");
+  const ca::Q3ModelLook stood = ca::q3_model_look(scene, written, any_picture, own_cap, nullptr);
+  CHECK(stood.rows[0][0] != ca::kQ3NoMaterial && stood.rows[0][0] != part.rows[0][0]);
+  CHECK(scene.materials[stood.rows[0][0]].material.name != cap.name);
+}
+
+TEST(a_model_on_a_frame_is_its_surfaces_blended_lit_and_placed) {
+  const ct::Q3FigureFiles figure = fixture_figure(false);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  const ba::MaterialLook lit;
+  ca::Q3MeshList list;
+  ca::Q3ModelOnFrame on;
+  on.model = &figure.legs;
+  on.look = &look.legs;
+  on.before = 0;
+  on.frame = 1;  // lifted a unit
+  on.back = 0.25f;
+  on.place.origin = {100, 200, 50};
+  on.place.axis = {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}};  // turned a quarter to its left
+  on.lit_at = {100, 200, 50};
+  on.colour[0] = 9;
+  on.clock_from = 2.5f;
+  on.shown = 2;
+  ca::add_q3_model(list, kNoGrid, lit, on);
+  std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed.size() == 1);
+  if (placed.size() != 1) return;
+  const ba::PlacedMesh& mesh = placed[0];
+  CHECK(mesh.material == look.legs.rows[0][0]);
+  CHECK(mesh.vertices.size() == 24 && mesh.indices.size() == 36);
+  CHECK(mesh.place.origin[1] == 200 && mesh.place.axis[0][1] == 1 && mesh.place.axis[1][0] == -1);
+  CHECK(mesh.colour[0] == 9 && mesh.clock_from == 2.5f && mesh.shown == 2);
+  CHECK(list.room().meshes == 1 && list.room().vertices == 24 && list.room().indices == 36);
+  // Its vertices stand three quarters of the way to the second frame, in the model's own space.
+  float low = 1e9f, high = -1e9f;
+  for (const ba::SceneVertex& v : mesh.vertices) {
+    low = std::min(low, v.pos[2]);
+    high = std::max(high, v.pos[2]);
+  }
+  CHECK_BITS(low, -23.25f);
+  CHECK_BITS(high, 0.75f);
+  for (const uint32_t i : mesh.indices) CHECK(i < 24);
+  // Each vertex carries the light of the place on its own direction: the light comes from one
+  // side, so the box's sides differ, and one that faces away keeps the light from all round.
+  float axis[3][3];
+  for (int a = 0; a < 3; ++a) {
+    for (int k = 0; k < 3; ++k) axis[a][k] = on.place.axis[size_t(a)][size_t(k)];
+  }
+  const ba::EntityLight light = ba::entity_light(kNoGrid, lit, on.lit_at.data(), axis);
+  int facing_away = 0;
+  for (const ba::SceneVertex& v : mesh.vertices) {
+    uint8_t want[4];
+    ba::lit_colour(light, v.nrm, want);
+    CHECK(std::memcmp(want, v.rgba, 4) == 0);
+    facing_away += std::memcmp(v.rgba, light.ambient_bytes, 3) == 0 ? 1 : 0;
+  }
+  CHECK(facing_away == 12);  // three of the six sides
+  CHECK(mesh.vertices[0].rgba[3] == 255);
+
+  // A frame outside the model: both are its first. A material of the caller's own covers every
+  // surface; a surface with no material is left out.
+  list.clear();
+  on.frame = 400;
+  on.material = 7;
+  ca::add_q3_model(list, kNoGrid, lit, on);
+  placed = list.placed();
+  CHECK(placed.size() == 1 && placed[0].material == 7);
+  high = -1e9f;
+  for (const ba::SceneVertex& v : placed[0].vertices) high = std::max(high, v.pos[2]);
+  CHECK_BITS(high, 0.0f);
+  list.clear();
+  ca::Q3ModelLook none;
+  none.rows = {{ca::kQ3NoMaterial}};
+  on.material = -1;
+  on.look = &none;
+  ca::add_q3_model(list, kNoGrid, lit, on);
+  CHECK(list.placed().empty());
+}
+
+TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
+  const ct::Q3FigureFiles figure = fixture_figure(true);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  ge::classic::Q3FigurePose pose;
+  pose.legs = pose.torso = pose.head = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  pose.legs_before = pose.legs_frame = 1;  // the lifted frame: the torso's tag rises with it
+  ca::Q3MeshList list;
+  ca::Q3FigureOnFrame on;
+  on.eye.at[0] = -100;
+  const ge::classic::Q3FigurePlaces at =
+      ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {0, 0, 24}, on);
+  const std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed.size() == 3);
+  if (placed.size() != 3) return;
+  CHECK(placed[0].material == look.legs.rows[0][0] && placed[1].material == look.torso.rows[0][0] &&
+        placed[2].material == look.head.rows[0][0]);
+  CHECK_BITS(placed[0].place.origin[2], 24.0f);
+  CHECK_BITS(placed[1].place.origin[2], 25.0f);
+  CHECK_BITS(placed[2].place.origin[2], 47.0f);
+  CHECK_BITS(at.head.origin[2], 47.0f);
+  // Every part is lit where the figure stands, so sides that face the same way are lit alike.
+  CHECK(std::memcmp(placed[0].vertices[0].rgba, placed[2].vertices[0].rgba, 4) == 0);
+
+  // The legs come with a coarser level: full detail near the eye, the coarser one far off.
+  const std::array<float, 3> near_by = {0, 0, 0}, far_off = {4000, 0, 0};
+  CHECK(ca::q3_detail_level(figure.legs, 0, near_by, on.eye, 73.74f) == 0);
+  CHECK(ca::q3_detail_level(figure.legs, 0, far_off, on.eye, 73.74f) == 1);
+  CHECK(ca::q3_detail_level(figure.torso, 0, far_off, on.eye, 73.74f) == 0);
+}
+
+}  // namespace

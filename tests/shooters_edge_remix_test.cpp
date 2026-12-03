@@ -14,12 +14,14 @@
 #include <vector>
 
 #include "brush/read.hpp"
+#include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
 #include "progs/entity_text.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
@@ -779,6 +781,51 @@ TEST(q2_map_plays_on_the_classic_rules_with_the_classic_items) {
   CHECK_MSG((static_cast<int>(items) & 64) != 0, "items " + std::to_string(items));
 }
 
+// Quake's rules on a map of brushes under another game's collision (M65k): `pm_collision 3`
+// among the server's lines gives the players' boxes Quake III Arena's set from the map's start,
+// and the map is traced by the rules that go with that set; the player still stands on the
+// floor and walks it.
+TEST(the_classic_rules_take_another_games_collision_on_a_map_of_brushes) {
+  cl::SearchPath mine;
+  cl::RemixFiles remix;
+  remix.played = "q1";
+  std::string error;
+  CHECK(cl::add_archive(remix.files, "pak0.pak", pack({{"maps/hall.bsp", q2_hall()}}), error));
+  remix.state.on = true;
+  remix.state.other = "q2";
+  std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  static const ge::progs::Progs progs = [] {
+    ge::progs::Progs out;
+    std::string why;
+    CHECK_MSG(cl::baseline_progs(out, why), why);
+    return out;
+  }();
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.arsenal = {"pm_collision 3"};
+  cl::Listen l;
+  CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
+  if (l.rules == nullptr) return;
+  shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
+  CHECK(qc != nullptr && qc->tracer != nullptr);
+  if (qc == nullptr || qc->tracer == nullptr) return;
+  CHECK(l.server->sv.set.move.collision == &sh::q3_collision());
+  CHECK(qc->tracer->rules() == sh::q3_collision().trace_rules);
+  const auto me = [&] { return l.server->sv.edicts[1]; };
+  for (int i = 0; i < 120; i++) cl::listen_frame(l, {});
+  const sh::Vec3f stood = me().origin;
+  CHECK_MSG(std::fabs(stood.z - 24) < 1.0f, "stood at z " + std::to_string(stood.z));
+  CHECK((me().flags & sh::kFlagOnGround) != 0);
+  sh::MoveCmd walk;
+  walk.angles = {0, 90, 0};
+  walk.forward = 320;
+  for (int i = 0; i < 300; i++) cl::listen_frame(l, walk);
+  const sh::Vec3f at = me().origin;
+  CHECK_MSG(at.y > 200 && at.y < 300 - 16 + 1, "walked to y " + std::to_string(at.y));
+  CHECK(std::fabs(at.z - stood.z) < 1.0f);
+}
+
 // Quake's rules wearing Quake II's things (M18u4, `cr_items q2`): only with the remix
 // on and another game named; the map keeps its class names and the armour Quake's numbers, while
 // the server's weapon rows are Quake II's weapons whole (M18u13b) and the armour rows name Quake
@@ -1045,7 +1092,9 @@ TEST(cr_physics_sets_the_other_games_physics_by_server_lines) {
   CHECK(set.move.maxspeed == 300 && set.move.friction == 6);
   CHECK(set.move.air_accel == 1 && set.move.air_wish_cap == 0 && set.move.landpause);
   CHECK(set.move.swimscale == 0.5 && set.move.waterfriction == 1 && set.move.waterjump == 350);
-  CHECK(set.move.airclimb);  // the stair's double jump (the se-remix-physics lab's stair table)
+  // Quake II's collision set under the body: its slide, its steps climbed in the air (the
+  // stair's double jump, the se-remix-physics lab's stair table) and its ground check.
+  CHECK(set.move.collision == &sh::q2_collision());
   CHECK(std::find(lines.begin(), lines.end(), "set sv_falldamage 1") != lines.end());
   CHECK(cl::worn_line(r).ends_with(
       "move as " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
@@ -1060,8 +1109,57 @@ TEST(cr_physics_sets_the_other_games_physics_by_server_lines) {
   map.name = "hall";
   map.brushes = things_hall();
   CHECK_MSG(run.start(map, error), error);
-  CHECK(sv::q2_of(run)->q1_physics);
+  CHECK(sv::q2_of(run)->worn_feel == &shooters_edge::profiles::kQ1Feel);
   CHECK(!shooters_edge::profiles::kQ1Feel.air_step);  // no stair's double jump
+  CHECK(sv::q2_of(run)->tracer->rules() == sh::q1_collision().trace_rules);
+}
+
+// A body needs none of its game's content, so `cr_physics` names Quake III Arena's too (M65k):
+// Quake's rules take it by settings and `pm_collision 3`, Quake II's by `sv_physics q3`, each
+// with the collision set and the trace's rules that go with it, and the line a player reads names
+// the game.
+TEST(cr_physics_names_a_game_whose_content_is_not_loaded) {
+  namespace sv = shooters_edge::server;
+  namespace pr = shooters_edge::profiles;
+  ge::console::Cvars cvars;
+  cl::RemixSettings s;
+  cl::bind_remix(cvars, &s);
+  cl::RemixState state;
+  state.on = true;
+  cvars.set("cr_physics", "q3", ge::console::Source::local);
+  cl::RemixFiles r;
+  r.state = state;
+  CHECK(cl::remix_dress(r, s, "q1") && r.physics != nullptr);
+  CHECK(cl::worn_line(r).ends_with("move as Quake III Arena's."));
+  sh::ServerSettings set;
+  std::string error;
+  for (const std::string_view line : r.physics->lines) {
+    if (line.starts_with("set ")) continue;
+    const size_t sp = line.find(' ');
+    CHECK_MSG(sh::set_setting(set, line.substr(0, sp), line.substr(sp + 1), error), error);
+  }
+  CHECK(set.move.maxspeed == 320 && set.move.friction == 6 && !set.move.landpause);
+  CHECK(set.move.air_accel == 1 && set.move.air_wish_cap == 0);
+  CHECK(set.move.collision == &sh::q3_collision());
+  // Quake II's rules.
+  cl::RemixFiles q;
+  q.state = state;
+  CHECK(cl::remix_dress(q, s, "q2") && q.physics != nullptr);
+  sv::RulesRunner run = sv::q2_runner(sv::make_q2_server({}));
+  for (const std::string& line : cl::worn_lines(q, {})) run.console(line);
+  sv::MapSpec map;
+  map.name = "hall";
+  map.brushes = things_hall();
+  CHECK_MSG(run.start(map, error), error);
+  CHECK(sv::q2_of(run)->worn_feel == &pr::kQ3FeelOnQ2);
+  CHECK(sv::q2_of(run)->tracer->rules() == sh::q3_collision().trace_rules);
+  const pr::MoveFeel told = sv::q2_move_feel(*sv::q2_of(run));
+  CHECK(told.collision == 3 && told.max_speed == 320 && !told.land_pause);
+  // Every pairing of two games has a row, and no game one with itself.
+  for (const std::string_view a : {"q1", "q2", "q3"})
+    for (const std::string_view b : {"q1", "q2", "q3"})
+      CHECK((pr::remix_physics(a, b) != nullptr) == (a != b));
+  CHECK(pr::q3_physics_as("q1")->collision == 1 && pr::q3_physics_as("q2")->collision == 2);
 }
 
 // Quake II's rules in Quake's things (M18u4c): `cr_items q1` in Quake II sets the
