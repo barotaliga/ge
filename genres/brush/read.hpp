@@ -14,10 +14,12 @@
 //   nodes checked and counted (their trace is M18b's).
 // - **38**: the same polygons; textures are the texinfo's names (sizes live in other files); RGB
 //   luxels; the leaves' own clusters; the visibility's per-cluster offsets.
-// - **46**: polygons and meshes from their mesh-vertex lists, curved patches tessellated
-//   (biquadratic, `patch_level` steps across each 3 × 3 piece, shared edges evaluated alike so
-//   neighbours meet), billboards counted; shaders as textures; 128 × 128 lightmap pages; the
-//   uncompressed cluster rows. A 46 leaf stores no contents: `solid` is a leaf with no cluster.
+// - **46**: polygons and meshes from their mesh-vertex lists, curved patches cut into their
+//   grids (patch_mesh.hpp: finer where they bend, to within `patch_error` units), billboards
+//   counted; shaders as textures; 128 × 128 lightmap pages; the uncompressed cluster rows; every
+//   vertex's colour; the fog volumes and each face's; the light grid, placed by the world's box
+//   and its `gridsize` key (64 64 128 without one). A 46 leaf stores no contents: `solid` is a
+//   leaf with no cluster.
 //
 // The entity lump is parsed into blocks (`parse_entities`); a lump that does not parse refuses the
 // map, naming the line.
@@ -26,7 +28,7 @@
 //
 // ge:summary Reads any classic BSP family (29, BSP2, 38, 46) into the one map view, refusing damage
 // ge:keywords read load bsp v29 bsp2 v38 v46 lump refuse validate lit entities parse pvs rle patch
-// ge:keywords tessellate bezier miptex texinfo shader
+// ge:keywords tessellate bezier miptex texinfo shader patch_error fog light-grid gridsize
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #pragma once
@@ -42,7 +44,8 @@
 namespace ge::brush {
 
 struct ReadOptions {
-  int patch_level = 6;  // steps across each 3 × 3 piece of a curved patch (1..32)
+  // How far a curved patch's grid may stray from its curves, in map units (above 0, at most 64).
+  float patch_error = 4;
 };
 
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).

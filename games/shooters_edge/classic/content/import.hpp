@@ -167,6 +167,10 @@ struct ImportOptions {
   // Tells a first pack under another folder's name by its digest (a test's fixtures); empty: the
   // content profiles' own mission packs.
   PackIdentifier identify;
+  // Which games are taken in; empty: every content row's. A source holding another game is
+  // refused naming it before anything is copied (a game whose files are known before the caller
+  // can play it).
+  std::function<bool(const classic::content::Profile&)> takes;
 };
 
 // The game in the source at `from` copied into `<data_root>/<profile id>/`; false with what failed

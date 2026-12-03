@@ -6,11 +6,13 @@
 // the base game's numbered packs (and no stand-in) as the content packs, whose cache key is the one
 // classic-enhance's pipeline gives the same packs, a content zip standing in for the first pack
 // (`pak0.pk3`) among them; a map's `.lit` beside it, else in `lits/`; the colormap read raw from
-// a lump or from the top 64 rows of a picture.
+// a lump or from the top 64 rows of a picture; Quake III Arena's folder, its zips in name order
+// over its loose files, its scripts listed; each game's load order its own.
 //
 // ge:summary Tests the shared search path: base and mod folders, packs, zips, loose files
 // ge:keywords test shooters-edge search-path mod gamedir pak pk3 loose-files content_packs
-// ge:keywords sky_box_files sky-box game_colormap colormap
+// ge:keywords sky_box_files sky-box game_colormap colormap files_in load-order name-order q3
+// ge:keywords files_as_listed listing-order
 // ge:skill vfs shooter testing
 #include <algorithm>
 #include <filesystem>
@@ -24,6 +26,7 @@
 #include "assets/sha256.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -382,4 +385,89 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
       error);
   CHECK(cc::game_colormap(short_one).empty());
   fs::remove_all(root);
+}
+
+TEST(quake_iii_arenas_folder_mounts_its_zips_in_name_order_over_its_loose_files) {
+  namespace cc = ge::classic::content;
+  const cc::Profile& q3 = *cc::find_profile("q3");
+  const fs::path root = fs::temp_directory_path() / "ge_se_files_q3_test";
+  fs::remove_all(root);
+  const fs::path base = root / std::string(q3.base_dir);
+  const auto zip = [](const Files& files) { return ge::vfs::write_stored_zip(files); };
+  // Each zip says who it is in `who.txt`; the name order is _late, pak0, pak10, pak2, zz.
+  write(base / "pak0.pk3", zip({{"who.txt", bytes_of("pak0")},
+                                {"only0.txt", bytes_of("pak0")},
+                                {"maps/q3dm0.bsp", bytes_of("M")},
+                                {"maps/q3dm1.bsp", bytes_of("M")},
+                                {"scripts/base.shader", bytes_of("a")},
+                                {"scripts/sub/deep.shader", bytes_of("d")},
+                                {"default.cfg", bytes_of("bind x y\n")},
+                                {"ten.txt", bytes_of("pak0")}}));
+  write(base / "pak10.pk3", zip({{"who.txt", bytes_of("pak10")}, {"ten.txt", bytes_of("pak10")}}));
+  write(base / "PAK2.PK3", zip({{"who.txt", bytes_of("pak2")},
+                                {"ten.txt", bytes_of("pak2")},
+                                {"Scripts/Sky.SHADER", bytes_of("s")}}));
+  write(base / "_late.pk3",
+        zip({{"who.txt", bytes_of("_late")}, {"under.txt", bytes_of("_late")}}));
+  // A zip unpacked into a folder is no pack here.
+  write(base / "work.pk3dir" / "who.txt", bytes_of("pk3dir"));
+  write(base / "who.txt", bytes_of("loose"));
+  write(base / "loose.txt", bytes_of("loose"));
+  write(base / "scripts" / "mine.shader", bytes_of("m"));
+
+  cc::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), std::string(q3.base_dir), sp, error, q3), error);
+  // The last name wins, and a pack numbered 10 sorts under the one numbered 2.
+  CHECK(text_of(sp, "ten.txt") == "pak2");
+  CHECK(text_of(sp, "who.txt") == "pak2");
+  // A name starting with `_` is a pack like the rest, the first by name.
+  CHECK(text_of(sp, "under.txt") == "_late");
+  // A loose file is found, and loses to every pack.
+  CHECK(text_of(sp, "loose.txt") == "loose");
+  CHECK(!sp.loose_first);
+  const std::vector<std::string> packs = cc::archive_paths(sp);
+  CHECK(packs.size() == 4);
+  if (packs.size() == 4) {
+    CHECK(fs::path(packs[0]).filename() == "_late.pk3");
+    CHECK(fs::path(packs[1]).filename() == "pak0.pk3");
+    CHECK(fs::path(packs[2]).filename() == "pak10.pk3");
+    CHECK(fs::path(packs[3]).filename() == "PAK2.PK3");
+  }
+  // Its maps by the row, the start map first; its scripts right in their folder, each once.
+  const std::vector<std::string> maps = cc::map_names(sp, q3);
+  CHECK(maps.size() == 2 && maps[0] == "q3dm0" && maps[1] == "q3dm1");
+  const std::vector<std::string> scripts = cc::files_in(sp, "scripts/", ".shader");
+  CHECK(scripts == (std::vector<std::string>{"scripts/base.shader", "scripts/mine.shader",
+                                             "scripts/sky.shader"}));
+  CHECK(text_of(sp, scripts[2]) == "s");
+  CHECK(cc::files_in(sp, "scripts/", ".arena").empty());
+  // As the game lists them: the zip that wins first, each zip's files in its own order and one
+  // folder further down too, the loose ones last.
+  CHECK(cc::files_as_listed(sp, "scripts/", ".shader") ==
+        (std::vector<std::string>{"Scripts/Sky.SHADER", "scripts/base.shader",
+                                  "scripts/sub/deep.shader", "scripts/mine.shader"}));
+  CHECK(cc::files_as_listed(sp, "scripts/", ".arena").empty());
+  // No palette is asked of it.
+  std::vector<uint8_t> store;
+  CHECK(cc::game_palette(sp, store, q3).empty());
+  CHECK(cc::game_colormap(sp, q3).empty());
+  fs::remove_all(root);
+}
+
+TEST(each_games_load_order_is_its_own) {
+  namespace cc = ge::classic::content;
+  const cc::LoadOrder& one = cc::load_order_of(cc::kProfiles[0]);
+  const cc::LoadOrder& two = cc::load_order_of(*cc::find_profile("q2"));
+  const cc::LoadOrder& three = cc::load_order_of(*cc::find_profile("q3"));
+  CHECK(&one != &two && &two != &three && &one != &three);
+  CHECK(!one.layout.archives_over_loose && two.layout.archives_over_loose);
+  CHECK(three.layout.archives_over_loose && !three.layout.pak_prefix);
+  CHECK(!three.layout.underscore_off && !three.layout.pk3dir);
+  CHECK(three.layout.zip_endings == std::vector<std::string>{".pk3"});
+  // Its start: the packs' defaults, its own saved config, one autoexec, then the command line.
+  CHECK(three.defaults_in_packs && three.main_files[0] == "q3config.cfg");
+  using S = cc::StartStep;
+  CHECK(three.start == (std::vector<S>{S::defaults, S::main, S::autoexec, S::own, S::command_sets,
+                                       S::command_rest}));
 }

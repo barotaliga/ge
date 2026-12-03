@@ -104,9 +104,10 @@ constexpr std::string_view kWordsFile = "localization/loc_english.txt";
 
 // The folders a game reads loose files from.
 bool content_folder(std::string_view first) {
-  static const char* kFolders[] = {"maps",    "sound", "music",    "progs",       "models",
-                                   "gfx",     "pics",  "textures", "env",         "sprites",
-                                   "players", "skins", "video",    "localization"};
+  static const char* kFolders[] = {"maps",    "sound", "music",      "progs",        "models",
+                                   "gfx",     "pics",  "textures",   "env",          "sprites",
+                                   "players", "skins", "video",      "localization", "scripts",
+                                   "menu",    "icons", "levelshots", "botfiles",     "vm"};
   const std::string f = lower(first);
   return std::any_of(std::begin(kFolders), std::end(kFolders),
                      [&](const char* k) { return f == k; });
@@ -549,9 +550,13 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   // Taken in before and unchanged since: nothing to read (import.hpp § Taken in once). Only the
   // base game's folder and the packs' folders named after them are known before the packs are
   // read, so a source of packs alone is checked against every game's taken files.
+  if (game != nullptr && opts.takes && !opts.takes(*game)) {
+    *error = "it holds " + std::string(game->what) + ", which this version does not play yet";
+    return false;
+  }
   const std::string print = fingerprint(tree);
   for (const classic::content::Profile& p : classic::content::kProfiles) {
-    if (game != nullptr && game != &p) continue;
+    if ((game != nullptr && game != &p) || (opts.takes && !opts.takes(p))) continue;
     const fs::path dir = fs::path(data_root) / std::string(p.id);
     if (taken_before(dir, print, opts.music, p, &out->packs, &out->base) &&
         out->base == (game != nullptr)) {

@@ -12,6 +12,8 @@
 // - **Which game folder over it** (`game_of`): the profile's multiplayer folder
 //   (`multiplayer_dir`: its player skins and its multiplayer program) when the install has one,
 //   else the base folder, so the install plays as the multiplayer client sees it.
+// - **Which games are played** (`plays`): a content profile with a game row of its own; any other
+//   is found and listed, never taken in or opened.
 // - **Which install opens** (`choose_folder`): the game `fs_basegame` names, from its
 //   `fs_basedir_<id>`, or the window asks for its folder when that is empty or does not open; with
 //   `fs_basegame` "", Shooter's Edge's own game, from its own folder in the data folder
@@ -70,6 +72,17 @@ bool check_game_folder(
 // named).
 const ge::classic::content::Profile* install_of(const std::string& folder, std::string* basedir,
                                                 std::string* error);
+
+// Whether this build plays `content`'s game: it has the game's own half
+// (profiles/game_profile.hpp's rows). A game whose files are found and read before its rules are
+// here is listed by `games` and neither taken in nor opened.
+bool plays(const ge::classic::content::Profile& content);
+// The words for a game found and not played, for the player.
+std::string not_played_words(const ge::classic::content::Profile& content);
+// `install_of` for a folder about to be opened: null too, with those words in `*error`, when the
+// install is a game this build does not play.
+const ge::classic::content::Profile* played_install_of(const std::string& folder,
+                                                       std::string* basedir, std::string* error);
 
 // The game folder played over the install at `basedir`: the multiplayer folder when it has one,
 // else the base folder.

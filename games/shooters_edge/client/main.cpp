@@ -1024,7 +1024,7 @@ int run_main(int argc, char** argv) {
       switch_step("Opening " + std::filesystem::path(basedir).filename().string() + "...");
     }
     std::string root;  // whichever game the install is: its rows and adapter from here on
-    const ge::classic::content::Profile* content = cl::install_of(basedir, &root, &error);
+    const ge::classic::content::Profile* content = cl::played_install_of(basedir, &root, &error);
     if (content == nullptr) return false;
     cl::SearchPath fresh;
     const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);

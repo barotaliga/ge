@@ -2,7 +2,7 @@
 //
 // ge:summary The shared open calls: a model by its kind, a sound, map textures, configs, places
 // ge:keywords content open_model open_sound map_textures map_info find_config open_locations
-// ge:keywords stand_in skeletal iqm mdl md2 spr sp2 wal replacement-texture
+// ge:keywords stand_in skeletal iqm mdl md2 md3 spr sp2 wal replacement-texture open_picture
 // ge:skill classic shooter
 // ge:test tests/classic_content_open_test.cpp
 #include "shooters_edge/classic/content/open.hpp"
@@ -17,6 +17,7 @@
 #include "assets/iqm.hpp"
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
+#include "brush/jpeg.hpp"
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "core/output.hpp"
@@ -56,6 +57,51 @@ std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const s
       return img;
     }
   }
+  return std::nullopt;
+}
+
+std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
+                                          std::string* found, std::string* why) {
+  if (why != nullptr) why->clear();
+  std::string path(name);
+  const size_t dot = path.rfind('.');
+  if (dot == std::string::npos || path.find('/', dot) != std::string::npos) path += ".tga";
+  const std::string kind = folded(std::string_view(path).substr(path.rfind('.')));
+  // The kinds tried, in order: the name's own, then a `.tga`'s `.jpg`.
+  std::vector<std::string> tries = {path};
+  if (kind == ".tga") tries.push_back(path.substr(0, path.size() - 4) + ".jpg");
+  std::string said;
+  for (const std::string& at : tries) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bytes = find_file(files, at, store);
+    if (bytes.empty()) continue;
+    const std::string ext = folded(std::string_view(at).substr(at.size() - 4));
+    std::string fault;
+    std::optional<assets::Image> img;
+    if (ext == ".tga") {
+      img = assets::decode_tga(bytes, &fault);
+    } else if (ext == ".jpg") {
+      img = brush::decode_jpeg(bytes, &fault);
+    } else if (ext == ".png") {
+      img = assets::decode_png(bytes);
+      if (!img) fault = "it is not a PNG this game reads";
+    } else if (ext == ".pcx") {
+      assets::IndexedImage indexed;
+      if (assets::decode_pcx(bytes, at, &indexed, &fault) && indexed.palette.size() == 768)
+        img = assets::Image{indexed.width, indexed.height, assets::pcx_rgba(indexed)};
+      else if (fault.empty())
+        fault = "it holds no palette of its own";
+    } else {
+      fault = "a picture of a kind this game does not read (" + ext +
+              "); use a .tga, .jpg, .png or .pcx";
+    }
+    if (img && img->width > 0 && img->height > 0) {
+      if (found != nullptr) *found = at;
+      return img;
+    }
+    if (said.empty()) said.append(at).append(" did not read: ").append(fault);
+  }
+  if (why != nullptr) *why = said;
   return std::nullopt;
 }
 
@@ -198,6 +244,29 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     }
     return true;
   }
+  if (kind == ".md3") {
+    if (!morph::read_model(bytes, name, &out.morph, &error)) return false;
+    out.form = ModelForm::morph;
+    // Its skin is a full-colour picture, named by its first surface: read beside the model.
+    // A surface that names none takes its picture from elsewhere (a skin file).
+    for (const std::string& path : out.morph.skin_paths) {
+      std::string why;
+      std::optional<assets::Image> img;
+      if (!path.empty()) img = open_picture(files, path, nullptr, &why);
+      if (!img && !path.empty()) {
+        std::string said = "content: ";
+        said.append(name).append("'s picture ").append(path);
+        if (why.empty())
+          said.append(" is not in the files");
+        else
+          said.append(": ").append(why);
+        said.append("; it is drawn without it");
+        core::output::status(said);
+      }
+      out.skins.push_back(img ? std::move(*img) : assets::Image{});
+    }
+    return true;
+  }
   if (kind == ".spr" || kind == ".sp2") {
     if (!morph::read_sprite(bytes, name, &out.sprite, &error)) return false;
     out.form = ModelForm::sprite;
@@ -222,7 +291,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     return true;
   }
   error = "a model of a kind this game does not draw (" + kind +
-          "); use a .mdl, .md2, .iqm, .spr, .sp2 or .bsp";
+          "); use a .mdl, .md2, .md3, .iqm, .spr, .sp2 or .bsp";
   return false;
 }
 

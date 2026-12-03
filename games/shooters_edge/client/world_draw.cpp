@@ -115,9 +115,10 @@ struct WorldDraw {
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.
   std::vector<float> classic_grade;
-  double gamma = 1;    // the gamma the grades were last made with
-  double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
-  look::Picture made;  // the picture as it was when the world was made
+  double gamma = 1;        // the gamma the grades were last made with
+  double sharpen = 1;      // the post passes' live sharpen strength (create_post starts them at 1)
+  double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
+  look::Picture made;      // the picture as it was when the world was made
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
@@ -530,6 +531,15 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const std::vector<ge::brush::MapPicture> pictures =
       map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = &pictures;
+  // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
+  {
+    const ge::classic::content::Profile* from =
+        map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
+    source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
+    source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
+    source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
+    source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
+  }
   source.lamps =
       picture.ce.glow;  // r_glow: a lamp's bright texels glow (Quake II's surface lights)
   // The map's coloured light, a .lit file beside it or in lits/, over the light it carries.
@@ -795,6 +805,8 @@ void resize_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t hei
 
 void own_sky(WorldDraw& f, bool own) { f.own_sky = own; }
 
+void wave_clock(WorldDraw& f, double seconds) { f.wave_clock = seconds; }
+
 void from_above(WorldDraw& f, bool on) { f.from_above = on; }
 
 double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
@@ -897,6 +909,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       // The modern look's light at the level the game's own renderer showed it: a style's normal
       // level there against Quake's (Quake II's is half again as bright).
       o.painted_gain *= light->light_step / double{ba::Options{}.software_step};
+      o.wave_clock = f.wave_clock;
       o.gl_gamma = light->gl_gamma;  // the 3D-card renderer's look (vid_ref gl)
       o.gl_light_gain = light->gl_light_gain;
       o.gl_light_cap = light->gl_light_cap;

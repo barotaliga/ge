@@ -15,7 +15,8 @@
 //   the sounds, the models and sprites, the 2D pictures), matched by `asset_name`, which also
 //   gives the asset's name (the path without the kind's folder and extension);
 // - **the named files**: the palette, the picture wad, the map a new game starts on, and the file
-//   whose presence says the packs are the full game rather than the shareware part;
+//   whose presence says the packs are the full game rather than the shareware part (each "" for a
+//   game that has none: a full-colour game keeps no palette);
 // - **the mission packs**: the game's official add-ons, each its own folder beside the base
 //   folder, its title, and its first pack's size and SHA-256 (`MissionPack`, `find_pack`,
 //   `known_pack`);
@@ -48,7 +49,8 @@
 namespace ge::classic::content {
 
 // Files of one kind inside the packs: a path starting `dir` and ending `ext`, matched ignoring
-// letter case (Quake II's packs hold `sound/weapons/RAILGF1A.WAV` beside lower-case names).
+// letter case (Quake II's packs hold `sound/weapons/RAILGF1A.WAV` beside lower-case names). A kind
+// with no extension is one the game has no files of (Quake III Arena's sprites): nothing matches.
 struct AssetKind {
   std::string_view dir;  // "maps/"
   std::string_view ext;  // ".bsp"
@@ -123,6 +125,11 @@ struct Profile {
   // The GL look's texture prescale: an unlit warped or see-through face drawn at its texel times
   // this, clipped at white, then divided by it (0 none; bsp_draw.hpp's Options::gl_intensity).
   double gl_intensity = 0;
+  // The grid the GL look ripples a liquid by, map units (brush/app/warp_grid.hpp; Quake's 128,
+  // Quake II's 64 with each piece fanned from its middle; 0 none).
+  double gl_warp_grid = 0;
+  bool gl_warp_centre = false;
+  double gl_warp_reach = 8;  // the ripple's most, texels (Quake II's 4)
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
   // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
   bool face_alpha = false;
@@ -144,6 +151,15 @@ inline constexpr std::string_view kQ2Wood[] = {"wood", "plank"};
 inline constexpr std::string_view kQ2Stone[] = {"rock",   "floor", "florr", "ceil",  "wall",
                                                 "roof",   "sewer", "brick", "stone", "dirt",
                                                 "ground", "cliff", "slab",  "tile",  "stair"};
+// Quake III Arena's: its textures are named by folder and picture ("base_wall/metalfloor_wall_10",
+// "gothic_block/blocks18c"), so a folder's word counts as the name's.
+inline constexpr std::string_view kQ3Metal[] = {"metal",  "steel",  "iron",    "pewter", "chrome",
+                                                "bronze", "grate",  "pipe",    "rivet",  "tech",
+                                                "plate",  "girder", "support", "border", "tin"};
+inline constexpr std::string_view kQ3Wood[] = {"wood", "plank", "timber", "crate"};
+inline constexpr std::string_view kQ3Stone[] = {"stone", "block", "brick",  "rock",   "concrete",
+                                                "wall",  "floor", "ceil",   "tile",   "marble",
+                                                "slate", "slab",  "cobble", "stucco", "organics"};
 
 // Each game's mission packs, as their releases ship them.
 inline constexpr MissionPack kQ1Packs[] = {
@@ -187,6 +203,7 @@ inline constexpr Profile kProfiles[] = {
         .gl_gamma = 0.7,
         .gl_light_gain = 264.0 / 255.0,
         .gl_light_cap = 1,
+        .gl_warp_grid = 128,
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,
@@ -214,7 +231,36 @@ inline constexpr Profile kProfiles[] = {
         .light_step = 32,
         .light_brightest = true,
         .gl_intensity = 2,
+        .gl_warp_grid = 64,
+        .gl_warp_centre = true,
+        .gl_warp_reach = 4,
         .face_alpha = true,
+    },
+    {
+        // Quake III Arena: every pack is a zip (`*.pk3`), mounted in name order (load_order.hpp);
+        // its maps are the 46 family, whose surfaces name shader scripts (`scripts/*.shader`) and
+        // full-colour pictures (TGA and JPEG, open.hpp's `open_picture`), so it has no palette,
+        // colourmap or wad; its models are the third triangle-model family; it has no sprite
+        // files; its base folder holds the whole game (its sample release keeps another folder),
+        // so no file tells a full game from a part.
+        .id = "q3",
+        .what = "Quake III Arena",
+        .base_dir = "baseq3",
+        .multiplayer_dir = "",
+        .pack_stem = "pak",
+        .pack_ext = ".pk3",
+        .zip_ext = ".pk3",
+        .maps = {"maps/", ".bsp"},
+        .sounds = {"sound/", ".wav"},
+        .models = {"models/", ".md3"},
+        .sprites = {"", ""},
+        .pictures = {"gfx/", ".tga"},
+        .palette = "",
+        .colormap = "",
+        .wad = "",
+        .start_map = "q3dm0",
+        .full_game = "",
+        .words = {kQ3Metal, kQ3Wood, kQ3Stone},
     },
 };
 

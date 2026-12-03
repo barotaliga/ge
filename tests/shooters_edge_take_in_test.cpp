@@ -17,9 +17,12 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -201,4 +204,25 @@ TEST(a_mission_packs_level_plays_the_digital_releases_track) {
   remap = true;
   CHECK(music.track_of(2) == (top / "music/track02.flac").string());
   fs::remove_all(top);
+}
+
+// A game whose files are known before this build plays it (game_folder.hpp's `plays`) is not
+// copied in: the take-in says so and the data folder stays as it was.
+TEST(take_in_leaves_a_game_this_build_does_not_play) {
+  const ge::classic::content::Profile* q3 = ge::classic::content::find_profile("q3");
+  CHECK(q3 != nullptr);
+  if (q3 == nullptr || cl::plays(*q3)) return;
+  const fs::path top = fs::temp_directory_path() / "ge_take_in_unplayed_test";
+  fs::remove_all(top);
+  fs::create_directories(top / "elsewhere/baseq3");
+  const std::vector<uint8_t> zip = ge::vfs::write_stored_zip({{"maps/q3dm1.bsp", {1, 2, 3}}});
+  std::ofstream(top / "elsewhere/baseq3/pak0.pk3", std::ios::binary)
+      .write(reinterpret_cast<const char*>(zip.data()), std::streamsize(zip.size()));
+  const std::string root = (top / "data").string();
+  std::string basedir, said, error;
+  CHECK(!cl::take_in((top / "elsewhere").string(), root, &basedir, &said, &error));
+  CHECK_MSG(
+      error.find("Quake III Arena, which this version does not play yet") != std::string::npos,
+      error);
+  CHECK(!fs::exists(top / "data/q3"));
 }

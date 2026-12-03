@@ -1,0 +1,550 @@
+// Tests: a 46 map as its materials draw it (genres/brush/app/material_scene.hpp). A picture is
+// brought down to a power of two, halved by the detail setting and boxed down to one texel;
+// stored light is lifted with its hue kept; the wave tables read by dropped fractions; a stage's
+// colour rule, coordinate moves and deforms come out as the numbers a vertex shader applies; fog
+// covers by the depth looked into it and by the depth under its surface; a sprite's face turns
+// to the eye or pivots about its long axis; a sky's polygons mark the box faces they cover; a
+// map's surfaces group into runs in drawing order with their fog and sprite faces; and one
+// script's records hold golden (tests/golden/brush_material_scene.txt; rewrite it with
+// GE_GOLDEN_WRITE=1 when a record deliberately changes).
+//
+// ge:summary Test: the material scene: pictures, lifted light, waves, stage records, fog, sprites
+// ge:keywords test brush material scene picture picmip light wave stage-record fog sprite sky run
+// ge:keywords golden v46
+// ge:skill brush testing
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "brush/app/material_scene.hpp"
+#include "check.hpp"
+#include "golden.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace ba = ge::brush::app;
+
+constexpr const char* kGolden = "tests/golden/brush_material_scene.txt";
+
+bool near(float a, float b, float within = 1e-5f) { return std::fabs(a - b) <= within; }
+
+br::MaterialBook book_of(const std::string& text) {
+  const br::ScriptFile file{"scripts/test.shader", text};
+  br::MaterialOptions options;
+  options.merge_add = false;
+  return br::read_materials({&file, 1}, {}, options);
+}
+
+const char* kScript = R"(
+textures/test/plain
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/test/wall.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+textures/test/glow
+{
+	deformVertexes wave 100 sin 3 2 0.25 0.5
+	deformVertexes move 0 0 8 square 0 1 0 1
+	deformVertexes bulge 3 4 2
+	{
+		map textures/test/glow.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave sawtooth 0.25 0.5 0 1
+		tcMod scroll 0.5 -0.25
+		tcMod scale 2 4
+		tcMod rotate 90
+		tcMod turb 0 0.1 0.25 0.5
+	}
+}
+textures/test/flare
+{
+	deformVertexes autosprite
+	{
+		map textures/test/flare.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen vertex
+	}
+}
+textures/test/beam
+{
+	deformVertexes autosprite2
+	{
+		map textures/test/beam.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen exactVertex
+	}
+}
+textures/test/mist
+{
+	surfaceparm fog
+	surfaceparm nolightmap
+	fogparms ( 1 0.5 0.25 ) 400
+}
+textures/test/sky
+{
+	surfaceparm sky
+	skyparms - 512 -
+	{
+		map textures/test/clouds.tga
+		tcMod scroll 0.05 0
+	}
+}
+)";
+
+// A picture source that has every file: a 6 × 4 picture of one colour.
+bool any_picture(std::string_view, ge::assets::Image* out) {
+  out->width = 6;
+  out->height = 4;
+  out->rgba.assign(size_t{6} * 4 * 4, 200);
+  return true;
+}
+
+br::Vertex corner(float x, float y, float z, float nx, float ny, float nz) {
+  br::Vertex v;
+  v.pos[0] = x, v.pos[1] = y, v.pos[2] = z;
+  v.nrm[0] = nx, v.nrm[1] = ny, v.nrm[2] = nz;
+  return v;
+}
+
+// One four-cornered face of `texture` appended to `m`, its corners in order round it.
+void add_face(br::Map* m, uint32_t texture, const br::Vertex quad[4], br::SurfaceKind kind,
+              int32_t lightmap, int32_t fog, bool turned) {
+  br::Surface s;
+  s.texture = texture;
+  s.first = uint32_t(m->indices.size());
+  s.kind = kind;
+  s.lightmap = lightmap;
+  s.fog = fog;
+  s.turned = turned;
+  const auto base = uint32_t(m->vertices.size());
+  for (int i = 0; i < 4; ++i) {
+    m->vertices.push_back(quad[i]);
+    const uint8_t rgba[4] = {uint8_t(40 + i * 10), 60, 80, uint8_t(200 + i)};
+    m->vertex_rgba.insert(m->vertex_rgba.end(), rgba, rgba + 4);
+  }
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m->indices.push_back(base + i);
+  s.count = 6;
+  m->surfaces.push_back(s);
+}
+
+// A small 46 map by hand: a lit floor, a glowing panel, a flare, a beam, a hidden face, a model
+// lit by its vertices and a sky overhead; the floor and the flare lie in a fog volume.
+br::Map hand_map() {
+  br::Map m;
+  m.family = br::Family::v46;
+  m.version = 46;
+  for (const char* name :
+       {"textures/test/plain", "textures/test/glow", "textures/test/flare", "textures/test/beam",
+        "textures/test/hidden", "textures/test/model", "textures/test/sky"}) {
+    br::Texture t;
+    t.name = name;
+    m.textures.push_back(t);
+  }
+  m.textures[4].flags = 0x80;
+  m.lightmaps.push_back({2, 2, 0});
+  m.light_rgb = {100, 50, 200, 10, 20, 30, 255, 255, 255, 0, 0, 0};
+  const br::Vertex floor[4] = {corner(0, 0, 0, 0, 0, 1), corner(64, 0, 0, 0, 0, 1),
+                               corner(64, 64, 0, 0, 0, 1), corner(0, 64, 0, 0, 0, 1)};
+  const br::Vertex panel[4] = {corner(0, 64, 0, 0, -1, 0), corner(64, 64, 0, 0, -1, 0),
+                               corner(64, 64, 64, 0, -1, 0), corner(0, 64, 64, 0, -1, 0)};
+  const br::Vertex flare[4] = {corner(96, 0, 16, 1, 0, 0), corner(96, 16, 16, 1, 0, 0),
+                               corner(96, 16, 32, 1, 0, 0), corner(96, 0, 32, 1, 0, 0)};
+  const br::Vertex beam[4] = {corner(0, 0, 0, 1, 0, 0), corner(0, 4, 0, 1, 0, 0),
+                              corner(0, 4, 100, 1, 0, 0), corner(0, 0, 100, 1, 0, 0)};
+  const br::Vertex sky[4] = {corner(-64, -64, 128, 0, 0, -1), corner(64, -64, 128, 0, 0, -1),
+                             corner(64, 64, 128, 0, 0, -1), corner(-64, 64, 128, 0, 0, -1)};
+  add_face(&m, 1, panel, br::SurfaceKind::planar, 0, -1, false);
+  add_face(&m, 0, floor, br::SurfaceKind::planar, 0, 0, false);
+  add_face(&m, 2, flare, br::SurfaceKind::planar, -1, 0, true);
+  add_face(&m, 3, beam, br::SurfaceKind::planar, -1, -1, true);
+  add_face(&m, 4, floor, br::SurfaceKind::planar, 0, -1, false);
+  add_face(&m, 5, panel, br::SurfaceKind::mesh, 0, -1, false);
+  add_face(&m, 6, sky, br::SurfaceKind::planar, -1, -1, false);
+  br::Model world;
+  world.surface_count = uint32_t(m.surfaces.size());
+  for (int k = 0; k < 3; ++k) world.mins[k] = -64, world.maxs[k] = 128;
+  m.models.push_back(world);
+  br::Plane top;
+  top.n[2] = 1;
+  top.d = 32;
+  m.planes.push_back(top);
+  br::Fog fog;
+  fog.material = "textures/test/mist";
+  fog.plane = 0;
+  m.fogs.push_back(fog);
+  return m;
+}
+
+TEST(a_picture_comes_down_to_a_power_of_two_and_boxes_down_to_one_texel) {
+  ge::assets::Image img;
+  any_picture("", &img);
+  ba::MaterialLook look;
+  const ba::ScenePicture detailed = ba::prepare_picture(img, true, true, look);
+  // 6 × 4 comes down to 4 × 4, the detail setting halves it, the levels end at 1 × 1.
+  CHECK(detailed.width == 2 && detailed.height == 2);
+  CHECK(detailed.levels.size() == 2);
+  CHECK(detailed.levels[0].size() == size_t{16});
+  CHECK(detailed.levels[1].size() == 4);
+  for (const auto& level : detailed.levels) {
+    for (const uint8_t b : level) CHECK(b == 200);
+  }
+  const ba::ScenePicture kept = ba::prepare_picture(img, false, false, look);
+  CHECK(kept.width == 4 && kept.height == 4);
+  CHECK(kept.levels.size() == 1);
+  look.picmip = 0;
+  CHECK(ba::prepare_picture(img, true, true, look).width == 4);
+  look.most_side = 2;
+  CHECK(ba::prepare_picture(img, true, true, look).width <= 2);
+}
+
+TEST(stored_light_is_lifted_with_its_hue_kept) {
+  const uint8_t dim[3] = {10, 20, 30}, bright[3] = {100, 50, 200};
+  uint8_t out[3];
+  ba::lift_light(dim, 1, out);
+  CHECK(out[0] == 20 && out[1] == 40 && out[2] == 60);
+  // 200 100 400: past 255, so all three come down together.
+  ba::lift_light(bright, 1, out);
+  CHECK(out[0] == 127 && out[1] == 63 && out[2] == 255);
+  ba::lift_light(bright, 0, out);
+  CHECK(out[0] == 100 && out[1] == 50 && out[2] == 200);
+}
+
+TEST(a_wave_reads_its_table_by_a_dropped_fraction) {
+  CHECK(ba::sine_step(0) == 0.0f);
+  CHECK(near(ba::sine_step(1023), 0.0f));  // the last step closes the circle
+  CHECK(near(ba::sine_step(256), std::sin(256.0f * 6.2831853f / 1023.0f)));
+  CHECK(ba::sine_step(1024) == ba::sine_step(0));
+  br::Wave square{br::Cycle::square, 1, 2, 0, 1};
+  CHECK(ba::wave_value(square, 0.25f) == 3.0f);
+  CHECK(ba::wave_value(square, 0.75f) == -1.0f);
+  br::Wave saw{br::Cycle::saw, 0, 1, 0, 1};
+  CHECK(ba::wave_value(saw, 0.5f) == 0.5f);
+  CHECK(ba::wave_value(saw, 1.5f) == 0.5f);
+  br::Wave falling{br::Cycle::inverse_saw, 0, 1, 0, 1};
+  CHECK(ba::wave_value(falling, 0.25f) == 0.75f);
+  br::Wave triangle{br::Cycle::triangle, 0, 1, 0, 1};
+  CHECK(ba::wave_value(triangle, 0.125f) == 0.5f);
+  CHECK(ba::wave_value(triangle, 0.75f) == -1.0f);
+  br::Wave noise{br::Cycle::noise, 0.5f, 1, 0, 1};
+  CHECK(ba::wave_value(noise, 0.3f) == 0.5f);
+}
+
+TEST(a_stage_becomes_the_numbers_a_vertex_shader_applies) {
+  const br::MaterialBook book = book_of(kScript);
+  const ba::MaterialLook look;
+  const br::Material* plain = book.find("textures/test/plain");
+  CHECK(plain != nullptr && !plain->refused());
+  if (plain == nullptr) return;
+  // Two stages that multiply are one draw: the wall at full white, the lightmap its second layer.
+  CHECK(plain->drawn() == 1);
+  const ba::StageRecord light = ba::fill_stage(*plain, 0, 0, look);
+  CHECK(light.add[0] == 255 && light.sign[0] == 0 && light.add[3] == 255);
+  CHECK(light.combine == uint32_t(br::Combine::modulate));
+  CHECK(light.layers[0].coords == 1 && light.layers[1].coords == 2);
+
+  const br::Material* glow = book.find("textures/test/glow");
+  CHECK(glow != nullptr && !glow->refused());
+  if (glow == nullptr) return;
+  const ba::StageRecord at = ba::fill_stage(*glow, 0, 0.5f, look);
+  // The saw is half way: 0.25 + 0.5 · 0.5, at the light scale, as a byte.
+  CHECK(at.add[0] == float(int(255.0f * 0.5f * 0.5f)));
+  CHECK(at.add[3] == 255);
+  // Scroll: speed times time, its whole turns dropped toward minus infinity.
+  CHECK(at.layers[0].moves[0].kind == 1);
+  CHECK(near(at.layers[0].moves[0].shift[0], 0.25f));
+  CHECK(near(at.layers[0].moves[0].shift[1], 0.875f));
+  CHECK(at.layers[0].moves[1].m[0] == 2 && at.layers[0].moves[1].m[3] == 4);
+  // Rotate: an eighth of a turn back, about the middle.
+  const ba::StageMove& turn = at.layers[0].moves[2];
+  CHECK(near(turn.m[0], std::cos(0.785398f), 0.01f) &&
+        near(turn.m[1], -std::sin(0.785398f), 0.01f));
+  CHECK(at.layers[0].moves[3].kind == 2);
+  CHECK(near(at.layers[0].moves[3].m[0], 0.1f) && near(at.layers[0].moves[3].m[1], 0.5f));
+  // The deforms: a wave along the normal, a move (the square wave is down: 8 units), a bulge.
+  CHECK(at.deforms[0].kind == 1 && at.deforms[0].cycle == uint32_t(br::Cycle::sine));
+  CHECK(at.deforms[0].v[0] == 3 && at.deforms[0].v[1] == 2 && at.deforms[0].v[2] == 0.25f);
+  CHECK(near(at.deforms[0].v[3], 0.01f) && near(at.deforms[0].turn, 0.25f));
+  CHECK(at.deforms[1].kind == 2 && at.deforms[1].v[2] == -8);
+  CHECK(at.deforms[2].kind == 3 && at.deforms[2].v[0] == 3 && at.deforms[2].v[1] == 4);
+  CHECK(at.deforms[2].v[2] == 1);
+  // A stage past the last is nothing.
+  const ba::StageRecord none = ba::fill_stage(*glow, 7, 0, look);
+  CHECK(none.layers[0].coords == 0 && none.deforms[0].kind == 0);
+}
+
+TEST(fog_covers_by_the_depth_looked_into_it) {
+  CHECK(ba::fog_factor(1.0f / 512, 31.0f / 32) == 0);
+  CHECK(ba::fog_factor(0, 1) == 0);
+  CHECK(ba::fog_factor(1, 1) == 1);
+  CHECK(ba::fog_factor(1, 1.0f / 64) == 0);  // over the fog's surface: none
+  // A quarter of the way to opaque: the square root of a quarter, a step under.
+  const float quarter = ba::fog_factor(0.25f / 8 + 1.0f / 512, 1);
+  CHECK(near(quarter, std::sqrt(63.0f / 255.0f)));
+  // Half way under the surface along the sight line halves the depth.
+  CHECK(ba::fog_factor(0.5f / 8 + 1.0f / 512, 16.0f / 32) == quarter);
+
+  ba::SceneFog fog;
+  fog.scale = 1.0f / (400.0f * 8.0f);
+  const float eye[3] = {10, 20, 30}, forward[3] = {1, 0, 0};
+  const ba::StageFog inside = ba::fog_on_frame(fog, eye, forward);
+  CHECK(inside.outside == 0 && inside.eye_depth == 1);
+  // A point 400 units ahead is at the fog's full depth.
+  const float s = 410 * inside.distance[0] + inside.distance[3];
+  CHECK(near(s, 1.0f / 8 + 1.0f / 512));
+  CHECK(ba::fog_factor(s, 31.0f / 32) == 1);
+
+  // Fog under z 32: an eye above it is outside, one below inside.
+  fog.has_surface = true;
+  fog.surface[2] = -1;
+  fog.surface[3] = 32;
+  const float above[3] = {0, 0, 100}, below[3] = {0, 0, 0};
+  const ba::StageFog from_above = ba::fog_on_frame(fog, above, forward);
+  CHECK(from_above.outside == 1 && from_above.eye_depth == -68);
+  const ba::StageFog from_below = ba::fog_on_frame(fog, below, forward);
+  CHECK(from_below.outside == 0 && from_below.eye_depth == 32);
+}
+
+TEST(a_placed_model_keeps_its_own_space) {
+  // A door 100 units along x, turned a quarter round z: its own x points along the map's y.
+  ba::ScenePlace door;
+  door.origin[0] = 100;
+  const float turned[3][3] = {{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}};
+  std::memcpy(door.axis, turned, sizeof(turned));
+  const float eye[3] = {100, 50, 8};
+  ba::StageRecord r;
+  ba::place_record(eye, &door, &r);
+  // The model's point (10, 0, 0) lands at the map's (100, 10, 0).
+  const float point[4] = {10, 0, 0, 1};
+  float at[3];
+  for (int row = 0; row < 3; ++row) {
+    at[row] = 0;
+    for (int k = 0; k < 4; ++k) at[row] += r.place[row][k] * point[k];
+  }
+  CHECK(at[0] == 100 && at[1] == 10 && at[2] == 0);
+  // The eye, 50 along the map's y from the door, is 50 along the door's own x.
+  CHECK(r.eye[0] == 50 && r.eye[1] == 0 && r.eye[2] == 8 && r.eye[3] == 1);
+
+  // The world's record is the identity and the eye where it stands.
+  ba::StageRecord w;
+  ba::place_record(eye, nullptr, &w);
+  CHECK(w.place[0][0] == 1 && w.place[1][1] == 1 && w.place[2][2] == 1 && w.place[0][3] == 0);
+  CHECK(w.eye[0] == 100 && w.eye[1] == 50 && w.eye[2] == 8);
+
+  // Fog measures the door's vertices where they stand in the map: the same point reads the
+  // same distance and depth through the placed measure as its map place does through the world's.
+  ba::SceneFog fog;
+  fog.scale = 1.0f / 3200.0f;
+  fog.has_surface = true;
+  fog.surface[2] = -1;
+  fog.surface[3] = 32;
+  const float forward[3] = {0, 1, 0};
+  const ba::StageFog placed = ba::fog_on_frame(fog, eye, forward, &door);
+  const ba::StageFog plain = ba::fog_on_frame(fog, eye, forward);
+  const auto measure = [](const float m[4], const float v[3]) {
+    return m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3];
+  };
+  CHECK(near(measure(placed.distance, point), measure(plain.distance, at), 1e-7f));
+  CHECK(near(measure(placed.depth, point), measure(plain.depth, at), 1e-5f));
+  CHECK(placed.eye_depth == plain.eye_depth && placed.outside == plain.outside);
+}
+
+TEST(the_fogs_own_pass_is_its_colour_through_the_fog_picture) {
+  const br::MaterialBook book = book_of(kScript);
+  const br::Material* glow = book.find("textures/test/glow");
+  CHECK(glow != nullptr);
+  if (glow == nullptr) return;
+  ba::SceneFog volume;
+  volume.colour[0] = 127, volume.colour[1] = 63, volume.colour[2] = 31;
+  ba::StageFog fog;
+  fog.fade = 3;
+  const ba::StageRecord pass = ba::fill_fog_pass(*glow, volume, fog, 0.5f);
+  CHECK(pass.add[0] == 127 && pass.add[1] == 63 && pass.add[2] == 31 && pass.add[3] == 255);
+  CHECK(pass.sign[0] == 0 && pass.sign[3] == 0);
+  CHECK(pass.layers[0].coords == 5 && pass.fog.fade == 0);
+  CHECK(pass.deforms[0].kind == 1 && pass.deforms[1].kind == 2);  // where the stages drew
+  // A blended stage in fog carries how it fades.
+  const ba::MaterialLook look;
+  CHECK(ba::fill_stage(*glow, 0, 0, look, &fog).fog.fade == uint32_t(br::FogFade::colour));
+  CHECK(ba::fill_stage(*glow, 0, 0, look).fog.fade == 0);
+}
+
+TEST(a_map_groups_into_runs_in_drawing_order) {
+  const br::Map map = hand_map();
+  const br::MaterialBook book = book_of(kScript);
+  ba::MaterialScene scene;
+  std::string why;
+  CHECK(ba::build_material_scene(map, book, any_picture, {}, &scene, &why));
+  CHECK(scene.hidden_surfaces == 1);
+  CHECK(scene.first_lightmap == 3 && scene.pictures.size() > 3);
+  CHECK(scene.pictures[ba::kFogPicture].width == 256 &&
+        scene.pictures[ba::kFogPicture].height == 32);
+  CHECK(scene.pictures[ba::kFogPicture].clamp && !scene.pictures[ba::kFogPicture].mipmaps);
+  // The lightmap page lifted: its first luxel is 100 50 200 a bit up, the hue kept.
+  const auto& page = scene.pictures[scene.first_lightmap].levels[0];
+  CHECK(page[0] == 127 && page[1] == 63 && page[2] == 255 && page[3] == 255);
+  // A vertex's colour lifted too, its alpha as stored.
+  CHECK(scene.vertices[0].rgba[0] == 80 && scene.vertices[0].rgba[3] == 200);
+
+  // The sky first, then the opaque ones as their textures are first met, then the blended.
+  CHECK(scene.runs.size() == 6);
+  if (scene.runs.size() != 6) return;
+  const auto name = [&](size_t run) {
+    return scene.materials[scene.runs[run].material].material.name;
+  };
+  CHECK(name(0) == "textures/test/sky");
+  // A run's place in the order steps when the material's sort or its first-met texture does.
+  CHECK(scene.runs[0].order == 0);
+  for (size_t r = 1; r < 6; ++r) CHECK(scene.runs[r].order >= scene.runs[r - 1].order);
+  CHECK(name(1) == "textures/test/plain");
+  CHECK(name(2) == "textures/test/model");
+  CHECK(scene.runs[1].lightmap == 0 && scene.runs[1].fog == 0);
+  CHECK(scene.runs[2].lightmap == -1);  // a model is lit by its vertices, whatever page it names
+  size_t flare = 0, beam = 0;
+  for (size_t r = 3; r < 6; ++r) {
+    CHECK(scene.materials[scene.runs[r].material].material.sort > br::sort_class::kOpaque);
+    if (name(r) == "textures/test/flare") flare = r;
+    if (name(r) == "textures/test/beam") beam = r;
+  }
+  CHECK(flare != 0 && beam != 0);
+  CHECK(scene.runs[flare].sprites == 1 && scene.runs[flare].quad_count == 1);
+  CHECK(scene.runs[beam].sprites == 2 && scene.runs[beam].quad_count == 1);
+  CHECK(scene.runs[1].sprites == 0 && scene.runs[1].quad_count == 0);
+  // The beam's face was turned round when read: its corners come back in the file's order.
+  const ba::SceneQuad& quad = scene.quads[scene.runs[beam].first_quad];
+  CHECK(quad.vertex == 12);
+  const uint8_t file_order[6] = {0, 2, 1, 0, 3, 2};
+  CHECK(std::memcmp(quad.order, file_order, 6) == 0);
+
+  // The fog: the script's colour at the light scale as bytes, opaque at 400 units, under z 32.
+  CHECK(scene.fogs.size() == 1);
+  CHECK(scene.fogs[0].colour[0] == 127 && scene.fogs[0].colour[1] == 63);
+  CHECK(scene.fogs[0].colour[2] == 31);
+  CHECK(near(scene.fogs[0].scale, 1.0f / 3200.0f, 1e-9f));
+  CHECK(scene.fogs[0].has_surface && scene.fogs[0].surface[2] == -1 &&
+        scene.fogs[0].surface[3] == 32);
+
+  // Another family has no materials.
+  br::Map other = map;
+  other.family = br::Family::v38;
+  CHECK(!ba::build_material_scene(other, book, any_picture, {}, &scene, &why));
+  CHECK(why.find("next:") != std::string::npos);
+}
+
+TEST(a_sprite_turns_to_the_eye_or_pivots_about_its_long_axis) {
+  const br::Map map = hand_map();
+  const br::MaterialBook book = book_of(kScript);
+  ba::MaterialScene scene;
+  CHECK(ba::build_material_scene(map, book, any_picture, {}, &scene));
+  const float forward[3] = {0, 1, 0}, left[3] = {-1, 0, 0}, up[3] = {0, 0, 1};
+  ba::SceneQuad flare;
+  flare.vertex = 8;
+  ba::SceneVertex out[4];
+  ba::sprite_quad(scene, flare, 1, forward, left, up, out);
+  // The flare's middle is (96, 8, 24); its corner is √128 away: a square of half-side 0.707 that.
+  const float half = std::sqrt(128.0f) * 0.707f;
+  CHECK(near(out[0].pos[0], 96 - half, 1e-4f) && near(out[0].pos[2], 24 + half, 1e-4f));
+  CHECK(near(out[2].pos[0], 96 + half, 1e-4f) && near(out[2].pos[2], 24 - half, 1e-4f));
+  for (const ba::SceneVertex& v : out) {
+    CHECK(v.pos[1] == 8 && v.nrm[1] == -1);
+    CHECK(std::memcmp(v.rgba, scene.vertices[8].rgba, 4) == 0);
+  }
+  CHECK(out[0].st[0] == 0 && out[0].st[1] == 0 && out[2].st[0] == 1 && out[2].st[1] == 1);
+
+  // The beam stands along z, 4 wide: seen along y its ends lie across x, as wide as before.
+  for (const ba::SceneRun& run : scene.runs) {
+    if (run.sprites != 2) continue;
+    ba::sprite_quad(scene, scene.quads[run.first_quad], 2, forward, left, up, out);
+    for (const ba::SceneVertex& v : out) CHECK(near(v.pos[1], 2) && near(std::fabs(v.pos[0]), 2));
+    CHECK(near(out[0].pos[2], 0) && near(out[1].pos[2], 0));
+    CHECK(near(out[2].pos[2], 100) && near(out[3].pos[2], 100));
+    CHECK(out[0].pos[0] == -out[1].pos[0] && out[3].pos[0] == -out[2].pos[0]);
+    CHECK(out[0].st[0] == scene.vertices[12].st[0]);  // nothing else of a vertex moves
+  }
+  // A face past the map's vertices is left alone.
+  flare.vertex = 1000;
+  out[0].pos[0] = 7;
+  ba::sprite_quad(scene, flare, 1, forward, left, up, out);
+  CHECK(out[0].pos[0] == 7);
+}
+
+TEST(a_skys_polygons_mark_the_box_faces_they_cover) {
+  const br::Map map = hand_map();
+  const br::MaterialBook book = book_of(kScript);
+  ba::MaterialScene scene;
+  CHECK(ba::build_material_scene(map, book, any_picture, {}, &scene));
+  const float eye[3] = {0, 0, 0};
+  ba::SkyFace faces[6];
+  ba::sky_faces(scene, scene.runs[0], eye, faces);
+  // A square overhead, half as wide as it is high: the middle of the face above, no face below.
+  CHECK(faces[4].drawn && !faces[5].drawn);
+  CHECK(faces[4].lo[0] == -2 && faces[4].hi[0] == 2 && faces[4].lo[1] == -2 && faces[4].hi[1] == 2);
+  CHECK(!faces[0].drawn && !faces[1].drawn && !faces[2].drawn && !faces[3].drawn);
+  float dir[3];
+  ba::sky_direction(4, 0, 0, dir);
+  CHECK(dir[0] == 0 && dir[1] == 0 && dir[2] == 1);
+  ba::sky_direction(0, 1, 1, dir);
+  CHECK(dir[0] == 1 && dir[1] == -1 && dir[2] == 1);
+  // Straight up, a cloud layer's coordinates are a quarter turn each way.
+  const float up[3] = {0, 0, 1};
+  float st[2];
+  ba::cloud_coords(up, 512, st);
+  CHECK(near(st[0], 1.5707963f) && near(st[1], 1.5707963f));
+}
+
+TEST(a_scripts_records_hold_golden) {
+  const br::MaterialBook book = book_of(kScript);
+  const ba::MaterialLook look;
+  std::vector<std::vector<uint64_t>> rows;
+  for (const char* name : {"textures/test/plain", "textures/test/glow", "textures/test/flare",
+                           "textures/test/beam", "textures/test/sky"}) {
+    const br::Material* m = book.find(name);
+    CHECK(m != nullptr);
+    if (m == nullptr) continue;
+    for (int s = 0; s < m->drawn(); ++s) {
+      for (const float seconds : {0.0f, 1.37f}) {
+        const ba::StageRecord r = ba::fill_stage(*m, s, seconds, look);
+        std::vector<uint64_t> row(sizeof r / 4);
+        for (size_t w = 0; w < row.size(); ++w) {
+          uint32_t word;
+          std::memcpy(&word, reinterpret_cast<const char*>(&r) + w * 4, 4);
+          row[w] = word;
+        }
+        rows.push_back(std::move(row));
+      }
+    }
+  }
+  std::string table =
+      "# a stage's record a line, as its 32-bit words: each drawn stage of the test script's "
+      "materials at 0 and at 1.37 seconds (brush_material_scene_test)\n";
+  for (const auto& row : rows) {
+    for (size_t k = 0; k < row.size(); ++k) {
+      char word[24];
+      std::snprintf(word, sizeof word, "%llx", static_cast<unsigned long long>(row[k]));
+      table += (k ? " " : "") + std::string(word);
+    }
+    table += "\n";
+  }
+  const char* write = std::getenv("GE_GOLDEN_WRITE");
+  if (write && *write) {
+    std::ofstream(ge::test::root_path(kGolden)) << table;
+    std::printf("  wrote %s\n", kGolden);
+    return;
+  }
+  const auto golden = ge::test::golden_rows(kGolden);
+  CHECK(golden.size() == rows.size());
+  for (size_t r = 0; r < golden.size() && r < rows.size(); ++r) CHECK(golden[r] == rows[r]);
+}
+
+}  // namespace

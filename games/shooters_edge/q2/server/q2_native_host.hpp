@@ -217,7 +217,13 @@ std::string native_save_problem(const NativeQ2& s);
 bool native_save(NativeQ2& s, std::vector<uint8_t>& out, std::string& error, int64_t saved_unix);
 
 // Runs `call` into the library with `h` current; false when the library called `error` (the map
-// stops, the text in `stop_reason`). Nothing is called once it has.
+// stops, the text in `stop_reason`). Nothing is called once it has. A long jump runs no destructor:
+// this function holds nothing with one across the call, and a `call` must hold none either. MSVC
+// warns of every `setjmp` in a C++ function (C4611), so that warning is off for this one.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4611)
+#endif
 template <typename F>
 inline bool guarded(NativeHost& h, F&& call) {
   if (h.dead || h.game == nullptr) return false;
@@ -236,5 +242,8 @@ inline bool guarded(NativeHost& h, F&& call) {
   h.s->console.push_back(h.s->stop_reason);
   return false;
 }
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 }  // namespace shooters_edge::server

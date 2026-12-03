@@ -1,0 +1,275 @@
+// Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in WGSL in this engine's structure, names and number rules.
+//
+// ONE STAGE OF A MATERIAL (genres/brush/app/material_draw.hpp): a 46 map's surfaces drawn the
+// way the classic renderer drew them, in display space, a stage a draw. The vertex stage works
+// out what that renderer worked out a vertex on the CPU (the stage's colour as bytes, each
+// layer's texture coordinates and their moves); the fragment stage is its fixed-function
+// combine: the colour times the first layer, the second layer multiplied or added in, the alpha
+// test. Blending, depth and culling are the pipeline's. A material's deforms move the vertex
+// first; a fog volume's cover is a layer's coordinates (the fog's own pass) or a fade of the
+// stage's colour.
+//
+// A draw's record is its instance number: `records[instance]` (material_scene.hpp's
+// StageRecord, the same bytes).
+//
+// ge:summary One stage of a 46 map's material: colour rule, coordinate moves, two-layer combine
+// ge:keywords material stage wgsl quality-0 classic-picture tcmod turbulence environment
+// ge:keywords alpha-test combine modulate add stage-record deform wave bulge fog fog-pass
+// ge:skill brush render
+
+struct Frame {
+  clip: mat4x4f,  // map units to clip space
+  eye: vec4f,     // the eye, map units
+};
+@group(0) @binding(0) var<uniform> frame: Frame;
+
+struct Move {
+  m: vec4f,
+  shift: vec2f,
+  kind: u32,
+  pad: u32,
+};
+struct Layer {
+  moves: array<Move, 4>,
+  s_axis: vec4f,
+  t_axis: vec4f,
+  coords: u32,
+  pad0: u32,
+  pad1: u32,
+  pad2: u32,
+};
+struct Fog {
+  distance: vec4f,
+  depth: vec4f,
+  eye_depth: f32,
+  fade: u32,
+  outside: u32,
+  pad: u32,
+};
+struct Deform {
+  v: vec4f,
+  turn: f32,
+  kind: u32,
+  cycle: u32,
+  pad: u32,
+};
+struct Record {
+  add: vec4f,
+  sign: vec4f,
+  scale: vec4f,
+  alpha_mode: u32,
+  alpha_test: u32,
+  combine: u32,
+  range: f32,
+  at_far: u32,
+  unfloored: u32,
+  pad0: u32,
+  pad1: u32,
+  place: array<vec4f, 3>,  // the model's place: a row a map axis
+  eye: vec4f,              // the eye in the model's own space
+  fog: Fog,
+  deforms: array<Deform, 3>,
+  layers: array<Layer, 2>,
+};
+@group(0) @binding(1) var<storage, read> records: array<Record>;
+
+@group(1) @binding(0) var first_picture: texture_2d<f32>;
+@group(1) @binding(1) var first_sampler: sampler;
+@group(1) @binding(2) var second_picture: texture_2d<f32>;
+@group(1) @binding(3) var second_sampler: sampler;
+
+struct VertexIn {
+  @location(0) pos: vec3f,
+  @location(1) st: vec2f,
+  @location(2) lm: vec2f,
+  @location(3) nrm: vec3f,
+  @location(4) rgba: vec4f,
+  @builtin(instance_index) record: u32,
+};
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) colour: vec4f,
+  @location(1) uv0: vec2f,
+  @location(2) uv1: vec2f,
+  @location(3) @interpolate(flat) record: u32,
+};
+
+// The sine table read at `place` turns of a wave: 1024 steps, the fraction of a step dropped
+// toward zero, the last step closing the circle.
+fn table_sine(place: f32) -> f32 {
+  let step = i32(place * 1024.0) & 1023;
+  return sin(f32(step) * (6.283185307179586 / 1023.0));
+}
+
+// A wave table read at `place` turns: Cycle's numbers (1 sine, 2 square, 3 triangle, 4 saw,
+// 5 the saw falling).
+fn table_value(cycle: u32, place: f32) -> f32 {
+  let step = i32(place * 1024.0) & 1023;
+  if (cycle == 1u) {
+    return sin(f32(step) * (6.283185307179586 / 1023.0));
+  }
+  if (cycle == 2u) {
+    return select(-1.0, 1.0, step < 512);
+  }
+  if (cycle == 3u) {
+    let in_half = step % 512;
+    let up = select(1.0 - f32(in_half - 256) / 256.0, f32(in_half) / 256.0, in_half < 256);
+    return select(-up, up, step < 512);
+  }
+  if (cycle == 4u) {
+    return f32(step) / 1024.0;
+  }
+  if (cycle == 5u) {
+    return 1.0 - f32(step) / 1024.0;
+  }
+  return 0.0;
+}
+
+// The vertex where the record's deforms leave it.
+fn deformed(record: u32, v: VertexIn) -> vec3f {
+  var pos = v.pos;
+  for (var k = 0u; k < 3u; k++) {
+    let kind = records[record].deforms[k].kind;
+    let d = records[record].deforms[k].v;
+    if (kind == 1u) {
+      let place = (d.z + (pos.x + pos.y + pos.z) * d.w) + records[record].deforms[k].turn;
+      pos = pos + v.nrm * (d.x + table_value(records[record].deforms[k].cycle, place) * d.y);
+    } else if (kind == 2u) {
+      pos = pos + d.xyz;
+    } else if (kind == 3u) {
+      let step = i32((1024.0 / 6.283185307179586) * (v.st.x * d.x + d.z)) & 1023;
+      pos = pos + v.nrm * (sin(f32(step) * (6.283185307179586 / 1023.0)) * d.y);
+    }
+  }
+  return pos;
+}
+
+// A point's fog coordinates: across, how deep the eye looks into the fog toward it; down, how
+// much of that sight line lies under the fog's surface.
+fn fog_coords(record: u32, pos: vec3f) -> vec2f {
+  let s = dot(pos, records[record].fog.distance.xyz) + records[record].fog.distance.w;
+  let under = dot(pos, records[record].fog.depth.xyz) + records[record].fog.depth.w;
+  let eye_under = records[record].fog.eye_depth;
+  var t = 1.0 / 32.0;
+  if (records[record].fog.outside == 1u) {
+    if (under >= 1.0) {
+      t = 1.0 / 32.0 + 30.0 / 32.0 * under / (under - eye_under);
+    }
+  } else if (under >= 0.0) {
+    t = 31.0 / 32.0;
+  }
+  return vec2f(s, t);
+}
+
+// The fog's cover at fog coordinates, as the fog picture's texels hold it.
+fn fog_cover(st: vec2f) -> f32 {
+  let under = clamp((st.y - 1.0 / 32.0) / (30.0 / 32.0), 0.0, 1.0);
+  let depth = max(st.x - 1.0 / 512.0, 0.0) * under;
+  return sqrt(floor(min(depth * 8.0, 1.0) * 255.0) / 255.0);
+}
+
+fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
+  let coords = records[record].layers[which].coords;
+  var uv = vec2f(0.0);
+  if (coords == 1u) {
+    uv = v.st;
+  } else if (coords == 2u) {
+    uv = v.lm;
+  } else if (coords == 3u) {
+    // The eye's mirror image in the surface, read sideways and up.
+    let viewer = normalize(records[record].eye.xyz - pos);
+    let mirrored = v.nrm * (2.0 * dot(v.nrm, viewer)) - viewer;
+    uv = vec2f(0.5 + mirrored.y * 0.5, 0.5 - mirrored.z * 0.5);
+  } else if (coords == 4u) {
+    uv = vec2f(dot(pos, records[record].layers[which].s_axis.xyz),
+               dot(pos, records[record].layers[which].t_axis.xyz));
+  } else if (coords == 5u) {
+    uv = fog_coords(record, pos);
+  }
+  for (var k = 0u; k < 4u; k++) {
+    let kind = records[record].layers[which].moves[k].kind;
+    let m = records[record].layers[which].moves[k].m;
+    if (kind == 1u) {
+      uv = vec2f(uv.x * m.x + uv.y * m.z, uv.x * m.y + uv.y * m.w) +
+           records[record].layers[which].moves[k].shift;
+    } else if (kind == 2u) {
+      // Turbulence: each coordinate swings with the vertex's place in the map.
+      let along = (pos.x + pos.z) * (1.0 / 128.0) * 0.125 + m.y;
+      let up = pos.y * (1.0 / 128.0) * 0.125 + m.y;
+      uv = uv + vec2f(table_sine(along), table_sine(up)) * m.x;
+    }
+  }
+  return uv;
+}
+
+@vertex
+fn vs_main(v: VertexIn) -> VertexOut {
+  var o: VertexOut;
+  let pos = deformed(v.record, v);
+  let local = vec4f(pos, 1.0);
+  let placed = vec3f(dot(records[v.record].place[0], local), dot(records[v.record].place[1], local),
+                     dot(records[v.record].place[2], local));
+  o.clip = frame.clip * vec4f(placed, 1.0);
+  if (records[v.record].at_far == 1u) {
+    o.clip.z = o.clip.w;  // the sky: behind everything
+  }
+  o.record = v.record;
+  // The colour as bytes: a fraction is dropped, never rounded.
+  let stored = round(v.rgba * 255.0);
+  var bytes = (records[v.record].add + records[v.record].sign * stored) * records[v.record].scale;
+  if (records[v.record].unfloored == 0u) {
+    bytes = floor(bytes);
+  }
+  let mode = records[v.record].alpha_mode;
+  if (mode == 1u) {
+    // A highlight: the map's one fixed light mirrored in the surface toward the eye.
+    let to_light = normalize(vec3f(-960.0, 1980.0, 96.0) - pos);
+    let mirrored = v.nrm * (2.0 * dot(v.nrm, to_light)) - to_light;
+    let toward = dot(mirrored, normalize(records[v.record].eye.xyz - pos));
+    var shine = 0.0;
+    if (toward >= 0.0) {
+      let squared = toward * toward;
+      shine = min(floor(squared * squared * 255.0), 255.0);
+    }
+    bytes.a = shine;
+  } else if (mode == 2u) {
+    // Clear at the eye, whole at the material's range.
+    let far = length(pos - records[v.record].eye.xyz) / records[v.record].range;
+    bytes.a = floor(clamp(far, 0.0, 1.0) * 255.0);
+  }
+  // In fog a blended stage gives way as the fog covers what is under it.
+  let fade = records[v.record].fog.fade;
+  if (fade != 0u) {
+    let left = 1.0 - fog_cover(fog_coords(v.record, pos));
+    if (fade == 1u || fade == 2u) {
+      bytes = vec4f(floor(bytes.rgb * left), bytes.a);
+    }
+    if (fade == 2u || fade == 3u) {
+      bytes.a = floor(bytes.a * left);
+    }
+  }
+  o.colour = bytes / 255.0;
+  o.uv0 = layer_coords(v.record, 0u, v, pos);
+  o.uv1 = layer_coords(v.record, 1u, v, pos);
+  return o;
+}
+
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+  let first = textureSample(first_picture, first_sampler, in.uv0);
+  let second = textureSample(second_picture, second_sampler, in.uv1);
+  var c = in.colour * first;
+  let combine = records[in.record].combine;
+  if (combine == 1u) {
+    c = c * second;
+  } else if (combine == 2u) {
+    c = vec4f(c.rgb + second.rgb, c.a * second.a);
+  }
+  let test = records[in.record].alpha_test;
+  if ((test == 1u && !(c.a > 0.0)) || (test == 2u && !(c.a < 0.5)) ||
+      (test == 3u && !(c.a >= 0.5))) {
+    discard;
+  }
+  return c;
+}

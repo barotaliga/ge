@@ -292,6 +292,46 @@ std::vector<std::string> map_names(const SearchPath& path,
   return out;
 }
 
+std::vector<std::string> files_in(const SearchPath& path, std::string_view dir,
+                                  std::string_view ext) {
+  const AssetKind kind{dir, ext};
+  std::vector<std::string> out;
+  for (const ge::vfs::Listed& l : ge::vfs::list(path.vfs)) {
+    const std::string_view n = asset_name(kind, l.name);
+    if (!n.empty() && n.find('/') == std::string_view::npos) out.emplace_back(l.name);
+  }
+  return out;
+}
+
+std::vector<std::string> files_as_listed(const SearchPath& path, std::string_view dir,
+                                         std::string_view ext) {
+  const AssetKind kind{dir, ext};
+  std::vector<std::string> out;
+  std::set<std::string> seen;
+  // One candidate of a source that reaches `deepest` folders below `dir`.
+  const auto offer = [&](const std::string& file, size_t deepest) {
+    const std::string_view below = asset_name(kind, file);
+    if (below.empty() || size_t(std::count(below.begin(), below.end(), '/')) > deepest) return;
+    std::string key(file);
+    for (char& c : key) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    if (seen.insert(std::move(key)).second) out.push_back(file);
+  };
+  for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+    switch (src->kind) {
+      case ge::vfs::SourceKind::zip:
+        for (const ge::vfs::ZipEntry& e : src->zip.entries) offer(e.name, 1);
+        break;
+      case ge::vfs::SourceKind::pack:
+        for (const ge::vfs::PakEntry& e : src->pak.entries) offer(e.path, 1);
+        break;
+      case ge::vfs::SourceKind::directory:
+        for (const std::string& file : src->files) offer(file, 0);
+        break;
+    }
+  }
+  return out;
+}
+
 std::vector<std::string> archive_paths(const SearchPath& path) {
   std::vector<std::string> out;
   for (const ge::vfs::Source& s : path.vfs.sources)

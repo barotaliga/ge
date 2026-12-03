@@ -174,6 +174,8 @@ std::string base_game_asked(const BaseGame& base, std::string* seen, std::string
   } else if (p == nullptr) {
     *why = std::string(kBaseGame) + " " + base.game + " is no game here. The games are " +
            ge::classic::content::profile_ids() + ".";
+  } else if (!plays(*p)) {
+    *why = not_played_words(*p);
   } else if (base.dir(base.game).empty()) {
     *why = std::string(p->what) + " has no install set. Add it in SELECT GAME, or set " +
            basedir_setting(p->id) + " to its folder.";
@@ -268,6 +270,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
                                                     std::string_view playing_folder) {
   std::vector<shooters_edge::menu::GameRow> rows;
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
+    if (!plays(p)) continue;  // found and listed by `games`, not opened (game_folder.hpp)
     shooters_edge::menu::GameRow g;
     g.id = std::string(p.id);
     g.install = base.dir(p.id);

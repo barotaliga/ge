@@ -1,0 +1,313 @@
+// Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
+// Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
+//
+// A 46 MAP AS ITS MATERIALS DRAW IT, THE CLASSIC PICTURE: everything a renderer needs to draw a
+// 46-family map (Quake III Arena's) the way the game's own renderer did, worked out on the CPU.
+// material_draw.hpp draws it; nothing here touches a GPU, so tests hold every number.
+//
+// - **PICTURES** are kept as the classic renderer kept them (`prepare_picture`): a side that is
+//   no power of two is brought DOWN to one (four taps a texel, a quarter and three quarters of
+//   the way across each new texel), the player's texture-detail setting halves the sides of a
+//   picture whose material allows it (a 2 x 2 box, sums shifted down, never rounded), and the
+//   smaller levels are the same box again down to 1 x 1. A picture without levels is drawn from
+//   its one level.
+// - **THE MAP'S LIGHT IS STORED DARK**: lightmap texels and vertex colours are shifted up
+//   `MaterialLook::light_bits` (a channel past 255 brings all three down together, so the hue
+//   holds). A curved patch's colours are blended from its control points AFTER the shift.
+// - **RUNS**: the map's surfaces grouped by texture, lightmap page, fog volume and brush model,
+//   each drawn by one material (the script's, the picture drawn plain, or the stand-in), in the
+//   order the classic renderer draws: by the material's sort number, then by where in the map a
+//   texture and lightmap pair is first used.
+// - **A STAGE ON A FRAME** (`fill_stage`): the stage's colour rule, alpha rule and each layer's
+//   coordinate moves at a time, as the numbers a vertex shader applies (`StageRecord`). Waves are
+//   read off 1024-step tables (the sine's last step closes the circle one step early), a time is
+//   a 32-bit float of seconds, and a value becomes a colour byte by dropping its fraction.
+//
+// - **THE SKY** is no surface: where a sky material's polygons show, a box round the eye is
+//   drawn at the far plane, each of its six faces only over the part the polygons cover, in
+//   steps of an eighth of a face (`sky_faces`); then the material's stages as cloud layers on the
+//   five faces that are not underfoot, their coordinates where each sight line meets a dome
+//   `cloud_height` over a world 4096 units in radius (`cloud_coords`).
+//
+// - **FOG** is a volume of the map with a colour and a depth at which it hides everything. A
+//   surface lying in one is drawn, then covered by the fog's colour through the fog picture: how
+//   deep the eye looks into the fog along its view one way of the picture, how far under the
+//   fog's surface the other (`fog_on_frame`, `fog_factor`). A blended stage has no fog over it
+//   and fades by the same measure at each vertex.
+// - **DEFORMS** move a material's vertices before anything else reads them: along their normals
+//   by a wave whose phase runs across the map, all together by a wave along one vector, or in
+//   bulges that travel along the texture (`StageDeform`, a vertex shader's). A SPRITE material's
+//   four-cornered faces are rebuilt each frame on the CPU: turned whole to face the eye, or
+//   pivoted about their long axis (`sprite_quad`).
+//
+// Not here yet: a patch's level of detail by distance, a deform of the normals alone, a noise
+// wave (its base alone), light-grid lighting (a surface asking for it is black, as on the map's
+// own entity).
+//
+// ge:summary A 46 map as its materials draw it: prepared pictures, brightened light, runs, stages
+// ge:keywords material scene material-scene quality-0 classic-picture picmip mipmap box-filter
+// ge:keywords round-down resample overbright light-bits lightmap vertex-colour run sort stage
+// ge:keywords stage-record wave-table tcmod turbulence scroll rotate stretch prepare_picture
+// ge:keywords build_material_scene fill_stage wave_value fog fog-pass fog-volume fog_factor deform
+// ge:keywords deformvertexes autosprite sprite_quad bulge q3
+// ge:skill brush render
+// ge:test tests/brush_material_scene_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "brush/map.hpp"
+#include "brush/material.hpp"
+
+namespace ge::brush::app {
+
+// The settings that shape the classic picture's pixels.
+struct MaterialLook {
+  int picmip = 1;      // a picture's sides halved this many times, where its material allows
+  int light_bits = 1;  // the map's stored light shifted up this many bits
+  // Plain white as a stage draws it before the display brightens the frame: 1 over 2 to the
+  // `display_bits`. A material's "identity light".
+  float light_scale = 0.5f;
+  int display_bits = 1;       // the finished frame shifted up this many bits, clamped at 255
+  uint32_t most_side = 4096;  // no picture side is kept larger
+};
+
+// One picture as the GPU holds it: RGBA8, level 0 first.
+struct ScenePicture {
+  std::string name;  // the file asked for; "" a built-in one
+  uint32_t width = 0, height = 0;
+  bool mipmaps = false;  // minified through its levels (the nearest one), else level 0 alone
+  bool clamp = false;    // edges clamped, not repeated
+  std::vector<std::vector<uint8_t>> levels;
+};
+
+// `src` as the classic renderer keeps it (the file's header, PICTURES). `picmip` is the
+// material's leave for the texture-detail setting, `mipmaps` whether smaller levels are made.
+ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip,
+                             const MaterialLook& look);
+
+// One stored light colour (three bytes) shifted up `bits`, the hue kept past 255.
+void lift_light(const uint8_t in[3], int bits, uint8_t out[3]);
+
+// The pictures every scene holds first.
+inline constexpr uint32_t kWhitePicture = 0;    // 8 x 8 white, one level
+inline constexpr uint32_t kStandInPicture = 1;  // 16 x 16 dark grey with a white rim
+inline constexpr uint32_t kFogPicture = 2;      // 256 x 32: across, the depth looked into fog
+// A layer's picture is the run's own lightmap page (white for a run with none).
+inline constexpr uint32_t kRunLightmap = ~0u;
+
+struct SceneVertex {
+  float pos[3];  // map units, the map's axes (z up)
+  float st[2];
+  float lm[2];
+  float nrm[3];
+  uint8_t rgba[4];  // the compiler's light at the vertex, shifted up
+};
+static_assert(sizeof(SceneVertex) == 44);
+
+struct SceneMaterial {
+  Material material;  // as drawn: the script's, the plain form, or the stand-in
+  // Each drawn stage's two layers' frames, as rows of MaterialScene::pictures (or kRunLightmap).
+  std::vector<std::array<std::vector<uint32_t>, 2>> pictures;
+  // A sky's far box: its six pictures by box face (`sky_direction`'s numbers), when the
+  // material names a box and its first picture is in the files.
+  bool sky_box = false;
+  std::array<uint32_t, 6> sky_pictures{};
+};
+
+// Surfaces drawn alike: one material, one lightmap page, one fog volume, one brush model.
+struct SceneRun {
+  uint32_t material = 0;  // MaterialScene::materials
+  int32_t lightmap = -1;  // the map's lightmap page; −1 none
+  int32_t fog = -1;
+  uint32_t model = 0;
+  // Its place in the drawing order before the model and the fog count: runs of one material
+  // and lightmap share it, whatever model they belong to.
+  uint32_t order = 0;
+  uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
+  // A sprite material's faces, four corners each (MaterialScene::quads): 1 turned to face the
+  // eye, 2 pivoted about their long axis; 0 none.
+  uint8_t sprites = 0;
+  uint32_t first_quad = 0, quad_count = 0;
+};
+
+// One four-cornered face of a sprite material: its first vertex (the other three follow it) and
+// its two triangles' corners as the map's file orders them, each 0 .. 3.
+struct SceneQuad {
+  uint32_t vertex = 0;
+  uint8_t order[6] = {};
+};
+
+// Where a brush model stands on a frame: its origin in the map and its own axes there (the way
+// it faces, its left, its up). The world's is the default.
+struct ScenePlace {
+  float origin[3] = {};
+  float axis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+};
+
+// A fog volume as drawn: its colour as a stage's bytes (at the light scale), one over eight
+// times the depth at which it hides everything, and its surface as a depth measure (a point's
+// dot with `surface`, plus `surface[3]`, is how far under the fog's surface it lies).
+struct SceneFog {
+  float colour[3] = {};
+  float scale = 0;
+  bool has_surface = false;
+  float surface[4] = {};
+};
+
+struct MaterialScene {
+  MaterialLook look;
+  std::vector<SceneVertex> vertices;  // in step with Map::vertices
+  std::vector<uint32_t> indices;      // a front face is counter-clockwise seen from its normal
+  // [kWhitePicture], [kStandInPicture], [kFogPicture], then the map's lightmap pages from
+  // `first_lightmap`, then the materials' files.
+  std::vector<ScenePicture> pictures;
+  uint32_t first_lightmap = 3;
+  std::vector<SceneFog> fogs;    // in step with Map::fogs
+  std::vector<SceneQuad> quads;  // the sprite runs' faces
+  std::vector<SceneMaterial> materials;
+  std::vector<SceneRun> runs;        // in drawing order
+  float mins[3] = {}, maxs[3] = {};  // the world model's box
+  // What a lab says of the build.
+  uint32_t scripted = 0, plain = 0, stand_ins = 0;  // materials by how they were found
+  uint32_t missing_pictures = 0;                    // files asked for that the source had not
+  uint32_t hidden_surfaces = 0;                     // surfaces the map marks as never drawn
+};
+
+// The picture a material names (`Picture::name` as the script wrote it), or false.
+using PictureSource = std::function<bool(std::string_view name, assets::Image* out)>;
+
+// The scene of `map` (a 46 map), its materials found in `book` (read with the first two stages
+// joined only when they multiply: `MaterialOptions::merge_add` off, as the classic renderer runs
+// where the display cannot add two layers at once). False, with `why`, for another family.
+bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
+                          const MaterialLook& look, MaterialScene* out, std::string* why = nullptr);
+
+// ── A stage on a frame ──
+
+// A wave's value at `seconds`: base + amplitude * table(phase + seconds * frequency), the table
+// 1024 steps a cycle. `none` and `noise` have no table: the base alone.
+float wave_value(const Wave& w, float seconds);
+
+// The sine table's step `i` (any integer; it wraps at 1024).
+float sine_step(int i);
+
+// ── The sky ──
+
+// The part of one box face a run's polygons cover from an eye: grid lines −4 .. 4 each way
+// (eighths of the face), `drawn` false when they cover none of it.
+struct SkyFace {
+  bool drawn = false;
+  int lo[2] = {}, hi[2] = {};
+};
+// The six faces for `run` (a sky material's) seen from `eye`. Faces: 0 toward +x, 1 −x, 2 +y,
+// 3 −y, 4 up, 5 down.
+void sky_faces(const MaterialScene& scene, const SceneRun& run, const float eye[3], SkyFace out[6]);
+// The sight line through face `face` at (s, t), each −1 .. 1 across it; not unit length.
+void sky_direction(int face, float s, float t, float out[3]);
+// A cloud layer's coordinates along sight line `dir` (radians round the dome, two ways).
+void cloud_coords(const float dir[3], float cloud_height, float out[2]);
+
+// One coordinate move as a vertex shader applies it. kind 0: nothing. 1: the pair (s, t)
+// becomes (s·m[0] + t·m[2] + shift[0], s·m[1] + t·m[3] + shift[1]). 2: turbulence, m[0] the
+// amplitude and m[1] the wave's place now (phase + seconds · frequency): each coordinate gains
+// the sine table read at the vertex's place.
+struct StageMove {
+  float m[4] = {};
+  float shift[2] = {};
+  uint32_t kind = 0, pad = 0;
+};
+struct StageLayer {
+  StageMove moves[4];
+  float s_axis[4] = {}, t_axis[4] = {};  // CoordsFrom::vector
+  // 0 none (0, 0), 1 texture, 2 lightmap, 3 environment, 4 vector, 5 the fog's
+  uint32_t coords = 0;
+  uint32_t pad[3] = {};
+};
+// One deform as a vertex shader applies it. kind 0: nothing. 1: along the normal by
+// v[0] + v[1] · table((v[2] + (x + y + z) · v[3]) + turn), the table `cycle`'s (Cycle's number).
+// 2: by the vector v. 3: along the normal by v[1] · sine table at (s · v[0] + v[2]) radians.
+struct StageDeform {
+  float v[4] = {};
+  float turn = 0;
+  uint32_t kind = 0, cycle = 0, pad = 0;
+};
+// A run's fog volume on a frame. A vertex's fog coordinates: across, its dot with `distance`
+// plus distance[3]; down, from its depth under the fog's surface (its dot with `depth` plus
+// depth[3]) and the eye's (`eye_depth`), by whether the eye is `outside` the fog. `fade`: how
+// the stage's own colour gives way at each vertex (FogFade's number).
+struct StageFog {
+  float distance[4] = {};
+  float depth[4] = {};
+  float eye_depth = 1;
+  uint32_t fade = 0;
+  uint32_t outside = 0;
+  uint32_t pad = 0;
+};
+// A stage's colour at a vertex, a byte a channel: floor((add + sign · vertex) · scale), over
+// 255. Its alpha modes: 0 as computed, 1 a highlight toward the map's fixed light, 2 fading in
+// with distance up to `range`.
+struct StageRecord {
+  float add[4] = {};
+  float sign[4] = {};
+  float scale[4] = {1, 1, 1, 1};
+  uint32_t alpha_mode = 0;
+  uint32_t alpha_test = 0;  // AlphaTest's number
+  uint32_t combine = 0;     // Combine's number: how layer 1 joins layer 0
+  float range = 0;
+  uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
+  uint32_t unfloored = 0;  // 1: the colour's fraction is kept
+  uint32_t pad[2] = {};
+  // The model's place: a vertex (x, y, z, 1) dotted with each row is its place in the map. A
+  // stage's own arithmetic stays in the model's space, the eye brought into it (`eye`).
+  float place[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+  float eye[4] = {};
+  StageFog fog;
+  StageDeform deforms[3];
+  StageLayer layers[2];
+};
+static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
+
+// Stage `stage` of `m` at `seconds` of the material's clock; on a run lying in fog, `fog` is its
+// volume on the frame. The record is the world's, seen from the map's origin: `place_record`
+// sets the eye and a model's place.
+StageRecord fill_stage(const Material& m, int stage, float seconds, const MaterialLook& look,
+                       const StageFog* fog = nullptr);
+
+// The eye of a frame, and where the record's model stands (null: the world, in place).
+void place_record(const float eye[3], const ScenePlace* place, StageRecord* record);
+
+// ── Fog ──
+
+// How much of the fog's colour covers a point: 0 none .. 1 all, from the point's fog
+// coordinates (the fog picture's texel at them is this, as a byte).
+float fog_factor(float across, float down);
+// Volume `fog` seen from `eye` looking along `forward` (unit length), for the vertices of a
+// model standing at `place` (null: the world's).
+StageFog fog_on_frame(const SceneFog& fog, const float eye[3], const float forward[3],
+                      const ScenePlace* place = nullptr);
+// The fog's own pass over a run of `m`: the fog's colour through kFogPicture, the material's
+// deforms kept, blended over what the stages drew.
+StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
+                          float seconds);
+
+// ── Sprites ──
+
+// One face of a sprite run on a frame, as four vertices in the face's own order. `sprites` is
+// the run's; `forward`, `left` and `up` are the eye's axes (unit length, in the model's own
+// space). A face turned to the eye (1) is drawn by the corners 0 3 1, 3 2 1; a pivoted one (2)
+// by its own indices.
+void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
+                 const float forward[3], const float left[3], const float up[3],
+                 SceneVertex out[4]);
+
+// The frame of an animated layer shown at `seconds`: 0 for a still one.
+int layer_frame(const Layer& layer, float seconds);
+
+}  // namespace ge::brush::app

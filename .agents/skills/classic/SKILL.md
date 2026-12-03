@@ -23,6 +23,25 @@ a new pure game links only `shooter`.
 
 - `content/` (`ge::classic::content`): the search path, the load orders, the open calls, and
   the content row (`profile.hpp`: each game's base folder, packs, asset kinds and named files).
+  Three rows: Quake, Quake II, Quake III Arena (zips in name order over loose files, no palette;
+  its pictures by `open_picture`: TGA, the JPEG behind a `.tga` name, PNG, PCX). A kind a game
+  has no files of has no ending and matches nothing; a named file it lacks is "". A row may land
+  before its game row: the shell then finds and lists the install and opens nothing
+  (`games/shooters_edge/client/game_folder.hpp`'s `plays`). The `content-open` lab
+  (`labs/content_open_lab.cpp`) mounts a game folder by its row and opens every map, model,
+  picture, sound and script in it: run it on the player's own install after touching a row, a
+  load order or an open call (`labs content-open --basedir=<install> --game=<id>`).
+  **A game's materials** (`content/materials.hpp`): `open_materials(files)` reads every
+  `scripts/*.shader` into one book (`brush/material.hpp`) in the order the game lists them
+  (`files_as_listed`: the zip searched first first, a zip's files in its own order; never
+  `files_in`'s name order: which of two definitions of a name is found depends on where their
+  scripts stand in the listing), a picture or a video
+  there by what the files hold. The `q3-shaders` lab (`labs/q3_shaders_lab.cpp`) counts a
+  folder's whole set (`labs q3-shaders --basedir=<install> [--name=<material>]`). The `q3-look`
+  lab (`labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
+  (`brush/app/material_draw.hpp`) from the places players start at, or from the eyes of a folder
+  of the game's own frames (`--orig=<folder>` of `<view>.png` and `<view>.json`), and scores each
+  view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`.
 - `enhance_switches.hpp` (`ge::classic`): the classic-enhance switches (the catalog, the values,
   the cvars), read by the look and whatever draws; classic enhance turns the bake ones into its
   pipeline's options (`classicenhance/switches.hpp`'s `apply_bakes`).

@@ -1305,7 +1305,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   if (named(m, "misc_insane"))  // a prisoner dies with a man's cry, one of four, close by
     sound(s, m.entity, kInsaneDeaths[std::min(3, static_cast<int>(random01(s) * 4))], 2);
   else
-    sound(s, m.entity, dc.sound != nullptr ? dc.sound : k.death, dc.everywhere ? 0 : 1);
+    sound(s, m.entity, dc.sound != nullptr ? dc.sound : k.death, dc.everywhere ? 0.0f : 1.0f);
   if (m.patient >= 0) {  // a medic's patient is free for another
     s.monsters[size_t(m.patient)].claimed = false;
     m.patient = -1;
@@ -1788,7 +1788,7 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
                      k.pain_at_3 ? std::min(skill(s), 2) : skill(s), m.velocity.z, m.pose.frame,
                      m.pose.span.first, m.pose.act == gc::SqMonsterPose::Act::pain, waiting, s.rng);
     if (c.spent) m.pain_at = s.level_time;
-    if (c.sound != nullptr) sound(s, e, c.sound, c.everywhere ? 0 : 1);
+    if (c.sound != nullptr) sound(s, e, c.sound, c.everywhere ? 0.0f : 1.0f);
     if (!c.run.none()) {  // the flinch cuts what it was doing
       m.pose.cue_pain = true;
       m.pose.pain_run = c.run;

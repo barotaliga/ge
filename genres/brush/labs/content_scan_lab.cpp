@@ -2,8 +2,10 @@
 // game's asset map (content.hpp), so a game replacing that content sees what is still unmapped,
 // what is missing from the set itself, and where each one is used.
 //
-// `--content` is a pack, or a directory read whole (its packs and its loose files, by their paths
-// under it); with none, the fixture set (`content_fixture`) and its own asset map. `--assetmap`
+// `--content` is a pack or a zip (`.pk3`), or a directory read whole (its packs, its zips and its
+// loose files, by their paths under it; a path held twice is read from the last archive by name,
+// else the loose file; of a zip only the maps are unpacked, every other file is known by its
+// name); with none, the fixture set (`content_fixture`) and its own asset map. `--assetmap`
 // holds the scan to a game's asset map, `--registry` to the names its registry rows give
 // (`sounds.tsv`, `models.tsv`). What comes back: a table each of sounds, models and numbered sets
 // (where each is used and the name it maps to), a picture of how much of each is mapped, and
@@ -28,6 +30,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace {
 
@@ -68,17 +71,52 @@ bool add_pack(lab::Lab& l, Loaded& set, std::unique_ptr<std::vector<uint8_t>> by
   return true;
 }
 
+std::string lower_ext(const fs::path& p) {
+  std::string ext = p.extension().string();
+  for (char& c : ext) c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+  return ext;
+}
+
+// A zip's files by name; its maps unpacked (the scan reads only those), the rest named alone.
+bool add_zip(lab::Lab& l, Loaded& set, const std::vector<uint8_t>& bytes,
+             const std::string& where) {
+  ge::vfs::Zip zip;
+  std::string error;
+  if (!ge::vfs::read_zip(bytes, &zip, &error)) {
+    l.fail("content-scan: " + where + " is not a zip: " + error,
+           "next: point --content at a pack, a .pk3, or a directory holding them");
+    return false;
+  }
+  for (const ge::vfs::ZipEntry& e : zip.entries) {
+    if (e.name.empty() || e.name.back() == '/') continue;  // a folder's own entry
+    auto file = std::make_unique<std::vector<uint8_t>>();
+    if (lower_ext(e.name) == ".bsp" && !ge::vfs::zip_unpack(bytes, e, file.get(), &error)) {
+      std::string said = "map not unpacked: ";
+      said.append(e.name).append(" in ").append(where).append(": ").append(error);
+      l.note(said);
+      continue;
+    }
+    set.files.push_back({e.name, *file});
+    set.buffers.push_back(std::move(file));
+  }
+  ++set.packs;
+  return true;
+}
+
+bool add_archive(lab::Lab& l, Loaded& set, const fs::path& at) {
+  auto bytes = std::make_unique<std::vector<uint8_t>>();
+  if (!read_file(at, bytes.get())) {
+    l.fail("content-scan: cannot read " + at.string(), "next: check the path and its permissions");
+    return false;
+  }
+  if (lower_ext(at) == ".pk3") return add_zip(l, set, *bytes, at.string());
+  return add_pack(l, set, std::move(bytes), at.string());
+}
+
 bool load(lab::Lab& l, const std::string& content, Loaded& set) {
   const fs::path root(content);
   std::error_code ec;
-  if (fs::is_regular_file(root, ec)) {
-    auto bytes = std::make_unique<std::vector<uint8_t>>();
-    if (!read_file(root, bytes.get())) {
-      l.fail("content-scan: cannot read " + content, "next: check the path and its permissions");
-      return false;
-    }
-    return add_pack(l, set, std::move(bytes), content);
-  }
+  if (fs::is_regular_file(root, ec)) return add_archive(l, set, root);
   if (!fs::is_directory(root, ec)) {
     l.fail("content-scan: " + content + " is neither a pack nor a directory",
            "next: point --content at a pack or a directory of the content set");
@@ -89,15 +127,18 @@ bool load(lab::Lab& l, const std::string& content, Loaded& set) {
     if (e.is_regular_file()) paths.push_back(e.path());
   }
   std::sort(paths.begin(), paths.end());
+  const auto archive = [](const fs::path& p) {
+    const std::string ext = lower_ext(p);
+    return ext == ".pak" || ext == ".pk3";
+  };
+  // The archives from the last by name (the scan keeps the first copy of a path it is given), then
+  // the loose files.
+  for (auto p = paths.rbegin(); p != paths.rend(); ++p)
+    if (archive(*p) && !add_archive(l, set, *p)) return false;
   for (const fs::path& p : paths) {
+    if (archive(p)) continue;
     auto bytes = std::make_unique<std::vector<uint8_t>>();
     if (!read_file(p, bytes.get())) continue;
-    std::string ext = p.extension().string();
-    for (char& c : ext) c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-    if (ext == ".pak") {
-      if (!add_pack(l, set, std::move(bytes), p.string())) return false;
-      continue;
-    }
     set.files.push_back({fs::relative(p, root, ec).generic_string(), *bytes});
     set.buffers.push_back(std::move(bytes));
   }

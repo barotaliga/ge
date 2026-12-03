@@ -15,6 +15,7 @@
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/settings.hpp"
 
 namespace shooters_edge::client {
@@ -174,6 +175,7 @@ bool take_in(const std::string& from, const std::string& root, std::string* base
   content::ImportOptions opts;
   opts.progress = progress;
   opts.share = share;
+  opts.takes = plays;
   std::string why;
   if (!content::import_game(from, root, &r, &why, opts)) {
     *error = "Could not take the game in from " + from + ": " + why;
@@ -199,6 +201,7 @@ std::string take_in_basedir(BaseGame* base, const std::string& root, bool later)
   content::ImportReport r;
   content::ImportOptions opts;
   opts.taken_only = later;
+  opts.takes = plays;
   opts.progress = [](const std::string& line) { out::info("shooters_edge: " + line); };
   std::string why;
   if (!content::import_game(expand_home(*basedir), root, &r, &why, opts) || !has_game(r)) {
