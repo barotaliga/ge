@@ -69,21 +69,20 @@ entity weapon_rocketlauncher 800,384,8
 entity item_health 300,128,24
 )";
 
-// The palette when no game hands one: rows of 16 shades, each row its own hue (red, green and
-// blue in tenths).
+// The palette when no game hands one: rows of 16 shades, each row its own hue.
 std::vector<uint8_t> lab_palette() {
-  static constexpr int kHueTenths[16][3] = {
-      {10, 10, 10}, {8, 6, 4}, {6, 7, 9}, {7, 8, 6}, {9, 7, 6}, {6, 6, 7}, {8, 8, 6}, {7, 6, 8},
-      {6, 8, 8},    {9, 8, 7}, {7, 7, 7}, {8, 7, 8}, {6, 9, 7}, {9, 6, 6}, {7, 8, 9}, {10, 9, 6}};
-  std::vector<uint8_t> palette;
-  palette.reserve(768);
-  for (const auto& hue : kHueTenths)
-    for (int shade = 0; shade < 16; ++shade)
-      for (const int tenths : hue) {
-        const double level = (40 + shade * 12) * (tenths / 10.0);
-        palette.push_back(uint8_t(std::min(255.0, level)));
-      }
-  return palette;
+  std::vector<uint8_t> p(768);
+  const double hues[16][3] = {{1, 1, 1},       {0.8, 0.6, 0.4}, {0.6, 0.7, 0.9}, {0.7, 0.8, 0.6},
+                              {0.9, 0.7, 0.6}, {0.6, 0.6, 0.7}, {0.8, 0.8, 0.6}, {0.7, 0.6, 0.8},
+                              {0.6, 0.8, 0.8}, {0.9, 0.8, 0.7}, {0.7, 0.7, 0.7}, {0.8, 0.7, 0.8},
+                              {0.6, 0.9, 0.7}, {0.9, 0.6, 0.6}, {0.7, 0.8, 0.9}, {1, 0.9, 0.6}};
+  for (int i = 0; i < 256; ++i) {
+    const int row = i / 16, shade = i % 16;
+    for (int k = 0; k < 3; ++k) {
+      p[size_t(i) * 3 + size_t(k)] = uint8_t(std::min(255.0, (40 + shade * 12) * hues[row][k]));
+    }
+  }
+  return p;
 }
 
 int32_t contents_at(const br::Map& m, double x, double y, double z) {

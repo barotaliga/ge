@@ -8,10 +8,8 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <cstdio>
 #include <iterator>
-#include <system_error>
 #include <utility>
 
 #include "vfs/unpack.hpp"
@@ -64,15 +62,21 @@ bool unpacked(const gn::HttpFetch& f, std::vector<uint8_t> sent, int packing, si
   return true;
 }
 
+int hex_digit(char ch) {
+  if (ch >= '0' && ch <= '9') return ch - '0';
+  if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+  if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+  return -1;
+}
+
 // A certificate digest told as 64 hex digits, as its 32 bytes; empty when it is not one.
 std::vector<uint8_t> pin_bytes(const std::string& hex) {
-  constexpr size_t kBytes = 32;
-  if (hex.size() != 2 * kBytes) return {};
-  std::vector<uint8_t> out(kBytes);
-  for (size_t at = 0; at < kBytes; at++) {
-    const char* pair = hex.data() + 2 * at;
-    const auto read = std::from_chars(pair, pair + 2, out[at], 16);
-    if (read.ec != std::errc{} || read.ptr != pair + 2) return {};
+  std::vector<uint8_t> out;
+  if (hex.size() != 64) return out;
+  for (size_t i = 0; i < 64; i += 2) {
+    const int a = hex_digit(hex[i]), b = hex_digit(hex[i + 1]);
+    if (a < 0 || b < 0) return {};
+    out.push_back(static_cast<uint8_t>(a * 16 + b));
   }
   return out;
 }

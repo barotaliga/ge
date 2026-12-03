@@ -141,45 +141,20 @@ void deal_day(SkyPick& p) {
 
 // THE NIGHT'S STACK: the scud racing low across the moon, and one layer over it (broken rolls,
 // a rippled middle sheet or high ice), sometimes high streaks over that; the sky between open.
-// A layer's number is dealt from `least` up by `spread` of the seed's draw `draw`.
-struct Dealt {
-  double least, spread;
-  uint32_t draw;
-};
-struct NightLayer {
-  const char* kind;
-  Dealt cover, patch, warp, cell;
-};
-constexpr NightLayer kScud = {
-    "fractus", {0.14, 0.14, 0}, {0.5, 0.3, 1}, {1.0, 0.5, 2}, {0.8, 0.4, 3}};
-constexpr NightLayer kStreaks = {"wisps", {0.1, 0.1, 10}, {0.4, 0, 0}, {0.8, 0, 0}, {1, 0, 0}};
-// The layer over the scud by the share of nights each takes; the last takes the rest.
-struct Over {
-  double below;
-  NightLayer layer;
-};
-constexpr Over kOver[] = {
-    {0.45, {"stratocumulus", {0.22, 0.16, 5}, {0.55, 0.25, 6}, {0.9, 0.5, 7}, {0.7, 0.4, 8}}},
-    {0.7, {"altocumulus", {0.3, 0.15, 5}, {0.6, 0, 0}, {0.8, 0.4, 7}, {0.8, 0.4, 8}}},
-    {2, {"cirrus", {0.3, 0.15, 5}, {0.5, 0, 0}, {0.7, 0.4, 7}, {0.8, 0.4, 8}}},
-};
-constexpr double kStreaksUnder = 0.7, kStreaksShare = 0.4;
-
 void deal_night(SkyPick& p) {
-  const auto draw = [&](uint32_t k) { return hash01(p.seed, 9 + k); };
-  const auto dealt = [&](const Dealt& d) { return d.least + d.spread * draw(d.draw); };
-  const auto lay = [&](const NightLayer& l) {
-    add_layer(p, l.kind, dealt(l.cover), dealt(l.patch), dealt(l.warp), dealt(l.cell));
-  };
+  auto u = [&](uint32_t k) { return hash01(p.seed, 9 + k); };
   p.layer_count = 0;
-  lay(kScud);
-  const double night = draw(4);
-  for (const Over& over : kOver) {
-    if (night >= over.below) continue;
-    lay(over.layer);
-    break;
+  add_layer(p, "fractus", 0.14 + 0.14 * u(0), 0.5 + 0.3 * u(1), 1.0 + 0.5 * u(2), 0.8 + 0.4 * u(3));
+  const double r = u(4);
+  if (r < 0.45) {
+    add_layer(p, "stratocumulus", 0.22 + 0.16 * u(5), 0.55 + 0.25 * u(6), 0.9 + 0.5 * u(7),
+              0.7 + 0.4 * u(8));
+  } else if (r < 0.7) {
+    add_layer(p, "altocumulus", 0.3 + 0.15 * u(5), 0.6, 0.8 + 0.4 * u(7), 0.8 + 0.4 * u(8));
+  } else {
+    add_layer(p, "cirrus", 0.3 + 0.15 * u(5), 0.5, 0.7 + 0.4 * u(7), 0.8 + 0.4 * u(8));
   }
-  if (night < kStreaksUnder && draw(9) < kStreaksShare) lay(kStreaks);
+  if (r < 0.7 && u(9) < 0.4) add_layer(p, "wisps", 0.1 + 0.1 * u(10), 0.4, 0.8, 1);
 }
 
 }  // namespace
@@ -397,20 +372,15 @@ const render::FarLandKind* far_land_for(const SkyPick& pick, std::string_view ma
 }
 
 render::FarSite far_site_of(const Scene& scene, std::string_view map) {
-  // The map's plan (x and z) as a circle about its middle, four metres to spare.
-  double middle[3] = {}, half_square = 0;
-  for (const size_t axis : {size_t{0}, size_t{2}}) {
-    middle[axis] = 0.5 * (scene.mins[axis] + scene.maxs[axis]);
-    const double half = 0.5 * (scene.maxs[axis] - scene.mins[axis]);
-    half_square += half * half;
-  }
-  render::FarSite site;
-  site.x = middle[0];
-  site.z = middle[2];
-  site.radius_m = std::sqrt(half_square) + 4;
-  site.floor_y = scene.mins[1];
-  site.seed = 1 + (seed_of(map) % 9973);
-  return site;
+  render::FarSite s;
+  s.x = 0.5 * (scene.mins[0] + scene.maxs[0]);
+  s.z = 0.5 * (scene.mins[2] + scene.maxs[2]);
+  const double hx = 0.5 * (scene.maxs[0] - scene.mins[0]),
+               hz = 0.5 * (scene.maxs[2] - scene.mins[2]);
+  s.radius_m = std::sqrt(hx * hx + hz * hz) + 4;
+  s.floor_y = scene.mins[1];
+  s.seed = 1 + (seed_of(map) % 9973);
+  return s;
 }
 
 }  // namespace ge::brush::app

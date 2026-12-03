@@ -168,73 +168,44 @@ Model keep_vertices(const Model& m, const std::vector<bool>& keep) {
   return out;
 }
 
-// The mean place of `of`'s vertices in `positions`.
-void mean_place(const std::vector<float>& positions, std::span<const uint32_t> of, double mean[3]) {
-  for (int k = 0; k < 3; k++) {
-    mean[k] = 0;
-    for (const uint32_t v : of) mean[k] += positions[v * 3 + k];
-    mean[k] /= double(of.size());
-  }
-}
-
-// The turn a unit quaternion (w, then the axis part) stands for, row by row.
-void turn_of(const double w, const double axis[3], double turn[9]) {
-  for (int row = 0; row < 3; row++)
-    for (int col = 0; col < 3; col++) {
-      double& cell = turn[row * 3 + col];
-      if (row == col) {
-        cell = w * w;
-        for (int k = 0; k < 3; k++) cell += k == row ? axis[k] * axis[k] : -(axis[k] * axis[k]);
-        continue;
-      }
-      // The third axis's share comes in with the sign of the way round from row to col.
-      const int third = 3 - row - col;
-      const double about = w * axis[third];
-      const bool forward = (col - row + 3) % 3 == 1;
-      cell = 2 * (axis[std::min(row, col)] * axis[std::max(row, col)] + (forward ? -about : about));
-    }
-}
-
 Rigid fit_rigid(const Model& m, std::span<const uint32_t> of, size_t from, size_t to) {
-  Rigid fit;
-  if (of.size() < 3 || from >= m.frames.size() || to >= m.frames.size()) return fit;
-  const std::vector<float>& before = m.frames[from].positions;
-  const std::vector<float>& after = m.frames[to].positions;
-  double was[3], is[3];
-  mean_place(before, of, was);
-  mean_place(after, of, is);
-  // How the vertices' offsets before go with their offsets after, summed.
-  double pair[3][3] = {};
+  Rigid out;
+  if (of.size() < 3 || from >= m.frames.size() || to >= m.frames.size()) return out;
+  const std::vector<float>& a = m.frames[from].positions;
+  const std::vector<float>& b = m.frames[to].positions;
+  double ca[3] = {0, 0, 0}, cb[3] = {0, 0, 0};
+  for (const uint32_t v : of)
+    for (int k = 0; k < 3; k++) {
+      ca[k] += a[v * 3 + k];
+      cb[k] += b[v * 3 + k];
+    }
+  for (int k = 0; k < 3; k++) {
+    ca[k] /= double(of.size());
+    cb[k] /= double(of.size());
+  }
+  double s[3][3] = {};  // sum of (a - ca)(b - cb)^T
   for (const uint32_t v : of)
     for (int i = 0; i < 3; i++)
-      for (int j = 0; j < 3; j++)
-        pair[i][j] += (before[v * 3 + i] - was[i]) * (after[v * 3 + j] - is[j]);
-  // The symmetric matrix whose largest eigenvector is the turn's quaternion.
-  double sym[4][4];
-  sym[0][0] = pair[0][0] + pair[1][1] + pair[2][2];
-  for (int i = 0; i < 3; i++) {
-    const int next = (i + 1) % 3, last = (i + 2) % 3;
-    sym[0][i + 1] = sym[i + 1][0] = pair[next][last] - pair[last][next];
-    double diagonal = 0;
-    for (int k = 0; k < 3; k++) diagonal += k == i ? pair[k][k] : -pair[k][k];
-    sym[i + 1][i + 1] = diagonal;
-    for (int j = i + 1; j < 3; j++) {
-      const int lo = j - i == 1 ? i : j, hi = j - i == 1 ? j : i;
-      sym[i + 1][j + 1] = sym[j + 1][i + 1] = pair[lo][hi] + pair[hi][lo];
-    }
-  }
+      for (int j = 0; j < 3; j++) s[i][j] += (a[v * 3 + i] - ca[i]) * (b[v * 3 + j] - cb[j]);
+  double n[4][4] = {
+      {s[0][0] + s[1][1] + s[2][2], s[1][2] - s[2][1], s[2][0] - s[0][2], s[0][1] - s[1][0]},
+      {s[1][2] - s[2][1], s[0][0] - s[1][1] - s[2][2], s[0][1] + s[1][0], s[2][0] + s[0][2]},
+      {s[2][0] - s[0][2], s[0][1] + s[1][0], -s[0][0] + s[1][1] - s[2][2], s[1][2] + s[2][1]},
+      {s[0][1] - s[1][0], s[2][0] + s[0][2], s[1][2] + s[2][1], -s[0][0] - s[1][1] + s[2][2]}};
   double q[4];
-  largest_eigenvector(sym, q);
-  const double length = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-  if (length <= 0) return fit;
-  for (double& part : q) part /= length;
-  double turn[9];
-  turn_of(q[0], q + 1, turn);
-  std::copy(turn, turn + 9, fit.r);
+  largest_eigenvector(n, q);
+  const double len = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+  if (len <= 0) return out;
+  const double w = q[0] / len, x = q[1] / len, y = q[2] / len, z = q[3] / len;
+  const double r[9] = {
+      w * w + x * x - y * y - z * z, 2 * (x * y - w * z),           2 * (x * z + w * y),
+      2 * (x * y + w * z),           w * w - x * x + y * y - z * z, 2 * (y * z - w * x),
+      2 * (x * z - w * y),           2 * (y * z + w * x),           w * w - x * x - y * y + z * z};
+  std::copy(r, r + 9, out.r);
   for (int i = 0; i < 3; i++)
-    fit.t[i] = is[i] - (turn[size_t(i) * 3] * was[0] + turn[size_t(i) * 3 + 1] * was[1] +
-                        turn[size_t(i) * 3 + 2] * was[2]);
-  return fit;
+    out.t[i] = cb[i] - (r[size_t(i) * 3] * ca[0] + r[size_t(i) * 3 + 1] * ca[1] +
+                        r[size_t(i) * 3 + 2] * ca[2]);
+  return out;
 }
 
 namespace {

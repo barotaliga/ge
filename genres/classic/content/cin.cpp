@@ -71,50 +71,44 @@ std::string fault(std::string_view where, const std::string& what, size_t at,
 
 }  // namespace
 
-// What is wrong with a header's picture or sound, with the byte it starts at; empty when both
-// are a cinematic's.
-std::string header_fault(const Cin& c, size_t* at) {
-  const auto within = [](int v, int least, int most) { return v >= least && v <= most; };
-  const auto n = [](int v) { return std::to_string(v); };
-  *at = 0;
-  if (!within(c.width, 1, 640) || !within(c.height, 1, 480))
-    return "the picture is " + n(c.width) + "x" + n(c.height) + ", outside 1x1 to 640x480";
-  *at = 8;
-  const bool silent = c.rate == 0;
-  if (silent ||
-      (within(c.rate, 8000, 22050) && within(c.sample_bytes, 1, 2) && within(c.channels, 1, 2)))
-    return {};
-  return "the sound is " + n(c.rate) + " Hz, " + n(c.sample_bytes) + " bytes a sample, " +
-         n(c.channels) +
-         " channels; a cinematic's is 8000 to 22050 "
-         "Hz, 1 or 2 bytes, 1 or 2 channels";
-}
-
 bool open_cin(std::span<const uint8_t> bytes, std::string_view where, Cin* out,
               std::string* error) {
-  *out = Cin{};
-  const size_t frames_at = kHeader + kCounts;
-  if (bytes.size() < frames_at) {
+  Cin& c = *out;
+  c = Cin{};
+  if (bytes.size() < kHeader + kCounts) {
     *error = fault(where,
                    "the file is shorter than a cinematic's header and counts (" +
-                       std::to_string(frames_at) + " bytes)",
+                       std::to_string(kHeader + kCounts) + " bytes)",
                    bytes.size(), "check the file is a Quake II .cin, whole");
     return false;
   }
-  // The header: five numbers, four bytes each.
-  int* const header[] = {&out->width, &out->height, &out->rate, &out->sample_bytes, &out->channels};
-  for (size_t field = 0; field < std::size(header); field++)
-    *header[field] = int(u32(bytes, 4 * field));
-  size_t wrong_at = 0;
-  if (const std::string wrong = header_fault(*out, &wrong_at); !wrong.empty()) {
-    *error = fault(where, wrong, wrong_at, "check the file is a Quake II .cin");
+  c.width = int(u32(bytes, 0));
+  c.height = int(u32(bytes, 4));
+  c.rate = int(u32(bytes, 8));
+  c.sample_bytes = int(u32(bytes, 12));
+  c.channels = int(u32(bytes, 16));
+  if (c.width < 1 || c.width > 640 || c.height < 1 || c.height > 480) {
+    *error = fault(where,
+                   "the picture is " + std::to_string(c.width) + "x" + std::to_string(c.height) +
+                       ", outside 1x1 to 640x480",
+                   0, "check the file is a Quake II .cin");
     return false;
   }
-  // A code tree for each byte a pixel can follow, from that byte's 256 counts.
-  for (size_t prior = 0; prior < 256; prior++)
-    out->root[prior] = build_tree(bytes.subspan(kHeader + prior * 256, 256), out->kids[prior]);
-  out->bytes = bytes;
-  out->at = frames_at;
+  if (c.rate != 0 && (c.rate < 8000 || c.rate > 22050 || c.sample_bytes < 1 || c.sample_bytes > 2 ||
+                      c.channels < 1 || c.channels > 2)) {
+    *error =
+        fault(where,
+              "the sound is " + std::to_string(c.rate) + " Hz, " + std::to_string(c.sample_bytes) +
+                  " bytes a sample, " + std::to_string(c.channels) +
+                  " channels; a cinematic's is 8000 to 22050 "
+                  "Hz, 1 or 2 bytes, 1 or 2 channels",
+              8, "check the file is a Quake II .cin");
+    return false;
+  }
+  for (int p = 0; p < 256; p++)
+    c.root[p] = build_tree(bytes.subspan(kHeader + size_t(p) * 256, 256), c.kids[p]);
+  c.bytes = bytes;
+  c.at = kHeader + kCounts;
   return true;
 }
 

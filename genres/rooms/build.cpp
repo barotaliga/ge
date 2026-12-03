@@ -61,12 +61,13 @@ std::vector<uint32_t> ear_clip(const std::vector<double>& x, const std::vector<d
   return out;
 }
 
-// A normal's three numbers brought to unit length; a zero one stays zero.
-void to_unit(float normal[3]) {
-  const float square = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
-  const float length = std::sqrt(square);
-  if (length > 0)
-    for (int axis = 0; axis < 3; ++axis) normal[axis] /= length;
+void normalize(float v[3]) {
+  const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  if (l > 0) {
+    v[0] /= l;
+    v[1] /= l;
+    v[2] /= l;
+  }
 }
 
 // The wall's vertices from `first` on get the mean of their triangles' normals.
@@ -88,7 +89,7 @@ void smooth_normals(Mesh& m, uint32_t first_vertex, size_t first_index) {
       to[2] += n[2];
     }
   }
-  for (size_t v = first_vertex; v < m.vertices(); ++v) to_unit(&m.nrm[v * 3]);
+  for (size_t v = first_vertex; v < m.vertices(); ++v) normalize(&m.nrm[v * 3]);
 }
 
 // Sorted breaks over [0, len]: the ends, `extra`, and a step every `cell` when cell > 0.

@@ -7,7 +7,6 @@
 // ge:test tests/brush_cells_test.cpp
 #include "brush/cells.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <map>
@@ -54,35 +53,29 @@ void clip(std::vector<V3>& poly, std::vector<V3>& scratch, const Facing& cut) {
 
 // A quad on `f` covering the box (lo, hi), wound either way.
 std::vector<V3> plane_quad(const Facing& f, const V3& lo, const V3& hi) {
-  // The box's middle dropped onto the plane, and the box's three sides summed: far enough.
-  V3 middle{};
+  V3 centre{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
+  const double off = dot(f.n, centre) - f.d;
+  for (int a = 0; a < 3; ++a) centre[size_t(a)] -= f.n[size_t(a)] * off;  // onto the plane
   double reach = 0;
-  for (size_t a = 0; a < 3; ++a) {
-    middle[a] = (lo[a] + hi[a]) / 2;
-    reach += hi[a] - lo[a];
+  for (int a = 0; a < 3; ++a) reach += hi[size_t(a)] - lo[size_t(a)];
+  int major = 0;
+  for (int a = 1; a < 3; ++a) {
+    const double m = f.n[size_t(a)] < 0 ? -f.n[size_t(a)] : f.n[size_t(a)];
+    const double best = f.n[size_t(major)] < 0 ? -f.n[size_t(major)] : f.n[size_t(major)];
+    if (m > best) major = a;
   }
-  const double off = dot(f.n, middle) - f.d;
-  for (size_t a = 0; a < 3; ++a) middle[a] -= f.n[a] * off;
-  // A direction on the plane: square to the normal and to an axis the normal does not lean on.
-  size_t steepest = 0;
-  for (size_t a = 1; a < 3; ++a)
-    if (std::max(f.n[a], -f.n[a]) > std::max(f.n[steepest], -f.n[steepest])) steepest = a;
-  V3 spare{0, 0, 0};
-  spare[steepest == 2 ? 0 : 2] = 1;
-  V3 u = cross(f.n, spare);
-  // |u|² is at least 1/3 (n's largest component is not on the spare axis), and the quad only has
-  // to cover the box: scaled by reach / |u|², its half side is at least `reach`.
-  const double stretch = reach / dot(u, u);
-  for (double& x : u) x *= stretch;
-  const V3 v = cross(f.n, u);
-  std::vector<V3> quad;
-  static constexpr int kRound[4][2] = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
-  for (const auto& side : kRound) {
-    V3 corner;
-    for (size_t a = 0; a < 3; ++a) corner[a] = middle[a] + side[0] * u[a] + side[1] * v[a];
-    quad.push_back(corner);
-  }
-  return quad;
+  V3 up{0, 0, 0};
+  up[major == 2 ? 0 : 2] = 1;
+  V3 u = cross(f.n, up);
+  // |u|² is at least 1/3 (n's largest component is not on `up`'s axis), and the quad only has to
+  // cover the box: scaled by reach / |u|², its half side is at least `reach`.
+  const double us = reach / dot(u, u);
+  for (double& x : u) x *= us;
+  V3 v = cross(f.n, u);
+  return {V3{centre[0] + u[0] + v[0], centre[1] + u[1] + v[1], centre[2] + u[2] + v[2]},
+          V3{centre[0] - u[0] + v[0], centre[1] - u[1] + v[1], centre[2] - u[2] + v[2]},
+          V3{centre[0] - u[0] - v[0], centre[1] - u[1] - v[1], centre[2] - u[2] - v[2]},
+          V3{centre[0] + u[0] - v[0], centre[1] + u[1] - v[1], centre[2] + u[2] - v[2]}};
 }
 
 int32_t cell_bits(Cell c) {

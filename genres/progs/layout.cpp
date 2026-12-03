@@ -311,12 +311,26 @@ const char* const kOptionalHooks[12] = {
     "GE_PausedTic",     "GE_ShouldPause",   "timeofday"};
 
 const char* type_name(uint16_t type) {
-  // In the order of the types' numbers.
-  static constexpr const char* kNames[] = {"void",   "string", "float",    "vector",
-                                           "entity", "field",  "function", "pointer"};
-  static_assert(kTypeVoid == 0 && kTypePointer == 7);
-  const uint16_t plain = type & kTypeMask;
-  return plain < std::size(kNames) ? kNames[plain] : "bad";
+  switch (type & kTypeMask) {
+    case kTypeVoid:
+      return "void";
+    case kTypeString:
+      return "string";
+    case kTypeFloat:
+      return "float";
+    case kTypeVector:
+      return "vector";
+    case kTypeEntity:
+      return "entity";
+    case kTypeField:
+      return "field";
+    case kTypeFunction:
+      return "function";
+    case kTypePointer:
+      return "pointer";
+    default:
+      return "bad";
+  }
 }
 
 constexpr Layout kMultiplayerLayout = {

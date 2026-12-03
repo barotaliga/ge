@@ -145,13 +145,11 @@ mo::Rigid mount_on_gun(const mo::Model& figure, const std::vector<uint32_t>& gun
   return m;
 }
 
-// `v` brought to unit length; a zero one stays zero.
-void to_unit(double v[3]) {
-  double square = 0;
-  for (int k = 0; k < 3; k++) square += v[k] * v[k];
-  if (square <= 0) return;
-  const double length = std::sqrt(square);
-  for (int k = 0; k < 3; k++) v[k] /= length;
+// A unit vector's three numbers; 0 for a zero one.
+void norm3(double v[3]) {
+  const double l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  if (l > 0)
+    for (int k = 0; k < 3; k++) v[k] /= l;
 }
 
 void centroid(const mo::Model& m, const std::vector<uint32_t>& vs, size_t f, double c[3]) {
@@ -182,19 +180,19 @@ mo::Rigid basis_onto(const double a[3][3], const double b[3][3], double scale, c
 // with `from` moved onto `to`.
 mo::Rigid basis_along(const double aim[3], const double up[3], double scale, const double from[3],
                       const double to[3]) {
-  // The up with its lean along the aim taken out, and the side square to both.
-  double lean = 0;
-  for (int k = 0; k < 3; k++) lean += up[k] * aim[k];
-  double upright[3];
-  for (int k = 0; k < 3; k++) upright[k] = up[k] - aim[k] * lean;
-  to_unit(upright);
-  const double own[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-  const double held[3][3] = {
-      {aim[0], aim[1], aim[2]},
-      {upright[1] * aim[2] - upright[2] * aim[1], upright[2] * aim[0] - upright[0] * aim[2],
-       upright[0] * aim[1] - upright[1] * aim[0]},
-      {upright[0], upright[1], upright[2]}};
-  return basis_onto(own, held, scale, from, to);
+  double a[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  double b[3][3];
+  for (int k = 0; k < 3; k++) {
+    b[0][k] = aim[k];
+    b[2][k] = up[k];
+  }
+  const double d = b[2][0] * b[0][0] + b[2][1] * b[0][1] + b[2][2] * b[0][2];
+  for (int k = 0; k < 3; k++) b[2][k] -= b[0][k] * d;
+  norm3(b[2]);
+  b[1][0] = b[2][1] * b[0][2] - b[2][2] * b[0][1];
+  b[1][1] = b[2][2] * b[0][0] - b[2][0] * b[0][2];
+  b[1][2] = b[2][0] * b[0][1] - b[2][1] * b[0][0];
+  return basis_onto(a, b, scale, from, to);
 }
 
 // Where a hand holds a pickup and where it rests on the other, in the pickup's own units: the rear
@@ -309,7 +307,7 @@ std::vector<mo::Rigid> in_hands(const mo::Model& figure, const FigureParts& part
     // the grip just enough to rest on it.
     double hands[3], aim[3];
     for (int k = 0; k < 3; k++) hands[k] = pf[k] - pr[k];
-    to_unit(hands);
+    norm3(hands);
     for (int i = 0; i < 3; i++)
       aim[i] = gm.r[size_t(i) * 3] * axis0[0] + gm.r[size_t(i) * 3 + 1] * axis0[1] +
                gm.r[size_t(i) * 3 + 2] * axis0[2];
@@ -327,7 +325,7 @@ std::vector<mo::Rigid> in_hands(const mo::Model& figure, const FigureParts& part
       const double reach = (loc[0] - h.grip[0]) * scale;
       if (gap >= kRestAbove || reach <= 1) break;
       for (int k = 0; k < 3; k++) aim[k] = aim[k] * reach + up[k] * (kRestAbove - gap);
-      to_unit(aim);
+      norm3(aim);
     }
     // How far the hands' line strays from the gun's: the cosine between them.
     along = 0;

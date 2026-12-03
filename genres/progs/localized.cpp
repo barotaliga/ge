@@ -62,48 +62,41 @@ void put_code_point(uint32_t cp, std::string& out) {
   }
 }
 
-// How a UTF-8 sequence opens: the bits that mark its first byte and how many bytes follow.
-struct Opening {
-  uint8_t mask, mark;
-  size_t more;
-};
-constexpr Opening kOpenings[] = {
-    {0x80, 0x00, 0}, {0xE0, 0xC0, 1}, {0xF0, 0xE0, 2}, {0xF8, 0xF0, 3}};
-
-// The code point of the sequence at `s`'s start and its length in `used`; 0 bytes used when the
-// sequence is broken or cut short.
-uint32_t code_point_at(std::string_view s, size_t& used) {
-  used = 0;
-  const auto first = static_cast<uint8_t>(s.front());
-  for (const Opening& o : kOpenings) {
-    if ((first & o.mask) != o.mark) continue;
-    if (o.more >= s.size()) return 0;
-    uint32_t point = first & static_cast<uint8_t>(~o.mask);
-    for (const char follower : s.substr(1, o.more)) {
-      const auto byte = static_cast<uint8_t>(follower);
-      if ((byte & 0xC0) != 0x80) return 0;
-      point = (point << 6) | (byte & 0x3Fu);
-    }
-    used = o.more + 1;
-    return point;
-  }
-  return 0;
-}
-
 // UTF-8 text in the classic set (a broken sequence is one box per byte that starts it).
 std::string to_classic(std::string_view s) {
   std::string out;
   out.reserve(s.size());
-  while (!s.empty()) {
-    size_t used = 0;
-    const uint32_t point = code_point_at(s, used);
-    if (used == 0) {
-      out.push_back(kBox);
-      used = 1;
+  size_t i = 0;
+  while (i < s.size()) {
+    const auto b = static_cast<uint8_t>(s[i]);
+    int more = 0;
+    uint32_t cp = 0;
+    if (b < 0x80) {
+      cp = b;
+    } else if ((b & 0xE0) == 0xC0) {
+      more = 1, cp = b & 0x1Fu;
+    } else if ((b & 0xF0) == 0xE0) {
+      more = 2, cp = b & 0x0Fu;
+    } else if ((b & 0xF8) == 0xF0) {
+      more = 3, cp = b & 0x07u;
     } else {
-      put_code_point(point, out);
+      out.push_back(kBox);
+      i++;
+      continue;
     }
-    s.remove_prefix(used);
+    bool ok = i + static_cast<size_t>(more) < s.size();
+    for (int k = 1; ok && k <= more; k++) {
+      const auto c = static_cast<uint8_t>(s[i + static_cast<size_t>(k)]);
+      if ((c & 0xC0) != 0x80) ok = false;
+      cp = (cp << 6) | (c & 0x3Fu);
+    }
+    if (!ok) {
+      out.push_back(kBox);
+      i++;
+      continue;
+    }
+    put_code_point(cp, out);
+    i += static_cast<size_t>(more) + 1;
   }
   return out;
 }

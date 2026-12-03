@@ -53,85 +53,66 @@ void mouse_of(AimProfile& p, uint8_t aim, uint8_t reaction) {
   f.sync = at(aim, 0.25, 0.5, 0.8, 0.9);
 }
 
-// THE AIM'S NUMBERS, each at the traits 2, 5, 8 and 10: a novice's, an average player's, an
-// expert's, and the best a person does. `delay_s` is the hands' tracking lag; a new sighting
-// waits the reaction drawn round `react_med` (a top player about 160 ms, an average one 230, a
-// novice 300); then the wander, the hand's settling and overshoot, the fastest turn, the lead.
-using Curve = std::array<double, 4>;
-constexpr uint8_t kCurveTraits[4] = {2, 5, 8, 10};
-struct AimCurves {
-  Curve delay_s, react_lo, react_med, react_hi;              // by the reaction
-  Curve wander, wander_hz, settle_s, damping, slew, lead_s;  // by the aim
-};
-constexpr AimCurves kAim = {
-    .delay_s = {0.20, 0.15, 0.12, 0.10},
-    .react_lo = {0.24f, 0.18f, 0.14f, 0.12f},
-    .react_med = {0.30f, 0.23f, 0.16f, 0.14f},
-    .react_hi = {0.42f, 0.30f, 0.22f, 0.19f},
-    .wander = {3.0, 1.5, 0.6, 0.3},
-    .wander_hz = {0.5, 0.6, 0.7, 0.8},
-    .settle_s = {0.15, 0.10, 0.07, 0.05},
-    .damping = {0.7, 0.8, 0.9, 0.95},
-    .slew = {360, 600, 1000, 1400},
-    .lead_s = {0.0, 0.1, 0.14, 0.17},
-};
-// The pitch hand wanders and turns half as much as the yaw hand, and stops short of straight up
-// and down.
-constexpr double kPitchShare = 0.5, kPitchLeast = -70, kPitchMost = 80;
-
-// The profile whose numbers `by_aim` and `by_reaction` read off the curves.
-template <typename Read>
-AimProfile profile_off_curves(const Read& by_aim, const Read& by_reaction) {
-  ai::AxisHands yaw{false,
-                    by_reaction(kAim.delay_s),
-                    by_aim(kAim.wander),
-                    by_aim(kAim.wander_hz),
-                    by_aim(kAim.settle_s),
-                    by_aim(kAim.damping),
-                    by_aim(kAim.slew),
-                    -1e9,
-                    1e9,
-                    0};
-  ai::AxisHands pitch = yaw;
-  pitch.wander *= kPitchShare;
-  pitch.slew *= kPitchShare;
-  pitch.lo = kPitchLeast;
-  pitch.hi = kPitchMost;
-  AimProfile p;
-  p.hands = {yaw, pitch};
-  p.lead_s = static_cast<float>(by_aim(kAim.lead_s));
-  p.react_lo = static_cast<float>(by_reaction(kAim.react_lo));
-  p.react_med = static_cast<float>(by_reaction(kAim.react_med));
-  p.react_hi = static_cast<float>(by_reaction(kAim.react_hi));
-  return p;
-}
-
 }  // namespace
 
 AimProfile aim_profile(AimSkill s) {
-  if (s == AimSkill::perfect) {
-    AimProfile exact;
-    exact.hands.resize(2);
-    for (ai::AxisHands& hand : exact.hands) hand.pass = true;
-    return exact;
-  }
-  // The skill's own column of the curves.
-  const auto column = static_cast<size_t>(s) - 1;
-  const auto at_column = [column](const Curve& curve) { return curve[column]; };
-  AimProfile p = profile_off_curves(at_column, at_column);
-  mouse_of(p, kCurveTraits[column], kCurveTraits[column]);
+  AimProfile p;
+  p.hands.resize(2);
+  for (ai::AxisHands& a : p.hands) a.pass = true;
+  if (s == AimSkill::perfect) return p;
+  // Each skill: the reaction, the wander, the hand's settling and overshoot, the fastest turn.
+  struct Row {
+    double delay_s, wander, wander_hz, settle_s, damping, slew;
+    float lead_s, react_lo, react_med, react_hi;
+  };
+  // The delay is the hands' tracking lag; a new sighting waits the reaction drawn round
+  // `react_med` (a top player about 160 ms, an average one 230, a novice 300).
+  const Row rows[3] = {
+      {0.20, 3.0, 0.5, 0.15, 0.7, 360, 0.0f, 0.24f, 0.30f, 0.42f},    // novice
+      {0.15, 1.5, 0.6, 0.10, 0.8, 600, 0.1f, 0.18f, 0.23f, 0.30f},    // average
+      {0.12, 0.6, 0.7, 0.07, 0.9, 1000, 0.14f, 0.14f, 0.16f, 0.22f},  // expert
+  };
+  const Row& r = rows[static_cast<int>(s) - 1];
+  p.hands[0] = {false,     r.delay_s, r.wander, r.wander_hz, r.settle_s,
+                r.damping, r.slew,    -1e9,     1e9,         0};
+  p.hands[1] = {false,      r.delay_s, r.wander * 0.5, r.wander_hz,
+                r.settle_s, r.damping, r.slew * 0.5,   -70,
+                80,         0};
+  p.lead_s = r.lead_s;
+  p.react_lo = r.react_lo;
+  p.react_med = r.react_med;
+  p.react_hi = r.react_hi;
+  const uint8_t trait = static_cast<uint8_t>(s == AimSkill::novice    ? 2
+                                             : s == AimSkill::average ? 5
+                                                                      : 8);
+  mouse_of(p, trait, trait);
   return p;
 }
 
 AimProfile aim_profile(uint8_t aim, uint8_t reaction) {
-  // traits.hpp's `scale` draws straight lines between the curves' four values.
-  const auto scaled = [](uint8_t trait) {
-    return [trait](const Curve& curve) { return scale(trait, curve); };
+  // Each value at the traits 2, 5 and 8 is the novice's, the average's and the expert's row
+  // above; at 10 the best a person does (traits.hpp's `scale` draws straight lines between).
+  const auto at = [](uint8_t v, double a, double b, double c, double d) {
+    return scale(v, {a, b, c, d});
   };
-  AimProfile p = profile_off_curves(scaled(aim), scaled(reaction));
+  const double delay_s = at(reaction, 0.20, 0.15, 0.12, 0.10);
+  const double wander = at(aim, 3.0, 1.5, 0.6, 0.3);
+  const double wander_hz = at(aim, 0.5, 0.6, 0.7, 0.8);
+  const double settle_s = at(aim, 0.15, 0.10, 0.07, 0.05);
+  const double damping = at(aim, 0.7, 0.8, 0.9, 0.95);
+  const double slew = at(aim, 360, 600, 1000, 1400);
+  AimProfile p;
+  p.hands.resize(2);
+  p.hands[0] = {false, delay_s, wander, wander_hz, settle_s, damping, slew, -1e9, 1e9, 0};
+  p.hands[1] = {false, delay_s, wander * 0.5, wander_hz, settle_s, damping, slew * 0.5, -70, 80, 0};
+  p.lead_s = static_cast<float>(at(aim, 0.0, 0.1, 0.14, 0.17));
+  p.react_lo = static_cast<float>(at(reaction, 0.24f, 0.18f, 0.14f, 0.12f));
+  p.react_med = static_cast<float>(at(reaction, 0.30f, 0.23f, 0.16f, 0.14f));
+  p.react_hi = static_cast<float>(at(reaction, 0.42f, 0.30f, 0.22f, 0.19f));
   mouse_of(p, aim, reaction);
   return p;
 }
+
 double draw_reaction(const AimProfile& p, double u) {
   if (u < 0.5) return p.react_lo + (p.react_med - p.react_lo) * (u * 2);
   const double v = (u - 0.5) * 2;

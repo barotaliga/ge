@@ -42,18 +42,13 @@ struct Lanes {
   uint64_t& at(int x, int y) { return lane[x % 5 + 5 * (y % 5)]; }
 };
 
-// Each column's parity folded into its two neighbours' lanes: walking the columns round, each
-// takes the parity of the one before it and the turned parity of the one after.
+// Each column's parity folded into its two neighbours' lanes: what a column takes is worked out
+// once, then laid over the whole state lane by lane.
 void mix_columns(Lanes s) {
-  std::array<uint64_t, 5> parity{};
+  std::array<uint64_t, 5> parity{}, taken{};
   for (int lane = 0; lane < 25; lane++) parity[lane % 5] ^= s.lane[lane];
-  uint64_t before = parity.back();
-  for (int x = 0; x < 5; x++) {
-    const uint64_t after = x == 4 ? parity.front() : parity[x + 1];
-    const uint64_t taken = before ^ rotl(after, 1);
-    before = parity[x];
-    for (int y = 0; y < 5; y++) s.at(x, y) ^= taken;
-  }
+  for (int x = 0; x < 5; x++) taken[x] = rotl(parity[(x + 1) % 5], 1) ^ parity[(x + 4) % 5];
+  for (int lane = 0; lane < 25; lane++) s.lane[lane] ^= taken[lane % 5];
 }
 
 // Every lane turned by its own amount and moved to its new place, then each row's lanes mixed
