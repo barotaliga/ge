@@ -14,10 +14,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/weapon_predict.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/net/qw_server.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"

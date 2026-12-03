@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's items by role (genres/classic/q3_item_roles.hpp). Every class the
-// tables name is a row of the game's item table; every weapon a map lays down is read, and so is
-// every ammunition box, health and armour; every role but the two the game has nothing for takes
-// one of its items; and the swaps the table is for come out as written.
+// Tests: Quake III Arena's items by role (games/shooters_edge/q3/defs/q3_item_roles.hpp). Every
+// class the tables name is a row of the game's item table; every weapon a map lays down is read,
+// and so is every ammunition box, health and armour; every role but the two the game has nothing
+// for takes one of its items; and the swaps the table is for come out as written.
 //
 // ge:summary Test: Quake III Arena's item roles name real items and cover the game's set
 // ge:keywords test q3 q3-item-roles item-roles remix reads spawns swap_item coverage
@@ -9,10 +9,10 @@
 #include <string>
 
 #include "check.hpp"
-#include "classic/item_roles.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_item_roles.hpp"
-#include "classic/q3_items.hpp"
+#include "shooters_edge/classic/item_roles.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_item_roles.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace {
 

@@ -1,6 +1,7 @@
-// Quake III models as meshes of the classic picture (classic/app/q3_model_meshes.hpp), on the
-// fixture figure: a model's look in a scene, a model on a frame (its level, its frames, its
-// light, its materials), a figure's three parts where its pose puts them.
+// Quake III models as meshes of the classic picture
+// (shooters_edge/classic/app/q3_model_meshes.hpp), on the fixture figure: a model's look in a
+// scene, a model on a frame (its level, its frames, its light, its materials), a figure's three
+// parts where its pose puts them.
 //
 // ge:summary Tests: Quake III models built as lit meshes for the classic picture, a figure's parts
 // ge:keywords test q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list detail-level
@@ -16,10 +17,10 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/material.hpp"
 #include "check.hpp"
-#include "classic/app/q3_model_meshes.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/q3_figure_files.hpp"
-#include "classic/content/q3_figure_fixture.hpp"
+#include "shooters_edge/classic/app/q3_model_meshes.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

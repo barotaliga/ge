@@ -15,7 +15,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"

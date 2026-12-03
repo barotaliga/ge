@@ -297,9 +297,10 @@ const gr::BeamLook& rail_look();
 // A laser (Quake II's beam entity): a straight, steady line `width_m` across in `rgb`, seen
 // through (the classic's 0.3), no light of its own, no burns.
 gr::BeamLook laser_look(float width_m, const float rgb[3]);
-// Quake II's rail trail as its `cl_railtrail_type` draws it (classic/q2_fx_switches.hpp), in either
-// look: the core, straight and `width_m` across, or (`radius_m` > 0) the line spiralling round it
-// that far off the axis; in `rgb`, fading over `fade_s`, no light of its own.
+// Quake II's rail trail as its `cl_railtrail_type` draws it
+// (shooters_edge/q2/defs/q2_fx_switches.hpp), in either look: the core, straight and `width_m`
+// across, or (`radius_m` > 0) the line spiralling round it that far off the axis; in `rgb`, fading
+// over `fade_s`, no light of its own.
 gr::BeamLook q2_rail_trail_look(float width_m, float radius_m, const float rgb[3], float fade_s);
 // Quake II's gl_beamstyle 1 on a laser's or a rail trail's look: its core alone, as wide as its
 // width, no glowing sheath round it.

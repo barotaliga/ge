@@ -46,7 +46,7 @@ constexpr uint32_t kXChunkedDl = 0x20000000, kXClientProgs = 0x40000000;
 constexpr uint32_t kX2Voice = 0x2;
 // The demo family's. Weapon prediction: every playerinfo with the weapon frame carries a byte after
 // it, and the player's own the weapon's state when that byte is nonzero (net/qw_delta.hpp); the
-// client runs the weapon forward from it (classic/weapon_predict.hpp).
+// client runs the weapon forward from it (shooters_edge/classic/weapon_predict.hpp).
 constexpr uint32_t kMvdFloatCoords = 0x1, kMvdTeleport = 0x2, kMvdWeaponPred = 0x80;
 // The z set's.
 constexpr uint32_t kZPmType = 1, kZPmTypeNew = 2, kZViewHeight = 4, kZServerTime = 8;

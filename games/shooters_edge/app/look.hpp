@@ -15,8 +15,8 @@
 #include <span>
 #include <vector>
 
-#include "classic/app/look.hpp"
 #include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 
 namespace shooters_edge::look {
 

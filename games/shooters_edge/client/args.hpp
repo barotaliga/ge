@@ -20,8 +20,8 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "console/manual.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 
 namespace shooters_edge::client {
 
@@ -34,8 +34,9 @@ struct Args {
   // Set by `choose_folder` when the game `fs_basegame` names (`profile`) has no install set that
   // still checks: the window asks for the folder it is installed in and checks it is that game.
   bool ask_install = false;
-  // The content profile the install is (classic/content/profile.hpp's `kProfiles` row id), found
-  // by its folders (client/game_folder.hpp's `install_of`); the first row's until one is found.
+  // The content profile the install is (shooters_edge/classic/content/profile.hpp's `kProfiles` row
+  // id), found by its folders (client/game_folder.hpp's `install_of`); the first row's until one is
+  // found.
   std::string profile{ge::classic::content::q1_profile().id};
   std::string progs;             // a mod's progs file ("": the baseline mod)
   std::string models;            // the held weapons' folder ("": the tree's)

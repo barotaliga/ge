@@ -2,8 +2,9 @@
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
 // QUAKE III ARENA'S WEAPONS FIRED AND ITS MISSILES FLOWN. What a weapon IS (its row, its spread,
-// its missile's numbers, the muzzle) is classic/q3_arms.hpp's, shared with a client's prediction
-// and with other games' rules that wear these weapons; this file is what a shot does in a match.
+// its missile's numbers, the muzzle) is shooters_edge/q3/defs/q3_arms.hpp's, shared with a client's
+// prediction and with other games' rules that wear these weapons; this file is what a shot does in
+// a match.
 //
 // - **A shot** (`Shot`): who fires, the view's axes, the muzzle and the damage power's
 //   multiplier, taken once. Every hit of the shot pushes along the same forward vector, which
@@ -33,8 +34,8 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <span>
 
-#include "classic/q3_arms.hpp"
-#include "classic/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {

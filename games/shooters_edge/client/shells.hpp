@@ -1,7 +1,7 @@
 // THE GUNS' SPENT SHELLS (r_shells, the modern look): each classic game's guns that throw out a
 // case as they fire, and when and how, as the game's own data; the cases themselves (their kinds,
-// model and sound) are classic enhance's (classic/enhance/shells.hpp) and their flight the engine's
-// thrown debris (detail/debris.hpp).
+// model and sound) are classic enhance's (shooters_edge/classic/enhance/shells.hpp) and their
+// flight the engine's thrown debris (detail/debris.hpp).
 //
 // - WHO THROWS. The player's own gun (the hand's shot: `held_cases`, by the held weapon's model or,
 //   for Shooter's Edge's own set, its weapon); another player in Quake (his gun's flash on a
@@ -27,10 +27,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "classic/enhance/shells.hpp"
 #include "core/quat.hpp"
 #include "detail/debris.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
 
 namespace shooters_edge::client {
 

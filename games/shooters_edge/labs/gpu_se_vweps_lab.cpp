@@ -1,5 +1,6 @@
 // LAB `se-vweps`: DO PLAYERS CARRY THE WEAPON THEY HOLD? The first classic game's visible weapons
-// (genres/classic/vweps.hpp): the server's list (the common server mod's, `//vwep vwplayer w_axe
+// (games/shooters_edge/classic/vweps.hpp): the server's list (the common server mod's, `//vwep
+// vwplayer w_axe
 // ... w_light -`), each player's index into it, and the window drawing the body without its own
 // gun and the listed weapon on the body's frame (client/world_models.hpp's `filtered_models`).
 //
@@ -27,7 +28,6 @@
 
 #include "brush/map.hpp"
 #include "brush/read.hpp"
-#include "classic/vweps.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -36,6 +36,7 @@
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "morph/carry.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -325,7 +326,7 @@ const gl::LabSpec kSpec{
     "se-vweps",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "genres/classic/vweps (the visible weapons: the list, the stand-ins) drawn by "
+    "games/shooters_edge/classic/vweps (the visible weapons: the list, the stand-ins) drawn by "
     "client/world_models",
     "shooter",
     "Does each player carry the weapon he holds, his figure's own gun cut away, frame for frame?",

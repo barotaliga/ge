@@ -1,7 +1,7 @@
 ---
 title: A float used as a condition passes GCC and fails Apple Clang; compare with zero, and run the local clang with the tree's warnings on new files
 date: 2026-12-03
-scope: genres/classic
+scope: games/shooters_edge/classic
 concepts: [float-conversion, apple-clang, wconversion, macos, main-red, condition, compare-with-zero]
 ---
 

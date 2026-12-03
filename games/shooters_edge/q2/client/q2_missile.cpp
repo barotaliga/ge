@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-#include "classic/q2_look.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 
 namespace shooters_edge::client {
 

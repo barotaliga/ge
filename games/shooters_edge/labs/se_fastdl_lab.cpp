@@ -14,10 +14,10 @@
 // once the best the server offers (36, its downloads packed).
 //
 // OVER HTTPS: the server's web file server on loopback, TLS under the certificate it makes itself,
-// and the client's web downloads (classic/content/web_downloads.hpp) trusting it by the digest the
-// server tells; the file's SHA-256 checked before it is kept. Timed on the wall clock (measured,
-// not in the digest), at the server's default caps (5000 kB a second a player, 20000 in all) and
-// with no cap. The progress the console's bar draws is sampled as it goes.
+// and the client's web downloads (shooters_edge/classic/content/web_downloads.hpp) trusting it by
+// the digest the server tells; the file's SHA-256 checked before it is kept. Timed on the wall
+// clock (measured, not in the digest), at the server's default caps (5000 kB a second a player,
+// 20000 in all) and with no cap. The progress the console's bar draws is sampled as it goes.
 //
 // ge:summary Lab: a map's wait over the channel vs HTTPS from the server's own web files
 // ge:keywords lab se-fastdl fast-downloads https web-files download-time udp-vs-https
@@ -34,7 +34,6 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/web_downloads.hpp"
 #include "console/view.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -43,6 +42,7 @@
 #include "net/file_server.hpp"
 #include "net/sim_network.hpp"
 #include "net/tls_stream.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/net/qw_trial.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -364,7 +364,8 @@ const gl::LabSpec kSpec{
     gl::LabKind::bench,
     "game:shooters_edge",
     "engine/server/web_files.hpp and engine/net/file_server.hpp serving a map over HTTPS to "
-    "genres/classic/content/web_downloads.hpp, against QuakeWorld's and Quake II's channels' own "
+    "games/shooters_edge/classic/content/web_downloads.hpp, against QuakeWorld's and Quake II's "
+    "channels' own "
     "download",
     "net",
     "How long does a player wait for a map they lack, over the game's channel and over HTTPS "

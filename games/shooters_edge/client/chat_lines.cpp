@@ -11,8 +11,8 @@
 #include <cstdlib>
 #include <ctime>
 
-#include "classic/rulesets.hpp"
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 
 namespace shooters_edge::client {

@@ -9,7 +9,7 @@
 #include <array>
 #include <cctype>
 
-#include "classic/protocol/info.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_ext.hpp"
 #include "shooters_edge/net/qw_svc.hpp"

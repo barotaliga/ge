@@ -21,7 +21,7 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <span>
 
-#include "classic/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 

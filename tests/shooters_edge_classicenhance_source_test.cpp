@@ -19,7 +19,7 @@
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"

@@ -12,12 +12,12 @@
 #include <mutex>
 
 #include "brush/read.hpp"
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"

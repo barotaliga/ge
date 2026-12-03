@@ -72,9 +72,6 @@
 #include "assets/sha256.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/enhance/cache.hpp"
-#include "classic/rulesets.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "core/math.hpp"
@@ -89,6 +86,9 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "progs/file.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/client/corners.hpp"
@@ -521,7 +521,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       lab.fail(error, "Read the reason above. Skill: classicenhance.");
       return;
     }
-    // The window finds a pack's cache under this root (classic/enhance/cache.hpp).
+    // The window finds a pack's cache under this root (shooters_edge/classic/enhance/cache.hpp).
 #if defined(_WIN32)
     _putenv_s("GE_CLASSIC_CACHE", root.string().c_str());
 #else
@@ -671,8 +671,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   }
   const std::string before = lab.arg("before");
   con[0].execute(before.empty() ? "r_look classic" : before);
-  // `--ruleset=<name>`: the right side under that competition ruleset (classic/rulesets.hpp),
-  // chosen before the cvars, so a held one refuses them as the console would.
+  // `--ruleset=<name>`: the right side under that competition ruleset
+  // (shooters_edge/classic/rulesets.hpp), chosen before the cvars, so a held one refuses them as
+  // the console would.
   std::unique_ptr<ge::console::Rulesets> rules;
   if (const std::string rs = lab.arg("ruleset"); !rs.empty()) {
     rules = std::make_unique<ge::console::Rulesets>(con[1]);

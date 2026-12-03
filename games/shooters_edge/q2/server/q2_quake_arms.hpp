@@ -1,8 +1,8 @@
 // QUAKE'S WEAPONS IN QUAKE II'S RULES (classic remix's `cr_items q1`, the `sv_wear q1` the rules
 // wear): Quake's eight fired whole, never Quake II's weapons dressed as Quake's. The rules stay
 // Quake II's (the armour, the push, the items' timing); the weapons are Quake's: its rows
-// (q2_combat.hpp's `sq_quake_row`, the numbers `profiles::kQ1Weapons` and classic/q1_arms.hpp
-// hold), its shots, its missiles, its looks and its sounds.
+// (q2_combat.hpp's `sq_quake_row`, the numbers `profiles::kQ1Weapons` and
+// shooters_edge/q1/defs/q1_arms.hpp hold), its shots, its missiles, its looks and its sounds.
 //
 // - **The kit**: a player spawns with the axe and the shotgun and 25 shells, the shotgun in hand,
 //   and Quake's carry limits (100 shells, 200 nails, 100 rockets, 100 cells).

@@ -17,8 +17,6 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q2_move.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -30,10 +28,12 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;

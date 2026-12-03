@@ -17,16 +17,16 @@ spent shells' bounce and the surfaces their landings are heard on).
 
 **It is built in or left out** (`SE_MODULES`; `-DSE_MODULES=` leaves it out). What every game reads of it
 lives in the classic plugin, so a game draws without it: the cache's layout and its readers
-(`classic/enhance/cache.hpp`, `cached.hpp`), the pack's palette (`palette.hpp`), the held
+(`shooters_edge/classic/enhance/cache.hpp`, `cached.hpp`), the pack's palette (`palette.hpp`), the held
 weapons from the pack (`weapons.hpp`), the spent shells (`shells.hpp`), the replaced models
 (`replace.hpp`), the hologram (`hologram.hpp`) and the models' cache names (`models.hpp`), beside
-the switches' catalog (`classic/enhance_switches.hpp`). This module is the enhancing itself (the
+the switches' catalog (`shooters_edge/classic/enhance_switches.hpp`). This module is the enhancing itself (the
 source, the stages, the upscaler, the menu page, the tool, the CLI group) and it registers the
 settings (`app/look_cvars.hpp`: every switch, `r_enhance`, the three quality levels). A game takes
 it by `if(TARGET shooters_edge_classicenhance)` and says so to its code (Shooter's Edge: `SE_CLASSIC_ENHANCE`,
 `shooters_edge_enhance`); left out, `Picture::enhance` is 0 so every switch reads off, and no
 setting, page, row or command of its is built (`tests/shooters_edge_enhance_module_test.cpp`).
-A new piece a game must read goes in `genres/classic/enhance/`, never here.
+A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, never here.
 
 ## The line that keeps it legal
 
@@ -68,23 +68,23 @@ A new piece a game must read goes in `genres/classic/enhance/`, never here.
 | --- | --- |
 | `classicenhance/source.hpp/.cpp` | `open_source`: a path to the release zip, an installed folder, the pack or a content zip (`pak0.pk3`), found by every route and verified (`kKnownPacks`, `kKnownZips`, the known sets); `pack_from_zip`, `verify_pack`, `match_known_set` |
 | `classicenhance/known_sets.hpp/.cpp`, `known_files.cpp` | The known sets: a release by every file it holds (path, size, 128-bit digest), `match_sets`, `sha128_hex`; the full game's and the remaster's rows |
-| `classic/content/profile.hpp/.cpp` (the classic plugin's, read here) | The content profiles (`kProfiles`): a classic game's base folder, numbered packs, asset kinds (maps, sounds, models, sprites, pictures) and named files (palette, wad, start map, full-game marker); `q1_profile`, `find_profile`, `asset_name`, `assets_of`, `read_palette`. Every stage finds its files through `Source::profile`, never a path of its own |
+| `shooters_edge/classic/content/profile.hpp/.cpp` (the classic plugin's, read here) | The content profiles (`kProfiles`): a classic game's base folder, numbered packs, asset kinds (maps, sounds, models, sprites, pictures) and named files (palette, wad, start map, full-game marker); `q1_profile`, `find_profile`, `asset_name`, `assets_of`, `read_palette`. Every stage finds its files through `Source::profile`, never a path of its own |
 | `classicenhance/texture.hpp/.cpp` | One texture enhanced: the kernel-regression upscale with one round of back-projection, sharpening and grain; height, normal, roughness and emissive; `material_of`, `never_drawn` |
 | `classicenhance/upscaler.hpp/.cpp` | The trained texture upscaler (M41g): `kUpscalerWeights` (where the tool fetches them, their SHA-256), `load_upscaler`, `open_upscaler`, `upscale` on the CPU, `seeded_upscaler_weights` (the small network the tests and labs run), `UpscaleDevice` |
 | `classicenhance/net.hpp/.cpp` | The upscaler's CPU layers: blocked linear and 3 × 3 kernels, depthwise, layer norm, batch norm folded, GELU, softmax, pixel shuffle |
 | `classicenhance/safetensors.hpp/.cpp` | The weights file's reader and writer |
 | `classicenhance/app/upscaler_gpu.hpp/.cpp`, `app/upscaler.wgsl` | The upscaler on the GPU: the weights uploaded once, a texture's dispatches recorded and submitted at once; the tool links it when the build has a GPU |
 | `classicenhance/planes.hpp/.cpp` | The wrapping float planes the enhancer works in: blur, percentile, the sRGB tables |
-| `classic/enhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
+| `shooters_edge/classic/enhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
 | `classicenhance/lightmaps.hpp/.cpp` | The lightmap stage: `texture_means` (the enhanced albedo's means, else the pack's pixels) and `light_map`, each map rebaked by `brush::rebake_map` into `lightmaps/<map>.gerb` |
 | `classicenhance/sound.hpp/.cpp` | The sound enhancer: `read_wav`, `write_wav` (the loop start in a `cue ` chunk), `reduce_noise`, `extend_band`, `enhance_sound` |
 | `classicenhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
-| `classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
+| `shooters_edge/classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
 | `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `scr_upscale` |
 | `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` |
-| `classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
-| `classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
-| `classic/enhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
+| `shooters_edge/classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
+| `shooters_edge/classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
+| `shooters_edge/classic/enhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; each one's bounce (`engine/detail/debris.hpp`'s shapes), its model coloured from the game's palette (`casing_model`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
 | `classicenhance/tool/main.cpp` | The `classicenhance` executable (`verify`, `run`, `status`), one JSON object an answer |
 
 Beside it in the engine: `engine/vfs/zip.hpp` (the zip reader, also the `.pk3` container),

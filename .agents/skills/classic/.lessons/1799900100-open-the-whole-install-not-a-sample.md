@@ -1,7 +1,7 @@
 ---
 title: Prove a content row by opening every file of the real install, not a sample
 date: 2026-12-02
-scope: genres/classic/labs/content_open_lab.cpp
+scope: games/shooters_edge/labs/content_open_lab.cpp
 concepts: [content-open, content-scan, real-packs, refused, tag-only-model, backslash, misc-model]
 ---
 

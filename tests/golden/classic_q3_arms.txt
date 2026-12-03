@@ -1,4 +1,4 @@
-# Quake III Arena's weapons and items over the recorded cases (genres/classic/q3_arms_cases):
+# Quake III Arena's weapons and items over the recorded cases (games/shooters_edge/q3/defs/q3_arms_cases):
 # the kind, its number, the answer, the answer's whole numbers, its floats in hex, an
 # item row's strings, and the hash of the player state the case left.
 items 0 36 ps c67c5b322df1948f

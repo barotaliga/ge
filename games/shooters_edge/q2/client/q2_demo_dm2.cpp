@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-#include "classic/protocol/directions.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"

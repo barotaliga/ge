@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 
 namespace ce = ge::classicenhance;

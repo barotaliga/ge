@@ -38,10 +38,6 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/enhance_switches.hpp"
-#include "classic/q2_move.hpp"
-#include "classic/q2_pack.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
@@ -52,6 +48,8 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -61,6 +59,8 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -473,7 +473,8 @@ void run(gl::Lab& lab) {
                                                    ? adapter.game->held_weapons
                                                    : std::span<const std::string_view>{})) {
         lab.fail(why,
-                 "Fix the weapon's fire in genres/classic/enhance/weapons.cpp. Skill: render.");
+                 "Fix the weapon's fire in games/shooters_edge/classic/enhance/weapons.cpp. Skill: "
+                 "render.");
         return;
       }
       shooters_edge::view::HandFrame hand;

@@ -46,8 +46,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/enhance_switches.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -58,6 +56,8 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "prof/zones.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/listen.hpp"

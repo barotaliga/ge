@@ -1,12 +1,12 @@
 // Quake II's monsters in the classic campaign (classic remix's `cr_monsters q2`): each kind of
 // campaign_q2.hpp spawned with the roster's health, box, speeds and attacks, Quake II's
-// model, frames and sounds. They decide by Quake II's mind (genres/classic/q2_monster_mind.hpp, the
-// same code Quake II's own rules decide by): whom they see, when they attack and with which attack,
-// whether an attack goes on, the mutant's leap, whom they turn on when another monster hurts them,
-// and the chase: with its foe out of sight it goes to where it last saw him, then follows the
-// players' trail (8 marks the frame drops, `sq_trail_frame`), toward a goal of its own (`sq_goal`,
-// a mark the campaign's step heads for round what blocks it). The campaign's states carry the rest
-// (pain and death, campaign_ai.cpp). An
+// model, frames and sounds. They decide by Quake II's mind
+// (games/shooters_edge/q2/defs/q2_monster_mind.hpp, the same code Quake II's own rules decide by):
+// whom they see, when they attack and with which attack, whether an attack goes on, the mutant's
+// leap, whom they turn on when another monster hurts them, and the chase: with its foe out of sight
+// it goes to where it last saw him, then follows the players' trail (8 marks the frame drops,
+// `sq_trail_frame`), toward a goal of its own (`sq_goal`, a mark the campaign's step heads for
+// round what blocks it). The campaign's states carry the rest (pain and death, campaign_ai.cpp). An
 // attack is the roster's: a wind-up, shots on a loop `every` s apart, another loop at its odds
 // while the enemy is in sight, then the recovery; the shots are the campaign's own kinds of harm
 // (bolts, pellets, bullets, blows, grenades, rockets, a rail, a drain, a zap, a leap). A medic
@@ -22,8 +22,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_monster_mind.hpp"
-#include "classic/q2_monster_poses.hpp"
+#include "shooters_edge/q2/defs/q2_monster_mind.hpp"
+#include "shooters_edge/q2/defs/q2_monster_poses.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
 

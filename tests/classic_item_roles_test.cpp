@@ -1,12 +1,12 @@
-// Item roles (genres/classic/item_roles.hpp) with no game's data: two small made-up games swap
-// items by role, a variant read before the plain one, a role with no spawn dropped, an unknown item
-// not known, the variant bits replaced and the rest left to the caller.
+// Item roles (games/shooters_edge/classic/item_roles.hpp) with no game's data: two small made-up
+// games swap items by role, a variant read before the plain one, a role with no spawn dropped, an
+// unknown item not known, the variant bits replaced and the rest left to the caller.
 //
 // ge:summary Tests item roles: reading by variant, laying down by role, dropped and unknown items
 // ge:keywords test item-roles swap_item read_item spawn_of remix variant-bits
 // ge:skill classic testing
 #include "check.hpp"
-#include "classic/item_roles.hpp"
+#include "shooters_edge/classic/item_roles.hpp"
 
 using ge::classic::ItemRole;
 

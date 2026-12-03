@@ -1,6 +1,6 @@
 // THE WEAPONS' AND ITEMS' RECORDER (porting/parity/q3-arms/README.md): puts every case of
-// genres/classic/q3_arms_cases to the reference's own code, compiled by the reference's module
-// compiler (build.sh, harness.c) and run on our module VM, and writes
+// games/shooters_edge/q3/defs/q3_arms_cases to the reference's own code, compiled by the
+// reference's module compiler (build.sh, harness.c) and run on our module VM, and writes
 // tests/golden/classic_q3_arms.txt. The module's sines, cosines, square roots, floors and
 // ceilings are the host's, as the game's host gives a module its own. It then answers the same
 // cases with our steps and names every line that differs.
@@ -15,9 +15,9 @@
 #include <string>
 #include <vector>
 
-#include "classic/q3_arms_cases.hpp"
 #include "core/libm/libm.hpp"
 #include "progs/qvm.hpp"
+#include "shooters_edge/q3/defs/q3_arms_cases.hpp"
 
 namespace {
 
@@ -145,11 +145,11 @@ int main(int argc, char** argv) {
   host.io_addr = gp::qvm_call(host.vm, 1);
   const int32_t ps_size = gp::qvm_call(host.vm, 3), io_size = gp::qvm_call(host.vm, 4);
   if (ps_size != static_cast<int32_t>(sizeof(gc::Q3PlayerState)) || io_size != kIoSize) {
-    std::fprintf(
-        stderr,
-        "recorder: the module's player state is %d bytes (ours %zu) and its io record %d "
-        "(ours %d)\n  next: bring genres/classic/q3_state.hpp and harness.c's io_t in line\n",
-        ps_size, sizeof(gc::Q3PlayerState), io_size, kIoSize);
+    std::fprintf(stderr,
+                 "recorder: the module's player state is %d bytes (ours %zu) and its io record %d "
+                 "(ours %d)\n  next: bring games/shooters_edge/q3/defs/q3_state.hpp and "
+                 "harness.c's io_t in line\n",
+                 ps_size, sizeof(gc::Q3PlayerState), io_size, kIoSize);
     return 2;
   }
 
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
   if (!check) {
     std::ofstream out(argv[2]);
     out << "# Quake III Arena's weapons and items over the recorded cases "
-           "(genres/classic/q3_arms_cases):\n"
+           "(games/shooters_edge/q3/defs/q3_arms_cases):\n"
            "# the kind, its number, the answer, the answer's whole numbers, its floats in hex, an\n"
            "# item row's strings, and the hash of the player state the case left.\n";
     for (const std::string& l : theirs) out << l << '\n';

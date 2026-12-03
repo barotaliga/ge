@@ -1,7 +1,7 @@
 ---
 title: A figure that has only stood keeps its torso level; make the original's figure act before a frame is compared
 date: 2026-12-03
-scope: genres/classic/labs/gpu_q3_figure_stage.cpp
+scope: games/shooters_edge/labs/gpu_q3_figure_stage.cpp
 concepts: [q3-figure, torso-pitch, swing, slack, land, pixel-match, third-person, q3-look]
 ---
 

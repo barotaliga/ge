@@ -14,10 +14,10 @@
 #include <sstream>
 #include <utility>
 
-#include "classic/q2_move.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 
@@ -375,7 +375,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   const bool predicted = r.predict && q2_predict_step(ahead, c, d, wall_s, drawn);
   if (!predicted) ahead.predicted = false;
   // A teleport the prediction foresaw turns the view with it (the server's own delta angles,
-  // classic/teleporters.hpp), not a round trip later.
+  // shooters_edge/classic/teleporters.hpp), not a round trip later.
   if (predicted && ahead.teleported) {
     turn = {angle16(ahead.delta_angles[0]), angle16(ahead.delta_angles[1]),
             angle16(ahead.delta_angles[2])};

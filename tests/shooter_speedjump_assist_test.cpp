@@ -13,11 +13,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "core/libm/libm.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/recording.hpp"
 #include "shooter/speedjump_assist.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace sh = ge::shooter;
 

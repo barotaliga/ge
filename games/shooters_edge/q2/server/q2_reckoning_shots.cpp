@@ -8,8 +8,8 @@
 // ge:test tests/shooters_edge_q2_reckoning_test.cpp
 #include <string>
 
-#include "classic/q2_monster_kinds.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"

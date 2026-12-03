@@ -1,7 +1,7 @@
 ---
 title: The stair's double jump lives in the air's step slide, not in the jump
 date: 2026-11-14
-scope: genres/shooter/pmove.cpp, genres/classic/q2_move.cpp, games/shooters_edge/labs/se_remix_physics_lab.cpp
+scope: genres/shooter/pmove.cpp, games/shooters_edge/q2/defs/q2_move.cpp, games/shooters_edge/labs/se_remix_physics_lab.cpp
 concepts: [classic-remix, cr-physics, stair-jump, double-jump, air-step, pm-airclimb, step-slide]
 ---
 

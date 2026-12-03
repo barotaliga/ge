@@ -59,8 +59,8 @@ inline constexpr MonsterMatch kMonsterMatches[] = {
 
 // The other game's monsters each game's rules can run whole, by the played game's profile id: the
 // classic campaign runs Quake II's monsters of the table (rules/campaign_q2_kinds.cpp), the
-// Quake II's rules Quake's (rows of genres/classic/q2_monster_kinds.hpp), each by its own
-// game's numbers, models and sounds.
+// Quake II's rules Quake's (rows of games/shooters_edge/q2/defs/q2_monster_kinds.hpp), each by its
+// own game's numbers, models and sounds.
 inline constexpr std::string_view kQ1RunsQ2[] = {
     "monster_soldier_light", "monster_soldier",       "monster_soldier_ss", "monster_infantry",
     "monster_gunner",        "monster_berserk",       "monster_gladiator",  "monster_flyer",

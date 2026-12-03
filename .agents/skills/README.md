@@ -84,4 +84,4 @@ One skill per plugin, named after it (`docs/architecture.md` § Plugins).
 | `progs` | `genres/progs`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |
 | `shooter` | `genres/shooter`: the classic player move in floats, clip hulls and their trace, the recorded scenarios and the pmove lab |
 | `shooterbots` | `genres/shooterbots`: the bots any shooter links: the pilot, the nav, senses, aim, dodge, team talk's meanings, recipes read off people |
-| `classic` | `genres/classic`: an imported classic game's content layer and protocol family, kept off the shooter kit |
+| `classic` | `games/shooters_edge/classic` and each game's `defs/`: the classic games' content layer, protocol family and numbers, below their modules |

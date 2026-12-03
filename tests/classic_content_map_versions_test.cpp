@@ -1,6 +1,6 @@
-// A stock map in two versions (genres/classic/content/map_versions.hpp): another release's copy
-// kept hidden by its checksum beside the player's, read in its place while chosen, and the version
-// a server took remembered.
+// A stock map in two versions (games/shooters_edge/classic/content/map_versions.hpp): another
+// release's copy kept hidden by its checksum beside the player's, read in its place while chosen,
+// and the version a server took remembered.
 //
 // ge:summary Tests a map's versions: kept by checksum, chosen over the player's copy, remembered
 // ge:keywords test map-versions version_path stored_versions choose_version keep_choice
@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/map_versions.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/map_versions.hpp"
 
 namespace cc = ge::classic::content;
 namespace fs = std::filesystem;

@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_monster_kinds.hpp"
-#include "classic/q2_monster_poses.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {

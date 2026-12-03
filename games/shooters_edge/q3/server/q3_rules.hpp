@@ -13,7 +13,7 @@
 #include <string_view>
 #include <utility>
 
-#include "classic/protocol/directions.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
 namespace shooters_edge::server {

@@ -5,7 +5,8 @@
 //   ServerGame::sheet) each time the page asks;
 // - OUR server joined (it agreed the `ge` set's `settings-sheet` bit): asked with `ge_sheet`, told
 //   again by the server whenever a vote changes a setting, and let go with `ge_sheet stop`;
-// - a stock QUAKEWORLD server: read from the server info (classic/server_sheet.hpp), read again as
+// - a stock QUAKEWORLD server: read from the server info (shooters_edge/classic/server_sheet.hpp),
+// read again as
 //   it changes; on its match mod, the listings `status1` and `status2` asked for the rest;
 // - a QUAKE II server: `info` asked (Quake II sends no server info to a joined client), and on its
 //   match mod `settings` once `info` names it. Nothing else is ever sent a stock Quake II server:
@@ -30,8 +31,8 @@
 #include <utility>
 #include <vector>
 
-#include "classic/server_sheet.hpp"
 #include "server/sheet.hpp"
+#include "shooters_edge/classic/server_sheet.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::net {

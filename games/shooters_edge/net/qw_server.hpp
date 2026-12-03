@@ -68,8 +68,6 @@
 #include <string>
 #include <vector>
 
-#include "classic/protocol/challenges.hpp"
-#include "classic/protocol/lag_turn.hpp"
 #include "core/prng.hpp"
 #include "net/status.hpp"
 #include "net/transport.hpp"
@@ -84,6 +82,8 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/classic/protocol/challenges.hpp"
+#include "shooters_edge/classic/protocol/lag_turn.hpp"
 #include "shooters_edge/net/antilag.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -363,7 +363,8 @@ struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields b
   // THE SERVER'S TURN OF HIM (a teleport, a spawn: the rules' `turns`): a `setangle` waiting for
   // his next datagram (`turn_pending`, to `turn_to`, `turn_teleport` its kind), then, under the
   // high-lag teleport, his moves in flight turned until he acknowledges it (`lag`,
-  // classic/protocol/lag_turn.hpp). `last_yaw`: his last command's yaw, as he sent it.
+  // shooters_edge/classic/protocol/lag_turn.hpp). `last_yaw`: his last command's yaw, as he sent
+  // it.
   bool turn_pending = false, turn_teleport = false;
   sh::Vec3f turn_to;
   cp::LagTurn lag;
@@ -422,7 +423,7 @@ struct QwServer {
   NativeEntsServer native_ents;  // the carried clients' entities (qw_native_ents.hpp)
   std::vector<NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   QwClient clients[sh::kMaxClients];
-  ge::classic::ChallengeBook challenges;  // classic/protocol/challenges.hpp
+  ge::classic::ChallengeBook challenges;  // shooters_edge/classic/protocol/challenges.hpp
   ge::core::Rng rng{1};
   int spawncount = 1;
   int next_userid = 1;

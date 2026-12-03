@@ -1,0 +1,57 @@
+# The classic layer of Shooter's Edge (skill: classic): what every classic game the shell loads
+# shares, below the game modules (q1/, q2/, q3/), so no module needs another's files. Its content/
+# is a classic game's files: the search path over an install and each game's load order (save: the
+# save file; progs: the release's words by key; the content row each game's, profile.hpp) and the
+# open calls (maps through brush, models by kind through morph and assets, sounds through audio).
+# Its protocol/ is the classic protocol family every classic game's own protocol shares: the net
+# channel, the info strings, the wire's fields, quantization and CRC-16 (net). Its app/ half is the
+# picture every game on classic maps shares (app/look.hpp: r_look, the r_ cvars and the
+# classic-enhance switches (enhance_switches.hpp) with a game's defaults, the world's and the
+# post's options), drawn through the brush module's renderer (ge_brush_app, linked below). Classic
+# enhance (games/shooters_edge/classicenhance) sits over this layer, never under it.
+#
+# EACH GAME'S defs/ IS BUILT HERE (games/shooters_edge/<id>/defs/): a game's numbers and pure
+# functions (its move, weapons, bodies, items, monsters' tables), which the shared code and another
+# game's rules read for remix. They are built whatever SE_GAMES names, since the shared code reads
+# them; the rest of a game's folder is its module, built or left out by SE_GAMES.
+#
+# The layer and the defs include only the engine, the genre modules linked below, themselves and
+# each other: never the game's code above them (tools/check-plugins.mjs holds it).
+# Headers are spelled "shooters_edge/classic/<file>.hpp" and "shooters_edge/<id>/defs/<file>.hpp".
+# The targets keep the names ge_classic and ge_classic_app.
+file(GLOB_RECURSE se_classic_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+set(se_classic_app_sources ${se_classic_sources})
+list(FILTER se_classic_app_sources INCLUDE REGEX "/classic/app/")
+list(FILTER se_classic_sources EXCLUDE REGEX "/classic/app/")
+file(GLOB se_defs_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../*/defs/*.cpp)
+add_library(ge_classic STATIC ${se_classic_sources} ${se_defs_sources})
+target_include_directories(ge_classic PUBLIC ${PROJECT_SOURCE_DIR}/games)
+target_link_libraries(ge_classic PUBLIC ge_core ge_assets ge_audio ge_console ge_detail ge_lab ge_net
+                      ge_overview ge_save ge_server ge_ui ge_vfs ge_viewmodel
+                      ge_shooter ge_shooterbots ge_brush ge_morph ge_progs)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
+
+# The presentation half, with the GPU: built when the brush module's renderer is.
+if(TARGET ge_brush_app AND TARGET ge_render AND TARGET ge_gpu AND TARGET ge_water AND TARGET ge_wind)
+  add_library(ge_classic_app STATIC ${se_classic_app_sources})
+  target_link_libraries(ge_classic_app PUBLIC ge_classic ge_gpu ge_render ge_water ge_wind ge_console
+                                              ge_brush_app)
+  # With the game's targets, so the tests that read the look link it as the labs do.
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic_app)
+endif()
+
+# The soundtrack store's Ogg Vorbis reader (content/music_ogg.cpp, the only file that includes it):
+# stb_vorbis (public domain or MIT, one file) at the commit cmake/Ui.cmake pins stb by, checked by
+# its SHA-256. Moving the pin: change both, then rerun tests/classic_content_import_test.cpp.
+include(${PROJECT_SOURCE_DIR}/cmake/Ui.cmake)
+set(GE_STB_VORBIS_SHA256 "4c7cb2ff1f7011e9d67950446b7eb9ca044f2e464d76bfbb0b84dd2e23e65636")
+ge_fetch_file("stb_vorbis.c"
+  "https://raw.githubusercontent.com/nothings/stb/${GE_STB_COMMIT}/stb_vorbis.c"
+  ${GE_STB_VORBIS_SHA256} "${GE_STB_INCLUDE}/stb_vorbis.c")
+# Built as C on its own, with its warnings off, and carried inside ge_classic.
+enable_language(C)
+add_library(ge_stb_vorbis OBJECT "${GE_STB_INCLUDE}/stb_vorbis.c")
+target_compile_definitions(ge_stb_vorbis PRIVATE STB_VORBIS_NO_STDIO STB_VORBIS_NO_PUSHDATA_API)
+target_compile_options(ge_stb_vorbis PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+set_target_properties(ge_stb_vorbis PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_sources(ge_classic PRIVATE $<TARGET_OBJECTS:ge_stb_vorbis>)

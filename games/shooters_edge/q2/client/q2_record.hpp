@@ -17,8 +17,8 @@
 #include <memory>
 #include <string>
 
-#include "classic/locs.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 
 namespace shooters_edge::client {

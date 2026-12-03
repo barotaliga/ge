@@ -1,12 +1,12 @@
-// genres/classic/rulesets.hpp: every book starts with `default` and holds nothing there; every
-// other ruleset turns off what this engine adds and refuses the rocket jump helpers; smackdown
-// holds the league's settings; the f_ruleset question is the word alone or with digits; the
-// answer reads server, version, ruleset and the aids; one answer every 20 seconds.
+// games/shooters_edge/classic/rulesets.hpp: every book starts with `default` and holds nothing
+// there; every other ruleset turns off what this engine adds and refuses the rocket jump helpers;
+// smackdown holds the league's settings; the f_ruleset question is the word alone or with digits;
+// the answer reads server, version, ruleset and the aids; one answer every 20 seconds.
 //
 // ge:summary Test: the classic rulesets' books, f_ruleset's question, answer and pace
 // ge:keywords test ruleset smackdown duel f_ruleset fair_query ruleset_reply rsn
 // ge:skill classic testing
-#include "classic/rulesets.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 
 #include <span>
 #include <string>

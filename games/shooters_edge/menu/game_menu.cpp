@@ -20,7 +20,7 @@
 #include <vector>
 
 #if SE_CLASSIC_ENHANCE
-#include "classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/classicenhance/switches.hpp"
 #endif
@@ -116,8 +116,9 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .values = "0: only when you type enhance; 1: at once (the default)",
                     .related = "r_enhance"},
                    &auto_);
-  // The picture's switches too (classic/app/look.cpp registers them first): one setting each, so a
-  // cfg's or the console's switch line reaches the menu's and the bake's copy as well.
+  // The picture's switches too (shooters_edge/classic/app/look.cpp registers them first): one
+  // setting each, so a cfg's or the console's switch line reaches the menu's and the bake's copy as
+  // well.
   ge::classic::bind_switches(con.cvars(), &switches_, ge::console::Overlap::same);
   add_quality(con, &quality_auto_);  // r_quality 0..10 and auto over the picture's cvars, the VIDEO
                                      // page's QUALITY row

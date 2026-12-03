@@ -1,4 +1,4 @@
-# Quake III Arena's move over the recorded scenarios (genres/classic/q3_move_scenarios):
+# Quake III Arena's move over the recorded scenarios (games/shooters_edge/q3/defs/q3_move_scenarios):
 # scenario, command, the hash of every state so far, origin, velocity, move flags and
 # time, ground, the events, the animations, the weapon, touches, water, xy speed.
 stand 0000 630057d22d10b5c4 00000000 00000000 41c7cb92 00000000 00000000 c0c00000 0 0 3ff 0 0 0 16 b 2 0 0 0 0 00000000

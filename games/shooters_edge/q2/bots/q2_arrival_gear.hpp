@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/bots/arrival_gear.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

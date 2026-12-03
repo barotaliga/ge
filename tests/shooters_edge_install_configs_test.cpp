@@ -18,9 +18,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "shooter/controls.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/settings.hpp"

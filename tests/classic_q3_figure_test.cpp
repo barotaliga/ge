@@ -1,7 +1,7 @@
-// A Quake III Arena figure (genres/classic/q3_figure.hpp): the animation table read (settings,
-// the legs' frames renumbered, a clip played backwards, the team gestures a file may leave out,
-// the clips made up after the file's, the texts refused), a clip's frame for a step, a part's
-// clock from frame to frame (blended in, round its repeat, held at its end, faster under
+// A Quake III Arena figure (games/shooters_edge/q3/defs/q3_figure.hpp): the animation table read
+// (settings, the legs' frames renumbered, a clip played backwards, the team gestures a file may
+// leave out, the clips made up after the file's, the texts refused), a clip's frame for a step, a
+// part's clock from frame to frame (blended in, round its repeat, held at its end, faster under
 // haste), the swing that follows only when left behind, the pose (legs turned the way the
 // figure moves, the lean, the pain twitch, the fixed parts) and the three parts hung on their
 // tags.
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "classic/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_figure.hpp"
 
 namespace cl = ge::classic;
 namespace mo = ge::morph;

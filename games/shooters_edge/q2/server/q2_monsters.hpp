@@ -39,8 +39,8 @@
 
 #include <string_view>
 
-#include "classic/q2_move.hpp"
-#include "classic/q2_pack.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 
 namespace shooters_edge::server {
 

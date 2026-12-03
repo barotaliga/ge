@@ -14,12 +14,12 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/content/profile.hpp"
 #include "net/sim_network.hpp"
 #include "net/status.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
 #include "shooter/hull.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/qw_game.hpp"

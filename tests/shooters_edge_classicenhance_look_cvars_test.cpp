@@ -8,9 +8,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "classic/app/look.hpp"
 #include "console/console.hpp"
 #include "console/words.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classicenhance/app/look_cvars.hpp"
 
 namespace lk = ge::classic::look;

@@ -19,10 +19,10 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
-#include "classic/protocol/q2_limits.hpp"
-#include "classic/q2_move.hpp"
 #include "mod/library.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_native_abi.hpp"
 
@@ -87,7 +87,7 @@ struct NativeHost {
   std::vector<uint8_t> linked;  // by entity number: 0 not linked, 1 solid, 2 trigger
   bool loading = false;         // the map's spawn and its settling frames
   int thinking = -1;            // the slot whose command the game is running (-1 none)
-  // THE EXTENDED LIMITS (genres/classic/protocol/q2_limits.hpp): 0 the ordinary ones; 1 the
+  // THE EXTENDED LIMITS (games/shooters_edge/q2/defs/q2_limits.hpp): 0 the ordinary ones; 1 the
   // library set the protocol-extensions feature after its start (8192 entities, the extended
   // configstring layout, its entities' extension block read); 2 that, and the library is the
   // newer interface (`new_interface`), so clients get the second level. Every index and limit

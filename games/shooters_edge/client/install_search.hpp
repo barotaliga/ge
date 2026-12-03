@@ -36,7 +36,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 
 namespace ge::console {
 class Console;

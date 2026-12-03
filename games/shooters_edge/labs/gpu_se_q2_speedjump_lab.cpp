@@ -1,7 +1,7 @@
 // LAB `se-q2-speedjump`: DOES THE EASY JUMP HOP AND GAIN ON QUAKE II'S MOVE? The easy jump
 // (`cl_speedjump 1`; genres/shooter/speedjump_assist.hpp) carried to Quake II's player move
-// (genres/classic/q2_move.hpp) by its own air law (`q2_jump_rules`) and its own jump (the
-// up move, which needs a let-go as the classic jump does), measured three ways.
+// (games/shooters_edge/q2/defs/q2_move.hpp) by its own air law (`q2_jump_rules`) and its own jump
+// (the up move, which needs a let-go as the classic jump does), measured three ways.
 //
 // THE MOVE ALONE: commands of 13 ms through `q2_move` on an endless floor, a second's run-up,
 // then eight seconds of forward and jump held: without the aid (one jump, then the move's 300),
@@ -36,8 +36,6 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q2_move.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -48,6 +46,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -55,6 +54,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
