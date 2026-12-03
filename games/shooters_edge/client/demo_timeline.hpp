@@ -17,8 +17,8 @@
 //   their own player's path alone.
 //
 // ge:summary One view's recording read into a timeline of clock marks, events and players' paths
-// ge:keywords demo-timeline view-timeline sync merge clock events paths single-view dem qwd dm2 dm_68
-// ge:keywords demo_timelines print-key player-path
+// ge:keywords demo-timeline view-timeline sync merge clock events paths single-view dem qwd
+// ge:keywords demo_timelines print-key player-path dm2 dm_68
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_timeline_test.cpp
 #pragma once

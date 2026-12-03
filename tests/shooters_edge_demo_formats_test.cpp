@@ -3,7 +3,7 @@
 // export, in the usual format and in the one asked for; then two of those views merged again
 // by the engine's merge, each read into a timeline and placed on the match's.
 //
-// ge:summary Tests Shooter's Edge's demo writers and view readers through the engine's export and merge
+// ge:summary Tests the game's demo writers and view readers through the engine's export and merge
 // ge:keywords test demo-format view-reader replay-export replay-merge round-trip multiview
 // ge:skill agent-interface replay
 #include <string>
