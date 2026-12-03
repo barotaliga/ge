@@ -5,6 +5,7 @@
 // ge:test tests/shooters_edge_view_test.cpp
 #include "shooters_edge/view/weapons.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
@@ -95,24 +96,18 @@ bool weapon_of_impulse(int impulse, Weapon& out) {
 }
 
 vm::Mount weapon_mount(const WeaponLook& look, const float lo[3], const float hi[3]) {
+  // Where the hand holds a weapon, as shares of its box: a gun by its stock; one held upright
+  // (the head up, its edge along -z) by the bottom of its handle.
+  constexpr double kGunGrip[3] = {0.5, 0.3, 0.3}, kUprightGrip[3] = {0.5, 0.0, 0.5};
   vm::Mount m;
-  m.bounds_frame = 0;  // the rest pose: a swing or a pump does not move the mount
-  if (look.upright) {
-    // Held by the bottom of its handle, the head up, its edge along -z (the guns' frame, turned
-    // round): scaled to its height.
-    m.muzzle_negative = true;
-    const double h = hi[1] - lo[1];
-    m.scale = h > 0 ? look.length_m / h : 1.0;
-    m.grip[0] = 0.5;
-    m.grip[1] = 0.0;
-    m.grip[2] = 0.5;
-    return m;
-  }
+  m.bounds_frame = 0;        // the rest pose: a swing or a pump does not move the mount
   m.muzzle_negative = true;  // the kit's barrels point along -z once in the engine's frame
-  m.length_m = look.length_m;
-  m.grip[0] = 0.5;
-  m.grip[1] = 0.3;
-  m.grip[2] = 0.3;
+  std::copy_n(look.upright ? kUprightGrip : kGunGrip, 3, m.grip);
+  if (!look.upright) {
+    m.length_m = look.length_m;
+  } else if (const double height = hi[1] - lo[1]; height > 0) {
+    m.scale = look.length_m / height;  // scaled to its height
+  }
   return m;
 }
 

@@ -20,12 +20,11 @@ void to_picture(ge::ui::Image& img, int width, int height, std::span<const uint8
   img.width = width;
   img.height = height;
   img.rgba.resize(size_t(width) * size_t(height) * 4);
-  for (size_t i = 0; i < pixels.size() && i * 4 < img.rgba.size(); i++) {
-    const size_t p = size_t(pixels[i]) * 3;
-    img.rgba[i * 4 + 0] = palette[p];
-    img.rgba[i * 4 + 1] = palette[p + 1];
-    img.rgba[i * 4 + 2] = palette[p + 2];
-    img.rgba[i * 4 + 3] = 255;
+  const size_t count = std::min(pixels.size(), img.rgba.size() / 4);
+  for (size_t i = 0; i < count; i++) {
+    const auto texel = img.rgba.begin() + static_cast<std::ptrdiff_t>(i * 4);
+    std::copy_n(palette.begin() + static_cast<std::ptrdiff_t>(pixels[i]) * 3, 3, texel);
+    texel[3] = 255;
   }
   img.revision++;
 }

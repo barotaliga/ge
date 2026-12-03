@@ -121,9 +121,11 @@ namespace {
 
 // A direction (engine axes) turned back into the box by `rows`.
 std::array<double, 3> turned(const double rows[3][3], double x, double y, double z) {
-  return {rows[0][0] * x + rows[0][1] * y + rows[0][2] * z,
-          rows[1][0] * x + rows[1][1] * y + rows[1][2] * z,
-          rows[2][0] * x + rows[2][1] * y + rows[2][2] * z};
+  const double way[3] = {x, y, z};
+  std::array<double, 3> back{};
+  for (size_t row = 0; row < 3; ++row)
+    for (size_t k = 0; k < 3; ++k) back[row] += rows[row][k] * way[k];
+  return back;
 }
 
 bool near(const std::array<double, 3>& a, double x, double y, double z) {

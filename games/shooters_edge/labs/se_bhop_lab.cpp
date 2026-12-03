@@ -315,18 +315,26 @@ void read_run(Run& r, const sh::MoveWorld& world, const la::HopCourse& course) {
 }
 
 gl::Rgba speed_colour(float v) {
-  // 0 blue, 320 cyan, 500 green, 750 yellow, 1000+ red.
-  const float at[5] = {0, 320, 500, 750, 1000};
-  const float stops[5][3] = {
-      {40, 60, 200}, {40, 170, 220}, {60, 190, 80}, {240, 200, 40}, {220, 40, 40}};
-  const float x = std::clamp(v, 0.0f, 1000.0f);
-  int a = 0;
-  while (a < 3 && x > at[a + 1]) a++;
-  const float t = (x - at[a]) / (at[a + 1] - at[a]);
-  auto mix = [&](int c) {
-    return static_cast<uint8_t>(stops[a][c] + (stops[a + 1][c] - stops[a][c]) * t);
+  // The colour by speed, mixed between the stops either side: blue at rest, cyan at a run, green,
+  // yellow, red at 1000 and past it.
+  struct Stop {
+    float speed;
+    float rgb[3];
   };
-  return {mix(0), mix(1), mix(2)};
+  constexpr Stop kStops[] = {{0, {40, 60, 200}},
+                             {320, {40, 170, 220}},
+                             {500, {60, 190, 80}},
+                             {750, {240, 200, 40}},
+                             {1000, {220, 40, 40}}};
+  const float speed = std::clamp(v, kStops[0].speed, std::end(kStops)[-1].speed);
+  const Stop* above = kStops + 1;
+  while (above + 1 != std::end(kStops) && speed > above->speed) ++above;
+  const Stop& below = above[-1];
+  const float along = (speed - below.speed) / (above->speed - below.speed);
+  uint8_t mixed[3];
+  for (int c = 0; c < 3; c++)
+    mixed[c] = static_cast<uint8_t>(below.rgb[c] + (above->rgb[c] - below.rgb[c]) * along);
+  return {mixed[0], mixed[1], mixed[2]};
 }
 
 struct View {

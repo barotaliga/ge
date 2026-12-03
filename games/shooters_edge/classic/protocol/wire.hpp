@@ -66,6 +66,9 @@ void write_angle(gn::Writer& w, float deg, Coords c = Coords::shorts);
 void write_angle16(gn::Writer& w, float deg);
 
 // ---- Readers (`r.bad` set past the end; a value read past it is 0) ------------------------
+// A hex digit's value (either case), -1 for any other letter.
+int hex_value(char digit);
+
 int read_byte(gn::Reader& r);
 int read_char(gn::Reader& r);
 int read_short(gn::Reader& r);
