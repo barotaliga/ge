@@ -109,6 +109,13 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
           .kind = con::CvarKind::boolean,
           .values = "0: none (the default); 1: frames a second"},
          &screen.show_fps);
+  v.bind({.name = "cg_lagometer",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether the lag graph is drawn at the lower right of a game joined.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: none; 1: the graph (the default)"},
+         &screen.show_lag);
   for (const Whole& w : kWholes)
     v.bind({.name = w.name,
             .fallback = w.fallback,

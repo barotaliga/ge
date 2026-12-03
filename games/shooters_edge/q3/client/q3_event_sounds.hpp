@@ -16,20 +16,30 @@
 // Where the game picks one of several files by chance, the pick here is `roll`: the caller folds
 // it from the frame's time and the entity, so a recording played twice sounds the same twice.
 //
+// A HUM is a sound that goes round for as long as its cause lasts: a weapon held (the railgun's
+// charge), a weapon firing (the lightning gun's arc), a missile in flight (a rocket's roar). The
+// server names none of them: `q3_weapon_hum` and `q3_missile_hum` give the file, `q3_hums` every
+// one, for a level's sound list.
+//
 // NOT HERE: the sounds a map names (the general and the global sound, the reader starts those by
-// the list), the loops a weapon hums while held, and the announcer.
+// the list) and the announcer.
 //
 // ge:summary Quake III Arena's events as sound cues: file, channel and where it is heard from
 // ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
 // ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
+// ge:keywords q3_weapon_hum q3_missile_hum q3_hums q3_voice_stand_in q3_figure_step q3_step_file
+// ge:keywords step-kind hum loop weapon-hum missile-hum
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "shooters_edge/q3/defs/q3_figure.hpp"
 
 namespace shooters_edge::client {
 
@@ -43,6 +53,9 @@ struct Q3SoundCue {
   std::string name;  // under the sound folder; `*...`: the player's own voice
   int channel = kQ3ChanAny;
   Q3CueFrom from = Q3CueFrom::entity;
+  // The announcer's: how long the word holds the line before the next may start (0: it waits
+  // for nothing and holds nothing).
+  int32_t hold_ms = 0;
 };
 
 // A rail's trail that ended on no wall carries this in its event's number.
@@ -67,5 +80,30 @@ std::string_view q3_pain_voice(int health);
 // A voice cue's file for a player of `figure` ("visor", or "visor/blue": the part before the
 // stroke; none: the game's first figure).
 std::string q3_voice_file(std::string_view figure, std::string_view cue);
+
+// The first figure's copy of a voice file, for a figure that ships none of its own: "" when
+// `file` is no figure's voice or is the first figure's already.
+std::string q3_voice_stand_in(std::string_view file);
+
+// A STEP is the figure's own kind of step (boots, flesh, a machine's): its cue is the voice
+// name `*+step<n>.wav`, so the file asked for is `player/<figure>/+step<n>.wav`, which no pack
+// holds. `q3_figure_step` knows such a name and gives the figure; `q3_step_file` the file under
+// the steps' folder for the figure's kind and the same number.
+struct Q3FigureStep {
+  std::string_view figure;  // a part of the file name given: lives as long as it does
+  char number = '1';
+};
+bool q3_figure_step(std::string_view file, Q3FigureStep& out);
+std::string q3_step_file(ge::classic::Q3Footsteps kind, char number);
+
+// The file that goes round on whoever holds `weapon`, `firing` it or not; none for a weapon that
+// is silent then.
+std::string_view q3_weapon_hum(int32_t weapon, bool firing);
+
+// The file that goes round on a missile `weapon` shot; none for one that flies silent.
+std::string_view q3_missile_hum(int32_t weapon);
+
+// Every hum's file, each once.
+std::span<const std::string_view> q3_hums();
 
 }  // namespace shooters_edge::client

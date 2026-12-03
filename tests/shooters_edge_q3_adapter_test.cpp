@@ -6,15 +6,21 @@
 // ge:skill testing shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "audio/pcm.hpp"
+#include "audio/wav.hpp"
 #include "check.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
@@ -52,6 +58,41 @@ TEST(the_adapter_of_the_game_is_its_own) {
   CHECK(a.find_demo != nullptr && a.open_demo != nullptr && a.list_maps != nullptr);
   // Quake's stays Quake's.
   CHECK(&cl::adapter_of("q1") != &a);
+}
+
+TEST(a_step_is_opened_by_the_figures_kind_and_a_missing_voice_by_the_first_figures) {
+  // Three sounds told apart by their lengths, and one figure whose table says it walks as a
+  // machine.
+  const auto wav = [](size_t frames) {
+    const std::vector<float> quiet(frames, 0.0f);
+    return ge::audio::wav_bytes(quiet, 1, 22050);
+  };
+  std::string table = ge::classic::content::q3_table_fixture();
+  const size_t at = table.find("footsteps normal");
+  CHECK(at != std::string::npos);
+  table.replace(at, 16, "footsteps mech");
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"models/players/tankjr/animation.cfg", {table.begin(), table.end()}},
+      {"sound/player/footsteps/mech2.wav", wav(100)},
+      {"sound/player/footsteps/step2.wav", wav(200)},
+      {"sound/player/sarge/jump1.wav", wav(300)},
+  };
+  cl::SearchPath path;
+  std::string error;
+  CHECK_MSG(
+      ge::classic::content::add_archive(path, "pak0.pk3", ge::vfs::write_stored_zip(files), error),
+      error);
+  const cl::GameAdapter& a = cl::q3_adapter();
+  const auto frames = [&](const std::string& name) -> int64_t {
+    ge::audio::Pcm pcm;
+    std::string why;
+    return a.open_sound(a, path, name, pcm, why) ? pcm.frames() : -1;
+  };
+  CHECK(frames("player/tankjr/+step2.wav") == 100);  // its table's kind
+  CHECK(frames("player/nobody/+step2.wav") == 200);  // no table: a plain step
+  CHECK(frames("player/tankjr/jump1.wav") == 300);   // no voice of its own: the first figure's
+  CHECK(frames("player/sarge/jump1.wav") == 300);
+  CHECK(frames("player/tankjr/taunt.wav") == -1);  // nobody has it
 }
 
 TEST(the_shared_hud_gets_no_pictures_and_says_why) {

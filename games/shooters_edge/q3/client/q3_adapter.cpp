@@ -17,10 +17,13 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::client {
 
@@ -41,7 +44,7 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
   return false;
 }
 
-const menu::MenuTable& shared_menu(const GameAdapter&) { return menu::classic_menu(); }
+const menu::MenuTable& own_menu(const GameAdapter&) { return menu::q3_menu(); }
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   if (!open_demo(std::move(bytes), out, error)) return false;
@@ -49,6 +52,21 @@ bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, st
   error = "This recording is of another game. Choose that game to watch it.";
   out = Demo{};
   return false;
+}
+
+// A sound by name. A figure's step is the file of the kind its table names (boots when it has
+// none that reads); a figure with no voice file of its own speaks with the first figure's.
+bool open_q3_sound(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                   ge::audio::Pcm& out, std::string& error) {
+  if (Q3FigureStep step; q3_figure_step(name, step)) {
+    ge::classic::Q3AnimTable table;
+    std::string why;
+    ge::classic::content::open_q3_anim_table(files, step.figure, table, why);
+    return parts::open_sound(self, files, q3_step_file(table.footsteps, step.number), out, error);
+  }
+  if (parts::open_sound(self, files, name, out, error)) return true;
+  const std::string stand_in = q3_voice_stand_in(name);
+  return !stand_in.empty() && parts::open_sound(self, files, stand_in, out, error);
 }
 
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
@@ -59,12 +77,12 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .map_info = parts::map_info,
                            .map_textures = parts::map_textures,
                            .open_model = parts::open_model,
-                           .open_sound = parts::open_sound,
+                           .open_sound = open_q3_sound,
                            .pictures = no_shared_pictures,
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,
                            .held_weapons = no_held_weapons,
-                           .menu = shared_menu,
+                           .menu = own_menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,

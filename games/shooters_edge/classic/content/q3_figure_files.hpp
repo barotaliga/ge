@@ -80,6 +80,11 @@ std::vector<std::string> q3_skin_file_names(const Q3FigureAsk& ask, std::string_
 std::vector<std::string> q3_head_file_names(const Q3FigureAsk& ask, std::string_view what,
                                             std::string_view ending);
 
+// A figure's table of clips and settings alone (its `animation.cfg`), for `model` ("visor").
+// False with `error` when no file holds one that reads.
+bool open_q3_anim_table(const SearchPath& files, std::string_view model, Q3AnimTable& out,
+                        std::string& error);
+
 // The figure asked for. False with what is missing or did not read.
 bool open_q3_figure(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFiles& out,
                     std::string& error);
