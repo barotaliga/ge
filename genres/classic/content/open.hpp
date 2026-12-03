@@ -7,9 +7,11 @@
 //
 // - **map_info**: one map's name, title (the world's message), family and texture count, the map
 //   found by the content row's maps (`maps/<name>.bsp`).
-// - **map_textures**: a map carrying its pictures (29, BSP2) gives them; any other family's come
+// - **map_textures**: a map carrying its pictures (29, BSP2) gives them; a 38 map's come
 //   from their wall texture files (`textures/<name>.wal`, brush/wal.hpp); then a PNG or TGA of a
 //   texture's name stands in (`textures/<map>/<name>`, `textures/<name>`, a `*` written `#`).
+//   A 46 map's textures are materials: each is the one picture its faces show, with how they
+//   are drawn (cut, a window, hidden, what lights them, what glows: brush/material_face.hpp).
 // - **open_model** by the file's kind: `.mdl`, `.md2` and `.md3` (morph targets; a `.mdl` skin
 //   replaced by `<model>_<n>.png`, a `.md2`'s skins read from their pictures, a `.md3`'s first
 //   picture read in full colour), `.spr` and `.sp2`, `.bsp`, and a skeletal `.iqm` (or a file whose

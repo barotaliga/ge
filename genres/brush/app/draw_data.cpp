@@ -16,6 +16,7 @@
 #include "brush/anim.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/material_scene.hpp"
 #include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
@@ -366,7 +367,8 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   };
   // The game's own full-colour pictures first (they win over the source's): each at the map's
   // size times the least of 1, 2, 4 or 8 that holds it (8 at most), read at each texel's centre,
-  // its colour into the atlas (no glow) and its alpha into the cover.
+  // its colour into the atlas (glowing where the picture marks it: `MapPicture::glow`) and its
+  // alpha into the cover.
   std::vector<std::vector<uint8_t>> own_cover(m.textures.size());
   for (size_t i = 0; i < m.textures.size() && i < mips.size(); ++i) {
     const MapPicture& p = mips[i];
@@ -378,13 +380,15 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     while (k < 8 && (w * k < p.rgba_width || h * k < p.rgba_height)) k *= 2;
     const uint32_t tw = w * k, th = h * k;
     std::vector<uint8_t> rgba(size_t(tw) * th * 4), cover(size_t(tw) * th);
+    const bool lights = p.glow.size() == size_t(p.rgba_width) * p.rgba_height;  // its glow marks
     for (uint32_t y = 0; y < th; ++y) {
       const uint32_t sy = uint32_t((uint64_t(y) * 2 + 1) * p.rgba_height / (uint64_t(th) * 2));
       for (uint32_t x = 0; x < tw; ++x) {
         const uint32_t sx = uint32_t((uint64_t(x) * 2 + 1) * p.rgba_width / (uint64_t(tw) * 2));
         const uint8_t* src = &p.rgba[(size_t(sy) * p.rgba_width + sx) * 4];
         uint8_t* dst = &rgba[(size_t(y) * tw + x) * 4];
-        dst[0] = src[0], dst[1] = src[1], dst[2] = src[2], dst[3] = 0;
+        dst[0] = src[0], dst[1] = src[1], dst[2] = src[2];
+        dst[3] = lights && p.glow[size_t(sy) * p.rgba_width + sx] > 127 ? 255 : 0;
         cover[size_t(y) * tw + x] = src[3];
       }
     }
@@ -663,11 +667,43 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     uint32_t x = 0, y = 0;
   };
   std::vector<LmPlace> lm_at(m.lightmaps.size());
+  // A 46 MAP'S LIGHT. Its lightmaps are pages many faces share, one style each, and its stored
+  // light is lifted as its game shows it (`TextureSource::light_lift`). A face lit by its
+  // vertices' colours (its picture's `FaceLight`, or a face with no lightmap) gets luxels of its
+  // own: a block of kBlock x kBlock a triangle, the three colours at the middle four's corners
+  // and the plane through them carried to the rim, so the atlas's filter gives the triangle the
+  // same blend of its corners a vertex colour would.
+  const bool paged = m.family == Family::v46;
+  constexpr uint32_t kBlock = 4, kStrip = 2048 / kBlock;
+  const auto light_of = [&](const Surface& sf) {
+    return sf.texture < mips.size() ? mips[sf.texture].light : FaceLight::map;
+  };
+  const auto by_vertices = [&](const Surface& sf) {
+    if (!paged || m.vertex_rgba.size() < m.vertices.size() * 4 || sf.count == 0) return false;
+    if (sf.kind == SurfaceKind::sky || sf.kind == SurfaceKind::liquid) return false;
+    const FaceLight l = light_of(sf);
+    return l == FaceLight::vertices || (l == FaceLight::map && sf.lightmap < 0);
+  };
+  const auto by_lightmap = [&](const Surface& sf) {
+    if (sf.lightmap < 0) return false;
+    const FaceLight l = light_of(sf);
+    return !paged || l == FaceLight::map || l == FaceLight::map_or_full;
+  };
+  std::vector<uint32_t> first_block(m.surfaces.size(), UINT32_MAX);  // of a face lit by vertices
+  std::vector<LmPlace> strips;                                       // kStrip blocks each
   {
     Shelf shelf(2048);
     for (size_t i = 0; i < m.lightmaps.size(); ++i) {
       shelf.place(m.lightmaps[i].width + 2, m.lightmaps[i].height + 2, &lm_at[i].x, &lm_at[i].y);
     }
+    uint32_t blocks = 0;
+    for (size_t si = 0; si < m.surfaces.size(); ++si) {
+      if (!by_vertices(m.surfaces[si])) continue;
+      first_block[si] = blocks;
+      blocks += m.surfaces[si].count / 3;
+    }
+    strips.resize((blocks + kStrip - 1) / kStrip);
+    for (LmPlace& strip : strips) shelf.place(2048, kBlock, &strip.x, &strip.y);
     s.light_layers = 1;
     for (const Surface& sf : m.surfaces) {
       if (sf.lightmap >= 0) s.light_layers = std::max<uint32_t>(s.light_layers, sf.styles);
@@ -676,8 +712,50 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     s.light.width = 2048;
     s.light.height = layer * s.light_layers;
     std::vector<uint8_t> level(size_t(s.light.width) * s.light.height * 4, 0);
+    // A 46 map's pages, each once, with a luxel's border.
+    for (size_t i = 0; paged && i < m.lightmaps.size(); ++i) {
+      const Lightmap& l = m.lightmaps[i];
+      for (uint32_t y = 0; y < l.height + 2; ++y) {
+        for (uint32_t x = 0; x < l.width + 2; ++x) {
+          const uint32_t sx = std::clamp(x, 1u, l.width) - 1, sy = std::clamp(y, 1u, l.height) - 1;
+          const size_t from = l.offset + (size_t(sy) * l.width + sx) * 3;
+          uint8_t* to = &level[((size_t(lm_at[i].y + y) * s.light.width) + lm_at[i].x + x) * 4];
+          if (from + 2 < m.light_rgb.size()) lift_light(&m.light_rgb[from], source.light_lift, to);
+          to[3] = 255;
+        }
+      }
+    }
+    // And the blocks of its faces lit by their vertices.
+    for (size_t si = 0; si < m.surfaces.size(); ++si) {
+      if (first_block[si] == UINT32_MAX) continue;
+      const Surface& sf = m.surfaces[si];
+      for (uint32_t t = 0; t < sf.count / 3; ++t) {
+        const uint32_t block = first_block[si] + t;
+        const LmPlace& strip = strips[block / kStrip];
+        int corner[3][3];
+        for (int c = 0; c < 3; ++c) {
+          uint8_t lifted[3];
+          lift_light(&m.vertex_rgba[size_t(m.indices[sf.first + t * 3 + uint32_t(c)]) * 4],
+                     source.light_lift, lifted);
+          for (int k = 0; k < 3; ++k) corner[c][k] = lifted[k];
+        }
+        for (uint32_t y = 0; y < kBlock; ++y) {
+          for (uint32_t x = 0; x < kBlock; ++x) {
+            uint8_t* to = &level[((size_t(strip.y + y) * s.light.width) + strip.x +
+                                  (block % kStrip) * kBlock + x) *
+                                 4];
+            for (int k = 0; k < 3; ++k) {
+              const int along = (int(x) - 1) * (corner[1][k] - corner[0][k]);
+              const int up = (int(y) - 1) * (corner[2][k] - corner[0][k]);
+              to[k] = uint8_t(std::clamp(corner[0][k] + along + up, 0, 255));
+            }
+            to[3] = 255;
+          }
+        }
+      }
+    }
     for (const Surface& sf : m.surfaces) {
-      if (sf.lightmap < 0) continue;
+      if (sf.lightmap < 0 || paged) continue;
       const size_t i = size_t(sf.lightmap);
       const Lightmap& l = m.lightmaps[i];
       const size_t one = size_t(l.width) * l.height * 3;  // one style's bytes
@@ -761,12 +839,26 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       // translucency flags on a detail brush): warped and see-through at once.
       if (const float a = m.textures[sf.texture].alpha; kind == kWarp && a >= 0 && a < 1)
         kind = a < 0.5f ? kWarpGlassThin : kWarpGlass;
-    } else if (const float a = m.textures[sf.texture].alpha; a >= 0 && a < 1)
+    } else if (sf.texture < mips.size() && mips[sf.texture].hidden)
+      kind = kHidden;  // its game's reader says it is not drawn (MapPicture::hidden)
+    else if (const float a = sf.texture < mips.size() && mips[sf.texture].opacity >= 0
+                                 ? mips[sf.texture].opacity
+                                 : m.textures[sf.texture].alpha;
+             a >= 0 && a < 1)
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
     const Placed& p = placed[sf.texture];
-    const LmPlace* lp = sf.lightmap >= 0 && !glass ? &lm_at[size_t(sf.lightmap)] : nullptr;
-    const Lightmap* lmap = sf.lightmap >= 0 && !glass ? &m.lightmaps[size_t(sf.lightmap)] : nullptr;
+    const bool mapped = by_lightmap(sf) && !glass;
+    const LmPlace* lp = mapped ? &lm_at[size_t(sf.lightmap)] : nullptr;
+    const Lightmap* lmap = mapped ? &m.lightmaps[size_t(sf.lightmap)] : nullptr;
+    // A face lit by its vertices (a 46 map's): its luxel blocks, a triangle each.
+    const bool blocked = first_block[si] != UINT32_MAX && !glass && kind != kHidden;
+    // Texture coordinates in texels: a family that stores whole textures is scaled by the
+    // picture's size.
+    const auto [texels_w, texels_h] = size_of(sf.texture);
+    const float st_scale[2] = {
+        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_w)),
+        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_h))};
     // A plain face the light step left without a lightmap, on a version 29 or BSP2 map that has
     // lighting, gets no light at all: the light that reached it was none. Drawn black, as the
     // original game draws it (e4m4's start looks into a dark hall lit only by its flames). Quake
@@ -789,6 +881,27 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     std::vector<uint32_t> fan(m.indices.begin() + sf.first,
                               m.indices.begin() + sf.first + sf.count);
     for (uint32_t& i : fan) i -= lo;
+    // The map vertex each corner was made from, and a blocked face's luxel a corner.
+    std::vector<uint32_t> made_from(corners.size());
+    std::iota(made_from.begin(), made_from.end(), lo);
+    std::vector<std::array<float, 2>> luxel;
+    if (blocked) {
+      // No corner is shared: each triangle reads its own block.
+      std::vector<Vertex> apart;
+      apart.reserve(fan.size());
+      made_from.clear();
+      for (size_t i = 0; i < fan.size(); ++i) {
+        apart.push_back(corners[fan[i]]);
+        made_from.push_back(lo + fan[i]);
+        const uint32_t block = first_block[si] + uint32_t(i / 3);
+        const LmPlace& strip = strips[block / kStrip];
+        const float x = float(strip.x + (block % kStrip) * kBlock) + (i % 3 == 1 ? 2.5f : 1.5f);
+        const float y = float(strip.y) + (i % 3 == 2 ? 2.5f : 1.5f);
+        luxel.push_back({x / float(s.light.width), y / float(s.light.height)});
+        fan[i] = uint32_t(i);
+      }
+      corners = std::move(apart);
+    }
     bool cut = false;
     if (source.warp_grid > 0 && sf.kind == SurfaceKind::liquid && kind != kHidden) {
       std::vector<WarpPoint> outline(corners.size()), points;
@@ -812,7 +925,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       }
     }
     for (uint32_t c = 0; c < uint32_t(corners.size()); ++c) {
-      const uint32_t v = cut ? lo : lo + c;
+      const uint32_t v = cut ? lo : made_from[c];
       const Vertex& x = corners[c];
       DrawVertex d{};
       double e[3];
@@ -821,9 +934,12 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       d.nrm[0] = x.nrm[0];
       d.nrm[1] = x.nrm[2];
       d.nrm[2] = x.nrm[1];
-      d.st[0] = x.st[0] * float(scale_of[sf.texture]);
-      d.st[1] = x.st[1] * float(scale_of[sf.texture]);
-      if (lp && lmap) {
+      d.st[0] = x.st[0] * st_scale[0];
+      d.st[1] = x.st[1] * st_scale[1];
+      if (blocked) {
+        d.lm[0] = luxel[c][0];
+        d.lm[1] = luxel[c][1];
+      } else if (lp && lmap) {
         d.lm[0] = (float(lp->x) + 1 + x.lm[0] * float(lmap->width)) / float(s.light.width);
         d.lm[1] = (float(lp->y) + 1 + x.lm[1] * float(lmap->height)) / float(s.light.height);
       } else if (unlit) {
@@ -844,7 +960,9 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       d.source = v;
       d.lm2[0] = d.lm2[1] = -1;
       d.styles = 0xffffffffu;
-      if (lp) {
+      if (paged && (lp || blocked)) {
+        d.styles = 0xffffff00u;  // one layer, always on
+      } else if (lp) {
         for (uint32_t k = 0; k < sf.styles; ++k)
           d.styles &= ~(uint32_t(255 - sf.style[k]) << (8 * k));
       }

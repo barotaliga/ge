@@ -382,6 +382,37 @@ portal's view, the light grid on what moves.
 
 Left to M18b: a picture of a map from the command line.
 
+**One picture a surface, the modern look (46).** At quality 1 to 10 a 46 map goes through the
+same renderer as every other family (`app/draw_data.hpp`'s scene, `app/bsp_draw.hpp`), which
+draws one picture a surface under its own light, so `material_face.hpp` reads each material once
+and answers what such a renderer asks (`material_pictures`, behind the content layer's
+`map_textures`):
+
+- **Its picture**: the first stage that paints the surface itself (a picture file laid by the
+  surface's own coordinates). Later stages that lay a still picture over it by alpha, or multiply
+  one in, are made part of the one picture (a wall's face over a fire seen through its holes),
+  sized by the first layer that does not move. A sky gives the picture its colours are read from
+  (its box's top, else its cloud layers laid as its stages blend them).
+- **Solid, cut, a window or hidden**: an alpha test cuts the picture; a first stage blended by
+  its alpha with nothing opaque under it is a window (a pane by its alpha's mean, a grate cut by
+  it); a material that only adds light to the frame, a decal, a fog's drifting cloud and one the
+  map says is not drawn are hidden. The map's own mark on a texture decides first: a clip or a
+  hint has a script with no stage, which reads as no material at all, and the map still says it
+  is never drawn.
+- **Its light**: the map's lightmap, the vertices' colours, or none (drawn as painted). The
+  scene keeps a 46 map's lightmap pages whole in its light atlas, and gives every triangle lit by
+  its vertices a 4 × 4 block of luxels there with its corners' colours at three cells' middles
+  and the plane through them carried to the rim, so one filtered read lights both kinds. The
+  stored light is shifted up a bit with its hue kept, as at quality 0: an atlas texel of 255 is
+  twice the painted colour.
+- **Its glow**: a later stage that adds a still picture marks where the face lights itself.
+
+Not carried into the modern look yet: stages that move or cycle (the face is still), deforms,
+surfaces that only add light (flames, beams, a teleporter's glow), decals, fog volumes, views
+through portals and mirrors, and a sky's own box and clouds (the engine's sky is picked by its
+colours, as for the other families). The `q3-look` lab's `--modern=1` draws each view both ways,
+side by side, with the two pictures' mean levels.
+
 ## Building a map from a plan or a drawing
 
 `genres/brush/compile/` compiles a level written as an architect draws one into a version 29

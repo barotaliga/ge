@@ -40,6 +40,7 @@
 #include "classic/content/materials.hpp"
 #include "classic/content/open.hpp"
 #include "classic/content/profile.hpp"
+#include "classic/labs/gpu_q3_modern_view.hpp"
 #include "classic/protocol/directions.hpp"
 #include "core/json_read.hpp"
 #include "core/libm/libm.hpp"
@@ -59,6 +60,7 @@ namespace br = ge::brush;
 namespace ba = ge::brush::app;
 namespace gl = ge::lab;
 namespace ls = ge::lab::liquid_scene;
+namespace lm = ge::classic::labs;
 namespace fs = std::filesystem;
 using gl::Det;
 
@@ -279,6 +281,14 @@ gl::Picture parted(const gl::Picture& a, const gl::Picture& b, double* within4, 
   return out;
 }
 
+// The picture's mean level, 0 .. 255, over its three colours.
+double brightness(const gl::Picture& p) {
+  uint64_t sum = 0;
+  const size_t pixels = size_t(p.width) * size_t(p.height);
+  for (size_t i = 0; i < pixels; ++i) sum += p.rgba[i * 4] + p.rgba[i * 4 + 1] + p.rgba[i * 4 + 2];
+  return pixels != 0 ? double(sum) / double(pixels * 3) : 0;
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   const std::string orig = lab.arg("orig");
@@ -425,6 +435,31 @@ void run(gl::Lab& lab) {
              "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
     return;
   }
+  // The modern side: the same map as the BSP renderer's scene, in the engine's frame.
+  std::unique_ptr<lm::ModernView> modern;
+  if (lab.arg_num("modern") != 0) {
+    modern = std::make_unique<lm::ModernView>();
+    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error)) {
+      lab.fail("q3-look: no modern view of " + map_name + ": " + error,
+               "Read the reason above (genres/classic/labs/gpu_q3_modern_view.cpp). Skill: brush.");
+      return;
+    }
+    lab.note("The modern look's sky: " + modern->sky.why);
+    lab.metric("modern.textures", modern->textures, "count");
+    lab.metric("modern.textures.pictured", modern->pictured, "count");
+    lab.metric("modern.textures.hidden", modern->hidden, "count");
+    lab.metric("modern.textures.windows", modern->windows, "count");
+    lab.metric("modern.textures.glowing", modern->glowing, "count");
+    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
+    lab.metric("modern.textures.as-painted", modern->full, "count");
+    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count");
+    if (!modern->unpictured.empty()) {
+      gl::LabTable bare{"The modern look's textures with no picture", {"texture"}, {}};
+      for (const std::string& name : modern->unpictured) bare.rows.push_back({name});
+      lab.table(bare);
+    }
+    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px");
+  }
   ge::gpu::end_load(d);
   lab.metric("draw.pipelines", double(draw.pipelines.size()), "count");
 
@@ -466,6 +501,24 @@ void run(gl::Lab& lab) {
         {"pitch", ls::fixed(v.eye.pitch, 1)},
         {"yaw", ls::fixed(v.eye.yaw, 1)},
         {"time", ls::fixed(v.eye.seconds, 3)}};
+    if (modern != nullptr) {
+      const gl::Picture now = lm::draw_modern_view(d, *modern, v.eye);
+      const double was_bright = brightness(ours), now_bright = brightness(now);
+      lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
+      lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
+      gl::Picture pair = gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
+      gl::draw_text(pair, 10, 8, "CLASSIC, MEAN " + ls::fixed(was_bright, 1), {236, 236, 236});
+      gl::draw_text(pair, 20 + ours.width, 8, "MODERN, MEAN " + ls::fixed(now_bright, 1),
+                    {236, 236, 236});
+      ls::paste(pair, ours, 10, 22);
+      ls::paste(pair, now, 20 + ours.width, 22);
+      lab.shot(
+          {v.id + "-modern", v.id + ": CLASSIC AND MODERN",
+           "Left the map drawn stage by stage, right the same eye in the modern look: one "
+           "picture a surface under the map's own light, in the engine's frame.",
+           "The same room, as bright: every wall textured and lit, none black or checked.", inputs},
+          pair, Det::measured);
+    }
     const bool scored = v.original.width == ours.width && v.original.height == ours.height;
     if (!scored) {
       if (v.original.width != 0) {
@@ -529,10 +582,11 @@ const gl::LabSpec kSpec{
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
      {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
+     {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},
-    "--width=160 --height=120 --views=1",
+    "--width=160 --height=120 --views=1 --modern=1",
     run};
 GE_LAB(kSpec);
 

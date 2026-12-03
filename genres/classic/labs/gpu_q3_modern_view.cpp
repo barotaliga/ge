@@ -1,0 +1,136 @@
+// The q3-look lab's modern side (gpu_q3_modern_view.hpp).
+//
+// ge:summary A 46 map made the BSP renderer's scene and drawn in the engine's frame, for a lab
+// ge:keywords lab q3-look modern-look bsp-renderer v2 load_scene map_textures frame post bloom
+// ge:skill brush labs render
+#include "classic/labs/gpu_q3_modern_view.hpp"
+
+#include <algorithm>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/pictures.hpp"
+#include "classic/content/open.hpp"
+
+namespace ge::classic::labs {
+namespace {
+
+namespace ba = brush::app;
+namespace gr = render;
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+}  // namespace
+
+bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
+                      const std::string& name, std::span<const uint8_t> file, uint32_t width,
+                      uint32_t height, const look::Picture& picture, ModernView& out,
+                      std::string& error) {
+  ModernView& v = out;
+  v.picture = picture;
+  v.width = width;
+  v.height = height;
+  // The map's materials, one picture a texture; a grey ramp stands for the palette a 46 map
+  // never reads (only a texture with no picture, drawn as a check, takes its colours from it).
+  std::vector<uint8_t> store;
+  const std::vector<brush::MapPicture> pictures = content::map_textures(files, name, file, store);
+  v.textures = int(pictures.size());
+  for (const brush::MapPicture& p : pictures) {
+    v.pictured += p.rgba.empty() ? 0 : 1;
+    v.hidden += p.hidden ? 1 : 0;
+    v.windows += p.opacity >= 0 ? 1 : 0;
+    v.glowing += p.glow.empty() ? 0 : 1;
+    v.by_vertices += p.light == brush::FaceLight::vertices ? 1 : 0;
+    v.full += p.light == brush::FaceLight::full && !p.hidden ? 1 : 0;
+  }
+  std::vector<uint8_t> grey(768);
+  for (size_t i = 0; i < grey.size(); ++i) grey[i] = uint8_t(i / 3);
+  ba::Pack pack;
+  pack.bytes.assign(file.begin(), file.end());
+  pack.files.push_back({"maps/" + name + ".bsp", 0, uint32_t(file.size())});
+  ba::TextureSource source;
+  source.pictures = &pictures;
+  if (!ba::load_scene(pack, pack.files[0].name, grey, &v.scene, &error, source)) return false;
+  // The textures some face wears that came with no picture.
+  std::vector<int> worn(pictures.size(), 0);
+  for (const brush::Surface& face : v.scene.map.surfaces)
+    if (face.texture < worn.size()) ++worn[face.texture];
+  for (size_t i = 0; i < pictures.size(); ++i)
+    if (worn[i] != 0 && pictures[i].rgba.empty() && !pictures[i].hidden)
+      v.unpictured.push_back(pictures[i].name + " (" + std::to_string(worn[i]) + " faces)");
+  v.sky = ba::pick_sky(v.scene.sky_colours, name);
+  if (ba::dark_sky(v.sky, v.scene.map.family)) ba::night_over(v.sky, name);
+
+  v.targets = gr::create_targets(device, "q3-look.modern", width, height);
+  v.uniforms = gr::make_buffer(device, "q3-look.modern.uniforms", sizeof(gr::FrameUniforms),
+                               wgpu::BufferUsage::Uniform);
+  v.layout = gr::frame_layout(device);
+  gr::create_sky(device, v.pipelines, v.sky_pass, v.uniforms, v.layout);
+  gr::create_clouds(device, v.pipelines, v.clouds, v.layout);
+  const gr::PostSettings post = look::post_settings(look::Look::modern, picture);
+  gr::BloomSettings bloom;
+  bloom.strength = post.bloom;
+  gr::create_bloom_pipelines(device, v.pipelines, v.bloom, bloom);
+  gr::create_post(device, v.pipelines, v.post, v.layout, wgpu::TextureFormat::RGBA8Unorm, post);
+  ba::create_bsp(device, v.pipelines, v.bsp, v.scene, v.layout);
+  if (!v.pipelines.finish(device)) {
+    error = "the modern frame's pipelines did not build (read the gpu: lines above)";
+    return false;
+  }
+  v.frame = gr::frame_group(device, v.layout, v.uniforms, v.sky_pass);
+  gr::bind_cloud_targets(device, v.clouds, v.targets);
+  const wgpu::TextureView inputs[2] = {v.targets.hdr_view, v.targets.hdr_view};
+  gr::create_bloom_targets(device, v.bloom, width, height, inputs);
+  v.post_group = gr::post_group(device, v.post, v.targets.hdr_view, v.bloom.view);
+  v.rec.init(device, "q3-look.modern.timer", 24);
+  v.out = gpu::create_target(device, "q3-look.modern.final", width, height);
+  ba::create_bsp_targets(device, v.bsp, v.targets);
+  return true;
+}
+
+lab::Picture draw_modern_view(gpu::Device& device, ModernView& view, const ba::MaterialView& eye,
+                              int settle) {
+  ModernView& v = view;
+  gr::FrameView fv;
+  brush::to_engine(eye.eye, fv.eye);
+  // A map's yaw turns from +x toward +y and its pitch is positive down; the world's heading turns
+  // from +z clockwise and its pitch is positive up.
+  fv.heading = (90.0 - double(eye.yaw)) * kRadians;
+  fv.pitch = -double(eye.pitch) * kRadians;
+  fv.fov_y = double(eye.fov_y) * kRadians;
+  fv.near_m = double(eye.near_units) * brush::kUnitM;
+  fv.altitude_m = 100;
+  fv.time_s = double(eye.seconds);
+  ba::dress_sky(fv, v.sky, v.scene.maxs[1], fv.time_s);
+  fv.clouds.quarter = false;
+  fv.clouds.spread = false;
+  ba::Options o = look::world_options(look::Look::modern, {}, v.picture);
+  o.sky_light = v.sky.sky_light;
+  o.sky_seen = v.sky.sky_seen;
+  for (int k = 0; k < 3; ++k) o.sky_tint[k] = v.sky.tint[k];
+  // The night lifted through the sky faces: the moon drawn so as to come out as the eye sees it.
+  fv.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
+  for (int frame = 0; frame <= settle; ++frame) {
+    v.rec.begin_frame(device);
+    gr::fill_uniforms(v.staged, fv, v.width, v.height);
+    device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
+    gr::prepare_sky(v.sky_pass, fv);
+    ba::prepare_bsp(device, v.bsp, fv, o);
+    wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
+    gr::encode_sky_tables(v.sky_pass, v.pipelines, v.rec, e);
+    ba::encode_bsp(v.bsp, v.pipelines, v.rec, e, v.targets, v.frame);
+    gr::encode_sky(v.sky_pass, v.pipelines, v.rec, e, v.targets, v.frame);
+    gr::encode_clouds(v.clouds, v.pipelines, v.rec, e, v.targets, v.frame, fv, v.staged);
+    ba::encode_bsp_veil(v.bsp, v.pipelines, v.rec, e, v.targets);
+    gr::encode_bloom(v.bloom, v.pipelines, v.rec, e, 0);
+    gr::encode_post(v.post, v.pipelines, v.rec, e, v.frame, v.post_group, v.out.view);
+    v.rec.end_frame(e);
+    wgpu::CommandBuffer commands = e.Finish();
+    device.queue.Submit(1, &commands);
+    v.rec.after_submit(device);
+  }
+  const gpu::Image img = gpu::read_now(device, v.out);
+  return lab::Picture{int(img.width), int(img.height), img.rgba};
+}
+
+}  // namespace ge::classic::labs
