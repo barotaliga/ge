@@ -125,6 +125,11 @@ struct Profile {
   // The GL look's texture prescale: an unlit warped or see-through face drawn at its texel times
   // this, clipped at white, then divided by it (0 none; bsp_draw.hpp's Options::gl_intensity).
   double gl_intensity = 0;
+  // The grid the GL look ripples a liquid by, map units (brush/app/warp_grid.hpp; Quake's 128,
+  // Quake II's 64 with each piece fanned from its middle; 0 none).
+  double gl_warp_grid = 0;
+  bool gl_warp_centre = false;
+  double gl_warp_reach = 8;  // the ripple's most, texels (Quake II's 4)
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
   // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
   bool face_alpha = false;
@@ -198,6 +203,7 @@ inline constexpr Profile kProfiles[] = {
         .gl_gamma = 0.7,
         .gl_light_gain = 264.0 / 255.0,
         .gl_light_cap = 1,
+        .gl_warp_grid = 128,
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,
@@ -225,6 +231,9 @@ inline constexpr Profile kProfiles[] = {
         .light_step = 32,
         .light_brightest = true,
         .gl_intensity = 2,
+        .gl_warp_grid = 64,
+        .gl_warp_centre = true,
+        .gl_warp_reach = 4,
         .face_alpha = true,
     },
     {

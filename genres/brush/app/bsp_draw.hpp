@@ -116,6 +116,9 @@ struct Options {
   // is blended with its neighbours as a lightmap texture is. `gl_glow` false: no texel lights
   // itself (every texel under the map's light).
   bool gl_mip_nearest = false;
+  // The clock the GL look scrolls a two-layer sky and ripples a liquid on, seconds (under 0: the
+  // view's time): Quake's 3D-card renderer ran both on the program's clock, not the level's.
+  double wave_clock = -1;
   double gl_gamma = 1;
   double gl_light_gain = 1;
   double gl_light_cap = 0;
@@ -436,7 +439,9 @@ struct GpuBsp {
   float flat_wall[4];
   float flat_floor[4];
   float fast_sky[4];
-  // The sky box's turn this frame (sky_box.hpp's `sky_box_turn`): the matrix's rows, w unused.
+  // The sky box's turn this frame (sky_box.hpp's `sky_box_turn`): the matrix's rows; the first
+  // row's w the GL look's wave clock (Options::wave_clock), the second's its ripple's most in
+  // texels (Scene::warp_reach), the third's unused.
   float sky_turn[3][4];
   // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
   // the faces as painted (Options::fullbright), zw unused.
@@ -492,9 +497,12 @@ struct BspDraw {
   // Index ranges by kind (draw_data.hpp's `Kind`): first, count.
   uint32_t range[kKinds][2] = {};
   wgpu::Texture atlas, light;
-  wgpu::Texture surface;  // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
-  wgpu::Texture cover;    // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
-  wgpu::Texture sky_box;  // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  wgpu::Texture surface;   // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
+  wgpu::Texture cover;     // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
+  bool warp_grid = false;  // the liquids' faces are cut on the GL look's ripple grid
+  float warp_reach = 8;    // that ripple's most, texels
+  bool boxed = false;      // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
+  wgpu::Texture sky_box;   // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
   // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
   // or 1 x 1 stand-ins unread (Options::software off for the scene).
   wgpu::Texture palette_indices, colormap;
