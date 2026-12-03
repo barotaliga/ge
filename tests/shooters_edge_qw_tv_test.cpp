@@ -1,4 +1,4 @@
-// Tests: our TV node's classic face (games/shooters_edge/net/qw_tv.hpp) and the match it
+// Tests: our TV node's classic face (games/shooters_edge/q1/net/qw_tv.hpp) and the match it
 // keeps for late viewers (qw_mv_state.hpp). A record waits for its bytes and a damaged one is
 // refused; a viewer who joins a written match at any record and is sent its catch-up then the rest
 // ends where a viewer of the whole match ends (every player, his frags, name and stats, every
@@ -19,9 +19,9 @@
 #include "net/tcp_socket.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_write.hpp"
-#include "shooters_edge/net/qw_mv_state.hpp"
-#include "shooters_edge/net/qw_qtv.hpp"
-#include "shooters_edge/net/qw_tv.hpp"
+#include "shooters_edge/q1/net/qw_mv_state.hpp"
+#include "shooters_edge/q1/net/qw_qtv.hpp"
+#include "shooters_edge/q1/net/qw_tv.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

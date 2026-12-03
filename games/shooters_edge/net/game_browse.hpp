@@ -6,7 +6,7 @@
 //   ports 27910 to 27915, a master's port 27900, no forwarders.
 // - Quake III Arena (`q3`): its status and master asks (q3/net/q3_list.hpp), the LAN broadcast
 //   to ports 27960 to 27963, a master's port 27950, no forwarders.
-// - Every other game: QuakeWorld's queries (net/qw_browse.hpp), ports 27500 to 27505, a master's
+// - Every other game: QuakeWorld's queries (q1/net/qw_browse.hpp), ports 27500 to 27505, a master's
 //   port 27000, and the forwarders `sb_findroutes` asks.
 //
 // ge:summary JOIN A GAME set to the loaded game's queries, LAN ports, masters' port and routes

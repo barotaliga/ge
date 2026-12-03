@@ -18,7 +18,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/game_commands.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"

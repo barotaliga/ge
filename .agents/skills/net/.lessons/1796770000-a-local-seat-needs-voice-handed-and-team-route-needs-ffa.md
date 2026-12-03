@@ -1,7 +1,7 @@
 ---
 title: A listen server's own player hears voice by a callback, and a team route must cover a free-for-all
 date: 2026-11-07
-scope: games/shooters_edge/net/qw_server.cpp, games/shooters_edge/net/qw_game.cpp, games/shooters_edge/client/listen.cpp
+scope: games/shooters_edge/q1/net/qw_server.cpp, games/shooters_edge/q1/net/qw_game.cpp, games/shooters_edge/client/listen.cpp
 concepts: [voice, local-seat, listen-server, voice-route, team-voice, free-for-all]
 ---
 

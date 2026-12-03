@@ -50,16 +50,16 @@ one game had and another did not is on in its own game and off in the others
 | Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | both | on |
 | What team messages mean, for bots and people | `genres/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat_ignore.hpp` | its chat lines, hooked into its remote path | both | empty |
-| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `net/qw_talk.hpp` | its protocol ids, what a team is | both on our servers | off |
+| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `q1/net/qw_talk.hpp` | its protocol ids, what a team is | both on our servers | off |
 
 ## Fair play
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The speed check and its score | `genres/shooter/client.hpp`, `net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
+| The speed check and its score | `genres/shooter/client.hpp`, `q1/net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
 | Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
 | Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges | engine protocol | on |
-| The map's checksums | `net/qw_mapsum.hpp`, `server/md4.hpp` | its checksum rule | first | on |
+| The map's checksums | `q1/net/qw_mapsum.hpp`, `server/md4.hpp` | its checksum rule | first | on |
 | A flagged player named in the match report, banned by account | `engine/account/matches.hpp` | its report | both | on trusted servers |
 | Chat floods, rename limits, idle drops, IP limits | `engine/server/guards.hpp`, `names.hpp`, `idle.hpp`, `admission.hpp` | nothing | both | the game's |
 
@@ -71,7 +71,7 @@ one game had and another did not is on in its own game and off in the others
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |
-| Following the top player as a spectator | `net/qw_follow.hpp` | its spectator commands | first | a command |
+| Following the top player as a spectator | `q1/net/qw_follow.hpp` | its spectator commands | first | a command |
 | A demo as a video, captions | `engine/capture/`, `client/demo_video.hpp`, `demo_caption.hpp` | its recording | both | a command |
 | The demo benchmark | `client/timedemo.hpp` | its recording | both | a command |
 

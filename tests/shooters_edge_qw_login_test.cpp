@@ -1,4 +1,4 @@
-// Tests: logins on Shooter's Edge's classic endpoint (net/qw_login.hpp): a stock client on a
+// Tests: logins on Shooter's Edge's classic endpoint (q1/net/qw_login.hpp): a stock client on a
 // server that is its own master logs in by a `login` line sent as chat and gets the `*auth` key
 // and its account's name, the line reaching no other client; a guest under a registered name
 // plays under the default name; a server with sv_login on and no service to ask refuses to start;
@@ -9,7 +9,7 @@
 // ge:summary Tests: the classic endpoint's logins: *auth, the account's name, a guest renamed
 // ge:keywords test classic-login login auth-key reserved-names sv_login
 // ge:skill net testing
-#include "shooters_edge/net/qw_login.hpp"
+#include "shooters_edge/q1/net/qw_login.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -26,11 +26,11 @@
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_login.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_login.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace ga = ge::account;
 namespace gn = ge::net;

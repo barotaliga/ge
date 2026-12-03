@@ -1,8 +1,8 @@
 // QUAKE'S HELD WEAPON PREDICTED ON THE CLIENT: the weapon's state as the server sends it in the
-// QuakeWorld weapon-prediction block (net/qw_delta.hpp), run forward over the commands the client
-// has sent since, so a shot's frame, sound and ammunition show when the button goes down rather
-// than a round trip later. The client blends the predicted frames (client/held.cpp) as it blends
-// the server's.
+// QuakeWorld weapon-prediction block (q1/net/qw_delta.hpp), run forward over the commands the
+// client has sent since, so a shot's frame, sound and ammunition show when the button goes down
+// rather than a round trip later. The client blends the predicted frames (client/held.cpp) as it
+// blends the server's.
 //
 // THE CLOCK. Each player has a weapon clock in seconds; refire (`attack_finished`) and the next
 // think are on it. A command advances it by its msec (a command over 50 ms split in halves until

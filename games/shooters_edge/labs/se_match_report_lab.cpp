@@ -29,8 +29,8 @@
 #include "net/report.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_stats.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 
 namespace {
 
@@ -340,7 +340,7 @@ void run(gl::Lab& lab) {
       lab.fail(std::string("the ") + m.label + " match left no report" +
                    (a.error.empty() ? "" : ": " + a.error),
                "Check that the match ends inside the frames run (--minutes) and that "
-               "games/shooters_edge/net/qw_game.cpp's change_if_asked calls end_match; "
+               "games/shooters_edge/q1/net/qw_game.cpp's change_if_asked calls end_match; "
                "skill: net.");
       return;
     }

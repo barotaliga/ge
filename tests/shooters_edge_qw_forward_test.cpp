@@ -1,4 +1,4 @@
-// Tests: the classic face of our forward (games/shooters_edge/net/qw_forward.hpp) on the
+// Tests: the classic face of our forward (games/shooters_edge/q1/net/qw_forward.hpp) on the
 // simulated network: a classic client with `prx` set plays through one of ours and through a chain
 // of two, the server seeing the forwarder's mark; the refusals come back in words (no `prx`, a
 // destination not allowed, a server that never answers); `ping`, `status` and `pingstatus` are
@@ -17,9 +17,9 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_forward.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_forward.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

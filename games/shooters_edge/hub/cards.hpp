@@ -2,7 +2,7 @@
 // gives the engine's card (engine/hub/card.hpp) and its stills (engine/hub/stills.hpp) to draw a
 // classic game's match the way the game shows it:
 //
-// - **the game** of a record: the server's `*game` key (net/qw_game.cpp: `q1` or `q2`), else
+// - **the game** of a record: the server's `*game` key (q1/net/qw_game.cpp: `q1` or `q2`), else
 //   Quake's (a QuakeWorld server found by the browse);
 // - **the content**: the hub's `--content` folder holds each game's install under its id, laid out
 //   as the game's own folder is (`<content>/q1/id1/pak0.pak`, `<content>/q2/baseq2/pak0.pak`),

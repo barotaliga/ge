@@ -40,7 +40,7 @@ places the pieces.
 | Pictures | palette indices in the wad, the maps and loose lumps | PCX and wall texture files in the game's palette | true colour: TGA and JPEG by name, a `.tga` name answered by the `.jpg` its pack keeps (`open_picture`) | palette indices in the archive's lumps |
 | Installer | the disc's LHA archive opened in memory | files on the disc | files | files; DOS installers if a release needs them |
 | Soundtrack | disc audio tracks | disc audio tracks | its own music files | the music lumps of its archive (a synth's score, not audio: a new reader) |
-| Adapter | `client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | its module's, with its game row; until then its install is found and listed, never opened (`game_folder.hpp`'s `plays`) | a file of its own |
+| Adapter | `q1/client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | its module's, with its game row; until then its install is found and listed, never opened (`game_folder.hpp`'s `plays`) | a file of its own |
 
 ## Adding a game
 

@@ -163,8 +163,8 @@ struct Host {
   bool escape_held = false;
   // The game's files (null: none): the player page's figures and skins (figures.hpp).
   const ge::vfs::SearchPath* files = nullptr;
-  // The server settings pages' sheet (net/qw_remote_sheet.hpp; null: none): what OPTIONS ▸ SERVER
-  // SETTINGS shows (server_page.hpp).
+  // The server settings pages' sheet (q1/net/qw_remote_sheet.hpp; null: none): what OPTIONS ▸
+  // SERVER SETTINGS shows (server_page.hpp).
   const ge::server::SettingsSheet* sheet = nullptr;
 };
 

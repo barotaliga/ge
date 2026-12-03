@@ -224,7 +224,7 @@
       "why": "struct: our own seam between the shared network code and each game module: a row type of function pointers and names that a module fills (its server game, its TV, its status answers). A struct of optional calls reads like any other under renaming (names kept 0.00). Declarations only"
     },
     {
-      "file": "games/shooters_edge/net/qw_admin.cpp",
+      "file": "games/shooters_edge/q1/net/qw_admin.cpp",
       "name": "hex_digit",
       "level": "warn",
       "open": true,
@@ -232,7 +232,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_checksum_table.cpp",
+      "file": "games/shooters_edge/q1/net/qw_checksum_table.cpp",
       "name": "(file scope)",
       "level": "fail",
       "open": true,
@@ -240,7 +240,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_delta.cpp",
+      "file": "games/shooters_edge/q1/net/qw_delta.cpp",
       "name": "read_entity_record",
       "level": "warn",
       "open": true,
@@ -248,7 +248,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_qtv.cpp",
+      "file": "games/shooters_edge/q1/net/qw_qtv.cpp",
       "name": "(file scope)",
       "level": "fail",
       "open": true,
@@ -256,7 +256,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_qtv.cpp",
+      "file": "games/shooters_edge/q1/net/qw_qtv.cpp",
       "name": "keccak",
       "level": "fail",
       "open": true,
@@ -264,7 +264,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_svc.cpp",
+      "file": "games/shooters_edge/q1/net/qw_svc.cpp",
       "name": "read_layout",
       "level": "warn",
       "open": true,
@@ -272,7 +272,7 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/net/qw_svc.cpp",
+      "file": "games/shooters_edge/q1/net/qw_svc.cpp",
       "name": "write_layout",
       "level": "fail",
       "open": true,

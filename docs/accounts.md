@@ -168,7 +168,7 @@ accounts the logins ask: with `sv_login` on and no `sv_accountmaster`, the serve
 `accounts.log` and `account.key` in its game folder, on `sv_accountport` (27901), its key printed at
 the start; with a master, a socket of its own to ask it on. With `sv_accountkey` unset, the key the
 master answers with first is believed and printed for the owner to set. A server with `sv_login 0`
-and no master keeps no logins. Shooter's Edge wires it in `games/shooters_edge/net/qw_login.hpp`.
+and no master keeps no logins. Shooter's Edge wires it in `games/shooters_edge/q1/net/qw_login.hpp`.
 A player under a registered name who has not logged in yet plays under the game's default name and
 is told to log in to use it.
 
@@ -323,7 +323,7 @@ before it checks the signature; it keeps at most 32 reports' pieces at once, eac
 The stats are the same for every classic game (the maintainer, 2026-11-23): one module,
 `games/shooters_edge/server/match_stats.hpp`, holds the columns, the counting rules and the lines
 a player reads, and each game only finds its events. QuakeWorld (and Quake) reads them off the QC
-server every frame (`games/shooters_edge/net/qw_stats.hpp`, changing nothing there) and sends them
+server every frame (`games/shooters_edge/q1/net/qw_stats.hpp`, changing nothing there) and sends them
 as the report's columns; Quake II's rules call them as blows land, and its server reports each match the same way
 (`games/shooters_edge/q2/server/q2_stats.hpp`), with its own eleven weapons (bl, sg, ssg, mg, cg, gl,
 rl, hb, rg, bfg, hg), its armours (`ja`, `ca`, `ba`) and power-ups (`quad`, `invuln`, `power`) in

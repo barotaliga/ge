@@ -14,14 +14,14 @@
 // A snapshot's events (footsteps, a teleport's flash) go out once: a frame that reuses the
 // snapshot the one before it used carries no events.
 //
-// THE MOVES (slice 4) are the replication's inputs, as QuakeWorld's are (net/qw_native_ents.hpp):
-// each one the classic move (its milliseconds, view, axes, buttons, impulse and light) with the
-// sequence of the classic packet it belongs to and the frame the client had then, every input
-// message carrying the last three, as a classic packet carries its three. The server runs them
-// through the rules as protocol 34's packets under those sequences and ignores the client's
-// classic moves, so each is run once; each frame tells the client the newest move run (svc 117,
-// `ge moved`), which its prediction starts after. The classic packet then goes only for what it
-// carries, at least 20 a second, its sequence spent for each move between.
+// THE MOVES (slice 4) are the replication's inputs, as QuakeWorld's are
+// (q1/net/qw_native_ents.hpp): each one the classic move (its milliseconds, view, axes, buttons,
+// impulse and light) with the sequence of the classic packet it belongs to and the frame the client
+// had then, every input message carrying the last three, as a classic packet carries its three. The
+// server runs them through the rules as protocol 34's packets under those sequences and ignores the
+// client's classic moves, so each is run once; each frame tells the client the newest move run (svc
+// 117, `ge moved`), which its prediction starts after. The classic packet then goes only for what
+// it carries, at least 20 a second, its sequence spent for each move between.
 //
 //   server: q2_native_ents_start(e, node) once the tunnel is up; after the tunnel's update
 //           q2_native_ents_receive(e, moves); each frame, after every client's frame,

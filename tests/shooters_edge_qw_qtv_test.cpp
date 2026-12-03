@@ -1,4 +1,4 @@
-// Tests: the server's stream port for classic relays (games/shooters_edge/net/qw_qtv.hpp).
+// Tests: the server's stream port for classic relays (games/shooters_edge/q1/net/qw_qtv.hpp).
 // SHA3-512 against the standard's vectors; the request, the answer and an up message written and
 // read back; then a match of two clients over the simulated network served to relays over
 // loopback TCP: a relay is let in with BEGIN and sent the match, which the demo reader plays to its
@@ -21,9 +21,9 @@
 #include "net/tcp_socket.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_qtv.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_qtv.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

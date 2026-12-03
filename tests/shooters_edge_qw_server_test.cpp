@@ -1,4 +1,4 @@
-// Tests: the classic server endpoint (games/shooters_edge/net/qw_server.hpp) over engine/net's
+// Tests: the classic server endpoint (games/shooters_edge/q1/net/qw_server.hpp) over engine/net's
 // simulated network: a full signon of scripted clients (each way of asking for extensions) under
 // every condition preset, ending in play with the skins they lacked downloaded and every move's
 // checksum verified; the out-of-band answers (ping, status, a challenge) and the rejects (no
@@ -34,8 +34,8 @@
 #include "progs/file.hpp"
 #include "server/web_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/net/qw_admin.hpp"
-#include "shooters_edge/net/qw_trial.hpp"
+#include "shooters_edge/q1/net/qw_admin.hpp"
+#include "shooters_edge/q1/net/qw_trial.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "vfs/pak.hpp"
@@ -168,7 +168,7 @@ TEST(scripted_clients_sign_on_and_play_under_every_preset) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/net/qw_trial.hpp's digest by preset (index into "
+    out << "# games/shooters_edge/q1/net/qw_trial.hpp's digest by preset (index into "
            "preset_names): 3 clients, 20 s, seed 1 (tests/shooters_edge_qw_server_test.cpp)\n";
     for (const auto& row : got) {
       char line[64];

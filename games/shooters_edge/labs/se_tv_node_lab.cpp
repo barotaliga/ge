@@ -1,4 +1,4 @@
-// LAB `se-tv-node`: A MATCH RELAYED BY OUR TV NODE (games/shooters_edge/net/qw_tv.hpp). Two
+// LAB `se-tv-node`: A MATCH RELAYED BY OUR TV NODE (games/shooters_edge/q1/net/qw_tv.hpp). Two
 // clients play the test mod's arena over the simulated network; our TV node pulls the match from
 // the server's stream port over loopback TCP, holds it for the delay and serves it to viewers who
 // join at the given seconds, each caught up from the match as the node keeps it. It answers each
@@ -30,10 +30,10 @@
 #include "progs/file.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_qtv.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_tv.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_qtv.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_tv.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 
@@ -266,7 +266,7 @@ void run_live(gl::Lab& lab, const std::string& upstream) {
     if (!down || !up)
       lab.fail("the chat did not cross the node both ways",
                "next: read viewer_command and the up messages in "
-               "games/shooters_edge/net/qw_tv.cpp; skill: net.");
+               "games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
   }
   lab.note("the node: " + std::to_string(node.counts.released) + " records released; " +
            (node.last_error.empty() ? "no error" : "last error: " + node.last_error));
@@ -274,7 +274,7 @@ void run_live(gl::Lab& lab, const std::string& upstream) {
   if (!all)
     lab.fail("a viewer of the live server through our node read no frames or no node name",
              "next: read the node's log above and tv_update in "
-             "games/shooters_edge/net/qw_tv.cpp; skill: net.");
+             "games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
 }
 
 void run(gl::Lab& lab) {
@@ -449,17 +449,17 @@ void run(gl::Lab& lab) {
   if (!same)
     lab.fail("a late viewer's stream did not play to the first viewer's end",
              "next: run tests/shooters_edge_qw_tv_test.cpp; read mv_catch_up in "
-             "games/shooters_edge/net/qw_mv_state.cpp; skill: net.");
+             "games/shooters_edge/q1/net/qw_mv_state.cpp; skill: net.");
   if (!heard)
     lab.fail("a viewer's say or say_game did not reach every viewer",
-             "next: read viewer_command in games/shooters_edge/net/qw_tv.cpp; skill: net.");
+             "next: read viewer_command in games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
 }
 
 const gl::LabSpec kSpec{
     "se-tv-node",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_tv: our TV node pulling a match from a stream port, delaying "
+    "games/shooters_edge/q1/net/qw_tv: our TV node pulling a match from a stream port, delaying "
     "it and serving it to viewers who join late",
     "net",
     "Relayed by our TV node to viewers who join at different times, what does each late viewer's "

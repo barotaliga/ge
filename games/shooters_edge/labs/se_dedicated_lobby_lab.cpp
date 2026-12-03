@@ -1,5 +1,5 @@
 // LAB `se-dedicated-lobby`: the engine's lobby on Shooter's Edge's dedicated server
-// (net/qw_game.hpp, `sv_lobby 1`), with `--bots` bots seated and two classic clients joining
+// (q1/net/qw_game.hpp, `sv_lobby 1`), with `--bots` bots seated and two classic clients joining
 // over the simulated network. Every map opens in warmup with the limits held; each client says
 // `ready` a few seconds into each warmup, the countdown runs into the match (the map restarted with
 // every seat on it), the match plays to its `--match` seconds, the mod changes the map and warmup
@@ -31,8 +31,8 @@
 #include "server/playback.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -264,7 +264,7 @@ void run(gl::Lab& lab) {
   const Session b = run_session(seed, bots, seconds, match_s, countdown_s, intermission_s, modern);
   if (!a.error.empty()) {
     lab.fail("the dedicated server did not open: " + a.error,
-             "Fix what the error names in games/shooters_edge/net/qw_game.cpp's create, then "
+             "Fix what the error names in games/shooters_edge/q1/net/qw_game.cpp's create, then "
              "run the lab again; skill: net.");
     return;
   }
@@ -368,7 +368,7 @@ const gl::LabSpec kSpec{
     "se-dedicated-lobby",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_game (the lobby and bots on the dedicated server)",
+    "games/shooters_edge/q1/net/qw_game (the lobby and bots on the dedicated server)",
     "net",
     "Does the dedicated server's lobby take every round from warmup through the countdown into "
     "the match and back, with its bots as seats every client sees, and replay to the bit; does "
