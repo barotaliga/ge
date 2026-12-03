@@ -37,6 +37,10 @@ struct Play final : DemoModuleState {
   // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
   // event is acted on once.
   std::array<int32_t, gc::kQ3MaxEntities> event = {};
+  // What the game's own view carries from frame to frame: the last scores, the last death.
+  std::vector<Q3ScoreLine> scores;
+  int32_t team_scores[2] = {};
+  int32_t killer = -1, killed_at = 0;
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -112,19 +116,28 @@ void new_level(Demo& d, Play& p) {
   s.centre.clear();
   p.event.fill(0);
   p.long_string.clear();
+  p.scores.clear();
+  p.team_scores[0] = p.team_scores[1] = 0;
+  p.killer = -1, p.killed_at = 0;
 }
 
 // The scores a server sends when asked: a count, the two teams' scores, then fourteen numbers a
 // player, the first three his slot, score and ping.
-void read_scores(DemoState& s, const std::vector<std::string>& words) {
+void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
   const int count = words.size() > 1 ? net::q3_number(words[1]) : 0;
-  for (int i = 0; i < count; i++) {
+  const auto word = [&](size_t at) { return at < words.size() ? net::q3_number(words[at]) : 0; };
+  p.team_scores[0] = word(2);
+  p.team_scores[1] = word(3);
+  p.scores.clear();
+  for (int i = 0; i < count && i < 64; i++) {
     const size_t at = size_t(i) * 14 + 4;
     if (at + 2 >= words.size()) break;
-    const int slot = net::q3_number(words[at]);
-    if (slot < 0 || size_t(slot) >= kSlots) continue;
-    s.frags[size_t(slot)] = net::q3_number(words[at + 1]);
-    s.ping[size_t(slot)] = net::q3_number(words[at + 2]);
+    const int slot = word(at);
+    if (slot < 0 || slot >= 64) continue;
+    p.scores.push_back({slot, word(at + 1), word(at + 2), word(at + 3), word(at + 5)});
+    if (size_t(slot) >= kSlots) continue;
+    s.frags[size_t(slot)] = word(at + 1);
+    s.ping[size_t(slot)] = word(at + 2);
   }
 }
 
@@ -154,7 +167,7 @@ void take_command(Demo& d, Play& p, std::string text) {
   else if (words[0] == "cp")
     s.centre = rest;
   else if (words[0] == "scores")
-    read_scores(s, words);
+    read_scores(s, p, words);
 }
 
 // An entity's event, new this frame: the sounds among them are started.
@@ -167,6 +180,50 @@ void take_event(DemoState& s, const net::Q3EntityState& e, int32_t event, ge::sh
   sound.origin = at;
   sound.attenuation = event == gc::kQ3EvGlobalSound ? 0.0f : 1.0f;
   s.started.push_back(sound);
+}
+
+// The frame for the game's own HUD: the player's state and the match's words as they stand.
+std::shared_ptr<const Q3DemoView> own_view(const Play& p) {
+  const net::Q3ServerStream& stream = p.reader.stream;
+  auto view = std::make_shared<Q3DemoView>();
+  view->scores = p.scores;
+  view->red_score = p.team_scores[0];
+  view->blue_score = p.team_scores[1];
+  view->killer = p.killer;
+  view->killed_at = p.killed_at;
+  const std::vector<std::string>& words = stream.game.strings;
+  const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
+  const std::string& info = words[size_t(net::kQ3CsServerInfo)];
+  view->player = stream.newest.player;
+  view->server_time = stream.newest.server_time;
+  view->game_type = net::q3_number(info_get(info, "g_gametype"));
+  view->frag_limit = net::q3_number(info_get(info, "fraglimit"));
+  view->capture_limit = net::q3_number(info_get(info, "capturelimit"));
+  if (!words[size_t(kQ3CsScores1)].empty()) view->leader = number(kQ3CsScores1);
+  if (!words[size_t(kQ3CsScores2)].empty()) view->runner_up = number(kQ3CsScores2);
+  view->level_start = number(kQ3CsLevelStart);
+  view->warm_up = number(kQ3CsWarmUp);
+  view->vote_since = number(kQ3CsVoteTime);
+  view->vote_yes = number(kQ3CsVoteYes);
+  view->vote_no = number(kQ3CsVoteNo);
+  view->vote_text = words[size_t(kQ3CsVoteText)];
+  // The flags' states are two digits, red's then blue's.
+  const std::string& flags = words[size_t(kQ3CsFlagStatus)];
+  if (flags.size() >= 2) {
+    view->red_flag = flags[0] - '0';
+    view->blue_flag = flags[1] - '0';
+  }
+  for (size_t c = 0; c < view->cards.size(); c++) {
+    const std::string& who = words[size_t(kQ3CsPlayers) + c];
+    if (who.empty()) continue;
+    Q3PlayerCard& card = view->cards[c];
+    card.team = net::q3_number(info_get(who, "t"));
+    card.bot_skill = net::q3_number(info_get(who, "skill"));
+    card.handicap = net::q3_number(info_get(who, "hc"));
+    card.wins = net::q3_number(info_get(who, "w"));
+    card.losses = net::q3_number(info_get(who, "l"));
+  }
+  return view;
 }
 
 void read_snapshot(Demo& d, Play& p) {
@@ -208,8 +265,16 @@ void read_snapshot(Demo& d, Play& p) {
     // whose high bits change when the same event comes again.
     const bool only_event = e.type >= gc::kQ3KindEvents;
     const int32_t mark = only_event ? e.type : e.event;
-    if (mark != 0 && mark != p.event[n])
-      take_event(s, e, only_event ? e.type - gc::kQ3KindEvents : e.event & ~gc::kQ3EventBits, at);
+    if (mark != 0 && mark != p.event[n]) {
+      const int32_t event = only_event ? e.type - gc::kQ3KindEvents : e.event & ~gc::kQ3EventBits;
+      take_event(s, e, event, at);
+      // A death's notice: the player's own, at another player's hands, is kept for the board.
+      if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
+        const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;
+        p.killer = by_player && e.other_entity2 != me.client ? e.other_entity2 : -1;
+        p.killed_at = snap.server_time;
+      }
+    }
     p.event[n] = mark;
     if (only_event) continue;
 
@@ -257,6 +322,7 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
+  s.module_view = own_view(p);
   s.frames++;
 }
 
@@ -302,6 +368,11 @@ DemoRead next_q3(Demo& d, std::string& error) {
     read_snapshot(d, *p);
     return DemoRead::frame;
   }
+}
+
+const Q3DemoView* q3_demo_view(const DemoState& ds) {
+  if (ds.format != DemoFormat::q3 || ds.module != &q3_client_module) return nullptr;
+  return static_cast<const Q3DemoView*>(ds.module_view.get());
 }
 
 }  // namespace shooters_edge::client

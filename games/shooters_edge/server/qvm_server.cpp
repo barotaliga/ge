@@ -90,8 +90,8 @@ int32_t call_as(QvmServer& s, int self, int32_t command, int32_t a0 = 0, int32_t
 
 void set_words(QvmServer& s, const std::string& line) { pg::tokenize_words(line.c_str(), s.words); }
 
-// A forced view (`fixangle`) is sent once, at the end of the frame: the view becomes `angles` and
-// the flag clears.
+// A player whose record asks for its view to be set (`fixangle`) is told its angles as the frame
+// closes, and the request is taken down so it is told once.
 void send_forced_views(QvmServer& s) {
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].active && s.sv.edicts[static_cast<size_t>(i) + 1].fixangle &&

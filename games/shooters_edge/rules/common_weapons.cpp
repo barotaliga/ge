@@ -13,6 +13,8 @@
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_arena_rules_test.cpp
 #include <cstdint>
+#include <iterator>
+#include <string_view>
 
 #include "classic/q1_arms.hpp"
 #include "shooters_edge/rules/variant.hpp"
@@ -85,15 +87,18 @@ void arsenal_keep(A& q, float slot) {
 
 }  // namespace
 
+namespace {
+
+// THE WEAPONS BY NUMBER KEY: key k (1 to 8) is entry k - 1.
+constexpr float kWeaponOfKey[] = {kWBlade,       kWScatter,  kWDouble,  kWSpiker,
+                                  kWHeavySpiker, kWGrenades, kWRockets, kWArc};
+constexpr int kWeaponKeys = static_cast<int>(std::size(kWeaponOfKey));
+
+}  // namespace
+
 float weapon_of_rank(float rank) {
-  if (rank == 1) return kWBlade;
-  if (rank == 2) return kWScatter;
-  if (rank == 3) return kWDouble;
-  if (rank == 4) return kWSpiker;
-  if (rank == 5) return kWHeavySpiker;
-  if (rank == 6) return kWGrenades;
-  if (rank == 7) return kWRockets;
-  if (rank == 8) return kWArc;
+  for (int key = 1; key <= kWeaponKeys; key++)
+    if (rank == static_cast<float>(key)) return kWeaponOfKey[key - 1];
   return 0;
 }
 
@@ -125,30 +130,42 @@ void weapon_sound(A& q, int32_t e, float w, float i) {
   if (!q.is(snd, "-")) q.sound(e, kChanWeapon, snd, 1, kAttnNorm);
 }
 
+// THE FOUR AMMUNITIONS: the word a weapon's row names each by, its bit on the status bar and
+// the field that counts it.
+struct Ammunition {
+  std::string_view word;
+  float bit;
+  int pg::LayoutFields::*count;
+};
+constexpr Ammunition kAmmunitions[] = {
+    {"shells", kItShells, &pg::LayoutFields::ammo_shells},
+    {"nails", kItNails, &pg::LayoutFields::ammo_nails},
+    {"rockets", kItRockets, &pg::LayoutFields::ammo_rockets},
+    {"cells", kItCells, &pg::LayoutFields::ammo_cells},
+};
+
+// The ammunition weapon `w` fires (its row's second word); null for a weapon that fires none.
+const Ammunition* ammunition_of(A& q, float w) {
+  const int32_t word = weapon_word(q, w, 1);
+  for (const Ammunition& a : kAmmunitions)
+    if (q.is(word, a.word)) return &a;
+  return nullptr;
+}
+
 float ammo_bit(A& q, float w) {
-  const int32_t kind = weapon_word(q, w, 1);
-  if (q.is(kind, "shells")) return kItShells;
-  if (q.is(kind, "nails")) return kItNails;
-  if (q.is(kind, "rockets")) return kItRockets;
-  if (q.is(kind, "cells")) return kItCells;
-  return 0;
+  const Ammunition* a = ammunition_of(q, w);
+  return a != nullptr ? a->bit : 0;
 }
 
 }  // namespace
 
 void ammo_spend(A& q, float w, float n) {
   if ((q.deathmatch() == 4) | midair_on(q)) return;  // never used up in deathmatch 4 or midair
-  const int32_t kind = weapon_word(q, w, 1);
+  const Ammunition* a = ammunition_of(q, w);
+  if (a == nullptr) return;
   const int32_t me = q.self();
-  if (q.is(kind, "shells")) {
-    q.set_f(me, q.L.f.ammo_shells, q.f(me, q.L.f.ammo_shells) - n);
-  } else if (q.is(kind, "nails")) {
-    q.set_f(me, q.L.f.ammo_nails, q.f(me, q.L.f.ammo_nails) - n);
-  } else if (q.is(kind, "rockets")) {
-    q.set_f(me, q.L.f.ammo_rockets, q.f(me, q.L.f.ammo_rockets) - n);
-  } else if (q.is(kind, "cells")) {
-    q.set_f(me, q.L.f.ammo_cells, q.f(me, q.L.f.ammo_cells) - n);
-  }
+  const int count = q.L.f.*a->count;
+  q.set_f(me, count, q.f(me, count) - n);
 }
 
 namespace {
@@ -345,26 +362,15 @@ float weapon_number(A& q, float w, float i) { return number_of(q, weapon_word(q,
 
 // The number key of weapon bit `w` (1..8), the order the best-weapon choice prefers.
 float weapon_rank(float w) {
-  if (w == kWBlade) return 1;
-  if (w == kWScatter) return 2;
-  if (w == kWDouble) return 3;
-  if (w == kWSpiker) return 4;
-  if (w == kWHeavySpiker) return 5;
-  if (w == kWGrenades) return 6;
-  if (w == kWRockets) return 7;
-  if (w == kWArc) return 8;
+  for (int key = kWeaponKeys; key >= 1; key--)
+    if (w == kWeaponOfKey[key - 1]) return static_cast<float>(key);
   return 0;
 }
 
-// The ammunition `self` has for weapon `w`.
+// The ammunition `self` has for weapon `w`; a weapon that fires none always has its one.
 float ammo_for(A& q, float w) {
-  const int32_t kind = weapon_word(q, w, 1);
-  const int32_t me = q.self();
-  if (q.is(kind, "shells")) return q.f(me, q.L.f.ammo_shells);
-  if (q.is(kind, "nails")) return q.f(me, q.L.f.ammo_nails);
-  if (q.is(kind, "rockets")) return q.f(me, q.L.f.ammo_rockets);
-  if (q.is(kind, "cells")) return q.f(me, q.L.f.ammo_cells);
-  return 1;
+  const Ammunition* a = ammunition_of(q, w);
+  return a != nullptr ? q.f(q.self(), q.L.f.*a->count) : 1.0f;
 }
 
 // The status bar's ammunition and the view model for the held weapon.

@@ -221,9 +221,7 @@
       "file": "games/shooters_edge/net/net_module.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
+      "why": "struct: our own seam between the shared network code and each game module: a row type of function pointers and names that a module fills (its server game, its TV, its status answers). A struct of optional calls reads like any other under renaming (names kept 0.00). Declarations only"
     },
     {
       "file": "games/shooters_edge/net/qw_admin.cpp",
@@ -437,9 +435,7 @@
       "file": "games/shooters_edge/q2/server/q2_native_abi.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
+      "why": "struct: the records and the two tables of calls of Quake II's game library interface, laid out byte for byte as an existing, unmodified game library was compiled against (sizes and offsets measured, porting/shooters-edge/q2-game-library.md); a field cannot move or change type and still load a mod. Declarations only, under this tree's own names"
     },
     {
       "file": "games/shooters_edge/q2/server/q2_powers.cpp",
@@ -498,188 +494,22 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/rules/campaign_q2.hpp",
-      "name": "sq_word",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/rules/common_quake.cpp",
-      "name": "slot_number",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/rules/common_util.cpp",
-      "name": "set_movedir",
-      "level": "warn",
-      "open": true,
-      "why": "struct, names",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/rules/common_weapons.cpp",
-      "name": "ammo_bit",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/rules/common_weapons.cpp",
-      "name": "weapon_rank",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/bi_message.cpp",
-      "name": "bi_particle",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/bi_monster.cpp",
-      "name": "new_chase_dir",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/bi_monster.cpp",
-      "name": "turned_yaw",
-      "level": "fail",
-      "open": true,
-      "why": "names",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/campaign_episodes.cpp",
-      "name": "centre",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
       "file": "games/shooters_edge/server/catalogue.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/commands.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/commands.cpp",
-      "name": "run_server_command",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/qvm_calls.cpp",
-      "name": "dispatch",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/qvm_calls.cpp",
-      "name": "libm_call",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/server/qvm_server.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "comments",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/match.cpp",
-      "name": "key_of",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72b"
+      "why": "numbers: kCatalogue, each builtin's number beside its name and our function: the numbers are the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. A table of data in our own row type; the builtins themselves are our functions elsewhere"
     },
     {
       "file": "games/shooters_edge/sim/mod_api.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/mod_host.cpp",
-      "name": "base_hook",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/mod_host.cpp",
-      "name": "float_field",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/mod_host.cpp",
-      "name": "int_field",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/mod_host.cpp",
-      "name": "vec_field",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/qvm_program.cpp",
-      "name": "call",
-      "level": "warn",
-      "open": true,
-      "why": "translation, struct",
-      "row": "M72b"
+      "why": "struct: our own mod interface (se_mod_services_v1, se_mod_hooks_v1), designed here: two C tables of function pointers that each take the host's context and entity numbers, and a list of field ids. Any C table of calls about entities reads alike under renaming; the layout is versioned and the mods built against it fix it. Declarations only"
     },
     {
       "file": "games/shooters_edge/sim/rules_api.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
+      "why": "struct: our own rules-package interface, designed here: a C table of function pointers taking the host's context, as mod_api.hpp's; versioned, fixed by the packages built against it. Declarations only"
     },
     {
       "file": "games/shooters_edge/view/weapons.cpp",
