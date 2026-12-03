@@ -18,7 +18,9 @@
 // - **The lower left**: the item just picked up, its icon fading over three seconds.
 // - **The middle**: the crosshair (tinted by health when asked, swelling for a fifth of a second
 //   on a pickup), the weapon bar for 1.4 s after a change, the item held for use, the words low
-//   ammunition calls, a vote under way, the warm-up's countdown, and the centred message.
+//   ammunition calls, a vote under way, the warm-up's countdown, and the centred message. A
+//   reward's medal shows for three seconds above the middle: one a medal the player has of that
+//   kind, or one with the number under it from the tenth on.
 //
 // A figure is a model turned in a square of the field. With `icons_3d` off, or wherever the window
 // has no model to turn, its `fallback` picture stands there.
@@ -26,6 +28,7 @@
 // ge:summary Quake III Arena's HUD as pictures, text, fills and figures on a 640x480 field
 // ge:keywords q3 hud status-bar number-field weapon-bar crosshair centre-print scores powerups
 // ge:keywords pickup warm-up vote ammo-warning attacker figure icons-3d field-640 q3_hud_layout
+// ge:keywords rewards medals
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #pragma once
@@ -44,6 +47,7 @@ inline constexpr int kQ3NoScore = -9999;       // a score nobody holds yet
 inline constexpr int kQ3SelectShownMs = 1400;  // the weapon bar after a change
 inline constexpr int kQ3PickupShownMs = 3000;
 inline constexpr int kQ3AttackerShownMs = 10000;
+inline constexpr int kQ3RewardShownMs = 3000;
 
 struct Q3Tint {
   float r = 1, g = 1, b = 1, a = 1;
@@ -78,7 +82,7 @@ struct Q3HudFace {
 // What the player turned on (the game's own switches, at its defaults).
 struct Q3HudSwitches {
   bool draw_2d = true, status = true, icons = true, icons_3d = true;
-  bool timer = false, attacker = true, ammo_warning = true;
+  bool timer = false, attacker = true, ammo_warning = true, rewards = true;
   int fps = 0;  // the frame rate to print, 0 for none
   int crosshair = 4;
   float crosshair_size = 24;
@@ -129,6 +133,9 @@ struct Q3HudInput {
   int attacker = -1, attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
   int low_ammo = 0;  // 1 low, 2 out
+  // The reward on show: its medal's picture, how many of it the player now has, since when.
+  std::string_view reward_icon;
+  int reward_count = 0, reward_since = 0;
   std::string_view centre;
   int centre_since = 0, centre_y = 0, centre_cell = 16;
   Q3HudSwitches on;

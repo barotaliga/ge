@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/controls.hpp"
 
 namespace shooters_edge::client {
 
@@ -19,11 +20,13 @@ GameScreens make_game_screens(const ScreenSetup& setup) {
   return out;
 }
 
-void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size) {
+void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size,
+                   bool keys_free, const ControlSettings* keys) {
   layout_up = false;
   view_size = 100;
   for (const auto& s : screens) {
     s->help_key(f1);
+    s->scores_key(keys_free && keys != nullptr && scores_held(*keys));
     layout_up = layout_up || s->layout_up();
     view_size = std::min(view_size, s->view_size());
   }

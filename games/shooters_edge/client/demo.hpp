@@ -280,9 +280,20 @@ inline constexpr uint8_t kQ2FrameNoDelta = 1, kQ2FrameBad = 2, kQ2FrameOld = 4,
 
 struct ClientModule;
 
+// What a format's module shows of the frame last read that the shared state has no field for (a
+// game's whole player state for its own HUD): made anew at each frame and never changed after,
+// so the copies of a state share it.
+struct DemoModuleView {
+  DemoModuleView() = default;
+  DemoModuleView(const DemoModuleView&) = default;
+  DemoModuleView& operator=(const DemoModuleView&) = default;
+  virtual ~DemoModuleView() = default;
+};
+
 struct DemoState {
   // The game module whose format the recording is (client_module.hpp); null: Quake's own.
   const ClientModule* module = nullptr;
+  std::shared_ptr<const DemoModuleView> module_view;  // that module's own of this frame; null none
   DemoFormat format = DemoFormat::single;
   bool voice_format = false;   // a `.qwdv` or `.mvdv` (the voice header)
   int protocol = 0;            // 15 single, 28 client and multiview, 34 Quake II
