@@ -23,8 +23,8 @@ namespace gc = ge::classic;
 using From = Q3CueFrom;
 
 struct EventRow {
-  int32_t event;
-  std::string_view file = {};
+  std::string_view file;
+  int32_t event = 0;
   int count = 1;  // the files a `#` picks among
   int channel = kQ3ChanAny;
   From from = From::entity;
@@ -32,59 +32,58 @@ struct EventRow {
 
 // In the order a client meets them; an event may have more than one row.
 constexpr EventRow kByEvent[] = {
-    {gc::kQ3EvFootstep, "player/footsteps/step#.wav", 4, kQ3ChanBody},
-    {gc::kQ3EvFootstepMetal, "player/footsteps/clank#.wav", 4, kQ3ChanBody},
-    {gc::kQ3EvFootSplash, "player/footsteps/splash#.wav", 4, kQ3ChanBody},
-    {gc::kQ3EvFootWade, "player/footsteps/splash#.wav", 4, kQ3ChanBody},
-    {gc::kQ3EvSwim, "player/footsteps/splash#.wav", 4, kQ3ChanBody},
-    {gc::kQ3EvFallShort, "player/land1.wav"},
-    {gc::kQ3EvFallMedium, "*pain100_1.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvFallFar, "*fall1.wav"},
-    {gc::kQ3EvJumpPad, "world/jumppad.wav", 1, kQ3ChanVoice, From::place},
-    {gc::kQ3EvJumpPad, "*jump1.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvJump, "*jump1.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvTaunt, "*taunt.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvWaterTouch, "player/watr_in.wav"},
-    {gc::kQ3EvWaterLeave, "player/watr_out.wav"},
-    {gc::kQ3EvWaterUnder, "player/watr_un.wav"},
-    {gc::kQ3EvWaterClear, "*gasp.wav"},
-    {gc::kQ3EvChangeWeapon, "weapons/change.wav"},
-    {gc::kQ3EvItemRespawn, "items/respawn1.wav"},
-    {gc::kQ3EvItemPop, "items/respawn1.wav"},
-    {gc::kQ3EvPlayerTeleportIn, "world/telein.wav"},
-    {gc::kQ3EvPlayerTeleportOut, "world/teleout.wav"},
-    {gc::kQ3EvGrenadeBounce, "weapons/grenade/hgrenb#a.wav", 2},
-    {gc::kQ3EvDeath1, "*death1.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvDeath2, "*death2.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvDeath3, "*death3.wav", 1, kQ3ChanVoice},
-    {gc::kQ3EvPowerupQuad, "items/damage3.wav", 1, kQ3ChanItem},
-    {gc::kQ3EvPowerupBattleSuit, "items/protect3.wav", 1, kQ3ChanItem},
-    {gc::kQ3EvPowerupRegeneration, "items/regen.wav", 1, kQ3ChanItem},
-    {gc::kQ3EvGibPlayer, "player/gibsplt1.wav", 1, kQ3ChanBody},
+    {"player/footsteps/step#.wav", gc::kQ3EvFootstep, 4, kQ3ChanBody},
+    {"player/footsteps/clank#.wav", gc::kQ3EvFootstepMetal, 4, kQ3ChanBody},
+    {"player/footsteps/splash#.wav", gc::kQ3EvFootSplash, 4, kQ3ChanBody},
+    {"player/footsteps/splash#.wav", gc::kQ3EvFootWade, 4, kQ3ChanBody},
+    {"player/footsteps/splash#.wav", gc::kQ3EvSwim, 4, kQ3ChanBody},
+    {"player/land1.wav", gc::kQ3EvFallShort},
+    {"*pain100_1.wav", gc::kQ3EvFallMedium, 1, kQ3ChanVoice},
+    {"*fall1.wav", gc::kQ3EvFallFar},
+    {"world/jumppad.wav", gc::kQ3EvJumpPad, 1, kQ3ChanVoice, From::place},
+    {"*jump1.wav", gc::kQ3EvJumpPad, 1, kQ3ChanVoice},
+    {"*jump1.wav", gc::kQ3EvJump, 1, kQ3ChanVoice},
+    {"*taunt.wav", gc::kQ3EvTaunt, 1, kQ3ChanVoice},
+    {"player/watr_in.wav", gc::kQ3EvWaterTouch},
+    {"player/watr_out.wav", gc::kQ3EvWaterLeave},
+    {"player/watr_un.wav", gc::kQ3EvWaterUnder},
+    {"*gasp.wav", gc::kQ3EvWaterClear},
+    {"weapons/change.wav", gc::kQ3EvChangeWeapon},
+    {"items/respawn1.wav", gc::kQ3EvItemRespawn},
+    {"items/respawn1.wav", gc::kQ3EvItemPop},
+    {"world/telein.wav", gc::kQ3EvPlayerTeleportIn},
+    {"world/teleout.wav", gc::kQ3EvPlayerTeleportOut},
+    {"weapons/grenade/hgrenb#a.wav", gc::kQ3EvGrenadeBounce, 2},
+    {"*death1.wav", gc::kQ3EvDeath1, 1, kQ3ChanVoice},
+    {"*death2.wav", gc::kQ3EvDeath2, 1, kQ3ChanVoice},
+    {"*death3.wav", gc::kQ3EvDeath3, 1, kQ3ChanVoice},
+    {"items/damage3.wav", gc::kQ3EvPowerupQuad, 1, kQ3ChanItem},
+    {"items/protect3.wav", gc::kQ3EvPowerupBattleSuit, 1, kQ3ChanItem},
+    {"items/regen.wav", gc::kQ3EvPowerupRegeneration, 1, kQ3ChanItem},
+    {"player/gibsplt1.wav", gc::kQ3EvGibPlayer, 1, kQ3ChanBody},
 };
 
 struct WeaponRow {
-  int32_t weapon;
-  std::string_view shot;  // fired
-  int shots = 1;
+  std::string_view shot;       // fired
   std::string_view ends = {};  // where its shot meets a wall
-  int ending = 1;
-  bool on_players = false;  // the same when it meets a player
+  int32_t weapon = 0;
+  int shots = 1, ending = 1;  // the files a `#` in each picks among
+  bool on_players = false;    // the same when it meets a player
 };
 
 constexpr WeaponRow kByWeapon[] = {
-    {gc::kQ3Gauntlet, "weapons/melee/fstatck.wav"},
-    {gc::kQ3Machinegun, "weapons/machinegun/machgf#b.wav", 4, "weapons/machinegun/ric#.wav", 3},
-    {gc::kQ3Shotgun, "weapons/shotgun/sshotf1b.wav"},
-    {gc::kQ3GrenadeLauncher, "weapons/grenade/grenlf1a.wav", 1, "weapons/rocket/rocklx1a.wav", 1,
+    {"weapons/melee/fstatck.wav", {}, gc::kQ3Gauntlet},
+    {"weapons/machinegun/machgf#b.wav", "weapons/machinegun/ric#.wav", gc::kQ3Machinegun, 4, 3},
+    {"weapons/shotgun/sshotf1b.wav", {}, gc::kQ3Shotgun},
+    {"weapons/grenade/grenlf1a.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3GrenadeLauncher, 1, 1,
      true},
-    {gc::kQ3RocketLauncher, "weapons/rocket/rocklf1a.wav", 1, "weapons/rocket/rocklx1a.wav", 1,
+    {"weapons/rocket/rocklf1a.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3RocketLauncher, 1, 1,
      true},
-    {gc::kQ3LightningGun, "weapons/lightning/lg_fire.wav", 1, "weapons/lightning/lg_hit#.wav", 3},
-    {gc::kQ3Railgun, "weapons/railgun/railgf1a.wav", 1, "weapons/plasma/plasmx1a.wav"},
-    {gc::kQ3PlasmaGun, "weapons/plasma/hyprbf1a.wav", 1, "weapons/plasma/plasmx1a.wav"},
-    {gc::kQ3Bfg, "weapons/bfg/bfg_fire.wav", 1, "weapons/rocket/rocklx1a.wav"},
-    {gc::kQ3GrapplingHook, "weapons/rocket/rocklf1a.wav"},
+    {"weapons/lightning/lg_fire.wav", "weapons/lightning/lg_hit#.wav", gc::kQ3LightningGun, 1, 3},
+    {"weapons/railgun/railgf1a.wav", "weapons/plasma/plasmx1a.wav", gc::kQ3Railgun},
+    {"weapons/plasma/hyprbf1a.wav", "weapons/plasma/plasmx1a.wav", gc::kQ3PlasmaGun},
+    {"weapons/bfg/bfg_fire.wav", "weapons/rocket/rocklx1a.wav", gc::kQ3Bfg},
+    {"weapons/rocket/rocklf1a.wav", {}, gc::kQ3GrapplingHook},
 };
 
 const WeaponRow* weapon_row(int32_t weapon) {
