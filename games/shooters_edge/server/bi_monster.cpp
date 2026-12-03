@@ -30,6 +30,7 @@
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_monster_test.cpp
 #include <cmath>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "progs/stdlib.hpp"
@@ -64,22 +65,24 @@ float wrap_angle(float a) {
   return static_cast<float>((360.0 / 65536.0) * static_cast<double>(k));
 }
 
+// The turn from `from` to `to` the shorter way round.
+float shorter_turn(float from, float to) {
+  const float turn = to - from;
+  if (to > from) return turn >= 180 ? turn - 360 : turn;
+  return turn <= -180 ? turn + 360 : turn;
+}
+
+// A turn held to `most` either way.
+float held_to(float turn, float most) {
+  if (turn > 0) return turn > most ? most : turn;
+  return turn < -most ? -most : turn;
+}
+
 // The yaw turned toward `ideal` by at most `speed` (changeyaw's rule).
 float turned_yaw(float yaw, float ideal, float speed) {
-  const float current = wrap_angle(yaw);
-  if (current == ideal) return yaw;
-  float move = ideal - current;
-  if (ideal > current) {
-    if (move >= 180) move = move - 360;
-  } else {
-    if (move <= -180) move = move + 360;
-  }
-  if (move > 0) {
-    if (move > speed) move = speed;
-  } else {
-    if (move < -speed) move = -speed;
-  }
-  return wrap_angle(current + move);
+  const float facing = wrap_angle(yaw);
+  if (facing == ideal) return yaw;
+  return wrap_angle(facing + held_to(shorter_turn(facing, ideal), speed));
 }
 
 bool check_bottom(sh::Server& sv, int e) {
@@ -205,48 +208,53 @@ bool draw_is(ge::core::Rng& rng, int32_t hi, int32_t want) {
   return ge::core::int_in(rng, 0, hi) == want;
 }
 
+// The compass, as yaws. A monster walks along one of these eight; the south-west diagonal is 215,
+// not 225, as the rule has it.
+constexpr float kEast = 0, kNorth = 90, kWest = 180, kSouth = 270;
+constexpr float kNorthEast = 45, kNorthWest = 135, kSouthEast = 315, kSouthWestAsRuled = 215;
+constexpr float kNoWay = -1;
+constexpr float kNearEnough = 10;  // an axis this close to the goal's asks for no way along it
+
+// A NEW WAY TO CHASE: the ways are tried in this order until a step succeeds, never the way
+// straight back until the last: the diagonal toward the goal; the two axis ways toward it (the
+// longer axis first, or swapped on a coin); the way it was going; all eight round the compass
+// (which way round, on a coin); then straight back. With none, it keeps its way and may be
+// marked as standing on a ledge.
 void new_chase_dir(sh::Server& sv, ge::core::Rng& rng, const ChaseFields& f, int self, int goal,
                    float dist) {
-  constexpr float kNone = -1;
-  const float olddir =
+  const float kept =
       wrap_angle(static_cast<float>(static_cast<int>(chase_ideal(f, self) / 45) * 45));
-  const float turnaround = wrap_angle(olddir - 180);
-  const sh::Edict& me = sv.edicts[static_cast<size_t>(self)];
-  const sh::Edict& g = sv.edicts[static_cast<size_t>(goal)];
-  const float dx = g.origin.x - me.origin.x, dy = g.origin.y - me.origin.y;
-  float d1 = dx > 10 ? 0.0f : dx < -10 ? 180.0f : kNone;
-  float d2 = dy < -10 ? 270.0f : dy > 10 ? 90.0f : kNone;
-  if (d1 != kNone && d2 != kNone) {
-    // The diagonal; 215 rather than 225 for south-west, as the rule has it.
-    const float tdir = d1 == 0 ? (d2 == 90 ? 45.0f : 315.0f) : (d2 == 90 ? 135.0f : 215.0f);
-    if (tdir != turnaround && step_direction(sv, f, self, tdir, dist)) return;
+  const float back = wrap_angle(kept - 180);
+  const auto steps = [&](float way) { return step_direction(sv, f, self, way, dist); };
+  const auto tries = [&](float way) { return way != kNoWay && way != back && steps(way); };
+
+  const sh::Vec3f to = sv.edicts[static_cast<size_t>(goal)].origin;
+  const sh::Vec3f at = sv.edicts[static_cast<size_t>(self)].origin;
+  const float east = to.x - at.x, north = to.y - at.y;
+  float along_x = east > kNearEnough ? kEast : east < -kNearEnough ? kWest : kNoWay;
+  float along_y = north < -kNearEnough ? kSouth : north > kNearEnough ? kNorth : kNoWay;
+  if (along_x != kNoWay && along_y != kNoWay) {
+    const bool northward = along_y == kNorth;
+    const float diagonal = along_x == kEast ? (northward ? kNorthEast : kSouthEast)
+                                            : (northward ? kNorthWest : kSouthWestAsRuled);
+    if (tries(diagonal)) return;
   }
-  const bool coin = draw_is(rng, 1, 1);
+
+  const bool swapped = draw_is(rng, 1, 1);
   // A single-player program's chase compares the distances in whole units.
   const bool whole = sv.set.single_player_clock;
-  const float ay = whole ? std::fabs(std::trunc(dy)) : std::fabs(dy);
-  const float ax = whole ? std::fabs(std::trunc(dx)) : std::fabs(dx);
-  if (coin || ay > ax) {
-    const float t = d1;
-    d1 = d2;
-    d2 = t;
+  const float far_north = whole ? std::fabs(std::trunc(north)) : std::fabs(north);
+  const float far_east = whole ? std::fabs(std::trunc(east)) : std::fabs(east);
+  if (swapped || far_north > far_east) std::swap(along_x, along_y);
+  if (tries(along_x) || tries(along_y) || steps(kept)) return;
+
+  const bool rising = draw_is(rng, 1, 1);
+  for (int n = 0; n < 8; n++) {
+    const auto way = static_cast<float>((rising ? n : 7 - n) * 45);
+    if (way != back && steps(way)) return;
   }
-  if (d1 != kNone && d1 != turnaround && step_direction(sv, f, self, d1, dist)) return;
-  if (d2 != kNone && d2 != turnaround && step_direction(sv, f, self, d2, dist)) return;
-  if (step_direction(sv, f, self, olddir, dist)) return;
-  if (draw_is(rng, 1, 1)) {
-    for (int t = 0; t <= 315; t += 45)
-      if (static_cast<float>(t) != turnaround &&
-          step_direction(sv, f, self, static_cast<float>(t), dist))
-        return;
-  } else {
-    for (int t = 315; t >= 0; t -= 45)
-      if (static_cast<float>(t) != turnaround &&
-          step_direction(sv, f, self, static_cast<float>(t), dist))
-        return;
-  }
-  if (step_direction(sv, f, self, turnaround, dist)) return;
-  f.set_ideal_yaw(f.ctx, self, olddir);
+  if (steps(back)) return;
+  f.set_ideal_yaw(f.ctx, self, kept);
   if (!check_bottom(sv, self)) sv.edicts[static_cast<size_t>(self)].flags |= kFlagPartialGround;
 }
 

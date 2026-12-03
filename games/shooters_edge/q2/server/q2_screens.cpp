@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <vector>
 
 #include "shooters_edge/q2/server/q2_bar.hpp"
@@ -35,16 +36,16 @@ bool coop(const Q2Server& s) { return !deathmatch(s) && s.cvars.find("coop")->on
 // or the power-ups with a use.
 enum class Steps : uint8_t { usable, weapons, powerups };
 
+// Whether item `n` is one a kind of step stops at, by Steps' order.
 bool in_steps(int n, Steps k, gc::Q2Pack pack) {
-  switch (k) {
-    case Steps::usable:
-      return sq_selects(n, pack);
-    case Steps::weapons:
-      return sq_weapon_numbered(n, pack);
-    case Steps::powerups:
-      return sq_powerup_numbered(n, pack);
-  }
-  return false;
+  using Stops = bool (*)(int n, gc::Q2Pack pack);
+  static constexpr Stops kStops[] = {
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_selects(item, of)); },
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_weapon_numbered(item, of)); },
+      [](int item, gc::Q2Pack of) { return static_cast<bool>(sq_powerup_numbered(item, of)); },
+  };
+  const auto kind = static_cast<size_t>(k);
+  return kind < std::size(kStops) && kStops[kind](n, pack);
 }
 
 // The selection stepped `way` (1 or -1) from where it is to the next held item of kind `k`,
