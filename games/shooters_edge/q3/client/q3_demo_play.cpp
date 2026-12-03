@@ -345,6 +345,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
   view->player = stream.newest.player;
   view->server_time = stream.newest.server_time;
+  view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;
   view->game_type = net::q3_number(info_get(info, "g_gametype"));
   view->frag_limit = net::q3_number(info_get(info, "fraglimit"));
   view->capture_limit = net::q3_number(info_get(info, "capturelimit"));

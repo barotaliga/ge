@@ -73,6 +73,7 @@ struct Q3PlayerCard {
 struct Q3DemoView final : DemoModuleView {
   ge::classic::Q3PlayerState player = {};
   int32_t server_time = 0;  // ms
+  bool held_back = false;   // the newest snapshot waited for the player's rate
   int32_t game_type = 0, frag_limit = 0, capture_limit = 0;
   int32_t leader = -9999, runner_up = -9999;  // the two scores sent (red's and blue's)
   int32_t level_start = 0;                    // ms: the match clock's zero
