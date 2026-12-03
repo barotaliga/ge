@@ -24,8 +24,10 @@ namespace {
 
 constexpr wgpu::TextureFormat kDepth = wgpu::TextureFormat::Depth24Plus;
 // Over another frame (its depth 1 at the near plane): how much nearer a stage is drawn, and a
-// decal, in the smallest steps the depth tells apart at the surface.
+// decal, in the smallest steps the depth tells apart at the surface; and the share of a pixel's
+// own slope added to a stage's, for a surface seen edge on, whose depth runs far across a pixel.
 constexpr int32_t kOverBias = 96, kOverDecalBias = 512;
+constexpr float kOverSlope = 1.0f / 64.0f;
 
 struct GpuFrame {
   float clip[16];  // column by column
@@ -229,7 +231,7 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
     // The frame's own surfaces reached their depth by another route: every stage a hair nearer
     // (in steps of the depth's own grain), a decal a little more.
     depth.depthBias = offset ? kOverDecalBias : kOverBias;
-    depth.depthBiasSlopeScale = offset ? 1.0f : 0.0f;
+    depth.depthBiasSlopeScale = offset ? 1.0f : kOverSlope;
   } else if (offset) {
     // A decal drawn a little nearer than the wall it lies on.
     depth.depthBias = -2;
@@ -441,9 +443,9 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
                                  wgpu::ShaderStage::Fragment);
   for (int v = 0; v < 2; ++v) {
     // The classic picture reads no white: the scene's own white picture stands there.
-    d.frame_groups[v] =
-        r::make_group(device, "material.frame", d.frame_layout,
-                      {d.frames[v], d.records, d.over ? d.over_made.white : d.views[kWhitePicture]});
+    d.frame_groups[v] = r::make_group(
+        device, "material.frame", d.frame_layout,
+        {d.frames[v], d.records, d.over ? d.over_made.white : d.views[kWhitePicture]});
   }
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
@@ -617,7 +619,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   float rows[4][4];
   eye_clip_rows(pass.eye, view, far_units, rows);
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
-  const float (*clip)[4] = d.over && view.clip != nullptr ? view.clip : rows;
+  const float(*clip)[4] = d.over && view.clip != nullptr ? view.clip : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
     for (size_t row = 0; row < 4; ++row) frame.clip[col * 4 + row] = clip[row][col];
@@ -788,7 +790,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       const auto mark = uint32_t(d.own_index_staged.size());
       const SceneSight* within = place == nullptr && !view.whole ? &sight : nullptr;
       const RunDrawn drawn =
-          run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden);
+          run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden, d.over);
       if (drawn == RunDrawn::none) {
         ++d.runs_hidden;
         continue;

@@ -294,10 +294,11 @@ enum class RunDrawn : uint8_t {
 // is given none, and a run whose material moves its vertices is held to `seen` alone) and its
 // curved patches lose the columns `patch_columns` drops. When that leaves the run as stored
 // nothing is appended; otherwise what is left is appended to `*out` in the run's own order.
-// `*faces_out`, when given, counts the surfaces left out.
+// `*faces_out`, when given, counts the surfaces left out. With `patches_whole` no patch loses a
+// column: a draw laid over another frame's surfaces keeps the shapes that frame drew.
 RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
                    const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
-                   uint32_t* faces_out = nullptr);
+                   uint32_t* faces_out = nullptr, bool patches_whole = false);
 
 // ── A stage on a frame ──
 

@@ -105,7 +105,11 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
   gr::create_bloom_pipelines(device, v.pipelines, v.bloom, bloom);
   gr::create_post(device, v.pipelines, v.post, v.layout, wgpu::TextureFormat::RGBA8Unorm, post);
   ba::create_bsp(device, v.pipelines, v.bsp, v.scene, v.layout);
-  if (std::any_of(played.begin(), played.end(), [](uint32_t bits) { return bits != 0; })) {
+  // Something to play, or a fog some surface lies in (whose own pass is laid over the frame).
+  const auto& faces = v.scene.map.surfaces;
+  const bool fogged = !played.empty() && std::any_of(faces.begin(), faces.end(),
+                                                     [](const auto& s) { return s.fog >= 0; });
+  if (fogged || std::any_of(played.begin(), played.end(), [](uint32_t b) { return b != 0; })) {
     v.over = std::make_unique<ba::OverDraw>();
     if (!ba::open_over(device, v.pipelines, v.scene.map, set.book, *over->pictures, over->look,
                        played, *v.over, &error)) {

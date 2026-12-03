@@ -674,6 +674,9 @@ TEST(a_run_draws_what_is_in_sight_with_its_patches_thinned) {
   // From close by nothing thins: the run is drawn as stored and nothing is written.
   out = {42};
   CHECK(ba::run_drawn(scene, run, nullptr, close, ahead, &out) == ba::RunDrawn::whole);
+  // Laid over another frame's surfaces a far patch is drawn as stored too.
+  CHECK(ba::run_drawn(scene, run, nullptr, far_eye, ahead, &out, nullptr, true) ==
+        ba::RunDrawn::whole);
   CHECK(out == std::vector<uint32_t>({42}));
 
   // The eye's place sees surfaces 5 and 6 only: the last triangle is left out.

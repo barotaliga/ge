@@ -970,7 +970,7 @@ bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const fl
 
 RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
                    const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
-                   uint32_t* faces_out) {
+                   uint32_t* faces_out, bool patches_whole) {
   const size_t mark = out->size();
   // A material that moves its vertices draws outside its surfaces' boxes.
   const bool boxed = sight != nullptr && scene.materials[run.material].material.deforms.empty();
@@ -1000,7 +1000,7 @@ RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneS
     const SceneFace& face = scene.faces[run.first_face + f];
     const bool seen = in_sight(face);
     const ScenePatch* patch =
-        seen && face.patch >= 0 ? &scene.patches[size_t(face.patch)] : nullptr;
+        seen && !patches_whole && face.patch >= 0 ? &scene.patches[size_t(face.patch)] : nullptr;
     if (seen && (patch == nullptr || patch_columns(scene, *patch, eye, ahead, &kept))) continue;
     settle(face.first);
     if (patch != nullptr) patch_mesh_indices(kept, patch->cols, patch->rows, patch->vertex, out);
@@ -1053,8 +1053,8 @@ int over_parts(const Stage& stage, OverPart out[2]) {
     }
   };
   const Factor src = plain(stage.src, Factor::one), dst = plain(stage.dst, Factor::zero);
-  const bool scales_frame = src == Factor::zero || src == Factor::dst_colour ||
-                            src == Factor::one_minus_dst_colour;
+  const bool scales_frame =
+      src == Factor::zero || src == Factor::dst_colour || src == Factor::one_minus_dst_colour;
   const bool dst_reads_colour = dst == Factor::src_colour || dst == Factor::one_minus_src_colour;
   const OverColour as_factor =
       dst == Factor::one_minus_src_colour ? OverColour::factor_left : OverColour::factor;
