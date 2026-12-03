@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
@@ -293,6 +294,7 @@ std::vector<uint8_t> fought() {
     if (k == 3) {
       me.external_event = gc::kQ3EvItemPickup | gc::kQ3EventBit1;
       me.external_event_parm = gc::q3_find_item("item_armor_combat");
+      me.persistant[gc::kQ3PersHits] = 1;
       bo.event = gc::kQ3EvPain | gc::kQ3EventBit2;
       bo.event_parm = 30;
     }
@@ -332,7 +334,9 @@ TEST(the_games_events_are_heard_once_each_in_the_voice_of_whoever_they_happen_to
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.started.empty());  // the same events still on the states: old news
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
-  CHECK(s.started.size() == 2 && heard("misc/ar2_pkup.wav") != nullptr);
+  CHECK(s.started.size() == 3 && heard("misc/ar2_pkup.wav") != nullptr);
+  const cl::DemoSound* beep = heard("feedback/hit.wav");  // the count of hits rose
+  CHECK(beep != nullptr && beep->attenuation == 0.0f && beep->channel == cl::kQ3ChanLocal);
   CHECK(heard("player/visor/pain50_1.wav") != nullptr);
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.started.empty());  // a second cry inside half a second is not given
