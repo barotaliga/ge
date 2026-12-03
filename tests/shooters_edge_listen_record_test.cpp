@@ -309,6 +309,26 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
   // error_code form leaves the scratch folder for the next run's remove_all instead of throwing.
   std::error_code ec;
   fs::remove_all(root, ec);
+  // A recording with no name: the first free of demo0000 on, a name given as `record` takes it,
+  // and the game whose `record` means this (its own meaning of the word, in its layer).
+  con.execute("record_next");
+  CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "demo0000.geds").string(), r.path);
+  con.execute("record_next");  // one going: what `record` says of it
+  CHECK_MSG(con.output().back().find("Recording to ") == 0, con.output().back());
+  con.execute("stop");
+  {
+    const ge::console::CvarLayer layer(con.cvars(), "game:test");
+    con.add_command_own("record", "record_next");
+  }
+  con.execute("record");
+  CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "demo0001.geds").string(), r.path);
+  con.execute("stop");
+  con.execute("record named");
+  CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "named.geds").string(), r.path);
+  con.execute("stop");
+  con.drop_layer("game:test");
+  con.execute("record");  // ours again: it says how to start one
+  CHECK_MSG(!r.on && con.output().back().find("Not recording") == 0, con.output().back());
 }
 
 // A hosted deathmatch's `changelevel` moves the match onto the next map without the campaign's

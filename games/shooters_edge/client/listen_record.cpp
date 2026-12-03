@@ -560,6 +560,36 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
           c.print("Recording to " + file.string() + ".");
       });
   console.set_command_related("record", "stop easyrecord playdemo");
+  // A recording that needs no name: the first free of demo0000 to demo9999 in the folder the
+  // recording goes to. A name given, or a recording already going, is `record`'s own answer.
+  console.add_command(
+      "record_next",
+      "record_next [name]: Records as record does; with no name the file is the first free of "
+      "demo0000 to demo9999.",
+      [&r, &files, joined](Con& c, const CArgs& a) {
+        const auto record = [&c](const CArgs& with) {
+          if (const auto it = c.commands().find("record"); it != c.commands().end())
+            it->second.fn(c, with);
+        };
+        const bool on_server = joined_now(joined);
+        const bool going = on_server ? !joined->path().empty() : r.on;
+        if (a.size() >= 2 || going) {
+          record(a);
+          return;
+        }
+        const std::string folder = on_server ? joined->folder() : own_folder(files);
+        const std::string name =
+            free_numbered_file(folder, "demo", 4, recording_extensions({"geds", "ged", "dm_68"}));
+        if (name.empty()) {
+          c.print("Every name from demo0000 to demo9999 is taken.");
+          return;
+        }
+        CArgs named = a;
+        named.words.push_back(name);
+        named.raw += " " + name;
+        record(named);
+      });
+  console.set_command_related("record_next", "record stop");
   console.add_command("stop", "stop: Stops the recording and closes its file.",
                       [&r, joined](Con& c, const CArgs&) {
                         if (joined != nullptr && joined->path && !joined->path().empty()) {
