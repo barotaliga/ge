@@ -221,7 +221,9 @@ CaptureAnalysis analyze_capture(const std::vector<CapturedDatagram>& datagrams, 
       back.any_ack = true;
     }
 
-    // Its messages.
+    // Its messages, after the hold an empty one may carry.
+    int64_t held_us = 0;
+    read_hold(r, held_us);
     MessageView m;
     bool any_message = false;
     while (read_message(r, m)) {

@@ -73,7 +73,8 @@ TEST(traffic_host_full_denies_the_rest) {
   // The host's capture holds what it sent and received, and reads back whole.
   std::vector<CapturedDatagram> back;
   std::string err;
-  CHECK(r.capture.packets > 0 && r.capture.packets < r.wire.sent);
+  // (Every datagram is the host's or for it; one still on the wire at the end is not in it.)
+  CHECK(r.capture.packets > 0 && r.capture.packets <= r.wire.sent);
   CHECK_MSG(read_capture(r.capture.bytes.data(), r.capture.bytes.size(), back, &err), err);
   CHECK(back.size() == r.capture.packets);
 }
