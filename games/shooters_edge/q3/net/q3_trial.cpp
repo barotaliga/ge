@@ -415,6 +415,8 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
                           std::to_string(snap.message) + " is not what the server built");
               break;
             }
+            case Q3ClientEvent::Kind::fetched:
+            case Q3ClientEvent::Kind::unfetched:
             case Q3ClientEvent::Kind::dropped:
               break;
           }
