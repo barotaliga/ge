@@ -6,6 +6,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/defs/q1_move.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -1202,6 +1203,7 @@ sh::MoveSettings client_move_settings(const QwClientEnd& c) {
   m.wateraccelerate = v[6];
   m.friction = v[7];
   m.waterfriction = v[8];
+  ge::classic::q1_plays(m);  // the game's own move, as its servers run
   return m;
 }
 

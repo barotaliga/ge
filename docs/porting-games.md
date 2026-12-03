@@ -35,15 +35,87 @@ lower (a copy per game), not higher (a knob for every game's variant).
 
 ## The layers
 
-Dependencies run down only: shell → game module → plugins → engine.
+Dependencies run down only: shell → game module → classic layer → plugins → engine.
 
 | Layer | Home | What it holds | Its settings |
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 13) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
 | **Shooter plugin** | `genres/shooter/` (with the readers `genres/brush`, `genres/morph`, the VMs `genres/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `genres/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
 | **Classic enhance** | `games/shooters_edge/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
-| **Game module** | Each classic game's own files: its profile row, adapter, rules, poses, bar, demo and net files (Quake II's are the `q2_*` files under `games/shooters_edge/`) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
+| **Classic layer** | `games/shooters_edge/classic/` | What the classic games share below their modules and no shooter of our own would link: the content layer, the protocol family, place names, item roles, the classic look | The classic look's (`r_look`, `vid_ref`) |
+| **Game module** | `games/shooters_edge/<id>/` (`q1`, `q2`, `q3`; § The module structure) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
 | **Shell** | `games/shooters_edge/` | The menus, the game picker and pack loading, the server browser, remix | The shell's own (`hud_style`, the menus) |
+
+## The module structure
+
+**Every classic game is one folder under `games/shooters_edge/`, named by its id, with the same
+folders inside as every other game's.** A new game starts by making that folder; nothing of it goes
+anywhere else under `games/shooters_edge/`, and no file of it is told apart by a prefix in a shared
+folder.
+
+```
+games/shooters_edge/
+  classic/        the classic layer: shared by every game, below every module
+  <id>/           one game (q1: Quake and QuakeWorld; q2: Quake II; q3: Quake III Arena)
+    LICENSE.md    makes the folder a module: its licence tier, and SE_GAMES can leave it out
+    defs/         the game's numbers and pure functions: its move, weapons, bodies, items,
+                  monsters' tables. Always built. The ONLY part anyone outside may include
+    net/          its protocol: the wire, the handshake, its server's and client's ends
+    server/       its server: the game's rules and monsters as the server runs them
+    client/       its client: the adapter, its demo formats, its effects
+    hud/          its status bar and its art's layout
+    menu/         its menu pages
+    bots/         its bots' module row: arsenal, the move its nav is walked with
+    rules/        its own match rules, where it has them apart from the server's
+  client/ menu/ server/ rules/ net/ ...   the shell: the window, the menus, the game picker,
+                  remix, the listen server. No game's own file lives here
+```
+
+A game leaves out a folder it has nothing for; it never adds one of another name without every
+game's layout gaining it.
+
+**The rules a module is held to** (`tools/check-plugins.mjs`, the build, and a build with the game
+left out of `SE_GAMES`):
+
+1. **A module includes no other module.** Quake II's files never include Quake's. What two games
+   need of each other is in a `defs/`, in the classic layer, or lower.
+2. **Nothing outside a module includes it, except its `defs/`.** The shell and the classic layer
+   reach a game through the module tables (the game's, the net's, the client's and the bots' rows
+   it registers), never by its headers. Remix reads another game's `defs/` and nothing else of it.
+3. **`defs/` and the classic layer include nothing above them**: no module, no shell.
+4. **The build links without it.** `SE_GAMES` names the modules a build holds; a module left out
+   takes nothing of the others with it, and its licence leaves the build (`cmake/Licence.cmake`).
+5. **A game's code of a higher licence tier stays in its module** (a version 3 game's whole module,
+   its `defs/` too: the tiers' rule in `AGENTS.md`).
+
+**Where a piece goes**, asked in this order:
+
+| The piece | Its home |
+| --- | --- |
+| Any game of any genre would use it | `engine/` |
+| A shooter of our own would link it unchanged | `genres/shooter/` (the kit), `genres/shooterbots/` |
+| Every classic game shares it, with one meaning | `games/shooters_edge/classic/` |
+| A number, a table or a pure function of this game that shared code or remix reads | `<id>/defs/` |
+| Anything else of this game | `<id>/` under the folder for what it is |
+| The window, the menus, the picker, remix | the shell |
+
+**Own, do not borrow.** A game's move, physics and collision are its own even where they came out
+equal to an earlier game's: the later game takes a COPY into its `defs/` (or a named set of its
+own in the kit's seam) and names it in its settings, so one game's feel can change without
+another's. Sharing is for mechanisms (the trace, the slide's seam, prediction's replay), not for a
+game's numbers or its order of steps. Quake's and QuakeWorld's player move is the pattern:
+`q1/defs/q1_move` is theirs, named by `MoveSettings::step`, and the kit's move is free to change.
+
+**Every game equally isolated.** No game is the default the others are written against. Where an
+earlier game's files still sit in a shared folder because later games were built on them, that is
+a debt on the roadmap (`docs/goals/M73.md`), not a pattern to follow: a new game is written to the
+structure above from its first file, and a shared file that needs an `if` on the game is split
+into each game's module.
+
+**Porting a new game, first steps:** make `<id>/` with its `LICENSE.md` and `defs/`; add its id to
+the modules the build knows (`games/shooters_edge/CMakeLists.txt`); register its rows in the module
+tables; then build each system into the folder above that names it. Its tests are
+`tests/shooters_edge_<id>_*` and `tests/classic_<id>_*` for its `defs/`.
 
 ## The quality setting
 

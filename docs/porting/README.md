@@ -55,9 +55,10 @@ The pages do not repeat the rules they stand on; they link them:
 ```
  Shooter's Edge shell  games/shooters_edge/  menus · the game picker · browser · remix · hud_style
         │
- game modules          each classic game's own files beside the others' (classic_*, q2_*;
-        │              the next game's <game>_* beside them): profile rows, adapter, rules,
-        │              protocol, demo format, status bar, poses, menus' art
+ game modules          games/shooters_edge/<id>/   one folder a game, the same folders in each:
+        │              defs/ (its numbers and pure functions, the only part read from outside),
+        │              net/ server/ client/ hud/ menu/ bots/ rules/. A module includes no other
+        │              module and is left out of a build by SE_GAMES
         │
  classic enhance       games/shooters_edge/classicenhance/   one classic-enhance switch per effect over the player's packs
  classic layer         games/shooters_edge/classic/ and <id>/defs/   what the classic games share: content
@@ -74,6 +75,10 @@ Dependencies run down only. A piece rises a layer when the next game needs it un
 improvements would be wanted by every game that has it), never before, and never with an `if` on
 the game (`docs/porting-games.md` § The core rule). A port page says, for its system, which piece
 sits in which layer today.
+
+**The module structure is `docs/porting-games.md` § The module structure**: where every file of a
+new game goes, the rules a module is held to, and why each game owns its move and physics. Read
+it before the first file of a game is written.
 
 ## Behaviour, not code
 
