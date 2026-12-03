@@ -241,35 +241,32 @@ const char* sq_hand_loop(const SqHand& h) {
   return nullptr;
 }
 
+namespace {
+
+// THE MUZZLE FLASH EACH WEAPON SENDS: the wire's number for it. The chaingun's and the phalanx's
+// depend on the shots and are worked out below.
+struct WeaponFlash {
+  SqWeapon weapon;
+  int8_t flash;
+};
+constexpr WeaponFlash kWeaponFlashes[] = {
+    {SqWeapon::blaster, 0},     {SqWeapon::machinegun, 1},      {SqWeapon::shotgun, 2},
+    {SqWeapon::railgun, 6},     {SqWeapon::rocket_launcher, 7}, {SqWeapon::grenade_launcher, 8},
+    {SqWeapon::bfg, 12},        {SqWeapon::super_shotgun, 13},  {SqWeapon::hyperblaster, 14},
+    {SqWeapon::ion_ripper, 16},
+};
+constexpr int kChaingunFlash = 3;  // three in a row: one, two or three barrels' worth
+constexpr int kPhalanxFlash = 18;  // ball one's only
+
+}  // namespace
+
 int sq_flash_value(int w, int shots) {
-  switch (static_cast<SqWeapon>(w)) {
-    case SqWeapon::blaster:
-      return 0;
-    case SqWeapon::machinegun:
-      return 1;
-    case SqWeapon::shotgun:
-      return 2;
-    case SqWeapon::chaingun:
-      return 3 + std::clamp(shots, 1, 3) - 1;
-    case SqWeapon::railgun:
-      return 6;
-    case SqWeapon::rocket_launcher:
-      return 7;
-    case SqWeapon::grenade_launcher:
-      return 8;
-    case SqWeapon::bfg:
-      return 12;
-    case SqWeapon::super_shotgun:
-      return 13;
-    case SqWeapon::hyperblaster:
-      return 14;
-    case SqWeapon::ion_ripper:
-      return 16;
-    case SqWeapon::phalanx:  // ball one's only
-      return shots > 0 ? 18 : -1;
-    default:
-      return -1;
-  }
+  const auto weapon = static_cast<SqWeapon>(w);
+  if (weapon == SqWeapon::chaingun) return kChaingunFlash + std::clamp(shots, 1, 3) - 1;
+  if (weapon == SqWeapon::phalanx) return shots > 0 ? kPhalanxFlash : -1;
+  for (const WeaponFlash& row : kWeaponFlashes)
+    if (row.weapon == weapon) return row.flash;
+  return -1;
 }
 
 bool sq_flash_plays(int value, const char* sample) {

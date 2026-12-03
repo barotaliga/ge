@@ -37,35 +37,18 @@ enum HookSlot : uint8_t {
   kHookSlots,
 };
 
+// The program's own function for each slot, in HookSlot's order.
+constexpr sh::Func sh::Program::*kBaseHooks[kHookSlots] = {
+    &sh::Program::start_frame,          &sh::Program::player_pre_think,
+    &sh::Program::player_post_think,    &sh::Program::client_connect,
+    &sh::Program::put_client_in_server, &sh::Program::client_disconnect,
+    &sh::Program::client_kill,          &sh::Program::spectator_connect,
+    &sh::Program::spectator_think,      &sh::Program::spectator_disconnect,
+    &sh::Program::set_new_parms,        &sh::Program::set_change_parms,
+};
+
 sh::Func base_hook(const sh::Program& p, int slot) {
-  switch (slot) {
-    case kStartFrame:
-      return p.start_frame;
-    case kPreThink:
-      return p.player_pre_think;
-    case kPostThink:
-      return p.player_post_think;
-    case kConnect:
-      return p.client_connect;
-    case kPutInServer:
-      return p.put_client_in_server;
-    case kDisconnect:
-      return p.client_disconnect;
-    case kClientKill:
-      return p.client_kill;
-    case kSpectatorConnect:
-      return p.spectator_connect;
-    case kSpectatorThink:
-      return p.spectator_think;
-    case kSpectatorDisconnect:
-      return p.spectator_disconnect;
-    case kSetNewParms:
-      return p.set_new_parms;
-    case kSetChangeParms:
-      return p.set_change_parms;
-    default:
-      return sh::kNoFunc;
-  }
+  return slot >= 0 && slot < kHookSlots ? p.*kBaseHooks[slot] : sh::kNoFunc;
 }
 
 ModHost& host_of(void* ctx) { return *static_cast<ModHost*>(ctx); }
@@ -151,70 +134,46 @@ int32_t svc_in_use(void* ctx, int32_t e) {
   return h.sv->edicts[static_cast<size_t>(e)].free ? 0 : 1;
 }
 
-float* float_field(sh::Edict& ed, int32_t field) {
-  switch (field) {
-    case SE_FIELD_NEXTTHINK:
-      return &ed.nextthink;
-    case SE_FIELD_HEALTH:
-      return &ed.health;
-    case SE_FIELD_GRAVITY:
-      return &ed.gravity;
-    case SE_FIELD_MAXSPEED:
-      return &ed.maxspeed;
-    case SE_FIELD_BUTTON0:
-      return &ed.button0;
-    case SE_FIELD_IMPULSE:
-      return &ed.impulse;
-    case SE_FIELD_LTIME:
-      return &ed.ltime;
-    default:
-      return nullptr;
-  }
+// THE FIELDS A MOD MAY READ AND WRITE, by their type: the seam's number and the edict's member.
+template <class T>
+struct FieldRow {
+  int32_t field;
+  T sh::Edict::*member;
+};
+constexpr FieldRow<float> kFloatFields[] = {
+    {SE_FIELD_NEXTTHINK, &sh::Edict::nextthink}, {SE_FIELD_HEALTH, &sh::Edict::health},
+    {SE_FIELD_GRAVITY, &sh::Edict::gravity},     {SE_FIELD_MAXSPEED, &sh::Edict::maxspeed},
+    {SE_FIELD_BUTTON0, &sh::Edict::button0},     {SE_FIELD_IMPULSE, &sh::Edict::impulse},
+    {SE_FIELD_LTIME, &sh::Edict::ltime},
+};
+constexpr FieldRow<int32_t> kIntFields[] = {
+    {SE_FIELD_MOVETYPE, &sh::Edict::movetype},
+    {SE_FIELD_SOLID, &sh::Edict::solid},
+    {SE_FIELD_FLAGS, &sh::Edict::flags},
+    {SE_FIELD_OWNER, &sh::Edict::owner},
+    {SE_FIELD_GROUNDENTITY, &sh::Edict::groundentity},
+    {SE_FIELD_THINK, &sh::Edict::think},
+    {SE_FIELD_TOUCH, &sh::Edict::touch},
+    {SE_FIELD_BLOCKED, &sh::Edict::blocked},
+};
+constexpr FieldRow<sh::Vec3f> kVecFields[] = {
+    {SE_FIELD_ORIGIN, &sh::Edict::origin},   {SE_FIELD_VELOCITY, &sh::Edict::velocity},
+    {SE_FIELD_ANGLES, &sh::Edict::angles},   {SE_FIELD_AVELOCITY, &sh::Edict::avelocity},
+    {SE_FIELD_MINS, &sh::Edict::mins},       {SE_FIELD_MAXS, &sh::Edict::maxs},
+    {SE_FIELD_V_ANGLE, &sh::Edict::v_angle},
+};
+
+// The edict's member a seam number names among `rows`; null when it names none of that type.
+template <class T, size_t N>
+T* member_of(const FieldRow<T> (&rows)[N], sh::Edict& ed, int32_t field) {
+  for (const FieldRow<T>& row : rows)
+    if (row.field == field) return &(ed.*row.member);
+  return nullptr;
 }
 
-int32_t* int_field(sh::Edict& ed, int32_t field) {
-  switch (field) {
-    case SE_FIELD_MOVETYPE:
-      return &ed.movetype;
-    case SE_FIELD_SOLID:
-      return &ed.solid;
-    case SE_FIELD_FLAGS:
-      return &ed.flags;
-    case SE_FIELD_OWNER:
-      return &ed.owner;
-    case SE_FIELD_GROUNDENTITY:
-      return &ed.groundentity;
-    case SE_FIELD_THINK:
-      return &ed.think;
-    case SE_FIELD_TOUCH:
-      return &ed.touch;
-    case SE_FIELD_BLOCKED:
-      return &ed.blocked;
-    default:
-      return nullptr;
-  }
-}
-
-sh::Vec3f* vec_field(sh::Edict& ed, int32_t field) {
-  switch (field) {
-    case SE_FIELD_ORIGIN:
-      return &ed.origin;
-    case SE_FIELD_VELOCITY:
-      return &ed.velocity;
-    case SE_FIELD_ANGLES:
-      return &ed.angles;
-    case SE_FIELD_AVELOCITY:
-      return &ed.avelocity;
-    case SE_FIELD_MINS:
-      return &ed.mins;
-    case SE_FIELD_MAXS:
-      return &ed.maxs;
-    case SE_FIELD_V_ANGLE:
-      return &ed.v_angle;
-    default:
-      return nullptr;
-  }
-}
+float* float_field(sh::Edict& ed, int32_t field) { return member_of(kFloatFields, ed, field); }
+int32_t* int_field(sh::Edict& ed, int32_t field) { return member_of(kIntFields, ed, field); }
+sh::Vec3f* vec_field(sh::Edict& ed, int32_t field) { return member_of(kVecFields, ed, field); }
 
 std::string field_text(int32_t field) { return "field " + std::to_string(field); }
 

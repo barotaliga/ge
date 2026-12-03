@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -870,14 +871,13 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       break;
     case 10:    // a splash: count, point, direction, its kind (sparks, water, mud, ...)
     case 15: {  // a laser's sparks: count, point, direction, a palette colour
-      constexpr int kSplashColour[7] = {0x00, 0xe0, 0xb0, 0x50, 0xd0, 0xe0, 0xe8};
       const int count = m.u8();
       if (!point_dir(DemoEffectKind::named)) return false;
       const int c = m.u8();
       if (kind == 10) splash = c;
       e.name = kind == 10 ? "sq_splash" : "sq_laser_sparks";
       e.count = count;
-      e.colour = kind == 15 ? c : c < 7 ? kSplashColour[c] : 0;
+      e.colour = kind == 15 ? c : c < int(std::size(kQ2Splashes)) ? kQ2Splashes[c].colour : 0;
       break;
     }
     case 25:

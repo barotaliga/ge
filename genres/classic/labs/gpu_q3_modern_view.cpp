@@ -9,7 +9,10 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/material_face.hpp"
 #include "brush/pictures.hpp"
+#include "brush/read.hpp"
+#include "classic/content/materials.hpp"
 #include "classic/content/open.hpp"
 
 namespace ge::classic::labs {
@@ -25,7 +28,7 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
                       const std::string& name, std::span<const uint8_t> file, uint32_t width,
                       uint32_t height, const look::Picture& picture, ModernView& out,
-                      std::string& error) {
+                      std::string& error, const ModernOver* over) {
   ModernView& v = out;
   v.picture = picture;
   v.width = width;
@@ -33,7 +36,32 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
   // The map's materials, one picture a texture; a grey ramp stands for the palette a 46 map
   // never reads (only a texture with no picture, drawn as a check, takes its colours from it).
   std::vector<uint8_t> store;
-  const std::vector<brush::MapPicture> pictures = content::map_textures(files, name, file, store);
+  const bool plays = over != nullptr && over->pictures != nullptr;
+  const std::vector<brush::MapPicture> pictures =
+      content::map_textures(files, name, file, store, plays);
+  // What is played over the frame, a texture's stages as bits: a material with no picture whole,
+  // the sky when asked for, and a pictured face's later stages that add light (whose glow the
+  // pictures above were made without, so it is lit once). Read from the book they were read from.
+  std::vector<uint32_t> played;
+  content::MaterialSet set;
+  bool has_portal = false;  // some texture of the map is looked through
+  if (plays) {
+    brush::Map map;
+    std::string why;
+    if (brush::read_bsp(file, &map, &why) && map.family == brush::Family::v46) {
+      set = content::open_materials(files);
+      played = brush::textures_played_over(map, set.book, {}, over->sky);
+      for (size_t i = 0; i < played.size() && i < pictures.size(); ++i) {
+        const bool whole = played[i] == ~0u;
+        const brush::Material* m = set.book.find(map.textures[i].name);
+        const bool is_sky = m != nullptr && m->sky;
+        if (whole && !is_sky && !pictures[i].hidden) played[i] = 0;
+        if (!whole && (pictures[i].hidden || pictures[i].rgba.empty())) played[i] = 0;
+        v.own_sky = v.own_sky || (played[i] != 0 && is_sky);
+        has_portal = has_portal || (played[i] != 0 && m != nullptr && brush::looked_through(*m));
+      }
+    }
+  }
   v.textures = int(pictures.size());
   for (const brush::MapPicture& p : pictures) {
     v.pictured += p.rgba.empty() ? 0 : 1;
@@ -60,6 +88,12 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
       v.unpictured.push_back(pictures[i].name + " (" + std::to_string(worn[i]) + " faces)");
   v.sky = ba::pick_sky(v.scene.sky_colours, name);
   if (ba::dark_sky(v.sky, v.scene.map.family)) ba::night_over(v.sky, name);
+  // The sun where the map's own sky has it (the light its lightmaps were worked out under).
+  if (plays && over->sky) {
+    if (const brush::Sun* sun = brush::map_sun(v.scene.map, set.book)) {
+      v.own_sun = ba::sun_at_maps(v.sky, double(sun->degrees), double(sun->elevation));
+    }
+  }
 
   v.targets = gr::create_targets(device, "q3-look.modern", width, height);
   v.uniforms = gr::make_buffer(device, "q3-look.modern.uniforms", sizeof(gr::FrameUniforms),
@@ -73,6 +107,24 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
   gr::create_bloom_pipelines(device, v.pipelines, v.bloom, bloom);
   gr::create_post(device, v.pipelines, v.post, v.layout, wgpu::TextureFormat::RGBA8Unorm, post);
   ba::create_bsp(device, v.pipelines, v.bsp, v.scene, v.layout);
+  // Something to play, or a fog some surface lies in (whose own pass is laid over the frame).
+  const auto& faces = v.scene.map.surfaces;
+  const bool fogged = !played.empty() && std::any_of(faces.begin(), faces.end(),
+                                                     [](const auto& s) { return s.fog >= 0; });
+  if (fogged || std::any_of(played.begin(), played.end(), [](uint32_t b) { return b != 0; })) {
+    // A map with a portal or a mirror: that view's picture, made now for the draw to bind.
+    if (has_portal && over->portals) {
+      v.portal = std::make_unique<ba::BspPortal>();
+      ba::create_bsp_portal(device, *v.portal, v.layout, v.sky_pass);
+      ba::create_bsp_portal_targets(device, v.bsp, *v.portal, width, height);
+    }
+    v.over = std::make_unique<ba::OverDraw>();
+    if (!ba::open_over(device, v.pipelines, v.scene.map, set.book, *over->pictures, over->look,
+                       played, *v.over, &error,
+                       v.portal != nullptr ? &v.portal->view.colour_view : nullptr)) {
+      return false;
+    }
+  }
   if (!v.pipelines.finish(device)) {
     error = "the modern frame's pipelines did not build (read the gpu: lines above)";
     return false;
@@ -116,12 +168,39 @@ lab::Picture draw_modern_view(gpu::Device& device, ModernView& view, const ba::M
     device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
     gr::prepare_sky(v.sky_pass, fv);
     ba::prepare_bsp(device, v.bsp, fv, o);
+    if (v.over != nullptr) {
+      ba::MaterialView from = eye;
+      from.sight = &v.scene.map;
+      // The view through a portal or a mirror in the picture, drawn by the frame's renderer
+      // from the eye the portal gives, then played over as the frame is.
+      ba::PortalView through;
+      v.looks_through = v.portal != nullptr && ba::over_portal(*v.over, from, &through);
+      if (v.looks_through) {
+        float view_proj[16], inverse[16], at[3], plane[4];
+        ba::portal_frame(v.staged, from, through, view_proj, inverse, at, plane);
+        ba::prepare_bsp_portal(device, *v.portal, v.staged, view_proj, inverse, at, plane);
+      } else if (v.portal != nullptr) {
+        ba::prepare_bsp_portal(device, *v.portal, v.staged, nullptr, nullptr, nullptr, nullptr);
+      }
+      ba::prepare_over(device, *v.over, from, v.staged, o.brightness,
+                       v.looks_through ? &v.portal->view.staged : nullptr);
+    }
     wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
     gr::encode_sky_tables(v.sky_pass, v.pipelines, v.rec, e);
+    if (v.portal != nullptr) {
+      ba::encode_bsp_portal(v.bsp, *v.portal, v.pipelines, v.rec, e);
+      ba::encode_over_portal(device, *v.over, v.pipelines, v.rec, e, v.portal->view.colour_view,
+                             v.portal->view.depth_view, v.frame);
+    }
     ba::encode_bsp(v.bsp, v.pipelines, v.rec, e, v.targets, v.frame);
-    gr::encode_sky(v.sky_pass, v.pipelines, v.rec, e, v.targets, v.frame);
-    gr::encode_clouds(v.clouds, v.pipelines, v.rec, e, v.targets, v.frame, fv, v.staged);
-    ba::encode_bsp_veil(v.bsp, v.pipelines, v.rec, e, v.targets);
+    if (!v.own_sky) {
+      gr::encode_sky(v.sky_pass, v.pipelines, v.rec, e, v.targets, v.frame);
+      gr::encode_clouds(v.clouds, v.pipelines, v.rec, e, v.targets, v.frame, fv, v.staged);
+      ba::encode_bsp_veil(v.bsp, v.pipelines, v.rec, e, v.targets);
+    }
+    if (v.over != nullptr) {
+      ba::encode_over(device, *v.over, v.pipelines, v.rec, e, v.targets, v.frame);
+    }
     gr::encode_bloom(v.bloom, v.pipelines, v.rec, e, 0);
     gr::encode_post(v.post, v.pipelines, v.rec, e, v.frame, v.post_group, v.out.view);
     v.rec.end_frame(e);

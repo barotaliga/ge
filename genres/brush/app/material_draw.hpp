@@ -29,21 +29,22 @@
 // - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
 //   fog's colour through the fog picture (where its material takes one); its blended stages fade
 //   at their vertices.
-// - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
-//   frame and drawn from the frame's own buffers, as the sky is.
+// - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt each frame.
 // - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
 //   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
 //   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices
 //   written for the frame, over the scene's own vertices; a run with nothing left is skipped.
 //   A portal's view has its own sight, from the camera or the mirror's place.
-//
 // - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
 //   stages worked out in its own space; one the view does not place is not drawn.
 // - **A portal or a mirror** the view stands something at (`MaterialView::portals`) shows its
 //   view (material_portal.hpp): that view's draws come first, into the cleared target, and the
 //   frame's own follow over them with the depth cleared again. A mirror's draws cull the other
 //   face.
-//
+// - **The lights that move** (`MaterialView::lights`, material_light.hpp): after a run's stages
+//   and before its fog, one more draw for each light its surfaces hold, at the surface's own
+//   depth. What they hold is remembered from frame to frame (`MaterialDraw::light_memory`;
+//   `forget()` it for a frame that stands alone).
 // - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
 //   material added to the scene for it (`add_entity_material`), its vertices in its own space
 //   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
@@ -54,7 +55,7 @@
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
 // ge:keywords create_material_draw prepare_material_draw encode_material_draw display_frame
-// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3
+// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3 moving-light
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #pragma once
@@ -65,6 +66,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/material_light.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
 #include "gpu/device.hpp"
@@ -94,9 +96,11 @@ struct PlacedMesh {
   uint8_t shown = 0;
 };
 
-// The most a frame's meshes come to, in all: asked for at load.
+// The most a frame's meshes come to, in all, and the most lights that move it holds (0: their
+// draws are never built): asked for at load.
 struct MeshRoom {
   uint32_t meshes = 0, vertices = 0, indices = 0;
+  uint32_t lights = 0;
 };
 
 struct MaterialView {
@@ -112,6 +116,11 @@ struct MaterialView {
   std::span<const PlacedMesh> meshes;
   // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
   std::span<const PortalPlace> portals;
+  // The lights that move (material_light.hpp), in the game's order: the first
+  // kMostMovingLights with a radius are drawn, on a draw made with room for them
+  // (`MeshRoom::lights`) and given the map (`sight`). A draw over another frame draws none:
+  // that frame has its own.
+  std::span<const MovingLight> lights;
   // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
   // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
   // `areas`: the areas shown (one bit an area; empty: every area).
@@ -120,6 +129,31 @@ struct MaterialView {
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
+  // For a draw made over another frame (`MaterialOver`): that frame's own rows from map units
+  // to its clip space, in place of the eye's (the angles and fields of view still say what is
+  // in the picture), and the share of its white a display value of 1 stands for.
+  const float (*clip)[4] = nullptr;
+  float white_share = 1;
+  // And the rows of the view through a portal, when that frame drew one (`material_portal`
+  // says which; its picture is `MaterialOver::window`). Null: no view is looked through.
+  const float (*portal_clip)[4] = nullptr;
+};
+
+// A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its
+// own. Its stages are built for that frame's targets (their formats; a depth that is 1 at the
+// near plane and 0 far away, which the frame's own surfaces wrote) and blend light into them
+// (`over_parts`): `white` is a 1 x 1 picture whose red is the frame's white.
+//
+// A PORTAL'S SURFACE is a window in such a draw, drawn before everything else and taking the
+// surface's depth: the one the frame looks through shows `window` texel for pixel (that view's
+// own picture, the frame's size, drawn by the frame's renderer from `material_portal`'s eye
+// and played over by `encode_material_portal_calls`), every other one nothing; the material's
+// stages are then played over it. With no `window` no view is looked through.
+struct MaterialOver {
+  wgpu::TextureFormat colour = wgpu::TextureFormat::RGBA16Float;
+  wgpu::TextureFormat depth = wgpu::TextureFormat::Depth32Float;
+  wgpu::TextureView white;
+  wgpu::TextureView window;
 };
 
 // A view's eye: where it stands and its axes from its angles.
@@ -139,7 +173,9 @@ void display_frame(std::span<uint8_t> rgba, int bits);
 struct MaterialDraw {
   const MaterialScene* scene = nullptr;
   uint32_t width = 0, height = 0;
-  gpu::Target colour;  // RGBA8Unorm: the picture before `display_frame`
+  bool over = false;       // made over another frame: no targets of its own
+  MaterialOver over_made;  // what it was made with
+  gpu::Target colour;      // RGBA8Unorm: the picture before `display_frame`
   wgpu::Texture depth;
   wgpu::TextureView depth_view;
   wgpu::Buffer vertices, indices, records;
@@ -155,6 +191,18 @@ struct MaterialDraw {
   uint64_t own_index_room = 0;          // and indices
   std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
   std::vector<wgpu::TextureView> views;
+  uint32_t window_picture = ~0u;  // of `views`: `MaterialOver::window`, after the scene's; none
+  // The lights that move: the room asked for, their blob (of `views`, after the scene's), what
+  // the walk needs of each surface (built on the first lit frame), each scene vertex's face,
+  // what the surfaces hold from frame to frame, each view's turns, and the frame's lights.
+  uint32_t light_room = 0;
+  uint32_t light_view = ~0u;
+  wgpu::Texture light_texture;
+  std::vector<LightSurface> light_surfaces;
+  std::vector<uint32_t> vertex_face;
+  LightMemory light_memory;
+  std::vector<LightTurn> light_turns[2];
+  std::vector<MovingLight> lights;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[2];                                 // in step with `frames`
@@ -198,6 +246,7 @@ struct MaterialDraw {
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
   uint32_t meshes_drawn = 0;     // meshes that are not the map
+  uint32_t light_draws = 0;      // draws of a moving light over a run
   uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
   uint32_t runs_hidden = 0;      // runs with nothing in sight
   uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
@@ -205,13 +254,25 @@ struct MaterialDraw {
 };
 
 // Everything built at load; `pipelines.finish` after it.
+// `over`: the draw is made over another frame (above) and `width` and `height` are unread.
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
-                          const MeshRoom& meshes = {});
+                          const MeshRoom& meshes = {}, const MaterialOver* over = nullptr);
+// The view through a portal or a mirror a frame for `view` draws first (the frame's own choice,
+// material_portal.hpp's `portal_view` with the eye's sight of the map), or false.
+bool material_portal(MaterialDraw& draw, const MaterialView& view, PortalView* out);
 // A frame's records and draws for `view`.
 void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
 // The frame drawn into `draw.colour`.
 void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
                           const gpu::PipelineSet& pipelines, wgpu::CommandEncoder& encoder);
+// The frame's own draws into a pass the caller opened: a draw made over another frame, in a
+// pass over that frame's colour and depth.
+void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
+                           const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+// The draws of the view through a portal (none when the frame looks through none) into a pass
+// the caller opened over that view's own colour and depth.
+void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,
+                                  const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
 
 }  // namespace ge::brush::app

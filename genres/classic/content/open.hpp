@@ -90,6 +90,11 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
 std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
                                             std::span<const uint8_t> map_file,
                                             std::vector<uint8_t>& store);
+// The same for a renderer that plays a 46 map's light-adding stages over its frame
+// (`light_played`: brush/material_face.hpp's `material_pictures`).
+std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
+                                            std::span<const uint8_t> map_file,
+                                            std::vector<uint8_t>& store, bool light_played);
 // The model `name` ("progs/armor.mdl"): false with `error` empty when the files do not hold it,
 // else with why it did not read.
 bool open_model(const SearchPath& files, const std::string& name, OpenedModel& out,

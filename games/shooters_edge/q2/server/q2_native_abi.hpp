@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the game library interface's
+// layout. Changed for gameengine2: kept as data and declarations under this engine's own names.
+//
 // QUAKE II'S GAME LIBRARY, ITS BINARY INTERFACE (M18v10): the records and the two tables of
 // calls through which a server hosts an existing, unmodified game library of Quake II (a mod's
 // rules, built as a native library), laid out byte for byte as such a library was compiled

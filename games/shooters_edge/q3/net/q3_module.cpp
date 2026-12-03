@@ -18,15 +18,10 @@
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"
+#include "shooters_edge/q3/net/q3_remote.hpp"
 
 namespace shooters_edge::net {
 namespace {
-
-constexpr const char* kNoJoin =
-    "This build's window does not join Quake III Arena servers yet. A Quake III Arena client "
-    "can join this one.";
-
-struct NoState {};
 
 bool tv_open(const TvOpen&, ModuleTv&, std::string&, std::string& error, std::string& next) {
   error = "no TV node relays a Quake III Arena server yet";
@@ -34,16 +29,43 @@ bool tv_open(const TvOpen&, ModuleTv&, std::string&, std::string& error, std::st
   return false;
 }
 
-void on_start(Remote& r, const ClientConfig&) { r.why = kNoJoin; }
-RemoteStep on_step(Remote& r, double, std::vector<std::string>&) {
-  r.why = kNoJoin;
-  return RemoteStep::dropped;
+// THE WINDOW JOINED TO ITS SERVERS (q3_remote.hpp).
+
+void* on_new() { return new Q3Remote(); }
+void on_free(void* state) { delete static_cast<Q3Remote*>(state); }
+
+JoinedEnd* on_end(Remote& r) {
+  Q3Remote& q = q3_remote(r);
+  return q.join ? &q.shared : nullptr;
 }
-std::string on_foot(const Remote&, double& progress) {
+
+void on_command(Remote& r, const std::string& line) {
+  if (Q3Join* join = q3_remote(r).join.get()) q3_client_command(join->end, line);
+}
+
+std::string on_foot(const Remote& r, double& progress) {
   progress = -1;
-  return {};
+  const Q3Remote& q = q3_remote(r);
+  if (!q.join) return {};
+  const Q3ClientStage stage = q.join->end.stage;
+  if (stage != Q3ClientStage::connected && stage != Q3ClientStage::primed) return {};
+  return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
 }
+
 std::string on_frame(Remote&, double, std::vector<std::string>&) { return {}; }
+
+void on_status(const Remote& r, std::vector<std::string>& lines) {
+  const Q3Remote& q = q3_remote(r);
+  if (!q.join) return;
+  const Q3ClientEnd& end = q.join->end;
+  lines.push_back("  in " + std::to_string(end.messages_in) + " messages, " +
+                  std::to_string(end.snapshots) + " snapshots (" +
+                  std::to_string(end.snapshots_delta) + " as deltas); out " +
+                  std::to_string(end.messages_out) + " messages, " + std::to_string(end.moves_out) +
+                  " moves; " + std::to_string(q.frames) + " frames drawn" +
+                  (q3_join_carried(*q.join) ? "; inside the engine's link" : ""));
+}
+
 // JOIN A GAME in Quake III Arena's words: its asks, no routes, its LAN ports and master's port.
 void browse_page(menu::ServersPage& page) {
   page.set_query(q3_query());
@@ -68,19 +90,19 @@ const NetModule q3_net_module{
     .connect_second = "The second argument to connect is ignored.",
     .record_ext = "dm_68",
     .base_folder = "baseq3",
-    .record_tail = [] { return std::vector<uint8_t>(); },
+    .record_tail = [] { return std::vector<uint8_t>(8, 0xff); },  // two words of -1
     .record_stopped = &stopped,
     .login_by_message = false,
     .stuffed_local = false,
     .proxy_chain = false,
     .rulesets = [] { return std::span<const ge::console::Ruleset>(); },
-    .remote_new = []() -> void* { return new NoState; },
-    .remote_free = [](void* state) { delete static_cast<NoState*>(state); },
-    .remote_start = &on_start,
-    .remote_step = &on_step,
-    .remote_stop = [](Remote&) {},
-    .remote_end = [](Remote&) -> JoinedEnd* { return nullptr; },
-    .remote_command = [](Remote&, const std::string&) {},
+    .remote_new = &on_new,
+    .remote_free = &on_free,
+    .remote_start = &q3_remote_start,
+    .remote_step = &q3_remote_step,
+    .remote_stop = &q3_remote_stop,
+    .remote_end = &on_end,
+    .remote_command = &on_command,
     .remote_foot = &on_foot,
     .remote_live_mic = [](const Remote&) { return false; },
     .remote_spectator = [](const Remote&) { return false; },
@@ -89,9 +111,9 @@ const NetModule q3_net_module{
     .remote_commands = [](ge::console::Console&, Remote&) {},
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},
     .remote_frame = &on_frame,
-    .remote_status = [](const Remote&, std::vector<std::string>&) {},
+    .remote_status = &on_status,
     .remote_teleporters = [](Remote&, const ge::brush::Map*) {},
-    .remote_world = [](Remote&, const ge::brush::Map*) {},
+    .remote_world = q3_remote_world,
     .browse = &browse_page,
 };
 

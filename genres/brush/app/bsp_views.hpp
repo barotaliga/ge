@@ -19,12 +19,19 @@
 //   point straight over it is rock) takes the nearest point of the top's box, a little inside it;
 //   the matrix the water reads carries that shift.
 //
+// - THE VIEW THROUGH A PORTAL (`BspPortal`): the map from an eye a portal or a mirror of the
+//   map's own gives (brush/app/material_over.hpp's `portal_frame`), at the frame's size, what
+//   lies behind the portal's plane dropped; its sky's pixels set back to the cleared depth, as
+//   the frame's own are, for whoever draws the sky there. Its picture is what the portal's
+//   surface shows.
+//
 // One body a frame: the one the eye is under, else the nearest seen from above. The passes are
 // "bsp.views", timed as one; the models (the players, the items) are not in them.
 //
 // ge:summary The map drawn again for its water: the planar mirror in a pool's plane, the view up
 // ge:keywords bsp water planar-mirror planar-reflection mirror view-up snell-window bsp-views
 // ge:keywords create_bsp_views prepare_bsp_views encode_bsp_views water_views clip-plane
+// ge:keywords portal mirror bsp-portal create_bsp_portal prepare_bsp_portal encode_bsp_portal
 // ge:skill brush render water
 #pragma once
 
@@ -107,6 +114,27 @@ const wgpu::TextureView* probe_cube(const BspProbe& probe);
 // What the water reads of them (render/water.hpp's set_water_views; the view up's matrix moves
 // with the eye, render/water.hpp's set_water_up_view), for this frame's body.
 render::WaterViews water_views(const BspViews& views);
+
+// THE VIEW THROUGH A PORTAL: its block, group and (once `draw`'s own are made, and again when
+// the render's size changes) its targets, the frame's size.
+struct BspPortal {
+  BspView view;
+  wgpu::BindGroup fix;  // the sky fix-up over the view's own mask
+};
+void create_bsp_portal(gpu::Device& device, BspPortal& portal, const wgpu::BindGroupLayout& layout,
+                       const render::Sky& sky);
+void create_bsp_portal_targets(gpu::Device& device, const BspDraw& draw, BspPortal& portal,
+                               uint32_t width, uint32_t height);
+// This frame's view: `main` with the camera `view_proj` and `inverse` at `eye` (m), what has
+// `plane` . p + plane[3] < 0 dropped. A null `view_proj`: no view this frame.
+void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const render::FrameUniforms& main,
+                        const float view_proj[16], const float inverse[16], const float eye[3],
+                        const float plane[4]);
+// "bsp.portal": the map into the view, then its sky's pixels to the cleared depth (an empty
+// row when the frame has none). Before the passes that read its picture.
+void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
+                       const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
+                       wgpu::CommandEncoder& encoder);
 
 // The matrices (column-major, camera-relative world to clip and back): the frame's own with the
 // height turned over (for an eye moved to its mirror image in the plane), and the view straight up

@@ -126,24 +126,15 @@ void join(gl::Lab& lab, const std::string& server) {
   sn::q3_client_start(c, cfg, [&t, start](const gn::Address& dest, std::span<const uint8_t> d) {
     gn::transport_send(t, dest, d.data(), d.size(), micros_since(start));
   });
-  std::vector<uint8_t> recording;
-  bool recording_on = false;
+  // The recording is the client end's own: from the join, or from `--record-at` seconds in
+  // (a game state of the end's writing, then the first whole snapshot it asks for).
   const std::string record_to = lab.arg("record");
-  if (!record_to.empty())
-    // A callback held in a std::function: what it throws (a vector out of memory) reaches its
-    // caller, as any call's does.
-    // NOLINTNEXTLINE(bugprone-exception-escape)
-    c.on_message = [&](int32_t sequence, std::span<const uint8_t> message) {
-      // A recording opens with a game state: what came before the first one is left out.
-      if (!recording_on) {
-        sn::Q3ServerStream probe;
-        sn::Q3MessageNews news;
-        std::string why;
-        recording_on =
-            sn::q3_read_server_message(probe, sequence, message, news, why) && news.game_state;
-      }
-      if (recording_on) sc::q3_demo_append(recording, sequence, message);
-    };
+  const double record_at = lab.arg_num("record-at");
+  bool record_started = false;
+  if (!record_to.empty() && record_at <= 0) {
+    sn::q3_client_record(c);
+    record_started = true;
+  }
   sn::q3_client_connect(c, to, 0);
 
   const double seconds = lab.arg_num("seconds");
@@ -216,6 +207,11 @@ void join(gl::Lab& lab, const std::string& server) {
       c.events.clear();
     }
     sn::q3_client_frame(c, now_ms);
+    if (!record_to.empty() && !record_started && now_us >= int64_t(record_at * 1e6) &&
+        c.stage == sn::Q3ClientStage::active) {
+      sn::q3_client_record(c);
+      record_started = true;
+    }
     if (c.stage >= sn::Q3ClientStage::primed && now_ms - move_at_ms >= 13) {
       move_at_ms = now_ms;
       // A small circle (a level's ledges are narrow): half speed ahead, a turn a second, on the
@@ -282,7 +278,8 @@ void join(gl::Lab& lab, const std::string& server) {
   lab.table(lines);
 
   if (!record_to.empty()) {
-    sc::q3_demo_end(recording);
+    sn::q3_client_record_stop(c);
+    const std::vector<uint8_t>& recording = c.recording.bytes;
     std::ofstream out(record_to, std::ios::binary);
     out.write(reinterpret_cast<const char*>(recording.data()),
               static_cast<std::streamsize>(recording.size()));
@@ -628,7 +625,8 @@ const gl::LabSpec kSpec{
      {"level", "", "with --listen: the recording whose level and snapshots are served"},
      {"seconds", "12", "wall seconds to play, or to wait for clients"},
      {"name", "geInterop", "with --server: our player's name"},
-     {"record", "", "with --server: write the session as a recording to this path"}},
+     {"record", "", "with --server: write the session as a recording to this path"},
+     {"record-at", "0", "with --record: seconds in at which the recording starts (0: the join)"}},
     "",
     run,
 };

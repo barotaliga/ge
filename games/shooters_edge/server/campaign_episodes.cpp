@@ -28,9 +28,7 @@ bool centre(const MapSpec& map, const ge::brush::Entity& e, float out[3]) {
   const int n = model_number(e);
   if (n <= 0 || n >= static_cast<int>(map.models.size())) return false;
   const auto& m = map.models[static_cast<size_t>(n)];
-  out[0] = (m.mins.x + m.maxs.x) * 0.5f;
-  out[1] = (m.mins.y + m.maxs.y) * 0.5f;
-  out[2] = (m.mins.z + m.maxs.z) * 0.5f;
+  for (int axis = 0; axis < 3; axis++) out[axis] = (m.mins[axis] + m.maxs[axis]) * 0.5f;
   return true;
 }
 

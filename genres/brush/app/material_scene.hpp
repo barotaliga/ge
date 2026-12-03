@@ -62,6 +62,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -193,11 +194,17 @@ struct SceneFog {
   float surface[4] = {};
 };
 
+// The fog volume a thing that is not the map lies in, by the ball round it (`middle`, `radius`,
+// map units): the first of `fogs` (Map::fogs) whose box the ball's own box reaches into, the
+// row of it; -1 when it reaches into none.
+int32_t fog_around(std::span<const Fog> fogs, const float middle[3], float radius);
+
 // One of the world's surfaces a view may be looked through (material_portal.hpp): a surface of
 // a material that sorts as a portal. Its plane is the face's own, or for a mesh the one through
 // the first triangle the file names.
 struct ScenePortal {
   float plane[4] = {};            // a unit normal, and a point's dot with it on the plane
+  float middle[3] = {};           // the mean of its corners
   uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
   uint32_t surface = 0;           // the map's number for it
   float range = 0;                // a camera's view shows from no farther (the material's)
@@ -236,15 +243,22 @@ using PictureSource = std::function<bool(std::string_view name, assets::Image* o
 // The scene of `map` (a 46 map), its materials found in `book` (read with the first two stages
 // joined only when they multiply: `MaterialOptions::merge_add` off, as the classic renderer runs
 // where the display cannot add two layers at once). False, with `why`, for another family.
+// `only`: the stages kept of each texture of the map, a bit a stage (empty: every stage of every
+// texture). 0 leaves that texture's surfaces out of the scene and its pictures unread, but for
+// those lying in a fog volume, kept with no stage so that the fog's own pass is drawn on them
+// (where the material takes one); a texture with some stages kept is drawn by those alone, a
+// first stage that goes taking its two-layer join with it.
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
-                          const MaterialLook& look, MaterialScene* out, std::string* why = nullptr);
+                          const MaterialLook& look, MaterialScene* out, std::string* why = nullptr,
+                          std::span<const uint32_t> only = {});
 
 // The material a mesh that is not the map names (a model's surface, a skin file's pair), added
 // to `scene` once and found again after: the script of that name, else the picture of that name
-// (".tga" when it has no ending) lit by the light grid, else the stand-in. Its pictures join the
-// scene's. Call it before `create_material_draw`. The answer is a row of `scene.materials`.
-// A script that did not read is the stand-in too, or with `Unread::part_read` what the book
-// kept of it (`MaterialBook::find_part_read`; none kept: the stand-in still).
+// (".tga" when it has no ending) lit by the light grid, else the stand-in (an empty name is the
+// stand-in). Its pictures join the scene's. Call it before `create_material_draw`. The answer is a
+// row of `scene.materials`. A script that did not read is the stand-in too, or with
+// `Unread::part_read` what the book kept of it (`MaterialBook::find_part_read`; none kept: the
+// stand-in still).
 enum class Unread : uint8_t { stand_in, part_read };
 uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
                              const PictureSource& pictures, std::string_view name,
@@ -287,10 +301,11 @@ enum class RunDrawn : uint8_t {
 // is given none, and a run whose material moves its vertices is held to `seen` alone) and its
 // curved patches lose the columns `patch_columns` drops. When that leaves the run as stored
 // nothing is appended; otherwise what is left is appended to `*out` in the run's own order.
-// `*faces_out`, when given, counts the surfaces left out.
+// `*faces_out`, when given, counts the surfaces left out. With `patches_whole` no patch loses a
+// column: a draw laid over another frame's surfaces keeps the shapes that frame drew.
 RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
                    const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
-                   uint32_t* faces_out = nullptr);
+                   uint32_t* faces_out = nullptr, bool patches_whole = false);
 
 // ── A stage on a frame ──
 
@@ -328,8 +343,11 @@ struct StageMove {
 };
 struct StageLayer {
   StageMove moves[4];
-  float s_axis[4] = {}, t_axis[4] = {};  // CoordsFrom::vector
-  // 0 none (0, 0), 1 texture, 2 lightmap, 3 environment, 4 vector, 5 the fog's
+  // CoordsFrom::vector; for a moving light's blob, `s_axis` is the light's place in the model's
+  // space and its radius.
+  float s_axis[4] = {}, t_axis[4] = {};
+  // 0 none (0, 0), 1 texture, 2 lightmap, 3 environment, 4 vector, 5 the fog's, 6 a moving
+  // light's blob
   uint32_t coords = 0;
   uint32_t pad[3] = {};
 };
@@ -366,7 +384,10 @@ struct StageRecord {
   float range = 0;
   uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
   uint32_t unfloored = 0;  // 1: the colour's fraction is kept
-  uint32_t pad[2] = {};
+  uint32_t over = 0;       // OverColour's number: what the colour is to a frame that keeps light
+  // 1: a moving light's draw (`fill_light_pass`): the colour is `add` times the light's
+  // strength at the vertex's height, and layer 0's coordinates are the light's blob's.
+  uint32_t light = 0;
   // The model's place: a vertex (x, y, z, 1) dotted with each row is its place in the map. A
   // stage's own arithmetic stays in the model's space, the eye brought into it (`eye`).
   float place[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
@@ -376,6 +397,29 @@ struct StageRecord {
   StageLayer layers[2];
 };
 static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
+
+// ── A stage over a frame that keeps light ──
+
+// The classic picture blends display values; a frame that keeps light (the modern look's) takes
+// a stage's colour as one of three things, by how its blend uses it:
+// - `light`: light of its own, added to or laid over what is there: the display value the
+//   colour comes to, made light and scaled to the frame's white;
+// - `factor`: a factor on what is there (the blend multiplies the frame by it): made light,
+//   never scaled;
+// - `factor_left`: a factor the blend takes from one (one minus it multiplies the frame): what
+//   is left after it is made light;
+// - `window`: not a stage's colour at all but the first picture's texel at the pixel, as it is
+//   (a portal's surface showing the view looked through it); `unlit`: nothing, black.
+enum class OverColour : uint8_t { display, light, factor, factor_left, window, unlit };
+struct OverPart {
+  Factor src = Factor::one, dst = Factor::zero;
+  OverColour colour = OverColour::light;
+};
+// A stage's blend as one or two draws over such a frame, in order. A blend whose source adds
+// light while its destination factor reads the source's colour needs the colour as two things
+// at once: it is two draws, the frame multiplied first and the light added after. The frame
+// keeps no alpha: a factor that reads it reads 1.
+int over_parts(const Stage& stage, OverPart out[2]);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
 // Its vertices carry the light the grid gives them, so a stage lit by the grid takes the vertex
@@ -407,6 +451,16 @@ StageFog fog_on_frame(const SceneFog& fog, const float eye[3], const float forwa
 // deforms kept, blended over what the stages drew.
 StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
                           float seconds);
+
+// ── The lights that move (material_light.hpp) ──
+
+// One light's draw over a run of `m`: the blob through the light's place in the run's model's
+// space (`at`) and its radius, times its colour (1 full; past it the byte wraps round, as a
+// colour byte does), the material's deforms kept. Across, a vertex's x and y from the light
+// over the radius; the strength by its height from the light: whole within half the radius,
+// falling to nothing at the radius.
+StageRecord fill_light_pass(const Material& m, float seconds, const float at[3], float radius,
+                            const float colour[3]);
 
 // ── Sprites ──
 

@@ -1,3 +1,6 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later): the builtins' numbers and names.
+// Changed for gameengine2: kept as data and declarations under this engine's own names.
+//
 // The builtin catalogue (catalogue.hpp): the table and its installation.
 //
 // ge:summary The builtin catalogue's table, the extension registry filled from it

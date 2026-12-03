@@ -6,5 +6,5 @@
 ge_add_genre(brush ENGINE core vfs bake toolkit assets APP render gpu water wind assets lab console prof overview)
 if(TARGET ge_brush_app)
   ge_embed_wgsl(ge_brush_app app/bsp.wgsl app/bsp_fix.wgsl app/bsp_shadow.wgsl app/bsp_cull.wgsl
-    app/material.wgsl)
+    app/material.wgsl app/material_white.wgsl)
 endif()

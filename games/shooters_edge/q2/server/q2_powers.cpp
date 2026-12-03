@@ -1,3 +1,6 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the timed powers' tints and drop
+// bits. Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's timed powerups (q2_powers.hpp).
 //
 // ge:summary Quake II's timed powerups as one table: the rows and their lookups
