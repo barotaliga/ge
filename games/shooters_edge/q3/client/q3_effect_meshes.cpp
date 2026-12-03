@@ -1,0 +1,501 @@
+// Quake III Arena's effects as the classic picture's meshes: q3_effect_meshes.hpp.
+//
+// ge:summary Quake III's effects drawn: the shapes, the read, a frame's bursts, bolts and smoke
+// ge:keywords q3 effects q3-effect-meshes burst rail-core lightning-bolt smoke-puff line-cut
+// ge:skill render shooter classic
+// ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
+#include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "core/libm/libm.hpp"
+#include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace gc = ge::classic;
+namespace ca = ge::classic::app;
+namespace ba = ge::brush::app;
+using ge::shooter::Vec3f;
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+// How many of each a frame has room for; what does not fit is left out, the newest first.
+constexpr uint32_t kEffectRoom = 48, kKeptRoom = 224, kLineRoom = 16;
+constexpr int32_t kBurstMs = 600, kRocketBurstMs = 1000, kRailMs = 400, kHalfSecondMs = 500;
+constexpr float kBallOff = 16;                 // a ball of fire stands this far off its wall
+constexpr float kBloodRadius = 24;             // blood's picture, half its side
+constexpr float kRailHalf = 6, kBoltHalf = 8;  // a strip's reach to each side of its line
+constexpr float kRailDropNear = 12, kRailDropFar = 8;  // a rail lies lower than its shot went
+constexpr float kFlashDrop = 24;      // the teleport's model under the place it marks
+constexpr float kCrackleBack = 16;    // the crackle, short of what the bolt struck
+constexpr int32_t kPuffStepMs = 50;   // a puff of smoke this often
+constexpr float kSmokeSolid = 0.33f;  // smoke and fire at their most solid
+// A standing body about its place, and how a living one is told from the line's own shooter.
+constexpr float kBodyMins[3] = {-15, -15, -24}, kBodyMaxs[3] = {15, 15, 32};
+// The colour a rail is drawn in where the scene names none for its shooter.
+constexpr float kRailColour[3] = {0, 0, 1};
+
+struct Trail {
+  int32_t weapon;
+  float full;       // a puff's size at its end, units
+  int32_t life_ms;  // and how long it takes to get there
+};
+constexpr Trail kTrails[] = {
+    {gc::kQ3RocketLauncher, 64, 2000},
+    {gc::kQ3GrenadeLauncher, 32, 700},
+};
+
+// A number that is the same for the same place and salt, and unlike for any other.
+uint32_t chance(const Vec3f& at, int32_t salt) {
+  uint32_t h = uint32_t(salt) * 2654435761u + 0x9e3779b9u;
+  for (const float v : {at.x, at.y, at.z}) {
+    h ^= std::bit_cast<uint32_t>(v);
+    h *= 16777619u;
+    h ^= h >> 13;
+  }
+  return h;
+}
+
+uint8_t byte_of(float share) { return uint8_t(std::clamp(share, 0.0f, 1.0f) * 255.0f); }
+
+int32_t life_of(const Q3SceneEffect& e) {
+  switch (e.kind) {
+    case Q3EffectKind::burst:
+      return e.weapon == gc::kQ3RocketLauncher ? kRocketBurstMs : kBurstMs;
+    case Q3EffectKind::rail:
+      return kRailMs;
+    default:
+      return kHalfSecondMs;
+  }
+}
+
+}  // namespace
+
+Vec3f q3_strip_side(const Vec3f& from, const Vec3f& to, const Vec3f& eye) {
+  Vec3f near = from - eye, far = to - eye;
+  ge::shooter::normalize(near);
+  ge::shooter::normalize(far);
+  Vec3f side = ge::shooter::cross(near, far);
+  if (!(ge::shooter::normalize(side) > 0)) return {};
+  return side;
+}
+
+Vec3f q3_side_turned(const Vec3f& side, const Vec3f& from, const Vec3f& to, float degrees) {
+  Vec3f along = to - from;
+  if (!(ge::shooter::normalize(along) > 0)) return side;
+  // About a unit axis: what lies along it stays, the rest turns in the plane square to it.
+  const auto c = float(ge::core::libm::cos(double(degrees) * kRadians));
+  const auto s = float(ge::core::libm::sin(double(degrees) * kRadians));
+  const Vec3f kept = along * ge::shooter::dot(along, side);
+  const Vec3f flat = side - kept;
+  return kept + flat * c + ge::shooter::cross(along, flat) * s;
+}
+
+std::array<Q3StripCorner, 4> q3_strip(const Vec3f& from, const Vec3f& to, const Vec3f& side,
+                                      float half) {
+  const float runs = ge::shooter::length(to - from) / 256.0f;
+  return {{{ge::shooter::mad(from, half, side), 0, 0},
+           {ge::shooter::mad(from, -half, side), 0, 1},
+           {ge::shooter::mad(to, half, side), runs, 0},
+           {ge::shooter::mad(to, -half, side), runs, 1}}};
+}
+
+Q3PictureLook q3_ball_look(float age) {
+  const float left = std::clamp(1.0f - age, 0.0f, 1.0f);
+  return {42.0f * (1.0f - left) + 30.0f, byte_of(left * kSmokeSolid)};
+}
+
+Q3PictureLook q3_puff_look(float age, float full) {
+  const float left = std::clamp(1.0f - age, 0.0f, 1.0f);
+  return {full * (1.0f - left) + 8.0f, byte_of(left * kSmokeSolid)};
+}
+
+float q3_line_meets_box(const Vec3f& from, const Vec3f& to, const Vec3f& origin,
+                        const float mins[3], const float maxs[3]) {
+  // The slab of each axis narrows the stretch of the line that lies inside the box.
+  const float a[3] = {from.x - origin.x, from.y - origin.y, from.z - origin.z};
+  const float d[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
+  float enter = 0, leave = 1;
+  for (int k = 0; k < 3; ++k) {
+    if (d[k] == 0) {
+      if (a[k] < mins[k] || a[k] > maxs[k]) return 1;
+      continue;
+    }
+    float first = (mins[k] - a[k]) / d[k], second = (maxs[k] - a[k]) / d[k];
+    if (first > second) std::swap(first, second);
+    enter = std::max(enter, first);
+    leave = std::min(leave, second);
+    if (enter > leave) return 1;
+  }
+  return enter;
+}
+
+Q3LineCut q3_line_cut(ge::brush::BrushTracer* world, const Q3Scene& scene,
+                      const Q3SceneLine& line) {
+  Q3LineCut cut;
+  float reach = 1;
+  if (world != nullptr) {
+    const float from[3] = {line.from.x, line.from.y, line.from.z};
+    const float to[3] = {line.to.x, line.to.y, line.to.z};
+    const float point[3] = {0, 0, 0};
+    const ge::brush::Trace hit = world->trace(from, to, point, point, gc::kQ3Solid);
+    if (hit.fraction < 1) {
+      reach = hit.fraction;
+      cut.wall = true;
+      cut.facing = {hit.plane.n[0], hit.plane.n[1], hit.plane.n[2]};
+    }
+  }
+  for (const Q3SceneFigure& body : scene.figures) {
+    if (body.client == line.owner || body.pose.dead) continue;
+    const float met = q3_line_meets_box(line.from, line.to, body.origin, kBodyMins, kBodyMaxs);
+    if (met < reach) {
+      reach = met;
+      cut.wall = false;
+      cut.body = true;
+      cut.facing = {};
+    }
+  }
+  cut.end = ge::shooter::mad(line.from, reach, line.to - line.from);
+  return cut;
+}
+
+void add_q3_picture(ca::Q3MeshList& list, const ba::SceneEye& eye, const Vec3f& at, float radius,
+                    float degrees, ba::PlacedMesh mesh) {
+  const ca::Q3MeshList::Open open = list.add(mesh, 4, 6);
+  // The eye's left and up, turned in the picture's own plane.
+  const auto c = float(ge::core::libm::cos(double(degrees) * kRadians));
+  const auto s = float(ge::core::libm::sin(double(degrees) * kRadians));
+  float left[3], up[3];
+  for (int k = 0; k < 3; ++k) {
+    left[k] = radius * (c * eye.left[k] - s * eye.up[k]);
+    up[k] = radius * (c * eye.up[k] + s * eye.left[k]);
+  }
+  // Left and up of the middle, then round: the picture's top left corner first.
+  const float side[4] = {1, -1, -1, 1}, rise[4] = {1, 1, -1, -1};
+  const float st[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+  const float middle[3] = {at.x, at.y, at.z};
+  for (size_t corner = 0; corner < 4; ++corner) {
+    ba::SceneVertex& v = open.vertices[corner];
+    for (int k = 0; k < 3; ++k) {
+      v.pos[k] = middle[k] + side[corner] * left[k] + rise[corner] * up[k];
+      v.nrm[k] = -eye.ahead[k];
+    }
+    v.st[0] = st[corner][0];
+    v.st[1] = st[corner][1];
+    v.lm[0] = v.lm[1] = 0;
+    std::copy(std::begin(mesh.colour), std::end(mesh.colour), v.rgba);
+  }
+  const uint32_t corners[6] = {0, 1, 3, 3, 1, 2};
+  std::copy(std::begin(corners), std::end(corners), open.indices.begin());
+}
+
+// One frame's drawing: where the meshes go and by which eyes.
+struct Q3EffectMeshes::Draw {
+  const ThingsFrame& f;
+  const Q3Scene& scene;
+  const ca::Q3FrameEyes& eyes;
+  ca::Q3MeshList& list;
+  const ba::MeshRoom& most;
+
+  bool fits(const Q3ThingSize& more) const {
+    const ba::MeshRoom now = list.room();
+    return now.meshes + more.meshes <= most.meshes &&
+           now.vertices + more.vertices <= most.vertices &&
+           now.indices + more.indices <= most.indices;
+  }
+  // `shape` once for each of the frame's views, each by its own eye.
+  template <typename Shape>
+  void by_each_eye(const Shape& shape) const {
+    shape(eyes.eye, uint8_t(eyes.through != nullptr ? 1 : 0));
+    if (eyes.through != nullptr) shape(*eyes.through, uint8_t(2));
+  }
+  void picture(const Vec3f& at, float radius, float degrees, const ba::PlacedMesh& mesh) const {
+    if (int32_t(mesh.material) < 0 || !fits({2, 8, 12})) return;
+    by_each_eye([&](const ba::SceneEye& eye, uint8_t shown) {
+      ba::PlacedMesh seen = mesh;
+      seen.shown = shown;
+      add_q3_picture(list, eye, at, radius, degrees, seen);
+    });
+  }
+  // `count` strips about the line `from` to `to`, an eighth of a turn apart, as one mesh a view.
+  // `dim`: the first corner of each strip is drawn at this share of the mesh's colour.
+  void strips(const Vec3f& from, const Vec3f& to, float half, uint32_t count, float dim,
+              const ba::PlacedMesh& mesh) const {
+    if (int32_t(mesh.material) < 0 || !fits({2, 8 * count, 12 * count})) return;
+    by_each_eye([&](const ba::SceneEye& eye, uint8_t shown) {
+      Vec3f side = q3_strip_side(from, to, {eye.at[0], eye.at[1], eye.at[2]});
+      if (side == Vec3f{}) return;
+      ba::PlacedMesh seen = mesh;
+      seen.shown = shown;
+      const ca::Q3MeshList::Open open = list.add(seen, 4 * count, 6 * count);
+      for (uint32_t n = 0; n < count; ++n) {
+        const std::array<Q3StripCorner, 4> corners = q3_strip(from, to, side, half);
+        for (uint32_t corner = 0; corner < 4; ++corner) {
+          ba::SceneVertex& v = open.vertices[4 * n + corner];
+          const Q3StripCorner& at = corners[corner];
+          v.pos[0] = at.at.x, v.pos[1] = at.at.y, v.pos[2] = at.at.z;
+          v.st[0] = at.s, v.st[1] = at.t;
+          v.lm[0] = v.lm[1] = 0;
+          for (int k = 0; k < 3; ++k) {
+            v.nrm[k] = -eye.ahead[k];
+            v.rgba[k] = corner == 0 ? uint8_t(float(mesh.colour[k]) * dim) : mesh.colour[k];
+          }
+          v.rgba[3] = mesh.colour[3];
+        }
+        const uint32_t order[6] = {0, 1, 2, 2, 1, 3};
+        for (uint32_t i = 0; i < 6; ++i) open.indices[6 * n + i] = 4 * n + order[i];
+        side = q3_side_turned(side, from, to, 45);
+      }
+    });
+  }
+  void model(const Q3Thing& thing, int32_t material, const Vec3f& at, const float axis[3][3],
+             const uint8_t colour[4], float clock_from) const {
+    if (!fits(q3_size_of(thing.model).times(2))) return;
+    ca::Q3ModelOnFrame on;
+    on.model = &thing.model;
+    on.look = &thing.look;
+    on.material = material;
+    on.place.origin = {at.x, at.y, at.z};
+    for (size_t a = 0; a < 3; ++a) {
+      for (size_t k = 0; k < 3; ++k) on.place.axis[a][k] = axis[a][k];
+    }
+    on.lit_at = on.place.origin;
+    std::copy(colour, colour + 4, on.colour);
+    on.clock_from = clock_from;
+    ca::add_q3_model_by_eye(list, f.map->light_grid, *f.look, on, eyes);
+  }
+};
+
+void Q3EffectMeshes::read(const ThingsRead& r) {
+  has_bullet_ = q3_read_thing(r, "models/weaphits/bullet.md3", bullet_);
+  has_ring_ = q3_read_thing(r, "models/weaphits/ring02.md3", ring_);
+  has_teleport_ = q3_read_thing(r, "models/misc/telep.md3", teleport_);
+  has_crackle_ = q3_read_thing(r, "models/weaphits/crackle.md3", crackle_);
+  materials_.bullet = q3_material_of(r, "bulletExplosion");
+  materials_.grenade = q3_material_of(r, "grenadeExplosion");
+  materials_.rocket = q3_material_of(r, "rocketExplosion");
+  materials_.bfg = q3_material_of(r, "bfgExplosion");
+  materials_.plasma = q3_material_of(r, "plasmaExplosion");
+  materials_.rail = q3_material_of(r, "railExplosion");
+  materials_.blood = q3_material_of(r, "bloodExplosion");
+  materials_.core = q3_material_of(r, "railCore");
+  // The bolt's later material where the files hold it, the first release's where they do not.
+  const bool later = r.book->find("lightningBoltNew") != nullptr;
+  materials_.bolt = q3_material_of(r, later ? "lightningBoltNew" : "lightningBolt");
+  materials_.teleport = q3_material_of(r, "teleportEffect");
+  materials_.smoke = q3_material_of(r, "smokePuff");
+  for (const Q3Thing* thing : {&bullet_, &ring_, &teleport_, &crackle_}) {
+    model_size_ = model_size_.larger(q3_size_of(thing->model));
+  }
+  // Each effect is a model or a picture, in each of two views; a line four strips and a crackle.
+  const Q3ThingSize picture{1, 4, 6}, bolt{1, 16, 24};
+  room_ = model_size_.larger(picture).times(2 * kEffectRoom);
+  room_ += picture.times(2 * kKeptRoom);
+  room_ += bolt.times(2 * kLineRoom);
+  room_ += model_size_.times(2 * kLineRoom);
+}
+
+void Q3EffectMeshes::begin(const Q3Scene& scene) {
+  now_ms_ = scene.time_ms;
+  muzzles_.clear();
+}
+
+void Q3EffectMeshes::muzzle(int32_t client, const std::array<float, 3>& at) {
+  muzzles_[client] = at;
+}
+
+void Q3EffectMeshes::keep(const Kept& kept) {
+  // The oldest makes way.
+  if (kept_.size() >= kKeptRoom) kept_.erase(kept_.begin());
+  kept_.push_back(kept);
+}
+
+// A puff for every step of the clock since each missile's last, where the missile was then.
+void Q3EffectMeshes::trails(const Q3Scene& scene) {
+  for (const Q3SceneShot& shot : scene.shots) {
+    const Trail* trail = nullptr;
+    for (const Trail& t : kTrails) {
+      if (t.weapon == shot.weapon) trail = &t;
+    }
+    if (trail == nullptr) continue;
+    const auto seen = trail_ms_.find(shot.entity);
+    // New to the frame (or the clock ran back): its smoke starts here.
+    const int32_t last =
+        seen != trail_ms_.end() && seen->second <= scene.time_ms ? seen->second : scene.time_ms;
+    trail_ms_[shot.entity] = scene.time_ms;
+    if (shot.resting) continue;
+    const float here[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
+    if (world_ != nullptr && (world_->contents(here) & gc::kQ3MaskWater) != 0) continue;
+    for (int32_t t = kPuffStepMs * ((last + kPuffStepMs) / kPuffStepMs); t <= scene.time_ms;
+         t += kPuffStepMs) {
+      Kept puff;
+      puff.shown.kind = Q3EffectKind::burst;
+      puff.shown.weapon = shot.weapon;
+      puff.shown.at =
+          ge::shooter::mad(shot.origin, float(t - scene.time_ms) * 0.001f, shot.velocity);
+      puff.born_ms = t;
+      puff.life_ms = trail->life_ms;
+      puff.full = trail->full;
+      keep(puff);
+    }
+  }
+  if (trail_ms_.size() > 256) {
+    std::erase_if(trail_ms_, [&](const auto& kept) {
+      return scene.time_ms - kept.second > 10000 || kept.second > scene.time_ms;
+    });
+  }
+}
+
+void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
+  const float left = std::clamp(1.0f - e.age, 0.0f, 1.0f);
+  const uint32_t roll = chance(e.at, e.weapon + 16 * int32_t(e.kind));
+  const float turn = float(roll % 360u);
+  ba::PlacedMesh mesh;
+  for (uint8_t& c : mesh.colour) c = 0;
+  switch (e.kind) {
+    case Q3EffectKind::burst: {
+      // Its material's clock starts a moment before it, by chance.
+      const float clock = float(born_ms - int32_t(roll >> 16 & 63u)) * 0.001f;
+      if (e.ball) {
+        mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket
+                                 : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade
+                                                                      : materials_.bfg);
+        const Q3PictureLook look = q3_ball_look(e.age);
+        mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
+        mesh.colour[3] = look.alpha;
+        mesh.clock_from = clock;
+        d.picture(ge::shooter::mad(e.at, kBallOff, e.facing), look.radius, turn, mesh);
+        return;
+      }
+      const bool bullet = e.weapon == gc::kQ3Machinegun || e.weapon == gc::kQ3Shotgun;
+      const bool ring = e.weapon == gc::kQ3Railgun || e.weapon == gc::kQ3PlasmaGun;
+      if (!(bullet ? has_bullet_ : ring && has_ring_)) return;
+      const int32_t material = bullet                       ? materials_.bullet
+                               : e.weapon == gc::kQ3Railgun ? materials_.rail
+                                                            : materials_.plasma;
+      const float facing[3] = {e.facing.x, e.facing.y, e.facing.z};
+      float axis[3][3];
+      q3_shot_axes(facing, turn, axis);
+      d.model(bullet ? bullet_ : ring_, material, e.at, axis, mesh.colour, clock);
+      return;
+    }
+    case Q3EffectKind::blood:
+      mesh.material = uint32_t(materials_.blood);
+      mesh.clock_from = float(born_ms) * 0.001f;
+      d.picture(e.at, kBloodRadius, turn, mesh);
+      return;
+    case Q3EffectKind::rail: {
+      mesh.material = uint32_t(materials_.core);
+      for (int k = 0; k < 3; ++k) mesh.colour[k] = byte_of(kRailColour[k] * 0.75f * left);
+      mesh.colour[3] = byte_of(left);
+      mesh.clock_from = float(born_ms) * 0.001f;
+      // From where it ended back to the muzzle; the far end's first corner is drawn dim.
+      const Vec3f far = {e.to.x, e.to.y, e.to.z - kRailDropFar};
+      const Vec3f near = {e.at.x, e.at.y, e.at.z - kRailDropNear};
+      d.strips(far, near, kRailHalf, 1, 0.25f, mesh);
+      return;
+    }
+    case Q3EffectKind::flash: {
+      if (!has_teleport_) return;
+      const uint8_t fading[4] = {byte_of(left), byte_of(left), byte_of(left), byte_of(left)};
+      const float upright[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+      d.model(teleport_, materials_.teleport, {e.at.x, e.at.y, e.at.z - kFlashDrop}, upright,
+              fading, float(born_ms) * 0.001f);
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
+  const float age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
+  const Q3PictureLook look = q3_puff_look(age, kept.full);
+  // An eye inside the smoke does not see it.
+  const Vec3f off = kept.shown.at - Vec3f{d.eyes.eye.at[0], d.eyes.eye.at[1], d.eyes.eye.at[2]};
+  if (ge::shooter::length(off) < kept.full) return;
+  ba::PlacedMesh mesh;
+  mesh.material = uint32_t(materials_.smoke);
+  mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
+  mesh.colour[3] = look.alpha;
+  mesh.clock_from = float(kept.born_ms) * 0.001f;
+  d.picture(kept.shown.at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
+}
+
+void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line) {
+  const Q3LineCut cut = q3_line_cut(world_.get(), d.scene, line);
+  if (line.weapon == gc::kQ3Shotgun) {
+    // The scene lists a pellet once: what it leaves is kept here for its life.
+    if (!cut.wall && !cut.body) return;
+    Kept left;
+    left.shown.kind = cut.wall ? Q3EffectKind::burst : Q3EffectKind::blood;
+    left.shown.weapon = gc::kQ3Shotgun;
+    left.shown.at = cut.end;
+    left.shown.facing = cut.facing;
+    left.born_ms = now_ms_;
+    left.life_ms = cut.wall ? kBurstMs : kHalfSecondMs;
+    keep(left);
+    return;
+  }
+  if (line.weapon != gc::kQ3LightningGun) return;
+  const auto held = muzzles_.find(line.owner);
+  const Vec3f from =
+      held != muzzles_.end() ? Vec3f{held->second[0], held->second[1], held->second[2]} : line.from;
+  ba::PlacedMesh mesh;
+  mesh.material = uint32_t(materials_.bolt);
+  for (uint8_t& c : mesh.colour) c = 0;
+  mesh.clock_from = 0;
+  d.strips(from, cut.end, kBoltHalf, 4, 1, mesh);
+  if (!(cut.wall || cut.body) || !has_crackle_) return;
+  Vec3f along = cut.end - from;
+  ge::shooter::normalize(along);
+  // Turned every way by chance, anew each frame.
+  const uint32_t roll = chance(cut.end, now_ms_);
+  const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors(
+      {float(roll % 360u), float((roll >> 9) % 360u), float((roll >> 18) % 360u)});
+  const float axis[3][3] = {{turned.forward.x, turned.forward.y, turned.forward.z},
+                            {-turned.right.x, -turned.right.y, -turned.right.z},
+                            {turned.up.x, turned.up.y, turned.up.z}};
+  d.model(crackle_, -1, ge::shooter::mad(cut.end, -kCrackleBack, along), axis, mesh.colour, 0);
+}
+
+void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q3FrameEyes& eyes,
+                         ca::Q3MeshList& list, const ba::MeshRoom& most) {
+  if (f.map == nullptr || f.look == nullptr) return;
+  // The read's map is gone with the read: lines are cut by the map the frames are drawn from.
+  if (f.map != traced_) {
+    world_ = std::make_unique<ge::brush::BrushTracer>(*f.map);
+    traced_ = f.map;
+  }
+  Draw d{f, scene, eyes, list, most};
+  trails(scene);
+  // What is kept from earlier frames and still lives, then this frame's own.
+  std::erase_if(kept_, [&](const Kept& kept) {
+    return kept.born_ms > now_ms_ || now_ms_ - kept.born_ms >= kept.life_ms;
+  });
+  for (const Q3SceneLine& l : scene.lines) line(d, l);
+  for (Kept& kept : kept_) {
+    if (kept.full > 0) {
+      puff(d, kept);
+      continue;
+    }
+    kept.shown.age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
+    effect(d, kept.shown, kept.born_ms);
+  }
+  uint32_t drawn = 0;
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (drawn++ >= kEffectRoom) break;
+    effect(d, e, now_ms_ - int32_t(e.age * float(life_of(e))));
+  }
+}
+
+}  // namespace shooters_edge::client

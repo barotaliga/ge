@@ -171,6 +171,12 @@ Files q3_things_fixture() {
   thing("models/weapons2/lightning/lightning_flash.md3", {0, -4, -4}, {6, 4, 4}, glow, {});
   thing("models/weapons2/rocketl/rocketl.md3", {-4, -4, -4}, {26, 4, 4}, metal, {});
   thing("models/ammo/rocket/rocket.md3", {-8, -2, -2}, {8, 2, 2}, metal, {});
+  thing("models/ammo/grenade1.md3", {-3, -3, -3}, {3, 3, 3}, metal, {});
+  // What a shot leaves where it ends, a bolt's crackle, the teleport's flash.
+  thing("models/weaphits/bullet.md3", {0, -3, -3}, {2, 3, 3}, glow, {});
+  thing("models/weaphits/ring02.md3", {0, -8, -8}, {1, 8, 8}, glow, {});
+  thing("models/weaphits/crackle.md3", {-6, -6, -6}, {6, 6, 6}, glow, {});
+  thing("models/misc/telep.md3", {-16, -16, 0}, {16, 16, 56}, glow, {});
   files.emplace_back(metal, checks(150, 150, 140));
   files.emplace_back(glow, checks(240, 220, 90));
   return files;

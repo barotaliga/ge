@@ -18,12 +18,16 @@
 //
 // `--things=1` stages a frame's scene in each view of the classic picture: the map's own items
 // where its entities put them, two figures ahead of the eye (one carrying the quad), and a rocket
-// in flight between them with the light it casts.
+// in flight between them with the light it casts. `--things=2` adds a frame's effects: the rocket
+// comes in over a quarter of a second (the frames before are drawn first), so its smoke hangs
+// behind it; a ball of fire, bullets' flashes and a plasma's ring on the walls the eye faces, a
+// rail from the first figure with its ring, a bolt from the second's lightning gun to the first's
+// body, blood, the flash of a teleport, and a shotgun's pellets on a wall.
 //
 // ge:summary Lab: a Quake III map through the window's world frame, classic picture and modern look
 // ge:keywords lab se-q3-world q3 v46 world-draw window classic-picture quality-0 modern-look
 // ge:keywords pixel-match within-4-levels original-frame material-over own-sky create_world_draw
-// ge:keywords things figures items shots staged-scene
+// ge:keywords things figures items shots staged-scene effects smoke rail bolt burst
 // ge:skill render brush classic labs
 #include <algorithm>
 #include <chrono>
@@ -37,6 +41,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "core/libm/libm.hpp"
@@ -93,11 +98,14 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
 // units ahead of the eye facing it with the rocket launcher, one to its left carrying the quad
 // and firing the machine gun, and a rocket flying across between them and the eye. The three
 // are entities `first` and the two after: a view's own, so no figure is taken for one that
-// stood in the view before.
-cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms, int32_t first) {
+// stood in the view before. `lead_ms`: the frame is this long before `time_ms`, the rocket that
+// much earlier on its way. `world` (null: none): the frame's effects are staged too, on the
+// walls it answers for.
+cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms, int32_t first,
+                   int32_t lead_ms, ge::brush::BrushTracer* world) {
   namespace gc = ge::classic;
   cl::Q3Scene scene;
-  scene.time_ms = time_ms;
+  scene.time_ms = time_ms - lead_ms;
   int32_t entity = 64;
   for (const ge::brush::Entity& e : map.entities) {
     const int32_t row = gc::q3_find_item(e.get("classname"));
@@ -134,16 +142,98 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   two.weapon = gc::kQ3Machinegun;
   two.powers = 1 << gc::kQ3PowerQuad;
   two.firing = true;
+  if (world != nullptr) {
+    // With the effects it turns the lightning gun on the first figure.
+    two.weapon = gc::kQ3LightningGun;
+    two.pose.view[1] = float(ge::core::libm::atan2(double(one.origin.y - two.origin.y),
+                                                   double(one.origin.x - two.origin.x)) *
+                             (180.0 / std::numbers::pi));
+  }
   scene.figures.push_back(two);
   cl::Q3SceneShot rocket;
   rocket.entity = first + 2;
   rocket.weapon = gc::kQ3RocketLauncher;
   rocket.owner = first;
-  rocket.origin = stood(90, 20);
+  rocket.origin = stood(90, 20 - 0.9f * float(lead_ms));
   rocket.origin[2] += 12;
   rocket.velocity = {left[0] * 900, left[1] * 900, 0};
+  rocket.launch = rocket.velocity;
   rocket.angles = {0, v.eye.yaw + 90, 0};
   scene.shots.push_back(rocket);
+  if (world == nullptr || lead_ms != 0) return scene;
+
+  // Where a line from the eye, `turn` degrees to its left and `rise` up, first meets a wall.
+  struct Wall {
+    bool met = false;
+    ge::shooter::Vec3f at{}, facing{};
+  };
+  const ge::shooter::Vec3f eye{v.eye.eye[0], v.eye.eye[1], v.eye.eye[2]};
+  const auto wall = [&](float turn, float rise) {
+    const double to = double(v.eye.yaw + turn) * (std::numbers::pi / 180.0);
+    const float far[3] = {eye.x + 4096 * float(ge::core::libm::cos(to)),
+                          eye.y + 4096 * float(ge::core::libm::sin(to)), eye.z + 4096 * rise};
+    const float from[3] = {eye.x, eye.y, eye.z}, point[3] = {0, 0, 0};
+    const ge::brush::Trace hit = world->trace(from, far, point, point, gc::kQ3Solid);
+    Wall w;
+    w.met = hit.fraction < 1;
+    w.at = {hit.end[0], hit.end[1], hit.end[2]};
+    w.facing = {hit.plane.n[0], hit.plane.n[1], hit.plane.n[2]};
+    return w;
+  };
+  const auto burst = [&](const Wall& w, int32_t weapon, bool ball, float age) {
+    if (!w.met) return;
+    scene.effects.push_back({.kind = cl::Q3EffectKind::burst,
+                             .ball = ball,
+                             .weapon = weapon,
+                             .age = age,
+                             .at = w.at,
+                             .facing = w.facing});
+  };
+  const Wall fire = wall(14, 0.05f);
+  burst(fire, gc::kQ3RocketLauncher, true, 0.3f);
+  if (fire.met) {
+    scene.lights.push_back({.entity = first + 3,
+                            .origin = ge::shooter::mad(fire.at, 16, fire.facing),
+                            .colour = {1, 0.75f, 0},
+                            .reach = 300});
+  }
+  for (int n = 0; n < 4; ++n)
+    burst(wall(-8 - 2.5f * float(n), 0.02f * float(n % 3)), gc::kQ3Machinegun, false, 0.2f);
+  burst(wall(30, 0.1f), gc::kQ3PlasmaGun, false, 0.3f);
+  // The first figure's rail, from its gun to the wall over the eye's right shoulder.
+  const Wall railed = wall(-24, 0.12f);
+  if (railed.met) {
+    scene.effects.push_back({.kind = cl::Q3EffectKind::rail,
+                             .weapon = gc::kQ3Railgun,
+                             .owner = 0,
+                             .age = 0.25f,
+                             .at = {one.origin.x, one.origin.y, one.origin.z + 26},
+                             .to = railed.at});
+    burst(railed, gc::kQ3Railgun, false, 0.25f);
+  }
+  // The second's bolt, the way it looks: at the first, whose body cuts it short.
+  const double looks = double(two.pose.view[1]) * (std::numbers::pi / 180.0);
+  const ge::shooter::Vec3f muzzle{two.origin.x, two.origin.y, two.origin.z + 26};
+  scene.lines.push_back({.weapon = gc::kQ3LightningGun,
+                         .owner = two.client,
+                         .from = muzzle,
+                         .to = {muzzle.x + 768 * float(ge::core::libm::cos(looks)),
+                                muzzle.y + 768 * float(ge::core::libm::sin(looks)), muzzle.z}});
+  // Blood on the first figure's chest, the flash of someone arriving beyond them.
+  scene.effects.push_back(
+      {.kind = cl::Q3EffectKind::blood,
+       .age = 0.3f,
+       .at = {one.origin.x - 18 * ahead[0], one.origin.y - 18 * ahead[1], one.origin.z + 20}});
+  scene.effects.push_back({.kind = cl::Q3EffectKind::flash, .age = 0.3f, .at = stood(240, -110)});
+  // A shotgun's pellets from beside the eye into the wall on its left.
+  for (int n = 0; n < 6; ++n) {
+    const Wall struck = wall(42 + 1.7f * float(n), 0.03f * float(n % 3) - 0.02f);
+    if (!struck.met) continue;
+    scene.lines.push_back({.weapon = gc::kQ3Shotgun,
+                           .owner = -1,
+                           .from = eye,
+                           .to = ge::shooter::mad(struck.at, -8, struck.facing)});
+  }
   return scene;
 }
 
@@ -208,6 +298,7 @@ void run(gl::Lab& lab) {
   if (views.empty()) views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")));
   const double seconds = lab.arg_num("time");
   const bool things = lab.arg_num("things") != 0;
+  const bool effects = lab.arg_num("things") >= 2;
   // The figures the staged scene shows, as a match names them: the second wears the first's
   // look when the files hold none of its own.
   const std::vector<std::string> figures = {"sarge/default", "visor/default"};
@@ -251,6 +342,7 @@ void run(gl::Lab& lab) {
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things) models.figures = figures;
+    const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
                               error, models, cl::q3_adapter());
@@ -272,16 +364,27 @@ void run(gl::Lab& lab) {
       if (!lab.wants(id)) continue;
       const double at_s = seconds > 0 ? seconds : v.eye.seconds;
       const ge::render::FrameView view = frame_view(v.eye, at_s);
+      const int32_t first = 1 + 4 * int32_t(&v - views.data());
       const cl::Q3Scene scene =
-          staged(map->bsp.map, v, int32_t(at_s * 1000), 1 + 3 * int32_t(&v - views.data()));
+          staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0, effects ? tracer.get() : nullptr);
       cl::FxFrame fx;
       if (things) {
-        fx.q3 = &scene;
         fx.q3_figures = figure_names;
         fx.q3_skins = figure_skins;
       }
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
+      // The frames before it, a twentieth of a second apart: what a missile leaves behind it is
+      // made as it flies.
+      for (int32_t lead = 250; effects && lead > 0; lead -= 50) {
+        const cl::Q3Scene before =
+            staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead, tracer.get());
+        fx.q3 = &before;
+        ge::render::FrameView earlier = view;
+        earlier.time_s = at_s - double(lead) * 0.001;
+        cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
+      }
+      if (things) fx.q3 = &scene;
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
@@ -379,11 +482,13 @@ const gl::LabSpec kSpec{
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
-     {"things", "0", "1: a staged scene in each view (the map's items, two figures, a rocket)"},
+     {"things", "0",
+      "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "
+      "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets)"},
      {"hold", "0", "fail when a scored view is under this share within 4 levels, %"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"}},
-    "--width=160 --height=120 --views=1 --things=1",
+    "--width=160 --height=120 --views=1 --things=2",
     run};
 GE_LAB(kSpec);
 

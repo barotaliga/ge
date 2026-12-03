@@ -80,7 +80,9 @@ build, check and survey maps. The player meets it as every level they walk; remi
   carry) is the game module's own in the classic picture: its row of the effects table makes a
   `WorldThings` at the world's read (`client/world_things.hpp`; Quake III's is
   `q3/client/q3_things.hpp`), and each frame it turns the game logic's scene into meshes and
-  moving lights. Not there yet: the same in the modern look, and the scene's effects.
+  moving lights; the scene's effects (bursts, blood, rails, bolts, teleport flashes, smoke) are
+  meshes of the same frame (`q3/client/q3_effect_meshes.hpp`). Not there yet: the same in the
+  modern look, marks on walls, a body burst apart.
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.

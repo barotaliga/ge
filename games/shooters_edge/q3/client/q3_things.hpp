@@ -14,9 +14,15 @@
 //   (or back in it) stands whole in the clips its state plays, its parts facing its view.
 // - **An item** bobs and turns on the frame's clock (health twice as fast), a weapon half as
 //   large again and turning about its middle, a power-up's ring or a health's sphere with it.
-// - **A shot** is its weapon's missile turned along its flight and spinning, the plasma gun's a
-//   picture facing the eye; a rocket lights its way.
+//   One that has just come back for taking grows from nothing over its first second.
+// - **A shot** is its weapon's missile, nose along the way it left (so a grenade keeps its
+//   heading through its arc) and spinning a whole degree every four milliseconds; one at rest
+//   stands on end and is still. The plasma gun's is a picture facing the eye; a rocket lights
+//   its way.
 // - **The lights**: the scene's own first, then what a rocket, the quad and a flag carried cast.
+// - **The effects** (bursts, blood, rails, bolts, teleport flashes, smoke) are
+//   q3_effect_meshes.hpp's, added to the same frame; a bolt starts at the muzzle of the weapon
+//   hung in its shooter's hands here.
 //
 // ge:summary Quake III's frame scene drawn in the classic picture: figures, items, shots, lights
 // ge:keywords q3 q3-things make_q3_things world-things classic-picture figure item missile shell

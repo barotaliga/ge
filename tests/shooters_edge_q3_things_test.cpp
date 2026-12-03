@@ -30,6 +30,7 @@
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge_q3_stage.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -42,69 +43,8 @@ namespace sc = shooters_edge::client;
 
 bool near(float a, float b, float within = 1e-3f) { return std::fabs(a - b) <= within; }
 
-// The fixture set read as the world's read hands it to a game's things.
-struct Stage {
-  cc::SearchPath files;
-  br::Map map;
-  cc::MaterialSet set;
-  ba::MaterialLook look;
-  ba::MaterialScene scene;
-  std::vector<std::string> figures{"sarge/default"};
-  std::vector<std::string> names{"sarge"}, skins{""};
-  std::unique_ptr<sc::WorldThings> things;
-  sc::FxFrame fx;
-  ba::MaterialView eye;
-
-  bool open() {
-    std::string error;
-    std::vector<uint8_t> map_file;
-    auto set_files = cc::q3_set_fixture(error);
-    for (const auto& f : set_files)
-      if (f.first == std::string("maps/") + cc::kFixtureMap + ".bsp") map_file = f.second;
-    if (map_file.empty() ||
-        !cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set_files), error) ||
-        !br::read_bsp(map_file, &map, &error)) {
-      return false;
-    }
-    set = cc::open_materials(files);
-    const ba::PictureSource source = [this](std::string_view name, ge::assets::Image* out) {
-      std::optional<ge::assets::Image> img = cc::open_picture(files, name);
-      if (!img) return false;
-      *out = std::move(*img);
-      return true;
-    };
-    if (!ba::build_material_scene(map, set.book, source, look, &scene, &error)) return false;
-    sc::ThingsRead read;
-    read.files = &files;
-    read.scene = &scene;
-    read.book = &set.book;
-    read.pictures = &source;
-    read.map = &map;
-    read.figures = figures;
-    things = sc::make_q3_things(read);
-    fx.q3_figures = names;
-    fx.q3_skins = skins;
-    return things != nullptr;
-  }
-
-  sc::ThingsDrawn frame(const sc::Q3Scene& s) {
-    fx.q3 = &s;
-    sc::ThingsFrame f;
-    f.fx = &fx;
-    f.map = &map;
-    f.look = &look;
-    f.eye = &eye;
-    return things->frame(f);
-  }
-};
-
-sc::Q3SceneFigure standing(int32_t entity, int32_t client, float x) {
-  sc::Q3SceneFigure f;
-  f.entity = entity;
-  f.client = client;
-  f.origin = {x, 64, 24};
-  return f;
-}
+using q3_stage::Stage;
+using q3_stage::standing;
 
 }  // namespace
 
