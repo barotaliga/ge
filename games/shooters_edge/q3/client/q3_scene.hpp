@@ -27,13 +27,18 @@
 //              rail's line from the muzzle to where it ended, a shotgun's spread, the flash
 //              of a player arriving or leaving, a body burst apart, the score that rises
 //              over a kill. Made by q3_effects.hpp; a burst's light is in `lights`
+//   lines      a straight shot not yet cut by the world: each of a shotgun's eleven pellets on
+//              the frame its spread is fresh, and the lightning of every figure firing it,
+//              each frame. `to` is as far as the shot reaches; whoever holds the world cuts
+//              it at the first wall or body and puts the weapon's mark or its bolt there.
+//              Made by `q3_scene_lines` once the figures and the effects are in
 //
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.
 //
 // ge:summary Quake III Arena's frame sorted into figures, items, shots, lights and effects
 // ge:keywords q3 scene q3_scene_add q3_scene_own figure item missile light pose drawer seam
-// ge:keywords effect burst mark rail blood plum
+// ge:keywords effect burst mark rail blood plum q3_scene_lines pellets lightning-bolt
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #pragma once
@@ -110,6 +115,13 @@ struct Q3SceneEffect {
   ge::shooter::Vec3f facing{};
 };
 
+struct Q3SceneLine {
+  int32_t weapon = 0;  // the shotgun's pellet or the lightning gun's bolt
+  int32_t owner = -1;  // who fired: the line passes through nobody else's body before theirs
+  ge::shooter::Vec3f from{};
+  ge::shooter::Vec3f to{};
+};
+
 struct Q3Scene {
   int32_t time_ms = 0;
   std::vector<Q3SceneFigure> figures;
@@ -117,6 +129,7 @@ struct Q3Scene {
   std::vector<Q3SceneShot> shots;
   std::vector<Q3SceneLight> lights;
   std::vector<Q3SceneEffect> effects;
+  std::vector<Q3SceneLine> lines;
 };
 
 // `e` of a snapshot at `scene.time_ms` put in the list its kind belongs to (none: a mover, a
@@ -124,5 +137,8 @@ struct Q3Scene {
 void q3_scene_add(Q3Scene& scene, const ge::classic::Q3EntityState& e);
 // The viewer's own figure, off the player state (nothing while watching without a body).
 void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
+// The scene's `lines`, from its figures and its effects as they stand. A figure's line starts
+// at its standing eye (a crouched one's is drawn from there too).
+void q3_scene_lines(Q3Scene& scene);
 
 }  // namespace shooters_edge::client

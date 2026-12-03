@@ -139,3 +139,37 @@ TEST(the_viewers_own_figure_comes_off_the_player_state_and_not_while_watching_bo
 }
 
 }  // namespace
+
+TEST(a_fresh_spread_gives_eleven_lines_and_a_firing_lightning_gun_one_each_frame) {
+  client::Q3Scene scene;
+  client::Q3SceneEffect spread;
+  spread.kind = client::Q3EffectKind::spread;
+  spread.fresh = true;
+  spread.at = {100, 0, 50}, spread.to = {8292, 0, 50}, spread.number = 77, spread.owner = 3;
+  scene.effects.push_back(spread);
+  client::Q3SceneFigure f;
+  f.client = 5, f.origin = {0, 0, 0}, f.weapon = cl::kQ3LightningGun, f.firing = true;
+  f.pose.view = {0, 90, 0};  // level, along +y
+  scene.figures.push_back(f);
+  client::q3_scene_lines(scene);
+  CHECK(scene.lines.size() == 12);
+  for (size_t i = 0; i < 11; i++) {
+    const client::Q3SceneLine& l = scene.lines[i];
+    CHECK(l.weapon == cl::kQ3Shotgun && l.owner == 3 && l.from.x == 100.0f && l.to.x > 1000.0f);
+  }
+  CHECK(scene.lines[0].to.y != scene.lines[1].to.y || scene.lines[0].to.z != scene.lines[1].to.z);
+  const client::Q3SceneLine& bolt = scene.lines[11];
+  CHECK(bolt.weapon == cl::kQ3LightningGun && bolt.owner == 5);
+  CHECK(bolt.from.z == 26.0f && bolt.from.y == 14.0f);  // the eye, 14 units along the view
+  CHECK(bolt.to.y > 781.9f && bolt.to.y < 782.1f && bolt.to.z == 26.0f);
+  // A spread seen before, a dead figure and one not firing give none.
+  client::Q3Scene later;
+  spread.fresh = false;
+  later.effects.push_back(spread);
+  f.firing = false;
+  later.figures.push_back(f);
+  f.firing = true, f.pose.dead = true;
+  later.figures.push_back(f);
+  client::q3_scene_lines(later);
+  CHECK(later.lines.empty());
+}

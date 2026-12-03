@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
@@ -88,6 +89,25 @@ void q3_scene_own(Q3Scene& scene, const gc::Q3PlayerState& own) {
   Q3SceneFigure f = figure_of(e, at, turned, scene.time_ms);
   f.own = true;
   scene.figures.push_back(f);
+}
+
+void q3_scene_lines(Q3Scene& scene) {
+  constexpr int32_t kStandingEye = 26;  // units above a figure's place
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (e.kind != Q3EffectKind::spread || !e.fresh) continue;
+    for (const Vec3f& end : gc::q3_pellet_ends(e.at, e.to, e.number))
+      scene.lines.push_back({.weapon = gc::kQ3Shotgun, .owner = e.owner, .from = e.at, .to = end});
+  }
+  for (const Q3SceneFigure& f : scene.figures) {
+    if (!f.firing || f.pose.dead || f.weapon != gc::kQ3LightningGun) continue;
+    const Vec3f aim =
+        ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]}).forward;
+    const Vec3f from = gc::q3_muzzle(f.origin, kStandingEye, aim);
+    scene.lines.push_back({.weapon = gc::kQ3LightningGun,
+                           .owner = f.client,
+                           .from = from,
+                           .to = ge::shooter::mad(from, gc::kQ3LightningReach, aim)});
+  }
 }
 
 }  // namespace shooters_edge::client

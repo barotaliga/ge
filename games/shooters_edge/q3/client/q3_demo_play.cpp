@@ -508,6 +508,7 @@ void read_snapshot(Demo& d, Play& p) {
   }
   q3_scene_own(scene, me);
   q3_effects_show(p.effects, snap.server_time, scene);
+  q3_scene_lines(scene);
   const std::shared_ptr<Q3DemoView> view = own_view(p);
   view->scene = std::move(scene);
   s.module_view = view;
