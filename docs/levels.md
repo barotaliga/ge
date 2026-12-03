@@ -264,6 +264,29 @@ reader also keeps every vertex's colour (`Map::vertex_rgba`), the fog volumes wi
 moves (`Map::light_grid`, placed by the world's box and its `gridsize` key). `brush grid <map>
 --out=<file>` prints every grid as text for holding to another program's.
 
+**Patches made to meet (46).** Each patch is cut on its own, so where two share an edge one may
+have a vertex between two of the other's and the surface would open there. After the cut
+(`patch_seams.hpp`, on unless `ReadOptions::patch_seams` is off), among the patches a compile
+grouped to thin alike: a grid's borders are walked in threes, and another grid with two
+neighbouring border points on the first and the third gets a line between them through the
+second (`close_patch_seams`, until nothing is added; a grid holds 65 lines a way at most); then
+lines that share an inner border point take one level of detail, so both sides of an edge thin
+together (`share_patch_detail`). A group of more than 512 patches is left as cut (the largest in
+the stock maps holds 24). When drawing, a patch's columns are thinned by how far ahead of the
+eye its group's ball lies (`app/material_scene.hpp`: `patch_columns` keeps a column whose level
+is at most `MaterialLook::patch_detail`, 250, over that distance, never under one unit;
+`run_drawn` writes a run's triangles with those columns left out); its rows always stay.
+
+**Out of sight, not drawn (46 at quality 0).** A frame leaves out the world's surfaces its eye
+cannot see: those the eye's place does not see (`MaterialView::sight`, the map asked through
+`potentially_visible`, with the game's open areas) and those whose box lies wholly off the
+picture (`SceneSight`'s planes: the picture's four edges, and for a portal's view the plane
+nothing behind is drawn). A run with surfaces left out is drawn by indices written for the
+frame over the scene's own vertices; a run with nothing in sight is skipped. A portal's view
+has its own sight, from the camera or from the place standing at the mirror, and a portal
+surface the eye's place cannot see is never looked through. Brush models and sprites are
+always drawn; a material that moves its vertices is held to the eye's place alone.
+
 **Materials from scripts (46).** A 46 map's surfaces name a material, and a material is either a
 picture of that name or a definition in one of the game's script files (`scripts/*.shader`): up
 to eight stages, each a picture (or an animation, a video, the lightmap or plain white) with a
@@ -338,14 +361,57 @@ a stage:
   model's own space (the eye, the fog's measures and the sprites' axes are turned into it), so a
   turned door's shine and waves turn with it. Of two models' surfaces of one material the
   earlier-listed model's are drawn first, and the world's last.
+- **Portals and mirrors** (`app/material_portal.hpp`): a surface whose material sorts as a portal
+  shows another view when a game stands something at it (`PortalPlace`, within 64 units of its
+  plane): nothing more than a place makes it a mirror, a camera elsewhere in the map makes it a
+  window onto what the camera sees (held at a roll, swaying 4 degrees either side of it, or
+  spinning). A frame looks through one surface, the first in drawing order that is in the
+  picture, faces the eye and, for a camera, lies within the material's portal range. The eye is
+  carried from the surface's frame to the camera's (a mirror's is the surface's own with its
+  normal turned about, so the view is left-handed and its faces are culled the other way), that
+  view is drawn first with everything behind the camera's plane cut away, and the frame's own
+  picture is drawn over it with a fresh depth buffer, the portal's material blending over what
+  lies behind it.
 
 The `q3-look` lab draws a map from set eyes and, given a folder of the game's own frames from the
 same eyes, scores each view by the share of pixels within 4 and within 16 levels, with the two
 frames and a map of where they part side by side; `--models=1` stands every brush model where its
-entity rests. Not drawn yet: a view through a portal or a mirror, a patch's lines left out by
-distance, the light grid on what moves.
+entity rests, and every `misc_portal_surface` of the map is stood as the game stands it (a
+mirror, or the camera it targets). Not drawn yet: a view through a portal seen in another
+portal's view, the light grid on what moves.
 
 Left to M18b: a picture of a map from the command line.
+
+**One picture a surface, the modern look (46).** At quality 1 to 10 a 46 map goes through the
+same renderer as every other family (`app/draw_data.hpp`'s scene, `app/bsp_draw.hpp`), which
+draws one picture a surface under its own light, so `material_face.hpp` reads each material once
+and answers what such a renderer asks (`material_pictures`, behind the content layer's
+`map_textures`):
+
+- **Its picture**: the first stage that paints the surface itself (a picture file laid by the
+  surface's own coordinates). Later stages that lay a still picture over it by alpha, or multiply
+  one in, are made part of the one picture (a wall's face over a fire seen through its holes),
+  sized by the first layer that does not move. A sky gives the picture its colours are read from
+  (its box's top, else its cloud layers laid as its stages blend them).
+- **Solid, cut, a window or hidden**: an alpha test cuts the picture; a first stage blended by
+  its alpha with nothing opaque under it is a window (a pane by its alpha's mean, a grate cut by
+  it); a material that only adds light to the frame, a decal, a fog's drifting cloud and one the
+  map says is not drawn are hidden. The map's own mark on a texture decides first: a clip or a
+  hint has a script with no stage, which reads as no material at all, and the map still says it
+  is never drawn.
+- **Its light**: the map's lightmap, the vertices' colours, or none (drawn as painted). The
+  scene keeps a 46 map's lightmap pages whole in its light atlas, and gives every triangle lit by
+  its vertices a 4 × 4 block of luxels there with its corners' colours at three cells' middles
+  and the plane through them carried to the rim, so one filtered read lights both kinds. The
+  stored light is shifted up a bit with its hue kept, as at quality 0: an atlas texel of 255 is
+  twice the painted colour.
+- **Its glow**: a later stage that adds a still picture marks where the face lights itself.
+
+Not carried into the modern look yet: stages that move or cycle (the face is still), deforms,
+surfaces that only add light (flames, beams, a teleporter's glow), decals, fog volumes, views
+through portals and mirrors, and a sky's own box and clouds (the engine's sky is picked by its
+colours, as for the other families). The `q3-look` lab's `--modern=1` draws each view both ways,
+side by side, with the two pictures' mean levels.
 
 ## Building a map from a plan or a drawing
 

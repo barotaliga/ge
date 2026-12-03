@@ -18,11 +18,13 @@
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
 #include "brush/jpeg.hpp"
+#include "brush/material_face.hpp"
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 
 namespace ge::classic::content {
 
@@ -368,6 +370,18 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
     brush::Map m;
     std::string error;
     if (!brush::read_bsp(map_file, &m, &error)) return out;
+    if (m.family == brush::Family::v46) {
+      // A 46 map's textures are materials: each read as the one picture a face shows, with how
+      // the face is drawn (brush/material_face.hpp).
+      const MaterialSet set = open_materials(files);
+      return brush::material_pictures(
+          m, set.book, [&files](std::string_view name, assets::Image* to) {
+            std::optional<assets::Image> img = open_picture(files, name);
+            if (!img) return false;
+            *to = std::move(*img);
+            return true;
+          });
+    }
     // Every file's bytes first (a loose file's copied into `store`, which then never grows
     // again), then the views into them.
     std::vector<std::span<const uint8_t>> views(m.textures.size());

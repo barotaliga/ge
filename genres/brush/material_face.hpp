@@ -1,0 +1,95 @@
+// A MATERIAL AS ONE FACE: what a 46 map's material is to a renderer that draws ONE picture a
+// surface under its own light (the modern look, app/draw_data.hpp's scene), where the classic
+// picture plays every stage (app/material_scene.hpp). A material is stages blended over one
+// another; this reads them once and answers the questions such a renderer asks:
+//
+// - **Which picture.** The first drawn stage that paints the surface itself: a picture file laid
+//   by the surface's own coordinates (never the lightmap, plain white or a reflection), drawn
+//   opaque or multiplied into what is there. A see-through first stage (blended by its alpha with
+//   nothing opaque under it) makes the face a WINDOW; a material whose stages only add light to
+//   the frame (a flame, a beam, a glow in the air) has no picture and is HIDDEN, as is one the
+//   map says is not drawn, a decal laid over another surface, and one whose pictures are only
+//   multiplied into what is behind (a fog's drifting cloud).
+// - **More pictures in the one.** Later stages that lay a still picture over the first by its
+//   alpha, or multiply one in, are made part of the face's picture, each read where the face's
+//   texel is (`layers`). The face is sized by the first of them that does not move: a wall's
+//   picture laid over a scrolling fire is the wall's size, the fire a still frame in its holes.
+// - **Cut or whole.** A picture stage with an alpha test is a CUTOUT: the texels the test keeps.
+// - **What lights it.** A material with a lightmap layer takes the map's light (`map_or_full`: a
+//   face the map gave no lightmap is drawn at full light, as the material draws it; a picture
+//   with no script takes `map`, its vertices' colours where it has no lightmap); one coloured by
+//   its vertices takes those; any other is drawn as painted.
+// - **What glows.** A later stage that adds a still picture laid by the surface's coordinates
+//   (a lamp's lit part) names the face's glow: where it is bright the face lights itself.
+// - **A sky** gives the picture its colours are read from (its box's top, else its cloud layers
+//   laid as its stages blend them, still); a liquid gives its first picture, whatever its blend:
+//   the map marks both.
+//
+// `face_picture` then makes the pixels (`MapPicture`, pictures.hpp) and `material_pictures` does
+// both for every texture of a map, in the map's order: what `TextureSource::pictures` takes.
+// Animated frames, moving coordinates, waves and deforms are not carried: the face is still.
+//
+// ge:summary A material read as one face: its picture, cut or window, its light, its glow
+// ge:keywords material face material-face modern-look one-picture base-stage cutout window glow
+// ge:keywords hidden face-light material_face face_picture material_pictures map-picture q3
+// ge:skill brush
+// ge:test tests/brush_material_face_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "brush/map.hpp"
+#include "brush/material.hpp"
+#include "brush/pictures.hpp"
+
+namespace ge::brush {
+
+enum class FaceKind : uint8_t { solid, cutout, window, hidden };
+
+// One picture of a face made of several: how it joins what is under it, and how many times it
+// repeats across the picture the face is sized by.
+enum class FaceJoin : uint8_t { over, by_alpha, multiplied, added };
+struct FaceLayer {
+  std::string picture;
+  FaceJoin join = FaceJoin::over;
+  float repeats[2] = {1, 1};
+};
+
+struct MaterialFace {
+  FaceKind kind = FaceKind::solid;
+  FaceLight light = FaceLight::map;
+  std::string picture;              // as the script wrote it; "" none
+  AlphaTest cut = AlphaTest::none;  // a cutout's test: the texels that stay
+  std::string glow;                 // the picture added over it; "" none
+  // The face's pictures in the order they are laid when later stages blend or multiply more
+  // into the first (a wall's face over a fire seen through its holes, dirt multiplied in);
+  // `picture` is the one among them that sizes the face. Empty: `picture` alone.
+  std::vector<FaceLayer> layers;
+};
+
+// `files` says which pictures are there (a sky whose far box is not in the files is read from
+// its cloud layers); none given: every picture is.
+MaterialFace material_face(const Material& m, const MaterialFiles& files = {});
+
+// A picture by the name a script wrote, as the game finds one; false when it has none.
+using FacePictures = std::function<bool(std::string_view name, assets::Image* out)>;
+
+// The face's pixels and marks. A picture that is not found leaves the entry without pixels (the
+// scene draws its check). A window whose picture's alpha is solid all over is drawn whole; one
+// nearly all clear or solid is cut by it instead (a grate drawn by blending); any other window's
+// `opacity` is its alpha's mean, kept within 0.2 .. 0.9.
+MapPicture face_picture(std::string_view name, const MaterialFace& face,
+                        const FacePictures& pictures);
+
+// One entry a texture of `map` (a 46 map), in the map's order: each name's material found in
+// `book` (one with no script is its picture under the map's light; a refused one has no pixels;
+// one the map itself marks as never drawn, a clip or a hint, is hidden whatever its script).
+std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
+                                          const FacePictures& pictures);
+
+}  // namespace ge::brush

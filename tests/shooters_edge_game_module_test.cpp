@@ -1,5 +1,6 @@
 // The game module table: a build with every game holds Quake II's row, found by its id and by a
-// map that carries brushes, and its rules made from the server's numbers.
+// map that carries brushes, and its rules made from the server's numbers; a map of family 46 goes
+// to Quake III Arena's row first.
 //
 // ge:summary Tests for the game module table: the rows, the lookups, a module's rules
 // ge:keywords game-module module-table game_module module_for_map make_rules test
@@ -32,6 +33,22 @@ TEST(a_map_with_brushes_runs_on_quake_iis_rules_and_one_without_on_a_programs) {
   sv::MapSpec brushes;
   brushes.brushes = std::make_shared<const ge::brush::Map>();
   CHECK(sv::module_for_map(brushes) == sv::game_module("q2"));
+}
+
+TEST(a_map_of_family_46_runs_on_quake_iii_arenas_rules) {
+  auto own = std::make_shared<ge::brush::Map>();
+  own->family = ge::brush::Family::v46;
+  sv::MapSpec map;
+  map.brushes = own;
+  const sv::GameModule* q3 = sv::game_module("q3");
+  CHECK(q3 != nullptr && sv::module_for_map(map) == q3);
+  if (q3 == nullptr) return;
+  sv::ModuleRules opt;
+  opt.max_clients = 12;
+  const sv::RulesRunner r = q3->make_rules(opt);
+  CHECK(static_cast<bool>(r) && r->sv.set.maxclients == 12);
+  CHECK(sv::rules_module(r) == q3);
+  CHECK(r->cvars.find("sv_maxclients")->integer() == 12);
 }
 
 TEST(a_modules_rules_take_the_servers_numbers) {

@@ -115,6 +115,10 @@ void night_over(SkyPick& pick, std::string_view map);
 // smoke, under kDarkSky of the white) under its classic night.
 inline constexpr double kDarkSky = 0.05;
 bool dark_sky(const SkyPick& pick);
+// The same for a map of `family`. A 46 map under a sky with no air ("void") keeps the void's day,
+// which is black at every hour with the stars out round the sun: the planet of its night shows
+// through a sky face several times brighter than the rooms the map's own light paints.
+bool dark_sky(const SkyPick& pick, brush::Family family);
 
 // THE HOUR SET (sv_hour, `at_hour`): the sun where it stands at `hour` (0 .. 24) on a summer's day
 // at the latitude the night's stars turn over (46 N, the sun 15 degrees north of the equator): up

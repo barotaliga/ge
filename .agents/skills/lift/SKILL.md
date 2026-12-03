@@ -1,6 +1,6 @@
 ---
 name: lift
-description: "Use before reading GPL source in a session (one licence per session: `tools/lift.mjs read` and `check`), and before moving or rewriting code from one directory into another in gameengine2 (lifting a game's or a plugin's code up into a shared plugin or the engine, pushing it down, or bringing code in from outside), and for the GPL audit. The licence gate (`tools/lift.mjs plan`: direct, clean room or ask, from each side's LICENSE.md), the clean-room lift for GPL code going to an MPL-2.0 directory (the source files are off limits even though they are on disk), the similarity gate that proves a rewrite is far enough from what it replaces (`tools/similarity.mjs compare`: struct, rename, names, numbers, comments, translation; blind by default), the whole-tree audit of every MPL file against the GPL sources (`make gpl-audit`, CI's gpl-audit job), the sources' manifest (gpl-sources.json) and the reviewed list (gpl-reviewed.json)."
+description: "Use before reading GPL source in a session (one licence per session: `tools/lift.mjs read` and `check`), and before moving or rewriting code from one directory into another in gameengine2 (lifting a game's or a plugin's code up into a shared plugin or the engine, pushing it down, or bringing code in from outside), and for the GPL audit. The licence gate (`tools/lift.mjs plan`: direct, clean room or ask, from each side's LICENSE.md), the clean-room lift for GPL code going to an MPL-2.0 directory (the source files are off limits even though they are on disk), the similarity gate that proves a rewrite is far enough from what it replaces (`tools/similarity.mjs compare`: struct, rename, names, numbers, comments, translation; blind by default), the whole-tree audit of every MPL file against the GPL sources (`make gpl-audit`, CI's gpl-audit job), the trace audit of our GPL directories against the same sources, so no rewrite can be traced to what it was written from (`make gpl-trace`, gpl-trace-reviewed.json), the sources' manifest (gpl-sources.json) and the reviewed list (gpl-reviewed.json)."
 ---
 
 # Lift: move code, or rewrite it, by what its licence allows
@@ -154,6 +154,7 @@ this checkout. The walls become rules you keep, and the checks below the proof:
 ```sh
 node tools/similarity.mjs compare --source=<path>[,...] --ours=<path>[,...] [--json= --md= --html=] [--show-source] [--all]
 node tools/similarity.mjs audit [--fetch] [--ours=<path>,...] [--html=<file>]   # make gpl-audit
+node tools/similarity.mjs audit --side=gpl [--fetch] [--ours=<path>,...]        # make gpl-trace (§ 7)
 node tools/similarity.mjs selftest
 ```
 
@@ -198,7 +199,9 @@ implementer.
 every tracked C and C++ file on the MPL-2.0 side (the vendored libm and third-party code aside),
 and runs the gate over all of them at once. It is **strict**: an unreviewed WARN fails it as a
 FAIL does. CI's `gpl-audit` job runs it on every pull request, in the queue and on main, and
-`make precheck` runs it when the change reaches C or C++ or the audit itself.
+`make precheck` runs it on the changed MPL-2.0 files (`--ours=<files>`: the whole side is still
+read, so an idiom is counted as in the whole run; about 20 seconds), and whole when the audit
+itself changes (its tool, its lists, the manifest; about four minutes).
 
 When it flags a function of ours:
 
@@ -214,8 +217,13 @@ When it flags a function of ours:
 
 **Adding a GPL source** (a new classic game, a community client, a mod's source): add its entry
 to `gpl-sources.json` (name, repository, pinned commit, licence, and `exclude`, directories or
-single files, for vendor code that is not the GPL source itself) in the PR that first reads it for this tree, and run `make
-gpl-audit` in that PR. A source not in the manifest is a source the audit cannot see.
+single files, for vendor code that is not the GPL source itself) in the PR that first reads it for
+this tree, and run `make gpl-audit` and `make gpl-trace` in that PR. A source that grew out of a
+game already listed (a community client, a server, a mod) says so with `forkOf: <that game's
+name>`: its own code counts toward what is an idiom, the code it carries of its game does not, so
+listing a fork never hides a trace to the game it came from. A source not in the manifest is a
+source the audits cannot see. The manifest holds the three classic games' releases and the
+community clients, servers and mods read for their ports.
 
 ## 6. The tree audit: our own code across the licence line
 
@@ -240,11 +248,56 @@ runs it whole (about five minutes); `make precheck` runs it on the changed C and
 - Units are matched by file and name, so a file's `TEST`s share one entry: a new copied test in a
   listed test file shows only when it scores above the listed level.
 
+## 7. The trace audit: our GPL code against the sources it was written from
+
+**A REWRITE IS VASTLY DIFFERENT FROM ITS SOURCE.** The GPL directories are GPL so that a session
+may learn a game's behaviour by reading its source, never so that the source's code may be carried
+over: what lands is the behaviour in our own structure (`docs/porting/README.md` § Behaviour, not
+code), and nothing in it should be traceable to the routine it was learnt from. `make gpl-trace`
+(`similarity.mjs audit --side=gpl --fetch`) holds that: every tracked C and C++ file on the GPL
+side (the tests named for a GPL plugin and the working area's harnesses included) against every
+source in `gpl-sources.json`, by § 4's scores and verdicts, as strict as § 5: an unlisted WARN
+fails as a FAIL does. CI's `gpl-audit` job runs it whole on every pull request; `make precheck`
+runs it on the changed GPL files (`--ours=<files>`: the whole GPL side is still read, so an idiom
+is counted as in the whole run; about 20 seconds), and whole when the tool or its lists change
+(about four minutes).
+
+When it flags a function of yours (you are in a session of that licence, § 0):
+
+1. **Rewrite it, from the behaviour.** Close the source. Choose the design first: our split into
+   functions, our order of steps, our data layout, our names, the engine's own helpers
+   (`write-code`). The goldens and the labs hold the behaviour while the shape changes. Run
+   `make gpl-trace ARGS=--ours=<file>` until it passes. Never edit toward a pass by looking at what
+   matched (shuffling statements, renaming): the selftest's ladder catches those, and it is still
+   the source's routine.
+2. **Data that a format or a protocol fixes** (a checksum's table, a wire's field order, the
+   layout of an interface that existing mods are built against) cannot differ and still work. List
+   it in [`gpl-trace-reviewed.json`](gpl-trace-reviewed.json) with its file, name, level and the
+   reason in words about our code; keep its origin's copyright line in the file's header. Code is
+   never listed this way: only the bytes something outside the tree depends on.
+3. **A trace that waits for its rewrite** is listed with `"open": true` and the roadmap row that
+   owns it (`"row"`): it prints as OPEN on every run and fails nothing, and its entry goes in the
+   PR that rewrites it. The traces found on 2026-12-02 (170 units of 22,459, 42 fail and 128
+   warn, against the classic games and the community sources) are listed this way under M72a to
+   M72d. A NEW rewrite is never listed as open: it lands passing.
+4. A reviewed entry that no longer matches anything fails the run as stale: delete it. An open
+   entry that no longer flags prints as GONE and fails nothing (another thread's rewrite, or code
+   elsewhere that moved what counts as an idiom, must not stop your change): delete it when you
+   next change the list.
+
+A source the manifest does not list is a source this audit cannot see: a community client or a
+mod read for a port joins `gpl-sources.json` in the PR that first reads it (§ 5), and both audits
+run against it from then on. A threshold or the idiom rule changes only with this run, the MPL
+audit's and the selftest before and after in the PR.
+
 ## Rules
 
 - **The gate before the first edit**, and its road named in the PR description.
 - **No GPL text in MPL files**: no copyright line of a GPL source, no comment carried over, no
   table copied, in any file the gate calls MPL-2.0.
+- **GPL is the precaution, not the permission.** Code in a GPL directory is still a rewrite in our
+  own structure and passes `make gpl-trace` (§ 7); the licence is there in case a resemblance was
+  missed, never so that one may be kept.
 - **The similarity report is evidence, not permission.** A PASS shows the rewrite is not a copy;
   it does not excuse a rewrite made by reading the source. The walls come first.
 - **A miss is a new check.** A resemblance a person finds that the gate passed is a new rule or a

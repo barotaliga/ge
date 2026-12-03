@@ -15,6 +15,7 @@
 // ge:keywords material-draw original compare look-check score
 // ge:skill classic brush render labs
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -35,7 +36,9 @@
 #include "brush/material.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/labs/gpu_q3_modern_view.hpp"
 #include "core/json_read.hpp"
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -46,15 +49,18 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace cc = ge::classic::content;
+namespace cp = ge::classic::protocol;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 namespace gl = ge::lab;
 namespace ls = ge::lab::liquid_scene;
+namespace lm = ge::classic::labs;
 namespace fs = std::filesystem;
 using gl::Det;
 
@@ -112,6 +118,63 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
       v.original = gl::Picture{img->width, img->height, std::move(img->rgba)};
     }
     out.push_back(std::move(v));
+  }
+  return out;
+}
+
+// Three numbers of an entity's value, missing ones 0.
+void three(const std::string& text, float out[3]) {
+  const char* at = text.c_str();
+  for (int k = 0; k < 3; ++k) {
+    char* end = nullptr;
+    out[k] = float(std::strtod(at, &end));
+    at = end;
+  }
+}
+
+// The map's mirrors and portal cameras as the game stands them: a portal surface entity with no
+// target mirrors; one with a target shows its camera's view, the way the camera looks sent as
+// one of the protocol's 162 directions and its roll in 256ths of a turn.
+std::vector<ba::PortalPlace> portals_of(const br::Map& map) {
+  const auto named = [&](const std::string& name) -> const br::Entity* {
+    for (const br::Entity& e : map.entities) {
+      if (!name.empty() && e.get("targetname") == name) return &e;
+    }
+    return nullptr;
+  };
+  std::vector<ba::PortalPlace> out;
+  for (const br::Entity& e : map.entities) {
+    if (e.get("classname") != "misc_portal_surface") continue;
+    ba::PortalPlace place;
+    three(e.get("origin"), place.origin);
+    const br::Entity* camera = named(e.get("target"));
+    if (camera != nullptr) {
+      place.mirror = false;
+      three(camera->get("origin"), place.camera);
+      float look[3] = {1, 0, 0};
+      if (const br::Entity* aim = named(camera->get("target")); aim != nullptr) {
+        float at[3];
+        three(aim->get("origin"), at);
+        for (int k = 0; k < 3; ++k) look[k] = at[k] - place.camera[k];
+      } else {
+        // An angle of −1 looks straight up, −2 straight down, any other round the compass.
+        const double angle = std::strtod(camera->get("angle").c_str(), nullptr);
+        constexpr double kDeg = 3.14159265358979323846 / 180.0;
+        look[0] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::cos(angle * kDeg));
+        look[1] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::sin(angle * kDeg));
+        look[2] = angle == -1 ? 1 : angle == -2 ? -1 : 0;
+      }
+      const auto& sent = cp::directions()[size_t(cp::direction_index(look))];
+      std::copy(sent.begin(), sent.end(), place.look);
+      const long flags = std::strtol(camera->get("spawnflags").c_str(), nullptr, 10);
+      const int roll = int(std::strtod(camera->get("roll").c_str(), nullptr) / 360.0 * 256.0);
+      place.roll = float(int(roll / 256.0 * 360.0));
+      place.spin = (flags & 1) != 0 ? 25.0f : (flags & 2) != 0 ? 75.0f : 0.0f;
+      place.turn = (flags & 4) != 0     ? ba::PortalTurn::still
+                   : place.spin != 0.0f ? ba::PortalTurn::spin
+                                        : ba::PortalTurn::sway;
+    }
+    out.push_back(place);
   }
   return out;
 }
@@ -218,6 +281,14 @@ gl::Picture parted(const gl::Picture& a, const gl::Picture& b, double* within4, 
   return out;
 }
 
+// The picture's mean level, 0 .. 255, over its three colours.
+double brightness(const gl::Picture& p) {
+  uint64_t sum = 0;
+  const size_t pixels = size_t(p.width) * size_t(p.height);
+  for (size_t i = 0; i < pixels; ++i) sum += p.rgba[i * 4] + p.rgba[i * 4 + 1] + p.rgba[i * 4 + 2];
+  return pixels != 0 ? double(sum) / double(pixels * 3) : 0;
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   const std::string orig = lab.arg("orig");
@@ -282,7 +353,11 @@ void run(gl::Lab& lab) {
       placed.push_back(at);
     }
   }
-  for (View& v : views) v.eye.models = placed;
+  const std::vector<ba::PortalPlace> portals = portals_of(map);
+  for (View& v : views) {
+    v.eye.models = placed;
+    v.eye.portals = portals;
+  }
 
   br::MaterialOptions joined;
   joined.merge_add = false;  // the game's own renderer here multiplies two layers, never adds
@@ -314,6 +389,30 @@ void run(gl::Lab& lab) {
   lab.metric("scene.triangles", double(scene.indices.size()) / 3.0, "count");
   lab.metric("scene.surfaces.hidden", scene.hidden_surfaces, "count");
   lab.metric("scene.models.placed", double(placed.size()), "count");
+  lab.metric("scene.patches", double(scene.patches.size()), "count");
+  lab.metric("scene.portals", double(scene.portals.size()), "count");
+  lab.metric("scene.portals.placed", double(portals.size()), "count");
+  if (!scene.portals.empty()) {
+    gl::LabTable surfaces{
+        "The map's portal surfaces", {"middle", "normal", "range", "what stands there"}, {}};
+    for (const ba::ScenePortal& portal : scene.portals) {
+      double middle[3] = {};
+      for (uint32_t i = 0; i < portal.count; ++i) {
+        const float* p = scene.vertices[scene.indices[portal.first + i]].pos;
+        for (int k = 0; k < 3; ++k) middle[k] += double(p[k]) / portal.count;
+      }
+      const ba::PortalPlace* place = ba::place_at(portal, portals);
+      surfaces.rows.push_back(
+          {ls::fixed(middle[0], 0) + " " + ls::fixed(middle[1], 0) + " " + ls::fixed(middle[2], 0),
+           ls::fixed(portal.plane[0], 2) + " " + ls::fixed(portal.plane[1], 2) + " " +
+               ls::fixed(portal.plane[2], 2),
+           ls::fixed(portal.range, 0),
+           place == nullptr ? "nothing"
+           : place->mirror  ? "a mirror"
+                            : "a camera"});
+    }
+    lab.table(surfaces);
+  }
 
   auto device = ge::gpu::create_device({.label = "q3-look", .validation = 1});
   if (!device) {
@@ -336,6 +435,32 @@ void run(gl::Lab& lab) {
              "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
     return;
   }
+  // The modern side: the same map as the BSP renderer's scene, in the engine's frame.
+  std::unique_ptr<lm::ModernView> modern;
+  if (lab.arg_num("modern") != 0) {
+    modern = std::make_unique<lm::ModernView>();
+    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error)) {
+      lab.fail(
+          "q3-look: no modern view of " + map_name + ": " + error,
+          "Read the reason above (games/shooters_edge/labs/gpu_q3_modern_view.cpp). Skill: brush.");
+      return;
+    }
+    lab.note("The modern look's sky: " + modern->sky.why);
+    lab.metric("modern.textures", modern->textures, "count");
+    lab.metric("modern.textures.pictured", modern->pictured, "count");
+    lab.metric("modern.textures.hidden", modern->hidden, "count");
+    lab.metric("modern.textures.windows", modern->windows, "count");
+    lab.metric("modern.textures.glowing", modern->glowing, "count");
+    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
+    lab.metric("modern.textures.as-painted", modern->full, "count");
+    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count");
+    if (!modern->unpictured.empty()) {
+      gl::LabTable bare{"The modern look's textures with no picture", {"texture"}, {}};
+      for (const std::string& name : modern->unpictured) bare.rows.push_back({name});
+      lab.table(bare);
+    }
+    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px");
+  }
   ge::gpu::end_load(d);
   lab.metric("draw.pipelines", double(draw.pipelines.size()), "count");
 
@@ -343,14 +468,31 @@ void run(gl::Lab& lab) {
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
                       {}};
   double worst = 100;
+  int portal_views = 0;
+  uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0;
+  uint64_t triangles = 0;
+  double frame_ms = 0;
+  const bool sight = lab.arg_num("sight") != 0;
   for (const View& v : views) {
     if (!lab.wants(v.id)) continue;
-    ba::prepare_material_draw(d, draw, v.eye);
+    ba::MaterialView eye = v.eye;
+    eye.sight = &map;
+    eye.whole = !sight;
+    const auto began = std::chrono::steady_clock::now();
+    ba::prepare_material_draw(d, draw, eye);
+    portal_views += draw.portal_drawn >= 0 ? 1 : 0;
+    listed += draw.runs_listed;
+    runs_hidden += draw.runs_hidden;
+    faces_hidden += draw.faces_hidden;
+    for (const ba::MaterialDraw::Call& call : draw.calls) triangles += call.count / 3;
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     ba::encode_material_draw(d, draw, pipelines, e);
     wgpu::CommandBuffer cb = e.Finish();
     d.queue.Submit(1, &cb);
     ge::gpu::Image img = ge::gpu::read_now(d, draw.colour);
+    frame_ms +=
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    ++drawn;
     ba::display_frame(img.rgba, look.display_bits);
     const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
     const std::vector<std::pair<std::string, std::string>> inputs = {
@@ -360,6 +502,24 @@ void run(gl::Lab& lab) {
         {"pitch", ls::fixed(v.eye.pitch, 1)},
         {"yaw", ls::fixed(v.eye.yaw, 1)},
         {"time", ls::fixed(v.eye.seconds, 3)}};
+    if (modern != nullptr) {
+      const gl::Picture now = lm::draw_modern_view(d, *modern, v.eye);
+      const double was_bright = brightness(ours), now_bright = brightness(now);
+      lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
+      lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
+      gl::Picture pair = gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
+      gl::draw_text(pair, 10, 8, "CLASSIC, MEAN " + ls::fixed(was_bright, 1), {236, 236, 236});
+      gl::draw_text(pair, 20 + ours.width, 8, "MODERN, MEAN " + ls::fixed(now_bright, 1),
+                    {236, 236, 236});
+      ls::paste(pair, ours, 10, 22);
+      ls::paste(pair, now, 20 + ours.width, 22);
+      lab.shot(
+          {v.id + "-modern", v.id + ": CLASSIC AND MODERN",
+           "Left the map drawn stage by stage, right the same eye in the modern look: one "
+           "picture a surface under the map's own light, in the engine's frame.",
+           "The same room, as bright: every wall textured and lit, none black or checked.", inputs},
+          pair, Det::measured);
+    }
     const bool scored = v.original.width == ours.width && v.original.height == ours.height;
     if (!scored) {
       if (v.original.width != 0) {
@@ -398,6 +558,14 @@ void run(gl::Lab& lab) {
   lab.metric("draw.sky-faces", draw.sky_faces_drawn, "count", Det::measured);
   lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
   lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
+  lab.metric("draw.portal-views", portal_views, "count", Det::measured);
+  lab.metric("draw.runs-listed", listed, "count", Det::measured);
+  lab.metric("draw.runs-hidden", runs_hidden, "count", Det::measured);
+  lab.metric("draw.faces-hidden", faces_hidden, "count", Det::measured);
+  if (drawn != 0) {
+    lab.metric("draw.triangles-a-view", double(triangles) / drawn, "count", Det::measured);
+    lab.metric("draw.frame-ms", frame_ms / drawn, "ms", Det::measured);
+  }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
 
@@ -414,10 +582,12 @@ const gl::LabSpec kSpec{
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
+     {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
+     {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},
-    "--width=160 --height=120 --views=1",
+    "--width=160 --height=120 --views=1 --modern=1",
     run};
 GE_LAB(kSpec);
 

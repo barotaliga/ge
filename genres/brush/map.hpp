@@ -96,6 +96,9 @@ struct Surface {
   // from its normal (46: a compiler may wind them either way). A reader of the file's own order
   // swaps each triangle's last two corners back. Not in `map_digest`.
   bool turned = false;
+  // A flat face's normal as the map stores it (46's polygons; zero on any other surface): the
+  // plane a mirror or a portal on the face looks through. Not in `map_digest`.
+  float normal[3] = {};
   // The mean length of the texture's two axes as the map stores them, texels a map unit (29,
   // BSP2, 38: a face that slopes has longer axes than its texels lie along it); 1 where the family
   // stores none (46). Not in `map_digest`: the vertices' texels follow from the same axes.
@@ -173,7 +176,9 @@ struct ClipNode {
 struct Leaf {
   int32_t contents = 0;
   int32_t cluster = -1;
-  int32_t area = 0;  // its area (38; areas.hpp), 0 none
+  // Its area. 38: 0 none (areas.hpp). 46: the file's own number, from 0 up, and below 0 none; a
+  // 46 map lists no portals, its game joins two areas where a door between them opens.
+  int32_t area = 0;
   bool solid = false;
   float mins[3] = {}, maxs[3] = {};
   uint8_t ambient[4] = {};  // the sounds near it, 0..255 (`kAmbientWater` ...): 29 and BSP2 only

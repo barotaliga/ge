@@ -160,9 +160,6 @@ class Q3ScenarioRun {
   std::string refusal_;
 };
 
-// A typed line's words, as a console splits one: at spaces, a quoted run one word.
-std::vector<std::string_view> q3_split_words(std::string_view line);
-
 // `hash` folded over everything the match shows of itself now, what it sent since
 // `seen` (which is brought up to date) included.
 struct Q3Seen {

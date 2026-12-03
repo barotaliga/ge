@@ -13,8 +13,12 @@
 #      lift-check    a session that read GPL source (`tools/lift.mjs read`, the read hook, or
 #                    its transcript: `tools/licence-guard.mjs sweep`) changed code only of
 #                    that licence
-#      gpl-audit     when the change reaches C or C++ or the audit: every MPL-2.0 file against
-#                    the GPL sources (`make gpl-audit`, about a minute; CI's gpl-audit job)
+#      gpl-audit     when the change reaches C or C++: the changed MPL-2.0 files against the GPL
+#                    sources (about 20 s; whole, `make gpl-audit`, about four minutes, when the
+#                    audit or its lists change; CI's gpl-audit job runs it whole)
+#      gpl-trace     when the change reaches C or C++ in a GPL directory: the changed files against
+#                    the sources they were written from (about 20 s; whole, `make gpl-trace`,
+#                    about four minutes, when the audit or its lists change)
 #      gpl-tree      when the change reaches C or C++: the changed files against our own code on
 #                    the other side of the licence line (`make gpl-tree`, about 15 s; CI runs it whole)
 #   5. build         every object and every program but the test executables, incremental
@@ -97,13 +101,23 @@ touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclud
 # above this checkout), then the change held to them.
 node tools/licence-guard.mjs sweep || true
 gate lift-check node tools/lift.mjs check --base="$base" || true
-# The GPL audit, when the change reaches C or C++ or the audit itself (its tool, its lists).
-if grep -Eq '\.(c|h|cc|cpp|hpp|inc|inl)$|^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
-  gate gpl-audit make -s gpl-audit || true
-fi
-# Code copied across the licence line inside our own tree (MPL from GPL, GPL-2.0 and GPL-3.0).
 changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
-if [[ -n "$changed_cxx" ]]; then
+# The GPL audit: the changed MPL-2.0 files against every GPL source, and every MPL-2.0 file when
+# the audit itself changes (its tool, its lists, the sources' manifest).
+if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+  gate gpl-audit make -s gpl-audit || true
+elif [[ -n "$changed_cxx" ]]; then
+  gate gpl-audit node tools/similarity.mjs audit --fetch --ours="$changed_cxx" || true
+fi
+# Our GPL-side rewrites against the sources they port: far enough that none traces back.
+if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+  gate gpl-trace make -s gpl-trace || true
+elif [[ -n "$changed_cxx" ]] && node tools/similarity.mjs side --ours="$changed_cxx" | grep -q .; then
+  gate gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$(node tools/similarity.mjs side --ours="$changed_cxx")" || true
+fi
+if grep -Eq '^tools/(similarity|code-tokens)\.mjs$' <<<"$touched"; then
+  gate gpl-tree make -s gpl-tree || true # the tool itself changed: the whole tree, as CI runs it
+elif [[ -n "$changed_cxx" ]]; then
   gate gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx" || true
 fi
 if ! grep -Evq "$gate_only" <<<"$touched"; then

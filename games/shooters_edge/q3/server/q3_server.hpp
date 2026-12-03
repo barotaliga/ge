@@ -1,0 +1,118 @@
+// QUAKE III ARENA'S RULES AS A RUNNER (server/rules_runner.hpp): the match (`Q3Game`,
+// q3_game.hpp) behind the table of calls every host runs a game's rules through, so the classic
+// server, the labs and the tests host it as they host any other game's.
+//
+// - **A map** starts on the brushes it carries (`MapSpec::brushes`): the entity space traces
+//   them through `q3_brush_collide`, the map's own entity text is read, and the match's first
+//   three frames run at once, as a server settles a map before anyone is let in.
+// - **The clock** is the level's, in whole milliseconds. The host's frames add its step
+//   (`sv_mintic`); a rules frame runs whenever `1000 / sv_fps` ms have gone by (50 at the
+//   default 20).
+// - **A command** (`sh::MoveCmd`) becomes the game's own: the view's degrees as 16-bit turns,
+//   the three axes as -127..127 (400 units a second is a full push), jump as a full push up,
+//   attack and use as their buttons, and its time the player's own clock moved on by the
+//   command's length, held within the window the rules allow around the level's.
+// - **A view the rules turn** (a spawn, a teleporter, a turning floor) is added to a command's
+//   view by the rules themselves (their delta angles). With `Q3ServerOptions::clients_take_view`
+//   the turn is also told (`RulesCommon::turns`) for a client that makes it its own view: once a
+//   command comes back looking where the rules turned him, the delta is counted as spent and his
+//   commands' views are the views he gets.
+// - **The weapon a command names** is the player's hand's (`Q3Hand`), kept here as the game's
+//   client keeps it: the one he spawned with, the one an impulse 1..10 picks when he owns it, a
+//   weapon just picked up (the machinegun apart), and the best one with rounds left once the one
+//   in hand runs dry.
+// - **What the rules send** is read after every call: a print, a centre print and chat become
+//   the sink's events for every kind of client; every command is also kept as sent (`sent`) for
+//   the game's own wire, which a host drains. A line the rules ask of the server's console is
+//   run: a restart or the next map becomes the runner's pending map change, a kick a drop.
+// - **The world** (`RulesCommon::world`) is filled after every call: entity `n` is row `n + 1`
+//   (the players first), with its place, box, model and, for a shot in flight, its kind.
+//
+// ge:summary Quake III Arena's rules as a runner: the map started, commands taken, the world
+// ge:keywords q3 q3-server q3-runner rules-runner runner-calls q3_runner q3_of make_q3_server
+// ge:keywords q3_bind_settings move-command weapon-hand fill-world sv_fps level-clock pending-map
+// ge:skill shooter classic
+// ge:test tests/shooters_edge_q3_server_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "shooters_edge/q3/server/q3_game.hpp"
+#include "shooters_edge/server/rules_runner.hpp"
+
+namespace ge::console {
+class Cvars;
+}
+namespace ge::brush {
+class BrushTracer;
+struct Map;
+}  // namespace ge::brush
+
+namespace shooters_edge::server {
+
+struct Q3ServerOptions {
+  uint32_t seed = 1;
+  // The clients take the server's view as their own when it turns them (the header). False: the
+  // game's own model, where a client keeps its angles and the rules' delta angles stay added.
+  bool clients_take_view = false;
+};
+
+// What the game's client keeps of a player between commands, kept here for every client that
+// sends the shared command.
+struct Q3Hand {
+  uint8_t weapon = 0;          // the weapon his commands name
+  int32_t owned = 0;           // the weapons he owned at his last command, a bit each
+  int32_t spawn_count = -1;    // his spawn count when `weapon` was last taken from his state
+  int32_t command_time = 0;    // ms: his own clock
+  uint32_t last_sequence = 0;  // the newest packet run
+  // His view, in 65536ths of a turn: the rules' delta angles as last looked at, the part of them
+  // his client has made its own view (`clients_take_view`), and the view the rules turned him
+  // to while his client has not sent it back.
+  int32_t delta_seen[3] = {};
+  int32_t spent[3] = {};
+  bool forced = false;
+  int32_t forced_angles[3] = {};
+};
+
+struct Q3Server : RulesCommon {
+  Q3Server();
+  ~Q3Server();
+
+  Q3ServerOptions opt;
+  Q3Game game;
+  std::shared_ptr<const ge::brush::Map> map;  // null until a map starts
+  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  int32_t time_ms = 0;  // the level's clock
+  double host_ms = 0;   // the host's, which the level's follows a rules frame at a time
+  int32_t fps = 20;     // sv_fps
+  uint32_t starts = 0;
+  bool paused = false;
+  int next_userid = 1;
+  Q3Hand hands[sh::kMaxClients];
+  // Every command the rules sent clients, as sent, for the game's own wire; whoever sends them
+  // empties it.
+  std::vector<Q3ClientText> sent;
+  size_t console_read = 0;  // the lines of `game.console` run so far
+  // The model list's index of each item's world model (by item row), of the inline models'
+  // first, of a player and of a rocket and a grenade in flight.
+  std::vector<int> item_models;
+  int player_model = 0, rocket_model = 0, grenade_model = 0;
+};
+
+// The rules' settings, each one of the game's own names with its help, bound in `cvars` to the
+// field of `set` the rules read: for any server that holds the rules (the runner's own are these
+// and its frame rate and seats).
+void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
+
+std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
+// The rules as a runner, owning them.
+RulesRunner q3_runner(std::unique_ptr<Q3Server> s);
+// The rules behind a runner, or null when the runner runs another game's.
+Q3Server* q3_of(const RulesRunner& r);
+
+// The shared command as the game's own, for player `slot` (see the header).
+gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd);
+
+}  // namespace shooters_edge::server

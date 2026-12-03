@@ -14,6 +14,7 @@
 // ge:summary The pictures a 29 or BSP2 map carries itself: each miptex's size and four levels
 // ge:keywords pictures miptex mips texture-pixels lump palette-indices map-pictures embedded
 // ge:keywords read_map_pictures v29 bsp2 textures full-colour rgba alpha replacement
+// ge:keywords face-light opacity hidden glow
 // ge:skill brush
 // ge:test tests/brush_pictures_test.cpp
 #pragma once
@@ -25,6 +26,11 @@
 
 namespace ge::brush {
 
+// What lights a texture's faces: the map's lightmap of each face (`map`: a face with none takes
+// its vertices' colours where the map stores them, else the family's rule; `map_or_full`: a
+// face with none is lit full), its vertices' colours alone, or nothing (drawn as painted).
+enum class FaceLight : uint8_t { map, map_or_full, vertices, full };
+
 struct MapPicture {
   std::string name;                // as stored, up to 16 bytes
   uint32_t width = 0, height = 0;  // level 0's; 0 when the record does not fit
@@ -35,6 +41,16 @@ struct MapPicture {
   // under a half. Empty: the indexed levels above are the picture.
   std::vector<uint8_t> rgba;
   uint32_t rgba_width = 0, rgba_height = 0;
+  // HOW ITS FACES ARE DRAWN, where the game's reader knows more than the map stores (a 46 map's
+  // textures are materials: material_face.hpp). Left as they stand, the map's own marks rule.
+  // - `light`: what lights its faces.
+  // - `opacity`: a window drawn this opaque as a whole (0 .. 1); under 0 the map's mark.
+  // - `hidden`: its faces are not drawn.
+  // - `glow`: one byte a texel of `rgba` (empty: none); over 127 the texel lights itself.
+  FaceLight light = FaceLight::map;
+  float opacity = -1;
+  bool hidden = false;
+  std::vector<uint8_t> glow;
 };
 
 // Every texture's pictures in a 29 or BSP2 map file; none for another family.

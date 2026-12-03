@@ -34,13 +34,23 @@
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
 //   frame and drawn from the frame's own buffers, as the sky is.
 //
+// - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
+//   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
+//   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices
+//   written for the frame, over the scene's own vertices; a run with nothing left is skipped.
+//   A portal's view has its own sight, from the camera or the mirror's place.
+//
 // - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
 //   stages worked out in its own space; one the view does not place is not drawn.
+// - **A portal or a mirror** the view stands something at (`MaterialView::portals`) shows its
+//   view (material_portal.hpp): that view's draws come first, into the cleared target, and the
+//   frame's own follow over them with the depth cleared again. A mirror's draws cull the other
+//   face.
 //
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
 // ge:keywords create_material_draw prepare_material_draw encode_material_draw display_frame
-// ge:keywords material-view eye fov q3
+// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #pragma once
@@ -51,6 +61,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
@@ -74,7 +85,24 @@ struct MaterialView {
   // The brush models to draw, in the game's entity order: of two models' surfaces of one
   // material, the earlier one's are drawn first, the world's last.
   std::span<const PlacedModel> models;
+  // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
+  std::span<const PortalPlace> portals;
+  // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
+  // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
+  // `areas`: the areas shown (one bit an area; empty: every area).
+  const Map* sight = nullptr;
+  std::span<const uint8_t> areas;
+  // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
+  // still thin.
+  bool whole = false;
 };
+
+// A view's eye: where it stands and its axes from its angles.
+SceneEye eye_of(const MaterialView& view);
+// An eye's rows, with `view`'s field of view and near plane: map units to clip space (depth 0
+// at the near plane, 1 at `far_units`). A mirror's eye gives a mirrored picture.
+void eye_clip_rows(const SceneEye& eye, const MaterialView& view, float far_units,
+                   float rows[4][4]);
 
 // The view's rows: map units to clip space (depth 0 at the near plane, 1 at `far_units`).
 void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]);
@@ -89,7 +117,8 @@ struct MaterialDraw {
   gpu::Target colour;  // RGBA8Unorm: the picture before `display_frame`
   wgpu::Texture depth;
   wgpu::TextureView depth_view;
-  wgpu::Buffer vertices, indices, frame, records;
+  wgpu::Buffer vertices, indices, records;
+  wgpu::Buffer frames[2];  // [0] the frame's own view, [1] the view through a portal
   // A frame's own geometry: the sky's box faces and cloud layers, sprites turned to the eye.
   wgpu::Buffer own_vertices, own_indices;
   std::vector<SceneVertex> own_staged;
@@ -97,11 +126,12 @@ struct MaterialDraw {
   uint32_t sky_room = 0;                // sky runs the buffers hold
   uint32_t sprite_room = 0;             // and sprite faces
   uint64_t own_vertex_room = 0;         // vertices the frame's own buffers hold
+  uint64_t own_index_room = 0;          // and indices
   std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
   std::vector<wgpu::TextureView> views;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
-  wgpu::BindGroup frame_group;
+  wgpu::BindGroup frame_groups[2];                                 // in step with `frames`
   std::map<std::pair<uint32_t, uint32_t>, wgpu::BindGroup> pairs;  // by the two pictures bound
   // A state's pipeline: source factor, destination factor, depth written, depth test (0 off,
   // 1 not behind, 2 equal), cull (Cull's number), decal offset.
@@ -112,9 +142,15 @@ struct MaterialDraw {
     uint32_t pipeline = 0;
     uint32_t first_picture = 0, second_picture = 0;
     uint32_t first = 0, count = 0;  // indices
-    bool own = false;               // from the frame's own buffers
+    // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
+    // indices (a run with surfaces out of sight or patches thinned by distance).
+    uint8_t from = 0;
   };
   std::vector<Call> calls;
+  // The first of them are the view through a portal or a mirror, drawn before the frame's own
+  // and under it; `portal_drawn` is that surface (MaterialScene::portals), −1 none.
+  uint32_t portal_calls = 0;
+  int32_t portal_drawn = -1;
   // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed model.
   struct Item {
     uint32_t order = 0, rank = 0;
@@ -129,6 +165,10 @@ struct MaterialDraw {
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
+  uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
+  uint32_t runs_hidden = 0;      // runs with nothing in sight
+  uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
+  std::vector<uint8_t> seen[2];  // by view ([1] through a portal): the surfaces in sight
 };
 
 // Everything built at load; `pipelines.finish` after it.
