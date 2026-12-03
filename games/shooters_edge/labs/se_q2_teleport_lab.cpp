@@ -3,8 +3,9 @@
 // teleporter pad of a real map (`--game`, `--map`, `--tele`: the map's misc_teleporter by its order
 // in the entity text) or of a hall built here, at each one-way latency in `--latencies`, twice: the
 // teleport foreseen (`cl_predict_teleport 1`: the window's own prediction takes the pad, puts him
-// at the far end, holds him as the move does and turns his view, classic/teleporters.hpp) and not
-// (the window waits for the server's frame). The mouse turns a little as the server teleports him.
+// at the far end, holds him as the move does and turns his view,
+// shooters_edge/classic/teleporters.hpp) and not (the window waits for the server's frame). The
+// mouse turns a little as the server teleports him.
 //
 // What it answers, a row a latency and a side: the window frames from walking onto the pad (the
 // server's teleport less the one-way latency) to the drawn eye at the far end and to the drawn view
@@ -25,14 +26,14 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/teleporters.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
@@ -371,7 +372,8 @@ const gl::LabSpec kSpec{
     "se-q2-teleport",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "classic/teleporters.hpp's Quake II teleporters taken in the joined window's prediction "
+    "shooters_edge/classic/teleporters.hpp's Quake II teleporters taken in the joined window's "
+    "prediction "
     "(q2_predict.hpp), over the simulated network",
     "net",
     "How soon does the window joined to a server of Quake II draw a teleport's far end and turn "

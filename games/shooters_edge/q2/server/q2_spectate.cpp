@@ -11,8 +11,8 @@
 #include <string>
 #include <utility>
 
-#include "classic/q2_move.hpp"
 #include "core/num.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"

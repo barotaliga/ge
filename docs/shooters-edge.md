@@ -31,7 +31,7 @@ is the family of those games and the layers they share.
 | Quake II: its content, campaign, client, server, protocol and demos | Quake II | `q2` |
 | Quake III Arena | Quake III Arena | `q3` |
 | Doom, the sector-based sprite shooter (M61) | Doom | `doom` |
-| The family and the layers shared by these games: `genres/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
+| The family and the layers shared by these games: `games/shooters_edge/classic`, classic enhance and its switches, the classic look, `hud_style classic`, the `classic_arena` move preset | the classic games | `classic` |
 
 - **Names say what, never who we are.** The names are id Software's trademarks. We use them to say
   what a player's own copy is and what the game is compatible with ("load your Quake II folder").
@@ -235,7 +235,7 @@ units) named the same, so a room marked by fifty points of one name keeps the fe
 server joined and in a demo played as well as in the window's own game: each map's file is read as
 it starts, from the recording's game folder for a demo, and edited and saved the same way. A
 recording keeps the place names it was played with (stuffed `//loc` lines in its signon, a comment
-to any other client: `genres/classic/locs.hpp`), and a demo that kept them is watched with those,
+to any other client: `games/shooters_edge/classic/locs.hpp`), and a demo that kept them is watched with those,
 no file needed. `say` and `say_team` talk on the server joined or the window's own; `%l` in the
 line becomes the place the player is in before it is sent, so the others read the place's name.
 Quake II's macros name places in any console line: `$loc_here` the place the player is in,
@@ -513,10 +513,12 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   cell is one the pixel would have skipped by its reach, and the rest are summed in the same
   order, so the picture is byte for byte the same (`se-client` on e1m1 and the fixture, on the
   M3 Max). 2 m cells saved another 0.1 ms of GPU and cost more than that in binning.
-- **The lean pipeline** (the modern look): the map's draw is compiled twice from one shader, and
-  a frame lit in real time with no weather takes the copy with only that path (`bsp.wgsl`'s
-  `kLitOnly`), so its shader carries none of the lightmaps', the rebake's or the weather's code;
-  a light wholly in its cube's shadow is skipped before its highlight. The same pixels again.
+- **The lean pipeline** (the modern look): the map's draw was compiled twice from one shader, a
+  frame lit in real time with no weather taking the copy with the lightmaps', the rebake's and
+  the weather's branches folded away by a constant (`bsp.wgsl`'s `kLitOnly`). That copy is not
+  made now: one GPU's compiler failed to build it, and a constant leaves the folded code in the
+  source anyway. It returns as an entry point that reaches only its own code (`docs/goals/M75.md`).
+  A light wholly in its cube's shadow is skipped before its highlight. The same pixels again.
 
 ### Watching a demo
 
@@ -631,7 +633,7 @@ flash comes out of the gun whole on a shot, never stretched across the picture
 (`viewmodel/held.hpp`'s `pose_frames`). `r_lerpframes` is `r_lerpmodels`'s other name. On a
 QuakeWorld server that sends the weapon's state (our server always does; the demo family's bit
 0x80), the window predicts its own weapon (`net/remote_weapon.hpp`, Quake's rules in
-`classic/weapon_predict.hpp`): the shot is heard, the hand fires and the bar's ammunition counts
+`shooters_edge/classic/weapon_predict.hpp`): the shot is heard, the hand fires and the bar's ammunition counts
 down when the button goes down instead of a round trip later, the weapon switched by a key shows
 at once, and each server frame corrects the prediction. `cl_predict_weapon 0` turns it off,
 `cl_predict_weapon_sound` chooses which weapons' sounds are played ahead (0 none, 1 all, above 1 a
@@ -640,13 +642,13 @@ weapon is shown, `cl_pext_weaponprediction 0` stops asking for the state. `make 
 LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`q2/net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
 a spawn) the server turns the player with a `setangle` in his next datagram; under the high-lag
 teleport (the demo family's bit 0x02, `cl_pext_lagteleport`, on by default;
-`classic/protocol/lag_turn.hpp`) it carries its kind, and the moves the player made before the
+`shooters_edge/classic/protocol/lag_turn.hpp`) it carries its kind, and the moves the player made before the
 turn reached him are turned to where he now faces on the server and in the window's prediction
 alike, so he never walks the old way for a round trip and the two agree; the mouse's turning
 during that round trip is kept. `make lab LAB=se-teleport ARGS="--basedir=<base> --map=dm6"` walks
 through a teleporter and counts the frames off where he faces, on and off. The client goes further
 and FORESEES the teleport (`cl_predict_teleport`, on by default; `shooter/teleport_ahead.hpp` and
-`classic/teleporters.hpp`): the level's own teleporters (Quake's `trigger_teleport` to an
+`shooters_edge/classic/teleporters.hpp`): the level's own teleporters (Quake's `trigger_teleport` to an
 `info_teleport_destination`, Quake II's `misc_teleporter` pad) are taken in the window's prediction
 the command the player's box reaches one, so the far end is drawn and the view turned the frame he
 walks in, on any server that runs the game's own rules. Its moves after that are made the new way,
@@ -1013,7 +1015,7 @@ files shares: `engine/vfs` (folders, packs, zips, loose files, a mod over the ba
 | **pictures** (`pictures`) | the graphics archive's lumps and `gfx/*.lmp` in the palette's colours; a PNG or TGA of a picture's name under `gfx/` stands in, alpha and all, at its size or a whole multiple of it | its own picture files (`.pcx`) | its own picture files and shaders |
 | **sounds** (`open_sound`) | WAV files under `sound/` | WAV files under `sound/` | WAV files and other formats under `sound/` |
 | **config files** (`find_config`) | console text at the top of its packs and its mod folder (`exec mymod.cfg`) | the same | the same, inside its zips |
-| **place names** (`open_locations`) | `locs/<map>.loc` (`genres/classic/locs.hpp`'s format) | none of its own: named off the map's items | none of its own: named off the map's items |
+| **place names** (`open_locations`) | `locs/<map>.loc` (`games/shooters_edge/classic/locs.hpp`'s format) | none of its own: named off the map's items | none of its own: named off the map's items |
 | **menu** and **modes** (`menu`, `modes`) | the classic pages (`menu::classic_menu()`): single player and multiplayer | its own pages: single player and multiplayer | its own pages: multiplayer only, no campaign |
 | **held weapons** (`held_weapons`) | `progs/v_*.mdl`, authored at the eye, the firing frames a `fire` clip | its own weapon models in a folder a weapon | its own weapon models |
 | **demos** (`list_demos`, `find_demo`, `open_demo`) | the single-player, client and multiview recordings (`client/demo.hpp`) | its own recording format | its own |
@@ -1067,7 +1069,7 @@ instead, of which the QC server is the first implementation. Steps 1 to 4 below 
 (`server/rules_world.hpp`, `server/rules_runner.hpp`). Step 5, Quake II's runner (M18t4), is
 under way. Its maps' brushes and the trace its move collides through landed first
 (`genres/brush/trace.hpp`, `docs/levels.md` § The classic BSP families). Then came its player
-move (`genres/classic/q2_move.hpp`): packed integer state, a third of the pitch when walking,
+move (`games/shooters_edge/q2/defs/q2_move.hpp`): packed integer state, a third of the pitch when walking,
 the step slide that keeps the farther of two slides, ducking, ladders, currents and the landing
 pause, over any world's trace (`Q2BrushWorld` for a map's brushes). A player at rest stands an
 eighth above a floor: resting on the plane counts as touching it, which the trace calls solid, so
@@ -1343,7 +1345,7 @@ step lands with its test and its lab. The game's source is read directly for cod
 directories of its own tier, and through the clean room for anything bound for the engine
 (§ Licensing and the clean room).
 
-1. **The content row** (`genres/classic/content/profile.hpp`'s `Profile`): the base folder, the
+1. **The content row** (`games/shooters_edge/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
    has, and the material words its texture names use. The packs are named by SHA-256 in the
@@ -1850,7 +1852,7 @@ every pass, and judged by captioned screenshots:
   a straight line to their radius; the modern draws them as point lights. **The screen's blend**
   (`render/post.hpp`'s `set_post_blend`): the liquid round the eye, the powers held and a hurt's
   fading red folded into one colour and share the post pass mixes in after its grade.
-- **Two looks, one renderer** (`genres/classic/app/look.hpp`, every shooter's on classic maps, its
+- **Two looks, one renderer** (`games/shooters_edge/classic/app/look.hpp`, every shooter's on classic maps, its
   cvars registered with each game's own defaults; the game's joins in
   `games/shooters_edge/app/look.hpp`): the classic look (crisp
   texels, the lightmaps and their styles, the map's own sky, no bloom, and the post pass's grade
@@ -2257,7 +2259,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   people of the same match side by side; given a folder of matches, it sets them side by side so a
   change to a bot is read against the same people.
 
-**Place names (`.loc` files).** `genres/classic/locs.hpp` reads a map's place names in the
+**Place names (`.loc` files).** `games/shooters_edge/classic/locs.hpp` reads a map's place names in the
 community's `.loc` format (one point a line, `x y z name`, coordinates in eighths of a unit, the
 `$loc_name_<key>` macros expanded) and names any point by its nearest. The files themselves are
 the community's and carry no licence this repository can take, so none is committed: a game folder

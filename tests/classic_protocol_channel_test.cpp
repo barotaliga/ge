@@ -1,7 +1,7 @@
-// Tests: the protocol family's net channel (genres/classic/protocol/channel.hpp): the header's
-// sequences and the qport, a stale or duplicated packet dropped and the loss counted, the reliable
-// message resent until the peer's bit matches and then cleared, the pending queue taken in order
-// and its overflow, the rate's clear time holding a packet back, and out-of-band packets told
+// Tests: the protocol family's net channel (games/shooters_edge/classic/protocol/channel.hpp): the
+// header's sequences and the qport, a stale or duplicated packet dropped and the loss counted, the
+// reliable message resent until the peer's bit matches and then cleared, the pending queue taken in
+// order and its overflow, the rate's clear time holding a packet back, and out-of-band packets told
 // apart, and the trace that shows each packet and each loss (showpackets, showdrop).
 //
 // ge:summary Tests: the classic net channel's sequences, reliable resend, qport, loss and rate
@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/protocol/channel.hpp"
+#include "shooters_edge/classic/protocol/channel.hpp"
 
 namespace sp = ge::classic::protocol;
 

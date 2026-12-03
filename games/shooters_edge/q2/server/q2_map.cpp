@@ -8,7 +8,7 @@
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #include "shooters_edge/q2/server/q2_map.hpp"
 
-#include "classic/teleporters.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -1629,25 +1629,40 @@ void map_precache(Q2Server& s) {
     }
 }
 
+namespace {
+
+// The world's own light patterns, by style number from 0: a letter a tenth of a second, `a` dark
+// and `z` double bright. The steady light comes first (a client that is sent no style 0 lights
+// the map at nothing; measured: a stock client draws it dark), then the ones that move.
+constexpr const char* kWorldPatterns[] = {
+    "m",  // steady
+    "mmnmmommommnonmmonqnmmo",
+    "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba",
+    "mmmmmaaaaammmmmaaaaaabcdefgabcdefg",          // candle
+    "mamamamamama",                                // fast strobe
+    "jklmnopqrstuvwxyzyxwvutsrqponmlkj",           // gentle pulse
+    "nmonqnmomnmomomno",                           // flicker 2
+    "mmmaaaabcdefgmmmmaaaammmaamm",                // candle 2
+    "mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa",  // candle 3
+    "aaaaaaaazzzzzzzz",                            // slow strobe
+    "mmamammmmammamamaaamammma",                   // fluorescent flicker
+    "abcdefghijklmnopqrrqponmlkjihgfedcba",        // slow pulse, never black
+};
+constexpr int kFirstSwitchable = 32, kTestStyle = 63;
+
+void world_patterns(Q2Server& s) {
+  auto& styles = s.world.lightstyles;
+  for (int style = kFirstSwitchable; style < kWorldLightStyles; style++) styles[style].clear();
+  std::copy(std::begin(kWorldPatterns), std::end(kWorldPatterns), std::begin(styles));
+  styles[kTestStyle] = "a";
+}
+
+}  // namespace
+
 void map_spawn(Q2Server& s) {
   s.delayed.clear();
   s.portals.clear();
-  for (int i = 32; i < kWorldLightStyles; i++) s.world.lightstyles[i].clear();  // the switchable
-  // The steady light and the two that move, as the baseline mod's world sets them; a client that
-  // is sent no style 0 lights the map at nothing (measured: a stock client draws it dark).
-  s.world.lightstyles[0] = "m";
-  s.world.lightstyles[1] = "mmnmmommommnonmmonqnmmo";
-  s.world.lightstyles[2] = "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba";
-  s.world.lightstyles[3] = "mmmmmaaaaammmmmaaaaaabcdefgabcdefg";          // candle
-  s.world.lightstyles[4] = "mamamamamama";                                // fast strobe
-  s.world.lightstyles[5] = "jklmnopqrstuvwxyzyxwvutsrqponmlkj";           // gentle pulse
-  s.world.lightstyles[6] = "nmonqnmomnmomomno";                           // flicker 2
-  s.world.lightstyles[7] = "mmmaaaabcdefgmmmmaaaammmaamm";                // candle 2
-  s.world.lightstyles[8] = "mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa";  // candle 3
-  s.world.lightstyles[9] = "aaaaaaaazzzzzzzz";                            // slow strobe
-  s.world.lightstyles[10] = "mmamammmmammamamaaamammma";                  // fluorescent flicker
-  s.world.lightstyles[11] = "abcdefghijklmnopqrrqponmlkjihgfedcba";       // slow pulse, never black
-  s.world.lightstyles[63] = "a";                                          // testing
+  world_patterns(s);
   s.secrets = s.secrets_found = s.goals = s.goals_found = 0;
   campaign_coop_spots(s);
   campaign_unnamed_starts(s);

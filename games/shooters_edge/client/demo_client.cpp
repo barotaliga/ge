@@ -23,7 +23,7 @@
 #include <string>
 #include <utility>
 
-#include "classic/vweps.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::client {

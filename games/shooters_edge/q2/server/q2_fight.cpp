@@ -20,11 +20,11 @@
 #include <vector>
 
 #include "brush/trace.hpp"
-#include "classic/q2_arms.hpp"
-#include "classic/q2_monster_mind.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
 #include "shooter/aim_help.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
@@ -926,9 +926,10 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
   launch(s, slot, r.shot, origin, start, aimed, trap ? 0 : damage, quad, w, speed, fuse);
 }
 
-// The view's kick a shot gives (genres/classic/q2_view.hpp), for one rules frame: up and back
-// along the aim by the weapon; the machinegun's and chaingun's a shake (dealt off the frame and the
-// slot, never the rules' own stream, so the shots fall where they did); the BFG's a long heave up.
+// The view's kick a shot gives (games/shooters_edge/q2/defs/q2_view.hpp), for one rules frame: up
+// and back along the aim by the weapon; the machinegun's and chaingun's a shake (dealt off the
+// frame and the slot, never the rules' own stream, so the shots fall where they did); the BFG's a
+// long heave up.
 void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
   gc::Q2ViewState& v = s.players[slot].view;
   ge::core::Rng shake =
@@ -937,8 +938,8 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
     return static_cast<float>(ge::core::range(shake, -most, most));
   };
   float up = 0, back = 0;
-  // The base game's straight kicks are the weapons' own (genres/classic/q2_arms.hpp, which a
-  // window drawing Quake II's weapons on other rules reads too).
+  // The base game's straight kicks are the weapons' own (games/shooters_edge/q2/defs/q2_arms.hpp,
+  // which a window drawing Quake II's weapons on other rules reads too).
   if (w < gc::kQ2ArmCount && gc::kQ2Kicks[w].kind == gc::Q2KickKind::straight) {
     v.weapon_angles = {gc::kQ2Kicks[w].pitch, 0, 0};
     v.weapon_origin = forward * -gc::kQ2Kicks[w].back;
@@ -1616,25 +1617,22 @@ namespace {
 // A shot in flight as the world names it: what explodes, what bounces first, what glows; the
 // hitscan kinds never fly.
 WorldShot shot_kind(SqShot k) {
-  switch (k) {
-    case SqShot::rocket:
-    case SqShot::heat_rocket:
-    case SqShot::plasma:
-      return WorldShot::rocket;
-    case SqShot::grenade:
-    case SqShot::hand_grenade:
-      return WorldShot::grenade;
-    case SqShot::bolt:
-    case SqShot::blue_bolt:
-    case SqShot::green_bolt:
-    case SqShot::ripper:
-    case SqShot::spit:
-      return WorldShot::bolt;
-    case SqShot::bfg:
-      return WorldShot::ball;
-    default:
-      return WorldShot::none;
-  }
+  static constexpr std::pair<SqShot, WorldShot> kFlights[] = {
+      {SqShot::rocket, WorldShot::rocket},
+      {SqShot::heat_rocket, WorldShot::rocket},
+      {SqShot::plasma, WorldShot::rocket},
+      {SqShot::grenade, WorldShot::grenade},
+      {SqShot::hand_grenade, WorldShot::grenade},
+      {SqShot::bolt, WorldShot::bolt},
+      {SqShot::blue_bolt, WorldShot::bolt},
+      {SqShot::green_bolt, WorldShot::bolt},
+      {SqShot::ripper, WorldShot::bolt},
+      {SqShot::spit, WorldShot::bolt},
+      {SqShot::bfg, WorldShot::ball},
+  };
+  for (const auto& [shot, as] : kFlights)
+    if (shot == k) return as;
+  return WorldShot::none;
 }
 
 }  // namespace

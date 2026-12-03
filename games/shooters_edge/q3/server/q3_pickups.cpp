@@ -7,7 +7,8 @@
 // - **A map's item** settles two frames after the map starts: dropped onto what is under it
 //   (unless the map hangs it in the air), hidden when it waits for a trigger or shares its place
 //   with a team of items, a power hidden for its first 30 to 60 seconds.
-// - **A touch** by a living player who may take it (classic/q3_body.hpp) gives it, tells
+// - **A touch** by a living player who may take it (shooters_edge/q3/defs/q3_body.hpp) gives it,
+// tells
 //   everyone (a power's pickup is heard by all; an enemy within 192 units looking at it is told
 //   he was denied), uses the item's targets, and hides it until its time is up: the kind's, the
 //   map's `wait`, thrown about by `random`. A dropped one is gone for good.
@@ -25,9 +26,9 @@
 #include <algorithm>
 #include <span>
 
-#include "classic/q3_body.hpp"
-#include "classic/q3_items.hpp"
-#include "classic/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {

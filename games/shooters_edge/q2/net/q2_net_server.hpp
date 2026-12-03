@@ -39,11 +39,12 @@
 // signon's first and takes it (true) before the rules; `name_rule` may change the name a client
 // connects or renames with. `q2_net_print`, `q2_net_rename` and `q2_net_drop` answer.
 //
-// THE CONNECT'S CHECKS: the user info held to the strict rule (classic/protocol/info.hpp), a
-// name with something to show, cut to 15; `mvdspec` and an asked password taken out, `ip` forced.
-// A repeat connect before the first `new` is answered again, later the old client is dropped. At
-// the first `new` the client is asked its version (no answer: dropped at `begin`) and run the
-// `connect` stuff list; `sv_forcereconnect` sends a newcomer back with a setting to bring back.
+// THE CONNECT'S CHECKS: the user info held to the strict rule
+// (shooters_edge/classic/protocol/info.hpp), a name with something to show, cut to 15; `mvdspec`
+// and an asked password taken out, `ip` forced. A repeat connect before the first `new` is answered
+// again, later the old client is dropped. At the first `new` the client is asked its version (no
+// answer: dropped at `begin`) and run the `connect` stuff list; `sv_forcereconnect` sends a
+// newcomer back with a setting to bring back.
 //
 // A client is dropped on `disconnect`, `timeout` seconds of silence, a message it cannot read or
 // a full reliable channel; its slot is then a ZOMBIE for `zombie_time` (sv_zombietime; 2 s): the
@@ -66,7 +67,6 @@
 #include <string>
 #include <vector>
 
-#include "classic/protocol/challenges.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "server/bans.hpp"
@@ -80,6 +80,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/classic/protocol/challenges.hpp"
 #include "shooters_edge/net/antilag.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -402,7 +403,7 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   Q2Mvd mvd;               // the multiview recorder (sv_mvd)
   int64_t mvd_frame = -1;  // the rules frame last recorded
   bool mvd_level = true;   // a level waits for its game state
-  // The challenges (classic/protocol/challenges.hpp), each used once.
+  // The challenges (shooters_edge/classic/protocol/challenges.hpp), each used once.
   ge::classic::ChallengeBook challenges;
   uint32_t next_challenge = 0;
   int32_t count = 0;           // the level's count, as the server data carries it

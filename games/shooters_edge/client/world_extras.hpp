@@ -42,7 +42,6 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_weather.hpp"
 #include "brush/app/draw_data.hpp"
-#include "classic/enhance_switches.hpp"
 #include "gpu/device.hpp"
 #include "render/flame.hpp"
 #include "render/frame.hpp"
@@ -52,6 +51,7 @@
 #include "render/view.hpp"
 #include "render/viewmodel.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
 namespace shooters_edge::client {

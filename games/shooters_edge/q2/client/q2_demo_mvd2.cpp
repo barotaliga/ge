@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -131,21 +132,25 @@ uint32_t sized(DemoMsg& m, uint32_t f, uint32_t lo, uint32_t hi) {
 void entity_fields(DemoMsg& m, uint32_t f, Q2EntityState& s) {
   const Q2EntityState base = s;
   s.event = 0;
-  if (f & kModel) s.model[0] = m.u8();
-  if (f & kModel2) s.model[1] = m.u8();
-  if (f & kModel3) s.model[2] = m.u8();
-  if (f & kModel4) s.model[3] = m.u8();
+  static constexpr uint32_t kModels[] = {kModel, kModel2, kModel3, kModel4};
+  static constexpr uint32_t kOrigins[] = {kOriginX, kOriginY, kOriginZ};
+  static constexpr uint32_t kAngles[] = {kAnglePitch, kAngleYaw, kAngleRoll};
+  for (size_t k = 0; k < std::size(kModels); k++)
+    if (f & kModels[k]) s.model[k] = m.u8();
   if (f & kFrameByte) s.frame = m.u8();
   if (f & kFrameShort) s.frame = m.u16();
-  if (f & (kSkinLo | kSkinHi)) s.skin = sized(m, f, kSkinLo, kSkinHi);
-  if (f & (kEffectsLo | kEffectsHi)) s.effects = sized(m, f, kEffectsLo, kEffectsHi);
-  if (f & (kRenderLo | kRenderHi)) s.renderfx = sized(m, f, kRenderLo, kRenderHi);
-  if (f & kOriginX) s.origin[0] = static_cast<int16_t>(m.i16());
-  if (f & kOriginY) s.origin[1] = static_cast<int16_t>(m.i16());
-  if (f & kOriginZ) s.origin[2] = static_cast<int16_t>(m.i16());
-  if (f & kAnglePitch) s.angles[0] = static_cast<uint8_t>(m.u8());
-  if (f & kAngleYaw) s.angles[1] = static_cast<uint8_t>(m.u8());
-  if (f & kAngleRoll) s.angles[2] = static_cast<uint8_t>(m.u8());
+  const struct {
+    uint32_t lo, hi;
+    uint32_t& value;
+  } three_sizes[] = {{kSkinLo, kSkinHi, s.skin},
+                     {kEffectsLo, kEffectsHi, s.effects},
+                     {kRenderLo, kRenderHi, s.renderfx}};
+  for (const auto& field : three_sizes)
+    if (f & (field.lo | field.hi)) field.value = sized(m, f, field.lo, field.hi);
+  for (size_t k = 0; k < std::size(kOrigins); k++)
+    if (f & kOrigins[k]) s.origin[k] = static_cast<int16_t>(m.i16());
+  for (size_t k = 0; k < std::size(kAngles); k++)
+    if (f & kAngles[k]) s.angles[k] = static_cast<uint8_t>(m.u8());
   if (f & kOldOrigin) {
     for (int32_t& v : s.old_origin) v = static_cast<int16_t>(m.i16());
   } else if ((s.renderfx & kBeam) == 0) {

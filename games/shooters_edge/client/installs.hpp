@@ -3,10 +3,10 @@
 //
 // - **The settings** (`bind_base_game`): `fs_basegame`, the game played (`""` Shooter's Edge's
 //   own, else a content profile's id: `q1`, `q2`), and `fs_basedir_<id>` for each game the content
-//   profiles know (classic/content/profile.hpp), the folder its install is in (`""` none). In the
-//   shell's layer, archived: the series config (client/settings.hpp) keeps them. Opening an
-//   install sets both; setting them in the console opens the game they name; a dedicated server
-//   takes them as its rules (client/remix_dedicated.hpp). A relative folder starts from the
+//   profiles know (shooters_edge/classic/content/profile.hpp), the folder its install is in (`""`
+//   none). In the shell's layer, archived: the series config (client/settings.hpp) keeps them.
+//   Opening an install sets both; setting them in the console opens the game they name; a dedicated
+//   server takes them as its rules (client/remix_dedicated.hpp). A relative folder starts from the
 //   program's own folder (the one holding the app on a Mac), never the folder it was started in,
 //   so `fs_basedir_q1 quake` is the `quake` folder beside the game wherever it is started from.
 // - **The player's own files** (`own_files`): saves, screenshots and recordings are kept under the
@@ -35,9 +35,9 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 
 namespace shooters_edge::client {

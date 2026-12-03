@@ -120,7 +120,7 @@ byte the same (`se-client` on e1m1 and on the fixture, against `main`'s, on the 
 | A bilinear tap wraps its texel once and finds its neighbours by compare, not four wraps of two divisions each (the albedo's filter and the relief's march) | 7.52 → 7.36 | | | `brush/app/bsp.wgsl` |
 | The light grid: a pixel loops over the lights its 4 m world cell lists, not all of the frame's up to 160 (2 m cells: 0.1 ms less GPU, more than that in binning) | 7.36 → 5.08 | 8.48 → 6.26 | 114 → 157 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
 | A light wholly in its cube's shadow is skipped before its highlight (each sum would add 0) | 5.08 → 5.02 | | | `brush/app/bsp.wgsl` |
-| The draw's pipeline made twice from one shader: a frame of v2 lit in real time with no weather takes the one compiled with only that path (`kLitOnly`, a WGSL override), so it carries no lightmap, rebake or weather code | 5.02 → 4.85 | 6.26 → 6.05 (both rows) | 157 → 163 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
+| The draw's pipeline made twice from one shader: a frame of v2 lit in real time with no weather takes the one compiled with only that path (`kLitOnly`, a WGSL override), so it carries no lightmap, rebake or weather code. TAKEN OUT AGAIN (M75): a GPU's compiler failed on the folded copy; it comes back as an entry point of its own | 5.02 → 4.85 | 6.26 → 6.05 (both rows) | 157 → 163 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
 | Two small trades, judged by eye (the first rows to change the picture): the flames' march in 14 steps, not 28 (`gpu-flames`: 32 to 100 dB, a finer grain on the `wind` shot's thin tongues in a still frame), and the parallax's in two steps a texel the ray crosses, at most as many as before (e1m1: 0.00 to 0.03% of pixels, 55 dB and up) | 4.34 → 4.04 | | | `render/flame.wgsl`, `brush/app/bsp.wgsl` |
 
 At 1280x720 the span went from 2.15 to 1.75 ms, but the frame stayed at 3.0 ms: the lab then
@@ -186,7 +186,7 @@ unchanged (a settled frame of dm3 byte for byte the size of main's).
 
 | Change | No frame drawn at start | A map's load on the window's thread | Longest frame while a map loads | Where |
 | --- | --- | --- | --- | --- |
-| The pack's SHA-256 kept per pack (`find_cache` hashed the 179 MB pack every call: three times a world, again for the pictures and the enhance run) | | 1.25 s less | | `classic/enhance/cached.cpp` |
+| The pack's SHA-256 kept per pack (`find_cache` hashed the 179 MB pack every call: three times a world, again for the pictures and the enhance run) | | 1.25 s less | | `shooters_edge/classic/enhance/cached.cpp` |
 | The world's CPU half (`read_world`: the textures' and skins' PNGs, the rebake, the probes) on a thread, its pipelines polled (`PipelineSet::ready`) while frames go on, the window opened first on the title, the first pictures read on a thread and the enhance run's pack opened on its own | about 12 s → 0.6 s (the window's first frame), the menu up at 1.9 s | about 3.3 s → 0.22 s (`begin_world`'s uploads) | 3.3 s → 0.22 to 0.26 s (start: drawn 3.7 s after it was asked for; dm6: 2.1 s) | `client/map_load.hpp`, `world_draw.hpp`, `gpu/pipeline.hpp`, `classicenhance/progress.hpp` |
 | An enhance run that wrote nothing no longer makes the world again | about 5 s less | | | `client/main.cpp` |
 | The world's GPU half made in steps, one a frame (the frame's passes; the effects, the weapon and the 2D layer; the map; its models; the extras' three parts), each 5 to 25 ms; the other worlds' moon maps decoded and their mips worked once a process (115 ms every world's sky before); a shader module kept a device by its WGSL; the classic grade's palette search on the read's thread | | | 0.22 s → about 50 ms (dm6, start), the frame the new world is first drawn (its shadow cubes, all at once, as the renderer's first frame of a map does) | `client/world_draw.cpp`, `world_extras.hpp`, `render/moon_maps.cpp`, `gpu/pipeline.hpp` |
@@ -230,7 +230,7 @@ clock). Every digest held: the labs' smoke digests and each real run's.
 
 | Change | Quake II single-player maps, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
 | --- | --- | --- | --- | --- | --- |
-| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `genres/classic/q2_names.hpp` |
+| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `games/shooters_edge/q2/defs/q2_names.hpp` |
 
 | Change | Quake, co-op through every map (s) | Dissolution of Eternity (15) | Scourge of Armagon (16) | Where |
 | --- | --- | --- | --- | --- |

@@ -28,7 +28,6 @@
 #include <vector>
 
 #include "brush/write.hpp"
-#include "classic/content/profile.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"
@@ -37,6 +36,7 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/demo_write.hpp"

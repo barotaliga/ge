@@ -22,8 +22,8 @@
 // ge:test tests/shooters_edge_arena_rules_test.cpp
 #include <cstdint>
 
-#include "classic/q1_body.hpp"
-#include "classic/q2_body.hpp"
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {

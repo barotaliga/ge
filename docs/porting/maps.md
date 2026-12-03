@@ -11,7 +11,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- |
 | Reader | `genres/brush/read.hpp`, `map.hpp`, `read_parts.hpp` | Every BSP family (29, BSP2, 38, 46) into ONE map view: surfaces, lightmaps, tree, clusters, PVS and PHS, entities, 46's patches tessellated; damage refused with what and where |
 | Reader | `genres/brush/pictures.hpp`, `wal.hpp`, `anim.hpp` | The map's own pictures, the 38 family's wall texture files, texture sequences |
-| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `genres/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
+| Reader | `genres/brush/material.hpp`, `material_lex.hpp`; `games/shooters_edge/classic/content/materials.hpp` | A game's material scripts read into ONE book (stages, blends, colour and alpha sources, moving coordinates, deforms, sky, fog, surface flags), in the order the game lists its scripts, a damaged definition refused with its line; a material as text (`docs/levels.md` § The classic BSP families) |
 | Reader | `genres/brush/lights.hpp`, `light_probe.hpp`, `rebake.hpp` | Light entities, the baked light under a point, the lightmaps rebaked finer with bounce |
 | Reader | `genres/brush/survey.hpp`, `tool.hpp`, `content.hpp` | A map surveyed (leaf cells, liquid bodies, slices, entities near a point), `ge map` / `secli map`, the content scan |
 | Reader | `genres/brush/compile/*.hpp` | The map compiler: a plan, an SVG floor plan or `.map` text to a version 29 map with hulls and light |
@@ -21,8 +21,8 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | Shooter kit | `genres/shooter/push.hpp`, `mover_motion.hpp` | Movers: doors, plats and trains on their own clock, the plain, accelerated and turning motion |
 | Shooter kit | `genres/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
 | Progs plugin | `genres/progs/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
-| Classic plugin | `genres/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
-| Classic plugin | `genres/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
+| Classic plugin | `games/shooters_edge/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
+| Classic plugin | `games/shooters_edge/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
 | Engine | `engine/overview/plate.hpp` with `genres/brush/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
 | Engine | `engine/texgen/texture_map.hpp` | A map's painted textures replaced by procedural recipes (`.texmap`) |
 | Tools | `tools/mapsdk` | Maps written as Python scripts by agents, saved as `.map` text (`docs/levels.md` § The map SDK) |
@@ -34,7 +34,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- | --- | --- |
 | Family | 29 and BSP2 | 38 | 46 (read today, patches too) | sectors and linedefs, converted to 3D once (`docs/porting-sprite-games.md`) |
 | Collision | clip hulls from the tree | brushes traced (`brushes` solids) | brushes and curved patches traced (`brushes` solids; a patch is a solid of facets) | the converted solids, with a thin fit per move |
-| Pictures | in the map | wall files beside it (`wal.hpp`) | materials from scripts over picture files (`material.hpp`; drawn stage by stage at quality 0, `app/material_draw.hpp`; one picture a surface at 1 to 10, `material_face.hpp`) | the archive's flats and wall patches |
+| Pictures | in the map | wall files beside it (`wal.hpp`) | materials from scripts over picture files (`material.hpp`; drawn stage by stage at quality 0, `app/material_draw.hpp`, the lights that move laid over them, `app/material_light.hpp`; one picture a surface at 1 to 10, `material_face.hpp`) | the archive's flats and wall patches |
 | Movers | in its rules (`rules/`, the progs) | `q2/server/q2_map.hpp` on the kit | its own table on the kit | sector movers (floors, ceilings, doors) on the kit |
 | Place names | `locs/<map>.loc` | none: named off the map's items | none: named off the items | none: named off the items |
 
@@ -72,8 +72,10 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 - The nav and the bots' world built from a 38 map: Quake's move run on one (M18v2c).
 - The 46 family's modern look (quality 1 to 10) draws one still picture a surface
-  (`material_face.hpp`): stages that move, deforms, surfaces that only add light, decals, fog
-  volumes and views through portals are not drawn there yet (M65d).
+  (`material_face.hpp`) and plays over its frame what a picture cannot show
+  (`app/material_over.hpp`: light, decals, fog, the map's own sky, portals and mirrors). Not
+  there yet: a stage that moves on a pictured face, deforms on one, and a view through a
+  portal's view (M65d). The game's window still has to be given that pass (M65g's client).
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.

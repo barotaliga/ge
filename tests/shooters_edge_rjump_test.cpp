@@ -15,12 +15,12 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "shooter/rjump_assist.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 

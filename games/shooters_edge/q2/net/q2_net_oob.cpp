@@ -12,12 +12,12 @@
 #include <string>
 #include <vector>
 
-#include "classic/content/web_downloads.hpp"
-#include "classic/rulesets.hpp"
 #include "core/num_text.hpp"
 #include "server/admission.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -99,7 +99,8 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
     if (c.stage == Q2Slot::signon && !c.newed && gn::same_host(c.address, from) &&
         c.address.port == from.port)
       return send_oob(s, from, "client_connect");
-  // By the host and the number (classic/protocol/challenges.hpp): a port that moved still finds it.
+  // By the host and the number (shooters_edge/classic/protocol/challenges.hpp): a port that moved
+  // still finds it.
   const int32_t challenge = std::atoi(w[3].c_str());
   switch (ge::classic::challenge_check(s.challenges, from, challenge)) {
     case ge::classic::ChallengeCheck::none:
@@ -148,8 +149,8 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
     const std::string refusal = ge::server::admit_refusal(s.cfg.ip_limit, from, held);
     if (!refusal.empty()) return refuse(s, from, refusal);
   }
-  // THE USER INFO (the strict rule, classic/protocol/info.hpp), then a name with something to
-  // show in its first 15 characters.
+  // THE USER INFO (the strict rule, shooters_edge/classic/protocol/info.hpp), then a name with
+  // something to show in its first 15 characters.
   if (userinfo.empty()) return refuse(s, from, "Empty userinfo string.");
   if (!info_strict(userinfo)) return refuse(s, from, "Malformed userinfo string.");
   if (!shown_name(info_get(userinfo, "name")))
@@ -283,7 +284,7 @@ void read_oob(Q2NetServer& s, const gn::Address& from, const uint8_t* data, size
   if (s.killed && w[0] != "rcon") return;  // `killserver`: only the operator answered
   if (w[0] == "getchallenge") {
     // 31 bits, never 0; one an address and port, the same one asked again, the oldest of 1024
-    // replaced (classic/protocol/challenges.hpp).
+    // replaced (shooters_edge/classic/protocol/challenges.hpp).
     const int32_t number = ge::classic::challenge_issue(s.challenges, from, [&s] {
       s.next_challenge = s.next_challenge * 1103515245u + 12345u;
       const uint32_t high = s.next_challenge >> 16;

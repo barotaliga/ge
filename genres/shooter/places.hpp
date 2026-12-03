@@ -1,7 +1,7 @@
 // A MAP'S PLACE NAMES as any shooter reads them: the points a team calls out ("safe [ra]",
 // "enemy at [quad-low]"), each a position and a short name, the place a point is called by being
 // the name of its nearest point. How a game gets them (a file, a recording, its own naming) is the
-// game's: the classic `.loc` format is genres/classic/locs.hpp.
+// game's: the classic `.loc` format is games/shooters_edge/classic/locs.hpp.
 //
 // `nearest_loc` does not allocate (its `seen` is the caller's). Deterministic: a stable order.
 //

@@ -17,8 +17,8 @@
 
 #include "brush/cli/commands.hpp"
 #include "capture/screenshot.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/rulesets.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classicenhance/cli/commands.hpp"
 #endif
@@ -304,7 +304,7 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
 }
 
 // `import <source>`: a game, its mission packs, or the packs alone taken into the data folder
-// (classic/content/import.hpp), as the window takes them in.
+// (shooters_edge/classic/content/import.hpp), as the window takes them in.
 int cmd_import(gc::Ctx& ctx) {
   if (ctx.words.size() > 1)
     return gc::refuse(ctx, 2, "import takes one folder, disc image or release archive",

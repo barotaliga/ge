@@ -13,8 +13,8 @@
 #include <system_error>
 #include <utility>
 
-#include "classic/content/open.hpp"
 #include "progs/layout.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "vfs/search.hpp"

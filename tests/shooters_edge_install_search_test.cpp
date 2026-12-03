@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
 

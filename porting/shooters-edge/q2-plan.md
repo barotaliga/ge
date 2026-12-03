@@ -33,7 +33,7 @@ A **game's adapter** (`games/shooters_edge/client/game_adapter.hpp`) is a table 
 every game shares are `client/adapter_parts.hpp` (lifted out of the first game's adapter in M18v1),
 and a game's own file (`qw_adapter.cpp`, `q2_adapter.cpp`) holds only what is truly its
 own (its HUD and menu pictures, its menu pages, its held weapons, its demos). A game's DATA is its
-two profile rows (`genres/classicenhance/profile.hpp`: where its files are and their kinds;
+two profile rows (`games/shooters_edge/classicenhance/profile.hpp`: where its files are and their kinds;
 `games/shooters_edge/profiles/game_profile.hpp`: its programs, items, arsenal, words, episodes).
 
 Consequences, each held by a test as it lands:
@@ -79,7 +79,7 @@ search path, classic-enhance, the server core, the lobby, the dedicated server, 
 playback machinery, the video export, voice, the bots, the menus' kit, the save system, the
 runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's runner,
 `q2/server/q2_server.hpp`), the brush trace (`genres/brush/trace.hpp`) and Quake II's move
-(`genres/classic/q2_move.hpp`).
+(`games/shooters_edge/q2/defs/q2_move.hpp`).
 
 ## The steps (the row's M18v1..M18v12)
 

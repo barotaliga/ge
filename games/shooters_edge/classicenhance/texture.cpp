@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/noise.hpp"
@@ -250,21 +251,13 @@ assets::Image colour(const Rgb& c, const Plane* mask) {
 }
 
 float base_roughness(Material m) {
-  switch (m) {
-    case Material::stone:
-      return 0.85f;
-    case Material::metal:
-      return 0.42f;
-    case Material::wood:
-      return 0.7f;
-    case Material::liquid:
-      return 0.06f;
-    case Material::sky:
-      return 1.0f;
-    case Material::other:
-      return 0.75f;
-  }
-  return 0.75f;
+  constexpr std::pair<Material, float> kRough[] = {
+      {Material::liquid, 0.06f}, {Material::metal, 0.42f}, {Material::wood, 0.7f},
+      {Material::stone, 0.85f},  {Material::sky, 1.0f},
+  };
+  for (const auto& [material, roughness] : kRough)
+    if (material == m) return roughness;
+  return 0.75f;  // anything else
 }
 
 // The trained network's picture: the texture's stored colours wrapped round a margin of

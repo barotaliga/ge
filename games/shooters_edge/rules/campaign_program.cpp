@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <iterator>
 
-#include "classic/q2_arm_strings.hpp"
+#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
 #include "shooters_edge/rules/campaign_q2.hpp"
 

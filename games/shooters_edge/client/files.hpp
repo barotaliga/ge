@@ -1,18 +1,18 @@
 // THE GAME'S FILES, as the client names them: the search path every shooter game on the classic
-// files shares (genres/classic/content/files.hpp: the base folder and a mod folder over it, packs,
-// zips and loose files in the game's own order, saves, the palette, a map's light, sky boxes, the
-// release's words by key), its names brought into the client's namespace so the client's code
-// says `SearchPath` and `find_file` as it did. New code outside the client includes the plugin's
-// header and names `ge::classic::content`.
+// files shares (games/shooters_edge/classic/content/files.hpp: the base folder and a mod folder
+// over it, packs, zips and loose files in the game's own order, saves, the palette, a map's light,
+// sky boxes, the release's words by key), its names brought into the client's namespace so the
+// client's code says `SearchPath` and `find_file` as it did. New code outside the client includes
+// the plugin's header and names `ge::classic::content`.
 //
-// ge:summary The client's names for the shared search path in genres/classic/content
+// ge:summary The client's names for the shared search path in games/shooters_edge/classic/content
 // ge:keywords search-path files content-layer using-declarations game-folder
 // ge:skill shooter vfs
 // ge:test tests/classic_content_files_test.cpp
 #pragma once
 
-#include "classic/content/files.hpp"
-#include "classic/enhance/cached.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/load_order.hpp"
 
 namespace shooters_edge::client {

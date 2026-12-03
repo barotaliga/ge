@@ -1,11 +1,11 @@
 // THE PLAYER'S OWN MOVES RUN AHEAD OF A SERVER OF QUAKE II (q2_remote.hpp): from the newest
 // state the server sent of the player (the frame's packed origin, velocity, flags, timer, gravity
 // and delta angles), every move sent since the one the server last acknowledged is run through the
-// Quake II's own player move (genres/classic/q2_move.hpp), over the level's brushes and the
-// movers where the newest frame put them, so the player moves the frame his hands do, not a round
-// trip later. The move is the one the server runs: the same integer state, the same command (the
-// jump as the up move), the air acceleration the server states (configstring `air_accelerate`),
-// and on our server the whole feel it runs the move on (svc 122: `q2_feel_of`).
+// Quake II's own player move (games/shooters_edge/q2/defs/q2_move.hpp), over the level's brushes
+// and the movers where the newest frame put them, so the player moves the frame his hands do, not a
+// round trip later. The move is the one the server runs: the same integer state, the same command
+// (the jump as the up move), the air acceleration the server states (configstring
+// `air_accelerate`), and on our server the whole feel it runs the move on (svc 122: `q2_feel_of`).
 //
 // A frame that proves the prediction wrong by 4 to 64 units is not snapped but folded into a
 // correction that decays (genres/shooter/predict.hpp's `Smoothing`): the newest move is predicted
@@ -58,10 +58,10 @@
 #include <vector>
 
 #include "brush/trace.hpp"
-#include "classic/q2_move.hpp"
 #include "shooter/predict.hpp"
 #include "shooter/teleport_ahead.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::net {
 
@@ -101,8 +101,8 @@ struct Q2Predict {
   // A miss: a new frame put the newest move somewhere else than the last base did (the
   // correction's size). `cl_showmiss` (`show_misses`) prints each one as the frame it came in on.
   bool show_misses = false;
-  // cl_predict_teleport: the level's teleporters (classic/teleporters.hpp) taken in the
-  // prediction, so a teleport is drawn and the view turned the move it happens; the guess the
+  // cl_predict_teleport: the level's teleporters (shooters_edge/classic/teleporters.hpp) taken in
+  // the prediction, so a teleport is drawn and the view turned the move it happens; the guess the
   // server has not yet answered.
   bool teleports = true;
   bool pushes = true;                    // cl_predict_push: the push triggers taken the same way

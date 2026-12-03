@@ -1,5 +1,5 @@
 // The QuakeWorld protocol's own wire (qw_wire.hpp): the move checksum's seam and the delta
-// usercmd, over the protocol family's fields (genres/classic/protocol/wire.hpp).
+// usercmd, over the protocol family's fields (games/shooters_edge/classic/protocol/wire.hpp).
 //
 // ge:summary The QuakeWorld wire's definitions: the move checksum and usercmd deltas
 // ge:keywords move_checksum write_delta_usercmd read_delta_usercmd

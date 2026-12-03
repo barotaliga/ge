@@ -72,7 +72,7 @@ constexpr double kThink_s = 0.1;  // how often the mode, the goal and the weapon
 // What a client is sent of its own player (`Stats`, bot_arsenal.hpp), read by the game's arsenal.
 Stats read_stats(const ge::shooterbots::BotView& s, int ent, const BotArsenal& arsenal);
 
-// What an item is, the shooter's vocabulary (classic/item_tables.hpp).
+// What an item is, the shooter's vocabulary (shooters_edge/classic/item_tables.hpp).
 using ItemKind = ge::shooterbots::ItemKind;
 
 // How well a player knows the map (knowledge.hpp): where its items are and when they come back.

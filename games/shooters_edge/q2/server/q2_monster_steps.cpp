@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-#include "classic/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"

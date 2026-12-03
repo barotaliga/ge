@@ -249,7 +249,14 @@ function gplDirs() {
     if (!existsSync(d)) continue;
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const f = join(d, e.name, "LICENSE.md");
-      if (e.isDirectory() && existsSync(f) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(f, "utf8"))) gplCache.push(join(d, e.name));
+      if (!(e.isDirectory() && existsSync(f) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(f, "utf8")))) continue;
+      gplCache.push(join(d, e.name));
+      // A GPL game's own libraries (a child with a CMakeLists.txt of its own: Shooter's Edge's
+      // classic layer and classic enhance) name their tests by themselves, tests/classic_*.cpp.
+      if (top !== "games") continue;
+      for (const c of readdirSync(join(d, e.name), { withFileTypes: true })) {
+        if (c.isDirectory() && existsSync(join(d, e.name, c.name, "CMakeLists.txt"))) gplCache.push(join(d, e.name, c.name));
+      }
     }
   }
   return gplCache;
@@ -260,8 +267,9 @@ function gplDirs() {
 // module whose source is under version 3) makes it GPL; a LICENSE.md naming anything else (a vendored
 // library's own) is not ours to read past, so the walk goes on to the root's licence.
 export function licenceOf(path) {
-  // A test file takes the licence of what it tests: tests/<dir>_*.cpp of a GPL plugin or game
-  // (README § License), named by its prefix; the longest GPL directory name that prefixes it wins.
+  // A test file takes the licence of what it tests: tests/<dir>_*.cpp of a GPL plugin or game, or
+  // of a GPL game's own library (README § License), named by its prefix; the longest GPL directory
+  // name that prefixes it wins.
   const abs = resolve(path);
   if (dirname(abs) === resolve(ROOT, "tests")) {
     const base = basename(abs);

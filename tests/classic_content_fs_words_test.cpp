@@ -1,9 +1,9 @@
-// The classic file words (genres/classic/content/fs_words.hpp) over a Quake II folder written
-// here: a game path made normal; the filter's `*`, `?` and `\`; `dir` merging a pack and the folder
-// with each name once, its extensions; `fdir` by filter; `whereis` first and every place, a path
-// not found, a path too long for the packs; `link` and `softlink` making a file readable under
-// another name, their list, `unlink`'s forms; the links kept when the path is opened again;
-// `fs_restart`'s banner with the pack totals; the game folder's name checked.
+// The classic file words (games/shooters_edge/classic/content/fs_words.hpp) over a Quake II folder
+// written here: a game path made normal; the filter's `*`, `?` and `\`; `dir` merging a pack and
+// the folder with each name once, its extensions; `fdir` by filter; `whereis` first and every
+// place, a path not found, a path too long for the packs; `link` and `softlink` making a file
+// readable under another name, their list, `unlink`'s forms; the links kept when the path is opened
+// again; `fs_restart`'s banner with the pack totals; the game folder's name checked.
 //
 // ge:summary Tests the classic file words: dir, fdir, whereis, links, fs_restart, the game check
 // ge:keywords test dir fdir whereis link softlink unlink fs_restart game-folder
@@ -15,9 +15,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/fs_words.hpp"
-#include "classic/content/profile.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = ge::classic::content;

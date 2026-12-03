@@ -9,9 +9,10 @@
 // ge:test tests/shooters_edge_q2_wire_limits_test.cpp
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
-#include "classic/protocol/q2_limits.hpp"
 #include "net/wire.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 namespace shooters_edge::server {
@@ -88,37 +89,61 @@ int32_t q2_ext_solid(int solid) {
                               static_cast<uint32_t>(down) << 16 | static_cast<uint32_t>(up) << 24);
 }
 
+namespace {
+
+constexpr uint64_t kOriginBits[] = {kOriginX, kOriginY, kOriginZ};
+constexpr uint64_t kAngleBits[] = {kAnglePitch, kAngleYaw, kAngleRoll};
+constexpr uint64_t kModelBits[] = {kModel, kModel2, kModel3, kModel4};
+
+// The flags of the members of a triple or a quad that changed, one flag a member.
+template <typename T, size_t N>
+uint64_t changed(const T (&now)[N], const T (&was)[N], const uint64_t (&bits)[N]) {
+  uint64_t f = 0;
+  for (size_t k = 0; k < N; k++)
+    if (now[k] != was[k]) f |= bits[k];
+  return f;
+}
+
+}  // namespace
+
 uint64_t q2_entity_flags_ext(const Q2EntityState& from, const Q2EntityState& to, int number,
                              bool old, int level) {
   if (level <= 0) return q2_entity_flags(from, to, number, old);
-  uint64_t f = 0;
-  if (to.origin[0] != from.origin[0]) f |= kOriginX;
-  if (to.origin[1] != from.origin[1]) f |= kOriginY;
-  if (to.origin[2] != from.origin[2]) f |= kOriginZ;
-  if (to.angles[0] != from.angles[0]) f |= kAnglePitch;
-  if (to.angles[1] != from.angles[1]) f |= kAngleYaw;
-  if (to.angles[2] != from.angles[2]) f |= kAngleRoll;
-  if (to.model[0] != from.model[0]) f |= kModel;
-  if (to.model[1] != from.model[1]) f |= kModel2;
-  if (to.model[2] != from.model[2]) f |= kModel3;
-  if (to.model[3] != from.model[3]) f |= kModel4;
-  if ((f & kModels) && std::any_of(to.model, to.model + 4, [](int m) { return m > 255; }))
-    f |= cp::kQ2UModel16;
-  if (to.frame != from.frame) f |= to.frame < 256 ? kFrameByte : kFrameShort;
-  if (to.skin != from.skin) f |= width(to.skin, kSkinLo, kSkinHi);
-  if (to.effects != from.effects) f |= width(to.effects, kEffectsLo, kEffectsHi);
-  if (to.renderfx != from.renderfx) f |= width(to.renderfx, kRenderLo, kRenderHi);
-  if (to.sound != from.sound || to.loop_volume != from.loop_volume ||
-      to.loop_attenuation != from.loop_attenuation)
-    f |= kSoundBit;
-  if (to.event) f |= kEvent;
-  if (to.solid != from.solid) f |= kSolid;
-  if (old || (to.renderfx & kBeam)) f |= kOldOrigin;
-  if (number & 0xff00) f |= kNumberShort;
-  if (to.more_effects != from.more_effects)
-    f |= width(to.more_effects, cp::kQ2UMoreFx8, cp::kQ2UMoreFx16);
-  if (to.alpha != from.alpha) f |= cp::kQ2UAlpha;
-  if (to.scale != from.scale) f |= cp::kQ2UScale;
+  // A value sent in one of three sizes says which by its two flags.
+  struct Sized {
+    uint32_t now, was;
+    uint64_t lo, hi;
+  };
+  const Sized sized_values[] = {
+      {to.skin, from.skin, kSkinLo, kSkinHi},
+      {to.effects, from.effects, kEffectsLo, kEffectsHi},
+      {to.renderfx, from.renderfx, kRenderLo, kRenderHi},
+      {to.more_effects, from.more_effects, cp::kQ2UMoreFx8, cp::kQ2UMoreFx16},
+  };
+  uint64_t f = changed(to.model, from.model, kModelBits);
+  const bool wide_model =
+      std::any_of(std::begin(to.model), std::end(to.model), [](int index) { return index > 255; });
+  if (f != 0 && wide_model) f |= cp::kQ2UModel16;
+  f |= changed(to.origin, from.origin, kOriginBits) | changed(to.angles, from.angles, kAngleBits);
+  for (const Sized& v : sized_values)
+    if (v.now != v.was) f |= width(v.now, v.lo, v.hi);
+  const bool loop_changed =
+      to.loop_volume != from.loop_volume || to.loop_attenuation != from.loop_attenuation;
+  const struct {
+    bool set;
+    uint64_t bit;
+  } singles[] = {
+      {to.frame != from.frame, to.frame < 256 ? kFrameByte : kFrameShort},
+      {to.sound != from.sound || loop_changed, kSoundBit},
+      {to.event != 0, kEvent},
+      {to.solid != from.solid, kSolid},
+      {old || (to.renderfx & kBeam) != 0, kOldOrigin},
+      {(number & 0xff00) != 0, kNumberShort},
+      {to.alpha != from.alpha, cp::kQ2UAlpha},
+      {to.scale != from.scale, cp::kQ2UScale},
+  };
+  for (const auto& single : singles)
+    if (single.set) f |= single.bit;
   return f;
 }
 
@@ -143,9 +168,8 @@ void q2_write_entity_ext(std::vector<uint8_t>& out, uint64_t f, int number,
   else
     o.u8(static_cast<uint32_t>(number));
   if (f & kRemove) return;
-  const uint64_t model_bits[4] = {kModel, kModel2, kModel3, kModel4};
   for (int k = 0; k < 4; k++) {
-    if (!(f & model_bits[k])) continue;
+    if (!(f & kModelBits[k])) continue;
     if (f & cp::kQ2UModel16)
       o.i16(to.model[k]);
     else
@@ -158,9 +182,8 @@ void q2_write_entity_ext(std::vector<uint8_t>& out, uint64_t f, int number,
     sized(o, to.effects, (f & kEffectsLo) != 0, (f & kEffectsHi) != 0);
   if (f & (kRenderLo | kRenderHi))
     sized(o, to.renderfx, (f & kRenderLo) != 0, (f & kRenderHi) != 0);
-  const uint64_t origin_bits[3] = {kOriginX, kOriginY, kOriginZ};
   for (int k = 0; k < 3; k++) {
-    if (!(f & origin_bits[k])) continue;
+    if (!(f & kOriginBits[k])) continue;
     if (level >= 2)
       o.coord23(to.origin[k], from.origin[k]);
     else

@@ -69,6 +69,28 @@ textures/t/shiny
 		rgbGen identity
 	}
 }
+textures/t/plated
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/t/plate.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/t/sheen.tga
+		tcGen environment
+		blendFunc GL_ONE GL_ONE
+	}
+	{
+		map textures/t/plate.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
 textures/t/mouth
 {
 	{
@@ -187,6 +209,7 @@ textures/t/clouds
 {
 	surfaceparm sky
 	skyparms - 512 -
+	q3map_sun 1 0.9 0.8 100 120 65
 	{
 		map textures/t/clouds.tga
 		tcMod scroll 0.05 0
@@ -205,6 +228,35 @@ textures/t/pool
 		map textures/t/pool.tga
 		blendFunc GL_ONE GL_ONE
 		tcMod scroll 0.1 0
+	}
+}
+textures/t/rings
+{
+	cull disable
+	{
+		clampmap textures/t/swirl.tga
+		blendFunc add
+		tcMod rotate 327
+	}
+	{
+		clampmap textures/t/rings.tga
+		alphaFunc GE128
+		depthWrite
+		tcMod rotate 20
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+	}
+}
+textures/t/mirror
+{
+	portal
+	{
+		map textures/t/mirror.tga
+		blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA
+		depthWrite
 	}
 }
 )";
@@ -414,4 +466,154 @@ TEST(pictures_laid_over_the_first_or_multiplied_in_are_made_part_of_the_one) {
   CHECK(dark.rgba[1] == uint8_t((wall * 51 + 127) / 255));
   // One picture alone keeps no list.
   CHECK(face_of(b, "textures/t/wall").layers.empty());
+}
+
+TEST(light_added_to_the_finished_surface_is_played_over_it) {
+  const br::MaterialBook b = book();
+  // A lamp's lit part is its last stage, with nothing after it: light on the finished face.
+  const br::Material* lamp_m = b.find("textures/t/lamp");
+  const br::MaterialFace lamp = face_of(b, "textures/t/lamp");
+  CHECK(lamp_m != nullptr && lamp.light_stages == 1u << (lamp_m->drawn() - 1));
+  CHECK(lamp.glow == "textures/t/lamp_lit.tga" && lamp.glow_played);
+  CHECK(!br::played_over(*lamp_m, lamp));
+  CHECK(br::stages_played_over(*lamp_m, lamp) == lamp.light_stages);
+  // A screen's scrolling lines too, though they hold no still picture for a glow.
+  const br::MaterialFace screen = face_of(b, "textures/t/screen");
+  CHECK(screen.light_stages != 0 && screen.glow.empty() && !screen.glow_played);
+  // A sheen a later stage multiplies is part of the surface's own colour: not played.
+  const br::MaterialFace plated = face_of(b, "textures/t/plated");
+  CHECK(plated.kind == br::FaceKind::solid && plated.light_stages == 0 && !plated.glow_played);
+  CHECK(face_of(b, "textures/t/wall").light_stages == 0);
+  // A face with no picture that still draws is played whole; a sky, a liquid and a face the
+  // map does not draw are not.
+  const br::Material* flame_m = b.find("textures/t/flame");
+  CHECK(flame_m != nullptr && br::played_over(*flame_m, face_of(b, "textures/t/flame")));
+  CHECK(br::stages_played_over(*flame_m, face_of(b, "textures/t/flame")) == ~0u);
+  const br::Material* clip_m = b.find("textures/t/clip");
+  CHECK(clip_m != nullptr && !br::played_over(*clip_m, face_of(b, "textures/t/clip")));
+  const br::Material* sky_m = b.find("textures/t/sky");
+  CHECK(sky_m != nullptr && !br::played_over(*sky_m, face_of(b, "textures/t/sky")));
+  const br::Material* pool_m = b.find("textures/t/pool");
+  CHECK(pool_m != nullptr && !br::played_over(*pool_m, face_of(b, "textures/t/pool")));
+}
+
+TEST(a_maps_textures_are_marked_by_the_stages_played_and_made_without_their_light) {
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/lamp", "textures/t/flame", "textures/t/wall",
+                           "textures/t/sky", "textures/t/unscripted"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  br::Texture clip;  // a flame's name on a texture the map marks as never drawn
+  clip.name = "textures/t/flame";
+  clip.flags = 0x80;
+  map.textures.push_back(clip);
+  const br::MaterialBook b = book();
+  const std::vector<uint32_t> played = br::textures_played_over(map, b);
+  CHECK(played.size() == 6);
+  if (played.size() != 6) return;
+  CHECK(played[0] == face_of(b, "textures/t/lamp").light_stages && played[0] != 0);
+  CHECK(played[1] == ~0u && played[2] == 0 && played[3] == 0 && played[4] == 0 && played[5] == 0);
+  // The map's own sky is played only when asked for.
+  CHECK(br::textures_played_over(map, b, {}, true)[3] == ~0u);
+  // Another family has no materials to play.
+  br::Map other = map;
+  other.family = br::Family::v38;
+  for (const uint32_t bits : br::textures_played_over(other, b)) CHECK(bits == 0);
+
+  // The lamp's picture with its glow, and without it for a renderer that plays the light.
+  const std::vector<br::MapPicture> lit = br::material_pictures(map, b, picture);
+  const std::vector<br::MapPicture> bare = br::material_pictures(map, b, picture, true);
+  CHECK(lit.size() == 6 && bare.size() == 6);
+  if (lit.size() != 6 || bare.size() != 6) return;
+  CHECK(!lit[0].glow.empty() && bare[0].glow.empty());
+  // The glow's colour is out of the pixels too.
+  const auto base = uint8_t(std::string_view("textures/t/lamp.tga").size() * 3);
+  CHECK(lit[0].rgba.size() == 16 && lit[0].rgba[4] == 255);
+  CHECK(bare[0].rgba.size() == 16 && bare[0].rgba[4] == base);
+  CHECK(lit[2].rgba == bare[2].rgba);
+}
+
+TEST(light_added_under_a_cut_face_makes_a_frame_that_plays_stages_play_it_whole) {
+  const br::MaterialBook b = book();
+  const br::Material* rings = b.find("textures/t/rings");
+  const br::Material* fence = b.find("textures/t/grate");
+  CHECK(rings != nullptr && fence != nullptr);
+  if (rings == nullptr || fence == nullptr) return;
+  // The rings' face is the cutout, and the swirl added before it lies in its holes.
+  const br::MaterialFace face = br::material_face(*rings);
+  CHECK(face.kind == br::FaceKind::cutout && face.picture == "textures/t/rings.tga");
+  CHECK(face.light_under && br::stages_played_over(*rings, face) == ~0u);
+  // A cutout with nothing under it keeps its face.
+  const br::MaterialFace plain_cut = br::material_face(*fence);
+  CHECK(plain_cut.kind == br::FaceKind::cutout && !plain_cut.light_under);
+  CHECK(br::stages_played_over(*fence, plain_cut) == 0);
+  br::Map map;
+  map.family = br::Family::v46;
+  br::Texture t;
+  t.name = "textures/t/rings";
+  map.textures.push_back(t);
+  const std::vector<br::MapPicture> plain = br::material_pictures(map, b, picture);
+  const std::vector<br::MapPicture> played = br::material_pictures(map, b, picture, true);
+  CHECK(plain.size() == 1 && played.size() == 1);
+  if (plain.size() != 1 || played.size() != 1) return;
+  CHECK(!plain[0].hidden && played[0].hidden);
+}
+
+TEST(a_portals_surface_is_looked_through_and_left_out_of_a_frame_that_plays_it) {
+  const br::MaterialBook b = book();
+  const br::Material* mirror = b.find("textures/t/mirror");
+  const br::Material* wall = b.find("textures/t/wall");
+  const br::Material* flame = b.find("textures/t/flame");
+  CHECK(mirror != nullptr && wall != nullptr && flame != nullptr);
+  if (mirror == nullptr || wall == nullptr || flame == nullptr) return;
+  CHECK(br::looked_through(*mirror) && !br::looked_through(*wall) && !br::looked_through(*flame));
+  // Every stage of it is played over the view shown in it, whatever its face came to.
+  const br::MaterialFace face = br::material_face(*mirror);
+  CHECK(br::stages_played_over(*mirror, face) == ~0u);
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/mirror", "textures/t/wall"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  br::Texture unseen;  // the mirror's name on a texture the map marks as never drawn
+  unseen.name = "textures/t/mirror";
+  unseen.flags = 0x80;
+  map.textures.push_back(unseen);
+  const std::vector<uint32_t> played = br::textures_played_over(map, b);
+  CHECK(played.size() == 3 && played[0] == ~0u && played[1] == 0 && played[2] == 0);
+  // A frame that plays it leaves a hole where it lies; one that does not draws its picture.
+  const std::vector<br::MapPicture> plain = br::material_pictures(map, b, picture);
+  const std::vector<br::MapPicture> holed = br::material_pictures(map, b, picture, true);
+  CHECK(plain.size() == 3 && holed.size() == 3);
+  if (plain.size() != 3 || holed.size() != 3) return;
+  CHECK(!plain[0].hidden && holed[0].hidden);
+  CHECK(!holed[1].hidden && plain[1].rgba == holed[1].rgba);
+}
+
+TEST(a_maps_sun_is_the_one_its_sky_names) {
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/wall", "textures/t/sky", "textures/t/clouds"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  const br::MaterialBook b = book();
+  // The boxed sky names none; the clouds' does: its bearing and height as written.
+  const br::Sun* sun = br::map_sun(map, b);
+  CHECK(sun != nullptr);
+  if (sun == nullptr) return;
+  CHECK(sun->set && sun->degrees == 120 && sun->elevation == 65 && sun->intensity == 100);
+  map.textures.pop_back();
+  CHECK(br::map_sun(map, b) == nullptr);
+  // Another family's maps have no materials.
+  map.textures.push_back({});
+  map.textures.back().name = "textures/t/clouds";
+  map.family = br::Family::v38;
+  CHECK(br::map_sun(map, b) == nullptr);
 }

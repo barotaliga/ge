@@ -15,7 +15,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/hud/q2_layout.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
@@ -101,8 +101,9 @@ TEST(the_item_numbers_follow_the_games_list) {
   CHECK(sv::sq_item_number(sv::sq_item("item_health_small")) == 41);
   CHECK(sv::sq_item_number(sv::sq_item("key_airstrike_target")) == 40);
   CHECK(sv::sq_weapon_number(0) == sv::kSqBlasterNumber);
-  CHECK(sv::sq_icon(4) == "i_jacketarmor" && sv::sq_icon(41) == "i_health");
-  CHECK(sv::sq_selects(23) && sv::sq_selects(12) && !sv::sq_selects(18) && !sv::sq_selects(1));
+  CHECK(sv::sq_numbered(4).icon == "i_jacketarmor" && sv::sq_numbered(41).icon == "i_health");
+  CHECK(sv::sq_numbered(23).selects && sv::sq_numbered(12).selects &&
+        !sv::sq_numbered(18).selects && !sv::sq_numbered(1).selects);
 }
 
 TEST(a_fresh_player_shows_health_and_the_blaster_selected) {

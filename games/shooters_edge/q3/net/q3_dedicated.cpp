@@ -13,13 +13,13 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/content/files.hpp"
-#include "classic/content/profile.hpp"
 #include "console/cvar.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "net/udp_socket.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"

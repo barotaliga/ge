@@ -9,7 +9,7 @@
 // ge:test tests/shooters_edge_arena_rules_test.cpp
 #include <cstdint>
 
-#include "classic/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {

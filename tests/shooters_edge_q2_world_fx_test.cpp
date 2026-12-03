@@ -12,11 +12,11 @@
 
 #include "brush/map.hpp"
 #include "check.hpp"
-#include "classic/q2_look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/client/q2_world_fx.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 
 namespace {
 

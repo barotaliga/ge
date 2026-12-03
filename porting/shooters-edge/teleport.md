@@ -1,6 +1,6 @@
 # Walking through a teleporter: the turn, the high-lag teleport, the client's handling
 
-WORKING NOTE (porting/): facts from a clean-room reader, 2026-11-23, for the se-teleport work (classic/protocol/lag_turn.hpp). Facts marked read or derived.
+WORKING NOTE (porting/): facts from a clean-room reader, 2026-11-23, for the se-teleport work (shooters_edge/classic/protocol/lag_turn.hpp). Facts marked read or derived.
 
 ## Correction to the notes first
 

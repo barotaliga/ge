@@ -268,7 +268,14 @@ first line is written (the `plugins` skill has the questions):
   global `GE_MODULES_OFF`, and every lab and test under it or including one of its headers is left
   out with it (`ge_without_off_modules`). The game tells its code by a definition of its own
   (`SE_CLASSIC_ENHANCE`); what the game reads whether or not the module is there lives below it
-  (classic enhance's readers are `genres/classic/enhance/`). Genre modules are always built.
+  (classic enhance's readers are `games/shooters_edge/classic/enhance/`). Genre modules are always built.
+- **A game's lower layer.** What a game's modules share and no other game on the engine links
+  is the game's own, not a genre module: Shooter's Edge's `games/shooters_edge/classic/` (the
+  classic layer, built as `ge_classic`) and each game module's `defs/` (`<id>/defs/`: its numbers
+  and pure functions, built into the same library whatever `SE_GAMES` names). They include the
+  engine, the genre modules, the layer and the defs, never the rest of the game; a module's
+  `defs/` is the one part of it another module may include, which is how remix reads one game's
+  numbers from another's rules (`tools/check-plugins.mjs`; `docs/goals/M73.md`).
 - **Registration is the build.** No run-time registry, no static-initializer
   self-registration, no virtual plugin interface: they cost a pointer chase on hot paths,
   static libraries drop unreferenced self-registering objects, and their order is

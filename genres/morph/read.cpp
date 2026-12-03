@@ -249,7 +249,8 @@ bool read_model3(std::span<const uint8_t> bytes, const std::string& where, Model
     Frame& fr = m.frames[size_t(f)];
     for (float& v : fr.min) v = c.f32("a frame's bounds");
     for (float& v : fr.max) v = c.f32("a frame's bounds");
-    (void)c.bytes(16, "a frame's origin and radius");
+    for (float& v : fr.middle) v = c.f32("a frame's middle");
+    fr.radius = c.f32("a frame's radius");
     const uint8_t* name = c.bytes(16, "a frame's name");
     if (name != nullptr) fr.name = name_of(name, 16);
     fr.group = f;

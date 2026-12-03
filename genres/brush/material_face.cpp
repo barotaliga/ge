@@ -81,6 +81,42 @@ int wrapped(double along, int size) {
 
 }  // namespace
 
+bool played_over(const Material& m, const MaterialFace& face) {
+  if (face.kind != FaceKind::hidden || m.refused() || m.sky || m.drawn() == 0) return false;
+  return (m.surface_flags & kNotDrawn) == 0 && (m.contents & kLiquidContents) == 0;
+}
+
+bool looked_through(const Material& m) {
+  return !m.refused() && m.sort == sort_class::kPortal && (m.surface_flags & kNotDrawn) == 0;
+}
+
+uint32_t stages_played_over(const Material& m, const MaterialFace& face) {
+  if (played_over(m, face) || looked_through(m) || face.light_under) return ~0u;
+  return face.kind == FaceKind::hidden || m.refused() ? 0 : face.light_stages;
+}
+
+const Sun* map_sun(const Map& map, const MaterialBook& book) {
+  if (map.family != Family::v46) return nullptr;
+  for (const Texture& t : map.textures) {
+    const Material* m = book.find(t.name);
+    if (m != nullptr && !m->refused() && m->sky && m->sun.set) return &m->sun;
+  }
+  return nullptr;
+}
+
+std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& book,
+                                           const MaterialFiles& files, bool skies) {
+  std::vector<uint32_t> out(map.textures.size(), 0);
+  if (map.family != Family::v46) return out;
+  for (size_t i = 0; i < map.textures.size(); ++i) {
+    const Texture& t = map.textures[i];
+    const Material* m = (t.flags & kNotDrawn) == 0 ? book.find(t.name) : nullptr;
+    if (m == nullptr || m->refused()) continue;
+    out[i] = m->sky ? (skies ? ~0u : 0) : stages_played_over(*m, material_face(*m, files));
+  }
+  return out;
+}
+
 MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   MaterialFace f;
   const int drawn = m.drawn();
@@ -129,10 +165,12 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   // The stage that paints the surface: `covered` once anything opaque lies under a stage.
   int base = -1;
   bool covered = false;
+  bool lit_before = false;  // a picture's light added before the stage that paints
   for (int i = 0; i < drawn && base < 0; ++i) {
     const Stage& stage = stage_at(i);
     const Lays how = lays(stage);
     const Picture* p = own_picture(stage);
+    lit_before = lit_before || (p != nullptr && how == Lays::added && !covered);
     // A picture multiplied into the frame with nothing of the surface under it only tints what
     // is behind (a fog's drifting cloud): it paints no surface.
     const bool tints = how == Lays::multiplied && !covered;
@@ -153,6 +191,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     f.kind = FaceKind::hidden;
     return f;
   }
+  f.light_under = lit_before && (f.kind == FaceKind::cutout || f.kind == FaceKind::window);
   // The pictures later stages lay over the base or multiply into it, while they hold still in
   // colour and alpha; the face takes the size of the first layer whose coordinates do not move.
   const auto layer_from = [](const Layer& layer, FaceJoin join) {
@@ -224,14 +263,26 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     f.light = FaceLight::vertices;
   else
     f.light = FaceLight::full;
-  for (int i = base + 1; i < drawn && f.glow.empty(); ++i) {
+  // The later stages that add light; the first still picture among them is the face's glow,
+  // unless the first stage's own second picture already is. Those with nothing but more light
+  // after them are light on the finished surface (`light_stages`): one a later stage covers or
+  // multiplies is part of the surface's own colour, and cannot be drawn apart from it.
+  const bool glows_already = !f.glow.empty();
+  int finished = base;  // the last stage that paints or tints the surface
+  for (int i = base + 1; i < drawn; ++i)
+    if (lays(stage_at(i)) != Lays::added && !stage_at(i).detail) finished = i;
+  for (int i = base + 1; i < drawn; ++i) {
     const Stage& stage = stage_at(i);
     if (lays(stage) != Lays::added || stage.detail) continue;
+    if (i > finished && i < 32) f.light_stages |= 1u << i;
     for (const Layer& layer : stage.layers) {
       const Picture* p = own_picture(layer);
-      if (p != nullptr && layer.moves.empty() && f.glow.empty()) f.glow = p->name;
+      if (p == nullptr || !layer.moves.empty() || !f.glow.empty()) continue;
+      f.glow = p->name;
+      f.glow_played = i > finished && i < 32;
     }
   }
+  if (glows_already) f.glow_played = false;
   return f;
 }
 
@@ -328,6 +379,11 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
 
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures) {
+  return material_pictures(map, book, pictures, false);
+}
+
+std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
+                                          const FacePictures& pictures, bool light_played) {
   // A picture is asked for once: the plain materials ask whether theirs is there before it is read.
   std::map<std::string, std::optional<assets::Image>, std::less<>> read;
   const FacePictures once = [&](std::string_view name, assets::Image* out) {
@@ -370,7 +426,10 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
       out.push_back(std::move(none));
       continue;
     }
-    out.push_back(face_picture(t.name, material_face(*m, has), once));
+    MaterialFace face = material_face(*m, has);
+    if (light_played && face.glow_played) face.glow.clear();
+    if (light_played && (looked_through(*m) || face.light_under)) face.kind = FaceKind::hidden;
+    out.push_back(face_picture(t.name, face, once));
   }
   return out;
 }

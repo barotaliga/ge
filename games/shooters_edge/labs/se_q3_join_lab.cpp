@@ -21,8 +21,6 @@
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
-#include "classic/content/files.hpp"
-#include "classic/content/profile.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -30,6 +28,8 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"

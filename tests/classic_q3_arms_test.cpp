@@ -1,6 +1,6 @@
-// Tests: Quake III Arena's weapons as any rules fire them (genres/classic/q3_arms.hpp) and its
-// trajectories (q3_trajectory.hpp). The numbers a fight rests on, each small enough to work out
-// by hand: every weapon's clock and damage and what haste makes of the clock; the missiles'
+// Tests: Quake III Arena's weapons as any rules fire them (games/shooters_edge/q3/defs/q3_arms.hpp)
+// and its trajectories (q3_trajectory.hpp). The numbers a fight rests on, each small enough to work
+// out by hand: every weapon's clock and damage and what haste makes of the clock; the missiles'
 // speeds, blasts and lives; a shot starts 14 units ahead of the eye on whole units; the game's
 // random numbers from a seed; a bullet lands within its spread; the shotgun's eleven pellets are
 // the seed's and nothing else's; a rocket is launched at a whole rate, 50 ms on its way, and a
@@ -22,11 +22,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_arms.hpp"
-#include "classic/q3_arms_cases.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_trajectory.hpp"
 #include "golden.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_arms_cases.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
 
 namespace {
 
@@ -216,7 +216,7 @@ TEST(every_recorded_case_holds_golden) {
   if (std::getenv("GE_GOLDEN_WRITE") != nullptr) {
     std::ofstream out(ge::test::root_path(kGolden));
     out << "# Quake III Arena's weapons and items over the recorded cases "
-           "(genres/classic/q3_arms_cases):\n"
+           "(games/shooters_edge/q3/defs/q3_arms_cases):\n"
            "# the kind, its number, the answer, the answer's whole numbers, its floats in hex, an\n"
            "# item row's strings, and the hash of the player state the case left.\n";
     for (const std::string& l : lines) out << l << "\n";

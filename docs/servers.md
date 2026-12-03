@@ -530,7 +530,7 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   (`games/shooters_edge/q2/net/q2_votes.hpp`) are the engine's: every rule but the owner's
   (`deathmatch`, `coop`, `skill`, `sv_maplist`, `nextserver`), `vote map`, `vote kick`, put back
   at the next map. A stock server is read, never extended
-  (`genres/classic/server_sheet.hpp`): a QuakeWorld server's serverinfo (a key missing is 0), a
+  (`games/shooters_edge/classic/server_sheet.hpp`): a QuakeWorld server's serverinfo (a key missing is 0), a
   match mod's listing (`cmd status1`, `cmd status2`, taken out of the console for a few seconds
   while it comes) with its own words (`dmm1`..`dmm5`, `fragsup`, `votemap`); a Quake II server's
   `info` and a match mod's `settings` listing, never a word the game would broadcast as chat.
@@ -798,7 +798,7 @@ the client's rate: a base-protocol client at the classic 25000 bytes a second wa
 aerowalk (632 kB) on a LAN, and a stock server on the internet took over 35 s for one map. So every
 dedicated server can also send its files over HTTPS from a TCP port beside its game port
 (`engine/server/web_files.hpp` over `engine/net/file_server.hpp`), and a client of any classic
-game takes them from there first (`genres/classic/content/web_downloads.hpp`), the channel behind
+game takes them from there first (`games/shooters_edge/classic/content/web_downloads.hpp`), the channel behind
 it for whatever the web gives back.
 
 | Setting | Default | What |
@@ -820,7 +820,7 @@ the server's checksum as every map is.
 
 **What is served** is what the game's channel would send: the game folder played or its base
 folder, the kinds of file the game's servers send (never a pack), and the server's own
-`sv_download_*` switches (`genres/classic/content/web_serve.hpp`). A path that climbs (`..`, a
+`sv_download_*` switches (`games/shooters_edge/classic/content/web_serve.hpp`). A path that climbs (`..`, a
 backslash, a colon, an empty part) is refused before the lookup sees it.
 
 **The address told.** `sv_http_url` when set; else `https://<sv_publicaddr's host>:<port>/`; else

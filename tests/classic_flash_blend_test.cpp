@@ -1,6 +1,6 @@
-// Tests: glow discs for the moment's lights (genres/classic/flash_blend.hpp): the disc's size and
-// its middle pulled toward the eye, Quake's one colour and QuakeWorld's nearest of four, the eye
-// inside a light tinting the screen instead, QuakeWorld's own lights making none.
+// Tests: glow discs for the moment's lights (games/shooters_edge/classic/flash_blend.hpp): the
+// disc's size and its middle pulled toward the eye, Quake's one colour and QuakeWorld's nearest of
+// four, the eye inside a light tinting the screen instead, QuakeWorld's own lights making none.
 //
 // ge:summary Tests: glow discs for the moment's lights: size, place, colours, the eye inside
 // ge:keywords test gl_flashblend flash_glow flash_tint glow-disc
@@ -9,7 +9,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "classic/flash_blend.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
 
 namespace {
 
