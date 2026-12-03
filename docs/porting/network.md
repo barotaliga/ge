@@ -108,7 +108,8 @@ The checklist for a new extension, in every game that gets it:
   holds them to a proof of the same packs under `sv_pure` and sends a pack a client lacks down
   the connection, `q3/net/q3_packs.hpp`, and our client end proves itself and fetches the same
   way); open: their wiring into the window (a fetched pack written to the player's folder and
-  mounted), the server list asking Quake III Arena's servers;
+  mounted); the window's server list asks Quake III Arena's masters and servers in the game's
+  own words (`q3/net/q3_list.hpp`, `se-q3-list`);
   on the native protocol
   the link itself is built (`se-q3-native`: one port for both kinds of client), its entities on
   the node's snapshots and its moves on the node's inputs are open; the sector family's lockstep.
