@@ -60,10 +60,11 @@ bool q3_replay_to_demo(std::span<const uint8_t> replay, int player, std::vector<
 inline constexpr int kQ3EveryPlayer = -2;
 
 struct Q3Exported {
-  int level = 0;     // 0 for the file's first level, rising
-  std::string map;   // the level's map
-  int player = -1;   // the slot whose eye it is
-  std::string name;  // a file name for it, the level's number first when there are several
+  int level = 0;            // 0 for the file's first level, rising
+  std::string map;          // the level's map
+  int player = -1;          // the slot whose eye it is
+  std::string player_name;  // as the match names the slot, colour marks left out
+  std::string name;         // a file name for it, the level's number first when there are several
   std::vector<uint8_t> bytes;
   Q3ConvertNotes notes;
 };
