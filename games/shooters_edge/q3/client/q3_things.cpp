@@ -1,0 +1,727 @@
+// Quake III Arena's things in the classic picture: the read of their models and the frame's
+// meshes and lights (q3_things.hpp).
+//
+// ge:summary Quake III's scene as the classic picture's meshes and lights: the read, the frame
+// ge:keywords q3 q3-things make_q3_things figure item missile shell barrel flash light room
+// ge:skill render shooter classic
+// ge:test tests/shooters_edge_q3_things_test.cpp
+#include "shooters_edge/q3/client/q3_things.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "core/libm/libm.hpp"
+#include "morph/tags.hpp"
+#include "shooter/vec.hpp"
+#include "shooters_edge/classic/app/q3_model_meshes.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace gc = ge::classic;
+namespace cc = ge::classic::content;
+namespace ca = ge::classic::app;
+namespace ba = ge::brush::app;
+namespace mo = ge::morph;
+using ge::shooter::Vec3f;
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+// How many of each kind a frame has room for; what does not fit is left out, later entities first.
+constexpr uint32_t kFigureRoom = 16, kItemRoom = 64, kShotRoom = 32;
+constexpr float kWeaponItemScale = 1.5f;  // a weapon lying about is drawn half as large again
+constexpr float kWeaponItemLift = 8;      // and this much higher, units
+constexpr float kRingLift = 12;           // a power-up's ring over the power-up
+constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
+constexpr float kCarriedReach = 200;      // a rocket's, the quad's and a flag's light, units
+constexpr int32_t kRegenBlinkMs = 100;    // regeneration's shell shows one tenth of a second in ten
+
+// An angle kept within one turn, in the steps an angle is sent in.
+float one_turn(float degrees) {
+  return float(int32_t(double(degrees) * (65536.0 / 360.0)) & 65535) * (360.0f / 65536.0f);
+}
+
+struct Thing {
+  cc::Q3Model model;
+  ca::Q3ModelLook look;
+};
+
+struct Size {
+  uint32_t meshes = 0, vertices = 0, indices = 0;
+  Size& operator+=(const Size& o) {
+    meshes += o.meshes;
+    vertices += o.vertices;
+    indices += o.indices;
+    return *this;
+  }
+  Size times(uint32_t n) const { return {meshes * n, vertices * n, indices * n}; }
+  Size larger(const Size& o) const {
+    return {std::max(meshes, o.meshes), std::max(vertices, o.vertices),
+            std::max(indices, o.indices)};
+  }
+};
+
+// The most `model` comes to at any level of detail.
+Size size_of(const cc::Q3Model& model) {
+  Size s;
+  for (const mo::Model& level : model.levels) {
+    s = s.larger(
+        {uint32_t(level.surfaces.size()), level.vertex_count(), uint32_t(level.indices.size())});
+  }
+  return s;
+}
+
+bool read_thing(const ThingsRead& r, const std::string& name, Thing& out) {
+  std::string why;
+  if (name.empty() || !cc::open_q3_model(*r.files, name, out.model, why)) return false;
+  out.look = ca::q3_model_look(*r.scene, *r.book, *r.pictures, out.model, nullptr);
+  return true;
+}
+
+int32_t material_of(const ThingsRead& r, std::string_view name) {
+  return int32_t(ba::add_entity_material(*r.scene, *r.book, *r.pictures, name));
+}
+
+// "railgun.md3" with `tail` before its ending: "railgun_barrel.md3".
+std::string beside(std::string_view model, std::string_view tail) {
+  const size_t dot = model.rfind('.');
+  std::string name(model.substr(0, dot));
+  name += tail;
+  if (dot != std::string_view::npos) name += model.substr(dot);
+  return name;
+}
+
+mo::TagPose place_of(const Vec3f& at, const ge::shooter::ViewAxes& turned, float scale = 1) {
+  mo::TagPose p;
+  p.origin = {at.x, at.y, at.z};
+  p.axis = {{{turned.forward.x * scale, turned.forward.y * scale, turned.forward.z * scale},
+             {-turned.right.x * scale, -turned.right.y * scale, -turned.right.z * scale},
+             {turned.up.x * scale, turned.up.y * scale, turned.up.z * scale}}};
+  return p;
+}
+
+// A number 0..31 that changes from frame to frame and from entity to entity: a carried light's
+// flicker.
+float flicker(int32_t time_ms, int32_t entity) {
+  uint32_t h = uint32_t(time_ms) * 2654435761u ^ uint32_t(entity) * 40503u;
+  h ^= h >> 15;
+  return float(h & 31u);
+}
+
+struct Figure {
+  std::string model, skin;
+  cc::Q3FigureFiles files;
+  ca::Q3FigureLook look;
+  Size size;
+};
+
+// A weapon in a figure's hands: its item's model with what hangs on it.
+struct Arm {
+  int32_t item = 0;  // the item table's row whose first model is the weapon; 0: not read
+  Thing barrel, flash;
+  bool has_barrel = false, has_flash = false;
+  std::array<float, 3> middle{};  // of the weapon's model, what it turns about lying on the floor
+  Size size;
+};
+
+struct Remembered {
+  gc::Q3FigureMemory figure;
+  Q3BarrelSpin barrel;
+  int32_t seen_ms = 0;
+  bool known = false;
+};
+
+class Q3Things final : public WorldThings {
+ public:
+  bool read(const ThingsRead& r);
+  ba::MeshRoom room() const override { return room_; }
+  ThingsDrawn frame(const ThingsFrame& frame) override;
+  bool stood_in() const override { return stood_in_; }
+
+ private:
+  struct Shells {
+    int32_t quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1, regen = -1;
+  };
+  const Figure* figure_of(const FxFrame& fx, int32_t client);
+  bool fits(const Size& more) const;
+  void light(const Vec3f& at, float reach, float r, float g, float b);
+  void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
+  void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
+  void add_held(const ThingsFrame& f, const Q3SceneFigure& fig, const ca::Q3FigureOnFrame& on,
+                const mo::TagPose& torso, const cc::Q3Model& torso_model, int torso_before,
+                int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
+  void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
+  void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);
+  void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
+                   uint8_t shown);
+
+  std::vector<Figure> figures_;
+  std::vector<std::array<Thing, 2>> items_;  // by the item table's row
+  std::vector<std::array<bool, 2>> item_read_;
+  std::array<Arm, gc::kQ3WeaponCount> arms_{};
+  std::array<Thing, gc::kQ3WeaponCount> missiles_{};
+  std::array<bool, gc::kQ3WeaponCount> missile_read_{};
+  int32_t plasma_ = -1;
+  Shells shells_;
+  Size figure_size_, arm_size_, item_size_, shot_size_;
+  ba::MeshRoom room_;
+
+  ca::Q3MeshList list_;
+  std::vector<ba::MovingLight> lights_;
+  std::vector<size_t> order_;
+  std::unordered_map<int32_t, Remembered> memory_;
+  ca::Q3FrameEyes eyes_;
+  bool stood_in_ = false;
+  int32_t before_ms_ = 0, now_ms_ = 0;  // the frame before this one's clock, and this one's
+};
+
+bool Q3Things::read(const ThingsRead& r) {
+  const std::span<const gc::Q3Item> table = gc::q3_items();
+  items_.resize(table.size());
+  item_read_.assign(table.size(), {false, false});
+  bool any = false;
+  const auto read_item = [&](size_t row) {
+    for (size_t m = 0; m < 2; ++m) {
+      if (item_read_[row][m] || table[row].models[m].empty()) continue;
+      item_read_[row][m] = read_thing(r, std::string(table[row].models[m]), items_[row][m]);
+      if (!item_read_[row][m]) continue;
+      any = true;
+      Size both = size_of(items_[row][0].model);
+      both += size_of(items_[row][1].model);
+      item_size_ = item_size_.larger(both);
+    }
+  };
+  // What the map lays out, and every weapon (one may be dropped or held wherever the map has
+  // none of it).
+  for (const ge::brush::Entity& e : r.map->entities) {
+    const int32_t row = gc::q3_find_item(e.get("classname"));
+    if (row > 0) read_item(size_t(row));
+  }
+  for (int32_t w = gc::kQ3Gauntlet; w < gc::kQ3WeaponCount; ++w) {
+    const int32_t row = gc::q3_find_item(gc::kQ3ItemWeapon, w);
+    if (row <= 0) continue;
+    read_item(size_t(row));
+    if (!item_read_[size_t(row)][0]) continue;
+    Arm& arm = arms_[size_t(w)];
+    arm.item = row;
+    const std::string model(table[size_t(row)].models[0]);
+    arm.has_barrel = read_thing(r, beside(model, "_barrel"), arm.barrel);
+    arm.has_flash = read_thing(r, beside(model, "_flash"), arm.flash);
+    const cc::Q3Model& weapon = items_[size_t(row)][0].model;
+    if (!weapon.levels.empty() && !weapon.levels[0].frames.empty()) {
+      const mo::Frame& first = weapon.levels[0].frames[0];
+      for (size_t k = 0; k < 3; ++k) arm.middle[k] = (first.min[k] + first.max[k]) * 0.5f;
+    }
+    arm.size = size_of(weapon);
+    arm.size += size_of(arm.barrel.model);
+    arm.size += size_of(arm.flash.model);
+    arm_size_ = arm_size_.larger(arm.size);
+  }
+  // The missiles, by the weapon that throws them.
+  const std::pair<int32_t, const char*> thrown[] = {
+      {gc::kQ3RocketLauncher, "models/ammo/rocket/rocket.md3"},
+      {gc::kQ3GrapplingHook, "models/ammo/rocket/rocket.md3"},
+      {gc::kQ3GrenadeLauncher, "models/ammo/grenade1.md3"},
+      {gc::kQ3Bfg, "models/weaphits/bfg.md3"},
+  };
+  for (const auto& [weapon, name] : thrown) {
+    missile_read_[size_t(weapon)] = read_thing(r, name, missiles_[size_t(weapon)]);
+    if (missile_read_[size_t(weapon)]) {
+      shot_size_ = shot_size_.larger(size_of(missiles_[size_t(weapon)].model));
+    }
+  }
+  plasma_ = material_of(r, "sprites/plasma1");
+  shot_size_ = shot_size_.larger({1, 4, 6});
+  shells_.quad = material_of(r, "powerups/quad");
+  shells_.quad_weapon = material_of(r, "powerups/quadWeapon");
+  shells_.suit = material_of(r, "powerups/battleSuit");
+  shells_.suit_weapon = material_of(r, "powerups/battleWeapon");
+  shells_.unseen = material_of(r, "powerups/invisibility");
+  shells_.regen = material_of(r, "powerups/regen");
+
+  // The figures the match shows, each once.
+  for (const std::string& name : r.figures) {
+    if (name.empty()) continue;
+    const size_t slash = name.find('/');
+    Figure fig;
+    fig.model = name.substr(0, slash);
+    fig.skin = slash == std::string::npos ? std::string("default") : name.substr(slash + 1);
+    const bool have = std::any_of(figures_.begin(), figures_.end(), [&](const Figure& f) {
+      return f.model == fig.model && f.skin == fig.skin;
+    });
+    if (have) continue;
+    cc::Q3FigureAsk ask;
+    ask.model = fig.model;
+    ask.skin = ask.head_skin = fig.skin;
+    std::string why;
+    bool other = false;
+    if (!cc::open_q3_figure_or_default(*r.files, ask, fig.files, &other, why)) continue;
+    fig.look = ca::q3_figure_look(*r.scene, *r.book, *r.pictures, fig.files);
+    fig.size = size_of(fig.files.legs);
+    fig.size += size_of(fig.files.torso);
+    fig.size += size_of(fig.files.head);
+    figure_size_ = figure_size_.larger(fig.size);
+    figures_.push_back(std::move(fig));
+    any = true;
+  }
+  if (!any) return false;
+
+  // A figure may be drawn twice over (a shell, or a second view's level of detail).
+  Size all = figure_size_;
+  all += arm_size_;
+  all = all.times(2 * kFigureRoom);
+  all += item_size_.times(kItemRoom);
+  all += shot_size_.times(kShotRoom);
+  room_.meshes = all.meshes;
+  room_.vertices = all.vertices;
+  room_.indices = all.indices;
+  room_.lights = uint32_t(ba::kMostMovingLights);
+  return true;
+}
+
+const Figure* Q3Things::figure_of(const FxFrame& fx, int32_t client) {
+  if (figures_.empty()) return nullptr;
+  if (client >= 0 && size_t(client) < fx.q3_figures.size()) {
+    const std::string& model = fx.q3_figures[size_t(client)];
+    const std::string_view skin =
+        size_t(client) < fx.q3_skins.size() && !fx.q3_skins[size_t(client)].empty()
+            ? std::string_view(fx.q3_skins[size_t(client)])
+            : std::string_view("default");
+    for (const Figure& f : figures_) {
+      if (f.model == model && f.skin == skin) return &f;
+    }
+  }
+  stood_in_ = true;
+  return &figures_[0];
+}
+
+bool Q3Things::fits(const Size& more) const {
+  const ba::MeshRoom now = list_.room();
+  return now.meshes + more.meshes <= room_.meshes &&
+         now.vertices + more.vertices <= room_.vertices &&
+         now.indices + more.indices <= room_.indices;
+}
+
+void Q3Things::light(const Vec3f& at, float reach, float r, float g, float b) {
+  if (lights_.size() >= ba::kMostMovingLights || !(reach > 0)) return;
+  ba::MovingLight l;
+  l.origin[0] = at.x;
+  l.origin[1] = at.y;
+  l.origin[2] = at.z;
+  l.radius = reach;
+  l.colour[0] = r;
+  l.colour[1] = g;
+  l.colour[2] = b;
+  lights_.push_back(l);
+}
+
+// The frame's lights in the order its entities stand in: for each, the light the scene says it
+// carries, then what the game casts round it; the lights no entity carries (a burst's) last.
+void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> order) {
+  const auto carried = [&](int32_t entity) {
+    for (const Q3SceneLight& l : scene.lights) {
+      if (l.entity == entity) light(l.origin, l.reach, l.colour[0], l.colour[1], l.colour[2]);
+    }
+  };
+  const size_t figures = scene.figures.size(), items = scene.items.size();
+  for (const size_t at : order) {
+    if (at < figures) {
+      const Q3SceneFigure& fig = scene.figures[at];
+      carried(fig.entity);
+      const float reach = kCarriedReach + flicker(scene.time_ms, fig.entity);
+      if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0) light(fig.origin, reach, 0.2f, 0.2f, 1);
+      if ((fig.powers & 1 << gc::kQ3PowerRedFlag) != 0) light(fig.origin, reach, 1, 0.2f, 0.2f);
+      if ((fig.powers & 1 << gc::kQ3PowerBlueFlag) != 0) light(fig.origin, reach, 0.2f, 0.2f, 1);
+      if ((fig.powers & 1 << gc::kQ3PowerNeutralFlag) != 0) light(fig.origin, reach, 1, 1, 1);
+    } else if (at < figures + items) {
+      carried(scene.items[at - figures].entity);
+    } else {
+      const Q3SceneShot& shot = scene.shots[at - figures - items];
+      carried(shot.entity);
+      if (shot.weapon == gc::kQ3RocketLauncher || shot.weapon == gc::kQ3GrapplingHook) {
+        light(shot.origin, kCarriedReach, 1, 0.75f, 0);
+      }
+    }
+  }
+  const auto listed = [&](int32_t entity) {
+    const auto is = [entity](const auto& thing) { return thing.entity == entity; };
+    return std::any_of(scene.figures.begin(), scene.figures.end(), is) ||
+           std::any_of(scene.items.begin(), scene.items.end(), is) ||
+           std::any_of(scene.shots.begin(), scene.shots.end(), is);
+  };
+  for (const Q3SceneLight& l : scene.lights) {
+    if (!listed(l.entity)) light(l.origin, l.reach, l.colour[0], l.colour[1], l.colour[2]);
+  }
+}
+
+void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
+                        const ca::Q3FigureOnFrame& on, const mo::TagPose& torso,
+                        const cc::Q3Model& torso_model, int torso_before, int torso_frame,
+                        float torso_back, Remembered& memory, int32_t now_ms) {
+  if (fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3WeaponCount) return;
+  const Arm& arm = arms_[size_t(fig.weapon)];
+  // The barrel's clock runs whether it is drawn or not.
+  const float roll = q3_barrel_angle(memory.barrel, now_ms, fig.firing);
+  if (arm.item == 0 || torso_model.levels.empty()) return;
+  mo::TagPose hand;
+  if (!mo::tag_between(torso_model.levels[0], "tag_weapon", torso_before, torso_frame,
+                       1 - torso_back, &hand)) {
+    return;
+  }
+  const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
+  const int32_t over[2] = {
+      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+  };
+  const auto add = [&](ca::Q3ModelOnFrame part) {
+    part.shown = on.shown;
+    part.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
+    if (unseen) {
+      part.material = shells_.unseen;
+      ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, part, on);
+      return;
+    }
+    ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, part, on);
+    for (const int32_t shell : over) {
+      if (shell < 0) continue;
+      part.material = shell;
+      ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, part, on);
+    }
+  };
+  const Thing& weapon = items_[size_t(arm.item)][0];
+  ca::Q3ModelOnFrame gun;
+  gun.model = &weapon.model;
+  gun.look = &weapon.look;
+  gun.place = mo::hung_on(torso, hand);
+  add(gun);
+
+  mo::TagPose tag;
+  if (arm.has_barrel && mo::tag_between(weapon.model.levels[0], "tag_barrel", 0, 0, 1, &tag)) {
+    ca::Q3ModelOnFrame barrel;
+    barrel.model = &arm.barrel.model;
+    barrel.look = &arm.barrel.look;
+    barrel.place =
+        mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
+    add(barrel);
+  }
+  // The flash of a weapon that fires without pause; a single shot's flash is one of the frame's
+  // effects.
+  const bool steady = fig.weapon == gc::kQ3LightningGun || fig.weapon == gc::kQ3Gauntlet ||
+                      fig.weapon == gc::kQ3GrapplingHook;
+  if (steady && fig.firing && arm.has_flash &&
+      mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
+    const float sway = (flicker(now_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
+    ca::Q3ModelOnFrame flash;
+    flash.model = &arm.flash.model;
+    flash.look = &arm.flash.look;
+    flash.place =
+        mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, sway})));
+    flash.shown = on.shown;
+    flash.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
+    ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, flash, on);
+  }
+}
+
+void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
+  const Figure* look = figure_of(*f.fx, fig.client);
+  if (look == nullptr) return;
+  Remembered& memory = memory_[fig.entity];
+  gc::Q3FigureInput in = fig.pose;
+  in.now_ms = scene.time_ms;
+  // Seen in the frame before this one, it moves on from where it was; new to the frame (or back
+  // in it), it stands whole in the clips its state plays, its parts facing the way it looks.
+  const bool carried_on = memory.known && memory.seen_ms >= before_ms_;
+  in.frame_ms = carried_on ? std::clamp(scene.time_ms - memory.seen_ms, 0, 1000) : 0;
+  if (!carried_on) {
+    const Q3BarrelSpin barrel = memory.barrel;
+    memory = Remembered{};
+    memory.barrel = barrel;
+    gc::q3_reset_part(look->files.table, memory.figure.legs, in.legs_anim, scene.time_ms);
+    gc::q3_reset_part(look->files.table, memory.figure.torso, in.torso_anim, scene.time_ms);
+    memory.figure.legs_yaw.angle = memory.figure.torso_yaw.angle = one_turn(in.view[1]);
+    memory.figure.torso_pitch.angle = one_turn(in.view[0]);
+  }
+  memory.known = true;
+  memory.seen_ms = scene.time_ms;
+  const gc::Q3FigurePose pose = gc::q3_pose_figure(look->files.table, in, memory.figure);
+
+  ca::Q3FigureOnFrame on;
+  static_cast<ca::Q3FrameEyes&>(on) = eyes_;
+  // The viewer's own stands where the eye is: seen in a mirror or through a portal alone.
+  on.shown = fig.own ? 2 : 0;
+  Size need = look->size;
+  need += arm_size_;
+  uint32_t copies = 1;
+  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0) {
+    on.material = shells_.unseen;
+  } else {
+    int32_t shells[3] = {-1, -1, -1};
+    size_t n = 0;
+    if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0) shells[n++] = shells_.quad;
+    const bool blink = scene.time_ms / kRegenBlinkMs % 10 == 1;
+    if ((fig.powers & 1 << gc::kQ3PowerRegeneration) != 0 && blink) shells[n++] = shells_.regen;
+    if ((fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0) shells[n++] = shells_.suit;
+    on.shell = shells[0];
+    on.more_shells = {shells[1], shells[2]};
+    copies += uint32_t(n);
+  }
+  if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
+  if ((fig.own && eyes_.through == nullptr) || !fits(need.times(copies))) {
+    // Not drawn, yet its barrel's clock runs on.
+    q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
+    return;
+  }
+  const std::array<float, 3> origin{fig.origin.x, fig.origin.y, fig.origin.z};
+  const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
+                                                  look->look, pose, origin, on);
+  add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
+           pose.torso_back, memory, scene.time_ms);
+}
+
+void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item) {
+  if (item.item <= 0 || size_t(item.item) >= items_.size()) return;
+  const size_t row = size_t(item.item);
+  if (!item_read_[row][0]) return;
+  Size need = size_of(items_[row][0].model);
+  need += size_of(items_[row][1].model);
+  if (!fits(need.times(eyes_.through != nullptr ? 2 : 1))) return;
+  const gc::Q3Item& kind = gc::q3_items()[row];
+  const Q3ItemClock clock = q3_item_clock(scene.time_ms, item.entity);
+  const bool health = kind.kind == gc::kQ3ItemHealth;
+  const ge::shooter::ViewAxes turned =
+      ge::shooter::angle_vectors({0, health ? clock.turn_fast : clock.turn, 0});
+  Vec3f at = item.origin;
+  at.z += clock.lift;
+  float scale = 1;
+  if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 && kind.tag < gc::kQ3WeaponCount) {
+    // A weapon's model is made about its grip: it turns about its middle here.
+    const std::array<float, 3>& middle = arms_[size_t(kind.tag)].middle;
+    at = at - turned.forward * middle[0] + turned.right * middle[1] - turned.up * middle[2];
+    at.z += kWeaponItemLift;
+    scale = kWeaponItemScale;
+  }
+  ca::Q3ModelOnFrame on;
+  on.model = &items_[row][0].model;
+  on.look = &items_[row][0].look;
+  on.place = place_of(at, turned, scale);
+  on.lit_at = on.place.origin;
+  ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+
+  // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
+  const bool power = kind.kind == gc::kQ3ItemPowerup;
+  if (!item_read_[row][1] || (!health && !power)) return;
+  if (power) at.z += kRingLift;
+  ca::Q3ModelOnFrame with;
+  with.model = &items_[row][1].model;
+  with.look = &items_[row][1].look;
+  with.place = place_of(at, ge::shooter::angle_vectors({0, power ? clock.ring : 0, 0}));
+  with.lit_at = with.place.origin;
+  ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, with, eyes_);
+}
+
+// A picture `radius` to each side, turned to face `eye`.
+void Q3Things::add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
+                           uint8_t shown) {
+  if (material < 0) return;
+  ba::PlacedMesh mesh;
+  mesh.material = uint32_t(material);
+  mesh.shown = shown;
+  for (uint8_t& c : mesh.colour) c = 0;
+  const ca::Q3MeshList::Open open = list_.add(mesh, 4, 6);
+  // Left and up of the middle, then round: the picture's top left corner first.
+  const float side[4] = {1, -1, -1, 1}, rise[4] = {1, 1, -1, -1};
+  const float s[4] = {0, 1, 1, 0}, t[4] = {0, 0, 1, 1};
+  const float middle[3] = {at.x, at.y, at.z};
+  for (size_t corner = 0; corner < 4; ++corner) {
+    ba::SceneVertex& v = open.vertices[corner];
+    for (int k = 0; k < 3; ++k) {
+      v.pos[k] = middle[k] + radius * (side[corner] * eye.left[k] + rise[corner] * eye.up[k]);
+      v.nrm[k] = -eye.ahead[k];
+    }
+    v.st[0] = s[corner];
+    v.st[1] = t[corner];
+    v.lm[0] = v.lm[1] = 0;
+    for (uint8_t& c : v.rgba) c = 0;
+  }
+  const uint32_t corners[6] = {0, 1, 3, 3, 1, 2};
+  std::copy(std::begin(corners), std::end(corners), open.indices.begin());
+}
+
+void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
+  if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3WeaponCount) return;
+  if (!fits(shot_size_.times(2))) return;
+  if (shot.weapon == gc::kQ3PlasmaGun) {
+    // Each view sees it face on.
+    add_picture(eyes_.eye, shot.origin, kPlasmaRadius, plasma_, eyes_.through != nullptr ? 1 : 0);
+    if (eyes_.through != nullptr) {
+      add_picture(*eyes_.through, shot.origin, kPlasmaRadius, plasma_, 2);
+    }
+    return;
+  }
+  if (!missile_read_[size_t(shot.weapon)]) return;
+  const Thing& missile = missiles_[size_t(shot.weapon)];
+  ca::Q3ModelOnFrame on;
+  on.model = &missile.model;
+  on.look = &missile.look;
+  on.place.origin = {shot.origin.x, shot.origin.y, shot.origin.z};
+  const float flight[3] = {shot.velocity.x, shot.velocity.y, shot.velocity.z};
+  float axis[3][3];
+  // A quarter of a degree a millisecond; a hook does not spin.
+  q3_shot_axes(flight, shot.hook ? 0.0f : float(scene.time_ms) * 0.25f, axis);
+  for (size_t a = 0; a < 3; ++a) {
+    for (size_t k = 0; k < 3; ++k) on.place.axis[a][k] = axis[a][k];
+  }
+  on.lit_at = on.place.origin;
+  ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+}
+
+ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
+  list_.clear();
+  lights_.clear();
+  stood_in_ = false;
+  const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
+  if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
+  // The scene's clock a frame ago; the same clock drawn twice is one frame.
+  if (scene->time_ms != now_ms_) {
+    before_ms_ = now_ms_;
+    now_ms_ = scene->time_ms;
+  }
+
+  // The order the game goes through a frame's entities in: the viewer's own figure, then by
+  // entity number. Rows of `order_`: figures, then items, then shots.
+  const size_t figures = scene->figures.size(), items = scene->items.size();
+  const size_t all = figures + items + scene->shots.size();
+  order_.resize(all);
+  for (size_t i = 0; i < all; ++i) order_[i] = i;
+  const auto key = [&](size_t at) {
+    if (at < figures) {
+      const Q3SceneFigure& fig = scene->figures[at];
+      return std::pair<int, int32_t>(fig.own ? 0 : 1, fig.entity);
+    }
+    if (at < figures + items) return std::pair<int, int32_t>(1, scene->items[at - figures].entity);
+    return std::pair<int, int32_t>(1, scene->shots[at - figures - items].entity);
+  };
+  std::stable_sort(order_.begin(), order_.end(),
+                   [&](size_t a, size_t b) { return key(a) < key(b); });
+
+  // Every light before any mesh: a model is lit by all of the frame's.
+  collect_lights(*scene, order_);
+  list_.lights = lights_;
+  list_.fogs = f.map->fogs;
+  eyes_.eye = ba::eye_of(*f.eye);
+  eyes_.fov_y = f.eye->fov_y;
+  eyes_.through = f.through;
+  for (const size_t at : order_) {
+    if (at < figures) {
+      add_figure(f, *scene, scene->figures[at]);
+    } else if (at < figures + items) {
+      add_item(f, *scene, scene->items[at - figures]);
+    } else {
+      add_shot(f, *scene, scene->shots[at - figures - items]);
+    }
+  }
+  // A figure gone from the match is forgotten after a while.
+  if (memory_.size() > size_t{4} * kFigureRoom) {
+    std::erase_if(memory_, [&](const auto& kept) {
+      return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
+    });
+  }
+  return {list_.placed(), lights_};
+}
+
+}  // namespace
+
+std::unique_ptr<WorldThings> make_q3_things(const ThingsRead& read) {
+  if (read.files == nullptr || read.scene == nullptr || read.book == nullptr ||
+      read.pictures == nullptr || read.map == nullptr) {
+    return nullptr;
+  }
+  auto things = std::make_unique<Q3Things>();
+  if (!things->read(read)) return nullptr;
+  return things;
+}
+
+Q3ItemClock q3_item_clock(int32_t time_ms, int32_t entity) {
+  Q3ItemClock c;
+  // Each entity bobs at a rate a little its own, so a row of items does not rise as one.
+  const double rate = 0.005 + double(entity) * 0.00001;
+  c.lift = float(4.0 + ge::core::libm::cos(double(time_ms + 1000) * rate) * 4.0);
+  c.turn = float(double(time_ms & 2047) * 360.0 / 2048.0);
+  c.turn_fast = float(time_ms & 1023) * 360.0f / 1024.0f;
+  c.ring = -c.turn_fast;
+  return c;
+}
+
+float q3_barrel_angle(Q3BarrelSpin& spin, int32_t now_ms, bool held) {
+  constexpr float kTurn = 0.9f;     // degrees a millisecond while the trigger is held
+  constexpr float kCoastMs = 1000;  // and how long it runs down after
+  const auto since = float(now_ms - spin.since_ms);
+  float angle = spin.from;
+  if (spin.turning) {
+    angle += since * kTurn;
+  } else {
+    // Running down: the mean of the full rate and what is left of the coast.
+    const float run = std::min(since, kCoastMs);
+    angle += run * 0.5f * (kTurn + (kCoastMs - run) / kCoastMs);
+  }
+  if (spin.turning != held) {
+    spin.since_ms = now_ms;
+    spin.from = one_turn(angle);
+    spin.turning = held;
+  }
+  return angle;
+}
+
+void q3_shot_axes(const float flight[3], float degrees, float axis[3][3]) {
+  const double length = std::sqrt(double(flight[0]) * flight[0] + double(flight[1]) * flight[1] +
+                                  double(flight[2]) * flight[2]);
+  float along[3] = {0, 0, 1};
+  if (length > 0) {
+    for (int k = 0; k < 3; ++k) along[k] = float(double(flight[k]) / length);
+  }
+  // A side to start from: the map's axis the flight leans on least, with the flight's share of
+  // it taken out.
+  int least = 0;
+  float lean = 1;
+  for (int k = 0; k < 3; ++k) {
+    if (std::fabs(along[k]) < lean) {
+      lean = std::fabs(along[k]);
+      least = k;
+    }
+  }
+  float side[3];
+  for (int k = 0; k < 3; ++k) side[k] = (k == least ? 1.0f : 0.0f) - along[least] * along[k];
+  const double side_length =
+      std::sqrt(double(side[0]) * side[0] + double(side[1]) * side[1] + double(side[2]) * side[2]);
+  if (side_length > 0) {
+    for (float& s : side) s = float(double(s) / side_length);
+  }
+  const float across[3] = {along[1] * side[2] - along[2] * side[1],
+                           along[2] * side[0] - along[0] * side[2],
+                           along[0] * side[1] - along[1] * side[0]};
+  const auto c = float(ge::core::libm::cos(double(degrees) * kRadians));
+  const auto s = float(ge::core::libm::sin(double(degrees) * kRadians));
+  for (int k = 0; k < 3; ++k) {
+    axis[0][k] = along[k];
+    axis[1][k] = side[k] * c + across[k] * s;
+  }
+  axis[2][0] = along[1] * axis[1][2] - along[2] * axis[1][1];
+  axis[2][1] = along[2] * axis[1][0] - along[0] * axis[1][2];
+  axis[2][2] = along[0] * axis[1][1] - along[1] * axis[1][0];
+}
+
+}  // namespace shooters_edge::client

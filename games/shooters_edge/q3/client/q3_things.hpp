@@ -1,0 +1,61 @@
+// QUAKE III ARENA'S THINGS IN THE CLASSIC PICTURE: a frame's scene (q3_scene.hpp: figures, items,
+// shots, lights) turned into the meshes and the moving lights a 46 map's picture is drawn with
+// (shooters_edge/client/world_things.hpp), each as the game's own renderer drew it.
+//
+// - **Read once** (`make_q3_things`, the world's read): every item's models off the item table,
+//   each weapon's barrel and flash beside its item's model, the missiles, the power-ups' shells,
+//   and the figures the match shows. All their materials join the picture's scene there.
+// - **A figure**: legs, torso and head posed off its state (q3/defs/q3_figure.hpp, a memory an
+//   entity), the weapon it holds on the torso's tag with its barrel turning while it fires and
+//   coasting after, the flash at the muzzle of a weapon fired without pause; a power's shell
+//   over each part (the quad's, the battle suit's, regeneration's blink), or the shimmer alone
+//   for one all but unseen. The viewer's own is drawn only in a mirror or through a portal. A
+//   client whose figure was not read wears the first that was (`stood_in`). One new to the frame
+//   (or back in it) stands whole in the clips its state plays, its parts facing its view.
+// - **An item** bobs and turns on the frame's clock (health twice as fast), a weapon half as
+//   large again and turning about its middle, a power-up's ring or a health's sphere with it.
+// - **A shot** is its weapon's missile turned along its flight and spinning, the plasma gun's a
+//   picture facing the eye; a rocket lights its way.
+// - **The lights**: the scene's own first, then what a rocket, the quad and a flag carried cast.
+//
+// ge:summary Quake III's frame scene drawn in the classic picture: figures, items, shots, lights
+// ge:keywords q3 q3-things make_q3_things world-things classic-picture figure item missile shell
+// ge:keywords barrel-spin muzzle-flash item-bob stood-in moving-light power-up quad plasma sprite
+// ge:skill render shooter classic
+// ge:test tests/shooters_edge_q3_things_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <memory>
+
+#include "shooters_edge/client/world_things.hpp"
+
+namespace shooters_edge::client {
+
+// Null when the files hold nothing of the game's to draw (no item's model reads).
+std::unique_ptr<WorldThings> make_q3_things(const ThingsRead& read);
+
+// The clocks an item lying about is drawn by, at `time_ms` of the frame.
+struct Q3ItemClock {
+  float lift = 0;       // units over where it rests
+  float turn = 0;       // degrees about the upright, an item's
+  float turn_fast = 0;  // and a health's
+  float ring = 0;       // a power-up's ring, the other way
+};
+Q3ItemClock q3_item_clock(int32_t time_ms, int32_t entity);
+
+// A barrel's turn about its own length, kept from frame to frame.
+struct Q3BarrelSpin {
+  int32_t since_ms = 0;  // when it last started or let go
+  float from = 0;        // degrees then
+  bool turning = false;
+};
+// The barrel's angle at `now_ms`, degrees, the trigger `held` or not: a steady turn while held,
+// a second's coast to rest after.
+float q3_barrel_angle(Q3BarrelSpin& spin, int32_t now_ms, bool held);
+
+// A shot's axes (forward, left, up): forward along `flight` (straight up for one at rest), the
+// rest turned `degrees` about it.
+void q3_shot_axes(const float flight[3], float degrees, float axis[3][3]);
+
+}  // namespace shooters_edge::client

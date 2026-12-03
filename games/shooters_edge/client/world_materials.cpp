@@ -44,6 +44,7 @@ struct MaterialsRead {
   bool own_sky = false, own_sun = false, has_portal = false;
   std::vector<ba::PlacedModel> models;  // the map's own, at rest
   std::vector<ba::PortalPlace> portals;
+  std::unique_ptr<WorldThings> things;  // the game's own in the classic picture, or none
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -55,6 +56,7 @@ struct WorldMaterials {
   std::unique_ptr<ba::BspPortal> portal;  // the modern frame's view through a portal
   bool made_over = false;
   bool looks_through = false;
+  uint32_t things_meshes = 0, things_lights = 0;  // the last classic frame's
 };
 
 void WorldMaterialsDeleter::operator()(WorldMaterials* w) const { delete w; }
@@ -76,7 +78,8 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
 const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
 
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
-                          ba::SkyPick& sky, std::string& error) {
+                          ba::SkyPick& sky, std::string& error, MakeThings make_things,
+                          std::span<const std::string> figures) {
   const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
     if (!img) return false;
@@ -85,7 +88,21 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   };
   r.models = ge::classic::app::q3_rest_models(map);
   r.portals = ge::classic::app::q3_rest_portals(map);
-  if (r.classic) return ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error);
+  if (r.classic) {
+    if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error)) return false;
+    // The game's things join the scene now: a draw takes no material later.
+    if (make_things != nullptr) {
+      ThingsRead read;
+      read.files = &files;
+      read.scene = &r.scene;
+      read.book = &r.set.book;
+      read.pictures = &source;
+      read.map = &map;
+      read.figures = figures;
+      r.things = make_things(read);
+    }
+    return true;
+  }
 
   // A texture's stages as bits: a material with no picture whole, the map's own sky, and a
   // pictured face's later stages that add light.
@@ -118,7 +135,8 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   w->read = std::move(read);
   MaterialsRead& r = *w->read;
   if (r.classic) {
-    ba::create_material_draw(device, pipelines, w->draw, r.scene, 1, 1);
+    ba::create_material_draw(device, pipelines, w->draw, r.scene, 1, 1,
+                             r.things ? r.things->room() : ba::MeshRoom{});
     ba::create_material_show(device, pipelines, w->show, format);
     ba::bind_material_show(device, w->show, w->draw.colour.view);
     return w;
@@ -150,6 +168,10 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDra
 }
 
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
+
+bool materials_stood_in(const WorldMaterials& w) {
+  return w.read->things != nullptr && w.read->things->stood_in();
+}
 
 bool materials_own_sky(const WorldMaterials& w) { return !w.read->classic && w.read->own_sky; }
 
@@ -213,11 +235,28 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
 }
 
 void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
-                               ba::MaterialView eye, double gamma) {
+                               ba::MaterialView eye, double gamma, const FxFrame* fx) {
   MaterialsRead& r = *w.read;
   eye.sight = &map;
   if (eye.models.empty()) eye.models = r.models;
   if (eye.portals.empty()) eye.portals = r.portals;
+  if (r.things != nullptr && fx != nullptr) {
+    // The view the frame draws first, through a portal or a mirror, picks its own levels of
+    // detail and is the only one the viewer's own figure stands in.
+    ba::PortalView through;
+    const bool looks = ba::material_portal(w.draw, eye, &through);
+    ThingsFrame frame;
+    frame.fx = fx;
+    frame.map = &map;
+    frame.look = &r.look;
+    frame.eye = &eye;
+    frame.through = looks ? &through.eye : nullptr;
+    const ThingsDrawn drawn = r.things->frame(frame);
+    eye.meshes = drawn.meshes;
+    eye.lights = drawn.lights;
+    w.things_meshes = uint32_t(drawn.meshes.size());
+    w.things_lights = uint32_t(drawn.lights.size());
+  }
   ba::prepare_material_draw(device, w.draw, eye);
   ba::set_material_show(device, w.show, r.look.display_bits, gamma);
 }
@@ -241,6 +280,8 @@ MaterialsStats materials_stats(const WorldMaterials& w) {
   s.own_sun = r.own_sun;
   s.portal = w.portal != nullptr;
   s.looked_through = w.looks_through;
+  s.things = w.things_meshes;
+  s.things_lights = w.things_lights;
   return s;
 }
 

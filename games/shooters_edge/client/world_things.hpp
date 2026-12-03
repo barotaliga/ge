@@ -1,0 +1,81 @@
+// A GAME'S THINGS IN A MAP DRAWN BY ITS MATERIALS: what a game module stands in a 46 map's
+// classic picture (world_materials.hpp) beyond the map itself: its figures, the items lying
+// about, the shots in flight and the lights they carry. The world's read asks the module of the
+// game loaded for one (ClientModule::make_things, the module whose adapter the world is read
+// with); a game with none draws the map alone.
+//
+//   at the read (any thread), after the map's scene is built and before its draw is created:
+//     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures});
+//     ... create the draw with things->room() ...
+//   each frame:
+//     ThingsDrawn drawn = things->frame(ThingsFrame{fx, map, look, eye, through});
+//     view.meshes = drawn.meshes;  view.lights = drawn.lights;
+//
+// Every material a thing is drawn with joins the scene at the read (a draw takes none later),
+// so the read is told the figures the match shows; one that turns up later is drawn with a
+// figure that was read, and `stood_in` says so for the window to make the world again when the
+// moment suits.
+//
+// ge:summary The seam for a game module's things in a 46 map's classic picture: meshes and lights
+// ge:keywords world-things make_things things-read things-frame things-drawn stood-in figures
+// ge:keywords classic-picture placed-mesh moving-light client-module mesh-room
+// ge:skill render shooter
+// ge:test tests/shooters_edge_q3_things_test.cpp
+#pragma once
+
+#include <span>
+#include <string>
+
+#include "brush/app/material_draw.hpp"
+#include "brush/app/material_light.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/map.hpp"
+#include "brush/material.hpp"
+#include "shooters_edge/client/files.hpp"
+
+namespace shooters_edge::client {
+
+struct FxFrame;
+
+// What the read hands a game: where its things' materials join, and what the match shows.
+struct ThingsRead {
+  const SearchPath* files = nullptr;
+  ge::brush::app::MaterialScene* scene = nullptr;  // the classic picture's
+  const ge::brush::MaterialBook* book = nullptr;
+  const ge::brush::app::PictureSource* pictures = nullptr;
+  const ge::brush::Map* map = nullptr;
+  // The figures the match shows as the world is read, "model/skin" each ("": a slot no one
+  // is in).
+  std::span<const std::string> figures;
+};
+
+// One frame's view of them.
+struct ThingsFrame {
+  const FxFrame* fx = nullptr;  // the frame's own scene is read off it
+  const ge::brush::Map* map = nullptr;
+  const ge::brush::app::MaterialLook* look = nullptr;
+  const ge::brush::app::MaterialView* eye = nullptr;
+  // The eye of the view through a portal or a mirror the frame draws first; null: none.
+  const ge::brush::app::SceneEye* through = nullptr;
+};
+
+// What a frame came to; good until the things' next frame.
+struct ThingsDrawn {
+  std::span<const ge::brush::app::PlacedMesh> meshes;
+  std::span<const ge::brush::app::MovingLight> lights;
+};
+
+class WorldThings {
+ public:
+  WorldThings() = default;
+  WorldThings(const WorldThings&) = delete;
+  WorldThings& operator=(const WorldThings&) = delete;
+  virtual ~WorldThings() = default;
+  // The most a frame's meshes and lights come to, for the draw made at load.
+  virtual ge::brush::app::MeshRoom room() const = 0;
+  virtual ThingsDrawn frame(const ThingsFrame& frame) = 0;
+  // Whether the last frame drew a figure with a look that is not its own.
+  virtual bool stood_in() const = 0;
+};
+
+}  // namespace shooters_edge::client

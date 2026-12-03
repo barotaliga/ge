@@ -1,0 +1,323 @@
+// games/shooters_edge/q3/client/q3_things.hpp: an item's clocks, a barrel's turn and coast, a
+// shot's axes; and on the fixture set a frame's scene as meshes and lights: a figure's parts
+// with what it holds, an item with what goes with it, a rocket and its light, a shell a power,
+// the viewer's own figure left out of its own view, a figure not read stood in for, and a
+// crowd held to the room asked for at load.
+//
+// ge:summary Tests for Quake III's things in the classic picture: clocks, axes, a frame's meshes
+// ge:keywords test q3 q3-things item-clock barrel-spin shot-axes figure item shot shell stood-in
+// ge:skill render shooter testing
+#include <array>
+#include <cmath>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "check.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/q3_set_fixture.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace cc = ge::classic::content;
+namespace gc = ge::classic;
+namespace ba = ge::brush::app;
+namespace br = ge::brush;
+namespace sc = shooters_edge::client;
+
+bool near(float a, float b, float within = 1e-3f) { return std::fabs(a - b) <= within; }
+
+// The fixture set read as the world's read hands it to a game's things.
+struct Stage {
+  cc::SearchPath files;
+  br::Map map;
+  cc::MaterialSet set;
+  ba::MaterialLook look;
+  ba::MaterialScene scene;
+  std::vector<std::string> figures{"sarge/default"};
+  std::vector<std::string> names{"sarge"}, skins{""};
+  std::unique_ptr<sc::WorldThings> things;
+  sc::FxFrame fx;
+  ba::MaterialView eye;
+
+  bool open() {
+    std::string error;
+    std::vector<uint8_t> map_file;
+    auto set_files = cc::q3_set_fixture(error);
+    for (const auto& f : set_files)
+      if (f.first == std::string("maps/") + cc::kFixtureMap + ".bsp") map_file = f.second;
+    if (map_file.empty() ||
+        !cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set_files), error) ||
+        !br::read_bsp(map_file, &map, &error)) {
+      return false;
+    }
+    set = cc::open_materials(files);
+    const ba::PictureSource source = [this](std::string_view name, ge::assets::Image* out) {
+      std::optional<ge::assets::Image> img = cc::open_picture(files, name);
+      if (!img) return false;
+      *out = std::move(*img);
+      return true;
+    };
+    if (!ba::build_material_scene(map, set.book, source, look, &scene, &error)) return false;
+    sc::ThingsRead read;
+    read.files = &files;
+    read.scene = &scene;
+    read.book = &set.book;
+    read.pictures = &source;
+    read.map = &map;
+    read.figures = figures;
+    things = sc::make_q3_things(read);
+    fx.q3_figures = names;
+    fx.q3_skins = skins;
+    return things != nullptr;
+  }
+
+  sc::ThingsDrawn frame(const sc::Q3Scene& s) {
+    fx.q3 = &s;
+    sc::ThingsFrame f;
+    f.fx = &fx;
+    f.map = &map;
+    f.look = &look;
+    f.eye = &eye;
+    return things->frame(f);
+  }
+};
+
+sc::Q3SceneFigure standing(int32_t entity, int32_t client, float x) {
+  sc::Q3SceneFigure f;
+  f.entity = entity;
+  f.client = client;
+  f.origin = {x, 64, 24};
+  return f;
+}
+
+}  // namespace
+
+TEST(an_item_bobs_and_turns_on_the_frames_clock) {
+  const sc::Q3ItemClock at_start = sc::q3_item_clock(0, 0);
+  CHECK(near(at_start.lift, 4 + 4 * std::cos(5.0f)));
+  CHECK(near(at_start.turn, 0));
+  // A whole turn in 2048 ms, a health's in 1024, a ring's as fast the other way.
+  const sc::Q3ItemClock half = sc::q3_item_clock(1024, 0);
+  CHECK(near(half.turn, 180));
+  CHECK(near(sc::q3_item_clock(512, 0).turn_fast, 180));
+  CHECK(near(sc::q3_item_clock(512, 0).ring, -180));
+  CHECK(near(sc::q3_item_clock(2048, 0).turn, 0));
+  // It lies between where it rests and 8 units over it, and two items do not rise as one.
+  for (int32_t ms = 0; ms < 4000; ms += 37) {
+    const float lift = sc::q3_item_clock(ms, 7).lift;
+    CHECK(lift >= 0 && lift <= 8);
+  }
+  CHECK(!near(sc::q3_item_clock(60000, 1).lift, sc::q3_item_clock(60000, 90).lift));
+}
+
+TEST(a_barrel_turns_while_the_trigger_is_held_and_coasts_to_rest) {
+  // One that never turned rests where a whole coast from nothing leaves it: a turn and a quarter.
+  sc::Q3BarrelSpin spin;
+  CHECK(near(sc::q3_barrel_angle(spin, 1000, false), 450, 0.05f));
+  CHECK(near(sc::q3_barrel_angle(spin, 1000, true), 450, 0.05f));
+  CHECK(spin.turning);
+  CHECK(near(spin.from, 90, 0.05f));
+  // Held: nine tenths of a degree a millisecond.
+  CHECK(near(sc::q3_barrel_angle(spin, 1100, true), 180, 0.05f));
+  // Let go: it runs on a turn and a quarter over the next second, then stays.
+  CHECK(near(sc::q3_barrel_angle(spin, 1100, false), 180, 0.05f));
+  CHECK(!spin.turning);
+  const float half_way = sc::q3_barrel_angle(spin, 1600, false);
+  CHECK(half_way > 180 + 225 && half_way < 180 + 450);
+  CHECK(near(sc::q3_barrel_angle(spin, 2100, false), 630, 0.05f));
+  CHECK(near(sc::q3_barrel_angle(spin, 9000, false), 630, 0.05f));
+  // Held again from where it stopped, kept within one turn.
+  CHECK(near(sc::q3_barrel_angle(spin, 9000, true), 630, 0.05f));
+  CHECK(near(spin.from, 270, 0.05f));
+}
+
+TEST(a_shot_points_along_its_flight_and_spins_about_it) {
+  float axis[3][3];
+  const float east[3] = {300, 0, 0};
+  sc::q3_shot_axes(east, 0, axis);
+  CHECK(near(axis[0][0], 1) && near(axis[1][1], 1) && near(axis[2][2], 1));
+  sc::q3_shot_axes(east, 90, axis);
+  CHECK(near(axis[0][0], 1) && near(axis[1][2], 1) && near(axis[2][1], -1));
+  // One at rest stands on end; whatever the flight, the axes stay square to one another.
+  const float still[3] = {0, 0, 0};
+  sc::q3_shot_axes(still, 0, axis);
+  CHECK(near(axis[0][2], 1));
+  const float away[3] = {120, -340, 77};
+  sc::q3_shot_axes(away, 211, axis);
+  for (int a = 0; a < 3; ++a) {
+    for (int b = 0; b < 3; ++b) {
+      const float dot = axis[a][0] * axis[b][0] + axis[a][1] * axis[b][1] + axis[a][2] * axis[b][2];
+      CHECK(near(dot, a == b ? 1.0f : 0.0f));
+    }
+  }
+}
+
+TEST(a_frames_scene_becomes_meshes_and_lights) {
+  Stage stage;
+  CHECK(stage.open());
+  CHECK(stage.things->room().meshes > 0 && stage.things->room().lights > 0);
+  // No scene: nothing.
+  CHECK(stage.frame(sc::Q3Scene{}).meshes.empty());
+  stage.fx.q3 = nullptr;
+
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(figure);
+  const int32_t armour = gc::q3_find_item("item_armor_combat");
+  const int32_t mega = gc::q3_find_item("item_health_mega");
+  CHECK(armour > 0 && mega > 0);
+  // The map lays out neither, so neither was read: an item's models are read off the map's own
+  // entities and the weapons alone.
+  scene.items.push_back({.entity = 40, .item = armour, .origin = {160, 64, 16}});
+  const int32_t rocket_gun = gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3RocketLauncher);
+  scene.items.push_back({.entity = 41, .item = rocket_gun, .origin = {200, 64, 16}});
+  scene.shots.push_back({.entity = 60,
+                         .weapon = gc::kQ3RocketLauncher,
+                         .origin = {96, 96, 40},
+                         .velocity = {900, 0, 0}});
+  scene.lights.push_back({.entity = 41, .origin = {200, 64, 16}, .colour = {1, 1, 1}, .reach = 90});
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  // Legs, torso, head, the weapon and its barrel; the weapon lying about; the rocket.
+  CHECK(drawn.meshes.size() == size_t{7});
+  CHECK(!stage.things->stood_in());
+  // The item's own light where the scene has it, then the rocket's.
+  CHECK(drawn.lights.size() == size_t{2});
+  CHECK(near(drawn.lights[0].radius, 90));
+  CHECK(near(drawn.lights[1].radius, 200) && near(drawn.lights[1].origin[0], 96));
+  // The rocket flies nose first from where the scene has it.
+  const ba::PlacedMesh& rocket = drawn.meshes.back();
+  CHECK(near(rocket.place.origin[0], 96) && near(rocket.place.axis[0][0], 1));
+  // A weapon lying about is half as large again.
+  const ba::PlacedMesh& lying = drawn.meshes[5];
+  const float* forward = lying.place.axis[0];
+  CHECK(near(std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]), 1.5f));
+}
+
+TEST(a_power_is_a_shell_over_each_part_and_the_unseen_wear_the_shimmer_alone) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(figure);
+  const size_t plain = stage.frame(scene).meshes.size();
+  CHECK(plain == size_t{5});
+  scene.figures[0].powers = 1 << gc::kQ3PowerQuad;
+  const sc::ThingsDrawn quad = stage.frame(scene);
+  CHECK(quad.meshes.size() == plain * 2);
+  CHECK(quad.meshes[1].material != quad.meshes[0].material);
+  CHECK(quad.lights.size() == size_t{1});  // the quad's own light
+  scene.figures[0].powers = 1 << gc::kQ3PowerInvisibility;
+  const sc::ThingsDrawn unseen = stage.frame(scene);
+  CHECK(unseen.meshes.size() == plain);
+  for (const ba::PlacedMesh& mesh : unseen.meshes)
+    CHECK(mesh.material == unseen.meshes[0].material);
+}
+
+TEST(the_viewers_own_figure_stands_in_no_view_of_its_own_eyes) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure own = standing(0, 0, 64);
+  own.own = true;
+  scene.figures.push_back(own);
+  CHECK(stage.frame(scene).meshes.empty());
+}
+
+TEST(a_figure_back_in_the_frame_stands_whole_and_faces_the_way_it_looks) {
+  // The legs' forward axis in the frame at `time_ms`, the figure looking along `yaw`.
+  const auto legs_ahead = [](Stage& stage, int32_t time_ms, float yaw, bool there) {
+    sc::Q3Scene scene;
+    scene.time_ms = time_ms;
+    if (there) {
+      sc::Q3SceneFigure figure = standing(3, 0, 64);
+      figure.pose.view = {0, yaw, 0};
+      scene.figures.push_back(figure);
+    }
+    const sc::ThingsDrawn drawn = stage.frame(scene);
+    return drawn.meshes.empty() ? std::array<float, 2>{0, 0}
+                                : std::array<float, 2>{drawn.meshes[0].place.axis[0][0],
+                                                       drawn.meshes[0].place.axis[0][1]};
+  };
+  // Seen from one frame to the next, the legs are left behind a view that swings round.
+  Stage stayed;
+  CHECK(stayed.open());
+  CHECK(near(legs_ahead(stayed, 5000, 0, true)[0], 1));
+  const std::array<float, 2> trailing = legs_ahead(stayed, 5016, 60, true);
+  CHECK(trailing[0] > 0.95f);
+  // Gone for a frame and back, they face the view at once, as one first seen does.
+  Stage left;
+  CHECK(left.open());
+  legs_ahead(left, 5000, 0, true);
+  legs_ahead(left, 5016, 0, false);
+  const std::array<float, 2> back = legs_ahead(left, 5032, 60, true);
+  Stage fresh;
+  CHECK(fresh.open());
+  const std::array<float, 2> first = legs_ahead(fresh, 5032, 60, true);
+  CHECK(near(back[0], first[0]) && near(back[1], first[1]));
+  CHECK(back[0] < 0.6f);
+}
+
+TEST(a_figure_that_was_not_read_wears_one_that_was) {
+  Stage stage;
+  CHECK(stage.open());
+  stage.names = {"sarge", "visor"};
+  stage.skins = {"", "blue"};
+  stage.fx.q3_figures = stage.names;
+  stage.fx.q3_skins = stage.skins;
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  scene.figures.push_back(standing(3, 1, 64));
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{3});
+  CHECK(stage.things->stood_in());
+  // The next frame without it says so no longer.
+  scene.figures[0].client = 0;
+  stage.frame(scene);
+  CHECK(!stage.things->stood_in());
+}
+
+TEST(a_crowd_is_held_to_the_room_asked_for_at_load) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  for (int32_t i = 0; i < 200; ++i) {
+    sc::Q3SceneFigure figure = standing(i + 1, 0, float(i) * 4);
+    figure.weapon = gc::kQ3Machinegun;
+    figure.powers = 1 << gc::kQ3PowerQuad | 1 << gc::kQ3PowerBattleSuit;
+    scene.figures.push_back(figure);
+    scene.shots.push_back({.entity = 400 + i, .weapon = gc::kQ3PlasmaGun, .origin = {0, 0, 0}});
+  }
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  const ba::MeshRoom room = stage.things->room();
+  CHECK(!drawn.meshes.empty());
+  CHECK(drawn.meshes.size() <= room.meshes);
+  uint64_t vertices = 0, indices = 0;
+  for (const ba::PlacedMesh& mesh : drawn.meshes) {
+    vertices += mesh.vertices.size();
+    indices += mesh.indices.size();
+  }
+  CHECK(vertices <= room.vertices && indices <= room.indices);
+  CHECK(drawn.lights.size() <= room.lights);
+}

@@ -243,9 +243,12 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
     model.lit_at = origin;
     model.shown = on.shown;
     model.clock_from = on.clock_from;
+    model.material = on.material;
     add_q3_model_by_eye(list, grid, look, model, on);
-    if (on.shell >= 0) {
-      model.material = on.shell;
+    if (on.material >= 0) continue;
+    for (const int32_t shell : {on.shell, on.more_shells[0], on.more_shells[1]}) {
+      if (shell < 0) continue;
+      model.material = shell;
       add_q3_model_by_eye(list, grid, look, model, on);
     }
   }

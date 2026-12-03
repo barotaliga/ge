@@ -27,7 +27,8 @@
 // - **A figure** (`add_q3_figure`): legs, torso and head where the pose's places put them
 //   (shooters_edge/q3/defs/q3_figure.hpp's `q3_place_figure`); with a shell
 //   (`Q3FigureOnFrame::shell`, a power-up's glow) each part is added once more right after itself,
-//   every surface drawn with the shell's material.
+//   every surface drawn with the shell's material, and once more for each of `more_shells`. With
+//   `material` set every part is drawn with that material alone.
 //
 // ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
@@ -162,6 +163,12 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   uint8_t shown = 0;  // `PlacedMesh::shown`
   float clock_from = 0;
   int32_t shell = -1;  // 0 or more: each part once more, drawn with this material over it
+  // Two more shells over that one, each part's drawn in this order (-1: none): a figure may
+  // carry several powers at once.
+  std::array<int32_t, 2> more_shells{-1, -1};
+  // 0 or more: every surface of every part is drawn with this material in place of its own
+  // (a figure all but unseen), and no shell over it.
+  int32_t material = -1;
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for

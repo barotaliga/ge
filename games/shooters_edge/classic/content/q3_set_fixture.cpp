@@ -66,6 +66,7 @@ std::vector<std::pair<std::string, std::vector<uint8_t>>> q3_set_fixture(std::st
       {"textures/fixture/wall.tga", checks(190, 130, 90)},
       {"textures/fixture/glow.tga", checks(90, 160, 220)}};
   for (auto& file : q3_figure_fixture("sarge", true)) set.push_back(std::move(file));
+  for (auto& file : q3_things_fixture()) set.push_back(std::move(file));
   return set;
 }
 
