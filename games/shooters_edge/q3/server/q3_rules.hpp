@@ -236,6 +236,9 @@ struct Q3Strike {
   int32_t inflictor = -1, attacker = -1;
   sh::Vec3f* dir = nullptr;
   const sh::Vec3f* point = nullptr;
+  // Whose push it gives a player (genres/shooter/hit_rules.hpp): the game's own unless a weapon
+  // from another game dealt it.
+  const sh::HitRules* hits = &sh::kQ3Hits;
 };
 void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit);
 // A blast: everything hurtable within `radius` of `origin` and in sight of it, but `ignore`,

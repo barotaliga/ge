@@ -207,6 +207,12 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   const bool own = &by == &target;
   const bool mate = q3_same_team(g, target, by);
   const bool by_player = by.is_client && !own;
+  // Another game's weapon pushes by its own speed a point and its own most, under the server's
+  // scale all the same.
+  const bool foreign = hit.hits != &sh::kQ3Hits;
+  const float own_speed = own ? hit.hits->push_own : hit.hits->push_a_point;
+  const float push_scale =
+      foreign ? g.set.knockback * own_speed / sh::kQ3Hits.push_a_point : g.set.knockback;
   const gc::Q3Blow blow{
       .damage = hit.damage,
       .flags = hit.flags,
@@ -216,13 +222,14 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .by_self = own,
       .by_other_player = by_player,
       .dealer_max_health = by_player ? g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] : 100,
+      .push_most = static_cast<int32_t>(hit.hits->push_most),
   };
   const gc::Q3Target shield{
       .noclip = c.noclip,
       .no_knockback = (target.flags & kQ3FlNoKnockback) != 0,
       .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire),
   };
-  const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, g.set.knockback);
+  const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the
   // player was noclipping: nothing reaches one, and the direction is left as it came.
   if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
@@ -408,7 +415,8 @@ bool q3_radius_damage(Q3Game& g, const Q3Blast& blast) {
                .flags = kQ3DamageRadius,
                .attacker = blast.attacker,
                .dir = &push,
-               .point = &blast.origin});
+               .point = &blast.origin,
+               .hits = &hits});
   }
   return hurt_someone;
 }
