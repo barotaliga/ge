@@ -730,6 +730,14 @@
       "row": "M72d"
     },
     {
+      "file": "genres/brush/app/material_scene.cpp",
+      "name": "sky_faces",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "genres/brush/app/overview_floors.cpp",
       "name": "overview_floors",
       "level": "fail",
@@ -778,28 +786,28 @@
       "row": "M72d"
     },
     {
-      "file": "genres/brush/trace.cpp",
-      "name": "box_side",
+      "file": "genres/brush/material.cpp",
+      "name": "vector_of",
       "level": "warn",
       "open": true,
-      "why": "struct",
-      "row": "M72a"
+      "why": "struct, skeleton",
+      "row": "M72d"
     },
     {
-      "file": "genres/brush/trace.cpp",
-      "name": "clip",
+      "file": "genres/brush/material_text.cpp",
+      "name": "(file scope)",
       "level": "fail",
       "open": true,
-      "why": "translation",
-      "row": "M72a"
+      "why": "names",
+      "row": "M72d"
     },
     {
-      "file": "genres/brush/trace.cpp",
-      "name": "node_sweep",
+      "file": "genres/brush/patch_mesh.cpp",
+      "name": "normals",
       "level": "warn",
       "open": true,
-      "why": "struct",
-      "row": "M72a"
+      "why": "struct, names",
+      "row": "M72d"
     },
     {
       "file": "genres/classic/content/cin.cpp",
@@ -1090,14 +1098,6 @@
       "row": "M72d"
     },
     {
-      "file": "genres/move/wire.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
       "file": "genres/progs/layout.cpp",
       "name": "type_name",
       "level": "warn",
@@ -1226,8 +1226,32 @@
       "row": "M72d"
     },
     {
+      "file": "porting/parity/q3-collision/original.c",
+      "name": "delta",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
+      "file": "porting/parity/q3-materials/original.c",
+      "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
       "file": "porting/parity/q3-move/harness.c",
       "name": "(file scope)",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72d"
+    },
+    {
+      "file": "porting/parity/q3-pictures/original.c",
+      "name": "main",
       "level": "warn",
       "open": true,
       "why": "names",
