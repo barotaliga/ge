@@ -14,8 +14,12 @@
 //              from outside, never from its own eyes)
 //   items      `item` is the item table's row (genres/classic/q3_items.hpp); one picked up
 //              and waiting to come back is hidden, so it is not here
+//              `origin` and `angles` are where it rests: every item listed turns and bobs,
+//              which is the drawer's to add off the frame's clock
 //   shots      a missile or a hook by the `weapon` that threw it, with where it heads
-//   lights     a colour 0..1 and a reach in units, at whatever carries it
+//   lights     a colour 0..1 and a reach in units, at whatever carries it. Every light is given
+//              anew each frame as it is in that frame, a short flash with its reach already
+//              faded, so a drawer keeps no clock for one
 //
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.
