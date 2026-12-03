@@ -1,0 +1,178 @@
+// Quake III Arena's own screen: q3_game_screen.hpp.
+//
+// ge:summary Quake III Arena's own screen: a frame's view fed to the HUD, laid out and drawn
+// ge:keywords q3 game-screen hud draw_recorded q3_hud_match
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_game_screen_test.cpp
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+#include "shooters_edge/client/client_module.hpp"
+
+namespace shooters_edge::client {
+
+extern const ClientModule q3_client_module;
+
+void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in) {
+  in.level_start = view.level_start;
+  in.game_type = view.game_type;
+  in.leader = view.leader;
+  in.runner_up = view.runner_up;
+  in.frag_limit = view.frag_limit;
+  in.capture_limit = view.capture_limit;
+  in.red_flag = view.red_flag;
+  in.blue_flag = view.blue_flag;
+  in.warm_up = view.warm_up;
+  in.vote_since = view.vote_since;
+  in.vote_yes = view.vote_yes;
+  in.vote_no = view.vote_no;
+  in.vote_text = view.vote_text;
+  in.faces.clear();
+  size_t used = 0;  // one past the last slot with a name
+  for (size_t slot = 0; slot < ds.names.size(); ++slot)
+    if (!ds.names[slot].empty()) used = slot + 1;
+  in.faces.resize(used);
+  for (size_t slot = 0; slot < used; ++slot) {
+    if (ds.names[slot].empty()) continue;
+    hud::Q3HudFace& face = in.faces[slot];
+    const std::string& figure = ds.figures[slot];
+    const std::string folder = "models/players/" + (figure.empty() ? "sarge" : figure);
+    face.name = ds.names[slot];
+    face.head_model = folder + "/head.md3";
+    face.head_icon = folder + "/icon_" + (ds.skins[slot].empty() ? "default" : ds.skins[slot]);
+    face.playing = !ds.spectator[slot];
+  }
+}
+
+void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput& in) {
+  namespace gc = ge::classic;
+  const gc::Q3PlayerState& me = view.player;
+  in.time = view.server_time;
+  in.client = me.client;
+  in.own_team = me.persistant[gc::kQ3PersTeam];
+  in.own_score = me.persistant[gc::kQ3PersScore];
+  constexpr int kTied = 0x4000;  // the place's bit that says it is shared
+  in.rank = me.persistant[gc::kQ3PersRank] & ~kTied;
+  in.tied = (me.persistant[gc::kQ3PersRank] & kTied) != 0;
+  in.game_type = view.game_type;
+  in.red = view.red_score;
+  in.blue = view.blue_score;
+  in.warm_up = view.warm_up != 0;
+  in.rows.clear();
+  in.rows.reserve(view.scores.size());
+  for (const Q3ScoreLine& line : view.scores) {
+    hud::Q3BoardRow& row = in.rows.emplace_back();
+    const auto c = static_cast<size_t>(line.client);
+    const Q3PlayerCard& card = view.cards[c];
+    row.client = line.client;
+    row.score = line.score, row.ping = line.ping, row.minutes = line.minutes;
+    row.team = card.team;
+    row.bot_skill = card.bot_skill;
+    row.handicap = card.handicap;
+    row.wins = card.wins, row.losses = card.losses;
+    row.flag = (line.powers & (1 << gc::kQ3PowerNeutralFlag)) != 0 ? 3
+               : (line.powers & (1 << gc::kQ3PowerRedFlag)) != 0   ? 1
+               : (line.powers & (1 << gc::kQ3PowerBlueFlag)) != 0  ? 2
+                                                                   : 0;
+    row.ready = line.client < 16 && (me.stats[gc::kQ3StatClientsReady] & (1 << line.client)) != 0;
+    if (c >= ds.names.size()) continue;
+    const std::string folder =
+        "models/players/" + (ds.figures[c].empty() ? std::string("sarge") : ds.figures[c]);
+    row.name = ds.names[c];
+    row.head_model = folder + "/head.md3";
+    row.head_icon = folder + "/icon_" + (ds.skins[c].empty() ? "default" : ds.skins[c]);
+  }
+}
+
+Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
+    : GameScreen(m), shared_2d_(setup.shared_2d) {
+  art.files = setup.files;
+}
+
+bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
+                                 const ge::hud::NetHistory* lag, int unanswered, double t,
+                                 int width, int height, std::string_view centre) {
+  (void)lag, (void)unanswered;
+  const Q3DemoView* view = q3_demo_view(ds);
+  if (view == nullptr) return false;
+  const int time = view->server_time;
+  if (time < last_time_ || view->player.client != last_client_) {
+    memory = Q3HudMemory{};  // the recording started over, or another player is watched
+    last_centre_.clear();
+    board_up_at_ = 0, killed_at_ = view->killed_at;
+    key_was_ = false;
+    fragged_by_.clear();
+  }
+  last_time_ = time;
+  last_client_ = view->player.client;
+  q3_hud_see(memory, view->player, time);
+  if (centre != last_centre_) {
+    last_centre_ = centre;
+    if (!centre.empty()) q3_hud_centre(memory, centre, time);
+  }
+  const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
+  ops.clear();
+  if (draw2d == 0) return true;  // its own frame, with nothing asked for on it
+
+  if (!materials_read_ && art.files != nullptr) {
+    materials_ = ge::classic::content::open_materials(*art.files);
+    art.materials = &materials_.book;
+    materials_read_ = true;
+  }
+  // The frame rate: the frames drawn over the last half second of the window's clock.
+  ++fps_frames_;
+  if (t < fps_from_ || t - fps_from_ >= 0.5) {
+    if (t > fps_from_) fps_ = static_cast<int>(std::lround(fps_frames_ / (t - fps_from_)));
+    fps_from_ = t, fps_frames_ = 0;
+  }
+  hud::Q3HudInput in;
+  in.on = on;
+  in.on.fps = show_fps ? fps_ : 0;
+  in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
+  q3_hud_names(in);
+  q3_hud_fill(memory, view->player, time, in);
+  q3_hud_match(ds, *view, in);
+
+  // The board: up by the key, a death or the level's end; then it fades, and forgets the killer.
+  hud::Q3BoardInput board;
+  q3_board_of(ds, *view, board);
+  board.key = key_down;
+  board.forced = view->player.move_type == ge::classic::kQ3MoveDead || in.intermission;
+  if (view->killed_at != killed_at_) {
+    killed_at_ = view->killed_at;
+    const auto who = static_cast<size_t>(view->killer);
+    fragged_by_ = view->killer >= 0 && who < ds.names.size() ? ds.names[who] : std::string();
+  }
+  // The fade runs from the key's letting go or the level's end; a death's board goes at once.
+  if ((key_was_ && !key_down) || in.intermission) board_up_at_ = time;
+  key_was_ = key_down;
+  board.let_go = board_up_at_;
+  board.fragged_by = fragged_by_;
+  board.icons = in.on.icons, board.icons_3d = in.on.icons_3d;
+  board.flag_model = in.flag_model, board.flag_icon = in.flag_icon;
+  const bool show_board = draw2d != 3;  // 3: no scoreboard
+  std::vector<hud::Q3HudOp> board_ops;
+  const bool board_up = show_board && hud::q3_scoreboard_layout(board, board_ops);
+  if (!board_up && !(board.key || board.forced)) {
+    board_up_at_ = 0;
+    fragged_by_.clear();
+  }
+  in.scores_up = board.key && show_board;
+  if (board_up) in.centre = {};  // no centred message under the board
+  hud::q3_hud_layout(in, ops);
+  ops.insert(ops.end(), std::make_move_iterator(board_ops.begin()),
+             std::make_move_iterator(board_ops.end()));
+  draw_q3_hud(dl, art, ops, width, height);
+  return true;
+}
+
+std::unique_ptr<GameScreen> make_q3_screen(const ScreenSetup& setup) {
+  return std::make_unique<Q3GameScreen>(q3_client_module, setup);
+}
+
+}  // namespace shooters_edge::client

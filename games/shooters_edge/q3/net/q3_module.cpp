@@ -12,9 +12,12 @@
 #include <vector>
 
 #include "console/ruleset.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_list.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -41,6 +44,14 @@ std::string on_foot(const Remote&, double& progress) {
   return {};
 }
 std::string on_frame(Remote&, double, std::vector<std::string>&) { return {}; }
+// JOIN A GAME in Quake III Arena's words: its asks, no routes, its LAN ports and master's port.
+void browse_page(menu::ServersPage& page) {
+  page.set_query(q3_query());
+  page.set_routes({});
+  page.set_lan_ports(kQ3LanFirstPort, kQ3LanLastPort);
+  page.set_master_port(kQ3MasterPort);
+}
+
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
 
 }  // namespace
@@ -81,6 +92,7 @@ const NetModule q3_net_module{
     .remote_status = [](const Remote&, std::vector<std::string>&) {},
     .remote_teleporters = [](Remote&, const ge::brush::Map*) {},
     .remote_world = [](Remote&, const ge::brush::Map*) {},
+    .browse = &browse_page,
 };
 
 }  // namespace shooters_edge::net

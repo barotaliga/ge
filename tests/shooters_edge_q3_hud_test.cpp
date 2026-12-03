@@ -369,4 +369,33 @@ TEST(a_line_becomes_letters_the_shadow_first_marks_recolouring_and_taking_no_roo
   CHECK(letters[3].tint == (hud::Q3Tint{1, 1, 1, 0.5F}));
 }
 
+TEST(a_reward_is_a_row_of_medals_or_one_with_its_count_and_fades_with_its_three_seconds) {
+  hud::Q3HudInput in = plain();
+  in.reward_icon = "medal_excellent";
+  in.reward_count = 3;
+  in.reward_since = 9000;
+  auto ops = lay(in);
+  CHECK(count(ops, "medal_excellent") == 3);
+  const Op* first = find(ops, Kind::picture, "medal_excellent");
+  CHECK(first->x == 320 - 72 && first->y == 56 && first->w == 44 && first->tint.a == 1);
+  in.reward_count = 12;
+  ops = lay(in);
+  CHECK(count(ops, "medal_excellent") == 1);
+  CHECK(find(ops, Kind::picture, "medal_excellent")->x == 296);
+  const Op* number = find(ops, Kind::text, "12");
+  CHECK(number->x == 312 && number->y == 104 && number->w == 8 && number->h == 16);
+  in.time = 11900;  // its last tenth of a second
+  ops = lay(in);
+  CHECK(find(ops, Kind::picture, "medal_excellent")->tint.a == 0.5F);
+  in.time = 12000;
+  CHECK(!has(lay(in), Kind::picture, "medal_excellent"));
+  // Not when turned off, nor under the scoreboard.
+  in.time = 10000;
+  in.on.rewards = false;
+  CHECK(!has(lay(in), Kind::picture, "medal_excellent"));
+  in.on.rewards = true;
+  in.scores_up = true;
+  CHECK(!has(lay(in), Kind::picture, "medal_excellent"));
+}
+
 }  // namespace

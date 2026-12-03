@@ -1,0 +1,208 @@
+// Tests: Quake III Arena's own screen (games/shooters_edge/q3/client/q3_game_screen.cpp): a frame
+// of its own format laid out and drawn, another format left to the shared HUD, the 2D switch, the
+// match's half read off the frame, and the memory starting over when the recording does.
+//
+// ge:summary Tests: Quake III Arena's own screen draws its frames' HUD and leaves the others
+// ge:keywords test q3 game-screen draw_recorded q3_hud_match faces memory draw2d
+// ge:skill ui testing
+// ge:test tests/shooters_edge_q3_game_screen_test.cpp
+#include <algorithm>
+#include <memory>
+
+#include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
+namespace shooters_edge::client {
+extern const ClientModule q3_client_module;
+}  // namespace shooters_edge::client
+
+namespace {
+
+namespace client = shooters_edge::client;
+namespace hud = shooters_edge::hud;
+namespace cl = ge::classic;
+namespace ui = ge::ui;
+
+// A frame of the game's own format at `time` ms: a player in good health with a machinegun.
+client::DemoState frame(int time, int client_number = 0) {
+  auto view = std::make_shared<client::Q3DemoView>();
+  view->server_time = time;
+  view->player.client = client_number;
+  view->player.stats[cl::kQ3StatHealth] = 100;
+  view->player.stats[cl::kQ3StatWeapons] = 1 << cl::kQ3Machinegun;
+  view->player.weapon = cl::kQ3Machinegun;
+  view->player.ammo[cl::kQ3Machinegun] = 50;
+  view->frag_limit = 20;
+  view->leader = 7;
+  view->runner_up = 3;
+  view->level_start = 1000;
+  client::DemoState ds;
+  ds.format = client::DemoFormat::q3;
+  ds.module = &client::q3_client_module;
+  ds.module_view = std::move(view);
+  return ds;
+}
+
+bool says(const std::vector<hud::Q3HudOp>& ops, std::string_view text) {
+  return std::any_of(ops.begin(), ops.end(), [&](const hud::Q3HudOp& o) {
+    return o.kind == hud::Q3HudOp::Kind::text && o.text == text;
+  });
+}
+
+// A big digit of the bar is among the pictures.
+bool bar_digits(const std::vector<hud::Q3HudOp>& ops) {
+  return std::any_of(ops.begin(), ops.end(), [](const hud::Q3HudOp& o) {
+    return o.kind == hud::Q3HudOp::Kind::picture && o.name.starts_with("gfx/2d/numbers/");
+  });
+}
+
+TEST(a_frame_of_its_own_is_laid_out_and_another_formats_is_left_alone) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  CHECK(screen->draw_recorded(dl, frame(5000), nullptr, 0, 0, 640, 480, ""));
+  CHECK(bar_digits(q3.ops) && says(q3.ops, " 7"));  // the bar's numbers, the leader's score
+  CHECK(dl.size() > 0);                             // the fills behind the scores need no picture
+
+  client::DemoState other;
+  other.format = client::DemoFormat::q2;
+  dl.begin(640, 480);
+  CHECK(!screen->draw_recorded(dl, other, nullptr, 0, 0, 640, 480, ""));
+  CHECK(dl.size() == 0);
+  // The format alone is not enough: the frame carries the game's own view.
+  client::DemoState bare = frame(5000);
+  bare.module_view.reset();
+  CHECK(!screen->draw_recorded(dl, bare, nullptr, 0, 0, 640, 480, ""));
+}
+
+TEST(the_2d_switch_hides_all_of_it_or_the_bar_alone) {
+  client::Screen2D shared;
+  client::ScreenSetup setup;
+  setup.shared_2d = &shared;
+  const auto screen = client::make_q3_screen(setup);
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  shared.draw2d = 0;
+  CHECK(screen->draw_recorded(dl, frame(5000), nullptr, 0, 0, 640, 480, ""));  // still its own
+  CHECK(q3.ops.empty() && dl.size() == 0);
+  shared.draw2d = 1;
+  CHECK(screen->draw_recorded(dl, frame(5000), nullptr, 0, 0, 640, 480, ""));
+  CHECK(!bar_digits(q3.ops) && says(q3.ops, " 7"));  // no bar; the scores stay
+}
+
+TEST(the_matchs_half_names_every_player_with_a_head_and_a_picture) {
+  client::DemoState ds = frame(5000);
+  ds.names[0] = "Visor";
+  ds.figures[0] = "visor";
+  ds.skins[0] = "blue";
+  ds.names[2] = "^1Anarki";
+  ds.spectator[2] = true;
+  hud::Q3HudInput in;
+  client::q3_hud_match(ds, *client::q3_demo_view(ds), in);
+  CHECK(in.faces.size() == 3);
+  CHECK(in.faces[0].name == "Visor" && in.faces[0].playing);
+  CHECK(in.faces[0].head_model == "models/players/visor/head.md3");
+  CHECK(in.faces[0].head_icon == "models/players/visor/icon_blue");
+  CHECK(in.faces[1].name.empty() && !in.faces[1].playing);
+  CHECK(in.faces[2].head_icon == "models/players/sarge/icon_default" && !in.faces[2].playing);
+  CHECK(in.frag_limit == 20 && in.leader == 7 && in.runner_up == 3 && in.level_start == 1000);
+}
+
+TEST(a_centre_message_is_remembered_once_and_the_memory_starts_over_with_the_recording) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  screen->draw_recorded(dl, frame(5000), nullptr, 0, 0, 640, 480, "You fragged Sarge");
+  CHECK(q3.memory.centre == "You fragged Sarge" && q3.memory.centre_since == 5000);
+  screen->draw_recorded(dl, frame(6000), nullptr, 0, 0, 640, 480, "You fragged Sarge");
+  CHECK(q3.memory.centre_since == 5000);  // the same line is not said again
+  CHECK(q3.memory.begun);
+  // The clock runs back: nothing remembered from the later time is left.
+  screen->draw_recorded(dl, frame(2000), nullptr, 0, 0, 640, 480, "");
+  CHECK(q3.memory.centre.empty() && q3.memory.centre_since == 0);
+  // Another player watched: the same.
+  screen->draw_recorded(dl, frame(2500), nullptr, 0, 0, 640, 480, "Fight!");
+  screen->draw_recorded(dl, frame(2600, 3), nullptr, 0, 0, 640, 480, "Fight!");
+  CHECK(q3.memory.centre == "Fight!" && q3.memory.centre_since == 2600);
+}
+
+TEST(the_board_comes_up_by_the_key_names_the_killer_after_a_death_and_fades_when_let_go) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  const auto with_scores = [](int time, int killed_at = 0) {
+    client::DemoState ds = frame(time);
+    ds.names[0] = "Visor", ds.names[1] = "Sarge";
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    view->scores = {{1, 9, 30, 4, 0}, {0, 7, 25, 4, 0}};
+    view->cards[1].bot_skill = 3;
+    view->player.persistant[cl::kQ3PersRank] = 1;
+    view->player.persistant[cl::kQ3PersScore] = 7;
+    view->killer = killed_at != 0 ? 1 : -1;
+    view->killed_at = killed_at;
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  screen->draw_recorded(dl, with_scores(5000), nullptr, 0, 0, 640, 480, "");
+  CHECK(!says(q3.ops, "    9   30    4 Sarge"));  // nothing holds it up
+  q3.key_down = true;
+  screen->draw_recorded(dl, with_scores(5100), nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "    9   30    4 Sarge") && says(q3.ops, "    7   25    4 Visor"));
+  CHECK(says(q3.ops, "^12nd^7 place with 7"));
+  CHECK(!bar_digits(q3.ops));  // the bar gives way to the board
+  q3.key_down = false;
+  screen->draw_recorded(dl, with_scores(5200), nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "    9   30    4 Sarge"));  // fading from this frame
+  screen->draw_recorded(dl, with_scores(5300), nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "    9   30    4 Sarge") && bar_digits(q3.ops));
+  screen->draw_recorded(dl, with_scores(5400), nullptr, 0, 0, 640, 480, "");
+  CHECK(!says(q3.ops, "    9   30    4 Sarge"));
+
+  // Dead at Sarge's hands: the board by itself, with who did it; gone on the next life.
+  client::DemoState dead = with_scores(6000, 5990);
+  auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(dead));
+  view->player.move_type = cl::kQ3MoveDead;
+  view->player.stats[cl::kQ3StatHealth] = -10;
+  dead.module_view = std::move(view);
+  screen->draw_recorded(dl, dead, nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "Fragged by Sarge") && says(q3.ops, "    9   30    4 Sarge"));
+  screen->draw_recorded(dl, with_scores(7000, 5990), nullptr, 0, 0, 640, 480, "");
+  CHECK(!says(q3.ops, "    9   30    4 Sarge"));
+  q3.key_down = true;  // and the killer is forgotten
+  screen->draw_recorded(dl, with_scores(7100, 5990), nullptr, 0, 0, 640, 480, "");
+  CHECK(says(q3.ops, "    9   30    4 Sarge") && !says(q3.ops, "Fragged by Sarge"));
+}
+
+TEST(the_huds_switches_are_settings_under_the_games_own_names) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ge::console::Cvars v;
+  client::add_q3_hud_cvars(v, q3);
+  CHECK(q3.on.status && !q3.on.timer && q3.on.crosshair == 4 && q3.on.crosshair_size == 24);
+  CHECK(q3.on.centre_seconds == 3 && !q3.show_fps);
+  const auto set = [&](const char* name, const char* value) {
+    v.set(name, value, ge::console::Source::local);
+  };
+  set("cg_drawTimer", "1");  // any letter case
+  set("cg_drawstatus", "0");
+  set("cg_drawcrosshair", "0");
+  set("cg_drawfps", "1");
+  CHECK(q3.on.timer && !q3.on.status && q3.on.crosshair == 0 && q3.show_fps);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  screen->draw_recorded(dl, frame(5000), nullptr, 0, 10.0, 640, 480, "");
+  CHECK(!bar_digits(q3.ops) && says(q3.ops, "0:04"));  // the clock from the level's start
+  // The frame rate: thirty frames over half a second of the window's clock.
+  for (int i = 1; i <= 30; ++i)
+    screen->draw_recorded(dl, frame(5000 + i), nullptr, 0, 10.0 + i / 60.0, 640, 480, "");
+  CHECK(says(q3.ops, "60fps"));
+}
+
+}  // namespace

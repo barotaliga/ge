@@ -1212,7 +1212,7 @@ int run_main(int argc, char** argv) {
       menu_host.escape_held = ge::input::key_held(held, ge::input::key::escape);  // held: the menu
       cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
                         ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
-                        menu_host.screen_up, picture.view_size);  // a game's viewsize
+                        menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
       // A benchmark's Escape stops the run (below) and opens nothing.
       const bool opening = (!con_keys.held && !was_open && (!bench.active || watched) &&
                             input.tapped(Key::escape)) ||

@@ -18,6 +18,8 @@
 //                 sound
 //   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message
 //   sounds        an entity's sound events (a named sound at it; one heard everywhere)
+//   its own view  the whole player state and the match's words, for the game's own HUD
+//                 (`Q3DemoView`, the state's `module_view`)
 //
 // THE MODEL LIST. The protocol names models three ways and the shared state has one list, so
 // the list is built: the level's named models keep their indexes (1 to 255), then come the
@@ -36,7 +38,11 @@
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #pragma once
 
+#include <array>
 #include <string>
+#include <vector>
+
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
@@ -50,8 +56,45 @@ DemoRead next_q3(Demo& d, std::string& error);
 // entities, the config strings), or null when `d` is not this format's.
 const net::Q3ServerStream* q3_demo_stream(const Demo& d);
 
+// THE FRAME AS THE GAME'S OWN HUD READS IT (`DemoState::module_view` of a frame of this format):
+// the snapshot's whole player state, its server time, and the match's words off the config
+// strings.
+// One line of the scores the server sent when asked, in its order (best first).
+struct Q3ScoreLine {
+  int32_t client = 0, score = 0, ping = 0, minutes = 0;
+  int32_t powers = 0;  // a bit a power held (the flags among them)
+};
+// What a player's own settings say that the scoreboard shows.
+struct Q3PlayerCard {
+  int32_t team = 0, bot_skill = 0, handicap = 100, wins = 0, losses = 0;
+};
+
+struct Q3DemoView final : DemoModuleView {
+  ge::classic::Q3PlayerState player = {};
+  int32_t server_time = 0;  // ms
+  int32_t game_type = 0, frag_limit = 0, capture_limit = 0;
+  int32_t leader = -9999, runner_up = -9999;  // the two scores sent (red's and blue's)
+  int32_t level_start = 0;                    // ms: the match clock's zero
+  int32_t warm_up = 0;  // 0 playing, below 0 waiting for players, else ms: the start
+  int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
+  int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
+  std::string vote_text;
+  std::vector<Q3ScoreLine> scores;  // the last scores sent
+  int32_t red_score = 0, blue_score = 0;
+  std::array<Q3PlayerCard, 64> cards{};  // by client number
+  // The player's last death at another's hands: who, and the server's clock then (0: none yet).
+  int32_t killer = -1, killed_at = 0;
+};
+// `ds`'s view when the frame is this format's, else null.
+const Q3DemoView* q3_demo_view(const DemoState& ds);
+
 // The config strings a client's game reads, past the two every game of the protocol has.
 inline constexpr int kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288, kQ3CsPlayers = 544;
+// The match's words: the warm-up, the two scores, a vote (when, what, yes, no), the clock's zero
+// and the flags' states.
+inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,
+                     kQ3CsVoteText = 9, kQ3CsVoteYes = 10, kQ3CsVoteNo = 11, kQ3CsLevelStart = 21,
+                     kQ3CsFlagStatus = 23;
 inline constexpr int kQ3NamedModels = 256, kQ3NamedSounds = 256;
 inline constexpr int32_t kQ3SolidBrush = 0xffffff;  // an entity's `solid`: its model is the map's
 

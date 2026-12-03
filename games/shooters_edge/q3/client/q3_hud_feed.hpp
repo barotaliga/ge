@@ -20,8 +20,10 @@
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #pragma once
 
+#include <array>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "core/prng.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
@@ -30,6 +32,11 @@
 namespace shooters_edge::client {
 
 // What the client remembers between states (times in ms on the clock handed to `q3_hud_see`).
+// The kinds of reward, in the order they are given when several come at once.
+inline constexpr int kQ3RewardKinds = 6;
+// A kind's medal picture.
+std::string_view q3_reward_icon(int kind);
+
 struct Q3HudMemory {
   bool begun = false;  // a state has been seen: changes from here on are moments
   int32_t weapon = 0, event_sequence = 0, damage_event = 0;
@@ -40,6 +47,13 @@ struct Q3HudMemory {
   int attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
   int low_ammo = 0;
+  // Rewards: each kind's count as last seen, the one on show and since when, and those waiting
+  // their turn (a kind and the count it had reached).
+  std::array<int32_t, kQ3RewardKinds> reward_seen{};
+  int reward = -1, reward_count = 0, reward_since = 0;
+  std::array<std::pair<int32_t, int32_t>, 9> reward_queue{};
+  int rewards_waiting = 0;
+  int team = 0;
   // The head: from where to where it turns, and over what time.
   float head_from[2] = {180, 0}, head_to[2] = {180, 0};  // yaw, pitch
   int head_start = 0, head_end = 0;

@@ -142,4 +142,33 @@ TEST(the_names_come_from_the_item_table_and_the_state_fills_the_player_s_half) {
   CHECK(in.watching && in.intermission);
 }
 
+TEST(rewards_wait_their_turn_three_seconds_each_and_none_comes_with_a_change_of_team) {
+  client::Q3HudMemory m;
+  cl::Q3PlayerState ps = armed();
+  ps.persistant[cl::kQ3PersImpressive] = 4;
+  client::q3_hud_see(m, ps, 1000);
+  CHECK(m.reward == -1);  // what the player had on the first look is no news
+  ps.persistant[cl::kQ3PersImpressive] = 5;
+  ps.persistant[cl::kQ3PersExcellent] = 1;
+  client::q3_hud_see(m, ps, 2000);
+  hud::Q3HudInput in;
+  client::q3_hud_fill(m, ps, 2000, in);
+  CHECK(in.reward_icon == "medal_impressive" && in.reward_count == 5 && in.reward_since == 2000);
+  CHECK(m.rewards_waiting == 1);
+  client::q3_hud_see(m, ps, 4999);
+  CHECK(m.reward_since == 2000);
+  client::q3_hud_see(m, ps, 5000);  // its three seconds are up: the next
+  client::q3_hud_fill(m, ps, 5000, in);
+  CHECK(in.reward_icon == "medal_excellent" && in.reward_count == 1 && in.reward_since == 5000);
+  CHECK(m.rewards_waiting == 0);
+  // Onto another team the counts start over: nothing is given for that.
+  ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamRed;
+  ps.persistant[cl::kQ3PersExcellent] = 0;
+  client::q3_hud_see(m, ps, 9000);
+  CHECK(m.rewards_waiting == 0 && m.reward_since == 5000);
+  ps.persistant[cl::kQ3PersCaptures] = 1;
+  client::q3_hud_see(m, ps, 9100);
+  CHECK(client::q3_reward_icon(m.reward) == "medal_capture" && m.reward_since == 9100);
+}
+
 }  // namespace
