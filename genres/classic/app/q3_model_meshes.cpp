@@ -16,6 +16,16 @@ namespace ge::classic::app {
 
 namespace ba = brush::app;
 
+namespace {
+
+// Whether `m` is the stand-in: the one stage of the picture drawn for a missing one.
+bool stands_in(const brush::Material& m) {
+  return m.stages.size() == 1 && m.stages[0].layers[0].frames.size() == 1 &&
+         m.stages[0].layers[0].frames[0].kind == brush::PictureKind::stand_in;
+}
+
+}  // namespace
+
 Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
                           const ba::PictureSource& pictures, const content::Q3Model& model,
                           const morph::SkinFile* skin, int skin_number) {
@@ -27,17 +37,26 @@ Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& b
       for (size_t i = 0; skin != nullptr && i < skin->pairs.size() && !named; ++i) {
         named = skin->pairs[i].surface == surface.name;
       }
+      // A surface no line of the skin file names is drawn with the stand-in.
+      if (!named) {
+        row.push_back(ba::add_entity_material(scene, book, pictures, {}));
+        continue;
+      }
       const std::string_view material = morph::surface_material(surface, skin, skin_number);
       // A skin file's material whose definition did not read draws the stages read before the
-      // fault, which may be none; a model's own in that state is the scene's stand-in, as on a
-      // map.
-      const brush::Material* written = skin != nullptr && named ? book.find(material) : nullptr;
+      // fault, which may be none, and one that is neither a script nor a picture draws nothing;
+      // a model's own in either state is the scene's stand-in, as on a map.
+      const brush::Material* written = skin != nullptr ? book.find(material) : nullptr;
       const bool unread = written != nullptr && written->refused();
-      const bool drawn = named && (!unread || book.find_part_read(material) != nullptr);
-      row.push_back(
-          drawn ? ba::add_entity_material(scene, book, pictures, material,
-                                          unread ? ba::Unread::part_read : ba::Unread::stand_in)
-                : kQ3NoMaterial);
+      if (unread && book.find_part_read(material) == nullptr) {
+        row.push_back(kQ3NoMaterial);
+        continue;
+      }
+      const uint32_t made = ba::add_entity_material(
+          scene, book, pictures, material, unread ? ba::Unread::part_read : ba::Unread::stand_in);
+      const bool nothing =
+          skin != nullptr && written == nullptr && stands_in(scene.materials[made].material);
+      row.push_back(nothing ? kQ3NoMaterial : made);
     }
   }
   return look;

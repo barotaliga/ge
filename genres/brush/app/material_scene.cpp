@@ -396,7 +396,7 @@ struct Builder {
       ++scene.scripted;
     } else {
       std::optional<Material> plain;
-      if (scripted == nullptr) {
+      if (scripted == nullptr && !name.empty()) {
         MaterialFiles has;
         has.has_picture = [this](std::string_view n) { return file(n) != nullptr; };
         MaterialOptions joined;

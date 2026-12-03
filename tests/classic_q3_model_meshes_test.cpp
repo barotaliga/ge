@@ -64,14 +64,27 @@ TEST(a_models_look_is_a_material_a_surface_at_each_level) {
   const br::Material& legs = scene.materials[look.legs.rows[0][0]].material;
   CHECK(legs.stages.size() == 1 && legs.stages[0].colour == br::ColourFrom::diffuse_light);
 
-  // A surface its skin file does not name is left out; with no skin file, the model's own.
+  // A surface its skin file does not name is drawn with the stand-in.
   ge::morph::SkinFile other;
   other.pairs.push_back({"h_other", "models/players/sarge/face.tga"});
   const ca::Q3ModelLook bare = ca::q3_model_look(scene, book, any_picture, figure.head, &other);
-  CHECK(bare.rows.size() == 1 && bare.rows[0][0] == ca::kQ3NoMaterial);
+  CHECK(bare.rows.size() == 1 && bare.rows[0][0] != ca::kQ3NoMaterial);
+  if (bare.rows[0][0] != ca::kQ3NoMaterial) {
+    const br::Material& stand_in = scene.materials[bare.rows[0][0]].material;
+    CHECK(stand_in.stages.size() == 1 &&
+          stand_in.stages[0].layers[0].frames[0].kind == br::PictureKind::stand_in);
+  }
+  // A skin file's material that is neither a script nor a picture draws nothing.
+  const ba::PictureSource no_picture = [](std::string_view, ge::assets::Image*) { return false; };
+  ge::morph::SkinFile lost;
+  lost.pairs.push_back({figure.head.levels[0].surfaces[0].name, "models/players/sarge/lost.tga"});
+  const ca::Q3ModelLook gone = ca::q3_model_look(scene, book, no_picture, figure.head, &lost);
+  CHECK(gone.rows[0][0] == ca::kQ3NoMaterial);
+  // With no skin file a surface is drawn with the model's own material, and one that names none
+  // with the stand-in again.
   const size_t before = scene.materials.size();
   const ca::Q3ModelLook own = ca::q3_model_look(scene, book, any_picture, figure.head, nullptr);
-  CHECK(own.rows[0][0] != ca::kQ3NoMaterial && scene.materials.size() == before + 1);
+  CHECK(own.rows[0][0] == bare.rows[0][0] && scene.materials.size() == before);
 
   // A skin file's material whose definition did not read is the stages read before the fault
   // (none: not drawn); the model's own material in that state is the scene's stand-in.

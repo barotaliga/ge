@@ -249,10 +249,11 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
 
 // The material a mesh that is not the map names (a model's surface, a skin file's pair), added
 // to `scene` once and found again after: the script of that name, else the picture of that name
-// (".tga" when it has no ending) lit by the light grid, else the stand-in. Its pictures join the
-// scene's. Call it before `create_material_draw`. The answer is a row of `scene.materials`.
-// A script that did not read is the stand-in too, or with `Unread::part_read` what the book
-// kept of it (`MaterialBook::find_part_read`; none kept: the stand-in still).
+// (".tga" when it has no ending) lit by the light grid, else the stand-in (an empty name is the
+// stand-in). Its pictures join the scene's. Call it before `create_material_draw`. The answer is a
+// row of `scene.materials`. A script that did not read is the stand-in too, or with
+// `Unread::part_read` what the book kept of it (`MaterialBook::find_part_read`; none kept: the
+// stand-in still).
 enum class Unread : uint8_t { stand_in, part_read };
 uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
                              const PictureSource& pictures, std::string_view name,

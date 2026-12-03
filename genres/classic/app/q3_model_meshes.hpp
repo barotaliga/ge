@@ -14,7 +14,8 @@
 //
 // - **A model's look** (`q3_model_look`): every surface's material found once, at each level
 //   of detail, and added to the scene (`add_entity_material`): the skin file's for a surface it
-//   names (one it does not name is left out), else the model's own by the skin number.
+//   names (one it does not name is drawn with the scene's stand-in picture), else the model's
+//   own by the skin number.
 // - **A model on a frame** (`add_q3_model`): the level of detail drawn is the caller's (the
 //   view picks it, `q3_detail_level`); the frames asked for are checked against the full model
 //   (either outside it: both its first); every part of a figure is lit at the figure's own
@@ -25,8 +26,8 @@
 //   power-up's glow) each part is added once more right after itself, every surface drawn
 //   with the shell's material.
 //
-// Not here yet: the stand-in picture on a surface no skin names, a model in a fog volume, a
-// level of detail picked anew for each portal's or mirror's view.
+// Not here yet: a model in a fog volume, a level of detail picked anew for each portal's or
+// mirror's view.
 //
 // ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
@@ -63,10 +64,11 @@ struct Q3ModelLook {
 };
 
 // `model`'s look in `scene`: with a skin file, each surface's material by it; with none, the
-// model's own by `skin_number`. A surface the skin file does not name is not drawn
-// (`kQ3NoMaterial`). A skin file's material whose definition did not read (a stage's picture is
-// missing, say) is the stages read before the fault, and with none not drawn; a model's own
-// material in that state is the scene's stand-in. Called before the scene's draw is created (it
+// model's own by `skin_number`. A surface the skin file does not name is drawn with the scene's
+// stand-in. A skin file's material whose definition did not read (a stage's picture is missing,
+// say) is the stages read before the fault, and with none not drawn (`kQ3NoMaterial`), as is one
+// that is neither a script nor a picture; a model's own material in either state is the scene's
+// stand-in. Called before the scene's draw is created (it
 // may add pictures).
 Q3ModelLook q3_model_look(brush::app::MaterialScene& scene, const brush::MaterialBook& book,
                           const brush::app::PictureSource& pictures, const content::Q3Model& model,
