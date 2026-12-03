@@ -53,6 +53,9 @@ struct Q3SoundCue {
   std::string name;  // under the sound folder; `*...`: the player's own voice
   int channel = kQ3ChanAny;
   Q3CueFrom from = Q3CueFrom::entity;
+  // The announcer's: how long the word holds the line before the next may start (0: it waits
+  // for nothing and holds nothing).
+  int32_t hold_ms = 0;
 };
 
 // A rail's trail that ended on no wall carries this in its event's number.

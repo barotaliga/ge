@@ -19,13 +19,14 @@
 // `q3_count_down` is the match about to begin, told by the server's word for when: "prepare" as
 // a count down is set, "three", "two", "one" as its last seconds start, "fight" as it ends.
 //
-// NOT HERE: one award spoken after another (two on one frame start together; the later takes
-// the channel).
+// ONE WORD AT A TIME. An award holds the line three seconds (its medal's time on the screen), a
+// word about the lead or the frags left three quarters of a second; the rest wait for nothing.
+// `q3_speak` keeps the line: a word that holds starts when the line is free, the others at once.
 //
 // ge:summary Quake III Arena's announcer: hits, awards, the lead, time and frags left, as cues
 // ge:keywords q3 announcer q3_announce feedback hit-sound award impressive excellent humiliation
 // ge:keywords lead-change frag-limit time-limit sudden-death flag denied
-// ge:keywords q3_count_down count-down warm-up prepare fight
+// ge:keywords q3_count_down count-down warm-up prepare fight q3_speak announcer-line award-queue
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_announcer_test.cpp
 #pragma once
@@ -66,6 +67,18 @@ struct Q3AnnounceAsk {
 };
 
 void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3SoundCue>& out);
+
+// The announcer's line: the words waiting their turn, and the game time it is free from.
+struct Q3AnnouncerLine {
+  std::vector<Q3SoundCue> waiting;
+  int32_t free_at = 0;
+};
+inline constexpr int kQ3AwardHoldMs = 3000, kQ3WordHoldMs = 750, kQ3LineLength = 10;
+
+// `fresh` joins the line (a word past its length is dropped); what starts at `time_ms` is added
+// to `out`. A clock that ran back empties the line.
+void q3_speak(Q3AnnouncerLine& line, std::vector<Q3SoundCue> fresh, int32_t time_ms,
+              std::vector<Q3SoundCue>& out);
 
 // The count down as last heard.
 struct Q3CountDown {

@@ -150,4 +150,38 @@ TEST(a_count_down_says_prepare_its_last_three_seconds_and_fight) {
   CHECK((heard(30000, 28500) == Names{"feedback/prepare.wav", "feedback/two.wav"}));
 }
 
+TEST(awards_are_spoken_one_after_another_and_a_beep_waits_for_nothing) {
+  cl::Q3AnnounceAsk ask;
+  ask.now.counts[gc::kQ3PersHits] = 1;
+  ask.now.counts[gc::kQ3PersImpressive] = 1;
+  ask.now.counts[gc::kQ3PersExcellent] = 1;
+  cl::Q3Announced kept;
+  std::vector<cl::Q3SoundCue> fresh;
+  cl::q3_announce(ask, kept, fresh);
+  cl::Q3AnnouncerLine line;
+  const auto at = [&line](int32_t time, std::vector<cl::Q3SoundCue> in = {}) {
+    std::vector<cl::Q3SoundCue> out;
+    cl::q3_speak(line, std::move(in), time, out);
+    Names names;
+    for (const cl::Q3SoundCue& cue : out) names.push_back(cue.name);
+    return names;
+  };
+  CHECK((at(50000, fresh) == Names{"feedback/hit.wav", "feedback/impressive.wav"}));
+  CHECK(at(52900).empty());
+  CHECK(at(53000) == Names{"feedback/excellent.wav"});
+  CHECK(at(57000).empty());
+  // A word about the lead holds the line for less.
+  ask = {};
+  ask.before.counts[gc::kQ3PersRank] = 1;
+  fresh.clear();
+  cl::q3_announce(ask, kept, fresh);
+  CHECK(at(60000, fresh) == Names{"feedback/takenlead.wav"});
+  CHECK(line.free_at == 60000 + cl::kQ3WordHoldMs);
+  // The clock ran back (a recording started over): the line is let go.
+  line.waiting.push_back({"feedback/excellent.wav", cl::kQ3ChanAnnouncer, cl::Q3CueFrom::listener,
+                          cl::kQ3AwardHoldMs});
+  line.free_at = 90000;
+  CHECK(at(1000).empty() && line.waiting.empty());
+}
+
 }  // namespace

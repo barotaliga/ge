@@ -49,8 +49,13 @@ constexpr Word kFragsLeft[] = {
 
 constexpr int32_t kTied = 0x4000;  // the rank's mark for a place shared
 
-void say(std::vector<Q3SoundCue>& out, std::string_view file, int channel = kQ3ChanAnnouncer) {
-  out.push_back({std::string(file), channel, Q3CueFrom::listener});
+void say(std::vector<Q3SoundCue>& out, std::string_view file, int channel = kQ3ChanAnnouncer,
+         int32_t hold_ms = 0) {
+  out.push_back({std::string(file), channel, Q3CueFrom::listener, hold_ms});
+}
+
+void queue(std::vector<Q3SoundCue>& out, std::string_view file, int32_t hold_ms) {
+  say(out, file, kQ3ChanAnnouncer, hold_ms);
 }
 
 // The lead, by the place before and now (0 is first; `kTied` marks it shared).
@@ -83,7 +88,7 @@ void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3Soun
 
   bool spoke = false;
   for (const Word& award : kAwards)
-    if (was(award.key) != is(award.key)) say(out, award.file), spoke = true;
+    if (was(award.key) != is(award.key)) queue(out, award.file, kQ3AwardHoldMs), spoke = true;
   if (const int32_t flipped = was(gc::kQ3PersPlayerEvents) ^ is(gc::kQ3PersPlayerEvents)) {
     spoke = true;
     for (const Word& flip : kFlips)
@@ -97,7 +102,7 @@ void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3Soun
   const int32_t place = is(gc::kQ3PersRank);
   if (!spoke && !ask.warm_up && !ask.teams && place != was(gc::kQ3PersRank))
     if (const std::string_view word = lead_word(was(gc::kQ3PersRank), place); !word.empty())
-      say(out, word);
+      queue(out, word, kQ3WordHoldMs);
 
   // The time: the latest warning now due, the ones before it passed over.
   if (ask.time_limit > 0) {
@@ -113,12 +118,28 @@ void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3Soun
       stage++;
       const bool room = left.key == 1 || ask.frag_limit > left.key;
       if (room && stage > said.frags && ask.top_score == ask.frag_limit - left.key) {
-        say(out, left.file);
+        queue(out, left.file, kQ3WordHoldMs);
         said.frags = uint8_t(stage);
         break;
       }
     }
   }
+}
+
+void q3_speak(Q3AnnouncerLine& line, std::vector<Q3SoundCue> fresh, int32_t time_ms,
+              std::vector<Q3SoundCue>& out) {
+  constexpr int32_t kRanBackMs = 10000;
+  if (time_ms + kRanBackMs < line.free_at) line = {};
+  for (Q3SoundCue& cue : fresh) {
+    if (cue.hold_ms <= 0)
+      out.push_back(std::move(cue));
+    else if (line.waiting.size() < size_t(kQ3LineLength))
+      line.waiting.push_back(std::move(cue));
+  }
+  if (line.waiting.empty() || time_ms < line.free_at) return;
+  line.free_at = time_ms + line.waiting.front().hold_ms;
+  out.push_back(std::move(line.waiting.front()));
+  line.waiting.erase(line.waiting.begin());
 }
 
 void q3_count_down(int32_t starts, int32_t time_ms, Q3CountDown& kept,

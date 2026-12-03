@@ -56,6 +56,7 @@ struct Play final : DemoModuleState {
   int32_t stood_for = -1;
   Q3Announced announced;
   Q3CountDown count_down;
+  Q3AnnouncerLine line;
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -141,6 +142,7 @@ void new_level(Demo& d, Play& p) {
   p.stood_for = -1;
   p.announced = {};
   p.count_down = {};
+  p.line = {};
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
@@ -285,6 +287,9 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   ask.frag_limit = net::q3_number(info_get(info, "fraglimit"));
   ask.top_score = net::q3_number(words[size_t(kQ3CsScores1)]);
   if (known) q3_announce(ask, p.announced, cues);
+  std::vector<Q3SoundCue> fresh = std::move(cues);
+  cues.clear();
+  q3_speak(p.line, std::move(fresh), time, cues);
   DemoSound sound;
   sound.entity = me.client;
   sound.origin = {me.origin[0], me.origin[1], me.origin[2]};
