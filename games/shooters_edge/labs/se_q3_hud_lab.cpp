@@ -6,11 +6,15 @@
 // With `--pack` the pictures and letters are the player's own, and `--backdrop-<scene>` lays a
 // scene over a picture (a frame of the game itself with its HUD off, to hold ours beside the
 // game's own). With neither, every picture's place is drawn as an outlined box, so the layout
-// reads with nothing loaded: that is what the smoke run digests.
+// reads with nothing loaded: that is what the smoke run digests. When the packs hold a recording,
+// it is also played through the game's own screen (q3/client/q3_game_screen.hpp) as the window
+// plays it, and three moments of it are drawn. The scoreboard (q3/hud/q3_scoreboard.hpp) is
+// staged twice: a free for all after a death, and a flag game of eleven; the lagometer
+// (q3/hud/q3_lagometer.hpp) once, over a troubled connection.
 //
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
-// ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill
+// ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
@@ -23,8 +27,12 @@
 #include "classic/q3_defs.hpp"
 #include "classic/q3_items.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/hud/q3_lagometer.hpp"
+#include "shooters_edge/q3/hud/q3_scoreboard.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -134,17 +142,18 @@ std::vector<Scene> scenes(bool flat) {
     ps.events[0] = cl::kQ3EvItemPickup;
     ps.event_parms[0] = cl::q3_find_item("item_health_mega");
     ps.event_sequence = 1;
+    ps.persistant[cl::kQ3PersExcellent] = 2;  // a second quick frag: its reward
     client::q3_hud_see(m, ps, 61200);
     client::q3_hud_centre(m, "You fragged ^1V^7isor\n2nd place with 7", 60500);
-    hud::Q3HudInput& in =
-        stage("moments", "THE PASSING MOMENTS",
-              "A blow a tenth of a second ago, a pickup, ammunition running low, a message in "
-              "the middle and two powers, one in its last seconds.",
-              "a red or amber 18 beside a swollen head, the attacker's head and name at the upper "
-              "right, the pickup's icon and name at the lower left, LOW AMMO WARNING, the "
-              "message's two lines, the nearer power dimmed, the weapon bar crossing out the "
-              "empty guns",
-              ps, m, 61300);
+    hud::Q3HudInput& in = stage(
+        "moments", "THE PASSING MOMENTS",
+        "A blow a tenth of a second ago, a pickup, ammunition running low, a reward, a "
+        "message in the middle and two powers, one in its last seconds.",
+        "a red or amber 18 beside a swollen head, the attacker's head and name at the upper "
+        "right, the pickup's icon and name at the lower left, LOW AMMO WARNING, two medals, the "
+        "message's two lines, the nearer power dimmed, the weapon bar crossing out the "
+        "empty guns",
+        ps, m, 61300);
     in.select_since = 61000, in.selected = cl::kQ3Machinegun;
     in.leader = 12, in.runner_up = 9, in.frag_limit = 20;
     in.on.fps = 125;
@@ -231,6 +240,170 @@ gl::Picture draw(const std::vector<hud::Q3HudOp>& ops, client::Q3HudArt& art,
   return pic;
 }
 
+// THE SCOREBOARD (q3/hud/q3_scoreboard.hpp) staged: a free for all of five after a death, and a
+// flag game of eleven with short lines and the teams' bands.
+void boards(gl::Lab& lab, client::Q3HudArt& art, bool have_pack,
+            const std::vector<std::pair<std::string, std::string>>& inputs) {
+  static constexpr const char* kWho[] = {"sarge",  "visor", "major", "keel",  "doom", "grunt",
+                                         "anarki", "bones", "crash", "razor", "xaero"};
+  const auto row = [](int client, int score, int team) {
+    hud::Q3BoardRow r;
+    const std::string who = kWho[client % 11];
+    r.client = client, r.score = score, r.ping = client == 0 ? 48 : 0, r.minutes = 7, r.team = team;
+    r.name = who;
+    r.name[0] = static_cast<char>(r.name[0] - 'a' + 'A');
+    r.head_model = "models/players/" + who + "/head.md3";
+    r.head_icon = "models/players/" + who + "/icon_default";
+    r.bot_skill = client == 0 ? 0 : 1 + client % 5;
+    return r;
+  };
+  gl::LabTable table{"What each board draws", {"board", "lines", "pictures and figures"}, {}};
+  const auto show = [&](const char* id, const char* title, const char* caption,
+                        const char* look_for, const hud::Q3BoardInput& in) {
+    std::vector<hud::Q3HudOp> ops;
+    hud::q3_scoreboard_layout(in, ops);
+    int missing = 0, lines = 0;
+    for (const hud::Q3HudOp& op : ops) lines += op.kind == hud::Q3HudOp::Kind::text ? 1 : 0;
+    lab.shot({id, title, caption, look_for, inputs}, draw(ops, art, nullptr, missing),
+             have_pack ? gl::Det::measured : gl::Det::deterministic);
+    table.rows.push_back({id, std::to_string(lines), std::to_string(ops.size() - lines)});
+    lab.metric(std::string(id) + ".drawn", static_cast<double>(ops.size()), "count");
+  };
+  hud::Q3HudInput names;
+  client::q3_hud_names(names);
+  {
+    hud::Q3BoardInput in;
+    in.key = true;
+    in.client = 0, in.rank = 1, in.own_score = 12;
+    in.fragged_by = "Visor";
+    in.rows = {row(1, 15, 0), row(0, 12, 0), row(2, 9, 0), row(3, 4, 0), row(4, 0, 3)};
+    in.rows[2].handicap = 70, in.rows[2].bot_skill = 0;
+    show("board", "THE SCOREBOARD, A FREE FOR ALL",
+         "Held up after a death: who did it, the place and score, then a tall line a player "
+         "with a bot's skill or a handicap left of the head; a watcher last.",
+         "a red bar under the second line (second place), SPECT on the last line", in);
+  }
+  {
+    hud::Q3BoardInput in;
+    in.key = true;
+    in.game_type = 4;
+    in.red = 2, in.blue = 3;
+    in.client = 0, in.own_team = 2;
+    in.flag_model = names.flag_model, in.flag_icon = names.flag_icon;
+    for (int c = 0; c < 11; ++c) in.rows.push_back(row(c, 30 - 2 * c, c == 10 ? 3 : 2 - c % 2));
+    in.rows[3].flag = 2;  // red's Keel carries blue's flag
+    show("board-teams", "THE SCOREBOARD, CAPTURE THE FLAG",
+         "Eleven players: short lines, the leading team first, each team under a band of its "
+         "colour, the watcher under both.",
+         "Blue leads 3 to 2; a blue band over five lines, a red one under it, a flag by Keel", in);
+  }
+  lab.table(std::move(table), gl::Det::deterministic);
+
+  // THE LAGOMETER (q3/hud/q3_lagometer.hpp) over a troubled connection: frames drifting ahead of
+  // the snapshots and back, a ping that climbs, a run held back for the rate and three lost.
+  hud::Q3LagMemory lag;
+  for (int i = 0; i < 48; ++i) {
+    hud::q3_lag_frame(lag, i < 20 ? -40 + i * 2 : i < 34 ? (i - 20) * 22 : -30);
+    if (i >= 30 && i < 33)
+      hud::q3_lag_snapshot(lag, hud::kQ3LagLost);
+    else
+      hud::q3_lag_snapshot(lag, 60 + i * 9, i >= 12 && i < 18);
+  }
+  hud::Q3LagInput lag_in;
+  lag_in.interrupted = true;
+  lag_in.time = 512;  // the plug in its hidden half, so the graph under it shows
+  std::vector<hud::Q3HudOp> ops;
+  hud::q3_lagometer_layout(lag, lag_in, ops);
+  int missing = 0;
+  lab.shot({"lagometer", "THE LAGOMETER",
+            "The graph at the lower right of a joined game: each frame above (blue blended "
+            "between snapshots, yellow guessed ahead), each snapshot below (green its ping, "
+            "yellow held back for the rate, red lost), and the notice of a connection gone quiet.",
+            "blue then a yellow ramp on top; green bars growing with a yellow run and a red "
+            "block below; Connection Interrupted across the middle",
+            inputs},
+           draw(ops, art, nullptr, missing),
+           have_pack ? gl::Det::measured : gl::Det::deterministic);
+  lab.metric("lagometer.drawn", static_cast<double>(ops.size()), "count");
+}
+
+// THE PACKS' OWN RECORDING through the game's own screen (q3/client/q3_game_screen.hpp), as the
+// window plays it: read frame by frame, each frame shown to the screen, and the HUD the screen
+// laid out drawn at three moments of the match.
+void recording(gl::Lab& lab, const cl::content::SearchPath& files, client::Q3HudArt& art,
+               const std::vector<std::pair<std::string, std::string>>& inputs) {
+  std::string name;
+  for (const char* ext : {".dm_68", ".dm_67", ".dm_66"}) {
+    const auto names = cl::content::files_in(files, "demos/", ext);
+    if (name.empty() && !names.empty()) name = names.front();
+  }
+  if (name.empty()) return;  // these packs hold none
+  if (name.find('/') == std::string::npos) name = "demos/" + name;
+  std::vector<uint8_t> held;
+  const std::span<const uint8_t> bytes = cl::content::find_file(files, name, held);
+  client::Demo demo;
+  std::string error;
+  if (bytes.empty() || !client::open_demo({bytes.begin(), bytes.end()}, demo, error)) {
+    lab.note("se-q3-hud: the recording " + name + " does not open: " + error);
+    return;
+  }
+  // Once through for its length, then again with the screen watching.
+  int frames = 0;
+  {
+    client::Demo count;
+    if (client::open_demo({bytes.begin(), bytes.end()}, count, error))
+      while (client::next_frame(count, error) == client::DemoRead::frame) ++frames;
+  }
+  const auto screen = client::make_q3_screen({});  // no files of its own: the lab draws its list
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  q3.on.timer = true;
+  gl::LabTable table{"The packs' recording through the game's own screen",
+                     {"frame", "match clock s", "health", "weapon", "drawn", "places with no art"},
+                     {}};
+  ui::DrawList scratch;
+  int frame = 0, shot = 0;
+  const int at[3] = {frames / 4, frames / 2, frames * 3 / 4};
+  while (shot < 3 && client::next_frame(demo, error) == client::DemoRead::frame) {
+    ++frame;
+    scratch.begin(640, 480);
+    if (!screen->draw_recorded(scratch, demo.state, nullptr, 0, demo.state.time, 640, 480,
+                               demo.state.centre))
+      return;
+    if (frame != at[shot]) continue;
+    const client::Q3DemoView* view = client::q3_demo_view(demo.state);
+    int missing = 0;
+    const gl::Picture pic = draw(q3.ops, art, nullptr, missing);
+    const std::string id = "recording-" + std::to_string(shot + 1);
+    lab.shot({id, "THE PACKS' RECORDING, FRAME " + std::to_string(frame),
+              name + " on " + demo.state.map +
+                  ", read by the shared demo reader and laid out by "
+                  "the game's own screen as the window does it.",
+              "the bar's numbers, the clock and the scores of that moment of the match", inputs},
+             pic, gl::Det::measured);
+    if (shot == 2 && view != nullptr && !view->scores.empty()) {
+      // The scores key held on the last moment: the board from the scores the recording holds.
+      q3.key_down = true;
+      scratch.begin(640, 480);
+      screen->draw_recorded(scratch, demo.state, nullptr, 0, demo.state.time, 640, 480, "");
+      q3.key_down = false;
+      int none = 0;
+      lab.shot({"recording-board", "THE PACKS' RECORDING, THE SCORES KEY HELD",
+                "The same frame with the scores key down: the last scores the server sent the "
+                "recording's player.",
+                "the players of the match, best first, the recording player's line lit", inputs},
+               draw(q3.ops, art, nullptr, none), gl::Det::measured);
+    }
+    table.rows.push_back(
+        {std::to_string(frame),
+         std::to_string(view != nullptr ? (view->server_time - view->level_start) / 1000 : 0),
+         std::to_string(demo.state.stats[client::kStatHealth]),
+         std::to_string(view != nullptr ? view->player.weapon : 0), std::to_string(q3.ops.size()),
+         std::to_string(missing)});
+    ++shot;
+  }
+  lab.table(std::move(table), gl::Det::measured);
+}
+
 void run(gl::Lab& lab) {
   cl::content::SearchPath files;
   cl::content::MaterialSet materials;
@@ -290,6 +463,8 @@ void run(gl::Lab& lab) {
     lab.metric(std::string(s.id) + ".drawn", static_cast<double>(ops.size()), "count");
   }
   lab.table(std::move(table), have_pack ? gl::Det::measured : gl::Det::deterministic);
+  boards(lab, art, have_pack, inputs);
+  if (have_pack) recording(lab, files, art, inputs);
 }
 
 const gl::LabSpec kSpec{

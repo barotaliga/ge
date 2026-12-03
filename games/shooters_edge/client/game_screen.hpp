@@ -49,6 +49,7 @@ namespace shooters_edge::client {
 
 struct ClassicPictures;
 struct ClientModule;
+struct ControlSettings;
 struct DemoState;
 struct RemixFiles;
 
@@ -82,6 +83,8 @@ class GameScreen {
   virtual bool layout_up() const { return false; }
   // F1 held this frame: 1 in a game, 2 in a recording played back, 0 not held.
   virtual void help_key(int f1) { (void)f1; }
+  // The scores key (+showscores) held this frame, for a screen with a board of its own.
+  virtual void scores_key(bool held) { (void)held; }
   // The 3D view's share of the screen, percent (its viewsize; 100 the whole of it).
   virtual int view_size() const { return 100; }
   // A recording's or a joined server's field of view (rad, vertical) on a `width` x `height`
@@ -128,9 +131,11 @@ using GameScreens = std::vector<std::unique_ptr<GameScreen>>;
 // One screen for each game module built that has one.
 GameScreens make_game_screens(const ScreenSetup& setup);
 
-// THE WINDOW'S ASKS of every screen. Once a frame: F1 (`f1`) handed to each, whether one has a
-// screen of the rules up (`layout_up`), the smallest view any asks for (`view_size`, 100 none).
-void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size);
+// THE WINDOW'S ASKS of every screen. Once a frame: F1 (`f1`) and the scores key handed to each
+// (read off `keys` while the game has the keyboard, `keys_free`), whether one has a screen of the
+// rules up (`layout_up`), the smallest view any asks for (`view_size`, 100 none).
+void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size,
+                   bool keys_free = false, const ControlSettings* keys = nullptr);
 // A recording's field of view by the first screen whose format it is; `fallback` otherwise.
 double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, double own,
                           bool recording, int width, int height, double fallback);

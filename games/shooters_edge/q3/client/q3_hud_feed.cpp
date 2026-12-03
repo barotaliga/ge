@@ -84,7 +84,52 @@ void item_picked(Q3HudMemory& m, int row, int time) {
 
 }  // namespace
 
+namespace {
+
+// A reward kind: where the player's count of it is kept, and its medal.
+struct RewardKind {
+  int counter;
+  const char* medal;
+};
+constexpr RewardKind kRewards[kQ3RewardKinds] = {
+    {cl::kQ3PersCaptures, "medal_capture"},    {cl::kQ3PersImpressive, "medal_impressive"},
+    {cl::kQ3PersExcellent, "medal_excellent"}, {cl::kQ3PersGauntletFrag, "medal_gauntlet"},
+    {cl::kQ3PersDefend, "medal_defend"},       {cl::kQ3PersAssist, "medal_assist"},
+};
+
+// Counts that moved since the last look join the queue (none on a change of team, when the
+// counts start over, or once the level has ended); the one on show gives way after its time.
+void rewards(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
+  const int team = ps.persistant[cl::kQ3PersTeam];
+  const bool ended =
+      ps.move_type == cl::kQ3MoveIntermission || ps.move_type == cl::kQ3MoveSoloIntermission;
+  for (int kind = 0; kind < kQ3RewardKinds; ++kind) {
+    const int32_t now = ps.persistant[kRewards[kind].counter];
+    const auto at = static_cast<size_t>(kind);
+    const bool moved = m.begun && now != m.reward_seen[at] && team == m.team && !ended;
+    m.reward_seen[at] = now;
+    if (!moved || static_cast<size_t>(m.rewards_waiting) >= m.reward_queue.size()) continue;
+    m.reward_queue[static_cast<size_t>(m.rewards_waiting++)] = {kind, now};
+  }
+  m.team = team;
+  const bool showing = m.reward >= 0 && time - m.reward_since < hud::kQ3RewardShownMs;
+  if (showing || m.rewards_waiting == 0) return;
+  m.reward = m.reward_queue[0].first;
+  m.reward_count = m.reward_queue[0].second;
+  m.reward_since = time;
+  std::move(m.reward_queue.begin() + 1, m.reward_queue.begin() + m.rewards_waiting,
+            m.reward_queue.begin());
+  --m.rewards_waiting;
+}
+
+}  // namespace
+
+std::string_view q3_reward_icon(int kind) {
+  return kind >= 0 && kind < kQ3RewardKinds ? kRewards[kind].medal : "";
+}
+
 bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
+  rewards(m, ps, time);
   const int ammo_now = ammo_state(ps);
   const bool warned = ammo_now != m.low_ammo && ammo_now != 0;
   if (m.begun) {
@@ -192,6 +237,9 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.power_gained = m.power_gained;
   in.power_gained_since = m.power_gained_since;
   in.low_ammo = m.low_ammo;
+  in.reward_icon = q3_reward_icon(m.reward);
+  in.reward_count = m.reward_count;
+  in.reward_since = m.reward_since;
   in.centre = m.centre;
   in.centre_since = m.centre_since;
   in.centre_y = m.centre_y;

@@ -77,6 +77,12 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   // The level's named model keeps its index; an item's is its table row's world model.
   CHECK(s.models[0].empty());
   CHECK(cl::q3_demo_stream(d) != nullptr);
+  // The frame carries the game's own view: the player's whole state on the server's clock.
+  const cl::Q3DemoView* view = cl::q3_demo_view(s);
+  CHECK(view != nullptr && view->server_time == 10000 && view->player.weapon == 2);
+  cl::DemoState other = s;
+  other.format = cl::DemoFormat::q2;
+  CHECK(cl::q3_demo_view(other) == nullptr);
   CHECK(cl::q3_demo_stream(d)->game.strings[32] == "models/items/one.md3");
   const cl::DemoEntity& item = s.entities[70];
   CHECK(item.present && item.origin.x == -256.0f && item.origin.z == 16.0f);
