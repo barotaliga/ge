@@ -169,7 +169,7 @@ struct RulesCommon {
   sh::RjumpSeat rjumps[sh::kMaxClients];
 
   // THE VIEWS THE RULES TURNED this frame (a program's `fixangle`: a teleport, a spawn), for the
-  // protocol's server to send each its `setangle` (net/qw_server.cpp), which clears them. A turn
+  // protocol's server to send each its `setangle` (q1/net/qw_server.cpp), which clears them. A turn
   // of a player alive at the last frame's end and still alive is a TELEPORT (the high-lag
   // teleport's kind 1, shooters_edge/classic/protocol/lag_turn.hpp), any other a RESPAWN (2).
   struct Turn {

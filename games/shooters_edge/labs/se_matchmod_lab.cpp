@@ -32,8 +32,8 @@
 #include "server/server.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 

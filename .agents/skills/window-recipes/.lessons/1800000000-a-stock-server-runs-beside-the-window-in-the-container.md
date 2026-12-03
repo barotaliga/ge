@@ -1,7 +1,7 @@
 ---
 title: A stock QuakeWorld server and the window both run in the container
 date: 2026-11-29
-scope: .agents/skills/window-recipes/, games/shooters_edge/menu/server_page.cpp, games/shooters_edge/net/qw_admin.cpp
+scope: .agents/skills/window-recipes/, games/shooters_edge/menu/server_page.cpp, games/shooters_edge/q1/net/qw_admin.cpp
 concepts: [recipe, stock-server, xvfb, rcon, hashed-rcon, server-settings, use-after-free]
 ---
 

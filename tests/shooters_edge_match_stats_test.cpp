@@ -10,7 +10,7 @@
 
 #include "check.hpp"
 #include "net/report.hpp"
-#include "shooters_edge/net/qw_stats.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #include "shooters_edge/server/match_stats.hpp"
 

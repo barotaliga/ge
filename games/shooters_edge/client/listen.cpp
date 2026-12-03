@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#include "shooters_edge/q1/server/q1_save.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -34,7 +35,6 @@
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q1_save.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -1162,7 +1162,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
     sh::SpeedJumpRules air = sh::kClassicJumpRules;
     if (l.rules != nullptr && l.rules->calls != nullptr && l.rules->calls->aid != nullptr)
       l.rules->calls->aid(l.rules->rules, 0, s, air);
-    // His own share when the server granted him one (`*speedjump`, net/qw_admin.hpp).
+    // His own share when the server granted him one (`*speedjump`, q1/net/qw_admin.hpp).
     const std::string granted = sv::info_value(l.server->clients[0].userinfo, "*speedjump");
     const float share = granted.empty() ? l.server->sv.set.move.speedjump
                                         : static_cast<float>(std::atof(granted.c_str()));

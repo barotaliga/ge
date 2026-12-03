@@ -33,7 +33,7 @@
 
 #include "server/server.hpp"
 #include "server/sheet.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 
 namespace shooters_edge::net {
 

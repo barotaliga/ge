@@ -1,4 +1,4 @@
-// games/shooters_edge/net/qw_tv_udp.hpp and qw_tv_recording.hpp: our TV's face for
+// games/shooters_edge/q1/net/qw_tv_udp.hpp and qw_tv_recording.hpp: our TV's face for
 // classic clients on the simulated network. Our classic server runs the test mod with three
 // players; one records its client recording from the connect. The recording is played into the
 // face, and a viewer (our scripted classic client asking for no extension, as the oldest client
@@ -20,11 +20,11 @@
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/client/demo_write.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_record.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_tv_recording.hpp"
-#include "shooters_edge/net/qw_tv_udp.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_tv_recording.hpp"
+#include "shooters_edge/q1/net/qw_tv_udp.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

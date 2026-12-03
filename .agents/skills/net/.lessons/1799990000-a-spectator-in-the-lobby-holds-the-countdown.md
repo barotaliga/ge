@@ -1,7 +1,7 @@
 ---
 title: A spectator seated in the lobby holds every countdown back; a lab of the whole match finds it
 date: 2026-11-29
-scope: games/shooters_edge/net/qw_game.cpp
+scope: games/shooters_edge/q1/net/qw_game.cpp
 concepts: [lobby, spectator, countdown, ready, qw-coach, se-matchmod, lab]
 ---
 

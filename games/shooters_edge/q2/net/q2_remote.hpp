@@ -46,7 +46,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_pingservers.hpp"

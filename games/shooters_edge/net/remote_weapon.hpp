@@ -1,5 +1,5 @@
 // THE JOINED WINDOW'S WEAPON PREDICTED (QuakeWorld's weapon prediction, mvd bit 0x80): the
-// player's weapon state as the server last acknowledged it (net/qw_delta.hpp), run forward over
+// player's weapon state as the server last acknowledged it (q1/net/qw_delta.hpp), run forward over
 // every command sent since by Quake's rules (shooters_edge/classic/weapon_predict.hpp), so a shot
 // is drawn and heard when the button goes down, not a round trip later.
 //
@@ -43,8 +43,8 @@
 
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/qw_client.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
 

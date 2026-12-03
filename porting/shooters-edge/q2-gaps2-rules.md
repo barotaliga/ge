@@ -135,7 +135,7 @@ landed). The base campaign's only such start in use is cool1's `power2a`.
 and our Quake II rules' connect (`q2_server.cpp`) rebuilds the player record from nothing
 unless the slot was restored from a save. That throws away the carried body (health, armour,
 weapons, ammo, keys) and the score before the player is placed. The listen server in the window
-(`net/qw_game.cpp`, the `se-q2-coop` lab) keeps them. [read] The original keeps each player's
+(`q1/net/qw_game.cpp`, the `se-q2-coop` lab) keeps them. [read] The original keeps each player's
 whole carried state and his co-op score across a level change.
 
 ## Rank 2

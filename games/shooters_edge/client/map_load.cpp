@@ -200,11 +200,10 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
       listen.pending_map.clear();  // nothing playing: the window goes back to its title
     }
     // A game whose matches are its own server's (profiles::GameProfile's `module_rules`): the
-    // window's own server would start on nothing, so the map is let go and the window stays.
+    // map is there, so the game's server is started on it on this machine and joined
+    // (host_dedicated.hpp); the window's own server stays out of it.
     if (step.map && at.adapter->game->module_rules) {
-      con.print("map: " + step.map->name + " is not started: this window does not host " +
-                std::string(profiles::content_of(*at.adapter->game).what) +
-                "'s matches yet. Watch a recording with playdemo instead.");
+      con.insert("hostdedicated " + step.map->name + "\n");
       listen.pending_map.clear();
       step.map.reset();
     }

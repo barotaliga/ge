@@ -12,9 +12,9 @@
 #include "platform/window.hpp"
 #include "shooters_edge/client/bot_view.hpp"
 #include "shooters_edge/client/title.hpp"
-#include "shooters_edge/net/qw_bot_team.hpp"
-#include "shooters_edge/net/qw_team_areas.hpp"
-#include "shooters_edge/net/qw_team_view.hpp"
+#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "shooters_edge/q1/net/qw_team_areas.hpp"
+#include "shooters_edge/q1/net/qw_team_view.hpp"
 #include "ui/console.hpp"
 
 namespace shooters_edge::client {
@@ -65,7 +65,7 @@ int run_bot_client(BotClientRun& r) {
   });
   ge::platform::set_relative_mouse(window, false);
   // The map drawn from above (client/bot_view.hpp) once the team has loaded it; the flat
-  // picture (net/qw_team_view.hpp) until then, and for the recording.
+  // picture (q1/net/qw_team_view.hpp) until then, and for the recording.
   sn::TeamView bot_flat;
   sn::TeamAreas bot_areas;
   cl::BotCam bot_cam;

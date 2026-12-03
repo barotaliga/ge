@@ -32,9 +32,9 @@
 #include "lab/png.hpp"
 #include "shooterbots/handles.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/net/qw_bot_feed.hpp"
-#include "shooters_edge/net/qw_bot_team.hpp"
-#include "shooters_edge/net/qw_team_view.hpp"
+#include "shooters_edge/q1/net/qw_bot_feed.hpp"
+#include "shooters_edge/q1/net/qw_bot_team.hpp"
+#include "shooters_edge/q1/net/qw_team_view.hpp"
 
 namespace sn = shooters_edge::net;
 

@@ -22,7 +22,7 @@
 #include "server/server.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_mod_duel.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"

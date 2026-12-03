@@ -1,4 +1,4 @@
-// LAB `se-dedicated`: Shooter's Edge's playable dedicated server (net/qw_game.hpp) on the
+// LAB `se-dedicated`: Shooter's Edge's playable dedicated server (q1/net/qw_game.hpp) on the
 // engine's server core, as a classic client sees it. The core's server opens on the simulated
 // network under each condition preset; `--clients` classic clients join a second apart, follow
 // the signon and play the game's own deathmatch for `--seconds`. It answers whether every client
@@ -21,8 +21,8 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -200,7 +200,7 @@ const gl::LabSpec kSpec{
     "se-dedicated",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_game (the dedicated server on the engine's core)",
+    "games/shooters_edge/q1/net/qw_game (the dedicated server on the engine's core)",
     "net",
     "Does Shooter's Edge's dedicated server on the engine's core let every classic client in to "
     "play, count them seated, and replay to the bit under each network?",

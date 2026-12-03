@@ -9,12 +9,15 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
@@ -29,7 +32,8 @@ namespace {
 namespace gc = ge::classic;
 using gc::protocol::info_get;
 
-constexpr size_t kSlots = 32;  // the shared state's players
+constexpr size_t kSlots = 32;        // the shared state's players
+constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
 
 struct Play final : DemoModuleState {
   Q3DemoReader reader;      // `reader.file` is set from the demo's bytes at each read
@@ -41,10 +45,20 @@ struct Play final : DemoModuleState {
   std::vector<Q3ScoreLine> scores;
   int32_t team_scores[2] = {};
   int32_t killer = -1, killed_at = 0;
+  // The player's own events heard so far (the state's count of them, the event put on from
+  // outside), and when each player last cried out in pain.
+  int32_t own_events = 0, own_outside = 0;
+  std::array<int32_t, gc::kQ3MaxClients> pained = {};
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
 Play* play_of(Demo& d) { return static_cast<Play*>(d.module_state.state.get()); }
+
+// A sound the server lists, as the window's sound list holds it: under the sound folder.
+std::string listed_sound(std::string_view name) {
+  if (name.starts_with("sound/")) name.remove_prefix(6);
+  return std::string(name);
+}
 
 int model_index(DemoState& s, std::string_view name) {
   if (name.empty()) return 0;
@@ -105,7 +119,7 @@ void new_level(Demo& d, Play& p) {
   for (int i = 1; i < kQ3NamedModels; i++)
     s.models[size_t(i)] = g.strings[size_t(kQ3CsModels) + size_t(i)];
   for (int i = 1; i < kQ3NamedSounds; i++)
-    s.sounds[size_t(i)] = g.strings[size_t(kQ3CsSounds) + size_t(i)];
+    s.sounds[size_t(i)] = listed_sound(g.strings[size_t(kQ3CsSounds) + size_t(i)]);
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
@@ -151,7 +165,7 @@ void take_command(Demo& d, Play& p, std::string text) {
     if (index > kQ3CsModels && index < kQ3CsModels + kQ3NamedModels)
       s.models[size_t(index - kQ3CsModels)] = value;
     if (index > kQ3CsSounds && index < kQ3CsSounds + kQ3NamedSounds)
-      s.sounds[size_t(index - kQ3CsSounds)] = value;
+      s.sounds[size_t(index - kQ3CsSounds)] = listed_sound(value);
     if (index >= kQ3CsPlayers && size_t(index - kQ3CsPlayers) < kSlots)
       read_player(s, size_t(index - kQ3CsPlayers), value);
     return;
@@ -170,20 +184,89 @@ void take_command(Demo& d, Play& p, std::string text) {
     read_scores(s, p, words);
 }
 
-// An entity's event, new this frame: the sounds among them are started.
-void take_event(DemoState& s, const net::Q3EntityState& e, int32_t event, ge::shooter::Vec3f at) {
-  if (event != gc::kQ3EvGeneralSound && event != gc::kQ3EvGlobalSound) return;
-  if (e.event_parm <= 0 || e.event_parm >= kQ3NamedSounds) return;
+// A sound's file kept for as long as the program runs, so a started sound may name it.
+const char* kept_name(std::string name) {
+  static std::set<std::string, std::less<>> names;
+  return names.insert(std::move(name)).first->c_str();
+}
+
+// What happened to an entity, or to the watched player, this frame.
+struct Happened {
+  int32_t entity = 0;  // who carries it
+  int32_t event = 0, parm = 0;
+  int32_t weapon = 0;
+  bool quad = false;
+  int32_t voice = -1;  // the player whose voice it speaks with (-1: nobody's)
+  ge::shooter::Vec3f at;
+};
+
+// An event new this frame: its sounds are started. The map's own by the sound list, the
+// game's by the event (q3_event_sounds.hpp), a player's voice by the figure.
+void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   DemoSound sound;
-  sound.entity = e.number;
-  sound.sound = e.event_parm;
-  sound.origin = at;
-  sound.attenuation = event == gc::kQ3EvGlobalSound ? 0.0f : 1.0f;
-  s.started.push_back(sound);
+  sound.entity = h.entity;
+  sound.origin = h.at;
+  if (h.event == gc::kQ3EvGeneralSound || h.event == gc::kQ3EvGlobalSound) {
+    if (h.parm <= 0 || h.parm >= kQ3NamedSounds) return;
+    sound.sound = h.parm;
+    sound.channel = h.event == gc::kQ3EvGlobalSound ? kQ3ChanAny : kQ3ChanVoice;
+    sound.attenuation = h.event == gc::kQ3EvGlobalSound ? 0.0f : 1.0f;
+    s.started.push_back(sound);
+    return;
+  }
+  const bool voiced = h.voice >= 0 && h.voice < gc::kQ3MaxClients;
+  if (h.event == gc::kQ3EvPain && voiced) {  // at most two cries a second
+    int32_t& last = p.pained[size_t(h.voice)];
+    if (last != 0 && time >= last && time - last < kPainGapMs) return;
+    last = time;
+  }
+  Q3SoundAsk ask;
+  ask.event = h.event, ask.parm = h.parm, ask.weapon = h.weapon, ask.quad = h.quad;
+  // The chance: folded from the moment and the entity, the same on every playing.
+  ask.roll = (uint32_t(time) * 2654435761u ^ uint32_t(h.entity) * 40503u ^ uint32_t(h.event)) >> 7;
+  std::vector<Q3SoundCue> cues;
+  q3_event_cues(ask, cues);
+  for (const Q3SoundCue& cue : cues) {
+    const bool voice = cue.name.starts_with('*');
+    if (voice && !voiced) continue;
+    sound.name =
+        kept_name(voice ? q3_voice_file(s.figures[size_t(h.voice) % kSlots], cue.name) : cue.name);
+    sound.channel = cue.channel;
+    sound.entity = cue.from == Q3CueFrom::place ? 0 : h.entity;
+    sound.attenuation = cue.from == Q3CueFrom::listener ? 0.0f : 1.0f;
+    s.started.push_back(sound);
+  }
+}
+
+// The watched player's own events: the state keeps the last two the move made, counted, and
+// one put on it from outside; each is heard once.
+void take_own_events(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) {
+  Happened h;
+  h.entity = me.client;
+  h.voice = me.client;
+  h.weapon = me.weapon;
+  h.quad = me.powerups[gc::kQ3PowerQuad] != 0;
+  h.at = {me.origin[0], me.origin[1], me.origin[2]};
+  if (me.external_event != 0 && me.external_event != p.own_outside) {
+    h.event = me.external_event & ~gc::kQ3EventBits;
+    h.parm = me.external_event_parm;
+    take_event(s, p, h, time);
+  }
+  p.own_outside = me.external_event;
+  // A count that fell is another life's or another player's: nothing of it is old news.
+  if (me.event_sequence < p.own_events) p.own_events = me.event_sequence;
+  const int32_t first = std::max(p.own_events, me.event_sequence - gc::kQ3MaxPlayerEvents);
+  for (int32_t n = first; n < me.event_sequence; n++) {
+    const auto slot = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
+    h.event = me.events[slot] & ~gc::kQ3EventBits;
+    h.parm = me.event_parms[slot];
+    if (h.event != 0) take_event(s, p, h, time);
+  }
+  p.own_events = me.event_sequence;
 }
 
 // The frame for the game's own HUD: the player's state and the match's words as they stand.
-std::shared_ptr<const Q3DemoView> own_view(const Play& p) {
+std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const net::Q3ServerStream& stream = p.reader.stream;
   auto view = std::make_shared<Q3DemoView>();
   view->scores = p.scores;
@@ -251,13 +334,18 @@ void read_snapshot(Demo& d, Play& p) {
   if (me.client >= 0 && size_t(me.client) < kSlots)
     s.frags[size_t(me.client)] = me.persistant[gc::kQ3PersScore];
 
+  take_own_events(s, p, me, snap.server_time);
+
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
   std::array<bool, gc::kQ3MaxEntities> seen = {};
   const std::span<const gc::Q3Item> items = gc::q3_items();
+  Q3Scene scene;
+  scene.time_ms = snap.server_time;
   for (int i = 0; i < snap.entity_count; i++) {
     const net::Q3EntityState& e = stream.entity(snap, i);
     if (e.number < 0 || e.number >= gc::kQ3MaxEntities) continue;
+    q3_scene_add(scene, e);
     const size_t n = size_t(e.number);
     seen[n] = true;
     const ge::shooter::Vec3f at = gc::q3_at(e.pos, snap.server_time);
@@ -267,7 +355,13 @@ void read_snapshot(Demo& d, Play& p) {
     const int32_t mark = only_event ? e.type : e.event;
     if (mark != 0 && mark != p.event[n]) {
       const int32_t event = only_event ? e.type - gc::kQ3KindEvents : e.event & ~gc::kQ3EventBits;
-      take_event(s, e, event, at);
+      Happened h;
+      h.entity = e.number, h.event = event, h.parm = e.event_parm, h.weapon = e.weapon;
+      h.quad = (e.powerups & (1 << gc::kQ3PowerQuad)) != 0;
+      // A player's own entity speaks with its voice; an event apart names whose it was.
+      h.voice = e.number < gc::kQ3MaxClients ? e.number : only_event ? e.client : -1;
+      h.at = at;
+      take_event(s, p, h, snap.server_time);
       // A death's notice: the player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
         const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;
@@ -322,7 +416,10 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
-  s.module_view = own_view(p);
+  q3_scene_own(scene, me);
+  const std::shared_ptr<Q3DemoView> view = own_view(p);
+  view->scene = std::move(scene);
+  s.module_view = view;
   s.frames++;
 }
 

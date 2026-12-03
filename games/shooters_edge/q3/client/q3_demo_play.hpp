@@ -45,6 +45,7 @@
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
 namespace shooters_edge::client {
@@ -84,6 +85,8 @@ struct Q3DemoView final : DemoModuleView {
   std::array<Q3PlayerCard, 64> cards{};  // by client number
   // The player's last death at another's hands: who, and the server's clock then (0: none yet).
   int32_t killer = -1, killed_at = 0;
+  // What moves in the frame, sorted for whoever draws it (q3_scene.hpp).
+  Q3Scene scene;
 };
 // `ds`'s view when the frame is this format's, else null.
 const Q3DemoView* q3_demo_view(const DemoState& ds);

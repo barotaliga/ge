@@ -229,17 +229,14 @@ void run(gl::Lab& lab) {
   const int64_t switches = relay.face.switches;
 
   // Every snapshot the viewer got against the match at that time.
-  int checked = 0, wrong = 0, unknown = 0;
+  int checked = 0, wrong = 0;
   int32_t least_ms = 1 << 30, most_ms = 0;
   std::vector<int> seen_of(size_t(players), 0);
   std::vector<double> t_s, behind_s, eyes;
   std::vector<std::vector<double>> vx{size_t(players)}, vy{size_t(players)};
   for (const Viewer::Seen& s : viewer.seen) {
     const auto told = match.find(s.time_ms);
-    if (told == match.end() || s.client < 0 || s.client >= players) {
-      unknown++;
-      continue;
-    }
+    if (told == match.end() || s.client < 0 || s.client >= players) continue;
     checked++;
     wrong += told->second.at[size_t(s.client)] != s.at ? 1 : 0;
     const int32_t behind = int32_t((s.now_us - told->second.now_us) / 1000);

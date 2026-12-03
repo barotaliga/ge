@@ -78,7 +78,7 @@ struct Window {
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
     cl::add_cvars(console, controls);
-    // The remote's cl_predict and cl_lerp as net/qw_remote.cpp registers them (each game's
+    // The remote's cl_predict and cl_lerp as q1/net/qw_remote.cpp registers them (each game's
     // negative spelling maps on them).
     console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().add({.name = "cl_lerp", .fallback = "1", .kind = con::CvarKind::boolean});

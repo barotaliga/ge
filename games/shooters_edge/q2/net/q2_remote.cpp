@@ -16,7 +16,7 @@
 
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/net/qw_remote_rulesets.hpp"
+#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"

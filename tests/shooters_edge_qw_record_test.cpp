@@ -1,4 +1,4 @@
-// Tests: recording a multiplayer game with its voices (games/shooters_edge/net/qw_record.hpp)
+// Tests: recording a multiplayer game with its voices (games/shooters_edge/q1/net/qw_record.hpp)
 // over engine/net's simulated network: the voice messages round trip; four scripted clients on two
 // teams talk in turn on a server that relays voice by team; one client records in the voice format
 // (`.qwdv`) and another plainly, the server records the multiview voice format (`.mvdv`); then
@@ -26,9 +26,9 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_voice.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_record.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "vfs/lzma.hpp"

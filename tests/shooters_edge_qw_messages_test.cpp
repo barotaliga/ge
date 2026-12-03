@@ -1,4 +1,4 @@
-// Tests: the classic protocol's messages (games/shooters_edge/net/qw_svc.hpp and
+// Tests: the classic protocol's messages (games/shooters_edge/q1/net/qw_svc.hpp and
 // qw_delta.hpp): every svc message the table names written, read back and written again to
 // the same bytes under the base form and the agreed first tier (and float coordinates), every clc
 // message likewise, the move's checksum covering what was sent, entity deltas against a frame
@@ -23,8 +23,8 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_svc.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_svc.hpp"
 #include "vfs/partial.hpp"
 
 namespace cn = shooters_edge::net;
@@ -217,7 +217,7 @@ TEST(every_svc_message_round_trips_to_the_same_bytes_in_every_form) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/net/qw_svc.hpp's messages: <form> <name> <bytes hex>, "
+    out << "# games/shooters_edge/q1/net/qw_svc.hpp's messages: <form> <name> <bytes hex>, "
            "written by tests/shooters_edge_qw_messages_test.cpp\n";
     for (const auto& row : got) out << row[0] << ' ' << row[1] << ' ' << row[2] << '\n';
     std::printf("wrote %s (%zu rows)\n", kGolden, got.size());

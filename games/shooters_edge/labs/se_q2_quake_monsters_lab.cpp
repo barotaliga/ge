@@ -1,5 +1,5 @@
 // LAB `se-q2-quake-monsters`: do Quake's monsters under Quake II's rules (classic remix's
-// `cr_monsters q1`) decide by Quake's mind (server/q1_monster_mind.hpp)? Each of Quake's kinds
+// `cr_monsters q1`) decide by Quake's mind (q1/server/q1_monster_mind.hpp)? Each of Quake's kinds
 // stands alone in a hall built here (no game files) with the player 400 units off. Facing him: when
 // it notices him, when its first attack lands, how often it hits him in 20 s, and his health at its
 // lowest. Facing away 600 off while he fires the other way for a second: whether it heard him (one

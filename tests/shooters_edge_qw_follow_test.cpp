@@ -1,5 +1,5 @@
-// Tests: a spectator following the play (games/shooters_edge/net/qw_follow.hpp) and the
-// server's side of it (`ptrack`, net/qw_signon.cpp and qw_frame.cpp), on the simulated
+// Tests: a spectator following the play (games/shooters_edge/q1/net/qw_follow.hpp) and the
+// server's side of it (`ptrack`, q1/net/qw_signon.cpp and qw_frame.cpp), on the simulated
 // network: two players play, the watcher tracks one, the server sends it his stats and keeps its
 // camera on him by its teleports, and its recording plays back as his view (client/demo.cpp's
 // tracking spectator). A player's `ptrack` is ignored; a bad slot is refused in a player's words.
@@ -16,10 +16,10 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_follow.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_watcher.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_follow.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_watcher.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

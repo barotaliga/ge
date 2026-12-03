@@ -1,6 +1,6 @@
 // A GAME'S COMPANIONS ON ITS OWN RULES: bots seated beside the window's player in a single-player
 // or co-op game that runs on the rules themselves (a game module's, `ClientModule::companions`),
-// which the match path (net/qw_game.cpp) owns once `addbot` is typed outside deathmatch. The
+// which the match path (q1/net/qw_game.cpp) owns once `addbot` is typed outside deathmatch. The
 // shared code asks through this face; the module's own party plays them (Quake II's:
 // q2/client/q2_party.hpp).
 //
