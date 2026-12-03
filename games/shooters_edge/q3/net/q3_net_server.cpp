@@ -198,20 +198,26 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
   transmit(end, slot, {buffer, w.size()}, now_ms);
 }
 
-// What the end itself reads of a client's info.
+// A number a client's info names under `key`, held to [low, high]; `unset` when it names none.
+int32_t info_number(const std::string& info, std::string_view key, int32_t unset, int32_t low,
+                    int32_t high) {
+  const std::string text = q3_info_value(info, key);
+  return text.empty() ? unset : std::clamp(q3_number(text), low, high);
+}
+
+// What the end itself reads of a client's info, and the two keys it keeps honest: where the
+// client is, and a handicap that is a percentage.
 void apply_info(Q3ServerSlot& slot) {
-  slot.name = q3_info_value(slot.info, "name");
-  const std::string rate = q3_info_value(slot.info, "rate");
-  slot.rate = rate.empty() ? 3000 : std::clamp(q3_number(rate), 1000, 90000);
-  const std::string handicap = q3_info_value(slot.info, "handicap");
-  if (!handicap.empty()) {
-    const int32_t h = q3_number(handicap);
-    if (h <= 0 || h > 100 || handicap.size() > 4) q3_info_set(slot.info, "handicap", "100");
+  std::string& info = slot.info;
+  if (q3_info_value(info, "ip").empty()) q3_info_set(info, "ip", ge::net::to_string(slot.address));
+  if (const std::string given = q3_info_value(info, "handicap"); !given.empty()) {
+    const bool a_percentage = given.size() <= 4 && info_number(info, "handicap", 0, 0, 101) >= 1 &&
+                              info_number(info, "handicap", 0, 0, 101) <= 100;
+    if (!a_percentage) q3_info_set(info, "handicap", "100");
   }
-  const std::string snaps = q3_info_value(slot.info, "snaps");
-  slot.snapshot_ms = snaps.empty() ? 50 : 1000 / std::clamp(q3_number(snaps), 1, 30);
-  if (q3_info_value(slot.info, "ip").empty())
-    q3_info_set(slot.info, "ip", ge::net::to_string(slot.address));
+  slot.snapshot_ms = 1000 / info_number(info, "snaps", 20, 1, 30);
+  slot.rate = info_number(info, "rate", 3000, 1000, 90000);
+  slot.name = q3_info_value(info, "name");
 }
 
 void event(Q3ServerEnd& end, Q3ServerEvent::Kind kind, int slot, std::string text = {},
@@ -377,7 +383,11 @@ void take_moves(Q3ServerEnd& end, int index, Q3BitReader& r, bool delta, int32_t
     end.damaged++;
     return;
   }
-  slot.frames[size_t(slot.message_acknowledged & (kQ3SnapshotBackup - 1))].acknowledged_ms = now_ms;
+  // A snapshot's time to its client is the time to the FIRST packet that acknowledges it: the
+  // packets after it, until the next snapshot lands, name the same one.
+  if (Q3SentFrame& told = slot.frames[size_t(slot.message_acknowledged & (kQ3SnapshotBackup - 1))];
+      told.acknowledged_ms < 0)
+    told.acknowledged_ms = now_ms;
   // The first move after a game state puts the client in the game.
   if (slot.state == Q3SlotState::primed) {
     slot.state = Q3SlotState::active;

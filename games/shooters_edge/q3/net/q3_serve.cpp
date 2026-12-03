@@ -392,10 +392,13 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   take_events(serve);
   run_console(serve);
 
-  serve.residual += int32_t(passed_us / 1000);
+  // The clock that passed is kept whole: a caller's passes of a millisecond and a bit each must
+  // not lose the bit.
+  const int64_t frame_us = int64_t(serve.config.frame_ms) * 1000;
+  serve.residual_us += passed_us;
   bool stepped = false;
-  while (serve.running && serve.residual >= serve.config.frame_ms) {
-    serve.residual -= serve.config.frame_ms;
+  while (serve.running && serve.residual_us >= frame_us) {
+    serve.residual_us -= frame_us;
     run_frame(serve, serve.config.frame_ms);
     carry_asks(serve);
     run_console(serve);
@@ -405,7 +408,9 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
     Q3View view;
     for (size_t n = 0; n < end.slots.size(); n++) {
       if (end.slots[n].state != Q3SlotState::active) continue;
-      if (!q3_server_snapshot_due(end, int(n), now_ms)) continue;
+      // A frame lands a little early or late on a real clock: a snapshot goes with the frame
+      // nearest its time, never a whole frame after it.
+      if (!q3_server_snapshot_due(end, int(n), now_ms + serve.config.frame_ms / 2)) continue;
       serve.game->clients[n].ps.ping = ping_of(end.slots[n]);
       if (!q3_serve_view(serve, int(n), view)) continue;
       Q3SnapshotOut snap;
