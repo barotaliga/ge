@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -467,7 +468,7 @@ models/test/shell
   const uint32_t skin = ba::add_entity_material(scene, book, any_picture, "models/test/skin.tga");
   CHECK(skin == materials && scene.materials.size() == materials + 1);
   CHECK(scene.pictures.size() == pictures + 1);
-  const br::Material& lit = scene.materials[skin].material;
+  const br::Material lit = scene.materials[skin].material;  // a copy: the scene grows below
   CHECK(lit.stages.size() == 1 && lit.stages[0].colour == br::ColourFrom::diffuse_light);
   CHECK(lit.sort == br::sort_class::kOpaque);
   // Asked for again, with or without its ending, in any case: the same row.
@@ -481,6 +482,22 @@ models/test/shell
   CHECK(scene.materials[shell].material.name == "models/test/shell");
   CHECK(scene.pictures.size() == pictures + 1);
   // The build's counts stay the map's own.
+  CHECK(scene.scripted == scripted && scene.plain == plain);
+
+  // A script that did not read is the stand-in, or for who asks what was read of it: two rows.
+  const br::ScriptFile torn{"scripts/torn.shader",
+                            "models/test/torn\n{\n\t{\n\t\tmap textures/test/glow.tga\n\t}\n"
+                            "\t{\n\t\tglimmer\n\t}\n}\n"};
+  const br::MaterialBook other = br::read_materials(std::span(&torn, 1), {}, {});
+  const uint32_t stood = ba::add_entity_material(scene, other, any_picture, "models/test/torn");
+  CHECK(scene.materials[stood].material.name == "<default>");
+  const uint32_t part = ba::add_entity_material(scene, other, any_picture, "models/test/torn",
+                                                ba::Unread::part_read);
+  CHECK(part != stood && scene.materials[part].material.name == "models/test/torn");
+  CHECK(scene.materials[part].material.stages.size() == 1);
+  CHECK(ba::add_entity_material(scene, other, any_picture, "models/test/torn.tga",
+                                ba::Unread::part_read) == part);
+  CHECK(ba::add_entity_material(scene, other, any_picture, "models/test/torn") == stood);
   CHECK(scene.scripted == scripted && scene.plain == plain);
 
   // A mesh's turn: after every run whose material sorts no later than its own.

@@ -7,6 +7,7 @@
 // ge:skill classic brush morph
 #include <array>
 #include <cstring>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -71,6 +72,33 @@ TEST(a_models_look_is_a_material_a_surface_at_each_level) {
   const size_t before = scene.materials.size();
   const ca::Q3ModelLook own = ca::q3_model_look(scene, book, any_picture, figure.head, nullptr);
   CHECK(own.rows[0][0] != ca::kQ3NoMaterial && scene.materials.size() == before + 1);
+
+  // A skin file's material whose definition did not read is the stages read before the fault
+  // (none: not drawn); the model's own material in that state is the scene's stand-in.
+  const br::ScriptFile script{"scripts/hat.shader",
+                              "models/players/sarge/hat\n{\n  nosuchword\n}\n"
+                              "models/players/sarge/cap\n{\n  cull none\n"
+                              "  {\n    map models/players/sarge/face.tga\n  }\n"
+                              "  {\n    map models/players/sarge/glow.tga\n    nosuchword\n  }\n}\n"};
+  const br::MaterialBook written = br::read_materials(std::span(&script, 1), {}, {});
+  const br::Material* hat = written.find("models/players/sarge/hat.tga");
+  CHECK(hat != nullptr && hat->refused() && written.find_part_read(hat->name) == nullptr);
+  const std::string& surface = figure.head.levels[0].surfaces[0].name;
+  ge::morph::SkinFile hatted;
+  hatted.pairs.push_back({surface, "models/players/sarge/hat.tga"});
+  const ca::Q3ModelLook none = ca::q3_model_look(scene, written, any_picture, figure.head, &hatted);
+  CHECK(none.rows[0][0] == ca::kQ3NoMaterial);
+  ge::morph::SkinFile capped;
+  capped.pairs.push_back({surface, "models/players/sarge/cap.tga"});
+  const ca::Q3ModelLook part = ca::q3_model_look(scene, written, any_picture, figure.head, &capped);
+  CHECK(part.rows[0][0] != ca::kQ3NoMaterial);
+  const br::Material& cap = scene.materials[part.rows[0][0]].material;
+  CHECK(!cap.refused() && cap.stages.size() == 1 && cap.cull == br::Cull::none);
+  ct::Q3Model own_cap = figure.head;
+  own_cap.levels[0].surfaces[0].materials.assign(1, "models/players/sarge/cap");
+  const ca::Q3ModelLook stood = ca::q3_model_look(scene, written, any_picture, own_cap, nullptr);
+  CHECK(stood.rows[0][0] != ca::kQ3NoMaterial && stood.rows[0][0] != part.rows[0][0]);
+  CHECK(scene.materials[stood.rows[0][0]].material.name != cap.name);
 }
 
 TEST(a_model_on_a_frame_is_its_surfaces_blended_lit_and_placed) {

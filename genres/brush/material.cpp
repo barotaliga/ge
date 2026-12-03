@@ -974,13 +974,23 @@ std::string material_key(std::string_view name) {
   return out;
 }
 
-const Material* MaterialBook::find(std::string_view name) const {
+namespace {
+
+// `name`'s material among `sorted` (by name), or null.
+const Material* named(const std::vector<Material>& sorted, std::string_view name) {
   const std::string key = material_key(name);
   if (key.empty() || key.size() > kLongestName) return nullptr;
-  const auto it =
-      std::lower_bound(materials_.begin(), materials_.end(), key,
-                       [](const Material& m, const std::string& k) { return m.name < k; });
-  return it != materials_.end() && it->name == key ? &*it : nullptr;
+  const auto it = std::lower_bound(sorted.begin(), sorted.end(), key,
+                                   [](const Material& m, const std::string& k) { return m.name < k; });
+  return it != sorted.end() && it->name == key ? &*it : nullptr;
+}
+
+}  // namespace
+
+const Material* MaterialBook::find(std::string_view name) const { return named(materials_, name); }
+
+const Material* MaterialBook::find_part_read(std::string_view name) const {
+  return named(part_read_, name);
 }
 
 MaterialBook read_materials(std::span<const ScriptFile> scripts, const MaterialFiles& files,
@@ -1045,6 +1055,13 @@ MaterialBook read_materials(std::span<const ScriptFile> scripts, const MaterialF
     Reader reader{text, Cursor(chars, f.body_at), files, m};
     definition(reader);
     if (m.refused()) {
+      if (!m.stages.empty()) {
+        Material part = m;
+        part.fault.clear();
+        part.scripted = true;
+        finish(part, options);
+        book.part_read_.push_back(std::move(part));
+      }
       Material bare;
       bare.name = std::move(m.name);
       bare.file = std::move(m.file);

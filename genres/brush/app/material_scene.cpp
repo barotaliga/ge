@@ -370,11 +370,14 @@ struct Builder {
   }
 
   // The material `name` is drawn by, lit as `lit` when no script defines it, with its pictures.
-  SceneMaterial made_for(const std::string& name, Lit lit) {
+  SceneMaterial made_for(const std::string& name, Lit lit, Unread unread = Unread::stand_in) {
     SceneMaterial made;
     const Material* scripted = book.find(name);
-    if (scripted != nullptr && !scripted->refused()) {
-      made.material = *scripted;
+    const Material* part = scripted != nullptr && scripted->refused() && unread == Unread::part_read
+                               ? book.find_part_read(name)
+                               : nullptr;
+    if (part != nullptr || (scripted != nullptr && !scripted->refused())) {
+      made.material = part != nullptr ? *part : *scripted;
       ++scene.scripted;
     } else {
       std::optional<Material> plain;
@@ -1198,8 +1201,9 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
 }
 
 uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
-                             const PictureSource& pictures, std::string_view name) {
-  const std::string key = material_key(name);
+                             const PictureSource& pictures, std::string_view name, Unread unread) {
+  // A name asked for both ways is two rows: a newline, which no name holds, tells them apart.
+  const std::string key = material_key(name) + (unread == Unread::part_read ? "\n" : "");
   for (const auto& [known, row] : scene.entity_materials) {
     if (known == key) return row;
   }
@@ -1214,7 +1218,7 @@ uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
   // The build's counts stay the map's own.
   const uint32_t counts[4] = {scene.missing_pictures, scene.scripted, scene.plain, scene.stand_ins};
   const auto row = uint32_t(scene.materials.size());
-  scene.materials.push_back(b.made_for(std::string(name), Lit::by_light_grid));
+  scene.materials.push_back(b.made_for(std::string(name), Lit::by_light_grid, unread));
   scene.missing_pictures = counts[0];
   scene.scripted = counts[1];
   scene.plain = counts[2];

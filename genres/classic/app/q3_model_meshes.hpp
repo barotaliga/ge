@@ -60,7 +60,11 @@ struct Q3ModelLook {
 };
 
 // `model`'s look in `scene`: with a skin file, each surface's material by it; with none, the
-// model's own by `skin_number`. Called before the scene's draw is created (it may add pictures).
+// model's own by `skin_number`. A surface the skin file does not name is not drawn
+// (`kQ3NoMaterial`). A skin file's material whose definition did not read (a stage's picture is
+// missing, say) is the stages read before the fault, and with none not drawn; a model's own
+// material in that state is the scene's stand-in. Called before the scene's draw is created (it
+// may add pictures).
 Q3ModelLook q3_model_look(brush::app::MaterialScene& scene, const brush::MaterialBook& book,
                           const brush::app::PictureSource& pictures, const content::Q3Model& model,
                           const morph::SkinFile* skin, int skin_number = 0);
