@@ -14,12 +14,6 @@
       "why": "struct, numbers: ours is the older side (2026-11-15; games/shooters_edge/labs/se_server_record_lab.cpp colour_of, 2026-11-15): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/ui/font.cpp",
-      "name": "next_codepoint",
-      "level": "fail",
-      "why": "struct, numbers, translation: ours is the older side (2026-10-23; genres/progs/localized.cpp to_classic, 2026-11-09): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "engine/ui/paint.cpp",
       "name": "colour_from_text",
       "level": "fail",
@@ -60,12 +54,6 @@
       "name": "fill_triangle",
       "level": "fail",
       "why": "translation: ours is the older side (2026-10-22; games/shooters_edge/labs/se_remix_lab.cpp fill_triangle, 2026-11-13): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
-      "file": "engine/assets/pose.cpp",
-      "name": "turn_from_rest",
-      "level": "fail",
-      "why": "struct: ours is the older side (2026-10-22; games/shooters_edge/app/classic_models.cpp quat_mul, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "tests/server_record_test.cpp",
