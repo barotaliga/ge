@@ -301,10 +301,10 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
   // A loop's slot can be taken by a louder sound: what still plays is read off the slots.
   std::fill(loop_heard_.begin(), loop_heard_.end(), uint8_t{0});
   for (const au::Channels::Slot& slot : channels_.slots())
-    if (slot.voice.valid() && slot.channel == kLoopChannel && slot.entity > 0 &&
+    if (slot.voice.valid() && slot.channel == kLoopChannel && slot.entity >= 0 &&
         static_cast<size_t>(slot.entity) < loop_heard_.size())
       loop_heard_[static_cast<size_t>(slot.entity)] = 1;
-  for (size_t n = 1; n < entity_loop_.size(); n++) {
+  for (size_t n = 0; n < entity_loop_.size(); n++) {
     const DemoEntity* d = n < s.entities.size() ? &s.entities[n] : nullptr;
     const int ambient = q2_ != nullptr ? q2_->ambient : 1;  // s_ambient
     const bool kept = ambient == 1 || (ambient == 2 && d != nullptr && d->model != 0) ||

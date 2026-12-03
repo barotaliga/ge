@@ -2,7 +2,9 @@
 # precheck` (tools/precheck.sh) builds this tree in the development container (Linux x64, GCC
 # debug with ASan, Mesa's lavapipe as the GPU) and runs the gates, the lint, the shaders, the tests
 # and the labs' digests the change reaches. So CI runs only what can come out DIFFERENT somewhere
-# else: the gates (cheap, and they hold the queue's combined tree), Windows (MSVC: its warnings,
+# else: the gates (cheap, and they hold the queue's combined tree), Clang's warnings over the
+# changed files (`clang-syntax`: the front end alone, so a warning GCC does not have is caught
+# before the macOS build on main meets it), Windows (MSVC: its warnings,
 # its CRT, its libm) and macOS (Apple Clang on arm64: another compiler, another ISA, the Metal
 # adapter), each building everything and running the whole suite, so the goldens and the labs'
 # digests are held on both. The merge queue adds the installed package on Windows and macOS, and
@@ -376,6 +378,8 @@ jobs:
       CCACHE_MAXSIZE: 800M
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # the queue's base, for the Clang check's changed files
       - name: The week, for the apt cache's key
         id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
@@ -401,6 +405,9 @@ jobs:
       - run: ccache --zero-stats
       - run: cmake --preset release
       - run: cmake --build --preset release
+      # Clang's warnings over what the queued change reaches, every generated header now built
+      # (tools/clang-syntax.mjs): GCC has passed these files, the macOS build on main has not.
+      - run: make clang-syntax HEADERS=build/release BASE=${{ github.event.merge_group.base_sha }}
       # Shooter's Edge with Quake II's module left out (SE_GAMES=q1, docs/goals/M60.md): every
       # binary of the game still links, so no shared file comes to need a module's code. The
       # shared sources come from the cache the build above just filled.
@@ -409,6 +416,42 @@ jobs:
           cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
           shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin
       - run: ccache --show-stats
+
+  # Clang's front end over what a pull request changes (tools/clang-syntax.mjs): -fsyntax-only with
+  # the tree's warnings and -Werror, in a directory that is only configured (no compile, no link),
+  # so it costs a configure and about a second a file. It stands in for a macOS build on a pull
+  # request: Apple Clang refuses what GCC lets through (an unused constant, a float read as a
+  # bool). A file that needs a header only a whole build generates is left to the queue's run of
+  # the same check, after its GCC build (`linux-gcc`).
+  clang-syntax:
+    needs: gates
+    if: needs.gates.outputs.code == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: The week, for the apt cache's key
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/apt
+          key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
+          restore-keys: apt-ubuntu-24.04-
+      - name: Install the platform's and the GPU's Linux packages
+        timeout-minutes: 15
+        run: sudo tools/setup-ubuntu.sh --cache-dir=.cache/apt
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/deps
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make clang-syntax BASE=origin/${{ github.base_ref }}
 
   # MSVC on main after every push (and under `full-ci`): its warnings (/W4 /WX) and its CRT are
   # where Linux-built changes break most. A pull request that fears them labels itself `full-ci`.
@@ -575,7 +618,7 @@ jobs:
 
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.
   required:
-    needs: [gates, gpl-audit, test, linux-gcc, windows, lint, packaging]
+    needs: [gates, gpl-audit, test, linux-gcc, clang-syntax, windows, lint, packaging]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -1,0 +1,317 @@
+// Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later): the menus' words and the setting
+// each row writes.
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
+// Quake III Arena's main menu (`q3_menu`, q3_pages.hpp): its own pages and rows in the game's
+// words, laid over the pages Shooter's Edge shares with Quake (the match a player hosts, the
+// picture, classic remix, the questions). A page defined here replaces Quake's page of the same id.
+//
+// - The root holds the game's rows after SELECT GAME: single player (a match against bots on the
+//   hosting page, the game having no campaign of saves), multiplayer, setup, demos, cinematics,
+//   mods and exit.
+// - SETUP opens the player's page (name, handicap, figure), the controls (the keys, then the
+//   mouse's rows), the system's picture and sound, and the game options: one row a setting, some
+//   inverted ("high quality sky" is the fast sky switched off).
+// - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
+//   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
+// - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
+//   it lights up the day that name is registered.
+//
+// ge:summary Quake III Arena's main menu table: root, setup, game options, in-game and team pages
+// ge:keywords q3-menu quake-iii-arena menu pages setup game-options in-game-page team-page
+// ge:keywords handicap crosshair simple-items marks brass dynamic-lights fast-sky bots restart
+// ge:skill ui console
+// ge:test tests/shooters_edge_q3_menu_test.cpp
+#include <string_view>
+#include <vector>
+
+#include "shooters_edge/q3/menu/q3_pages.hpp"
+
+namespace shooters_edge::menu {
+
+namespace {
+
+using ge::ui::ItemKind;
+
+// The crosshair's pictures: none, then the game's ten by letter.
+constexpr Choice kCrosshairs[] = {{"NONE", "0"}, {"A", "1"}, {"B", "2"}, {"C", "3"},
+                                  {"D", "4"},    {"E", "5"}, {"F", "6"}, {"G", "7"},
+                                  {"H", "8"},    {"I", "9"}, {"J", "10"}};
+// How long a spent shell lies, in milliseconds: gone at once, or the game's two and a half seconds.
+constexpr Choice kBrass[] = {{"OFF", "0"}, {"ON", "2500"}};
+// Whose names the upper left lists in a team game.
+constexpr Choice kTeamOverlay[] = {
+    {"OFF", "0"}, {"UPPER RIGHT", "1"}, {"LOWER RIGHT", "2"}, {"LOWER LEFT", "3"}};
+// A stronger player's handicap: the share of health and damage kept, in steps of five.
+constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"85", "85"},
+                                {"80", "80"},    {"75", "75"}, {"70", "70"}, {"65", "65"},
+                                {"60", "60"},    {"55", "55"}, {"50", "50"}, {"45", "45"},
+                                {"40", "40"},    {"35", "35"}, {"30", "30"}, {"25", "25"},
+                                {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
+
+struct Switch {
+  std::string_view page, cvar, text, hint;
+  bool inverted = false;
+};
+constexpr Entry row(const Switch& s) {
+  return {.page = s.page,
+          .id = s.cvar,
+          .text = s.text,
+          .kind = ItemKind::toggle,
+          .hint = s.hint,
+          .needs = s.cvar,
+          .target = Target::client,
+          .inverted = s.inverted};
+}
+struct Pick {
+  std::string_view page, cvar, text, hint;
+  std::span<const Choice> from;
+};
+constexpr Entry row(const Pick& p) {
+  return {.page = p.page,
+          .id = p.cvar,
+          .text = p.text,
+          .kind = ItemKind::choice,
+          .hint = p.hint,
+          .needs = p.cvar,
+          .target = Target::client,
+          .choices = p.from};
+}
+struct Dial {
+  std::string_view page, cvar, text, hint;
+  double from, to, by;
+};
+constexpr Entry row(const Dial& d) {
+  return {.page = d.page,
+          .id = d.cvar,
+          .text = d.text,
+          .kind = ItemKind::slider,
+          .hint = d.hint,
+          .needs = d.cvar,
+          .target = Target::client,
+          .min = d.from,
+          .max = d.to,
+          .step = d.by};
+}
+struct Door {
+  std::string_view page, id, text, to, hint, needs = {};
+  bool needs_game = false;
+};
+constexpr Entry row(const Door& d) {
+  return {.page = d.page,
+          .id = d.id,
+          .text = d.text,
+          .hint = d.hint,
+          .opens = d.to,
+          .needs = d.needs,
+          .needs_game = d.needs_game};
+}
+// A console line run, the menu closed after it.
+struct Order {
+  std::string_view page, id, text, line, needs, hint;
+};
+constexpr Entry row(const Order& o) {
+  return {.page = o.page,
+          .id = o.id,
+          .text = o.text,
+          .hint = o.hint,
+          .line = o.line,
+          .needs = o.needs,
+          .closes = true};
+}
+// A text setting typed in the console, its value shown beside its words.
+struct Typed {
+  std::string_view page, cvar, text, hint;
+};
+constexpr Entry row(const Typed& t) {
+  return {.page = t.page,
+          .id = t.cvar,
+          .text = t.text,
+          .hint = t.hint,
+          .line = "toggleconsole",
+          .needs = t.cvar,
+          .closes = true,
+          .field = true};
+}
+constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
+  return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
+}
+
+constexpr Entry kQ3[] = {
+    // The root.
+    {.page = "main",
+     .id = "games",
+     .text = "SELECT GAME",
+     .hint = "Pick the game you play and find it on this computer."},
+    row(Door{"main", "single", "SINGLE PLAYER", "host", "A match against bots, by your rules.",
+             "sv", true}),
+    row(Door{"main", "multi", "MULTIPLAYER", "multi", "Join a match, or host one.", {}, true}),
+    row(Door{"main", "options", "SETUP", "options", "You, your keys, the picture and the game."}),
+    {.page = "main",
+     .id = "demos",
+     .text = "DEMOS",
+     .hint = "Watch a recorded match.",
+     .needs = "playdemo"},
+    row(Order{"main", "cinematics", "CINEMATICS", "cinematic intro.roq", "cinematic",
+              "The game's films."}),
+    {.page = "main",
+     .id = "mods",
+     .text = "MODS",
+     .hint = "The mods beside the game.",
+     .needs = "fs_game"},
+    row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
+
+    // Setup.
+    row(Door{"options", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
+    row(Door{"options", "input", "CONTROLS", "input", "Your keys and the mouse."}),
+    row(Door{"options", "video", "SYSTEM", "video", "The picture."}),
+    row(Door{"options", "sound", "SOUND", "sound", "How loud the game and its music are."}),
+    row(Door{"options", "prefs", "GAME OPTIONS", "prefs", "What the game draws, and how."}),
+    {.page = "options",
+     .id = "reset",
+     .text = "DEFAULTS",
+     .hint = "Every setting on these pages and every key back to its default."},
+    {.page = "options", .id = "gap", .kind = ItemKind::label},
+    {.page = "options",
+     .id = "screenshots",
+     .text = "SCREENSHOTS",
+     .hint = "The pictures you have taken."},
+    row(Door{"options", "remix", "CLASSIC REMIX", "remix",
+             "Another game's weapons, items or movement in this one.", "cr_enabled"}),
+    row(Door{"options", "server", "SERVER SETTINGS", "server", "The rules of the match you host.",
+             "sv"}),
+    leave("options"),
+
+    // The player.
+    row(Typed{"setup", "name", "NAME",
+              "Your name, from the next arena. Type \"name <yours>\" in the console."}),
+    row(Pick{"setup", "handicap", "HANDICAP",
+             "Play with less health and do less harm, to even a match.", kHandicap}),
+    row(Typed{"setup", "model", "MODEL",
+              "The figure the others see. Type \"model <figure>\" in the console."}),
+    leave("setup"),
+
+    // The controls: the keys, then the mouse.
+    row(Door{"input", "controls", "CUSTOMIZE CONTROLS", "controls",
+             "Bind a key to each move: ENTER, then the key.", "+forward"}),
+    row(Dial{"input", "sensitivity", "MOUSE SPEED", "How fast the mouse turns you.", 0.5, 20, 0.5}),
+    row(Switch{"input", "m_filter", "SMOOTH MOUSE", "Each turn evened with the one before."}),
+    row(Switch{"input", "m_invert", "INVERT MOUSE", "Mouse forward looks down."}),
+    row(Switch{"input", "cl_run", "ALWAYS RUN", "Run unless the walk key is held."}),
+    row(Switch{"input", "cl_freelook", "FREE LOOK", "The mouse looks up and down."}),
+    leave("input"),
+
+    // Sound.
+    row(Dial{"sound", "volume", "EFFECTS VOLUME", "How loud the game's sounds are.", 0, 1, 0.1}),
+    row(Dial{"sound", "bgmvolume", "MUSIC VOLUME", "How loud the music is.", 0, 1, 0.1}),
+    leave("sound"),
+
+    // The game options.
+    row(Pick{"prefs", "cg_drawcrosshair", "CROSSHAIR", "The crosshair's picture.", kCrosshairs}),
+    row(Switch{"prefs", "cg_simpleitems", "SIMPLE ITEMS",
+               "Items drawn as flat pictures in place of their models."}),
+    row(Switch{"prefs", "cg_marks", "MARKS ON WALLS", "Shots and blasts leave their marks."}),
+    row(Pick{"prefs", "cg_brasstime", "EJECTING BRASS", "Spent shells fall from the weapon.",
+             kBrass}),
+    row(Switch{"prefs", "r_dynamiclight", "DYNAMIC LIGHTS",
+               "Shots and blasts light the walls round them."}),
+    row(Switch{"prefs", "cg_drawcrosshairnames", "IDENTIFY TARGET",
+               "The name of whoever is under the crosshair."}),
+    row(Switch{"prefs", "r_fastsky", "HIGH QUALITY SKY",
+               "The sky's moving layers and what shows through portals.", true}),
+    row(Switch{"prefs", "r_finish", "SYNC EVERY FRAME",
+               "Each frame waited for before the next is started."}),
+    row(Switch{"prefs", "cg_forcemodel", "FORCE PLAYER MODELS",
+               "Everyone drawn as your own figure."}),
+    row(Pick{"prefs", "cg_drawteamoverlay", "DRAW TEAM OVERLAY",
+             "Your team's health, armour and places, and the corner it sits in.", kTeamOverlay}),
+    row(Switch{"prefs", "cl_allowdownload", "AUTOMATIC DOWNLOADING",
+               "Arenas you lack are fetched from the server."}),
+    row(Switch{"prefs", "cg_lagometer", "LAGOMETER", "The connection's graph at the lower right."}),
+    leave("prefs"),
+
+    // ESCAPE in an arena.
+    row(Door{"game", "start", "START", "team", "Pick your side and play.", "team"}),
+    row(Order{"game", "addbot", "ADD BOTS", "addbot sarge", "addbot",
+              "One more bot joins the arena."}),
+    row(Order{"game", "kickbots", "REMOVE BOTS", "kick allbots", "kick",
+              "Every bot leaves the arena."}),
+    {.page = "game",
+     .id = "orders",
+     .text = "TEAM ORDERS",
+     .hint = "Tell your team's bots what to do.",
+     .needs = "teamorders"},
+    row(Door{"game", "options", "SETUP", "options", "You, your keys, the picture and the game."}),
+    row(Door{"game", "server", "SERVER INFO", "server", "The rules of this match.", "sv"}),
+    row(Order{"game", "restart", "RESTART ARENA", "map_restart", "map_restart",
+              "The match again from its start."}),
+    leave("game", "RESUME GAME"),
+    row(Order{"game", "disconnect", "LEAVE ARENA", "disconnect", "disconnect",
+              "Leave the match for the main menu."}),
+    row(Door{"game", "quit", "EXIT GAME", "quit", "Leave the game."}),
+
+    // START: the side joined.
+    row(Order{"team", "red", "JOIN RED", "team red", "team", "Play for the red team."}),
+    row(Order{"team", "blue", "JOIN BLUE", "team blue", "team", "Play for the blue team."}),
+    row(Order{"team", "free", "JOIN GAME", "team free", "team", "Play, on no team."}),
+    row(Order{"team", "spectator", "SPECTATE", "team spectator", "team", "Watch the match."}),
+    leave("team"),
+
+    // EXIT asks first.
+    {.page = "quit", .id = "ask", .text = "EXIT GAME?", .kind = ItemKind::label},
+    row(Order{"quit", "yes", "YES", "quit", "quit", "Quit the game."}),
+    {.page = "quit", .id = "no", .text = "NO", .kind = ItemKind::back},
+};
+
+constexpr PageTitle kQ3Pages[] = {
+    {"main", ""},
+    {"multi", "MULTIPLAYER"},
+    {"host", "GAME SERVER"},
+    {"ranked", "RANKED GAME"},
+    {"options", "SETUP"},
+    {"setup", "PLAYER SETTINGS"},
+    {"input", "CONTROLS"},
+    {"video", "SYSTEM SETUP"},
+    {"weapon", "HELD WEAPON"},
+    {"sound", "SOUND"},
+    {"prefs", "GAME OPTIONS"},
+    {"remix", "CLASSIC REMIX"},
+    {"r_weather", "WEATHER"},
+    {"server", "SERVER INFO"},
+    {"quit", "EXIT GAME"},
+    {"team", "START"},
+    {"game", ""},
+};
+
+// Whether the rows above hold `page` whole; every other page keeps Quake's rows.
+bool own_page(std::string_view page) {
+  for (const Entry& e : kQ3)
+    if (e.page == page) return true;
+  return false;
+}
+// Whether Quake III Arena has `page` at all (Quake's campaign pages have no place in it).
+bool has_page(std::string_view page) {
+  for (const PageTitle& p : kQ3Pages)
+    if (p.id == page) return true;
+  return false;
+}
+
+}  // namespace
+
+const MenuTable& q3_menu() {
+  static const std::vector<Entry> rows = [] {
+    std::vector<Entry> out(std::begin(kQ3), std::end(kQ3));
+    for (const Entry& e : entries())
+      if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
+        out.push_back(e);
+    return out;
+  }();
+  static const MenuTable table{.pages = kQ3Pages,
+                               .entries = rows,
+                               .empty_slot = kEmptySlot,
+                               .in_level = "game",
+                               .game = "q3"};
+  return table;
+}
+
+}  // namespace shooters_edge::menu

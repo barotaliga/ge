@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -72,6 +72,15 @@ fmt-check:
 BASE ?=
 lint: build
 	tools/lint.sh build/$(PRESET) $(BASE)
+
+# Clang's front end (-fsyntax-only, the tree's warnings, -Werror) over every file, or over what
+# the change since BASE reaches: the warnings GCC does not have and the macOS build does. It
+# configures build/clang and builds nothing but the generated headers (tools/clang-syntax.mjs);
+# HEADERS=build/debug reads those from a built directory instead, so every file is checked.
+HEADERS ?=
+clang-syntax:
+	node tools/clang-syntax.mjs build/clang --configure \
+	  $(if $(HEADERS),--headers-from=$(HEADERS),--generate) $(if $(BASE),--base=$(BASE))
 
 # Every embedded WGSL shader compiled by Tint offline, every entry point (cmake/Wgsl.cmake): a
 # shader error fails here with its file and line, no GPU needed. Needs GE_GPU (Dawn's tint).

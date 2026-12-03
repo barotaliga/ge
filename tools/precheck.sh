@@ -27,6 +27,10 @@
 #                    (default 10) free it warns first, and a full disk is named as the cause
 #   6. lint          clang-tidy over what the change since BASE (default origin/main) reaches,
 #                    a changed header through one includer (LINT_SAMPLE=0: every includer)
+#      clang-syntax  Clang's front end (-fsyntax-only, the tree's warnings, -Werror) over what
+#                    the change reaches: the warnings GCC does not have and the macOS build does
+#                    (tools/clang-syntax.mjs, about a second a file; build/clang is configured
+#                    for it, never built: the generated headers are this build's)
 #      shaders       every embedded WGSL shader through Tint (incremental: only what changed)
 #   7. tests         cli_diagnostics_test (every message held to the diagnostics convention),
 #                    each changed test, and the test every changed file's ge:test tag names,
@@ -171,6 +175,7 @@ fi
 # A good build's objects kept for the next cloud container (in the background; a no-op elsewhere).
 tools/ccache-share.sh save || true
 gate lint env LINT_SAMPLE="${LINT_SAMPLE:-1}" tools/lint.sh "$build" "$base" || true
+gate clang-syntax node tools/clang-syntax.mjs build/clang --configure --headers-from="$build" --base="$base" || true
 # shaders_check exists only where the build has the GPU and Tint (GE_GPU, GE_TINT).
 if grep -q 'shaders_check' "$build/build.ninja" 2>/dev/null; then
   gate shaders cmake --build "$build" --target shaders_check || true
