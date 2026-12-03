@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <utility>
 
 #include "shooters_edge/net/protocol.hpp"
@@ -683,6 +684,30 @@ void join(Q2Relay& r, Q2RelayViewer& rec, Q2Viewer& q, int chan) {
   ask_move(r, key, chan, target, false);
 }
 
+// A row of the viewer's menu: the page it opens (the menu itself when it stays), whether that page
+// starts at its first line, and the viewer flag it turns over.
+struct MenuRow {
+  Q2Layout opens;
+  bool from_top;
+  int flips;
+};
+constexpr MenuRow kMenuRows[] = {
+    {Q2Layout::none, false, 0},           {Q2Layout::score, false, 0},
+    {Q2Layout::clients, true, 0},         {Q2Layout::chooser, true, 0},
+    {Q2Layout::menu, false, 0},           {Q2Layout::menu, false, kUfMuteObservers},
+    {Q2Layout::menu, false, kUfMuteMisc}, {Q2Layout::menu, false, kUfMutePlayers},
+    {Q2Layout::menu, false, 0},
+};
+constexpr size_t kRowWatch = 0, kRowLeave = 4, kRowFov = 8;
+
+// Whose field of view a viewer sees with, stepped on: the default, the viewer's own, the
+// player's, and round again.
+void step_fov(Q2RelayViewer& rec) {
+  constexpr int kChoices[] = {0, kUfOwnFov, kUfPlayerFov};
+  const size_t held = (rec.uf & kUfOwnFov) ? 1 : (rec.uf & kUfPlayerFov) ? 2 : 0;
+  rec.uf = (rec.uf & ~(kUfOwnFov | kUfPlayerFov)) | kChoices[(held + 1) % std::size(kChoices)];
+}
+
 void use(Q2Relay& r, Q2RelayViewer& rec, Q2Viewer& q) {
   if (rec.layout == Q2Layout::chooser) {
     const std::vector<const Q2Channel*> list = listed_channels(r);
@@ -690,50 +715,19 @@ void use(Q2Relay& r, Q2RelayViewer& rec, Q2Viewer& q) {
     return;
   }
   if (rec.layout != Q2Layout::menu) return;
-  switch (rec.cursor) {
-    case 0:
-      rec.layout = Q2Layout::none;
-      follow(r, rec, q, {"observe"});
-      break;
-    case 1:
-      rec.layout = Q2Layout::score;
-      break;
-    case 2:
-      rec.layout = Q2Layout::clients;
-      rec.cursor = 0;
-      break;
-    case 3:
-      rec.layout = Q2Layout::chooser;
-      rec.cursor = 0;
-      break;
-    case 4:
-      join(r, rec, q, -1);
-      return;
-    case 5:
-      rec.uf ^= kUfMuteObservers;
-      set_uf(rec, q);
-      break;
-    case 6:
-      rec.uf ^= kUfMuteMisc;
-      set_uf(rec, q);
-      break;
-    case 7:
-      rec.uf ^= kUfMutePlayers;
-      set_uf(rec, q);
-      break;
-    case 8: {
-      // Default, then Yes (the viewer's own), then No (the player's), then back.
-      const bool own = rec.uf & kUfOwnFov, theirs = rec.uf & kUfPlayerFov;
-      rec.uf &= ~(kUfOwnFov | kUfPlayerFov);
-      if (!own && !theirs) rec.uf |= kUfOwnFov;
-      if (own) rec.uf |= kUfPlayerFov;
-      set_uf(rec, q);
-      break;
-    }
-    default:
-      rec.layout = Q2Layout::none;
-      break;
+  const size_t row = static_cast<size_t>(rec.cursor);  // a line past the rows closes the menu
+  if (row == kRowLeave) return join(r, rec, q, -1);
+  if (row >= std::size(kMenuRows)) {
+    rec.layout = Q2Layout::none;
+    return draw(r, rec);
   }
+  const MenuRow& chosen = kMenuRows[row];
+  rec.layout = chosen.opens;
+  if (chosen.from_top) rec.cursor = 0;
+  rec.uf ^= chosen.flips;
+  if (row == kRowFov) step_fov(rec);
+  if (chosen.flips != 0 || row == kRowFov) set_uf(rec, q);
+  if (row == kRowWatch) follow(r, rec, q, {"observe"});
   draw(r, rec);
 }
 

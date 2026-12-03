@@ -28,7 +28,7 @@
 // heads the way of the longest clear run from where the player spawned.
 //
 // QUAKE II'S RULES (a map of brushes: `--rules=q2` for the fixture, or a Quake II's game folder
-// and map) work the view out on the server (genres/classic/q2_view.hpp: `run_pitch`,
+// and map) work the view out on the server (games/shooters_edge/q2/defs/q2_view.hpp: `run_pitch`,
 // `run_roll`, `bob_up`, `bob_pitch`, `bob_roll`, the blows' and the shot's kicks, the dead view)
 // and the window eases what they send between their frames. There the reference is the rules' view
 // as sent; the blows are the rules' own (`q2_view_blow`), the player fires the blaster once
@@ -478,9 +478,10 @@ void check_q2(gl::Lab& lab, const std::vector<Row>& rows, bool held) {
   if (std::fabs(dead_roll - ge::classic::kQ2DeadRoll) > 0.5)
     off += " the dead view rolls " + std::to_string(dead_roll) + ";";
   if (held && !off.empty())
-    lab.fail("se-view: Quake II's view is off its rules:" + off,
-             "Chart the phase where it parts (q2-eye.png, q2-roll.png, q2-pitch.png) "
-             "against genres/classic/q2_view.hpp's rules and its test. Skill: camera.");
+    lab.fail(
+        "se-view: Quake II's view is off its rules:" + off,
+        "Chart the phase where it parts (q2-eye.png, q2-roll.png, q2-pitch.png) "
+        "against games/shooters_edge/q2/defs/q2_view.hpp's rules and its test. Skill: camera.");
 }
 
 void report(gl::Lab& lab, const std::vector<Row>& rows, bool q2, bool fixture) {

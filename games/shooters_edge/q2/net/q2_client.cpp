@@ -15,8 +15,8 @@
 #include <string_view>
 #include <utility>
 
-#include "classic/rulesets.hpp"
 #include "net/voice_trial.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"

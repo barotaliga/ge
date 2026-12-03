@@ -7,9 +7,9 @@
 // ge:skill shooter testing
 // ge:test tests/shooter_hit_rules_test.cpp
 #include "check.hpp"
-#include "classic/q2_arms.hpp"
-#include "classic/q3_body.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q3/defs/q3_body.hpp"
 
 namespace {
 

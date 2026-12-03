@@ -280,210 +280,10 @@
       "row": "M72d"
     },
     {
-      "file": "games/shooters_edge/q2/bots/q2_arsenal.cpp",
-      "name": "q2_item_ammo",
-      "level": "warn",
-      "open": true,
-      "why": "struct, skeleton",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/client/q2_demo_dm2.cpp",
-      "name": "temp_entity",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/client/q2_listen.cpp",
-      "name": "q2_listen_named",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/client/q2_temp_fx.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/hud/q2_layout.cpp",
-      "name": "layout_text",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/hud/q2_layout.cpp",
-      "name": "run_layout",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/menu/q2_pages.cpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/net/q2_checksum_table.cpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "open": true,
-      "why": "struct, names, numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/net/q2_mvd_relay_viewers.cpp",
-      "name": "use",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/net/q2_net.cpp",
-      "name": "write_q2_cmd",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/net/q2_net_server.cpp",
-      "name": "q2_misc_lines",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_bar.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_blend.cpp",
-      "name": "blend_frame",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_combat.cpp",
-      "name": "sq_flash_value",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_commands.cpp",
-      "name": "give",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_fight.cpp",
-      "name": "shot_kind",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_items.cpp",
-      "name": "sq_new_body",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_map.cpp",
-      "name": "map_spawn",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_mapfix.cpp",
-      "name": "q2_vis_patch",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
       "file": "games/shooters_edge/q2/server/q2_native_abi.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: the records and the two tables of calls of Quake II's game library interface, laid out byte for byte as an existing, unmodified game library was compiled against (sizes and offsets measured, porting/shooters-edge/q2-game-library.md); a field cannot move or change type and still load a mod. Declarations only, under this tree's own names"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_powers.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
-      "name": "laser_colour",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_wire.cpp",
-      "name": "delta_flags",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_wire.cpp",
-      "name": "write_entity",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_wire_limits.cpp",
-      "name": "q2_entity_flags_ext",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72c"
     },
     {
       "file": "games/shooters_edge/q3/server/q3_frame.cpp",
@@ -640,7 +440,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/content/cin.cpp",
+      "file": "games/shooters_edge/classic/content/cin.cpp",
       "name": "open_cin",
       "level": "warn",
       "open": true,
@@ -648,7 +448,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/content/soundtrack.cpp",
+      "file": "games/shooters_edge/classic/content/soundtrack.cpp",
       "name": "q2_remap_track",
       "level": "warn",
       "open": true,
@@ -656,7 +456,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/protocol/wire.cpp",
+      "file": "games/shooters_edge/classic/protocol/wire.cpp",
       "name": "from_hex",
       "level": "warn",
       "open": true,
@@ -664,31 +464,31 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/q2_body.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_body.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kQ2Armours, the three armours' counts and shares (25/50, 50/100, 100/200; 0.30, 0.60, 0.80 of a normal blow) as the game's rules and every map balanced for them fix; rows of data in our own row type, the take rule beside them our own function"
     },
     {
-      "file": "genres/classic/q2_look.cpp",
+      "file": "games/shooters_edge/q2/defs/q2_look.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kShellTints, the six shell tints' channel values as Quake II's picture shows them (0.56, 0.93, 0.56 the light green; 0.56, 0.59, 0.45 half damage; 0.9, 0.7 double damage), a table of colours in rows of our own shape; a colour cannot differ and still be the game's look at quality 0. The mixing is our loop over the rows"
     },
     {
-      "file": "genres/classic/q2_monster_kinds.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_monster_kinds.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: the file scope is declarations and data only: two row types of plain members with defaults (Attack, Kind) and some 1,700 lines of rows in designated initialisers under our own member names (names kept 0.00); a long run of `type name = value;` members or `.name = value,` rows reads alike under renaming whatever it describes. No routine is in it"
     },
     {
-      "file": "genres/classic/q2_monster_poses.hpp",
+      "file": "games/shooters_edge/q2/defs/q2_monster_poses.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
-      "file": "genres/classic/vweps.cpp",
+      "file": "games/shooters_edge/classic/vweps.cpp",
       "name": "basis_along",
       "level": "warn",
       "open": true,
@@ -696,7 +496,7 @@
       "row": "M72d"
     },
     {
-      "file": "genres/classic/vweps.cpp",
+      "file": "games/shooters_edge/classic/vweps.cpp",
       "name": "norm3",
       "level": "warn",
       "open": true,
@@ -733,14 +533,6 @@
       "level": "warn",
       "open": true,
       "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/progs/vm.cpp",
-      "name": "engine_string",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
       "row": "M72d"
     },
     {
@@ -942,6 +734,48 @@
       "open": true,
       "why": "numbers",
       "row": "M72d"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_checksum_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, names, numbers: the move checksum's 1024 key bytes, a wire constant of Quake II's protocol 34: a server refuses a move whose checksum byte was made with any other bytes. One table of bytes and nothing else in the file; the checksum routine that reads it (q2_net.cpp) is ours and passes"
+    },
+    {
+      "file": "games/shooters_edge/q2/client/q2_temp_fx.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: kQ2Puffs and kQ2Splashes, the specks a hit throws by the protocol's kind byte (how many, and the first colour of its palette run: 0xe8 blood, 0xe0 sparks, 0xb0 water, 0x50 mud, 0xd0 slime), as the wire and Quake II's picture fix them; rows of data in our own row types, the lookups beside them our own loops"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_mapfix.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: kVisGains, four of Quake II's own maps by checksum and the cluster numbers whose stored visibility misses places that are seen (q2dm1, q2dm3, q2dm8, mgu6m2): facts about those maps' bytes, which no other numbers can state; rows of data in our own row type, applied by our own loop"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_powers.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kPowers, the timed powers' screen tints (red, green, blue, strength: 0, 0, 1, 0.08 the quad; 1, 1, 0, 0.08 invulnerability; 0, 1, 0, 0.08 the suit; 0.4, 1, 0.4, 0.04 the rebreather) and the dmflags bits that drop them, as Quake II's picture and its servers' settings fix them; one table of rows in our own row type, read by our own lookups"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_targets.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kLaserColours, a laser's four palette indices by its colour's spawn flag (0xF2F2F0F0 red, 0xD0D1D2D3 green, 0xF3F3F1F1 blue, 0xDCDDDEDF yellow, 0xE0E1E2E3 orange), which the game's palette and its maps' spawn flags fix; a table of rows, read by our own loop"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_blend.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kMedia and kPickupTint, the colour the view takes with the eye in lava (1, 0.3, 0, 0.6), slime (0, 0.1, 0.05, 0.6) or water (0.5, 0.3, 0.2, 0.4) and at a pickup (0.85, 0.7, 0.3), as Quake II's picture shows them; a colour cannot differ and still be the game's look. Rows of data; the layering (Wash) and the frame's order are our own"
+    },
+    {
+      "file": "games/shooters_edge/q2/menu/q2_pages.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: kQ2, the rows of Quake II's setup pages (video, sound, effects, the rail trail, screen, crosshair, downloads, the in-game page): each row the words a player reads, the setting it changes and its range, step or choices, as the game's client shows its menus; a table of rows through our own builders (toggle, spin, slide, key), and no routine: the menu that draws and runs them is the engine's. Found by halving the table: no half of it flags without the setup rows"
     }
   ]
 }

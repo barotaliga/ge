@@ -43,7 +43,7 @@
 // ge:test tests/shooters_edge_q2_targets_test.cpp
 #pragma once
 
-#include "classic/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace shooters_edge::server {
 

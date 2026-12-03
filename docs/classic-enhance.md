@@ -225,7 +225,7 @@ between CPU and GPU reruns the stage.
 ## The held weapons
 
 The pack's first-person weapons (`progs/v_*.mdl`) are drawn through the engine's view-model layer
-(`engine/viewmodel`, `docs/rendering.md` § The view model); `genres/classic/enhance/weapons.hpp`
+(`engine/viewmodel`, `docs/rendering.md` § The view model); `games/shooters_edge/classic/enhance/weapons.hpp`
 is the bridge, and like everything here it reads the player's own pack and writes nothing that
 ships.
 
@@ -307,7 +307,7 @@ view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes 
   and the weight clips back (`assets/pose.hpp`'s `sample_weights` and `morph_mesh`), so
   `labs models --model=<cache>/models/<name>.glb` draws a cached model's clips frame by frame.
 - **Replaced effects**: `replaced.txt` lists the files the engine draws its own effect in place of
-  (`genres/classic/enhance/replace.hpp`): the explosion, flare and bubble sprites, and the torches'
+  (`games/shooters_edge/classic/enhance/replace.hpp`): the explosion, flare and bubble sprites, and the torches'
   painted flames, which become the brush renderer's fire. A torch model keeps its stick and cage
   and loses the triangles whose skin glows, so the engine's fire burns where the painted flame was.
 

@@ -26,9 +26,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_arms.hpp"
 #include "core/num.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 
 namespace shooters_edge::client {
 

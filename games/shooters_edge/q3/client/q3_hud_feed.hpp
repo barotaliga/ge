@@ -25,8 +25,8 @@
 #include <string_view>
 #include <utility>
 
-#include "classic/q3_state.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
 
 namespace shooters_edge::client {

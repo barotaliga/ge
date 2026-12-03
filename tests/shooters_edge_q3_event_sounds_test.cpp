@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_items.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace {
 

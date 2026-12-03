@@ -8,8 +8,8 @@
 
 #include <algorithm>
 
-#include "classic/q1_body.hpp"
-#include "classic/q2_body.hpp"
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
 namespace shooters_edge::server {
@@ -141,24 +141,35 @@ bool sq_turns(int item) {
   }
 }
 
+namespace {
+
+// The most of one ammunition a new body carries.
+struct Carried {
+  SqAmmo ammo;
+  int most;
+};
+constexpr Carried kBaseCarried[] = {
+    {SqAmmo::slugs, gc::kQ2MostSlugs},       {SqAmmo::cells, gc::kQ2MostCells},
+    {SqAmmo::grenades, gc::kQ2MostGrenades}, {SqAmmo::rockets, gc::kQ2MostRockets},
+    {SqAmmo::shells, gc::kQ2MostShells},     {SqAmmo::bullets, gc::kQ2MostBullets},
+};
+constexpr Carried kReckoningCarried[] = {{SqAmmo::traps, 5}, {SqAmmo::magslugs, 50}};
+constexpr Carried kGroundZeroCarried[] = {
+    {SqAmmo::rounds, 100}, {SqAmmo::tesla, 50}, {SqAmmo::prox, 50}, {SqAmmo::flechettes, 200}};
+
+template <size_t N>
+void carry(SqBody& b, const Carried (&rows)[N]) {
+  for (const Carried& row : rows) b.max_ammo[at(row.ammo)] = row.most;
+}
+
+}  // namespace
+
+// A pack's own kinds are carried only in that pack (nothing raises the traps' limit).
 SqBody sq_new_body(gc::Q2Pack pack) {
   SqBody b;
-  if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) {
-    b.max_ammo[at(SqAmmo::magslugs)] = 50;
-    b.max_ammo[at(SqAmmo::traps)] = 5;  // nothing raises it
-  }
-  if (pack == gc::Q2Pack::ground_zero) {  // its own carry limits
-    b.max_ammo[at(SqAmmo::flechettes)] = 200;
-    b.max_ammo[at(SqAmmo::prox)] = 50;
-    b.max_ammo[at(SqAmmo::tesla)] = 50;
-    b.max_ammo[at(SqAmmo::rounds)] = 100;
-  }
-  b.max_ammo[at(SqAmmo::bullets)] = gc::kQ2MostBullets;
-  b.max_ammo[at(SqAmmo::shells)] = gc::kQ2MostShells;
-  b.max_ammo[at(SqAmmo::rockets)] = gc::kQ2MostRockets;
-  b.max_ammo[at(SqAmmo::grenades)] = gc::kQ2MostGrenades;
-  b.max_ammo[at(SqAmmo::cells)] = gc::kQ2MostCells;
-  b.max_ammo[at(SqAmmo::slugs)] = gc::kQ2MostSlugs;
+  carry(b, kBaseCarried);
+  if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) carry(b, kReckoningCarried);
+  if (pack == gc::Q2Pack::ground_zero) carry(b, kGroundZeroCarried);
   return b;
 }
 

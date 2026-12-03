@@ -30,9 +30,9 @@
 #include <span>
 #include <string>
 
-#include "classic/content/profile.hpp"
-#include "classic/enhance/models.hpp"
 #include "morph/model.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 
 namespace ge::classicenhance {

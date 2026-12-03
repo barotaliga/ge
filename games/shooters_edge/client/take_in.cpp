@@ -10,9 +10,9 @@
 #include <fstream>
 #include <utility>
 
-#include "classic/content/import.hpp"
-#include "classic/content/soundtrack.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_folder.hpp"

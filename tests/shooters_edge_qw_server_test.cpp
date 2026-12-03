@@ -26,7 +26,6 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/protocol/info.hpp"
 #include "golden.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
@@ -34,6 +33,7 @@
 #include "net/tls_stream.hpp"
 #include "progs/file.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/net/qw_admin.hpp"
 #include "shooters_edge/net/qw_trial.hpp"
 #include "shooters_edge/server/mod_match.hpp"

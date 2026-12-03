@@ -11,7 +11,6 @@
 #include <memory>
 #include <utility>
 
-#include "classic/locs.hpp"
 #include "core/num_text.hpp"
 #include "progs/file.hpp"
 #include "progs/text.hpp"
@@ -24,6 +23,7 @@
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"

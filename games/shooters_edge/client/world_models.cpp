@@ -22,20 +22,20 @@
 #include "assets/tga.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/read.hpp"
-#include "classic/enhance/cached.hpp"
-#include "classic/enhance/models.hpp"
-#include "classic/enhance/replace.hpp"
-#include "classic/enhance/shells.hpp"
-#include "classic/flash_blend.hpp"
-#include "classic/q2_look.hpp"
-#include "classic/vweps.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classic/enhance/shells.hpp"
+#include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
@@ -774,7 +774,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     if (load.vweps[i] == "-") m.vweps.dashes |= 1u << i;
     if (climbs) not_drawn("model", load.vweps[i], "a visible weapon's name leaves the game folder");
   }
-  // A listed file the pack lacks is made from the game's own figure (classic/vweps.hpp), read once.
+  // A listed file the pack lacks is made from the game's own figure
+  // (shooters_edge/classic/vweps.hpp), read once.
   std::optional<mo::Model> figure;
   ge::classic::FigureParts parts;
   std::vector<std::string> skin_of(names.size());  // a stand-in's: the model its skin is
@@ -1320,8 +1321,8 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
 }
 
 // gl_flashblend: each of the moment's `lights` a glow disc turned to the eye, added to the picture
-// (classic/flash_blend.hpp, QuakeWorld's colours), none for the player's own (`self`); an eye
-// inside one tints the screen instead (`flash_tint`).
+// (shooters_edge/classic/flash_blend.hpp, QuakeWorld's colours), none for the player's own
+// (`self`); an eye inside one tints the screen instead (`flash_tint`).
 void add_glow_discs(WorldModels& m, const gr::FrameView& view,
                     std::span<const ba::DynamicLight> lights, int self) {
   for (const ba::DynamicLight& l : lights) {

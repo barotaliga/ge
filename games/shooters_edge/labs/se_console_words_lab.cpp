@@ -168,11 +168,11 @@ void run(gl::Lab& lab) {
   if (lab.arg("rulesets") == "1") rulesets_shot(lab, backdrop(lab, w, h));
 }
 
-// `--rulesets=1`: a second console, the competition rulesets (classic/rulesets.hpp) as a player
-// meets them: the book listed, one picked, what it holds refusing a set, the rocket jump helper
-// and a command on a team macro refused, the choice refused while joined, the f_ruleset answer;
-// QuakeWorld's book, then Quake II's (`q2=1` on a line: the window's game is Quake II from there
-// on).
+// `--rulesets=1`: a second console, the competition rulesets (shooters_edge/classic/rulesets.hpp)
+// as a player meets them: the book listed, one picked, what it holds refusing a set, the rocket
+// jump helper and a command on a team macro refused, the choice refused while joined, the f_ruleset
+// answer; QuakeWorld's book, then Quake II's (`q2=1` on a line: the window's game is Quake II from
+// there on).
 struct RulesetLine {
   const char* typed;
   bool joined = false, q2 = false;

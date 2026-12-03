@@ -24,7 +24,7 @@
 
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
-#include "classic/content/cin.hpp"
+#include "shooters_edge/classic/content/cin.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "ui/draw.hpp"
 

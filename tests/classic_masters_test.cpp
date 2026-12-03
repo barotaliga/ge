@@ -1,6 +1,6 @@
-// THE CLASSIC MASTERS (genres/classic/protocol/masters.hpp): Quake's setmaster pings and its
-// heartbeats on the first frame and every 300 s, Quake II's public rounds one master a frame, the
-// shutdown each sends, and the datagrams' bytes.
+// THE CLASSIC MASTERS (games/shooters_edge/classic/protocol/masters.hpp): Quake's setmaster pings
+// and its heartbeats on the first frame and every 300 s, Quake II's public rounds one master a
+// frame, the shutdown each sends, and the datagrams' bytes.
 //
 // ge:summary Tests: classic master lists, heartbeats and shutdowns for Quake and Quake II
 // ge:keywords test setmaster heartbeat master-server shutdown
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/protocol/masters.hpp"
+#include "shooters_edge/classic/protocol/masters.hpp"
 
 namespace cp = ge::classic::protocol;
 namespace gn = ge::net;

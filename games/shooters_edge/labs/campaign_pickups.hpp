@@ -4,8 +4,9 @@
 // health box or armour is wanted), then the map runs on for the given seconds. Each item is
 // asked, right after its touch and at the end, whether it is still SHOWN: drawn by a window and
 // sent to clients (`server::model_shown`: a model index and a model text). In single player a
-// taken item is gone for good; in coop our rules leave a weapon for the others (classic/coop.hpp).
-// Header-only, beside the labs (a lab's helper never goes into a library: the labs skill).
+// taken item is gone for good; in coop our rules leave a weapon for the others
+// (shooters_edge/classic/coop.hpp). Header-only, beside the labs (a lab's helper never goes into a
+// library: the labs skill).
 //
 // ge:summary The campaign lab's pickups: every item touched, shown after and long after or not
 // ge:keywords lab pickups items taken item-respawn model-shown campaign-lab single-player coop

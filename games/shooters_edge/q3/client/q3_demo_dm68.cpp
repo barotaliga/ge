@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-#include "classic/protocol/info.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 
 namespace shooters_edge::client {
 

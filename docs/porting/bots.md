@@ -18,7 +18,7 @@ split is the maintainer's (`docs/porting-games.md` § Bots); this page places th
 | Shooter bots | `genres/shooterbots/fighter.hpp` and its parts, `mind.hpp`, `knowledge.hpp`, `ears.hpp`, `packs.hpp`, `foe_ledger.hpp`, `team.hpp`, `map_plan.hpp`, `goals.hpp`, `map_nav.hpp`, `footwork.hpp`, `water.hpp`, `companion.hpp`, `way_through.hpp`, `handles.hpp` | The fighter (mode, goal, weapon, trigger), what it knows and hears, packs, its mind and team, the map's plan, goals and nav, footwork, water, the co-op companion, the way through a campaign map |
 | Shooter bots | `genres/shooterbots/bot_arsenal.hpp`, `item_tables.hpp`, `map_book.hpp`, `entities.hpp` | What a game hands its bots: weapons and item rows, team words, its maps' book; a map's entities |
 | Shooter kit | `genres/shooter/places.hpp` | Place names as points, the nearest named |
-| Classic plugin | `genres/classic/item_tables.hpp`, `item_roles.hpp`, `locs.hpp` | Item names as local info, items' roles, the .loc format |
+| Classic plugin | `games/shooters_edge/classic/item_tables.hpp`, `item_roles.hpp`, `locs.hpp` | Item names as local info, items' roles, the .loc format |
 | Shell | `games/shooters_edge/bots/` | Quake's and Quake II's arsenals, the team's words, Quake's maps' book, the fight, duel, co-op and unit runs over the game's server |
 | Shell | `games/shooters_edge/net/qw_bot_team.hpp`, `qw_team*.hpp`, `qw_bot_feed.hpp` | A team of bots on any classic server over UDP clients; the team's shared map and beliefs; a live feed |
 

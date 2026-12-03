@@ -42,9 +42,9 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/q3_arms.hpp"
-#include "classic/q3_move.hpp"
-#include "classic/q3_player_entity.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_entity.hpp"
 #include "shooters_edge/q3/server/q3_space.hpp"
 

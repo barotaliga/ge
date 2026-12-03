@@ -1,7 +1,7 @@
 ---
 title: A second look of a classic map keeps the map's light and multiplies it as the game did
 date: 2026-12-02
-scope: genres/classic/app/look.cpp
+scope: games/shooters_edge/classic/app/look.cpp
 concepts: [modern-look, painted-light, lightmaps, display-space, fullbright, live-shadows, quality-levels, brightest-colour]
 ---
 

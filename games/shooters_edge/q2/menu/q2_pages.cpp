@@ -1,3 +1,7 @@
+// Copyright (C) 2003-2008 Andrey Nazarov (GPL-2.0-or-later): the setup pages' rows (their words,
+// settings and ranges).
+// Changed for gameengine2: kept as data in this engine's own tables; every routine is ours.
+//
 // Quake II's main menu (`q2_menu`, q2_pages.hpp): its own pages and rows in Quake II's words, laid
 // over the pages Shooter's Edge shares with Quake (classic enhance, the held weapon, the ranked
 // game, the questions). A page Quake II defines here replaces Quake's page of the same id.
@@ -60,7 +64,7 @@ constexpr Choice kScale[] = {{"auto", "0"}, {"1x", "1"}, {"2x", "2"}, {"4x", "4"
 constexpr Choice kCrosshair[] = {{"none", "0"}, {"cross", "1"}, {"dot", "2"}, {"angle", "3"}};
 constexpr Choice kChScale[] = {{"0.5x", "0.5"}, {"1x", "1"}, {"2x", "2"}};
 constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
-// The competition rulesets (classic/rulesets.hpp's Quake II book, in its order).
+// The competition rulesets (shooters_edge/classic/rulesets.hpp's Quake II book, in its order).
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};

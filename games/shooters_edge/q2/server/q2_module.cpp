@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-#include "classic/q2_pack.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"

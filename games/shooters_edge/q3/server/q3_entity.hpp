@@ -3,7 +3,7 @@
 //
 // ONE ENTITY OF QUAKE III ARENA'S RULES, in three parts.
 //
-// - **What clients are told** (`s`, classic/q3_state.hpp): the record the wire sends.
+// - **What clients are told** (`s`, shooters_edge/q3/defs/q3_state.hpp): the record the wire sends.
 // - **What the server reads** (`r`, `Q3Shared`): whether the entity is linked into the entity
 //   space, who may be sent it (`sv_flags`, `single_client`), its box and contents, its place as
 //   the rules know it this frame (`origin`, `angles`: the state's trajectory worked out), the
@@ -24,9 +24,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q3_defs.hpp"
-#include "classic/q3_state.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 namespace shooters_edge::server {
 
@@ -181,14 +181,16 @@ struct Q3Ent {
   int32_t health = 0;
   bool take_damage = false;
   int32_t damage = 0, splash_damage = 0, splash_radius = 0;
-  int32_t means = 0, splash_means = 0;  // how a kill by it is told (classic/q3_arms.hpp)
+  int32_t means = 0,
+          splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;
   int32_t chain = -1, enemy = -1, activator = -1;
   int32_t team_chain = -1, team_master = -1;
   int32_t water_type = 0, water_level = 0;
   int32_t noise = 0;  // a sound's index
   float wait = 0, random = 0;
-  int32_t item = 0;  // its row of the item table (classic/q3_items.hpp); 0: not an item
+  int32_t item =
+      0;  // its row of the item table (shooters_edge/q3/defs/q3_items.hpp); 0: not an item
 };
 
 }  // namespace shooters_edge::server

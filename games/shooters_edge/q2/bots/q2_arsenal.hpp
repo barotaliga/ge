@@ -9,8 +9,8 @@
 // ge:test tests/shooters_edge_q2_nav_test.cpp
 #pragma once
 
-#include "classic/q2_pack.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 
 namespace shooters_edge::bots {
 

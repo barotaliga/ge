@@ -1,9 +1,9 @@
 // LAB `classic-weapons-fire`: the classic held weapons FIRING in the enhanced mode, on the
 // software adapter. Each weapon that throws a flame fires the engine's muzzle fire it is given
-// (classic/enhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from its real
-// model's muzzle: the shot plays the file's firing frames at ten a second, the placement kicks,
-// and the flame is staged every frame off the muzzle carried into the world through the gun's
-// lens (viewmodel's `muzzle_to_world`), so it rides the barrel. The flash the file draws is
+// (shooters_edge/classic/enhance/weapons.hpp's `classic_fire_of`, a render/muzzle.hpp preset) from
+// its real model's muzzle: the shot plays the file's firing frames at ten a second, the placement
+// kicks, and the flame is staged every frame off the muzzle carried into the world through the
+// gun's lens (viewmodel's `muzzle_to_world`), so it rides the barrel. The flash the file draws is
 // hidden (`DrawLit::hidden` = the model's `flame`) and the flame lights the gun while it burns.
 // The world is the explosion labs' yard (a dirt floor and a wall 40 m ahead), at dusk and by
 // day; the gun is drawn over it on the CPU (the view-model pass is M48c).
@@ -29,7 +29,6 @@
 #include <vector>
 
 #include "camera/pose.hpp"
-#include "classic/enhance/weapons.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
@@ -38,6 +37,7 @@
 #include "render/explosions.hpp"
 #include "render/muzzle.hpp"
 #include "render/particles.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "vfs/pak.hpp"
@@ -330,10 +330,10 @@ void run(gl::Lab& lab) {
             f->refire_s};
       if (look_of(*f, &g.look)) g.preset = *gr::muzzle_look_by_id(f->muzzle);
       if (!look_of(*f, &g.look)) {
-        lab.fail(
-            "no muzzle look for " + g.name + " (\"" + std::string(f->muzzle) + "\" " +
-                std::string(f->knobs) + ")",
-            "next: name a render/muzzle.hpp preset and its knobs in classic/enhance/weapons.cpp.");
+        lab.fail("no muzzle look for " + g.name + " (\"" + std::string(f->muzzle) + "\" " +
+                     std::string(f->knobs) + ")",
+                 "next: name a render/muzzle.hpp preset and its knobs in "
+                 "shooters_edge/classic/enhance/weapons.cpp.");
         return;
       }
       guns.push_back(std::move(g));
@@ -520,7 +520,7 @@ const gl::LabSpec kSpec{
     "classic-weapons-fire",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "genres/classic/enhance/weapons",
+    "games/shooters_edge/classic/enhance/weapons",
     "classicenhance",
     "Does each classic weapon fire its own muzzle fire from its own barrel, riding the firing "
     "frames, with the file's flash gone?",

@@ -8,9 +8,9 @@
 
 #include <cstddef>
 
-#include "classic/q2_fx_switches.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 
 namespace shooters_edge::client {
 

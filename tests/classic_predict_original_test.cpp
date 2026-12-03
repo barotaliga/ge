@@ -14,11 +14,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/predict_original.hpp"
 #include "shooter/client.hpp"
 #include "shooter/frame_recording.hpp"
 #include "shooter/predict.hpp"
 #include "shooter_loop_bench.hpp"
+#include "shooters_edge/classic/predict_original.hpp"
 
 namespace sh = ge::shooter;
 using ge::test::loop::box;

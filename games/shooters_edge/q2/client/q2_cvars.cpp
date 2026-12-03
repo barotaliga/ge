@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/profile.hpp"
 #include "core/num_text.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
@@ -28,7 +28,7 @@ namespace con = ge::console;
 
 namespace {
 
-// Quake II's effect switches (classic/q2_fx_switches.hpp) on `v`, bound to `x`.
+// Quake II's effect switches (shooters_edge/q2/defs/q2_fx_switches.hpp) on `v`, bound to `x`.
 void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
   v.bind({.name = "cl_disable_particles",
           .fallback = "0",
@@ -429,7 +429,8 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners",
             .related = "intensity gamma"},
            b.light_lift);
-  v.add({.name = "r_anisotropy",  // the classic look's (classic/app/look.cpp): none by default
+  v.add({.name = "r_anisotropy",  // the classic look's (shooters_edge/classic/app/look.cpp): none
+                                  // by default
          .fallback = "1",
          .flags = con::kArchive,
          .help = "How sharp the textures stay on surfaces seen at a slant, when they are smoothed.",

@@ -9,10 +9,10 @@
 #include <cstdio>
 #include <fstream>
 
-#include "classic/locs.hpp"
 #include "core/num_text.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/items.hpp"
 

@@ -20,8 +20,8 @@
 #include <vector>
 
 #include "brush/map.hpp"
-#include "classic/rulesets.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/client_stage.hpp"

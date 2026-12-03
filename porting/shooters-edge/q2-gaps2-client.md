@@ -392,7 +392,7 @@ the track the program asks for at the intermission, played from the kept `music/
 joined Quake II server's or a recording's configstring 1 was not found to reach it, nor the text
 names, the shuffle, the `ogg` command or Quake II's spellings. [R ours] **Done (M18v, sound slice; facts in
 `q2-sound-facts.md`)**: a joined server's or a recording's configstring 1 as a number or a name
-(`play_level_named`, `classic/content/soundtrack.hpp`'s `music_file`), `ogg play <name>`, a movie
+(`play_level_named`, `shooters_edge/classic/content/soundtrack.hpp`'s `music_file`), `ogg play <name>`, a movie
 stopping and forgetting the music, `ogg_enable` 0 pausing it where it is.
 
 **C30. Rank 2, the user info while joined.** The original sends its user info (`name`, `skin`,

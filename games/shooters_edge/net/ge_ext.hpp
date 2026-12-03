@@ -27,19 +27,19 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // changes (the client strafes at it: q2/net/q2_remote.hpp); the tag of the key its logins'
 // tickets are signed with, svc id 127 once known (Quake II has no server info to carry
 // `*accountkey`: our client logs itself in by it, net/qw_remote.hpp); the feel Quake II's
-// server runs every player's move on (classic/q2_move.hpp's Q2Feel), svc id 122 when it
-// changes (the client predicts on it: q2/net/q2_predict.hpp); voice on Quake II's server, the
+// server runs every player's move on (shooters_edge/q2/defs/q2_move.hpp's Q2Feel), svc id 122 when
+// it changes (the client predicts on it: q2/net/q2_predict.hpp); voice on Quake II's server, the
 // first game's voice message as svc id 121 down and clc id 83 up (net/voice_route.hpp);
 // every rules frame of Quake II's server (`sv_fps` past 10), numbered by the frames the level has
 // run, where a stock client gets the tenths alone (q2/net/q2_net_server.hpp); an item taken and
 // when it comes back, svc id 119 to a spawned client when it is taken and again as it changes (the
-// client draws it coming back ahead of time, classic/enhance/hologram.hpp), on either server; the
-// damage the player dealt (Quake II's temporary entity 128, the hit marker's) on Quake II's server;
-// named effects (bit 1) on Quake II's server are Quake's looks of Quake's weapons fired by its
-// rules under classic remix, temporary entities 129 to 134 (q2/server/q2_wire.hpp's `quake_looks`);
-// the server's settings sheet (engine/server/sheet.hpp), svc id 125 in answer to `ge_sheet`
-// (net/sheet.hpp); the weapons the player holds and his ammunition of each kind on Quake II's
-// server, svc id 118 when they change (the window predicts a weapon change on them:
+// client draws it coming back ahead of time, shooters_edge/classic/enhance/hologram.hpp), on either
+// server; the damage the player dealt (Quake II's temporary entity 128, the hit marker's) on Quake
+// II's server; named effects (bit 1) on Quake II's server are Quake's looks of Quake's weapons
+// fired by its rules under classic remix, temporary entities 129 to 134 (q2/server/q2_wire.hpp's
+// `quake_looks`); the server's settings sheet (engine/server/sheet.hpp), svc id 125 in answer to
+// `ge_sheet` (net/sheet.hpp); the weapons the player holds and his ammunition of each kind on Quake
+// II's server, svc id 118 when they change (the window predicts a weapon change on them:
 // q2/net/q2_weapon.hpp); the native link on the QuakeWorld server (`native_config`): our client
 // asks `getchallenge native`, and a server with the link answers kMagicNative with the bit in the
 // challenge, which sends the client back to join through the server's node; no one else sees it.

@@ -128,8 +128,8 @@ struct LoadedMap {
 std::unique_ptr<LoadedMap> map_from_bytes(std::span<const uint8_t> bytes, const std::string& name,
                                           std::string& error);
 // The map's entities replaced by the first of `candidates` (entity files in `files`) that the
-// files hold and that parses (classic/content/open.hpp's `open_entity_file`): true when one did.
-// `said` names the file loaded, or what failed in the first one found.
+// files hold and that parses (shooters_edge/classic/content/open.hpp's `open_entity_file`): true
+// when one did. `said` names the file loaded, or what failed in the first one found.
 bool use_entity_file(const SearchPath& files, std::span<const std::string> candidates, LoadedMap& m,
                      std::string& said);
 // `arena` (built in) or `maps/<name>.bsp` from the search path.

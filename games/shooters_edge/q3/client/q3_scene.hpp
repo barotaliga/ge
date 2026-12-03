@@ -8,11 +8,12 @@
 // lists everyone but that player).
 //
 //   figures    a player or a corpse: `pose` is ready for the figure's animation
-//              (genres/classic/q3_figure.hpp; the drawer fills `frame_ms` and keeps a
+//              (games/shooters_edge/q3/defs/q3_figure.hpp; the drawer fills `frame_ms` and keeps a
 //              `Q3FigureMemory` an `entity`), `client` picks the look off the frame's names
 //              (`DemoState::figures`, `skins`), `own` marks the viewer's (drawn in a mirror or
 //              from outside, never from its own eyes)
-//   items      `item` is the item table's row (genres/classic/q3_items.hpp); one picked up
+//   items      `item` is the item table's row (games/shooters_edge/q3/defs/q3_items.hpp); one
+//   picked up
 //              and waiting to come back is hidden, so it is not here
 //              `origin` and `angles` are where it rests: every item listed turns and bobs,
 //              which is the drawer's to add off the frame's clock
@@ -34,9 +35,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "classic/q3_figure.hpp"
-#include "classic/q3_state.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_state.hpp"
 
 namespace shooters_edge::client {
 

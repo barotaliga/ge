@@ -12,12 +12,12 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
 #include "console/console.hpp"
 #include "hud/net_graph.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule q3_client_module;

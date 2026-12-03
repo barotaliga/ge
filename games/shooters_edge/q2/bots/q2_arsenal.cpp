@@ -6,15 +6,16 @@
 // ge:test tests/shooters_edge_q2_nav_test.cpp
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 #include <string_view>
 #include <vector>
 
-#include "classic/q2_monster_kinds.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/profiles/items.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
@@ -38,27 +39,16 @@ int q2_monster(std::string_view model) {
 // rockets 3, cells 4, slugs 5.
 int q2_ammo(server::SqAmmo a) { return static_cast<int>(a) - 1; }
 
+// The item kinds that are ammunition, in the order of the bots' ammunition numbers: shells, the
+// second ammunition (Quake II's bullets), grenades, rockets, cells, slugs, then a pack's two own
+// (The Reckoning's mag slugs and traps).
+constexpr ItemKind kAmmoItems[] = {ItemKind::shells,     ItemKind::nails,     ItemKind::grenades,
+                                   ItemKind::rockets,    ItemKind::cells,     ItemKind::slugs,
+                                   ItemKind::ammo_more1, ItemKind::ammo_more2};
+
 int q2_item_ammo(ItemKind kind) {
-  switch (kind) {
-    case ItemKind::shells:
-      return 0;
-    case ItemKind::nails:  // the second ammunition: Quake II's bullets
-      return 1;
-    case ItemKind::grenades:
-      return 2;
-    case ItemKind::rockets:
-      return 3;
-    case ItemKind::cells:
-      return 4;
-    case ItemKind::slugs:
-      return 5;
-    case ItemKind::ammo_more1:  // a pack's first own: The Reckoning's mag slugs
-      return 6;
-    case ItemKind::ammo_more2:  // its second: The Reckoning's traps
-      return 7;
-    default:
-      return -1;
-  }
+  const auto* at = std::find(std::begin(kAmmoItems), std::end(kAmmoItems), kind);
+  return at != std::end(kAmmoItems) ? static_cast<int>(at - std::begin(kAmmoItems)) : -1;
 }
 
 // Ground Zero's: its flechettes, prox mines and disruptor rounds, by their place in its rules (the

@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {

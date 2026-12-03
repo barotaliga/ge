@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <utility>
 
 namespace shooters_edge::hud {
 
@@ -16,6 +17,13 @@ namespace {
 
 constexpr int kDigitWidth = 16;
 constexpr int kLetter = 8;
+// The box a program's centred words are placed in, in the middle of the screen.
+constexpr int kBoxWide = 320, kBoxHigh = 240;
+
+// `whole * part / of`, rounded to the nearest (halves up).
+constexpr int share(int whole, int part, int of) { return (2 * whole * part + of) / (2 * of); }
+constexpr std::array<uint8_t, 4> solid(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b, 255}; }
+constexpr std::array<uint8_t, 4> grey(uint8_t v) { return solid(v, v, v); }
 
 // The program's words: whitespace (every byte up to the space), a quoted word to the next quote,
 // a comment from two slashes to the line's end. A plain word over 127 bytes reads as empty, a
@@ -128,7 +136,7 @@ struct Run {
       const size_t nl = t.find('\n');
       const std::string_view line = t.substr(0, nl);
       const int len = static_cast<int>(line.size());
-      text(x + (320 - kLetter * len) / 2, line_y, line, alt);
+      text(x + (kBoxWide - kLetter * len) / 2, line_y, line, alt);
       if (nl == std::string_view::npos) break;
       t.remove_prefix(nl + 1);
       line_y += kLetter;
@@ -232,7 +240,7 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
   Run r{in, out, 0, 0};
   Words w;
   w.s = in.program;
-  const int half_w = in.width / 2 - 160, half_h = in.height / 2 - 120;
+  const int half_w = in.width / 2 - kBoxWide / 2, half_h = in.height / 2 - kBoxHigh / 2;
   while (w.next()) {
     const std::string& k = w.word;
     if (k == "xl") {
@@ -260,7 +268,7 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
           continue;
         }
         const float s = std::clamp(in.scope_scale, 0.1f, 9.0f);
-        const int sw = static_cast<int>(320 * s), sh = static_cast<int>(240 * s);
+        const int sw = static_cast<int>(kBoxWide * s), sh = static_cast<int>(kBoxHigh * s);
         r.picture((in.width - sw) / 2 + in.scope_x, (in.height - sh) / 2 + in.scope_y,
                   std::string(name));
         r.out.back().w = sw;
@@ -270,14 +278,14 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
       const int v = r.stat(w.number());
       const int index = w.number();
       r.centred(r.string(index), false);
-      const int bw = in.width / 3, left = r.x + 160 - bw / 2;
+      const int bw = in.width / 3, left = r.x + kBoxWide / 2 - bw / 2;
       for (int bar = 0; bar < 2; bar++) {
         const int byte = (v >> (8 * bar)) & 0xff;
-        if (byte == 0) continue;  // that bar hidden
-        // bw * (byte - 1) / 254, rounded to the nearest pixel (halves up).
-        const int full = (2 * bw * (byte - 1) + 254) / 508;
-        r.fill(left, r.y + 12 + 8 * bar, full, 4, {239, 0, 0, 255});
-        r.fill(left + full, r.y + 12 + 8 * bar, bw - full, 4, {63, 63, 63, 255});
+        if (byte == 0) continue;                    // that bar hidden
+        const int full = share(bw, byte - 1, 254);  // 1 is empty, 255 full
+        const int top = r.y + 12 + 8 * bar;
+        r.fill(left, top, full, 4, solid(239, 0, 0));
+        r.fill(left + full, top, bw - full, 4, grey(63));
       }
     } else if (k == "picn") {
       w.next();
@@ -355,60 +363,53 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
   }
 }
 
+namespace {
+
+// A letter of the game's font as plain text: the high (alternate colour) half folded down, the
+// font's drawn signs as the nearest letter, anything else that is not printable a space.
+char plain_letter(char letter) {
+  constexpr std::pair<int, char> kSigns[] = {{13, '>'}, {16, '['}, {17, ']'},
+                                             {29, '<'}, {30, '='}, {31, '>'}};
+  const int code = letter & 0x7f;
+  for (const auto& [sign, plain] : kSigns)
+    if (code == sign) return plain;
+  return code < 32 || code == 127 ? ' ' : static_cast<char>(code);
+}
+
+// A screen of letters that text operations are typed onto.
+struct Sheet {
+  static constexpr int kCols = 80, kRows = 40;
+  std::vector<std::string> rows = std::vector<std::string>(kRows, std::string(kCols, ' '));
+
+  void type(const LayoutOp& op) {
+    const int row = op.y / kLetter;
+    if (row < 0 || row >= kRows) return;
+    const int first = op.x / kLetter;
+    for (size_t k = 0; k < op.text.size(); k++) {
+      const int col = first + static_cast<int>(k);
+      if (col >= 0 && col < kCols)
+        rows[static_cast<size_t>(row)][static_cast<size_t>(col)] = plain_letter(op.text[k]);
+    }
+  }
+};
+
+}  // namespace
+
 std::vector<std::string> layout_text(LayoutInput in, std::string_view over) {
-  constexpr int kCols = 80, kRows = 40;
-  std::vector<std::string> rows(kRows, std::string(kCols, ' '));
-  in.width = kCols * kLetter;
-  in.height = kRows * kLetter;
+  Sheet sheet;
+  in.width = Sheet::kCols * kLetter;
+  in.height = Sheet::kRows * kLetter;
   in.text_numbers = true;
   std::vector<LayoutOp> ops;
-  const auto put = [&rows](const std::vector<LayoutOp>& list) {
-    for (const LayoutOp& op : list) {
-      if (op.kind != LayoutOp::Kind::text) continue;  // pictures have no letters
-      const int row = op.y / kLetter;
-      if (row < 0 || row >= kRows) continue;
-      int col = op.x / kLetter;
-      for (const char ch : op.text) {
-        if (col >= kCols) break;
-        if (col >= 0) {
-          const auto c = static_cast<unsigned char>(ch & 0x7f);
-          char shown = static_cast<char>(c);
-          switch (c) {
-            case 13:
-              shown = '>';
-              break;
-            case 16:
-              shown = '[';
-              break;
-            case 17:
-              shown = ']';
-              break;
-            case 29:
-              shown = '<';
-              break;
-            case 30:
-              shown = '=';
-              break;
-            case 31:
-              shown = '>';
-              break;
-            default:
-              if (c < 32 || c == 127) shown = ' ';
-          }
-          rows[static_cast<size_t>(row)][static_cast<size_t>(col)] = shown;
-        }
-        ++col;
-      }
-    }
-  };
-  run_layout(in, ops);
-  put(ops);
-  if (!over.empty()) {
-    in.program = over;
+  const auto type_out = [&](std::string_view program) {
+    in.program = program;
     run_layout(in, ops);
-    put(ops);
-  }
-  return rows;
+    for (const LayoutOp& op : ops)
+      if (op.kind == LayoutOp::Kind::text) sheet.type(op);  // pictures have no letters
+  };
+  type_out(in.program);
+  if (!over.empty()) type_out(over);
+  return sheet.rows;
 }
 
 }  // namespace shooters_edge::hud

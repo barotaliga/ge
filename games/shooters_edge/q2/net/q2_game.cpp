@@ -7,7 +7,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_game.hpp"
 
-#include "classic/protocol/masters.hpp"
+#include "shooters_edge/classic/protocol/masters.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -25,12 +25,6 @@
 #include <vector>
 
 #include "brush/read.hpp"
-#include "classic/content/downloads.hpp"
-#include "classic/content/fs_words.hpp"
-#include "classic/content/load_order.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/content/web_downloads.hpp"
-#include "classic/content/web_serve.hpp"
 #include "core/num.hpp"
 #include "net/tcp_socket.hpp"
 #include "server/admission.hpp"
@@ -43,6 +37,12 @@
 #include "server/status.hpp"
 #include "server/web_files.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/classic/content/downloads.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/content/web_serve.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
@@ -443,7 +443,8 @@ struct Game {
   // The install's root and the game folder the files were opened from (`fs_restart` opens them
   // again).
   std::string root, folder;
-  // The masters it reports to (`setmaster`, `heartbeat`; classic/protocol/masters.hpp).
+  // The masters it reports to (`setmaster`, `heartbeat`;
+  // shooters_edge/classic/protocol/masters.hpp).
   ge::classic::protocol::Masters masters;
   cl::SearchPath files;
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
@@ -1416,7 +1417,7 @@ bool console_line(void* g, const std::string& line) {
   }
   const std::vector<std::string> w = q2_words(line);
   if (w.empty()) return true;
-  // The file words (classic/content/fs_words.hpp).
+  // The file words (shooters_edge/classic/content/fs_words.hpp).
   if (w[0] == "path") {
     print_lines(game, ge::classic::content::search_path_text(game.files, true));
     return true;

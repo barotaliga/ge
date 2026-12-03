@@ -1,8 +1,9 @@
 // CLASSIC REMIX'S ITEM TABLE: what each classic game's map items become in another game's set
 // (docs/goals/M18u.md). Each game lists its items by the shared roles of
-// `genres/classic/item_roles.hpp`: how it reads a map's item as a role, and how it lays a role
-// down. A swap reads the item in one game's list and lays its role down from the other's, so a game
-// added later lists its own items once and swaps with every game here. Two remixes use it:
+// `games/shooters_edge/classic/item_roles.hpp`: how it reads a map's item as a role, and how it
+// lays a role down. A swap reads the item in one game's list and lays its role down from the
+// other's, so a game added later lists its own items once and swaps with every game here. Two
+// remixes use it:
 //
 // - **Another game's map** (`map <name>` finding the map in the other game's packs): its items
 //   become the played game's own, so the map plays with the items the game's rules know.
@@ -37,7 +38,7 @@
 #include <span>
 #include <string_view>
 
-#include "classic/item_roles.hpp"
+#include "shooters_edge/classic/item_roles.hpp"
 
 namespace shooters_edge::profiles {
 

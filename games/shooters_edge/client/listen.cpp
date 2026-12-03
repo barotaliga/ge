@@ -19,15 +19,15 @@
 #include <utility>
 #include <vector>
 
-#include "classic/content/open.hpp"
-#include "classic/q1_arms.hpp"
-#include "classic/q2_fx_switches.hpp"
 #include "core/num.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
 #include "server/net_restart.hpp"
 #include "shooter/client.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/q1/defs/q1_arms.hpp"
+#include "shooters_edge/q2/defs/q2_fx_switches.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign_save.hpp"
@@ -133,7 +133,8 @@ bool arena_effect(std::span<const uint8_t> b, Effect& e) {
 void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false) {
   if ((ev.to & 1u) == 0) return;
   // Quake's own look in any game (Quake's weapons fired whole by Quake II's rules,
-  // classic/q1_arms.hpp): its `q1_` name drawn as Quake's temporary entity of that name.
+  // shooters_edge/q1/defs/q1_arms.hpp): its `q1_` name drawn as Quake's temporary entity of that
+  // name.
   if (const char* own = ge::classic::q1_look_name(ev.text.c_str()); own != nullptr) {
     if (std::string_view(own) == "lightning2") {  // the shaft: Quake's own bolt, held by its owner
       Effect beam;

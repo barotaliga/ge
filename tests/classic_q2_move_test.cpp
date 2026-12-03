@@ -1,5 +1,5 @@
-// Tests: Quake II's player move (genres/classic/q2_move.hpp) over brush worlds written as
-// version 38 maps. A player on a floor stays put to the eighth; running caps at 300; the jump
+// Tests: Quake II's player move (games/shooters_edge/q2/defs/q2_move.hpp) over brush worlds written
+// as version 38 maps. A player on a floor stays put to the eighth; running caps at 300; the jump
 // adds 270 and must be pressed afresh; an 18-unit step is climbed and a 24-unit one is not; a
 // steep slope is no ground; ducking caps the run at 100 and lowers the view; a fast landing
 // pauses the jump; water sinks a still swimmer and lifts one pressing up; the water jump climbs a
@@ -21,8 +21,8 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "classic/q2_move.hpp"
 #include "golden.hpp"
+#include "shooters_edge/q2/defs/q2_move.hpp"
 
 namespace {
 

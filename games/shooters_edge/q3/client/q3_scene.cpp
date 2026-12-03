@@ -6,9 +6,9 @@
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
-#include "classic/q3_defs.hpp"
-#include "classic/q3_player_entity.hpp"
-#include "classic/q3_trajectory.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
 
 namespace shooters_edge::client {
 

@@ -9,8 +9,8 @@
 #include <array>
 #include <cmath>
 
-#include "classic/protocol/directions.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
 
 namespace shooters_edge::effects {
 

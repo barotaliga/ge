@@ -28,9 +28,9 @@
 #include <cstdint>
 #include <string_view>
 
-#include "classic/q2_body.hpp"
+#include "shooters_edge/q2/defs/q2_body.hpp"
 
-#include "classic/q2_pack.hpp"
+#include "shooters_edge/q2/defs/q2_pack.hpp"
 
 namespace shooters_edge::server {
 
@@ -60,8 +60,8 @@ inline constexpr int kSqAmmoKinds = 13;  // `none` included, so an `SqAmmo` inde
 // The armours, worse to better (0 none).
 enum class SqArmour : uint8_t { none, jacket, combat, body };
 
-// The armours' counts and shares (genres/classic/q2_body.hpp, which another game's rules wearing
-// Quake II's armour read too).
+// The armours' counts and shares (games/shooters_edge/q2/defs/q2_body.hpp, which another game's
+// rules wearing Quake II's armour read too).
 using SqArmourRow = ge::classic::Q2ArmourRow;
 inline constexpr const SqArmourRow (&kSqArmours)[4] = ge::classic::kQ2Armours;
 

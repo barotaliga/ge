@@ -18,8 +18,8 @@
 
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
-#include "classic/enhance/cache.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/pictures.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"

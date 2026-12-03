@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "classic/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/server/q1_monster_mind.hpp"
 
 namespace gc = ge::classic;

@@ -14,13 +14,13 @@
 #include <utility>
 #include <vector>
 
-#include "classic/protocol/info.hpp"
-#include "classic/q3_defs.hpp"
-#include "classic/q3_items.hpp"
-#include "classic/q3_trajectory.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::client {

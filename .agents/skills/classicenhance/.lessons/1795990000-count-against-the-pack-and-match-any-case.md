@@ -1,7 +1,7 @@
 ---
 title: Count a stage's files against the pack's, and match names in any letter case
 date: 2026-11-14
-scope: genres/classic/content/profile.cpp, genres/classic/enhance/cached.cpp
+scope: games/shooters_edge/classic/content/profile.cpp, games/shooters_edge/classic/enhance/cached.cpp
 concepts: [sounds-stage, asset-name, letter-case, q2, cached-sound, ce-sounds, any-case]
 ---
 

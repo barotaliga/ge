@@ -7,8 +7,8 @@
 // ge:skill shooter testing
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #include "check.hpp"
-#include "classic/q3_defs.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace {
 

@@ -17,14 +17,14 @@
 #include <span>
 #include <utility>
 
-#include "classic/content/web_downloads.hpp"
-#include "classic/rulesets.hpp"
 #include "core/deflate.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "server/admission.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
+#include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -690,8 +690,8 @@ bool take_userinfo(Q2NetServer& s, int slot, std::string info) {
   const std::string was = info_get(c.userinfo, "rate");
   const std::string before = c.userinfo;
   c.userinfo = std::move(info);
-  // The strict rule (classic/protocol/info.hpp); a name with nothing to show keeps the one
-  // the server has.
+  // The strict rule (shooters_edge/classic/protocol/info.hpp); a name with nothing to show keeps
+  // the one the server has.
   if (c.userinfo.size() >= 512) return dropped("oversize userinfo");
   if (c.userinfo.empty()) return dropped("empty userinfo");
   if (!info_strict(c.userinfo)) return dropped("malformed userinfo");
@@ -1685,28 +1685,39 @@ int q2_rtt_avg(const Q2NetClient& c) {
   return c.rtt_samples == 0 ? c.ping_ms : static_cast<int>(c.rtt_sum / c.rtt_samples);
 }
 
+namespace {
+
+// A number or two as text by a printf form.
+template <typename... Values>
+std::string formed(const char* form, Values... values) {
+  char text[96];
+  std::snprintf(text, sizeof text, form, values...);
+  return text;
+}
+
+}  // namespace
+
 std::string q2_misc_lines(const Q2NetServer& s, int slot) {
   const Q2NetClient& c = s.clients[slot];
-  char b[96];
-  std::string t;
-  t += padded("version", c.version_heard ? c.version : "-");
-  t += padded("protocol (maj/min)", std::to_string(c.protocol) + "/" + std::to_string(c.minor));
-  t += padded("maxmsglen", std::to_string(c.msglen));
-  t += padded("zlib support", c.zlib ? "yes" : "no");
-  t += padded("netchan type", c.ch.fragments ? "new" : "old");
-  t += padded("ping", std::to_string(c.ping_ms));
-  t += padded("movement fps", std::to_string(c.move_fps));
-  std::snprintf(b, sizeof b, "%d/%d/%d ms", c.rtt_min, q2_rtt_avg(c), c.rtt_max);
-  t += padded("RTT (min/avg/max)", b);
-  std::snprintf(b, sizeof b, "%.2f%% (approx)", q2_loss_down(c));
-  t += padded("PL server to client", b);
-  std::snprintf(b, sizeof b, "%.2f%%", q2_loss_up(c));
-  t += padded("PL client to server", b);
-  t += padded("packetdup", std::to_string(c.packet_dup));
-  std::snprintf(b, sizeof b, "%.3f", c.scale);
-  t += padded("timescale", b);
-  t += padded("connection time", span_text(c.new_at < 0 ? 0 : s.now - c.new_at));
-  return t;
+  const double connected = c.new_at < 0 ? 0 : s.now - c.new_at;
+  const std::pair<const char*, std::string> rows[] = {
+      {"version", c.version_heard ? c.version : "-"},
+      {"protocol (maj/min)", formed("%d/%d", c.protocol, c.minor)},
+      {"maxmsglen", std::to_string(c.msglen)},
+      {"zlib support", c.zlib ? "yes" : "no"},
+      {"netchan type", c.ch.fragments ? "new" : "old"},
+      {"ping", std::to_string(c.ping_ms)},
+      {"movement fps", std::to_string(c.move_fps)},
+      {"RTT (min/avg/max)", formed("%d/%d/%d ms", c.rtt_min, q2_rtt_avg(c), c.rtt_max)},
+      {"PL server to client", formed("%.2f%% (approx)", q2_loss_down(c))},
+      {"PL client to server", formed("%.2f%%", q2_loss_up(c))},
+      {"packetdup", std::to_string(c.packet_dup)},
+      {"timescale", formed("%.3f", c.scale)},
+      {"connection time", span_text(connected)},
+  };
+  std::string block;
+  for (const auto& [label, value] : rows) block += padded(label, value);
+  return block;
 }
 
 std::string q2_lag_lines(const Q2NetServer& s, int slot) {

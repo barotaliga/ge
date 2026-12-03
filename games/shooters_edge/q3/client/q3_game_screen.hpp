@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-#include "classic/content/materials.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"

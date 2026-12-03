@@ -1,7 +1,7 @@
 ---
 title: The protocol family's names reach the game's net code through net/protocol.hpp
 date: 2026-11-14
-scope: genres/classic/protocol/, games/shooters_edge/net/protocol.hpp
+scope: games/shooters_edge/classic/protocol/, games/shooters_edge/net/protocol.hpp
 concepts: [protocol-family, wire, net-channel, info-string, using-declarations, move-to-plugin]
 ---
 

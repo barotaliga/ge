@@ -20,13 +20,13 @@
 #include <thread>
 #include <vector>
 
-#include "classic/content/files.hpp"
-#include "classic/content/profile.hpp"
-#include "classic/q3_defs.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"

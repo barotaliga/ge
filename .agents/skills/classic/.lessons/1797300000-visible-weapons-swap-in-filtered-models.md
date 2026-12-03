@@ -1,7 +1,7 @@
 ---
 title: Visible weapons are swapped in where the window filters models, so every client path gets them
 date: 2026-11-19
-scope: games/shooters_edge/client/world_models.cpp, genres/classic/vweps.cpp
+scope: games/shooters_edge/client/world_models.cpp, games/shooters_edge/classic/vweps.cpp
 concepts: [vwep, visible-weapons, filtered-models, demo-placed, listen, stand-in, model-load]
 ---
 

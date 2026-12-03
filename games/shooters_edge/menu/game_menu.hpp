@@ -64,7 +64,7 @@
 #include <vector>
 
 #include "capture/gallery.hpp"
-#include "classic/enhance_switches.hpp"
+#include "shooters_edge/classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classicenhance/progress.hpp"
 #endif

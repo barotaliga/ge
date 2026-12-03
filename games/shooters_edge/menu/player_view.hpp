@@ -7,7 +7,8 @@
 //   downloaded ones too: the files' search path holds them) in the shirt and pants colours; with
 //   visible weapons on, the body without its gun (`progs/vwplayer.mdl`, or the stand-in cut from
 //   the figure) and the weapon's own model (`progs/w_<name>.mdl` or its stand-in,
-//   genres/classic/vweps.hpp) on the body's frame. Quake II's `players/<model>/tris.md2` in
+//   games/shooters_edge/classic/vweps.hpp) on the body's frame. Quake II's
+//   `players/<model>/tris.md2` in
 //   `<skin>.pcx` (.tga, .png) and the folder's carried weapon (`w_<name>.md2`, else its
 //   `weapon.md2`, else male's), or always `weapon.md2` with visible weapons off.
 // - **The motion**: the figure stands (its stand frames at 10 a second); a click on it plays the
@@ -19,7 +20,7 @@
 //
 // The picture is drawn again only when the frame, the turn or the look changed; the models are read
 // once per look. The drawing is the engine's (overview/mesh_picture.hpp's `draw_turned`), the
-// figure art the classic plugin's (classic/figure_art.hpp).
+// figure art the classic plugin's (shooters_edge/classic/figure_art.hpp).
 //
 // ge:summary The player page's figure: the model live in skin and colours, turned, armed, firing
 // ge:keywords player-page player-setup figure turntable drag-to-turn skin-selector colour-picker
@@ -34,7 +35,7 @@
 #include <string_view>
 #include <vector>
 
-#include "classic/figure_art.hpp"
+#include "shooters_edge/classic/figure_art.hpp"
 #include "ui/image.hpp"
 #include "vfs/search.hpp"
 
