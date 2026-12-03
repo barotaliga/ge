@@ -8,7 +8,6 @@
 // ge:summary Tests: the client's command clock, lengths, key shares, axis and angle grids
 // ge:keywords test usercmd cmd-clock maxfps msec key-share axis-grid quantize-angle buttons
 // ge:skill shooter testing
-#include <cmath>
 #include <string>
 
 #include "check.hpp"
@@ -112,14 +111,12 @@ TEST(a_command_takes_the_keys_the_speed_key_and_the_buttons) {
 }
 
 TEST(the_angles_sit_on_the_sixteen_bit_grid) {
-  // Angles the grid holds stay; from a half turn on they read back signed.
-  const struct {
-    float given, kept;
-  } on_the_grid[] = {{90, 90}, {-45, -45}, {180, -180}, {270, -90}};
-  for (const auto& angle : on_the_grid) CHECK(sh::quantize_angle(angle.given) == angle.kept);
-  // One between two steps lands within a step of itself, and stays there.
-  const float step = std::ldexp(360.0f, -16), odd = 10.001f;
-  const float landed = sh::quantize_angle(odd);
-  CHECK(std::fabs(landed - odd) < step);
-  CHECK(sh::quantize_angle(landed) == landed);
+  CHECK(sh::quantize_angle(90) == 90.0f);
+  CHECK(sh::quantize_angle(-45) == -45.0f);
+  const float step = 360.0f / 65536;
+  const float q = sh::quantize_angle(10.001f);
+  CHECK(q - 10.001f < step && 10.001f - q < step);
+  CHECK(sh::quantize_angle(q) == q);       // already on the grid
+  CHECK(sh::quantize_angle(180) == -180);  // read back signed
+  CHECK(sh::quantize_angle(270) == -90);
 }

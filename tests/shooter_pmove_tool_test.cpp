@@ -83,23 +83,12 @@ TEST(every_keeps_one_line_in_n) {
 }
 
 TEST(a_missing_scenario_or_recording_and_a_bad_flag_are_refused) {
-  // What is asked for and is not there fails (1) and says what; what is asked wrongly is a usage
-  // fault (2).
-  const struct {
-    std::vector<std::string> words;
-    int exit;
-    const char* says;
-  } refusals[] = {
-      {{"pmove", "no_such"}, 1, "no scenario 'no_such'"},
-      {{"pmove", "--recording=/no/such/file.txt"}, 1, "cannot read the recording"},
-      {{"pmove", "--every=0"}, 2, nullptr},
-      {{"pmove", "--colour=red"}, 2, nullptr},
-      {{"jump"}, 2, nullptr},
-  };
-  for (const auto& refusal : refusals) {
-    ge::core::FlatJson answer;
-    CHECK(run(refusal.words, answer) == refusal.exit);
-    if (refusal.says != nullptr)
-      CHECK(answer["error"].text.find(refusal.says) != std::string::npos);
-  }
+  ge::core::FlatJson m;
+  CHECK((run({"pmove", "no_such"}, m)) == (1));
+  CHECK(m["error"].text.find("no scenario 'no_such'") != std::string::npos);
+  CHECK((run({"pmove", "--recording=/no/such/file.txt"}, m)) == (1));
+  CHECK(m["error"].text.find("cannot read the recording") != std::string::npos);
+  CHECK((run({"pmove", "--every=0"}, m)) == (2));
+  CHECK((run({"pmove", "--colour=red"}, m)) == (2));
+  CHECK((run({"jump"}, m)) == (2));
 }

@@ -56,54 +56,44 @@ struct Takeoff {
   int8_t side = 0;
 };
 
-// The turn from heading `from` to `to`, the short way round.
-float short_way(float from, float to) {
-  float turn = to - from;
-  while (turn > 180) turn -= 360;
-  while (turn < -180) turn += 360;
-  return turn;
-}
-
-constexpr float kRun = 320;       // a run's speed along +x
-constexpr int kWithinSteps = 80;  // a little over a second of steps
-
 Takeoff circle(float aim, const sb::CircleSettings& set) {
   static const Floor f;
-  const sh::MoveSettings move;
-  const auto stepped = [&](sh::MoveState& body, float yaw, int16_t forward, int16_t side,
-                           int buttons) {
-    sh::MoveCmd cmd;
-    cmd.msec = kMsec;
-    cmd.angles = {0, yaw, 0};
-    cmd.forward = forward;
-    cmd.side = side;
-    cmd.buttons = static_cast<decltype(cmd.buttons)>(buttons);
-    sh::player_move(body, cmd, move, f.world);
-  };
+  sh::MoveSettings move;
   sh::MoveState s;
   s.origin = {0, 0, 24};
-  s.velocity = {kRun, 0, 0};
+  s.velocity = {320, 0, 0};
   s.maxspeed = move.maxspeed;
-  stepped(s, 0, 0, 0, 0);  // settled on the floor
-  s.velocity = {kRun, 0, 0};
+  sh::MoveCmd c;
+  c.msec = kMsec;
+  c.angles = {0, 0, 0};
+  sh::player_move(s, c, move, f.world);  // settled on the floor
+  s.velocity = {320, 0, 0};
   Takeoff out;
   int8_t side = 0;
-  for (int i = 0; i < kWithinSteps; i++) {
-    const float now_s = static_cast<float>(i) * kDt;
+  for (int i = 0; i < 80; i++) {
     const float h = heading(s.velocity);
-    const sb::CircleStep step =
-        sb::circle_step(h, across(s.velocity), short_way(h, aim), now_s, kDt, side, move, set);
+    float err = aim - h;
+    while (err > 180) err -= 360;
+    while (err < -180) err += 360;
+    const sb::CircleStep step = sb::circle_step(h, across(s.velocity), err,
+                                                static_cast<float>(i) * kDt, kDt, side, move, set);
+    sh::MoveCmd m;
+    m.msec = kMsec;
     if (step.jump) {
       out.speed = across(s.velocity);
-      out.time_s = now_s;
+      out.time_s = static_cast<float>(i) * kDt;
       out.side = side;
-      stepped(s, h, 0, 0, sh::kButtonJump);
+      m.angles = {0, h, 0};
+      m.buttons = sh::kButtonJump;
+      sh::player_move(s, m, move, f.world);
       out.after = across(s.velocity);
-      break;
+      return out;
     }
     side = step.side;
-    stepped(s, step.yaw, static_cast<int16_t>(move.maxspeed),
-            static_cast<int16_t>(step.side * move.maxspeed), 0);
+    m.angles = {0, step.yaw, 0};
+    m.forward = static_cast<int16_t>(move.maxspeed);
+    m.side = static_cast<int16_t>(step.side * move.maxspeed);
+    sh::player_move(s, m, move, f.world);
   }
   return out;
 }

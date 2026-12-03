@@ -5,7 +5,6 @@
 // ge:summary Tests of the grid cut of a liquid's face for the GL look's ripple
 // ge:keywords warp grid subdivide liquid test pieces fan centre
 // ge:skill brush testing
-#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -17,16 +16,16 @@ namespace ba = ge::brush::app;
 namespace {
 
 std::vector<ba::WarpPoint> rectangle(float x0, float y0, float x1, float y1) {
-  constexpr float kHeight = -148;
-  // Round the corners; the texels follow the place, turned.
-  const auto corner = [&](float x, float y) {
-    ba::WarpPoint p{};
-    const float pos[3] = {x, y, kHeight}, st[2] = {y, x};
-    std::copy(pos, pos + 3, p.pos);
-    std::copy(st, st + 2, p.st);
-    return p;
-  };
-  return {corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)};
+  const float c[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+  std::vector<ba::WarpPoint> out(4);
+  for (int i = 0; i < 4; ++i) {
+    out[size_t(i)].pos[0] = c[i][0];
+    out[size_t(i)].pos[1] = c[i][1];
+    out[size_t(i)].pos[2] = -148;
+    out[size_t(i)].st[0] = c[i][1];  // the texels follow the place, turned
+    out[size_t(i)].st[1] = c[i][0];
+  }
+  return out;
 }
 
 double area(const std::vector<ba::WarpPoint>& p, const std::vector<uint32_t>& idx) {
