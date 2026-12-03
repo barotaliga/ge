@@ -77,6 +77,10 @@ const ge::classic::content::Profile* install_of(const std::string& folder, std::
 // (profiles/game_profile.hpp's rows). A game whose files are found and read before its rules are
 // here is listed by `games` and neither taken in nor opened.
 bool plays(const ge::classic::content::Profile& content);
+// Whether classic remix reads `content`'s game for another game's match and the shared server
+// serves it: a game played whose rules run on the shared server (not a game whose matches are its
+// own server's, profiles::GameProfile's `module_rules`).
+bool remixes(const ge::classic::content::Profile& content);
 // The words for a game found and not played, for the player.
 std::string not_played_words(const ge::classic::content::Profile& content);
 // `install_of` for a folder about to be opened: null too, with those words in `*error`, when the
