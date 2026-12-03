@@ -310,8 +310,7 @@ bool predict_from(Remote& r, const PlayerState& own, uint32_t acked, sh::Vec3f& 
   if (original_move(c)) {
     // The server steps the original move: the same step on the stand-in, built once a level.
     if (r.original_for != r.world || r.original_level != r.levels) {
-      sh::ServerSettings set;
-      set.move = settings_of(c);
+      const sh::ServerSettings set = client_original_settings(c);
       ge::classic::original_prediction_level(r.original, *r.world, set);
       r.original_for = r.world;
       r.original_level = r.levels;

@@ -93,7 +93,9 @@ struct FrameReplay {
 // Entity `e` made the recordings' player at `origin` (frame_recording.hpp § How a scenario runs).
 void stand_frame_player(Server& sv, int e, Vec3f origin, Vec3f velocity);
 
-// The scenario over its scene, found by name in `scenes` (the classic move's recording).
-FrameReplay replay_frames(const Recording& scenes, const FrameScenario& scenario);
+// The scenario over its scene, found by name in `scenes` (the classic move's recording), on the
+// kit's steps or on a game's own (`steps`).
+FrameReplay replay_frames(const Recording& scenes, const FrameScenario& scenario,
+                          const FrameSteps* steps = nullptr);
 
 }  // namespace ge::shooter
