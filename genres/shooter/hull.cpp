@@ -29,145 +29,143 @@ int contents_from(const Hull& hull, int32_t num, Vec3f p) {
   return num;
 }
 
-// THE ORIGINAL WALK: one call over p1..p2 (fractions p1f..p2f of the whole trace): true "go on",
-// false "stop".
-bool check_original(const Hull& hull, int32_t num, float p1f, float p2f, Vec3f p1, Vec3f p2,
-                    HullTrace& tr) {
-  float t1 = 0, t2 = 0;
-  const Plane* pl = nullptr;
-  const ClipNode* node = nullptr;
-  // Down the tree while the whole segment is on one side of each plane.
-  for (;;) {
-    if (num < 0) {
-      if (num != kContentsSolid) {
-        tr.allsolid = false;
-        if (num == kContentsEmpty)
-          tr.inopen = true;
-        else
-          tr.inwater = true;
-      } else {
-        tr.startsolid = true;
-      }
-      return true;
-    }
-    node = &hull.nodes[num];
-    pl = &hull.planes[node->plane];
-    t1 = distance_to(*pl, p1);
-    t2 = distance_to(*pl, p2);
-    if (t1 >= 0 && t2 >= 0) {
-      num = node->children[0];
-    } else if (t1 < 0 && t2 < 0) {
-      num = node->children[1];
-    } else {
-      break;
-    }
+// A stretch of the trace: its two ends, and how far along the whole trace each one is.
+struct Span {
+  Vec3f from, to;
+  float from_f = 0, to_f = 1;
+};
+
+// A place on a span, `share` of the way along it.
+struct Cut {
+  Vec3f at;
+  float f = 0;
+};
+
+Cut cut(const Span& s, float share) {
+  return {{s.from.x + share * (s.to.x - s.from.x), s.from.y + share * (s.to.y - s.from.y),
+           s.from.z + share * (s.to.z - s.from.z)},
+          s.from_f + (s.to_f - s.from_f) * share};
+}
+
+// Where a span comes to rest in the tree: a leaf that holds all of it (`num` its contents), or
+// the first node whose plane it crosses, with each end's distance from that plane.
+struct Rest {
+  int32_t num = 0;
+  float from_d = 0, to_d = 0;
+
+  bool leaf() const { return num < 0; }
+  // The share of the span at the plane, moved `back_off` units of distance toward the start.
+  // (A share that is not a number stays so: neither bound takes it.)
+  float share(float back_off) const {
+    const float v = back_off / (from_d - to_d);
+    if (v < 0) return 0;
+    return v > 1 ? 1.0f : v;
   }
+};
 
-  // The segment straddles this plane: the split already stands 1/32 back on p1's side, and the
-  // far part starts there.
-  float frac = t1 < 0 ? (t1 + kDistEpsilon) / (t1 - t2) : (t1 - kDistEpsilon) / (t1 - t2);
-  if (frac < 0) frac = 0;
-  if (frac > 1) frac = 1;
-  float midf = p1f + (p2f - p1f) * frac;
-  Vec3f mid = {p1.x + frac * (p2.x - p1.x), p1.y + frac * (p2.y - p1.y),
-               p1.z + frac * (p2.z - p1.z)};
-  const int side = t1 < 0 ? 1 : 0;
+Rest rest_of(const Hull& hull, int32_t num, const Span& s) {
+  Rest r{num};
+  while (r.num >= 0) {
+    const ClipNode& node = hull.nodes[r.num];
+    const Plane& pl = hull.planes[node.plane];
+    r.from_d = distance_to(pl, s.from);
+    r.to_d = distance_to(pl, s.to);
+    const bool before = r.from_d >= 0 && r.to_d >= 0;
+    const bool behind = r.from_d < 0 && r.to_d < 0;
+    if (!before && !behind) break;
+    r.num = node.children[behind ? 1 : 0];
+  }
+  return r;
+}
 
-  if (!check_original(hull, node->children[side], p1f, midf, p1, mid, tr)) return false;
-  if (contents_from(hull, node->children[side ^ 1], mid) != kContentsSolid)
-    return check_original(hull, node->children[side ^ 1], midf, p2f, mid, p2, tr);
+// A leaf that is not solid, noted on the trace.
+void note_open(HullTrace& tr, int32_t contents) {
+  tr.allsolid = false;
+  (contents == kContentsEmpty ? tr.inopen : tr.inwater) = true;
+}
+
+// The node's plane as the trace reports it: facing the side the span came from.
+Plane facing(const Hull& hull, int32_t num, bool from_behind) {
+  Plane pl = hull.planes[hull.nodes[num].plane];
+  if (from_behind) {
+    pl.normal = -pl.normal;
+    pl.dist = -pl.dist;
+  }
+  return pl;
+}
+
+// THE ORIGINAL WALK over one span: true "go on", false "stop". A crossing is cut 1/32 short of
+// the plane on the start's side, and the far part starts at that cut.
+bool walk_original(const Hull& hull, int32_t num, const Span& s, HullTrace& tr) {
+  const Rest r = rest_of(hull, num, s);
+  if (r.leaf()) {
+    if (r.num == kContentsSolid)
+      tr.startsolid = true;
+    else
+      note_open(tr, r.num);
+    return true;
+  }
+  const bool from_behind = r.from_d < 0;
+  float share = r.share(from_behind ? r.from_d + kDistEpsilon : r.from_d - kDistEpsilon);
+  Cut stop = cut(s, share);
+  const int32_t* next = hull.nodes[r.num].children;
+  const int32_t near = next[from_behind ? 1 : 0];
+  const int32_t far = next[from_behind ? 0 : 1];
+
+  if (!walk_original(hull, near, {s.from, stop.at, s.from_f, stop.f}, tr)) return false;
+  if (contents_from(hull, far, stop.at) != kContentsSolid)
+    return walk_original(hull, far, {stop.at, s.to, stop.f, s.to_f}, tr);
   if (tr.allsolid) return false;  // never out of the solid: no impact
 
-  // THE IMPACT: the plane facing p1's side; the end point stepped back while it is in solid.
-  if (side == 0) {
-    tr.plane = *pl;
-  } else {
-    tr.plane.normal = -pl->normal;
-    tr.plane.dist = -pl->dist;
-    tr.plane.type = pl->type;
-  }
-  while (contents_from(hull, hull.first_node, mid) == kContentsSolid) {
-    frac -= 0.1f;
-    if (frac < 0) break;
+  // THE IMPACT: the end stands at the cut, taken back a tenth of the span at a time while the
+  // whole tree calls it solid.
+  tr.plane = facing(hull, r.num, from_behind);
+  while (contents_from(hull, hull.first_node, stop.at) == kContentsSolid) {
+    share -= 0.1f;
+    if (share < 0) break;
     tr.backups++;
-    midf = p1f + (p2f - p1f) * frac;
-    mid = {p1.x + frac * (p2.x - p1.x), p1.y + frac * (p2.y - p1.y), p1.z + frac * (p2.z - p1.z)};
+    stop = cut(s, share);
   }
-  tr.fraction = midf;
-  tr.endpos = mid;
+  tr.fraction = stop.f;
+  tr.endpos = stop.at;
   return false;
 }
 
 // THE NETWORKED WALK: the split on the plane itself, the 1/32 applied only at the impact and
-// clamped within that split's segment (so at a slant-and-wall corner the end can stand on the
+// clamped within that split's span (so at a slant-and-wall corner the end can stand on the
 // plane: tests/golden/shooter_recording.txt's steep_climb holds it).
-// What one stretch of the segment did: stayed out of solid all the way, was (or ended) in
-// solid with no impact recorded, or recorded an impact.
+// What one span did: stayed out of solid all the way, was (or ended) in solid with no impact
+// recorded, or recorded an impact.
 enum class Leg : uint8_t { empty, solid, blocked };
 
-Leg check_networked(const Hull& hull, int32_t num, float p1f, float p2f, Vec3f p1, Vec3f p2,
-                    HullTrace& tr) {
-  float t1 = 0, t2 = 0;
-  const Plane* pl = nullptr;
-  const ClipNode* node = nullptr;
-  // Down the tree while the whole segment is on one side of each plane.
-  for (;;) {
-    if (num < 0) {
-      if (num != kContentsSolid) {
-        tr.allsolid = false;
-        if (num == kContentsEmpty)
-          tr.inopen = true;
-        else
-          tr.inwater = true;
-        return Leg::empty;
-      }
-      if (tr.allsolid) tr.startsolid = true;  // no open leaf yet: this is where it started
-      return Leg::solid;
+Leg walk_networked(const Hull& hull, int32_t num, const Span& s, HullTrace& tr) {
+  const Rest r = rest_of(hull, num, s);
+  if (r.leaf()) {
+    if (r.num != kContentsSolid) {
+      note_open(tr, r.num);
+      return Leg::empty;
     }
-    node = &hull.nodes[num];
-    pl = &hull.planes[node->plane];
-    t1 = distance_to(*pl, p1);
-    t2 = distance_to(*pl, p2);
-    if (t1 >= 0 && t2 >= 0) {
-      num = node->children[0];
-    } else if (t1 < 0 && t2 < 0) {
-      num = node->children[1];
-    } else {
-      break;
-    }
+    if (tr.allsolid) tr.startsolid = true;  // no open leaf yet: this is where it started
+    return Leg::solid;
   }
+  const bool rising = r.from_d < r.to_d;  // the start is the end behind the plane
+  const Cut split = cut(s, r.share(r.from_d));
+  const int32_t* next = hull.nodes[r.num].children;
 
-  // The segment straddles this plane: split it, near side first.
-  float frac = t1 / (t1 - t2);
-  if (frac < 0) frac = 0;
-  if (frac > 1) frac = 1;
-  const float midf = p1f + (p2f - p1f) * frac;
-  const Vec3f mid = {p1.x + frac * (p2.x - p1.x), p1.y + frac * (p2.y - p1.y),
-                     p1.z + frac * (p2.z - p1.z)};
-  const int side = t1 < t2 ? 1 : 0;
-
-  const Leg near = check_networked(hull, node->children[side], p1f, midf, p1, mid, tr);
+  const Leg near =
+      walk_networked(hull, next[rising ? 1 : 0], {s.from, split.at, s.from_f, split.f}, tr);
   if (near == Leg::blocked) return near;
   if (near == Leg::solid && !tr.allsolid) return near;  // in solid after the open: it stands
 
-  const Leg far = check_networked(hull, node->children[side ^ 1], midf, p2f, mid, p2, tr);
+  const Leg far = walk_networked(hull, next[rising ? 0 : 1], {split.at, s.to, split.f, s.to_f}, tr);
   if (far != Leg::solid) return far;  // open (a start in solid left it) or an impact deeper
   if (near != Leg::empty) return Leg::solid;
 
   // THE IMPACT: open on the near side, solid on the far side of this plane.
-  if (side == 0) {
-    tr.plane = *pl;
-  } else {
-    tr.plane.normal = -pl->normal;
-    tr.plane.dist = -pl->dist;
-    tr.plane.type = pl->type;
-  }
-  frac = t1 < t2 ? (t1 + kDistEpsilon) / (t1 - t2) : (t1 - kDistEpsilon) / (t1 - t2);
-  if (frac < 0) frac = 0;
-  if (frac > 1) frac = 1;
-  tr.fraction = p1f + (p2f - p1f) * frac;
-  tr.endpos = {p1.x + frac * (p2.x - p1.x), p1.y + frac * (p2.y - p1.y),
-               p1.z + frac * (p2.z - p1.z)};
+  const Cut stop = cut(s, r.share(rising ? r.from_d + kDistEpsilon : r.from_d - kDistEpsilon));
+  tr.plane = facing(hull, r.num, rising);
+  tr.fraction = stop.f;
+  tr.endpos = stop.at;
   return Leg::blocked;
 }
 
@@ -196,7 +194,7 @@ int point_contents(const Hull& hull, Vec3f p) {
 HullTrace trace_hull(const Hull& hull, Vec3f p1, Vec3f p2) {
   HullTrace tr;
   tr.endpos = p2;
-  check_networked(hull, hull.first_node, 0, 1, p1, p2, tr);
+  walk_networked(hull, hull.first_node, {p1, p2, 0, 1}, tr);
   if (tr.allsolid) {
     tr.startsolid = true;
     tr.fraction = 1;
@@ -208,7 +206,7 @@ HullTrace trace_hull(const Hull& hull, Vec3f p1, Vec3f p2) {
 HullTrace trace_hull_original(const Hull& hull, Vec3f p1, Vec3f p2) {
   HullTrace tr;
   tr.endpos = p2;
-  check_original(hull, hull.first_node, 0, 1, p1, p2, tr);
+  walk_original(hull, hull.first_node, {p1, p2, 0, 1}, tr);
   return tr;
 }
 

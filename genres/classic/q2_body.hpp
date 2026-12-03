@@ -1,3 +1,7 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the armours' and health items'
+// numbers. Changed for gameengine2: kept as data in this engine's own tables; every routine is
+// ours.
+//
 // QUAKE II'S ARMOUR AND HEALTH, AS ANY RULES TAKE THEM: the three armours' counts and shares, how
 // a picked-up armour joins the one worn, and what each health item gives, in one place, so Quake
 // II's own rules and another game's rules wearing Quake II's things (classic remix's `cr_items
