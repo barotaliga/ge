@@ -232,6 +232,11 @@ SkyPick pick_sky(const SkyColours& c, std::string_view map) {
 
 bool dark_sky(const SkyPick& p) { return p.bright < kDarkSky; }
 
+bool dark_sky(const SkyPick& p, brush::Family family) {
+  if (family == brush::Family::v46 && p.type == "void") return false;
+  return dark_sky(p);
+}
+
 void set_cover(SkyPick& p, double cover) {
   if (p.layer_count == 0 || p.layers[0].cover <= 0) return;
   const double k = std::max(cover, 0.0) / p.layers[0].cover;
