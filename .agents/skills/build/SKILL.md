@@ -113,7 +113,8 @@ webgpu only by `ge_gpu`.
 ## CI (`.github/workflows/ci.yml`)
 
 Jobs: `gates` (clang-format, `tools/check-agents.sh`, libm, release-check, the changeset rule,
-and the decision what else runs), `linux-gcc` (the queue's compile), `lint` (clang-tidy), `test`
+and the decision what else runs), `clang-syntax` (Clang's warnings on a pull request's changed
+files, below), `linux-gcc` (the queue's compile), `lint` (clang-tidy), `test`
 (macOS Clang and Linux GCC release; in the daily run and under `full-ci` also Linux x64 GCC debug
 and Clang release, and Linux arm64 GCC), `windows` (MSVC), `packaging`
 (`packaging.yml`, called), and `required`, the ONE check the ruleset requires. `fail-fast:
@@ -155,7 +156,21 @@ false`, so one row's golden failure shows alongside the others.
   request `lint` checks only what the change reaches (`tools/lint.sh BUILD BASE`: each changed
   `.cpp`, and each `.cpp` whose object includes a changed header, read off Ninja's deps); a
   change to `.clang-tidy`, `tools/lint.sh` or the CMake lints everything (main is never linted
-  again after the queue). A new slow test: give it a `COST`; never cut a row to save time without
+  again after the queue).
+- **Clang's warnings without a Clang build** (`tools/clang-syntax.mjs`, `make clang-syntax`,
+  precheck's `clang-syntax` gate): the tree is compiled with GCC before a push and in the queue,
+  and Apple Clang meets it only on main, so a warning GCC does not have (`-Wunused-const-variable`
+  on a constant in a `.cpp`, a float read as a bool, `-Wbitwise-instead-of-logical`) used to
+  break main's macOS build. The check runs Clang's front end (`-fsyntax-only`, the tree's warnings,
+  `-Werror`; about a second a file) over each changed `.cpp` and, for each changed header, the
+  nearest `.cpp` that includes it (found from the tree's own `#include` lines). Its flags come from
+  `build/clang`, the `clang` preset CONFIGURED and never built, because targets get flags by
+  compiler (`$<CXX_COMPILER_ID:Clang,AppleClang>`): a GCC compile database run through Clang
+  reports warnings the Clang build turns off. Generated headers come from the built directory
+  (`--headers-from`, precheck and the queue's `linux-gcc`) or are made on the spot when no
+  program stands behind them (`--generate`, the pull request's job); a file that needs one that
+  is missing is counted as not checked, not failed. A flag given to Clang alone in CMake is
+  therefore honoured here; a new such flag needs no change to the check. A new slow test: give it a `COST`; never cut a row to save time without
   saying what it covered and where that coverage went.
 
 - **Public repo**: workflows use `permissions:` scoped to the minimum (`contents: read`
