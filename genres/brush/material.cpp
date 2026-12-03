@@ -980,8 +980,9 @@ namespace {
 const Material* named(const std::vector<Material>& sorted, std::string_view name) {
   const std::string key = material_key(name);
   if (key.empty() || key.size() > kLongestName) return nullptr;
-  const auto it = std::lower_bound(sorted.begin(), sorted.end(), key,
-                                   [](const Material& m, const std::string& k) { return m.name < k; });
+  const auto it =
+      std::lower_bound(sorted.begin(), sorted.end(), key,
+                       [](const Material& m, const std::string& k) { return m.name < k; });
   return it != sorted.end() && it->name == key ? &*it : nullptr;
 }
 

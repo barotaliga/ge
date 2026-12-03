@@ -34,7 +34,7 @@
 // Every number is a 32-bit float worked in the order written; times are whole milliseconds.
 //
 // ge:summary A Quake III Arena figure: the animation table read, parts' clocks, swing, the pose
-// ge:keywords q3 q3-figure animation-table animation.cfg read_q3_anim_table clip legs torso head
+// ge:keywords q3 q3-figure animation-table animation-config read_q3_anim_table clip legs torso head
 // ge:keywords q3_run_part part-clock backlerp swing q3_swing lean pain-twitch q3_pose_figure
 // ge:keywords q3_place_figure tag_torso tag_head player-model haste fixedlegs fixedtorso footsteps
 // ge:skill classic morph

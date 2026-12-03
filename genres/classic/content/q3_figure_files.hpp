@@ -27,7 +27,7 @@
 //
 // ge:summary A Quake III figure opened from a game's files: models, skin files, animation table
 // ge:keywords q3 q3-figure open_q3_figure open_q3_model player-model lower upper head skin-file
-// ge:keywords animation.cfg lod coarser-levels default-figure team-skin icon content-layer
+// ge:keywords animation-config lod coarser-levels default-figure team-skin icon content-layer
 // ge:skill classic morph
 // ge:test tests/classic_content_q3_figure_files_test.cpp
 #pragma once

@@ -23,17 +23,14 @@
 //   the frame's alpha reads 1.
 // - **The eye** is the game's: an origin in map units, pitch, yaw and roll in degrees (pitch
 //   down, yaw from +x toward +y), the two fields of view in degrees.
-//
 // - **The sky** is drawn first, at the far plane: for each sky run the box faces its polygons
 //   cover (`sky_faces`), with the box's pictures at the light scale, then the material's stages
 //   as cloud layers; both from a small vertex buffer written each frame.
-//
 // - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
 //   fog's colour through the fog picture (where its material takes one); its blended stages fade
 //   at their vertices.
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
 //   frame and drawn from the frame's own buffers, as the sky is.
-//
 // - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
 //   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
 //   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices

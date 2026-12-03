@@ -34,10 +34,10 @@ Q3ModelLook q3_model_look(ba::MaterialScene& scene, const brush::MaterialBook& b
       const brush::Material* written = skin != nullptr && named ? book.find(material) : nullptr;
       const bool unread = written != nullptr && written->refused();
       const bool drawn = named && (!unread || book.find_part_read(material) != nullptr);
-      row.push_back(drawn ? ba::add_entity_material(scene, book, pictures, material,
-                                                    unread ? ba::Unread::part_read
-                                                           : ba::Unread::stand_in)
-                          : kQ3NoMaterial);
+      row.push_back(
+          drawn ? ba::add_entity_material(scene, book, pictures, material,
+                                          unread ? ba::Unread::part_read : ba::Unread::stand_in)
+                : kQ3NoMaterial);
     }
   }
   return look;

@@ -1,7 +1,7 @@
 // A small Quake III figure as files (q3_figure_fixture.hpp).
 //
 // ge:summary The fixture figure's boxes, tags, skin files, table and pictures
-// ge:keywords q3 q3-figure fixture q3_figure_fixture box tag skin-file animation.cfg
+// ge:keywords q3 q3-figure fixture q3_figure_fixture box tag skin-file animation-config
 // ge:skill classic morph
 // ge:test tests/classic_content_q3_figure_files_test.cpp
 #include "classic/content/q3_figure_fixture.hpp"

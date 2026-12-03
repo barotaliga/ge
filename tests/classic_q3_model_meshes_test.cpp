@@ -75,11 +75,12 @@ TEST(a_models_look_is_a_material_a_surface_at_each_level) {
 
   // A skin file's material whose definition did not read is the stages read before the fault
   // (none: not drawn); the model's own material in that state is the scene's stand-in.
-  const br::ScriptFile script{"scripts/hat.shader",
-                              "models/players/sarge/hat\n{\n  nosuchword\n}\n"
-                              "models/players/sarge/cap\n{\n  cull none\n"
-                              "  {\n    map models/players/sarge/face.tga\n  }\n"
-                              "  {\n    map models/players/sarge/glow.tga\n    nosuchword\n  }\n}\n"};
+  const br::ScriptFile script{
+      "scripts/hat.shader",
+      "models/players/sarge/hat\n{\n  nosuchword\n}\n"
+      "models/players/sarge/cap\n{\n  cull none\n"
+      "  {\n    map models/players/sarge/face.tga\n  }\n"
+      "  {\n    map models/players/sarge/glow.tga\n    nosuchword\n  }\n}\n"};
   const br::MaterialBook written = br::read_materials(std::span(&script, 1), {}, {});
   const br::Material* hat = written.find("models/players/sarge/hat.tga");
   CHECK(hat != nullptr && hat->refused() && written.find_part_read(hat->name) == nullptr);

@@ -10,7 +10,7 @@
 // between two frames can be told from either; the torso's weapon tag is at its right side.
 //
 // ge:summary A small Quake III figure written as the files a game holds, for tests and labs
-// ge:keywords q3 q3-figure fixture q3_figure_fixture player-model skin-file animation.cfg test
+// ge:keywords q3 q3-figure fixture q3_figure_fixture player-model skin-file animation-config test
 // ge:skill classic morph
 // ge:test tests/classic_content_q3_figure_files_test.cpp
 #pragma once

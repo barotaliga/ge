@@ -491,8 +491,8 @@ models/test/shell
   const br::MaterialBook other = br::read_materials(std::span(&torn, 1), {}, {});
   const uint32_t stood = ba::add_entity_material(scene, other, any_picture, "models/test/torn");
   CHECK(scene.materials[stood].material.name == "<default>");
-  const uint32_t part = ba::add_entity_material(scene, other, any_picture, "models/test/torn",
-                                                ba::Unread::part_read);
+  const uint32_t part =
+      ba::add_entity_material(scene, other, any_picture, "models/test/torn", ba::Unread::part_read);
   CHECK(part != stood && scene.materials[part].material.name == "models/test/torn");
   CHECK(scene.materials[part].material.stages.size() == 1);
   CHECK(ba::add_entity_material(scene, other, any_picture, "models/test/torn.tga",
