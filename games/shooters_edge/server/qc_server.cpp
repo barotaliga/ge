@@ -14,6 +14,7 @@
 #include "classic/coop.hpp"
 #include "prof/zones.hpp"
 #include "server/overtime.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooter/frame.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/server/builtins.hpp"
@@ -441,6 +442,10 @@ const std::vector<sh::BrushModel>& map_models(const MapSpec& map,
 void brush_solids(sh::Server& sv, ge::brush::BrushTracer* tracer,
                   const std::vector<sh::BrushModel>& models) {
   if (tracer == nullptr) return;
+  // The trace's rules go with the collision the match plays (Quake's own unless `pm_collision`
+  // names another game's), whatever family the map is.
+  const sh::CollisionSet* played = sv.set.move.collision;
+  tracer->set_rules((played != nullptr ? *played : sh::q1_collision()).trace_rules);
   sv.model_solids.assign(models.size() + 1, sh::Solid{});
   for (size_t k = 0; k < models.size(); k++)
     sv.model_solids[k + 1] =

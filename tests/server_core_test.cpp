@@ -290,3 +290,44 @@ TEST(sv_mapcmd_is_due_once_after_each_map_loads) {
   g_map = "";  // a game between maps names none: nothing is due
   CHECK(!server_map_loaded(s, seen));
 }
+
+// The public status's `goal` key ("" when the sample game's rule is unset).
+std::string goal_of(const ServerGame& game, const Server& s) {
+  ge::net::Status st;
+  game.fill_status(s.state, st);
+  for (const auto& k : st.keys)
+    if (k.first == "goal") return k.second;
+  return "";
+}
+
+// A setting `set` made before the game is up is the game's at create; a console line that moves
+// it afterwards (its name alone, `set`, a second created setting) reaches the game too, each once.
+TEST(a_created_setting_changed_on_the_console_reaches_the_running_game) {
+  const ServerGame& game = sample_game();
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"--offline", "+set", "goal", "30"}, c, cfg, game, error), error);
+  CHECK(sync_created(con, c, game, nullptr) == 0);  // no game: kept for create, nobody told
+  CHECK(c.created.count("goal") == 1 && c.created["goal"] == "30");
+  Server s;
+  CHECK_MSG(server_open(s, game, c, nullptr, nullptr, error), error);
+  CHECK(goal_of(game, s) == "30");
+  const uint64_t sets = cfg.sets;
+  con.execute("goal 50\n");  // the console knows the name: the line is not unknown
+  CHECK(cfg.sets > sets);    // what the dedicated server's loop waits on
+  CHECK(goal_of(game, s) == "30");
+  CHECK(sync_created(con, c, game, s.state) == 1);
+  CHECK(goal_of(game, s) == "50");
+  CHECK(c.created["goal"] == "50");
+  CHECK(sync_created(con, c, game, s.state) == 0);  // told once
+  con.execute("set goal 70; set colour red\n");
+  CHECK(sync_created(con, c, game, s.state) == 1);  // `colour` is not the game's: offered, left
+  CHECK(goal_of(game, s) == "70");
+  CHECK(c.created["colour"] == "red");
+  con.execute("set goal \"7 7\"\n");  // a value the game refuses stays the console's alone
+  CHECK(sync_created(con, c, game, s.state) == 0);
+  CHECK(goal_of(game, s) == "70");
+  server_close(s);
+}

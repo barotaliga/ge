@@ -43,6 +43,7 @@
 #include <vector>
 
 #include "classic/q3_arms.hpp"
+#include "classic/q3_move.hpp"
 #include "classic/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_entity.hpp"
 #include "shooters_edge/q3/server/q3_space.hpp"
@@ -95,6 +96,12 @@ struct Q3Settings {
   bool do_warmup = false;
   bool dedicated = false;
   float speed = 320, gravity = 800, knockback = 1000, quad_factor = 3;
+  // Another game's physics under the players (the server's `sv_physics`, read as a map starts):
+  // the body's numbers, the running speed in place of `speed` (0: `speed`) and the collision set
+  // (null: the game's own). The fall's harm stays the rules' own.
+  gc::Q3Feel feel{};
+  float worn_speed = 0;
+  const ge::shooter::CollisionSet* collision = nullptr;
   int32_t weapon_respawn = 5, weapon_team_respawn = 30;
   int32_t force_respawn = 20;
   int32_t inactivity = 0;

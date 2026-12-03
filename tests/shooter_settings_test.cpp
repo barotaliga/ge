@@ -10,6 +10,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 
 namespace sh = ge::shooter;
@@ -85,4 +86,33 @@ TEST(the_server_info_names_only_the_changed_switches) {
   CHECK(info[0].first == "pm_ktjump" && info[0].second == "0");
   CHECK(info[1].first == "pm_slidefix" && info[1].second == "1");
   CHECK(info[2].first == "pm_speedjump");
+}
+
+// The collision set a server names travels as a number, and a client takes it back with the rest
+// of what the server info tells: every pair that is a told setting, nothing else.
+TEST(a_client_takes_the_told_settings_and_the_collision_set_back) {
+  sh::ServerSettings server;
+  std::string error;
+  CHECK_MSG(sh::set_setting(server, "pm_collision", "3", error), error);
+  CHECK(server.move.collision == &sh::q3_collision());
+  CHECK(sh::setting_text(*sh::find_setting("pm_collision"), server) == "3");
+  CHECK(!sh::set_setting(server, "pm_collision", "4", error));
+  server.move.air_accel = 1;
+  server.move.landpause = true;
+
+  sh::ServerSettings client;
+  for (const auto& [name, value] : sh::changed_info(server))
+    CHECK(sh::take_told(client, name, value));
+  CHECK(client.move.collision == &sh::q3_collision());
+  CHECK(client.move.air_accel == 1 && client.move.landpause);
+  // Not told in the server info, not a setting, not a value it takes: left alone.
+  CHECK(!sh::take_told(client, "sv_gravity", "100") && client.move.gravity == 800);
+  CHECK(!sh::take_told(client, "hostname", "a server"));
+  CHECK(!sh::take_told(client, "pm_collision", "nine") &&
+        !sh::take_told(client, "pm_collision", "7"));
+  CHECK(client.move.collision == &sh::q3_collision());
+  // 0 and 1 are Quake's own, under the server's own switches.
+  CHECK(sh::take_told(client, "pm_collision", "1") && client.move.collision == nullptr);
+  CHECK_MSG(sh::set_setting(server, "pm_collision", "2", error), error);
+  CHECK(server.move.collision == &sh::q2_collision());
 }

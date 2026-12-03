@@ -17,7 +17,9 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "check.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -329,6 +331,42 @@ TEST(the_consoles_settings_are_the_rules_and_its_map_lines_the_hosts) {
   CHECK(!r->console.empty() && r->console.back().find("\"5\"") != std::string::npos);
   CHECK(!r.console("no_such_word 1"));
   CHECK(r->cvars.clashes().empty());  // every name bound once, to one meaning
+}
+
+// Classic remix's `sv_physics` (M65k): from the next map the players' bodies take another game's
+// numbers, running speed and collision set, and the map is traced by the rules that go with that
+// set; the empty name gives the game's own back.
+TEST(sv_physics_gives_the_bodies_another_games_physics_from_the_next_map) {
+  sv::RulesRunner r = started();
+  sv::Q3Server& s = *sv::q3_of(r);
+  CHECK(s.game.set.collision == nullptr && s.game.set.worn_speed == 0);
+  CHECK(s.tracer->rules() == sh::q3_collision().trace_rules);
+  CHECK(r.console("set sv_physics q2"));
+  CHECK(s.game.set.collision == nullptr);  // not before the next map
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(s.game.set.collision == &sh::q2_collision() && s.game.set.worn_speed == 300);
+  CHECK(s.game.set.feel.friction == 6 && s.game.set.feel.air_accelerate == 1);
+  CHECK(s.tracer->rules() == sh::q2_collision().trace_rules);
+  // A player runs at the worn speed: 300 a second where the game's own is 320.
+  r.connect(0, "one", false, false);
+  Hands hands;
+  hands.sends[0] = true;
+  hands.held[0].forward = 400;
+  run(r, hands, 60);
+  const gc::Q3PlayerState& ps = s.game.clients[0].ps;
+  CHECK(ps.speed == 300);
+  const float pace = std::hypot(ps.velocity[0], ps.velocity[1]);
+  CHECK_MSG(pace > 295 && pace < 301, std::to_string(pace));
+  CHECK(r.console("set sv_physics q1"));
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(s.game.set.collision == &sh::q1_collision() && s.game.set.worn_speed == 320);
+  CHECK(s.game.set.feel.friction == 4 && s.game.set.feel.air_wish_cap == 30);
+  CHECK(r.console("set sv_physics \"\""));
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(s.game.set.collision == nullptr && s.game.set.worn_speed == 0);
+  CHECK(s.game.set.feel == gc::Q3Feel{});
+  CHECK(s.tracer->rules() == sh::q3_collision().trace_rules);
 }
 
 TEST(the_same_calls_play_the_same_match) {

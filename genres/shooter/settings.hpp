@@ -7,7 +7,8 @@
 //   the move     sv_gravity sv_maxspeed sv_spectatormaxspeed sv_stopspeed sv_accelerate
 //                sv_airaccelerate sv_wateraccelerate sv_friction sv_waterfriction
 //                pm_ktjump pm_bunnyspeedcap pm_airaccel pm_airwish pm_landpause pm_swimscale
-//                pm_waterjump pm_slidefix pm_airstep pm_pground pm_airclimb pm_speedjump
+//                pm_waterjump pm_slidefix pm_airstep pm_pground pm_airclimb pm_collision
+//                pm_speedjump
 //   the aim help sv_aimhelp_x sv_aimhelp_y (aim_help.hpp: read only for a player granted it)
 //
 // A value outside a setting's range is refused (`set_setting`), never clamped, so a typo in a
@@ -23,6 +24,8 @@
 // `pm_ktjump 0` on a server that turned the jump fix off. At the defaults nothing is added but
 // `pm_speedjump`, which is always told: it is the share a client's easy jump
 // (speedjump_assist.hpp) strafes at, 0 none; a server that says nothing gets the client's own.
+// A client reads them back pair by pair (`take_told`), so its prediction runs the server's move:
+// its air, its landing, its water, and the collision set the server named (`pm_collision`).
 //
 // ge:summary The shooter's server settings by name: the move's and the loop's, ranges, server info
 // ge:keywords server-settings sv_mintic sv_maxtic sv_maxvelocity sv_speedcheck sv_minpitch
@@ -31,7 +34,8 @@
 // ge:keywords sv_waterfriction pm_ktjump pm_bunnyspeedcap pm_slidefix pm_airstep pm_pground
 // ge:keywords pm_speedjump pm_airaccel pm_airwish pm_landpause pm_swimscale pm_waterjump
 // ge:keywords sv_aimhelp_x sv_aimhelp_y aim-help pm_airclimb stair-jump
-// ge:keywords set_setting setting_text apply_live_settings changed_info server-info cvar
+// ge:keywords set_setting setting_text apply_live_settings changed_info take_told server-info cvar
+// ge:keywords pm_collision collision-set
 // ge:skill shooter net
 // ge:test tests/shooter_settings_test.cpp
 #pragma once
@@ -73,6 +77,11 @@ bool set_setting(ServerSettings& set, std::string_view name, std::string_view va
 
 // Each live setting copied from `from` onto `to` (the running server's), the loop's left alone.
 void apply_live_settings(ServerSettings& to, const ServerSettings& from);
+
+// What a client does with a server info pair: `name` set to `value` in `set` when it is a setting
+// the server info tells (`Setting::info`) and the value is one the setting takes; false, and
+// nothing changed, for any other key or value (a server info holds much that is not ours).
+bool take_told(ServerSettings& set, std::string_view name, std::string_view value);
 
 // The `info` settings whose value in `set` differs from the defaults, as server info pairs in
 // the table's order: {"pm_ktjump", "0"}. Empty at the defaults.
