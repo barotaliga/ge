@@ -1,0 +1,156 @@
+// QUAKE III ARENA'S HUD AS A LIST: what the game draws over the view, worked out from a plain
+// snapshot of the player and the match into pictures, lines of text, fills and figures at places
+// on a 640 by 480 field. A pure function: no picture is read and no game is asked, so a test or a
+// lab runs it with nothing loaded, and the window scales the field to its screen and looks the
+// names up in the player's packs.
+//
+// The field's corners each stack their own rows:
+//
+// - **The bar** along the bottom: the ammunition of the weapon in hand, the health and the armour
+//   as three-digit numbers 32 by 48 a digit, each with its figure beside it (the ammunition's box,
+//   the player's own head, the armour) and a flag carried beside the head. Health above 100 is
+//   white, at 25 or less it flashes, at 0 it is red; the ammunition greys while the weapon fires.
+//   A team's colour lies behind the bar in a team game.
+// - **The upper right**, downwards: the match clock, the frame rate, and for ten seconds the head
+//   and name of whoever last hurt the player.
+// - **The lower right**, upwards: the two scores (the leader's and the next, or the teams') and
+//   the limit, then the powers running, the soonest to end lowest, each with its seconds left.
+// - **The lower left**: the item just picked up, its icon fading over three seconds.
+// - **The middle**: the crosshair (tinted by health when asked, swelling for a fifth of a second
+//   on a pickup), the weapon bar for 1.4 s after a change, the item held for use, the words low
+//   ammunition calls, a vote under way, the warm-up's countdown, and the centred message.
+//
+// A figure is a model turned in a square of the field. With `icons_3d` off, or wherever the window
+// has no model to turn, its `fallback` picture stands there.
+//
+// ge:summary Quake III Arena's HUD as pictures, text, fills and figures on a 640x480 field
+// ge:keywords q3 hud status-bar number-field weapon-bar crosshair centre-print scores powerups
+// ge:keywords pickup warm-up vote ammo-warning attacker figure icons-3d field-640 q3_hud_layout
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_hud_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace shooters_edge::hud {
+
+inline constexpr float kQ3FieldWidth = 640, kQ3FieldHeight = 480;
+inline constexpr int kQ3HudSlots = 16;         // weapons, and powers
+inline constexpr int kQ3NoScore = -9999;       // a score nobody holds yet
+inline constexpr int kQ3SelectShownMs = 1400;  // the weapon bar after a change
+inline constexpr int kQ3PickupShownMs = 3000;
+inline constexpr int kQ3AttackerShownMs = 10000;
+
+struct Q3Tint {
+  float r = 1, g = 1, b = 1, a = 1;
+  bool operator==(const Q3Tint&) const = default;
+};
+
+// One thing drawn, its top left on the field.
+struct Q3HudOp {
+  enum class Kind : uint8_t { picture, text, fill, figure };
+  Kind kind = Kind::picture;
+  float x = 0, y = 0, w = 0, h = 0;  // text: `w` by `h` is one letter's cell
+  Q3Tint tint;
+  // A picture's material by name; a figure's model, with `fallback` the picture that stands for
+  // it and `yaw`, `pitch` how it is turned (degrees) and `away` how far in front of the eye it
+  // floats, `lift` how far above the eye line.
+  std::string name, fallback;
+  float yaw = 0, pitch = 0, away = 0, lift = 0;
+  // A line of text. Colour marks in it (a caret and a digit) recolour the letters after them
+  // unless `one_colour`; `shadow` draws it first in black two units down and right.
+  std::string text;
+  bool shadow = false, one_colour = false;
+};
+
+// One player's line in what the HUD knows of the others.
+struct Q3HudFace {
+  std::string name;        // as the player wrote it, colour marks and all
+  std::string head_model;  // the head a figure turns
+  std::string head_icon;   // the picture that stands for it
+  bool playing = false;    // in the match, on no team's bench
+};
+
+// What the player turned on (the game's own switches, at its defaults).
+struct Q3HudSwitches {
+  bool draw_2d = true, status = true, icons = true, icons_3d = true;
+  bool timer = false, attacker = true, ammo_warning = true;
+  int fps = 0;  // the frame rate to print, 0 for none
+  int crosshair = 4;
+  float crosshair_size = 24;
+  int crosshair_x = 0, crosshair_y = 0;
+  bool crosshair_health = true;
+  float centre_seconds = 3;
+};
+
+struct Q3HudInput {
+  int time = 0;         // ms: the client's clock, the one every time below is on
+  int level_start = 0;  // ms: when the match's clock read 0:00
+  // The player.
+  int client = 0;
+  int health = 0, armour = 0;
+  int weapon = 0;       // in hand, 0 none
+  int weapon_bits = 0;  // one bit a weapon owned
+  bool firing = false;  // the weapon is between shots with more than 100 ms to wait
+  std::array<int, kQ3HudSlots> ammo{};
+  std::array<int, kQ3HudSlots> power_until{};  // ms: when each power ends, 0 not running
+  int team = 0;                                // 0 free, 1 red, 2 blue, 3 watching
+  int score = 0;
+  int flag = 0;  // the flag carried: 0 none, 1 red, 2 blue, 3 neutral
+  bool watching = false, intermission = false, scores_up = false;
+  // The names and pictures of things, by slot: a weapon's own icon and name, its ammunition's
+  // box (whose flat picture is the weapon's icon), a power's icon ("" for a power no item
+  // gives), the item held for use.
+  std::array<std::string_view, kQ3HudSlots> weapon_icon{}, weapon_name{}, ammo_model{};
+  std::array<std::string_view, kQ3HudSlots> power_icon{};
+  std::string_view holdable_icon;
+  std::array<std::string_view, 4> flag_model{}, flag_icon{};  // by `flag`
+  // The match.
+  int game_type = 0;  // 0 free for all, 1 tournament, 3 team, 4 capture the flag
+  int leader = kQ3NoScore, runner_up = kQ3NoScore;  // the two scores sent (red's and blue's)
+  int frag_limit = 0, capture_limit = 0;
+  int red_flag = -1, blue_flag = -1;  // a flag's state 0..2, else none shown
+  int warm_up = 0;  // 0 playing, below 0 waiting for players, else ms: when the match starts
+  int vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
+  std::string_view vote_text;
+  std::vector<Q3HudFace> faces;  // by client number
+  // What the client itself remembers (ms on the same clock, 0 for never).
+  int select_since = 0, selected = 0;  // the weapon bar
+  int pickup_since = 0;                // the item picked up, by its names below
+  std::string_view pickup_icon, pickup_name;
+  int pickup_swell_since = 0;            // the crosshair's swell
+  int hurt_since = 0;                    // the head's jolt
+  float hurt_side = 0;                   // -1 left .. 1 right: where the blow came from
+  float head_yaw = 180, head_pitch = 0;  // where the head looks now
+  int attacker = -1, attacker_since = 0;
+  int power_gained = 0, power_gained_since = 0;
+  int low_ammo = 0;  // 1 low, 2 out
+  std::string_view centre;
+  int centre_since = 0, centre_y = 0, centre_cell = 16;
+  Q3HudSwitches on;
+};
+
+// `in` as the list of what is drawn, in drawing order (`out` cleared first).
+void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out);
+
+// One letter of a text op: its cell on the field, the letter's byte (its place on the 16 by 16
+// sheet of letters) and its colour.
+struct Q3Letter {
+  float x = 0, y = 0, w = 0, h = 0;
+  uint8_t letter = 0;
+  Q3Tint tint;
+};
+// A text op as its letters, the shadow's first; spaces draw nothing, colour marks take no room.
+void q3_hud_letters(const Q3HudOp& text, std::vector<Q3Letter>& out);
+// How many letters a line takes on the field (its colour marks left out).
+int q3_hud_text_length(std::string_view text);
+
+// The colour health and armour together give the crosshair: white when well, through yellow to
+// red as they fall, black when dead.
+Q3Tint q3_health_tint(int health, int armour);
+
+}  // namespace shooters_edge::hud
