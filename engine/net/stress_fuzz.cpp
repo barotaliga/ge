@@ -174,6 +174,8 @@ void parse(Fuzzer& f, const uint8_t* data, size_t n) {
     if (type == PacketType::payload) {
       PayloadHeader h;
       if (read_payload_header(r, h)) {
+        int64_t held_us = 0;
+        read_hold(r, held_us);
         MessageView m;
         while (read_message(r, m)) {
         }

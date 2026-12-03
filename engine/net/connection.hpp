@@ -4,10 +4,19 @@
 // - ACKS. Every payload carries its sequence, the newest sequence received and 32 bits for the
 //   ones before it, so each packet's fate is told by the next few the other side sends. A
 //   packet acked is a round-trip sample (smoothed as RFC 6298 does: SRTT and RTTVAR, gains 1/8
-//   and 1/4; the sample includes how long the other side held the ack, at most its flush
-//   interval). A packet never acked once it can no longer be (more than 32 behind the newest
-//   ack, or older than twice the resend timeout) is lost; `loss` is their share, smoothed over
-//   about the last 64 packets.
+//   and 1/4). A packet never acked once it can no longer be (more than 32 behind the newest
+//   ack, or older than twice the resend timeout and the ack delay) is lost; `loss` is their
+//   share, smoothed over about the last 64 packets.
+// - WHEN AN ACK GOES. An ack rides whatever packet goes next. Only a packet that carried a
+//   reliable message is owed one AT ONCE (the next flush sends a packet with no message when it
+//   has nothing else): its sender is waiting to let the message go. Any other packet's ack (a
+//   loose message's, a keepalive's, another ack's) may wait `ack_delay_us` for a packet to ride,
+//   or until kAckEvery packets wait; so two quiet ends trade keepalives, never an ack for an
+//   ack each flush. A packet whose newest ack was held kHoldTellUs or longer says for how long
+//   (packet.hpp, THE HOLD; left off a packet too full for it), and the round trip leaves that
+//   out: a ping reads the link, not the other end's send rate. The resend timeout reads the
+//   samples of packets that carried reliable messages with the hold left IN: it must outlast
+//   the other end's turnaround, not only the wire.
 // - CHANNELS (`Delivery`): `unreliable` messages ride the next packet with room, once, or are
 //   dropped at the end of the flush; `sequenced` ones likewise, and the receiver drops any older
 //   than one it has delivered (an input, a position: only the newest counts); `reliable` ones
@@ -65,7 +74,14 @@ struct ChannelConfig {
   uint32_t largest[kMaxChannels] = {};
   uint8_t priority[kMaxChannels] = {};  // higher rides first when room is short
   double budget_kbps = 0;               // the most the connection sends, kbit/s; 0: no cap
+  // The longest an ack that nobody waits on is held for a packet to ride (WHEN AN ACK GOES).
+  int64_t ack_delay_us = 100000;
 };
+
+// An ack goes once this many packets wait for one, whatever the delay: well inside the 32 bits.
+constexpr int kAckEvery = 16;
+// An ack held this long tells its hold; one held less costs the round trip under a millisecond.
+constexpr int64_t kHoldTellUs = 1000;
 
 constexpr int kSentRing = 1024;         // packets remembered for their acks
 constexpr int kReliableInFlight = 128;  // reliable messages waiting for acks, every channel
@@ -140,7 +156,11 @@ struct Connection {
   bool any_received = false;
   uint16_t recv_newest = 0;
   uint32_t recv_bits = 0;
-  bool ack_owed = false;  // a payload arrived since the last packet went out
+  // WHEN AN ACK GOES: the time the waiting acks must have left by (-1: none waits), how many
+  // packets wait, and when the newest sequence came (the hold is counted from it).
+  int64_t ack_due_us = -1;
+  int ack_waiting = 0;
+  int64_t recv_newest_us = 0;
   uint16_t expect_id[kMaxChannels] = {};
   bool seq_any[kMaxChannels] = {};
   uint16_t seq_newest[kMaxChannels] = {};
@@ -164,6 +184,9 @@ struct Connection {
   int64_t window_start_us = 0;
   uint64_t window_sent = 0, window_recv = 0;
   double last_rtt_sample_ms = -1;
+  // The resend timeout's own round trip (WHEN AN ACK GOES): reliable packets' samples, hold in.
+  double turn_ms = 0, turn_var_ms = 0;
+  uint64_t turn_samples = 0;
 };
 
 // Size every buffer for `channels` and start the stream at `now_us` with `key`.
@@ -174,8 +197,8 @@ void connection_init(Connection& c, const ChannelConfig& channels, uint64_t key,
 bool connection_queue(Connection& c, int channel, const uint8_t* data, size_t size);
 
 // The next packet to send into `out` (kMaxPacket bytes): its size, or 0 when there is nothing to
-// send and `force` is false. `force` sends a header-only packet (a keepalive, an ack) when there
-// is nothing else. The caller sends it, then calls again while it returns more.
+// send, no ack is due and `force` is false. `force` sends a packet with no message (a keepalive)
+// when there is nothing else. The caller sends it, then calls again while it returns more.
 size_t connection_write(Connection& c, uint32_t protocol, uint8_t* out, int64_t now_us, bool force);
 // Drop the unreliable and sequenced messages no packet had room for (end of a flush).
 void connection_end_flush(Connection& c);

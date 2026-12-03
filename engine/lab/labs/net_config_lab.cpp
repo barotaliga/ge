@@ -280,7 +280,9 @@ void run(gl::Lab& lab) {
     lab.metric(k + "loss-on", o.loss_on, "%");
     lab.metric(k + "loss-back", o.loss_back, "%");
     chart.traces.push_back({name, o.t_s, o.loss});
-    if (o.follow_ms < 0 || o.follow_ratio > 1)
+    // One round trip on a link that loses nothing; where a packet may be lost, the change is
+    // sent again, and that is a resend's wait and the trip more.
+    if (o.follow_ms < 0 || o.follow_ratio > (link.loss > 0 ? 3 : 1))
       lab.fail(name + ": a client followed the server's sv_maxrate in " + fmt(o.follow_ms, 0) +
                    " ms, past its round trip of " + fmt(o.follow_rtt_ms, 0) + " ms",
                "Read session_host_follow_cvars and the welcome in engine/net/session_host.cpp; "
@@ -324,7 +326,8 @@ void run(gl::Lab& lab) {
   lab.note(
       "sv_ change followed: from the host setting sv_maxrate to the slowest client's copy "
       "of it; over the round trip: the most any client took against its smoothed round "
-      "trip then (at most 1, M21c's bound). stuffed: the stuffed messages the clients' "
+      "trip then (at most 1, M21c's bound; 3 on a link that loses packets, where the change may "
+      "have to be sent again). stuffed: the stuffed messages the clients' "
       "consoles ran (one each: quit, rate 1, hello); refused: the lines they would not (quit and a "
       "player's own rate, two a client); hello: the one the game allows. fake loss: the "
       "share of client 1's stream lost, cheats off and refused, on and taken, off again.");
