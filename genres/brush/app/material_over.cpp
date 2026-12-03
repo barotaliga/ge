@@ -1,6 +1,7 @@
 // A material's own stages played over the modern frame (material_over.hpp).
 //
-// ge:summary The frame's white in one texel, the frame's rows for map units, the pass over its targets
+// ge:summary The frame's white in one texel, the frame's rows for map units, a portal's view's
+// ge:summary block, the passes over the frame's targets
 // ge:keywords material over material-over frame-white frame_clip_rows open_over encode_over
 // ge:skill brush render
 #include "brush/app/material_over.hpp"

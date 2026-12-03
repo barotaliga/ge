@@ -42,7 +42,8 @@
 //   // encoded before the frame's own surfaces:
 //   encode_bsp_portal(...); encode_over_portal(device, over, pipelines, rec, encoder, ...);
 //
-// ge:summary A 46 map's picture-less materials and its own sky played stage by stage over the modern frame
+// ge:summary A 46 map's picture-less materials, fog, portals and own sky played stage by stage
+// ge:summary over the modern frame
 // ge:keywords material over material-over played-over modern-look additive flame beam glow decal
 // ge:keywords own-sky sky-box cloud-layers frame-white open_over prepare_over encode_over
 // ge:keywords frame_clip_rows hdr light stage q3 portal mirror over_portal portal_frame

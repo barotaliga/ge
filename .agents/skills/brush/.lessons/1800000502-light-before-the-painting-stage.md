@@ -2,7 +2,7 @@
 title: A material's light added BEFORE the stage that paints it is lost by a face read from the painting stage on
 date: 2026-12-03
 scope: genres/brush/material_face.cpp
-concepts: [material-face, light_under, light_stages, cutout, window, additive, stage-order, played-over]
+concepts: [material-face, light-under, light-stages, cutout, window, additive, stage-order, played-over]
 ---
 
 `material_face` reads a material as one picture: the first stage that paints the surface is the
