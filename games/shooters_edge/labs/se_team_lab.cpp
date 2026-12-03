@@ -10,7 +10,7 @@
 // player's frags, deaths, shots, shots held for a teammate, backpacks, his share of time in each
 // role and the weapon he held most; the teams' rows their totals, rushes and quads. The recording
 // is attached (`match.mvd`); `--save` writes it to a path as well, packed as it is recorded when
-// the path ends in `z` (`.mvdz`: net/qw_record.hpp).
+// the path ends in `z` (`.mvdz`: q1/net/qw_record.hpp).
 //
 // ITEM CONTROL (`team.lying.<item>`): each key item's share of the time it lay on its spot, and of
 // that time by what the bots made of it (qw_team.hpp `kLyingWhy`): nobody alive believed it
@@ -65,7 +65,7 @@
 #include "shooters_edge/labs/team_set.hpp"
 #include "shooters_edge/labs/team_watch.hpp"
 #include "shooters_edge/labs/why_log.hpp"
-#include "shooters_edge/net/qw_team.hpp"
+#include "shooters_edge/q1/net/qw_team.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -787,7 +787,7 @@ void run(gl::Lab& lab) {
     react_s += p.react_s;
   }
   lab.table(rt);
-  // Hit rates by weapon (net/qw_hits.hpp): each player's, and each skill's against the bands
+  // Hit rates by weapon (q1/net/qw_hits.hpp): each player's, and each skill's against the bands
   // players of the three divisions reach.
   {
     gl::LabTable ht{"each player's hit rates", {"player", "aim"}, {}};
@@ -1905,7 +1905,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "genres/shooterbots/team.hpp (the roles, the key areas, the quad's timer) through "
-    "net/qw_team.hpp: fighters on clients of our server, teamplay on the baseline mod",
+    "q1/net/qw_team.hpp: fighters on clients of our server, teamplay on the baseline mod",
     "bots",
     "Does a team game of bots play like a team game: does each team hold its key area, take the "
     "quad on its timer, leave items to the teammate who needs them and hold its fire for its "
@@ -1963,7 +1963,7 @@ const gl::LabSpec kSpec{
         {"items", "key",
          "the items noted with the nearest a player came: key (the held armour, the quad) or all"},
         {"client-fed", "0",
-         "1: every fighter reads only what its own client was sent (net/qw_mirror.hpp), as "
+         "1: every fighter reads only what its own client was sent (q1/net/qw_mirror.hpp), as "
          "it must on a server it cannot read"},
         {"latency", "0",
          "ms one way between every client and the server, jitter a tenth of it (50: a round trip "

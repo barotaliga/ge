@@ -1,12 +1,11 @@
-// Tests: QuakeWorld's admin in the game (games/shooters_edge/net/qw_referee.hpp) on the dedicated
-// server, two classic clients over the simulated network. `k_admins 0` has no admins; a wrong code
-// is refused and holds the next try 5 seconds; the right one makes the admin, told to everyone;
-// the admin kicks the other player with a reason and forces a map change, and an unknown map is
-// refused; kick mode asks about each other player and `y` kicks him; `mkick` names the ids it
-// cannot find; `lockmap` and `exclusive` toggle; `lock` turns a joining player into a
-// spectator for 15 seconds; `forcestart` in the lobby's warmup counts down and drops the player who
-// is not ready, and the match it starts refuses `forcemap`; a player who is not the admin is told
-// so.
+// Tests: QuakeWorld's admin in the game (games/shooters_edge/q1/net/qw_referee.hpp) on the
+// dedicated server, two classic clients over the simulated network. `k_admins 0` has no admins; a
+// wrong code is refused and holds the next try 5 seconds; the right one makes the admin, told to
+// everyone; the admin kicks the other player with a reason and forces a map change, and an unknown
+// map is refused; kick mode asks about each other player and `y` kicks him; `mkick` names the ids
+// it cannot find; `lockmap` and `exclusive` toggle; `lock` turns a joining player into a spectator
+// for 15 seconds; `forcestart` in the lobby's warmup counts down and drops the player who is not
+// ready, and the match it starts refuses `forcemap`; a player who is not the admin is told so.
 //
 // ge:summary Tests: QuakeWorld's admin in the game: the code, kick, forcemap, lock, forcestart
 // ge:keywords test qw-referee k_admincode k_admins forcestart forcemap kick lock admin mkick
@@ -21,9 +20,9 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_referee.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_referee.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

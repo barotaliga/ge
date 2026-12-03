@@ -111,14 +111,14 @@ the row when the file moves.
 | `games/shooters_edge/classic/rulesets.cpp` | `porting/shooters-edge/rulesets.md` (clean room) | the QuakeWorld rulesets' locks and match refusals, `*rsn`, the `f_ruleset` question, answer and 20 s pace (Part A) |
 | `games/shooters_edge/labs/gpu_q3_figure_stage.cpp`, `gpu_q3_figure_stage.hpp` | Quake III Arena `code/cgame/cg_view.c`, `cg_weapons.c` | CG_OffsetThirdPersonView (`third_person_view`) CG_AddPlayerWeapon CG_MachinegunSpinAngle (the gun on its tag, the barrel at rest) |
 | `games/shooters_edge/net/antilag.cpp` | `porting/shooters-edge/protocol.md` (clean room) | sv_antilag the antilag ring and target time (§ Lag compensation) |
-| `games/shooters_edge/net/qw_checksum_table.cpp` | `porting/shooters-edge/vectors/checksum_table.txt` (a wire constant) | the move checksum key table (§ The move checksum) |
-| `games/shooters_edge/net/qw_delta.cpp` | `porting/shooters-edge/protocol.md` (clean room) | U_* PF_* packetentities deltapacketentities playerinfo (§ Entities, § Players) |
-| `games/shooters_edge/net/qw_ext.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the extension families and bits, the first tier (§ Extensions) |
-| `games/shooters_edge/net/qw_frame.cpp` | `porting/shooters-edge/protocol.md` (clean room), `gameloop.md` | the frame: playerinfo, packet entities, chokecount, stats (§ The frame) |
-| `games/shooters_edge/net/qw_server.cpp` | `porting/shooters-edge/protocol.md` (clean room) | ping status getchallenge connect rejects rcon (§ Connectionless) |
-| `games/shooters_edge/net/qw_signon.cpp` | `porting/shooters-edge/protocol.md` (clean room) | new pext soundlist modellist prespawn spawn skins begin download nextdl (§ Signon, § Downloads) |
-| `games/shooters_edge/net/qw_svc.cpp` | `porting/shooters-edge/protocol.md` (clean room) | every svc and clc id and layout, temp entities (§ Messages) |
-| `games/shooters_edge/net/qw_wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/checksum.txt` | the move checksum delta usercmd (§ The move checksum) |
+| `games/shooters_edge/q1/net/qw_checksum_table.cpp` | `porting/shooters-edge/vectors/checksum_table.txt` (a wire constant) | the move checksum key table (§ The move checksum) |
+| `games/shooters_edge/q1/net/qw_delta.cpp` | `porting/shooters-edge/protocol.md` (clean room) | U_* PF_* packetentities deltapacketentities playerinfo (§ Entities, § Players) |
+| `games/shooters_edge/q1/net/qw_ext.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the extension families and bits, the first tier (§ Extensions) |
+| `games/shooters_edge/q1/net/qw_frame.cpp` | `porting/shooters-edge/protocol.md` (clean room), `gameloop.md` | the frame: playerinfo, packet entities, chokecount, stats (§ The frame) |
+| `games/shooters_edge/q1/net/qw_server.cpp` | `porting/shooters-edge/protocol.md` (clean room) | ping status getchallenge connect rejects rcon (§ Connectionless) |
+| `games/shooters_edge/q1/net/qw_signon.cpp` | `porting/shooters-edge/protocol.md` (clean room) | new pext soundlist modellist prespawn spawn skins begin download nextdl (§ Signon, § Downloads) |
+| `games/shooters_edge/q1/net/qw_svc.cpp` | `porting/shooters-edge/protocol.md` (clean room) | every svc and clc id and layout, temp entities (§ Messages) |
+| `games/shooters_edge/q1/net/qw_wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/checksum.txt` | the move checksum delta usercmd (§ The move checksum) |
 | `games/shooters_edge/q3/client/q3_demo_dm68.cpp` | `quake3/code/client/cl_main.c`; `porting/shooters-edge/q3-wire.md` | CL_Record_f CL_WriteDemoMessage CL_ReadDemoMessage demo dm_68 |
 | `games/shooters_edge/q3/defs/q3_arms.hpp` | Quake III Arena `code/game/g_weapon.c`, `g_missile.c`, `bg_pmove.c`, `bg_lib.c`, `q_math.c` | CalcMuzzlePoint Bullet_Fire ShotgunPattern ShotgunPellet weapon_supershotgun_fire fire_grenade fire_rocket fire_plasma fire_bfg fire_grapple G_BounceMissile SnapVectorTowards weapon_railgun_fire Weapon_LightningFire CheckGauntletAttack MAX_RAIL_HITS MACHINEGUN_SPREAD MACHINEGUN_DAMAGE DEFAULT_SHOTGUN_SPREAD DEFAULT_SHOTGUN_COUNT MISSILE_PRESTEP_TIME meansOfDeath_t rand srand random crandom Q_crandom PerpendicularVector s_quadFactor addTime |
 | `games/shooters_edge/q3/defs/q3_arms_cases.hpp`, `q3_arms_cases.cpp` | (ours: the cases `porting/parity/q3-arms/` records) | weapons items damage recording oracle |

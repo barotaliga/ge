@@ -8,6 +8,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooter/hit_rules.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -365,8 +366,24 @@ bool reaches(const Q2Server& s, sh::Vec3f at, sh::Vec3f o) {
     if (map_trace(s, at, {}, {}, t, kWorldMask).fraction >= 1) return true;
   return false;
 }
-bool can_damage(Q2Server& s, sh::Vec3f at, int i) {
-  return reaches(s, at, unpack(s.players[i].move.origin));
+// A player as a blast meets him, and whether one at `at` finds a line to him clear by `hits`.
+sh::HitBody body_of(const Q2Player& p) {
+  const sh::Vec3f o = unpack(p.move.origin);
+  return {o, o + p.mins, o + p.maxs, centre_of(p)};
+}
+bool can_damage(Q2Server& s, sh::Vec3f at, int i, const sh::HitRules& hits = sh::kQ2Hits) {
+  for (const sh::Vec3f& to : sh::blast_sight(hits, body_of(s.players[i])))
+    if (map_trace(s, at, {}, {}, to, kWorldMask).fraction >= 1) return true;
+  return false;
+}
+// The hit set a weapon brings (genres/shooter/hit_rules.hpp): Quake's weapons hit by Quake's
+// rules, everything else by the game's own. And the speed a blow of `knockback` adds by it.
+const sh::HitRules& hits_of(int weapon) {
+  return sq_quake_weapon(weapon) ? sh::kQ1Hits : sh::kQ2Hits;
+}
+float push_of(int weapon, int knockback, bool own) {
+  return sq_quake_weapon(weapon) ? sh::blow_push(sh::kQ1Hits, float(knockback), own)
+                                 : sq_knockback(knockback, kMass, own);
 }
 
 // A blow on player `target` from `attacker` (a slot; -1 the world) along `dir`: pushed, shared
@@ -395,7 +412,7 @@ void midair_hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damag
   const float height = midair_height(s, target);
   const bool own = attacker == target;
   if (knockback > 0 && sh::normalize(dir) > 0) {
-    const float push = sq_knockback(knockback, kMass, own);
+    const float push = push_of(weapon, knockback, own);
     const sh::MidairPush m = sh::midair_push(height, float(damage), own);
     sh::Vec3f v = unpack(p.move.velocity) + dir * (push * m.scale);
     v.z += dir.z * push * m.scale * m.lift;
@@ -454,7 +471,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
   if (!deathmatch(s) && skill(s) == 0) damage = std::max(1, damage / 2);
   const bool along = sh::normalize(dir) > 0;
   if (knockback > 0 && along) {
-    const float push = sq_knockback(knockback, kMass, attacker == target);
+    const float push = push_of(weapon, knockback, attacker == target);
     pack(p.move.velocity, unpack(p.move.velocity) + dir * push);
   }
   if (damage == 0) return;  // the push lands
@@ -517,20 +534,19 @@ void blast(Q2Server& s, sh::Vec3f at, int attacker, int damage, float radius, in
            int weapon, bool energy = false, int ignore_entity = -1, int from = -1,
            uint32_t skip = 0) {
   const FightBlowFrom by(s, from);
+  const sh::HitRules& hits = hits_of(weapon);
   for (int i = 0; i < sh::kMaxClients; i++) {
     if (i == ignore || ((skip >> i) & 1u) != 0 || !fightable(s, i)) continue;
-    const Q2Player& p = s.players[i];
-    const sh::Vec3f o = unpack(p.move.origin);
-    const sh::Vec3f lo = o + p.mins, hi = o + p.maxs;
-    const sh::Vec3f near{std::clamp(at.x, lo.x, hi.x), std::clamp(at.y, lo.y, hi.y),
-                         std::clamp(at.z, lo.z, hi.z)};
-    if (sh::length(near - at) > radius) continue;
-    float points = float(damage) - 0.5f * sh::length(at - centre_of(p));
+    // Whom it reaches, with how much, along which lines and which way are the weapon's hit
+    // set's; the half on oneself is this game's.
+    const sh::HitBody body = body_of(s.players[i]);
+    float points = sh::blast_points(hits, at, float(damage), radius, body);
+    if (points < 0) continue;
     if (i == attacker) points *= 0.5f;
-    if (points <= 0 || !can_damage(s, at, i)) continue;
+    if (!can_damage(s, at, i, hits)) continue;
     const BlowHow how(s, kSqHowBlast);
-    hurt(s, i, attacker, o - at, static_cast<int>(points), static_cast<int>(points), energy,
-         weapon);
+    hurt(s, i, attacker, sh::blast_push_way(hits, at, body), static_cast<int>(points),
+         static_cast<int>(points), energy, weapon);
   }
   // The map's shootable movers (a door or button with health) and the monsters: less half the
   // distance to the middle of its box, when within the radius; a monster only when the blast

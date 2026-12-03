@@ -1,7 +1,7 @@
 ---
 title: The game's own wire messages ride an info key, never the challenge, and leave recordings
 date: 2026-11-07
-scope: games/shooters_edge/net/qw_ext.hpp, games/shooters_edge/net/qw_frame.cpp, games/shooters_edge/net/qw_record.cpp, games/shooters_edge/client/demo_client.cpp
+scope: games/shooters_edge/q1/net/qw_ext.hpp, games/shooters_edge/q1/net/qw_frame.cpp, games/shooters_edge/q1/net/qw_record.cpp, games/shooters_edge/client/demo_client.cpp
 concepts: [ge-ext, extension-family, named-effects, svc-id, interop, recording-strip, info-key]
 ---
 

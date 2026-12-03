@@ -1,7 +1,7 @@
 ---
 title: A wall that glowed only for the player was an old file in their cache, not the code
 date: 2026-12-03
-scope: games/shooters_edge/classicenhance/pipeline.cpp, genres/classic/enhance/cached.cpp
+scope: games/shooters_edge/classicenhance/pipeline.cpp, games/shooters_edge/classic/enhance/cached.cpp
 concepts: [classicenhance, cache, emissive, stale, quake2, fullbright]
 ---
 

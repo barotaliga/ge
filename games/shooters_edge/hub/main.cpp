@@ -21,9 +21,9 @@
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
-#include "shooters_edge/net/qw_browse.hpp"
-#include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/tally.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #if defined(SE_HUB_STILLS)
 #include "shooters_edge/hub/still.hpp"
 #endif

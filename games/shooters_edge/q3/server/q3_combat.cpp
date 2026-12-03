@@ -207,6 +207,12 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   const bool own = &by == &target;
   const bool mate = q3_same_team(g, target, by);
   const bool by_player = by.is_client && !own;
+  // Another game's weapon pushes by its own speed a point and its own most, under the server's
+  // scale all the same.
+  const bool foreign = hit.hits != &sh::kQ3Hits;
+  const float own_speed = own ? hit.hits->push_own : hit.hits->push_a_point;
+  const float push_scale =
+      foreign ? g.set.knockback * own_speed / sh::kQ3Hits.push_a_point : g.set.knockback;
   const gc::Q3Blow blow{
       .damage = hit.damage,
       .flags = hit.flags,
@@ -216,13 +222,14 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .by_self = own,
       .by_other_player = by_player,
       .dealer_max_health = by_player ? g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] : 100,
+      .push_most = static_cast<int32_t>(hit.hits->push_most),
   };
   const gc::Q3Target shield{
       .noclip = c.noclip,
       .no_knockback = (target.flags & kQ3FlNoKnockback) != 0,
       .shielded = (target.flags & kQ3FlGodMode) || (mate && !own && !g.set.friendly_fire),
   };
-  const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, g.set.knockback);
+  const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the
   // player was noclipping: nothing reaches one, and the direction is left as it came.
   if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
@@ -374,26 +381,22 @@ void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
   q3_die(g, target, {inflictor, attacker, take, hit.means});
 }
 
-bool q3_can_damage(Q3Game& g, const Q3Ent& target, sh::Vec3f origin) {
-  const sh::Vec3f middle = (target.r.absmin + target.r.absmax) * 0.5f;
-  const auto line = [&](sh::Vec3f to) {
-    return q3_trace(g.space, g.ents, origin, {}, {}, to, gc::kQ3EntityNone, gc::kQ3MaskSolid);
-  };
-  const gc::Q3Trace first = line(middle);
-  if (first.fraction == 1.0f || first.entity == target.s.number) return true;
-  // Round a corner the middle may be hidden while a shoulder is not.
-  constexpr float kOffsets[4][2] = {{15, 15}, {15, -15}, {-15, 15}, {-15, -15}};
-  for (const auto& o : kOffsets) {
-    sh::Vec3f to = middle;
-    to.x += o[0];
-    to.y += o[1];
-    if (line(to).fraction == 1.0f) return true;
+bool q3_can_damage(Q3Game& g, const Q3Ent& target, sh::Vec3f origin, const sh::HitRules& hits) {
+  // Round a corner the first line may be blocked while one beside it is not. The first also
+  // counts when it ends on the target itself.
+  const auto lines =
+      sh::blast_sight(hits, sh::hit_body(target.r.origin, target.r.absmin, target.r.absmax));
+  for (size_t n = 0; n < lines.size(); ++n) {
+    const gc::Q3Trace t =
+        q3_trace(g.space, g.ents, origin, {}, {}, lines[n], gc::kQ3EntityNone, gc::kQ3MaskSolid);
+    if (t.fraction == 1.0f || (n == 0 && t.entity == target.s.number)) return true;
   }
   return false;
 }
 
 bool q3_radius_damage(Q3Game& g, const Q3Blast& blast) {
-  const float radius = std::max(blast.radius, 1.0f);
+  const sh::HitRules& hits = *blast.hits;
+  const float radius = std::max(sh::blast_radius(hits, blast.damage, blast.radius), 1.0f);
   const sh::Vec3f reach{radius, radius, radius};
   int32_t near[gc::kQ3MaxEntities];
   const int count = q3_entities_in_box(g.space, g.ents, blast.origin - reach, blast.origin + reach,
@@ -402,17 +405,19 @@ bool q3_radius_damage(Q3Game& g, const Q3Blast& blast) {
   for (const int32_t slot : std::span(near, static_cast<size_t>(count))) {
     Q3Ent& e = g.ents[slot];
     if (slot == blast.ignore || !e.take_damage) continue;
-    const float away = gc::q3_blast_distance(blast.origin, e.r.absmin, e.r.absmax);
-    if (away >= radius || !q3_can_damage(g, e, blast.origin)) continue;
+    const sh::HitBody body = sh::hit_body(e.r.origin, e.r.absmin, e.r.absmax);
+    const float points = sh::blast_points(hits, blast.origin, blast.damage, blast.radius, body);
+    if (points < 0 || !q3_can_damage(g, e, blast.origin, hits)) continue;
     hurt_someone |= q3_counts_as_hit(g, e, blast.attacker);
-    sh::Vec3f push = gc::q3_blast_dir(blast.origin, e.r.origin);
+    sh::Vec3f push = sh::blast_push_way(hits, blast.origin, body);
     q3_damage(g, e,
-              {.damage = static_cast<int32_t>(blast.damage * (1.0f - away / radius)),
+              {.damage = static_cast<int32_t>(points),
                .means = blast.means,
                .flags = kQ3DamageRadius,
                .attacker = blast.attacker,
                .dir = &push,
-               .point = &blast.origin});
+               .point = &blast.origin,
+               .hits = &hits});
   }
   return hurt_someone;
 }

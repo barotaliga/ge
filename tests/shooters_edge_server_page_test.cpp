@@ -8,6 +8,8 @@
 // ge:summary Test: the server settings pages, the vote question, the lines they send
 // ge:keywords test server-settings server-page vote-question serversheet asterisk
 // ge:skill ui net testing
+#include <algorithm>
+
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/game_menu.hpp"

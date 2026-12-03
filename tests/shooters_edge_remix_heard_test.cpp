@@ -20,7 +20,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;

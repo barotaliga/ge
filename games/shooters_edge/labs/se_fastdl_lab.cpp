@@ -43,7 +43,7 @@
 #include "net/sim_network.hpp"
 #include "net/tls_stream.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
-#include "shooters_edge/net/qw_trial.hpp"
+#include "shooters_edge/q1/net/qw_trial.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"

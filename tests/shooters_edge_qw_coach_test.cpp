@@ -1,6 +1,6 @@
-// Tests: QuakeWorld's coaches (games/shooters_edge/net/qw_coach.hpp) on the dedicated server, three
-// classic players and a spectator over the simulated network in a lobby's warmup (which puts ana
-// and cid on red, ben on blue). The spectator asks to coach red and the players' yes elect him;
+// Tests: QuakeWorld's coaches (games/shooters_edge/q1/net/qw_coach.hpp) on the dedicated server,
+// three classic players and a spectator over the simulated network in a lobby's warmup (which puts
+// ana and cid on red, ben on blue). The spectator asks to coach red and the players' yes elect him;
 // red's team lines reach him and his reach red alone, as "(Coach dee)"; his tracking of a blue
 // player is moved on to a red one; a player asking
 // to coach is refused, a vote waits while an election is open, out of team play there are no
@@ -18,8 +18,8 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

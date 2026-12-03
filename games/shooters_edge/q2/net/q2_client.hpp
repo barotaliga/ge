@@ -44,7 +44,7 @@
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_native_ents.hpp"
@@ -128,7 +128,7 @@ struct Q2ClientConfig {
   // does); the client asks our server for its share (`*ge_ext` bit 16, q2/net/q2_remote.hpp).
   bool speedjump = false;
   // `ask_login`: asks our server for the tag of its logins' key (`*ge_ext` bit 32), so the window
-  // logs itself in by its account file (net/qw_remote.hpp).
+  // logs itself in by its account file (q1/net/qw_remote.hpp).
   bool ask_login = false;
   // `ask_feel`: asks our server for the feel it runs every move on (`*ge_ext` bit 64), so the
   // prediction runs the same move (q2/net/q2_predict.hpp).
@@ -175,7 +175,7 @@ struct Q2ClientConfig {
   // `cl_shownet` 1 or more: each message the server sends printed as its size in bytes (through
   // `trace`'s print).
   int shownet = 0;
-  // VOICE, as Quake's client speaks (net/qw_client.hpp): `voice` asks our server for
+  // VOICE, as Quake's client speaks (q1/net/qw_client.hpp): `voice` asks our server for
   // it (`*ge_ext` bit 128); once the server says it takes it, the client sends `unmuteall` and its
   // target (`voice_to`, `voicetarg`), and each tick the frames it said as one voice message
   // (clc 83): the window's microphone (`live_mic`: `mic_in` while `mic_talking`), else `speech`

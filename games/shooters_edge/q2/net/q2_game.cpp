@@ -201,7 +201,7 @@ constexpr gs::GameRule kRules[] = {
     {"sv_mvd_bufsize", "How much a relay may fall behind before it is dropped, in 32 KiB.", nullptr,
      "1..4 (2 the default)", false},
     // The relay's password under the name every classic game's server shares (QuakeWorld's
-    // relays too: net/qw_endpoint_cfg.cpp); `sv_mvd_password` its spelling here.
+    // relays too: q1/net/qw_endpoint_cfg.cpp); `sv_mvd_password` its spelling here.
     {"tv_password", "The password a relay must give.", nullptr,
      "\"\": none (the default); TEXT: that password", false, "tv_serverpassword tv_adminpassword"},
     {"sv_mvd_maxsize", "The size a multiview recording stops at, in kilobytes.", nullptr,

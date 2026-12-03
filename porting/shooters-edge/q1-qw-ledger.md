@@ -67,8 +67,8 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C18 | `+klook` / `-klook` (both) | the forward and back keys look up and down while held | done | genres/shooter/controls.cpp |  |
 | C19 | `+mlook` / `-mlook` (both) | the mouse looks up and down while held | done | genres/shooter/controls.cpp |  |
 | C20 | `entities` (q1) | list the client's entities with model, frame and place | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
-| C21 | `disconnect` (both) | leave the server or stop the demo | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C22 | `record` (both) | record a demo of the game being played (a map may be named to start it) | done | games/shooters_edge/client/listen_record.cpp, net/qw_match_record.hpp |  |
+| C21 | `disconnect` (both) | leave the server or stop the demo | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C22 | `record` (both) | record a demo of the game being played (a map may be named to start it) | done | games/shooters_edge/client/listen_record.cpp, q1/net/qw_match_record.hpp |  |
 | C23 | `stop` (both) | stop recording | done | games/shooters_edge/client/listen_record.cpp |  |
 | C24 | `playdemo` (both) | play a demo at its own pace | done | games/shooters_edge/client/demo_playback.cpp |  |
 | C25 | `timedemo` (both) | play a demo as fast as it draws and print the frame rate | done | games/shooters_edge/client/demo_playback.cpp, client/timedemo.cpp |  |
@@ -95,7 +95,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C46 | `vid_describecurrentmode` (both) | describe the current video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C47 | `vid_describemode` (both) | describe one video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C48 | `vid_describemodes` (both) | list every video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
-| C49 | `status` (q1) | the server's name, map and every player's frags, time and address | done | games/shooters_edge/net/qw_admin.cpp (on a game you host) |  |
+| C49 | `status` (q1) | the server's name, map and every player's frags, time and address | done | games/shooters_edge/q1/net/qw_admin.cpp (on a game you host) |  |
 | C50 | `quit` (both) | leave the game | done | games/shooters_edge/client/main.cpp |  |
 | C51 | `god` (q1) | cheat: take no damage | done | games/shooters_edge/client/listen.cpp (campaign), server/commands.cpp |  |
 | C52 | `notarget` (q1) | cheat: monsters do not see you | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
@@ -104,23 +104,23 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C55 | `restart` (q1) | start the map again | done | games/shooters_edge/client/listen.cpp (campaign), server/commands.cpp |  |
 | C56 | `changelevel` (q1) | go to another map keeping the players | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
 | C57 | `changelevel2` (q1) | the mission pack's change of level that keeps the level's state | not-taken | not in the stock build (a build switch the stock release leaves off) |  |
-| C58 | `connect` (both) | join a server by address | done | games/shooters_edge/net/qw_remote.cpp (QuakeWorld and Quake II servers) |  |
-| C59 | `reconnect` (both) | join the same server again (and the next signon after a map change) | done | games/shooters_edge/net/qw_remote.cpp |  |
+| C58 | `connect` (both) | join a server by address | done | games/shooters_edge/q1/net/qw_remote.cpp (QuakeWorld and Quake II servers) |  |
+| C59 | `reconnect` (both) | join the same server again (and the next signon after a map change) | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
 | C60 | `name` (q1) | your name | done | engine/console/view.cpp (a setting; q1 has a command) |  |
 | C61 | `noclip` (q1) | cheat: pass through walls | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
-| C62 | `version` (both) | print the build's version and date | done | net/qw_remote.cpp (`version` prints "Version ShootersEdge 0.1"; no build date, so builds stay reproducible: docs/porting/client.md) | 3 |
+| C62 | `version` (both) | print the build's version and date | done | q1/net/qw_remote.cpp (`version` prints "Version ShootersEdge 0.1"; no build date, so builds stay reproducible: docs/porting/client.md) | 3 |
 | C63 | `please` (q1) | id staff only: grant the god bits by address | not-taken | not in the stock build (built only with the staff switch) |  |
 | C64 | `say` (both) | chat to everyone | done | engine/console/talk.cpp |  |
 | C65 | `say_team` (both) | chat to your team | done | engine/console/talk.cpp |  |
-| C66 | `tell` (q1) | a private line to one player by name | done | net/q1_remote.cpp (forwarded to a NetQuake server), client/listen.cpp (to the window's own Quake server) | 3 |
-| C67 | `color` (both) | your shirt and pants colours in one word | done | games/shooters_edge/client/settings.cpp (`color`: low four bits, past 13 held at 13; a change while joined goes out as setinfo, net/qw_remote.cpp) |  |
-| C68 | `kill` (both) | suicide | done | net/qw_remote.cpp (`remote_rules_word`: kill, pause and serverinfo go to the QuakeWorld server joined) |  |
-| C69 | `pause` (both) | pause or resume the game | done | net/qw_remote.cpp (as C68) |  |
+| C66 | `tell` (q1) | a private line to one player by name | done | q1/net/q1_remote.cpp (forwarded to a NetQuake server), client/listen.cpp (to the window's own Quake server) | 3 |
+| C67 | `color` (both) | your shirt and pants colours in one word | done | games/shooters_edge/client/settings.cpp (`color`: low four bits, past 13 held at 13; a change while joined goes out as setinfo, q1/net/qw_remote.cpp) |  |
+| C68 | `kill` (both) | suicide | done | q1/net/qw_remote.cpp (`remote_rules_word`: kill, pause and serverinfo go to the QuakeWorld server joined) |  |
+| C69 | `pause` (both) | pause or resume the game | done | q1/net/qw_remote.cpp (as C68) |  |
 | C70 | `spawn` (q1) | signon word the client sends; typed, it is refused | not-taken | a protocol word, not a player command (the SERVER section reads it) |  |
 | C71 | `begin` (q1) | signon word the client sends | not-taken | a protocol word (SERVER section) |  |
 | C72 | `prespawn` (q1) | signon word the client sends | not-taken | a protocol word (SERVER section) |  |
-| C73 | `kick` (q1) | remove a player from the game you host | done | games/shooters_edge/net/qw_admin.cpp |  |
-| C74 | `ping` (q1) | every player's ping on the server | done | net/q1_remote.cpp, client/listen.cpp (forwarded as tell is) | 3 |
+| C73 | `kick` (q1) | remove a player from the game you host | done | games/shooters_edge/q1/net/qw_admin.cpp |  |
+| C74 | `ping` (q1) | every player's ping on the server | done | q1/net/q1_remote.cpp, client/listen.cpp (forwarded as tell is) | 3 |
 | C75 | `load` (q1) | load a saved game (s0..s11) | done | games/shooters_edge/client/game_folder.cpp |  |
 | C76 | `save` (q1) | save the game to a slot | done | games/shooters_edge/client/game_folder.cpp |  |
 | C77 | `give` (q1) | cheat: weapons, ammo, health, armour or keys | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
@@ -175,18 +175,18 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C126 | `bf` (both) | the bonus flash, as the server stuffs it on a pickup | done | games/shooters_edge/classic/app/effects.cpp (cl_bonusflash; read from stuffed text, client-gaps.md) |  |
 | C127 | `centerview` (both) | level the view smoothly (v_centerspeed) | done | genres/shooter/controls.cpp |  |
 | C128 | `flush` (both) | empty the model cache | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
-| C129 | `changing` (qw) | the server's word before a map change: stop drawing, keep the connection | done | games/shooters_edge/net/qw_client.cpp |  |
-| C130 | `rerecord` (qw) | reconnect and record from the start | done | net/qw_match_record.cpp: the recording stopped, the last server joined again and recorded from the start of the join | 3 |
-| C131 | `skins` (qw) | fetch every player's skin again | done | games/shooters_edge/net/qw_client.cpp (as the server stuffs it); typed, the shared `skins` (q2/net/q2_remote.cpp) reads every skin again |  |
+| C129 | `changing` (qw) | the server's word before a map change: stop drawing, keep the connection | done | games/shooters_edge/q1/net/qw_client.cpp |  |
+| C130 | `rerecord` (qw) | reconnect and record from the start | done | q1/net/qw_match_record.cpp: the recording stopped, the last server joined again and recorded from the start of the join | 3 |
+| C131 | `skins` (qw) | fetch every player's skin again | done | games/shooters_edge/q1/net/qw_client.cpp (as the server stuffs it); typed, the shared `skins` (q2/net/q2_remote.cpp) reads every skin again |  |
 | C132 | `allskins` (qw) | one skin on everyone, or each their own | done | games/shooters_edge/classic/app/look.cpp |  |
-| C133 | `rcon` (qw) | a command to the server's console by password | done | games/shooters_edge/net/qw_admin.cpp |  |
-| C134 | `packet` (qw) | send a connectionless packet to an address | done | games/shooters_edge/net/qw_client.cpp (as stuffed); not a typed word |  |
-| C135 | `user` (qw) | one player's user info | done | net/qw_remote.cpp (`user <name|id>`, from the user info the server last told; net/qw_client.cpp keeps each slot's user id) | 3 |
-| C136 | `users` (qw) | every player's user id, frags and name | done | games/shooters_edge/net/qw_admin.cpp |  |
+| C133 | `rcon` (qw) | a command to the server's console by password | done | games/shooters_edge/q1/net/qw_admin.cpp |  |
+| C134 | `packet` (qw) | send a connectionless packet to an address | done | games/shooters_edge/q1/net/qw_client.cpp (as stuffed); not a typed word |  |
+| C135 | `user` (qw) | one player's user info | done | q1/net/qw_remote.cpp (`user <name|id>`, from the user info the server last told; q1/net/qw_client.cpp keeps each slot's user id) | 3 |
+| C136 | `users` (qw) | every player's user id, frags and name | done | games/shooters_edge/q1/net/qw_admin.cpp |  |
 | C137 | `setinfo` (qw) | set or list your user info | done | engine/console/console_builtins.cpp |  |
-| C138 | `fullinfo` (qw) | the whole user info in one string (the server stuffs it at connect) | done | net/qw_remote.cpp: each pair set (a setting's key sets it, others kept for the next join); pmodel and emodel skipped, star keys refused, MISSING VALUE | 3 |
-| C139 | `fullserverinfo` (qw) | the whole server info from the server | done | games/shooters_edge/net/qw_client.cpp |  |
-| C140 | `download` (qw) | download a file from the server | done | games/shooters_edge/net/qw_client.cpp (the missing files fetched at signon); not a typed word |  |
+| C138 | `fullinfo` (qw) | the whole user info in one string (the server stuffs it at connect) | done | q1/net/qw_remote.cpp: each pair set (a setting's key sets it, others kept for the next join); pmodel and emodel skipped, star keys refused, MISSING VALUE | 3 |
+| C139 | `fullserverinfo` (qw) | the whole server info from the server | done | games/shooters_edge/q1/net/qw_client.cpp |  |
+| C140 | `download` (qw) | download a file from the server | done | games/shooters_edge/q1/net/qw_client.cpp (the missing files fetched at signon); not a typed word |  |
 | C141 | `nextul` (qw) | send the next piece of an upload the server asked for | not-taken | we refuse uploads (protocol.md, clc upload) |  |
 | C142 | `stopul` (qw) | stop an upload | not-taken | we refuse uploads |  |
 | C143 | `serverinfo` (qw) | show the server info | done | engine/console/console_builtins.cpp |  |
@@ -194,7 +194,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C145 | `togglechat` (qw) | show or hide chat lines in the notify area | done | client/cvar_layers.cpp (Quake's synonym of toggleconsole, which it is in that game: it does not hide chat) | 3 |
 | C146 | `snap` (qw) | a screenshot sent to the server (an admin asks) | not-taken | we answer no uploads (scr_allowsnap 0 in effect) |  |
 | C147 | `+showteamscores` / `-showteamscores` (qw) | the team scoreboard while held | done | games/shooters_edge/client/controls.cpp |  |
-| C148 | `connect` to a NetQuake server (q1) | join a server of the single-player protocol (version 15) by address | done | net/q1_remote.cpp (a server on port 26000 is joined on protocol 15: signon, moves, string commands, the goodbye; tests/shooters_edge_q1_remote_test.cpp) | 2 |
+| C148 | `connect` to a NetQuake server (q1) | join a server of the single-player protocol (version 15) by address | done | q1/net/q1_remote.cpp (a server on port 26000 is joined on protocol 15: signon, moves, string commands, the goodbye; tests/shooters_edge_q1_remote_test.cpp) | 2 |
 
 ### 2. Settings (cvars)
 
@@ -215,7 +215,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C161 | `_cl_name` (q1, player) | the saved name an old config carries | done | Quake's spelling of name (client/cvar_layers.cpp) | 3 |
 | C162 | `_cl_color` (q1, 0) | the saved colours an old config carries | done | client/cvar_layers.cpp: shirt times 16 plus pants sets topcolor and bottomcolor; shown as one number | 3 |
 | C163 | `cl_shownet` (both, 0) | print each message's size or name as it is read | not-taken | a developer or profiling tool: ours are framestats, the labs and ge (showpackets is ours) |  |
-| C164 | `cl_nolerp` (q1, 0) | draw entities where the packet says, no smoothing | done | games/shooters_edge/net/qw_remote.cpp |  |
+| C164 | `cl_nolerp` (q1, 0) | draw entities where the packet says, no smoothing | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
 | C165 | `lookspring` (both, 0) | the view recentres when mouse look is released | done | genres/shooter/controls.cpp |  |
 | C166 | `lookstrafe` (both, 0) | mouse look also sidesteps | done | genres/shooter/controls.cpp |  |
 | C167 | `sensitivity` (both, 3) | mouse speed | done | genres/shooter/controls.cpp |  |
@@ -286,16 +286,16 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C232 | `host_speeds` (both, 0) | print the frame's time per part | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
 | C233 | `sys_ticrate` (q1, 0.05) | the dedicated server's frame time | not-taken | the window's server steps by its own fixed clock (SERVER section) |  |
 | C234 | `serverprofile` (q1, 0) | print the server's time per frame | not-taken | a developer or profiling tool: ours are framestats, the labs and ge |  |
-| C235 | `fraglimit` (q1, 0) | frags that end the match | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp, menu host page |  |
-| C236 | `timelimit` (q1, 0) | minutes that end the match | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp, menu host page |  |
-| C237 | `teamplay` (q1, 0) | team rules | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp, menu host page |  |
-| C238 | `samelevel` (q1, 0) | stay on the same map | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp |  |
+| C235 | `fraglimit` (q1, 0) | frags that end the match | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu host page |  |
+| C236 | `timelimit` (q1, 0) | minutes that end the match | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu host page |  |
+| C237 | `teamplay` (q1, 0) | team rules | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu host page |  |
+| C238 | `samelevel` (q1, 0) | stay on the same map | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp |  |
 | C239 | `noexit` (q1, 0) | the exit kills in deathmatch | done | server/qc_server.cpp's setting, the window's listen server's too | 3 |
 | C240 | `developer` (both, 0) | print developer messages (the program's dprint lines) | done | server/qc_server.cpp developer: a Quake single-player program's dprint lines only with it on (server/bi_message.cpp) | 3 |
-| C241 | `skill` (q1, 1) | the next map's skill | done | the window's own server (the SERVER section checks the meaning): net/qw_coop_game.cpp, menu SKILL |  |
-| C242 | `deathmatch` (q1, 0) | deathmatch rules | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp, menu GAME TYPE |  |
+| C241 | `skill` (q1, 1) | the next map's skill | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_coop_game.cpp, menu SKILL |  |
+| C242 | `deathmatch` (q1, 0) | deathmatch rules | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu GAME TYPE |  |
 | C243 | `coop` (q1, 0) | cooperative rules | done | the window's own server (the SERVER section checks the meaning): client/coop_mode.cpp |  |
-| C244 | `pausable` (q1, 1) | whether pause works in a network game | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp |  |
+| C244 | `pausable` (q1, 1) | whether pause works in a network game | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp |  |
 | C245 | `temp1` (q1, 0) | a spare setting some mods read | done | server/qc_server.cpp's setting, the window's listen server's too | 3 |
 | C246 | `joystick` (both, 0) | use the joystick | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
 | C247 | `joybuttons` (q1, 4) | DOS joystick buttons | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
@@ -319,7 +319,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C265 | `joywwhack1` (both, 0.0) | a joystick axis or threshold | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
 | C266 | `joywwhack2` (both, 0.0) | a joystick axis or threshold | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
 | C267 | `net_messagetimeout` (q1, 300) | drop a silent NetQuake connection after this | not-taken | the NetQuake transport is not used by the window (SERVER section for ours) |  |
-| C268 | `hostname` (q1, UNNAMED) | the server's name | done | the window's own server (the SERVER section checks the meaning): net/qw_game.cpp |  |
+| C268 | `hostname` (q1, UNNAMED) | the server's name | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp |  |
 | C269 | `_config_com_port` (q1, 0x3f8) | the serial or modem link's settings | not-taken | platform: DOS serial and modem play |  |
 | C270 | `_config_com_irq` (q1, 4) | the serial or modem link's settings | not-taken | platform: DOS serial and modem play |  |
 | C271 | `_config_com_baud` (q1, 57600) | the serial or modem link's settings | not-taken | platform: DOS serial and modem play |  |
@@ -396,36 +396,36 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C342 | `cl_camera_maxpitch` (qw, 10) | the old tracking camera's pitch limit | not-taken | that camera is replaced by cam_thirdperson and the eyes |  |
 | C343 | `cl_camera_maxyaw` (qw, 30) | the old tracking camera's yaw limit | not-taken | as cl_camera_maxpitch |  |
 | C344 | `cl_nodelta` (qw, 0) | ask for full entity lists, never deltas | not-taken | a developer or profiling tool: ours are framestats, the labs and ge (a network debugging switch) |  |
-| C345 | `rcon_password` (qw, empty) | the password rcon sends | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C346 | `rcon_address` (qw, empty) | where rcon goes when not joined | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C347 | `cl_timeout` (qw, 60) | drop the server after this silence | done | games/shooters_edge/net/qw_remote.cpp |  |
+| C345 | `rcon_password` (qw, empty) | the password rcon sends | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C346 | `rcon_address` (qw, empty) | where rcon goes when not joined | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C347 | `cl_timeout` (qw, 60) | drop the server after this silence | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
 | C348 | `cl_sbar` (qw, 0) | the old opaque status bar instead of the overlay | done | its spelling of `hud_sbar` (games/shooters_edge/client/cvar_layers.cpp, the first game's layer): 0 the bar's pieces over the world with no panels, the guns owned and the four ammunition counts out of the inventory row into a column standing on its right end, where QuakeWorld stood it at the screen's right edge over its left-aligned bar (games/shooters_edge/hud/layout.cpp, `sbar_column`: seven 24 x 16 gun slots, each a gap when not owned, flashing on pickup; four 42 x 11 boxes cut from the inventory bar with their counts; q1-qw-console-facts.md § 28.8-28.9); 1 the bar on its panels. Default 1 (Quake's bar) where QuakeWorld's was 0; the bar stays centred where QuakeWorld's stood at the left edge | 3 |
 | C349 | `cl_hudswap` (qw, 0) | the status bar's side panels on the left | done | its spelling of `hud_swap` (games/shooters_edge/hud/layout.cpp): the see-through bar's column on the inventory row's left end (`sbar_column_left`); nothing else moves | 3 |
 | C350 | `cl_maxfps` (qw, 0) | the frame cap (and the moves a second) | done | engine/platform/pacing.cpp; the moves are cl_physfps (client-gaps.md) |  |
-| C351 | `entlatency` (qw, 20) | assumed entity lag | not-taken | our interpolation has its own rule (net/qw_remote.cpp) |  |
-| C352 | `cl_predict_players` (qw, 1) | predict the other players' moves | done | games/shooters_edge/net/qw_remote.cpp |  |
+| C351 | `entlatency` (qw, 20) | assumed entity lag | not-taken | our interpolation has its own rule (q1/net/qw_remote.cpp) |  |
+| C352 | `cl_predict_players` (qw, 1) | predict the other players' moves | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
 | C353 | `cl_predict_players2` (qw, 1) | a second variant of the other players' prediction | not-taken | one rule, cl_predict_players |  |
-| C354 | `cl_solid_players` (qw, 1) | other players block your predicted move | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C355 | `localid` (qw, empty) | an id a local server matches to trust the client | done | a command packet ('B') from this machine runs only with the id `localid` holds once the first accept came; a wrong id clears it; one from elsewhere is ignored; the lines as the game's (net/qw_client.cpp, net/qw_remote.cpp; tests/shooters_edge_qw_admin_test.cpp) | 3 |
-| C356 | `password` (qw, empty) | the server password sent in the user info | done | client/settings.cpp (`password`, user info, the classic layer), net/qw_remote.cpp (sent at the join and again when changed) |  |
-| C357 | `spectator` (qw, empty) | join as a spectator (or the spectator password) | done | games/shooters_edge/net/qw_remote.cpp (1 only; a spectator password is not sent) |  |
-| C358 | `name` (qw, unnamed) | your name (user info) | done | engine/console/view.cpp, net/qw_client.cpp |  |
-| C359 | `team` (qw, empty) | your team (user info) | done | net/qw_remote.cpp (`remote_lobby`: setinfo team on a classic server; `team` alone says it), net/qw_game.cpp (our server with no lobby takes it as the user info), net/qw_client.cpp (stuffed) | corrected 2026-11-26: it was sent to the server as a command, refused |
+| C354 | `cl_solid_players` (qw, 1) | other players block your predicted move | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C355 | `localid` (qw, empty) | an id a local server matches to trust the client | done | a command packet ('B') from this machine runs only with the id `localid` holds once the first accept came; a wrong id clears it; one from elsewhere is ignored; the lines as the game's (q1/net/qw_client.cpp, q1/net/qw_remote.cpp; tests/shooters_edge_qw_admin_test.cpp) | 3 |
+| C356 | `password` (qw, empty) | the server password sent in the user info | done | client/settings.cpp (`password`, user info, the classic layer), q1/net/qw_remote.cpp (sent at the join and again when changed) |  |
+| C357 | `spectator` (qw, empty) | join as a spectator (or the spectator password) | done | games/shooters_edge/q1/net/qw_remote.cpp (1 only; a spectator password is not sent) |  |
+| C358 | `name` (qw, unnamed) | your name (user info) | done | engine/console/view.cpp, q1/net/qw_client.cpp |  |
+| C359 | `team` (qw, empty) | your team (user info) | done | q1/net/qw_remote.cpp (`remote_lobby`: setinfo team on a classic server; `team` alone says it), q1/net/qw_game.cpp (our server with no lobby takes it as the user info), q1/net/qw_client.cpp (stuffed) | corrected 2026-11-26: it was sent to the server as a command, refused |
 | C360 | `skin` (qw, empty) | your skin (user info) | done | games/shooters_edge/client/settings.cpp |  |
 | C361 | `topcolor` (qw, 0) | shirt colour (user info) | done | games/shooters_edge/client/settings.cpp |  |
 | C362 | `bottomcolor` (qw, 0) | pants colour (user info) | done | games/shooters_edge/client/settings.cpp |  |
-| C363 | `rate` (qw, 2500) | bytes a second the server may send (user info) | done | client/settings.cpp (`rate`, the classic layer, 2500; Quake II says 15000), net/qw_remote.cpp (setinfo rate when changed) |  |
-| C364 | `noaim` (qw, 0) | ask the server for no aim help (user info) | done | client/settings.cpp, net/qw_client.cpp (`noaim` in the user info, told again when it changes) | 3 |
-| C365 | `msg` (qw, 1) | the lowest print level you want (user info) | done | client/settings.cpp, net/qw_client.cpp (`msg` 0..3, default 1, in the user info) | 3 |
+| C363 | `rate` (qw, 2500) | bytes a second the server may send (user info) | done | client/settings.cpp (`rate`, the classic layer, 2500; Quake II says 15000), q1/net/qw_remote.cpp (setinfo rate when changed) |  |
+| C364 | `noaim` (qw, 0) | ask the server for no aim help (user info) | done | client/settings.cpp, q1/net/qw_client.cpp (`noaim` in the user info, told again when it changes) | 3 |
+| C365 | `msg` (qw, 1) | the lowest print level you want (user info) | done | client/settings.cpp, q1/net/qw_client.cpp (`msg` 0..3, default 1, in the user info) | 3 |
 | C366 | `show_fps` (qw, 0) | the frame rate in a corner | done | its spelling of scr_showfps (games/shooters_edge/client/cvar_layers.cpp), held by tests/shooters_edge_cvar_layers_test.cpp |  |
-| C367 | `cl_nopred` (qw, 0) | no prediction of your own move | done | games/shooters_edge/net/qw_remote.cpp |  |
+| C367 | `cl_nopred` (qw, 0) | no prediction of your own move | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
 | C368 | `pushlatency` (qw, -999) | how far ahead the prediction runs | not-taken | our prediction runs to the newest move by its own rule |  |
 | C369 | `cl_warncmd` (qw, 0) | warn about unknown commands in configs | not-taken | our console always names an unknown word |  |
 | C370 | `r_netgraph` (qw, 0) | the packet graph | done | engine/hud/net_graph.hpp |  |
 | C371 | `scr_allowsnap` (qw, 1) | allow the server's screenshot request | not-taken | we never upload (as 0) |  |
-| C372 | `showpackets` (qw, 0) | print each packet sent and read | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C373 | `showdrop` (qw, 0) | print each dropped packet | done | games/shooters_edge/net/qw_remote.cpp |  |
-| C374 | `qport` (qw, 0) | the port number that survives a NAT rebinding | done | chosen from the name at connect (net/qw_remote.cpp), not a setting |  |
+| C372 | `showpackets` (qw, 0) | print each packet sent and read | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C373 | `showdrop` (qw, 0) | print each dropped packet | done | games/shooters_edge/q1/net/qw_remote.cpp |  |
+| C374 | `qport` (qw, 0) | the port number that survives a NAT rebinding | done | chosen from the name at connect (q1/net/qw_remote.cpp), not a setting |  |
 | C375 | `r_zgraph` (qw, 0) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
 | C376 | `baseskin` (qw, base) | the skin used when a player's is missing | done | games/shooters_edge/classic/app/look.cpp |  |
 | C377 | `noskins` (qw, 0) | do not fetch or draw skins | done | games/shooters_edge/classic/app/look.cpp |  |
@@ -468,69 +468,69 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 ### 4. Server-to-client messages
 
 The single-player protocol (q1, version 15) and the QuakeWorld protocol (qw). Ours reads qw in
-net/qw_svc.cpp and net/qw_client.cpp; q1 recordings (.dem) are read by client/demo_convert_single.cpp,
+q1/net/qw_svc.cpp and q1/net/qw_client.cpp; q1 recordings (.dem) are read by client/demo_convert_single.cpp,
 and the campaign on our own host hands the client the same events without the wire (client/listen.cpp).
 
 | id | item (the name a player, mapper or mod sees) | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| C405 | bad (0) (both) | never sent; an error to read | done | net/qw_svc.cpp |  |
-| C406 | nop (1) (both) | keepalive | done | net/qw_svc.cpp, demo_convert_single.cpp |  |
-| C407 | disconnect (2) (both) | the server dropped you | done | net/qw_svc.cpp |  |
-| C408 | updatestat (3) (both) | one stat (q1: a long; qw: a byte) | done | net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C405 | bad (0) (both) | never sent; an error to read | done | q1/net/qw_svc.cpp |  |
+| C406 | nop (1) (both) | keepalive | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C407 | disconnect (2) (both) | the server dropped you | done | q1/net/qw_svc.cpp |  |
+| C408 | updatestat (3) (both) | one stat (q1: a long; qw: a byte) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
 | C409 | version (4) (q1) | the protocol number | done | demo_convert_single.cpp |  |
 | C410 | setview (5) (both) | the entity the view rides | done | demo_convert_single.cpp (qw never sends it) |  |
-| C411 | sound (6) (both) | a sound on an entity's channel at a point, with volume and attenuation | done | net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C411 | sound (6) (both) | a sound on an entity's channel at a point, with volume and attenuation | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
 | C412 | time (7) (q1) | the server time of this frame | done | demo_convert_single.cpp |  |
-| C413 | print (8) (both) | console text (qw: with a level, 3 is chat) | done | net/qw_svc.cpp |  |
-| C414 | stufftext (9) (both) | a console line to run | done | net/qw_client.cpp |  |
-| C415 | setangle (10) (both) | the server sets your view | done | net/qw_svc.cpp |  |
-| C416 | serverinfo (11, q1) / serverdata (11, qw) (both) | q1: protocol, players, game type, level name, models, sounds; qw: protocol, server count, game folder, your slot, level name, movement numbers | done | net/qw_signon.cpp, demo_convert_single.cpp |  |
-| C417 | lightstyle (12) (both) | a light style's pattern of letters | done | net/qw_svc.cpp; kept from a server or a demo (`client/demo_client.cpp`) and stepped in the window (`client/world_draw.cpp`) |  |
+| C413 | print (8) (both) | console text (qw: with a level, 3 is chat) | done | q1/net/qw_svc.cpp |  |
+| C414 | stufftext (9) (both) | a console line to run | done | q1/net/qw_client.cpp |  |
+| C415 | setangle (10) (both) | the server sets your view | done | q1/net/qw_svc.cpp |  |
+| C416 | serverinfo (11, q1) / serverdata (11, qw) (both) | q1: protocol, players, game type, level name, models, sounds; qw: protocol, server count, game folder, your slot, level name, movement numbers | done | q1/net/qw_signon.cpp, demo_convert_single.cpp |  |
+| C417 | lightstyle (12) (both) | a light style's pattern of letters | done | q1/net/qw_svc.cpp; kept from a server or a demo (`client/demo_client.cpp`) and stepped in the window (`client/world_draw.cpp`) |  |
 | C418 | updatename (13) (q1) | a player's name | done | demo_convert_single.cpp (into the slot's user info) |  |
-| C419 | updatefrags (14) (both) | a player's frags | done | net/qw_svc.cpp |  |
+| C419 | updatefrags (14) (both) | a player's frags | done | q1/net/qw_svc.cpp |  |
 | C420 | clientdata (15) (q1) | your view height, ideal pitch, punch, velocity, items, ground and water bits, weapon frame and model, armour, health, ammo counts, active weapon | done | demo_convert_single.cpp |  |
-| C421 | stopsound (16) (both) | stop an entity's channel | done | net/qw_svc.cpp |  |
+| C421 | stopsound (16) (both) | stop an entity's channel | done | q1/net/qw_svc.cpp |  |
 | C422 | updatecolors (17) (q1) | a player's shirt and pants | done | demo_convert_single.cpp |  |
 | C423 | particle (18) (q1) | a burst of particles of a colour with a direction | done | a recorded .dem keeps every colour: blood's two as before, any other a burst of the colour's row of 8 along its way, a count of 255 an explosion; the campaign's program asks the same (client/demo_single.cpp, app/effects.cpp `burst`, server/bi_message.cpp; tests/shooters_edge_demo_test.cpp, tests/shooters_edge_effects_test.cpp) | 3 |
-| C424 | damage (19) (both) | armour and blood taken and where from (the hurt tint and kick) | done | net/qw_svc.cpp, demo_convert_single.cpp |  |
-| C425 | spawnstatic (20) (both) | a fixed model with no number | done | net/qw_svc.cpp |  |
-| C426 | spawnbaseline (22) (both) | an entity's first state | done | net/qw_svc.cpp |  |
-| C427 | temp_entity (23) (both) | an effect (table below) | done | net/qw_svc.cpp |  |
-| C428 | setpause (24) (both) | paused or not | done | net/qw_svc.cpp |  |
+| C424 | damage (19) (both) | armour and blood taken and where from (the hurt tint and kick) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C425 | spawnstatic (20) (both) | a fixed model with no number | done | q1/net/qw_svc.cpp |  |
+| C426 | spawnbaseline (22) (both) | an entity's first state | done | q1/net/qw_svc.cpp |  |
+| C427 | temp_entity (23) (both) | an effect (table below) | done | q1/net/qw_svc.cpp |  |
+| C428 | setpause (24) (both) | paused or not | done | q1/net/qw_svc.cpp |  |
 | C429 | signonnum (25) (q1) | the signon stage reached | done | demo_convert_single.cpp |  |
-| C430 | centerprint (26) (both) | a message in the middle of the screen | done | net/qw_svc.cpp |  |
-| C431 | killedmonster (27) (both) | one more monster killed | done | net/qw_svc.cpp |  |
-| C432 | foundsecret (28) (both) | one more secret found | done | net/qw_svc.cpp |  |
-| C433 | spawnstaticsound (29) (both) | an ambient loop at a point | done | net/qw_svc.cpp |  |
-| C434 | intermission (30) (both) | the level is over (qw: the camera's place and angles) | done | net/qw_svc.cpp, demo_convert_single.cpp |  |
-| C435 | finale (31) (both) | the episode's end text | done | net/qw_svc.cpp |  |
-| C436 | cdtrack (32) (both) | the music track (q1: and the loop track) | done | net/qw_svc.cpp (the loop track dropped) |  |
+| C430 | centerprint (26) (both) | a message in the middle of the screen | done | q1/net/qw_svc.cpp |  |
+| C431 | killedmonster (27) (both) | one more monster killed | done | q1/net/qw_svc.cpp |  |
+| C432 | foundsecret (28) (both) | one more secret found | done | q1/net/qw_svc.cpp |  |
+| C433 | spawnstaticsound (29) (both) | an ambient loop at a point | done | q1/net/qw_svc.cpp |  |
+| C434 | intermission (30) (both) | the level is over (qw: the camera's place and angles) | done | q1/net/qw_svc.cpp, demo_convert_single.cpp |  |
+| C435 | finale (31) (both) | the episode's end text | done | q1/net/qw_svc.cpp |  |
+| C436 | cdtrack (32) (both) | the music track (q1: and the loop track) | done | q1/net/qw_svc.cpp (the loop track dropped) |  |
 | C437 | sellscreen (33) (both) | the shareware ordering screen | done | client/campaign_view.cpp |  |
-| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | demo_convert_single.cpp (cutscene as finale); net/qw_remote.cpp (kick) |  |
-| C439 | bigkick (35) (qw) | a bigger view kick | done | net/qw_remote.cpp |  |
-| C440 | updateping (36) (qw) | a player's ping | done | net/qw_svc.cpp |  |
-| C441 | updateentertime (37) (qw) | when a player entered | done | net/qw_svc.cpp |  |
-| C442 | updatestatlong (38) (qw) | a stat of 32 bits | done | net/qw_svc.cpp |  |
-| C443 | muzzleflash (39) (qw) | a player fired: the flash light | done | net/qw_svc.cpp |  |
-| C444 | updateuserinfo (40) (qw) | a player's user id and visible info | done | net/qw_svc.cpp |  |
-| C445 | download (41) (qw) | a piece of a file with the percent done | done | net/qw_svc.cpp, qw_client.cpp |  |
-| C446 | playerinfo (42) (qw) | a player's place, move, frame, model, effects, weapon frame | done | net/qw_client.cpp |  |
-| C447 | nails (43) (qw) | the nails in flight, packed | done | net/qw_client.cpp |  |
-| C448 | chokecount (44) (qw) | packets the server held back | done | net/qw_svc.cpp |  |
-| C449 | modellist (45), soundlist (46) (qw) | the precache lists in parts | done | net/qw_signon.cpp |  |
-| C450 | packetentities (47), deltapacketentities (48) (qw) | the visible entities, whole or as a delta from a frame | done | net/qw_client.cpp |  |
-| C451 | maxspeed (49), entgravity (50) (qw) | your move's speed cap and gravity share | done | net/qw_client.cpp |  |
-| C452 | setinfo (51) (qw) | one key of a player's info | done | net/qw_svc.cpp |  |
-| C453 | serverinfo (52) (qw) | one key of the server info | done | net/qw_svc.cpp |  |
-| C454 | updatepl (53) (qw) | a player's packet loss | done | net/qw_svc.cpp |  |
+| C438 | cutscene (34, q1) / smallkick (34, qw) (both) | q1: a text screen without the intermission tally; qw: a small view kick | done | demo_convert_single.cpp (cutscene as finale); q1/net/qw_remote.cpp (kick) |  |
+| C439 | bigkick (35) (qw) | a bigger view kick | done | q1/net/qw_remote.cpp |  |
+| C440 | updateping (36) (qw) | a player's ping | done | q1/net/qw_svc.cpp |  |
+| C441 | updateentertime (37) (qw) | when a player entered | done | q1/net/qw_svc.cpp |  |
+| C442 | updatestatlong (38) (qw) | a stat of 32 bits | done | q1/net/qw_svc.cpp |  |
+| C443 | muzzleflash (39) (qw) | a player fired: the flash light | done | q1/net/qw_svc.cpp |  |
+| C444 | updateuserinfo (40) (qw) | a player's user id and visible info | done | q1/net/qw_svc.cpp |  |
+| C445 | download (41) (qw) | a piece of a file with the percent done | done | q1/net/qw_svc.cpp, qw_client.cpp |  |
+| C446 | playerinfo (42) (qw) | a player's place, move, frame, model, effects, weapon frame | done | q1/net/qw_client.cpp |  |
+| C447 | nails (43) (qw) | the nails in flight, packed | done | q1/net/qw_client.cpp |  |
+| C448 | chokecount (44) (qw) | packets the server held back | done | q1/net/qw_svc.cpp |  |
+| C449 | modellist (45), soundlist (46) (qw) | the precache lists in parts | done | q1/net/qw_signon.cpp |  |
+| C450 | packetentities (47), deltapacketentities (48) (qw) | the visible entities, whole or as a delta from a frame | done | q1/net/qw_client.cpp |  |
+| C451 | maxspeed (49), entgravity (50) (qw) | your move's speed cap and gravity share | done | q1/net/qw_client.cpp |  |
+| C452 | setinfo (51) (qw) | one key of a player's info | done | q1/net/qw_svc.cpp |  |
+| C453 | serverinfo (52) (qw) | one key of the server info | done | q1/net/qw_svc.cpp |  |
+| C454 | updatepl (53) (qw) | a player's packet loss | done | q1/net/qw_svc.cpp |  |
 | C455 | the entity update (high bit set) (q1) | a changed entity: the bits name the fields (model, frame, colours, skin, effects, origin, angles, no-lerp) | done | demo_convert_single.cpp |  |
 
 ### Temporary entities (svc temp_entity)
 
 | id | item (the name a player, mapper or mod sees) | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| C456 | spike, superspike (0, 1) (both) | a nail hits a wall: sparks and a ricochet sound | done | net/qw_client.cpp, world_draw.cpp |  |
-| C457 | gunshot (2) (both) | bullet puffs (qw: with a count) | done | net/qw_client.cpp |  |
+| C456 | spike, superspike (0, 1) (both) | a nail hits a wall: sparks and a ricochet sound | done | q1/net/qw_client.cpp, world_draw.cpp |  |
+| C457 | gunshot (2) (both) | bullet puffs (qw: with a count) | done | q1/net/qw_client.cpp |  |
 | C458 | explosion (3) (both) | a rocket blast: particles, light, sound | done | client/world_draw.cpp |  |
 | C459 | tarexplosion (4) (both) | the spawn's blast | done | client/world_draw.cpp |  |
 | C460 | lightning1, lightning2, lightning3 (5, 6, 9) (both) | a bolt from an entity between two points (the shambler, the gun, Chthon) | done | client/world_draw.cpp (beams) |  |
@@ -540,8 +540,8 @@ and the campaign on our own host hands the client the same events without the wi
 | C464 | explosion2 (12) (q1) | a blast in a range of palette colours (mission packs) | done | 512 specks taking the colour run in turn for 0.3 s and the blast's light, no sprite; in a .dem and the campaign (app/effects.cpp `explosion2`, client/world_fx.cpp; tests as C423) | 3 |
 | C465 | beam (13) (q1) | a grappling beam between two points | done | read in a .dem and the campaign and drawn as a bolt of the game's own `progs/beam.mdl` when its model list has it (a mission pack's), else the lightning's (client/world_fx.cpp) | 3 |
 | C466 | implosion, railtrail (14, 15) (q1) | effects behind a build switch the stock release leaves off | not-taken | not in the stock build |  |
-| C467 | blood (12) (qw) | blood with a count | done | net/qw_client.cpp |  |
-| C468 | lightningblood (13) (qw) | blood where the bolt hits | done | net/qw_client.cpp |  |
+| C467 | blood (12) (qw) | blood with a count | done | q1/net/qw_client.cpp |  |
+| C468 | lightningblood (13) (qw) | blood where the bolt hits | done | q1/net/qw_client.cpp |  |
 
 ### 5. The screen and the view
 
@@ -561,12 +561,12 @@ and the campaign on our own host hands the client the same events without the wi
 | C480 | Console (both) | slides down, scrollback with Page Up and Down, history, Tab completion, the pack's console background and version | done | engine/console/view.cpp, menu/classic_console.cpp |  |
 | C481 | Loading plaque (both) | LOADING over the screen while a map loads | done | client/campaign_view.cpp (B21 landed) |  |
 | C482 | Pause picture (both) | PAUSED in the middle | done | client/scores.cpp (showpause) |  |
-| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/trouble_icons.cpp: the turtle and the net picture in the view's corner; net/qw_remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
+| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/trouble_icons.cpp: the turtle and the net picture in the view's corner; q1/net/qw_remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
 | C484 | Disc icon (q1) | shown while reading files | not-taken | files load in the background |  |
 | C485 | Crosshair (both) | a plus in the middle | done | engine/hud/crosshair.cpp |  |
 | C486 | Frame rate (qw) | show_fps in the corner | done | scr_showfps |  |
 | C487 | Net graph (qw) | per-packet bars of lag and loss | done | engine/hud/net_graph.hpp |  |
-| C488 | Download progress (qw) | the file name and a bar while downloading | done | net/qw_remote.cpp remote_foot: the file's name, its share and size and a bar at the console's foot while it downloads | 3 |
+| C488 | Download progress (qw) | the file name and a bar while downloading | done | q1/net/qw_remote.cpp remote_foot: the file's name, its share and size and a bar at the console's foot while it downloads | 3 |
 | C489 | Damage tint (both) | a red to amber flash by how much armour took | done | games/shooters_edge/classic/app/effects.cpp (B5 landed) |  |
 | C490 | Bonus flash (both) | a gold flash on a pickup | done | games/shooters_edge/classic/app/effects.cpp (B3 landed) |  |
 | C491 | Contents tints (both) | water, slime and lava colour the view | done | games/shooters_edge/classic/app/effects.cpp (B6 landed) |  |
@@ -578,17 +578,17 @@ and the campaign on our own host hands the client the same events without the wi
 | C497 | Pitch drift (q1) | walking with keys levels the view toward the slope | done | genres/shooter/controls.cpp (B20 landed) |  |
 | C498 | Death view (both) | the view rolls 80 and drops, the weapon gone | done | client/present.cpp (B10 landed) |  |
 | C499 | Chase camera (q1) | chase_active behind yourself | done | cam_thirdperson |  |
-| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
+| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: q1/net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
 | C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, games/shooters_edge/classic/app/effects.cpp |  |
-| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | games/shooters_edge/classic/app/look.cpp, net/qw_client.cpp |  |
-| C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/qw_remote.cpp |  |
+| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | games/shooters_edge/classic/app/look.cpp, q1/net/qw_client.cpp |  |
+| C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | q1/net/qw_remote.cpp |  |
 | C504 | Ambient sound (both) | water and sky loops by the leaf you stand in | done | games/shooters_edge/sound/ambience.cpp |  |
 | C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/main.cpp (B15 landed) |  |
 | C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | client/demo_convert_single.cpp, demo_convert_single_out.cpp |  |
-| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/qw_match_record.hpp, client/demo_playback.cpp |  |
+| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | q1/net/qw_match_record.hpp, client/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
 | C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q2/defs/q2_loop_merge.hpp (classic_static_merge) |  |
-| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | net/qw_client.cpp (`to_run`), net/qw_remote.cpp (`remote_run_stuffed`) |  |
+| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | q1/net/qw_client.cpp (`to_run`), q1/net/qw_remote.cpp (`remote_run_stuffed`) |  |
 
 Count: 510 rows, 349 done, 0 missing, 161 not-taken.
 
@@ -603,7 +603,7 @@ Statuses: `done`, `missing` (rank 1 noticed at once, 2 sometimes, 3 rare or cosm
 `not-taken` (with the reason).
 
 Where our server sits: network play (co-op and deathmatch alike) speaks the QuakeWorld protocol
-(`games/shooters_edge/net/qw_server.cpp`, `qw_signon.cpp`, `qw_game.cpp`); the program runs on our
+(`games/shooters_edge/q1/net/qw_server.cpp`, `qw_signon.cpp`, `qw_game.cpp`); the program runs on our
 QC VM (`games/shooters_edge/server/qc_server.cpp`, `commands.cpp`, the `bi_*.cpp` builtins put at
 their numbers by `catalogue.cpp`); the operator's console and settings are the engine's server core
 (`engine/server/server.cpp`, `admin.cpp`, `bans.cpp`, `guards.cpp`, `main.cpp`). A console line the
@@ -616,25 +616,25 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | S1 | `logfile` (qw) | toggles copying the console text to `qconsole.log` in the game folder ("Logging text to ...", "File logging off.") | done | `sv_logfile` names the file the server log is added to (`engine/server/admin.cpp`): a setting, not a toggle | |
-| S2 | `fraglogfile` (qw) | toggles a frag log, the first unused `frag_N.log` (N 0..999); every `logfrag` line is written to it ("Logging frags to ...", "Can't open any logfiles.") | done | `net/qw_fraglog.cpp` qw_fraglogfile: the first unused frag_<n>.log in the server's folder, a line a frag flushed; "Logging frags to <path>.", "Frag file logging off.", "Can't open any logfiles." | 3 |
-| S3 | `snap <userid>` (qw) | asks one client for a screenshot, uploaded into the game folder's `snap/` as `<userid>-NN.pcx` (00..99); the operator (also over rcon) is told when it arrives | done | net/qw_admin.cpp (qw_snap: `snap`, the blocks kept as <userid>-NN in snap_dir) | 3 |
-| S4 | `snapall` (qw) | the same for every client | done | net/qw_admin.cpp (`snapall`) | 3 |
-| S5 | `kick <userid>` (both) | drops the player; everyone reads "<name> was kicked", he reads "You were kicked from the game". q1: `kick <name>` or `kick # <n>` with an optional reason, the player reads "Kicked by <who>: <reason>" | done | `engine/server/admin.cpp` and `net/qw_admin.cpp` (`kick <id or name>`) | |
-| S6 | `status` (both) | the operator's table: the server's address, CPU use, mean response time, packets a frame, then each client's frags, user id, address, name, rate, ping, loss and qport (a narrower layout over rcon, "(s)" for a spectator, CONNECTING or ZOMBIE). q1: the host name, version, map, players and each one's frags, time and address | done | `engine/server/admin.cpp`, `net/qw_admin.cpp` (our own columns) | |
-| S7 | `map <name>` (both) | refuses a map whose file is missing ("Can't find maps/<name>.bsp"), else tells clients `changing`, loads it and tells them `reconnect`. q1: also ends a running game and resets the spawn parms | done | `server/commands.cpp` (the rules' console), reached from the operator console by `net/qw_game.cpp` | |
-| S8 | `setmaster <address...>` or `none` (qw) | sets up to the master list (port 27000 when none given), pings each ("Master server at ...", "Sending a ping.") and sends a heartbeat at once; `none` turns it off | done | games/shooters_edge/classic/protocol/masters.cpp, games/shooters_edge/net/qw_game.cpp (`setmaster`, `heartbeat`) |  |
+| S2 | `fraglogfile` (qw) | toggles a frag log, the first unused `frag_N.log` (N 0..999); every `logfrag` line is written to it ("Logging frags to ...", "Can't open any logfiles.") | done | `q1/net/qw_fraglog.cpp` qw_fraglogfile: the first unused frag_<n>.log in the server's folder, a line a frag flushed; "Logging frags to <path>.", "Frag file logging off.", "Can't open any logfiles." | 3 |
+| S3 | `snap <userid>` (qw) | asks one client for a screenshot, uploaded into the game folder's `snap/` as `<userid>-NN.pcx` (00..99); the operator (also over rcon) is told when it arrives | done | q1/net/qw_admin.cpp (qw_snap: `snap`, the blocks kept as <userid>-NN in snap_dir) | 3 |
+| S4 | `snapall` (qw) | the same for every client | done | q1/net/qw_admin.cpp (`snapall`) | 3 |
+| S5 | `kick <userid>` (both) | drops the player; everyone reads "<name> was kicked", he reads "You were kicked from the game". q1: `kick <name>` or `kick # <n>` with an optional reason, the player reads "Kicked by <who>: <reason>" | done | `engine/server/admin.cpp` and `q1/net/qw_admin.cpp` (`kick <id or name>`) | |
+| S6 | `status` (both) | the operator's table: the server's address, CPU use, mean response time, packets a frame, then each client's frags, user id, address, name, rate, ping, loss and qport (a narrower layout over rcon, "(s)" for a spectator, CONNECTING or ZOMBIE). q1: the host name, version, map, players and each one's frags, time and address | done | `engine/server/admin.cpp`, `q1/net/qw_admin.cpp` (our own columns) | |
+| S7 | `map <name>` (both) | refuses a map whose file is missing ("Can't find maps/<name>.bsp"), else tells clients `changing`, loads it and tells them `reconnect`. q1: also ends a running game and resets the spawn parms | done | `server/commands.cpp` (the rules' console), reached from the operator console by `q1/net/qw_game.cpp` | |
+| S8 | `setmaster <address...>` or `none` (qw) | sets up to the master list (port 27000 when none given), pings each ("Master server at ...", "Sending a ping.") and sends a heartbeat at once; `none` turns it off | done | games/shooters_edge/classic/protocol/masters.cpp, games/shooters_edge/q1/net/qw_game.cpp (`setmaster`, `heartbeat`) |  |
 | S9 | `say <text>` (operator, both) | a chat line from the console, "console: <text>" to every player | done | `server/commands.cpp` (run_console_line: "console: " in a multiplayer game, "<hostname> " in a single-player one) | 3 |
-| S10 | `heartbeat` (qw) | sends the heartbeat to the masters now | done | net/qw_game.cpp (masters_line: `heartbeat` forces the next one) | 3 |
-| S11 | `quit` (both) | tells every client "server shutdown" and exits; a master is told the server is going | done | `engine/server/main.cpp` (`quit`), `net/qw_game.cpp` (destroy: qw_shutdown, then the masters) | 3 |
-| S12 | `god <userid>` (qw, needs the `-cheats` start switch) | toggles one player's godmode, he reads "godmode ON" or "godmode OFF"; without the switch "You must run the server with -cheats to enable this command." (and `*cheats ON` in the server info) | done | `net/qw_admin.cpp` god <id|name> under cheats ("You must run the server with -cheats to enable this command." without); the player reads "godmode ON"/"OFF" (server/commands.cpp run_cheat, sv_cheats set by cheats) | 3 |
-| S13 | `give <userid> <item> <n>` (qw, cheats) | gives a weapon (2..8), shells, nails, rockets, cells or health | done | `net/qw_admin.cpp` give <id|name> <item> <count>: weapons 2..8, s n r c, h (server/commands.cpp run_cheat) | 3 |
+| S10 | `heartbeat` (qw) | sends the heartbeat to the masters now | done | q1/net/qw_game.cpp (masters_line: `heartbeat` forces the next one) | 3 |
+| S11 | `quit` (both) | tells every client "server shutdown" and exits; a master is told the server is going | done | `engine/server/main.cpp` (`quit`), `q1/net/qw_game.cpp` (destroy: qw_shutdown, then the masters) | 3 |
+| S12 | `god <userid>` (qw, needs the `-cheats` start switch) | toggles one player's godmode, he reads "godmode ON" or "godmode OFF"; without the switch "You must run the server with -cheats to enable this command." (and `*cheats ON` in the server info) | done | `q1/net/qw_admin.cpp` god <id|name> under cheats ("You must run the server with -cheats to enable this command." without); the player reads "godmode ON"/"OFF" (server/commands.cpp run_cheat, sv_cheats set by cheats) | 3 |
+| S13 | `give <userid> <item> <n>` (qw, cheats) | gives a weapon (2..8), shells, nails, rockets, cells or health | done | `q1/net/qw_admin.cpp` give <id|name> <item> <count>: weapons 2..8, s n r c, h (server/commands.cpp run_cheat) | 3 |
 | S14 | `noclip <userid>` (qw, cheats) | toggles one player's noclip, "noclip ON" or "noclip OFF" | done | `server/commands.cpp` toggles noclip for the asking player with cheats on (the words only in the single-player form) | |
 | S15 | `serverinfo [<key> <value>]` (qw) | lists the server info, or sets a key (a star key refused: "Star variables cannot be changed."), a setting of that name too, and tells every client | done | `engine/console/console_builtins.cpp`, `server/commands.cpp` | |
 | S16 | `localinfo [<key> <value>]` (qw) | the server's private key list the program reads with `infokey(world, ...)` | done | `server/commands.cpp` (`set_local_info`, with the program's hook) | |
-| S17 | `user <userid>` (qw) | prints one player's user info | done | net/qw_admin.cpp (`user <id|name>`: a key a line, padded to 20) | 3 |
+| S17 | `user <userid>` (qw) | prints one player's user info | done | q1/net/qw_admin.cpp (`user <id|name>`: a key a line, padded to 20) | 3 |
 | S18 | `gamedir <dir>` (qw) | switches the game folder (a single name, no path: "Gamedir should be a single filename, not a path") and sets `*gamedir` | done | `sv_mod` (`engine/server/server.cpp`) and the `mod` command (`engine/server/main.cpp`) | |
-| S19 | `sv_gamedir <dir>` (qw) | changes only the `*gamedir` the server advertises | done | net/qw_admin.cpp: shown, set (the server info's *gamedir and what serverdata names), a path refused | 3 |
-| S20 | `floodprot <msgs> <seconds> <silence>` (qw) | the chat flood rule (up to 10 messages tracked; stock 4 in 4 s, then 10 s silent) | done | `sv_floodprot`, `floodprot` a synonym (`net/qw_game.cpp`, `engine/server/guards.cpp`); our default is "10 1 1" | |
+| S19 | `sv_gamedir <dir>` (qw) | changes only the `*gamedir` the server advertises | done | q1/net/qw_admin.cpp: shown, set (the server info's *gamedir and what serverdata names), a path refused | 3 |
+| S20 | `floodprot <msgs> <seconds> <silence>` (qw) | the chat flood rule (up to 10 messages tracked; stock 4 in 4 s, then 10 s silent) | done | `sv_floodprot`, `floodprot` a synonym (`q1/net/qw_game.cpp`, `engine/server/guards.cpp`); our default is "10 1 1" | |
 | S21 | `floodprotmsg <text>` (qw) | the line a flooder reads instead of the default | done | `sv_floodprotmsg` (synonym) | |
 | S22 | `addip <ip>` (qw) | adds an address filter; missing trailing parts match anything | done | `engine/server/bans.cpp`, `admin.cpp` | |
 | S23 | `removeip <ip>` (qw) | removes a filter written the same way ("Removed.", "Didn't find ...") | done | `engine/server/bans.cpp` | |
@@ -662,21 +662,21 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S40 | `fly` (q1) | toggles fly mode, "flymode ON/OFF" | done | `server/commands.cpp` | |
 | S41 | `restart` (q1) | reloads the map with the parms it started with | done | `server/commands.cpp` | |
 | S42 | `changelevel <map>` (q1) | goes to the next map keeping the players' parms ("Only the server may changelevel" from a client) | done | `server/commands.cpp`, `bi_settings.cpp` | |
-| S43 | `connect <address>` (q1) | joins a server | done | client side: `net/qw_remote.cpp` (the client reader's row) | |
-| S44 | `reconnect` (q1) | joins the server again after a level change | done | `net/qw_remote.cpp`, `qw_client.cpp` | |
-| S45 | `name <text>` (q1) | sets the player's name; on a server everyone reads "<old> renamed to <new>" | done | the `name` key of the user info (`net/qw_signon.cpp`, `engine/server/names.hpp`) | |
+| S43 | `connect <address>` (q1) | joins a server | done | client side: `q1/net/qw_remote.cpp` (the client reader's row) | |
+| S44 | `reconnect` (q1) | joins the server again after a level change | done | `q1/net/qw_remote.cpp`, `qw_client.cpp` | |
+| S45 | `name <text>` (q1) | sets the player's name; on a server everyone reads "<old> renamed to <new>" | done | the `name` key of the user info (`q1/net/qw_signon.cpp`, `engine/server/names.hpp`) | |
 | S46 | `version` (q1) | prints the build's version and date | done | engine/server/main.cpp (`version` prints the game's ServerGame::version_text) | 3 |
 | S47 | `tell <name> <text>` (q1) | a private line to one player, "<sender>: <text>" | done | server/commands.cpp (quake_tell: whole name ignoring case, the first in slot order, cut to 62 bytes; the console's refusal) | 3 |
-| S48 | `color <shirt> [pants]` (q1) | sets the player's colours (0..13) | done | `topcolor` and `bottomcolor` in the user info (`net/qw_client.cpp`) | |
-| S49 | `ping` (q1) | prints "Client ping times:" and each player's ping | done | `pings` (`net/qw_signon.cpp`) feeds the scoreboard; the client shows them | |
+| S48 | `color <shirt> [pants]` (q1) | sets the player's colours (0..13) | done | `topcolor` and `bottomcolor` in the user info (`q1/net/qw_client.cpp`) | |
+| S49 | `ping` (q1) | prints "Client ping times:" and each player's ping | done | `pings` (`q1/net/qw_signon.cpp`) feeds the scoreboard; the client shows them | |
 | S50 | `load <name>` (q1) | loads a saved game ("Loading game from ...", "Savegame is version N, not 5") | done | `client/game_folder.cpp`, `server/campaign_save.cpp` | |
 | S51 | `save <name>` (q1) | saves the game; refused in multiplayer, at intermission, with a dead player or with a path ("Can't save multiplayer games.") | done | `client/game_folder.cpp`, `server/campaign_save.cpp` | |
 | S52 | `startdemos`, `demos`, `stopdemo` (q1) | the attract loop's demos (the client reader's rows) | done | `client/main.cpp` | |
 | S53 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (q1) | a model viewer on the map's viewthing entity | not-taken | developer tool: our models lab | |
 | S54 | `mcache` (q1) | prints the model cache | not-taken | developer tool | |
-| S55 | `slist` (q1) | lists the LAN's servers | not-taken | it lists NetQuake servers, which are not joined (as C107); the server browser (`net/qw_browse.cpp`, the menu) finds LAN and master servers | |
+| S55 | `slist` (q1) | lists the LAN's servers | not-taken | it lists NetQuake servers, which are not joined (as C107); the server browser (`q1/net/qw_browse.cpp`, the menu) finds LAN and master servers | |
 | S56 | `listen <0 or 1>` (q1) | whether the game takes network players | done | hosting from the window (`engine/server/spawn.hpp`, `listen_console.cpp`) | |
-| S57 | `maxplayers <n>` (q1) | the player count for the next map; 1 stops listening | done | `sv_maxclients` (synonyms `maxclients` and `maxplayers`, net/qw_game.cpp) | |
+| S57 | `maxplayers <n>` (q1) | the player count for the next map; 1 stops listening | done | `sv_maxclients` (synonyms `maxclients` and `maxplayers`, q1/net/qw_game.cpp) | |
 | S58 | `port <n>` (q1) | the UDP port (default 26000) | done | `sv_port` (`engine/server/listen_console.cpp`) | |
 | S59 | `net_stats` (q1) | the network layer's counters | not-taken | developer counters: `netstatus` | |
 | S60 | `ban <address> [mask]` or `off` (q1) | one address-and-mask ban ("You have been banned." to a refused connect) | done | `ban` and the address filters (`engine/server/bans.cpp`) | |
@@ -693,28 +693,28 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S66 | `sv_mintic` (qw, 0.03) | the shortest physics frame | done | `genres/shooter/settings.cpp` | |
 | S67 | `sv_maxtic` (qw, 0.1) | the longest physics frame | done | `genres/shooter/settings.cpp` | |
 | S68 | `developer` (both, 0) | extra console messages; q1's `dprint` only shows with it | done | server/qc_server.cpp developer: a Quake single-player program's dprint only with it on; a multiplayer program's always | 3 |
-| S69 | `timeout` (qw, 65) | seconds without a packet before a client is dropped, everyone told "<name> timed out" | done | `sv_timeout` (synonym), `net/qw_server.cpp` | |
-| S70 | `zombietime` (qw, 2) | seconds a dropped slot stays taken so the last reliable message is resent | done | a dropped slot is freed at once, as ours always was, but its address keeps a goodbye list for `zombietime` seconds (default 2; 0 none): packets from it are answered with the disconnect over its own channel, and `status` lists it as ZOMBIE; a timed-out drop keeps none (`net/qw_server.cpp`, `net/qw_admin.cpp`; tests/shooters_edge_qw_admin_test.cpp) | 3 |
-| S71 | `rcon_password` (qw) | the remote console's password; empty: no rcon | done | `engine/server/server.cpp`, `net/qw_admin.cpp` | |
-| S72 | `password` (qw) | the players' join password ("none" or empty: none) | done | `sv_password` (synonym), `net/qw_server.cpp` | |
+| S69 | `timeout` (qw, 65) | seconds without a packet before a client is dropped, everyone told "<name> timed out" | done | `sv_timeout` (synonym), `q1/net/qw_server.cpp` | |
+| S70 | `zombietime` (qw, 2) | seconds a dropped slot stays taken so the last reliable message is resent | done | a dropped slot is freed at once, as ours always was, but its address keeps a goodbye list for `zombietime` seconds (default 2; 0 none): packets from it are answered with the disconnect over its own channel, and `status` lists it as ZOMBIE; a timed-out drop keeps none (`q1/net/qw_server.cpp`, `q1/net/qw_admin.cpp`; tests/shooters_edge_qw_admin_test.cpp) | 3 |
+| S71 | `rcon_password` (qw) | the remote console's password; empty: no rcon | done | `engine/server/server.cpp`, `q1/net/qw_admin.cpp` | |
+| S72 | `password` (qw) | the players' join password ("none" or empty: none) | done | `sv_password` (synonym), `q1/net/qw_server.cpp` | |
 | S73 | `spectator_password` (qw) | the spectators' join password | done | `sv_spectatorpassword` (synonym) | |
-| S74 | `allow_download` (qw, 1) | any downloads at all | done | `sv_download` (synonym), `net/qw_signon.cpp` | |
+| S74 | `allow_download` (qw, 1) | any downloads at all | done | `sv_download` (synonym), `q1/net/qw_signon.cpp` | |
 | S75 | `allow_download_skins` (qw, 1) | files under `skins/` | done | `sv_download_skins` | |
 | S76 | `allow_download_models` (qw, 1) | files under `progs/` | done | `sv_download_models` | |
 | S77 | `allow_download_sounds` (qw, 1) | files under `sound/` | done | `sv_download_sounds` | |
 | S78 | `allow_download_maps` (qw, 1) | files under `maps/`, never from a pack | done | `sv_download_maps` | |
-| S79 | `sv_highchars` (qw, 1) | 0 strips characters outside plain printable ASCII from a joining player's user info | done | net/qw_server.cpp (connect: plain printable bytes kept), net/qw_signon.cpp (setinfo: high bit cleared, control bytes dropped); the game rule sv_highchars | 3 |
+| S79 | `sv_highchars` (qw, 1) | 0 strips characters outside plain printable ASCII from a joining player's user info | done | q1/net/qw_server.cpp (connect: plain printable bytes kept), q1/net/qw_signon.cpp (setinfo: high bit cleared, control bytes dropped); the game rule sv_highchars | 3 |
 | S80 | `sv_phs` (qw, 1) | sounds and multicasts limited to who can hear them | done | `server/bi_message.cpp`, `qc_server.cpp` | |
 | S81 | `pausable` (both, 1) | whether players may pause | done | `server/commands.cpp`, `qc_server.cpp` | |
 | S82 | `fraglimit` (both, server info) | frags that end the match, read by the program | done | `server/qc_server.cpp` (published in the server info) | |
 | S83 | `timelimit` (both, server info) | minutes of a match | done | `server/qc_server.cpp` | |
-| S84 | `teamplay` (both, server info) | the team rules the program reads | done | `server/qc_server.cpp`, `net/qw_server.cpp` | |
+| S84 | `teamplay` (both, server info) | the team rules the program reads | done | `server/qc_server.cpp`, `q1/net/qw_server.cpp` | |
 | S85 | `samelevel` (both; server info in qw) | stay on the same map | done | `server/qc_server.cpp` | |
 | S86 | `maxclients` (qw, 8, server info) | the player slots (capped at 32) | done | `sv_maxclients` (synonym) | |
 | S87 | `maxspectators` (qw, 8, server info) | the spectator slots | done | `sv_maxspectators` (synonym); not published in the server info (see S202) | |
 | S88 | `deathmatch` (both; q1 0, qw 1) | the deathmatch mode the program reads | done | `server/qc_server.cpp` | |
 | S89 | `spawn` (qw, server info) | a published number nothing in the server or the stock program reads | not-taken | no reader | |
-| S90 | `watervis` (qw, server info) | tells clients they may see through water | done | `sv_watervis` (synonym), `net/qw_game.cpp` | |
+| S90 | `watervis` (qw, server info) | tells clients they may see through water | done | `sv_watervis` (synonym), `q1/net/qw_game.cpp` | |
 | S91 | `hostname` (both) | the server's name | done | `sv_hostname` (synonym) | |
 | S92 | `filterban` (qw, 1) | 1: the filters ban; 0: only filtered addresses may enter | done | `sv_banmode` (synonym), `engine/server/admin.cpp` | |
 | S93 | `sv_maxvelocity` (both, 2000) | the speed cap per axis | done | `genres/shooter/settings.cpp` | |
@@ -730,13 +730,13 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S103 | `cl_rollspeed` (qw server, 200) | the sideways speed at which a player's model leans fully | done | fixed at the default, not a setting (`genres/shooter/server.hpp`, `framemove.hpp`) | |
 | S104 | `cl_rollangle` (qw server, 2) | the lean's angle (the model shows four times it) | done | fixed at the default, as S103 | |
 | S105 | `sv_spectalk` (qw, 1) | 0: a spectator's chat reaches only spectators | done | `engine/server/chat.cpp`; ours mutes only during a match | |
-| S106 | `sv_mapcheck` (qw, 1) | drops a client whose map checksum differs ("Map model file does not match ...") | done | `net/qw_signon.cpp` map_check: the first prespawn's checksum against the server's file's two; a mismatch reads "Map model file does not match (maps/x.bsp), ..." and is dropped; 0 (no map read: a bot or a tool) is let in, where the original refuses it; `sv_mapcheck 0` lets everyone in (net/qw_game.cpp) | 3 |
+| S106 | `sv_mapcheck` (qw, 1) | drops a client whose map checksum differs ("Map model file does not match ...") | done | `q1/net/qw_signon.cpp` map_check: the first prespawn's checksum against the server's file's two; a mismatch reads "Map model file does not match (maps/x.bsp), ..." and is dropped; 0 (no map read: a bot or a tool) is let in, where the original refuses it; `sv_mapcheck 0` lets everyone in (q1/net/qw_game.cpp) | 3 |
 | S107 | `sys_nostdout` (qw) | silences the terminal | not-taken | platform switch | |
 | S108 | `sys_extrasleep` (qw) | extra sleep a frame | not-taken | platform switch | |
 | S109 | `registered` (both) | 1 when the full game's pack is present; the program reads it | done | `server/qc_server.cpp` | |
 | S110 | `showpackets` (qw) | prints every packet | not-taken | developer trace: `netstatus` and our captures | |
 | S111 | `showdrop` (qw) | prints dropped packets | not-taken | developer trace | |
-| S112 | `qport` (qw binary) | a client's port id, unused by the server's own sends | not-taken | the server reads each client's from its packets (`net/qw_server.cpp`) | |
+| S112 | `qport` (qw binary) | a client's port id, unused by the server's own sends | not-taken | the server reads each client's from its packets (`q1/net/qw_server.cpp`) | |
 | S113 | `host_framerate` (q1) | a fixed frame time (slow motion) | not-taken | the campaign steps at a fixed time so replays hold (q1-sp-gaps A20) | |
 | S114 | `host_speeds` (q1) | prints the frame's time split | not-taken | developer timing: our profiler | |
 | S115 | `sys_ticrate` (q1, 0.05) | the dedicated server's frame time | not-taken | `sv_mintic` sets our frame | |
@@ -753,7 +753,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S126 | `scratch1`..`scratch4` (q1) | four spare settings for programs | done | server/qc_server.cpp (scratch1..scratch4) | 3 |
 | S127 | `savedgamecfg` (q1, archived) | a program's setting kept in the config | done | server/qc_server.cpp (kept in the window's config) | 3 |
 | S128 | `saved1`..`saved4` (q1, archived) | four program settings kept in the config | done | server/qc_server.cpp (saved1..saved4, kept in the window's config) | 3 |
-| S129 | `net_messagetimeout` (q1, 300) | seconds of silence before a connection is closed | done | `sv_timeout` (synonym `net_messagetimeout`, net/qw_game.cpp) | |
+| S129 | `net_messagetimeout` (q1, 300) | seconds of silence before a connection is closed | done | `sv_timeout` (synonym `net_messagetimeout`, q1/net/qw_game.cpp) | |
 | S130 | `_config_com_port`, `_config_com_irq`, `_config_com_baud`, `_config_com_modem`, `_config_modem_dialtype`, `_config_modem_clear`, `_config_modem_init`, `_config_modem_hangup` (q1) | serial and modem play | not-taken | platform (serial links) | |
 | S131 | `idgods` (q1) | staff privilege | not-taken | staff-only | |
 | S132 | `cmdline` (q1, server info) | the command line as a readable setting | not-taken | no reader | |
@@ -762,15 +762,15 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S133 | `clc_nop` (both) | nothing (keeps the link alive) | done | `net/qw_server.cpp` | |
-| S134 | `clc_delta` (qw) | the frame a client holds, so entities come as a delta from it | done | `net/qw_server.cpp`, `qw_delta.cpp` | |
-| S135 | `clc_move` (qw) | a checksum byte, the client's loss percent, then three commands (two older, one new) each a delta from the one before; one per packet (a second ends the packet), the checksum keyed by the sequence (a wrong one drops the rest), after a loss of fewer than 20 packets the lost commands are run first | done | `net/qw_server.cpp` (`move_checksum`), `genres/shooter/client.hpp` | |
+| S133 | `clc_nop` (both) | nothing (keeps the link alive) | done | `q1/net/qw_server.cpp` | |
+| S134 | `clc_delta` (qw) | the frame a client holds, so entities come as a delta from it | done | `q1/net/qw_server.cpp`, `qw_delta.cpp` | |
+| S135 | `clc_move` (qw) | a checksum byte, the client's loss percent, then three commands (two older, one new) each a delta from the one before; one per packet (a second ends the packet), the checksum keyed by the sequence (a wrong one drops the rest), after a loss of fewer than 20 packets the lost commands are run first | done | `q1/net/qw_server.cpp` (`move_checksum`), `genres/shooter/client.hpp` | |
 | S136 | the command's length (qw) | a command over 50 ms runs as two halves, the second without its impulse; the frame time capped at 0.1 s; the buttons dropped from the repeat of a lost command | done | `genres/shooter/pmove.hpp`, `client.hpp` | |
-| S137 | `clc_stringcmd` (both) | a client command line (S-E) | done | `net/qw_signon.cpp`, `server/commands.cpp` | |
-| S138 | `clc_tmove` (qw) | a spectator moves himself to a point (refused to players) | done | `net/qw_server.cpp` | |
-| S139 | `clc_upload` (qw) | a piece of an upload (a screenshot for `snap`): size, percent, bytes; the server answers `nextul` or, unasked, "Upload denied" and `stopul` | done | net/qw_server.cpp, net/qw_admin.cpp (a screenshot's blocks taken when asked; nextul and stopul) | 3 |
-| S140 | an unknown or unreadable message (both) | the client is dropped | done | `net/qw_server.cpp` | |
-| S141 | `clc_disconnect` (q1) | the client leaves | not-taken | network play speaks the QuakeWorld protocol; protocol-15 clients reach only our TV face (`net/q1_tv_netgame.cpp`) | |
+| S137 | `clc_stringcmd` (both) | a client command line (S-E) | done | `q1/net/qw_signon.cpp`, `server/commands.cpp` | |
+| S138 | `clc_tmove` (qw) | a spectator moves himself to a point (refused to players) | done | `q1/net/qw_server.cpp` | |
+| S139 | `clc_upload` (qw) | a piece of an upload (a screenshot for `snap`): size, percent, bytes; the server answers `nextul` or, unasked, "Upload denied" and `stopul` | done | q1/net/qw_server.cpp, q1/net/qw_admin.cpp (a screenshot's blocks taken when asked; nextul and stopul) | 3 |
+| S140 | an unknown or unreadable message (both) | the client is dropped | done | `q1/net/qw_server.cpp` | |
+| S141 | `clc_disconnect` (q1) | the client leaves | not-taken | network play speaks the QuakeWorld protocol; protocol-15 clients reach only our TV face (`q1/net/q1_tv_netgame.cpp`) | |
 | S142 | `clc_move` (q1) | send time, view angles, forward, side and up moves, buttons, impulse | not-taken | as S141 | |
 | S143 | `clc_stringcmd` (q1) | only these lines run from a client: status, god, notarget, fly, name, noclip, say, say_team, tell, color, kill, pause, spawn, begin, prespawn, kick, ping, give, ban; anything else is ignored | not-taken | as S141; the same commands under the QuakeWorld protocol are rows of S-B and S-E | |
 
@@ -778,43 +778,43 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S144 | `new` | starts the signon: protocol, spawn count, game folder (`qw` when unset), player number (bit 7 for a spectator), the level's name, the ten move numbers, the CD track, and `fullserverinfo` | done | `net/qw_signon.cpp` | |
-| S145 | `modellist <count> <from>` | a page of the model list (half a message at most) and where the next starts; a stale count restarts with `new` | done | `net/qw_signon.cpp` | |
-| S146 | `soundlist <count> <from>` | the same for sounds | done | `net/qw_signon.cpp` | |
-| S147 | `prespawn <count> <n> [checksum]` | the signon pages; the first carries the map checksum (S106); the last asks the client for `spawn` | done | `net/qw_signon.cpp` (the checksum compared under sv_mapcheck, S106) | |
-| S148 | `spawn <count> <from>` | every player's frags, ping, loss, time and info, the light styles, the entity cleared, gravity and maxspeed set, the level's totals, then `skins` | done | `net/qw_signon.cpp` | |
-| S149 | `begin <count>` | the program's ClientConnect and PutClientInServer run (a spectator is put at the first player start and runs SpectatorConnect); a paused server tells him | done | `net/qw_signon.cpp`, `server/qc_server.cpp` | |
-| S150 | `drop` | the client leaves; everyone reads "<name> dropped" (not for a spectator) | done | `net/qw_signon.cpp` (the program's own leaving line is printed, the server's "dropped" is not) | |
-| S151 | `pings` | every player's ping and loss, for the scoreboard | done | `net/qw_signon.cpp` | |
-| S152 | `rate [<n>]` | sets or shows the rate (500..10000): "Net rate set to N", "Current rate is N" | done | `server/commands.cpp`, `net/qw_signon.cpp` (bounds `sv_minrate`, `sv_maxrate`; no reply line) | |
+| S144 | `new` | starts the signon: protocol, spawn count, game folder (`qw` when unset), player number (bit 7 for a spectator), the level's name, the ten move numbers, the CD track, and `fullserverinfo` | done | `q1/net/qw_signon.cpp` | |
+| S145 | `modellist <count> <from>` | a page of the model list (half a message at most) and where the next starts; a stale count restarts with `new` | done | `q1/net/qw_signon.cpp` | |
+| S146 | `soundlist <count> <from>` | the same for sounds | done | `q1/net/qw_signon.cpp` | |
+| S147 | `prespawn <count> <n> [checksum]` | the signon pages; the first carries the map checksum (S106); the last asks the client for `spawn` | done | `q1/net/qw_signon.cpp` (the checksum compared under sv_mapcheck, S106) | |
+| S148 | `spawn <count> <from>` | every player's frags, ping, loss, time and info, the light styles, the entity cleared, gravity and maxspeed set, the level's totals, then `skins` | done | `q1/net/qw_signon.cpp` | |
+| S149 | `begin <count>` | the program's ClientConnect and PutClientInServer run (a spectator is put at the first player start and runs SpectatorConnect); a paused server tells him | done | `q1/net/qw_signon.cpp`, `server/qc_server.cpp` | |
+| S150 | `drop` | the client leaves; everyone reads "<name> dropped" (not for a spectator) | done | `q1/net/qw_signon.cpp` (the program's own leaving line is printed, the server's "dropped" is not) | |
+| S151 | `pings` | every player's ping and loss, for the scoreboard | done | `q1/net/qw_signon.cpp` | |
+| S152 | `rate [<n>]` | sets or shows the rate (500..10000): "Net rate set to N", "Current rate is N" | done | `server/commands.cpp`, `q1/net/qw_signon.cpp` (bounds `sv_minrate`, `sv_maxrate`; no reply line) | |
 | S153 | `kill` | the program's ClientKill; a dead player reads "Can't suicide -- allready dead!" | done | `server/commands.cpp` (the words in the single-player form only) | |
 | S154 | `pause` | toggles the pause (S167) | done | `server/commands.cpp` | |
-| S155 | `msg [<level>]` | sets or shows the lowest print level the player gets ("Msg level set to N") | done | net/qw_signon.cpp ("Current msg level is N", "Msg level set to N"; no range) | 3 |
-| S156 | `say <text>` | public chat, "<name>: <text>" (S179) | done | `net/qw_signon.cpp`, `engine/server/chat.cpp` | |
+| S155 | `msg [<level>]` | sets or shows the lowest print level the player gets ("Msg level set to N") | done | q1/net/qw_signon.cpp ("Current msg level is N", "Msg level set to N"; no range) | 3 |
+| S156 | `say <text>` | public chat, "<name>: <text>" (S179) | done | `q1/net/qw_signon.cpp`, `engine/server/chat.cpp` | |
 | S157 | `say_team <text>` | team chat, "(<name>): <text>" to the same `team` key | done | `engine/server/chat.cpp` | |
-| S158 | `setinfo [<key> <value>]` | changes a user info key (a star key refused), tells everyone; alone, lists them | done | `net/qw_signon.cpp` | |
-| S159 | `serverinfo` | lists the server info to the client | done | `net/qw_signon.cpp` | |
-| S160 | `download <path>` | starts a download (S182) | done | `net/qw_signon.cpp` | |
-| S161 | `nextdl` | the next piece, 768 bytes at most, with the percent | done | `net/qw_signon.cpp` | |
-| S162 | `ptrack [<slot>]` | a spectator follows a player ("Invalid client to track"); alone, stops | done | `net/qw_signon.cpp` | |
-| S163 | `snap` | the client refuses a screenshot asked of it: everyone reads "<name> refused remote screenshot" | done | net/qw_signon.cpp ("<name> refused remote screenshot") | 3 |
+| S158 | `setinfo [<key> <value>]` | changes a user info key (a star key refused), tells everyone; alone, lists them | done | `q1/net/qw_signon.cpp` | |
+| S159 | `serverinfo` | lists the server info to the client | done | `q1/net/qw_signon.cpp` | |
+| S160 | `download <path>` | starts a download (S182) | done | `q1/net/qw_signon.cpp` | |
+| S161 | `nextdl` | the next piece, 768 bytes at most, with the percent | done | `q1/net/qw_signon.cpp` | |
+| S162 | `ptrack [<slot>]` | a spectator follows a player ("Invalid client to track"); alone, stops | done | `q1/net/qw_signon.cpp` | |
+| S163 | `snap` | the client refuses a screenshot asked of it: everyone reads "<name> refused remote screenshot" | done | q1/net/qw_signon.cpp ("<name> refused remote screenshot") | 3 |
 | S164 | an unknown command | "Bad user command: <word>" | done | `server/commands.cpp` | |
 
 ### S-F. Connectionless packets
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S165 | `ping`, or `k` alone (qw) | answered with `l` | done | `net/qw_server.cpp` | |
+| S165 | `ping`, or `k` alone (qw) | answered with `l` | done | `q1/net/qw_server.cpp` | |
 | S166 | `l` (qw, an acknowledgement) | printed on the console with its sender | not-taken | nothing to answer | |
-| S167 | `status` (qw) | the server info, then one line for each player (spectators left out): user id, frags, minutes connected, ping, "name", "skin", top and bottom colour (0..13) | done | `net/qw_server.cpp` (`sv_status`, `sv_statusrate`) | |
-| S168 | `log [<sequence>]` (qw) | the frag log's last full buffer ("stdlog <n>" and the lines), or `m` when the asker has it or no frag log runs; the buffer turns over at 4 KB or after ten minutes | done | `net/qw_fraglog.cpp` qw_log_query: "stdlog <n>", the last buffer's lines and a zero byte, or `m`; the 1450-byte buffer turns over after ten minutes ("beginning fraglog sequence <n>") | 3 |
-| S169 | `getchallenge` (qw) | `c` and a number kept per address | done | `net/qw_server.cpp` | |
-| S170 | `connect <version> <qport> <challenge> "<userinfo>"` (qw) | accepted with `j`; refused with a print: "Server is version 2.40.", "Bad challenge.", "No challenge for address.", "requires a spectator password", "server requires a password", "server is full"; a second connect from the same address and qport while connecting is ignored, a reconnect drops the old slot | done | `net/qw_server.cpp` | |
-| S171 | `rcon <password> <line>` (qw) | runs a console line, its output sent back; a wrong password reads "Bad rcon_password." and is logged | done | `net/qw_admin.cpp`, `engine/server/admin.cpp` | |
-| S172 | anything else (qw) | logged as a bad connectionless packet | done | ignored (`net/qw_server.cpp`) | |
+| S167 | `status` (qw) | the server info, then one line for each player (spectators left out): user id, frags, minutes connected, ping, "name", "skin", top and bottom colour (0..13) | done | `q1/net/qw_server.cpp` (`sv_status`, `sv_statusrate`) | |
+| S168 | `log [<sequence>]` (qw) | the frag log's last full buffer ("stdlog <n>" and the lines), or `m` when the asker has it or no frag log runs; the buffer turns over at 4 KB or after ten minutes | done | `q1/net/qw_fraglog.cpp` qw_log_query: "stdlog <n>", the last buffer's lines and a zero byte, or `m`; the 1450-byte buffer turns over after ten minutes ("beginning fraglog sequence <n>") | 3 |
+| S169 | `getchallenge` (qw) | `c` and a number kept per address | done | `q1/net/qw_server.cpp` | |
+| S170 | `connect <version> <qport> <challenge> "<userinfo>"` (qw) | accepted with `j`; refused with a print: "Server is version 2.40.", "Bad challenge.", "No challenge for address.", "requires a spectator password", "server requires a password", "server is full"; a second connect from the same address and qport while connecting is ignored, a reconnect drops the old slot | done | `q1/net/qw_server.cpp` | |
+| S171 | `rcon <password> <line>` (qw) | runs a console line, its output sent back; a wrong password reads "Bad rcon_password." and is logged | done | `q1/net/qw_admin.cpp`, `engine/server/admin.cpp` | |
+| S172 | anything else (qw) | logged as a bad connectionless packet | done | ignored (`q1/net/qw_server.cpp`) | |
 | S173 | a filtered address (qw) | every packet answered with a "banned." print and dropped | done | `engine/server/admin.cpp` ("You are banned from this server.") | |
 | S174 | the heartbeat (qw, to the masters) | every 300 s and at once after `setmaster`: `a`, a sequence and the active player count; `C` when the server stops | done | games/shooters_edge/classic/protocol/masters.cpp (`a` beats every 300 s, `C` at quit) |  |
-| S175 | the connect request (q1, protocol 15 control packet) | the game's name, net version 3; accepted with a new port, refused with "Incompatible version.", "You have been banned.", "Server is full."; a repeat within 2 s gets the same accept | not-taken | network play speaks the QuakeWorld protocol; our TV face takes protocol-15 viewers (`net/q1_tv_netgame.cpp`) | |
+| S175 | the connect request (q1, protocol 15 control packet) | the game's name, net version 3; accepted with a new port, refused with "Incompatible version.", "You have been banned.", "Server is full."; a repeat within 2 s gets the same accept | not-taken | network play speaks the QuakeWorld protocol; our TV face takes protocol-15 viewers (`q1/net/q1_tv_netgame.cpp`) | |
 | S176 | the server info request (q1) | address, host name, map, players, slots, net version | not-taken | as S175 | |
 | S177 | the player info request (q1) | the n-th player's name, colours, frags, time and address | not-taken | as S175 | |
 | S178 | the rule info request (q1) | the server's settings one by one, each after the last named | not-taken | as S175 | |
@@ -850,23 +850,23 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S196 | `*version` (server info) | the server's version | done | `net/qw_server.cpp` | |
-| S197 | `*progs` (server info) | the program's checksum | done | net/qw_game.cpp: the program file's CRC-16 as a decimal; absent for the built-in rules | 3 |
-| S198 | `*gamedir` (server info) | the game folder | done | `net/qw_game.cpp` | |
-| S199 | `*cheats` (server info) | "ON" when started with cheats | done | net/qw_server.cpp: ON with the game rule cheats 1 | 3 |
-| S200 | `map` (server info) | the map's name | done | `net/qw_server.cpp` | |
-| S201 | `needpass` (server info) | 1 a player password, 2 a spectator password, 3 both ("Updated needpass.") | done | `net/qw_server.cpp` | |
-| S202 | server settings in the server info (`hostname`, `maxclients`, `maxspectators`, `fraglimit`, `timelimit`, `teamplay`, `deathmatch`, `samelevel`, `spawn`, `watervis`) | each copied into the server info when set | done | maxspectators, teamplay, fraglimit, timelimit, samelevel and watervis copied into the server info from the start, zero or not (net/qw_server.cpp; goldens shooters_edge_qw_server, shooters_edge_team moved by these keys alone) | 3 |
-| S203 | `name` (user info) | trimmed of spaces and line ends; empty or "console" becomes "unnamed"; a taken name gets "(N)" in front; more than four changes inside 5 s kicks ("<name> was kicked for name spam", "You were kicked from the game for name spamming"); a change in play is announced "<old> changed name to <new>" | done | `net/qw_server.cpp`, `qw_signon.cpp`, `engine/server/names.hpp` (`sv_namelimit` refuses the change instead of kicking) | |
-| S204 | `rate` (user info) | the rate, held to 500..10000 | done | `net/qw_signon.cpp` (`sv_minrate`, `sv_maxrate`) | |
-| S205 | `msg` (user info) | the lowest print level sent to the player | done | `net/qw_signon.cpp` | |
-| S206 | `spectator` (user info) | joins as a spectator; its value is the spectator password; removed and replaced by `*spectator 1` | done | `net/qw_server.cpp` | |
-| S207 | `password` (user info) | the join password, removed once checked | done | `net/qw_server.cpp` | |
+| S196 | `*version` (server info) | the server's version | done | `q1/net/qw_server.cpp` | |
+| S197 | `*progs` (server info) | the program's checksum | done | q1/net/qw_game.cpp: the program file's CRC-16 as a decimal; absent for the built-in rules | 3 |
+| S198 | `*gamedir` (server info) | the game folder | done | `q1/net/qw_game.cpp` | |
+| S199 | `*cheats` (server info) | "ON" when started with cheats | done | q1/net/qw_server.cpp: ON with the game rule cheats 1 | 3 |
+| S200 | `map` (server info) | the map's name | done | `q1/net/qw_server.cpp` | |
+| S201 | `needpass` (server info) | 1 a player password, 2 a spectator password, 3 both ("Updated needpass.") | done | `q1/net/qw_server.cpp` | |
+| S202 | server settings in the server info (`hostname`, `maxclients`, `maxspectators`, `fraglimit`, `timelimit`, `teamplay`, `deathmatch`, `samelevel`, `spawn`, `watervis`) | each copied into the server info when set | done | maxspectators, teamplay, fraglimit, timelimit, samelevel and watervis copied into the server info from the start, zero or not (q1/net/qw_server.cpp; goldens shooters_edge_qw_server, shooters_edge_team moved by these keys alone) | 3 |
+| S203 | `name` (user info) | trimmed of spaces and line ends; empty or "console" becomes "unnamed"; a taken name gets "(N)" in front; more than four changes inside 5 s kicks ("<name> was kicked for name spam", "You were kicked from the game for name spamming"); a change in play is announced "<old> changed name to <new>" | done | `q1/net/qw_server.cpp`, `qw_signon.cpp`, `engine/server/names.hpp` (`sv_namelimit` refuses the change instead of kicking) | |
+| S204 | `rate` (user info) | the rate, held to 500..10000 | done | `q1/net/qw_signon.cpp` (`sv_minrate`, `sv_maxrate`) | |
+| S205 | `msg` (user info) | the lowest print level sent to the player | done | `q1/net/qw_signon.cpp` | |
+| S206 | `spectator` (user info) | joins as a spectator; its value is the spectator password; removed and replaced by `*spectator 1` | done | `q1/net/qw_server.cpp` | |
+| S207 | `password` (user info) | the join password, removed once checked | done | `q1/net/qw_server.cpp` | |
 | S208 | `team` (user info) | who team chat reaches | done | `engine/server/chat.cpp` | |
-| S209 | `skin`, `topcolor`, `bottomcolor` (user info) | reported in the status packet | done | `net/qw_server.cpp` | |
-| S210 | `pmodel`, `emodel` (user info) | checksums of the player and eyes models; a mismatch is announced "<name> WARNING: non standard player/eyes model detected" | done | net/qw_signon.cpp model_check: at begin, the player and eyes models' CRC-16 against the server's; the warning to everyone, the player kept | 3 |
+| S209 | `skin`, `topcolor`, `bottomcolor` (user info) | reported in the status packet | done | `q1/net/qw_server.cpp` | |
+| S210 | `pmodel`, `emodel` (user info) | checksums of the player and eyes models; a mismatch is announced "<name> WARNING: non standard player/eyes model detected" | done | q1/net/qw_signon.cpp model_check: at begin, the player and eyes models' CRC-16 against the server's; the warning to everyone, the player kept | 3 |
 | S211 | `noaim` (user info) | above 0, no autoaim for that player | done | the multiplayer form never autoaims (`server/bi_world.cpp`) | |
-| S212 | keys starting with `_` (user info) | kept from the other players | done | `net/qw_signon.cpp` (`info_public`) | |
+| S212 | keys starting with `_` (user info) | kept from the other players | done | `q1/net/qw_signon.cpp` (`info_public`) | |
 | S213 | `ip`, `ping` (`infokey` on a player) | the address and ping, not keys of the info | done | `server/bi_settings.cpp` | |
 
 ### S-J. Builtins by number (q1 and qw)
@@ -966,9 +966,9 @@ program's form.
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | S297 | "server crashed: <error>" (qw) | every client is told why the server stopped, then disconnected | not-taken | our server never stops on a fault: a mod's error is caught and the game goes on (docs/porting/server.md § Gaps), so there is no crash to tell of | 3 |
-| S298 | "server shutdown" (qw) | sent to every client on `quit` | done | `net/qw_server.cpp` (qw_shutdown) | 3 |
-| S299 | "<name> timed out" (both) | everyone told after the silence of `timeout` | done | `net/qw_server.cpp` | |
-| S300 | "<name> overflowed" (qw) | a client whose reliable stream overflowed is dropped and everyone told | done | `net/qw_server.cpp` (qw_frame) | 3 |
+| S298 | "server shutdown" (qw) | sent to every client on `quit` | done | `q1/net/qw_server.cpp` (qw_shutdown) | 3 |
+| S299 | "<name> timed out" (both) | everyone told after the silence of `timeout` | done | `q1/net/qw_server.cpp` | |
+| S300 | "<name> overflowed" (qw) | a client whose reliable stream overflowed is dropped and everyone told | done | `q1/net/qw_server.cpp` (qw_frame) | 3 |
 | S301 | "Pause not allowed.", "Spectators can not pause." (qw; q1 the first) | a refused pause | done | `server/commands.cpp` | |
 | S302 | "<name> paused the game", "<name> unpaused the game" (both) | everyone told who paused | done | `server/commands.cpp` (request_pause; a multiplayer game words it by the state before, as QuakeWorld does) | 3 |
 | S303 | "Server is paused." (qw) | a player who begins while paused | done | `server/commands.cpp` (tell_paused, from connect) | 3 |
@@ -978,15 +978,15 @@ program's form.
 | S307 | "Can't suicide -- allready dead!" (both) | `kill` while dead | done | `server/commands.cpp` (every game; spectators too) | 3 |
 | S308 | "godmode ON/OFF", "notarget ON/OFF", "noclip ON/OFF", "flymode ON/OFF" (both) | the cheats' answers | done | `server/commands.cpp` (single-player form; see S12) | |
 | S309 | "Kicked by <who>: <reason>" (q1) | a kick with its reason | done | `engine/server/admin.cpp` (our wording) | |
-| S310 | "<name> entered the game" (q1, console) | the host's console notes a player's arrival | done | the server log (`net/qw_server.cpp`) | |
-| S311 | "Spectator <name> connected", "Client <name> removed" (qw, console) | the operator's notes | done | the server log (`net/qw_server.cpp`) | |
+| S310 | "<name> entered the game" (q1, console) | the host's console notes a player's arrival | done | the server log (`q1/net/qw_server.cpp`) | |
+| S311 | "Spectator <name> connected", "Client <name> removed" (qw, console) | the operator's notes | done | the server log (`q1/net/qw_server.cpp`) | |
 
 ### S-L. Downloads, logs and flood protection
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S312 | the download rule (qw) | refused (an answer of size -1) when the path has "..", starts with "." or "/", has no folder, its kind is switched off, it is missing, or it is a map from a pack; the name is lowercased; "Downloading <file> to <name>" on the console | done | `net/qw_signon.cpp` (`download_allowed`, files read from the game folder) | |
-| S313 | the download's pieces (qw) | 768 bytes a piece on the reliable stream, each with its percent, the next on `nextdl` | done | `net/qw_signon.cpp` (also the chunked form) | |
+| S312 | the download rule (qw) | refused (an answer of size -1) when the path has "..", starts with "." or "/", has no folder, its kind is switched off, it is missing, or it is a map from a pack; the name is lowercased; "Downloading <file> to <name>" on the console | done | `q1/net/qw_signon.cpp` (`download_allowed`, files read from the game folder) | |
+| S313 | the download's pieces (qw) | 768 bytes a piece on the reliable stream, each with its percent, the next on `nextdl` | done | `q1/net/qw_signon.cpp` (also the chunked form) | |
 | S314 | the frag log's form (qw) | one line a frag, backslashes around killer and killed | done | `server/bi_settings.cpp` (kept in memory: S2, S168) | |
 | S315 | the address filter's check (qw) | every packet from a filtered address is refused before anything else | done | `engine/server/admin.cpp` | |
 | S316 | the server's statistics (qw) | CPU use, response time and packets a frame, measured over a run of frames, shown by `status` | done | `engine/server/admin.cpp` (our own counters) | |
@@ -1004,7 +1004,7 @@ How to read the "ours" column:
 
 - `rules/` is games/shooters_edge/rules/ and `profiles/` is games/shooters_edge/profiles/.
 - Quake's own deathmatch rules run on the arena behind the local info `rules q1`, which Quake's
-  packs write (rules/common_quake.cpp); the rows they fill name that file.
+  packs write (q1/rules/common_quake.cpp); the rows they fill name that file.
 - "match mod" marks a row where our Quake words or rules deliberately follow the modern match mod
   (porting/shooters-edge/messages.md, deathmatch4.md) instead of the stock program; qw-dm-rules.md
   says those notes win, so such a row is not-taken.
@@ -1014,29 +1014,29 @@ How to read the "ours" column:
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| G1 | Spawn spot choice | a random deathmatch spot with no live player within 84 u, else any spot at random; the end spots of the list half as likely | done | rules/common_quake.cpp (quake_spawn_spot) | - |
+| G1 | Spawn spot choice | a random deathmatch spot with no live player within 84 u, else any spot at random; the end spots of the list half as likely | done | q1/rules/common_quake.cpp (quake_spawn_spot) | - |
 | G2 | `testplayerstart` | a test spot that always wins; in practice freed at load, so never found | done | no such class in the arena; freed, as the original in practice | - |
 | G3 | No deathmatch spot | the player appears at the world origin | not-taken | rules/arena_glue.cpp falls back to `info_player_start`, which is better and no stock DM map lacks spots | - |
 | G4 | Spawn placement | 1 u above the spot, its angles snapped, velocity zero, view 22 u, health and max 100, air 12 s | done | rules/common_player.cpp | - |
-| G5 | Spawn flash and sound | a teleport flash 20 u in front of the spot, then one of five `misc/r_tele` sounds 0.2 s later | done | rules/common_quake.cpp (quake_flash, tele_sound) | - |
+| G5 | Spawn flash and sound | a teleport flash 20 u in front of the spot, then one of five `misc/r_tele` sounds 0.2 s later | done | q1/rules/common_quake.cpp (quake_flash, tele_sound) | - |
 | G6 | Telefrag at spawn | a box 1 u bigger than the player at the spot for 0.2 s kills anything with health in it for 50000 | done | rules/common_combat.cpp kills a live player within 48 u at the moment of spawning (same effect on players) | - |
 | G7 | Default load-out | axe and shotgun in hand, 25 shells, no armour, 100 health | done | rules/arena_glue.cpp | - |
-| G8 | Load-out carried over a map change | a player alive at the change keeps weapons, ammo and armour; health clamped 50 to 100, shells at least 25; keys and powers dropped; dead or new players start fresh | done | rules/common_quake.cpp (quake_change_parms, quake_carried_kit) | - |
+| G8 | Load-out carried over a map change | a player alive at the change keeps weapons, ammo and armour; health clamped 50 to 100, shells at least 25; keys and powers dropped; dead or new players start fresh | done | q1/rules/common_quake.cpp (quake_change_parms, quake_carried_kit) | - |
 | G9 | `start` map with episode progress | forces the default load-out | not-taken | the arena has no episodes; the campaign runs the pack's own program | - |
-| G10 | Health clamp at death | health is held at no lower than -99 | done | rules/common_quake.cpp | - |
-| G11 | Gibbing | below -40: a bouncing head (`progs/h_player.mdl`) and three gibs thrown by how far below zero the health went, gibs gone after 10 to 20 s | done | rules/common_quake.cpp (become_head, throw_piece) | - |
-| G12 | Death toss | the body becomes non-solid, the view drops to 8 u below the origin, a slow body gets 0 to 300 u/s up | done | rules/common_quake.cpp (quake_die) | - |
-| G13 | Death animations | the axe's own death, else one of five (the fifth twice as likely), 0.1 s a frame, the last frame held | done | rules/common_quake.cpp (quake_die, quake_dead_frame) | - |
+| G10 | Health clamp at death | health is held at no lower than -99 | done | q1/rules/common_quake.cpp | - |
+| G11 | Gibbing | below -40: a bouncing head (`progs/h_player.mdl`) and three gibs thrown by how far below zero the health went, gibs gone after 10 to 20 s | done | q1/rules/common_quake.cpp (become_head, throw_piece) | - |
+| G12 | Death toss | the body becomes non-solid, the view drops to 8 u below the origin, a slow body gets 0 to 300 u/s up | done | q1/rules/common_quake.cpp (quake_die) | - |
+| G13 | Death animations | the axe's own death, else one of five (the fifth twice as likely), 0.1 s a frame, the last frame held | done | q1/rules/common_quake.cpp (quake_die, quake_dead_frame) | - |
 | G14 | Run and stand cycles | rockrun or axrun while moving across the plan, stand or axstnd when still, 0.1 s a frame, a change restarts at the first frame | done | rules/common_player.cpp | - |
-| G15 | Pain frames | pain1 to pain6 or axpain1 to axpain6, 0.6 s, refused while firing or under the Ring, restarted by a new hit | done | rules/common_quake.cpp (quake_pain) | - |
-| G16 | Firing frames | the axe's four swings, shotatt, rockatt, nailatt and light frames with their view-model frames, the muzzle flash on each | done | rules/common_quake.cpp (quake_fire_frames) | - |
-| G17 | Respawn rule | once the death frames end, all of attack, jump and use released, then any pressed; no automatic respawn | done | rules/common_quake.cpp (quake_dead_frame) | - |
-| G18 | Dead body slowing | a dead body on the ground loses 20 u/s each command | done | rules/common_quake.cpp (quake_dead_frame); tests/shooters_edge_arena_quake_test.cpp | 3 |
-| G19 | Corpse queue | the last four bodies stay in the map, posed as they lay, taking no damage; a gibbed player leaves the head | done | rules/common_quake.cpp (quake_corpse) | - |
+| G15 | Pain frames | pain1 to pain6 or axpain1 to axpain6, 0.6 s, refused while firing or under the Ring, restarted by a new hit | done | q1/rules/common_quake.cpp (quake_pain) | - |
+| G16 | Firing frames | the axe's four swings, shotatt, rockatt, nailatt and light frames with their view-model frames, the muzzle flash on each | done | q1/rules/common_quake.cpp (quake_fire_frames) | - |
+| G17 | Respawn rule | once the death frames end, all of attack, jump and use released, then any pressed; no automatic respawn | done | q1/rules/common_quake.cpp (quake_dead_frame) | - |
+| G18 | Dead body slowing | a dead body on the ground loses 20 u/s each command | done | q1/rules/common_quake.cpp (quake_dead_frame); tests/shooters_edge_arena_quake_test.cpp | 3 |
+| G19 | Corpse queue | the last four bodies stay in the map, posed as they lay, taking no damage; a gibbed player leaves the head | done | q1/rules/common_quake.cpp (quake_corpse) | - |
 | G20 | Backpack drop | dropped on death by damage when any ammo is carried; holds the four ammo counts and the weapon in hand; removed after 120 s | done | rules/common_items.cpp (it leaves out the axe and shotgun, which no taker lacks) | - |
 | G21 | Backpack throw | from 24 u below the origin at 300 u/s up and -100 to +100 u/s each way across | done | rules/common_items.cpp (backpack_drop) | - |
-| G22 | No pack on `kill` or disconnect | neither goes through death, so no backpack | done | rules/common_quake.cpp (quake_kill) | - |
-| G23 | Falling | landing faster than 300 u/s down: `player/land.wav`; faster than 650: 5 damage and `player/land2.wav`; in water `player/h2ojump.wav` and no damage | done | rules/common_quake.cpp (quake_land) | - |
+| G22 | No pack on `kill` or disconnect | neither goes through death, so no backpack | done | q1/rules/common_quake.cpp (quake_kill) | - |
+| G23 | Falling | landing faster than 300 u/s down: `player/land.wav`; faster than 650: 5 damage and `player/land2.wav`; in water `player/h2ojump.wav` and no damage | done | q1/rules/common_quake.cpp (quake_land) | - |
 | G24 | Jump sound | `player/plyrjmp8.wav` on the body on each jump from the ground | done | rules/arena_glue.cpp | - |
 | G25 | Swim sound | `misc/water1.wav` or `water2.wav` at most once a second while jump is held at level 2 or more | done | rules/arena_glue.cpp, rules/common_player.cpp | - |
 | G26 | Liquid entry and exit sounds | `player/inh2o.wav`, `inlava.wav` or `slimbrn2.wav` going in, `misc/outwater.wav` coming out; none dead or noclipping | done | rules/common_player.cpp (player_water) | - |
@@ -1044,11 +1044,11 @@ How to read the "ours" column:
 | G28 | Liquid clock restart | entering restarts the damage clock, so a second tick follows the first at once | done | rules/common_player.cpp | - |
 | G29 | Drowning | 12 s of air; then once a second 4, 6, 8, 10, 12, 14, then 10, 12, 14 again; resets when the eyes come up | done | rules/common_player.cpp, genres/shooter/liquid_harm.hpp | - |
 | G30 | Gasps | `player/gasp2.wav` after air ran out, `gasp1.wav` after more than 3 s under | done | rules/common_player.cpp | - |
-| G31 | Burn pain sounds | every damage in slime or lava plays `player/lburn1.wav` or `lburn2.wav`, not held by the pain clock | done | rules/common_quake.cpp (quake_pain) | - |
-| G32 | Drown pain sounds | any damage under water plays `player/drown1.wav` or `drown2.wav` with one bubble | done | rules/common_quake.cpp (quake_pain) | - |
-| G33 | Ordinary pain sounds | `player/pain1.wav` to `pain6.wav` (ends half as likely), `player/axhit1.wav` when hit by an axe, at most every 0.5 s; none while firing or under the Ring | done | rules/common_quake.cpp (quake_pain) | - |
-| G34 | Death sounds | `player/death1.wav` to `death5.wav` (ends half as likely), map-wide; under water `player/h2odeath.wav` and five bubbles | done | rules/common_quake.cpp (quake_die) | - |
-| G35 | Gib sounds | `player/gib.wav` or `player/udeath.wav`, map-wide; `player/teledth1.wav` for a telefrag | done | rules/common_quake.cpp (quake_die) | - |
+| G31 | Burn pain sounds | every damage in slime or lava plays `player/lburn1.wav` or `lburn2.wav`, not held by the pain clock | done | q1/rules/common_quake.cpp (quake_pain) | - |
+| G32 | Drown pain sounds | any damage under water plays `player/drown1.wav` or `drown2.wav` with one bubble | done | q1/rules/common_quake.cpp (quake_pain) | - |
+| G33 | Ordinary pain sounds | `player/pain1.wav` to `pain6.wav` (ends half as likely), `player/axhit1.wav` when hit by an axe, at most every 0.5 s; none while firing or under the Ring | done | q1/rules/common_quake.cpp (quake_pain) | - |
+| G34 | Death sounds | `player/death1.wav` to `death5.wav` (ends half as likely), map-wide; under water `player/h2odeath.wav` and five bubbles | done | q1/rules/common_quake.cpp (quake_die) | - |
+| G35 | Gib sounds | `player/gib.wav` or `player/udeath.wav`, map-wide; `player/teledth1.wav` for a telefrag | done | q1/rules/common_quake.cpp (quake_die) | - |
 
 ### 2. Obituaries and frags
 
@@ -1089,7 +1089,7 @@ All at medium level. V the victim, K the killer.
 | G66 | "V ate a lavaball" | a fireball | done | rules/arena_glue.cpp, rules/common_set_pieces.cpp | - |
 | G67 | "V tried to leave" | an exit that kills under `samelevel` 2 or 3 | done | rules/arena_world.cpp (changelevel_touch) | - |
 | G68 | "V died" | any other world death | done | rules/arena_glue.cpp | - |
-| G69 | "V suicides" | the `kill` command; V -2 | done | rules/common_quake.cpp (quake_kill) | - |
+| G69 | "V suicides" | the `kill` command; V -2 | done | q1/rules/common_quake.cpp (quake_kill) | - |
 | G70 | Frag log | every frag change writes a line to the server's frag log | done | rules/arena_glue.cpp | - |
 
 ### 3. Join, leave, spectators
@@ -1111,13 +1111,13 @@ All at medium level. V the victim, K the killer.
 | G78 | Only live players take items | | done | rules/common_items.cpp | - |
 | G79 | Health box | 25 (spawnflag 1: 15), refused at 100 or more, capped at 100; "You receive 25 health"; `items/health1.wav` or `items/r_item1.wav` | done | rules/common_items.cpp | - |
 | G80 | Megahealth | +100 up to 250, refused at 250; after 5 s -1 a second above 100; back 20 s after the rot ends; `items/r_item2.wav` | done | rules/common_items.cpp | - |
-| G81 | Health and armour respawn | 20 s in deathmatch 0, 1, 3, 4, 5; never in 2 | done | rules/common_quake.cpp (quake_item_respawn) | - |
+| G81 | Health and armour respawn | 20 s in deathmatch 0, 1, 3, 4, 5; never in 2 | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
 | G82 | Armour values | green 0.3 and 100, yellow 0.6 and 150, red 0.8 and 200 | done | profiles/arsenal.hpp, rules/common_items.cpp | - |
 | G83 | Armour pick-up rule | taken only when absorption times value is below the new one's; replaces outright | done | rules/common_items.cpp | - |
 | G84 | Armour absorption | saved = ceil(absorption times damage), capped by the value (then lost); health loses the rest rounded up | done | rules/common_combat.cpp | - |
 | G85 | "You got armor" | armour pickup line, `items/armor1.wav` | not-taken | match mod: profiles/items.hpp names the colours, so ours says "You got the Green Armor" | - |
 | G86 | Ammo caps and boxes | caps 100/200/100/100; shells 20 (40), nails 25 (50), rockets 5 (10), cells 6 (12); refused at the cap | done | rules/common_items.cpp | - |
-| G87 | Ammo respawn | 30 s (deathmatch 3 and 5: 15 s; 2: never) | done | rules/common_quake.cpp (quake_item_respawn) | - |
+| G87 | Ammo respawn | 30 s (deathmatch 3 and 5: 15 s; 2: never) | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
 | G88 | Ammo pickup lines | "You got the shells" / "nails" / "rockets" / "cells", `weapons/lock4.wav` | done | rules/common_items.cpp, profiles/items.hpp | - |
 | G89 | Switch after an ammo pickup | holding the best weapon before, the player switches to the new best | done | rules/common_items.cpp (ammo_touch); tests/shooters_edge_arena_quake_test.cpp | 3 |
 | G90 | Weapon pickups | super shotgun 5 shells, nailguns 30 nails, launchers 5 rockets, lightning gun 15 cells; `weapons/pkup.wav` | done | rules/common_items.cpp, profiles/arsenal.hpp | - |
@@ -1127,16 +1127,16 @@ All at medium level. V the victim, K the killer.
 | G94 | `item_weapon` | an old ammo box picked by spawnflags | done | spawnflags 1 shells, 4 nails, 2 rockets (the last set wins), 8 big; lies in deathmatch 4 too; with no kind gives nothing and says 'You got the ' (rules/common_items.cpp; tests/shooters_edge_arena_quake_test.cpp) | 3 |
 | G95 | Powerup durations | all four 30 s | done | rules/common_items.cpp | - |
 | G96 | Quad and biosuit respawn | 60 s | done | rules/common_items.cpp | - |
-| G97 | Pentagram and Ring respawn | 300 s | done | rules/common_quake.cpp (quake_item_respawn) | - |
+| G97 | Pentagram and Ring respawn | 300 s | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
 | G98 | Powerup pickup lines and sounds | "You got the Quad Damage" / "Pentagram of Protection" / "Ring of Shadows" / "Biosuit"; `items/damage.wav`, `protect.wav`, `inv1.wav`, `suit.wav` | done | rules/common_items.cpp, profiles/items.hpp | - |
 | G99 | Powerup warnings | 3 s before the end: "Quad Damage is wearing off", "Protection is almost burned out", "Ring of Shadows magic is fading", "Air supply in Biosuit expiring" with `items/damage2.wav`, `protect2.wav`, `inv2.wav`, `suit2.wav` | done | rules/common_items.cpp, profiles/words.hpp | - |
-| G100 | Warning flashes | a screen flash every second until the power ends | done | rules/common_quake.cpp (quake_power_frame) | - |
+| G100 | Warning flashes | a screen flash every second until the power ends | done | q1/rules/common_quake.cpp (quake_power_frame) | - |
 | G101 | Quad | damage times 4 for every hit the holder deals, own included, not a door's crush; blue glow | done | rules/common_combat.cpp, rules/common_items.cpp | - |
-| G102 | Quad firing sound | `items/damage3.wav` on the body at most once a second | done | rules/common_quake.cpp (quake_quad_heard) | - |
+| G102 | Quad firing sound | `items/damage3.wav` on the body at most once a second | done | q1/rules/common_quake.cpp (quake_quad_heard) | - |
 | G103 | Pentagram order | knockback and armour wear still happen; only health is spared; red glow | done | rules/common_combat.cpp (quake_damage) | - |
 | G104 | Pentagram hit sound | `items/protect3.wav` at most every 2 s | done | rules/common_combat.cpp (quake_damage) | - |
 | G105 | Ring | the player is the eyes model, frame 0; no pain frames or sounds | done | rules/common_items.cpp (the pain half with G33) | - |
-| G106 | Ring breath | `items/inv3.wav` at half volume, idle attenuation, every 1 to 4 s | done | rules/common_quake.cpp (quake_power_frame) | - |
+| G106 | Ring breath | `items/inv3.wav` at half volume, idle attenuation, every 1 to 4 s | done | q1/rules/common_quake.cpp (quake_power_frame) | - |
 | G107 | Biosuit | air refreshed every command, no slime damage, lava once a second | done | rules/common_items.cpp, rules/common_player.cpp | - |
 | G108 | Quad and Ring drop (`dq`, `dr`) | with the server or local info key set, a dead holder drops it with the time left; it vanishes when the time runs out | done | rules/arena_glue.cpp (drop_on_death reads `dq` and `dr`); tests/shooters_edge_arena_quake_test.cpp | 3 |
 | G109 | Drop and recover lines | "V lost a quad with N seconds remaining", "V lost a ring with N seconds remaining", "P recovered a Quad with N seconds remaining!", "P recovered a Ring with N seconds remaining!" (deathmatch 4: OctaPower forms) | done | rules/common_items.cpp (power_drop, dropped_power_touch); tests/shooters_edge_arena_quake_test.cpp | 3 |
@@ -1162,17 +1162,17 @@ All at medium level. V the victim, K the killer.
 | G124 | Rocket direct hit | 100 + 20 times random (100 to 120) | done | rules/common_weapons.cpp (rocket_touch) | - |
 | G125 | Explosion sound | the program starts none; the client plays `weapons/r_exp3.wav` with the explosion effect | done | rules/common_set_pieces.cpp (no second sound under Quake's rules) | 3 |
 | G126 | Splash | damage less half the distance to the box centre, within damage + 40 u, halved for the attacker | done | rules/common_combat.cpp | - |
-| G127 | Splash line of sight | the blast must reach the origin or one of four points 15 u off it, past players | done | rules/common_quake.cpp (quake_sees), rules/common_combat.cpp | - |
+| G127 | Splash line of sight | the blast must reach the origin or one of four points 15 u off it, past players | done | q1/rules/common_quake.cpp (quake_sees), rules/common_combat.cpp | - |
 | G128 | Lightning gun beam | 30 a hit, 600 u, a cell every 0.1 s, beam from 16 u above the origin, three damage lines from the origin, no entity hit twice | done | rules/common_weapons.cpp (one line from the eye; the side lines are near-useless, see qw-dm-rules.md round 2, 17) | - |
 | G129 | Lightning gun sounds | `weapons/lstart.wav` on the auto channel at the press, `weapons/lhit.wav` at most every 0.6 s | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
 | G130 | Discharge | at level 2 or more all cells go as splash of 35 per cell from the firer, the firer half | done | rules/common_weapons.cpp | - |
 | G131 | Discharge self-kill chance | deathmatch 4 and 5: half the time the firer alone takes 4000 | done | rules/common_weapons.cpp (mode 4; mode 5 with G155) | - |
 | G132 | Knockback | velocity gains the unit vector from the inflictor's centre times damage times 8, before armour | done | rules/common_combat.cpp | - |
-| G133 | Rocket jump key `rj` | own damage gets an extra push of damage times `rj` when above 1; read at every spawn | done | rules/common_quake.cpp (quake_read), rules/common_combat.cpp | - |
+| G133 | Rocket jump key `rj` | own damage gets an extra push of damage times `rj` when above 1; read at every spawn | done | q1/rules/common_quake.cpp (quake_read), rules/common_combat.cpp | - |
 | G134 | Out of ammo | each command past the fire time, an empty weapon (not the axe) switches to the best; pressing fire empty switches | done | rules/common_weapons.cpp | - |
-| G135 | Best weapon order | lightning gun (1+ cell, level 0 or 1), super nailgun (2+), super shotgun (2+), nailgun, shotgun, axe; never a launcher | done | rules/common_quake.cpp (quake_best_weapon) | - |
-| G136 | Pickup switch `w_switch` | a new weapon is taken in hand when its number is within the user info key `w_switch` (0 or missing: 8) and it ranks above the held one (LG, RL, SNG, GL, SSG, NG, rest); never the LG in liquid | done | rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
-| G137 | Backpack switch `b_switch` | the same for a pack's weapon with the key `b_switch` | done | rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
+| G135 | Best weapon order | lightning gun (1+ cell, level 0 or 1), super nailgun (2+), super shotgun (2+), nailgun, shotgun, axe; never a launcher | done | q1/rules/common_quake.cpp (quake_best_weapon) | - |
+| G136 | Pickup switch `w_switch` | a new weapon is taken in hand when its number is within the user info key `w_switch` (0 or missing: 8) and it ranks above the held one (LG, RL, SNG, GL, SSG, NG, rest); never the LG in liquid | done | q1/rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
+| G137 | Backpack switch `b_switch` | the same for a pack's weapon with the key `b_switch` | done | q1/rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
 | G138 | Impulses 1 to 8 | select that weapon; "no weapon." or "not enough ammo." to the player | done | rules/common_weapons.cpp (the lines lack the full stop) | - |
 | G139 | Impulse 10 | next owned weapon with enough ammo, wrapping | done | rules/common_weapons.cpp | - |
 | G140 | Impulse 12 | the same backwards | done | rules/common_weapons.cpp (weapon_impulse) | - |
@@ -1185,8 +1185,8 @@ All at medium level. V the victim, K the killer.
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | G144 | `deathmatch`, `teamplay`, `fraglimit`, `timelimit` | read as cvars every server frame | done | rules/arena_world.cpp | - |
-| G145 | deathmatch 2 | weapons stay; health, megahealth, armour and ammo never return; powerups do | done | rules/common_quake.cpp (quake_respawn) | - |
-| G146 | deathmatch 3 | weapons stay; ammo back in 15 s; the pack rocket floor | done | rules/common_quake.cpp (quake_respawn), rules/common_items.cpp | - |
+| G145 | deathmatch 2 | weapons stay; health, megahealth, armour and ammo never return; powerups do | done | q1/rules/common_quake.cpp (quake_respawn) | - |
+| G146 | deathmatch 3 | weapons stay; ammo back in 15 s; the pack rocket floor | done | q1/rules/common_quake.cpp (quake_respawn), rules/common_items.cpp | - |
 | G147 | deathmatch 4 spawn kit | 250 health, red 200, the pentagram for 3 s, 255 of every ammo, every weapon but the grenade launcher; the `axe` key leaves axe and shotgun only | not-taken | match mod: rules/common_dmm4.cpp gives every weapon, a 2 s shield by `dmm4_invinc_time` and `k_disallow_weapons` | - |
 | G148 | deathmatch 4 map and ammo | no weapons or ammo on the map, no ammo used, no megahealth | done | rules/common_items.cpp, rules/common_weapons.cpp | - |
 | G149 | deathmatch 4 grenades | fire time 1.1 s and 10 damage to the firer each shot | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
@@ -1220,7 +1220,7 @@ All at medium level. V the victim, K the killer.
 | G172 | Dead at the end | the dead stay down; they can press to move on; the default load-out next map | done | rules/arena_world.cpp (no respawn after the end) | - |
 | G173 | `trigger_changelevel` in deathmatch | "P exited the level" and the map ends for everyone to its map | done | rules/arena_world.cpp (changelevel_touch) | - |
 | G174 | `samelevel` 2 and 3 | any exit kills the toucher instead (3: except on `start`) | done | rules/arena_world.cpp (changelevel_touch) | - |
-| G175 | `kill` command | refused to the dead ("Can't suicide -- allready dead!"), else "V suicides", -2, respawn at once with the default kit | done | rules/common_quake.cpp (quake_kill) | - |
+| G175 | `kill` command | refused to the dead ("Can't suicide -- allready dead!"), else "V suicides", -2, respawn at once with the default kit | done | q1/rules/common_quake.cpp (quake_kill) | - |
 | G176 | `god`, `give`, `noclip` | server commands refused without `-cheats` | not-taken | the server's, in the SERVER section | - |
 
 ### 8. Map entities the program spawns
@@ -1239,7 +1239,7 @@ All at medium level. V the victim, K the killer.
 | G186 | `item_shells`, `item_spikes`, `item_rockets`, `item_cells` | G86 | done | rules/common_items.cpp | - |
 | G187 | The six `weapon_*` pickups | G90 | done | rules/common_items.cpp | - |
 | G188 | The four `item_artifact_*` | G95 to G107 | done | rules/common_items.cpp | - |
-| G189 | `item_key1`, `item_key2` | keys by world type (silver and gold key, runekey, keycard; `misc/medkey.wav`, `runekey.wav`, `basekey.wav`), never respawn, refused when held, lost at death and map change, taken by the door | done | rules/common_quake.cpp (quake_key_start, quake_key_touch) | - |
+| G189 | `item_key1`, `item_key2` | keys by world type (silver and gold key, runekey, keycard; `misc/medkey.wav`, `runekey.wav`, `basekey.wav`), never respawn, refused when held, lost at death and map change, taken by the door | done | q1/rules/common_quake.cpp (quake_key_start, quake_key_touch) | - |
 | G190 | Key doors | spawnflag 16 silver, 8 gold; "You need the silver key" (runekey, keycard) with `doors/medtry.wav`, `runetry.wav` or `basetry.wav` every 2 s; opening plays the use sound and the door stays open | done | rules/common_map.cpp (door_trigger_touch, func_door) | - |
 | G191 | `item_sigil` | a rune: "You got the rune!", `misc/runekey.wav`, adds to the episode flags, fires targets | done | rules/arena_world.cpp (item_sigil under Quake's rules) | 3 |
 | G192 | `func_door` | speed 100, wait 3, lip 8, dmg 2, sounds 0 to 4, linked doors, trigger field, shot open, message every 2 s, toggle, start open | done | rules/common_map.cpp | - |

@@ -12,8 +12,8 @@
 #include "server/server.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_admin.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_admin.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
 

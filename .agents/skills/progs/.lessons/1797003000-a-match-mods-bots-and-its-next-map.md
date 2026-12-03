@@ -1,7 +1,7 @@
 ---
 title: A match mod's bots need bot frames from the first frame, and its next map needs the server's state carried
 date: 2026-11-18
-scope: games/shooters_edge/server/qvm_server.cpp, games/shooters_edge/server/qvm_calls.cpp, games/shooters_edge/server/rules_runner.cpp, games/shooters_edge/net/qw_game.cpp
+scope: games/shooters_edge/server/qvm_server.cpp, games/shooters_edge/server/qvm_calls.cpp, games/shooters_edge/server/rules_runner.cpp, games/shooters_edge/q1/net/qw_game.cpp
 concepts: [add-bot, bot-frames, blocked-handler, carry-server-state, map-change, spawn-parms, created-cvars, mod-console]
 ---
 

@@ -79,6 +79,23 @@ TEST(no_server_program_hosts_in_the_window_instead) {
   fs::remove_all(root);
 }
 
+TEST(a_game_only_its_own_server_hosts_says_so_and_never_falls_back_to_the_window) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_host_only";
+  fs::remove_all(root);
+  cl::DedicatedHost h{(root / "sesv").string(), root.string(), (root / "cli").string(),
+                      (root / "logs").string(), "q3",          27942};
+  h.only = true;
+  ge::console::Console con(false);
+  std::string mapped;
+  con.add_command("map", "map",
+                  [&](ge::console::Console&, const ge::console::Args& a) { mapped = a[1]; });
+  cl::add_dedicated_commands(con, h);
+  con.execute("hostdedicated q3dm6");
+  CHECK(printed(con, "cannot be started here"));
+  CHECK(mapped.empty());  // the window's map would only ask for the server again
+  fs::remove_all(root);
+}
+
 #ifndef _WIN32
 TEST(a_started_server_is_joined_found_again_and_stopped) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_run";

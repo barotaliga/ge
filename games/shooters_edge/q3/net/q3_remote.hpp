@@ -43,7 +43,7 @@
 #include <vector>
 
 #include "shooters_edge/net/joined_end.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
 
