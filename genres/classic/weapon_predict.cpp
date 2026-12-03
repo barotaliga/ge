@@ -511,35 +511,62 @@ WeaponRules weapon_rules_of(const std::vector<std::string>& models) {
   return R::quake;
 }
 
-int weapon_best(const WeaponState& s, const WeaponWorld& w, int waterlevel) {
-  const auto has = [&](int bit) { return (w.items & bit) != 0; };
-  if (w.rules == R::scourge) {
-    if (has(kItLightning) && s.ammo[kCells] >= 1 && waterlevel <= 1) return kItLightning;
-    if (has(kItLaserCannon) && s.ammo[kCells] >= 1) return kItLaserCannon;
-    if (has(kItSuperNailgun) && s.ammo[kNails] >= 2) return kItSuperNailgun;
-    if (has(kItSuperShotgun) && s.ammo[kShells] >= 2) return kItSuperShotgun;
-    if (has(kItNailgun) && s.ammo[kNails] >= 1) return kItNailgun;
-    if (has(kItShotgun) && s.ammo[kShells] >= 1) return kItShotgun;
-    if (has(kItMjolnir)) return kItMjolnir;
-    return kItAxe;
+namespace {
+
+// A weapon in a best-weapon order: what it takes to be picked.
+struct Choice {
+  int item;
+  int rounds;  // at least this many of its ammo; 0 needs none
+  Ammo ammo;
+  bool shorts_out;  // never picked deeper than the feet in water
+};
+constexpr Choice kPlainOrder[] = {{kItLightning, 1, kCells, true},
+                                  {kItSuperNailgun, 2, kNails, false},
+                                  {kItSuperShotgun, 2, kShells, false},
+                                  {kItNailgun, 1, kNails, false},
+                                  {kItShotgun, 1, kShells, false}};
+constexpr Choice kScourgeOrder[] = {
+    {kItLightning, 1, kCells, true},     {kItLaserCannon, 1, kCells, false},
+    {kItSuperNailgun, 2, kNails, false}, {kItSuperShotgun, 2, kShells, false},
+    {kItNailgun, 1, kNails, false},      {kItShotgun, 1, kShells, false},
+    {kItMjolnir, 0, kCells, false}};
+
+// The first weapon of an order that is carried, loaded and safe to fire; the axe when none is.
+template <size_t N>
+int first_ready(const Choice (&order)[N], const WeaponState& s, int items, int waterlevel) {
+  for (const Choice& c : order) {
+    const bool safe = !c.shorts_out || waterlevel <= 1;
+    if ((items & c.item) != 0 && s.ammo[c.ammo] >= c.rounds && safe) return c.item;
   }
-  if (w.rules == R::dissolution) return kWeaponUnknown;  // its counts are not all known here
-  if (!w.w_rank.empty()) {
-    for (const char d : w.w_rank) {
-      if (d < '1' || d > '8') continue;
-      const int weapon = kByImpulse[d - '1'];
-      const int a = ammo_index(w.rules, weapon);
-      if ((w.items & weapon) != 0 && (a < 0 || s.ammo[a] >= ammo_needed(w.rules, weapon)))
-        return weapon;
-    }
-    return (w.items & kItAxe) != 0 ? kItAxe : 0;
-  }
-  if ((w.items & kItLightning) != 0 && s.ammo[kCells] >= 1 && waterlevel <= 1) return kItLightning;
-  if ((w.items & kItSuperNailgun) != 0 && s.ammo[kNails] >= 2) return kItSuperNailgun;
-  if ((w.items & kItSuperShotgun) != 0 && s.ammo[kShells] >= 2) return kItSuperShotgun;
-  if ((w.items & kItNailgun) != 0 && s.ammo[kNails] >= 1) return kItNailgun;
-  if ((w.items & kItShotgun) != 0 && s.ammo[kShells] >= 1) return kItShotgun;
   return kItAxe;
+}
+
+// The player's own ranking (digits 1 to 8, best first): the first ranked weapon carried with
+// the ammo a shot takes, else the axe when carried, else nothing.
+int first_ranked(const WeaponState& s, const WeaponWorld& w) {
+  for (const char digit : w.w_rank) {
+    if (digit < '1' || digit > '8') continue;
+    const int weapon = kByImpulse[digit - '1'];
+    if ((w.items & weapon) == 0) continue;
+    const int slot = ammo_index(w.rules, weapon);
+    if (slot < 0 || s.ammo[slot] >= ammo_needed(w.rules, weapon)) return weapon;
+  }
+  return w.items & kItAxe;
+}
+
+}  // namespace
+
+int weapon_best(const WeaponState& s, const WeaponWorld& w, int waterlevel) {
+  switch (w.rules) {
+    case R::scourge:
+      return first_ready(kScourgeOrder, s, w.items, waterlevel);
+    case R::dissolution:
+      return kWeaponUnknown;  // its counts are not all known here
+    default:
+      break;
+  }
+  if (!w.w_rank.empty()) return first_ranked(s, w);
+  return first_ready(kPlainOrder, s, w.items, waterlevel);
 }
 
 int weapon_step_of(int weapon, int frame, WeaponRules rules) {

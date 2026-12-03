@@ -18,6 +18,8 @@
 // ge:keywords find-ground all-solid jitter steep kick-off landing touch
 // ge:skill classic shooter move
 // ge:test tests/classic_q3_move_test.cpp
+#include <algorithm>
+
 #include "classic/q3_move_step.hpp"
 
 namespace ge::classic {
@@ -28,6 +30,13 @@ namespace {
 
 constexpr int kMaxClipPlanes = 5;
 constexpr int kBumps = 4;
+
+// Off the ground: nothing stood on, and perhaps a plane too steep to stand on to slide along.
+void off_ground(Q3Step& s, bool steep_plane) {
+  s.ps.ground_entity = kQ3EntityNone;
+  s.ground_plane = steep_plane;
+  s.walking = false;
+}
 
 // The box is in a solid where it stands: tries the 27 places a unit round it, and when one is
 // free takes the ground from where it stands after all. False: nowhere is free and there is no
@@ -49,9 +58,7 @@ bool correct_all_solid(Q3Step& s, Q3Trace& tr) {
           return true;
         }
       }
-  s.ps.ground_entity = kQ3EntityNone;
-  s.ground_plane = false;
-  s.walking = false;
+  off_ground(s, false);
   return false;
 }
 
@@ -65,10 +72,118 @@ void ground_missed(Q3Step& s) {
     const Q3Trace tr = s.trace(org, point);
     if (tr.fraction == 1.0f) q3_jump_animation(s);
   }
-  s.ps.ground_entity = kQ3EntityNone;
-  s.ground_plane = false;
-  s.walking = false;
+  off_ground(s, false);
 }
+
+// Ground to stand on, found under a player: a water jump ends, one who was in the air lands, and
+// the ground is touched.
+void stand_on(Q3Step& s, int32_t ground_entity) {
+  Q3PlayerState& ps = s.ps;
+  s.walking = s.ground_plane = true;
+  if (ps.move_flags & kQ3MfTimeWaterJump) {
+    ps.move_time = 0;
+    ps.move_flags &= ~(kQ3MfTimeWaterJump | kQ3MfTimeLand);
+  }
+  const bool landed = ps.ground_entity == kQ3EntityNone;
+  if (landed) q3_crash_land(s);
+  // After a real fall (not a walk down a slope) the next jump waits a moment.
+  if (landed && s.previous_velocity.z < -200) {
+    ps.move_time = 250;
+    ps.move_flags |= kQ3MfTimeLand;
+  }
+  ps.ground_entity = ground_entity;
+  q3_touch(s.m, ground_entity);
+}
+
+// The planes a slide has met and may not turn back into.
+struct Held {
+  Vec3f normal[kMaxClipPlanes];
+  int count = 0;
+
+  bool full() const { return count >= kMaxClipPlanes; }
+  void hold(Vec3f n) { normal[count++] = n; }
+  // A plane as good as one held already.
+  bool has(Vec3f n) const {
+    return std::any_of(normal, normal + count,
+                       [n](Vec3f held) { return sh::dot(n, held) > 0.99f; });
+  }
+  // `v` still runs into a plane other than the two named.
+  bool third_against(Vec3f v, int a, int b) const {
+    for (int k = 0; k < count; ++k)
+      if (k != a && k != b && !(sh::dot(v, normal[k]) >= 0.1f)) return true;
+    return false;
+  }
+};
+
+// The part of `v` along the crease two planes make.
+Vec3f along_crease(Vec3f a, Vec3f b, Vec3f v) {
+  Vec3f crease = sh::cross(a, b);
+  sh::normalize(crease);
+  return crease * sh::dot(crease, v);
+}
+
+// A slide under way: where the box is, its velocity now and at the step's end (they differ
+// under gravity), the time left and the planes met.
+struct Glide {
+  Vec3f at, velocity, end_velocity;
+  float time_left = 0;
+  Held held;
+
+  enum class Bump : uint8_t {
+    kArrived,  // the way was clear
+    kTurned,   // a plane was met and the velocity turned along it
+    kTrapped,  // in a solid
+    kStopped   // too many planes at once
+  };
+
+  // Turns the velocities to run along every plane held: off the first plane the move runs
+  // into, then off any other that result runs into, and where that would press it back into
+  // the first, along the crease of the two. False when a third plane blocks even the crease.
+  bool turn(float& impact_speed) {
+    for (int i = 0; i < held.count; ++i) {
+      const Vec3f first = held.normal[i];
+      const float into = sh::dot(velocity, first);
+      if (into >= 0.1f) continue;  // the move leaves this plane
+      impact_speed = std::max(impact_speed, -into);
+      Vec3f now = q3_clip_velocity(velocity, first, kQ3Overclip);
+      Vec3f later = q3_clip_velocity(end_velocity, first, kQ3Overclip);
+      for (int j = 0; j < held.count; ++j) {
+        const Vec3f second = held.normal[j];
+        if (j == i || sh::dot(now, second) >= 0.1f) continue;
+        now = q3_clip_velocity(now, second, kQ3Overclip);
+        later = q3_clip_velocity(later, second, kQ3Overclip);
+        if (sh::dot(now, first) >= 0) continue;  // it does not go back into the first
+        now = along_crease(first, second, velocity);
+        later = along_crease(first, second, end_velocity);
+        if (held.third_against(now, i, j)) return false;
+      }
+      velocity = now;
+      end_velocity = later;
+      break;
+    }
+    return true;
+  }
+
+  // One leg: as far as the time left carries the box, then the plane that stopped it dealt with.
+  Bump leg(Q3Step& s) {
+    const Q3Trace tr = s.trace(at, sh::mad(at, time_left, velocity));
+    if (tr.all_solid) {
+      velocity.z = 0;  // no fall builds up, sideways may still free it
+      return Bump::kTrapped;
+    }
+    if (tr.fraction > 0) at = tr.end;
+    if (tr.fraction == 1) return Bump::kArrived;
+    q3_touch(s.m, tr.entity);
+    time_left -= time_left * tr.fraction;
+    if (held.full()) return Bump::kStopped;
+    if (held.has(tr.normal)) {
+      velocity = tr.normal + velocity;  // held already: nudge off it and try again
+      return Bump::kTurned;
+    }
+    held.hold(tr.normal);
+    return turn(s.impact_speed) ? Bump::kTurned : Bump::kStopped;
+  }
+};
 
 }  // namespace
 
@@ -91,96 +206,45 @@ void q3_touch(Q3Move& m, int32_t entity) {
 
 bool q3_slide(Q3Step& s, bool gravity) {
   Q3PlayerState& ps = s.ps;
-  Vec3f org = q3_vec(ps.origin);
-  Vec3f vel = q3_vec(ps.velocity);
-  const auto done = [&](bool hit) {
-    q3_put(ps.origin, org);
-    q3_put(ps.velocity, vel);
-    return hit;
-  };
+  Glide glide;
+  glide.at = q3_vec(ps.origin);
+  glide.velocity = q3_vec(ps.velocity);
+  glide.time_left = s.seconds;
 
-  Vec3f primal = vel;
-  Vec3f end_velocity;  // the velocity at the step's end, under gravity
+  // Under gravity the move is made at the mean of the velocity now and at the step's end.
+  Vec3f set_out = glide.velocity;
   if (gravity) {
-    end_velocity = vel;
-    end_velocity.z -= static_cast<float>(ps.gravity) * s.seconds;
-    vel.z = (vel.z + end_velocity.z) * 0.5f;
-    primal.z = end_velocity.z;
-    if (s.ground_plane) vel = q3_clip_velocity(vel, s.ground.normal, kQ3Overclip);
+    glide.end_velocity = glide.velocity;
+    glide.end_velocity.z -= static_cast<float>(ps.gravity) * s.seconds;
+    set_out.z = glide.end_velocity.z;
+    glide.velocity.z = (glide.velocity.z + glide.end_velocity.z) * 0.5f;
+    if (s.ground_plane)
+      glide.velocity = q3_clip_velocity(glide.velocity, s.ground.normal, kQ3Overclip);
   }
+  // Never turn against the ground, nor against the way the move set out.
+  if (s.ground_plane) glide.held.hold(s.ground.normal);
+  Vec3f heading = glide.velocity;
+  sh::normalize(heading);
+  glide.held.hold(heading);
 
-  float time_left = s.seconds;
-  Vec3f planes[kMaxClipPlanes];
-  int plane_count = 0;
-  if (s.ground_plane) planes[plane_count++] = s.ground.normal;  // never turn against the ground
-  planes[plane_count] = vel;  // nor against the way the move set out
-  sh::normalize(planes[plane_count]);
-  ++plane_count;
+  int turns = 0;
+  Glide::Bump last = Glide::Bump::kTurned;
+  while (turns < kBumps && (last = glide.leg(s)) == Glide::Bump::kTurned) ++turns;
 
-  int bump = 0;
-  for (; bump < kBumps; ++bump) {
-    const Vec3f end = sh::mad(org, time_left, vel);
-    const Q3Trace tr = s.trace(org, end);
-    if (tr.all_solid) {
-      vel.z = 0;  // trapped in a solid: no fall builds up, sideways may still free it
-      return done(true);
-    }
-    if (tr.fraction > 0) org = tr.end;
-    if (tr.fraction == 1) break;
-    q3_touch(s.m, tr.entity);
-    time_left -= time_left * tr.fraction;
-    if (plane_count >= kMaxClipPlanes) {
-      vel = {};
-      return done(true);
-    }
-
-    // A plane held already: nudge off it and try again.
-    int i = 0;
-    for (; i < plane_count; ++i)
-      if (sh::dot(tr.normal, planes[i]) > 0.99f) {
-        vel = tr.normal + vel;
-        break;
-      }
-    if (i < plane_count) continue;
-    planes[plane_count++] = tr.normal;
-
-    // Make the velocity run along every plane held.
-    for (i = 0; i < plane_count; ++i) {
-      const float into = sh::dot(vel, planes[i]);
-      if (into >= 0.1f) continue;  // the move leaves this plane
-      if (-into > s.impact_speed) s.impact_speed = -into;
-      Vec3f clip = q3_clip_velocity(vel, planes[i], kQ3Overclip);
-      Vec3f end_clip = q3_clip_velocity(end_velocity, planes[i], kQ3Overclip);
-      for (int j = 0; j < plane_count; ++j) {
-        if (j == i) continue;
-        if (sh::dot(clip, planes[j]) >= 0.1f) continue;
-        clip = q3_clip_velocity(clip, planes[j], kQ3Overclip);
-        end_clip = q3_clip_velocity(end_clip, planes[j], kQ3Overclip);
-        if (sh::dot(clip, planes[i]) >= 0) continue;  // it does not go back into the first
-        // Along the crease of the two.
-        Vec3f dir = sh::cross(planes[i], planes[j]);
-        sh::normalize(dir);
-        float d = sh::dot(dir, vel);
-        clip = dir * d;
-        d = sh::dot(dir, end_velocity);
-        end_clip = dir * d;
-        for (int k = 0; k < plane_count; ++k) {
-          if (k == i || k == j) continue;
-          if (sh::dot(clip, planes[k]) >= 0.1f) continue;
-          vel = {};  // three planes at once: stop dead
-          return done(true);
-        }
-      }
-      vel = clip;
-      end_velocity = end_clip;
-      break;
-    }
+  bool hit = turns != 0;
+  if (last == Glide::Bump::kStopped) {
+    glide.velocity = {};
+    hit = true;
+  } else if (last == Glide::Bump::kTrapped) {
+    hit = true;
+  } else {
+    if (gravity) glide.velocity = glide.end_velocity;
+    // A timed state (a water jump, a landing, a knock back) keeps the velocity it set out with.
+    if (ps.move_time) glide.velocity = set_out;
   }
-
-  if (gravity) vel = end_velocity;
-  // A timed state (a water jump, a landing, a knock back) keeps the velocity it set out with.
-  if (ps.move_time) vel = primal;
-  return done(bump != 0);
+  q3_put(ps.origin, glide.at);
+  q3_put(ps.velocity, glide.velocity);
+  return hit;
 }
 
 void q3_step_slide(Q3Step& s, bool gravity) {
@@ -230,56 +294,22 @@ void q3_step_slide(Q3Step& s, bool gravity) {
 }
 
 void q3_find_ground(Q3Step& s) {
-  Q3PlayerState& ps = s.ps;
-  const Vec3f org = q3_vec(ps.origin);
-  const Vec3f point{org.x, org.y, org.z - 0.25f};
-  Q3Trace tr = s.trace(org, point);
-  s.ground = tr;
+  const Vec3f at = q3_vec(s.ps.origin);
+  Q3Trace under = s.trace(at, {at.x, at.y, at.z - 0.25f});
+  s.ground = under;
+  if (under.all_solid && !correct_all_solid(s, under)) return;
 
-  if (tr.all_solid && !correct_all_solid(s, tr)) return;
-
-  if (tr.fraction == 1.0f) {  // free fall
-    ground_missed(s);
-    return;
+  const Vec3f velocity = q3_vec(s.ps.velocity);
+  if (under.fraction == 1.0f) {
+    ground_missed(s);  // free fall
+  } else if (velocity.z > 0 && sh::dot(velocity, under.normal) > 10) {
+    q3_jump_animation(s);  // thrown off the ground
+    off_ground(s, false);
+  } else if (under.normal.z < kQ3MinWalkNormal) {
+    off_ground(s, true);  // too steep to stand on
+  } else {
+    stand_on(s, under.entity);
   }
-
-  // Thrown off the ground.
-  if (ps.velocity[2] > 0 && sh::dot(q3_vec(ps.velocity), tr.normal) > 10) {
-    q3_jump_animation(s);
-    ps.ground_entity = kQ3EntityNone;
-    s.ground_plane = false;
-    s.walking = false;
-    return;
-  }
-
-  // Too steep to stand on: a plane to slide along.
-  if (tr.normal.z < kQ3MinWalkNormal) {
-    ps.ground_entity = kQ3EntityNone;
-    s.ground_plane = true;
-    s.walking = false;
-    return;
-  }
-
-  s.ground_plane = true;
-  s.walking = true;
-
-  // Solid ground ends a water jump.
-  if (ps.move_flags & kQ3MfTimeWaterJump) {
-    ps.move_flags &= ~(kQ3MfTimeWaterJump | kQ3MfTimeLand);
-    ps.move_time = 0;
-  }
-
-  if (ps.ground_entity == kQ3EntityNone) {  // just landed
-    q3_crash_land(s);
-    // After a real fall (not a walk down a slope) the next jump waits a moment.
-    if (s.previous_velocity.z < -200) {
-      ps.move_flags |= kQ3MfTimeLand;
-      ps.move_time = 250;
-    }
-  }
-
-  ps.ground_entity = tr.entity;
-  q3_touch(s.m, tr.entity);
 }
 
 }  // namespace ge::classic

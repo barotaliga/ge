@@ -717,6 +717,81 @@ void scripted(Rec& r) {
 // A seeded walk: blocks of commands with random wishes, turns, buttons, weapons and frame
 // times, the player dropped somewhere new on the course now and then, and its state shaken (a
 // push, a power, a death).
+// Now and then something happens to the walker that no command asks for: one draw in five
+// picks one of these.
+using Upset = void (*)(Rec&, core::Rng&);
+constexpr Upset kUpsets[] = {
+    [](Rec& r, core::Rng& rng) {  // a push
+      for (int axis = 0; axis < 3; ++axis)
+        r.ps.velocity[axis] +=
+            static_cast<float>(core::int_in(rng, axis < 2 ? -700 : 0, axis < 2 ? 700 : 600));
+      r.ps.move_flags |= kQ3MfTimeKnockback;
+      r.ps.move_time = core::int_in(rng, 50, 200);
+    },
+    [](Rec& r, core::Rng&) {  // haste on or off, and the speed it gives
+      const bool on = r.ps.powerups[kQ3PowerHaste] == 0;
+      r.ps.powerups[kQ3PowerHaste] = on ? 99999 : 0;
+      r.ps.speed = on ? 416 : 320;
+    },
+    [](Rec& r, core::Rng&) {  // flight on or off
+      r.ps.powerups[kQ3PowerFlight] = r.ps.powerups[kQ3PowerFlight] ? 0 : 99999;
+    },
+    [](Rec& r, core::Rng&) {  // dead for a block or two, then up again
+      const bool dies = r.ps.move_type == kQ3MoveNormal;
+      r.ps.move_type = dies ? kQ3MoveDead : kQ3MoveNormal;
+      r.ps.stats[kQ3StatHealth] = dies ? 0 : 100;
+      if (dies) return;
+      r.ps.weapon = kQ3Machinegun;
+      r.ps.move_flags |= kQ3MfRespawned;
+    },
+    [](Rec& r, core::Rng& rng) {  // something to use
+      const char* const holdable =
+          core::int_in(rng, 0, 1) ? "holdable_medkit" : "holdable_teleporter";
+      r.ps.stats[kQ3StatHoldable] = q3_find_item(holdable);
+    },
+    [](Rec& r, core::Rng&) { r.ps.gravity = r.ps.gravity == 800 ? 300 : 800; },
+    [](Rec& r, core::Rng&) { r.gauntlet_hit = !r.gauntlet_hit; },
+    [](Rec& r, core::Rng&) { r.fixed_msec = r.fixed_msec ? 0 : 8; },
+};
+
+// A block of a random walk: one command held for some steps, the view turning through it.
+struct WalkBlock {
+  int forward, right, up_kind, any_up, buttons, weapon, msec, steps;
+  float yaw_rate, pitch_to;
+  // The up wish by its kind: none, none, a hop off the ground, held, a duck, any.
+  int up(const Rec& r) const {
+    const int kinds[] = {0, 0, r.ps.ground_entity != kQ3EntityNone ? 127 : 0, 127, -127, any_up};
+    return kinds[up_kind];
+  }
+};
+
+WalkBlock draw_block(const Rec& r, core::Rng& rng) {
+  static constexpr int kMsec[] = {3, 4, 8, 8, 8, 13, 16, 25, 33, 50, 66, 120};
+  const auto wish = [&rng] {
+    return core::int_in(rng, 0, 3) ? core::int_in(rng, -1, 1) * 127 : core::int_in(rng, -127, 127);
+  };
+  WalkBlock b{};
+  b.forward = wish();
+  b.right = wish();
+  b.up_kind = core::int_in(rng, 0, 5);
+  b.yaw_rate = static_cast<float>(core::range(rng, -4, 4));
+  b.pitch_to = static_cast<float>(core::range(rng, -100, 100));
+  constexpr struct {
+    int one_in, button;
+  } kPresses[] = {{3, kQ3ButtonAttack},
+                  {6, kQ3ButtonWalking},
+                  {12, kQ3ButtonUseHoldable},
+                  {16, kQ3ButtonGesture},
+                  {30, kQ3ButtonTalk}};
+  for (const auto& press : kPresses)
+    if (core::int_in(rng, 0, press.one_in - 1) == 0) b.buttons |= press.button;
+  b.weapon = core::int_in(rng, 0, 3) ? r.ps.weapon : core::int_in(rng, 0, 11);
+  b.any_up = core::int_in(rng, -127, 127);
+  b.msec = kMsec[core::int_in(rng, 0, static_cast<int32_t>(std::size(kMsec)) - 1)];
+  b.steps = core::int_in(rng, 4, 40);
+  return b;
+}
+
 void random_walk(Rec& r, const char* name, uint32_t seed, int blocks) {
   static constexpr Vec3f kPlaces[] = {
       {0, 0, 25},      {128, 0, 25},    {128, 320, 25},  {128, 640, 25},   {1100, 0, 25},
@@ -729,7 +804,6 @@ void random_walk(Rec& r, const char* name, uint32_t seed, int blocks) {
   r.ps.stats[kQ3StatWeapons] = 0x7fe;  // every weapon
   for (int w = kQ3Gauntlet; w < kQ3WeaponCount; ++w) r.ps.ammo[w] = 30;
   r.ps.ammo[kQ3Gauntlet] = -1;
-  static constexpr int kMsec[] = {3, 4, 8, 8, 8, 13, 16, 25, 33, 50, 66, 120};
   float yaw = 0, pitch = 0;
   for (int b = 0; b < blocks; ++b) {
     if (core::int_in(rng, 0, 9) == 0) {
@@ -738,74 +812,14 @@ void random_walk(Rec& r, const char* name, uint32_t seed, int blocks) {
       r.ps.velocity[0] = r.ps.velocity[1] = r.ps.velocity[2] = 0;
       r.ps.ground_entity = kQ3EntityNone;
     }
-    switch (core::int_in(rng, 0, 39)) {
-      case 0:  // a push
-        r.ps.velocity[0] += static_cast<float>(core::int_in(rng, -700, 700));
-        r.ps.velocity[1] += static_cast<float>(core::int_in(rng, -700, 700));
-        r.ps.velocity[2] += static_cast<float>(core::int_in(rng, 0, 600));
-        r.ps.move_flags |= kQ3MfTimeKnockback;
-        r.ps.move_time = core::int_in(rng, 50, 200);
-        break;
-      case 1:
-        r.ps.powerups[kQ3PowerHaste] = r.ps.powerups[kQ3PowerHaste] ? 0 : 99999;
-        r.ps.speed = r.ps.powerups[kQ3PowerHaste] ? 416 : 320;
-        break;
-      case 2:
-        r.ps.powerups[kQ3PowerFlight] = r.ps.powerups[kQ3PowerFlight] ? 0 : 99999;
-        break;
-      case 3:  // dead for a block or two, then up again
-        if (r.ps.move_type == kQ3MoveNormal) {
-          r.ps.move_type = kQ3MoveDead;
-          r.ps.stats[kQ3StatHealth] = 0;
-        } else {
-          r.ps.move_type = kQ3MoveNormal;
-          r.ps.stats[kQ3StatHealth] = 100;
-          r.ps.weapon = kQ3Machinegun;
-          r.ps.move_flags |= kQ3MfRespawned;
-        }
-        break;
-      case 4:
-        r.ps.stats[kQ3StatHoldable] =
-            q3_find_item(core::int_in(rng, 0, 1) ? "holdable_medkit" : "holdable_teleporter");
-        break;
-      case 5:
-        r.ps.gravity = r.ps.gravity == 800 ? 300 : 800;
-        break;
-      case 6:
-        r.gauntlet_hit = !r.gauntlet_hit;
-        break;
-      case 7:
-        r.fixed_msec = r.fixed_msec ? 0 : 8;
-        break;
-      default:
-        break;
-    }
-    const int forward =
-        core::int_in(rng, 0, 3) ? core::int_in(rng, -1, 1) * 127 : core::int_in(rng, -127, 127);
-    const int right =
-        core::int_in(rng, 0, 3) ? core::int_in(rng, -1, 1) * 127 : core::int_in(rng, -127, 127);
-    const int up_kind = core::int_in(rng, 0, 5);  // none, none, hop, hold, duck, any
-    const float yaw_rate = static_cast<float>(core::range(rng, -4, 4));
-    const float pitch_to = static_cast<float>(core::range(rng, -100, 100));
-    int buttons = 0;
-    if (core::int_in(rng, 0, 2) == 0) buttons |= kQ3ButtonAttack;
-    if (core::int_in(rng, 0, 5) == 0) buttons |= kQ3ButtonWalking;
-    if (core::int_in(rng, 0, 11) == 0) buttons |= kQ3ButtonUseHoldable;
-    if (core::int_in(rng, 0, 15) == 0) buttons |= kQ3ButtonGesture;
-    if (core::int_in(rng, 0, 29) == 0) buttons |= kQ3ButtonTalk;
-    const int weapon = core::int_in(rng, 0, 3) ? r.ps.weapon : core::int_in(rng, 0, 11);
-    const int any_up = core::int_in(rng, -127, 127);
-    const int msec = kMsec[core::int_in(rng, 0, static_cast<int32_t>(std::size(kMsec)) - 1)];
-    const int n = core::int_in(rng, 4, 40);
-    for (int i = 0; i < n; ++i) {
-      yaw += yaw_rate;
-      pitch += (pitch_to - pitch) * 0.1f;
-      int up = 0;
-      if (up_kind == 2) up = r.ps.ground_entity != kQ3EntityNone ? 127 : 0;
-      if (up_kind == 3) up = 127;
-      if (up_kind == 4) up = -127;
-      if (up_kind == 5) up = any_up;
-      r.step(msec, cmd(forward, right, up, yaw, pitch, buttons, weapon));
+    const auto upset = static_cast<size_t>(core::int_in(rng, 0, 39));
+    if (upset < std::size(kUpsets)) kUpsets[upset](r, rng);
+    const WalkBlock block = draw_block(r, rng);
+    for (int i = 0; i < block.steps; ++i) {
+      yaw += block.yaw_rate;
+      pitch += (block.pitch_to - pitch) * 0.1f;
+      r.step(block.msec,
+             cmd(block.forward, block.right, block.up(r), yaw, pitch, block.buttons, block.weapon));
     }
   }
   r.end();
