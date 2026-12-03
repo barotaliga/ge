@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cmath>
+#include <string>
 #include <utility>
 
 #include "shooters_edge/client/demo_convert.hpp"
@@ -25,6 +26,7 @@ struct Level {
   DemoTimeline line;
   double began = 0;  // the demo's clock at the level's first frame
   std::array<TimelinePath, kSlots> by_slot;
+  std::array<int32_t, kSlots> frags{};  // as last told, a client recording's
 };
 
 void stand(Level& l, int slot, int64_t at, const ge::shooter::Vec3f& where) {
@@ -43,6 +45,10 @@ uint64_t print_key(std::string_view text) {
     h *= 1099511628211ull;
   }
   return h;
+}
+
+uint64_t frags_key(int player, int count) {
+  return print_key("\x01frags " + std::to_string(player) + " " + std::to_string(count));
 }
 
 bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& out,
@@ -93,6 +99,19 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& o
     if (single) level.line.clock.push_back({at, to_ms(s.time)});
     for (const DemoPrint& p : s.prints)
       if (!p.text.empty()) level.line.events.push_back({at, print_key(p.text)});
+    // A count the level starts with (0, or a late joiner's catch-up) is no happening.
+    if (single) {
+      for (const auto& [slot, count] : s.frags_set)
+        if (count != 0 && at > 0) level.line.events.push_back({at, frags_key(slot, count)});
+    } else {
+      for (int k = 0; k < kSlots; k++) {
+        const size_t slot = static_cast<size_t>(k);
+        if (s.frags[slot] == level.frags[slot]) continue;
+        level.frags[slot] = s.frags[slot];
+        if (s.frags[slot] != 0 && at > 0)
+          level.line.events.push_back({at, frags_key(k, s.frags[slot])});
+      }
+    }
     if (single) {
       for (int n = 1; n <= s.max_clients && static_cast<size_t>(n) < s.entities.size(); n++)
         if (s.entities[static_cast<size_t>(n)].present)

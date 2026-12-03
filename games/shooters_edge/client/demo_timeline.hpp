@@ -6,7 +6,8 @@
 //   every frame, so two such views of one match line up exactly; a client recording states none.
 // - EVENTS: each line the server printed (a death, a pickup said aloud, talk), keyed by its text
 //   with the colour bit off every letter. Every view in earshot holds the same key for the same
-//   happening, at its own time.
+//   happening, at its own time. A player's frags reaching a new count is an event too
+//   (`frags_key`: who and the count), which every view is told at once.
 // - PATHS: where the view's own player and each player it saw stood, frame by frame: one path
 //   a player, its points in time order, with nothing in it while he was out of sight (a reader
 //   takes a long hole as a break). `step` is how fine the format writes a coordinate, so a fit
@@ -58,6 +59,9 @@ struct DemoTimeline {
 // A printed line's key: FNV-1a over its letters with the colour bit off and the line's end
 // trimmed, so the same line reads the same in every view.
 uint64_t print_key(std::string_view text);
+
+// The key of slot `player`'s frags becoming `count`.
+uint64_t frags_key(int player, int count);
 
 // `recording` (any form `open_demo` takes, of one view) as a timeline a level. False with
 // `error` when it does not open, holds every player's view (a multiview recording: it needs no

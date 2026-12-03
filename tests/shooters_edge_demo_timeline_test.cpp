@@ -71,6 +71,8 @@ TEST(a_printed_lines_key_is_the_same_in_every_view) {
   CHECK(cl::print_key(plain) == cl::print_key(gold));
   CHECK(cl::print_key(plain) == cl::print_key("Thresh rides b2's rocket"));
   CHECK(cl::print_key(plain) != cl::print_key("b2 rides Thresh's rocket\n"));
+  CHECK(cl::frags_key(3, 7) == cl::frags_key(3, 7) && cl::frags_key(3, 7) != cl::frags_key(7, 3));
+  CHECK(cl::frags_key(3, 7) != cl::frags_key(3, 8));
 }
 
 TEST(a_recording_of_every_view_and_bytes_that_are_none_are_refused_in_words) {
