@@ -164,6 +164,11 @@ const ge::render::FrameStats& world_stats(const WorldDraw& w);
 // The burn entity `entity` shows this frame (client/burning.hpp; all 0 when none).
 ge::render::MorphBurn world_burn(const WorldDraw& w, int entity);
 
+// What a 46 map's materials drew in the last frame (world_materials.hpp); all 0 for a map of
+// another family.
+struct MaterialsStats;
+MaterialsStats world_materials_stats(const WorldDraw& w);
+
 // A bench's: the air over the map's lava and slime drawn `n` times a frame, so its cost stands
 // out of the frame's own noise (the se-burn lab's --air-draws).
 void set_air_draws(WorldDraw& w, int n);

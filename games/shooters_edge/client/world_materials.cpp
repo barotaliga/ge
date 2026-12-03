@@ -1,0 +1,247 @@
+// A 46 map's materials in the window (world_materials.hpp).
+//
+// ge:summary The window's 46 maps read and drawn: the classic picture, the stages over the frame
+// ge:keywords world-materials q3 v46 read_materials create_materials classic-picture material-over
+// ge:skill render brush classic
+#include "shooters_edge/client/world_materials.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <utility>
+
+#include "assets/image.hpp"
+#include "brush/app/bsp_views.hpp"
+#include "brush/app/material_over.hpp"
+#include "brush/app/material_portal.hpp"
+#include "brush/app/material_scene.hpp"
+#include "brush/app/material_show.hpp"
+#include "brush/material.hpp"
+#include "brush/material_face.hpp"
+#include "brush/read.hpp"
+#include "shooters_edge/classic/app/q3_map_places.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+
+namespace shooters_edge::client {
+
+namespace ba = ge::brush::app;
+namespace br = ge::brush;
+namespace cc = ge::classic::content;
+namespace gr = ge::render;
+
+struct MaterialsRead {
+  bool classic = false;
+  std::vector<uint8_t> store;  // the bytes of picture files read loose
+  std::vector<br::MapPicture> pictures;
+  cc::MaterialSet set;
+  ba::MaterialLook look;
+  // The classic picture's scene, or (in `over.scene`) the stages played over the modern frame.
+  ba::MaterialScene scene;
+  ba::OverDraw over;
+  std::vector<uint32_t> played;  // a texture of the map each, a bit a stage
+  bool plays = false;            // something is played, or a fog is laid, over the modern frame
+  bool own_sky = false, own_sun = false, has_portal = false;
+  std::vector<ba::PlacedModel> models;  // the map's own, at rest
+  std::vector<ba::PortalPlace> portals;
+};
+
+void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
+
+struct WorldMaterials {
+  MaterialsReadPtr read;  // the scenes the draws point into
+  ba::MaterialDraw draw;  // the classic picture
+  ba::MaterialShow show;
+  std::unique_ptr<ba::BspPortal> portal;  // the modern frame's view through a portal
+  bool made_over = false;
+  bool looks_through = false;
+};
+
+void WorldMaterialsDeleter::operator()(WorldMaterials* w) const { delete w; }
+
+MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
+                                std::span<const uint8_t> file, bool classic) {
+  bool known = false;
+  if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
+  MaterialsReadPtr r(new MaterialsRead);
+  r->classic = classic;
+  // The modern look's pictures are made without the light its played stages add.
+  r->pictures = cc::map_textures(files, name, file, r->store, !classic);
+  br::MaterialOptions options;
+  options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
+  r->set = cc::open_materials(files, options);
+  return r;
+}
+
+const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
+
+bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
+                          ba::SkyPick& sky, std::string& error) {
+  const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
+    std::optional<ge::assets::Image> img = cc::open_picture(files, name);
+    if (!img) return false;
+    *out = std::move(*img);
+    return true;
+  };
+  r.models = ge::classic::app::q3_rest_models(map);
+  r.portals = ge::classic::app::q3_rest_portals(map);
+  if (r.classic) return ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error);
+
+  // A texture's stages as bits: a material with no picture whole, the map's own sky, and a
+  // pictured face's later stages that add light.
+  r.played = br::textures_played_over(map, r.set.book, {}, true);
+  for (size_t i = 0; i < r.played.size() && i < r.pictures.size(); ++i) {
+    const bool whole = r.played[i] == ~0u;
+    const br::Material* m = r.set.book.find(map.textures[i].name);
+    const bool is_sky = m != nullptr && m->sky;
+    if (whole && !is_sky && !r.pictures[i].hidden) r.played[i] = 0;
+    if (!whole && (r.pictures[i].hidden || r.pictures[i].rgba.empty())) r.played[i] = 0;
+    r.own_sky = r.own_sky || (r.played[i] != 0 && is_sky);
+    r.has_portal = r.has_portal || (r.played[i] != 0 && m != nullptr && br::looked_through(*m));
+  }
+  if (const br::Sun* sun = br::map_sun(map, r.set.book)) {
+    r.own_sun = ba::sun_at_maps(sky, double(sun->degrees), double(sun->elevation));
+  }
+  const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
+                                  [](const br::Surface& s) { return s.fog >= 0; });
+  r.plays =
+      fogged || std::any_of(r.played.begin(), r.played.end(), [](uint32_t b) { return b != 0; });
+  if (!r.plays) return true;
+  return ba::build_material_scene(map, r.set.book, source, r.look, &r.over.scene, &error, r.played);
+}
+
+WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
+                                   MaterialsReadPtr read, const ba::BspDraw& bsp,
+                                   const wgpu::BindGroupLayout& layout, const gr::Sky& sky,
+                                   wgpu::TextureFormat format) {
+  WorldMaterialsPtr w(new WorldMaterials);
+  w->read = std::move(read);
+  MaterialsRead& r = *w->read;
+  if (r.classic) {
+    ba::create_material_draw(device, pipelines, w->draw, r.scene, 1, 1);
+    ba::create_material_show(device, pipelines, w->show, format);
+    ba::bind_material_show(device, w->show, w->draw.colour.view);
+    return w;
+  }
+  if (!r.plays) return w;
+  // A map with a portal or a mirror: that view's picture, made now for the draw to bind.
+  if (r.has_portal) {
+    w->portal = std::make_unique<ba::BspPortal>();
+    ba::create_bsp_portal(device, *w->portal, layout, sky);
+    ba::create_bsp_portal_targets(device, bsp, *w->portal, 1, 1);
+  }
+  ba::create_over(device, pipelines, r.played, r.over,
+                  w->portal != nullptr ? &w->portal->view.colour_view : nullptr);
+  w->made_over = true;
+  return w;
+}
+
+void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
+                    uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height) {
+  MaterialsRead& r = *w.read;
+  if (r.classic) {
+    ba::size_material_draw(device, w.draw, out_width, out_height);
+    ba::bind_material_show(device, w.show, w.draw.colour.view);
+    return;
+  }
+  if (w.portal == nullptr) return;
+  ba::create_bsp_portal_targets(device, bsp, *w.portal, width, height);
+  ba::set_over_window(r.over, w.portal->view.colour_view);
+}
+
+bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
+
+bool materials_own_sky(const WorldMaterials& w) { return !w.read->classic && w.read->own_sky; }
+
+ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint32_t height) {
+  constexpr double kDegrees = 180.0 / 3.14159265358979323846;
+  ba::MaterialView eye;
+  // The engine's x, y and z are the map's x, z and y, a unit kUnitM of its metres.
+  eye.eye[0] = float(view.eye[0] / br::kUnitM);
+  eye.eye[1] = float(view.eye[2] / br::kUnitM);
+  eye.eye[2] = float(view.eye[1] / br::kUnitM);
+  // A map's yaw turns from +x toward +y and its pitch is positive down; the world's heading
+  // turns from +z clockwise and its pitch is positive up.
+  eye.yaw = float(90.0 - view.heading * kDegrees);
+  eye.pitch = float(-view.pitch * kDegrees);
+  eye.roll = float(view.roll * kDegrees);
+  eye.fov_y = float(view.fov_y * kDegrees);
+  const double aspect = double(std::max(width, 1u)) / double(std::max(height, 1u));
+  eye.fov_x = float(2.0 * std::atan(std::tan(view.fov_y * 0.5) * aspect) * kDegrees);
+  eye.seconds = float(view.time_s);
+  eye.near_units = float(view.near_m / br::kUnitM);
+  return eye;
+}
+
+void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
+                            const ba::MaterialView& eye, const gr::FrameUniforms& staged,
+                            double white_share) {
+  w.looks_through = false;
+  if (!w.made_over) return;
+  MaterialsRead& r = *w.read;
+  ba::MaterialView from = eye;
+  from.sight = &map;
+  from.portals = r.portals;
+  ba::PortalView through;
+  w.looks_through = w.portal != nullptr && ba::over_portal(r.over, from, &through);
+  if (w.looks_through) {
+    float view_proj[16], inverse[16], at[3], plane[4];
+    ba::portal_frame(staged, from, through, view_proj, inverse, at, plane);
+    ba::prepare_bsp_portal(device, *w.portal, staged, view_proj, inverse, at, plane);
+  } else if (w.portal != nullptr) {
+    ba::prepare_bsp_portal(device, *w.portal, staged, nullptr, nullptr, nullptr, nullptr);
+  }
+  ba::prepare_over(device, r.over, from, staged, white_share,
+                   w.looks_through ? &w.portal->view.staged : nullptr);
+}
+
+void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
+                             const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const gr::FrameGroup& frame) {
+  if (!w.made_over || w.portal == nullptr) return;
+  ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);
+  ba::encode_over_portal(device, w.read->over, pipelines, rec, encoder, w.portal->view.colour_view,
+                         w.portal->view.depth_view, frame);
+}
+
+void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
+                           const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
+                           wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
+                           const gr::FrameGroup& frame) {
+  if (!w.made_over) return;
+  ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
+}
+
+void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
+                               ba::MaterialView eye, double gamma) {
+  MaterialsRead& r = *w.read;
+  eye.sight = &map;
+  if (eye.models.empty()) eye.models = r.models;
+  if (eye.portals.empty()) eye.portals = r.portals;
+  ba::prepare_material_draw(device, w.draw, eye);
+  ba::set_material_show(device, w.show, r.look.display_bits, gamma);
+}
+
+void encode_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
+                              const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
+                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target) {
+  ba::encode_material_draw(device, w.draw, pipelines, encoder);
+  ba::encode_material_show(w.show, pipelines, rec, encoder, target);
+}
+
+MaterialsStats materials_stats(const WorldMaterials& w) {
+  const MaterialsRead& r = *w.read;
+  MaterialsStats s;
+  const ba::MaterialDraw& draw = r.classic ? w.draw : r.over.draw;
+  s.runs = uint32_t((r.classic ? r.scene : r.over.scene).runs.size());
+  s.played = r.over.textures;
+  s.sky_faces = draw.sky_faces_drawn;
+  s.fog_passes = draw.fog_passes;
+  s.own_sky = r.own_sky;
+  s.own_sun = r.own_sun;
+  s.portal = w.portal != nullptr;
+  s.looked_through = w.looks_through;
+  return s;
+}
+
+}  // namespace shooters_edge::client

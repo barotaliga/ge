@@ -382,21 +382,27 @@ size_t records_of(const SceneMaterial& m, bool over) {
 }
 }  // namespace
 
+void size_material_draw(gpu::Device& device, MaterialDraw& d, uint32_t width, uint32_t height) {
+  d.width = std::max(width, 1u);
+  d.height = std::max(height, 1u);
+  d.colour = gpu::create_target(device, "material.colour", d.width, d.height);
+  d.depth = r::make_texture(device, "material.depth", d.width, d.height, 1, kDepth,
+                            wgpu::TextureUsage::RenderAttachment);
+  d.depth_view = d.depth.CreateView();
+}
+
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& d,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
                           const MeshRoom& meshes, const MaterialOver* over) {
   d.scene = &scene;
   d.mesh_room = meshes;
-  d.width = width;
-  d.height = height;
   d.over = over != nullptr;
   if (d.over) {
+    d.width = width;
+    d.height = height;
     d.over_made = *over;
   } else {
-    d.colour = gpu::create_target(device, "material.colour", width, height);
-    d.depth = r::make_texture(device, "material.depth", width, height, 1, kDepth,
-                              wgpu::TextureUsage::RenderAttachment);
-    d.depth_view = d.depth.CreateView();
+    size_material_draw(device, d, width, height);
   }
 
   const size_t vertex_bytes = std::max<size_t>(scene.vertices.size(), 1) * sizeof(SceneVertex);

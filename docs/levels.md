@@ -456,6 +456,28 @@ see-through faces, and the engine's lights on a surface played whole (it is lit 
 0). The `q3-look` lab's `--modern=1` draws each view both ways, side by side, with the two
 pictures' mean levels; `--over=0`, `--own-sky=0` and `--through=0` turn the parts off.
 
+**In the game's window** (`games/shooters_edge/client/world_materials.hpp`) a 46 map comes to the
+world's frame by its materials; a map of another family answers null there and is drawn as
+before. The materials are read with the world, on the loader's thread, for the look in force
+(`read_materials`), and the world is asked for again when `r_quality` crosses between 0 and the
+rest (`world_stale`).
+
+- **Quality 0**: the whole frame is the classic picture at the surface's size, copied into the
+  window's surface as the display showed it (`app/material_show.hpp`: a doubling for each of
+  the look's display bits, stopped at the top, then the player's `gamma`), with the 2D drawn
+  over it. Nothing of the modern frame is drawn under it, so a surface of the picture's own
+  size holds the picture's own bytes.
+- **Quality 1 to 10**: the frame is the world's own, with `bsp.portal`, `material.over.portal`
+  and `material.over` among its passes. Where the map has a sky of its own the engine's sky,
+  far land, cloud and veil are left out, since the map's sky is played at the far plane.
+- **Doors, lifts and portal cameras** stand where their entities put them at rest
+  (`games/shooters_edge/classic/app/q3_map_places.hpp`) until a game moves them.
+
+The `se-q3-world` lab draws a map through `create_world_draw` and `draw_world` in both looks,
+and with `--orig` holds the classic picture to the game's own frames as `q3-look` does: from the
+same eighteen eyes of six stock maps the two hold the same share of pixels within 4 levels,
+but for a closed door in view (the game's frames were taken with its doors left out).
+
 ## Building a map from a plan or a drawing
 
 `genres/brush/compile/` compiles a level written as an architect draws one into a version 29

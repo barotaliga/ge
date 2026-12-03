@@ -75,7 +75,9 @@ build, check and survey maps. The player meets it as every level they walk; remi
   (`material_face.hpp`) and plays over its frame what a picture cannot show
   (`app/material_over.hpp`: light, decals, fog, the map's own sky, portals and mirrors). Not
   there yet: a stage that moves on a pictured face, deforms on one, and a view through a
-  portal's view (M65d). The game's window still has to be given that pass (M65g's client).
+  portal's view (M65d). The game's window draws both looks (M65d1,
+  `client/world_materials.hpp`); the figures, items and shots standing in the map are still to
+  come from the game logic's scene.
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.

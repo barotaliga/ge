@@ -41,7 +41,13 @@ a new pure game links only `shooter`.
   lab (`labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
   (`brush/app/material_draw.hpp`) from the places players start at, or from the eyes of a folder
   of the game's own frames (`--orig=<folder>` of `<view>.png` and `<view>.json`), and scores each
-  view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`.
+  view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`. The `se-q3-world`
+  lab (`labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
+  (`client/world_materials.hpp`) in both looks, with the same flags; the two labs share their
+  views and scoring (`labs/gpu_q3_views.hpp`), and with neither `--basedir` nor `--orig` both
+  run on the set built in memory (`content/q3_set_fixture.hpp`: a 46 map with a scripted flame
+  and a mirror). `app/q3_map_places.hpp` stands a 46 map's doors, lifts and portal cameras at
+  rest from its entities.
 - `enhance_switches.hpp` (`ge::classic`): the classic-enhance switches (the catalog, the values,
   the cvars), read by the look and whatever draws; classic enhance turns the bake ones into its
   pipeline's options (`classicenhance/switches.hpp`'s `apply_bakes`).
