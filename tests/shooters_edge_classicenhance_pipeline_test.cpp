@@ -191,10 +191,21 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   // colours and the pictures upscaled at it; --force reruns all.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   for (const ce::StageResult& r : report.stages) CHECK(!r.ran && r.note == "up to date");
+  // A glow an earlier run left beside a texture that no longer glows (a glow range since
+  // changed) is removed by the rerun, so it is never read and drawn again.
+  std::vector<fs::path> stale;
+  for (const ce::PackTexture& t : textures) {
+    const fs::path at = dir / "textures" / ge::classic::safe_name(t.name);
+    if (fs::exists(at / "emissive.png")) continue;
+    std::ofstream(at / "emissive.png") << "stale";
+    stale.push_back(at / "emissive.png");
+  }
+  CHECK(!stale.empty());
   opts.textures.scale = 3;
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(!report.stages[0].ran && report.stages[1].ran && report.stages[2].ran &&
         !report.stages[3].ran && !report.stages[4].ran && report.stages[5].ran);
+  for (const fs::path& p : stale) CHECK_MSG(!fs::exists(p), p.string());
   opts.force = true;
   opts.only = {ce::Stage::lightmaps};
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));

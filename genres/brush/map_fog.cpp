@@ -27,6 +27,19 @@ bool numbers(std::string_view words, std::vector<double>* out) {
   return true;
 }
 
+// The worldspawn's value for `key`, a key written with spaces round it matched too (a released
+// map spells its sky share "_skyfog " and means the key); "" when it has none.
+const std::string& value_of(const Entity& world, std::string_view key) {
+  const std::string& exact = world.get(std::string(key));
+  if (!exact.empty()) return exact;
+  for (const auto& [k, v] : world.pairs) {
+    const size_t first = k.find_first_not_of(' ');
+    const size_t last = k.find_last_not_of(' ');
+    if (first != std::string::npos && k.compare(first, last - first + 1, key) == 0) return v;
+  }
+  return exact;
+}
+
 }  // namespace
 
 bool parse_fog(std::string_view words, MapFog* out) {
@@ -64,7 +77,7 @@ MapFog map_fog(const Map& map) {
     }
   }
   for (const char* key : {"skyfog", "_skyfog"}) {
-    const std::string& words = world.get(key);
+    const std::string& words = value_of(world, key);
     std::vector<double> v;
     if (!words.empty() && numbers(words, &v) && v.size() == 1) {
       f.sky_share = v[0];

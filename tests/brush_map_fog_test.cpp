@@ -69,6 +69,9 @@ TEST(the_worldspawn_keys) {
   const gb::MapFog b = gb::map_fog(world_with({{"_fog", "0.1 0.5 0.5 0.5"}, {"skyfog", "0.25"}}));
   CHECK(near(b.density, 0.1) && near(b.sky_share, 0.25));
   CHECK(gb::map_fog(world_with({{"fog", "a lot"}})).density == 0);
+  // A key with a stray space after it (as a released map writes "_skyfog ") is still the key.
+  const gb::MapFog c = gb::map_fog(world_with({{"fog", "0.025 0.5 0.3 0.4"}, {"_skyfog ", "0.2"}}));
+  CHECK(near(c.sky_share, 0.2));
 }
 
 TEST(the_renderers_flat_fog) {
