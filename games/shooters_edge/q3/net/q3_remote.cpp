@@ -5,6 +5,8 @@
 // ge:skill net shooter
 #include "shooters_edge/q3/net/q3_remote.hpp"
 
+#include "hud/net_graph.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -208,10 +210,28 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   const int32_t now_ms = int32_t(r.now_us / 1000);
   q3_join_frame(*q.join, r.now_us);
+  if (end.snapshots_thrown != q.thrown_seen) {
+    for (uint64_t n = q.thrown_seen; n < end.snapshots_thrown; n++)
+      ge::hud::net_arrived(q.shared.net, -1, true);
+    q.thrown_seen = end.snapshots_thrown;
+  }
   if (end.snapshots != q.snapshots_seen) {
     q.snapshots_seen = end.snapshots;
     q.snapshot_ms = now_ms;
+    // The lagometer's packet: the server's messages that never came since the last snapshot
+    // (the channel's sequence moved further than messages were read), then this one.
+    const Q3Snapshot& newest = end.stream.newest;
+    const int64_t moved = int64_t(end.channel.incoming_sequence) - q.net_sequence;
+    const int64_t read = int64_t(end.messages_in) - q.net_read;
+    if (q.net_sequence > 0 && moved > read && moved - read < ge::hud::kNetPackets)
+      ge::hud::net_lost(q.shared.net, uint32_t(moved - read));
+    q.net_sequence = end.channel.incoming_sequence;
+    q.net_read = int64_t(end.messages_in);
+    ge::hud::net_arrived(q.shared.net, double(end.ping_ms));
+    q.rate_delayed = (newest.flags & kQ3SnapRateDelayed) != 0;
+    q.rate_delayed_count += q.rate_delayed ? 1 : 0;
   }
+  q.snapshot_age_ms = q.snapshots_seen > 0 ? now_ms - q.snapshot_ms : -1;
   const int32_t gap = end.stage == Q3ClientStage::active ? kQ3MoveGapMs : kLoadingMoveMs;
   if (end.stage >= Q3ClientStage::primed && now_ms - q.move_ms >= gap) {
     q.move_ms = now_ms;

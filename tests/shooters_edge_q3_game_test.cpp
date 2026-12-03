@@ -21,6 +21,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/hit_rules.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -282,6 +283,41 @@ TEST(a_rocket_kills_scores_and_leaves_a_corpse_and_the_dead_comes_back) {
     if (body.r.linked && (body.r.contents & gc::kQ3Corpse)) ++corpses;
   }
   CHECK(corpses == 1);
+}
+
+TEST(a_blast_lands_by_the_hit_set_it_names) {
+  // The same blast of 100 over 120 units, 80 units to a player's side, under each game's set:
+  // the points that arrive and the speed he is thrown at are that game's.
+  const auto thrown = [](const sh::HitRules& hits, int32_t& lost) {
+    Match m;
+    m.start();
+    m.join(0, "Anna");
+    m.join(1, "Bo");
+    m.frame(4);
+    m.place(1, {80, 0, 24}, 0);
+    sv::Q3Client& bo = m.g.clients[1];
+    bo.ps.stats[gc::kQ3StatArmor] = 0;
+    const int32_t before = m.g.ents[1].health;
+    CHECK(sv::q3_radius_damage(m.g, {.origin = {0, 0, 24},
+                                     .damage = 100,
+                                     .radius = 120,
+                                     .attacker = 0,
+                                     .means = gc::kQ3MeansRocketSplash,
+                                     .hits = &hits}));
+    lost = before - m.g.ents[1].health;
+    return gc::q3_vec(bo.ps.velocity);
+  };
+  int32_t q1 = 0, q2 = 0, q3 = 0;
+  const sh::Vec3f by_q1 = thrown(sh::kQ1Hits, q1);
+  const sh::Vec3f by_q2 = thrown(sh::kQ2Hits, q2);
+  const sh::Vec3f by_q3 = thrown(sh::kQ3Hits, q3);
+  CHECK(q3 == 46 && q1 == 59 && q2 == 59);  // 64 units to the box of 120; half of 80.1 off
+  // Quake III Arena's own: 5 a point, from 24 units under the blast.
+  const float along_q3 = sh::length(by_q3);
+  CHECK(along_q3 > 229.9f && along_q3 < 230.1f && by_q3.z > 0);
+  // The other two push level from the blast, 8 and 2.5 a point.
+  CHECK(by_q1.z == 0 && by_q1.x > 471.9f && by_q1.x < 472.1f);
+  CHECK(by_q2.z == 0 && by_q2.x > 147.4f && by_q2.x < 147.6f);
 }
 
 TEST(a_weapon_is_picked_up_and_comes_back) {

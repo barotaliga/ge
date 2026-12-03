@@ -1,0 +1,99 @@
+// OUR TV FOR QUAKE III ARENA, END TO END (docs/tv.md): a match's broadcast (q3_tv.hpp, in the
+// replay file version 2 as the server core writes it) taken from a source, held back by a
+// delay, and shown to the game's own clients through the face (q3_tv_face.hpp).
+//
+//   our server's TV port -> the stream's blocks -> steps by their time + the delay -> face
+//   a recording (.ged)   -> the same, round and round
+//
+// A SERVER as the source is one of ours with its TV on (`sv_tvport`): the relay joins that node
+// as a viewer on the engine's TV wire (engine/tv/net_link.hpp) and is sent the stream from the
+// newest keyframe. What it adds to the server's own delay is `delay_s`. A link that closes, a
+// stream that ends or a source silent for `quiet_s` is dialled again after `retry_s`.
+//
+// A RECORDING as the source is read whole; when its last step is shown it starts over as a new
+// level, so viewers stay in.
+//
+// EACH STEP is played when its time in the stream, anchored at the first one seen, has come on
+// the relay's clock plus the delay, so a file read at once and a stream that comes in second-long
+// blocks both run at the match's own pace. The face is shown the match only when a step moved
+// it; the passes between cost nothing.
+//
+// ge:summary Our TV for Quake III Arena: a server's broadcast or a recording, delayed, to the face
+// ge:keywords q3 tv relay delay recording round-and-round tv-client stream blocks steps face
+// ge:keywords q3_tv_relay_open q3_tv_relay_play q3_tv_relay_update redial setv
+// ge:skill net replay
+// ge:test tests/shooters_edge_q3_tv_relay_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "net/address.hpp"
+#include "net/transport.hpp"
+#include "replay/stream.hpp"
+#include "shooters_edge/q3/net/q3_tv_face.hpp"
+#include "tv/net_link.hpp"
+
+namespace shooters_edge::net {
+
+struct Q3TvRelayConfig {
+  Q3TvFaceConfig face;
+  double delay_s = 7;   // added to whatever the source already holds back
+  double retry_s = 5;   // a source lost is dialled again after this long
+  double quiet_s = 15;  // a source that sends nothing this long counts as lost
+  uint64_t seed = 1;
+};
+
+struct Q3TvRelay {
+  Q3TvRelayConfig config;
+  ge::net::Transport* up_port = nullptr;    // the caller's, to the server's TV port (a server)
+  ge::net::Transport* face_port = nullptr;  // the caller's, the viewers'
+  ge::net::Address server;
+  std::unique_ptr<ge::tv::TvClient> up;
+  std::vector<uint8_t> file;  // a recording played round and round (empty: a server)
+
+  // The stream so far and how much of it is read into steps.
+  std::vector<uint8_t> stream;
+  bool have_header = false;
+  ge::replay::StreamHeader header;  // the stream's tracks, kept from its first bytes
+  size_t at = 0;
+  struct Step {
+    int64_t time_ms = 0;
+    bool keyframe = false;
+    std::vector<uint8_t> bytes;
+  };
+  std::deque<Step> steps;
+  bool anchored = false;
+  int64_t anchor_stream_ms = 0, anchor_clock_ms = 0;
+
+  Q3TvState state;  // the match as the viewers see it
+  bool started = false;
+  Q3TvFace face;
+
+  int64_t now_us = 0;  // this frame's clock
+  int64_t last_bytes_us = 0, retry_at_us = -1;
+  int64_t dials = 0, steps_shown = 0, shows = 0;
+  int64_t rounds = 0;            // times a recording was played to its end
+  std::string error;             // the source cannot be shown: why
+  std::vector<std::string> log;  // what happened, in the operator's words; the caller clears
+};
+
+// A relay of the TV node at `server`, its face on `face_port`.
+void q3_tv_relay_open(Q3TvRelay& relay, ge::net::Transport& up_port, ge::net::Transport& face_port,
+                      const ge::net::Address& server, const Q3TvRelayConfig& config,
+                      int64_t now_us);
+// A recording played round and round on `face_port`. False with `error` when the bytes are not
+// a recording of a Quake III Arena match by one of our servers.
+bool q3_tv_relay_play(Q3TvRelay& relay, ge::net::Transport& face_port,
+                      std::span<const uint8_t> recording, const Q3TvRelayConfig& config,
+                      std::string& error);
+// One frame: the source, the steps due, the viewers.
+void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us);
+// A line for the operator: the source, the match's time, the viewers.
+std::string q3_tv_relay_status(const Q3TvRelay& relay);
+
+}  // namespace shooters_edge::net

@@ -523,6 +523,7 @@ and the directories agree.
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
 | `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |
+| `game-pictures` | Taking a picture of a game that repeats: a spot staged headless (`se-client --views`), the original's, a demo's moment (`-demovideo --from`), one setting before and after, a flicker; never through the player's own settings |
 | `port-from-ledger` | Building any piece of a classic game from its checklist ledger; writing the ledger first for a game that has none |
 | `gap-analysis` | The occasional audit of a ported game's ledger against its reference: rows re-checked, rows added, the missing count before and after |
 | `testing` | Writing a test, a golden table or a golden generator |
