@@ -123,6 +123,8 @@ void run(gl::Lab& lab) {
   auto join = std::make_unique<cn::Q3Join>();
   cn::Q3ClientConfig cc;
   cc.info = "\\name\\Visitor\\rate\\25000\\snaps\\20";
+  // The client plays out of the same install, so a server that checks packs lets it in.
+  cc.packs = cn::q3_dedicated_serve(server.state).host.end.packs;
   cn::q3_join_start(*join, mine, cc, gn::sim_address(0, cn::kPortQ3), true, 7, server.now_us);
 
   const std::vector<Step> steps = {
@@ -221,6 +223,14 @@ void run(gl::Lab& lab) {
   row();
   lab.table(timeline);
   lab.table(browsed);
+  gl::LabTable packs{"the packs clients are told, and whether they must prove them",
+                     {"pack", "its id", "the game's own", "a client must have it"},
+                     {}};
+  for (const cn::Q3Pack& p : serve.host.end.packs.packs)
+    packs.rows.push_back(
+        {p.name, std::to_string(int32_t(p.id)), p.stock ? "yes" : "no", p.wanted ? "yes" : "no"});
+  if (packs.rows.empty()) packs.rows.push_back({"none: loose files", "", "", ""});
+  lab.table(packs);
   gl::LabTable console{"what the server's console said", {"line"}, {}};
   for (const std::string& line : said) console.rows.push_back({line});
   lab.table(console);
@@ -243,6 +253,8 @@ void run(gl::Lab& lab) {
   lab.metric("console-lines", double(said.size()), "count");
   lab.metric("status-answers", double(browsed.rows.size()), "count");
   lab.metric("heartbeats", double(beats), "count");
+  lab.metric("packs-checked", serve.host.end.packs.pure ? 1 : 0, "flag");
+  lab.metric("unpure-clients", double(serve.host.end.unpure), "count");
   lab.metric("faults", double(faults), "count");
   if (faults != 0)
     lab.fail(

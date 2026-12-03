@@ -34,6 +34,35 @@ void event(Q3ClientEnd& end, Q3ClientEvent::Kind kind, std::string text = {},
   end.events.push_back({kind, std::move(text), sequence});
 }
 
+// One block of the file being fetched: the awaited one is kept and acknowledged, any other
+// is one the server sent again.
+void take_block(Q3ClientEnd& end, Q3DownloadBlock& d) {
+  Q3ClientEnd::Fetch& f = end.fetch;
+  if (f.name.empty() || d.block != (f.block & 0xFFFF)) return;
+  if (d.block == 0 && f.block == 0) {
+    if (d.file_size < 0) {
+      f = {};
+      event(end, Q3ClientEvent::Kind::unfetched, std::move(d.refusal));
+      return;
+    }
+    f.size = d.file_size;
+    f.bytes.reserve(size_t(d.file_size));
+  }
+  f.bytes.insert(f.bytes.end(), d.bytes.begin(), d.bytes.end());
+  q3_client_command(end, "nextdl " + std::to_string(f.block));
+  f.block++;
+  if (!d.bytes.empty()) return;
+  // The empty block ends the file.
+  std::string name = std::move(f.name);
+  f.name.clear();
+  if (int64_t(f.bytes.size()) == int64_t(f.size))
+    event(end, Q3ClientEvent::Kind::fetched, std::move(name));
+  else
+    event(end, Q3ClientEvent::Kind::unfetched,
+          "The file came " + std::to_string(f.bytes.size()) + " bytes long, not the " +
+              std::to_string(f.size) + " promised.");
+}
+
 void over(Q3ClientEnd& end, std::string why) {
   end.stage = Q3ClientStage::idle;
   event(end, Q3ClientEvent::Kind::dropped, std::move(why));
@@ -136,8 +165,13 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     end.long_string.clear();
     set_string(end, kSystemInfo, end.stream.game.strings[size_t(kSystemInfo)]);
     end.stage = Q3ClientStage::primed;
+    // A server that checks packs lets nobody in before this.
+    if (q3_info_value(end.stream.game.strings[size_t(kSystemInfo)], "sv_pure") == "1")
+      q3_client_command(
+          end, q3_pure_claim(end.config.packs, end.stream.game.checksum_feed, end.server_id));
     event(end, Q3ClientEvent::Kind::game_state);
   }
+  for (Q3DownloadBlock& d : news.downloads) take_block(end, d);
   for (int32_t c = news.first_command; c <= news.last_command; c++) {
     take_command(end, c, now_ms);
     if (end.stage == Q3ClientStage::idle) return;
@@ -287,6 +321,12 @@ void q3_client_command(Q3ClientEnd& end, std::string_view text) {
   }
   end.command_sequence++;
   end.commands[size_t(end.command_sequence & (kQ3ReliableCommands - 1))] = q3_wire_text(text);
+}
+
+void q3_client_fetch(Q3ClientEnd& end, std::string_view name) {
+  end.fetch = {};
+  end.fetch.name = name;
+  q3_client_command(end, "download " + std::string(name));
 }
 
 void q3_client_set_info(Q3ClientEnd& end, std::string_view info) {
