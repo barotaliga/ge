@@ -1,13 +1,16 @@
 // Quake III Arena's main menu (games/shooters_edge/q3/menu/q3_pages.hpp): the root in the game's
 // words, SETUP and its pages, a game option read from its setting and written back (one of them
 // inverted), rows dimmed until the console knows their name, the in-game page ESCAPE opens in an
-// arena and what its rows run, and Quake's campaign pages left out.
+// arena and what its rows run, Quake's campaign pages left out, and the player page's figure and
+// skin read off the packs' head pictures and written to the model setting.
 //
 // ge:summary Tests Quake III Arena's menu table: its pages, game options, dimming, in-game page
 // ge:keywords test q3-menu menu setup game-options in-game-page team-page dimmed
 // ge:skill ui testing
+#include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -15,7 +18,10 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace sm = shooters_edge::menu;
 using namespace ge::ui;
@@ -135,4 +141,56 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   host.in_level = false;
   g.update({}, true, host, 0.016);
   CHECK(g.open() && g.main().top().id == "main");
+}
+
+TEST(the_player_page_picks_a_figure_and_its_skin_from_the_packs_head_pictures) {
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"models/players/visor/icon_red.tga", {1}},
+      {"models/players/visor/icon_default.tga", {1}},
+      {"models/players/visor/icon_blue.tga", {1}},
+      {"models/players/visor/head.md3", {1}},
+      {"models/players/sarge/icon_default.tga", {1}},
+      {"models/players/sarge/icon_krusade.jpg", {1}},
+      {"models/players/sarge/icon_.tga", {1}},    // no skin named
+      {"models/players/bare/lower.md3", {1}},     // no head picture: not offered
+      {"models/players/icon_default.tga", {1}}};  // in no figure's folder
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  const std::vector<sm::Figure> figures = sm::q3_player_figures(sp);
+  CHECK(figures.size() == 2 && figures[0].model == "sarge" && figures[1].model == "visor");
+  CHECK(figures[0].skins == std::vector<std::string>({"default", "krusade"}));
+  CHECK(figures[1].skins == std::vector<std::string>({"default", "blue", "red"}));
+
+  const sm::FigureBook& book = sm::q3_figure_book();
+  const auto bare = sm::split_look("visor", book);
+  CHECK(bare.first == "visor" && bare.second == "default");
+  CHECK(sm::split_look("", book).first == "sarge");
+  CHECK(sm::split_look("visor/red", book).second == "red");
+
+  World w;
+  std::string model = "visor/blue";
+  w.con.cvars().bind(
+      {.name = "model", .fallback = "visor/blue", .kind = ge::console::CvarKind::text}, &model);
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  Menu m = sm::build_menu(sm::q3_menu());
+  sm::refresh(m, host);
+  const Item* figure = item(m, "setup", "model");
+  const Item* skin = item(m, "setup", "figskin");
+  CHECK(figure != nullptr && skin != nullptr);
+  CHECK(figure->choices == std::vector<std::string>({"sarge", "visor"}) && figure->choice == 1);
+  CHECK(skin->choices[static_cast<size_t>(skin->choice)] == "blue");
+  m.open("setup");
+  CHECK(m.focus("figskin"));
+  MenuInput right;
+  right.right = true;
+  for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
+  CHECK(model == "visor/red");
+  CHECK(m.focus("model"));
+  MenuInput left;
+  left.left = true;
+  for (const MenuEvent& e : m.input(left)) sm::apply_event(e, m, host);
+  CHECK(model == "sarge");  // a new figure in its first skin, written as the figure alone
 }
