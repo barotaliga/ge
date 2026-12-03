@@ -241,7 +241,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   user and open a GitHub issue labelled `needs-mac` with the exact commands, what to look
   at and what to paste back. Never do that because the Mac would only be faster.
 - **`make precheck` BEFORE EVERY PUSH.** It runs, in about 40 seconds, the gates that cost
-  threads the most CI rounds (fmt-check, agents-check, libm-check, lint on the changed files,
+  threads the most CI rounds (fmt-check, agents-check, libm-check, lint and Clang's warnings on the changed files,
   `cli_diagnostics_test`, the tests the change reaches and the smoke digests of the labs it
   reaches, `ge digest --affected`). A game repo's is `ge precheck`.
   Run it in the background when it is long (a tool's background mode re-invokes you when it
@@ -275,6 +275,7 @@ make test         # build + ctest;  make test T=cli_ builds and runs only the te
 make fmt          # clang-format in place;  make fmt-check is what CI runs
 make precheck     # BEFORE EVERY PUSH: fmt, agents, libm, fragments, build, lint, the tests and the labs' digests the change reaches (~40 s, more when it reaches labs)
 make lint         # clang-tidy's bug-finding checks, in parallel (BASE=origin/main: only what the change reaches)
+make clang-syntax # Clang's front end (-fsyntax-only, -Werror) over every file: the warnings GCC lacks and the macOS build has (BASE=origin/main: only what the change reaches)
 make labs         # list the labs;  make lab LAB=level ARGS="--seeds=38" runs one
 make lab LAB=synth # every voice the synth can play, metered, pictured and written as WAV
 make lab LAB=audition # Fall Line's bank, the skier's beds and the bot's run, metered and written as WAV
@@ -317,11 +318,14 @@ compiler cache and `.cache/deps/` from the shared project folder (`tools/ccache-
 a good build saves them back.
 
 **Linux is checked here, before the push; CI runs only what can differ elsewhere.** `make
-precheck` is the Linux gate (GCC debug+ASan on Mesa's lavapipe: the build, the lint, the shaders,
-the tests and the labs' digests the change reaches), and CI (`.github/workflows/ci.yml`) runs no
-Linux test or lint on a pull request or in the queue. A pull request runs the gates only
-(fmt-check, agents-check, libm-check, release-check, the changeset rule: cheap, and the queue's
-combined tree needs them); the merge queue adds the Linux GCC release compile (`linux-gcc`). THE
+precheck` is the Linux gate (GCC debug+ASan on Mesa's lavapipe: the build, the lint, Clang's
+warnings, the shaders, the tests and the labs' digests the change reaches), and CI
+(`.github/workflows/ci.yml`) runs no Linux test or lint on a pull request or in the queue. A pull
+request runs the gates (fmt-check, agents-check, libm-check, release-check, the changeset rule:
+cheap, and the queue's combined tree needs them) and `clang-syntax`: Clang's front end over the
+changed files with the tree's warnings and -Werror, no build (`tools/clang-syntax.mjs`), which
+catches what GCC lets through and Apple Clang refuses; the merge queue adds the Linux GCC release
+compile (`linux-gcc`) and the same Clang check after it. THE
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple
 Clang on arm64: another compiler and ISA), each building everything and running the whole suite,
 so the goldens and the labs' digests are held on both, plus the Linux GCC release row and
