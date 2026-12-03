@@ -35,6 +35,7 @@
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "replay/stream.hpp"
+#include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_tv_face.hpp"
 #include "tv/net_link.hpp"
 
@@ -46,6 +47,9 @@ struct Q3TvRelayConfig {
   double retry_s = 5;   // a source lost is dialled again after this long
   double quiet_s = 15;  // a source that sends nothing this long counts as lost
   uint64_t seed = 1;
+  // The game's masters the face is listed with: a heartbeat to each when the face opens, when
+  // its viewers go between none, some and full, on the game's own interval, and at the close.
+  std::vector<ge::net::Address> masters;
 };
 
 struct Q3TvRelay {
@@ -73,6 +77,7 @@ struct Q3TvRelay {
   Q3TvState state;  // the match as the viewers see it
   bool started = false;
   Q3TvFace face;
+  Q3Beats beats;
 
   int64_t now_us = 0;  // this frame's clock
   int64_t last_bytes_us = 0, retry_at_us = -1;
@@ -93,6 +98,8 @@ bool q3_tv_relay_play(Q3TvRelay& relay, ge::net::Transport& face_port,
                       std::string& error);
 // One frame: the source, the steps due, the viewers.
 void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us);
+// The masters told the face is going (one last heartbeat; they ask and get no answer).
+void q3_tv_relay_close(Q3TvRelay& relay, int64_t now_us);
 // A line for the operator: the source, the match's time, the viewers.
 std::string q3_tv_relay_status(const Q3TvRelay& relay);
 
