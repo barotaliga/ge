@@ -17,7 +17,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
@@ -211,11 +214,84 @@ TEST(a_players_eye_of_the_servers_file_is_that_players_own_recording_snapshot_fo
       differ += within(theirs, ours.shots[at]) ? 0 : 1;
     }
     CHECK_MSG(held > 60 && differ == 0, std::to_string(differ) + " of " + std::to_string(held));
+    // The eye is told the scores of both players, though neither asked the server for them.
+    int told = 0;
+    for (const std::string& line : ours.lines) told += line.starts_with("scores 2 ") ? 1 : 0;
+    CHECK_MSG(told > 0, std::to_string(ours.lines.size()) + " lines, no scores");
   }
   std::vector<uint8_t> made;
   Q3ConvertNotes notes;
   CHECK(!q3_replay_to_demo(m.rec.bytes, 7, made, notes, error));
   CHECK(error.find("player 7") != std::string::npos);
+}
+
+TEST(every_players_recording_comes_out_of_the_servers_file_each_as_his_own_eye) {
+  Match m("ge_q3_demo_convert_export");
+  if (m.server.state == nullptr) return;
+  m.run(4, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::string error;
+  std::vector<Q3Exported> all;
+  CHECK_MSG(q3_replay_export(m.rec.bytes, kQ3EveryPlayer, all, error), error);
+  CHECK(all.size() == 2);
+  for (size_t i = 0; i < all.size(); i++) {
+    // One level, so no number leads the name: the map, the slot, the player's name.
+    CHECK(all[i].level == 0 && all[i].player == int(i) && all[i].map == "hall");
+    CHECK_MSG(
+        all[i].name.starts_with("hall_p" + std::to_string(i)) && all[i].name.ends_with(".dm_68"),
+        all[i].name);
+    // A piece is that player's eye as the one-player conversion writes it, byte for byte.
+    std::vector<uint8_t> alone;
+    Q3ConvertNotes notes;
+    CHECK_MSG(q3_replay_to_demo(m.rec.bytes, int(i), alone, notes, error), error);
+    CHECK(all[i].bytes == alone && all[i].notes.snapshots == notes.snapshots);
+  }
+  std::vector<Q3Exported> one;
+  CHECK(q3_replay_export(m.rec.bytes, 1, one, error) && one.size() == 1 && one[0].player == 1);
+  CHECK(one[0].bytes == all[1].bytes);
+  CHECK(!q3_replay_export(m.rec.bytes, 7, one, error));
+  CHECK(error.find("player 7") != std::string::npos);
+}
+
+TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
+  namespace cl = shooters_edge::client;
+  // The game's network module hands the reader the way to make an eye.
+  CHECK(net_module("q3") != nullptr && cl::q3_replay_eye() != nullptr);
+  Match m("ge_q3_demo_convert_follow");
+  if (m.server.state == nullptr) return;
+  m.run(6, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(m.rec.bytes, d, error), error);
+  CHECK(d.eyes_source != nullptr && d.replay_v2 && d.multiview_source.empty());
+  // The lowest player's eye first.
+  int frames = 0;
+  while (frames < 40 && cl::next_frame(d, error) == cl::DemoRead::frame) frames++;
+  CHECK_MSG(frames == 40 && d.state.player == 0 && d.state.map == "hall", error);
+  const double at = d.state.time;
+  // The other player's from the same moment on.
+  d.track = 1;
+  CHECK_MSG(cl::next_frame(d, error) == cl::DemoRead::frame, error);
+  CHECK(d.state.player == 1 && d.track == 1 && d.eyes_source != nullptr);
+  CHECK_MSG(d.state.time >= at && d.state.time < at + 0.25, std::to_string(d.state.time - at));
+  // It is the eye that player's own conversion has at that moment.
+  std::vector<uint8_t> made;
+  Q3ConvertNotes notes;
+  CHECK_MSG(q3_replay_to_demo(m.rec.bytes, 1, made, notes, error), error);
+  cl::Demo alone;
+  CHECK_MSG(cl::open_demo(made, alone, error), error);
+  while (alone.state.frames == 0 || alone.state.time < d.state.time)
+    if (cl::next_frame(alone, error) != cl::DemoRead::frame) break;
+  CHECK(alone.state.time == d.state.time && alone.state.eye.x == d.state.eye.x &&
+        alone.state.eye.y == d.state.eye.y && alone.state.eye.z == d.state.eye.z);
+  // A slot nobody is in: the eye stays where it was.
+  d.track = 7;
+  CHECK_MSG(cl::next_frame(d, error) == cl::DemoRead::frame, error);
+  CHECK(d.state.player == 1 && d.track == 1);
+  int more = 0;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) more++;
+  CHECK_MSG(more > 20 && error.empty(), error);
 }
 
 TEST(a_client_recording_goes_into_a_replay_file_and_comes_back_snapshot_for_snapshot) {

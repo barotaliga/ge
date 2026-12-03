@@ -112,12 +112,19 @@ bool q3_host_carried(const Q3Host& host, int slot) {
 
 void q3_join_start(Q3Join& join, gn::Transport& socket, const Q3ClientConfig& config,
                    const gn::Address& server, bool native, uint64_t node_seed, int64_t now_us) {
+  q3_join_start_through(join, socket, config, {}, server, native, node_seed, now_us);
+}
+
+void q3_join_start_through(Q3Join& join, gn::Transport& socket, const Q3ClientConfig& config,
+                           std::span<const gn::Address> hops, const gn::Address& server,
+                           bool native, uint64_t node_seed, int64_t now_us) {
   join.socket = &socket;
   join.native = native;
   join.node_seed = node_seed;
   join.now_us = now_us;
   join.tunnel.reset();
   join.failed = false;
+  join.route_failed.clear();
   Q3ClientConfig asking = config;
   asking.ask = native ? kOfferWord + " " + std::to_string(kNativeVersion) : std::string();
   Q3Join* j = &join;
@@ -125,7 +132,16 @@ void q3_join_start(Q3Join& join, gn::Transport& socket, const Q3ClientConfig& co
     gn::Transport& out = j->tunnel ? j->tunnel->inner : *j->socket;
     gn::transport_send(out, to, datagram.data(), datagram.size(), j->now_us);
   });
-  q3_client_connect(join.end, server, ms_of(now_us));
+  join.through_hops = !hops.empty();
+  join.dialling = join.through_hops;
+  if (!join.through_hops) {
+    q3_client_connect(join.end, server, ms_of(now_us));
+    return;
+  }
+  std::vector<gn::Address> chain(hops.begin(), hops.end());
+  chain.push_back(server);
+  join.dial = {};
+  ge::forward::dial_start(join.dial, chain, node_seed * 7919u + 1, now_us);
 }
 
 void q3_join_frame(Q3Join& join, int64_t now_us) {
@@ -144,8 +160,25 @@ void q3_join_frame(Q3Join& join, int64_t now_us) {
   }
   gn::Transport& in = join.tunnel ? join.tunnel->inner : *join.socket;
   drain(in, now_us, [&](const gn::Address& from, std::span<const uint8_t> datagram) {
-    q3_client_receive(join.end, from, datagram, ms_of(now_us));
+    // The first hop's own answers (the route, its alive) are the dial's, not the game's.
+    if (join.through_hops &&
+        ge::forward::dial_read(join.dial, datagram.data(), datagram.size(), from, now_us))
+      return;
+    if (!join.dialling) q3_client_receive(join.end, from, datagram, ms_of(now_us));
   });
+  if (join.through_hops) {
+    ge::forward::dial_update(join.dial, in, now_us);
+    if (join.dialling && join.dial.state == ge::forward::DialState::routed) {
+      join.dialling = false;
+      q3_client_connect(join.end, join.dial.first, ms_of(now_us));
+    } else if (join.dialling && (join.dial.state == ge::forward::DialState::refused ||
+                                 join.dial.state == ge::forward::DialState::timed_out)) {
+      join.dialling = false;
+      join.failed = true;
+      join.route_failed = "The route through the forwarders failed: " + join.dial.why;
+    }
+    if (join.dialling) return;
+  }
   // The offer came with the challenge: from here on the session travels inside the node, the
   // connect first (the node holds it until it is accepted).
   if (join.native && !join.tunnel && join.end.stage == Q3ClientStage::connecting &&

@@ -624,6 +624,10 @@ struct Demo {
   // A Quake II multiview recording (.mvd2): its bytes; what plays (`bytes`) is one player's view
   // of it (`track`), written as Quake II's recording (q2_demo_mvd2.hpp). Empty for any other.
   std::vector<uint8_t> multiview_source;
+  // A file that holds every player's eye of a match, of a game whose reader plays one eye at a
+  // time (a module's `demo_unwrap` set it): what plays (`bytes`) is the eye of `track`, and the
+  // module's `demo_follow` makes another from this. Shared, so a copy of the demo costs nothing.
+  std::shared_ptr<const std::vector<uint8_t>> eyes_source;
 };
 
 // `bytes` as a demo of any format (detected), unpacked first when packed or archived

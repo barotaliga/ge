@@ -2,220 +2,28 @@
   "about": "Units of our GPL-side code that tools/similarity.mjs audit --side=gpl (make gpl-trace) flags against the sources in gpl-sources.json, each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a trace not yet rewritten, with the roadmap row that owns it: it prints as OPEN on every run and fails nothing until the rewrite lands (then the entry goes). An entry without `open` is data that a file format or a protocol fixes, or an idiom, with the reason in words about our code. Never list a unit to make a new rewrite pass.",
   "reviewed": [
     {
-      "file": "games/shooters_edge/app/classic_models.cpp",
-      "name": "quat_mul",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/app/classic_models.cpp",
-      "name": "to_linear",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
       "file": "games/shooters_edge/app/effects.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct, numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/app/effects.cpp",
-      "name": "dynamic_light_at",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/app/effects.cpp",
-      "name": "to_linear",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
+      "why": "numbers: kRamp1, kRamp2 and kRamp3, the palette indices a speck of an explosion, a fire trail or a rocket's smoke steps through as it burns out. The classic picture fixes them: a speck of another index is another colour at quality 0. Three rows of data apart from the code, under the origin's copyright line; the specks' motion and life are our own functions"
     },
     {
       "file": "games/shooters_edge/classicenhance/labs/gpu_weapons_fire_lab.cpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classicenhance/lightmaps.cpp",
-      "name": "linear_of",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classicenhance/menu.cpp",
-      "name": "clock_text",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classicenhance/planes.cpp",
-      "name": "srgb_to_linear",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classicenhance/planes.cpp",
-      "name": "to_linear_table",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classicenhance/planes.cpp",
-      "name": "to_srgb_table",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/cinematic.cpp",
-      "name": "to_picture",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "numbers: kVariants, the lab's own knob scales for the muzzle fire it pictures (a few small round multipliers and counts). Round numbers of our own choosing that another table happens to hold too; no routine, no structure and no name is shared"
     },
     {
       "file": "games/shooters_edge/client/companions.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/demo_dzip.cpp",
-      "name": "u32_at",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/demo_heard.cpp",
-      "name": "print_lines",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/shells.cpp",
-      "name": "angles_of_turn",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/team_chat.cpp",
-      "name": "fun_glyph",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/world_fx.cpp",
-      "name": "hole_colour",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/client/world_fx.cpp",
-      "name": "wall_colour",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
+      "why": "struct: our own interface: plain records of what a companion view shows and the functions that fill them. Declarations of fields and calls read like any other under renaming (names kept 0.00); no routine is in the header"
     },
     {
       "file": "games/shooters_edge/client/world_fx.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/gpu_map_overview_lab.cpp",
-      "name": "wash",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/gpu_se_deaths_lab.cpp",
-      "name": "in_mover",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/gpu_se_q1_speedruns_lab.cpp",
-      "name": "read_run",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/gpu_se_rjump_lab.cpp",
-      "name": "parse_spot",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/se_bhop_lab.cpp",
-      "name": "speed_colour",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/se_people_lab.cpp",
-      "name": "read_one",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/labs/se_weapon_stage_lab.cpp",
-      "name": "arms",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "struct: our own seam between the shared client and each game's effects: FxModule, a row of optional function pointers a game module fills, and the records they pass. A struct of calls reads like any other under renaming (names kept 0.02). Declarations only"
     },
     {
       "file": "games/shooters_edge/net/net_module.hpp",
@@ -224,74 +32,22 @@
       "why": "struct: our own seam between the shared network code and each game module: a row type of function pointers and names that a module fills (its server game, its TV, its status answers). A struct of optional calls reads like any other under renaming (names kept 0.00). Declarations only"
     },
     {
-      "file": "games/shooters_edge/q1/net/qw_admin.cpp",
-      "name": "hex_digit",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
       "file": "games/shooters_edge/q1/net/qw_checksum_table.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "struct, names, numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/q1/net/qw_delta.cpp",
-      "name": "read_entity_record",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "struct, names, numbers: the 1024 bytes of the move checksum's key table, a wire constant of the QuakeWorld protocol: existing servers refuse a move whose checksum was made from other bytes. One array of data under the origin's copyright line; the checksum over it is our code in qw_wire"
     },
     {
       "file": "games/shooters_edge/q1/net/qw_qtv.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/q1/net/qw_qtv.cpp",
-      "name": "keccak",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/q1/net/qw_svc.cpp",
-      "name": "read_layout",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/q1/net/qw_svc.cpp",
-      "name": "write_layout",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "numbers: SHA-3's 24 round constants and its 25 lane rotations, as FIPS 202 gives them; a digest made from other values is no SHA-3 and a proxy's password check would fail. Two arrays of a public standard's data; the permutation over them is our code"
     },
     {
       "file": "games/shooters_edge/q2/server/q2_native_abi.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: the records and the two tables of calls of Quake II's game library interface, laid out byte for byte as an existing, unmodified game library was compiled against (sizes and offsets measured, porting/shooters-edge/q2-game-library.md); a field cannot move or change type and still load a mod. Declarations only, under this tree's own names"
-    },
-    {
-      "file": "games/shooters_edge/q3/server/q3_frame.cpp",
-      "name": "q3_use",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72d"
     },
     {
       "file": "games/shooters_edge/server/catalogue.cpp",
@@ -312,156 +68,16 @@
       "why": "struct: our own rules-package interface, designed here: a C table of function pointers taking the host's context, as mod_api.hpp's; versioned, fixed by the packages built against it. Declarations only"
     },
     {
-      "file": "games/shooters_edge/view/weapons.cpp",
-      "name": "weapon_mount",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/bsp_draw.cpp",
-      "name": "prepare_bsp",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/bsp_fog.cpp",
-      "name": "map_flat_fog",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/bsp_sky.cpp",
-      "name": "deal_night",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/bsp_sky.cpp",
-      "name": "far_site_of",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/draw_data.cpp",
-      "name": "linear_of",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/material_scene.cpp",
-      "name": "sky_faces",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/app/overview_floors.cpp",
-      "name": "overview_floors",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
       "file": "genres/brush/app/sky_box.hpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "comments",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/cells.cpp",
-      "name": "plane_quad",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/compile/source.cpp",
-      "name": "axial_vecs",
-      "level": "fail",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/fixture.cpp",
-      "name": "write_bsp",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/labs/map_build_lab.cpp",
-      "name": "lab_palette",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/material.cpp",
-      "name": "vector_of",
-      "level": "warn",
-      "open": true,
-      "why": "struct, skeleton",
-      "row": "M72d"
+      "why": "comments: the header says in words which of a sky box's six pictures faces which way, by the suffixes the content files carry (rt, bk, lf, ft, up, dn) and the map keys that name a sky. The content's own file names and keys, stated so an agent can find them; declarations and comments only"
     },
     {
       "file": "genres/brush/material_text.cpp",
       "name": "(file scope)",
       "level": "fail",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/brush/patch_mesh.cpp",
-      "name": "normals",
-      "level": "warn",
-      "open": true,
-      "why": "struct, names",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classic/content/cin.cpp",
-      "name": "open_cin",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classic/content/soundtrack.cpp",
-      "name": "q2_remap_track",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classic/protocol/wire.cpp",
-      "name": "from_hex",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
+      "why": "names: the words `brush material --out` prints for an enumeration's values (blend factors, wave forms, texture-coordinate sources, deforms). They are the material script format's own keywords, printed so a line can be read against the script it came from; a table of strings, the printing is our code"
     },
     {
       "file": "games/shooters_edge/q2/defs/q2_body.hpp",
@@ -488,252 +104,70 @@
       "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
-      "file": "games/shooters_edge/classic/vweps.cpp",
-      "name": "basis_along",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "games/shooters_edge/classic/vweps.cpp",
-      "name": "norm3",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/morph/carry.cpp",
-      "name": "fit_rigid",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/progs/layout.cpp",
-      "name": "type_name",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/progs/localized.cpp",
-      "name": "to_classic",
-      "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
       "file": "genres/progs/stdlib.cpp",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/rooms/build.cpp",
-      "name": "normalize",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/shooterbots/aim.cpp",
-      "name": "aim_profile",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/shooterbots/fighter_items.cpp",
-      "name": "on_the_way_bar",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "genres/shooterbots/map_hurt.cpp",
-      "name": "push_carries_into",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
+      "why": "numbers: the standard builtins' numbers in the table by number: the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. Data under the origin's copyright line; the builtins are our functions"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "struct: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "Pickup",
       "level": "warn",
-      "open": true,
-      "why": "struct, names",
-      "row": "M72d"
+      "why": "struct, names: the working area's parity harness of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "SnapVectorTowards",
       "level": "fail",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
+      "why": "names: the working area's parity harness of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "vmMain",
       "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "struct: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-collision/original.c",
       "name": "delta",
       "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "struct: the working area's driver of the original game's own collision files: a helper that makes the next of a deterministic set of sweeps to ask them about. A few lines of vector arithmetic of ours that read like any other under renaming (names kept 0.00). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-materials/original.c",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
+      "why": "names: the working area's printer of what the original game's own script reader made of a material (that reader is included whole and called as it is): its tables name the reader's enumeration values so the two sides' lines can be held to each other by text. It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-move/harness.c",
       "name": "(file scope)",
       "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
+      "why": "names: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-pictures/original.c",
       "name": "main",
       "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/brush_compile_test.cpp",
-      "name": "hollow",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/brush_sky_box_test.cpp",
-      "name": "turned",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/brush_warp_grid_test.cpp",
-      "name": "rectangle",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/classic_content_web_downloads_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
+      "why": "names: the working area's driver of the JPEG decoder the original game bundles: it calls that library's public interface in the order any caller must (create, source, header, start, scanlines, finish), so it carries the library's names. It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "tests/progs_stdlib_test.cpp",
       "name": "TEST",
       "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooter_pmove_tool_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooter_usercmd_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooter_weapon_groups_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooterbots_circle_jump_test.cpp",
-      "name": "circle",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
+      "why": "numbers: the test calls the standard builtins by their numbers (genres/progs/stdlib.cpp, listed above), as a program's bytecode does. The interface's numbers, in a test of ours"
     },
     {
       "file": "tests/shooters_edge_q2_look_test.cpp",
       "name": "TEST",
       "level": "fail",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooters_edge_q2_match_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooters_edge_q2_screen_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
-    },
-    {
-      "file": "tests/shooters_edge_qc_monster_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "open": true,
-      "why": "numbers",
-      "row": "M72d"
+      "why": "numbers: the test pins kShellTints (q2/defs/q2_look.cpp, listed above) by its values: the shell tints' channels as Quake II's picture shows them. The expected numbers of a test of fixed data"
     },
     {
       "file": "games/shooters_edge/q2/net/q2_checksum_table.cpp",
@@ -776,6 +210,30 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: kQ2, the rows of Quake II's setup pages (video, sound, effects, the rail trail, screen, crosshair, downloads, the in-game page): each row the words a player reads, the setting it changes and its range, step or choices, as the game's client shows its menus; a table of rows through our own builders (toggle, spin, slide, key), and no routine: the menu that draws and runs them is the engine's. Found by halving the table: no half of it flags without the setup rows"
+    },
+    {
+      "file": "games/shooters_edge/client/team_chat.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the classic font's glyph codes a team message's `$` escapes stand for (the coloured dots, the brackets, the gold digits). The font's own layout fixes each code: another number draws another glyph. A table of data; reading the escapes is our code"
+    },
+    {
+      "file": "genres/brush/srgb.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4) as IEC 61966-2-1 gives them, in the one table every caller of ours reads. A public standard's numbers; the tables built from them are our code"
+    },
+    {
+      "file": "genres/brush/app/bsp_sky.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the night sky's cloud layers as rows of our own design (a layer's least cover and its spread, its patchiness, warp and cell size, and the share of nights each kind takes): shares in tenths and twentieths that another table of small round decimals happens to hold four of. The layers are the engine's own clouds; no routine, structure or name is shared"
+    },
+    {
+      "file": "genres/shooterbots/aim.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kAim, our bots' aiming hand at four skills (the wander in degrees and its rate, the settle time, the damping, the slew in degrees a second): tuning numbers of our own, measured against people's play, in round steps that another table happens to hold four of. The hand they feed is the engine's (engine/ai); no routine, structure or name is shared"
     }
   ]
 }

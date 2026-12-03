@@ -6,6 +6,7 @@
 // ge:skill brush render
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/sky_box.hpp"
+#include "brush/srgb.hpp"
 #include "core/output.hpp"
 #include "prof/zones.hpp"
 
@@ -1483,10 +1484,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.liquid_alpha, o.liquid_alpha[0], o.liquid_alpha[1], o.liquid_alpha[2],
        o.liquid_alpha[3]);
   // The flat colours, linear (the shader multiplies them as it does a texel).
-  const auto lin = [](double c) {
-    c = std::clamp(c, 0.0, 1.0);
-    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
-  };
+  const auto lin = [](double c) { return srgb_decode(std::clamp(c, 0.0, 1.0)); };
   set4(d.staged.flat_wall, lin(o.wall_colour[0]), lin(o.wall_colour[1]), lin(o.wall_colour[2]),
        o.flat_walls ? 1 : 0);
   set4(d.staged.flat_floor, lin(o.floor_colour[0]), lin(o.floor_colour[1]), lin(o.floor_colour[2]),

@@ -463,25 +463,19 @@ bool compile(const Fixture& fx, Compiled* out, std::string* err) {
 
 bool write_bsp(const Fixture& fixture, Family family, std::vector<uint8_t>* out,
                std::string* error) {
-  detail::Compiled c;
-  if (!detail::compile(fixture, &c, error)) return false;
-  detail::Out o;
-  bool ok = false;
-  switch (family) {
-    case Family::v29:
-    case Family::bsp2:
-      detail::compile_hulls(fixture, &c);
-      ok = detail::write_v29(fixture, c, family == Family::bsp2, &o, error);
-      break;
-    case Family::v38:
-      ok = detail::write_v38(fixture, c, &o, error);
-      break;
-    case Family::v46:
-      ok = detail::write_v46(fixture, c, &o, error);
-      break;
-  }
-  if (ok) *out = std::move(o.b);
-  return ok;
+  detail::Compiled compiled;
+  if (!detail::compile(fixture, &compiled, error)) return false;
+  // The first two families share a writer (the second with wider numbers) and carry clip hulls.
+  const bool hulled = family == Family::v29 || family == Family::bsp2;
+  if (hulled) detail::compile_hulls(fixture, &compiled);
+  detail::Out bytes;
+  const bool written =
+      hulled ? detail::write_v29(fixture, compiled, family == Family::bsp2, &bytes, error)
+      : family == Family::v38 ? detail::write_v38(fixture, compiled, &bytes, error)
+      : family == Family::v46 ? detail::write_v46(fixture, compiled, &bytes, error)
+                              : false;
+  if (written) *out = std::move(bytes.b);
+  return written;
 }
 
 }  // namespace ge::brush

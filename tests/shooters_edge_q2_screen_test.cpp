@@ -246,36 +246,41 @@ TEST(scr_font_writes_the_bars_text_in_its_own_letters_and_falls_back_to_conchars
 }
 
 TEST(viewsize_under_100_tiles_backtile_round_the_smaller_view) {
-  CHECK(cl::view_rect(320, 240, 100).w == 320);
-  const cl::ViewRect r = cl::view_rect(320, 240, 50);
-  CHECK(r.x == 80 && r.y == 60 && r.w == 160 && r.h == 120);
+  constexpr int kWide = 320, kHigh = 240, kTile = 64;
+  CHECK(cl::view_rect(kWide, kHigh, 100).w == kWide);
+  // At half size the view is half the screen each way, in its middle.
+  const cl::ViewRect view = cl::view_rect(kWide, kHigh, 50);
+  CHECK(view.w == kWide / 2 && view.h == kHigh / 2);
+  CHECK(view.x == kWide / 4 && view.y == kHigh / 4);
   cl::Q2Screen screen;
   cl::Q2Bar bar;
   bar.screen = &screen;
-  bar.width = 320;
-  bar.height = 240;
-  cl::BarPicture tile;
-  tile.image.width = tile.image.height = 64;
-  tile.image.rgba.assign(size_t{64} * 64 * 4, 255);
-  bar.pictures["pics/backtile.pcx"] = tile;
-  ge::ui::DrawList dl;
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  CHECK(dl.cmds().empty());  // 100: no border
+  bar.width = kWide;
+  bar.height = kHigh;
+  cl::BarPicture& tile = bar.pictures["pics/backtile.pcx"];
+  tile.image.width = tile.image.height = kTile;
+  tile.image.rgba.assign(size_t{kTile} * kTile * 4, 255);
+  const auto drawn = [&] {
+    ge::ui::DrawList dl;
+    dl.begin(kWide, kHigh);
+    cl::draw_q2_bar(dl, bar, 1);
+    std::vector<ge::ui::Box> boxes;
+    for (const auto& c : dl.cmds()) boxes.push_back(c.box);
+    return boxes;
+  };
+  CHECK(drawn().empty());  // 100: no border
   screen.viewsize = 50;
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  float area = 0;
-  for (const auto& c : dl.cmds()) {
-    const ge::ui::Rect b = c.box.rect;
-    area += b.w * b.h;
-    const auto x0 = static_cast<float>(r.x), y0 = static_cast<float>(r.y);
-    const auto x1 = static_cast<float>(r.x + r.w), y1 = static_cast<float>(r.y + r.h);
-    const bool inside = b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0;
-    CHECK(!inside);
-    CHECK(c.box.uv.x >= 0 && c.box.uv.x + c.box.uv.w <= 64.01f);  // within one tile
+  float tiled = 0;
+  for (const ge::ui::Box& box : drawn()) {
+    const ge::ui::Rect& at = box.rect;
+    tiled += at.w * at.h;
+    const bool beside = at.x >= float(view.x + view.w) || at.x + at.w <= float(view.x);
+    const bool over = at.y >= float(view.y + view.h) || at.y + at.h <= float(view.y);
+    CHECK(beside || over);                                         // no tile lies on the view
+    CHECK(box.uv.x >= 0 && box.uv.x + box.uv.w <= kTile + 0.01f);  // within one tile
   }
-  CHECK_MSG(area == 320.0f * 240 - 160.0f * 120, std::to_string(area));  // the border, once
+  // The border, once: the screen less the view.
+  CHECK_MSG(tiled == float(kWide * kHigh - view.w * view.h), std::to_string(tiled));
 }
 
 TEST(timegraph_draws_each_frames_time_along_the_bottom_held_to_graphheight) {

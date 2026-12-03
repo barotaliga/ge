@@ -134,17 +134,16 @@ void owe_cases(Cases& c, const Ejection& e, const double port[3], const double f
 }
 
 ge::shooter::Vec3f angles_of_turn(const ge::core::Quat& q) {
-  // The turn's matrix, as Ry(a) Rz(b) Rx(c): a model's yaw is -a, its pitch b, its roll -c.
-  const double x = q.x, y = q.y, z = q.z, w = q.w;
-  const double m00 = 1 - 2 * (y * y + z * z);
-  const double m10 = 2 * (x * y + w * z);
-  const double m20 = 2 * (x * z - w * y);
-  const double m11 = 1 - 2 * (x * x + z * z);
-  const double m12 = 2 * (y * z - w * x);
+  // Where the turn sends each axis. As Ry(a) Rz(b) Rx(c), its first axis lands on
+  // (cos a cos b, sin b, -sin a cos b), and the other two hold c in their y: a model's yaw is -a,
+  // its pitch b, its roll -c.
+  const ge::core::Vec3 ahead = ge::core::rotate(q, {1, 0, 0});
+  const ge::core::Vec3 up = ge::core::rotate(q, {0, 1, 0});
+  const ge::core::Vec3 side = ge::core::rotate(q, {0, 0, 1});
   const double deg = 180 / ge::core::kPi;
-  const double a = std::atan2(-m20, m00);
-  const double b = std::asin(std::clamp(m10, -1.0, 1.0));
-  const double c = std::atan2(-m12, m11);
+  const double a = std::atan2(-ahead.z, ahead.x);
+  const double b = std::asin(std::clamp(ahead.y, -1.0, 1.0));
+  const double c = std::atan2(-side.y, up.y);
   return {float(b * deg), float(-a * deg), float(-c * deg)};
 }
 

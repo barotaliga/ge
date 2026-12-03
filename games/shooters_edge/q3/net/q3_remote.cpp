@@ -154,7 +154,21 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
     cc.packs.packs = q3_packs_mounted(*r.packs_from);
     q3_packs_want(cc.packs.packs, *r.packs_from, "");
   }
-  q3_join_start(*q.join, *r.transport, cc, r.server, true, clock | 1, 0);
+  // Through forwarders (`cl_proxyaddr`): the shared connect made the first hop the address and
+  // put the rest of the route, the server last, in `prx`.
+  std::vector<ge::net::Address> rest;
+  std::string route_error;
+  if (!cfg.prx.empty() && ge::forward::parse_route(cfg.prx, rest, route_error) && !rest.empty()) {
+    std::vector<ge::net::Address> hops = {r.server};
+    hops.insert(hops.end(), rest.begin(), rest.end() - 1);
+    q3_join_start_through(*q.join, *r.transport, cc, hops, rest.back(), true, clock | 1, 0);
+  } else {
+    q3_join_start(*q.join, *r.transport, cc, r.server, true, clock | 1, 0);
+    if (!cfg.prx.empty()) {
+      q.join->failed = true;
+      q.join->route_failed = "The route in cl_proxyaddr does not read: " + route_error;
+    }
+  }
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
   q.shared.stage = ClientStage::challenge;
   remote_record_restart(r);  // the level kept for `record`
@@ -267,9 +281,16 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
   }
   end.events.clear();
+  if (!q.join->route_failed.empty()) {
+    dropped = q.join->route_failed;
+    gone = true;
+  }
   if (q.join->failed) gone = true;
 
-  const ClientStage stage = gone ? ClientStage::dropped : shared_stage(end.stage);
+  // Dialling the route, the game's end has not begun: that is still connecting.
+  const ClientStage stage = gone               ? ClientStage::dropped
+                            : q.join->dialling ? ClientStage::challenge
+                                               : shared_stage(end.stage);
   q.shared.stage = stage;
   q.shared.frames = q.frames;
   if (stage != r.said) {

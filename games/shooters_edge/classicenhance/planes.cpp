@@ -6,6 +6,7 @@
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_texture_test.cpp
 #include "shooters_edge/classicenhance/planes.hpp"
+#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <array>
@@ -38,8 +39,7 @@ const std::array<float, 256>& to_linear_table() {
   static const std::array<float, 256> t = [] {
     std::array<float, 256> a{};
     for (int i = 0; i < 256; i++) {
-      const double c = i / 255.0;
-      a[size_t(i)] = float(c <= 0.04045 ? c / 12.92 : core::libm::pow((c + 0.055) / 1.055, 2.4));
+      a[size_t(i)] = float(brush::srgb_decode(static_cast<uint8_t>(i)));
     }
     return a;
   }();
@@ -51,9 +51,8 @@ const std::array<uint8_t, 4097>& to_srgb_table() {
   static const std::array<uint8_t, 4097> t = [] {
     std::array<uint8_t, 4097> a{};
     for (int i = 0; i <= 4096; i++) {
-      const double c = i / 4096.0;
-      const double s = c <= 0.0031308 ? c * 12.92 : 1.055 * core::libm::pow(c, 1 / 2.4) - 0.055;
-      a[size_t(i)] = uint8_t(std::clamp(s * 255.0 + 0.5, 0.0, 255.0));
+      const double stored = brush::srgb_encode(i / 4096.0);
+      a[size_t(i)] = uint8_t(std::clamp(stored * 255.0 + 0.5, 0.0, 255.0));
     }
     return a;
   }();
@@ -84,9 +83,6 @@ uint8_t linear_to_srgb8(float c) {
 
 float srgb8_to_linear(uint8_t c) { return to_linear_table()[c]; }
 
-float srgb_to_linear(float c) {
-  const double s = std::clamp(double(c), 0.0, 1.0);
-  return float(s <= 0.04045 ? s / 12.92 : core::libm::pow((s + 0.055) / 1.055, 2.4));
-}
+float srgb_to_linear(float c) { return float(brush::srgb_decode(std::clamp(double(c), 0.0, 1.0))); }
 
 }  // namespace ge::classicenhance

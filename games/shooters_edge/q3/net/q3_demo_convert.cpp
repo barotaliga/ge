@@ -6,19 +6,25 @@
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <deque>
+#include <string>
 #include <utility>
 
 #include "replay/stream.hpp"
 #include "server/record.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
 namespace {
 
+namespace gc = ge::classic;
 namespace rp = ge::replay;
 namespace gs = ge::server;
 constexpr int kSnapshotEntities = 256;  // the most one snapshot of the game's carries
@@ -44,6 +50,8 @@ struct Out {
   std::vector<std::string> strings = std::vector<std::string>(kQ3ConfigStrings);
   std::string level;  // the server id the game state was written for
   bool have_level = false;
+  // Every player's slot and score as the eye was last told them (`scores_line`).
+  std::vector<std::pair<int32_t, int32_t>> scores_told;
   // The snapshot before, which the next is a delta from.
   bool have_last = false;
   int32_t last_time = 0;
@@ -77,6 +85,45 @@ bool write_level(Out& o, const Q3TvState& s, int player, std::string& error) {
   return true;
 }
 
+// THE SCOREBOARD FOR AN EYE. A server tells a player the scores when he asks or dies, so one
+// player's lines seldom hold them; the file holds every player's state, so the eye is told
+// them whenever a score moves: best first, each row a slot, its score and its awards, in the
+// form the game's scores line has. Empty while nothing moved, or with one player in the match
+// (a client recording brought in has only its own).
+std::string scores_line(Out& o, const Q3TvState& s) {
+  std::vector<std::pair<int32_t, int32_t>> now;  // score, slot
+  for (size_t p = 0; p < s.players.size(); p++)
+    if (s.players[p].present)
+      now.emplace_back(s.players[p].state.persistant[gc::kQ3PersScore], int32_t(p));
+  std::sort(now.begin(), now.end(), [](const auto& a, const auto& b) {
+    return a.first != b.first ? a.first > b.first : a.second < b.second;
+  });
+  if (now.size() < 2 || now == o.scores_told) return {};
+  o.scores_told = now;
+  const auto number = [&](int index) { return std::atoi(s.strings[size_t(index)].c_str()); };
+  std::string line = "scores " + std::to_string(now.size()) + " " + std::to_string(number(6)) +
+                     " " + std::to_string(number(7));
+  for (const auto& [score, slot] : now) {
+    const int32_t* const kept = s.players[size_t(slot)].state.persistant;
+    const int32_t row[] = {slot,
+                           score,
+                           0,
+                           0,
+                           0,
+                           0,
+                           0,
+                           kept[gc::kQ3PersImpressive],
+                           kept[gc::kQ3PersExcellent],
+                           kept[gc::kQ3PersGauntletFrag],
+                           kept[gc::kQ3PersDefend],
+                           kept[gc::kQ3PersAssist],
+                           0,
+                           kept[gc::kQ3PersCaptures]};
+    for (const int32_t v : row) line += " " + std::to_string(v);
+  }
+  return line.size() <= kLongestCommand ? line : std::string();
+}
+
 // One frame of the match as the player's next message: the lines for him, the strings that
 // moved, his snapshot.
 bool write_frame(Out& o, const Q3TvState& s, int player, Q3ConvertNotes& notes,
@@ -105,6 +152,8 @@ bool write_frame(Out& o, const Q3TvState& s, int player, Q3ConvertNotes& notes,
     q3_write_server_command(w, ++o.command, line.text);
     notes.lines++;
   }
+  if (const std::string scores = scores_line(o, s); !scores.empty())
+    q3_write_server_command(w, ++o.command, scores);
   const Q3PlayerState& state = s.players[size_t(player)].state;
   std::vector<Q3EntityState> entities;
   for (int n = 0; n < kQ3MaxEntities - 1 && int(entities.size()) < kSnapshotEntities; n++) {
@@ -311,6 +360,83 @@ bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, s
   if (!whole) return false;
   for (size_t p = 0; p < seen.size(); p++)
     if (seen[p]) out.push_back(int(p));
+  return true;
+}
+
+namespace {
+
+// A piece's file name: the map, the slot and the player's name in letters a file takes.
+std::string piece_name(const Q3TvState& s, int player) {
+  std::string who;
+  for (const char c :
+       q3_info_value(s.strings[size_t(server::kQ3CsPlayers) + size_t(player)], "n")) {
+    const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    if (c == '^') continue;  // a colour's mark
+    who += plain ? c : '_';
+  }
+  return q3_info_value(s.strings[kQ3CsServerInfo], "mapname") + "_p" + std::to_string(player) +
+         (who.empty() ? std::string() : "_" + who) + ".dm_68";
+}
+
+struct Piece {
+  Q3Exported made;
+  Out out;
+};
+
+}  // namespace
+
+bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q3Exported>& out,
+                      std::string& error) {
+  out.clear();
+  Q3TvState state;
+  std::deque<Piece> pieces;  // a deque: a piece's writer points at its bytes
+  std::vector<Piece*> eyes;  // this level's piece by slot
+  int level = -1;
+  std::string level_id;
+  const bool whole = walk(replay, error, [&](bool keyframe, const std::vector<uint8_t>& bytes) {
+    std::string why;
+    if (!q3_tv_read(state, bytes, why)) {
+      error = not_ours(why);
+      return false;
+    }
+    if (keyframe) return true;
+    if (level < 0 || server_id(state) != level_id) {
+      level_id = server_id(state);
+      level++;
+      eyes.assign(state.players.size(), nullptr);
+    }
+    for (size_t p = 0; p < state.players.size(); p++) {
+      if (!state.players[p].present || (player != kQ3EveryPlayer && player != int(p))) continue;
+      if (eyes[p] == nullptr) {
+        Piece& fresh = pieces.emplace_back();
+        fresh.made.level = level;
+        fresh.made.player = int(p);
+        fresh.made.map = q3_info_value(state.strings[kQ3CsServerInfo], "mapname");
+        fresh.made.name = piece_name(state, int(p));
+        fresh.out.file = &fresh.made.bytes;
+        eyes[p] = &fresh;
+      }
+      if (!write_frame(eyes[p]->out, state, int(p), eyes[p]->made.notes, error)) return false;
+    }
+    return true;
+  });
+  if (!whole) return false;
+  for (Piece& piece : pieces) {
+    if (piece.made.notes.snapshots == 0) continue;
+    piece.made.notes.player = piece.made.player;
+    client::q3_demo_end(piece.made.bytes);
+    if (level > 0) {
+      const std::string number = std::to_string(piece.made.level + 1);
+      piece.made.name = (number.size() < 2 ? "0" : "") + number + "_" + piece.made.name;
+    }
+    out.push_back(std::move(piece.made));
+  }
+  if (out.empty()) {
+    error = player == kQ3EveryPlayer
+                ? "nobody is in the match it holds"
+                : "player " + std::to_string(player) + " is never in the match it holds";
+    return false;
+  }
   return true;
 }
 

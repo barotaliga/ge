@@ -427,13 +427,21 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
         q2_info.emplace_back(value.substr(0, value.find('\t')), value.substr(value.find('\t') + 1));
     std::vector<uint8_t> plain;
     std::string cut;
-    if (!unpack_demo(bytes, plain, cut)) {
-      error = "the replay file does not open: " + cut;
-      return false;
+    if (unpack_demo(bytes, plain, cut)) {
+      bytes = std::move(plain);
+      out.truncated = out.truncated || !cut.empty();
+    } else {
+      // Not a recording packed whole: a match a server kept, when a module reads its game's.
+      int taken = 0;
+      for (const ClientModule* m : client_modules())
+        if (taken == 0 && m->demo_unwrap != nullptr) taken = m->demo_unwrap(bytes, out, error);
+      if (taken < 0) return false;
+      if (taken == 0) {
+        error = "the replay file does not open: " + cut;
+        return false;
+      }
     }
-    bytes = std::move(plain);
     out.replay_v2 = true;
-    out.truncated = out.truncated || !cut.empty();
   }
   for (const ClientModule* m : client_modules())  // a module's own container: the view it plays
     if (m->demo_unwrap != nullptr) {
@@ -543,8 +551,9 @@ void take_item_back(DemoState& s, const DemoItemBack& b) {
 DemoRead next_frame(Demo& d, std::string& error) {
   if (d.ended) return DemoRead::end;
   // A Quake II multiview recording follows the player `track` names (`demo_track`), from here.
-  if (!d.multiview_source.empty() && d.track >= 0 && d.track != d.state.player && d.framed &&
-      d.state.module != nullptr && d.state.module->demo_follow != nullptr) {
+  if ((!d.multiview_source.empty() || d.eyes_source != nullptr) && d.track >= 0 &&
+      d.track != d.state.player && (d.framed || d.state.frames > 0) && d.state.module != nullptr &&
+      d.state.module->demo_follow != nullptr) {
     std::string why;
     if (!d.state.module->demo_follow(d, d.track, why)) d.track = d.state.player;  // not in the game
   }

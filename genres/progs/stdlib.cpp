@@ -1,3 +1,4 @@
+// Copyright (C) 1996-1997 Id Software, Inc. (GPL-2.0-or-later): the builtins' numbers.
 // The standard builtins over the VM alone (stdlib.hpp states every rule).
 //
 // ge:summary The standard builtins' definitions and their table by number

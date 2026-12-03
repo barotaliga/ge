@@ -159,43 +159,57 @@ int moved(int at, int by, int n, bool closed) {
   return to >= 0 && to < n ? to : -1;
 }
 
+// The eight ways from a point to its neighbours are numbered round it: way 0 a row on, each next
+// one an eighth of a turn further. One way's step along the columns; along the rows it is the
+// step of the way a quarter turn before it.
+constexpr int column_step(int way) {
+  const int eighth = ((way % 8) + 8) % 8;
+  if (eighth % 4 == 0) return 0;
+  return eighth < 4 ? 1 : -1;
+}
+
+// The unit way from the point at (c, r) toward its neighbour along `way`: the nearest of up to
+// three steps off that is not on the same spot. False when the grid ends first or none is.
+bool spoke_toward(const Grid& g, int c, int r, const int way[2], const bool round[2],
+                  float spoke[3]) {
+  const float* here = g.at(c, r).pos;
+  for (int steps = 1; steps <= 3; ++steps) {
+    const int x = moved(c, way[0] * steps, g.cols, round[0]);
+    const int y = moved(r, way[1] * steps, g.rows, round[1]);
+    if (x < 0 || y < 0) return false;
+    const float* there = g.at(x, y).pos;
+    for (int a = 0; a < 3; ++a) spoke[a] = there[a] - here[a];
+    if (unit(spoke)) return true;
+  }
+  return false;
+}
+
 // Each point's normal from the facets round it, in the order of its eight neighbours.
 void normals(const Grid& g, std::vector<Vertex>* out) {
-  static constexpr int kRound[8][2] = {{0, 1},  {1, 1},   {1, 0},  {1, -1},
-                                       {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}};
-  const bool round_cols = closes(g, false), round_rows = closes(g, true);
+  const bool round[2] = {closes(g, false), closes(g, true)};
+  Vertex* vertex = out->data();
   for (int r = 0; r < g.rows; ++r) {
-    for (int c = 0; c < g.cols; ++c) {
-      const Point& here = g.at(c, r);
+    for (int c = 0; c < g.cols; ++c, ++vertex) {
       float spoke[8][3] = {};
-      bool have[8] = {};
+      bool found[8];
       for (int k = 0; k < 8; ++k) {
-        for (int reach = 1; reach <= 3 && !have[k]; ++reach) {
-          const int x = moved(c, kRound[k][0] * reach, g.cols, round_cols);
-          const int y = moved(r, kRound[k][1] * reach, g.rows, round_rows);
-          if (x < 0 || y < 0) break;
-          const Point& there = g.at(x, y);
-          for (int a = 0; a < 3; ++a) spoke[k][a] = there.pos[a] - here.pos[a];
-          have[k] = unit(spoke[k]);
-        }
+        const int way[2] = {column_step(k), column_step(k + 2)};
+        found[k] = spoke_toward(g, c, r, way, round, spoke[k]);
       }
-      float sum[3] = {};
+      // A facet between each two spokes that follow one another, square to both.
+      float normal[3] = {};
       for (int k = 0; k < 8; ++k) {
-        const int next = (k + 1) & 7;
-        if (!have[k] || !have[next]) continue;
-        const float* a = spoke[next];
-        const float* b = spoke[k];
-        float facet[3];  // square to both spokes
-        for (int i = 0; i < 3; ++i) {
-          const int after = (i + 1) % 3, before = (i + 2) % 3;
-          facet[i] = a[after] * b[before] - a[before] * b[after];
-        }
+        const int next = (k + 1) % 8;
+        if (!found[k] || !found[next]) continue;
+        const float* p = spoke[next];
+        const float* q = spoke[k];
+        float facet[3] = {p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2],
+                          p[0] * q[1] - p[1] * q[0]};
         if (!unit(facet)) continue;
-        for (int i = 0; i < 3; ++i) sum[i] = facet[i] + sum[i];
+        for (int a = 0; a < 3; ++a) normal[a] += facet[a];
       }
-      unit(sum);
-      Vertex& v = (*out)[size_t(r) * size_t(g.cols) + size_t(c)];
-      for (int i = 0; i < 3; ++i) v.nrm[i] = sum[i];
+      unit(normal);
+      std::copy(normal, normal + 3, vertex->nrm);
     }
   }
 }
