@@ -6,12 +6,17 @@
 // ge:skill brush render
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/sky_box.hpp"
+#include "core/output.hpp"
 #include "prof/zones.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "brush/app/bsp.wgsl.hpp"
 #include "brush/app/bsp_fix.wgsl.hpp"
@@ -193,6 +198,185 @@ WorldLook world_look(const BspDraw& d) {
     return u.info[1] == 1.0f && u.weather[0] < 0.5f ? WorldLook::lit : WorldLook::modern;
   }
   return u.soft[0] > 0.5f ? WorldLook::soft : WorldLook::gl;
+}
+
+namespace {
+
+// The sets a scene's load can make of the ones asked for: the software look's only where the
+// scene holds its data, the GL look's in its place where not.
+uint32_t sets_of(uint32_t looks, const Scene& scene) {
+  if ((looks & kLooksSoft) != 0 && !soft_scene(scene)) looks = (looks & ~kLooksSoft) | kLooksGl;
+  return looks & kLooksAll;
+}
+
+struct LookSet {
+  uint32_t bit;
+  const char* module;  // the label of the set's cut of the shader
+  const char* name;    // in a line an agent reads
+};
+constexpr LookSet kLookSets[] = {
+    {kLooksModern, "bsp.modern", "modern"},
+    {kLooksGl, "bsp.gl", "GL"},
+    {kLooksSoft, "bsp.soft", "software"},
+};
+// The software look's face numbers (bsp.wgsl's fs_ids and fs_ids_over), its set's other two.
+constexpr const char* kIdsEntry = "fs_ids";
+constexpr const char* kIdsOverEntry = "fs_ids_over";
+
+}  // namespace
+
+uint32_t looks_of(WorldLook look) {
+  if (look == WorldLook::gl) return kLooksGl;
+  return look == WorldLook::soft ? kLooksSoft : kLooksModern;
+}
+
+uint32_t looks_for(const Options& options, const Scene& scene) {
+  if (options.mode == Mode::v2) return kLooksModern;
+  return options.software && soft_scene(scene) ? kLooksSoft : kLooksGl;
+}
+
+bool world_looks_made(const BspDraw& d, uint32_t looks) {
+  const uint32_t asked = d.scene != nullptr ? sets_of(looks, *d.scene) : looks & kLooksAll;
+  return (asked & ~d.looks_made) == 0;
+}
+
+bool world_look_made(const BspDraw& d) {
+  const uint32_t set = looks_of(world_look(d));
+  if ((d.looks_made & set) != 0) return true;
+  if ((d.looks_missed & set) == 0) {
+    d.looks_missed |= set;
+    std::string name;
+    for (const LookSet& k : kLookSets)
+      if (k.bit == set) name = k.name;
+    core::output::error(
+        "bsp: a frame is staged for the " + name +
+        " look, whose pipelines this load did not make, so the world is not drawn; next: "
+        "ask create_bsp for the look in force (looks_for), or add it as a load step "
+        "(add_world_looks between gpu::begin_load and gpu::end_load); skill: brush.");
+  }
+  return false;
+}
+
+void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, uint32_t looks) {
+  if (d.scene == nullptr) return;
+  const uint32_t add = sets_of(looks, *d.scene) & ~d.looks_made;
+  if (add == 0) return;
+  // What every one of the world's pipelines shares: the vertex's nine fields, the frame's group
+  // and the map's, the depth written nearer-wins.
+  constexpr struct {
+    uint64_t offset;
+    wgpu::VertexFormat format;
+  } kFields[] = {
+      {0, wgpu::VertexFormat::Float32x3},  {12, wgpu::VertexFormat::Float32x2},
+      {20, wgpu::VertexFormat::Float32x2}, {28, wgpu::VertexFormat::Float32x3},
+      {40, wgpu::VertexFormat::Float32x4}, {56, wgpu::VertexFormat::Uint32},
+      {64, wgpu::VertexFormat::Float32x2}, {72, wgpu::VertexFormat::Uint32},
+      {76, wgpu::VertexFormat::Uint32},
+  };
+  wgpu::VertexAttribute attrs[std::size(kFields)] = {};
+  for (uint32_t i = 0; i < std::size(kFields); ++i) {
+    attrs[i].shaderLocation = i;
+    attrs[i].offset = kFields[i].offset;
+    attrs[i].format = kFields[i].format;
+  }
+  wgpu::VertexBufferLayout vbl{};
+  vbl.arrayStride = sizeof(DrawVertex);
+  vbl.attributeCount = std::size(kFields);
+  vbl.attributes = attrs;
+  const wgpu::PipelineLayout layout = r::make_pipeline_layout(
+      device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.layout});
+  wgpu::DepthStencilState depth{};
+  depth.format = r::kDepthFormat;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::Greater;
+
+  for (const LookSet& set : kLookSets) {
+    if ((add & set.bit) == 0) continue;
+    // The set's module: the shader's text pruned to what the set's entries reach, so the GPU's
+    // compiler is handed this look's code and no other's.
+    std::vector<std::string_view> entries;
+    const auto reach = [&entries](std::string_view entry) {
+      if (std::find(entries.begin(), entries.end(), entry) == entries.end())
+        entries.push_back(entry);
+    };
+    for (const WorldEntry& e : world_entries()) {
+      if (looks_of(e.look) != set.bit) continue;
+      reach(e.vertex);
+      reach(e.fragment);
+    }
+    if (set.bit == kLooksSoft) {
+      reach(kIdsEntry);
+      reach(kIdsOverEntry);
+    }
+    const wgpu::ShaderModule module =
+        gpu::create_shader(device, wgsl::bsp, gpu::ShaderCut{{}, entries}, set.module);
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.layout = layout;
+    desc.vertex.module = module;
+    desc.vertex.bufferCount = 1;
+    desc.vertex.buffers = &vbl;
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.primitive.cullMode = wgpu::CullMode::None;
+    // One pipeline: the one another world on this set made under the label, else made now.
+    const auto pipeline = [&](const char* label, const char* vertex, const char* fragment,
+                              std::span<const wgpu::ColorTargetState> targets,
+                              const wgpu::DepthStencilState& pass_depth) {
+      const uint32_t have = pipelines.find(label);
+      if (have != gpu::PipelineSet::kNone) return have;
+      wgpu::FragmentState stage{};
+      stage.module = module;
+      stage.entryPoint = fragment;
+      stage.targetCount = targets.size();
+      stage.targets = targets.data();
+      wgpu::RenderPipelineDescriptor one = desc;
+      one.label = label;
+      one.vertex.entryPoint = vertex;
+      one.depthStencil = &pass_depth;
+      one.fragment = &stage;
+      return pipelines.add_render(device, one);
+    };
+    // The look's pass, and its see-through pass (`over`: blended over the world by the faces'
+    // alpha, the depth tested and kept, the motion and the mask left as the world wrote them).
+    for (const WorldEntry& e : world_entries()) {
+      if (looks_of(e.look) != set.bit) continue;
+      wgpu::ColorTargetState colours[3] = {};
+      colours[0].format = r::kHdrFormat;
+      colours[1].format = r::kMotionFormat;
+      colours[2].format = wgpu::TextureFormat::R8Unorm;
+      wgpu::BlendState blend{};
+      blend.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+      blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+      blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
+      blend.alpha.dstFactor = wgpu::BlendFactor::One;
+      wgpu::DepthStencilState pass_depth = depth;
+      if (e.over) {
+        colours[0].blend = &blend;
+        colours[1].writeMask = wgpu::ColorWriteMask::None;
+        colours[2].writeMask = wgpu::ColorWriteMask::None;
+        pass_depth.depthWriteEnabled = false;
+      }
+      (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] =
+          pipeline(e.label, e.vertex, e.fragment, colours, pass_depth);
+    }
+    if (set.bit != kLooksSoft) continue;
+    // The software look's face numbers: the same faces, a number a pixel; then the see-through
+    // faces' numbers with no depth test, the depth left as it is.
+    wgpu::ColorTargetState id_target{};
+    id_target.format = kFaceIdFormat;
+    d.p_ids = pipeline("bsp.ids", "vs_soft", kIdsEntry, {&id_target, 1}, depth);
+    wgpu::DepthStencilState over_depth = depth;
+    over_depth.depthWriteEnabled = wgpu::OptionalBool::False;
+    over_depth.depthCompare = wgpu::CompareFunction::Always;
+    d.p_ids_over = pipeline("bsp.ids.over", "vs_soft", kIdsOverEntry, {&id_target, 1}, over_depth);
+  }
+  d.looks_made |= add;
+  // A lit frame's see-through faces are drawn as painted: the modern look's pass. A scene with
+  // no software look is never staged for it; its slots are the GL look's.
+  d.p_liquid[size_t(WorldLook::lit)] = d.p_liquid[size_t(WorldLook::modern)];
+  if (!soft_scene(*d.scene)) {
+    d.p_draw[size_t(WorldLook::soft)] = d.p_draw[size_t(WorldLook::gl)];
+    d.p_liquid[size_t(WorldLook::soft)] = d.p_liquid[size_t(WorldLook::gl)];
+  }
 }
 
 bool parse_mode(std::string_view word, Mode* out) {
@@ -402,7 +586,7 @@ void set_bsp_probe(gpu::Device& device, BspDraw& d, const wgpu::TextureView* cub
 }
 
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
-                const wgpu::BindGroupLayout& frame) {
+                const wgpu::BindGroupLayout& frame, uint32_t looks) {
   d.scene = &scene;
   // The indices by kind, so a mode draws the ranges it wants, each kind's faces in the map's
   // order; a face is a chunk of the cull (bsp_cull.hpp).
@@ -641,105 +825,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   d.shadow_layout = r::make_layout(device, "bsp.shadows", {Slot::storage_read}, both);
   d.shadow_group = r::make_group(device, "bsp.shadows", d.shadow_layout, {d.jobs});
 
-  wgpu::VertexAttribute attrs[9] = {};
-  const uint64_t offsets[9] = {0, 12, 20, 28, 40, 56, 64, 72, 76};
-  const wgpu::VertexFormat formats[9] = {
-      wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x2, wgpu::VertexFormat::Float32x2,
-      wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x4, wgpu::VertexFormat::Uint32,
-      wgpu::VertexFormat::Float32x2, wgpu::VertexFormat::Uint32,    wgpu::VertexFormat::Uint32};
-  for (uint32_t i = 0; i < 9; ++i) {
-    attrs[i].shaderLocation = i;
-    attrs[i].offset = offsets[i];
-    attrs[i].format = formats[i];
-  }
-  wgpu::VertexBufferLayout vbl{};
-  vbl.arrayStride = sizeof(DrawVertex);
-  vbl.attributeCount = 9;
-  vbl.attributes = attrs;
-  {
-    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp, "bsp");
-    const wgpu::PipelineLayout layout = r::make_pipeline_layout(
-        device, "bsp.draw", {r::frame_layout(device, r::kFrameGround), d.layout});
-    wgpu::RenderPipelineDescriptor desc{};
-    desc.layout = layout;
-    desc.vertex.module = module;
-    desc.vertex.bufferCount = 1;
-    desc.vertex.buffers = &vbl;
-    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-    desc.primitive.cullMode = wgpu::CullMode::None;
-    wgpu::DepthStencilState depth{};
-    depth.format = r::kDepthFormat;
-    depth.depthWriteEnabled = true;
-    depth.depthCompare = wgpu::CompareFunction::Greater;
-    // A LOOK'S PIPELINES, each from the entries that reach only that look's code (bsp.wgsl): the
-    // world's pass, and its see-through pass (`over`: blended over the world by the faces' alpha,
-    // the depth tested and kept, the motion and the mask left as the world wrote them).
-    const auto add_world = [&](const WorldEntry& e) {
-      wgpu::ColorTargetState colours[3] = {};
-      colours[0].format = r::kHdrFormat;
-      colours[1].format = r::kMotionFormat;
-      colours[2].format = wgpu::TextureFormat::R8Unorm;
-      wgpu::BlendState blend{};
-      blend.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
-      blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-      blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
-      blend.alpha.dstFactor = wgpu::BlendFactor::One;
-      wgpu::DepthStencilState pass_depth = depth;
-      if (e.over) {
-        colours[0].blend = &blend;
-        colours[1].writeMask = wgpu::ColorWriteMask::None;
-        colours[2].writeMask = wgpu::ColorWriteMask::None;
-        pass_depth.depthWriteEnabled = false;
-      }
-      wgpu::FragmentState fragment{};
-      fragment.module = module;
-      fragment.entryPoint = e.fragment;
-      fragment.targetCount = 3;
-      fragment.targets = colours;
-      wgpu::RenderPipelineDescriptor look = desc;
-      look.label = e.label;
-      look.vertex.entryPoint = e.vertex;
-      look.depthStencil = &pass_depth;
-      look.fragment = &fragment;
-      return pipelines.add_render(device, look);
-    };
-    // The software look's only for a scene it can be drawn from: no frame of any other scene is
-    // staged for it.
-    const bool soft = soft_scene(scene);
-    for (const WorldEntry& e : world_entries()) {
-      if (e.look == WorldLook::soft && !soft) continue;
-      (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] = add_world(e);
-    }
-    // A lit frame's see-through faces are drawn as painted: the modern look's pass.
-    d.p_liquid[size_t(WorldLook::lit)] = d.p_liquid[size_t(WorldLook::modern)];
-    if (!soft) {
-      d.p_draw[size_t(WorldLook::soft)] = d.p_draw[size_t(WorldLook::gl)];
-      d.p_liquid[size_t(WorldLook::soft)] = d.p_liquid[size_t(WorldLook::gl)];
-    } else {
-      // The look's face numbers (bsp.wgsl's fs_ids): the same faces, a number a pixel.
-      wgpu::ColorTargetState id_target{};
-      id_target.format = kFaceIdFormat;
-      wgpu::FragmentState ids{};
-      ids.module = module;
-      ids.entryPoint = "fs_ids";
-      ids.targetCount = 1;
-      ids.targets = &id_target;
-      wgpu::RenderPipelineDescriptor id_desc = desc;
-      id_desc.label = "bsp.ids";
-      id_desc.vertex.entryPoint = "vs_soft";
-      id_desc.depthStencil = &depth;
-      id_desc.fragment = &ids;
-      d.p_ids = pipelines.add_render(device, id_desc);
-      // The see-through faces' numbers (fs_ids_over): no depth test, the depth left as it is.
-      wgpu::DepthStencilState over_depth = depth;
-      over_depth.depthWriteEnabled = wgpu::OptionalBool::False;
-      over_depth.depthCompare = wgpu::CompareFunction::Always;
-      ids.entryPoint = "fs_ids_over";
-      id_desc.label = "bsp.ids.over";
-      id_desc.depthStencil = &over_depth;
-      d.p_ids_over = pipelines.add_render(device, id_desc);
-    }
-  }
+  d.p_draw.fill(gpu::PipelineSet::kNone);
+  d.p_liquid.fill(gpu::PipelineSet::kNone);
+  d.p_ids = d.p_ids_over = gpu::PipelineSet::kNone;
+  d.looks_made = d.looks_missed = 0;
+  add_world_looks(device, pipelines, d, looks);
   {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky");
     wgpu::FragmentState fragment{};
@@ -807,10 +897,14 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
 
   {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_shadow, "bsp.shadows");
+    wgpu::VertexAttribute place{};  // a vertex's first field alone
+    place.shaderLocation = 0;
+    place.offset = 0;
+    place.format = wgpu::VertexFormat::Float32x3;
     wgpu::VertexBufferLayout pos{};
     pos.arrayStride = sizeof(DrawVertex);
     pos.attributeCount = 1;
-    pos.attributes = attrs;
+    pos.attributes = &place;
     wgpu::FragmentState fragment{};
     fragment.module = module;
     fragment.entryPoint = "fs_main";
@@ -1651,6 +1745,7 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
 void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const r::FrameTargets& targets,
                 const r::FrameGroup& frame) {
+  if (!world_look_made(d)) return;  // said once: no pipeline of this look in this load
   const bool v2 = d.options.mode == Mode::v2;
   encode_bsp_shadows(d, pipelines, rec, encoder);
   // The map: every kind's faces, or (culled) a phase's, drawn into the targets; the late phase

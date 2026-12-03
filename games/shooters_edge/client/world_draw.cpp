@@ -692,7 +692,13 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.built = kBuildSteps;  // no map: nothing more to make
   } else if (step == 2) {
     GE_ZONE("load.bsp");
-    ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout);
+    // The world's pipelines of the look the world is made in and no other look's (bsp_draw.hpp's
+    // looks); a look set later is added before its first frame (`world_look_step`). A 46 map read
+    // for the classic look is its materials' picture: no pipeline of the world's is made.
+    const look::Look in = look::look_of(made);
+    const bool pictured = read.materials && in == look::Look::classic;
+    ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
+                   pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::create_bsp_probe(d, f.pipelines, f.room, f.layout,
                          f.skypass);  // drawn under r_reflections_probe
     gr::create_far_land(d, f.pipelines, f.far, f.layout);
@@ -889,6 +895,19 @@ void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
 
 namespace {
 
+// A LOOK SET INSIDE THE MAP (r_quality across 0, vid_ref): the pipelines of the look this frame
+// is drawn in, when the load did not make them, as a load step: the frame waits for them once,
+// and none is made mid-run.
+void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
+  if (ba::world_looks_made(f.bsp, looks)) return;
+  GE_ZONE("load.look");
+  const bool in_load = d.loading;
+  if (!in_load) ge::gpu::begin_load(d);
+  ba::add_world_looks(d, f.pipelines, f.bsp, looks);
+  f.pipelines.finish(d);  // a pipeline that fails is said by the set; the world is then not drawn
+  if (!in_load) ge::gpu::end_load(d);
+}
+
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
 // as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
 // display's turned over.
@@ -1067,6 +1086,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
+    world_look_step(d, f, ba::looks_for(o, f.scene));
     ba::prepare_bsp(d, f.bsp, view, o);
     if (f.materials) {
       prepare_materials_over(d, *f.materials, f.scene.map, materials_view(view, f.w, f.h), f.staged,
