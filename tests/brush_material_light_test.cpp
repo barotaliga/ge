@@ -118,7 +118,7 @@ br::Stage pictured() {
 TEST(the_blob_is_white_at_its_middle_and_dark_at_its_rim) {
   const ba::ScenePicture blob = ba::light_picture();
   CHECK(blob.width == 16 && blob.height == 16 && blob.clamp && !blob.mipmaps);
-  CHECK(blob.levels.size() == 1 && blob.levels[0].size() == size_t{16 * 16 * 4});
+  CHECK(blob.levels.size() == 1 && blob.levels[0].size() == size_t{16} * 16 * 4);
   const auto at = [&](int x, int y) { return blob.levels[0][size_t(y * 16 + x) * 4]; };
   CHECK(at(7, 7) == 255 && at(8, 8) == 255 && at(4, 7) == 255);
   CHECK(at(1, 7) == 94);  // 4000 over 42.5, the fraction dropped

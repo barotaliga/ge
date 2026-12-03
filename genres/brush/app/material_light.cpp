@@ -97,7 +97,7 @@ ScenePicture light_picture() {
   p.width = p.height = kSide;
   p.clamp = true;
   std::vector<uint8_t> texels(size_t(kSide) * kSide * 4, 255);
-  const float middle = kSide / 2 - 0.5f;
+  const float middle = (kSide - 1) * 0.5f;
   for (int y = 0; y < kSide; ++y) {
     for (int x = 0; x < kSide; ++x) {
       const float far_sq =

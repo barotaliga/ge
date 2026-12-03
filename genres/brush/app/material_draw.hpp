@@ -29,27 +29,22 @@
 // - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
 //   fog's colour through the fog picture (where its material takes one); its blended stages fade
 //   at their vertices.
-// - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
-//   frame and drawn from the frame's own buffers, as the sky is.
+// - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt each frame.
 // - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
 //   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
 //   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices
 //   written for the frame, over the scene's own vertices; a run with nothing left is skipped.
 //   A portal's view has its own sight, from the camera or the mirror's place.
-//
 // - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
 //   stages worked out in its own space; one the view does not place is not drawn.
 // - **A portal or a mirror** the view stands something at (`MaterialView::portals`) shows its
 //   view (material_portal.hpp): that view's draws come first, into the cleared target, and the
 //   frame's own follow over them with the depth cleared again. A mirror's draws cull the other
 //   face.
-//
 // - **The lights that move** (`MaterialView::lights`, material_light.hpp): after a run's stages
-//   and before its fog, one more draw for each light its surfaces hold, over those surfaces:
-//   the light's blob times its colour, multiplied into the frame and added to it, at the
-//   surface's own depth. What the surfaces hold is remembered from frame to frame
-//   (`MaterialDraw::light_memory`; `forget()` it for a frame that stands alone).
-//
+//   and before its fog, one more draw for each light its surfaces hold, at the surface's own
+//   depth. What they hold is remembered from frame to frame (`MaterialDraw::light_memory`;
+//   `forget()` it for a frame that stands alone).
 // - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
 //   material added to the scene for it (`add_entity_material`), its vertices in its own space
 //   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
