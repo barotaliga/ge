@@ -230,6 +230,26 @@ textures/t/pool
 		tcMod scroll 0.1 0
 	}
 }
+textures/t/rings
+{
+	cull disable
+	{
+		clampmap textures/t/swirl.tga
+		blendFunc add
+		tcMod rotate 327
+	}
+	{
+		clampmap textures/t/rings.tga
+		alphaFunc GE128
+		depthWrite
+		tcMod rotate 20
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+	}
+}
 textures/t/mirror
 {
 	portal
@@ -514,6 +534,32 @@ TEST(a_maps_textures_are_marked_by_the_stages_played_and_made_without_their_ligh
   CHECK(lit[0].rgba.size() == 16 && lit[0].rgba[4] == 255);
   CHECK(bare[0].rgba.size() == 16 && bare[0].rgba[4] == base);
   CHECK(lit[2].rgba == bare[2].rgba);
+}
+
+TEST(light_added_under_a_cut_face_makes_a_frame_that_plays_stages_play_it_whole) {
+  const br::MaterialBook b = book();
+  const br::Material* rings = b.find("textures/t/rings");
+  const br::Material* fence = b.find("textures/t/grate");
+  CHECK(rings != nullptr && fence != nullptr);
+  if (rings == nullptr || fence == nullptr) return;
+  // The rings' face is the cutout, and the swirl added before it lies in its holes.
+  const br::MaterialFace face = br::material_face(*rings);
+  CHECK(face.kind == br::FaceKind::cutout && face.picture == "textures/t/rings.tga");
+  CHECK(face.light_under && br::stages_played_over(*rings, face) == ~0u);
+  // A cutout with nothing under it keeps its face.
+  const br::MaterialFace plain_cut = br::material_face(*fence);
+  CHECK(plain_cut.kind == br::FaceKind::cutout && !plain_cut.light_under);
+  CHECK(br::stages_played_over(*fence, plain_cut) == 0);
+  br::Map map;
+  map.family = br::Family::v46;
+  br::Texture t;
+  t.name = "textures/t/rings";
+  map.textures.push_back(t);
+  const std::vector<br::MapPicture> plain = br::material_pictures(map, b, picture);
+  const std::vector<br::MapPicture> played = br::material_pictures(map, b, picture, true);
+  CHECK(plain.size() == 1 && played.size() == 1);
+  if (plain.size() != 1 || played.size() != 1) return;
+  CHECK(!plain[0].hidden && played[0].hidden);
 }
 
 TEST(a_portals_surface_is_looked_through_and_left_out_of_a_frame_that_plays_it) {

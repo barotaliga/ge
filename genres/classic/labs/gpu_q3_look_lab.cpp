@@ -242,7 +242,7 @@ std::vector<uint8_t> checks(uint8_t r, uint8_t g, uint8_t b) {
   return ge::assets::encode_tga(img);
 }
 
-// The set built in memory: a map of the fixture halls, its pictures, and one script.
+// The set built in memory: a map of the fixture halls, its pictures, and its scripts.
 bool mount_own_set(cc::SearchPath& files, std::string& error) {
   br::Fixture fixture = br::sample_fixture();
   for (auto& room : fixture.rooms) {
@@ -250,13 +250,21 @@ bool mount_own_set(cc::SearchPath& files, std::string& error) {
     room.wall = "wall";
     room.ceiling = "glow";
   }
+  // The hall's floor is a mirror, so a view through a portal is drawn too.
+  fixture.rooms[0].floor = "mirror";
+  br::Entity glass;
+  glass.pairs = {{"classname", "misc_portal_surface"}, {"origin", "256 192 0"}};
+  fixture.entities.push_back(glass);
   std::vector<uint8_t> map;
   if (!br::write_bsp(fixture, br::Family::v46, &map, &error)) return false;
   const std::string_view script =
       "textures/fixture/glow\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
       "\t\tmap textures/fixture/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n"
       "\t\trgbGen identity\n\t}\n\t{\n\t\tmap textures/fixture/glow.tga\n"
-      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n";
+      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n"
+      "textures/fixture/mirror\n{\n\tportal\n\t{\n\t\tmap textures/fixture/floor.tga\n"
+      "\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n\t\talphaGen const "
+      "0.5\n\t\tdepthWrite\n\t}\n}\n";
   std::vector<std::pair<std::string, std::vector<uint8_t>>> set = {
       {"scripts/own.shader", {script.begin(), script.end()}},
       {"maps/halls.bsp", map},

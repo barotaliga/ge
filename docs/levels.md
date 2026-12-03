@@ -407,11 +407,38 @@ and answers what such a renderer asks (`material_pictures`, behind the content l
   twice the painted colour.
 - **Its glow**: a later stage that adds a still picture marks where the face lights itself.
 
-Not carried into the modern look yet: stages that move or cycle (the face is still), deforms,
-surfaces that only add light (flames, beams, a teleporter's glow), decals, fog volumes, views
-through portals and mirrors, and a sky's own box and clouds (the engine's sky is picked by its
-colours, as for the other families). The `q3-look` lab's `--modern=1` draws each view both ways,
-side by side, with the two pictures' mean levels.
+**What one picture cannot show is played over the frame** (`app/material_over.hpp`): the
+classic picture's own stages (`app/material_draw.hpp`), drawn INTO the modern frame after its
+surfaces, tested against their depth, each stage's colour turned into light at the frame's
+white so the bloom and the tone curve take it as they take everything else.
+`textures_played_over` says which stages of which textures, and `material_pictures(...,
+light_played)` makes the frame's own pictures without what is played, so that light is in the
+frame once.
+
+- **A surface with no picture, whole**: a flame, a beam, a teleporter's glow, a decal over a
+  wall, a tint multiplied into what is behind, a plain colour (`played_over`).
+- **A pictured surface's light**: the later stages that add to the finished face (a lamp's glow
+  that pulses, an energy scrolling over a pad, a shine), a bit a stage (`light_stages`).
+- **Light under a face with holes, whole** (`light_under`): a material that adds light BEFORE
+  the cutout or window that paints it (a swirl behind a teleporter's turning rings, a glow under
+  a grate) cannot be one picture; the face is left out and every stage is played.
+- **Fog volumes**: the classic fog pass over the frame's surfaces inside a volume, as light at
+  the frame's white.
+- **The map's own sky and sun**: its far box and cloud layers at the far plane, where the
+  frame's surfaces left the depth clear, in place of the engine's picked sky; the sun stands
+  where the sky's material says (`map_sun`), the light the lightmaps were worked out under.
+- **Portals and mirrors** (`looked_through`): the surface is a hole in the frame's own picture.
+  The frame's renderer draws the map once more from the eye the portal gives, cut at its plane
+  (`app/bsp_views.hpp`'s `BspPortal`; `over_portal`, `portal_frame`), the stages are played over
+  that view too, and the surface shows the view pixel for pixel before its own stages.
+
+The frame's passes for it, in order: `bsp.portal` and `material.over.portal` (a portal's view,
+only when one is in sight), the frame's own surfaces and sky, then `material.over`. Not carried
+over: a stage that moves on a pictured face (the face is still), deforms on a pictured face, a
+shine that a later stage multiplies, a view through a portal's view, a portal view's
+see-through faces, and the engine's lights on a surface played whole (it is lit as at quality
+0). The `q3-look` lab's `--modern=1` draws each view both ways, side by side, with the two
+pictures' mean levels; `--over=0`, `--own-sky=0` and `--through=0` turn the parts off.
 
 ## Building a map from a plan or a drawing
 

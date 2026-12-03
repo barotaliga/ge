@@ -91,7 +91,7 @@ bool looked_through(const Material& m) {
 }
 
 uint32_t stages_played_over(const Material& m, const MaterialFace& face) {
-  if (played_over(m, face) || looked_through(m)) return ~0u;
+  if (played_over(m, face) || looked_through(m) || face.light_under) return ~0u;
   return face.kind == FaceKind::hidden || m.refused() ? 0 : face.light_stages;
 }
 
@@ -165,10 +165,12 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   // The stage that paints the surface: `covered` once anything opaque lies under a stage.
   int base = -1;
   bool covered = false;
+  bool lit_before = false;  // a picture's light added before the stage that paints
   for (int i = 0; i < drawn && base < 0; ++i) {
     const Stage& stage = stage_at(i);
     const Lays how = lays(stage);
     const Picture* p = own_picture(stage);
+    lit_before = lit_before || (p != nullptr && how == Lays::added && !covered);
     // A picture multiplied into the frame with nothing of the surface under it only tints what
     // is behind (a fog's drifting cloud): it paints no surface.
     const bool tints = how == Lays::multiplied && !covered;
@@ -189,6 +191,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     f.kind = FaceKind::hidden;
     return f;
   }
+  f.light_under = lit_before && (f.kind == FaceKind::cutout || f.kind == FaceKind::window);
   // The pictures later stages lay over the base or multiply into it, while they hold still in
   // colour and alpha; the face takes the size of the first layer whose coordinates do not move.
   const auto layer_from = [](const Layer& layer, FaceJoin join) {
@@ -425,7 +428,7 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
     }
     MaterialFace face = material_face(*m, has);
     if (light_played && face.glow_played) face.glow.clear();
-    if (light_played && looked_through(*m)) face.kind = FaceKind::hidden;
+    if (light_played && (looked_through(*m) || face.light_under)) face.kind = FaceKind::hidden;
     out.push_back(face_picture(t.name, face, once));
   }
   return out;

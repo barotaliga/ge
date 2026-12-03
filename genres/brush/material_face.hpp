@@ -80,6 +80,11 @@ struct MaterialFace {
   // above is one of them and must not be drawn as well.
   uint32_t light_stages = 0;
   bool glow_played = false;
+  // Light the material adds BEFORE the stage that paints the face, where that stage leaves
+  // holes (a cutout, a window): a swirl behind a teleporter's turning rings, a glow under a
+  // grate. `picture` cannot hold it (it lies under the face, in its holes); a renderer that
+  // plays stages over its frame plays such a material whole and leaves the face out.
+  bool light_under = false;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from
@@ -99,8 +104,8 @@ bool played_over(const Material& m, const MaterialFace& face);
 bool looked_through(const Material& m);
 
 // The stages of `m` such a renderer plays over its frame, a bit a stage: every one (~0u) for a
-// face that is `played_over` or `looked_through`; for a face with its picture, its
-// `light_stages`; else 0.
+// face that is `played_over` or `looked_through` or has `light_under`; for any other face with
+// its picture, its `light_stages`; else 0.
 uint32_t stages_played_over(const Material& m, const MaterialFace& face);
 
 // The sun the map's own sky names (the first of its textures whose material is a sky that sets
@@ -130,7 +135,7 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
                                           const FacePictures& pictures);
 // The same for a renderer that plays `textures_played_over` over its frame (`light_played`): a
 // face whose glow is one of the stages played (`glow_played`) is made without it, so that light
-// is in the frame once, and a face that is `looked_through` is hidden.
+// is in the frame once, and a face that is `looked_through` or has `light_under` is hidden.
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures, bool light_played);
 

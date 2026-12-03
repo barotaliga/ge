@@ -72,8 +72,10 @@ build, check and survey maps. The player meets it as every level they walk; remi
 
 - The nav and the bots' world built from a 38 map: Quake's move run on one (M18v2c).
 - The 46 family's modern look (quality 1 to 10) draws one still picture a surface
-  (`material_face.hpp`): stages that move, deforms, surfaces that only add light, decals, fog
-  volumes and views through portals are not drawn there yet (M65d).
+  (`material_face.hpp`) and plays over its frame what a picture cannot show
+  (`app/material_over.hpp`: light, decals, fog, the map's own sky, portals and mirrors). Not
+  there yet: a stage that moves on a pictured face, deforms on one, and a view through a
+  portal's view (M65d). The game's window still has to be given that pass (M65g's client).
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.
