@@ -1,0 +1,75 @@
+// QUAKE III ARENA'S PREDICTION: our own player run ahead of the server. A snapshot shows the
+// player as the server left it after the last move it ran, which is a round trip old by the
+// time it is drawn. The client end (q3_net_client.hpp) still holds every move it sent, so the
+// player is run on from the newest snapshot through the moves the server has not answered, on
+// the very move the server runs (genres/classic/q3_move.hpp) over the same world. With both
+// sides on the same floats the answer, when it comes, is the one already drawn.
+//
+// WHEN THE ANSWER DIFFERS (a MISS: something the client could not know moved the player, a hit,
+// another player in the way) the new prediction is taken at once and the jump is drawn away
+// over a few frames (`Smoothing`, shooter/predict.hpp): the view glides to where it now belongs.
+//
+// WHAT IS NOT PREDICTED: a player the snapshot says is following another, at an intermission or
+// with no usable snapshot is drawn as the server sent it (`predicted` false). More unanswered
+// moves than the end holds means the oldest are gone: the snapshot is drawn as it is.
+//
+// EVENTS. The move raises events on the player (a jump, a footstep, a landing). A move is run
+// again every frame until it is answered, so each event is handed out the first time its
+// sequence number is reached and never again; a miss that takes events back does not replay
+// the ones already heard.
+//
+// ge:summary Quake III Arena's own player predicted from the newest snapshot through unanswered
+// ge:summary moves, misses smoothed, the move's events handed out once
+// ge:keywords q3 prediction predict replay unanswered-moves miss smoothing correction events
+// ge:keywords q3_predict_step cl_nopredict follow intermission command-time
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_predict_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "classic/q3_move.hpp"
+#include "shooter/predict.hpp"
+#include "shooters_edge/q3/net/q3_net_client.hpp"
+
+namespace shooters_edge::net {
+
+struct Q3PredictedEvent {
+  int32_t event = 0, parm = 0;
+};
+
+struct Q3Predict {
+  ge::classic::Q3World world;  // what the move traces against: the level, as the server has it
+  bool off = false;            // draw the server's state (the game's own "no prediction" switch)
+  int32_t fixed_msec = 0;      // the server's fixed step when it has one (its system info)
+  bool no_footsteps = false;   // the server's setting
+  ge::shooter::Smoothing smooth;
+
+  ge::classic::Q3PlayerState state =
+      {};                     // the newest prediction (the snapshot's when not predicted)
+  bool predicted = false;     // the last step ran moves on from the snapshot
+  int replayed = 0;           // how many
+  int32_t base_message = -1;  // the snapshot the last step started from
+  std::vector<Q3PredictedEvent> events;  // raised by the last step, each handed out once
+  int32_t events_heard = 0;              // the event sequence handed out so far
+
+  // Where each move's prediction ended, by the move's time, to hold the server's answer against.
+  struct Guess {
+    int32_t server_time = 0;
+    ge::shooter::Vec3f origin;
+  };
+  std::array<Guess, kQ3MovesHeld> guesses = {};
+  int64_t answers = 0;   // snapshots whose player could be held against a guess
+  int64_t misses = 0;    // of those, how many differed
+  float miss_units = 0;  // the last miss's size
+  float worst_miss = 0;
+};
+
+// One drawn frame, `dt` seconds after the last: `p.state` is the player to draw and `drawn` its
+// origin with the correction still being smoothed away. False while there is no snapshot to
+// draw at all.
+bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, ge::shooter::Vec3f& drawn);
+
+}  // namespace shooters_edge::net
