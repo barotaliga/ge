@@ -352,9 +352,15 @@ Outcome run_shader_check(const fs::path& repo, const std::string& file_arg, cons
       // The whole text first (an error anywhere in the set shows), then the entry's own text
       // (what a pipeline pruned to it hands the GPU's compiler).
       for (const fs::path* source : {&whole, &cut_file}) {
-        std::string command = "\"" + tint + "\" --format " + format + " --ep " + ep.name + " -o \"";
-        command += source->string() + "." + ep.name + "." + format + "\" \"";
-        command += source->string() + "\"";
+        const std::string path = source->string();
+        std::string command = "\"";
+        for (const std::string_view piece :
+             {std::string_view(tint), std::string_view("\" --format "), std::string_view(format),
+              std::string_view(" --ep "), std::string_view(ep.name), std::string_view(" -o \""),
+              std::string_view(path), std::string_view("."), std::string_view(ep.name),
+              std::string_view("."), std::string_view(format), std::string_view("\" \""),
+              std::string_view(path), std::string_view("\"")})
+          command += piece;
         const Ran ran = run_captured(command, scratch);
         ++compiled;
         if (ran.code == 0) continue;
