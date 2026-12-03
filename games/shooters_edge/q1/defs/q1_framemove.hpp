@@ -20,17 +20,19 @@
 
 #include "shooter/framemove.hpp"
 #include "shooters_edge/q1/defs/q1_move.hpp"
+#include "shooters_edge/q1/defs/q1_physics.hpp"
 
 namespace ge::classic {
 
 // Quake's own steps of the original move.
 const ge::shooter::FrameSteps* q1_frame_steps();
 
-// Names Quake's moves as the ones this server's players move by: the predicted move's steps
-// (q1_move.hpp) and the original move's.
+// Names Quake's own rules as the ones this server runs: the predicted move's steps (q1_move.hpp),
+// the original move's, and the entities' physics (q1_physics.hpp).
 inline void q1_plays(ge::shooter::ServerSettings& settings) {
   q1_plays(settings.move);
   settings.frame_steps = q1_frame_steps();
+  settings.physics = q1_physics();
 }
 
 }  // namespace ge::classic
