@@ -230,6 +230,7 @@ int walk_move(Server& sv, int e, const FrameMoveSettings& set, double dt) {
 
 void frame_think(Server& sv, int e, const FrameCommand& cmd, const FrameMoveSettings& set,
                  double dt) {
+  if (sv.set.frame_steps != nullptr) return sv.set.frame_steps->think(sv, e, cmd, set, dt);
   const OriginalWalk walk(sv);
   Edict& ed = ent(sv, e);
   if (ed.movetype == kMovetypeNone) return;
@@ -287,6 +288,7 @@ void frame_think(Server& sv, int e, const FrameCommand& cmd, const FrameMoveSett
 }
 
 void frame_program_move(Server& sv, int e, bool jump, double dt) {
+  if (sv.set.frame_steps != nullptr) return sv.set.frame_steps->program_move(sv, e, jump, dt);
   const OriginalWalk walk(sv);
   Edict& ed = ent(sv, e);
   if (ed.movetype != kMovetypeNoclip && ed.health > 0 && (ed.flags & kFlagWaterJump) == 0 &&
@@ -372,6 +374,7 @@ FrameCommand frame_command(const MoveCmd& cmd) {
 }
 
 int frame_move(Server& sv, int e, const FrameMoveSettings& set, double dt) {
+  if (sv.set.frame_steps != nullptr) return sv.set.frame_steps->move(sv, e, set, dt);
   const OriginalWalk walk(sv);
   if (ent(sv, e).movetype == kMovetypeNoclip) {
     Edict& ed = ent(sv, e);

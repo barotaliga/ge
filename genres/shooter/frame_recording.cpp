@@ -190,7 +190,8 @@ void stand_frame_player(Server& sv, int e, Vec3f origin, Vec3f velocity) {
   frame_water_level(sv, e);
 }
 
-FrameReplay replay_frames(const Recording& scenes, const FrameScenario& f) {
+FrameReplay replay_frames(const Recording& scenes, const FrameScenario& f,
+                          const FrameSteps* steps) {
   FrameReplay r;
   r.name = f.name;
   const RecordedScene* scene = nullptr;
@@ -206,6 +207,7 @@ FrameReplay replay_frames(const Recording& scenes, const FrameScenario& f) {
   set.maxvelocity = f.maxvelocity;
   set.maxclients = 0;
   set.max_edicts = 8;
+  set.frame_steps = steps;
   Server sv;
   create_server(sv, set, {world.model()}, Program{});
   sv.time = 1.0;

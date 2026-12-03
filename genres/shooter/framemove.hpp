@@ -61,6 +61,15 @@ struct FrameCommand {
   float forward = 0, side = 0, up = 0;
 };
 
+// A game's own original move (`ServerSettings::frame_steps`): the three steps below, each handed
+// the call whole. The water level a step reads is its own to work out.
+struct FrameSteps {
+  void (*think)(Server& sv, int e, const FrameCommand& cmd, const FrameMoveSettings& set,
+                double dt);
+  void (*program_move)(Server& sv, int e, bool jump, double dt);
+  int (*move)(Server& sv, int e, const FrameMoveSettings& set, double dt);
+};
+
 // The settings a server's original move runs with, and a command as the step reads it.
 FrameMoveSettings frame_settings(const ServerSettings& set);
 FrameCommand frame_command(const MoveCmd& cmd);

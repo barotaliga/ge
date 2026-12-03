@@ -433,6 +433,9 @@ void client_rcon(QwClientEnd& c, const std::string& password, const std::string&
 // The move settings serverdata carried (and the easy jump where the server allows it), and a
 // player's record as the protocol carried it: what a prediction starts from.
 sh::MoveSettings client_move_settings(const QwClientEnd& c);
+// A server's settings for the client's prediction on the original move: the move's as told, and
+// the game's own steps.
+sh::ServerSettings client_original_settings(const QwClientEnd& c);
 sh::NetPlayer client_net_player(const PlayerState& p);
 
 }  // namespace shooters_edge::net
