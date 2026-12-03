@@ -304,6 +304,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     return vec4f(as_light(clamp(c.rgb, vec3f(0.0), vec3f(1.0))), c.a);
   } else if (over == 3u) {
     return vec4f(vec3f(1.0) - as_light(vec3f(1.0) - clamp(c.rgb, vec3f(0.0), vec3f(1.0))), c.a);
+  } else if (over == 4u) {
+    // A window: the first picture's texel at this pixel, as it is (a view's own frame).
+    return vec4f(textureLoad(first_picture, vec2i(in.clip.xy), 0).rgb, 1.0);
+  } else if (over == 5u) {
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return c;
 }

@@ -24,6 +24,7 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_over.hpp"
@@ -69,16 +70,22 @@ struct ModernView {
   // The materials with no picture, played stage by stage over the frame, with the later stages
   // of pictured faces that add light (and the map's own sky when asked for); null: none are.
   std::unique_ptr<brush::app::OverDraw> over;
+  // The view through a portal or a mirror of the map's, drawn before the frame and shown in
+  // the portal's surface; null: the map has none (or nothing is played over the frame).
+  std::unique_ptr<brush::app::BspPortal> portal;
+  bool looks_through = false;  // the frame last drawn looked through one
   bool own_sky = false;
   bool own_sun = false;  // the sun stands where the map's own sky names it
 };
 
 // What the frame plays over itself: where the materials' pictures are read from, the look they
-// are drawn under, and whether the map's own sky is drawn in place of the engine's.
+// are drawn under, whether the map's own sky is drawn in place of the engine's, and whether
+// the views through the map's portals and mirrors are drawn.
 struct ModernOver {
   const brush::app::PictureSource* pictures = nullptr;
   brush::app::MaterialLook look;
   bool sky = true;
+  bool portals = true;  // a portal's or a mirror's surface shows the view through it
 };
 
 // The map `name` (its file's bytes `file`) read into the scene and everything built for a

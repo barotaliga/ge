@@ -125,16 +125,26 @@ struct MaterialView {
   // in the picture), and the share of its white a display value of 1 stands for.
   const float (*clip)[4] = nullptr;
   float white_share = 1;
+  // And the rows of the view through a portal, when that frame drew one (`material_portal`
+  // says which; its picture is `MaterialOver::window`). Null: no view is looked through.
+  const float (*portal_clip)[4] = nullptr;
 };
 
 // A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its
 // own. Its stages are built for that frame's targets (their formats; a depth that is 1 at the
 // near plane and 0 far away, which the frame's own surfaces wrote) and blend light into them
 // (`over_parts`): `white` is a 1 x 1 picture whose red is the frame's white.
+//
+// A PORTAL'S SURFACE is a window in such a draw, drawn before everything else and taking the
+// surface's depth: the one the frame looks through shows `window` texel for pixel (that view's
+// own picture, the frame's size, drawn by the frame's renderer from `material_portal`'s eye
+// and played over by `encode_material_portal_calls`), every other one nothing; the material's
+// stages are then played over it. With no `window` no view is looked through.
 struct MaterialOver {
   wgpu::TextureFormat colour = wgpu::TextureFormat::RGBA16Float;
   wgpu::TextureFormat depth = wgpu::TextureFormat::Depth32Float;
   wgpu::TextureView white;
+  wgpu::TextureView window;
 };
 
 // A view's eye: where it stands and its axes from its angles.
@@ -172,7 +182,8 @@ struct MaterialDraw {
   uint64_t own_index_room = 0;          // and indices
   std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
   std::vector<wgpu::TextureView> views;
-  wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
+  uint32_t window_picture = ~0u;  // of `views`: `MaterialOver::window`, after the scene's; none
+  wgpu::Sampler samplers[2][2];   // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[2];                                 // in step with `frames`
   std::map<std::pair<uint32_t, uint32_t>, wgpu::BindGroup> pairs;  // by the two pictures bound
@@ -226,6 +237,9 @@ struct MaterialDraw {
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
                           const MeshRoom& meshes = {}, const MaterialOver* over = nullptr);
+// The view through a portal or a mirror a frame for `view` draws first (the frame's own choice,
+// material_portal.hpp's `portal_view` with the eye's sight of the map), or false.
+bool material_portal(MaterialDraw& draw, const MaterialView& view, PortalView* out);
 // A frame's records and draws for `view`.
 void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
 // The frame drawn into `draw.colour`.
@@ -235,5 +249,9 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
 // pass over that frame's colour and depth.
 void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
                            const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+// The draws of the view through a portal (none when the frame looks through none) into a pass
+// the caller opened over that view's own colour and depth.
+void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,
+                                  const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
 
 }  // namespace ge::brush::app

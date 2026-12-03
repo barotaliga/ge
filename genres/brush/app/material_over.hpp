@@ -27,11 +27,26 @@
 // - **The frame's own projection** places the stages (`frame_clip_rows`), so their depth is the
 //   frame's to within the rounding of two routes; every stage is drawn a hair nearer the eye,
 //   and a decal a little more, so a mark on a wall never fights the wall.
+// - **A portal or a mirror** is a hole in the frame's own surfaces (its material is looked
+//   through, brush/material_face.hpp), filled here: the frame's renderer draws the map once
+//   more from the eye the portal gives (`over_portal`, then `portal_frame` for that view's
+//   block), the stages are played over that view too (`encode_over_portal`), and the surface
+//   shows the view's picture texel for pixel before its own stages are played over it.
+//
+//   PortalView through;
+//   if (over_portal(over, eye, &through)) {
+//     portal_frame(uniforms, eye, through, view_proj, inverse, eye_m, plane);
+//     ... the frame's renderer draws the view (bsp_views.hpp's `prepare_bsp_portal`) ...
+//     prepare_over(device, over, eye, uniforms, brightness, &the_view's_uniforms);
+//   }
+//   // encoded before the frame's own surfaces:
+//   encode_bsp_portal(...); encode_over_portal(device, over, pipelines, rec, encoder, ...);
 //
 // ge:summary A 46 map's picture-less materials and its own sky played stage by stage over the modern frame
 // ge:keywords material over material-over played-over modern-look additive flame beam glow decal
 // ge:keywords own-sky sky-box cloud-layers frame-white open_over prepare_over encode_over
-// ge:keywords frame_clip_rows hdr light stage q3
+// ge:keywords frame_clip_rows hdr light stage q3 portal mirror over_portal portal_frame
+// ge:keywords encode_over_portal window
 // ge:skill brush render
 // ge:test tests/brush_material_over_test.cpp
 #pragma once
@@ -41,6 +56,7 @@
 #include <string>
 
 #include "brush/app/material_draw.hpp"
+#include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
@@ -68,9 +84,11 @@ struct OverDraw {
   MaterialScene scene;
   MaterialDraw draw;
   FrameWhite white;
-  float rows[4][4] = {};  // of the frame last prepared
-  uint32_t textures = 0;  // of the map, played over
-  uint32_t runs = 0;      // the scene's
+  float rows[4][4] = {};         // of the frame last prepared
+  float portal_rows[4][4] = {};  // and of the view through a portal, when it looked through one
+  bool white_written = false;    // this frame's, by `encode_over_portal`
+  uint32_t textures = 0;         // of the map, played over
+  uint32_t runs = 0;             // the scene's
 };
 
 // Everything built at load for the stages `only` marks (a texture of `map` each, a bit a stage:
@@ -78,16 +96,43 @@ struct OverDraw {
 // materials. `pipelines.finish` after it.
 bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
                const MaterialBook& book, const PictureSource& pictures, const MaterialLook& look,
-               std::span<const uint32_t> only, OverDraw& over, std::string* why = nullptr);
+               std::span<const uint32_t> only, OverDraw& over, std::string* why = nullptr,
+               const wgpu::TextureView* window = nullptr);
+
+// The view through a portal or a mirror the frame from `eye` looks through (the first of the
+// map's portal surfaces in the picture that `eye.portals` stands something at), or false. Only
+// a draw opened with a `window` shows one.
+bool over_portal(OverDraw& over, const MaterialView& eye, PortalView* through);
+
+// That view's block for the frame's renderer, off the frame's own `frame` (drawn from `eye`):
+// its `view_proj` and `inverse` (the frame's with the view's axes turned onto the eye's, so
+// the portal's surface lies in both pictures on the same pixels), its eye in metres and the
+// plane (a . p + d >= 0 kept, p in metres) nothing behind which is drawn.
+void portal_frame(const render::FrameUniforms& frame, const MaterialView& eye,
+                  const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
+                  float plane[4]);
 
 // A frame's draws for `eye` (the classic picture's eye: map units and degrees, the same eye the
 // frame is drawn from, with its fields of view) over the frame whose block is `frame`.
 // `white_share`: the share of the frame's white a display value of 1 stands for (bsp_draw.hpp's
 // `Options::brightness`). `eye.sight` leaves out what the eye's place cannot see.
+// `portal`: the block of the view through `over_portal`'s portal, when the frame's renderer
+// drew it this frame (null: no view is looked through, and portal surfaces show nothing).
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
-                  const render::FrameUniforms& frame, double white_share);
+                  const render::FrameUniforms& frame, double white_share,
+                  const render::FrameUniforms* portal = nullptr);
 
-// The white's texel, then the draws over `targets`' colour and depth: the pass "material.over".
+// The draws over the view through a portal (`colour` and `depth`, the frame's formats and its
+// sky's pixels at the cleared depth; `frame` the frame's own group, for its white): the pass
+// "material.over.portal", empty when the frame last prepared looks through none. Before the
+// frame's own surfaces and `encode_over`.
+void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                        const render::FrameGroup& frame);
+
+// The white's texel (unless `encode_over_portal` wrote it this frame), then the draws over
+// `targets`' colour and depth: the pass "material.over".
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                  const render::FrameTargets& targets, const render::FrameGroup& frame);

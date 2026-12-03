@@ -86,8 +86,12 @@ bool played_over(const Material& m, const MaterialFace& face) {
   return (m.surface_flags & kNotDrawn) == 0 && (m.contents & kLiquidContents) == 0;
 }
 
+bool looked_through(const Material& m) {
+  return !m.refused() && m.sort == sort_class::kPortal && (m.surface_flags & kNotDrawn) == 0;
+}
+
 uint32_t stages_played_over(const Material& m, const MaterialFace& face) {
-  if (played_over(m, face)) return ~0u;
+  if (played_over(m, face) || looked_through(m)) return ~0u;
   return face.kind == FaceKind::hidden || m.refused() ? 0 : face.light_stages;
 }
 
@@ -421,6 +425,7 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
     }
     MaterialFace face = material_face(*m, has);
     if (light_played && face.glow_played) face.glow.clear();
+    if (light_played && looked_through(*m)) face.kind = FaceKind::hidden;
     out.push_back(face_picture(t.name, face, once));
   }
   return out;

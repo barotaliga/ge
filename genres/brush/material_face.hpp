@@ -93,8 +93,14 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files = {});
 // sky, a liquid, a material the map says is not drawn or one that did not read.
 bool played_over(const Material& m, const MaterialFace& face);
 
+// A material whose surface another eye's view is looked through: a mirror, a camera's screen
+// (it sorts as a portal). A renderer that plays stages over its frame leaves the face out of
+// its own picture and plays the material whole over that view (app/material_over.hpp).
+bool looked_through(const Material& m);
+
 // The stages of `m` such a renderer plays over its frame, a bit a stage: every one (~0u) for a
-// face that is `played_over`; for a face with its picture, its `light_stages`; else 0.
+// face that is `played_over` or `looked_through`; for a face with its picture, its
+// `light_stages`; else 0.
 uint32_t stages_played_over(const Material& m, const MaterialFace& face);
 
 // The sun the map's own sky names (the first of its textures whose material is a sky that sets
@@ -124,7 +130,7 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
                                           const FacePictures& pictures);
 // The same for a renderer that plays `textures_played_over` over its frame (`light_played`): a
 // face whose glow is one of the stages played (`glow_played`) is made without it, so that light
-// is in the frame once.
+// is in the frame once, and a face that is `looked_through` is hidden.
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures, bool light_played);
 

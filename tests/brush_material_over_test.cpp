@@ -5,10 +5,11 @@
 // after, and a factor that reads the frame's alpha reads 1. The frame's projection takes a point
 // in map units from the eye to the same clip place the frame's own surfaces reach. A scene built
 // for marked stages holds only the marked textures' surfaces, each material cut down to its
-// marked stages.
+// marked stages. The view through a mirror puts a point where its image lies in the frame.
 //
 // ge:summary Test: stages played over a light-keeping frame: blend parts, clip rows, stage masks
 // ge:keywords test brush material over over_parts frame_clip_rows stage-mask only played-over
+// ge:keywords portal_frame mirror
 // ge:skill brush testing
 #include <cmath>
 #include <cstdint>
@@ -131,6 +132,68 @@ TEST(the_frames_projection_places_a_point_in_map_units_from_the_eye) {
     const float ours =
         rows[r][0] * from_eye[0] + rows[r][1] * from_eye[1] + rows[r][2] * from_eye[2] + rows[r][3];
     CHECK(std::fabs(frame - ours) <= 1e-4f * (1.0f + std::fabs(frame)));
+  }
+}
+
+TEST(a_mirrors_view_puts_a_point_on_the_pixel_its_image_takes_in_the_frame) {
+  // The frame: the engine's own camera for an eye on the map.
+  constexpr double kRadians = 3.14159265358979323846 / 180.0;
+  ba::MaterialView eye;
+  const float stands[3] = {40.0f, -120.0f, 56.0f};
+  for (int k = 0; k < 3; ++k) eye.eye[k] = stands[k];
+  eye.yaw = 25;
+  eye.pitch = 8;
+  ge::render::FrameView fv;
+  br::to_engine(eye.eye, fv.eye);
+  fv.heading = (90.0 - double(eye.yaw)) * kRadians;
+  fv.pitch = -double(eye.pitch) * kRadians;
+  fv.fov_y = double(eye.fov_y) * kRadians;
+  fv.near_m = double(eye.near_units) * br::kUnitM;
+  ge::render::FrameUniforms frame{};
+  ge::render::fill_uniforms(frame, fv, 640, 480);
+  // A mirror in the plane x = 300, facing the eye.
+  ba::ScenePortal glass;
+  glass.plane[0] = -1;
+  glass.plane[3] = -300;
+  ba::PortalPlace stood;
+  stood.origin[0] = 300;
+  const ba::PortalView view = ba::through(glass, stood, ba::eye_of(eye), 0);
+  CHECK(view.mirrored);
+  float view_proj[16], inverse[16], at[3], plane[4];
+  ba::portal_frame(frame, eye, view, view_proj, inverse, at, plane);
+  // The view's eye stands as far behind the glass as the eye before it.
+  const auto unit = float(br::kUnitM);
+  const auto metres = [&](const float map[3], float out[3]) {
+    out[0] = map[0] * unit, out[1] = map[2] * unit, out[2] = map[1] * unit;
+  };
+  const float image_of_eye[3] = {560.0f, -120.0f, 56.0f};
+  float want[3];
+  metres(image_of_eye, want);
+  for (int k = 0; k < 3; ++k) CHECK(std::fabs(at[k] - want[k]) < 1e-4f);
+  // A point before the glass lands, in the view, where its image behind the glass lands in the
+  // frame: the view's picture laid in the surface texel for pixel is the mirror's.
+  const float point[3] = {200.0f, -60.0f, 80.0f}, image[3] = {400.0f, -60.0f, 80.0f};
+  float p[3], q[3];
+  metres(point, p);
+  metres(image, q);
+  for (int row = 0; row < 4; ++row) {
+    float in_view = view_proj[12 + row], in_frame = frame.view_proj[12 + row];
+    for (int k = 0; k < 3; ++k) {
+      in_view += view_proj[k * 4 + row] * (p[k] - at[k]);
+      in_frame += frame.view_proj[k * 4 + row] * (q[k] - float(frame.eye[k]));
+    }
+    CHECK(std::fabs(in_view - in_frame) <= 2e-4f * (1.0f + std::fabs(in_frame)));
+  }
+  // What is before the glass is kept, what is behind it dropped.
+  CHECK(plane[0] * p[0] + plane[1] * p[1] + plane[2] * p[2] + plane[3] > 0);
+  CHECK(plane[0] * q[0] + plane[1] * q[1] + plane[2] * q[2] + plane[3] < 0);
+  // The inverse takes the view's clip space back.
+  for (int row = 0; row < 4; ++row) {
+    for (int col = 0; col < 4; ++col) {
+      float sum = 0;
+      for (int k = 0; k < 4; ++k) sum += inverse[k * 4 + row] * view_proj[col * 4 + k];
+      CHECK(std::fabs(sum - (row == col ? 1.0f : 0.0f)) < 1e-3f);
+    }
   }
 }
 

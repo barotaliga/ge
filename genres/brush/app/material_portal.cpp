@@ -132,12 +132,19 @@ bool portal_seen(const MaterialScene& scene, const ScenePortal& portal, const fl
 }
 
 const PortalPlace* place_at(const ScenePortal& portal, std::span<const PortalPlace> places) {
+  const PortalPlace* found = nullptr;
+  double found_sq = 0;
   for (const PortalPlace& place : places) {
-    const float off = place.origin[0] * portal.plane[0] + place.origin[1] * portal.plane[1] +
-                      place.origin[2] * portal.plane[2] - portal.plane[3];
-    if (off <= 64 && off >= -64) return &place;
+    double off = -double(portal.plane[3]), away_sq = 0;
+    for (int k = 0; k < 3; ++k) {
+      off += double(place.origin[k]) * portal.plane[k];
+      const double away = double(place.origin[k]) - portal.middle[k];
+      away_sq += away * away;
+    }
+    if (off > 64 || off < -64) continue;
+    if (found == nullptr || away_sq < found_sq) found = &place, found_sq = away_sq;
   }
-  return nullptr;
+  return found;
 }
 
 PortalView through(const ScenePortal& portal, const PortalPlace& place, const SceneEye& eye,

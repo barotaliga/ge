@@ -15,9 +15,9 @@ namespace ge::brush::app {
 namespace r = ge::render;
 
 void create_frame_white(gpu::Device& device, gpu::PipelineSet& pipelines, FrameWhite& white) {
-  white.texture = r::make_texture(
-      device, "material.white", 1, 1, 1, r::kHdrFormat,
-      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  white.texture =
+      r::make_texture(device, "material.white", 1, 1, 1, r::kHdrFormat,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   white.view = white.texture.CreateView();
   const wgpu::ShaderModule module =
       gpu::create_shader(device, wgsl::material_white, "material.white");
@@ -30,8 +30,8 @@ void create_frame_white(gpu::Device& device, gpu::PipelineSet& pipelines, FrameW
   fragment.targets = &target;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "material.white";
-  desc.layout = r::make_pipeline_layout(device, "material.white",
-                                        {r::frame_layout(device, r::kFrameBlock)});
+  desc.layout =
+      r::make_pipeline_layout(device, "material.white", {r::frame_layout(device, r::kFrameBlock)});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_main";
   desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
@@ -71,35 +71,124 @@ void frame_clip_rows(const float view_proj[16], float rows[4][4]) {
 
 bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
                const MaterialBook& book, const PictureSource& pictures, const MaterialLook& look,
-               std::span<const uint32_t> only, OverDraw& over, std::string* why) {
+               std::span<const uint32_t> only, OverDraw& over, std::string* why,
+               const wgpu::TextureView* window) {
   if (!build_material_scene(map, book, pictures, look, &over.scene, why, only)) return false;
-  over.textures = uint32_t(std::count_if(only.begin(), only.end(), [](uint32_t stages) { return stages != 0; }));
+  over.textures = uint32_t(
+      std::count_if(only.begin(), only.end(), [](uint32_t stages) { return stages != 0; }));
   over.runs = uint32_t(over.scene.runs.size());
   create_frame_white(device, pipelines, over.white);
   MaterialOver made;
   made.colour = r::kHdrFormat;
   made.depth = r::kDepthFormat;
   made.white = over.white.view;
+  if (window != nullptr) made.window = *window;
   create_material_draw(device, pipelines, over.draw, over.scene, 0, 0, {}, &made);
   return true;
 }
 
+bool over_portal(OverDraw& over, const MaterialView& eye, PortalView* through) {
+  if (over.draw.window_picture == ~0u) return false;
+  MaterialView view = eye;
+  view.models = {};
+  view.meshes = {};
+  return material_portal(over.draw, view, through);
+}
+
+void portal_frame(const render::FrameUniforms& frame, const MaterialView& eye,
+                  const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
+                  float plane[4]) {
+  // A point seen from the view's eye lies, measured along the view's axes, where the frame's
+  // eye is to see it along its own: the turn takes each of the view's axes onto the eye's.
+  // The frame's x, y and z are the map's x, z and y (kToMap), so the turn is written there.
+  constexpr int kToMap[3] = {0, 2, 1};
+  const SceneEye own = eye_of(eye);
+  const float* mine[3] = {own.ahead, own.left, own.up};
+  const float* theirs[3] = {through.eye.ahead, through.eye.left, through.eye.up};
+  float turn[3][3];  // [row][column], in the frame's axes
+  for (int row = 0; row < 3; ++row) {
+    for (int col = 0; col < 3; ++col) {
+      float sum = 0;
+      for (int axis = 0; axis < 3; ++axis)
+        sum += mine[axis][kToMap[row]] * theirs[axis][kToMap[col]];
+      turn[row][col] = sum;
+    }
+  }
+  // The frame's matrix after the turn (column by column), and the turn's transpose before the
+  // frame's inverse; a point's fourth part passes through both.
+  for (int col = 0; col < 3; ++col) {
+    for (int row = 0; row < 4; ++row) {
+      float sum = 0;
+      for (int k = 0; k < 3; ++k) sum += frame.view_proj[k * 4 + row] * turn[k][col];
+      view_proj[col * 4 + row] = sum;
+    }
+  }
+  for (int col = 0; col < 4; ++col) {
+    for (int row = 0; row < 3; ++row) {
+      float sum = 0;
+      for (int k = 0; k < 3; ++k) sum += turn[k][row] * frame.inv_view_proj[col * 4 + k];
+      inverse[col * 4 + row] = sum;
+    }
+    inverse[col * 4 + 3] = frame.inv_view_proj[col * 4 + 3];
+  }
+  for (int row = 0; row < 4; ++row) view_proj[12 + row] = frame.view_proj[12 + row];
+  const auto unit = float(kUnitM);
+  for (int k = 0; k < 3; ++k) {
+    eye_m[k] = through.eye.at[kToMap[k]] * unit;
+    plane[k] = through.keep[kToMap[k]];
+  }
+  plane[3] = -through.keep[3] * unit;
+}
+
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
-                  const render::FrameUniforms& frame, double white_share) {
+                  const render::FrameUniforms& frame, double white_share,
+                  const render::FrameUniforms* portal) {
   frame_clip_rows(frame.view_proj, over.rows);
   MaterialView view = eye;
   view.models = {};
   view.meshes = {};
-  view.portals = {};
   view.clip = over.rows;
   view.white_share = float(white_share);
+  if (portal != nullptr) {
+    frame_clip_rows(portal->view_proj, over.portal_rows);
+    view.portal_clip = over.portal_rows;
+  }
+  over.white_written = false;
   prepare_material_draw(device, over.draw, view);
+}
+
+void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                        const render::FrameGroup& frame) {
+  if (over.draw.portal_calls == 0) {
+    rec.compute(encoder, "material.over.portal").End();
+    return;
+  }
+  encode_frame_white(over.white, pipelines, rec, encoder, frame);
+  over.white_written = true;
+  wgpu::RenderPassColorAttachment into{};
+  into.view = colour;
+  into.loadOp = wgpu::LoadOp::Load;
+  into.storeOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDepthStencilAttachment under{};
+  under.view = depth;
+  under.depthLoadOp = wgpu::LoadOp::Load;
+  under.depthStoreOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor desc{};
+  desc.colorAttachmentCount = 1;
+  desc.colorAttachments = &into;
+  desc.depthStencilAttachment = &under;
+  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.over.portal");
+  encode_material_portal_calls(device, over.draw, pipelines, pass);
+  rec.current().draws += over.draw.portal_calls;
+  pass.End();
 }
 
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                  const render::FrameTargets& targets, const render::FrameGroup& frame) {
-  encode_frame_white(over.white, pipelines, rec, encoder, frame);
+  if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
   wgpu::RenderPassColorAttachment colour{};
   colour.view = targets.hdr_view;
   colour.loadOp = wgpu::LoadOp::Load;
@@ -114,7 +203,7 @@ void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pi
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.over");
   encode_material_calls(device, over.draw, pipelines, pass);
-  rec.current().draws += uint32_t(over.draw.calls.size());
+  rec.current().draws += uint32_t(over.draw.calls.size()) - over.draw.portal_calls;
   pass.End();
 }
 

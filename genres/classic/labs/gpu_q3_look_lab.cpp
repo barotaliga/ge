@@ -75,8 +75,7 @@ struct View {
   std::string map;
   ba::MaterialView eye;
   ba::MaterialView figure_eye;    // with a figure: the eye behind it
-  std::array<float, 3> origin{};  // where the player stands whose eye it is  // where the player
-                                  // stands whose eye it is
+  std::array<float, 3> origin{};  // where the player stands whose eye it is
   gl::Picture original;           // the game's own frame from this eye; width 0: none
 };
 
@@ -484,6 +483,7 @@ void run(gl::Lab& lab) {
     over.pictures = &source;
     over.look = look;
     over.sky = lab.arg_num("own-sky") != 0;
+    over.portals = lab.arg_num("through") != 0;
     const bool played = lab.arg_num("over") != 0;
     if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error,
                               played ? &over : nullptr)) {
@@ -568,6 +568,9 @@ void run(gl::Lab& lab) {
       const double was_bright = brightness(ours), now_bright = brightness(now);
       lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
       lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
+      if (modern->portal != nullptr) {
+        lab.metric(v.id + ".modern.looks-through", modern->looks_through ? 1 : 0, "0 or 1");
+      }
       gl::Picture pair = gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
       gl::draw_text(pair, 10, 8, "CLASSIC, MEAN " + ls::fixed(was_bright, 1), {236, 236, 236});
       gl::draw_text(pair, 20 + ours.width, 8, "MODERN, MEAN " + ls::fixed(now_bright, 1),
@@ -651,6 +654,7 @@ const gl::LabSpec kSpec{
      {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
      {"over", "1", "0: the modern look without the materials played over it (flames, marks)"},
      {"own-sky", "1", "0: the modern look under the engine's sky, not the map's own"},
+     {"through", "1", "0: the modern look's portals and mirrors show no view"},
      {"figure", "", "a player's figure stood at each view's place and seen from behind (sarge)"},
      {"held", "models/weapons2/machinegun/machinegun.md3", "the weapon model the figure holds"},
      {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},

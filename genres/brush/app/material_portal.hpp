@@ -89,8 +89,9 @@ void turned_about(const float axis[3], const float v[3], float degrees, float ou
 bool portal_seen(const MaterialScene& scene, const ScenePortal& portal, const float eye[3],
                  const float rows[4][4], bool mirror);
 
-// The place of `places` that stands at `portal` (the first within 64 units of its plane), or
-// nullptr.
+// The place of `places` that stands at `portal`: of those within 64 units of its plane, the
+// one nearest its middle (two surfaces in one plane, a mirror in each of two rooms, each take
+// their own); nullptr when none is.
 const PortalPlace* place_at(const ScenePortal& portal, std::span<const PortalPlace> places);
 
 // The eye through `portal` as `place` has it, for a frame drawn from `eye` at `seconds`.

@@ -142,6 +142,10 @@ Axes axes_of(float pitch, float yaw, float roll) {
 // The far box's state: over whatever is there, no depth written.
 constexpr MaterialDraw::State kSkyBoxState{
     uint8_t(Factor::unset), uint8_t(Factor::unset), false, 1, uint8_t(Cull::none), false};
+// A portal's surface over another frame: what it shows in place of what is there, its depth
+// taken.
+constexpr MaterialDraw::State kWindowState{
+    uint8_t(Factor::one), uint8_t(Factor::zero), true, 1, uint8_t(Cull::none), false};
 // Grid points a box face has each way, and the most vertices and indices one sky run stages: six
 // box faces and five cloud faces.
 constexpr uint32_t kFacePoints = 9;
@@ -284,11 +288,15 @@ const wgpu::BindGroup& pair_group(gpu::Device& device, MaterialDraw& d, uint32_t
                                   uint32_t second) {
   const auto key = std::make_pair(first, second);
   if (const auto it = d.pairs.find(key); it != d.pairs.end()) return it->second;
-  const ScenePicture& a = d.scene->pictures[first];
-  const ScenePicture& b = d.scene->pictures[second];
-  wgpu::BindGroup made = r::make_group(device, "material.pair", d.pair_layout,
-                                       {d.views[first], d.samplers[a.clamp][a.mipmaps],
-                                        d.views[second], d.samplers[b.clamp][b.mipmaps]});
+  // A picture past the scene's own (the window's) is read texel by texel: any sampler does.
+  const auto sampler = [&](uint32_t picture) -> const wgpu::Sampler& {
+    if (picture >= d.scene->pictures.size()) return d.samplers[1][0];
+    const ScenePicture& p = d.scene->pictures[picture];
+    return d.samplers[p.clamp][p.mipmaps];
+  };
+  wgpu::BindGroup made =
+      r::make_group(device, "material.pair", d.pair_layout,
+                    {d.views[first], sampler(first), d.views[second], sampler(second)});
   return d.pairs.emplace(key, std::move(made)).first->second;
 }
 
@@ -412,6 +420,7 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   size_t widest = 0;
   for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m, d.over));
   most += size_t(meshes.meshes) * widest;
+  if (d.over) most += scene.portals.size();  // their windows
   most *= views;
   d.record_room = uint32_t(most);
   d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
@@ -421,6 +430,11 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   d.views.resize(scene.pictures.size());
   for (size_t i = 0; i < scene.pictures.size(); ++i) {
     upload(device, scene.pictures[i], &d.textures[i], &d.views[i]);
+  }
+  d.window_picture = ~0u;
+  if (d.over && d.over_made.window != nullptr) {
+    d.window_picture = uint32_t(d.views.size());
+    d.views.push_back(d.over_made.window);
   }
   for (int clamped = 0; clamped < 2; ++clamped) {
     for (int levels = 0; levels < 2; ++levels) {
@@ -465,6 +479,7 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     }
     if (m.sky_box) need(kSkyBoxState);
   }
+  if (d.over && !scene.portals.empty()) need(kWindowState);
   for (const SceneRun& run : scene.runs) {
     const Material& m = scene.materials[run.material].material;
     d.sky_room += m.sky ? 1 : 0;
@@ -503,6 +518,8 @@ struct Pass {
   bool mirrored = false;
   uint32_t frame = 0;
   std::span<const uint8_t> seen;  // the surfaces in sight; empty: every one
+  // The portal (MaterialScene::portals) the view is through, or the frame's own looks through.
+  int32_t through = -1;
 };
 
 // The planes a view's picture lies within: its four edges through the eye, half a unit out,
@@ -619,7 +636,8 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   float rows[4][4];
   eye_clip_rows(pass.eye, view, far_units, rows);
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
-  const float(*clip)[4] = d.over && view.clip != nullptr ? view.clip : rows;
+  const float(*given)[4] = pass.frame == 0 ? view.clip : view.portal_clip;
+  const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
     for (size_t row = 0; row < 4; ++row) frame.clip[col * 4 + row] = clip[row][col];
@@ -645,6 +663,28 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const SceneSight sight = sight_of(pass, view);
+  // Over another frame every portal's surface is a window first: the one the frame looks
+  // through shows that view's picture, the others nothing (their material's stages are then
+  // played over black, as over a frame that started cleared). The view's own portal is not in
+  // its view: it lies on the plane the view is cut by.
+  if (d.over && d.pipelines.count(kWindowState) != 0) {
+    for (size_t i = 0; i < scene.portals.size() && d.staged.size() < d.record_room; ++i) {
+      const bool through = int32_t(i) == pass.through;
+      if (through && pass.frame != 0) continue;
+      const bool shows = through && d.window_picture != ~0u;
+      MaterialDraw::Call call;
+      call.pipeline = d.pipelines.at(kWindowState);
+      call.first_picture = shows ? d.window_picture : kWhitePicture;
+      call.second_picture = kWhitePicture;
+      call.first = scene.portals[i].first;
+      call.count = scene.portals[i].count;
+      d.calls.push_back(call);
+      StageRecord window;
+      window.over = uint32_t(shows ? OverColour::window : OverColour::unlit);
+      place_record(eye, nullptr, &window);
+      d.staged.push_back(window);
+    }
+  }
   uint32_t sky_runs = 0;
   for (const MaterialDraw::Item& item : d.items) {
     if (item.mesh >= 0) {
@@ -844,6 +884,28 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
 
 }  // namespace
 
+namespace {
+// The surfaces of the view's map in sight from `at`, kept in `marks` (empty: every one).
+std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3],
+                                      std::vector<uint8_t>* marks) {
+  marks->clear();
+  if (view.sight != nullptr && !view.whole) {
+    potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
+  }
+  return *marks;
+}
+}  // namespace
+
+bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out) {
+  const MaterialScene& scene = *d.scene;
+  const SceneEye eye = eye_of(view);
+  const std::span<const uint8_t> seen = sight_of_map(view, eye.at, &d.seen[0]);
+  if (scene.portals.empty()) return false;
+  float rows[4][4];
+  eye_clip_rows(eye, view, far_from(scene, eye.at), rows);
+  return portal_view(scene, view.portals, eye, rows, view.seconds, out, seen);
+}
+
 void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialView& view) {
   const MaterialScene& scene = *d.scene;
   d.calls.clear();
@@ -898,28 +960,22 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
                      std::tie(b.order, b.sort, b.rank, b.fog, b.run);
             });
 
-  // The view through a portal or a mirror first, then the frame's own over it.
+  // The view through a portal or a mirror first, then the frame's own over it. Over another
+  // frame a view is looked through only when that frame drew it too (its rows are given).
   Pass own;
   own.eye = eye_of(view);
-  const auto sight_from = [&](const float at[3], std::vector<uint8_t>* marks) {
-    marks->clear();
-    if (view.sight != nullptr && !view.whole) {
-      potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
-    }
-    return std::span<const uint8_t>(*marks);
-  };
-  own.seen = sight_from(own.eye.at, &d.seen[0]);
   PortalView seen;
-  float rows[4][4];
-  eye_clip_rows(own.eye, view, far_from(scene, own.eye.at), rows);
-  if (!scene.portals.empty() &&
-      portal_view(scene, view.portals, own.eye, rows, view.seconds, &seen, own.seen)) {
+  const bool found = material_portal(d, view, &seen);  // and the eye's own sight of the map
+  const bool looks = found && (!d.over || view.portal_clip != nullptr);
+  own.seen = d.seen[0];
+  if (looks) {
     Pass first;
     first.eye = seen.eye;
     std::copy_n(seen.keep, 4, first.keep);
     first.mirrored = seen.mirrored;
     first.frame = 1;
-    first.seen = sight_from(seen.sight_from, &d.seen[1]);
+    first.seen = sight_of_map(view, seen.sight_from, &d.seen[1]);
+    first.through = own.through = int32_t(seen.portal);
     stage_pass(device, d, view, first);
     d.portal_calls = uint32_t(d.calls.size());
     d.portal_drawn = int32_t(seen.portal);
@@ -993,6 +1049,12 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
 void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
                            wgpu::RenderPassEncoder& pass) {
   encode_calls(device, d, pipelines, pass, 0, d.portal_calls, d.calls.size());
+}
+
+void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
+                                  const gpu::PipelineSet& pipelines,
+                                  wgpu::RenderPassEncoder& pass) {
+  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls);
 }
 
 }  // namespace ge::brush::app

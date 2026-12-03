@@ -199,6 +199,7 @@ struct SceneFog {
 // the first triangle the file names.
 struct ScenePortal {
   float plane[4] = {};            // a unit normal, and a point's dot with it on the plane
+  float middle[3] = {};           // the mean of its corners
   uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
   uint32_t surface = 0;           // the map's number for it
   float range = 0;                // a camera's view shows from no farther (the material's)
@@ -395,8 +396,10 @@ static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
 // - `factor`: a factor on what is there (the blend multiplies the frame by it): made light,
 //   never scaled;
 // - `factor_left`: a factor the blend takes from one (one minus it multiplies the frame): what
-//   is left after it is made light.
-enum class OverColour : uint8_t { display, light, factor, factor_left };
+//   is left after it is made light;
+// - `window`: not a stage's colour at all but the first picture's texel at the pixel, as it is
+//   (a portal's surface showing the view looked through it); `unlit`: nothing, black.
+enum class OverColour : uint8_t { display, light, factor, factor_left, window, unlit };
 struct OverPart {
   Factor src = Factor::one, dst = Factor::zero;
   OverColour colour = OverColour::light;

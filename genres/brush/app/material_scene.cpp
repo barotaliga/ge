@@ -580,6 +580,11 @@ ScenePortal portal_of(const Map& map, const Surface& s) {
     for (int k = 0; k < 3; ++k) portal.plane[k] = float(reach > 0 ? normal[k] / reach : normal[k]);
   }
   portal.plane[3] = on[0] * portal.plane[0] + on[1] * portal.plane[1] + on[2] * portal.plane[2];
+  double sum[3] = {};
+  for (uint32_t i = 0; i < s.count; ++i) {
+    for (int k = 0; k < 3; ++k) sum[k] += map.vertices[corner[i]].pos[k];
+  }
+  for (int k = 0; k < 3; ++k) portal.middle[k] = float(sum[k] / s.count);
   return portal;
 }
 
