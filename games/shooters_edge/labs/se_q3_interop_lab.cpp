@@ -175,6 +175,8 @@ void join(gl::Lab& lab, const std::string& server) {
           case sn::Q3ClientEvent::Kind::refused:
             refusals.push_back(shown(e.text));
             break;
+          case sn::Q3ClientEvent::Kind::fetched:
+          case sn::Q3ClientEvent::Kind::unfetched:
           case sn::Q3ClientEvent::Kind::dropped:
             dropped = e.text;
             break;

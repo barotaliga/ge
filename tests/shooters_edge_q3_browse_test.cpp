@@ -10,11 +10,13 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "net/server_list.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_list.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -209,6 +211,120 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   q3_dedicated_game().quit(server.state, "", false);
   run(0.05, false);
   CHECK(beats.size() == 3);
+  gs::server_close(server);
+  fs::remove_all(root);
+}
+
+TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
+  uint8_t ask[64];
+  size_t n = q3_status_query(ask, sizeof ask);
+  CHECK(std::string(reinterpret_cast<const char*>(ask), n) == "\xff\xff\xff\xffgetstatus");
+  n = q3_master_query(ask, sizeof ask);
+  CHECK(std::string(reinterpret_cast<const char*>(ask) + 4, n - 4) == "getservers 68 empty full");
+  CHECK(q3_status_query(ask, 5) == 0);
+
+  Q3BrowseFacts f = facts();
+  f.server_info += "\\sv_maxclients\\8\\g_needpass\\1\\game\\osp";
+  f.server_info.replace(f.server_info.find("g_gametype\\0"), 12, "g_gametype\\3");
+  const std::string answer = "\xff\xff\xff\xff" + q3_status_answer(f, "");
+  gn::ServerInfo info;
+  const auto* bytes = reinterpret_cast<const uint8_t*>(answer.data());
+  CHECK(q3_read_status(bytes, answer.size(), info));
+  CHECK(info.name == "Arena Night" && info.map == "q3dm6" && info.mode == "team");
+  CHECK(info.game == "osp" && info.locked && info.max_players == 8 && info.players == 2);
+  CHECK(info.roster.size() == 2 && info.roster[0].name == "Walker" && info.roster[0].frags == 12 &&
+        info.roster[0].ping_ms == 48);
+  CHECK(info.keys.size() == 7 && info.keys[0].first == "sv_hostname" &&
+        info.keys[6].second == "osp");
+  CHECK(!q3_read_status(bytes + 1, answer.size() - 1, info));
+  const std::string other = "\xff\xff\xff\xffinfoResponse\n\\a\\b";
+  CHECK(!q3_read_status(reinterpret_cast<const uint8_t*>(other.data()), other.size(), info));
+
+  // Two servers and the end word; an address that starts like the end word is still one.
+  std::string list = "\xff\xff\xff\xffgetserversResponse";
+  const uint8_t servers[2][6] = {{10, 1, 2, 3, 0x6D, 0x38}, {'E', 'O', 'T', 9, 0x6D, 0x39}};
+  for (const auto& one : servers) {
+    list += '\\';
+    list.append(reinterpret_cast<const char*>(one), 6);
+  }
+  list += "\\EOT";
+  list.append(3, '\0');
+  std::vector<gn::Address> found;
+  CHECK(q3_read_master(reinterpret_cast<const uint8_t*>(list.data()), list.size(), found));
+  CHECK(found.size() == 2);
+  if (found.size() == 2)
+    CHECK(gn::to_string(found[0]) == "10.1.2.3:27960" &&
+          gn::to_string(found[1]) == "69.79.84.9:27961");
+  CHECK(!q3_read_master(bytes, answer.size(), found));
+}
+
+TEST(the_engines_server_list_finds_the_dedicated_server_through_a_master) {
+  namespace br = ge::brush;
+  const fs::path root = fs::temp_directory_path() / "ge_q3_list";
+  fs::remove_all(root);
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &bytes, &error), error);
+  fs::create_directories(root / "baseq3" / "maps");
+  std::ofstream(root / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port, browser, master;
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27999));
+  gn::open_sim_transport(master, net, gn::sim_address(2, kQ3MasterPort));
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.hostname = "Listed";
+  c.maxclients = 6;
+  c.rules["sv_protocol"] = "hybrid";
+  gs::Server server;
+  CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+  if (server.state == nullptr) return;
+
+  gn::ServerListConfig lc;
+  lc.masters = {gn::sim_address(2, kQ3MasterPort)};
+  gn::ServerList list;
+  gn::server_list_init(list, lc, q3_query(), browser);
+  gn::server_list_refresh(list, server.now_us);
+  int asked = 0;
+  for (int i = 0; i < 400 && !gn::server_list_done(list, server.now_us); i++) {
+    gn::sim_advance(net, server.now_us);
+    gs::server_frame(server);
+    // The master: whoever asks in the game's words is told the one server.
+    uint8_t buffer[512];
+    gn::Address from;
+    for (int n;
+         (n = gn::transport_receive(master, buffer, sizeof buffer, from, server.now_us)) > 0;) {
+      if (std::string_view(reinterpret_cast<const char*>(buffer) + 4, size_t(n) - 4) !=
+          "getservers 68 empty full")
+        continue;
+      asked++;
+      std::string reply = "\xff\xff\xff\xffgetserversResponse\\";
+      uint8_t ip[4];
+      gn::sim_to_ipv4(gn::sim_address(0, kPortQ3), ip);
+      reply.append(reinterpret_cast<const char*>(ip), 4);
+      reply += char(kPortQ3 >> 8);
+      reply += char(kPortQ3 & 0xFF);
+      reply += "\\EOT";
+      gn::transport_send(master, from, reinterpret_cast<const uint8_t*>(reply.data()), reply.size(),
+                         server.now_us);
+    }
+    gn::server_list_update(list, server.now_us);
+  }
+  CHECK(asked >= 1 && list.entries.size() == 1);
+  if (list.entries.size() == 1) {
+    const gn::ServerEntry& e = list.entries[0];
+    CHECK(e.answered && e.info.name == "Listed" && e.info.map == "hall");
+    CHECK(e.info.mode == "ffa" && e.info.max_players == 6 && e.info.players == 0);
+    CHECK(e.ping_ms >= 0 && e.ping_ms < 100);
+  }
   gs::server_close(server);
   fs::remove_all(root);
 }
