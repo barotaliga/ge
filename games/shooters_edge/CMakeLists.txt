@@ -446,7 +446,7 @@ endif()
 # `secli` executable at the build's root beside the window and the dedicated server
 # (skills: agent-interface, shooter).
 if(TARGET ge_gamecli)
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp)
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/demo_formats.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
   if(TARGET shooters_edge_classicenhance_cli)

@@ -115,6 +115,7 @@ bool export_views(const std::vector<uint8_t>& recording, int pov, DemoFormat to,
     if (!convert_demo(recording, to, options, view.bytes, notes, why) || notes.frames == 0)
       continue;
     view.player = k;
+    view.player_name = names[slot];
     view.map = map;
     view.frames = notes.frames;
     view.name = map + "_p" + std::to_string(k) +

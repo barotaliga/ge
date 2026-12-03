@@ -83,7 +83,9 @@ struct ModuleTv {
 struct DemoPiece {
   std::string name;  // a file name for it, its extension the game's own
   std::string map;
+  int level = 0;  // its place among the file's levels, from 0
   int player = -1;
+  std::string player_name;  // as the recording names the player ("" when it names no one)
   int64_t frames = 0;
   std::vector<uint8_t> bytes;
 };
