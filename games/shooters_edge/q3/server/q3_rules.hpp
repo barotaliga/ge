@@ -13,6 +13,7 @@
 #include <string_view>
 #include <utility>
 
+#include "shooter/hit_rules.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
@@ -235,19 +236,27 @@ struct Q3Strike {
   int32_t inflictor = -1, attacker = -1;
   sh::Vec3f* dir = nullptr;
   const sh::Vec3f* point = nullptr;
+  // Whose push it gives a player (genres/shooter/hit_rules.hpp): the game's own unless a weapon
+  // from another game dealt it.
+  const sh::HitRules* hits = &sh::kQ3Hits;
 };
 void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit);
 // A blast: everything hurtable within `radius` of `origin` and in sight of it, but `ignore`,
 // takes `damage` less by its distance. True when it hurt a player `attacker`'s hits count on.
+// Whom it reaches, the points that arrive, the lines that must be clear and the way it pushes are
+// a hit set's (genres/shooter/hit_rules.hpp): the game's own unless the blast names another, as
+// a weapon brought from another game does.
 struct Q3Blast {
   sh::Vec3f origin;
   float damage = 0, radius = 0;
   int32_t attacker = -1, ignore = -1;
   int32_t means = 0;
+  const sh::HitRules* hits = &sh::kQ3Hits;
 };
 bool q3_radius_damage(Q3Game& g, const Q3Blast& blast);
-// Whether a blast at `origin` reaches `target` past the map's walls.
-bool q3_can_damage(Q3Game& g, const Q3Ent& target, sh::Vec3f origin);
+// Whether a blast at `origin` reaches `target` past the map's walls, by `hits`' lines.
+bool q3_can_damage(Q3Game& g, const Q3Ent& target, sh::Vec3f origin,
+                   const sh::HitRules& hits = sh::kQ3Hits);
 // `score` points to `e` (a number floats up at `origin` for him), and the ranks counted again.
 void q3_add_score(Q3Game& g, Q3Ent& e, sh::Vec3f origin, int32_t score);
 // The awards a player's client shows over his head, one at a time.

@@ -50,9 +50,13 @@ class Q3GameScreen final : public GameScreen {
   hud::Q3HudSwitches on;          // what the player turned on
   bool show_fps = false;          // the frame rate is among it, counted from the frames drawn
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
+  int scores_asked = 0;           // times a joined server was asked for its scores
 
  private:
+  static constexpr int kScoresEveryMs = 2000;
   const Screen2D* shared_2d_ = nullptr;
+  ge::console::Console* console_ = nullptr;  // where a word for the server joined is typed
+  int asked_at_ = 0;                         // ms: the game's time the scores were last asked
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;
