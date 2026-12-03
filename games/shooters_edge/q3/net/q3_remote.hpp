@@ -19,13 +19,20 @@
 // A SERVER THAT CHECKS FILES is told the window's packs (`Remote::packs_from`, the game's mounted
 // search path) at each game state; without them such a server lets nobody in.
 //
-// NOT YET: the player's own moves run ahead of the server (q3_predict.hpp), entities drawn
-// between snapshots, a pack the window lacks fetched and mounted.
+// THE PLAYER RUN AHEAD: once the window has loaded the level (`q3_remote_world`), the player's
+// own moves the server has not answered are run here on the game's move over the level's
+// brushes (q3_predict.hpp), so the eye drawn answers the keys at once and every window frame
+// moves it; a guess the server corrects is glided away. The level's brushes are all it runs
+// through: a door, a lift or another player in the way is a correction. A new level leaves the
+// player as the server sent it until the window hands the new level over.
+//
+// NOT YET: entities drawn between snapshots, a pack the window lacks fetched and mounted.
 //
 // ge:summary The window joined to a server of Quake III Arena: its client end driven by the
 // ge:summary hands, drawn through the recording reader
 // ge:keywords remote-client connect join-server q3 protocol-68 q3-join q3_remote_start
 // ge:keywords q3_remote_step q3remote hands usercmd weapon-key packs pure growing-recording
+// ge:keywords q3_remote_world prediction run-ahead
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_remote_test.cpp
 #pragma once
@@ -38,6 +45,12 @@
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_predict.hpp"
+
+namespace ge::brush {
+class BrushTracer;
+struct Map;
+}  // namespace ge::brush
 
 namespace shooters_edge::net {
 
@@ -49,9 +62,13 @@ struct Q3Remote {
   int64_t frames = 0;            // frames drawn from its stream
   int32_t snapshot_ms = 0;       // the join's clock when the newest snapshot came
   int32_t move_ms = 0;           // and when the last move was made
+  int32_t move_time = 0;         // the last move's server time: the next is later
   uint64_t snapshots_seen = 0;
   int weapon = 0;       // the weapon a key asked for (0: none yet)
   std::string loading;  // the map named by the game state, for the loading screen's foot
+  // The player run ahead of the server over the level the window loaded (null: as sent).
+  std::shared_ptr<ge::brush::BrushTracer> tracer;
+  Q3Predict predict;
 };
 
 // Quake III Arena's state on `r`, made on the first ask.
@@ -64,6 +81,10 @@ std::string q3_user_info(const ClientConfig& cfg);
 void q3_remote_start(Remote& r, const ClientConfig& cfg);
 // One window frame of `wall_s` s (qw_remote.hpp's `remote_step` for a server of the game).
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said);
+// The level the window loaded for the join's newest level, for the player run ahead (nullptr,
+// or a map of another family: the player is drawn as the server sends it). The map outlives
+// the level.
+void q3_remote_world(Remote& r, const ge::brush::Map* level);
 // Its goodbye sent at once, and the end let go.
 void q3_remote_stop(Remote& r);
 

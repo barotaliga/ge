@@ -10,14 +10,18 @@
 #include <filesystem>
 #include <fstream>
 
+#include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "classic/content/files.hpp"
 #include "classic/content/profile.hpp"
+#include "console/console.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/qw_match_record.hpp"
 #include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -206,6 +210,81 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   s.run(1);
   CHECK_MSG(serve.host.end.slots[0].state <= Q3SlotState::zombie,
             q3_slot_state_name(serve.host.end.slots[0].state));
+}
+
+// The fixture's level as the window would have loaded it.
+br::Map hall_map() {
+  br::Fixture halls = br::sample_fixture();
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
+  halls.entities.push_back(spot);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK_MSG(br::write_bsp(halls, br::Family::v46, &bytes, &error), error);
+  CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+  return map;
+}
+
+TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_ahead"), true)) return;
+  s.remote.view = {0, 90, 0};
+  s.run(2);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr && !s.remote.predicted);
+  if (!q.join) return;
+  const br::Map map = hall_map();
+  net_module("q3")->remote_world(s.remote, &map);
+  CHECK(q.tracer != nullptr);
+  s.run(0.5);
+  CHECK(s.remote.predicted);
+  // Walking, the eye drawn is ahead of the newest snapshot's by the moves not yet answered,
+  // and the server's answers are the guesses.
+  s.remote.hands.forward = 320;
+  s.run(1);
+  const ge::classic::Q3PlayerState& sent = q.join->end.stream.newest.player;
+  const shooters_edge::client::DemoState& st = s.remote.demo.state;
+  const float ahead = std::abs(st.eye.x - sent.origin[0]) + std::abs(st.eye.y - sent.origin[1]);
+  CHECK_MSG(s.remote.predicted && s.remote.replayed > 0 && ahead > 2 && ahead < 80,
+            std::to_string(ahead) + " units ahead over " + std::to_string(s.remote.replayed));
+  CHECK_MSG(q.predict.answers > 10 && q.predict.misses == 0,
+            std::to_string(q.predict.misses) + " of " + std::to_string(q.predict.answers) +
+                ", worst " + std::to_string(q.predict.worst_miss));
+  // A level let go leaves the player as the server sends it.
+  net_module("q3")->remote_world(s.remote, nullptr);
+  s.run(0.2);
+  CHECK(!s.remote.predicted && q.tracer == nullptr);
+}
+
+// `record` typed mid-match writes the level from its game state on, so the file plays whole.
+TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
+  const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_rec"), true)) return;
+  s.run(2);
+  std::string error;
+  const fs::path file = dir / "late.dm_68";
+  CHECK_MSG(remote_record_open(s.remote, file, error), error);
+  s.remote.hands.forward = 320;
+  s.run(1);
+  ge::console::Console con{false};
+  const std::string line = remote_record_close(s.remote, con, 0);
+  CHECK_MSG(line == "Stopped demo.", line);
+  std::ifstream in(file, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+  shooters_edge::client::Q3DemoFacts facts;
+  CHECK_MSG(shooters_edge::client::q3_demo_facts(bytes, facts, error), error);
+  CHECK(facts.map == "hall" && facts.game_states == 1 && !facts.cut && facts.unusable == 0);
+  // Three seconds of the server's twenty snapshots a second, two of them before `record`.
+  CHECK_MSG(facts.snapshots > 45, std::to_string(facts.snapshots));
+  // What is written is let go: the level kept does not grow with the match.
+  s.run(1);
+  CHECK(s.remote.file.level.bytes.size() < size_t{65536});
+  remote_disconnect(s.remote);
+  fs::remove_all(dir);
 }
 
 TEST(a_window_without_the_packs_is_told_why_it_stays_out) {

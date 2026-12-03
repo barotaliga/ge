@@ -246,5 +246,5 @@ TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do
   m->remote_world(remote, nullptr);
   double progress = 0;
   CHECK(m->remote_foot(remote, progress).empty() && progress == -1);
-  CHECK(m->rulesets().empty() && m->record_tail().empty() && m->weapon_command(3).empty());
+  CHECK(m->rulesets().empty() && m->record_tail().size() == 8 && m->weapon_command(3).empty());
 }

@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "classic/content/files.hpp"
 #include "classic/content/profile.hpp"
@@ -36,6 +37,7 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "vfs/search.hpp"
 
 namespace {
 
@@ -154,10 +156,17 @@ void run(gl::Lab& lab) {
   std::vector<std::string> said;
   std::vector<double> eye_x, eye_y, other_x, other_y, t_s, speed, moved, lens, spans;
   int64_t frames = 0, new_levels = 0, waits = 0;
+  uint64_t snapshots = 0;
   size_t most_held = 0, heard = 0;
   double first_frame_s = -1, start_s = 0, view_error = 0;
   float turn = 0;
   bool have_last = false;
+  const bool ahead = lab.arg_num("ahead") != 0;
+  ge::brush::Map level;  // the level as the window loaded it
+  int64_t window_frames = 0, ahead_frames = 0, misses_seen = 0;
+  gl::LabTable corrections{
+      "each guess the server corrected", {"seconds in", "units apart", "while the script"}, {}};
+  std::vector<double> lead;
   ge::shooter::Vec3f last = {}, origin = {};
   double last_s = 0, walked = 0;
   size_t act = 0;
@@ -206,14 +215,35 @@ void run(gl::Lab& lab) {
     for (int k = 1; k <= parts && remote.active; k++) {
       gn::sim_advance(net, before + span_us * k / parts);
       const cn::RemoteStep one = cn::remote_step(remote, double(span_us) * 1e-6 / parts, said);
-      if (one != cn::RemoteStep::waiting) step = one;
-      if (one == cn::RemoteStep::dropped) break;
+      for (const auto& p : remote.demo.state.prints)
+        heard += p.text.find("good game from the window") != std::string::npos ? 1 : 0;
+      if (one == cn::RemoteStep::dropped) {
+        step = one;
+        break;
+      }
+      if (one == cn::RemoteStep::waiting) continue;
+      window_frames++;
+      ahead_frames += remote.predicted ? 1 : 0;
+      if (const cn::Q3Predict& g = cn::q3_remote(remote).predict; g.misses != misses_seen) {
+        misses_seen = g.misses;
+        corrections.rows.push_back(
+            {to_fixed(since, 2), to_fixed(double(g.miss_units), 1), kActs[act].what});
+      }
+      if (step != cn::RemoteStep::new_level) step = one;
+      if (one != cn::RemoteStep::new_level) continue;
+      // The window loads the level the join named and hands it over for the player run ahead.
+      level = {};
+      std::vector<uint8_t> bytes;
+      const std::string path = "maps/" + remote.demo.state.map + ".bsp";
+      const ge::vfs::FileRef* file = ge::vfs::find(files.vfs, path);
+      if (!ahead || file == nullptr || !ge::vfs::read(files.vfs, *file, &bytes, &error) ||
+          !ge::brush::read_bsp(bytes, &level, &error))
+        continue;
+      cn::net_module("q3")->remote_world(remote, &level);
     }
     for (size_t i = said_before; i < said.size(); i++) stages.push_back({since, said[i]});
     const cl::DemoState& st = remote.demo.state;
     most_held = std::max(most_held, remote.demo.bytes.size());
-    for (const auto& p : st.prints)
-      heard += p.text.find("good game from the window") != std::string::npos ? 1 : 0;
     if (step == cn::RemoteStep::dropped) break;
     if (step == cn::RemoteStep::waiting) {
       waits++;
@@ -223,20 +253,23 @@ void run(gl::Lab& lab) {
     frames++;
     if (first_frame_s < 0) first_frame_s = since, origin = st.eye;
     const cn::Q3Remote& q = cn::q3_remote(remote);
+    snapshots = q.snapshots_seen;
     turn = gc::q3_short_to_angle(q.join->end.stream.newest.player.delta_angles[1]);
     view_error = std::max(view_error, double(std::abs(st.angles.y - (remote.view.y + turn))));
     if (have_last) {
       const double step_len = ge::core::hypot(double(st.eye.x - last.x), double(st.eye.y - last.y));
       walked += step_len;
       t_s.push_back(since);
-      lens.push_back(step_len), spans.push_back(st.time - last_s);
+      lens.push_back(step_len), spans.push_back(since - last_s);
       double len4 = 0, span4 = 0;
-      for (size_t i = lens.size() - std::min<size_t>(lens.size(), 4); i < lens.size(); i++)
+      for (size_t i = lens.size() - std::min<size_t>(lens.size(), 16); i < lens.size(); i++)
         len4 += lens[i], span4 += spans[i];
       speed.push_back(span4 > 0 ? len4 / span4 : 0);
       moved.push_back(ge::core::hypot(double(st.eye.x - origin.x), double(st.eye.y - origin.y)));
+      const float* sent = q.join->end.stream.newest.player.origin;
+      lead.push_back(ge::core::hypot(double(st.eye.x - sent[0]), double(st.eye.y - sent[1])));
     }
-    have_last = true, last = st.eye, last_s = st.time;
+    have_last = true, last = st.eye, last_s = since;
     eye_x.push_back(double(st.eye.x)), eye_y.push_back(double(st.eye.y));
     for (size_t i = 0; i < st.players.size() && i < st.entities.size(); i++) {
       if (int(i) == st.player || !st.players[i].present || !st.entities[i].present) continue;
@@ -257,6 +290,7 @@ void run(gl::Lab& lab) {
   gl::LabTable told{"what the window said of the join, and when", {"seconds in", "line"}, {}};
   for (const Stage& s : stages) told.rows.push_back({to_fixed(s.at_s, 2), s.words});
   lab.table(told, det);
+  if (!corrections.rows.empty()) lab.table(corrections, det);
   gl::LabTable script{"the script's hands", {"from (s)", "what"}, {}};
   for (const Act& a : kActs) script.rows.push_back({to_fixed(a.from_s, 1), a.what});
   lab.table(script);
@@ -285,7 +319,8 @@ void run(gl::Lab& lab) {
                   "seconds since the join began", "units"};
     pace.spikes = false;
     pace.traces = {{"from the first place", t_s, moved},
-                   {"speed over four snapshots (units a second)", t_s, speed}};
+                   {"speed over sixteen frames (units a second)", t_s, speed},
+                   {"the eye ahead of the newest snapshot (units)", t_s, lead}};
     lab.shot({"pace",
               pace.frame.title,
               "The same walk in time: still while the hands rest, then the game's running speed "
@@ -299,19 +334,30 @@ void run(gl::Lab& lab) {
   const bool joined = new_levels == 1 && frames > 20;
   lab.metric("new-levels", double(new_levels), "count", det);
   lab.metric("frames-drawn", double(frames), "count", det);
+  lab.metric("snapshots", double(snapshots), "count", det);
   lab.metric("first-frame", first_frame_s, "s", det);
   lab.metric("walked", walked, "units", det);
   lab.metric("view-error", view_error, "deg", det);
   lab.metric("held-at-most", double(most_held), "bytes", det);
+  const cn::Q3Predict& guess = cn::q3_remote(remote).predict;
+  lab.metric("window-frames", double(window_frames), "count", det);
+  lab.metric("frames-run-ahead", double(ahead_frames), "count", det);
+  lab.metric("answers", double(guess.answers), "count", det);
+  lab.metric("misses", double(guess.misses), "count", det);
+  lab.metric("worst-miss", double(guess.worst_miss), "units", det);
   lab.metric("line-heard", double(heard), "count", det);
   lab.metric("place-freed", freed ? 1 : 0, "bool", det);
   lab.metric("unpure-refusals", double(serve.host.end.unpure), "count", det);
   (void)waits;
-  if (!joined || walked < 60 || view_error > 0.01 || heard == 0 || !freed)
+  // One correction is the spawn's: the first state a server sends carries no gravity until it
+  // has run a move, so the first guess stands where the player then falls.
+  const bool guessed = !ahead || (ahead_frames * 10 > window_frames * 9 && guess.misses <= 1);
+  if (!joined || walked < 60 || view_error > 0.01 || heard == 0 || !freed || !guessed)
     lab.fail("se-q3-join: the window did not join, walk, talk and leave (level " +
                  std::to_string(new_levels) + ", frames " + std::to_string(frames) + ", walked " +
                  to_fixed(walked, 0) + ", heard " + std::to_string(heard) + ", freed " +
-                 (freed ? "yes" : "no") + ")" + (remote.why.empty() ? "" : ": " + remote.why),
+                 (freed ? "yes" : "no") + ", corrected " + std::to_string(guess.misses) + ")" +
+                 (remote.why.empty() ? "" : ": " + remote.why),
              "next: run tests/shooters_edge_q3_remote_test.cpp, then read "
              "games/shooters_edge/q3/net/q3_remote.cpp; skill: net");
   gs::server_close(server);
@@ -334,6 +380,7 @@ const gl::LabSpec kSpec{
         {"link", "lan", "the simulated link's conditions"},
         {"basedir", "", "an install whose packs hold --map (empty: the fixture's halls)"},
         {"map", "", "with --basedir: the map served"},
+        {"ahead", "1", "1: the player's own moves run ahead of the server; 0: drawn as sent"},
         {"yaw", "0", "the view's yaw when the walk starts"},
         {"warm", "1", "seconds the server runs, and the first player joins, before the window"},
     },

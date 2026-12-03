@@ -96,6 +96,9 @@ struct Q3Recording {
   // between calls (a block is never left half written).
   std::vector<uint8_t> bytes;
   int64_t blocks = 0;
+  // Where in `bytes` the newest game state's block begins (-1: none since the taker last set it
+  // so): a level's first byte, for a keeper that lets older levels go.
+  int64_t state_at = -1;
 };
 
 struct Q3ClientEnd {
