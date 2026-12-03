@@ -11,6 +11,7 @@
 #include <iterator>
 
 #include "classic/q3_defs.hpp"
+#include "console/console.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 
@@ -90,14 +91,14 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 }
 
 Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
-    : GameScreen(m), shared_2d_(setup.shared_2d) {
+    : GameScreen(m), shared_2d_(setup.shared_2d), console_(setup.console) {
   art.files = setup.files;
 }
 
 bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
                                  int width, int height, std::string_view centre) {
-  (void)lag, (void)unanswered;
+  (void)unanswered;
   const Q3DemoView* view = q3_demo_view(ds);
   if (view == nullptr) return false;
   const int time = view->server_time;
@@ -107,6 +108,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     board_up_at_ = 0, killed_at_ = view->killed_at;
     key_was_ = false;
     fragged_by_.clear();
+    asked_at_ = 0;
   }
   last_time_ = time;
   last_client_ = view->player.client;
@@ -147,6 +149,14 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     killed_at_ = view->killed_at;
     const auto who = static_cast<size_t>(view->killer);
     fragged_by_ = view->killer >= 0 && who < ds.names.size() ? ds.names[who] : std::string();
+  }
+  // A server joined sends its scores when asked: asked while the board is wanted, and again
+  // every two seconds it stays so (a recording has them written in it).
+  if (lag != nullptr && console_ != nullptr && (board.key || board.forced) &&
+      (asked_at_ == 0 || time - asked_at_ >= kScoresEveryMs)) {
+    console_->execute("cmd score");  // at once, whatever the console's buffer is waiting on
+    asked_at_ = time;
+    ++scores_asked;
   }
   // The fade runs from the key's letting go or the level's end; a death's board goes at once.
   if ((key_was_ && !key_down) || in.intermission) board_up_at_ = time;

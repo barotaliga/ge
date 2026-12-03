@@ -8,9 +8,13 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include <algorithm>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "classic/q3_defs.hpp"
+#include "console/console.hpp"
+#include "hud/net_graph.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
@@ -178,6 +182,40 @@ TEST(the_board_comes_up_by_the_key_names_the_killer_after_a_death_and_fades_when
   q3.key_down = true;  // and the killer is forgotten
   screen->draw_recorded(dl, with_scores(7100, 5990), nullptr, 0, 0, 640, 480, "");
   CHECK(says(q3.ops, "    9   30    4 Sarge") && !says(q3.ops, "Fragged by Sarge"));
+}
+
+TEST(a_server_joined_is_asked_for_its_scores_while_the_board_is_wanted_every_two_seconds) {
+  ge::console::Console con;
+  std::vector<std::string> words;
+  con.set_unknown([&words](const ge::console::Args& a) {
+    words.push_back(a.raw);
+    return true;
+  });
+  client::ScreenSetup setup;
+  setup.console = &con;
+  const auto screen = client::make_q3_screen(setup);
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  const ge::hud::NetHistory joined{};
+  const auto draw = [&](int time, const ge::hud::NetHistory* lag) {
+    screen->draw_recorded(dl, frame(time), lag, 0, 0, 640, 480, "");
+    con.run();
+  };
+  draw(5000, &joined);
+  CHECK(words.empty());  // nobody wants the board
+  q3.key_down = true;
+  draw(5100, nullptr);
+  CHECK(words.empty());  // a recording has its scores written in it
+  draw(5200, &joined);
+  CHECK(words.size() == 1 && words[0] == "cmd score");
+  draw(6000, &joined);
+  CHECK(words.size() == 1);  // asked 800 ms ago
+  draw(7200, &joined);
+  CHECK(words.size() == 2 && q3.scores_asked == 2);
+  q3.key_down = false;
+  draw(9500, &joined);
+  CHECK(words.size() == 2);  // let go
 }
 
 TEST(the_huds_switches_are_settings_under_the_games_own_names) {
