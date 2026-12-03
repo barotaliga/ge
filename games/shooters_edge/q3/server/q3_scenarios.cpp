@@ -1438,7 +1438,7 @@ void Q3Stage::wander(int n) {
   cmd.forward_move = kPush[rng.next() % 4];
   cmd.right_move = kPush[1 + rng.next() % 3];
   const int32_t leap = rng.next() % 12;
-  cmd.up_move = leap == 0 ? 127 : leap == 1 ? -127 : 0;
+  cmd.up_move = leap == 0 ? int8_t{127} : leap == 1 ? int8_t{-127} : int8_t{0};
   cmd.angles[0] = gc::q3_angle_to_short(rng.spread() * 30);
   cmd.angles[1] = rng.next() * 2;
   const int32_t press = rng.next() % 20;

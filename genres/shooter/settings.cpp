@@ -11,6 +11,7 @@
 #include <iterator>
 
 #include "core/num_text.hpp"
+#include "shooter/collision_sets.hpp"
 
 namespace ge::shooter {
 
@@ -121,6 +122,19 @@ constexpr Setting kSettings[] = {
      "0: a ledge is climbed only by rising past it (the default); 1: climbed by a step, the rise "
      "kept, so a jump off it goes higher",
      GE_SETTING_SWITCH(move.airclimb), false, "pm_airstep"},
+    {"pm_collision",
+     "Whose collision the players' boxes move by: the slide along a wall, the steps climbed and "
+     "the ground found under the feet, from the next map.",
+     0, 3, false, false, true,
+     "0: Quake's own (the default); 1: Quake's own by its number; 2: Quake II's; 3: Quake III "
+     "Arena's",
+     [](const ServerSettings& s) {
+       return static_cast<double>(collision_number(s.move.collision));
+     },
+     [](ServerSettings& s, double v) {
+       s.move.collision = v >= 2 ? collision_by_number(static_cast<int>(v)) : nullptr;
+     },
+     false, "pm_airclimb pm_airstep sv_physics"},
     {"pm_speedjump",
      "How much of the best strafe's gain the easy jump gives a player who turns it on with "
      "cl_speedjump 1.",
@@ -187,6 +201,18 @@ bool set_setting(ServerSettings& set, std::string_view name, std::string_view va
 void apply_live_settings(ServerSettings& to, const ServerSettings& from) {
   for (const Setting& s : kSettings)
     if (s.live) s.put(to, s.get(from));
+}
+
+bool take_told(ServerSettings& set, std::string_view name, std::string_view value) {
+  const Setting* s = find_setting(name);
+  if (s == nullptr || !s->info) return false;
+  const std::string text(value);
+  char* end = nullptr;
+  const double v = std::strtod(text.c_str(), &end);
+  if (text.empty() || end != text.c_str() + text.size() || !(v >= s->low && v <= s->high))
+    return false;
+  s->put(set, v);
+  return true;
 }
 
 std::vector<std::pair<std::string, std::string>> changed_info(const ServerSettings& set) {

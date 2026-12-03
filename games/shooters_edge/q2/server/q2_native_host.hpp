@@ -20,6 +20,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "classic/protocol/q2_limits.hpp"
+#include "classic/q2_move.hpp"
 #include "mod/library.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
@@ -99,10 +100,12 @@ struct NativeHost {
     return ge::classic::protocol::q2_limits(ext > 0);
   }
   float air_accelerate = 0;
-  // `sv_physics q1` (classic remix's `cr_physics q1`, also over a mod under `cr_over_mods`):
-  // the players move with Quake's ground and air (profiles/remix_arsenal.hpp's
-  // `kQ1Feel`). Kept by `native_set` as the setting changes.
-  bool q1_physics = false;
+  // `sv_physics` (classic remix's `cr_physics`, also over a mod under `cr_over_mods`): the players
+  // move with another game's ground, air and collision set (profiles/remix_arsenal.hpp's
+  // `q2_feel_as`; null: Quake II's own). `native_set` keeps what is asked for and a level takes it
+  // as it starts, with the trace rules of the set it names, so the two never part mid-level.
+  const ge::classic::Q2Feel* asked_feel = nullptr;
+  const ge::classic::Q2Feel* worn_feel = nullptr;
   // The library is the newer interface (version 3302, q2_native_abi.hpp): its client records, its
   // player state and its move record are the newer ones. Set as the library loads, before `init`.
   bool new_interface = false;

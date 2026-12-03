@@ -199,7 +199,7 @@ void settle(Turn& t) {
                  : ps.stats[gc::kQ3StatHealth] <= 0 ? gc::kQ3MoveDead
                                                     : gc::kQ3MoveNormal;
   ps.gravity = static_cast<int32_t>(t.g.set.gravity);
-  ps.speed = static_cast<int32_t>(t.g.set.speed);
+  ps.speed = static_cast<int32_t>(t.g.set.worn_speed > 0 ? t.g.set.worn_speed : t.g.set.speed);
   if (ps.powerups[gc::kQ3PowerHaste])
     ps.speed = static_cast<int32_t>(static_cast<float>(ps.speed) * gc::kQ3HasteRefire);
 }
@@ -286,6 +286,8 @@ void run(Turn& t) {
     t.cmd.buttons |= gc::kQ3ButtonGesture;
   }
   m.cmd = t.cmd;
+  m.feel = g.set.feel;
+  m.collision = g.set.collision;
   m.fixed_msec = t.step;
   m.no_footsteps = (g.set.dm_flags & kQ3DfNoFootsteps) != 0;
   m.trace_mask = ps.move_type == gc::kQ3MoveDead ? gc::kQ3MaskPlayerSolid & ~gc::kQ3Body

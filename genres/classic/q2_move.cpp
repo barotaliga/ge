@@ -11,6 +11,7 @@
 
 #include "brush/trace.hpp"
 #include "core/num.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooter/ladder.hpp"
 
 namespace ge::classic {
@@ -19,24 +20,27 @@ using namespace ge::shooter;  // the kit this reads, by its own names
 
 namespace {
 
-constexpr float kStepSize = 18;
 constexpr float kStopSpeed = 100;
 constexpr float kDuckSpeed = 100;
 constexpr float kAccelerate = 10;
 constexpr float kWaterAccelerate = 10;
 constexpr float kWaterSpeed = 400;
-constexpr double kStopEpsilon = 0.1;
-constexpr double kMinStepNormal = 0.7;
-constexpr int kMaxClipPlanes = 5;
 // A packed coordinate in units: exact, every packed value fits a float's 24 bits.
 float eighths(int32_t v) { return static_cast<float>(v) * 0.125f; }
 
 constexpr uint16_t kTimeFlags = kSqTimeWaterJump | kSqTimeLand | kSqTimeTeleport;
 
 struct Move {
-  Move(Q2Move& m, const Q2World& world) : pm(m), w(world) {}
+  Move(Q2Move& m, const Q2World& world)
+      : pm(m), w(world), set(m.collision ? *m.collision : ge::shooter::q2_collision()) {
+    body.ctx = this;
+    body.trace = &box_trace;
+    body.touch = &box_touch;
+  }
   Q2Move& pm;
   const Q2World& w;
+  const CollisionSet& set;  // the collision the body runs over: the game's own, or the one given
+  CollideBody body;         // the box as the set sees it
   Vec3f origin, velocity;
   Vec3f forward, right, up;
   float seconds = 0;
@@ -60,96 +64,47 @@ struct Move {
     if (entity >= 0 && pm.touches < kSqMaxTouch) pm.touch[pm.touches++] = entity;
   }
 
-  // To a plane: back = (v · n) × overbounce; an axis left strictly within ±0.1 is 0.
-  static Vec3f clip(Vec3f in, Vec3f n, float overbounce) {
-    const float back = dot(in, n) * overbounce;
-    Vec3f out;
-    for (int i = 0; i < 3; ++i) {
-      const float change = n[i] * back;
-      out[i] = in[i] - change;
-      if (out[i] > -kStopEpsilon && out[i] < kStopEpsilon) out[i] = 0;
-    }
+  static CollideTrace box_trace(void* ctx, Vec3f a, Vec3f b) {
+    const Q2Trace t = static_cast<const Move*>(ctx)->trace(a, b);
+    CollideTrace out;
+    out.all_solid = t.all_solid;
+    out.start_solid = t.start_solid;
+    out.fraction = t.fraction;
+    out.end = t.end;
+    out.normal = t.normal;
+    out.entity = t.entity;
+    out.surface_flags = t.surface_flags;
+    out.contents = t.contents;
+    out.plane_dist = t.plane_dist;
+    out.plane_type = t.plane_type;
+    out.plane_signbits = t.plane_signbits;
     return out;
   }
-
-  // The slide: up to four bumps, five planes, the crease of two.
-  void slide() {
-    Vec3f planes[kMaxClipPlanes];
-    int count = 0;
-    const Vec3f primal = velocity;
-    float left = seconds;
-    for (int bump = 0; bump < 4; ++bump) {
-      Vec3f end;
-      for (int i = 0; i < 3; ++i) end[i] = origin[i] + left * velocity[i];
-      const Q2Trace t = trace(origin, end);
-      if (t.all_solid) {  // trapped: the slide ends here, with no primal-velocity rule
-        velocity.z = 0;
-        return;
-      }
-      if (t.fraction > 0) {
-        origin = t.end;
-        count = 0;
-      }
-      if (t.fraction == 1) break;
-      touch(t.entity);
-      left -= left * t.fraction;
-      if (count >= kMaxClipPlanes) {
-        velocity = {};
-        break;
-      }
-      planes[count++] = t.normal;
-      int i = 0;
-      for (; i < count; ++i) {
-        velocity = clip(velocity, planes[i], 1.01f);
-        int j = 0;
-        for (; j < count; ++j) {
-          if (j != i && dot(velocity, planes[j]) < 0) break;
-        }
-        if (j == count) break;
-      }
-      if (i == count) {
-        if (count != 2) {
-          velocity = {};
-          break;
-        }
-        const Vec3f dir = cross(planes[0], planes[1]);
-        const float d = dot(dir, velocity);
-        velocity = dir * d;
-      }
-      if (dot(velocity, primal) <= 0) {
-        velocity = {};
-        break;
-      }
-    }
-    if (pm.s.time) velocity = primal;
+  static void box_touch(void* ctx, int entity, bool /*ground*/) {
+    static_cast<Move*>(ctx)->touch(entity);
   }
 
-  // The step slide: slide; then from 18 up slide again and come down 18; keep the farther.
-  void step_slide() {
-    const Vec3f start_o = origin, start_v = velocity;
-    slide();
-    const Vec3f down_o = origin, down_v = velocity;
-    Vec3f up_at = start_o;
-    up_at.z += kStepSize;
-    if (trace(up_at, up_at).all_solid) return;  // no room to step up
-    origin = up_at;
-    velocity = start_v;
-    slide();
-    Vec3f down = origin;
-    down.z -= kStepSize;
-    const Q2Trace t = trace(origin, down);
-    if (!t.all_solid) origin = t.end;
-    const Vec3f stepped = origin;
-    const float down_dist = (down_o.x - start_o.x) * (down_o.x - start_o.x) +
-                            (down_o.y - start_o.y) * (down_o.y - start_o.y);
-    const float up_dist = (stepped.x - start_o.x) * (stepped.x - start_o.x) +
-                          (stepped.y - start_o.y) * (stepped.y - start_o.y);
-    if (down_dist > up_dist || t.normal.z < kMinStepNormal) {
-      origin = down_o;
-      velocity = down_v;
-      return;
-    }
-    velocity.z = down_v.z;
+  // The box as the set is to see it now. The switches are the move's own on its own set.
+  CollideBody& hand_over() {
+    CollideBody& b = body;
+    b.origin = origin;
+    b.velocity = velocity;
+    b.seconds = seconds;
+    b.fall = float(pm.s.gravity) * seconds;
+    b.timed = pm.s.time != 0;
+    b.settle = pm.water_level < 2;
+    b.options =
+        pm.collision ? set.options : (pm.air_step ? ge::shooter::kCollideAirStep : uint32_t{0});
+    if (pm.ground_entity < 0 && b.ground == CollideGround::walk) b.ground = CollideGround::none;
+    return b;
+  }
+
+  // The box carried for the step through `medium` by the set, gravity acting when `falling`.
+  void carry(CollideMedium medium, bool falling) {
+    CollideBody& b = hand_over();
+    set.move(b, medium, falling);
+    origin = b.origin;
+    velocity = b.velocity;
   }
 
   void accelerate(Vec3f dir, float speed, float accel) {
@@ -231,7 +186,7 @@ struct Move {
     if (speed > pm.max_speed) speed = pm.max_speed;
     speed *= pm.swim_scale;
     accelerate(dir, speed, kWaterAccelerate);
-    step_slide();
+    carry(CollideMedium::water, false);
   }
 
   void air_move() {
@@ -251,7 +206,7 @@ struct Move {
     if (ladder) {
       accelerate(dir, speed, kAccelerate);
       if (wish.z == 0) ladder_hold(velocity, g, seconds);
-      step_slide();
+      carry(CollideMedium::rungs, false);
     } else if (pm.ground_entity >= 0) {
       velocity.z = 0;
       accelerate(dir, speed, kAccelerate);
@@ -261,54 +216,19 @@ struct Move {
         velocity.z -= g * seconds;
       }
       if (velocity.x == 0 && velocity.y == 0) return;
-      step_slide();
+      carry(CollideMedium::ground, false);
     } else {
       if (pm.air_accelerate != 0) {
         air_accelerate(dir, speed, kAccelerate);
       } else {
         accelerate(dir, speed, 1);
       }
-      velocity.z -= g * seconds;
-      if (pm.air_step) {
-        step_slide();
-      } else {
-        slide();
-      }
+      carry(CollideMedium::air, true);  // gravity is the set's to place
     }
   }
 
+  // The water at three heights, then the ground through the set and what the body makes of it.
   void categorise() {
-    Vec3f below = origin;
-    below.z = float(double(origin.z) - 0.25);
-    pm.ground_plane = {};
-    if (velocity.z > 180) {
-      pm.s.flags &= uint16_t(~kSqOnGround);
-      pm.ground_entity = -1;
-    } else {
-      const Q2Trace t = trace(origin, below);
-      ground_normal = t.normal;
-      ground_surface = t.surface_flags;
-      ground_contents = t.contents;
-      if (t.entity < 0 || (t.normal.z < kMinStepNormal && !t.start_solid)) {
-        pm.ground_entity = -1;
-        pm.s.flags &= uint16_t(~kSqOnGround);
-      } else {
-        pm.ground_entity = t.entity;
-        pm.ground_plane = {t.normal, t.plane_dist, t.plane_type, t.plane_signbits};
-        if (pm.s.flags & kSqTimeWaterJump) {
-          pm.s.flags &= uint16_t(~kTimeFlags);
-          pm.s.time = 0;
-        }
-        if (!(pm.s.flags & kSqOnGround)) {
-          pm.s.flags |= kSqOnGround;
-          if (pm.land_pause && velocity.z < -200) {  // a long fall: no jump until the pause
-            pm.s.flags |= kSqTimeLand;
-            pm.s.time = ticks(velocity.z < -400 ? 200 : 144);  // 25 or 18 eighths
-          }
-        }
-      }
-      touch(t.entity);
-    }
     pm.water_level = 0;
     pm.water_type = 0;
     const int high = int(pm.view_height - pm.mins.z);  // 46 standing, 22 ducked
@@ -326,6 +246,39 @@ struct Move {
         if (contents(p) & kSqMaskWater) pm.water_level = 3;
       }
     }
+
+    pm.ground_plane = {};
+    CollideBody& b = hand_over();
+    set.find_ground(b);
+    origin = b.origin;  // a set may set the player down on the ground it found
+    if (!b.ground_traced) {
+      pm.s.flags &= uint16_t(~kSqOnGround);
+      pm.ground_entity = -1;
+      return;
+    }
+    const CollideTrace& t = b.ground_trace;
+    ground_normal = t.normal;
+    ground_surface = t.surface_flags;
+    ground_contents = t.contents;
+    if (b.ground != CollideGround::walk) {
+      pm.ground_entity = -1;
+      pm.s.flags &= uint16_t(~kSqOnGround);
+    } else {
+      pm.ground_entity = t.entity;
+      pm.ground_plane = {t.normal, t.plane_dist, t.plane_type, t.plane_signbits};
+      if (pm.s.flags & kSqTimeWaterJump) {
+        pm.s.flags &= uint16_t(~kTimeFlags);
+        pm.s.time = 0;
+      }
+      if (!(pm.s.flags & kSqOnGround)) {
+        pm.s.flags |= kSqOnGround;
+        if (pm.land_pause && velocity.z < -200) {  // a long fall: no jump until the pause
+          pm.s.flags |= kSqTimeLand;
+          pm.s.time = ticks(velocity.z < -400 ? 200 : 144);  // 25 or 18 eighths
+        }
+      }
+    }
+    touch(t.entity);
   }
 
   void special() {
@@ -568,7 +521,7 @@ struct Move {
         pm.s.flags &= uint16_t(~kTimeFlags);
         pm.s.time = 0;
       }
-      step_slide();
+      carry(CollideMedium::launch, false);
     } else {
       jump();
       friction();

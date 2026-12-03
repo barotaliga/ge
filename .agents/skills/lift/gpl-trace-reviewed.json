@@ -875,30 +875,6 @@
     },
     {
       "file": "genres/classic/q2_move.cpp",
-      "name": "air_move",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "categorise",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "clip",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
       "name": "jump",
       "level": "warn",
       "open": true,
@@ -946,32 +922,8 @@
       "row": "M72a"
     },
     {
-      "file": "genres/classic/q3_collide.cpp",
-      "name": "q3_find_ground",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_collide.cpp",
-      "name": "q3_slide",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
       "file": "genres/classic/q3_move.cpp",
       "name": "accelerate",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "check_jump",
       "level": "warn",
       "open": true,
       "why": "struct",
@@ -1039,14 +991,6 @@
       "level": "fail",
       "open": true,
       "why": "struct, translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "view_axes",
-      "level": "fail",
-      "open": true,
-      "why": "struct",
       "row": "M72a"
     },
     {
