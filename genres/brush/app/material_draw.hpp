@@ -120,6 +120,21 @@ struct MaterialView {
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
+  // For a draw made over another frame (`MaterialOver`): that frame's own rows from map units
+  // to its clip space, in place of the eye's (the angles and fields of view still say what is
+  // in the picture), and the share of its white a display value of 1 stands for.
+  const float (*clip)[4] = nullptr;
+  float white_share = 1;
+};
+
+// A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its
+// own. Its stages are built for that frame's targets (their formats; a depth that is 1 at the
+// near plane and 0 far away, which the frame's own surfaces wrote) and blend light into them
+// (`over_parts`): `white` is a 1 x 1 picture whose red is the frame's white.
+struct MaterialOver {
+  wgpu::TextureFormat colour = wgpu::TextureFormat::RGBA16Float;
+  wgpu::TextureFormat depth = wgpu::TextureFormat::Depth32Float;
+  wgpu::TextureView white;
 };
 
 // A view's eye: where it stands and its axes from its angles.
@@ -139,7 +154,9 @@ void display_frame(std::span<uint8_t> rgba, int bits);
 struct MaterialDraw {
   const MaterialScene* scene = nullptr;
   uint32_t width = 0, height = 0;
-  gpu::Target colour;  // RGBA8Unorm: the picture before `display_frame`
+  bool over = false;       // made over another frame: no targets of its own
+  MaterialOver over_made;  // what it was made with
+  gpu::Target colour;      // RGBA8Unorm: the picture before `display_frame`
   wgpu::Texture depth;
   wgpu::TextureView depth_view;
   wgpu::Buffer vertices, indices, records;
@@ -205,13 +222,18 @@ struct MaterialDraw {
 };
 
 // Everything built at load; `pipelines.finish` after it.
+// `over`: the draw is made over another frame (above) and `width` and `height` are unread.
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
-                          const MeshRoom& meshes = {});
+                          const MeshRoom& meshes = {}, const MaterialOver* over = nullptr);
 // A frame's records and draws for `view`.
 void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
 // The frame drawn into `draw.colour`.
 void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
                           const gpu::PipelineSet& pipelines, wgpu::CommandEncoder& encoder);
+// The frame's own draws into a pass the caller opened: a draw made over another frame, in a
+// pass over that frame's colour and depth.
+void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
+                           const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
 
 }  // namespace ge::brush::app

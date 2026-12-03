@@ -480,7 +480,13 @@ void run(gl::Lab& lab) {
   std::unique_ptr<lm::ModernView> modern;
   if (lab.arg_num("modern") != 0) {
     modern = std::make_unique<lm::ModernView>();
-    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error)) {
+    lm::ModernOver over;
+    over.pictures = &source;
+    over.look = look;
+    over.sky = lab.arg_num("own-sky") != 0;
+    const bool played = lab.arg_num("over") != 0;
+    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error,
+                              played ? &over : nullptr)) {
       lab.fail("q3-look: no modern view of " + map_name + ": " + error,
                "Read the reason above (genres/classic/labs/gpu_q3_modern_view.cpp). Skill: brush.");
       return;
@@ -489,6 +495,8 @@ void run(gl::Lab& lab) {
     lab.metric("modern.textures", modern->textures, "count");
     lab.metric("modern.textures.pictured", modern->pictured, "count");
     lab.metric("modern.textures.hidden", modern->hidden, "count");
+    lab.metric("modern.textures.played-over", modern->over ? modern->over->textures : 0, "count");
+    lab.metric("modern.runs.played-over", modern->over ? modern->over->runs : 0, "count");
     lab.metric("modern.textures.windows", modern->windows, "count");
     lab.metric("modern.textures.glowing", modern->glowing, "count");
     lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
@@ -639,6 +647,8 @@ const gl::LabSpec kSpec{
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
      {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
      {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
+     {"over", "1", "0: the modern look without the materials played over it (flames, marks)"},
+     {"own-sky", "1", "0: the modern look under the engine's sky, not the map's own"},
      {"figure", "", "a player's figure stood at each view's place and seen from behind (sarge)"},
      {"held", "models/weapons2/machinegun/machinegun.md3", "the weapon model the figure holds"},
      {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},

@@ -62,6 +62,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -236,8 +237,13 @@ using PictureSource = std::function<bool(std::string_view name, assets::Image* o
 // The scene of `map` (a 46 map), its materials found in `book` (read with the first two stages
 // joined only when they multiply: `MaterialOptions::merge_add` off, as the classic renderer runs
 // where the display cannot add two layers at once). False, with `why`, for another family.
+// `only`: the stages kept of each texture of the map, a bit a stage (empty: every stage of every
+// texture). 0 leaves that texture's surfaces out of the scene and its pictures unread; a texture
+// with some stages kept is drawn by those alone, a first stage that goes taking its two-layer
+// join with it.
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
-                          const MaterialLook& look, MaterialScene* out, std::string* why = nullptr);
+                          const MaterialLook& look, MaterialScene* out, std::string* why = nullptr,
+                          std::span<const uint32_t> only = {});
 
 // The material a mesh that is not the map names (a model's surface, a skin file's pair), added
 // to `scene` once and found again after: the script of that name, else the picture of that name
@@ -366,7 +372,8 @@ struct StageRecord {
   float range = 0;
   uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
   uint32_t unfloored = 0;  // 1: the colour's fraction is kept
-  uint32_t pad[2] = {};
+  uint32_t over = 0;       // OverColour's number: what the colour is to a frame that keeps light
+  uint32_t pad = 0;
   // The model's place: a vertex (x, y, z, 1) dotted with each row is its place in the map. A
   // stage's own arithmetic stays in the model's space, the eye brought into it (`eye`).
   float place[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
@@ -376,6 +383,27 @@ struct StageRecord {
   StageLayer layers[2];
 };
 static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
+
+// ── A stage over a frame that keeps light ──
+
+// The classic picture blends display values; a frame that keeps light (the modern look's) takes
+// a stage's colour as one of three things, by how its blend uses it:
+// - `light`: light of its own, added to or laid over what is there: the display value the
+//   colour comes to, made light and scaled to the frame's white;
+// - `factor`: a factor on what is there (the blend multiplies the frame by it): made light,
+//   never scaled;
+// - `factor_left`: a factor the blend takes from one (one minus it multiplies the frame): what
+//   is left after it is made light.
+enum class OverColour : uint8_t { display, light, factor, factor_left };
+struct OverPart {
+  Factor src = Factor::one, dst = Factor::zero;
+  OverColour colour = OverColour::light;
+};
+// A stage's blend as one or two draws over such a frame, in order. A blend whose source adds
+// light while its destination factor reads the source's colour needs the colour as two things
+// at once: it is two draws, the frame multiplied first and the light added after. The frame
+// keeps no alpha: a factor that reads it reads 1.
+int over_parts(const Stage& stage, OverPart out[2]);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
 // Its vertices carry the light the grid gives them, so a stage lit by the grid takes the vertex
