@@ -414,7 +414,10 @@ reference as a distance back (under 48). Ten bytes on a coded frame, nine on a p
 eighteen and fourteen.
 
 The session opens like forward's route (a padded open, a cookie, then opened or a refusal in
-words), and the far proxy reaches only the servers on its allow list. Lag and loss for practice are
+words), and the far proxy reaches only the servers on its allow list. While it opens, the near
+proxy holds the newest datagram its client has sent and passes it on the moment the session is
+open: a game that says its first request once and repeats it only seconds later joins through the
+proxy after the handshake's two round trips, never after that repeat. Lag and loss for practice are
 the transport's own fake conditions.
 
 **Order**: copies that have fallen due go out before a newer datagram, so the far end passes the
