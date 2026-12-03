@@ -252,7 +252,7 @@ const NetModule q3_net_module{
     .remote_foot = &on_foot,
     .remote_live_mic = [](const Remote&) { return false; },
     .remote_spectator = [](const Remote&) { return false; },
-    .remote_user_info = [](Remote&) {},
+    .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
     .remote_commands = [](ge::console::Console&, Remote&) {},
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},

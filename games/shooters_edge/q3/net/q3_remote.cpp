@@ -5,6 +5,8 @@
 // ge:skill net shooter
 #include "shooters_edge/q3/net/q3_remote.hpp"
 
+#include "shooters_edge/q3/server/q3_text.hpp"
+
 #include "hud/net_graph.hpp"
 
 #include <algorithm>
@@ -138,6 +140,26 @@ std::string q3_user_info(const ClientConfig& cfg) {
   if (cfg.spectator) q3_info_set(info, "team", "spectator");
   if (!cfg.password.empty()) q3_info_set(info, "password", cfg.password);
   return info;
+}
+
+bool q3_remote_user_info(Remote& r) {
+  Q3Remote& q = q3_remote(r);
+  if (q.join == nullptr || !r.setting) return false;
+  std::string info = q.join->end.config.info;
+  bool moved = false;
+  const auto tell = [&](const char* key, const std::string& value) {
+    if (value.empty() || server::q3_info_get(info, key) == value) return;
+    moved = q3_info_set(info, key, value) || moved;
+  };
+  tell("name", r.setting("name"));
+  if (const int rate = std::atoi(r.setting("rate").c_str()); rate > 0)
+    tell("rate", std::to_string(std::max(rate, 1000)));
+  const std::string figure = r.setting("model");
+  tell("model", figure);
+  tell("headmodel", figure);
+  tell("password", r.setting("password"));
+  if (moved) q3_client_set_info(q.join->end, info);
+  return moved;
 }
 
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
