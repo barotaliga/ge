@@ -82,6 +82,7 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
   cfg.history.clear();
   cfg.read.clear();
   con.cvars().set_watch([&con, &cfg](const cn::Cvar& v, std::string_view value, cn::Source source) {
+    cfg.sets++;
     if ((v.flags & cn::kServer) == 0 || source == cn::Source::server) return;
     ValueSource s;
     s.layer = cfg.layer;

@@ -24,6 +24,7 @@ struct Sample {
   std::vector<int32_t> at;
   std::vector<int8_t> moved;  // each bot's last step: -1, 0 or 1
   int64_t frames = 0;
+  std::string goal;  // the rule `goal` as set ("": unset); changes no step
 };
 
 uint64_t ring_hash(int64_t frames, const std::vector<int32_t>& at) {
@@ -77,6 +78,7 @@ void* create(const ServerConfig& c, std::string& error) {
   s->rng = core::make_rng(c.seed);
   s->at.resize(static_cast<size_t>(c.bots));
   for (int32_t& a : s->at) a = core::int_in(s->rng, 0, kRing - 1);
+  if (const auto goal = c.created.find("goal"); goal != c.created.end()) s->goal = goal->second;
   return s;
 }
 
@@ -132,13 +134,26 @@ void fill_status(const void* g, net::Status& st) {
     st.players.push_back(p);
   }
   st.keys.push_back({"frames", std::to_string(s->frames)});
+  if (!s->goal.empty()) st.keys.push_back({"goal", s->goal});
+}
+
+// Its one console word, the rule `goal <cell>`: taken with a number, anything else is not its.
+bool console_line(void* g, const std::string& line) {
+  const std::string word = "goal ";
+  if (line.compare(0, word.size(), word) != 0) return false;
+  std::string value = line.substr(word.size());
+  if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+    value = value.substr(1, value.size() - 2);
+  if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) return false;
+  static_cast<Sample*>(g)->goal = value;
+  return true;
 }
 
 std::string status(const void* g) {
   const auto* s = static_cast<const Sample*>(g);
   char out[48];
   std::snprintf(out, sizeof out, "first=%d", s->at.empty() ? -1 : s->at[0]);
-  return out;
+  return s->goal.empty() ? std::string(out) : std::string(out) + " goal=" + s->goal;
 }
 
 void player_view(const void* g, int player, std::vector<uint8_t>& out) {
@@ -183,6 +198,7 @@ ServerGame make() {
   g.hash = hash;
   g.status = status;
   g.fill_status = fill_status;
+  g.console = console_line;
   g.version = 1;
   g.tv_frame = tv_frame;
   g.tv_keyframe = tv_keyframe;

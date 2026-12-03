@@ -38,6 +38,7 @@
 // ge:keywords server_main dedicated-server server-cfg flags command-line port ip name description
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
+// ge:keywords sync_created created-setting setting-changed game-told fraglimit set-at-run-time
 // ge:skill net
 // ge:test tests/server_core_test.cpp
 #pragma once
@@ -72,6 +73,18 @@ enum class GameWordRun : uint8_t { taken, refused, no_game };
 // A refused line or one with no game prints what happened.
 void add_game_words(console::Console& console, const ServerGame& game,
                     std::function<GameWordRun(const std::string& line)> run);
+
+// THE CREATED SETTINGS (`ServerConfig::created`: what `set` made that nothing registered, a mod's
+// or the game's rules' own) brought up to the console's. A game reads them once, at `create`;
+// after that the console knows the name, so a line that sets it (`fraglimit 50`, `set fraglimit
+// 50`, a vote, rcon) never reaches the game as an unknown line. So with a game up (`state`), each
+// one whose value moved, or that is new, is offered to `ServerGame::console` as the line `<name>
+// <value>` (the value quoted when it has a space, a semicolon or nothing in it); a game that does
+// not take the line is left alone. `state` null: `config.created` filled, nobody told. Returns
+// the lines the game took. The dedicated server calls it before a frame whenever the console set
+// anything since the last (`ServerCfg::sets`).
+int sync_created(const console::Console& console, ServerConfig& config, const ServerGame& game,
+                 void* state);
 
 // THE MOD SWITCH (`mod arena,ctf` on the server's console): every server value back to its
 // fallback, the search path remounted over `mods` (lowest first; none: the base game alone),
