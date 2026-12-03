@@ -12,9 +12,9 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_stats.hpp"
 #include "shooters_edge/net/tally.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace gn = ge::net;

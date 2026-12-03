@@ -1,4 +1,4 @@
-// Tests: QuakeWorld's captain mode (games/shooters_edge/net/qw_captains.hpp) on the dedicated
+// Tests: QuakeWorld's captain mode (games/shooters_edge/q1/net/qw_captains.hpp) on the dedicated
 // server, four classic clients over the simulated network. Two captains are elected by the others'
 // yes; the rest are numbered (shown as their frags) and picked in turn by number keys, the last
 // one going by himself, each taking his captain's team; a pick out of turn is refused; a team
@@ -17,8 +17,8 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

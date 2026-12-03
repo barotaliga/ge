@@ -244,7 +244,7 @@ queries (not asked for on the web). A native run asks for exactly the defaults w
 a browser.
 
 A LIVE BROADCAST OF A REAL SERVER (M56o). `setv --watch=<server> --web=<tcp port>
---master=<master>` (`games/shooters_edge/net/qw_watch_tv.hpp`) joins any server as a spectator
+--master=<master>` (`games/shooters_edge/q1/net/qw_watch_tv.hpp`) joins any server as a spectator
 (the watcher, docs/tv.md § The watcher) and broadcasts its view live on the engine's TV wire: game
 windows over UDP, browsers over the WebSocket port. It is listed on the masters as a TV node under
 the game's own protocol (`TvHost::public_protocol`), so the game's hub reads its record, and its

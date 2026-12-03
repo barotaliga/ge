@@ -1,5 +1,5 @@
 // LAB `se-watcher`: A MATCH ON A SERVER WITH NO BROADCASTER, WATCHED THROUGH OUR TV NODE BY WAY OF
-// A WATCHER (games/shooters_edge/net/qw_watcher.hpp). A spectator joins the server, its view
+// A WATCHER (games/shooters_edge/q1/net/qw_watcher.hpp). A spectator joins the server, its view
 // is broadcast as a replay file while it grows, and a TV node held 1 s sends it to a viewer there
 // from the start and one who joins half way. Without `--server` the match is our classic server on
 // the simulated network with a player running round (deterministic: the smoke run); with
@@ -28,9 +28,9 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/recording_tv.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_watcher.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_watcher.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "tv/node.hpp"
@@ -257,7 +257,7 @@ const gl::LabSpec kSpec{
     "se-watcher",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_watcher: a server with no broadcaster watched through TV",
+    "games/shooters_edge/q1/net/qw_watcher: a server with no broadcaster watched through TV",
     "replay",
     "A spectator's view of a server with no broadcaster, broadcast as it is recorded through a TV "
     "node to a viewer from the start and one half way: does each get the whole view?",

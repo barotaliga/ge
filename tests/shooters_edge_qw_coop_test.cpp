@@ -1,4 +1,4 @@
-// Tests: coop over the network (net/qw_coop.hpp): a client joins the window's coop campaign as
+// Tests: coop over the network (q1/net/qw_coop.hpp): a client joins the window's coop campaign as
 // a server's, sees the window's player and its companions, enters the campaign and is carried
 // onto the next map with everyone; a coop game takes eight players; without coop or a port nobody
 // may join.
@@ -20,8 +20,8 @@
 #include "progs/qc_compile.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"

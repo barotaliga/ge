@@ -58,7 +58,7 @@ void report_packs(ge::lab::Lab& lab, const cn::TeamMatchReport& r) {
 }
 
 void report_hits(ge::lab::Lab& lab, const cn::TeamMatchReport& r) {
-  // Shots and damage by the target's state (net/qw_hits.hpp): the pellets' and the rockets'
+  // Shots and damage by the target's state (q1/net/qw_hits.hpp): the pellets' and the rockets'
   // hits over those fired at a target in that state, the damage he took a minute lived in it,
   // and the share of the time lived in it.
   {

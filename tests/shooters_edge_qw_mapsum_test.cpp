@@ -1,4 +1,4 @@
-// Tests: the map's checksums (games/shooters_edge/net/qw_mapsum.hpp): MD4 against the RFC 1320
+// Tests: the map's checksums (games/shooters_edge/q1/net/qw_mapsum.hpp): MD4 against the RFC 1320
 // vectors (empty, one byte, a block and a half, the 80-digit line), one lump's word, a built BSP's
 // first and second checksums held golden with the entity lump left out of both and the visibility,
 // node and leaf lumps left out of the second, a lump past the file's end refused, and the released
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/net/qw_mapsum.hpp"
+#include "shooters_edge/q1/net/qw_mapsum.hpp"
 
 namespace cn = shooters_edge::net;
 

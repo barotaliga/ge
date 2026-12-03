@@ -1,7 +1,7 @@
 ---
 title: Send the clean-room reader to the release that carries the single-player program
 date: 2026-11-27
-scope: porting/shooters-edge/campaign-rules.md, games/shooters_edge/server/q1_monster_mind.hpp
+scope: porting/shooters-edge/campaign-rules.md, games/shooters_edge/q1/server/q1_monster_mind.hpp
 concepts: [clean-room, reader, single-player, monster, scrag, slide]
 ---
 

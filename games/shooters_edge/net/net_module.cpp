@@ -9,7 +9,7 @@
 #include <memory>
 #include <utility>
 
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 
 namespace shooters_edge::net {
 

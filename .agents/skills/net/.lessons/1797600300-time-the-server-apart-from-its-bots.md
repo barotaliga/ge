@@ -1,7 +1,7 @@
 ---
 title: Bots as a load test's players: time the server's frame apart from the bots' thinking
 date: 2026-11-15
-scope: games/shooters_edge/net/qw_team.cpp, games/shooters_edge/labs/se_load_lab.cpp
+scope: games/shooters_edge/q1/net/qw_team.cpp, games/shooters_edge/labs/se_load_lab.cpp
 concepts: [load, bots, server-frame, se-load, clock, measured, capacity]
 ---
 

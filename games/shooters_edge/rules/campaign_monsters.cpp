@@ -11,8 +11,8 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include <cstdint>
 
+#include "shooters_edge/q1/server/q1_monster_mind.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
-#include "shooters_edge/server/q1_monster_mind.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 

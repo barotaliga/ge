@@ -14,7 +14,7 @@
 #include "console/ruleset.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"

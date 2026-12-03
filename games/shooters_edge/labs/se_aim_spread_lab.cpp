@@ -26,8 +26,8 @@
 #include "net/report.hpp"
 #include "server/server.hpp"
 #include "shooter/aim_spread.hpp"
-#include "shooters_edge/net/qw_game.hpp"
 #include "shooters_edge/net/tally.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -192,7 +192,7 @@ void bot_match(gl::Lab& lab, double seconds, uint32_t seed) {
   for (int f = 0; f < frames && s.reports.empty(); f++) gs::server_frame(s);
   if (s.reports.empty()) {
     lab.fail("the bot match left no report",
-             "Read end_match in games/shooters_edge/net/qw_game.cpp; skill: net.");
+             "Read end_match in games/shooters_edge/q1/net/qw_game.cpp; skill: net.");
     return;
   }
   const gn::MatchReport& r = s.reports.back();

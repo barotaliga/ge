@@ -1,4 +1,4 @@
-// Tests: the classic text save (games/shooters_edge/server/q1_save.hpp): a game written,
+// Tests: the classic text save (games/shooters_edge/q1/server/q1_save.hpp): a game written,
 // read back and written again gives the same text; the header's items and the player come back;
 // a save from an engine that numbers the map's entities right after one player is moved onto this
 // server's numbering with its entity values; a wrong version or a short header is refused with
@@ -14,8 +14,8 @@
 #include "check.hpp"
 #include "progs/entity_text.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/q1/server/q1_save.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/q1_save.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 
 namespace {

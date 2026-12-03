@@ -17,7 +17,7 @@ each mod's lowest first, a profile's winning copy, the command line, the console
 value's file and line kept (`Cvars::set_watch`), the rest of the server's cvars, and
 `--explain`. M53a part two: a game that speaks its own protocol is handed the port
 (`ServerGame::serve`, `net_frame`), and `sesv` now serves the game's own
-deathmatch over the classic protocol (`games/shooters_edge/net/qw_game.hpp`), so a classic
+deathmatch over the classic protocol (`games/shooters_edge/q1/net/qw_game.hpp`), so a classic
 client connects and plays (the `se-dedicated` lab). The game's own rules are settings too: a game
 names them (`ServerGame::rules`, a `GameRule` each: Shooter's Edge's `deathmatch`, `teamplay`,
 `fraglimit`, `timelimit`, `samelevel`, `pausable`; the move's and the loop's settings every
@@ -544,7 +544,7 @@ grammar (`0: no limit; 1..N: that many frags`), `line` the words that change it 
   changes (a Quake II server is asked `info` again). Without the password they are dimmed. To a
   QuakeWorld server `rcon` sends a time-stamped hash of the password (`cl_crypt_rcon`, on by
   default), which a stock server may require; Quake II's servers get the password itself.
-- **The window's side** (`games/shooters_edge/net/qw_remote_sheet.hpp`): `serversheet
+- **The window's side** (`games/shooters_edge/q1/net/qw_remote_sheet.hpp`): `serversheet
   open|refresh|changed|close` is what the page says; the window asks once when it opens, every
   half second while it is open, at once after a change, and lets the sheet go when the player
   leaves.
@@ -596,7 +596,7 @@ when one passes and says the lines in its own words.
 has a number (1, 2, 3... in slot order), the captain who picks first is drawn from the seed, then
 A, B, B, A, B, A...; the last one goes by himself, a late joiner takes the lowest free number,
 and a captain who leaves ends it. Our QuakeWorld server's captain mode is both in QuakeWorld's
-words (`games/shooters_edge/net/qw_captains.hpp`): `captain` before a match in team play, the
+words (`games/shooters_edge/q1/net/qw_captains.hpp`): `captain` before a match in team play, the
 numbers shown as frags, a pick by the number keys, each pick taking the captain's team name and
 colours, nobody firing and nobody changing team while they pick.
 
@@ -611,7 +611,7 @@ of time waits 30 s. A coach is in his team's team chat both ways (his lines read
 captain's word. He stops with `coach` again, by leaving or by taking a seat; he stays through the
 match and the map's change. The referee names one with no vote (`coach <team> <player>`) and takes
 one off (`uncoach <team>`); `coaches` lists them. Quake II's server plays it, and so does our
-QuakeWorld server under its own program (`games/shooters_edge/net/qw_coach.hpp`): its two sides are
+QuakeWorld server under its own program (`games/shooters_edge/q1/net/qw_coach.hpp`): its two sides are
 the first two team names the seated players carry, a coach's tracking of the other side moves on to
 his own, and a `vote` waits while an election is open. A spectator takes no lobby seat there, so he
 never holds a countdown back. The `se-matchmod` lab plays it with the vote, the ready and a
@@ -629,7 +629,7 @@ logged; a referee is never kicked, banned or muted. The book hands the game each
 A game keeps its own words (`RefereeWords`): its login word, its spellings of the book's words,
 the wait after a try, how a player is named, a kick's reason and ban, and every line said; a word
 its table leaves out is not the book's and reaches the mod. Our QuakeWorld server's admin is the
-book in QuakeWorld's words (`games/shooters_edge/net/qw_referee.hpp`): `admin <code>` against
+book in QuakeWorld's words (`games/shooters_edge/q1/net/qw_referee.hpp`): `admin <code>` against
 `k_admincode` (`k_admins 0`: no admins; a wrong code holds the next try 5 seconds), `forcebreak`,
 `forcemap <map>` (refused during a lobby's match and for a map the server lacks), `kick <id or
 name> [reason]` (the address kept out 30 seconds), and QuakeWorld's own `forcestart` (a 10-second
@@ -742,7 +742,7 @@ broadcasts the file through a source that holds it back 2 s and a relay to 5 vie
 
 No block reaches a viewer before the delay.
 
-Shooter's Edge's classic game fills the same hooks (`games/shooters_edge/net/qw_game_tv.hpp`),
+Shooter's Edge's classic game fills the same hooks (`games/shooters_edge/q1/net/qw_game_tv.hpp`),
 so `sesv --record=PATH` keeps its matches. Its frames are the multiview stream a classic relay
 already takes, written by a recorder of the server's own; its keyframe is the catch-up a relay
 gives a late viewer; a player's view is his place, angles, model, frame and every stat, written

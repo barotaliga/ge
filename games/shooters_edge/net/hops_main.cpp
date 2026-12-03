@@ -69,11 +69,11 @@
 #include "net/transport.hpp"
 #include "proxy/proxy.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/net/q1_tv_netgame.hpp"
-#include "shooters_edge/net/qw_forward.hpp"
-#include "shooters_edge/net/qw_tv.hpp"
-#include "shooters_edge/net/qw_tv_recording.hpp"
-#include "shooters_edge/net/qw_watch_tv.hpp"
+#include "shooters_edge/q1/net/q1_tv_netgame.hpp"
+#include "shooters_edge/q1/net/qw_forward.hpp"
+#include "shooters_edge/q1/net/qw_tv.hpp"
+#include "shooters_edge/q1/net/qw_tv_recording.hpp"
+#include "shooters_edge/q1/net/qw_watch_tv.hpp"
 #include "webtransport/forward.hpp"
 
 namespace sn = shooters_edge::net;

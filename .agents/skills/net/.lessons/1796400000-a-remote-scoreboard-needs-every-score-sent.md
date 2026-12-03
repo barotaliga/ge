@@ -1,7 +1,7 @@
 ---
 title: A remote scoreboard sees a score only when the endpoint sends it
 date: 2026-11-04
-scope: games/shooters_edge/net/qw_server.cpp, games/shooters_edge/net/qw_signon.cpp
+scope: games/shooters_edge/q1/net/qw_server.cpp, games/shooters_edge/q1/net/qw_signon.cpp
 concepts: [classic-protocol, updatefrags, scoreboard, bots, local-seat, dedicated-server]
 ---
 

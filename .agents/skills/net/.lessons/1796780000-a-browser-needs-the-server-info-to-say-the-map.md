@@ -1,7 +1,7 @@
 ---
 title: A server browser lists only what the server info says: put the map and rules in it
 date: 2026-11-07
-scope: games/shooters_edge/net/qw_server.cpp, games/shooters_edge/net/qw_browse.cpp, engine/net/server_list.cpp
+scope: games/shooters_edge/q1/net/qw_server.cpp, games/shooters_edge/q1/net/qw_browse.cpp, engine/net/server_list.cpp
 concepts: [server-browser, status-query, serverinfo, map, deathmatch, teamplay, needpass, golden]
 ---
 

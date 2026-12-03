@@ -62,7 +62,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_sound)
 # The game modules this build holds: SE_GAMES (every game when it is not set). A module's folder
 # (`<id>/`, the child that holds a LICENSE.md of its own, as cmake/Licence.cmake reads it) not
 # listed is left out of every library below (`se_drop_unbuilt`), so the shared code links without
-# it. A game with no folder (q1: its files are the shared code's) is only a name in the list.
+# it. Quake's folder (q1/) holds no LICENSE.md yet: its files are in the same layout as a module's
+# but are built whatever SE_GAMES names, since the shared code still reads them (M73d cuts it loose).
 if(DEFINED SE_GAMES)
   set(se_module_ids ${SE_GAMES})
 else()
@@ -109,7 +110,8 @@ target_compile_definitions(shooters_edge_enhance INTERFACE SE_BUILT_GAMES="${se_
 # bots' seam and the input log, and the mod server over it (the builtins, hooks and extension
 # fields a multiplayer mod calls, skill: progs), as a library the labs and the tests link (skill:
 # shooter).
-file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp)
+file(GLOB SHOOTERS_EDGE_SERVER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/server/*.cpp)
 se_module_sources(SHOOTERS_EDGE_SERVER_SOURCES server)
 se_drop_unbuilt(SHOOTERS_EDGE_SERVER_SOURCES)
 # The game module tables' rows (server/game_module.hpp, net/net_module.hpp): one for each game
@@ -144,9 +146,11 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
 # arena's deathmatch and the campaign, as a library the server links (skills: progs, shooter). The
 # shared rules (rules/common_*.cpp) are compiled twice: once for the arena with the rest, and once
 # for the campaign (SE_RULES_CAMPAIGN, rules/variant.hpp), each against its own declaration.
-file(GLOB SHOOTERS_EDGE_RULES_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/*.cpp)
+file(GLOB SHOOTERS_EDGE_RULES_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/*.cpp)
 list(FILTER SHOOTERS_EDGE_RULES_SOURCES EXCLUDE REGEX "/package_[a-z]+\\.cpp$")
-file(GLOB SHOOTERS_EDGE_RULES_COMMON CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/common_*.cpp)
+file(GLOB SHOOTERS_EDGE_RULES_COMMON CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/common_*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/common_*.cpp)
 file(GLOB SHOOTERS_EDGE_RULES_ARENA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/arena_*.cpp)
 file(GLOB SHOOTERS_EDGE_RULES_CAMPAIGN CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/rules/campaign_*.cpp)
@@ -184,7 +188,7 @@ add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})
 target_link_libraries(shooters_edge_bots PUBLIC shooters_edge_server)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 
-# The QuakeWorld protocol (net/qw_*, and the single-player netgame's net/q1_*): the codec, the net channel, the classic server over the
+# The QuakeWorld protocol (q1/net/qw_*, and the single-player netgame's q1/net/q1_*): the codec, the net channel, the classic server over the
 # QC server on engine/net's sockets, the scripted client and the measured trial (skill: net); and
 # Quake II's live protocol beside it (q2/net/q2_*: its client and server). Only the classic_ and
 # q2_ files, the window console's game words (net/game_commands, net/window_words) and JOIN A
@@ -197,7 +201,7 @@ foreach(name antilag client_stage remote_weapon sheet tally voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/net/qw_*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/q1_*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/net/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
@@ -212,7 +216,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_classic)
 
 # The headless dedicated server (server/bin/), named `sesv` on disk, at the build's root
 # (build/<preset>/sesv): the engine's dedicated process (engine/server) over the game's playable
-# ServerGame (net/qw_game.hpp: the mod's deathmatch on the classic protocol), or with
+# ServerGame (q1/net/qw_game.hpp: the mod's deathmatch on the classic protocol), or with
 # `+set fs_basegame q2` the same core over Quake II's rules on its own protocol (q2/net/q2_game.hpp), so an
 # existing client of Quake II joins it. `--help` lists its flags.
 ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.cpp
@@ -220,7 +224,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 
 # The hub (hub/), named `sehub` on disk at the build's root: the engine's hub
 # (engine/hub, docs/hub.md) with the game's modes and words. `--help` lists its flags.
-# The classic protocol's library gives it the classic status query (net/qw_browse,
+# The classic protocol's library gives it the classic status query (q1/net/qw_browse,
 # games/shooters_edge/classic/protocol/info) and the match a Play page's map is started on to name its files
 # (client/play_content.hpp); the client's demo reader names a demo's (client/demo_content.hpp).
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
@@ -235,7 +239,7 @@ ge_add_hub(shooters_edge_hub_bin OUTPUT_NAME sehub SOURCES hub/main.cpp
 target_include_directories(shooters_edge_hub_bin PRIVATE ${PROJECT_SOURCE_DIR}/games)
 
 # The bot team, headless (net/bots_main.cpp), named `sebots` on disk at the build's
-# root: a team of bots joins a classic server, any server (net/qw_bot_team.hpp). `--help`
+# root: a team of bots joins a classic server, any server (q1/net/qw_bot_team.hpp). `--help`
 # lists its flags.
 add_executable(shooters_edge_bots_cli net/bots_main.cpp)
 target_link_libraries(shooters_edge_bots_cli PRIVATE shooters_edge_classic ge_flags)
@@ -343,7 +347,8 @@ target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES
 # the server (view.hpp): a library with no GPU, which the tests drive headless.
 # Then the `shooters_edge` window (client/main.cpp, the world drawn by client/world_draw.cpp) when
 # the GPU and the platform are built. Headers are spelled "shooters_edge/client/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp)
+file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/client/*.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/client/*.cpp)
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX

@@ -1,4 +1,4 @@
-// Tests: the dedicated coop server (net/qw_coop_game.hpp): with `sv_coop 1` the server runs
+// Tests: the dedicated coop server (q1/net/qw_coop_game.hpp): with `sv_coop 1` the server runs
 // our campaign in coop with its companions, a client who connects enters it on a free coop start,
 // a browser's status query lists it as coop, and the server's table hands every call to it.
 //
@@ -15,10 +15,10 @@
 #include "net/sim_network.hpp"
 #include "progs/qc_compile.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_coop_game.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_wire.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_coop_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_wire.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 

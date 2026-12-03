@@ -114,7 +114,7 @@ struct GameProfile {
   // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
   // by name as `playdemo` takes them; "" none (the title's night stays).
   std::string_view attract;
-  // Its own deathmatch rules on our arena (rules/common_quake.cpp), named to the arena by the
+  // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
   // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
   std::string_view arena_rules;
   // How far a place name reaches by default, units (client/place_names.hpp's `loc_dist`): a point
