@@ -84,6 +84,11 @@ serves another map to whoever is in, a vote's map and a match's end (the next of
 It answers the game's server lists on its port (the short info and the full status with each
 player's score and ping, under a flood limit) and beats to the masters `sv_master1` to
 `sv_master5` name, port 27950 unless one is given (`q3/net/q3_browse.hpp`).
+With `sv_pure 1` (the default, from the next map) every client proves it plays out of the
+server's own pk3 files before it is let in, and one whose files differ is told so and dropped; a
+server whose packs do not hold the game's two programs says on its console that it checks
+nothing. A pk3 the level needs that a client lacks is sent down the connection unless
+`sv_allowdownload 0`; the game's own packs are never sent (`q3/net/q3_packs.hpp`).
 
 Classic remix plays on a dedicated server too (`games/shooters_edge/client/remix_dedicated.hpp`):
 the window's `cr_` settings are the server's rules, and the other full game's install is its own

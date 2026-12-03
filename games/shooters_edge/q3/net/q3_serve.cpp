@@ -50,7 +50,8 @@ void write_own_strings(Q3Serve& s, bool tell) {
   pair("capturelimit", std::to_string(set.capture_limit));
   pair("dmflags", std::to_string(set.dm_flags));
   pair("g_needpass", set.password.empty() ? "0" : "1");
-  std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id) + "\\sv_pure\\0";
+  std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
+  q3_packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
   system += "\\g_synchronousClients\\";
   system += set.synchronous_clients ? "1" : "0";

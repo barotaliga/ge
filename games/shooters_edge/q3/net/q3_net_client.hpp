@@ -63,6 +63,9 @@ struct Q3ClientConfig {
   int packet_repeats = 1;       // messages each move rides beside its own (0 to 5)
   bool no_delta = false;        // always ask for whole snapshots
   std::string ask;              // a word after the challenge request's own ("": a plain request)
+  // The packs this client plays out of (q3_packs.hpp), for a server that checks them; each
+  // one `wanted` is named in the proof as read from.
+  Q3PackList packs;
 };
 
 struct Q3ClientEvent {
@@ -72,6 +75,8 @@ struct Q3ClientEvent {
     snapshot,    // `stream.newest` is new
     command,     // a server command (`text`, its `sequence`)
     dropped,     // the connection is over; `text` says why
+    fetched,     // the file asked for with `q3_client_fetch` is whole in `fetch.bytes`
+    unfetched,   // the server will not send it; `text` says why
   };
   Kind kind = Kind::command;
   std::string text;
@@ -113,6 +118,13 @@ struct Q3ClientEnd {
   std::vector<Q3ClientEvent> events;
   uint64_t messages_in = 0, messages_out = 0, moves_out = 0, snapshots = 0, snapshots_delta = 0,
            snapshots_thrown = 0, game_states = 0, bytes_in = 0, bytes_out = 0;
+  // A file coming down the connection (`q3_client_fetch`).
+  struct Fetch {
+    std::string name;  // empty: none
+    std::vector<uint8_t> bytes;
+    int32_t size = -1;  // the file's, once block 0 came
+    int32_t block = 0;  // the next block awaited
+  } fetch;
   uint64_t command_sends = 0;  // our commands written into messages, every repeat counted
 };
 
@@ -128,6 +140,10 @@ void q3_client_frame(Q3ClientEnd& end, int32_t now_ms);
 void q3_client_move(Q3ClientEnd& end, const Q3Command& move, int32_t now_ms);
 // A command to the server, sent with the next message and repeated until acknowledged.
 void q3_client_command(Q3ClientEnd& end, std::string_view text);
+// Ask the server for the pack `name` ("baseq3/arena.pk3", from `q3_packs_missing`): its
+// blocks are acknowledged as they come, and an event says when it is whole or refused. One at
+// a time; once every pack is in, the command "donedl" asks for the level again.
+void q3_client_fetch(Q3ClientEnd& end, std::string_view name);
 // New info: kept for the next connect, and told to the server when connected.
 void q3_client_set_info(Q3ClientEnd& end, std::string_view info);
 // Leave: the server is told three times over, and the end is idle.

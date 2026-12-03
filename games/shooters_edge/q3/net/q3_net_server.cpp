@@ -91,7 +91,9 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
   int32_t wait = rate_ms(end, slot, message.size());
   slot.rate_delayed = wait >= slot.snapshot_ms;
   if (!slot.rate_delayed) wait = slot.snapshot_ms;
-  if (slot.state != Q3SlotState::active) wait = std::max(wait, kIdleSnapshotMs);
+  // A loading client's empty snapshots come a second apart, unless a pack rides them.
+  if (slot.state != Q3SlotState::active && slot.sending.name.empty())
+    wait = std::max(wait, kIdleSnapshotMs);
   slot.next_snapshot_ms = now_ms + wait;
   // A message going out in pieces: the rest are paced by the rate alone, not by the second
   // between a loading client's empty snapshots.
@@ -123,6 +125,7 @@ void add_command(Q3ServerEnd& end, int index, std::string_view text) {
 void send_game_state(Q3ServerEnd& end, int index, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.state = Q3SlotState::primed;
+  slot.pure_claimed = slot.pure_proved = false;
   slot.game_state_message = next_sequence(slot);
   slot.game_state_ms = now_ms;
   std::vector<uint8_t> buffer(kQ3MaxMessage);
@@ -192,8 +195,14 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
     else
       w.write_long(slot.client_command);
     if (attempt == 0) q3_write_snapshot(w, to, base ? &from : nullptr, back, end.game.baselines);
+    // A pack going down rides the whole message alone; its state moves only when that fits.
+    Q3Sending going = slot.sending;
+    if (attempt == 0) q3_send_write(w, going, q3_send_budget(slot.rate, slot.snapshot_ms), now_ms);
     w.write_byte(kQ3SvcEnd);
-    if (!w.overflowed) break;
+    if (!w.overflowed) {
+      if (attempt == 0) slot.sending = going;
+      break;
+    }
   }
   if (snap) (base ? slot.snapshots_delta : slot.snapshots_whole)++;
   transmit(end, slot, {buffer, w.size()}, now_ms);
@@ -335,6 +344,40 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
 }
 
 // One client command off the message. False when the message's rest is not to be read.
+// A client's proof of its packs, on a pure server.
+void take_claim(Q3ServerEnd& end, int index, const std::vector<std::string>& words) {
+  if (!end.packs.pure) return;
+  Q3ServerSlot& slot = end.slots[size_t(index)];
+  const Q3Purity purity =
+      q3_pure_judge(end.packs, end.game.checksum_feed, end.proof_level_id, words);
+  if (purity == Q3Purity::stale) return;
+  slot.pure_claimed = true;
+  slot.pure_proved = purity == Q3Purity::pure;
+  if (slot.pure_proved) return;
+  end.unpure++;
+  q3_server_drop(end, index,
+                 "This server checks game files, and yours differ from its own. Remove added "
+                 "pk3 files from the game folder, or let the game download the server's.");
+}
+
+// A client asks for the pack `name` ("baseq3/arena.pk3"): it goes, or the next message says
+// why not.
+void start_sending(Q3ServerEnd& end, Q3ServerSlot& slot, const std::string& name) {
+  slot.sending = Q3Sending{};
+  slot.sending.name = name;
+  const std::string bare = name.size() > 4 ? name.substr(0, name.size() - 4) : name;
+  if (q3_stock_pack(bare)) {
+    slot.sending.refusal = "\"" + name + "\" is part of the game itself and is not sent.";
+  } else if (!end.packs.sends || !end.pack_bytes) {
+    slot.sending.refusal = "This server does not send files. Get \"" + name +
+                           "\" elsewhere and put it in the game folder.";
+  } else {
+    slot.sending.file = end.pack_bytes(name);
+    if (slot.sending.file.empty())
+      slot.sending.refusal = "The server does not hold \"" + name + "\".";
+  }
+}
+
 bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   int32_t sequence = 0;
@@ -361,9 +404,19 @@ bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
   } else if (word == "donedl") {
     // Its downloads are done: the level may have moved on meanwhile.
     send_game_state(end, index, now_ms);
-  } else if (word == "cp" || word == "vdr" || word == "download" || word == "nextdl" ||
-             word == "stopdl") {
-    // The pack checks and downloads' own words: not the game's.
+  } else if (word == "cp") {
+    take_claim(end, index, words);
+  } else if (word == "vdr") {
+    slot.pure_claimed = slot.pure_proved = false;
+  } else if (word == "download") {
+    start_sending(end, slot, words.size() > 1 ? words[1] : std::string());
+  } else if (word == "nextdl") {
+    const Q3SendAck ack =
+        q3_send_ack(slot.sending, words.size() > 1 ? server::q3_read_int(words[1]) : -1, now_ms);
+    if (ack == Q3SendAck::done) end.packs_sent++;
+    if (ack == Q3SendAck::broken) q3_server_drop(end, index, "The download lost its place");
+  } else if (word == "stopdl") {
+    slot.sending = Q3Sending{};
   } else if (!flooding) {
     event(end, Q3ServerEvent::Kind::command, index, text);
   }
@@ -389,6 +442,12 @@ void take_moves(Q3ServerEnd& end, int index, Q3BitReader& r, bool delta, int32_t
   if (Q3SentFrame& told = slot.frames[size_t(slot.message_acknowledged & (kQ3SnapshotBackup - 1))];
       told.acknowledged_ms < 0)
     told.acknowledged_ms = now_ms;
+  // A pure server lets nobody in before the proof: a game state's answer may be lost with the
+  // proof in it, and an active client that never claimed is told the level again.
+  if (end.packs.pure && !slot.pure_claimed) {
+    if (slot.state == Q3SlotState::active) send_game_state(end, index, now_ms);
+    return;
+  }
   // The first move after a game state puts the client in the game.
   if (slot.state == Q3SlotState::primed) {
     slot.state = Q3SlotState::active;
@@ -477,6 +536,10 @@ void q3_server_start(Q3ServerEnd& end, const Q3ServerConfig& config, Q3Send send
 void q3_server_level(Q3ServerEnd& end, int32_t server_id) {
   end.server_id = end.restarted_server_id = server_id;
   end.snapshot_bit ^= kQ3SnapServerCount;
+  // A pure level's proofs are folded with a number no client saw before.
+  end.proof_level_id = server_id;
+  if (end.packs.pure)
+    end.game.checksum_feed = int32_t(uint32_t(ge::core::next(end.rng) * 4294967295.0) | 1u);
   for (Q3ServerSlot& slot : end.slots)
     if (slot.state >= Q3SlotState::connected) slot.state = Q3SlotState::connected;
 }
