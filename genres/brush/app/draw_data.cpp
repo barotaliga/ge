@@ -742,7 +742,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         for (uint32_t y = 0; y < kBlock; ++y) {
           for (uint32_t x = 0; x < kBlock; ++x) {
             uint8_t* to = &level[((size_t(strip.y + y) * s.light.width) + strip.x +
-                                  (block % kStrip) * kBlock + x) *
+                                  size_t(block % kStrip) * kBlock + x) *
                                  4];
             for (int k = 0; k < 3; ++k) {
               const int along = (int(x) - 1) * (corner[1][k] - corner[0][k]);
@@ -829,7 +829,11 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   for (size_t si = 0; si < m.surfaces.size(); ++si) {
     const Surface& sf = m.surfaces[si];
     Kind kind = kSolid;
-    if (hidden[size_t(model_of[si])])
+    // Not drawn: its model is hidden, or its game's reader says so of a plain face's picture
+    // (MapPicture::hidden).
+    const bool plain = sf.kind != SurfaceKind::sky && sf.kind != SurfaceKind::liquid;
+    if (hidden[size_t(model_of[si])] ||
+        (plain && sf.texture < mips.size() && mips[sf.texture].hidden))
       kind = kHidden;
     else if (sf.kind == SurfaceKind::sky)
       kind = kSky;
@@ -839,12 +843,10 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       // translucency flags on a detail brush): warped and see-through at once.
       if (const float a = m.textures[sf.texture].alpha; kind == kWarp && a >= 0 && a < 1)
         kind = a < 0.5f ? kWarpGlassThin : kWarpGlass;
-    } else if (sf.texture < mips.size() && mips[sf.texture].hidden)
-      kind = kHidden;  // its game's reader says it is not drawn (MapPicture::hidden)
-    else if (const float a = sf.texture < mips.size() && mips[sf.texture].opacity >= 0
-                                 ? mips[sf.texture].opacity
-                                 : m.textures[sf.texture].alpha;
-             a >= 0 && a < 1)
+    } else if (const float a = sf.texture < mips.size() && mips[sf.texture].opacity >= 0
+                                   ? mips[sf.texture].opacity
+                                   : m.textures[sf.texture].alpha;
+               a >= 0 && a < 1)
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
     const Placed& p = placed[sf.texture];
