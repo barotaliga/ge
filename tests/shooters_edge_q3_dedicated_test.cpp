@@ -65,10 +65,19 @@ struct Table {
     CHECK_MSG(ok, error);
     return ok && server.state != nullptr;
   }
-  void connect() {
+  void connect(bool native = false) {
     Q3ClientConfig cc;
     cc.info = "\\name\\Walker\\rate\\25000\\snaps\\20";
-    q3_join_start(*join, mine, cc, gn::sim_address(0, kPortQ3), false, 7, server.now_us);
+    cc.packs = serve().host.end.packs;
+    q3_join_start(*join, mine, cc, gn::sim_address(0, kPortQ3), native, 7, server.now_us);
+  }
+  // The server alone for a while: the client's machine is busy (making a level) and says nothing.
+  void stall(double seconds) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      gn::sim_advance(net, server.now_us);
+      gs::server_frame(server);
+    }
   }
   void run(double seconds) {
     const int64_t until = server.now_us + int64_t(seconds * 1e6);
@@ -194,6 +203,34 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK_MSG(t.printed.find("No client sits in slot 3.") != std::string::npos, t.printed);
   CHECK(t.join->end.stage != Q3ClientStage::active);
   CHECK(game.seated(t.server.state) == 0);
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
+// A window that makes a large level is silent for many seconds, then plays on: the link under
+// the session waits as long as the game itself would.
+TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_in) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_stall";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.maxclients = 4;
+  Table t;
+  if (!t.open(c)) return;
+  t.connect(true);
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK(q3_join_carried(*t.join));
+  t.stall(25);
+  t.run(8);  // longer than the link alone would have waited for the server's answers
+  const uint64_t before = t.join->end.snapshots;
+  t.run(2);
+  CHECK(!t.join->failed && q3_join_carried(*t.join));
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(t.join->end.snapshots > before + 20, std::to_string(t.join->end.snapshots - before));
+  CHECK(q3_dedicated_game().seated(t.server.state) == 1);
   gs::server_close(t.server);
   fs::remove_all(root);
 }
