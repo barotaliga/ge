@@ -2,6 +2,10 @@
 // on a port, a client of the game's own protocol joins the map named, the console sets the
 // rules' settings and changes the map under him, a vote's map is served, a kick drops him; the
 // game's row in the network's module table.
+//
+// ge:summary Tests of Quake III Arena's dedicated server and its network module row
+// ge:keywords q3 dedicated server-game map-change vote kick settings module-row test
+// ge:skill net shooter
 #include <filesystem>
 #include <fstream>
 
@@ -206,7 +210,7 @@ TEST(a_dedicated_server_with_no_such_map_says_which_to_name_and_runs_offline_wit
   std::string error;
   CHECK(game.create(c, error) == nullptr);
   CHECK_MSG(error.find("There is no map \"cellar\"") != std::string::npos, error);
-  CHECK_MSG(error.find("next: ") != std::string::npos, error);
+  CHECK_MSG(error.find("Name one of the maps under ") != std::string::npos, error);
   c.map = "hall";
   c.maprotation = "yard";
   void* g = game.create(c, error);

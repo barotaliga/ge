@@ -217,14 +217,14 @@ void pass(Game& g, int64_t now_us) {
 bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
   if (!q3_serve_open(g.serve, port, g.config, error)) {
     error = "Quake III Arena's server did not open on its port: " + error +
-            "; next: set sv_protocol to classic, native or hybrid";
+            ". Set sv_protocol to classic, native or hybrid.";
     return false;
   }
   g.open = true;
   std::unique_ptr<Q3ServeLevel> first = std::move(g.level);
   if (!serve_level(g, std::move(first))) {
     error = "Quake III Arena's rules cannot play the map " + g.level->name + ": " + g.serve.fault +
-            "; next: name another map in sv_map";
+            ". Name another map in sv_map.";
     return false;
   }
   drain(g);
@@ -237,7 +237,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (g->content == nullptr) {
     error =
         "this build has no content row for Quake III Arena, so its game folder is unknown; "
-        "next: build with SE_GAMES holding q3";
+        "build it with q3 among its games";
     return nullptr;
   }
   if (!gc::content::open_game_dir(c.root, "", g->files, error, *g->content)) return nullptr;
@@ -275,8 +275,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   std::string why;
   g->level = read_map(*g, g->first_map, why);
   if (!g->level) {
-    error = why + " next: name one of the maps under " + c.root + "/" +
-            std::string(g->content->base_dir) + " in sv_map";
+    error = why + " Name one of the maps under " + c.root + "/" +
+            std::string(g->content->base_dir) + " in sv_map.";
     return nullptr;
   }
   if (c.offline && !open_on(*g, g->idle, error)) return nullptr;

@@ -2,7 +2,7 @@
 title: A game's new row in a module table must answer every call, and the server's console needs a terminal
 date: 2026-12-03
 scope: games/shooters_edge/net/net_module.hpp, games/shooters_edge/q3/net/q3_module.cpp, engine/server/main.cpp
-concepts: [net-module, module-row, required-calls, remote-stubs, dedicated-console, pty, script, fs_basegame]
+concepts: [net-module, module-row, required-calls, remote-stubs, dedicated-console, pty, script, fs-basegame]
 ---
 
 `fs_basegame <id>` finds a game's dedicated server only through its row in the network's module
