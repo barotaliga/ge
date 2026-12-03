@@ -32,6 +32,7 @@
 // ge:keywords pk3 path-from-above bytes-per-snapshot open_demo next_frame shared-demo copy seek
 // ge:skill net shooter replay labs
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -119,7 +120,8 @@ bool walk(const Recording& rec, Walk& out, std::string& error) {
 struct Played {
   bool ok = false;
   std::string error, map;
-  int64_t frames = 0, prints = 0, centres = 0, sounds = 0, levels = 0;
+  int64_t frames = 0, prints = 0, centres = 0, sounds = 0, levels = 0, effects = 0;
+  std::array<int64_t, 7> effect_kinds = {};  // by cl::Q3EffectKind
   int names = 0, most_present = 0;
   size_t named_models = 0, built_models = 0;
   double seconds = 0;
@@ -172,6 +174,9 @@ Played play(const Recording& rec, int64_t snapshots) {
     out.prints += int64_t(s.prints.size());
     out.centres += s.centre.empty() ? 0 : 1;
     out.sounds += int64_t(s.started.size());
+    if (const cl::Q3DemoView* view = cl::q3_demo_view(s))
+      for (const cl::Q3SceneEffect& e : view->scene.effects)
+        if (e.fresh) out.effects++, out.effect_kinds[size_t(e.kind) % out.effect_kinds.size()]++;
     int present = 0;
     const bool drawn = out.frames % 8 == 0;
     if (drawn) out.eye_x.push_back(double(s.eye.x)), out.eye_y.push_back(double(s.eye.y));
@@ -345,8 +350,12 @@ void run(gl::Lab& lab) {
       "each recording played through the shared demo reader",
       {"recording", "map", "frames", "seconds", "levels", "players named", "entities at most",
        "named models", "models built", "prints and chat", "centre lines", "sounds started",
-       "a copy half way plays on the same", "digest"},
+       "effects started", "a copy half way plays on the same", "digest"},
       {}};
+  gl::LabTable seen{"what each recording's events left to be seen, by kind",
+                    {"recording", "bursts", "blood", "rails", "shotgun spreads", "flashes",
+                     "bodies burst", "score plums"},
+                    {}};
   gl::LabTable converted{
       "each recording made a replay file (.ged) and a recording again",
       {"recording", "KB", "replay file KB", "back KB", "levels", "snapshots", "came back",
@@ -406,12 +415,14 @@ void run(gl::Lab& lab) {
       all_played++;
     }
     std::snprintf(digest, sizeof digest, "%016llx", static_cast<unsigned long long>(played.digest));
+    seen.rows.push_back({rec.name});
+    for (const int64_t n : played.effect_kinds) seen.rows.back().push_back(std::to_string(n));
     shared.rows.push_back({rec.name, played.map, std::to_string(played.frames),
                            to_fixed(played.seconds, 1), std::to_string(played.levels),
                            std::to_string(played.names), std::to_string(played.most_present),
                            std::to_string(played.named_models), std::to_string(played.built_models),
                            std::to_string(played.prints), std::to_string(played.centres),
-                           std::to_string(played.sounds),
+                           std::to_string(played.sounds), std::to_string(played.effects),
                            played.digest == played.copy_digest ? "yes" : "NO", digest});
     if (k == (own ? 1u : 0u) && !played.eye_x.empty()) {
       gl::LineChart world;
@@ -488,6 +499,7 @@ void run(gl::Lab& lab) {
   }
   lab.table(table, own ? gl::Det::measured : gl::Det::deterministic);
   lab.table(shared, own ? gl::Det::measured : gl::Det::deterministic);
+  lab.table(seen, own ? gl::Det::measured : gl::Det::deterministic);
   lab.table(converted, own ? gl::Det::measured : gl::Det::deterministic);
   lab.metric("recordings-converted-back", all_back, "count",
              own ? gl::Det::measured : gl::Det::deterministic);

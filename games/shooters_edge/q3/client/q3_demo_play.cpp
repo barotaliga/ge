@@ -18,6 +18,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -57,6 +58,8 @@ struct Play final : DemoModuleState {
   Q3Announced announced;
   Q3CountDown count_down;
   Q3AnnouncerLine line;
+  std::vector<Q3LiveEffect> effects;  // what events left to be seen, while each lives
+  std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -152,6 +155,8 @@ void new_level(Demo& d, Play& p) {
   s.intermission = false;
   s.centre.clear();
   p.event.fill(0);
+  p.effects.clear();
+  p.returned.fill(0);
   p.long_string.clear();
   p.scores.clear();
   p.team_scores[0] = p.team_scores[1] = 0;
@@ -342,6 +347,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
   view->player = stream.newest.player;
   view->server_time = stream.newest.server_time;
+  view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;
   view->game_type = net::q3_number(info_get(info, "g_gametype"));
   view->frag_limit = net::q3_number(info_get(info, "fraglimit"));
   view->capture_limit = net::q3_number(info_get(info, "capturelimit"));
@@ -426,6 +432,13 @@ void read_snapshot(Demo& d, Play& p) {
       h.voice = e.number < gc::kQ3MaxClients ? e.number : only_event ? e.client : -1;
       h.at = at;
       take_event(s, p, h, snap.server_time);
+      Q3EffectAsk left;
+      left.event = event, left.parm = e.event_parm, left.weapon = e.weapon;
+      left.client = e.client, left.other = e.other_entity, left.count = e.time;
+      left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
+      left.viewer = me.client;
+      q3_effects_start(left, snap.server_time, p.effects);
+      if (event == gc::kQ3EvItemRespawn) p.returned[n] = snap.server_time;
       // A death's notice: the player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
         const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;
@@ -498,6 +511,11 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  for (Q3SceneItem& item : scene.items)
+    if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)
+      item.back_ms = snap.server_time - since;
+  q3_effects_show(p.effects, snap.server_time, scene);
+  q3_scene_lines(scene);
   const std::shared_ptr<Q3DemoView> view = own_view(p);
   view->scene = std::move(scene);
   s.module_view = view;
