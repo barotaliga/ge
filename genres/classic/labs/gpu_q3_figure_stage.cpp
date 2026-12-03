@@ -108,9 +108,10 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
                                              std::span<const ba::MovingLight> lights,
                                              std::span<const brush::Fog> fogs,
                                              const ba::SceneEye* through) {
-  // A figure that looked level this way and then tipped its view: its parts are turned to the
-  // view's yaw already, and its torso follows the pitch as it does in play (three seconds of
-  // frames: not at all within its slack, all the way past it).
+  // A figure that came down from a hop looking this way, then stood for three seconds: its parts
+  // are turned to the view's yaw already, and its torso follows the pitch as it does in play.
+  // (One that has only ever stood keeps its torso level within its slack; the landing swings
+  // the torso to the pitch, and there it stays while the view holds still.)
   Q3FigureMemory memory;
   memory.legs_yaw.angle = memory.torso_yaw.angle = yaw;
   Q3FigureInput input;
@@ -118,6 +119,7 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
   input.frame_ms = 10;
   Q3FigurePose pose;
   for (input.now_ms = 1000; input.now_ms <= 4000; input.now_ms += input.frame_ms) {
+    input.legs_anim = input.now_ms < 1130 ? kQ3LegsLand : kQ3LegsIdle;
     pose = q3_pose_figure(stage.figure.table, input, memory);
   }
   // The animations held on the tables' first frame.

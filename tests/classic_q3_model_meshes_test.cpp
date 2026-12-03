@@ -227,6 +227,13 @@ TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) 
   ba::MaterialScene scene;
   const br::MaterialBook book;
   const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  // The coarser level is told from the full one by where it lies: a long way along +x.
+  CHECK(figure.legs.levels.size() == 2);
+  if (figure.legs.levels.size() != 2) return;
+  for (ge::morph::Frame& f : figure.legs.levels[1].frames) {
+    for (size_t i = 0; i < f.positions.size(); i += 3) f.positions[i] += 1000;
+  }
+  const auto coarse = [](const ba::PlacedMesh& m) { return m.vertices[0].pos[0] > 500; };
   ca::Q3MeshList list;
   ca::Q3ModelOnFrame legs;
   legs.model = &figure.legs;
@@ -240,9 +247,7 @@ TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) 
   // No view through a portal: one mesh at the eye's own level, in every view.
   ca::add_q3_model_by_eye(list, kNoGrid, {}, legs, eyes);
   std::span<const ba::PlacedMesh> placed = list.placed();
-  CHECK(placed.size() == 1 && placed[0].shown == 0);
-  const size_t full = placed.empty() ? 0 : placed[0].vertices.size();
-  CHECK(full == figure.legs.levels[0].vertex_count());
+  CHECK(placed.size() == 1 && placed[0].shown == 0 && !coarse(placed[0]));
 
   // A portal's view that picks another level: a mesh for each view, each its own level.
   list.clear();
@@ -251,9 +256,8 @@ TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) 
   placed = list.placed();
   CHECK(placed.size() == 2);
   if (placed.size() != 2) return;
-  CHECK(placed[0].shown == 1 && placed[0].vertices.size() == full);
-  CHECK(placed[1].shown == 2 && placed[1].vertices.size() == figure.legs.levels[1].vertex_count());
-  CHECK(figure.legs.levels[1].vertex_count() != full);
+  CHECK(placed[0].shown == 1 && !coarse(placed[0]));
+  CHECK(placed[1].shown == 2 && coarse(placed[1]));
 
   // What only the portal's view shows (the figure the eye looks out of) is drawn by its eye
   // alone, and what only the frame's own view shows by the frame's.
@@ -265,8 +269,8 @@ TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) 
   placed = list.placed();
   CHECK(placed.size() == 2);
   if (placed.size() != 2) return;
-  CHECK(placed[0].shown == 2 && placed[0].vertices.size() == figure.legs.levels[1].vertex_count());
-  CHECK(placed[1].shown == 1 && placed[1].vertices.size() == full);
+  CHECK(placed[0].shown == 2 && coarse(placed[0]));
+  CHECK(placed[1].shown == 1 && !coarse(placed[1]));
 
   // A portal's view that picks the same level: one mesh for both.
   list.clear();

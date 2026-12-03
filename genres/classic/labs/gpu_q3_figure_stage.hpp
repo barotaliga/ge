@@ -9,11 +9,11 @@
 //   lm::third_person_view(origin, pitch, yaw, 40, 0, nullptr, &view);   // or the game's own eye
 //   view.meshes = lm::stage_figure(stage, map.light_grid, look, origin, pitch, yaw, view);
 //
-// The figure stands as one whose player looked level this way and then tipped the view: every
-// part turned to the view's yaw, the torso following the pitch only past its slack, and both
-// parts on their tables' first frame (the game's own picture is taken with its figures'
-// animations held there, so the two can be compared whatever the clock). A barrel hangs as one
-// long at rest.
+// The figure stands as one that came down from a hop looking this way: every part turned to
+// the view's yaw, the torso swung to the pitch (one that has only stood keeps it level within
+// its slack), and both parts on their tables' first frame (the game's own picture is taken with its
+// figures' animations held there, so the two can be compared whatever the clock). A barrel hangs as
+// one long at rest.
 //
 // ge:summary Lab helper: a Quake III figure and its weapon stood in a map, the third-person eye
 // ge:keywords lab q3 q3-figure figure-stage third-person third_person_view stage_figure held-weapon

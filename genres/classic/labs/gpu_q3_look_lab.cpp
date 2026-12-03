@@ -620,10 +620,13 @@ void run(gl::Lab& lab) {
         // The view through a portal or a mirror picks the figure's levels of detail anew.
         eye.meshes = {};
         ba::PortalView far_view;
-        const bool through = ba::material_portal(draw, eye, &far_view);
-        eye.meshes =
-            lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch, v.eye.yaw, eye,
-                             now, map.fogs, through ? &far_view.eye : nullptr);
+        const bool through =
+            lab.arg_num("view-levels") != 0 && ba::material_portal(draw, eye, &far_view);
+        const std::span<const br::Fog> fogs = lab.arg_num("figure-fog") != 0
+                                                  ? std::span<const br::Fog>(map.fogs)
+                                                  : std::span<const br::Fog>();
+        eye.meshes = lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch,
+                                      v.eye.yaw, eye, now, fogs, through ? &far_view.eye : nullptr);
       }
       const auto began = std::chrono::steady_clock::now();
       ba::prepare_material_draw(d, draw, eye);
@@ -774,6 +777,8 @@ const gl::LabSpec kSpec{
      {"over", "1", "0: the modern look without the materials played over it (flames, marks)"},
      {"own-sky", "1", "0: the modern look under the engine's sky, not the map's own"},
      {"through", "1", "0: the modern look's portals and mirrors show no view"},
+     {"figure-fog", "1", "0: the figure is not drawn in the fog volume it stands in"},
+     {"view-levels", "1", "0: a mirror's view draws the figure at the frame's own level of detail"},
      {"lights", "", "lights that move, `x y z radius red green blue` each, `;` between them"},
      {"player-light", "", "a light where each view's player stands: `radius red green blue`"},
      {"light-flicker", "1", "the player's light tried this many whole radii up; the nearest kept"},

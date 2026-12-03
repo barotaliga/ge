@@ -23,6 +23,10 @@
 # lab's `--figure`. A view's line may then go on: `<figure> <angle> <range>` (`visor/red 160
 # 100`; the defaults are sarge, 0 and 40, the game's own). The place is the player's then, not
 # the eye's; the .json's `state.eye` is the camera the game put behind the figure.
+# The figure hops once where it is put down, long before the shot: a figure that has done
+# anything but stand has its torso follow its view's pitch (three quarters of it), one that has
+# only stood keeps it level while the pitch is within 20 degrees, and a view put down a hair
+# above its floor would land and a view put down on it would not. The lab's stand lands too.
 # `figure-light` is `figure` holding Quad Damage: the figure under its own light and in the
 # power-up's shell (the lab's `--shell=powerups/quad --held-shell=powerups/quadWeapon`).
 #
@@ -45,9 +49,10 @@ case "$what" in
   all) extra=(--cmd "cg_drawGun 0") ;;
   light) extra=(--cmd "cg_drawGun 0" --cmd "r_drawentities 0" --cmd "give Quad Damage") ;;
   light-all) extra=(--cmd "cg_drawGun 0" --cmd "give Quad Damage") ;;
-  figure) extra=(--cmd "cg_thirdPerson 1" --cmd "cg_animSpeed 0" --cmd "cg_deferPlayers 0") ;;
+  figure) extra=(--cmd "cg_thirdPerson 1" --cmd "cg_animSpeed 0" --cmd "cg_deferPlayers 0"
+                 --cmd "+moveup" --cmd "agent_sleep 8 -moveup") ;;
   figure-light) extra=(--cmd "cg_thirdPerson 1" --cmd "cg_animSpeed 0" --cmd "cg_deferPlayers 0"
-                       --cmd "give Quad Damage") ;;
+                       --cmd "+moveup" --cmd "agent_sleep 8 -moveup" --cmd "give Quad Damage") ;;
   *) echo "shots.sh: no mode '$what'; next: world, all, light, light-all, figure or figure-light" >&2; exit 2 ;;
 esac
 failed=0
