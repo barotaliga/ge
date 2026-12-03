@@ -115,9 +115,10 @@ struct WorldDraw {
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.
   std::vector<float> classic_grade;
-  double gamma = 1;    // the gamma the grades were last made with
-  double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
-  look::Picture made;  // the picture as it was when the world was made
+  double gamma = 1;        // the gamma the grades were last made with
+  double sharpen = 1;      // the post passes' live sharpen strength (create_post starts them at 1)
+  double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
+  look::Picture made;      // the picture as it was when the world was made
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
@@ -142,7 +143,6 @@ struct WorldDraw {
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
-  double wave_clock = -1;   // the GL look's sky and ripple clock when 0 or more (else the view's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids, flames and weather (a map's only)

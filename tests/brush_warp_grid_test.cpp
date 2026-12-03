@@ -48,8 +48,8 @@ TEST(a_face_is_cut_at_the_grid_s_lines_and_the_pieces_cover_it) {
   std::vector<ba::WarpPoint> points;
   std::vector<uint32_t> indices;
   ba::warp_grid(face, 64, false, &points, &indices);
-  CHECK(points.size() == 3 * 4 * 4);  // twelve pieces, four corners each
-  CHECK(indices.size() == 3 * 4 * 2 * 3);
+  CHECK(points.size() == 48U);  // twelve pieces, four corners each
+  CHECK(indices.size() == 72U);
   CHECK(std::fabs(area(points, indices) - 160.0 * 228.0) < 1e-3);
   for (const ba::WarpPoint& p : points) {
     CHECK(p.st[0] == p.pos[1] && p.st[1] == p.pos[0]);  // a cut's corner carries its texels
