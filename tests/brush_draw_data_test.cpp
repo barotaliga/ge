@@ -622,3 +622,90 @@ TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one)
   CHECK(!ba::set_colormap(s, rows, palette));
   CHECK(s.colormap.levels.empty());
 }
+
+TEST(the_3d_card_mips_sit_under_the_textures_gamma_first_then_a_mean_of_four) {
+  const ba::Pack pack = fixture_pack();
+  const std::vector<uint8_t> palette = grey_palette();
+  ba::Scene own, boxed;
+  std::string error;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &own, &error), error);
+  ba::TextureSource source;
+  source.box_gamma = 0.7;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &boxed, &error, source), error);
+  CHECK(own.box_row == 0);
+  CHECK(boxed.box_row == own.textures.height && boxed.textures.height == 2 * own.textures.height);
+  CHECK(boxed.textures.width == own.textures.width && boxed.textures.mips == own.textures.mips);
+  const uint32_t w = boxed.textures.width, row = boxed.box_row;
+  // The top half is the plain atlas; under it level 0 is each colour through the gamma.
+  const auto& top = boxed.textures.levels[0];
+  CHECK(std::equal(own.textures.levels[0].begin(), own.textures.levels[0].end(), top.begin()));
+  size_t differ = 0;
+  const ba::DrawVertex& v = boxed.vertices.front();  // inside one texture's rectangle
+  const auto x0 = uint32_t(v.rect[0]), y0 = uint32_t(v.rect[1]) + row;
+  for (uint32_t y = 0; y < uint32_t(v.rect[3]); ++y)
+    for (uint32_t x = 0; x < uint32_t(v.rect[2]); ++x)
+      for (uint32_t ch = 0; ch < 4; ++ch) {
+        const uint8_t c = top[(size_t(y0 - row + y) * w + x0 + x) * 4 + ch];
+        const uint8_t g = top[(size_t(y0 + y) * w + x0 + x) * 4 + ch];
+        if (ch == 3) {
+          CHECK(g == c);  // the texel's marks stay
+          continue;
+        }
+        const auto want = uint8_t(
+            std::clamp(std::floor(std::pow((c + 1) / 256.0, 0.7) * 255.0 + 0.5), 0.0, 255.0));
+        CHECK(g == want);
+        differ += g != c ? 1 : 0;
+      }
+  CHECK(differ > 0);
+  // Level 1 under the row: the mean of the four texels above it, rounded down (a texture's own
+  // rectangle is a multiple of the mips' step, so a texel's four are its own texture's).
+  const auto& l0 = boxed.textures.levels[0];
+  const auto& l1 = boxed.textures.levels[1];
+  for (uint32_t y = 0; y < 2; ++y)
+    for (uint32_t x = 0; x < 2; ++x)
+      for (uint32_t c = 0; c < 3; ++c) {
+        const size_t px = x0 + 2 * x, py = y0 + 2 * y;
+        const int sum = l0[(py * w + px) * 4 + c] + l0[(py * w + px + 1) * 4 + c] +
+                        l0[((py + 1) * w + px) * 4 + c] + l0[((py + 1) * w + px + 1) * 4 + c];
+        CHECK(l1[((y0 / 2 + y) * (w / 2) + x0 / 2 + x) * 4 + c] == sum / 4);
+      }
+}
+
+TEST(a_liquid_s_face_is_cut_on_the_ripple_grid_and_every_other_face_is_left) {
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  f.rooms[1].floor = "*water1";
+  std::vector<uint8_t> map;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v38, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = map;
+  pack.files.push_back({"maps/pool.bsp", 0, uint32_t(map.size())});
+  ba::Scene plain, cut;
+  CHECK_MSG(ba::load_scene(pack, "maps/pool.bsp", grey_palette(), &plain, &error), error);
+  ba::TextureSource source;
+  source.warp_grid = 64;
+  source.warp_centre = true;
+  source.warp_reach = 4;
+  CHECK_MSG(ba::load_scene(pack, "maps/pool.bsp", grey_palette(), &cut, &error, source), error);
+  CHECK(!plain.warp_grid && cut.warp_grid && cut.warp_reach == 4);
+  CHECK(cut.face_runs.size() == plain.face_runs.size());
+  size_t liquid = 0, more = 0;
+  for (size_t si = 0; si < cut.face_runs.size(); ++si) {
+    const bool wet = cut.map.surfaces[si].kind == ge::brush::SurfaceKind::liquid;
+    if (!wet) {
+      CHECK(cut.face_runs[si][1] == plain.face_runs[si][1]);
+      continue;
+    }
+    ++liquid;
+    more += cut.face_runs[si][1] > plain.face_runs[si][1] ? 1 : 0;
+    // Each piece is a fan from its middle: the cut face lies in the same plane, the same kind.
+    const auto [first, count] = cut.face_runs[si];
+    const float level = cut.vertices[cut.indices[first]].pos[1];
+    for (uint32_t i = first; i < first + count; ++i) {
+      const ba::DrawVertex& v = cut.vertices[cut.indices[i]];
+      CHECK(v.kind == plain.vertices[plain.indices[plain.face_runs[si][0]]].kind);
+      CHECK(std::abs(v.pos[1] - level) < 1e-4f);
+    }
+  }
+  CHECK(liquid > 0 && more > 0);
+}

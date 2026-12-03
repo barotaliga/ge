@@ -406,6 +406,9 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   d.atlas = r::make_texture(device, "bsp.atlas", scene.textures.width, scene.textures.height, 1,
                             wgpu::TextureFormat::RGBA8UnormSrgb, sampled, scene.textures.mips);
   upload(device, d.atlas, scene.textures);
+  d.boxed = scene.box_row > 0;
+  d.warp_grid = scene.warp_grid;
+  d.warp_reach = scene.warp_reach;
   {
     // The relief (draw_data.hpp's Scene::surface), or a 1 x 1 flat stand-in nothing reads.
     const bool has = !scene.surface.levels.empty();
@@ -1341,7 +1344,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // Its turn by the level's clock (the map's skyaxis and skyrotate).
   double turn[3][3];
   sky_box_turn(s.sky_axis, s.sky_rotate, view.time_s, turn);
-  for (int r = 0; r < 3; ++r) set4(d.staged.sky_turn[r], turn[r][0], turn[r][1], turn[r][2], 0);
+  for (int r = 0; r < 3; ++r)
+    set4(d.staged.sky_turn[r], turn[r][0], turn[r][1], turn[r][2],
+         r == 0   ? (o.wave_clock >= 0 ? o.wave_clock : view.time_s)
+         : r == 1 ? d.warp_reach
+                  : 0);
   // How opaque each liquid is (the see-through pass reads it).
   set4(d.staged.liquid_alpha, o.liquid_alpha[0], o.liquid_alpha[1], o.liquid_alpha[2],
        o.liquid_alpha[3]);
@@ -1375,7 +1382,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   const bool gl = o.mode == Mode::classic && !soft;
   set4(d.staged.gl, gl ? std::max(o.gl_gamma, 0.01) : 1, gl ? std::max(o.gl_light_gain, 0.0) : 1,
        gl ? std::max(o.gl_light_cap, 0.0) : 0,
-       (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0));
+       (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0) +
+           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0));
   set4(d.staged.faces, o.face_alpha && o.mode == Mode::classic ? 1 : 0,
        gl && o.gl_intensity > 1 ? o.gl_intensity : 0, display_blend(d) ? 1 : 0,
        o.painted_light && o.mode == Mode::v2

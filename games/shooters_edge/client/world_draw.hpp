@@ -112,6 +112,10 @@ std::span<const ge::brush::app::PointLight> world_lights(const WorldDraw& w);
 std::vector<ge::render::Particle> world_particles(ge::gpu::Device& device, const WorldDraw& w);
 // With `own` the frame's sky is the view's as the caller dressed it (the title's), not the map's.
 void own_sky(WorldDraw& w, bool own);
+// The clock the 3D-card look scrolls a sky's layers and ripples a liquid on, when it is not the
+// view's (Quake's 3D-card renderer ran both on the program's clock, not the level's): seconds, or
+// under 0 for the view's again. A lab matching a picture sets it.
+void wave_clock(WorldDraw& w, double seconds);
 // The synth every world drawn gives its listener's room to (s_acoustics; client/room_ear.hpp);
 // null (the default) hears none.
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under = nullptr);
