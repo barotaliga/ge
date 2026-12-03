@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S RECORDING (`.dm_68`, and `.dm_66` and `.dm_67`, the same bytes) READ: a
-// client's recording of the server messages it received, which the window plays and never writes
-// (our own recordings are the replay file's).
+// client's recording of the server messages it received, which the window plays; our client end
+// writes one of what it plays (q3/net/q3_net_client.hpp § A RECORDING OF WHAT THE END PLAYS).
 //
 // THE FILE is blocks: an i32 message sequence, an i32 length, and that many bytes of one server
 // message (q3/server/q3_server_message.hpp) from its acknowledged-command word on. A length of -1
