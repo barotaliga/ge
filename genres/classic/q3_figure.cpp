@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 
 #include "brush/material_lex.hpp"
 #include "morph/tags.hpp"
@@ -260,8 +261,6 @@ void q3_figure_hurt(Q3FigureMemory& memory, int32_t now_ms) {
 
 Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
                             Q3FigureMemory& memory) {
-  // Which way the legs turn from the view for each of the eight ways a figure moves.
-  static constexpr int kLegsTurn[8] = {0, 22, 45, -22, 0, 22, -45, -22};
   const int32_t legs_clip = in.legs_anim & ~kQ3AnimToggle;
   const bool at_rest =
       legs_clip == kQ3LegsIdle && (in.torso_anim & ~kQ3AnimToggle) == kQ3TorsoStand;
@@ -269,19 +268,24 @@ Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
     memory.torso_yaw.turning = memory.torso_pitch.turning = memory.legs_yaw.turning = true;
   }
   const float head[3] = {in.view[0], on_steps(in.view[1]), in.view[2]};
-  const int turn = in.dead || in.move_dir < 0 || in.move_dir > 7 ? 0 : kLegsTurn[in.move_dir];
-  q3_swing(float(double(head[1]) + 0.25 * turn), 25, 90, kQ3SwingRate, in.frame_ms,
-           memory.torso_yaw);
-  q3_swing(head[1] + float(turn), 40, 90, kQ3SwingRate, in.frame_ms, memory.legs_yaw);
-  const float shown = (head[0] > 180 ? -360 + head[0] : head[0]) * 0.75f;
-  q3_swing(shown, 15, 30, 0.1f, in.frame_ms, memory.torso_pitch);
+  const bool steered =
+      !in.dead && in.move_dir >= 0 && in.move_dir < int(std::size(kQ3LegsTurnByMove));
+  const int turn = steered ? kQ3LegsTurnByMove[in.move_dir] : 0;
+  const auto trail = [&](float to, const Q3Trail& rule, Q3Swing& part) {
+    q3_swing(to, rule.slack, rule.limit, rule.rate, in.frame_ms, part);
+  };
+  trail(float(double(head[1]) + kQ3TorsoShare * turn), kQ3TorsoYawTrail, memory.torso_yaw);
+  trail(head[1] + float(turn), kQ3LegsYawTrail, memory.legs_yaw);
+  const float half_turn = 180, whole_turn = 360;
+  const float pitch = head[0] > half_turn ? head[0] - whole_turn : head[0];
+  trail(pitch * kQ3TorsoPitchShare, kQ3TorsoPitchTrail, memory.torso_pitch);
 
   float legs[3] = {0, memory.legs_yaw.angle, 0};
   float torso[3] = {table.fixed_torso ? 0.0f : memory.torso_pitch.angle, memory.torso_yaw.angle, 0};
   // The lean: a twentieth of a degree for each unit a second, along and across the legs.
   shooter::Vec3f way{in.velocity[0], in.velocity[1], in.velocity[2]};
   if (const float speed = shooter::normalize(way); speed != 0) {
-    const float lean = speed * 0.05f;
+    const float lean = speed * kQ3LeanASpeed;
     const Q3Axes stance = axes_of(legs);
     const auto along = [&](size_t axis) {
       return way.x * stance[axis][0] + way.y * stance[axis][1] + way.z * stance[axis][2];
@@ -296,7 +300,7 @@ Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
   }
   if (const int32_t since = in.now_ms - memory.pain_at; since < kQ3PainTwitchMs) {
     const auto fading = float(1.0 - double(float(since) / float(kQ3PainTwitchMs)));
-    torso[2] += memory.pain_side ? 20 * fading : -(20 * fading);
+    torso[2] += memory.pain_side ? kQ3PainTwitchRoll * fading : -(kQ3PainTwitchRoll * fading);
   }
 
   Q3FigurePose pose;

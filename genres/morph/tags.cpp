@@ -34,14 +34,21 @@ const std::array<float, kTurn>& turn_sines() {
 float sine_at(int step) { return turn_sines()[size_t(step & (kTurn - 1))]; }
 float cosine_at(int step) { return sine_at(step + kTurn / 4); }
 
-// `a` turned by `b`: row i of the answer is a's row i written in b's rows.
-void turned(const std::array<std::array<float, 3>, 3>& a,
-            const std::array<std::array<float, 3>, 3>& b,
-            std::array<std::array<float, 3>, 3>& out) {
-  for (size_t i = 0; i < 3; ++i) {
-    for (size_t j = 0; j < 3; ++j)
-      out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
-  }
+using Axes = std::array<std::array<float, 3>, 3>;
+
+// One direction, given by its parts along a frame's three axes, in the space the frame's axes
+// are written in.
+std::array<float, 3> out_of(const std::array<float, 3>& parts, const Axes& frame) {
+  std::array<float, 3> sum{};
+  for (size_t k = 0; k < 3; ++k) sum[k] = parts[0] * frame[0][k] + parts[1] * frame[1][k];
+  for (size_t k = 0; k < 3; ++k) sum[k] += parts[2] * frame[2][k];
+  return sum;
+}
+
+// `a` turned by `b`: each of a's axes carried out of b's frame.
+void turned(const Axes& a, const Axes& b, Axes& out) {
+  std::transform(a.begin(), a.end(), out.begin(),
+                 [&b](const std::array<float, 3>& axis) { return out_of(axis, b); });
 }
 
 // An axis brought to unit length by one over its length (left alone when it has none).

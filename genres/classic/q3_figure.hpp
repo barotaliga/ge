@@ -112,6 +112,23 @@ void q3_swing(float to, float slack, float limit, float rate, int32_t frame_ms, 
 inline constexpr int32_t kQ3PainTwitchMs = 200;
 inline constexpr float kQ3SwingRate = 0.3f;  // degrees a millisecond, the yaw's
 
+// How a part trails the view: the angle it may lag before it starts to turn, the angle past
+// which it is dragged along, and how fast it turns (degrees a millisecond).
+struct Q3Trail {
+  float slack, limit, rate;
+};
+inline constexpr Q3Trail kQ3TorsoYawTrail{25, 90, kQ3SwingRate};
+inline constexpr Q3Trail kQ3LegsYawTrail{40, 90, kQ3SwingRate};
+inline constexpr Q3Trail kQ3TorsoPitchTrail{15, 30, 0.1f};
+// The legs' turn from the view for each of the eight ways a figure moves (forward first, round
+// by eighths), in degrees; the torso takes `kQ3TorsoShare` of it, and of the view's pitch
+// `kQ3TorsoPitchShare`.
+inline constexpr int kQ3LegsTurnByMove[8] = {0, 22, 45, -22, 0, 22, -45, -22};
+inline constexpr double kQ3TorsoShare = 0.25;
+inline constexpr float kQ3TorsoPitchShare = 0.75f;
+inline constexpr float kQ3LeanASpeed = 0.05f;   // degrees of lean for each unit a second
+inline constexpr float kQ3PainTwitchRoll = 20;  // degrees, fading over the twitch
+
 // What a figure remembers from frame to frame.
 struct Q3FigureMemory {
   Q3PartClock legs, torso;
