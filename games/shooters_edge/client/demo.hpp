@@ -415,7 +415,7 @@ struct DemoState {
   std::vector<DemoPrint> prints;             // lines printed (a multiview: the tracked one's)
   // Single: each slot's frags as the server set them this frame (slot, count), in order.
   std::vector<std::pair<int, int>> frags_set;
-  std::vector<DemoEffect> effects;           // temporary entities, in order
+  std::vector<DemoEffect> effects;  // temporary entities, in order
   std::string centre;  // a centre message or the finale's text (the last); empty when none
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
