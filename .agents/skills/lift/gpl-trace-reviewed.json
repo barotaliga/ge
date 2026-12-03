@@ -1274,6 +1274,14 @@
       "row": "M72d"
     },
     {
+      "file": "tests/brush_warp_grid_test.cpp",
+      "name": "rectangle",
+      "level": "warn",
+      "open": true,
+      "why": "struct",
+      "row": "M72d"
+    },
+    {
       "file": "tests/classic_content_web_downloads_test.cpp",
       "name": "TEST",
       "level": "warn",

@@ -277,7 +277,7 @@ When it flags a function of yours (you are in a session of that licence, § 0):
    never listed this way: only the bytes something outside the tree depends on.
 3. **A trace that waits for its rewrite** is listed with `"open": true` and the roadmap row that
    owns it (`"row"`): it prints as OPEN on every run and fails nothing, and its entry goes in the
-   PR that rewrites it. The traces found on 2026-12-02 (169 units of 22,459, 42 fail and 127
+   PR that rewrites it. The traces found on 2026-12-02 (170 units of 22,459, 42 fail and 128
    warn, against the classic games and the community sources) are listed this way under M72a to
    M72d. A NEW rewrite is never listed as open: it lands passing.
 4. A reviewed entry that no longer matches anything fails the run as stale: delete it. An open
