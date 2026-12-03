@@ -141,6 +141,9 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   (void)b;
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+  // The game's own spellings of the recording commands, while it is the game loaded.
+  if (c.has_command("stop")) c.add_command_synonym("stoprecord", "stop");
+  if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");
 }
 
 }  // namespace shooters_edge::client

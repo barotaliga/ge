@@ -31,8 +31,10 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
+    .demo_unwrap = &q3_demo_unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
+    .demo_follow = &q3_demo_follow,
     .adapter = &q3_adapter,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,

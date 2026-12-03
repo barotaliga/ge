@@ -36,6 +36,7 @@
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -729,6 +730,105 @@ int cmd_demos_split(gc::Ctx& ctx) {
                     "secli demos play <file> watches one");
 }
 
+// `demos export <name>`: every single-view recording a replay file (.ged) or a demo series
+// (.geds) holds, in the game's own format: one a player a level, or one player's with `--pov`
+// (NetModule::demo_export). Written beside the file, each named after it, its map and player.
+int cmd_demos_export(gc::Ctx& ctx) {
+  if (ctx.words.size() != 1)
+    return gc::refuse(ctx, 2, "demos export takes a replay file (.ged) or a demo series (.geds)",
+                      "secli demos export final.ged   or   secli demos export final.ged --pov=2");
+  if (!gc::need_places(ctx)) return 1;
+  const fs::path file = find_demo_file(ctx, ctx.words[0]);
+  std::vector<uint8_t> bytes;
+  if (file.empty() || !read_bytes(file, bytes))
+    return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
+  const int pov = ctx.has("pov") ? std::atoi(ctx.flag("pov").c_str()) : -1;
+  // A series is its replay files in order; one replay file is a series of one.
+  ge::replay::SeriesView series;
+  std::string error;
+  std::vector<std::span<const uint8_t>> entries;
+  if (ge::replay::read_series(bytes, series, error))
+    for (const ge::replay::SeriesEntry& e : series.entries) entries.emplace_back(e.bytes);
+  else
+    entries.emplace_back(bytes);
+  const std::string stem = entry_name(file);
+  std::vector<std::string> rows;
+  std::string text, game;
+  for (size_t i = 0; i < entries.size(); i++) {
+    std::vector<net::DemoPiece> pieces;
+    int done = 0;
+    for (const net::NetModule* m : net::net_modules()) {
+      if (m->demo_export == nullptr) continue;
+      error.clear();
+      done = m->demo_export(entries[i], pov, pieces, error);
+      if (done != 0) game = m->name;
+      if (done != 0) break;
+    }
+    // No module's own: a multiview recording (or a file that packs one), a view a player
+    // through the converters (client/demo_export.hpp).
+    if (done == 0) {
+      const std::vector<uint8_t> entry(entries[i].begin(), entries[i].end());
+      client::DemoFormat from{}, to{};
+      std::vector<client::ExportedView> views;
+      // A recording of one view has no usual target: `export_views` says so in words.
+      const bool opened = client::export_source(entry, from, error);
+      if (opened) (void)client::export_target(from, to);
+      if (opened && ctx.has("as") && !client::format_of_name("x." + ctx.flag("as"), to))
+        return gc::refuse(ctx, 2, "'" + ctx.flag("as") + "' names no recording format",
+                          "secli demos export " + ctx.words[0] + " --as=dem");
+      if (!opened || !client::export_views(entry, pov, to, views, error)) {
+        done = -1;
+      } else {
+        done = static_cast<int>(views.size());
+        game = client::format_words(to);
+        for (client::ExportedView& v : views) {
+          net::DemoPiece& piece = pieces.emplace_back();
+          piece.name = std::move(v.name);
+          piece.map = std::move(v.map);
+          piece.player = v.player;
+          piece.frames = v.frames;
+          piece.bytes = std::move(v.bytes);
+        }
+      }
+    }
+    // One player is asked for: an entry he is not in gives no file, and the next goes on.
+    if (done < 0 && pov >= 0 && entries.size() > 1) continue;
+    if (done <= 0)
+      return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
+                        "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
+                        "[--pov=<player>]");
+    for (const net::DemoPiece& piece : pieces) {
+      std::string leaf = stem;
+      if (entries.size() > 1) leaf.append(i < 9 ? "-0" : "-").append(std::to_string(i + 1));
+      leaf.append("-").append(piece.name);
+      const fs::path out = file.parent_path() / leaf;
+      if (fs::exists(out))
+        return gc::refuse(ctx, 1, out.string() + " is already there",
+                          "delete or rename it, then export again");
+      if (!write_bytes(out, piece.bytes))
+        return gc::refuse(ctx, 1, "cannot write " + out.string(), "check the folder's permissions");
+      rows.push_back(json_obj({{"file", json_str(out.string())},
+                               {"entry", json_num(static_cast<long long>(i) + 1)},
+                               {"map", json_str(piece.map)},
+                               {"player", json_num(piece.player)},
+                               {"frames", json_num(static_cast<long long>(piece.frames))},
+                               {"bytes", json_num(static_cast<long long>(piece.bytes.size()))}}));
+      text += out.string() + "  " + kib(piece.bytes.size()) + "  " + piece.map + ", player " +
+              std::to_string(piece.player) + "\n";
+    }
+  }
+  if (rows.empty())
+    return gc::refuse(ctx, 1,
+                      "player " + std::to_string(pov) + " is in none of " +
+                          file.filename().string() + "'s matches",
+                      "secli demos export " + ctx.words[0] + " writes every player's");
+  return gc::answer(ctx, json_obj({{"files", json_arr(rows)}, {"game", json_str(game)}}), text,
+                    std::to_string(rows.size()) +
+                        (rows.size() == 1 ? " recording" : " recordings") + " out of " +
+                        file.filename().string() + " (" + game + ")",
+                    "secli demos play <file> watches one");
+}
+
 // `demos merge <series> <recording>...`: the recordings, replay files and series in order as one
 // demo series (`<series>.geds`); a classic recording is packed as a replay file first.
 int cmd_demos_merge(gc::Ctx& ctx) {
@@ -855,6 +955,17 @@ gc::Spec make() {
        "a recording converted to the format the file's name asks for (--pov=<player>: "
        "whose eye of a server's replay file)",
        "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
+  s.commands.push_back(
+      {"demos export", "<name>",
+       "every player's own recording out of a replay file (.ged) or a demo series (.geds), one "
+       "a player a level, in the game's own format (--pov=<player>: only that player's)",
+       "demos export final.ged", "shooters_edge", cmd_demos_export});
+  s.command_flags.push_back(
+      {"demos export",
+       {{"pov", "<player>", "only this player's (default: every player's)"},
+        {"as", "<ext>",
+         "the format to write where the recording has two (dem: single-player demos; default: "
+         "client recordings)"}}});
   s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",

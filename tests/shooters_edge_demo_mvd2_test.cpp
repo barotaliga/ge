@@ -17,6 +17,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
@@ -237,6 +238,24 @@ TEST(any_players_view_converts_to_a_dm2_the_rewriter_passes_through) {
 
 // One player's view (.dm2) back to a multiview recording: the recorder the one player in it, his
 // view and status frame for frame as the .dm2 had them, the entities in view kept.
+TEST(every_player_of_an_mvd2_is_exported_as_his_own_dm2) {
+  const std::vector<uint8_t> mvd2 = duel();
+  cl::DemoFormat from{}, to{};
+  std::string error;
+  CHECK_MSG(cl::export_source(mvd2, from, error), error);
+  CHECK(cl::export_target(from, to) && to == cl::DemoFormat::q2);
+  std::vector<cl::ExportedView> views;
+  CHECK_MSG(cl::export_views(mvd2, -1, to, views, error), error);
+  CHECK_MSG(views.size() == 2, std::to_string(views.size()));  // the two who are in the game
+  for (size_t i = 0; i < views.size(); i++) {
+    CHECK(views[i].player == static_cast<int>(i));
+    CHECK_MSG(views[i].name == "q2dm1_p" + std::to_string(i) + ".dm2", views[i].name);
+    std::vector<uint8_t> alone;
+    CHECK_MSG(cl::mvd2_view(mvd2, static_cast<int>(i), alone, error), error);
+    CHECK(views[i].bytes == alone);
+  }
+}
+
 TEST(a_dm2_converts_to_an_mvd2_of_its_recorders_view) {
   std::vector<uint8_t> view;
   cl::ConvertNotes notes;

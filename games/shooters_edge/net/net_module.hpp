@@ -79,6 +79,14 @@ struct ModuleTv {
   void (*close)(void* node) = nullptr;
 };
 
+struct DemoPiece {
+  std::string name;  // a file name for it, its extension the game's own
+  std::string map;
+  int player = -1;
+  int64_t frames = 0;
+  std::vector<uint8_t> bytes;
+};
+
 struct NetModule {
   const char* id;    // "q2": fs_basegame's word
   const char* name;  // "Quake II", as players read it
@@ -145,6 +153,12 @@ struct NetModule {
   // source is not its recording). Null: it converts none.
   int (*demo_convert)(std::span<const uint8_t> in, std::string_view to_ext, int pov,
                       std::vector<uint8_t>& out, std::string& said, std::string& error) = nullptr;
+  // Every single-view recording a replay file of its game holds: one a player a level, each
+  // with a file name of its own (`DemoPiece`). `pov` is the one player to write, or -1 for
+  // every player. The count written; -1 with `error`; 0 when the file is not its game's. Null:
+  // it exports none.
+  int (*demo_export)(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
+                     std::string& error) = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.

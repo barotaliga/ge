@@ -39,6 +39,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,20 @@ namespace shooters_edge::client {
 // `d` set up to read the format from `d.bytes` (open_demo has checked `is_q3_demo`).
 void q3_play_begin(Demo& d);
 DemoRead next_q3(Demo& d, std::string& error);
+// A MATCH A SERVER KEPT (every player's eye in the replay file) is played one eye at a time: the
+// eye is written out as the game's own recording and read as any other. Making an eye needs the
+// broadcast's reader, which lives with the game's network code, so that code hands it in here
+// (q3/net/q3_module.cpp); a program built without it does not open such a file.
+// `player` -1 asks for the lowest slot in the match. 1: `out` is the eye; 0: the bytes are not a
+// match of this game; -1: refused, `error` says why.
+using Q3ReplayEye = int (*)(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                            std::string& error);
+void q3_set_replay_eye(Q3ReplayEye make);
+Q3ReplayEye q3_replay_eye();
+// The module's `demo_unwrap` and `demo_follow` over it.
+int q3_demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error);
+bool q3_demo_follow(Demo& d, int slot, std::string& error);
+
 // The whole stream behind the frame last read (every field of the newest snapshot's player and
 // entities, the config strings), or null when `d` is not this format's.
 const net::Q3ServerStream* q3_demo_stream(const Demo& d);

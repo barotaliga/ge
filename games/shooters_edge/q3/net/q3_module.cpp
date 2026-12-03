@@ -19,6 +19,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
@@ -152,6 +153,44 @@ void browse_page(menu::ServersPage& page) {
 
 std::string stopped(const std::string&, int64_t) { return "Stopped demo."; }
 
+// ONE EYE OF A MATCH A SERVER KEPT, for the demo reader (q3/client/q3_demo_play.hpp): handed to
+// it when this file is linked, since the reader may not reach up to the broadcast's code.
+int replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+               std::string& error) {
+  std::vector<int> players;
+  std::string why;
+  if (!q3_replay_players(replay, players, why)) return 0;
+  if (players.empty()) {
+    error = "no one plays in the match the replay file holds";
+    return -1;
+  }
+  Q3ConvertNotes notes;
+  if (q3_replay_to_demo(replay, player, out, notes, error)) return 1;
+  error += "; the match holds players";
+  for (const int p : players) error += " " + std::to_string(p);
+  return -1;
+}
+const struct EyeHandedOver {
+  EyeHandedOver() { client::q3_set_replay_eye(&replay_eye); }
+} kEyeHandedOver;
+
+// EVERY PLAYER'S RECORDING OUT OF A REPLAY FILE, A LEVEL AT A TIME (q3_demo_convert.hpp).
+int demo_export(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
+                std::string& error) {
+  if (!ge::replay::is_stream(in)) return 0;
+  std::vector<Q3Exported> made;
+  if (!q3_replay_export(in, pov < 0 ? kQ3EveryPlayer : pov, made, error)) return -1;
+  for (Q3Exported& m : made) {
+    DemoPiece& piece = out.emplace_back();
+    piece.name = std::move(m.name);
+    piece.map = std::move(m.map);
+    piece.player = m.player;
+    piece.frames = m.notes.snapshots;
+    piece.bytes = std::move(m.bytes);
+  }
+  return int(made.size());
+}
+
 // A CLIENT RECORDING INTO A REPLAY FILE, OR ONE EYE OF A REPLAY FILE OUT (q3_demo_convert.hpp).
 int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
                  std::vector<uint8_t>& out, std::string& said, std::string& error) {
@@ -201,7 +240,7 @@ const NetModule q3_net_module{
     .record_stopped = &stopped,
     .login_by_message = false,
     .stuffed_local = false,
-    .proxy_chain = false,
+    .proxy_chain = true,
     .rulesets = [] { return std::span<const ge::console::Ruleset>(); },
     .remote_new = &on_new,
     .remote_free = &on_free,
@@ -223,6 +262,7 @@ const NetModule q3_net_module{
     .remote_world = q3_remote_world,
     .browse = &browse_page,
     .demo_convert = &demo_convert,
+    .demo_export = &demo_export,
 };
 
 }  // namespace shooters_edge::net
