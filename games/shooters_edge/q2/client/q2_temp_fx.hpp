@@ -1,3 +1,7 @@
+// Copyright (C) 1997-2001 Id Software, Inc. (GPL-2.0-or-later): the specks' counts and palette
+// colours. Changed for gameengine2: kept as data in this engine's own tables; every routine is
+// ours.
+//
 // QUAKE II'S TEMPORARY ENTITIES AS THE CLIENT SHOWS AND PLAYS THEM: the specks a hit throws (the
 // puff: how many and from which palette run) and the sound the client itself plays for one, by
 // the protocol's kind byte or by our rules' effect name (q2/server/q2_wire.cpp's table). The server
@@ -37,6 +41,18 @@ inline constexpr Q2Puff kQ2Puffs[] = {
     {4, "te_shotgun", 20, 0x00},        {9, "te_sparks", 6, 0xe0},
     {12, "te_screen_sparks", 40, 0xd0}, {13, "te_shield_sparks", 40, 0xb0},
     {14, "te_bullet_sparks", 6, 0xe0},  {26, "te_greenblood", 30, 0xdf},  // a pack's gekk
+};
+
+// A splash's kinds in the wire's order: our rules' effect name and the first colour of its
+// palette run (none, sparks, blue water, brown mud, green slime, lava, blood).
+struct Q2Splash {
+  std::string_view name;
+  int colour;
+};
+inline constexpr Q2Splash kQ2Splashes[] = {
+    {"te_splash", 0x00},       {"te_splash_sparks", 0xe0}, {"te_splash_water", 0xb0},
+    {"te_splash_mud", 0x50},   {"te_splash_slime", 0xd0},  {"te_splash_lava", 0xe0},
+    {"te_splash_blood", 0xe8},
 };
 
 // The puff of kind byte `code`, or null.

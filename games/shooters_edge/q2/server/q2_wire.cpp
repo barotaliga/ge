@@ -392,28 +392,39 @@ Q2EntityState entity_state(const RulesCommon& c, int n) {
   return s;
 }
 
+// The bits of the fields an entity has three or four of, by index.
+constexpr uint32_t kOriginBits[3] = {kOriginX, kOriginY, kOriginZ};
+constexpr uint32_t kAngleBits[3] = {kAnglePitch, kAngleYaw, kAngleRoll};
+constexpr uint32_t kModelBits[4] = {kModel, kModel2, kModel3, kModel4};
+
+// The bits of the entries that differ between two arrays.
+template <class T, size_t N>
+uint32_t differing(const T (&was)[N], const T (&now)[N], const uint32_t (&bits)[N]) {
+  uint32_t out = 0;
+  for (size_t k = 0; k < N; k++)
+    if (now[k] != was[k]) out |= bits[k];
+  return out;
+}
+
+// The flags for a value's width: a byte (`lo`), a word below `long_from` (`hi`), else a long
+// (both).
+template <class T>
+uint32_t width_bits(T v, uint32_t lo, uint32_t hi, T long_from) {
+  if (v < 256) return lo;
+  return v < long_from ? hi : (lo | hi);
+}
+
 // The flags a delta from `from` to `to` sets (`old` forces the old origin).
 uint32_t delta_flags(const Q2EntityState& from, const Q2EntityState& to, int number, bool old) {
-  uint32_t f = 0;
-  if (to.origin[0] != from.origin[0]) f |= kOriginX;
-  if (to.origin[1] != from.origin[1]) f |= kOriginY;
-  if (to.origin[2] != from.origin[2]) f |= kOriginZ;
-  if (to.angles[0] != from.angles[0]) f |= kAnglePitch;
-  if (to.angles[1] != from.angles[1]) f |= kAngleYaw;
-  if (to.angles[2] != from.angles[2]) f |= kAngleRoll;
-  if (to.model[0] != from.model[0]) f |= kModel;
-  if (to.model[1] != from.model[1]) f |= kModel2;
-  if (to.model[2] != from.model[2]) f |= kModel3;
-  if (to.model[3] != from.model[3]) f |= kModel4;
+  uint32_t f = differing(from.origin, to.origin, kOriginBits) |
+               differing(from.angles, to.angles, kAngleBits) |
+               differing(from.model, to.model, kModelBits);
   if (to.frame != from.frame) f |= to.frame < 256 ? kFrameByte : kFrameShort;
-  if (to.skin != from.skin)
-    f |= to.skin < 256 ? kSkinLo : to.skin < 65536 ? kSkinHi : (kSkinLo | kSkinHi);
+  if (to.skin != from.skin) f |= width_bits<decltype(to.skin)>(to.skin, kSkinLo, kSkinHi, 65536);
   if (to.effects != from.effects)
-    f |= to.effects < 256     ? kEffectsLo
-         : to.effects < 32768 ? kEffectsHi
-                              : (kEffectsLo | kEffectsHi);
+    f |= width_bits<decltype(to.effects)>(to.effects, kEffectsLo, kEffectsHi, 32768);
   if (to.renderfx != from.renderfx)
-    f |= to.renderfx < 256 ? kRenderLo : to.renderfx < 32768 ? kRenderHi : (kRenderLo | kRenderHi);
+    f |= width_bits<decltype(to.renderfx)>(to.renderfx, kRenderLo, kRenderHi, 32768);
   if (to.sound != from.sound) f |= kSoundBit;
   if (to.event) f |= kEvent;
   if (to.solid != from.solid) f |= kSolid;
@@ -434,35 +445,34 @@ void sized(Out& o, uint32_t v, bool lo, bool hi) {
 // One entity entry: the header bytes, the number, the fields in the wire's order.
 void write_entity(Out& o, uint32_t f, int number, const Q2EntityState& to,
                   bool long_solid = false) {
-  if (f & 0xFF000000u) f |= kMore3;
-  if (f & 0x00FF0000u) f |= kMore2;
-  if (f & 0x0000FF00u) f |= kMore1;
+  // The header: each byte above the first travels when it holds a bit, and the byte below it
+  // says so.
+  constexpr uint32_t kMore[3] = {kMore1, kMore2, kMore3};
+  for (int byte = 3; byte >= 1; byte--)
+    if (((f >> (8 * byte)) & 0xFFu) != 0) f |= kMore[byte - 1];
   o.u8(f & 0xFFu);
-  if (f & kMore1) o.u8((f >> 8) & 0xFFu);
-  if (f & kMore2) o.u8((f >> 16) & 0xFFu);
-  if (f & kMore3) o.u8((f >> 24) & 0xFFu);
+  for (int byte = 1; byte <= 3; byte++)
+    if (f & kMore[byte - 1]) o.u8((f >> (8 * byte)) & 0xFFu);
   if (f & kNumberShort)
     o.i16(number);
   else
     o.u8(static_cast<uint32_t>(number));
   if (f & kRemove) return;
-  if (f & kModel) o.u8(static_cast<uint32_t>(to.model[0]));
-  if (f & kModel2) o.u8(static_cast<uint32_t>(to.model[1]));
-  if (f & kModel3) o.u8(static_cast<uint32_t>(to.model[2]));
-  if (f & kModel4) o.u8(static_cast<uint32_t>(to.model[3]));
+  for (int k = 0; k < 4; k++)
+    if (f & kModelBits[k]) o.u8(static_cast<uint32_t>(to.model[k]));
   if (f & kFrameByte) o.u8(static_cast<uint32_t>(to.frame));
   if (f & kFrameShort) o.i16(to.frame);
-  if (f & (kSkinLo | kSkinHi)) sized(o, to.skin, (f & kSkinLo) != 0, (f & kSkinHi) != 0);
-  if (f & (kEffectsLo | kEffectsHi))
-    sized(o, to.effects, (f & kEffectsLo) != 0, (f & kEffectsHi) != 0);
-  if (f & (kRenderLo | kRenderHi))
-    sized(o, to.renderfx, (f & kRenderLo) != 0, (f & kRenderHi) != 0);
-  if (f & kOriginX) o.i16(to.origin[0]);
-  if (f & kOriginY) o.i16(to.origin[1]);
-  if (f & kOriginZ) o.i16(to.origin[2]);
-  if (f & kAnglePitch) o.u8(to.angles[0]);
-  if (f & kAngleYaw) o.u8(to.angles[1]);
-  if (f & kAngleRoll) o.u8(to.angles[2]);
+  const struct {
+    uint32_t value, lo, hi;
+  } wide[] = {{to.skin, kSkinLo, kSkinHi},
+              {to.effects, kEffectsLo, kEffectsHi},
+              {to.renderfx, kRenderLo, kRenderHi}};
+  for (const auto& w : wide)
+    if (f & (w.lo | w.hi)) sized(o, w.value, (f & w.lo) != 0, (f & w.hi) != 0);
+  for (int k = 0; k < 3; k++)
+    if (f & kOriginBits[k]) o.i16(to.origin[k]);
+  for (int k = 0; k < 3; k++)
+    if (f & kAngleBits[k]) o.u8(to.angles[k]);
   if (f & kOldOrigin)
     for (const int32_t v : to.old_origin) o.i16(v);
   if (f & kSoundBit) o.u8(static_cast<uint32_t>(to.sound));

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <span>
 #include <string>
 
@@ -286,29 +287,22 @@ int sq_weapon_number(int weapon, gc::Q2Pack pack) {
   return sq_item_number(sq_item(kSqWeapons[weapon].item, pack), pack);
 }
 
-bool sq_weapon_numbered(int n, gc::Q2Pack pack) {
-  const Numbered* r = row_of(n, pack);
-  if (r == nullptr) return false;
-  const std::string_view cn = r->classname;
-  if (cn == "weapon_blaster" || cn == "ammo_grenades" || cn == "ammo_tesla") return true;
+SqNumbered sq_numbered(int n, gc::Q2Pack pack) {
+  const Numbered* listed = row_of(n, pack);
+  if (listed == nullptr) return {};
+  const std::string_view cn = listed->classname;
   const int row = sq_item(cn, pack);
-  return row >= 0 && kSqItems[row].kind == SqKind::weapon;
-}
-
-bool sq_powerup_numbered(int n, gc::Q2Pack pack) {
-  const Numbered* r = row_of(n, pack);
-  if (r == nullptr) return false;
-  const int row = sq_item(r->classname, pack);
-  return row >= 0 && kSqItems[row].kind == SqKind::powerup;
-}
-
-bool sq_selects(int n, gc::Q2Pack pack) {
-  // The power armours, every weapon and the grenades, and the power-ups with a use.
-  if (sq_weapon_numbered(n, pack) || sq_powerup_numbered(n, pack)) return true;
-  const Numbered* r = row_of(n, pack);
-  if (r == nullptr) return false;
-  const int row = sq_item(r->classname, pack);
-  return row >= 0 && kSqItems[row].kind == SqKind::power_armour;
+  const auto is = [row](SqKind kind) { return row >= 0 && kSqItems[row].kind == kind; };
+  SqNumbered out;
+  out.name = listed->name;
+  out.icon = listed->icon;
+  // Held as weapons though the item table files them elsewhere: the blaster and what is thrown.
+  constexpr std::string_view kAlsoWeapons[] = {"weapon_blaster", "ammo_grenades", "ammo_tesla"};
+  out.weapon = is(SqKind::weapon) || std::find(std::begin(kAlsoWeapons), std::end(kAlsoWeapons),
+                                               cn) != std::end(kAlsoWeapons);
+  out.powerup = is(SqKind::powerup);
+  out.selects = out.weapon || out.powerup || is(SqKind::power_armour);
+  return out;
 }
 
 int sq_count(const SqBody& b, int n, gc::Q2Pack pack) {
@@ -324,16 +318,6 @@ int sq_count(const SqBody& b, int n, gc::Q2Pack pack) {
   if (kSqItems[row].kind == SqKind::armour)  // the armour worn: its points
     return static_cast<int>(b.armour) == kSqItems[row].amount ? b.armour_count : 0;
   return b.counts[row];
-}
-
-std::string_view sq_item_name(int n, gc::Q2Pack pack) {
-  const Numbered* r = row_of(n, pack);
-  return r != nullptr ? r->name : std::string_view();
-}
-
-std::string_view sq_icon(int n, gc::Q2Pack pack) {
-  const Numbered* r = row_of(n, pack);
-  return r != nullptr ? r->icon : std::string_view();
 }
 
 std::string sq_bar_program(bool match) {
@@ -372,7 +356,7 @@ void bar_rows(Q2Server& s) {
     st[1] = clamp16(std::max(p.health, -99.0f));  // never below −99
     const SqAmmo ammo = kSqWeapons[p.hand.weapon].ammo;
     if (ammo != SqAmmo::none) {
-      st[2] = static_cast<int16_t>(image(s, sq_icon(ammo_number(ammo, pack), pack)));
+      st[2] = static_cast<int16_t>(image(s, sq_numbered(ammo_number(ammo, pack), pack).icon));
       st[3] = clamp16(p.body.ammo[static_cast<int>(ammo)]);
     }
     const int cells = p.body.ammo[static_cast<int>(SqAmmo::cells)];
@@ -383,18 +367,19 @@ void bar_rows(Q2Server& s) {
     } else if (worn) {
       constexpr const char* kWorn[] = {"", "item_armor_jacket", "item_armor_combat",
                                        "item_armor_body"};
-      st[4] = static_cast<int16_t>(
-          image(s, sq_icon(sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack), pack)));
+      st[4] = static_cast<int16_t>(image(
+          s, sq_numbered(sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack), pack).icon));
       st[5] = clamp16(p.body.armour_count);
     }
-    if (p.body.selected > 0) st[6] = static_cast<int16_t>(image(s, sq_icon(p.body.selected, pack)));
+    if (p.body.selected > 0)
+      st[6] = static_cast<int16_t>(image(s, sq_numbered(p.body.selected, pack).icon));
     st[12] = static_cast<int16_t>(p.body.selected > 0 ? p.body.selected : -1);
     if (p.picked > 0 && s.level_time <= p.picked_at + 3.0) {
-      st[7] = static_cast<int16_t>(image(s, sq_icon(p.picked, pack)));
+      st[7] = static_cast<int16_t>(image(s, sq_numbered(p.picked, pack).icon));
       st[8] = static_cast<int16_t>(1056 + p.picked);
     }
     if (const SqPower* pw = sq_first_power(p, s.level_time)) {
-      st[9] = static_cast<int16_t>(image(s, sq_icon(sq_number_of(pw->item, pack), pack)));
+      st[9] = static_cast<int16_t>(image(s, sq_numbered(sq_number_of(pw->item, pack), pack).icon));
       // Whole seconds left, rounded down, from the frames left.
       const auto frames = static_cast<int64_t>((p.*pw->until - s.level_time) * 10.0 + 1e-6);
       st[10] = static_cast<int16_t>(frames / 10);
@@ -407,7 +392,8 @@ void bar_rows(Q2Server& s) {
       st[11] = static_cast<int16_t>(image(s, "i_help"));
     } else if (p.help_unread == 0 && (gun == nullptr ? 2 : gun->number) != 2 &&
                (hand_of(s, i) == 2 || fight_fov(s, i) > 91)) {
-      st[11] = static_cast<int16_t>(image(s, sq_icon(sq_weapon_number(p.hand.weapon, pack), pack)));
+      st[11] = static_cast<int16_t>(
+          image(s, sq_numbered(sq_weapon_number(p.hand.weapon, pack), pack).icon));
     }
     // A screen over the bar; the scoreboard always while dead or between levels in deathmatch.
     const bool dead = !p.alive && !s.clients[i].spectator;  // a spectator is not dead
