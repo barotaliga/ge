@@ -3,7 +3,8 @@
 // game's client and server through a near and a far proxy on the simulated network: with 10% loss
 // between the proxies, three copies each way cut the loss the game sees more than five times, and
 // packing at least halves the link's bytes for a game whose datagrams change little; a server off
-// the far proxy's allow list is refused with the reason; each proxy records what it passes as a
+// the far proxy's allow list is refused with the reason; a datagram sent while the session opens
+// is held and arrives once it does; each proxy records what it passes as a
 // replay file that reads back to exactly what the game's ends got, and a TV node fed the file as
 // it grows serves an observer who joins mid-match the whole match from its start.
 //
@@ -235,6 +236,59 @@ TEST(a_server_off_the_far_proxys_allow_list_is_refused_with_the_reason) {
   const px::TrialResult r = px::run_proxy_trial(c);
   CHECK(r.got_up == 0);
   CHECK(r.refused == "proxy does not reach sim:2:27500");
+}
+
+// A game that says its first datagram once and repeats it only seconds later: the near proxy holds
+// the newest one while its session with the far proxy opens and passes it on the moment it does.
+TEST(a_datagram_sent_before_the_session_opens_arrives_once_it_does) {
+  net::LinkConditions path;
+  path.latency_ms = 20;
+  net::SimNetwork sim = net::make_sim_network(7, path);
+  const net::Address near_at = net::sim_address(0, 27000), far_at = net::sim_address(1, 31000);
+  const net::Address server_at = net::sim_address(2, 27500);
+  net::Transport client, near_client, near_link, far_link, server;
+  net::open_sim_transport(client, sim, net::sim_address(0, 5000));
+  net::open_sim_transport(near_client, sim, near_at);
+  net::open_sim_transport(near_link, sim, net::sim_address(0, 27001));
+  net::open_sim_transport(far_link, sim, far_at);
+  net::open_sim_transport(server, sim, server_at);
+  px::ProxyConfig pc;
+  pc.seed = 11;
+  px::ProxyNear near;
+  px::proxy_near_init(near, pc, near_client, near_link, far_at, server_at);
+  pc.allow = {server_at};
+  px::ProxyFar far;
+  uint16_t next_up = 40000;
+  px::proxy_far_init(far, pc, far_link, [&](net::Transport& t) {
+    return net::open_sim_transport(t, sim, net::sim_address(1, next_up++));
+  });
+  // Two before the session can be open, 5 ms apart, and then silence: the newer one arrives.
+  const std::vector<uint8_t> first = snapshot(1, 40), second = snapshot(2, 40);
+  std::vector<std::vector<uint8_t>> got;
+  int64_t arrived_us = -1;
+  uint8_t buf[net::kMaxDatagram];
+  for (int64_t now = 0; now < 1000000; now += 1000) {
+    if (now == 0) net::transport_send(client, near_at, first.data(), first.size(), now);
+    if (now == 5000) net::transport_send(client, near_at, second.data(), second.size(), now);
+    px::proxy_near_update(near, now);
+    px::proxy_far_update(far, now);
+    net::sim_advance(sim, now + 1000);
+    net::Address from;
+    int n = 0;
+    while ((n = net::transport_receive(server, buf, sizeof buf, from, now + 1000)) >= 0) {
+      got.emplace_back(buf, buf + n);
+      if (arrived_us < 0) arrived_us = now + 1000;
+    }
+  }
+  CHECK(got.size() == 1);
+  if (got.size() == 1) CHECK(got[0] == second);
+  // The handshake is two round trips of the 20 ms path, then the datagram's own way there:
+  // 140 ms here, where it used to wait for the game to say it again.
+  CHECK(arrived_us > 0 && arrived_us < 250000);
+  CHECK(near.clients.size() == 1 && near.clients[0]->held.empty());
+  px::proxy_far_close(far);
+  for (net::Transport* tr : {&client, &near_client, &near_link, &far_link, &server})
+    net::close_transport(*tr);
 }
 
 TEST(each_proxy_records_what_it_passes_as_a_replay_file) {
