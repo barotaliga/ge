@@ -23,6 +23,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::client {
 
@@ -43,7 +44,7 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
   return false;
 }
 
-const menu::MenuTable& shared_menu(const GameAdapter&) { return menu::classic_menu(); }
+const menu::MenuTable& own_menu(const GameAdapter&) { return menu::q3_menu(); }
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   if (!open_demo(std::move(bytes), out, error)) return false;
@@ -81,7 +82,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,
                            .held_weapons = no_held_weapons,
-                           .menu = shared_menu,
+                           .menu = own_menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
