@@ -34,7 +34,7 @@
 #include "shooters_edge/bots/pack_fight.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_team.hpp"
+#include "shooters_edge/q1/net/qw_team.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 

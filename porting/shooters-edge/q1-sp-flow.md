@@ -95,12 +95,12 @@ intermission message with no payload, the finale string, the cdtrack message wit
 and at entry the four statistics (total secrets, total monsters, secrets, monsters as 11 to 14)
 with their real values.
 
-Ours [read]: `net/qw_frame.cpp` relays the program's all-clients and one-client byte streams to
+Ours [read]: `q1/net/qw_frame.cpp` relays the program's all-clients and one-client byte streams to
 a joiner only when they parse as the QuakeWorld protocol's messages (`well_formed`); a frame
 whose stream does not parse is dropped whole. In that protocol the intermission (30) carries a
-position and angles and the cdtrack (32) one byte (`net/qw_svc.cpp`), so the program's payload-
+position and angles and the cdtrack (32) one byte (`q1/net/qw_svc.cpp`), so the program's payload-
 less intermission and two-byte cdtrack fail to parse, and that frame's other messages (a kill,
-a secret) go with them [derived]. `net/qw_signon.cpp` sends statistics 11 to 14 as 0 at every
+a secret) go with them [derived]. `q1/net/qw_signon.cpp` sends statistics 11 to 14 as 0 at every
 spawn [read]. A joiner therefore sees no intermission screen or finale text, and his solo panel
 shows zero totals. The window's own player and its companions are local and unaffected.
 
@@ -271,7 +271,7 @@ s11.sav from the game folder, turns underscores back into spaces, and shows "---
 ---" for a missing one. `save` prints "Saving game to <path>..." and "done."; `load` prints
 "Loading game from <path>...". The menu's SAVE runs `save s<n>`, a classic text file.
 
-Ours [read]: `server/q1_save.cpp`'s comment is the title (or the map's name) then " kills:" with
+Ours [read]: `q1/server/q1_save.cpp`'s comment is the title (or the map's name) then " kills:" with
 unpadded numbers, any length; the menu's empty slot reads "- EMPTY -"; `save` prints "saved
 <name>"; the menu's SAVE writes our own save (`saves/s<n>.save`), the classic file only when
 asked for by a name ending in .sav.

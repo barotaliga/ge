@@ -1,10 +1,10 @@
 // `sesv`: Shooter's Edge's headless dedicated server, the engine's dedicated process
 // (engine/server/main.hpp: server.cfg, the flags, the run loop, the status lines, the digest) over
 // one of the game's playable ServerGames, the one `fs_basegame` names on the command line
-// (`+set fs_basegame q2`, client/installs.hpp). By default (`q1`) QuakeWorld's (net/qw_game.hpp):
-// the mod's deathmatch served over the QuakeWorld protocol, so a QuakeWorld client connects and
-// plays; `q2` serves Quake II's rules on its own protocol (q2/net/q2_game.hpp), so an existing
-// client of Quake II connects and plays; `q3` serves Quake III Arena's on its own
+// (`+set fs_basegame q2`, client/installs.hpp). By default (`q1`) QuakeWorld's
+// (q1/net/qw_game.hpp): the mod's deathmatch served over the QuakeWorld protocol, so a QuakeWorld
+// client connects and plays; `q2` serves Quake II's rules on its own protocol (q2/net/q2_game.hpp),
+// so an existing client of Quake II connects and plays; `q3` serves Quake III Arena's on its own
 // (q3/net/q3_dedicated.hpp). Its install is `fs_basedir_<id>` when `--root` is not
 // given.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
@@ -28,7 +28,7 @@
 #include "server/main.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
 // The value `+set <name> <value>` (or `+<name> <value>`) gives on the command line, or "".

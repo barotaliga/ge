@@ -1,4 +1,4 @@
-// LAB `se-admin`: WHO IS ON, AND THE EASY JUMP FOR ONE PLAYER (net/qw_admin.hpp). Shooter's
+// LAB `se-admin`: WHO IS ON, AND THE EASY JUMP FOR ONE PLAYER (q1/net/qw_admin.hpp). Shooter's
 // Edge's dedicated server on the engine's core, on the simulated network, with `rcon_password`
 // set and `--bots` bots seated; three classic clients join (bert asking for the easy jump with
 // `cl_speedjump 1`), on the arena or a real map (`--root=<install> --map=dm4`). The first client
@@ -30,8 +30,8 @@
 #include "server/server.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 
@@ -208,7 +208,7 @@ const gl::LabSpec kSpec{
     "se-admin",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_admin (users, status, the easy jump per player, rcon)",
+    "games/shooters_edge/q1/net/qw_admin (users, status, the easy jump per player, rcon)",
     "net",
     "Does the server list every player by user id, and grant the easy jump to one chosen "
     "player over the remote console, disclosed to everyone, refusing a wrong password?",

@@ -97,7 +97,7 @@ Quake and QuakeWorld as a whole: `porting/shooters-edge/q1-qw-ledger.md` lists e
 setting, builtin, message, menu page, entity, item, weapon and deathmatch rule of the stock
 releases, marked done, missing or not taken, and is THE gap list (its missing count only goes
 down). Quake's deathmatch without a mod of its own plays the arena's rules in C++ with Quake's
-own on top (`rules/common_quake.cpp`), switched on by the local info `rules q1` that the game's
+own on top (`q1/rules/common_quake.cpp`), switched on by the local info `rules q1` that the game's
 profile writes (`GameProfile::arena_rules`): the body's pain, firing and death frames, the cries,
 gibs and the four corpses kept, the spawn drawn at random with its flash, the kill command, the
 damage order and the teamplay modes, each mode's respawn times and weapon stay, the weapons'

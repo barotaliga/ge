@@ -33,7 +33,7 @@
 #include "net/report.hpp"
 #include "shooter/aim_spread.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/net/qw_stats.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace shooters_edge::net {

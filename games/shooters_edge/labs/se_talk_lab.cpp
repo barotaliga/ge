@@ -1,7 +1,7 @@
-// LAB `se-talk`: who hears a player near him? The classic server (net/qw_server.hpp) plays
+// LAB `se-talk`: who hears a player near him? The classic server (q1/net/qw_server.hpp) plays
 // the baseline mod on a map with one client on each deathmatch spot; the first is the talker. He
 // says a line with `say_near` and talks with his voice aimed at the players near
-// (`voicetarg near`: net/qw_talk.hpp), and each other client counts the lines he read and the
+// (`voicetarg near`: q1/net/qw_talk.hpp), and each other client counts the lines he read and the
 // voice messages he was sent. The rule: within `--earshot` map units AND inside the hearing set of
 // the talker's place (no wall sound cannot pass). By default on the fixture halls (genres/brush,
 // a map written in code, its one spot joined by places at set distances from it); `--basedir`
@@ -38,9 +38,9 @@
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_talk.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_talk.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/qc_server.hpp"
 
@@ -314,7 +314,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-talk: " + std::to_string(wrong) +
                  " listeners got what the earshot and the hearing set say they should not (or "
                  "missed what they should get)",
-             "Read talk_near in games/shooters_edge/net/qw_talk.cpp and run "
+             "Read talk_near in games/shooters_edge/q1/net/qw_talk.cpp and run "
              "tests/shooters_edge_qw_talk_test.cpp. Skill: net.");
   lab.shot({"from-above",
             "WHO HEARS THE TALKER: " + name,
@@ -333,7 +333,7 @@ const gl::LabSpec kSpec{
     "se-talk",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_talk.hpp (say_near, voicetarg near: earshot and the hearing "
+    "games/shooters_edge/q1/net/qw_talk.hpp (say_near, voicetarg near: earshot and the hearing "
     "set) on the classic server",
     "net",
     "Does a nearby line and a nearby voice reach exactly the players within earshot with no wall "

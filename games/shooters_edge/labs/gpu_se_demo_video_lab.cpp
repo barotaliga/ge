@@ -2,7 +2,7 @@
 // played on the fixture halls (genres/brush) by four scripted clients of the classic protocol in
 // two teams, each talking in turn, on our server with voice relayed by team; client 0 records the
 // client voice format (`.qwdv`) and the server the multiview voice format (`.mvdv`)
-// (net/qw_record.hpp). Each recording is read back for who is heard in it, then turned into a
+// (q1/net/qw_record.hpp). Each recording is read back for who is heard in it, then turned into a
 // video with its sound and voices (client/demo_video.hpp). `--basedir` (with `--game` and
 // `--demo`) turns a real game folder's demo into a video instead, `demo1` by default (`--from`,
 // `--track`, `--lerp=0` for each frame as read, `--view=recorded` for the eye without the classic
@@ -52,9 +52,9 @@
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/staged.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_record.hpp"
-#include "shooters_edge/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
@@ -460,7 +460,7 @@ const gl::LabSpec kSpec{
     "se-demo-video",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_video, net/qw_record (demos with voice, as video)",
+    "games/shooters_edge/client/demo_video, q1/net/qw_record (demos with voice, as video)",
     "shooter",
     "Does a recorded game, voices and all, become a video that shows and sounds as it was played?",
     {{"size", "640,360", "the video's width and height, px"},

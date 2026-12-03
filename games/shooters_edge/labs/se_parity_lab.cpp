@@ -35,7 +35,7 @@
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 
 namespace {
 

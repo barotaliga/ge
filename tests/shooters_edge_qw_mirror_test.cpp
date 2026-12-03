@@ -1,4 +1,4 @@
-// THE CLIENT'S WORLD (games/shooters_edge/net/qw_mirror.hpp): a fighter fed only what its own
+// THE CLIENT'S WORLD (games/shooters_edge/q1/net/qw_mirror.hpp): a fighter fed only what its own
 // classic client was sent plays a team game as one fed our server's world does. On the fixture
 // halls for a minute with `client_fed`: both teams score, no player is fragged by a teammate, every
 // fighter played on its mirror with its own place predicted, that place within a few units of the
@@ -14,8 +14,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/net/qw_mirror.hpp"
-#include "shooters_edge/net/qw_team.hpp"
+#include "shooters_edge/q1/net/qw_mirror.hpp"
+#include "shooters_edge/q1/net/qw_team.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

@@ -17,8 +17,8 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include <cstdint>
 
+#include "shooters_edge/q1/server/q1_monster_mind.hpp"
 #include "shooters_edge/rules/campaign_decl.hpp"
-#include "shooters_edge/server/q1_monster_mind.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
@@ -188,7 +188,7 @@ void set_think(A& q, int32_t e, Fn fn, float at) {
 }  // namespace
 
 // THE SENSES.
-// Quake's ranges (server/q1_monster_mind.hpp) as the campaign's codes, kRangeMelee to kRangeFar.
+// Quake's ranges (q1/server/q1_monster_mind.hpp) as the campaign's codes, kRangeMelee to kRangeFar.
 float range_to(A& q, int32_t targ) {
   return static_cast<float>(q1_mind::range_of(q.vlen(eye(q, q.self()) - eye(q, targ))));
 }
@@ -269,7 +269,7 @@ bool look_for_target(A& q) {
   if (on(band(q.f(client, q.L.f.flags), kFlNotarget))) return false;
   if (sq_runs(q, me)) {  // Quake II's monster: Quake II's sight (a monster that saw him: no look)
     if (is_player(q, client) && !sq_sees(q, client)) return false;
-  } else {  // Quake's sight (server/q1_monster_mind.hpp)
+  } else {  // Quake's sight (q1/server/q1_monster_mind.hpp)
     q1_mind::Sighting look;
     look.range = static_cast<q1_mind::Range>(range_to(q, client));
     look.clear = (look.range != q1_mind::Range::far) && can_see(q, client);

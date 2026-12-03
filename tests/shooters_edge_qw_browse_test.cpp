@@ -1,4 +1,4 @@
-// games/shooters_edge/net/qw_browse.hpp: the status query's bytes; a reply with players,
+// games/shooters_edge/q1/net/qw_browse.hpp: the status query's bytes; a reply with players,
 // a spectator and teams read into the server list's words; the mode from the server's keys
 // (its own `mode`, coop, team, ffa, single); a password and the skill; a reply that is not one
 // refused; the C++ mods it runs (`*mods`); the master's reply read into addresses; an install's
@@ -7,7 +7,7 @@
 // ge:summary Test: the classic status reply and master reply read for the server browser
 // ge:keywords test classic status-query status-reply master-reply mode coop team spectator
 // ge:skill net testing
-#include "shooters_edge/net/qw_browse.hpp"
+#include "shooters_edge/q1/net/qw_browse.hpp"
 
 #include <cstring>
 #include <string>

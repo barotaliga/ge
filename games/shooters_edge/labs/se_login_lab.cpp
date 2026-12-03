@@ -38,9 +38,9 @@
 #include "server/server.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_login.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
@@ -472,7 +472,7 @@ void run(gl::Lab& lab) {
   if (b.error.empty()) q2_session(seed, b);
   if (!a.error.empty()) {
     lab.fail("the dedicated servers did not open: " + a.error,
-             "Fix what the error names (games/shooters_edge/net/qw_login.cpp, "
+             "Fix what the error names (games/shooters_edge/q1/net/qw_login.cpp, "
              "engine/server/login.cpp), then run the lab again; skill: net.");
     return;
   }
@@ -505,11 +505,11 @@ void run(gl::Lab& lab) {
   if (a.ranked_seats < 0)
     lab.fail("the community's server never offered its seats to the matchmaker (sv_ranked 1on1)",
              "Look at logins_offer (engine/server/login.cpp) and ranked_offer "
-             "(games/shooters_edge/net/qw_login.cpp); skill: net.");
+             "(games/shooters_edge/q1/net/qw_login.cpp); skill: net.");
   if (a.presence.rfind("playing ", 0) != 0 || a.invites != 1)
     lab.fail("our client's presence or its friend's invite did not arrive (seen as '" + a.presence +
                  "', " + std::to_string(a.invites) + " invites said)",
-             "Look at games/shooters_edge/net/qw_remote.cpp (presence_step) and "
+             "Look at games/shooters_edge/q1/net/qw_remote.cpp (presence_step) and "
              "engine/account/client_presence.cpp, then run the lab again; skill: net.");
   const int w = static_cast<int>(lab.arg_num("width"));
   const int h = static_cast<int>(lab.arg_num("height"));
@@ -580,7 +580,7 @@ const gl::LabSpec kSpec{
     "se-login",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/net/qw_login, q2_login and engine/server/login (logging in "
+    "games/shooters_edge/q1/net/qw_login, q2_login and engine/server/login (logging in "
     "from a stock client)",
     "net",
     "Does a stock classic client (either game's) log in on our servers with a one-time code, by "

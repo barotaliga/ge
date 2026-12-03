@@ -10,9 +10,9 @@
 #include <cctype>
 
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/net/qw_admin.hpp"
-#include "shooters_edge/net/qw_ext.hpp"
-#include "shooters_edge/net/qw_svc.hpp"
+#include "shooters_edge/q1/net/qw_admin.hpp"
+#include "shooters_edge/q1/net/qw_ext.hpp"
+#include "shooters_edge/q1/net/qw_svc.hpp"
 
 namespace shooters_edge::net {
 

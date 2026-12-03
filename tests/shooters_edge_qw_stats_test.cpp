@@ -1,4 +1,4 @@
-// A classic match's weapon stats (games/shooters_edge/net/qw_stats.hpp): every column named
+// A classic match's weapon stats (games/shooters_edge/q1/net/qw_stats.hpp): every column named
 // once; a bot match's report carries them, consistent with each other (no weapon hits more than
 // it attacked, the damage given is the damage taken, kills by weapon no more than the deaths); and
 // the lines the players read when it ends say it in a game's words.
@@ -12,9 +12,9 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/net/qw_game.hpp"
-#include "shooters_edge/net/qw_stats.hpp"
 #include "shooters_edge/net/tally.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
 
 namespace se = shooters_edge::net;
 namespace gn = ge::net;

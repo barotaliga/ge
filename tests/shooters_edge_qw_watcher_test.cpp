@@ -1,4 +1,4 @@
-// Tests: the watcher (games/shooters_edge/net/qw_watcher.hpp) on the simulated network. A
+// Tests: the watcher (games/shooters_edge/q1/net/qw_watcher.hpp) on the simulated network. A
 // spectator joins our classic server, which has no broadcaster of its own here, while a player
 // plays; its recording is broadcast as it grows through a TV node to a viewer there from the start
 // and one who joins half way. Both are given the watcher's whole recording, byte for byte, and it
@@ -18,9 +18,9 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/recording_tv.hpp"
-#include "shooters_edge/net/qw_client.hpp"
-#include "shooters_edge/net/qw_server.hpp"
-#include "shooters_edge/net/qw_watcher.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/net/qw_watcher.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "tv/node.hpp"

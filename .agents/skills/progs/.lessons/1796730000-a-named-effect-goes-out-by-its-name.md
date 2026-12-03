@@ -1,7 +1,7 @@
 ---
 title: A mod's effect number stands for its name on the server only; send the name
 date: 2026-11-06
-scope: games/shooters_edge/server/bi_message.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/net/qw_frame.cpp
+scope: games/shooters_edge/server/bi_message.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/q1/net/qw_frame.cpp
 concepts: [pointparticles, trailparticles, particleeffectnum, dp-sv-pointparticles, net-event, classic-fallback, named-effect]
 ---
 

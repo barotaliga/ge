@@ -25,23 +25,23 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | Shooter kit | `genres/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
 | Shell | `games/shooters_edge/net/protocol.hpp` | The family named in the game's net namespace |
 | Shell | `games/shooters_edge/net/antilag.hpp`, `qw_hits.hpp` | Lag compensation for hitscan (origin history, rewinds); shots and hits per weapon |
-| Shell | `games/shooters_edge/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |
-| Shell | `games/shooters_edge/net/qw_trial.hpp` | One classic session over the simulated network, measured (`se-net`) |
+| Shell | `games/shooters_edge/q1/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |
+| Shell | `games/shooters_edge/q1/net/qw_trial.hpp` | One classic session over the simulated network, measured (`se-net`) |
 
 ## Each game's
 
 | | Quake | Quake II | Quake III Arena | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Wire, version, ports | `net/qw_wire.hpp`, `qw_svc.hpp`, `qw_delta.hpp` | `q2/net/q2_net.hpp`, `q2/server/q2_wire.hpp` (protocol 34) | `q3/server/q3_bits.hpp` (the bit stream and its prefix code), `q3_delta.hpp` (entities, the player's state and commands over field tables), `q3_server_message.hpp` (game state, snapshots, server commands; what a client keeps), `q3_channel.hpp` (sequence, qport, pieces, the mask), `q3_oob.hpp` and `q3_adaptive.hpp` (the connectionless packets, `connect`'s packed user info), `q3_client_message.hpp` (acknowledgements, commands, keyed moves): protocol 68 | its own (peer-to-peer lockstep in the original: `engine/net/lockstep.hpp` exists) |
-| Server end | `net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | `q3/net/q3_net_server.hpp` (no socket and no game in it: datagrams in, events out); on a socket with the native link beside it by `q3/net/q3_host.hpp` (`sv_protocol`) | its own |
-| Client end | `net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | `q3/net/q3_net_client.hpp`, on a socket and through the native link when it is offered by `q3/net/q3_host.hpp` (`Q3Join`); the window's remote by `q3/net/q3_remote.hpp`, which draws the game through the recording reader (M74h) | its own |
-| Extensions | `net/qw_ext.hpp`: the `x`, `x2`, `z` families and our `ge` set in `*ge_ext` | the `ge` set in `*ge_ext`, its own message ids in the unused range | the `ge` set by its own carrier | ours |
+| Wire, version, ports | `q1/net/qw_wire.hpp`, `qw_svc.hpp`, `qw_delta.hpp` | `q2/net/q2_net.hpp`, `q2/server/q2_wire.hpp` (protocol 34) | `q3/server/q3_bits.hpp` (the bit stream and its prefix code), `q3_delta.hpp` (entities, the player's state and commands over field tables), `q3_server_message.hpp` (game state, snapshots, server commands; what a client keeps), `q3_channel.hpp` (sequence, qport, pieces, the mask), `q3_oob.hpp` and `q3_adaptive.hpp` (the connectionless packets, `connect`'s packed user info), `q3_client_message.hpp` (acknowledgements, commands, keyed moves): protocol 68 | its own (peer-to-peer lockstep in the original: `engine/net/lockstep.hpp` exists) |
+| Server end | `q1/net/qw_server.hpp` | `q2/net/q2_net_server.hpp` | `q3/net/q3_net_server.hpp` (no socket and no game in it: datagrams in, events out); on a socket with the native link beside it by `q3/net/q3_host.hpp` (`sv_protocol`) | its own |
+| Client end | `q1/net/qw_client.hpp`, `qw_remote.hpp`; Quake's own protocol 15 (a server on port 26000) by `q1/net/q1_remote.hpp` | `q2/net/q2_client.hpp`, `q2_remote.hpp`; protocols 35 and 36 read by `q2/net/q2_proto_in.hpp`, which rewrites each message into protocol 34 so one reader (`q2/client/q2_demo_dm2.cpp`) serves every server and a recording stays 34 | `q3/net/q3_net_client.hpp`, on a socket and through the native link when it is offered by `q3/net/q3_host.hpp` (`Q3Join`); the window's remote by `q3/net/q3_remote.hpp`, which draws the game through the recording reader (M74h) | its own |
+| Extensions | `q1/net/qw_ext.hpp`: the `x`, `x2`, `z` families and our `ge` set in `*ge_ext` | the `ge` set in `*ge_ext`, its own message ids in the unused range | the `ge` set by its own carrier | ours |
 
 ## Our extensions
 
 Our improvements ride the wire as EXTENSIONS: a stock client or server never sees one, and a test
 proves it. The `ge` set travels in user info and server info (`*ge_ext`), one bit a feature
-(`kExtBits` in `net/qw_ext.hpp`):
+(`kExtBits` in `q1/net/qw_ext.hpp`):
 
 | Bit | Name | What it carries |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The checklist for a new extension, in every game that gets it:
   the link itself is built (`se-q3-native`: one port for both kinds of client), its entities on
   the node's snapshots and its moves on the node's inputs are open; the sector family's lockstep.
 - A Quake server of protocol 15 is joined without prediction: the window draws what it is sent,
-  as a demo of that protocol plays (`net/q1_remote.hpp`; the transport's facts are
+  as a demo of that protocol plays (`q1/net/q1_remote.hpp`; the transport's facts are
   `porting/shooters-edge/netgame-transport.md`).
 
 ## Labs and tests

@@ -234,7 +234,7 @@ TEST(in_grab_0_takes_the_mouse_only_while_the_game_covers_the_screen) {
 }
 
 TEST(the_download_switches_are_quake_iis_settings) {
-  // allow_download and its kinds, read at each connect (net/qw_remote.cpp): every kind fetched
+  // allow_download and its kinds, read at each connect (q1/net/qw_remote.cpp): every kind fetched
   // but `others`; `allow_download -1` refuses even a typed download.
   Rig r;
   const ge::console::Cvar* all = r.c.cvars().find("allow_download");
