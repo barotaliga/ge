@@ -118,9 +118,9 @@ void take_events(Q3TvFace& face) {
           }
         } else if (words.size() >= 2 && q3_same_word(words[0], "say")) {
           const std::string& name = face.end.slots[size_t(e.slot)].name;
-          std::string said = words[1];
-          for (size_t w = 2; w < words.size(); w++) said += " " + words[w];
-          q3_server_command(face.end, -1, "chat \"[TV] " + name + "^7: " + said + "\"");
+          std::string line = "chat \"[TV] " + name + "^7:";
+          for (size_t w = 1; w < words.size(); w++) line.append(" ").append(words[w]);
+          q3_server_command(face.end, -1, line + "\"");
         }
         break;
       }
