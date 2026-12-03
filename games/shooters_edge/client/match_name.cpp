@@ -290,6 +290,24 @@ std::string free_match_file(const std::filesystem::path& folder, const std::stri
   return "";
 }
 
+std::string free_numbered_file(const std::filesystem::path& folder, const std::string& stem,
+                               int digits, const std::vector<std::string>& exts) {
+  int count = 1;
+  for (int i = 0; i < digits; i++) count *= 10;
+  for (int n = 0; n < count; n++) {
+    const std::string name = stem + two(n, digits);
+    std::error_code ec;
+    const bool taken = std::any_of(exts.begin(), exts.end(), [&](const std::string& ext) {
+      std::string file = name;
+      file += '.';
+      file += ext;
+      return std::filesystem::exists(folder / file, ec);
+    });
+    if (!taken) return name;
+  }
+  return "";
+}
+
 void add_match_cvars(con::Console& c) {
   const con::CvarLayer layer(c.cvars(), "classic");
   const std::pair<const char*, const char*> formats[] = {

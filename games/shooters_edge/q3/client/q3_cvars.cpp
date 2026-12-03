@@ -144,6 +144,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // The game's own spellings of the recording commands, while it is the game loaded.
   if (c.has_command("stop")) c.add_command_synonym("stoprecord", "stop");
   if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");
+  // Its `record` needs no name: the recording is the first free of demo0000 to demo9999.
+  if (c.has_command("record_next")) c.add_command_own("record", "record_next");
 }
 
 }  // namespace shooters_edge::client
