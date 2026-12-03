@@ -299,6 +299,7 @@ bool q2_predict_step(Q2Predict& p, const Q2ClientEnd& c, const client::Demo& d, 
   MoverWorld* run_on = p.movers ? &mw : nullptr;
   MoverWorld* run_then = p.movers ? &then : nullptr;
   const gc::Q2Feel feel = q2_feel_of(d);
+  p.tracer->set_rules(gc::q2_collision_of(feel).trace_rules);  // the rules of the set played
   const uint32_t acked = q2_moves_applied(c);
   const sh::Teleporters* tele = p.tele.table(p.teleports, p.pushes);
   // A new frame: the newest move predicted from the old base too, the difference folded into the
@@ -372,6 +373,7 @@ int q2_predict_others(Q2Predict& p, const Q2ClientEnd& c, client::Demo& d, doubl
   movers_of(p, st, mw);
   const gc::Q2World world{&mw, mover_trace, mover_contents};
   const gc::Q2Feel feel = q2_feel_of(d);
+  p.tracer->set_rules(gc::q2_collision_of(feel).trace_rules);  // the rules of the set played
   int n = 0;
   for (const client::Demo::OtherMove& o : d.other_moves) {
     if (o.slot == st.player || o.slot < 0 || static_cast<size_t>(o.slot) >= st.players.size() ||

@@ -1,20 +1,21 @@
-// ONE STEP OF QUAKE III ARENA'S MOVE, as its two halves share it (q3_move.hpp). The BODY half
-// (q3_move.cpp) decides what the player wants: the wish, friction, acceleration, the jump, the
-// water, the timers, the weapon's clock and the animations. The COLLISION half (q3_collide.cpp)
-// carries the box through the world: the slide along up to five planes, the step up and down,
-// the ground under the feet and the way out of a solid. The halves meet here and nowhere else, so
-// a match can run this body over another game's collision rules (and another game's body over
-// these).
+// ONE STEP OF QUAKE III ARENA'S MOVE, as its body shares it. The BODY (q3_move.cpp) decides what
+// the player wants: the wish, friction, acceleration, the jump, the water, the timers, the
+// weapon's clock and the animations. The COLLISION half carries the box through the world: the
+// slide, the step up and down, the ground under the feet and the way out of a solid. It is a
+// collision set (shooter/collision.hpp), the game's own (shooter/collide_q3.cpp) unless the move
+// was handed another game's (`Q3Move::collision`), and the body meets it at two calls
+// (q3_move_carry.cpp): `q3_carry` and `q3_find_ground`.
 //
 // ge:summary One step of Quake III Arena's move: the state its body and collision halves share
 // ge:keywords q3 q3-move step body-half collision-half slide step-slide find-ground clip-velocity
-// ge:keywords ground-plane walking impact-speed touch seam
+// ge:keywords ground-plane walking impact-speed touch seam q3_carry collision-set
 // ge:skill classic shooter move
 // ge:test tests/classic_q3_move_test.cpp
 #pragma once
 
 #include "classic/q3_move.hpp"
 #include "classic/q3_trajectory.hpp"
+#include "shooter/collision_sets.hpp"
 
 namespace ge::classic {
 
@@ -32,6 +33,7 @@ struct Q3Step {
   float impact_speed = 0;     // the hardest a slide ran into a plane
   Vec3f previous_origin{}, previous_velocity{};
   int32_t previous_water_level = 0;
+  ge::shooter::CollideBody body{};  // the box as the collision set sees it (q3_move_carry.cpp)
 
   // The player's box from `start` to `end`.
   Q3Trace trace(Vec3f start, Vec3f end) const {
@@ -40,24 +42,23 @@ struct Q3Step {
   void event(int32_t e) { q3_add_event(ps, e, 0); }
 };
 
-// THE COLLISION HALF (q3_collide.cpp).
+// THE BODY'S TWO CALLS ON ITS COLLISION SET (q3_move_carry.cpp).
 
-// `in` slid off a plane: its part along `normal` taken out, times `overbounce` when it runs into
-// the plane and divided by it when it leaves, so the result always points a little off the plane.
-Vec3f q3_clip_velocity(Vec3f in, Vec3f normal, float overbounce);
-// Moves the box by its velocity for the step, sliding along what it hits; with `gravity` the
-// velocity falls through the step (the move made at the mean of the two ends). True when
-// anything was hit.
-bool q3_slide(Q3Step& s, bool gravity);
-// The slide, then where it was stopped a second try from a step higher, pushed back down.
-void q3_step_slide(Q3Step& s, bool gravity);
-// The ground a quarter unit under the box: sets `walking`, `ground_plane`, `ground` and the
-// state's ground entity, and lands a falling player.
+// Carries the box by its velocity for the step through `medium`, with `falling` when gravity
+// acts through it: the state's origin and velocity moved, what was touched noted, and a step
+// climbed raising the event its height earns (the view smooths it).
+void q3_carry(Q3Step& s, ge::shooter::CollideMedium medium, bool falling);
+// The ground under the box: sets `walking`, `ground_plane`, `ground` and the state's ground
+// entity; a player who walks off an edge or is thrown off the ground goes into the jump
+// animation, solid ground ends a water jump, and a falling player lands.
 void q3_find_ground(Q3Step& s);
 // Notes an entity touched, once; never the world.
 void q3_touch(Q3Move& m, int32_t entity);
 
-// THE BODY HALF's pieces the collision half calls (q3_move.cpp).
+// A velocity turned along a plane, as the game's collision set turns it.
+using ge::shooter::q3_clip_velocity;
+
+// THE BODY's pieces its ground check calls (q3_move.cpp).
 
 // The legs' jump animation, forwards or backwards by the forward wish.
 void q3_jump_animation(Q3Step& s);

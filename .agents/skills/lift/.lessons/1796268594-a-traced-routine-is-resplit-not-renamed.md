@@ -5,7 +5,7 @@ scope: genres/classic
 concepts: [gpl-trace, rewrite, bit-exact, golden, struct, split, table, float-identities]
 ---
 
-Rewriting 18 flagged units of a player move clear of `make gpl-trace` with every golden bit
+Rewriting flagged units of a player move clear of `make gpl-trace` with every golden bit
 kept. Renaming locals or reordering independent statements does not move the `struct` score: the
 gate renames for itself. What clears a unit is a split of our own:
 

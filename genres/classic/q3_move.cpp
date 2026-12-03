@@ -33,14 +33,33 @@ namespace {
 constexpr float kRadians = 3.14159265358979323846f * 2 / 360;
 static_assert(std::bit_cast<uint32_t>(kRadians) == 0x3C8EFA35u);
 
-// One of the view's three turns, as the sine and cosine its axes are built from.
+float sin_of(float radians) {
+  return static_cast<float>(core::libm::sin(static_cast<double>(radians)));
+}
+float cos_of(float radians) {
+  return static_cast<float>(core::libm::cos(static_cast<double>(radians)));
+}
+
+// A turn's sine and cosine, from degrees.
 struct Turn {
   float sin, cos;
 };
 Turn turn_of(float degrees) {
-  const auto radians = static_cast<double>(degrees * kRadians);
-  return {static_cast<float>(core::libm::sin(radians)),
-          static_cast<float>(core::libm::cos(radians))};
+  const float radians = degrees * kRadians;
+  return {sin_of(radians), cos_of(radians)};
+}
+
+// The view's axes from its angles (pitch, yaw, roll in degrees): forward by the pitch and the
+// yaw, then right and up rolled about it. The roll's products with the pitch's sine come first,
+// which is the order the floats are held to.
+void view_axes(const float angles[3], Vec3f& forward, Vec3f& right, Vec3f& up) {
+  const Turn pitch = turn_of(angles[0]), yaw = turn_of(angles[1]), roll = turn_of(angles[2]);
+  const float tipped = roll.sin * pitch.sin, lifted = roll.cos * pitch.sin;
+  forward = {pitch.cos * yaw.cos, pitch.cos * yaw.sin, -pitch.sin};
+  right = {roll.cos * yaw.sin - tipped * yaw.cos, -(tipped * yaw.sin) - roll.cos * yaw.cos,
+           -(roll.sin * pitch.cos)};
+  up = {lifted * yaw.cos + roll.sin * yaw.sin, lifted * yaw.sin - roll.sin * yaw.cos,
+        roll.cos * pitch.cos};
 }
 
 float snap_whole(float v) {
@@ -96,11 +115,12 @@ void friction(Q3Step& s) {
   float drop = 0;
   if (s.m.water_level <= 1 && s.walking && !(s.ground.surface_flags & kQ3SurfSlick) &&
       !(ps.move_flags & kQ3MfTimeKnockback)) {
-    const float control = speed < kQ3StopSpeed ? kQ3StopSpeed : speed;
-    drop += control * kQ3Friction * s.seconds;
+    const Q3Feel& feel = s.m.feel;
+    const float control = speed < feel.stop_speed ? feel.stop_speed : speed;
+    drop += control * feel.friction * s.seconds;
   }
   if (s.m.water_level)
-    drop += speed * kQ3WaterFriction * static_cast<float>(s.m.water_level) * s.seconds;
+    drop += speed * s.m.feel.water_friction * static_cast<float>(s.m.water_level) * s.seconds;
   if (ps.powerups[kQ3PowerFlight]) drop += speed * kQ3FlightFriction * s.seconds;
   if (ps.move_type == kQ3MoveSpectator) drop += speed * kQ3SpectatorFriction * s.seconds;
 
@@ -133,6 +153,23 @@ void pull(Q3Step& s, const Wish& wish, float accel) {
   const float offered = accel * s.seconds * wish.speed;
   const Vec3f gain = wish.dir * (offered > room ? room : offered);
   for (int axis = 0; axis < 3; ++axis) velocity[axis] += gain[axis];
+}
+
+// The air's pull, by the feel: its own rate, and under a feel that holds the wish (`air_wish_cap`)
+// the gain measured against the held wish while the rate still takes the whole one, so a wish
+// held to the side of the velocity keeps adding however fast the player goes.
+void air_pull(Q3Step& s, const Wish& wish) {
+  const Q3Feel& feel = s.m.feel;
+  if (feel.air_wish_cap <= 0 || wish.speed <= feel.air_wish_cap) {
+    pull(s, wish, feel.air_accelerate);
+    return;
+  }
+  Q3PlayerState& ps = s.ps;
+  const float room = feel.air_wish_cap - sh::dot(q3_vec(ps.velocity), wish.dir);
+  if (room <= 0) return;
+  float gain = feel.air_accelerate * wish.speed * s.seconds;
+  if (gain > room) gain = room;
+  q3_put(ps.velocity, sh::mad(q3_vec(ps.velocity), gain, wish.dir));
 }
 
 // What a command's three wishes are worth in speed: the state's speed at full deflection of the
@@ -170,18 +207,24 @@ void set_movement_dir(Q3Step& s) {
 // dropped so it does not slow the run.
 bool check_jump(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  const bool pressed = !(ps.move_flags & kQ3MfRespawned) && s.m.cmd.up_move >= 10;
-  const bool fresh = pressed && !(ps.move_flags & kQ3MfJumpHeld);
-  if (pressed && !fresh) s.m.cmd.up_move = 0;
-  if (fresh) {
-    ps.move_flags |= kQ3MfJumpHeld;
-    ps.velocity[2] = kQ3JumpVelocity;
-    ps.ground_entity = kQ3EntityNone;
-    s.walking = s.ground_plane = false;
-    s.event(kQ3EvJump);
-    q3_jump_animation(s);
+  if (ps.move_flags & kQ3MfRespawned) return false;  // not until every button is up
+  if (s.m.cmd.up_move < 10) return false;
+  // Held since the last jump, or (a feel with a landing pause) the pause still running: no
+  // jump, and the up wish dropped so it does not slow the run.
+  const bool pausing = s.m.feel.land_pause_ms > 0 && (ps.move_flags & kQ3MfTimeLand) != 0;
+  if ((ps.move_flags & kQ3MfJumpHeld) || pausing) {
+    s.m.cmd.up_move = 0;
+    return false;
   }
-  return fresh;
+  s.ground_plane = false;
+  s.walking = false;
+  ps.move_flags |= kQ3MfJumpHeld;
+  ps.ground_entity = kQ3EntityNone;
+  const float rise = ps.velocity[2] + kQ3JumpVelocity;
+  ps.velocity[2] = s.m.feel.jump_adds && rise > kQ3JumpVelocity ? rise : kQ3JumpVelocity;
+  s.event(kQ3EvJump);
+  q3_jump_animation(s);
+  return true;
 }
 
 // The jump out of water onto a bank: at waist depth, solid 30 units ahead at 4 up and open air
@@ -200,7 +243,7 @@ bool check_water_jump(Q3Step& s) {
   cont = s.world.contents(s.world.ctx, spot, ps.client);
   if (cont) return false;
   q3_put(ps.velocity, s.forward * 200.0f);
-  ps.velocity[2] = 350;
+  ps.velocity[2] = s.m.feel.water_jump;
   ps.move_flags |= kQ3MfTimeWaterJump;
   ps.move_time = 2000;
   return true;
@@ -209,7 +252,7 @@ bool check_water_jump(Q3Step& s) {
 // A water jump under way: no control, it falls, and it ends when it starts down.
 void water_jump_move(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  q3_step_slide(s, true);
+  q3_carry(s, sh::CollideMedium::launch, true);
   ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
   if (ps.velocity[2] < 0) {
     ps.move_flags &= ~kQ3MfAllTimes;
@@ -243,9 +286,9 @@ void water_move(Q3Step& s) {
   else
     wishvel = wish_3d(s, scale);
   Wish wish = wish_of(wishvel);
-  if (wish.speed > static_cast<float>(ps.speed) * kQ3SwimScale)
-    wish.speed = static_cast<float>(ps.speed) * kQ3SwimScale;
-  pull(s, wish, kQ3WaterAccelerate);
+  if (wish.speed > static_cast<float>(ps.speed) * s.m.feel.swim_scale)
+    wish.speed = static_cast<float>(ps.speed) * s.m.feel.swim_scale;
+  pull(s, wish, s.m.feel.water_accelerate);
 
   // Up a slope under water at the speed it had.
   if (s.ground_plane && sh::dot(q3_vec(ps.velocity), s.ground.normal) < 0) {
@@ -254,7 +297,7 @@ void water_move(Q3Step& s) {
     sh::normalize(v);
     q3_put(ps.velocity, v * vel);
   }
-  q3_slide(s, false);
+  q3_carry(s, sh::CollideMedium::water, false);
 }
 
 // Flight (the power, and a spectator): friction, the wish in three dimensions, no gravity.
@@ -264,7 +307,7 @@ void fly_move(Q3Step& s) {
   Vec3f wishvel;
   if (scale != 0) wishvel = wish_3d(s, scale);
   pull(s, wish_of(wishvel), kQ3FlyAccelerate);
-  q3_step_slide(s, false);
+  q3_carry(s, sh::CollideMedium::fly, false);
 }
 
 void air_move(Q3Step& s) {
@@ -284,12 +327,12 @@ void air_move(Q3Step& s) {
                       s.forward.y * fmove + s.right.y * smove, 0};
   Wish wish = wish_of(wishvel);
   wish.speed *= scale;
-  pull(s, wish, kQ3AirAccelerate);
+  air_pull(s, wish);
 
   // A plane too steep to stand on is still slid along.
   if (s.ground_plane)
     q3_put(ps.velocity, q3_clip_velocity(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip));
-  q3_step_slide(s, true);
+  q3_carry(s, sh::CollideMedium::air, true);
 }
 
 // The grapple's pull: toward the hook, 16 short of it along the view, at 800 (slower within 100).
@@ -348,7 +391,7 @@ void walk_move(Q3Step& s) {
   // Wading: slower by the depth, down to the swimmer's share at the eyes.
   if (s.m.water_level) {
     float water_scale = static_cast<float>(s.m.water_level) / 3.0f;
-    water_scale = 1.0f - (1.0f - kQ3SwimScale) * water_scale;
+    water_scale = 1.0f - (1.0f - s.m.feel.swim_scale) * water_scale;
     if (wish.speed > static_cast<float>(ps.speed) * water_scale)
       wish.speed = static_cast<float>(ps.speed) * water_scale;
   }
@@ -356,7 +399,7 @@ void walk_move(Q3Step& s) {
   // On a slick surface, or just knocked back, the ground holds no better than the air.
   const bool loose =
       (s.ground.surface_flags & kQ3SurfSlick) || (ps.move_flags & kQ3MfTimeKnockback);
-  pull(s, wish, loose ? kQ3AirAccelerate : kQ3Accelerate);
+  pull(s, wish, loose ? kQ3AirAccelerate : s.m.feel.accelerate);
   if (loose) ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
 
   // Along the ground plane at the speed it had, so a slope neither slows nor speeds it.
@@ -366,7 +409,7 @@ void walk_move(Q3Step& s) {
   q3_put(ps.velocity, v * vel);
 
   if (ps.velocity[0] == 0 && ps.velocity[1] == 0) return;  // standing still
-  q3_step_slide(s, false);
+  q3_carry(s, sh::CollideMedium::ground, false);
 }
 
 // A corpse on the ground slows by 20 a step.
@@ -841,17 +884,9 @@ int32_t brush_contents(void* ctx, Vec3f p, int32_t /*pass*/) {
 
 float q3_snap(float v) { return snap_whole(v); }
 
-// The pitch tips the heading down, and the roll leans the other two about it: each of `right`
-// and `up` is the level sideways axis and the tipped vertical one, mixed by the roll.
 ge::shooter::ViewAxes q3_view_axes(const float angles[3]) {
-  const Turn pitch = turn_of(angles[0]), yaw = turn_of(angles[1]), roll = turn_of(angles[2]);
-  const float lean = roll.sin * pitch.sin, rise = roll.cos * pitch.sin;
   ge::shooter::ViewAxes axes;
-  axes.forward = {pitch.cos * yaw.cos, pitch.cos * yaw.sin, -pitch.sin};
-  axes.right = {roll.cos * yaw.sin - lean * yaw.cos, -(lean * yaw.sin) - roll.cos * yaw.cos,
-                -(roll.sin * pitch.cos)};
-  axes.up = {rise * yaw.cos + roll.sin * yaw.sin, rise * yaw.sin - roll.sin * yaw.cos,
-             roll.cos * pitch.cos};
+  view_axes(angles, axes.forward, axes.right, axes.up);
   return axes;
 }
 

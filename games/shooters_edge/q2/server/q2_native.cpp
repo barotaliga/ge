@@ -516,6 +516,7 @@ bool nv_start(void* r, const MapSpec& spec, std::string& error) {
   h.area_groups.clear();
   h.hulls.clear();
   h.surfaces.clear();
+  h.worn_feel = h.asked_feel;  // the physics asked for, taken as the level starts
   if (spec.brushes) {
     h.map = std::make_shared<br::Map>(*spec.brushes);
     br::build_phs(h.map.get());
@@ -523,6 +524,9 @@ bool nv_start(void* r, const MapSpec& spec, std::string& error) {
     br::flood_areas(*h.map, h.portals, &h.area_groups);
     h.tracer = std::make_unique<br::BrushTracer>(*h.map);
     h.tracer->set_extended(h.ext > 0);  // the extended contents and all-solid stop
+    h.tracer->set_rules(
+        ge::classic::q2_collision_of(h.worn_feel != nullptr ? *h.worn_feel : ge::classic::Q2Feel{})
+            .trace_rules);
     h.surfaces.assign(h.map->textures.size(), native::NativeSurface{});
     for (size_t i = 0; i < h.surfaces.size(); i++)
       std::strncpy(h.surfaces[i].name, h.map->textures[i].name.c_str(), 15);

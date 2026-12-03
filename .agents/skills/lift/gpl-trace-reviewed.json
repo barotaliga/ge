@@ -875,30 +875,6 @@
     },
     {
       "file": "genres/classic/q2_move.cpp",
-      "name": "air_move",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "categorise",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
-      "name": "clip",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q2_move.cpp",
       "name": "jump",
       "level": "warn",
       "open": true,

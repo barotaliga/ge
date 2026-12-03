@@ -20,6 +20,8 @@
 #include "classic/q3_items.hpp"
 #include "classic/q3_move.hpp"
 #include "classic/q3_trajectory.hpp"
+#include "shooter/collision_sets.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
@@ -261,6 +263,25 @@ void add_settings(Q3Server& s) {
           .values = "8 by default",
           .related = "sv_fps"},
          &set.max_clients);
+  c.add({.name = "sv_physics",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose physics the players' bodies take (running, friction, the air, swimming, "
+                 "the slide along walls, the steps climbed and the ground found), from the next "
+                 "map (classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+}
+
+// The physics the players take from this map on (`sv_physics`), and the trace's rules that go
+// with its collision set, whatever family the map is.
+void wear_physics(Q3Server& s) {
+  Q3Settings& set = s.game.set;
+  const profiles::Q3Physics* worn = profiles::q3_physics_as(s.cvars.find("sv_physics")->value);
+  set.feel = worn != nullptr ? worn->feel : gc::Q3Feel{};
+  set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
+  set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
+  s.tracer->set_rules((set.collision != nullptr ? *set.collision : sh::q3_collision()).trace_rules);
 }
 
 // THE PLAYERS' INFO: the pairs the host keeps, as the one text the rules read.
@@ -618,6 +639,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   s.sv.set.maxclients = s.game.set.max_clients;
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
+  wear_physics(s);
   s.map_name = map.name;
   s.game.set.map_name = map.name;
   s.pending_map.clear();

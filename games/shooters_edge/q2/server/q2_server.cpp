@@ -178,9 +178,10 @@ void register_cvars(Q2Server& s) {
                .fallback = "",
                .flags = con::kServer,
                .help = "Whose physics the players' bodies take (running, friction, the air, the "
-                       "landing, swimming, harm from a fall), from the next map (classic remix).",
+                       "landing, swimming, harm from a fall, the slide along walls and the steps "
+                       "climbed), from the next map (classic remix).",
                .kind = con::CvarKind::text,
-               .values = "\"\": the game's own (the default); q1: Quake's"});
+               .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's"});
   s.cvars.add({.name = "sv_speedcheck",
                .fallback = "0",
                .flags = con::kServer,
@@ -1357,6 +1358,11 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   q2_leave(s);  // the level left kept for a return within its unit, or the unit's forgotten
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
+  s.worn_feel = profiles::q2_feel_as(s.cvars.find("sv_physics")->value);
+  // The trace's rules go with the collision the match plays, whatever family the map is.
+  s.tracer->set_rules(
+      ge::classic::q2_collision_of(s.worn_feel != nullptr ? *s.worn_feel : profiles::MoveFeel{})
+          .trace_rules);
   s.light = std::make_unique<ge::brush::LightProbe>(ge::brush::make_light_probe(*s.map));
   s.map_name = map.name;
   s.looks = {};
@@ -1364,7 +1370,6 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
           profiles::remix_looks("q2", s.cvars.find("sv_wear")->value);
       worn != nullptr)
     s.looks = worn->looks;
-  s.q1_physics = s.cvars.find("sv_physics")->value == "q1";
   s.quake_arms = quake_arms_worn(s);
   s.entities.clear();
   int cubes = 0;                // the power cubes so far (each its own bit in coop)
@@ -1869,7 +1874,7 @@ float q2_air_accelerate(const Q2Server& s) {
 }
 
 profiles::MoveFeel q2_move_feel(const Q2Server& s) {
-  if (s.q1_physics) return profiles::kQ1Feel;  // Quake's ground and air
+  if (s.worn_feel != nullptr) return *s.worn_feel;  // another game's ground, air and collision
   profiles::MoveFeel f;
   f.air_accelerate = q2_air_accelerate(s);
   f.land_pause = s.cvars.find("sv_landjump")->integer() == 0;

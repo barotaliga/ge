@@ -19,8 +19,7 @@ namespace ge::shooter {
 
 namespace {
 
-constexpr double kFloorZ = 0.7;           // a plane whose normal z reaches this is ground
-constexpr float kGroundSpeedLimit = 180;  // rising faster than this is never on the ground
+constexpr float kGroundSpeedLimit = 180;  // sinking faster than this is no water jump
 constexpr float kJumpSpeed = 270;
 constexpr float kEdgeAhead = 16;  // the edge probe: this far ahead of the origin
 constexpr float kEdgeDepth = 34;  // and this far down from the feet
@@ -31,32 +30,26 @@ constexpr float kLandingSpeed = 300;
 
 bool flying(const MoveState& s) { return s.type == MoveType::fly; }
 
-// GROUND, WATER, SNAP (pmove.hpp step 6).
+// WATER, GROUND, SET DOWN (pmove.hpp step 6). The water level is read where the player stands
+// before the set looks under his feet (and may set him down).
 void categorize(Mover& m) {
   MoveState& s = m.s;
-  HullTrace tr;
-  bool traced = false;
-  if (s.velocity.z > kGroundSpeedLimit) {
-    s.ground = -1;
-  } else if (!(m.set.pground && s.ground == -1)) {
-    tr = player_trace(m.world, s.origin, {s.origin.x, s.origin.y, s.origin.z - 1});
-    traced = true;
-    if (tr.fraction < 1 && tr.plane.normal.z >= kFloorZ) {
-      s.ground = tr.ent;
-      s.ground_normal = tr.plane.normal;
-      s.waterjump_time = 0;
-      if (tr.ent > 0) m.touches.add(tr.ent);
-    } else {
-      s.ground = -1;
-    }
-  }
-
   // The water level: the feet + 1, the box's middle, the eyes.
   s.waterlevel = water_level(m.world, s.origin, &s.watertype);
 
-  if (!m.set.pground && s.ground != -1 && !flying(s) && s.waterlevel < 2 && traced &&
-      !tr.startsolid && !tr.allsolid)
-    s.origin = tr.endpos;
+  CollideBody& b = hand_over(m);
+  collision_of(m).find_ground(b);
+  if (b.found == CollideFound::unasked) return;  // the ground persists (pm_pground)
+  if (b.ground == CollideGround::walk) {
+    const CollideTrace& tr = b.ground_trace;
+    s.ground = tr.entity;
+    s.ground_normal = tr.normal;
+    s.waterjump_time = 0;
+    if (tr.entity > 0) m.touches.add(tr.entity);
+  } else {
+    s.ground = -1;
+  }
+  s.origin = b.origin;
 }
 
 // THE LANDING PAUSE (pm_landpause): a landing at `falling` (from the air, `airborne`) faster
@@ -256,7 +249,7 @@ int ladder_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax) {
   const float wishspeed = wish_of(wish, s.maxspeed, wishdir);
   accelerate(m, wishdir, wishspeed, m.set.accelerate);
   if (wish.z == 0) ladder_hold(s.velocity, s.entgravity * m.set.gravity, m.dt);
-  return step_slide_move(m, false);
+  return carry(m, CollideMedium::rungs, false);
 }
 
 int walk_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax) {
@@ -275,15 +268,12 @@ int walk_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax) {
       s.velocity.z = 0;
       return 0;
     }
-    return step_slide_move(m, false);
+    return carry(m, CollideMedium::ground, false);
   }
 
   air_accelerate(m, wishdir, wishspeed, m.set.air_accel != 0 ? m.set.air_accel : m.set.accelerate);
-  s.velocity.z = s.velocity.z - fall;
-  const int blocked = m.set.airclimb  ? step_slide_move(m, false)
-                      : m.set.airstep ? step_slide_move(m, true)
-                                      : slide_move(m);
-  if (m.set.pground && (blocked & kBlockedFloor) != 0) {
+  const int blocked = carry(m, CollideMedium::air, true);  // gravity is the set's to place
+  if (m.set.pground && !m.set.collision && (blocked & kBlockedFloor) != 0) {
     s.ground = m.floor_ent;
     s.ground_normal = m.floor_normal;
   }
@@ -303,7 +293,7 @@ int swim_or_fly_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax, bool wate
   float wishspeed = wish_of(wishvel, s.maxspeed, wishdir);
   if (water) wishspeed = static_cast<float>(wishspeed * m.set.swimscale);  // pm_swimscale
   accelerate(m, wishdir, wishspeed, water ? m.set.wateraccelerate : m.set.accelerate);
-  return step_slide_move(m, false);
+  return carry(m, water ? CollideMedium::water : CollideMedium::fly, false);
 }
 
 // SPECTATORS (step 4): their own friction, the full view, no collision.
