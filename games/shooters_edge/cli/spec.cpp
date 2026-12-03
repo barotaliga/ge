@@ -36,6 +36,7 @@
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
+#include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -763,13 +764,38 @@ int cmd_demos_export(gc::Ctx& ctx) {
       if (done != 0) game = m->name;
       if (done != 0) break;
     }
+    // No module's own: a multiview recording (or a file that packs one), a view a player
+    // through the converters (client/demo_export.hpp).
+    if (done == 0) {
+      const std::vector<uint8_t> entry(entries[i].begin(), entries[i].end());
+      client::DemoFormat from{}, to{};
+      std::vector<client::ExportedView> views;
+      // A recording of one view has no usual target: `export_views` says so in words.
+      const bool opened = client::export_source(entry, from, error);
+      if (opened) (void)client::export_target(from, to);
+      if (opened && ctx.has("as") && !client::format_of_name("x." + ctx.flag("as"), to))
+        return gc::refuse(ctx, 2, "'" + ctx.flag("as") + "' names no recording format",
+                          "secli demos export " + ctx.words[0] + " --as=dem");
+      if (!opened || !client::export_views(entry, pov, to, views, error)) {
+        done = -1;
+      } else {
+        done = static_cast<int>(views.size());
+        game = client::format_words(to);
+        for (client::ExportedView& v : views) {
+          net::DemoPiece& piece = pieces.emplace_back();
+          piece.name = std::move(v.name);
+          piece.map = std::move(v.map);
+          piece.player = v.player;
+          piece.frames = v.frames;
+          piece.bytes = std::move(v.bytes);
+        }
+      }
+    }
     // One player is asked for: an entry he is not in gives no file, and the next goes on.
     if (done < 0 && pov >= 0 && entries.size() > 1) continue;
     if (done <= 0)
-      return gc::refuse(ctx, 1,
-                        file.filename().string() + " does not export: " +
-                            (done < 0 ? error : "no game here writes recordings out of it"),
-                        "secli demos export <a .ged or .geds a server of ours kept> "
+      return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
+                        "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
                         "[--pov=<player>]");
     for (const net::DemoPiece& piece : pieces) {
       std::string leaf = stem;
@@ -797,8 +823,9 @@ int cmd_demos_export(gc::Ctx& ctx) {
                           file.filename().string() + "'s matches",
                       "secli demos export " + ctx.words[0] + " writes every player's");
   return gc::answer(ctx, json_obj({{"files", json_arr(rows)}, {"game", json_str(game)}}), text,
-                    std::to_string(rows.size()) + " recordings out of " + file.filename().string() +
-                        " (" + game + ")",
+                    std::to_string(rows.size()) +
+                        (rows.size() == 1 ? " recording" : " recordings") + " out of " +
+                        file.filename().string() + " (" + game + ")",
                     "secli demos play <file> watches one");
 }
 
@@ -934,7 +961,11 @@ gc::Spec make() {
        "a player a level, in the game's own format (--pov=<player>: only that player's)",
        "demos export final.ged", "shooters_edge", cmd_demos_export});
   s.command_flags.push_back(
-      {"demos export", {{"pov", "<player>", "only this player's (default: every player's)"}}});
+      {"demos export",
+       {{"pov", "<player>", "only this player's (default: every player's)"},
+        {"as", "<ext>",
+         "the format to write where the recording has two (dem: single-player demos; default: "
+         "client recordings)"}}});
   s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",
