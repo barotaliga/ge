@@ -354,19 +354,19 @@
       "row": "M72c"
     },
     {
-      "file": "games/shooters_edge/q2/net/q2_net_server.cpp",
-      "name": "q2_misc_lines",
-      "level": "warn",
-      "open": true,
-      "why": "translation",
-      "row": "M72c"
-    },
-    {
       "file": "games/shooters_edge/q2/net/q2_net.cpp",
       "name": "write_q2_cmd",
       "level": "warn",
       "open": true,
       "why": "names",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_net_server.cpp",
+      "name": "q2_misc_lines",
+      "level": "warn",
+      "open": true,
+      "why": "translation",
       "row": "M72c"
     },
     {
@@ -450,14 +450,6 @@
       "row": "M72c"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_screens.cpp",
-      "name": "in_steps",
-      "level": "warn",
-      "open": true,
-      "why": "skeleton",
-      "row": "M72c"
-    },
-    {
       "file": "games/shooters_edge/q2/server/q2_targets.cpp",
       "name": "(file scope)",
       "level": "warn",
@@ -471,14 +463,6 @@
       "level": "warn",
       "open": true,
       "why": "numbers",
-      "row": "M72c"
-    },
-    {
-      "file": "games/shooters_edge/q2/server/q2_wire_limits.cpp",
-      "name": "q2_entity_flags_ext",
-      "level": "warn",
-      "open": true,
-      "why": "names",
       "row": "M72c"
     },
     {
@@ -496,6 +480,22 @@
       "open": true,
       "why": "struct",
       "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q2/server/q2_wire_limits.cpp",
+      "name": "q2_entity_flags_ext",
+      "level": "warn",
+      "open": true,
+      "why": "names",
+      "row": "M72c"
+    },
+    {
+      "file": "games/shooters_edge/q3/server/q3_frame.cpp",
+      "name": "q3_use",
+      "level": "warn",
+      "open": true,
+      "why": "skeleton",
+      "row": "M72d"
     },
     {
       "file": "games/shooters_edge/rules/campaign_q2.hpp",
@@ -653,14 +653,6 @@
       "file": "games/shooters_edge/sim/mod_host.cpp",
       "name": "int_field",
       "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72b"
-    },
-    {
-      "file": "games/shooters_edge/sim/mod_host.cpp",
-      "name": "mod_has_hook",
-      "level": "fail",
       "open": true,
       "why": "struct",
       "row": "M72b"
@@ -962,14 +954,6 @@
       "row": "M72a"
     },
     {
-      "file": "genres/classic/q3_move_scenarios.cpp",
-      "name": "random_walk",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
       "file": "genres/classic/q3_move.cpp",
       "name": "accelerate",
       "level": "warn",
@@ -1066,8 +1050,8 @@
       "row": "M72a"
     },
     {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "weapon",
+      "file": "genres/classic/q3_move_scenarios.cpp",
+      "name": "random_walk",
       "level": "warn",
       "open": true,
       "why": "struct",
