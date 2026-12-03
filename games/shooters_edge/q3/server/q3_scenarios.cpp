@@ -1571,27 +1571,6 @@ const std::vector<Q3Scenario>& q3_scenarios() {
 
 // THE RUN.
 
-std::vector<std::string_view> q3_split_words(std::string_view line) {
-  std::vector<std::string_view> out;
-  size_t at = 0;
-  while (at < line.size()) {
-    if (line[at] == ' ') {
-      ++at;
-      continue;
-    }
-    if (line[at] == '"') {
-      const size_t close = std::min(line.find('"', at + 1), line.size());
-      out.push_back(line.substr(at + 1, close - at - 1));
-      at = close + 1;
-      continue;
-    }
-    const size_t stop = std::min(line.find_first_of(" \"", at), line.size());
-    out.push_back(line.substr(at, stop - at));
-    at = stop;
-  }
-  return out;
-}
-
 Q3ScenarioRun::Q3ScenarioRun(const Q3Scenario& scenario, const Q3Collide& map)
     : scenario_(scenario), map_(map), game_(std::make_unique<Q3Game>()) {
   game_->set = scenario.set;

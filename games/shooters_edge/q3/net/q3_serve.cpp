@@ -1,0 +1,429 @@
+// ge:summary Quake III Arena served: levels, frames, the rules' asks carried, each client's view
+// ge:keywords q3 serve level frame baseline snapshot view portal restart console drop ping
+// ge:skill net shooter
+// ge:test tests/shooters_edge_q3_serve_test.cpp
+#include "shooters_edge/q3/net/q3_serve.hpp"
+
+#include <algorithm>
+#include <bitset>
+
+#include "net/address.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
+
+namespace shooters_edge::net {
+namespace {
+
+namespace gc = ge::classic;
+namespace sv = shooters_edge::server;
+using ge::shooter::Vec3f;
+
+constexpr int32_t kSettleMs = 100;
+constexpr int kSettleFrames = 3;
+
+std::vector<std::string_view> words_of(const std::vector<std::string>& owned) {
+  return {owned.begin(), owned.end()};
+}
+
+void run_frame(Q3Serve& s, int32_t step_ms) {
+  s.time += step_ms;
+  sv::q3_game_frame(*s.game, s.time);
+  s.frames++;
+}
+
+// The two texts the server writes itself.
+void write_own_strings(Q3Serve& s, bool tell) {
+  const sv::Q3Settings& set = s.game->set;
+  std::string browser;
+  const auto pair = [&](std::string_view key, const std::string& value) {
+    browser += '\\';
+    browser += key;
+    browser += '\\';
+    browser += value;
+  };
+  pair("sv_hostname", s.config.host_name);
+  pair("mapname", s.map_name);
+  pair("g_gametype", std::to_string(set.game_type));
+  pair("sv_maxclients", std::to_string(set.max_clients));
+  pair("protocol", "68");
+  pair("fraglimit", std::to_string(set.frag_limit));
+  pair("timelimit", std::to_string(set.time_limit));
+  pair("capturelimit", std::to_string(set.capture_limit));
+  pair("dmflags", std::to_string(set.dm_flags));
+  pair("g_needpass", set.password.empty() ? "0" : "1");
+  std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id) + "\\sv_pure\\0";
+  system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
+  system += "\\g_synchronousClients\\";
+  system += set.synchronous_clients ? "1" : "0";
+  if (tell) {
+    q3_server_set_string(s.host.end, kQ3CsServerInfo, browser);
+    q3_server_set_string(s.host.end, kQ3CsSystemInfo, system);
+  } else {
+    s.host.end.game.strings[kQ3CsServerInfo] = std::move(browser);
+    s.host.end.game.strings[kQ3CsSystemInfo] = std::move(system);
+  }
+}
+
+// What the rules asked since the last look.
+void carry_asks(Q3Serve& s) {
+  sv::Q3Game& g = *s.game;
+  Q3ServerEnd& end = s.host.end;
+  for (const int32_t index : g.config_changed) {
+    if (index == sv::kQ3CsServerInfo || index == sv::kQ3CsSystemInfo) continue;
+    q3_server_set_string(end, index, g.config[index]);
+  }
+  g.config_changed.clear();
+  for (const sv::Q3ClientText& text : g.out) q3_server_command(end, text.client, text.text);
+  g.out.clear();
+  for (const sv::Q3Game::PortalChange& door : g.portals) {
+    const sv::Q3Ent& e = g.ents[door.entity];
+    // Where the door is now: its two areas are the ones it joins.
+    const Q3Reach at = q3_sight_reach(s.sight, e.r.absmin, e.r.absmax);
+    if (at.area2 >= 0) q3_sight_join(s.sight, at.area, at.area2, door.open);
+  }
+  g.portals.clear();
+  for (const sv::Q3ClientText& drop : g.drops) q3_server_drop(end, drop.client, drop.text);
+  g.drops.clear();
+  s.printed += g.printed;
+  g.printed.clear();
+  if (!g.fault.empty() && s.fault.empty()) {
+    s.fault = g.fault;
+    s.running = false;
+  }
+}
+
+// The rules' console lines: a restart is run here, the rest wait for the owner.
+void run_console(Q3Serve& s) {
+  std::vector<std::string> lines = std::move(s.game->console);
+  s.game->console.clear();
+  for (std::string& line : lines) {
+    std::vector<std::string> words;
+    q3_words(line, words);
+    if (!words.empty() && q3_same_word(words[0], "map_restart")) {
+      if (s.running) q3_serve_restart(s);
+    } else {
+      s.asked.push_back(std::move(line));
+    }
+  }
+}
+
+// The rules hear of a client that asks in: the info with its address, and their answer.
+std::string ask_in(Q3Serve& s, int slot, const std::string& info, bool first_time) {
+  sv::Q3Game& g = *s.game;
+  if (slot < 0 || slot >= g.set.max_clients) return "Server is full.";
+  if (g.clients[slot].pers.connected != sv::Q3Connected::no) {
+    // The same client connecting again: the old one leaves first, and the end's word of that,
+    // still on its way, is not passed on a second time.
+    sv::q3_client_disconnect(g, slot);
+    s.forget_drop[size_t(slot)]++;
+  }
+  std::string with_address = info;
+  q3_info_set(with_address, "ip", ge::net::to_string(s.host.end.slots[size_t(slot)].address));
+  g.user_info[slot] = std::move(with_address);
+  return sv::q3_client_connect(g, slot, first_time, false);
+}
+
+void take_events(Q3Serve& s) {
+  sv::Q3Game& g = *s.game;
+  std::vector<Q3ServerEvent> events = std::move(s.host.end.events);
+  s.host.end.events.clear();
+  for (Q3ServerEvent& e : events) {
+    const int n = e.slot;
+    const bool known = s.running && n >= 0 && n < g.set.max_clients &&
+                       g.clients[n].pers.connected != sv::Q3Connected::no;
+    switch (e.kind) {
+      case Q3ServerEvent::Kind::connected:
+        break;  // put to the rules when it came (the end's `admit`)
+      case Q3ServerEvent::Kind::info_changed:
+        if (!known) break;
+        q3_info_set(e.text, "ip", ge::net::to_string(s.host.end.slots[size_t(n)].address));
+        g.user_info[n] = std::move(e.text);
+        sv::q3_client_userinfo_changed(g, n);
+        break;
+      case Q3ServerEvent::Kind::began:
+        if (!known) break;
+        sv::q3_client_begin(g, n);
+        sv::q3_client_command_arrived(g, n, e.move);
+        break;
+      case Q3ServerEvent::Kind::move:
+        if (known) sv::q3_client_command_arrived(g, n, e.move);
+        break;
+      case Q3ServerEvent::Kind::command: {
+        if (!known) break;
+        std::vector<std::string> owned;
+        q3_words(e.text, owned);
+        const std::vector<std::string_view> words = words_of(owned);
+        if (!words.empty()) sv::q3_client_typed(g, n, words);
+        break;
+      }
+      case Q3ServerEvent::Kind::dropped:
+        if (n >= 0 && size_t(n) < s.forget_drop.size() && s.forget_drop[size_t(n)] > 0) {
+          s.forget_drop[size_t(n)]--;
+          break;
+        }
+        if (known) sv::q3_client_disconnect(g, n);
+        break;
+    }
+    // A command may end the match or change the level under the events still to come.
+    carry_asks(s);
+  }
+}
+
+int32_t ping_of(const Q3ServerSlot& slot) {
+  int64_t total = 0;
+  int count = 0;
+  for (const Q3SentFrame& f : slot.frames) {
+    if (f.acknowledged_ms < 0 || f.message < 0) continue;
+    total += f.acknowledged_ms - f.sent_ms;
+    count++;
+  }
+  if (count == 0) return 999;
+  return std::clamp(int32_t(total / count), 0, 999);
+}
+
+const Q3Reach& reach_of(Q3Serve& s, int number) {
+  const sv::Q3Ent& e = s.game->ents[number];
+  if (s.reach_link[size_t(number)] != e.r.link_count) {
+    s.reach_link[size_t(number)] = e.r.link_count;
+    s.reach[size_t(number)] = q3_sight_reach(s.sight, e.r.absmin, e.r.absmax);
+  }
+  return s.reach[size_t(number)];
+}
+
+// The game state the end keeps for clients to come: every numbered text, and each linked
+// entity's state as its number's baseline (an empty one for the rest).
+void fill_game_state(Q3Serve& s) {
+  sv::Q3Game& g = *s.game;
+  Q3GameState& state = s.host.end.game;
+  std::copy(std::begin(g.config), std::end(g.config), state.strings.begin());
+  g.config_changed.clear();
+  std::fill(state.baselines.begin(), state.baselines.end(), Q3EntityState{});
+  int number = 0;
+  for (sv::Q3Ent& e : g.ents) {
+    if (e.r.linked) {
+      Q3EntityState& base = state.baselines[size_t(number)];
+      base = e.s;
+      base.number = number;
+    }
+    number++;
+  }
+}
+
+// The rules started (or started again) at the clock, settled, with the clients in told.
+bool start_rules(Q3Serve& s, bool restart) {
+  sv::Q3Game& g = *s.game;
+  s.starts++;
+  sv::q3_game_start(g, s.entities, s.collide, s.time, s.config.seed + s.starts, restart);
+  std::fill(s.reach_link.begin(), s.reach_link.end(), -1);
+  q3_sight_start(s.sight, s.sight.map);
+  for (int i = 0; i < kSettleFrames; i++) run_frame(s, kSettleMs);
+  carry_asks(s);
+  return s.fault.empty() && g.fault.empty();
+}
+
+}  // namespace
+
+bool q3_serve_open(Q3Serve& serve, ge::net::Transport& socket, const Q3ServeConfig& config,
+                   std::string& error) {
+  serve.config = config;
+  serve.game = std::make_unique<sv::Q3Game>();
+  serve.game->set = config.rules;
+  serve.game->set.max_clients = config.host.server.max_clients;
+  serve.reach.assign(size_t(gc::kQ3MaxEntities), {});
+  serve.reach_link.assign(size_t(gc::kQ3MaxEntities), -1);
+  serve.forget_drop.assign(size_t(gc::kQ3MaxClients), 0);
+  if (!q3_host_open(serve.host, socket, config.host, error)) return false;
+  Q3Serve* s = &serve;
+  serve.host.admit = [s](int slot, const std::string& info) -> std::string {
+    if (!s->running) return "The server is between maps. Try again in a moment.";
+    std::string why = ask_in(*s, slot, info, true);
+    carry_asks(*s);
+    return why;
+  };
+  return true;
+}
+
+bool q3_serve_level(Q3Serve& serve, std::string_view map_name, std::string_view entities,
+                    const server::Q3Collide& collide, const ge::brush::Map* map) {
+  sv::Q3Game& g = *serve.game;
+  Q3ServerEnd& end = serve.host.end;
+  if (serve.running) sv::q3_game_end(g);
+  serve.running = false;
+  serve.fault.clear();
+  serve.map_name = map_name;
+  serve.entities = entities;
+  serve.collide = collide;
+  serve.sight.map = map;
+  g.set.map_name = serve.map_name;
+  g.fault.clear();
+  if (!start_rules(serve, false)) {
+    if (serve.fault.empty()) serve.fault = g.fault;
+    return false;
+  }
+  fill_game_state(serve);
+  // Whoever is in comes along; the rules may no longer want one.
+  serve.running = true;
+  for (size_t n = 0; n < end.slots.size(); n++) {
+    if (end.slots[n].state < Q3SlotState::connected) continue;
+    g.clients[n].pers.connected = sv::Q3Connected::no;
+    const std::string why = ask_in(serve, int(n), end.slots[n].info, false);
+    if (!why.empty()) q3_server_drop(end, int(n), why);
+  }
+  run_frame(serve, kSettleMs);
+  q3_server_level(end, serve.next_id++);
+  write_own_strings(serve, false);
+  // Texts the last frame changed are in the game state already.
+  for (const int32_t index : g.config_changed)
+    if (index != sv::kQ3CsServerInfo && index != sv::kQ3CsSystemInfo)
+      end.game.strings[size_t(index)] = g.config[index];
+  g.config_changed.clear();
+  carry_asks(serve);
+  return serve.running;
+}
+
+void q3_serve_restart(Q3Serve& serve) {
+  if (!serve.running) return;
+  sv::Q3Game& g = *serve.game;
+  Q3ServerEnd& end = serve.host.end;
+  sv::q3_game_end(g);
+  q3_server_restart(end, serve.next_id++);
+  serve.restarts++;
+  if (!start_rules(serve, true)) return;
+  for (size_t n = 0; n < end.slots.size(); n++) {
+    Q3ServerSlot& slot = end.slots[n];
+    if (slot.state < Q3SlotState::connected) continue;
+    q3_server_command(end, int(n), "map_restart\n");
+    g.clients[n].pers.connected = sv::Q3Connected::no;
+    const std::string why = ask_in(serve, int(n), slot.info, false);
+    if (!why.empty()) {
+      q3_server_drop(end, int(n), why);
+      continue;
+    }
+    if (slot.state == Q3SlotState::active) {
+      sv::q3_client_begin(g, int(n));
+      sv::q3_client_command_arrived(g, int(n), slot.last_move);
+    }
+  }
+  run_frame(serve, kSettleMs);
+  write_own_strings(serve, true);
+  carry_asks(serve);
+}
+
+void q3_serve_console(Q3Serve& serve, std::string_view line) {
+  std::vector<std::string> owned;
+  q3_words(line, owned);
+  if (owned.empty()) return;
+  if (q3_same_word(owned[0], "map_restart")) {
+    q3_serve_restart(serve);
+    return;
+  }
+  if (!serve.running) return;
+  const std::vector<std::string_view> words = words_of(owned);
+  if (!sv::q3_console_typed(*serve.game, words)) serve.asked.emplace_back(line);
+  carry_asks(serve);
+  run_console(serve);
+}
+
+bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view) {
+  sv::Q3Game& g = *serve.game;
+  if (!serve.running || slot < 0 || slot >= g.set.max_clients) return false;
+  if (g.clients[slot].pers.connected == sv::Q3Connected::no) return false;
+  view.player = g.clients[slot].ps;
+  view.entities.clear();
+  view.eyes = 0;
+  std::fill(std::begin(view.areas), std::end(view.areas), uint8_t(0xff));
+  // The player the state is of: his own entity is never sent, his client rebuilds it.
+  const int32_t self = view.player.client;
+  std::bitset<gc::kQ3MaxEntities> sent, looked_through;
+  // Eyes still to look from: the player's own, then each portal's far point as it is seen.
+  std::vector<Vec3f> eyes;
+  eyes.push_back({view.player.origin[0], view.player.origin[1],
+                  view.player.origin[2] + float(view.player.view_height)});
+  for (size_t at = 0; at < eyes.size(); at++) {
+    const Vec3f from = eyes[at];
+    const Q3Eye eye = q3_sight_eye(serve.sight, from);
+    view.area_bytes = q3_sight_show(serve.sight, eye, view.areas);
+    view.eyes++;
+    for (int n = 0; n < g.level.entity_count; n++) {
+      sv::Q3Ent& e = g.ents[n];
+      if (!e.r.linked || n == self || sent[size_t(n)]) continue;
+      const int32_t flags = e.r.sv_flags;
+      if (flags & sv::kQ3SvNoClient) continue;
+      if ((flags & sv::kQ3SvSingleClient) && e.r.single_client != self) continue;
+      if ((flags & sv::kQ3SvNotSingleClient) && e.r.single_client == self) continue;
+      if (!(flags & sv::kQ3SvBroadcast)) {
+        if (!q3_sight_sees(serve.sight, eye, reach_of(serve, n))) continue;
+      }
+      e.s.number = n;
+      sent[size_t(n)] = true;
+      if (!(flags & sv::kQ3SvPortal) || (flags & sv::kQ3SvBroadcast)) continue;
+      if (looked_through[size_t(n)]) continue;
+      if (e.s.generic1 != 0) {
+        const float dx = e.s.origin[0] - from.x, dy = e.s.origin[1] - from.y,
+                    dz = e.s.origin[2] - from.z;
+        const float range = float(e.s.generic1);
+        if (dx * dx + dy * dy + dz * dz > range * range) continue;
+      }
+      looked_through[size_t(n)] = true;
+      eyes.push_back({e.s.origin2[0], e.s.origin2[1], e.s.origin2[2]});
+    }
+  }
+  for (int n = 0; n < g.level.entity_count; n++) {
+    if (!sent[size_t(n)]) continue;
+    if (int(view.entities.size()) == kQ3SnapshotEntities) {
+      serve.entities_kept_back++;
+      continue;
+    }
+    view.entities.push_back(g.ents[n].s);
+  }
+  return true;
+}
+
+void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
+  Q3ServerEnd& end = serve.host.end;
+  const int32_t now_ms = int32_t(now_us / 1000);
+  const int64_t passed_us = serve.last_us < 0 ? 0 : now_us - serve.last_us;
+  serve.last_us = now_us;
+  q3_host_frame(serve.host, now_us);
+  if (!serve.running) {
+    end.events.clear();
+    q3_host_flush(serve.host, now_us);
+    return;
+  }
+  take_events(serve);
+  run_console(serve);
+
+  // The clock that passed is kept whole: a caller's passes of a millisecond and a bit each must
+  // not lose the bit.
+  const int64_t frame_us = int64_t(serve.config.frame_ms) * 1000;
+  serve.residual_us += passed_us;
+  bool stepped = false;
+  while (serve.running && serve.residual_us >= frame_us) {
+    serve.residual_us -= frame_us;
+    run_frame(serve, serve.config.frame_ms);
+    carry_asks(serve);
+    run_console(serve);
+    stepped = true;
+  }
+  if (stepped && serve.running) {
+    Q3View view;
+    for (size_t n = 0; n < end.slots.size(); n++) {
+      if (end.slots[n].state != Q3SlotState::active) continue;
+      // A frame lands a little early or late on a real clock: a snapshot goes with the frame
+      // nearest its time, never a whole frame after it.
+      if (!q3_server_snapshot_due(end, int(n), now_ms + serve.config.frame_ms / 2)) continue;
+      serve.game->clients[n].ps.ping = ping_of(end.slots[n]);
+      if (!q3_serve_view(serve, int(n), view)) continue;
+      Q3SnapshotOut snap;
+      snap.server_time = serve.time;
+      snap.areas = {view.areas, size_t(view.area_bytes)};
+      snap.player = &view.player;
+      snap.entities = view.entities;
+      q3_server_snapshot(end, int(n), snap, now_ms);
+      serve.snapshots++;
+      serve.entities_sent += view.entities.size();
+    }
+  }
+  q3_host_flush(serve.host, now_us);
+}
+
+}  // namespace shooters_edge::net

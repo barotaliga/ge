@@ -173,7 +173,9 @@ struct ClipNode {
 struct Leaf {
   int32_t contents = 0;
   int32_t cluster = -1;
-  int32_t area = 0;  // its area (38; areas.hpp), 0 none
+  // Its area. 38: 0 none (areas.hpp). 46: the file's own number, from 0 up, and below 0 none; a
+  // 46 map lists no portals, its game joins two areas where a door between them opens.
+  int32_t area = 0;
   bool solid = false;
   float mins[3] = {}, maxs[3] = {};
   uint8_t ambient[4] = {};  // the sounds near it, 0..255 (`kAmbientWater` ...): 29 and BSP2 only
