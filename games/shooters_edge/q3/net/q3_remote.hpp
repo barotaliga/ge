@@ -64,6 +64,16 @@ struct Q3Remote {
   int32_t move_ms = 0;           // and when the last move was made
   int32_t move_time = 0;         // the last move's server time: the next is later
   uint64_t snapshots_seen = 0;
+  // THE LAGOMETER'S FEED. Each snapshot that came is one packet of `shared.net`, with the ping
+  // the server says the player has; the server's messages that never came before it are its lost
+  // ones, and one whose base was no longer held is stale. Beside it: whether the newest snapshot
+  // was held back for the player's rate (and how many were), and how far the frame drawn now is
+  // from the newest snapshot, in ms of the join's clock (negative: none yet).
+  int64_t net_sequence = 0, net_read = 0;  // the channel's sequence and messages read, then
+  uint64_t thrown_seen = 0;
+  bool rate_delayed = false;
+  uint64_t rate_delayed_count = 0;
+  int32_t snapshot_age_ms = -1;
   int weapon = 0;       // the weapon a key asked for (0: none yet)
   std::string loading;  // the map named by the game state, for the loading screen's foot
   // The player run ahead of the server over the level the window loaded (null: as sent).
