@@ -16,6 +16,7 @@
 // ge:summary One stage of a 46 map's material: colour rule, coordinate moves, two-layer combine
 // ge:keywords material stage wgsl quality-0 classic-picture tcmod turbulence environment
 // ge:keywords alpha-test combine modulate add stage-record deform wave bulge fog fog-pass
+// ge:keywords moving-light light-blob
 // ge:skill brush render
 
 struct Frame {
@@ -70,7 +71,7 @@ struct Record {
   at_far: u32,
   unfloored: u32,
   over: u32,  // what the colour is to a frame that keeps light (OverColour's number)
-  pad1: u32,
+  light: u32,  // 1: a moving light's draw, layer 0's s_axis its place and radius
   place: array<vec4f, 3>,  // the model's place: a row a map axis
   eye: vec4f,              // the eye in the model's own space
   fog: Fog,
@@ -194,6 +195,10 @@ fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
                dot(pos, records[record].layers[which].t_axis.xyz));
   } else if (coords == 5u) {
     uv = fog_coords(record, pos);
+  } else if (coords == 6u) {
+    // A moving light's blob, looked down on: the vertex's x and y from the light.
+    let light = records[record].layers[which].s_axis;
+    uv = vec2f(0.5) + (light.xy - pos.xy) * (1.0 / light.w);
   }
   for (var k = 0u; k < 4u; k++) {
     let kind = records[record].layers[which].moves[k].kind;
@@ -235,6 +240,17 @@ fn vs_main(v: VertexIn) -> VertexOut {
   var bytes = (records[v.record].add + records[v.record].sign * stored) * records[v.record].scale;
   if (records[v.record].unfloored == 0u) {
     bytes = floor(bytes);
+  }
+  if (records[v.record].light == 1u) {
+    // A moving light: whole within half its radius above or below, nothing at the radius.
+    let light = records[v.record].layers[0].s_axis;
+    let up = light.z - pos.z;
+    var share = 0.0;
+    if (up <= light.w && up >= -light.w) {
+      share = select(2.0 * (light.w - abs(up)) * (1.0 / light.w), 1.0, abs(up) < light.w * 0.5);
+    }
+    let lit = floor(records[v.record].add.rgb * share);
+    bytes = vec4f(lit - 256.0 * floor(lit / 256.0), 255.0);
   }
   let mode = records[v.record].alpha_mode;
   if (mode == 1u) {

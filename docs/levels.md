@@ -354,6 +354,22 @@ a stage:
   one is covered, after its stages, by the fog's colour through a 256 × 32 fog picture (across,
   how deep the eye looks into the fog; down, how much of the sight line lies under the fog's
   surface), and a blended stage fades by the same measure at each vertex.
+- **The lights that move** (`app/material_light.hpp`: a rocket's glow, a shot's flash, a
+  power-up's shine) are one more draw over a run after its stages and before its fog, for each
+  light its surfaces hold: a round blob of light (16 × 16, falling off with the square of the
+  distance from its middle) looked down on from above whatever way the surface faces, across
+  by a vertex's x and y from the light over its radius, as strong as the vertex's height from
+  the light allows (whole within half the radius, nothing at the radius), times the light's
+  colour, multiplied into the frame and added to it at the surface's own depth. Which surfaces
+  hold a light is the game's own rule, kept because it shows: the lights go down the map's
+  tree, a surface is asked by the first leaf of the view that marks it (so a light can miss a
+  large face it stands beside), and what a surface held on an earlier frame stays until a leaf
+  with a light asks again (`LightMemory`, kept in the draw from frame to frame). A brush model's
+  surfaces all hold the lights that reach its box, and are asked about the frame's first light
+  alone. Materials that sort later than opaque take none; a sky and a material marked so by
+  its script take none either. A model that is not the map takes no blob: the lights add to
+  its own light instead (`grid_light.hpp`'s `entity_light`: 16 levels of the light's colour at
+  its radius, more by the square of how near it stands).
 - **Sprites**: a sprite material's four-cornered faces are rebuilt each frame, turned whole to
   the eye or pivoted about their long axis.
 - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`: an origin

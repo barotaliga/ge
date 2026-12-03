@@ -209,4 +209,52 @@ TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
   CHECK(ca::q3_detail_level(figure.torso, 0, far_off, on.eye, 73.74f) == 0);
 }
 
+TEST(a_shell_draws_each_part_once_more_and_moving_lights_reach_the_figure) {
+  const ct::Q3FigureFiles figure = fixture_figure(true);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  ge::classic::Q3FigurePose pose;
+  pose.legs = pose.torso = pose.head = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  ca::Q3MeshList list;
+  ca::Q3FigureOnFrame on;
+  on.eye.at[0] = -100;
+  ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {0, 0, 24}, on);
+  uint8_t unlit[4];
+  std::memcpy(unlit, list.placed()[0].vertices[0].rgba, 4);
+
+  // The shell: legs, their shell, torso, its shell, head, its shell.
+  list.clear();
+  on.shell = 77;
+  ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {0, 0, 24}, on);
+  std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed.size() == 6);
+  if (placed.size() != 6) return;
+  CHECK(placed[0].material == look.legs.rows[0][0] && placed[1].material == 77);
+  CHECK(placed[2].material == look.torso.rows[0][0] && placed[3].material == 77);
+  CHECK(placed[4].material == look.head.rows[0][0] && placed[5].material == 77);
+  CHECK(placed[1].vertices.size() == placed[0].vertices.size());
+  CHECK_BITS(placed[3].place.origin[2], placed[2].place.origin[2]);
+
+  // A red light where the figure stands: every lit side turns red, none loses light.
+  ba::MovingLight worn;
+  worn.origin[2] = 24;
+  worn.radius = 200;
+  worn.colour[0] = 1, worn.colour[1] = 0, worn.colour[2] = 0;
+  list.clear();
+  list.lights = {&worn, 1};
+  on.shell = -1;
+  ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {0, 0, 24}, on);
+  placed = list.placed();
+  CHECK(placed.size() == 3);
+  if (placed.size() != 3) return;
+  bool redder = false;
+  for (const ba::SceneVertex& v : placed[0].vertices) {
+    CHECK(v.rgba[0] >= v.rgba[1]);
+    redder = redder || v.rgba[0] == 255;
+  }
+  CHECK(redder);
+  CHECK(placed[0].vertices[0].rgba[1] == unlit[1]);
+}
+
 }  // namespace

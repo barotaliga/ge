@@ -43,6 +43,8 @@ struct FigureStage {
   // What it holds: the weapon's model and the barrel hung on it (either may be missing).
   content::Q3Model held, barrel;
   app::Q3ModelLook held_look, barrel_look;
+  // A power-up's shell over the figure and over what it holds: a material each, -1 none.
+  int32_t shell = -1, held_shell = -1;
   app::Q3MeshList list;
   // What a frame came to, for a lab's table.
   int levels[3] = {};  // the level of detail of legs, torso, head
@@ -51,11 +53,14 @@ struct FigureStage {
 };
 
 // The figure `name` ("sarge", or "sarge/red" with a skin) and the weapon model `held` (empty:
-// none), their materials added to `scene`. Before the scene's draw is created.
+// none), their materials added to `scene`. Before the scene's draw is created. `shell` and
+// `held_shell`: the materials of a power-up's shell over the figure and over what it holds
+// (empty: none).
 bool open_figure_stage(const content::SearchPath& files, std::string_view name,
                        const std::string& held, brush::app::MaterialScene& scene,
                        const brush::MaterialBook& book, const brush::app::PictureSource& pictures,
-                       FigureStage& out, std::string& error);
+                       FigureStage& out, std::string& error, std::string_view shell = {},
+                       std::string_view held_shell = {});
 
 // The eye the game puts behind a figure standing at `origin` and looking by `pitch` and `yaw`:
 // `range` units back and 8 up from its own eye, swung `angle` degrees round it, looking at the
@@ -64,12 +69,11 @@ bool open_figure_stage(const content::SearchPath& files, std::string_view name,
 void third_person_view(const std::array<float, 3>& origin, float pitch, float yaw, float range,
                        float angle, const float* known_eye, brush::app::MaterialView* view);
 
-// The figure's meshes for a frame seen by `view`, good until the stage is next staged.
-std::span<const brush::app::PlacedMesh> stage_figure(FigureStage& stage,
-                                                     const brush::LightGrid& grid,
-                                                     const brush::app::MaterialLook& look,
-                                                     const std::array<float, 3>& origin,
-                                                     float pitch, float yaw,
-                                                     const brush::app::MaterialView& view);
+// The figure's meshes for a frame seen by `view`, good until the stage is next staged, lit by
+// the frame's `lights` that move as well (which must outlive the meshes' use).
+std::span<const brush::app::PlacedMesh> stage_figure(
+    FigureStage& stage, const brush::LightGrid& grid, const brush::app::MaterialLook& look,
+    const std::array<float, 3>& origin, float pitch, float yaw,
+    const brush::app::MaterialView& view, std::span<const brush::app::MovingLight> lights = {});
 
 }  // namespace ge::classic::labs

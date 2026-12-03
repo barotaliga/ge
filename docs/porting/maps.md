@@ -34,7 +34,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | --- | --- | --- | --- | --- |
 | Family | 29 and BSP2 | 38 | 46 (read today, patches too) | sectors and linedefs, converted to 3D once (`docs/porting-sprite-games.md`) |
 | Collision | clip hulls from the tree | brushes traced (`brushes` solids) | brushes and curved patches traced (`brushes` solids; a patch is a solid of facets) | the converted solids, with a thin fit per move |
-| Pictures | in the map | wall files beside it (`wal.hpp`) | materials from scripts over picture files (`material.hpp`; drawn stage by stage at quality 0, `app/material_draw.hpp`; one picture a surface at 1 to 10, `material_face.hpp`) | the archive's flats and wall patches |
+| Pictures | in the map | wall files beside it (`wal.hpp`) | materials from scripts over picture files (`material.hpp`; drawn stage by stage at quality 0, `app/material_draw.hpp`, the lights that move laid over them, `app/material_light.hpp`; one picture a surface at 1 to 10, `material_face.hpp`) | the archive's flats and wall patches |
 | Movers | in its rules (`rules/`, the progs) | `q2/server/q2_map.hpp` on the kit | its own table on the kit | sector movers (floors, ceilings, doors) on the kit |
 | Place names | `locs/<map>.loc` | none: named off the map's items | none: named off the items | none: named off the items |
 

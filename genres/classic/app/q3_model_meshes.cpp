@@ -95,7 +95,7 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
       axis[a][k] = placed.place.axis[a][k] = on.place.axis[size_t(a)][size_t(k)];
     }
   }
-  const ba::EntityLight light = ba::entity_light(grid, look, on.lit_at.data(), axis);
+  const ba::EntityLight light = ba::entity_light(grid, look, on.lit_at.data(), axis, list.lights);
   for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
   placed.clock_from = on.clock_from;
   placed.shown = on.shown;
@@ -198,6 +198,10 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
     model.clock_from = on.clock_from;
     model.level = q3_detail_level(*part.model, part.frame, part.place->origin, on.eye, on.fov_y);
     add_q3_model(list, grid, look, model);
+    if (on.shell >= 0) {
+      model.material = on.shell;
+      add_q3_model(list, grid, look, model);
+    }
   }
   return at;
 }

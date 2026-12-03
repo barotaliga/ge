@@ -18,17 +18,20 @@
 // - **A model on a frame** (`add_q3_model`): the level of detail drawn is the caller's (the
 //   view picks it, `q3_detail_level`); the frames asked for are checked against the full model
 //   (either outside it: both its first); every part of a figure is lit at the figure's own
-//   origin, turned into the part's own axes.
+//   origin, turned into the part's own axes. The frame's lights that move (`Q3MeshList::lights`,
+//   set before the models are added) light it too (grid_light.hpp).
 // - **A figure** (`add_q3_figure`): legs, torso and head where the pose's places put them
-//   (classic/q3_figure.hpp's `q3_place_figure`).
+//   (classic/q3_figure.hpp's `q3_place_figure`); with a shell (`Q3FigureOnFrame::shell`, a
+//   power-up's glow) each part is added once more right after itself, every surface drawn
+//   with the shell's material.
 //
-// Not here yet: the stand-in picture on a surface no skin names, a model in a fog volume, the
-// lights that move (a rocket's, a shot's flash), a level of detail picked anew for each portal's or
-// mirror's view.
+// Not here yet: the stand-in picture on a surface no skin names, a model in a fog volume, a
+// level of detail picked anew for each portal's or mirror's view.
 //
 // ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
 // ge:keywords entity-light light-grid detail-level lod skin-file classic-picture quality-0
+// ge:keywords moving-light power-up-shell shell
 // ge:skill classic brush morph render
 // ge:test tests/classic_q3_model_meshes_test.cpp
 #pragma once
@@ -87,6 +90,9 @@ class Q3MeshList {
   };
   Open add(const brush::app::PlacedMesh& mesh, uint32_t vertex_count, uint32_t index_count);
   morph::Blended scratch;  // a model between its frames, kept from one model to the next
+  // The frame's lights that move, as the view is given them: every model added while they are
+  // set is lit by them too. `clear` leaves them as they are.
+  std::span<const brush::app::MovingLight> lights;
 
  private:
   struct Range {
@@ -136,6 +142,7 @@ struct Q3FigureOnFrame {
   float fov_y = 73.74f;
   uint8_t shown = 0;  // `PlacedMesh::shown`
   float clock_from = 0;
+  int32_t shell = -1;  // 0 or more: each part once more, drawn with this material over it
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for

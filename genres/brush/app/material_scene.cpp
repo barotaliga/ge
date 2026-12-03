@@ -885,6 +885,21 @@ StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const Stage
   return r;
 }
 
+StageRecord fill_light_pass(const Material& m, float seconds, const float at[3], float radius,
+                            const float colour[3]) {
+  StageRecord r;
+  if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
+  set_all(r.sign, 0);
+  for (int k = 0; k < 3; ++k) r.add[k] = colour[k] * 255.0f;
+  r.add[3] = 255;
+  r.light = 1;
+  r.layers[0].coords = 6;
+  std::copy_n(at, 3, r.layers[0].s_axis);
+  r.layers[0].s_axis[3] = radius;
+  fill_deforms(m, seconds, &r);
+  return r;
+}
+
 void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
                  const float forward[3], const float left[3], const float up[3],
                  SceneVertex out[4]) {

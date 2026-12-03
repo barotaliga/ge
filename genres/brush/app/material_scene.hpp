@@ -337,8 +337,11 @@ struct StageMove {
 };
 struct StageLayer {
   StageMove moves[4];
-  float s_axis[4] = {}, t_axis[4] = {};  // CoordsFrom::vector
-  // 0 none (0, 0), 1 texture, 2 lightmap, 3 environment, 4 vector, 5 the fog's
+  // CoordsFrom::vector; for a moving light's blob, `s_axis` is the light's place in the model's
+  // space and its radius.
+  float s_axis[4] = {}, t_axis[4] = {};
+  // 0 none (0, 0), 1 texture, 2 lightmap, 3 environment, 4 vector, 5 the fog's, 6 a moving
+  // light's blob
   uint32_t coords = 0;
   uint32_t pad[3] = {};
 };
@@ -376,7 +379,9 @@ struct StageRecord {
   uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
   uint32_t unfloored = 0;  // 1: the colour's fraction is kept
   uint32_t over = 0;       // OverColour's number: what the colour is to a frame that keeps light
-  uint32_t pad = 0;
+  // 1: a moving light's draw (`fill_light_pass`): the colour is `add` times the light's
+  // strength at the vertex's height, and layer 0's coordinates are the light's blob's.
+  uint32_t light = 0;
   // The model's place: a vertex (x, y, z, 1) dotted with each row is its place in the map. A
   // stage's own arithmetic stays in the model's space, the eye brought into it (`eye`).
   float place[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
@@ -440,6 +445,16 @@ StageFog fog_on_frame(const SceneFog& fog, const float eye[3], const float forwa
 // deforms kept, blended over what the stages drew.
 StageRecord fill_fog_pass(const Material& m, const SceneFog& volume, const StageFog& fog,
                           float seconds);
+
+// ── The lights that move (material_light.hpp) ──
+
+// One light's draw over a run of `m`: the blob through the light's place in the run's model's
+// space (`at`) and its radius, times its colour (1 full; past it the byte wraps round, as a
+// colour byte does), the material's deforms kept. Across, a vertex's x and y from the light
+// over the radius; the strength by its height from the light: whole within half the radius,
+// falling to nothing at the radius.
+StageRecord fill_light_pass(const Material& m, float seconds, const float at[3], float radius,
+                            const float colour[3]);
 
 // ── Sprites ──
 

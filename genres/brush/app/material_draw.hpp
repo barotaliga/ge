@@ -44,6 +44,12 @@
 //   frame's own follow over them with the depth cleared again. A mirror's draws cull the other
 //   face.
 //
+// - **The lights that move** (`MaterialView::lights`, material_light.hpp): after a run's stages
+//   and before its fog, one more draw for each light its surfaces hold, over those surfaces:
+//   the light's blob times its colour, multiplied into the frame and added to it, at the
+//   surface's own depth. What the surfaces hold is remembered from frame to frame
+//   (`MaterialDraw::light_memory`; `forget()` it for a frame that stands alone).
+//
 // - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
 //   material added to the scene for it (`add_entity_material`), its vertices in its own space
 //   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
@@ -54,7 +60,7 @@
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
 // ge:keywords create_material_draw prepare_material_draw encode_material_draw display_frame
-// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3
+// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3 moving-light
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #pragma once
@@ -65,6 +71,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/material_light.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
 #include "gpu/device.hpp"
@@ -94,9 +101,11 @@ struct PlacedMesh {
   uint8_t shown = 0;
 };
 
-// The most a frame's meshes come to, in all: asked for at load.
+// The most a frame's meshes come to, in all, and the most lights that move it holds (0: their
+// draws are never built): asked for at load.
 struct MeshRoom {
   uint32_t meshes = 0, vertices = 0, indices = 0;
+  uint32_t lights = 0;
 };
 
 struct MaterialView {
@@ -112,6 +121,11 @@ struct MaterialView {
   std::span<const PlacedMesh> meshes;
   // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
   std::span<const PortalPlace> portals;
+  // The lights that move (material_light.hpp), in the game's order: the first
+  // kMostMovingLights with a radius are drawn, on a draw made with room for them
+  // (`MeshRoom::lights`) and given the map (`sight`). A draw over another frame draws none:
+  // that frame has its own.
+  std::span<const MovingLight> lights;
   // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
   // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
   // `areas`: the areas shown (one bit an area; empty: every area).
@@ -183,7 +197,18 @@ struct MaterialDraw {
   std::vector<wgpu::Texture> textures;  // in step with the scene's pictures
   std::vector<wgpu::TextureView> views;
   uint32_t window_picture = ~0u;  // of `views`: `MaterialOver::window`, after the scene's; none
-  wgpu::Sampler samplers[2][2];   // [clamped][through its levels]
+  // The lights that move: the room asked for, their blob (of `views`, after the scene's), what
+  // the walk needs of each surface (built on the first lit frame), each scene vertex's face,
+  // what the surfaces hold from frame to frame, each view's turns, and the frame's lights.
+  uint32_t light_room = 0;
+  uint32_t light_view = ~0u;
+  wgpu::Texture light_texture;
+  std::vector<LightSurface> light_surfaces;
+  std::vector<uint32_t> vertex_face;
+  LightMemory light_memory;
+  std::vector<LightTurn> light_turns[2];
+  std::vector<MovingLight> lights;
+  wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[2];                                 // in step with `frames`
   std::map<std::pair<uint32_t, uint32_t>, wgpu::BindGroup> pairs;  // by the two pictures bound
@@ -226,6 +251,7 @@ struct MaterialDraw {
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
   uint32_t meshes_drawn = 0;     // meshes that are not the map
+  uint32_t light_draws = 0;      // draws of a moving light over a run
   uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
   uint32_t runs_hidden = 0;      // runs with nothing in sight
   uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
