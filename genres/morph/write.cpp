@@ -382,61 +382,96 @@ std::vector<uint8_t> write_sprite2(const Sprite& s) {
 }
 
 std::vector<uint8_t> write_model3(const Model& m) {
-  const auto verts = int(m.vertex_count());
-  const auto tris = int(m.indices.size() / 3);
   const auto frames = int(m.frames.size());
+  const auto tags = int(m.tag_names.size());
   const auto put_name = [](std::vector<uint8_t>& b, const std::string& n, size_t size) {
     for (size_t i = 0; i < size; i++) b.push_back(i < n.size() ? uint8_t(n[i]) : 0);
   };
+  // The parts written: the model's own, or its whole mesh as one, named by the first skin path.
+  std::vector<Surface> parts = m.surfaces;
+  if (parts.empty() && m.vertex_count() > 0) {
+    Surface whole;
+    whole.name = "surface";
+    whole.materials.push_back(m.skin_paths.empty() ? std::string() : m.skin_paths[0]);
+    whole.vertex_count = m.vertex_count();
+    whole.index_count = uint32_t(m.indices.size());
+    parts.push_back(std::move(whole));
+  }
+  constexpr int kHead = 108, kFrame = 56, kTag = 112, kMaterial = 68;
+  const auto size_of = [&](const Surface& p) {
+    return kHead + int(p.materials.size()) * kMaterial + int(p.index_count) * 4 +
+           int(p.vertex_count) * 8 + frames * int(p.vertex_count) * 8;
+  };
+  const int tags_at = kHead + frames * kFrame, parts_at = tags_at + frames * tags * kTag;
+  int end = parts_at;
+  for (const Surface& p : parts) end += size_of(p);
   std::vector<uint8_t> b;
   b.insert(b.end(), {'I', 'D', 'P', '3'});
   puti(b, 15);
   put_name(b, "fixture", 64);
   puti(b, 0);  // flags
   puti(b, frames);
-  puti(b, 0);  // tags
-  puti(b, 1);  // surfaces
+  puti(b, tags);
+  puti(b, int(parts.size()));
   puti(b, 0);  // skins
-  const int head = 108, frame_at = head, surf_at = frame_at + frames * 56;
-  puti(b, frame_at);
-  puti(b, surf_at);  // the tags' offset: none there
-  puti(b, surf_at);
-  const int shaders_at = 108, tris_at = shaders_at + 68, st_at = tris_at + tris * 12,
-            xyz_at = st_at + verts * 8, size = xyz_at + frames * verts * 8;
-  puti(b, surf_at + size);
+  puti(b, kHead);
+  puti(b, tags_at);
+  puti(b, parts_at);
+  puti(b, end);
   for (const Frame& f : m.frames) {
     for (const float v : f.min) putf(b, v);
     for (const float v : f.max) putf(b, v);
     for (int k = 0; k < 4; k++) putf(b, 0);  // origin, radius
     put_name(b, f.name, 16);
   }
-  b.insert(b.end(), {'I', 'D', 'P', '3'});
-  put_name(b, "surface", 64);
-  puti(b, 0);
-  puti(b, frames);
-  puti(b, 1);
-  puti(b, verts);
-  puti(b, tris);
-  puti(b, tris_at);
-  puti(b, shaders_at);
-  puti(b, st_at);
-  puti(b, xyz_at);
-  puti(b, size);
-  put_name(b, m.skin_paths.empty() ? std::string() : m.skin_paths[0], 64);
-  puti(b, 0);
-  // Clockwise seen from outside in the file; the view's order is the other way.
-  for (size_t i = 0; i + 2 < m.indices.size(); i += 3) {
-    puti(b, int(m.indices[i]));
-    puti(b, int(m.indices[i + 2]));
-    puti(b, int(m.indices[i + 1]));
-  }
-  for (const float v : m.st) putf(b, v);
   for (const Frame& f : m.frames) {
-    for (int v = 0; v < verts; v++) {
-      for (int k = 0; k < 4; k++) {
-        const int q = k < 3 ? round_int(double(f.positions[size_t(v) * 3 + size_t(k)]) * 64) : 0;
-        b.push_back(uint8_t(q & 0xff));
-        b.push_back(uint8_t((q >> 8) & 0xff));
+    for (int t = 0; t < tags; t++) {
+      const TagPose pose = size_t(t) < f.tags.size() ? f.tags[size_t(t)] : TagPose{};
+      put_name(b, m.tag_names[size_t(t)], 64);
+      for (const float v : pose.origin) putf(b, v);
+      for (const auto& axis : pose.axis) {
+        for (const float v : axis) putf(b, v);
+      }
+    }
+  }
+  for (const Surface& p : parts) {
+    const int verts = int(p.vertex_count), tris = int(p.index_count / 3);
+    const int materials_at = kHead, tris_at = materials_at + int(p.materials.size()) * kMaterial,
+              st_at = tris_at + tris * 12, xyz_at = st_at + verts * 8;
+    b.insert(b.end(), {'I', 'D', 'P', '3'});
+    put_name(b, p.name, 64);
+    puti(b, 0);
+    puti(b, frames);
+    puti(b, int(p.materials.size()));
+    puti(b, verts);
+    puti(b, tris);
+    puti(b, tris_at);
+    puti(b, materials_at);
+    puti(b, st_at);
+    puti(b, xyz_at);
+    puti(b, size_of(p));
+    for (const std::string& name : p.materials) {
+      put_name(b, name, 64);
+      puti(b, 0);
+    }
+    // Clockwise seen from outside in the file; the view's order is the other way.
+    for (uint32_t i = p.first_index; i + 2 < p.first_index + p.index_count; i += 3) {
+      puti(b, int(m.indices[i] - p.first_vertex));
+      puti(b, int(m.indices[i + 2] - p.first_vertex));
+      puti(b, int(m.indices[i + 1] - p.first_vertex));
+    }
+    for (uint32_t v = p.first_vertex; v < p.first_vertex + p.vertex_count; v++) {
+      putf(b, m.st[size_t(v) * 2]);
+      putf(b, m.st[size_t(v) * 2 + 1]);
+    }
+    for (const Frame& f : m.frames) {
+      for (uint32_t v = p.first_vertex; v < p.first_vertex + p.vertex_count; v++) {
+        for (int k = 0; k < 4; k++) {
+          const int q = k < 3 ? round_int(double(f.positions[size_t(v) * 3 + size_t(k)]) * 64)
+                              : (v < f.packed_normals.size() ? int(f.packed_normals[v]) : 0);
+          b.push_back(uint8_t(q & 0xff));
+          b.push_back(uint8_t((q >> 8) & 0xff));
+        }
       }
     }
   }
