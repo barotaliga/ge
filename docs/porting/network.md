@@ -103,8 +103,10 @@ The checklist for a new extension, in every game that gets it:
   (`se-q3-serve`: on the game's own maps out of the packs, and on a real socket where the
   original program's client joins and plays), and the dedicated server serves them
   (`sesv +set fs_basegame q3`, `se-q3-dedicated`: a map by name, the rules' settings and map
-  changes on its console); open: their wiring into the window, its downloads and pure check,
-  its browse queries; on the native protocol
+  changes on its console; it answers a server list's info and status asks and beats to the
+  masters `sv_master1` to `sv_master5` name, `q3/net/q3_browse.hpp`); open: their wiring into
+  the window, its downloads and pure check, the server list asking Quake III Arena's servers;
+  on the native protocol
   the link itself is built (`se-q3-native`: one port for both kinds of client), its entities on
   the node's snapshots and its moves on the node's inputs are open; the sector family's lockstep.
 - A Quake server of protocol 15 is joined without prediction: the window draws what it is sent,
