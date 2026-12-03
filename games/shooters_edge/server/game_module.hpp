@@ -5,7 +5,8 @@
 // written at configure time).
 //
 // - **Its rules**: which maps its rules run (`takes_map`: Quake II's take a map that carries
-//   brushes) and a runner of them made from the server's numbers (`make_rules`).
+//   brushes), which are its own game's (`own_map`: Quake III Arena's are family 46, so they go to
+//   its rules first), and a runner of them made from the server's numbers (`make_rules`).
 // - **Its saves**: the map a save of its rules' own game names (`save_map`), and a mission
 //   pack's first map by its folder (`pack_start_map`), a save asked of its rules (`ask_load`).
 // - **Its game libraries**: a mod folder's library (`find_library`) hosted as rules
@@ -82,13 +83,18 @@ struct GameModule {
   // Whether its `rules` keep a campaign from level to level (the bodies carried, the cross-level
   // state), so a level change starts the next map on them rather than on new rules.
   bool (*keeps_campaign)(const RulesRunner& rules) = nullptr;
+  // Whether `map` is of its own game's family. Every module is asked this before any is asked
+  // `takes_map`, so a map goes to its own game's rules when the build holds them, and to rules
+  // that can run it when it does not. Null: no family is its own.
+  bool (*own_map)(const MapSpec& map) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
 std::span<const GameModule* const> game_modules();
 // The module of id `id`, or null when this build has none.
 const GameModule* game_module(std::string_view id);
-// The module whose rules run `map`, or null when a program's rules run it.
+// The module whose rules run `map` (the one whose own it is, else the first that takes it), or
+// null when a program's rules run it.
 const GameModule* module_for_map(const MapSpec& map);
 // The module whose game library the game folder `folder` itself holds (a mod's own), the library
 // into `lib`; null when it holds none.
