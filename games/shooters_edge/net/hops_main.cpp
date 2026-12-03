@@ -175,6 +175,7 @@ struct Options {
   bool autotrack = true;  // a multiview recording's followed view rides the hottest player
   bool open = false;
   std::vector<gn::Address> allow, masters;
+  std::vector<gn::Address> masters_given;  // as typed: port 0 where none was (a game's TV's own)
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
   gn::Address watch;  // setv --watch: the server a spectator broadcasts
@@ -375,6 +376,7 @@ int run(int argc, char** argv) {
     } else if (flag(a, "master", v)) {
       if (!addresses(v, o.masters))
         return fail("--master=" + v + " holds no address", "host[:port],...");
+      o.masters_given = o.masters;
       for (gn::Address& m : o.masters)
         if (m.port == 0) m.port = gn::kMasterPort;
     } else if (a == "--open") {
@@ -619,6 +621,7 @@ int run(int argc, char** argv) {
     to.password = o.password;
     to.server_password = o.server_password;
     to.delay_s = o.delay;
+    to.masters = o.masters_given;
     to.demo = o.demo;
     if (!o.demo.empty()) {
       std::ifstream in(o.demo, std::ios::binary);

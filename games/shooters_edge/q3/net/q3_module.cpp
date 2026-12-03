@@ -54,6 +54,7 @@ std::string tv_status(const void* node) {
 
 void tv_close(void* node) {
   auto* n = static_cast<Q3TvNode*>(node);
+  q3_tv_relay_close(n->relay, n->relay.now_us);
   gn::close_transport(n->up);
   gn::close_transport(n->face);
   delete n;
@@ -73,6 +74,9 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
   rc.face.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
   rc.face.password = o.password;
   rc.delay_s = o.delay_s;
+  rc.masters = o.masters;
+  for (gn::Address& m : rc.masters)
+    if (m.port == 0) m.port = kQ3MasterPort;
   if (!o.demo.empty()) {
     if (!q3_tv_relay_play(n->relay, n->face, o.demo_bytes, rc, error)) {
       error = o.demo + ": " + error;
@@ -252,7 +256,7 @@ const NetModule q3_net_module{
     .remote_foot = &on_foot,
     .remote_live_mic = [](const Remote&) { return false; },
     .remote_spectator = [](const Remote&) { return false; },
-    .remote_user_info = [](Remote&) {},
+    .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
     .remote_commands = [](ge::console::Console&, Remote&) {},
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},
