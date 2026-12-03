@@ -138,15 +138,23 @@ struct SceneRun {
   // eye, 2 pivoted about their long axis; 0 none.
   uint8_t sprites = 0;
   uint32_t first_quad = 0, quad_count = 0;
-  uint32_t first_patch = 0, patch_count = 0;  // its curved patches (MaterialScene::patches)
+  uint32_t first_face = 0, face_count = 0;  // its surfaces (MaterialScene::faces)
 };
 
-// A curved patch among a run's triangles, for thinning it by distance: its triangles at full
-// detail, its grid's vertices (rows of `cols`), each column's level of detail
-// (MaterialScene::patch_fine from `fine`; 0: the column always stays) and the ball of the group
-// it thins with.
-struct ScenePatch {
+// One of the map's surfaces inside a run, so a frame can leave it out: its triangles, the
+// map's number for it (what `potentially_visible` marks), its box in its model's space and its
+// curved patch (MaterialScene::patches; −1: none).
+struct SceneFace {
   uint32_t first = 0, count = 0;  // MaterialScene::indices
+  uint32_t surface = 0;
+  int32_t patch = -1;
+  float lo[3] = {}, hi[3] = {};
+};
+
+// A curved patch of a run, for thinning it by distance: its grid's vertices (rows of `cols`),
+// each column's level of detail (MaterialScene::patch_fine from `fine`; 0: the column always
+// stays) and the ball of the group it thins with.
+struct ScenePatch {
   uint32_t vertex = 0;
   uint16_t cols = 0, rows = 0;
   uint32_t fine = 0;
@@ -184,6 +192,7 @@ struct SceneFog {
 struct ScenePortal {
   float plane[4] = {};            // a unit normal, and a point's dot with it on the plane
   uint32_t first = 0, count = 0;  // MaterialScene::indices, three a triangle
+  uint32_t surface = 0;           // the map's number for it
   float range = 0;                // a camera's view shows from no farther (the material's)
 };
 
@@ -198,7 +207,8 @@ struct MaterialScene {
   std::vector<SceneFog> fogs;        // in step with Map::fogs
   std::vector<SceneQuad> quads;      // the sprite runs' faces
   std::vector<ScenePortal> portals;  // in the runs' order
-  std::vector<ScenePatch> patches;   // in the runs' order, a run's in its triangles' order
+  std::vector<SceneFace> faces;      // in the runs' order, a run's in its triangles' order
+  std::vector<ScenePatch> patches;   // the faces' curved patches
   std::vector<float> patch_fine;
   std::vector<SceneMaterial> materials;
   std::vector<SceneRun> runs;        // in drawing order
@@ -228,11 +238,33 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
 bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const float eye[3],
                    const float ahead[3], std::vector<uint16_t>* out);
 
-// Run `run`'s triangles from that eye with its patches thinned, appended to `*out`, in the run's
-// own order. False, and nothing appended, when no patch of the run loses a column: the run's own
-// triangles serve.
-bool thinned_run(const MaterialScene& scene, const SceneRun& run, const float eye[3],
-                 const float ahead[3], std::vector<uint32_t>* out);
+// ── What of a run a frame draws ──
+
+// What a frame's eye can see of the world: the map's surfaces its place may see (one byte a
+// surface, brush/map.hpp's `potentially_visible`; empty: every one) and the planes its picture
+// lies within (a point is inside plane p when its dot with p, less p[3], is not negative; a
+// surface whose box lies wholly outside one is left out).
+struct SceneSight {
+  std::span<const uint8_t> seen;
+  float planes[5][4] = {};
+  int plane_count = 0;
+};
+
+enum class RunDrawn : uint8_t {
+  none,    // nothing of it is in sight
+  whole,   // its own triangles, as the scene stores them
+  listed,  // the triangles appended to the list
+};
+
+// What of `run` a frame draws for an eye at `eye` looking along `ahead` (both in the run's
+// model's space). Its surfaces out of `sight` are left out (null: none is; a brush model's run
+// is given none, and a run whose material moves its vertices is held to `seen` alone) and its
+// curved patches lose the columns `patch_columns` drops. When that leaves the run as stored
+// nothing is appended; otherwise what is left is appended to `*out` in the run's own order.
+// `*faces_out`, when given, counts the surfaces left out.
+RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
+                   const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
+                   uint32_t* faces_out = nullptr);
 
 // ── A stage on a frame ──
 

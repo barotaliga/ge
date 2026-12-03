@@ -34,8 +34,11 @@
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
 //   frame and drawn from the frame's own buffers, as the sky is.
 //
-// - **Curved patches** lose columns by distance (`patch_columns`): a run that holds a thinned
-//   patch is drawn by indices written for the frame, over the scene's own vertices.
+// - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
+//   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
+//   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices
+//   written for the frame, over the scene's own vertices; a run with nothing left is skipped.
+//   A portal's view has its own sight, from the camera or the mirror's place.
 //
 // - **A brush model** (a door, a lift) is drawn where the view places it (`PlacedModel`), its
 //   stages worked out in its own space; one the view does not place is not drawn.
@@ -47,7 +50,7 @@
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
 // ge:keywords create_material_draw prepare_material_draw encode_material_draw display_frame
-// ge:keywords material-view eye fov portal mirror q3
+// ge:keywords material-view eye fov portal mirror visibility pvs frustum cull sight q3
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #pragma once
@@ -84,6 +87,14 @@ struct MaterialView {
   std::span<const PlacedModel> models;
   // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
   std::span<const PortalPlace> portals;
+  // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
+  // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
+  // `areas`: the areas shown (one bit an area; empty: every area).
+  const Map* sight = nullptr;
+  std::span<const uint8_t> areas;
+  // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
+  // still thin.
+  bool whole = false;
 };
 
 // A view's eye: where it stands and its axes from its angles.
@@ -132,7 +143,7 @@ struct MaterialDraw {
     uint32_t first_picture = 0, second_picture = 0;
     uint32_t first = 0, count = 0;  // indices
     // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
-    // indices (a run whose patches are thinned by distance).
+    // indices (a run with surfaces out of sight or patches thinned by distance).
     uint8_t from = 0;
   };
   std::vector<Call> calls;
@@ -154,7 +165,10 @@ struct MaterialDraw {
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
-  uint32_t runs_thinned = 0;  // runs drawn with a patch thinned by distance
+  uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
+  uint32_t runs_hidden = 0;      // runs with nothing in sight
+  uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
+  std::vector<uint8_t> seen[2];  // by view ([1] through a portal): the surfaces in sight
 };
 
 // Everything built at load; `pipelines.finish` after it.

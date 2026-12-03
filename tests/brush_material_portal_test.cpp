@@ -310,6 +310,25 @@ TEST(a_frame_looks_through_the_first_surface_seen_that_has_a_place) {
   const auto pane = uint32_t(portal_facing(scene, 0) - scene.portals.data());
   CHECK(view.portal == pane && view.mirrored);
   CHECK(near3(view.eye.at, 200, 0, 0, 1e-4f));
+  // A mirror's sight of the map is taken from the place standing at it, a camera's from the
+  // camera: the eye carried through a mirror stands behind it.
+  CHECK(near3(view.sight_from, 100, 0, 0, 1e-4f));
+  ba::MaterialScene ranged = scene;
+  ranged.portals[pane].range = 200;
+  std::vector<ba::PortalPlace> filmed = places;
+  filmed[1].mirror = false;
+  filmed[1].camera[2] = 500;
+  CHECK(ba::portal_view(ranged, filmed, eye, rows, 0, &view));
+  CHECK(!view.mirrored && near3(view.sight_from, 0, 0, 500, 1e-4f));
+  // A surface the eye's place cannot see is passed over, whatever the picture's edges say; so
+  // is one numbered past the marks.
+  const uint32_t surface = scene.portals[pane].surface;
+  std::vector<uint8_t> seen(surface + 1, 1);
+  CHECK(ba::portal_view(scene, places, eye, rows, 0, &view, seen));
+  seen[surface] = 0;
+  CHECK(!ba::portal_view(scene, places, eye, rows, 0, &view, seen));
+  seen.assign(surface, 1);
+  if (!seen.empty()) CHECK(!ba::portal_view(scene, places, eye, rows, 0, &view, seen));
 }
 
 }  // namespace

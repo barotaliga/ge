@@ -930,25 +930,51 @@ bool patch_columns(const MaterialScene& scene, const ScenePatch& patch, const fl
   return out->size() == patch.cols;
 }
 
-bool thinned_run(const MaterialScene& scene, const SceneRun& run, const float eye[3],
-                 const float ahead[3], std::vector<uint32_t>* out) {
+RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneSight* sight,
+                   const float eye[3], const float ahead[3], std::vector<uint32_t>* out,
+                   uint32_t* faces_out) {
   const size_t mark = out->size();
+  // A material that moves its vertices draws outside its surfaces' boxes.
+  const bool boxed = sight != nullptr && scene.materials[run.material].material.deforms.empty();
+  const auto in_sight = [&](const SceneFace& face) {
+    if (sight == nullptr) return true;
+    if (!sight->seen.empty() &&
+        (face.surface >= sight->seen.size() || !sight->seen[face.surface])) {
+      return false;
+    }
+    for (int p = 0; boxed && p < sight->plane_count; ++p) {
+      const float* plane = sight->planes[p];
+      // The box's corner farthest along the plane's normal.
+      float reach = -plane[3];
+      for (int k = 0; k < 3; ++k) reach += plane[k] * (plane[k] > 0 ? face.hi[k] : face.lo[k]);
+      if (reach < 0) return false;
+    }
+    return true;
+  };
   std::vector<uint16_t> kept;
-  uint32_t copied = run.first;  // the run's triangles before this are already out
-  for (uint32_t p = 0; p < run.patch_count; ++p) {
-    const ScenePatch& patch = scene.patches[run.first_patch + p];
-    if (patch_columns(scene, patch, eye, ahead, &kept)) continue;
-    out->insert(out->end(), scene.indices.begin() + copied, scene.indices.begin() + patch.first);
-    patch_mesh_indices(kept, patch.cols, patch.rows, patch.vertex, out);
-    copied = patch.first + patch.count;
+  uint32_t copied = run.first;  // the run's triangles before this are settled
+  uint32_t left_out = 0;
+  bool as_stored = true;
+  const auto settle = [&](uint32_t upto) {
+    out->insert(out->end(), scene.indices.begin() + copied, scene.indices.begin() + upto);
+  };
+  for (uint32_t f = 0; f < run.face_count; ++f) {
+    const SceneFace& face = scene.faces[run.first_face + f];
+    const bool seen = in_sight(face);
+    const ScenePatch* patch =
+        seen && face.patch >= 0 ? &scene.patches[size_t(face.patch)] : nullptr;
+    if (seen && (patch == nullptr || patch_columns(scene, *patch, eye, ahead, &kept))) continue;
+    settle(face.first);
+    if (patch != nullptr) patch_mesh_indices(kept, patch->cols, patch->rows, patch->vertex, out);
+    left_out += seen ? 0 : 1;
+    copied = face.first + face.count;
+    as_stored = false;
   }
-  if (copied == run.first) {
-    out->resize(mark);
-    return false;
-  }
-  out->insert(out->end(), scene.indices.begin() + copied,
-              scene.indices.begin() + run.first + run.count);
-  return true;
+  if (faces_out != nullptr) *faces_out += left_out;
+  if (as_stored) return RunDrawn::whole;
+  settle(run.first + run.count);
+  if (out->size() == mark) return RunDrawn::none;
+  return RunDrawn::listed;
 }
 
 StageRecord fill_stage(const Material& m, int stage, float seconds, const MaterialLook& look,
@@ -1084,33 +1110,44 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       run.sprites = kind == DeformKind::autosprite ? 1 : kind == DeformKind::autosprite2 ? 2 : 0;
     }
     run.first_quad = uint32_t(scene.quads.size());
-    run.first_patch = uint32_t(scene.patches.size());
+    run.first_face = uint32_t(scene.faces.size());
     for (const uint32_t i : surfaces) {
       const Surface& s = map.surfaces[i];
+      SceneFace face{uint32_t(scene.indices.size()), s.count, i};
+      for (int k = 0; k < 3; ++k) face.lo[k] = 1e30f, face.hi[k] = -1e30f;
+      for (uint32_t n = 0; n < s.count; ++n) {
+        const float* at = map.vertices[map.indices[s.first + n]].pos;
+        for (int k = 0; k < 3; ++k) {
+          face.lo[k] = std::min(face.lo[k], at[k]);
+          face.hi[k] = std::max(face.hi[k], at[k]);
+        }
+      }
       if (s.patch >= 0 && size_t(s.patch) < map.patch_grids.size() && run.sprites == 0) {
         const PatchGrid& g = map.patch_grids[size_t(s.patch)];
-        ScenePatch patch{uint32_t(scene.indices.size()),   s.count, g.mesh_vertex, g.cols, g.rows,
-                         uint32_t(scene.patch_fine.size())};
+        ScenePatch patch{g.mesh_vertex, g.cols, g.rows, uint32_t(scene.patch_fine.size())};
         std::copy_n(g.lod_centre, 3, patch.centre);
         patch.radius = g.lod_radius;
         if (size_t(g.fine) + g.cols <= map.patch_fine.size()) {
           scene.patch_fine.insert(scene.patch_fine.end(), map.patch_fine.begin() + g.fine,
                                   map.patch_fine.begin() + g.fine + g.cols);
+          face.patch = int32_t(scene.patches.size());
           scene.patches.push_back(patch);
         }
       }
+      scene.faces.push_back(face);
       scene.indices.insert(scene.indices.end(), map.indices.begin() + s.first,
                            map.indices.begin() + s.first + s.count);
       if (run.sprites != 0) sprite_faces(map, s, &scene.quads);
       if (drawn_by.sort == sort_class::kPortal && run.model == 0 && s.count >= 3) {
         ScenePortal portal = portal_of(map, s);
         portal.first = uint32_t(scene.indices.size()) - s.count;
+        portal.surface = i;
         portal.range = drawn_by.portal_range;
         scene.portals.push_back(portal);
       }
     }
     run.quad_count = uint32_t(scene.quads.size()) - run.first_quad;
-    run.patch_count = uint32_t(scene.patches.size()) - run.first_patch;
+    run.face_count = uint32_t(scene.faces.size()) - run.first_face;
     run.count = uint32_t(scene.indices.size()) - run.first;
     scene.runs.push_back(run);
   }

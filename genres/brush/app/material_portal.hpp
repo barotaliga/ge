@@ -10,11 +10,11 @@
 //   triangle the file names). What stands there is a game's (`PortalPlace`): a place within 64
 //   units of the surface's plane, and either nothing more (the surface is a MIRROR) or a camera
 //   somewhere else in the map, looking one way, rolled, swaying or spinning about that way.
-// - **ONE VIEW A FRAME**: the first portal surface that is on the frame (`portal_seen`) and has
-//   a place near its plane is looked through; the others show their material alone. A surface
-//   is on the frame when its corners are not all off one side of the picture, one of its
-//   triangles faces the eye, and, for a camera, its nearest corner is within the material's
-//   portal range.
+// - **ONE VIEW A FRAME**: the first portal surface that is in the eye's sight of the map, on
+//   the frame (`portal_seen`) and has a place near its plane is looked through; the others show
+//   their material alone. A surface is on the frame when its corners are not all off one side of
+//   the picture, one of its triangles faces the eye, and, for a camera, its nearest corner is
+//   within the material's portal range.
 // - **THE EYE THROUGH IT** is the frame's eye carried from the surface's frame (its normal, a
 //   vector across it, their cross product, at the place dropped onto the plane) to the camera's
 //   (the way it looks and its left both turned about, so the view comes out of the surface; a
@@ -72,6 +72,9 @@ struct PortalView {
   SceneEye eye;
   float keep[4] = {};  // what lies before the camera's plane is drawn
   bool mirrored = false;
+  // Where the view's sight of the map is taken from (`potentially_visible`): the camera, or
+  // for a mirror the place standing at it (the eye carried through a mirror is behind it).
+  float sight_from[3] = {};
 };
 
 // A unit vector square to `v` (unit length): the map axis `v` leans least along, dropped onto
@@ -95,8 +98,10 @@ PortalView through(const ScenePortal& portal, const PortalPlace& place, const Sc
                    float seconds);
 
 // The view the frame from `eye` (clip rows `rows`) draws first, or false: the first portal of
-// the scene that is seen and has a place.
+// the scene that is seen and has a place. With `seen` (one byte a map surface, the eye's
+// potentially visible set), a portal surface it does not mark is passed over.
 bool portal_view(const MaterialScene& scene, std::span<const PortalPlace> places,
-                 const SceneEye& eye, const float rows[4][4], float seconds, PortalView* out);
+                 const SceneEye& eye, const float rows[4][4], float seconds, PortalView* out,
+                 std::span<const uint8_t> seen = {});
 
 }  // namespace ge::brush::app

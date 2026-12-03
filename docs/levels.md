@@ -275,7 +275,17 @@ together (`share_patch_detail`). A group of more than 512 patches is left as cut
 the stock maps holds 24). When drawing, a patch's columns are thinned by how far ahead of the
 eye its group's ball lies (`app/material_scene.hpp`: `patch_columns` keeps a column whose level
 is at most `MaterialLook::patch_detail`, 250, over that distance, never under one unit;
-`thinned_run` writes a run's triangles with those columns left out); its rows always stay.
+`run_drawn` writes a run's triangles with those columns left out); its rows always stay.
+
+**Out of sight, not drawn (46 at quality 0).** A frame leaves out the world's surfaces its eye
+cannot see: those the eye's place does not see (`MaterialView::sight`, the map asked through
+`potentially_visible`, with the game's open areas) and those whose box lies wholly off the
+picture (`SceneSight`'s planes: the picture's four edges, and for a portal's view the plane
+nothing behind is drawn). A run with surfaces left out is drawn by indices written for the
+frame over the scene's own vertices; a run with nothing in sight is skipped. A portal's view
+has its own sight, from the camera or from the place standing at the mirror, and a portal
+surface the eye's place cannot see is never looked through. Brush models and sprites are
+always drawn; a material that moves its vertices is held to the eye's place alone.
 
 **Materials from scripts (46).** A 46 map's surfaces name a material, and a material is either a
 picture of that name or a definition in one of the game's script files (`scripts/*.shader`): up

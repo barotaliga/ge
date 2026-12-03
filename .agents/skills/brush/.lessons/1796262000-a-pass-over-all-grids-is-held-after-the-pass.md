@@ -27,3 +27,8 @@ What closing the seams between curved patches and thinning them by distance taug
   A cross product written as three lines fails against it wherever it stands (it did in code
   already merged); the cyclic form (`after = (i + 1) % 3, before = (i + 2) % 3`) gives the same
   bits and passes.
+- **Sight changes the picture, not only the cost.** Drawing every surface and trusting the
+  depth buffer drew a far foggy patch through a gap that the map's visibility data hides; the
+  original leaves it out. Score a view again after any change to what is drawn, even one meant
+  to be invisible, and give a lab a switch for the old way (`--sight=0`) so the saving has a
+  number.

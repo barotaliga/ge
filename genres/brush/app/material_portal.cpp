@@ -198,13 +198,16 @@ PortalView through(const ScenePortal& portal, const PortalPlace& place, const Sc
 }
 
 bool portal_view(const MaterialScene& scene, std::span<const PortalPlace> places,
-                 const SceneEye& eye, const float rows[4][4], float seconds, PortalView* out) {
+                 const SceneEye& eye, const float rows[4][4], float seconds, PortalView* out,
+                 std::span<const uint8_t> seen) {
   for (size_t p = 0; p < scene.portals.size(); ++p) {
     const ScenePortal& portal = scene.portals[p];
+    if (!seen.empty() && (portal.surface >= seen.size() || seen[portal.surface] == 0)) continue;
     const PortalPlace* place = place_at(portal, places);
     if (!portal_seen(scene, portal, eye.at, rows, place != nullptr && place->mirror)) continue;
     if (place == nullptr) continue;
     *out = through(portal, *place, eye, seconds);
+    std::copy_n(place->mirror ? place->origin : place->camera, 3, out->sight_from);
     out->portal = uint32_t(p);
     return true;
   }

@@ -5,13 +5,13 @@
 // covers by the depth looked into it and by the depth under its surface; a sprite's face turns
 // to the eye or pivots about its long axis; a sky's polygons mark the box faces they cover; a
 // map's surfaces group into runs in drawing order with their fog and sprite faces; a curved
-// patch's columns thin by its distance ahead, the run's other triangles kept in place; and one
+// patch's columns thin by its distance ahead; a run draws what is in sight of it; and one
 // script's records hold golden (tests/golden/brush_material_scene.txt; rewrite it with
 // GE_GOLDEN_WRITE=1 when a record deliberately changes).
 //
 // ge:summary Test: the material scene: pictures, lifted light, waves, stage records, fog, sprites
 // ge:keywords test brush material scene picture picmip light wave stage-record fog sprite sky run
-// ge:keywords golden patch thin columns distance v46
+// ge:keywords golden patch thin columns distance sight visibility run-drawn v46
 // ge:skill brush testing
 #include <cmath>
 #include <cstdio>
@@ -543,41 +543,87 @@ TEST(a_curved_patchs_columns_thin_by_how_far_ahead_it_lies) {
   CHECK(ba::patch_columns(scene, patch, far_eye, ahead, &kept) && kept.empty());
 }
 
-TEST(a_run_with_a_thinned_patch_keeps_its_other_triangles_in_place) {
+TEST(a_run_draws_what_is_in_sight_with_its_patches_thinned) {
   ba::MaterialScene scene;
-  // A triangle, a patch of 3 × 2 points from vertex 100, a triangle.
+  scene.materials.emplace_back();
+  // A triangle, a patch of 3 × 2 points from vertex 100, a triangle: three surfaces of one run.
   scene.indices = {1, 2, 3};
   br::patch_mesh_indices(std::vector<uint16_t>{0, 1, 2}, 3, 2, 100, &scene.indices);
   CHECK(scene.indices.size() == 15);
   scene.indices.insert(scene.indices.end(), {7, 8, 9});
   scene.patch_fine = {0, 9, 0};
   ba::ScenePatch patch;
-  patch.first = 3;
-  patch.count = 12;
   patch.vertex = 100;
   patch.cols = 3;
   patch.rows = 2;
   patch.centre[0] = 1000;
   scene.patches.push_back(patch);
+  // The surfaces lie along x: at 0 .. 10, 1000 .. 1010 (the patch) and 2000 .. 2010.
+  for (uint32_t f = 0; f < 3; ++f) {
+    ba::SceneFace face;
+    face.first = f == 0 ? 0 : f == 1 ? 3 : 15;
+    face.count = f == 1 ? 12 : 3;
+    face.surface = 5 + f;
+    face.patch = f == 1 ? 0 : -1;
+    face.lo[0] = float(f) * 1000;
+    face.hi[0] = float(f) * 1000 + 10;
+    face.hi[1] = face.hi[2] = 10;
+    scene.faces.push_back(face);
+  }
   ba::SceneRun run;
   run.count = 18;
-  run.patch_count = 1;
+  run.face_count = 3;
   const float ahead[3] = {1, 0, 0};
-  // From afar the middle column goes: one cell of two triangles between the two triangles.
   const float far_eye[3] = {0, 0, 0};
+  const float close[3] = {990, 0, 0};
+
+  // With no sight, from afar the patch's middle column goes: one cell of two triangles between
+  // the two triangles, in the run's order.
   std::vector<uint32_t> out = {42};
-  CHECK(ba::thinned_run(scene, run, far_eye, ahead, &out));
+  CHECK(ba::run_drawn(scene, run, nullptr, far_eye, ahead, &out) == ba::RunDrawn::listed);
   std::vector<uint32_t> want = {42, 1, 2, 3};
   br::patch_mesh_indices(std::vector<uint16_t>{0, 2}, 3, 2, 100, &want);
   CHECK(want.size() == 10);
   want.insert(want.end(), {7, 8, 9});
   CHECK(out == want);
-  for (size_t i = 4; i < 10; ++i) CHECK(out[i] != 101 && out[i] != 104);
-  // From close by nothing thins: nothing is written and the run is drawn as it is stored.
-  const float close[3] = {990, 0, 0};
+  // From close by nothing thins: the run is drawn as stored and nothing is written.
   out = {42};
-  CHECK(!ba::thinned_run(scene, run, close, ahead, &out));
+  CHECK(ba::run_drawn(scene, run, nullptr, close, ahead, &out) == ba::RunDrawn::whole);
   CHECK(out == std::vector<uint32_t>({42}));
+
+  // The eye's place sees surfaces 5 and 6 only: the last triangle is left out.
+  const std::vector<uint8_t> seen = {0, 0, 0, 0, 0, 1, 1, 0};
+  ba::SceneSight sight;
+  sight.seen = seen;
+  uint32_t hidden = 0;
+  out.clear();
+  CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out, &hidden) == ba::RunDrawn::listed);
+  CHECK(out.size() == 15 && hidden == 1);
+  CHECK(std::equal(out.begin(), out.end(), scene.indices.begin()));
+  // A surface numbered past the marks is out of sight; with none in sight the run is skipped.
+  const std::vector<uint8_t> none = {0, 0, 0, 0, 0, 0};
+  sight.seen = none;
+  out = {42};
+  hidden = 0;
+  CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out, &hidden) == ba::RunDrawn::none);
+  CHECK(out == std::vector<uint32_t>({42}) && hidden == 3);
+
+  // A plane the picture lies within: x at most 1500 keeps the first two surfaces; a box that
+  // only touches the plane stays.
+  sight.seen = {};
+  sight.plane_count = 1;
+  sight.planes[0][0] = -1;
+  sight.planes[0][3] = -1500;
+  out.clear();
+  CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out) == ba::RunDrawn::listed);
+  CHECK(out.size() == 15);
+  sight.planes[0][3] = -2000;
+  out.clear();
+  CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out) == ba::RunDrawn::whole);
+  // A material that moves its vertices draws outside its boxes: the planes are not asked.
+  sight.planes[0][3] = -1500;
+  scene.materials[0].material.deforms.emplace_back();
+  CHECK(ba::run_drawn(scene, run, &sight, close, ahead, &out) == ba::RunDrawn::whole);
 }
 
 TEST(a_scripts_records_hold_golden) {

@@ -418,9 +418,9 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   const uint64_t vertex_room =
       (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices + uint64_t(d.sprite_room) * 4) * views;
   d.own_vertex_room = vertex_room;
-  // A run with curved patches may be drawn by indices of its own, thinned for the frame's eye.
+  // Any run may be drawn by indices of its own: what of it is in sight, its patches thinned.
   uint64_t thinned_room = 0;
-  for (const SceneRun& run : scene.runs) thinned_room += run.patch_count != 0 ? run.count : 0;
+  for (const SceneRun& run : scene.runs) thinned_room += run.count;
   const uint64_t index_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
                                uint64_t(d.sprite_room) * 6 + thinned_room) *
                               views;
@@ -440,7 +440,30 @@ struct Pass {
   float keep[4] = {0, 0, 0, -1};
   bool mirrored = false;
   uint32_t frame = 0;
+  std::span<const uint8_t> seen;  // the surfaces in sight; empty: every one
 };
+
+// The planes a view's picture lies within: its four edges through the eye, half a unit out,
+// and for a portal's view the plane nothing behind is drawn.
+SceneSight sight_of(const Pass& pass, const MaterialView& view) {
+  SceneSight sight;
+  sight.seen = pass.seen;
+  constexpr float kHalfDegree = 3.14159265358979323846f / 360.0f;
+  const float half[2] = {view.fov_x * kHalfDegree, view.fov_y * kHalfDegree};
+  const float* side[2] = {pass.eye.left, pass.eye.up};
+  for (int edge = 0; edge < 4; ++edge) {
+    const float lean = std::sin(half[edge / 2]);
+    const float out = std::cos(half[edge / 2]) * (edge % 2 == 0 ? 1.0f : -1.0f);
+    float* plane = sight.planes[sight.plane_count++];
+    plane[3] = -0.5f;
+    for (int k = 0; k < 3; ++k) {
+      plane[k] = pass.eye.ahead[k] * lean + side[edge / 2][k] * out;
+      plane[3] += plane[k] * pass.eye.at[k];
+    }
+  }
+  if (pass.frame != 0) std::copy_n(pass.keep, 4, sight.planes[sight.plane_count++]);
+  return sight;
+}
 
 // The farthest corner of the world's box from `at` bounds a view's depth.
 float far_from(const MaterialScene& scene, const float at[3]) {
@@ -481,6 +504,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   const auto pipe = [&](const MaterialDraw::State& state) {
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
+  const SceneSight sight = sight_of(pass, view);
   uint32_t sky_runs = 0;
   for (const MaterialDraw::Item& item : d.items) {
     const SceneRun& run = scene.runs[item.run];
@@ -599,8 +623,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       count = uint32_t(d.own_index_staged.size()) - first;
     }
     uint8_t from = sprites ? 1 : 0;
-    if (!sprites && run.patch_count != 0 &&
-        d.own_index_staged.size() + run.count <= d.own_index_room) {
+    if (!sprites && d.own_index_staged.size() + run.count <= d.own_index_room) {
       // The eye as the run's model sees it.
       float at[3], ahead[3];
       for (int k = 0; k < 3; ++k) {
@@ -614,11 +637,18 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
                                           axes.forward[2] * axis[2];
       }
       const auto mark = uint32_t(d.own_index_staged.size());
-      if (thinned_run(scene, run, at, ahead, &d.own_index_staged)) {
+      const SceneSight* within = place == nullptr && !view.whole ? &sight : nullptr;
+      const RunDrawn drawn =
+          run_drawn(scene, run, within, at, ahead, &d.own_index_staged, &d.faces_hidden);
+      if (drawn == RunDrawn::none) {
+        ++d.runs_hidden;
+        continue;
+      }
+      if (drawn == RunDrawn::listed) {
         first = mark;
         count = uint32_t(d.own_index_staged.size()) - mark;
         from = 2;
-        ++d.runs_thinned;
+        ++d.runs_listed;
       }
     }
     for (int s = 0; s < m.drawn() && d.staged.size() < d.record_room; ++s) {
@@ -664,7 +694,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.sky_faces_drawn = 0;
   d.fog_passes = 0;
   d.sprites_drawn = 0;
-  d.runs_thinned = 0;
+  d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = 0;
   d.portal_drawn = -1;
   // The world's runs and each placed model's, then in drawing order: by the material's place,
@@ -700,16 +730,25 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   // The view through a portal or a mirror first, then the frame's own over it.
   Pass own;
   own.eye = eye_of(view);
+  const auto sight_from = [&](const float at[3], std::vector<uint8_t>* marks) {
+    marks->clear();
+    if (view.sight != nullptr && !view.whole) {
+      potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
+    }
+    return std::span<const uint8_t>(*marks);
+  };
+  own.seen = sight_from(own.eye.at, &d.seen[0]);
   PortalView seen;
   float rows[4][4];
   eye_clip_rows(own.eye, view, far_from(scene, own.eye.at), rows);
   if (!scene.portals.empty() &&
-      portal_view(scene, view.portals, own.eye, rows, view.seconds, &seen)) {
+      portal_view(scene, view.portals, own.eye, rows, view.seconds, &seen, own.seen)) {
     Pass first;
     first.eye = seen.eye;
     std::copy_n(seen.keep, 4, first.keep);
     first.mirrored = seen.mirrored;
     first.frame = 1;
+    first.seen = sight_from(seen.sight_from, &d.seen[1]);
     stage_pass(device, d, view, first);
     d.portal_calls = uint32_t(d.calls.size());
     d.portal_drawn = int32_t(seen.portal);
@@ -721,6 +760,8 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   if (!d.own_staged.empty()) {
     device.queue.WriteBuffer(d.own_vertices, 0, d.own_staged.data(),
                              d.own_staged.size() * sizeof(SceneVertex));
+  }
+  if (!d.own_index_staged.empty()) {
     device.queue.WriteBuffer(d.own_indices, 0, d.own_index_staged.data(),
                              d.own_index_staged.size() * sizeof(uint32_t));
   }

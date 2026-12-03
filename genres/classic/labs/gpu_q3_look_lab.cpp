@@ -15,6 +15,7 @@
 // ge:keywords material-draw original compare look-check score
 // ge:skill classic brush render labs
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -41,6 +42,7 @@
 #include "classic/content/profile.hpp"
 #include "classic/protocol/directions.hpp"
 #include "core/json_read.hpp"
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -156,8 +158,8 @@ std::vector<ba::PortalPlace> portals_of(const br::Map& map) {
         // An angle of −1 looks straight up, −2 straight down, any other round the compass.
         const double angle = std::strtod(camera->get("angle").c_str(), nullptr);
         constexpr double kDeg = 3.14159265358979323846 / 180.0;
-        look[0] = angle == -1 || angle == -2 ? 0 : float(std::cos(angle * kDeg));
-        look[1] = angle == -1 || angle == -2 ? 0 : float(std::sin(angle * kDeg));
+        look[0] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::cos(angle * kDeg));
+        look[1] = angle == -1 || angle == -2 ? 0 : float(ge::core::libm::sin(angle * kDeg));
         look[2] = angle == -1 ? 1 : angle == -2 ? -1 : 0;
       }
       const auto& sent = cp::directions()[size_t(cp::direction_index(look))];
@@ -431,17 +433,30 @@ void run(gl::Lab& lab) {
                       {}};
   double worst = 100;
   int portal_views = 0;
-  uint32_t thinned = 0;
+  uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0;
+  uint64_t triangles = 0;
+  double frame_ms = 0;
+  const bool sight = lab.arg_num("sight") != 0;
   for (const View& v : views) {
     if (!lab.wants(v.id)) continue;
-    ba::prepare_material_draw(d, draw, v.eye);
+    ba::MaterialView eye = v.eye;
+    eye.sight = &map;
+    eye.whole = !sight;
+    const auto began = std::chrono::steady_clock::now();
+    ba::prepare_material_draw(d, draw, eye);
     portal_views += draw.portal_drawn >= 0 ? 1 : 0;
-    thinned += draw.runs_thinned;
+    listed += draw.runs_listed;
+    runs_hidden += draw.runs_hidden;
+    faces_hidden += draw.faces_hidden;
+    for (const ba::MaterialDraw::Call& call : draw.calls) triangles += call.count / 3;
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     ba::encode_material_draw(d, draw, pipelines, e);
     wgpu::CommandBuffer cb = e.Finish();
     d.queue.Submit(1, &cb);
     ge::gpu::Image img = ge::gpu::read_now(d, draw.colour);
+    frame_ms +=
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    ++drawn;
     ba::display_frame(img.rgba, look.display_bits);
     const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
     const std::vector<std::pair<std::string, std::string>> inputs = {
@@ -490,7 +505,13 @@ void run(gl::Lab& lab) {
   lab.metric("draw.fog-passes", draw.fog_passes, "count", Det::measured);
   lab.metric("draw.sprites", draw.sprites_drawn, "count", Det::measured);
   lab.metric("draw.portal-views", portal_views, "count", Det::measured);
-  lab.metric("draw.runs-thinned", thinned, "count", Det::measured);
+  lab.metric("draw.runs-listed", listed, "count", Det::measured);
+  lab.metric("draw.runs-hidden", runs_hidden, "count", Det::measured);
+  lab.metric("draw.faces-hidden", faces_hidden, "count", Det::measured);
+  if (drawn != 0) {
+    lab.metric("draw.triangles-a-view", double(triangles) / drawn, "count", Det::measured);
+    lab.metric("draw.frame-ms", frame_ms / drawn, "ms", Det::measured);
+  }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
 
@@ -507,6 +528,7 @@ const gl::LabSpec kSpec{
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
+     {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},

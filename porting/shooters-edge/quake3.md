@@ -450,10 +450,11 @@ is the back end's arithmetic as data a vertex shader applies, `material_draw` an
   trigger or outside the map moves the player (read `state.origin` back).
 
 Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
-within 4 levels of the original's frame: least 96.74%, mean 99.79%, 59 views at 99.5% or more. The
+within 4 levels of the original's frame: least 96.74%, mean 99.90%, 67 views at 99.5% or more
+(99.79% and 59 before patches were closed and thinned and sight left surfaces out). The
 least is q3dm0's first view, and what parts there is the original's own leftover: the view faces
 a closed door with entities off (the caution above); taken with entities drawn and scored with
-`--models=1` it holds 99.78%. The least true difference is 98.99% (q3dm12's second view).
+`--models=1` it holds 99.78%. The least true difference is 99.06% (pro-q3tourney4's first view).
 
 **Patches made to meet, and thinned (done).** `patch_seams.cpp` is `tr_bsp.c:R_StitchAllPatches`
 and `R_FixSharedVertexLodError` as behaviour in another shape: a grid's four borders are one
@@ -474,13 +475,28 @@ levels it copies the old table onto itself: the new table stays as allocated, al
 forward axis, less its radius, at least 1; a column stays when its level is at most that
 (`patch_columns`; a brush model's patch is measured in the model's own space, as the original's
 `backEnd.or` is). The frame draws a thinned run from the scene's vertices with indices of its
-own (`thinned_run`, `Call::from` 2). `porting/parity/q3-patches/run.sh` now runs the original's
+own (`run_drawn`, `Call::from` 2). `porting/parity/q3-patches/run.sh` now runs the original's
 two passes too (cut out of the checkout's `tr_bsp.c`): 36 maps, 6,806 patches, 169,108 vertices
 and every level equal (810 vertices came with the seams).
 
+**Visibility (done).** The original walks the tree front to back (`tr_world.c:R_RecursiveWorldNode`)
+through the nodes `R_MarkLeaves` marked from the cluster of `tr.viewParms.pvsOrigin` and the
+refdef's area mask, culling nodes and then surfaces by the frustum. Ours asks the map view the
+same question in one call (`potentially_visible` from the eye's leaf, with the open areas) and
+tests each surface's box against the picture's edges (`run_drawn`); the order drawn is the
+scene's runs', not the walk's, as before. A portal's view takes its sight from the camera
+(`e.oldorigin`), a mirror's from the portal entity's origin (for a mirror the two are equal:
+`tr_main.c:R_GetPortalOrientations`), and only a portal surface on the eye's draw list is ever
+looked through, so one behind a wall no longer costs a view. An eye in solid or outside the map
+sees every surface in both. Scored over the 70 views with sight on: three rose (q3dm7's first
+from 99.95% to 100.00%: a fogged patch seen through a gap that the original's visibility
+leaves out), none fell, mean 99.895%. Triangles a frame, two views a map, everything drawn
+against sight: q3dm1 17,003 to 4,789; q3dm6 22,506 to 2,840; q3dm7 28,718 to 4,169; q3dm12
+49,825 to 6,563; q3dm17 7,738 to 4,756; q3tourney2 16,305 to 4,051; q3ctf4 7,242 to 4,613.
+
 **Not carried yet.** A portal on a brush model that has moved, and a portal's view inside
 another's (the original refuses that too); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
-visibility (every run of the world is drawn every frame); the
+the
 light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; noise waves; video
 maps; flares (`r_flares` is 0 by default).
 
