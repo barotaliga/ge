@@ -516,11 +516,12 @@ void square_to(const T a[3], const T b[3], T out[3]) {
   }
 }
 
-// `v` brought to unit length (left as it is when it has none).
+// How far `arrow` reaches from its start.
 template <typename T>
-void made_unit(T v[3]) {
-  const T length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-  for (int k = 0; k < 3 && length > 0; ++k) v[k] /= length;
+T reach_of(const T arrow[3]) {
+  T squares = 0;
+  for (int k = 0; k < 3; ++k) squares += arrow[k] * arrow[k];
+  return std::sqrt(squares);
 }
 
 // The plane of a portal surface: a flat face's own normal through its first vertex, or the plane
@@ -540,8 +541,9 @@ ScenePortal portal_of(const Map& map, const Surface& s) {
       for (int k = 0; k < 3; ++k) edge[e][k] = double(to[k]) - on[k];
     }
     square_to(edge[0], edge[1], normal);
-    made_unit(normal);
-    for (int k = 0; k < 3; ++k) portal.plane[k] = float(normal[k]);
+    // Brought to a reach of one (a triangle with no area keeps its zeros).
+    const double reach = reach_of(normal);
+    for (int k = 0; k < 3; ++k) portal.plane[k] = float(reach > 0 ? normal[k] / reach : normal[k]);
   }
   portal.plane[3] = on[0] * portal.plane[0] + on[1] * portal.plane[1] + on[2] * portal.plane[2];
   return portal;
@@ -901,7 +903,9 @@ void sprite_quad(const MaterialScene& scene, const SceneQuad& quad, int sprites,
   const float axis[3] = {mid[1][0] - mid[0][0], mid[1][1] - mid[0][1], mid[1][2] - mid[0][2]};
   float across[3];
   square_to(axis, forward, across);
-  made_unit(across);
+  if (const float reach = reach_of(across); reach > 0) {
+    for (float& part : across) part /= reach;
+  }
   for (int j = 0; j < 2; ++j) {
     const int a = kEdge[ends[j]][0], b = kEdge[ends[j]][1];
     // Which way the end runs in the face's own corner order says which way it opens.
