@@ -21,6 +21,7 @@
 struct Frame {
   clip: mat4x4f,  // map units to clip space
   eye: vec4f,     // the eye, map units
+  keep: vec4f,    // drawn where dot(place, keep.xyz) - keep.w is not negative
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -93,6 +94,7 @@ struct VertexOut {
   @location(1) uv0: vec2f,
   @location(2) uv1: vec2f,
   @location(3) @interpolate(flat) record: u32,
+  @location(4) kept: f32,
 };
 
 // The sine table read at `place` turns of a wave: 1024 steps, the fraction of a step dropped
@@ -211,6 +213,7 @@ fn vs_main(v: VertexIn) -> VertexOut {
   let placed = vec3f(dot(records[v.record].place[0], local), dot(records[v.record].place[1], local),
                      dot(records[v.record].place[2], local));
   o.clip = frame.clip * vec4f(placed, 1.0);
+  o.kept = dot(placed, frame.keep.xyz) - frame.keep.w;
   if (records[v.record].at_far == 1u) {
     o.clip.z = o.clip.w;  // the sky: behind everything
   }
@@ -269,6 +272,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let test = records[in.record].alpha_test;
   if ((test == 1u && !(c.a > 0.0)) || (test == 2u && !(c.a < 0.5)) ||
       (test == 3u && !(c.a >= 0.5))) {
+    discard;
+  }
+  // Behind a portal camera's plane: not part of its view.
+  if (in.kept < 0.0) {
     discard;
   }
   return c;

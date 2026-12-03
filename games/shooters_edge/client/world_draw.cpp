@@ -588,7 +588,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->sky = ba::pick_sky(r->scene.sky_colours, map.name);
   r->night = r->sky;
   ba::night_over(r->night, map.name);
-  r->dark = ba::dark_sky(r->sky);
+  r->dark = ba::dark_sky(r->sky, r->scene.map.family);
   r->top_y = r->scene.maxs[1];
   bool known = true;
   r->far_kind = ba::far_land_for(r->sky, map.name, picture.far_land, &known);

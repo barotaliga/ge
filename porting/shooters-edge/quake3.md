@@ -415,17 +415,88 @@ is the back end's arithmetic as data a vertex shader applies, `material_draw` an
   view's list (the world last, as entity 1023 sorts), then the fog. The lab's `--models=1`
   stands each at its entity's `origin`; a game gives the moving places.
 
-Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
-within 4 levels of the original's frame: least 96.74% (q3dm0's first view, which looks into a
-portal), mean 99.79%, 59 views at 99.5% or more.
+- **Portals and mirrors** (`R_MirrorViewBySurface`, `R_GetPortalOrientations`,
+  `SurfIsOffscreen`, `R_MirrorPoint`, `R_MirrorVector`, `R_SetupProjection`'s portal plane;
+  the game's `SP_misc_portal_surface`, `SP_misc_portal_camera` and the client's `CG_Portal`):
+  `material_portal.hpp`. The scene keeps every portal-sorted surface of the world with its
+  plane (`ScenePortal`: a face's stored normal, read into `Surface::normal`, through its
+  lowest-numbered vertex; a mesh's first triangle in the file's own corner order, which is why
+  the reader's `turned` is undone) and the material's `portalRange`. A view lists what the game
+  stands at them (`PortalPlace`). `portal_view` picks the first that `portal_seen` passes (all
+  corners off one clip side: no; no triangle whose first corner's normal leans to the eye: no;
+  a camera's nearest first corner beyond the range: no) and has a place within 64 units;
+  `through` carries the eye between the two frames in doubles and gives the plane to keep
+  (`keep`: the shader discards what lies behind it, where the original sets a user clip plane
+  on a fixed-function GL). The draw stages the same items twice (`stage_pass`), the portal's
+  view into its own frame buffer with every cull turned about when mirrored (`flipped`: the
+  original flips `GL_FRONT`/`GL_BACK` for `isMirror`) and the sprites' left negated; the
+  frame's own pass loads the colour and clears the depth, as the original's second
+  `R_RenderView` does (`RB_BeginDrawingView` clears depth only). One view a frame: the original
+  stops at the first too, and refuses a portal inside a portal's view. The lab's `portals_of`
+  does the game's half: no target is a mirror; a camera's look is its target's direction (or
+  its `angle`, −1 up and −2 down) sent as one of the protocol's 162 directions
+  (`classic::protocol::direction_index`, the original's `DirToByte`), its roll through 256ths
+  of a turn (`clientNum`, then `skinNum` back in whole degrees), spawnflags 1 and 2 a spin of
+  25 or 75 degrees a second (`frame`), 4 a still camera (`powerups` 0), else the sway
+  (`sin(time · 0.003) · 4` on milliseconds). The sway reads the frame's clock, so a comparison
+  shot needs the original's own time (`state.time`), which the lab already takes.
 
-**Not carried yet.** Portal and mirror views (`R_MirrorViewBySurface`: q3dm0, q3dm7's
-mirrors); `R_StitchAllPatches` (a row or column added to a patch where a neighbour's
-edge has a vertex between two of its own: closes cracks at full detail) and
-`R_FixSharedVertexLodError`; the draw-time choice of lines by `r_lodCurveError` over the distance
-(`RB_SurfaceGrid`, `LodErrorForVolume`: the data is kept, `PatchGrid::fine`, `lod_centre`,
-`lod_radius`); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
-visibility (every run of the world is drawn every frame); the
+  Proof: 17 views on the seven stock maps with a portal surface (`q3ctf2`, `q3dm0`, `q3dm8`,
+  `q3tourney6` mirrors; `q3dm0`, `q3dm7`, `q3dm11` cameras): mirrors 99.69% to 100%, cameras
+  99.29% to 99.99% within 4 levels. Two cautions for comparison shots: with `r_drawentities 0`
+  the original still leaves a closed door's old pixels on the frame (the area behind it is shut
+  and nothing redraws them), so a view that looks at a door, directly or through a camera, is
+  taken with entities drawn and scored with `--models=1`; and a spot inside a teleporter's
+  trigger or outside the map moves the player (read `state.origin` back).
+
+Scores on the 36 stock maps, two player starts each (70 views; `score.sh`), share of pixels
+within 4 levels of the original's frame: least 96.74%, mean 99.90%, 67 views at 99.5% or more
+(99.79% and 59 before patches were closed and thinned and sight left surfaces out). The
+least is q3dm0's first view, and what parts there is the original's own leftover: the view faces
+a closed door with entities off (the caution above); taken with entities drawn and scored with
+`--models=1` it holds 99.78%. The least true difference is 99.06% (pro-q3tourney4's first view).
+
+**Patches made to meet, and thinned (done).** `patch_seams.cpp` is `tr_bsp.c:R_StitchAllPatches`
+and `R_FixSharedVertexLodError` as behaviour in another shape: a grid's four borders are one
+record (a walk over its vertices and the level list its points number into), so each of the
+original's four-by-four unrolled loops is one loop over pairs of borders; groups are found once
+by the bits of the ball (`lodOrigin`, `lodRadius`), and two grids whose boxes stand apart are
+never walked (no two of their points can lie within .1). What the original does that is easy to
+miss: a grid stitches to itself (a border whose middle lies within .1 of an end); the backward
+walk from a border's last point reads the level one past the table (whatever lies after the
+allocation; ours takes 0, which the parity driver gets by zeroing its allocations); the inserted
+line is the mean of its neighbours (`LerpDrawVert`, colours `(a + b) >> 1`) with the one point
+moved onto the other grid's, and every normal of the grid is made again; `MAX_GRID_SIZE` 65
+stops a grid growing. `R_MovePatchSurfacesToHunk` then moves every grid to permanent memory, and for the height
+levels it copies the old table onto itself: the new table stays as allocated, all zero, so
+`RB_SurfaceGrid` never leaves a row out. Ours keeps the row levels as cut in the map view
+(`Map::patch_fine`, the `rows` values after a grid's `cols`) and the renderer thins columns only. At draw time `RB_SurfaceGrid` asks `LodErrorForVolume`:
+`r_lodCurveError` (250) over the distance of the group's ball ahead of the eye along the view's
+forward axis, less its radius, at least 1; a column stays when its level is at most that
+(`patch_columns`; a brush model's patch is measured in the model's own space, as the original's
+`backEnd.or` is). The frame draws a thinned run from the scene's vertices with indices of its
+own (`run_drawn`, `Call::from` 2). `porting/parity/q3-patches/run.sh` now runs the original's
+two passes too (cut out of the checkout's `tr_bsp.c`): 36 maps, 6,806 patches, 169,108 vertices
+and every level equal (810 vertices came with the seams).
+
+**Visibility (done).** The original walks the tree front to back (`tr_world.c:R_RecursiveWorldNode`)
+through the nodes `R_MarkLeaves` marked from the cluster of `tr.viewParms.pvsOrigin` and the
+refdef's area mask, culling nodes and then surfaces by the frustum. Ours asks the map view the
+same question in one call (`potentially_visible` from the eye's leaf, with the open areas) and
+tests each surface's box against the picture's edges (`run_drawn`); the order drawn is the
+scene's runs', not the walk's, as before. A portal's view takes its sight from the camera
+(`e.oldorigin`), a mirror's from the portal entity's origin (for a mirror the two are equal:
+`tr_main.c:R_GetPortalOrientations`), and only a portal surface on the eye's draw list is ever
+looked through, so one behind a wall no longer costs a view. An eye in solid or outside the map
+sees every surface in both. Scored over the 70 views with sight on: three rose (q3dm7's first
+from 99.95% to 100.00%: a fogged patch seen through a gap that the original's visibility
+leaves out), none fell, mean 99.895%. Triangles a frame, two views a map, everything drawn
+against sight: q3dm1 17,003 to 4,789; q3dm6 22,506 to 2,840; q3dm7 28,718 to 4,169; q3dm12
+49,825 to 6,563; q3dm17 7,738 to 4,756; q3tourney2 16,305 to 4,051; q3ctf4 7,242 to 4,613.
+
+**Not carried yet.** A portal on a brush model that has moved, and a portal's view inside
+another's (the original refuses that too); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
+the
 light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; noise waves; video
 maps; flares (`r_flares` is 0 by default).
 

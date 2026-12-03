@@ -1,0 +1,417 @@
+// A material read as one face (genres/brush/material_face.hpp): the stage that paints the
+// surface is its picture whether the lightmap is drawn before it or after, a reflection under a
+// blended picture leaves the face whole, an alpha test makes a cutout, a blended first stage a
+// window, stages that only add light and a decal are hidden, as is a surface the map does not
+// draw; the light follows the lightmap layer or the vertices' colours; a still added picture is
+// the glow; a sky and a liquid give the picture their colours are read from. The pixels: a
+// cutout keeps the texels its test keeps, a pane's opacity is its alpha's mean, a grate drawn by
+// blending is cut, the glow is added and marked. Every texture of a map gets one entry.
+//
+// ge:summary Tests a material read as one face: picture, cut, window, hidden, light, glow
+// ge:keywords test brush material face material-face cutout window glow hidden face-light
+// ge:skill brush testing
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/material_face.hpp"
+#include "check.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+
+const char* kScript = R"(
+textures/t/wall
+{
+	{
+		map $lightmap
+		rgbGen identity
+	}
+	{
+		map textures/t/wall.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+textures/t/lamp
+{
+	{
+		map textures/t/lamp.tga
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+	{
+		map textures/t/lamp_lit.tga
+		blendFunc GL_ONE GL_ONE
+	}
+}
+textures/t/shiny
+{
+	{
+		map textures/t/sheen.tga
+		tcGen environment
+		rgbGen identity
+	}
+	{
+		map textures/t/plate.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+textures/t/mouth
+{
+	{
+		map textures/t/fire.tga
+		tcMod scroll 0 1
+		tcMod scale 2 2
+		rgbGen identity
+	}
+	{
+		map textures/t/mouth.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		rgbGen identity
+	}
+}
+textures/t/dirty
+{
+	{
+		map textures/t/wall.tga
+		rgbGen identity
+	}
+	{
+		map textures/t/dirt.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+	{
+		map textures/t/pulse.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen wave sin 0.5 0.5 0 1
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+textures/t/grate
+{
+	cull none
+	{
+		map textures/t/grate.tga
+		alphaFunc GE128
+		depthWrite
+		rgbGen vertex
+	}
+}
+textures/t/pane
+{
+	surfaceparm nolightmap
+	{
+		map textures/t/pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen identity
+	}
+}
+textures/t/flame
+{
+	surfaceparm nolightmap
+	{
+		map textures/t/flame.tga
+		blendFunc GL_ONE GL_ONE
+	}
+}
+textures/t/murk
+{
+	surfaceparm nolightmap
+	surfaceparm fog
+	fogparms ( 0.5 0.1 0.1 ) 200
+	{
+		map textures/t/cloud.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+		tcMod scroll 0.01 0.01
+	}
+}
+textures/t/stain
+{
+	polygonOffset
+	{
+		map textures/t/stain.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+}
+textures/t/clip
+{
+	surfaceparm nodraw
+	{
+		map textures/t/wall.tga
+	}
+}
+textures/t/screen
+{
+	surfaceparm nolightmap
+	{
+		map textures/t/screen.tga
+		rgbGen identity
+	}
+	{
+		map textures/t/scan.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll 0 1
+	}
+}
+textures/t/sky
+{
+	surfaceparm sky
+	skyparms env/far 512 -
+	{
+		map textures/t/clouds.tga
+		tcMod scroll 0.05 0
+	}
+}
+textures/t/clouds
+{
+	surfaceparm sky
+	skyparms - 512 -
+	{
+		map textures/t/clouds.tga
+		tcMod scroll 0.05 0
+	}
+	{
+		map textures/t/haze.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll 0.02 0
+	}
+}
+textures/t/pool
+{
+	surfaceparm water
+	surfaceparm trans
+	{
+		map textures/t/pool.tga
+		blendFunc GL_ONE GL_ONE
+		tcMod scroll 0.1 0
+	}
+}
+)";
+
+br::MaterialBook book() {
+  const br::ScriptFile file{"scripts/t.shader", kScript};
+  return br::read_materials({&file, 1});
+}
+
+br::MaterialFace face_of(const br::MaterialBook& b, std::string_view name) {
+  const br::Material* m = b.find(name);
+  CHECK(m != nullptr && !m->refused());
+  return m != nullptr ? br::material_face(*m) : br::MaterialFace{};
+}
+
+// A 2 × 2 picture by name: its colour by its name's length, its alpha by which picture it is.
+bool picture(std::string_view name, ge::assets::Image* out) {
+  if (name.find("missing") != std::string_view::npos) return false;
+  out->width = 2;
+  out->height = 2;
+  out->rgba.assign(16, uint8_t(name.size() * 3));
+  const uint8_t solid[4] = {255, 255, 255, 255};
+  const uint8_t holes[4] = {0, 255, 130, 100};
+  const uint8_t glass[4] = {60, 100, 140, 180};
+  const uint8_t* alpha = name.find("grate") != std::string_view::npos  ? holes
+                         : name.find("pane") != std::string_view::npos ? glass
+                                                                       : solid;
+  for (size_t i = 0; i < 4; ++i) out->rgba[i * 4 + 3] = alpha[i];
+  if (name.find("lamp_lit") != std::string_view::npos) {
+    const uint8_t lit[4][3] = {{0, 0, 0}, {250, 200, 100}, {20, 20, 20}, {0, 255, 0}};
+    for (size_t i = 0; i < 4; ++i)
+      for (size_t k = 0; k < 3; ++k) out->rgba[i * 4 + k] = lit[i][k];
+  }
+  if (name.find("fire") != std::string_view::npos) {
+    for (size_t i = 0; i < 4; ++i) out->rgba[i * 4] = uint8_t(10 * (i + 1));
+  }
+  if (name.find("mouth") != std::string_view::npos) {
+    // 4 x 2, a column solid and a column clear, twice.
+    out->width = 4;
+    out->rgba.assign(32, 200);
+    for (size_t i = 0; i < 8; ++i) out->rgba[i * 4 + 3] = i % 2 == 0 ? 255 : 0;
+  }
+  if (name.find("dirt") != std::string_view::npos) {
+    for (size_t i = 0; i < 4; ++i) out->rgba[i * 4 + 1] = 51;
+  }
+  return true;
+}
+
+}  // namespace
+
+TEST(the_stage_that_paints_the_surface_is_its_picture) {
+  const br::MaterialBook b = book();
+  const br::MaterialFace wall = face_of(b, "textures/t/wall");
+  CHECK(wall.kind == br::FaceKind::solid && wall.picture == "textures/t/wall.tga");
+  CHECK(wall.light == br::FaceLight::map_or_full && wall.glow.empty());
+  // The lightmap drawn after the picture, and a still picture added over both: the glow.
+  const br::MaterialFace lamp = face_of(b, "textures/t/lamp");
+  CHECK(lamp.kind == br::FaceKind::solid && lamp.picture == "textures/t/lamp.tga");
+  CHECK(lamp.light == br::FaceLight::map_or_full && lamp.glow == "textures/t/lamp_lit.tga");
+  // A reflection under a picture blended by its alpha: the picture, whole.
+  const br::MaterialFace shiny = face_of(b, "textures/t/shiny");
+  CHECK(shiny.kind == br::FaceKind::solid && shiny.picture == "textures/t/plate.tga");
+  // A picture that moves is no glow, and with no lightmap layer the face is drawn as painted.
+  const br::MaterialFace screen = face_of(b, "textures/t/screen");
+  CHECK(screen.picture == "textures/t/screen.tga" && screen.glow.empty());
+  CHECK(screen.light == br::FaceLight::full);
+}
+
+TEST(a_test_cuts_a_blend_makes_a_window_and_added_light_alone_is_hidden) {
+  const br::MaterialBook b = book();
+  const br::MaterialFace grate = face_of(b, "textures/t/grate");
+  CHECK(grate.kind == br::FaceKind::cutout && grate.cut == br::AlphaTest::from_128);
+  CHECK(grate.light == br::FaceLight::vertices);
+  const br::MaterialFace pane = face_of(b, "textures/t/pane");
+  CHECK(pane.kind == br::FaceKind::window && pane.picture == "textures/t/pane.tga");
+  CHECK(pane.light == br::FaceLight::full);
+  CHECK(face_of(b, "textures/t/flame").kind == br::FaceKind::hidden);
+  CHECK(face_of(b, "textures/t/stain").kind == br::FaceKind::hidden);
+  CHECK(face_of(b, "textures/t/murk").kind == br::FaceKind::hidden);
+  CHECK(face_of(b, "textures/t/clip").kind == br::FaceKind::hidden);
+}
+
+TEST(a_sky_and_a_liquid_give_the_picture_their_colours_are_read_from) {
+  const br::MaterialBook b = book();
+  const br::MaterialFace boxed = face_of(b, "textures/t/sky");
+  CHECK(boxed.kind == br::FaceKind::solid && boxed.picture == "env/far_up.tga");
+  CHECK(boxed.light == br::FaceLight::full);
+  // A box the files do not hold leaves the sky's own stage.
+  br::MaterialFiles none;
+  none.has_picture = [](std::string_view) { return false; };
+  const br::Material* far = b.find("textures/t/sky");
+  CHECK(far != nullptr && br::material_face(*far, none).picture == "textures/t/clouds.tga");
+  // Cloud layers: the first sizes the picture, the next is added into it.
+  const br::MaterialFace clouds = face_of(b, "textures/t/clouds");
+  CHECK(clouds.picture == "textures/t/clouds.tga" && clouds.layers.size() == 2);
+  const br::MapPicture sky = br::face_picture("s", clouds, picture);
+  const auto cloud = int(std::string_view("textures/t/clouds.tga").size() * 3);
+  const auto haze = int(std::string_view("textures/t/haze.tga").size() * 3);
+  CHECK(sky.rgba.size() == 16 && sky.rgba[0] == uint8_t(cloud + haze));
+  // A liquid's first picture, though the stage only adds it.
+  const br::MaterialFace pool = face_of(b, "textures/t/pool");
+  CHECK(pool.kind == br::FaceKind::solid && pool.picture == "textures/t/pool.tga");
+}
+
+TEST(the_pixels_are_cut_made_a_pane_and_marked_where_they_glow) {
+  const br::MaterialBook b = book();
+  const br::MapPicture wall = br::face_picture("w", face_of(b, "textures/t/wall"), picture);
+  CHECK(wall.name == "w" && wall.rgba_width == 2 && wall.rgba_height == 2);
+  CHECK(wall.rgba.size() == 16 && wall.opacity < 0 && !wall.hidden && wall.glow.empty());
+  // The cutout keeps the texels of alpha 128 and over.
+  const br::MapPicture grate = br::face_picture("g", face_of(b, "textures/t/grate"), picture);
+  CHECK(grate.rgba[3] == 0 && grate.rgba[7] == 255 && grate.rgba[11] == 255 && grate.rgba[15] == 0);
+  CHECK(grate.light == br::FaceLight::vertices);
+  // The pane: its alpha's mean, the pixels whole.
+  const br::MapPicture pane = br::face_picture("p", face_of(b, "textures/t/pane"), picture);
+  CHECK(pane.opacity > 0.46f && pane.opacity < 0.48f);  // (60 + 100 + 140 + 180) / 4 / 255
+  for (size_t i = 3; i < 16; i += 4) CHECK(pane.rgba[i] == 255);
+  // A window whose alpha is nearly all clear or solid is cut by it instead.
+  br::MaterialFace blended = face_of(b, "textures/t/pane");
+  blended.picture = "textures/t/sharp.tga";
+  const br::FacePictures sharp = [](std::string_view, ge::assets::Image* out) {
+    out->width = 10;
+    out->height = 1;
+    out->rgba.assign(40, 90);
+    for (size_t i = 0; i < 10; ++i) out->rgba[i * 4 + 3] = i < 5 ? 0 : 255;
+    return true;
+  };
+  const br::MapPicture cut = br::face_picture("c", blended, sharp);
+  CHECK(cut.opacity < 0 && cut.rgba[3] == 0 && cut.rgba[39] == 255);
+  // One solid all over is drawn whole.
+  const br::MapPicture whole = br::face_picture("s", blended, picture);
+  CHECK(whole.opacity < 0 && whole.rgba[3] == 255);
+  // The glow: added to the colour, its brightest part a texel's mark.
+  const br::MapPicture lamp = br::face_picture("l", face_of(b, "textures/t/lamp"), picture);
+  const auto base = uint8_t(std::string_view("textures/t/lamp.tga").size() * 3);
+  CHECK(lamp.glow.size() == 4);
+  CHECK(lamp.glow[0] == 0 && lamp.glow[1] == 250 && lamp.glow[2] == 20 && lamp.glow[3] == 255);
+  CHECK(lamp.rgba[0] == base && lamp.rgba[4] == 255 && lamp.rgba[6] == uint8_t(base + 100));
+  // Hidden, and a picture the files do not hold.
+  CHECK(br::face_picture("h", face_of(b, "textures/t/flame"), picture).hidden);
+  br::MaterialFace lost = face_of(b, "textures/t/wall");
+  lost.picture = "textures/t/missing.tga";
+  const br::MapPicture none = br::face_picture("n", lost, picture);
+  CHECK(none.rgba.empty() && none.rgba_width == 0 && !none.hidden);
+}
+
+TEST(every_texture_of_a_map_gets_one_entry) {
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/wall", "textures/t/flame", "textures/t/unscripted",
+                           "textures/t/missing", "textures/t/grate", "textures/t/WALL"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  br::Texture clip;  // marked by the map as never drawn, whatever its name would show
+  clip.name = "textures/t/wall";
+  clip.flags = 0x80;
+  map.textures.push_back(clip);
+  int asked = 0;  // for the wall's picture
+  const br::FacePictures counted = [&asked](std::string_view name, ge::assets::Image* out) {
+    asked += name == "textures/t/wall.tga" ? 1 : 0;
+    return picture(name, out);
+  };
+  const std::vector<br::MapPicture> out = br::material_pictures(map, book(), counted);
+  CHECK(out.size() == map.textures.size());
+  for (size_t i = 0; i < out.size(); ++i) CHECK(out[i].name == map.textures[i].name);
+  CHECK(out[0].rgba.size() == 16 && out[0].light == br::FaceLight::map_or_full);
+  CHECK(out[1].hidden);
+  // A name with no script: its picture, lit by the map (its vertices where a face has no lightmap).
+  CHECK(out[2].rgba.size() == 16 && out[2].light == br::FaceLight::map && !out[2].hidden);
+  // A name with neither a script nor a picture: no pixels.
+  CHECK(out[3].rgba.empty() && !out[3].hidden);
+  CHECK(out[4].light == br::FaceLight::vertices);
+  // A picture is read once, however many textures show it.
+  CHECK(out[5].rgba == out[0].rgba);
+  CHECK(asked == 1);
+  CHECK(out[6].hidden && out[6].rgba.empty());
+}
+
+TEST(pictures_laid_over_the_first_or_multiplied_in_are_made_part_of_the_one) {
+  const br::MaterialBook b = book();
+  // A wall's picture over a moving fire: sized by the wall's, the fire twice across it.
+  const br::MaterialFace mouth = face_of(b, "textures/t/mouth");
+  CHECK(mouth.kind == br::FaceKind::solid && mouth.picture == "textures/t/mouth.tga");
+  CHECK(mouth.light == br::FaceLight::map_or_full);
+  CHECK(mouth.layers.size() == 2);
+  if (mouth.layers.size() == 2) {
+    CHECK(mouth.layers[0].picture == "textures/t/fire.tga");
+    CHECK(mouth.layers[0].join == br::FaceJoin::over && mouth.layers[0].repeats[0] == 2);
+    CHECK(mouth.layers[1].join == br::FaceJoin::by_alpha && mouth.layers[1].repeats[1] == 1);
+  }
+  const br::MapPicture made = br::face_picture("m", mouth, picture);
+  CHECK(made.rgba_width == 4 && made.rgba_height == 2 && made.rgba.size() == 32);
+  // The solid columns show the wall's picture; the clear ones the fire's texel under each one's
+  // middle (the fire's 2 x 2 twice across 4 texels and twice down 2: its column 1, its row 1).
+  CHECK(made.rgba[0] == 200 && made.rgba[8] == 200);
+  CHECK(made.rgba[4] == 40 && made.rgba[12] == 40 && made.rgba[20] == 40);
+  for (size_t i = 3; i < 32; i += 4) CHECK(made.rgba[i] == 255);
+  // A picture multiplied in darkens the first; one whose colour pulses is left out.
+  const br::MaterialFace dirty = face_of(b, "textures/t/dirty");
+  CHECK(dirty.picture == "textures/t/wall.tga" && dirty.layers.size() == 2);
+  const br::MapPicture dark = br::face_picture("d", dirty, picture);
+  const auto wall = int(std::string_view("textures/t/wall.tga").size() * 3);
+  const auto dirt = int(std::string_view("textures/t/dirt.tga").size() * 3);
+  CHECK(dark.rgba[0] == uint8_t((wall * dirt + 127) / 255));
+  CHECK(dark.rgba[1] == uint8_t((wall * 51 + 127) / 255));
+  // One picture alone keeps no list.
+  CHECK(face_of(b, "textures/t/wall").layers.empty());
+}

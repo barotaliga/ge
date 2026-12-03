@@ -302,6 +302,11 @@ struct TextureSource {
   double warp_grid = 0;
   bool warp_centre = false;
   double warp_reach = 8;  // the ripple's most, texels
+  // A 46 MAP'S STORED LIGHT (its lightmap pages and its vertices' colours) shifted up this many
+  // bits as its game shows it, a colour past white scaled back by its largest part
+  // (material_scene.hpp's `lift_light`). The atlas then reads as every family's: 255 is twice
+  // the painted colour.
+  int light_lift = 1;
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
@@ -323,6 +328,12 @@ inline constexpr uint32_t kBlendRow = kPaletteRow + 1;
 bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const uint8_t> palette);
 
 // The map `path` in `pack` read and made ready, with `palette` (768 bytes) for its pixels.
+// A 46 MAP stores no pictures and its textures are materials: hand `TextureSource::pictures`
+// what `material_pictures` makes of them (brush/material_face.hpp). Its texture coordinates
+// (whole textures) become texels by each picture's size; its lightmap pages go into the atlas
+// once each, lifted (`TextureSource::light_lift`); a face lit by its vertices' colours gets a
+// block of luxels a triangle that blends them as a vertex colour would; a face its picture
+// hides, makes a window or lights full (`MapPicture`) is drawn so.
 // `lit`, when not empty, is the map's coloured light, a `.lit` file's bytes (`read_lit`) found
 // beside it, over the light the file carries (grey, or its own RGB lump); one that does not fit
 // the map (another compile's, another family) is named in `lit_refused` and the map keeps its own.
