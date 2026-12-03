@@ -568,8 +568,7 @@ struct BspDraw {
   wgpu::Texture scene_copy;
   wgpu::TextureView scene_copy_view;
   wgpu::BindGroup scene_group, copy_group;
-  uint32_t p_draw = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_copy = 0,
-           p_shadow = 0;
+  uint32_t p_draw = 0, p_liquid = 0, p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
