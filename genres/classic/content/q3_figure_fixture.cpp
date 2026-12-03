@@ -85,7 +85,7 @@ void add_tag(morph::Model& m, const std::string& name, const std::array<float, 3
 std::vector<uint8_t> checks(uint8_t r, uint8_t g, uint8_t b) {
   assets::Image img;
   img.width = img.height = 16;
-  img.rgba.resize(16 * 16 * 4);
+  img.rgba.resize(size_t{16} * 16 * 4);
   for (int y = 0; y < 16; ++y) {
     for (int x = 0; x < 16; ++x) {
       const int tone = ((x / 4 + y / 4) % 2) != 0 ? 4 : 3;

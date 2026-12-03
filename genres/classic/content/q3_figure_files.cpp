@@ -162,7 +162,7 @@ bool open_q3_figure(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFil
     table = joined({kPlayers, folder, ask.model, "/animation.cfg"});
     std::string why;
     if (held(files, table) && read_q3_anim_table(text_of(files, table), &out.table, &why)) break;
-    error = why.empty() ? table + " is not in the files" : table + ": " + why;
+    error = why.empty() ? joined({table, " is not in the files"}) : joined({table, ": ", why});
     table.clear();
   }
   if (table.empty()) return false;
