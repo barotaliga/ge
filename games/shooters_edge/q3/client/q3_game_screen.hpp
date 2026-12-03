@@ -1,0 +1,71 @@
+// QUAKE III ARENA'S OWN SCREEN: its HUD over a recording played back or a server joined. Each
+// frame the recording's own view (the player's state and the match's settings, q3_demo_play.hpp)
+// is shown to the HUD's memory, laid out on the 640 by 480 field (q3/hud/q3_hud.hpp) and drawn
+// from the game's files (q3_hud_draw.hpp). A frame of another format is not its own: it draws
+// nothing and the shared HUD is drawn.
+//
+// The memory starts over when the recording does (its clock runs back) and when the view moves to
+// another player, so a seek never shows a moment that did not happen at that time.
+//
+// ge:summary Quake III Arena's own screen: its HUD over a recording or a joined server's frames
+// ge:keywords q3 game-screen hud draw_recorded make_q3_screen q3_hud_input_of faces head-icon
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_game_screen_test.cpp
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "classic/content/materials.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/client/q3_hud_draw.hpp"
+#include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/hud/q3_scoreboard.hpp"
+
+namespace shooters_edge::client {
+
+// The scoreboard's input from a frame: the scores the server sent with each player's name, head
+// and card, the player's place, the teams' scores. Who fragged the player, whether it is held up
+// and since when are the screen's to say.
+void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput& in);
+
+// The match's half of the HUD's input from a frame: the game's kind and limits, the scores, the
+// clock's zero, the warm-up, the flags, the vote, and every player's name, head and picture.
+void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in);
+
+class Q3GameScreen final : public GameScreen {
+ public:
+  Q3GameScreen(const ClientModule& m, const ScreenSetup& setup);
+
+  bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
+                     int unanswered, double t, int width, int height,
+                     std::string_view centre) override;
+  void scores_key(bool held) override { key_down = held; }
+
+  bool key_down = false;          // the scores key is down (the window's, or a test's)
+  Q3HudArt art;                   // pictures as they are first asked for
+  Q3HudMemory memory;             // the moments remembered
+  hud::Q3HudSwitches on;          // what the player turned on
+  bool show_fps = false;          // the frame rate is among it, counted from the frames drawn
+  std::vector<hud::Q3HudOp> ops;  // the list drawn last
+
+ private:
+  const Screen2D* shared_2d_ = nullptr;
+  ge::classic::content::MaterialSet materials_;
+  bool materials_read_ = false;
+  int last_time_ = 0, last_client_ = -1;
+  int board_up_at_ = 0;  // ms: when the board's fade began (0: not since it went away)
+  bool key_was_ = false;
+  double fps_from_ = 0;  // s: the window's clock when the frames began to be counted
+  int fps_frames_ = 0, fps_ = 0;
+  int killed_at_ = 0;  // the death the board last named a killer for
+  std::string fragged_by_;
+  std::string last_centre_;
+};
+
+// Quake III Arena's row's make_screen.
+std::unique_ptr<GameScreen> make_q3_screen(const ScreenSetup& setup);
+
+}  // namespace shooters_edge::client
