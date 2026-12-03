@@ -68,7 +68,8 @@ const char* stage_name(Stage s);
 // The stage named `name`; false when none is.
 bool stage_named(const std::string& name, Stage* out);
 
-inline constexpr int kTextureStageVersion = 1;
+// 2: a rerun removes the maps it does not make (a stale glow drawn on Quake II's walls).
+inline constexpr int kTextureStageVersion = 2;
 inline constexpr int kSoundStageVersion = 1;
 inline constexpr int kPictureStageVersion = 2;  // 2: each picture also enhanced (enhance_picture)
 

@@ -64,6 +64,19 @@ TEST(a_skin_keeps_the_palettes_colours_and_marks_glow_and_tints) {
   CHECK(out.positions.size() == m.frames.size());
 }
 
+TEST(a_game_without_skin_fullbrights_lights_those_texels_as_the_rest) {
+  ge::morph::Model m = ge::morph::sample_model();
+  ge::morph::Skin& s = m.skins[0];
+  s.indices[0] = 230;  // fullbright in Quake, blood in Quake II
+  s.indices[1] = 17;   // the shirt's row
+  gr::MorphSkin skin = md::morph_from_alias(m, grey_palette(), 0).skin;
+  skin.marks[2] = gr::kMarkHole;  // a cut-out texel
+  md::plain_fullbrights(skin);
+  CHECK(skin.marks[0] == gr::kMarkPlain);
+  CHECK(skin.marks[1] == (gr::kMarkTintA | 1));
+  CHECK(skin.marks[2] == gr::kMarkHole);
+}
+
 TEST(a_tinted_texel_drawn_in_its_own_row_is_its_own_colour) {
   const gr::TintRamps r = md::palette_ramps(grey_palette());
   CHECK(r.rows() == md::kColourRows);

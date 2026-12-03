@@ -74,7 +74,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
-  pass.SetPipeline(pipelines.render(d.p_draw));
+  pass.SetPipeline(pipelines.render(d.p_draw[size_t(world_look(d))]));
   pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
   pass.SetBindGroup(1, d.group);
   pass.SetVertexBuffer(0, d.vertices);
