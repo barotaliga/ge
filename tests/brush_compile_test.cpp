@@ -28,19 +28,22 @@ namespace mc = ge::brush::mapc;
 
 // A hollow box: inside lo..hi, walls `t` thick.
 void hollow(mc::Entity* world, const mc::V3& lo, const mc::V3& hi, double t, bool hole = false) {
-  const std::string tex = "wall";
-  // Floor, ceiling.
-  world->brushes.push_back(
-      mc::box_brush({lo[0] - t, lo[1] - t, lo[2] - t}, {hi[0] + t, hi[1] + t, lo[2]}, "floor"));
-  world->brushes.push_back(
-      mc::box_brush({lo[0] - t, lo[1] - t, hi[2]}, {hi[0] + t, hi[1] + t, hi[2] + t}, "ceiling"));
-  // Four walls; the hole cuts the −x wall short of the floor.
-  world->brushes.push_back(mc::box_brush({lo[0] - t, lo[1] - t, hole ? lo[2] + 64 : lo[2]},
-                                         {lo[0], hi[1] + t, hi[2]}, tex));
-  world->brushes.push_back(
-      mc::box_brush({hi[0], lo[1] - t, lo[2]}, {hi[0] + t, hi[1] + t, hi[2]}, tex));
-  world->brushes.push_back(mc::box_brush({lo[0], lo[1] - t, lo[2]}, {hi[0], lo[1], hi[2]}, tex));
-  world->brushes.push_back(mc::box_brush({lo[0], hi[1], lo[2]}, {hi[0], hi[1] + t, hi[2]}, tex));
+  // The room's outside: the walls' thickness further out.
+  const mc::V3 out_lo{lo[0] - t, lo[1] - t, lo[2] - t}, out_hi{hi[0] + t, hi[1] + t, hi[2] + t};
+  const double sill = hole ? lo[2] + 64 : lo[2];  // the hole cuts the −x wall short of the floor
+  const struct {
+    mc::V3 lo, hi;
+    const char* texture;
+  } slabs[] = {
+      {out_lo, {out_hi[0], out_hi[1], lo[2]}, "floor"},
+      {{out_lo[0], out_lo[1], hi[2]}, out_hi, "ceiling"},
+      {{out_lo[0], out_lo[1], sill}, {lo[0], out_hi[1], hi[2]}, "wall"},
+      {{hi[0], out_lo[1], lo[2]}, {out_hi[0], out_hi[1], hi[2]}, "wall"},
+      {{lo[0], out_lo[1], lo[2]}, {hi[0], lo[1], hi[2]}, "wall"},
+      {{lo[0], hi[1], lo[2]}, {hi[0], out_hi[1], hi[2]}, "wall"},
+  };
+  for (const auto& slab : slabs)
+    world->brushes.push_back(mc::box_brush(slab.lo, slab.hi, slab.texture));
 }
 
 mc::Entity point(const std::string& cls, const std::string& origin) {

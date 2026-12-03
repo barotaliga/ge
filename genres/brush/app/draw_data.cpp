@@ -21,6 +21,7 @@
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
 #include "brush/read.hpp"
+#include "brush/srgb.hpp"
 #include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
 
@@ -265,12 +266,6 @@ double flicker_at(const PointLight& l, double t) {
 
 namespace {
 
-// sRGB 0..255 to linear light.
-double linear_of(uint8_t v) {
-  const double c = v / 255.0;
-  return c <= 0.04045 ? c / 12.92 : ge::core::libm::pow((c + 0.055) / 1.055, 2.4);
-}
-
 // A sky texture's colours (RGBA, w x h): the left half its cloud layer, a texel with alpha 1 (the
 // palette's first colour) see-through; the right half its back layer.
 SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
@@ -282,7 +277,7 @@ SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t
       const bool front = x < w / 2;
       if (front && t[3] == 1) continue;
       double* sum = front ? c.cloud : c.back;
-      for (int k = 0; k < 3; ++k) sum[k] += linear_of(t[k]);
+      for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
       (front ? clouds : backs) += 1;
     }
   for (int k = 0; k < 3; ++k) {
@@ -311,7 +306,7 @@ SkyColours sky_box_colours(const Scene& scene) {
     for (uint32_t j = 0; j < (side ? n / 2 : n); ++j)  // a side's upper half
       for (uint32_t i = 0; i < n; ++i) {
         const uint8_t* t = &texels[((size_t(oy) + j) * w + ox + i) * 4];
-        for (int k = 0; k < 3; ++k) sum[k] += linear_of(t[k]);
+        for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
         count += 1;
       }
   }
@@ -1269,7 +1264,7 @@ std::vector<std::array<float, 3>> texture_means(const Scene& scene) {
     for (uint32_t y = y0; y < std::min(y0 + h, a.height); ++y)
       for (uint32_t x = x0; x < std::min(x0 + w, a.width); ++x) {
         const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
-        for (int k = 0; k < 3; ++k) sum[k] += linear_of(t[k]);
+        for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
         n += 1;
       }
     if (n > 0) {

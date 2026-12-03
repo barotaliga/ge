@@ -327,38 +327,76 @@ int32_t chain_after(const Fighter& f, const ge::shooterbots::BotView& s, const S
   return best_item(f, s, after_taking(st, it), it.at, t, heal, enemy, nullptr, i);
 }
 
+// Whether a spot lies behind where a body runs: it is further off than `kBeside`, the body runs
+// faster than a walk, and the spot is more than about 70 degrees off its motion on the floor.
+bool behind_its_run(sh::Vec3f me, sh::Vec3f velocity, sh::Vec3f spot) {
+  const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
+  const bool running_past = dist(me, spot) > kBeside && speed > 100;
+  if (!running_past) return false;
+  const float dx = spot.x - me.x, dy = spot.y - me.y;
+  const float flat = std::sqrt(dx * dx + dy * dy);
+  return flat > 1 && (dx * velocity.x + dy * velocity.y) / (flat * speed) < kAhead;
+}
+
+// What a person turns aside for: health it lacks, better armour, a weapon it has not got,
+// rockets; shells, nails and cells are taken as they lie on the way, not gone for.
+bool turned_aside_for(const ItemSpot& it, const Stats& st) {
+  switch (it.kind) {
+    case ItemKind::shells:
+    case ItemKind::nails:
+    case ItemKind::cells:
+      return false;
+    case ItemKind::weapon:
+      return (st.items & it.weapon) == 0;
+    default:
+      return true;
+  }
+}
+
 // A SHORT GOAL ON THE WAY: an item there now that a person turns aside for, on its own floor within
 // kOnTheWay and ahead of where it runs (or beside it), that a way reaches, nobody of its side said
 // he takes, and not the goal itself; the nearest, or -1. Taken before the long goal, as a person
 // picks up what lies by his way: the goal is chosen again once it has it (a pickup is news).
-const char* on_the_way_bar(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
-                           sh::Vec3f me, sh::Vec3f velocity, double t, int32_t i) {
+// Why the item `i` is no place to go: nullptr when it is known there, not left to the people and a
+// way reaches it.
+static const char* no_way_bar(const Fighter& f, int32_t i, double t) {
   const ItemSpot& it = f.items[static_cast<size_t>(i)];
-  if (i == f.goal_item) return "the goal";
-  if (!it.present || it.node < 0 || !item_in_mind(f, i)) return "not known there";
+  const bool there = it.present && it.node >= 0 && item_in_mind(f, i);
+  if (!there) return "not known there";
   if (route_lost(f, i, t)) return "its route lost";
   if (left_to_people(f, i)) return "a person's";
-  if (f.reach_at >= 0 && !f.reach.reached(it.node)) return "not reached";
-  if (std::fabs(it.at.z - (me.z - kFeet)) > kOnTheWayRise) return "another floor";
-  if (door_shut(s, it)) return "its door shut";
-  // What a person turns aside for: health it lacks, better armour, a weapon it has not got,
-  // rockets; shells and nails are taken as they lie on the way, not gone for.
-  const bool ammo =
-      it.kind == ItemKind::shells || it.kind == ItemKind::nails || it.kind == ItemKind::cells;
-  if (ammo || (it.kind == ItemKind::weapon && (st.items & it.weapon) != 0)) return "not wanted";
-  if (raw_value(it, st) <= 0) return "worth nothing now";
+  const bool way_known = f.reach_at < 0 || f.reach.reached(it.node);
+  return way_known ? nullptr : "not reached";
+}
+
+// Why the item `i` is left to its own side: nullptr when no mate goes for it and it is not given
+// up.
+static const char* mates_bar(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
+                             double t, int32_t i) {
   if (mate_going(f, i, t)) return "a mate's";
-  if (gives_up(f, s, f.slot + 1, i, st, t)) return "given up";
-  const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
-  const float d = dist(me, it.at);
-  // Ahead of where it runs (within about 70 degrees of its motion), or beside it.
-  if (d > kBeside && speed > 100) {
-    const float dx = it.at.x - me.x, dy = it.at.y - me.y;
-    const float flat = std::sqrt(dx * dx + dy * dy);
-    if (flat > 1 && (dx * velocity.x + dy * velocity.y) / (flat * speed) < kAhead)
-      return "behind its run";
+  return gives_up(f, s, f.slot + 1, i, st, t) ? "given up" : nullptr;
+}
+
+const char* on_the_way_bar(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
+                           sh::Vec3f me, sh::Vec3f velocity, double t, int32_t i) {
+  if (i == f.goal_item) return "the goal";
+  const char* bar = no_way_bar(f, i, t);
+  if (bar != nullptr) return bar;
+  const ItemSpot& it = f.items[static_cast<size_t>(i)];
+  const float rise = it.at.z - (me.z - kFeet);
+  if (std::fabs(rise) > kOnTheWayRise) {
+    bar = "another floor";
+  } else if (door_shut(s, it)) {
+    bar = "its door shut";
+  } else if (!turned_aside_for(it, st)) {
+    bar = "not wanted";
+  } else if (raw_value(it, st) <= 0) {
+    bar = "worth nothing now";
+  } else {
+    bar = mates_bar(f, s, st, t, i);
   }
-  return nullptr;
+  if (bar != nullptr) return bar;
+  return behind_its_run(me, velocity, it.at) ? "behind its run" : nullptr;
 }
 
 int32_t on_the_way(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,

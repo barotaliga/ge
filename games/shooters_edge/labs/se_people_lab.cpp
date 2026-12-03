@@ -307,6 +307,15 @@ bool clear(const sh::Hull& h, sh::Vec3f a, sh::Vec3f b) {
   return !tr.startsolid && tr.fraction >= 1;
 }
 
+// Whether a point `to` away from an eye looking along `ax` is on the bots' screen: ahead, and no
+// further across or up than the half angles `wide` and `high` (each a cosine and a sine) let it.
+bool on_screen(const sh::ViewAxes& ax, sh::Vec3f to, sh::Vec3f wide, sh::Vec3f high) {
+  const float ahead = sh::dot(ax.forward, to);
+  if (ahead <= 0) return false;
+  const float across = std::fabs(sh::dot(ax.right, to)), above = std::fabs(sh::dot(ax.up, to));
+  return across * wide.x <= ahead * wide.y && above * high.x <= ahead * high.y;
+}
+
 void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, float near,
               bool keep, bool keep_events, Read& out) {
   cl::Demo d;
@@ -519,21 +528,22 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
         auto& mine = glance_mine[static_cast<size_t>(i)];
         auto& pass = passes[static_cast<size_t>(i)];
         if (!live) {
-          for (size_t k = 0; k < pass.size(); k++)
-            la::glance_end(pass[k], out.glance, spots[key_ents[k]].kind, spots[key_ents[k]].at,
-                           mine);
+          size_t ended = 0;
+          for (la::GlancePass& open : pass) {
+            const Spot& sp = spots[key_ents[ended++]];
+            la::glance_end(open, out.glance, sp.kind, sp.at, mine);
+          }
           run_n[static_cast<size_t>(i)] = 0;
         } else if (dt > 0) {
           // The glances: every key spot against his eye and view this tick.
           out.glance.live_s += dt;
+          // His run's way: from the oldest place of the ring (kRunTicks back once full, the first
+          // tick alive until then) to here, on the floor.
           auto& ring = run_ring[static_cast<size_t>(i)];
-          int& rn = run_n[static_cast<size_t>(i)];
-          // (the oldest of the ring: kRunTicks back once full, the first tick alive until then)
-          const sh::Vec3f back = rn >= kRunTicks ? ring[static_cast<size_t>(rn % kRunTicks)]
-                                 : rn > 0        ? ring[0]
-                                                 : p.origin;
-          ring[static_cast<size_t>(rn % kRunTicks)] = p.origin;
-          rn++;
+          const int ticks = run_n[static_cast<size_t>(i)]++;
+          sh::Vec3f& slot = ring[static_cast<size_t>(ticks % kRunTicks)];
+          const sh::Vec3f back = ticks >= kRunTicks ? slot : ticks > 0 ? ring[0] : p.origin;
+          slot = p.origin;
           const sh::Vec3f run{p.origin.x - back.x, p.origin.y - back.y, 0};
           const sh::Vec3f eye{p.origin.x, p.origin.y, p.origin.z + kEye};
           const sh::ViewAxes ax = sh::angle_vectors(p.angles);
@@ -547,10 +557,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
             const float reach = pass[k].on ? la::kGlanceFar : la::kGlanceNear;
             const bool line = dist <= reach && clear(world, eye, pt);
             if (!line && !pass[k].on) continue;
-            const float ahead = sh::dot(ax.forward, to);
-            const bool screen = ahead > 0 &&
-                                std::fabs(sh::dot(ax.right, to)) * wide.x <= ahead * wide.y &&
-                                std::fabs(sh::dot(ax.up, to)) * high.x <= ahead * high.y;
+            const bool screen = on_screen(ax, to, wide, high);
             la::glance_tick(pass[k], out.glance, sp.kind, sp.at, mine, s.time, p.origin, eye,
                             ax.forward, pt, screen, run, line, dist, fight, sp.there);
           }

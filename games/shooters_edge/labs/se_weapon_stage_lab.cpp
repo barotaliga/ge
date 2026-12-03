@@ -354,6 +354,28 @@ void animations(ge::lab::Lab& lab, const se::WeaponLook& look, const std::vector
   }
 }
 
+// The arms drawn flat, two ways: view 0 from the right side (forward to the right, up up), view 1
+// from above (right to the right, forward up); the built model's forward is -z, its right -x.
+struct ArmsFlat {
+  double across, up;
+};
+ArmsFlat flat_of(int view, const double v[3]) {
+  return view == 0 ? ArmsFlat{-v[2], v[1]} : ArmsFlat{-v[0], -v[2]};
+}
+// What a view has to show: the least and most of every joint drawn in it.
+struct ArmsExtent {
+  double least[2] = {1e9, 1e9}, most[2] = {-1e9, -1e9};
+  void take(ArmsFlat at) {
+    const double v[2] = {at.across, at.up};
+    for (int k = 0; k < 2; ++k) {
+      least[k] = std::min(least[k], v[k]);
+      most[k] = std::max(most[k], v[k]);
+    }
+  }
+  double span(int k) const { return most[k] - least[k]; }
+  double middle(int k) const { return 0.5 * (least[k] + most[k]); }
+};
+
 // THE ARMS: every staged model built round its hands, posed at rest and every 1/60 s of every
 // clip, each arm measured by the engine's anatomy (viewmodel/arm.hpp): a table of each joint at
 // rest and its least and most over the clips, every frame outside a range named (and failed), and
@@ -383,46 +405,29 @@ int arms(ge::lab::Lab& lab, const se::WeaponLook& look, const std::vector<Staged
     if (count == 0) continue;
     Picture side = ge::lab::create_picture(width, height, {20, 22, 26});
     Picture top = ge::lab::create_picture(width, height, {20, 22, 26});
-    // Side: forward to the right, up up; above: right to the right, forward up. True metres, one
-    // scale for both, framing every joint of every frame with a margin.
-    double lo[2][2] = {{1e9, 1e9}, {1e9, 1e9}}, hi[2][2] = {{-1e9, -1e9}, {-1e9, -1e9}};
-    auto plane = [](int pass, const double v[3], double& a, double& b) {
-      if (pass == 0) {
-        a = -v[2];  // forward
-        b = v[1];   // up
-      } else {
-        a = -v[0];  // right
-        b = -v[2];  // forward
-      }
+    // Both views in true metres at one scale, framing every joint of every frame with a margin.
+    ArmsExtent seen[2];
+    const auto take = [&seen](const vm::ArmPose* arm, int n) {
+      for (const vm::ArmPose* end = arm + n; arm != end; ++arm)
+        for (const double* joint : {arm->shoulder, arm->elbow, arm->wrist})
+          for (int view = 0; view < 2; ++view) seen[view].take(flat_of(view, joint));
     };
-    auto grow = [&](const vm::ArmPose* p, int n) {
-      for (int a = 0; a < n; ++a)
-        for (const double* q : {p[a].shoulder, p[a].elbow, p[a].wrist})
-          for (int pass = 0; pass < 2; ++pass) {
-            double x, y;
-            plane(pass, q, x, y);
-            lo[pass][0] = std::min(lo[pass][0], x), hi[pass][0] = std::max(hi[pass][0], x);
-            lo[pass][1] = std::min(lo[pass][1], y), hi[pass][1] = std::max(hi[pass][1], y);
-          }
-    };
-    grow(poses, count);
+    take(poses, count);
     for (const ge::assets::Clip& clip : m.clips)
       for (uint32_t f = 0; f < clip.frames; ++f) {
         ge::assets::sample_clip(m, clip, f / 60.0, false, local);
         ge::assets::pose_globals(m, local, global);
         vm::ArmPose p[2];
-        grow(p, vm::arm_poses(m, global, right, up, forward, p));
+        take(p, vm::arm_poses(m, global, right, up, forward, p));
       }
     double scale = 1e9;
-    for (int pass = 0; pass < 2; ++pass)
-      scale = std::min({scale, width * 0.8 / std::max(0.05, hi[pass][0] - lo[pass][0] + 0.12),
-                        height * 0.8 / std::max(0.05, hi[pass][1] - lo[pass][1] + 0.12)});
-    // pass 0 from the right side, 1 from above.
-    auto px = [&](int pass, const double v[3], double& x, double& y) {
-      double a, b;
-      plane(pass, v, a, b);
-      x = width * 0.5 + (a - 0.5 * (lo[pass][0] + hi[pass][0])) * scale;
-      y = height * 0.5 - (b - 0.5 * (lo[pass][1] + hi[pass][1])) * scale;
+    for (const ArmsExtent& e : seen)
+      scale = std::min({scale, width * 0.8 / std::max(0.05, e.span(0) + 0.12),
+                        height * 0.8 / std::max(0.05, e.span(1) + 0.12)});
+    auto px = [&](int view, const double v[3], double& x, double& y) {
+      const ArmsFlat at = flat_of(view, v);
+      x = width * 0.5 + (at.across - seen[view].middle(0)) * scale;
+      y = height * 0.5 - (at.up - seen[view].middle(1)) * scale;
     };
     struct Range {
       double rest[7], lo[7], hi[7];
