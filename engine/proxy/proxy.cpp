@@ -342,6 +342,14 @@ void send_open(ProxyNear& n, NearClient& c, int64_t now_us) {
   if (!w.overflow) net::transport_send(*n.link_port, n.far, buf, w.size, now_us);
 }
 
+// One datagram from the game's client on to the far proxy, shown to the tap first.
+void near_pass_up(ProxyNear& n, NearClient& c, std::span<const uint8_t> datagram, int64_t now_us) {
+  if (n.config.tap) n.config.tap({c.link.session, c.from, n.server, true, datagram, now_us});
+  link_send(c.link, datagram, now_us, [&](std::span<const uint8_t> f) {
+    net::transport_send(*n.link_port, n.far, f.data(), f.size(), now_us);
+  });
+}
+
 NearClient* near_by_session(ProxyNear& n, uint32_t session) {
   for (auto& c : n.clients)
     if (c->link.session == session) return c.get();
@@ -374,13 +382,11 @@ void proxy_near_update(ProxyNear& n, int64_t now_us) {
       n.clients.push_back(std::move(k));
     }
     c->last_us = now_us;
-    if (!c->opened) continue;  // the game's resend brings it again once the session is up
-    if (n.config.tap)
-      n.config.tap(
-          {c->link.session, c->from, n.server, true, {buf, static_cast<size_t>(got)}, now_us});
-    link_send(c->link, {buf, static_cast<size_t>(got)}, now_us, [&](std::span<const uint8_t> f) {
-      net::transport_send(*n.link_port, n.far, f.data(), f.size(), now_us);
-    });
+    if (!c->opened) {
+      c->held.assign(buf, buf + got);  // the newest waits for the session (NearClient::held)
+      continue;
+    }
+    near_pass_up(n, *c, {buf, static_cast<size_t>(got)}, now_us);
   }
   // The far proxy.
   std::vector<uint8_t> datagram;
@@ -410,6 +416,8 @@ void proxy_near_update(ProxyNear& n, int64_t now_us) {
       if (r.bad || salt != c->salt || len > net::remaining(r) || c->opened) continue;
       if (answer == 0) {
         c->opened = true;
+        if (!c->held.empty()) near_pass_up(n, *c, c->held, now_us);
+        c->held = {};
       } else {
         c->refused = true;
         c->why.assign(reinterpret_cast<const char*>(buf + r.at), static_cast<size_t>(len));

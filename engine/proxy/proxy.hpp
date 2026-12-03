@@ -161,6 +161,11 @@ struct NearClient {
   bool opened = false, refused = false;
   std::string why;
   int64_t since_us = 0, last_us = 0, next_open_us = 0;
+  // The newest datagram the client sent while its session was still opening, passed on the
+  // moment it opens: a game that sends its first datagram once and repeats it only seconds
+  // later joins through the proxy without waiting for that repeat. One is enough: what a game
+  // sends before it has an answer is one request, said again.
+  std::vector<uint8_t> held;
 };
 
 struct ProxyNear {
