@@ -1149,8 +1149,9 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       ++scene.hidden_surfaces;
       continue;
     }
+    // A surface with no stage kept is still drawn where it lies in fog: the fog's own pass.
     const uint32_t kept = s.texture < only.size() ? only[s.texture] : ~0u;
-    if (kept == 0) continue;
+    if (kept == 0 && s.fog < 0) continue;
     // A mesh is lit by its vertices whatever page its face names; a face or a patch by its
     // page, or with none as a thing that moves is: by the light grid.
     const bool mesh = s.kind == SurfaceKind::mesh;
@@ -1160,6 +1161,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
         first_use.emplace(std::make_pair(s.texture, mesh ? -3 : page), uint32_t(first_use.size()))
             .first->second;
     const uint32_t material = b.material(s.texture, map.textures[s.texture].name, lit, kept);
+    if (kept == 0 && scene.materials[material].material.fog_pass == FogPass::none) continue;
     const Key key{
         scene.materials[material].material.sort, use, uint32_t(model_of[i]), s.fog, material, page};
     grouped[key].push_back(uint32_t(i));

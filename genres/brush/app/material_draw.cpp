@@ -78,8 +78,9 @@ MaterialDraw::State state_of(const Material& m, const Stage& s) {
 }
 
 // The fog's own pass over a material's surfaces: blended by its cover, where the stages drew.
-MaterialDraw::State fog_state(const Material& m) {
-  const uint8_t depth = m.fog_pass == FogPass::equal ? 2 : 1;
+// Over another frame the surfaces reached their depth by another route: never an equal test.
+MaterialDraw::State fog_state(const Material& m, bool over) {
+  const uint8_t depth = m.fog_pass == FogPass::equal && !over ? 2 : 1;
   const Cull cull = m.sky ? Cull::none : m.cull;
   return {uint8_t(Factor::src_alpha),
           uint8_t(Factor::one_minus_src_alpha),
@@ -466,12 +467,12 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     const Material& m = scene.materials[run.material].material;
     d.sky_room += m.sky ? 1 : 0;
     d.sprite_room += run.quad_count;
-    if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m));
+    if (run.fog >= 0 && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
   // A mesh may lie in any of the map's fog volumes.
   for (const auto& [name, row] : scene.entity_materials) {
     const Material& m = scene.materials[row].material;
-    if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m));
+    if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
   const uint64_t vertex_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
                                 uint64_t(d.sprite_room) * 4 + meshes.vertices) *
@@ -597,8 +598,8 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
       keep(record);
     }
   }
-  if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m)) != 0) {
-    call.pipeline = pipe(fog_state(m));
+  if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m, d.over)) != 0) {
+    call.pipeline = pipe(fog_state(m, d.over));
     call.first_picture = kFogPicture;
     call.second_picture = kWhitePicture;
     StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock);
@@ -720,7 +721,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         }
         if (fog_pass) {
           MaterialDraw::Call call;
-          call.pipeline = pipe(fog_state(m));
+          call.pipeline = pipe(fog_state(m, d.over));
           call.first_picture = kFogPicture;
           call.first = first;
           call.count = count;
@@ -825,7 +826,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     }
     if (fog_pass && d.staged.size() < d.record_room) {
       MaterialDraw::Call call;
-      call.pipeline = pipe(fog_state(m));
+      call.pipeline = pipe(fog_state(m, d.over));
       call.first_picture = kFogPicture;
       call.first = first;
       call.count = count;

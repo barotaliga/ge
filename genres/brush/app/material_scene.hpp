@@ -238,9 +238,10 @@ using PictureSource = std::function<bool(std::string_view name, assets::Image* o
 // joined only when they multiply: `MaterialOptions::merge_add` off, as the classic renderer runs
 // where the display cannot add two layers at once). False, with `why`, for another family.
 // `only`: the stages kept of each texture of the map, a bit a stage (empty: every stage of every
-// texture). 0 leaves that texture's surfaces out of the scene and its pictures unread; a texture
-// with some stages kept is drawn by those alone, a first stage that goes taking its two-layer
-// join with it.
+// texture). 0 leaves that texture's surfaces out of the scene and its pictures unread, but for
+// those lying in a fog volume, kept with no stage so that the fog's own pass is drawn on them
+// (where the material takes one); a texture with some stages kept is drawn by those alone, a
+// first stage that goes taking its two-layer join with it.
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
                           const MaterialLook& look, MaterialScene* out, std::string* why = nullptr,
                           std::span<const uint32_t> only = {});
