@@ -258,6 +258,9 @@ struct MaterialDraw {
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
                           const MaterialScene& scene, uint32_t width, uint32_t height,
                           const MeshRoom& meshes = {}, const MaterialOver* over = nullptr);
+// A draw's own picture and depth made anew at another size (a window resized); not for a draw
+// made over another frame.
+void size_material_draw(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
 // The view through a portal or a mirror a frame for `view` draws first (the frame's own choice,
 // material_portal.hpp's `portal_view` with the eye's sight of the map), or false.
 bool material_portal(MaterialDraw& draw, const MaterialView& view, PortalView* out);

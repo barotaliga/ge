@@ -266,7 +266,13 @@ struct Gen {
       c.in_i[7] = chance(0.03);
       c.in_i[8] = chance(0.08);
       c.in_i[9] = chance(0.1);
-      put(c.in_f, chance(0.8) ? dir() : dir() * f(0.01, 900));
+      // The blow's way, one time in five with a length (drawn first): each draw in a statement
+      // of its own, so the recording does not turn on the order a compiler works a product's two
+      // sides out in.
+      const bool unit = chance(0.8);
+      const float length = unit ? 1.0f : f(0.01, 900);
+      const Vec3f way = dir();
+      put(c.in_f, unit ? way : way * length);
       c.in_f[3] = chance(0.85) ? kQ3PushScale : f(0, 3000);
     }
   }
