@@ -5,7 +5,7 @@
 //
 // ge:summary Tests for the GPU device: adapter, feature tiers, error lines, pipeline counter
 // ge:keywords test gpu device feature-tiers force_off validation-error shader-error
-// ge:keywords pipeline-counter end_load ready poll shader-cache
+// ge:keywords pipeline-counter end_load ready poll shader-cache shader-cut begin_load find
 // ge:skill gpu testing
 #include <chrono>
 #include <string>
@@ -103,6 +103,67 @@ TEST(a_shader_error_names_its_line) {
   ge::gpu::create_shader(*d, "fn broken( -> {}\n", "test.broken");
   settle(*d);
   CHECK(logged("gpu: shader test.broken.wgsl:1:"));
+}
+
+TEST(a_shader_is_cut_to_its_features_and_entries) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  // `broken` would not compile: the cut with `tint` off never hands it to the compiler, and the
+  // module pruned to one entry does not hold the other's function.
+  const std::string_view kText =
+      "#feature tint broken\n"
+      "#value level = 2\n"
+      "fn red() -> vec4f { return vec4f(1.0, 0.0, 0.0, 1.0); }\n"
+      "#if broken\n"
+      "fn nonsense( -> {}\n"
+      "#endif\n"
+      "#if tint\n"
+      "fn shade() -> vec4f { return red() * f32(level); }\n"
+      "#else\n"
+      "fn shade() -> vec4f { return vec4f(0.0); }\n"
+      "#endif\n"
+      "@fragment fn fs_main() -> @location(0) vec4f { return shade(); }\n"
+      "@compute @workgroup_size(1) fn cs_main() { _ = red(); }\n";
+  const wgpu::ShaderModule plain = ge::gpu::create_shader(*d, kText, "test.cut");
+  const std::string_view tint[] = {"tint", "level=3"};
+  const std::string_view compute[] = {"cs_main"};
+  const wgpu::ShaderModule tinted = ge::gpu::create_shader(*d, kText, {tint, {}}, "test.cut");
+  const wgpu::ShaderModule pruned = ge::gpu::create_shader(*d, kText, {tint, compute}, "test.cut");
+  settle(*d);
+  CHECK(plain.Get() != tinted.Get() && tinted.Get() != pruned.Get());
+  CHECK(ge::gpu::create_shader(*d, kText, {tint, {}}, "test.other").Get() == tinted.Get());
+  CHECK(d->errors.load() == 0);
+  CHECK(ge::gpu::cut_label("test.cut", tint) == "test.cut[level=3+tint]");
+  // A feature the shader does not declare is an error line naming it.
+  const std::string_view wrong[] = {"tnit"};
+  ge::gpu::create_shader(*d, kText, {wrong, {}}, "test.cut");
+  CHECK(
+      logged("gpu: shader test.cut[tnit].wgsl:0: the shader declares no feature or value 'tnit'"));
+
+  // The manifest is keyed by the pipeline's label: a load asks before it adds.
+  ge::gpu::PipelineSet manifest;
+  CHECK(manifest.find("test.cut[level=3+tint].compute") == ge::gpu::PipelineSet::kNone);
+  wgpu::ComputePipelineDescriptor desc{};
+  const std::string label = ge::gpu::cut_label("test.cut", tint) + ".compute";
+  desc.label = wgpu::StringView(label.data(), label.size());
+  desc.compute.module = pruned;
+  desc.compute.entryPoint = "cs_main";
+  const uint32_t index = manifest.add_compute(*d, desc);
+  CHECK(manifest.find(label) == index);
+  CHECK(manifest.finish(*d));
+  CHECK(manifest.compute(index) != nullptr);
+}
+
+TEST(a_load_reopened_takes_pipelines_again) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  ge::gpu::end_load(*d);
+  ge::gpu::begin_load(*d);  // a look switched from a menu: its pipelines are a load step
+  ge::gpu::PipelineSet manifest;
+  ge::gpu::add_test_scene(*d, manifest, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(manifest.finish(*d));
+  CHECK(d->pipelines_after_load == 0);
+  ge::gpu::end_load(*d);
 }
 
 TEST(a_pipeline_after_end_load_is_an_error) {

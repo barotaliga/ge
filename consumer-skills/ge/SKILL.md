@@ -100,6 +100,9 @@ ge demo unpack <file> [--out=<f>]  # the one recording in a .mvdz, .gz, .tar.gz,
 ge texture kinds                 # every procedural texture layer kind and key (skill: textures)
 ge texture check <file.tex>...   # a texture recipe's mistakes, each at its line
 ge texture bake <file.tex> --ref="seed=12 wear=0.8"   # one variant to PNG maps in build/textures
+ge shader sizes [--top=10]       # what every shader entry point reaches, against its #budget (skill: perf)
+ge shader cut <resolved.wgsl> --set=<name> [--entries=fs_main]   # the text a pipeline's cut gets
+ge shader check <resolved.wgsl> --tint=<tint>   # every set compiled by Tint (make shaders-check runs it)
 ge check                         # the whole gate: format, doctor, build, tests
 ge lint [--base=<ref>] [<file>...]  # clang-tidy's bug-finding checks over what the change reaches
 ge lint --like-ci                   # as CI's lint job: release, the shaders, a file this build skips an error

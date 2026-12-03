@@ -53,6 +53,7 @@
 #include "cli/save.hpp"
 #include "cli/scaffold.hpp"
 #include "cli/server.hpp"
+#include "cli/shader.hpp"
 #include "cli/skills.hpp"
 #include "cli/snow.hpp"
 #include "cli/sound.hpp"
@@ -198,6 +199,28 @@ Outcome run(const Args& a) {
   if (name == "texture bake") {
     return run_texture_bake(fs::absolute(repo_of(a)), a.words[0], flag_value(a, "ref"),
                             flag_value(a, "size"), flag_value(a, "out"));
+  }
+  if (name == "shader sizes") {
+    const std::string top = flag_value(a, "top", "30");
+    if (top.empty() || top.find_first_not_of("0123456789") != std::string::npos)
+      return usage_error("--top takes a whole number", "rerun with --top=30");
+    return run_shader_sizes(fs::absolute(repo_of(a)), a.words, flag_value(a, "dir"),
+                            std::stoi(top));
+  }
+  if (name == "shader cut") {
+    if (has_flag(a, "set") && has_flag(a, "features"))
+      return usage_error("--set and --features both name the cut", "pass one of them");
+    return run_shader_cut(fs::absolute(repo_of(a)),
+                          {a.words[0], flag_value(a, "set"), flag_value(a, "features"),
+                           flag_value(a, "entries"), flag_value(a, "out")});
+  }
+  if (name == "shader check") {
+    if (!has_flag(a, "tint"))
+      return usage_error("ge shader check needs --tint=<path>",
+                         "pass the build's Tint (GE_TINT in build/<preset>/CMakeCache.txt), or "
+                         "run make shaders-check");
+    return run_shader_check(fs::absolute(repo_of(a)), a.words[0], flag_value(a, "tint"),
+                            flag_value(a, "out"));
   }
   if (name == "goals claim") {
     const std::string base = flag_value(a, "base");

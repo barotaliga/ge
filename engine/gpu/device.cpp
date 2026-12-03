@@ -331,6 +331,7 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
 }
 
 void end_load(Device& device) { device.loading = false; }
+void begin_load(Device& device) { device.loading = true; }
 
 void wait(Device& device, wgpu::Future future) { device.instance.WaitAny(future, UINT64_MAX); }
 

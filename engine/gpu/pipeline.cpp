@@ -8,12 +8,17 @@
 #include "gpu/pipeline.hpp"
 
 #include "core/output.hpp"
+#include "shader/features.hpp"
+#include "shader/reach.hpp"
 
 namespace ge::gpu {
 
 namespace out = core::output;
 
-wgpu::ShaderModule create_shader(Device& device, std::string_view wgsl, std::string_view label) {
+namespace {
+
+// The module of text that is plain WGSL (no directive left), kept by its text on the device.
+wgpu::ShaderModule module_of(Device& device, std::string_view wgsl, std::string_view label) {
   // The same text gives the same module (its messages were said the first time).
   if (const auto known = device.shaders.find(std::string(wgsl)); known != device.shaders.end())
     return known->second;
@@ -44,6 +49,39 @@ wgpu::ShaderModule create_shader(Device& device, std::string_view wgsl, std::str
                    }));
   device.shaders.emplace(std::string(wgsl), module);
   return module;
+}
+
+}  // namespace
+
+std::string cut_label(std::string_view label, std::span<const std::string_view> features) {
+  std::string out(label);
+  if (!features.empty()) out += "[" + shader::set_key(features) + "]";
+  return out;
+}
+
+wgpu::ShaderModule create_shader(Device& device, std::string_view wgsl, const ShaderCut& cut,
+                                 std::string_view label) {
+  const std::string name = cut_label(label, cut.features);
+  if (cut.features.empty() && cut.entries.empty() && !shader::has_directives(wgsl))
+    return module_of(device, wgsl, name);
+  shader::Cut made = shader::cut(wgsl, cut.features);
+  for (const shader::Fault& f : made.faults) {
+    out::error("gpu: shader " + name + ".wgsl:" + std::to_string(f.line) + ": " + f.what +
+               " Run ge shader cut on the resolved file to read the text this gives; "
+               "skill: gpu, § Features.");
+  }
+  if (!cut.entries.empty()) made.text = shader::pruned(made.text, cut.entries);
+  return module_of(device, made.text, name);
+}
+
+wgpu::ShaderModule create_shader(Device& device, std::string_view wgsl, std::string_view label) {
+  return create_shader(device, wgsl, ShaderCut{}, label);
+}
+
+uint32_t PipelineSet::find(std::string_view label) const {
+  for (size_t i = 0; i < entries_.size(); ++i)
+    if (entries_[i].label == label) return static_cast<uint32_t>(i);
+  return kNone;
 }
 
 uint32_t PipelineSet::note(Device& device, std::string label) {
