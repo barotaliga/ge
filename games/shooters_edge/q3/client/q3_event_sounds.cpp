@@ -189,4 +189,50 @@ void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
   }
 }
 
+namespace {
+
+// A weapon's hums: held, firing (none: the held one goes on), and its missile's.
+struct HumRow {
+  std::string_view held, firing, missile;
+  int32_t weapon;
+};
+
+constexpr std::string_view kFist = "weapons/melee/fsthum.wav",
+                           kFistRun = "weapons/melee/fstrun.wav",
+                           kArc = "weapons/lightning/lg_hum.wav",
+                           kRoar = "weapons/rocket/rockfly.wav",
+                           kFizz = "weapons/plasma/lasfly.wav",
+                           kCharge = "weapons/railgun/rg_hum.wav",
+                           kGlow = "weapons/bfg/bfg_hum.wav";
+
+constexpr HumRow kHums[] = {
+    {{}, kFistRun, {}, gc::kQ3Gauntlet},         {kFist, kArc, {}, gc::kQ3LightningGun},
+    {{}, {}, kRoar, gc::kQ3RocketLauncher},      {{}, {}, kFizz, gc::kQ3PlasmaGun},
+    {kCharge, {}, {}, gc::kQ3Railgun},           {kGlow, {}, kRoar, gc::kQ3Bfg},
+    {kFist, kFistRun, {}, gc::kQ3GrapplingHook},
+};
+
+constexpr std::string_view kEveryHum[] = {kFist, kFistRun, kArc, kRoar, kFizz, kCharge, kGlow};
+
+const HumRow* hum_row(int32_t weapon) {
+  for (const HumRow& row : kHums)
+    if (row.weapon == weapon) return &row;
+  return nullptr;
+}
+
+}  // namespace
+
+std::string_view q3_weapon_hum(int32_t weapon, bool firing) {
+  const HumRow* row = hum_row(weapon);
+  if (row == nullptr) return {};
+  return firing && !row->firing.empty() ? row->firing : row->held;
+}
+
+std::string_view q3_missile_hum(int32_t weapon) {
+  const HumRow* row = hum_row(weapon);
+  return row != nullptr ? row->missile : std::string_view{};
+}
+
+std::span<const std::string_view> q3_hums() { return kEveryHum; }
+
 }  // namespace shooters_edge::client

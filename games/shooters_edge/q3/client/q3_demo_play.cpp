@@ -60,6 +60,16 @@ std::string listed_sound(std::string_view name) {
   return std::string(name);
 }
 
+// A hum's place in the level's sound list: the hums follow the sounds the server names, in the
+// order `q3_hums` gives them. 0: no hum.
+int hum_index(std::string_view name) {
+  if (name.empty()) return 0;
+  const std::span<const std::string_view> hums = q3_hums();
+  for (size_t i = 0; i < hums.size(); i++)
+    if (hums[i] == name) return kQ3NamedSounds + int(i);
+  return 0;
+}
+
 int model_index(DemoState& s, std::string_view name) {
   if (name.empty()) return 0;
   // The named models first hold the low indexes; what is appended comes after them.
@@ -120,6 +130,7 @@ void new_level(Demo& d, Play& p) {
     s.models[size_t(i)] = g.strings[size_t(kQ3CsModels) + size_t(i)];
   for (int i = 1; i < kQ3NamedSounds; i++)
     s.sounds[size_t(i)] = listed_sound(g.strings[size_t(kQ3CsSounds) + size_t(i)]);
+  for (const std::string_view hum : q3_hums()) s.sounds.emplace_back(hum);
   for (size_t i = 0; i < kSlots; i++) read_player(s, i, g.strings[size_t(kQ3CsPlayers) + i]);
   s.entities.assign(size_t(gc::kQ3MaxEntities), DemoEntity{});
   s.players.assign(kSlots, DemoEntity{});
@@ -399,6 +410,9 @@ void read_snapshot(Demo& d, Play& p) {
       case gc::kQ3KindPlayer:
         x.present = true;
         x.dead = (e.flags & gc::kQ3EfDead) != 0;
+        // The weapon in their hands hums, unless the server gave them a loop of its own.
+        if (x.loop == 0 && !x.dead)
+          x.loop = hum_index(q3_weapon_hum(e.weapon, (e.flags & gc::kQ3EfFiring) != 0));
         if (e.client >= 0 && size_t(e.client) < kSlots) {
           DemoEntity& body = s.players[size_t(e.client)];
           body = x;
@@ -407,6 +421,8 @@ void read_snapshot(Demo& d, Play& p) {
         }
         break;
       case gc::kQ3KindMissile:
+        if (x.loop == 0) x.loop = hum_index(q3_missile_hum(e.weapon));
+        [[fallthrough]];
       case gc::kQ3KindGrapple:
         x.present = true;
         break;
@@ -416,6 +432,18 @@ void read_snapshot(Demo& d, Play& p) {
   }
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
+  // The watched player is in no entity of the frame: their own weapon hums where they stand.
+  if (me.client >= 0 && me.client < gc::kQ3MaxClients && !seen[size_t(me.client)] &&
+      !s.intermission && me.stats[gc::kQ3StatHealth] > 0) {
+    const bool firing = (me.entity_flags & gc::kQ3EfFiring) != 0;
+    if (const int hum = hum_index(q3_weapon_hum(me.weapon, firing)); hum != 0) {
+      DemoEntity& own = s.entities[size_t(me.client)];
+      own = DemoEntity{};
+      own.origin = {me.origin[0], me.origin[1], me.origin[2]};
+      own.loop = hum;
+      own.present = true;
+    }
+  }
   q3_scene_own(scene, me);
   const std::shared_ptr<Q3DemoView> view = own_view(p);
   view->scene = std::move(scene);

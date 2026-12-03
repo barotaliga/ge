@@ -277,6 +277,7 @@ std::vector<uint8_t> fought() {
   cn::Q3PlayerState me = {};
   me.view_height = 26;
   me.stats[gc::kQ3StatHealth] = 100;
+  me.weapon = gc::kQ3Railgun;
   cn::Q3EntityState bo = {};
   bo.number = 3;
   bo.type = gc::kQ3KindPlayer;
@@ -296,6 +297,7 @@ std::vector<uint8_t> fought() {
       bo.event_parm = 30;
     }
     if (k == 4) bo.event = gc::kQ3EvPain | gc::kQ3EventBit1 | gc::kQ3EventBit2;  // 200 ms on
+    if (k == 4) bo.weapon = gc::kQ3LightningGun, bo.flags |= gc::kQ3EfFiring;
     cn::Q3BitWriter w{buffer};
     w.write_long(0);
     const std::vector<cn::Q3EntityState> entities = {bo};
@@ -334,6 +336,23 @@ TEST(the_games_events_are_heard_once_each_in_the_voice_of_whoever_they_happen_to
   CHECK(heard("player/visor/pain50_1.wav") != nullptr);
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.started.empty());  // a second cry inside half a second is not given
+}
+
+TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(), d, error));
+  const cl::DemoState& s = d.state;
+  const auto hum = [&s](size_t entity) -> std::string_view {
+    const cl::DemoEntity& e = s.entities[entity];
+    if (!e.present || e.loop <= 0 || size_t(e.loop) >= s.sounds.size()) return {};
+    return s.sounds[size_t(e.loop)];
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(0) == "weapons/railgun/rg_hum.wav");  // the watched player's own, in no entity
+  CHECK(hum(3).empty());                          // a machinegun is silent in the hand
+  for (int k = 1; k < 5; k++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(hum(3) == "weapons/lightning/lg_hum.wav");  // the arc, while it fires
 }
 
 }  // namespace

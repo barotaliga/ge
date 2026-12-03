@@ -16,17 +16,24 @@
 // Where the game picks one of several files by chance, the pick here is `roll`: the caller folds
 // it from the frame's time and the entity, so a recording played twice sounds the same twice.
 //
+// A HUM is a sound that goes round for as long as its cause lasts: a weapon held (the railgun's
+// charge), a weapon firing (the lightning gun's arc), a missile in flight (a rocket's roar). The
+// server names none of them: `q3_weapon_hum` and `q3_missile_hum` give the file, `q3_hums` every
+// one, for a level's sound list.
+//
 // NOT HERE: the sounds a map names (the general and the global sound, the reader starts those by
-// the list), the loops a weapon hums while held, and the announcer.
+// the list) and the announcer.
 //
 // ge:summary Quake III Arena's events as sound cues: file, channel and where it is heard from
 // ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
 // ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
+// ge:keywords q3_weapon_hum q3_missile_hum q3_hums hum loop weapon-hum missile-hum
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -67,5 +74,15 @@ std::string_view q3_pain_voice(int health);
 // A voice cue's file for a player of `figure` ("visor", or "visor/blue": the part before the
 // stroke; none: the game's first figure).
 std::string q3_voice_file(std::string_view figure, std::string_view cue);
+
+// The file that goes round on whoever holds `weapon`, `firing` it or not; none for a weapon that
+// is silent then.
+std::string_view q3_weapon_hum(int32_t weapon, bool firing);
+
+// The file that goes round on a missile `weapon` shot; none for one that flies silent.
+std::string_view q3_missile_hum(int32_t weapon);
+
+// Every hum's file, each once.
+std::span<const std::string_view> q3_hums();
 
 }  // namespace shooters_edge::client
