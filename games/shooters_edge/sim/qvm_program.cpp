@@ -201,66 +201,46 @@ void set_up(QvmProgram& q, sh::Server& sv) {
   d.maxspeed = q.setup_maxspeed;
 }
 
+// HOW THE LOOP'S FUNCTIONS REACH THE MODULE: the export each one runs and its first argument (1:
+// for a spectator). The frame's start passes the time in ms instead.
+struct Route {
+  sh::Func fn;
+  int32_t run;
+  int32_t first = 0;
+};
+constexpr Route kRoutes[] = {
+    {kTagTouch, kQvmTouch},
+    {kTagThink, kQvmThink},
+    {kTagBlocked, kQvmBlocked},
+    {kHookStartFrame, kQvmStartFrame},
+    {kHookPreThink, kQvmPreThink},
+    {kHookPostThink, kQvmPostThink},
+    {kHookSpectatorThink, kQvmPostThink, 1},
+    {kHookConnect, kQvmClientConnect},
+    {kHookPut, kQvmPutClientInServer},
+    {kHookSpectatorConnect, kQvmPutClientInServer, 1},
+    {kHookDisconnect, kQvmClientDisconnect},
+    {kHookSpectatorDisconnect, kQvmClientDisconnect, 1},
+    {kHookNewParms, kQvmSetNewParms},
+    {kHookChangeParms, kQvmSetChangeParms},
+};
+
 void call(void* ctx, sh::Server& sv, sh::Func fn) {
   auto& q = *static_cast<QvmProgram*>(ctx);
-  int32_t cmd = -1, a0 = 0;
-  switch (fn) {
-    case kTagTouch:
-      cmd = kQvmTouch;
-      break;
-    case kTagThink:
-      cmd = kQvmThink;
-      break;
-    case kTagBlocked:
-      cmd = kQvmBlocked;
-      break;
-    case kHookStartFrame:
-      cmd = kQvmStartFrame;
-      a0 = static_cast<int32_t>(sv.time * 1000);
-      break;
-    case kHookPreThink:
-      cmd = kQvmPreThink;
-      break;
-    case kHookPostThink:
-      cmd = kQvmPostThink;
-      break;
-    case kHookSpectatorThink:
-      cmd = kQvmPostThink;
-      a0 = 1;
-      break;
-    case kHookConnect:
-      cmd = kQvmClientConnect;
-      break;
-    case kHookPut:
-      cmd = kQvmPutClientInServer;
-      break;
-    case kHookSpectatorConnect:
-      set_up(q, sv);
-      qvm_export(q, sv, kQvmClientConnect, 1);
-      cmd = kQvmPutClientInServer;
-      a0 = 1;
-      break;
-    case kHookDisconnect:
-      cmd = kQvmClientDisconnect;
-      break;
-    case kHookSpectatorDisconnect:
-      cmd = kQvmClientDisconnect;
-      a0 = 1;
-      break;
-    case kHookNewParms:
-      cmd = kQvmSetNewParms;
-      break;
-    case kHookChangeParms:
-      cmd = kQvmSetChangeParms;
-      break;
-    default:
-      return;
+  const Route* route = nullptr;
+  for (const Route& r : kRoutes)
+    if (r.fn == fn) route = &r;
+  if (route == nullptr) return;
+  if (fn == kHookSpectatorConnect) {  // a spectator connects and is put in, in one
+    set_up(q, sv);
+    qvm_export(q, sv, kQvmClientConnect, 1);
   }
   set_up(q, sv);
   const int self = sv.g.self;
-  qvm_export(q, sv, cmd, a0);
-  if ((cmd == kQvmSetNewParms || cmd == kQvmSetChangeParms) && q.after_parms != nullptr)
-    q.after_parms(q, self);
+  const bool frame = fn == kHookStartFrame;
+  qvm_export(q, sv, route->run, frame ? static_cast<int32_t>(sv.time * 1000) : route->first);
+  const bool parms = route->run == kQvmSetNewParms || route->run == kQvmSetChangeParms;
+  if (parms && q.after_parms != nullptr) q.after_parms(q, self);
 }
 
 // The extension field `name`'s byte offset in the module's table (case-insensitive, the first
