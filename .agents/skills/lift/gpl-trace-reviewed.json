@@ -113,25 +113,25 @@
       "file": "porting/parity/q3-arms/harness.c",
       "name": "(file scope)",
       "level": "warn",
-      "why": "struct: the working area's oracle: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
+      "why": "struct: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "Pickup",
       "level": "warn",
-      "why": "struct, names: the working area's oracle of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
+      "why": "struct, names: the working area's parity harness of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "SnapVectorTowards",
       "level": "fail",
-      "why": "names: the working area's oracle of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
+      "why": "names: the working area's parity harness of the weapons and items: by its purpose it holds the original game's own arithmetic, statement for statement, compiled by that game's module compiler so our rules can be held to its answers bit for bit, under the origin's copyright line. It is no rewrite and ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-arms/harness.c",
       "name": "vmMain",
       "level": "fail",
-      "why": "struct: the working area's oracle: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
+      "why": "struct: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-collision/original.c",
@@ -149,7 +149,7 @@
       "file": "porting/parity/q3-move/harness.c",
       "name": "(file scope)",
       "level": "warn",
-      "why": "names: the working area's oracle: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
+      "why": "names: the working area's parity harness: glue our module VM and the original game's own code are compiled against, so its records and entry points carry that code's names by necessity (the original's routines are called as they are). It ships in no game; the working area is deleted when porting ends"
     },
     {
       "file": "porting/parity/q3-pictures/original.c",
