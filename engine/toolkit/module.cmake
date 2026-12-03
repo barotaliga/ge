@@ -6,6 +6,6 @@
 # game repo's CLI links the same groups.
 file(GLOB GE_TOOLKIT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/toolkit/*.cpp)
 add_library(ge_toolkit STATIC ${GE_TOOLKIT_SOURCES})
-target_link_libraries(ge_toolkit PUBLIC ge_core ge_vfs ge_assets ge_mod ge_net)
+target_link_libraries(ge_toolkit PUBLIC ge_core ge_vfs ge_assets ge_mod ge_net ge_replay)
 
 ge_module(ge_toolkit EXPORT toolkit)
