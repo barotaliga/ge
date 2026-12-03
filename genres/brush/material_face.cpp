@@ -91,6 +91,15 @@ uint32_t stages_played_over(const Material& m, const MaterialFace& face) {
   return face.kind == FaceKind::hidden || m.refused() ? 0 : face.light_stages;
 }
 
+const Sun* map_sun(const Map& map, const MaterialBook& book) {
+  if (map.family != Family::v46) return nullptr;
+  for (const Texture& t : map.textures) {
+    const Material* m = book.find(t.name);
+    if (m != nullptr && !m->refused() && m->sky && m->sun.set) return &m->sun;
+  }
+  return nullptr;
+}
+
 std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& book,
                                            const MaterialFiles& files, bool skies) {
   std::vector<uint32_t> out(map.textures.size(), 0);

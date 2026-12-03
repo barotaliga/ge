@@ -70,6 +70,7 @@ struct ModernView {
   // of pictured faces that add light (and the map's own sky when asked for); null: none are.
   std::unique_ptr<brush::app::OverDraw> over;
   bool own_sky = false;
+  bool own_sun = false;  // the sun stands where the map's own sky names it
 };
 
 // What the frame plays over itself: where the materials' pictures are read from, the look they

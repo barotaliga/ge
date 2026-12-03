@@ -97,6 +97,10 @@ bool played_over(const Material& m, const MaterialFace& face);
 // face that is `played_over`; for a face with its picture, its `light_stages`; else 0.
 uint32_t stages_played_over(const Material& m, const MaterialFace& face);
 
+// The sun the map's own sky names (the first of its textures whose material is a sky that sets
+// one); null when none does.
+const Sun* map_sun(const Map& map, const MaterialBook& book);
+
 // `stages_played_over` for every texture of `map` (a 46 map), in the map's order; with `skies`,
 // every stage of a sky's material too (the map's own sky played in place of another). A texture
 // the map marks as never drawn, one with no script and one whose script did not read are 0.

@@ -86,6 +86,12 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
       v.unpictured.push_back(pictures[i].name + " (" + std::to_string(worn[i]) + " faces)");
   v.sky = ba::pick_sky(v.scene.sky_colours, name);
   if (ba::dark_sky(v.sky, v.scene.map.family)) ba::night_over(v.sky, name);
+  // The sun where the map's own sky has it (the light its lightmaps were worked out under).
+  if (plays && over->sky) {
+    if (const brush::Sun* sun = brush::map_sun(v.scene.map, set.book)) {
+      v.own_sun = ba::sun_at_maps(v.sky, double(sun->degrees), double(sun->elevation));
+    }
+  }
 
   v.targets = gr::create_targets(device, "q3-look.modern", width, height);
   v.uniforms = gr::make_buffer(device, "q3-look.modern.uniforms", sizeof(gr::FrameUniforms),

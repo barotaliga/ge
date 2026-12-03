@@ -209,6 +209,7 @@ textures/t/clouds
 {
 	surfaceparm sky
 	skyparms - 512 -
+	q3map_sun 1 0.9 0.8 100 120 65
 	{
 		map textures/t/clouds.tga
 		tcMod scroll 0.05 0
@@ -504,4 +505,27 @@ TEST(a_maps_textures_are_marked_by_the_stages_played_and_made_without_their_ligh
   CHECK(lit[0].rgba.size() == 16 && lit[0].rgba[4] == 255);
   CHECK(bare[0].rgba.size() == 16 && bare[0].rgba[4] == base);
   CHECK(lit[2].rgba == bare[2].rgba);
+}
+
+TEST(a_maps_sun_is_the_one_its_sky_names) {
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/wall", "textures/t/sky", "textures/t/clouds"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  const br::MaterialBook b = book();
+  // The boxed sky names none; the clouds' does: its bearing and height as written.
+  const br::Sun* sun = br::map_sun(map, b);
+  CHECK(sun != nullptr);
+  if (sun == nullptr) return;
+  CHECK(sun->set && sun->degrees == 120 && sun->elevation == 65 && sun->intensity == 100);
+  map.textures.pop_back();
+  CHECK(br::map_sun(map, b) == nullptr);
+  // Another family's maps have no materials.
+  map.textures.push_back({});
+  map.textures.back().name = "textures/t/clouds";
+  map.family = br::Family::v38;
+  CHECK(br::map_sun(map, b) == nullptr);
 }

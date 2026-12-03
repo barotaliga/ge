@@ -208,3 +208,22 @@ TEST(a_46_maps_airless_sky_keeps_its_day_and_every_other_dark_sky_its_night) {
   const ba::SkyPick smoke = ba::pick_sky(colours(0.012, 0.006, 0.005, 0.6), "q3dm1");
   CHECK(ba::dark_sky(smoke, ge::brush::Family::v46) && ba::dark_sky(smoke, ge::brush::Family::v29));
 }
+
+TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {
+  // The map's bearing runs from its +x toward its +y; the world's heading from +z (the map's
+  // +y) toward +x: a sun toward the map's +x is in the east, one toward its +y in the north.
+  ba::SkyPick p = ba::pick_sky(ba::SkyColours{});
+  CHECK(!p.night && ba::sun_at_maps(p, 0, 60));
+  CHECK(std::fabs(p.sun_azimuth - 90) < 1e-9 && std::fabs(p.sun_elevation - 60) < 1e-9);
+  CHECK(ba::sun_at_maps(p, 90, 35) && std::fabs(p.sun_azimuth) < 1e-9);
+  CHECK(ba::sun_at_maps(p, 225, 35) && std::fabs(p.sun_azimuth - 225) < 1e-9);
+  CHECK(ba::sun_at_maps(p, -45, 100) && std::fabs(p.sun_azimuth - 135) < 1e-9);
+  CHECK(p.sun_elevation == 90);
+  // A sun under the horizon and a night keep the pick's own.
+  const ba::SkyPick before = p;
+  CHECK(!ba::sun_at_maps(p, 10, 0) && p.sun_azimuth == before.sun_azimuth);
+  ba::SkyPick night = ba::pick_sky(ba::SkyColours{});
+  ba::night_over(night, "q3dm1");
+  const double was = night.sun_elevation;
+  CHECK(night.night && !ba::sun_at_maps(night, 0, 60) && night.sun_elevation == was);
+}

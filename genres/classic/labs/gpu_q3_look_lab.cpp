@@ -497,6 +497,8 @@ void run(gl::Lab& lab) {
     lab.metric("modern.textures.hidden", modern->hidden, "count");
     lab.metric("modern.textures.played-over", modern->over ? modern->over->textures : 0, "count");
     lab.metric("modern.runs.played-over", modern->over ? modern->over->runs : 0, "count");
+    lab.metric("modern.own-sky", modern->own_sky ? 1 : 0, "0 or 1");
+    lab.metric("modern.own-sun", modern->own_sun ? 1 : 0, "0 or 1");
     lab.metric("modern.textures.windows", modern->windows, "count");
     lab.metric("modern.textures.glowing", modern->glowing, "count");
     lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
