@@ -214,6 +214,10 @@ TEST(a_players_eye_of_the_servers_file_is_that_players_own_recording_snapshot_fo
       differ += within(theirs, ours.shots[at]) ? 0 : 1;
     }
     CHECK_MSG(held > 60 && differ == 0, std::to_string(differ) + " of " + std::to_string(held));
+    // The eye is told the scores of both players, though neither asked the server for them.
+    int told = 0;
+    for (const std::string& line : ours.lines) told += line.starts_with("scores 2 ") ? 1 : 0;
+    CHECK_MSG(told > 0, std::to_string(ours.lines.size()) + " lines, no scores");
   }
   std::vector<uint8_t> made;
   Q3ConvertNotes notes;
