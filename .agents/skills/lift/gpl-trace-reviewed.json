@@ -906,110 +906,6 @@
       "row": "M72a"
     },
     {
-      "file": "genres/classic/q3_body.hpp",
-      "name": "q3_blast_distance",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_body.hpp",
-      "name": "q3_touches_item",
-      "level": "warn",
-      "open": true,
-      "why": "struct, names",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "accelerate",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "command_scale",
-      "level": "warn",
-      "open": true,
-      "why": "names",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "finish_weapon_change",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "footsteps",
-      "level": "fail",
-      "open": true,
-      "why": "translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "q3_crash_land",
-      "level": "fail",
-      "open": true,
-      "why": "struct, translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "q3_move",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "q3_view_angles",
-      "level": "fail",
-      "open": true,
-      "why": "struct, names",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "set_movement_dir",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "step",
-      "level": "fail",
-      "open": true,
-      "why": "struct, translation",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move.cpp",
-      "name": "water_events",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
-      "file": "genres/classic/q3_move_scenarios.cpp",
-      "name": "random_walk",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
-    },
-    {
       "file": "genres/classic/vweps.cpp",
       "name": "basis_along",
       "level": "warn",
@@ -1024,14 +920,6 @@
       "open": true,
       "why": "names",
       "row": "M72d"
-    },
-    {
-      "file": "genres/classic/weapon_predict.cpp",
-      "name": "weapon_best",
-      "level": "warn",
-      "open": true,
-      "why": "struct",
-      "row": "M72a"
     },
     {
       "file": "genres/morph/carry.cpp",

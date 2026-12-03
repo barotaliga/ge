@@ -22,6 +22,11 @@
 // - **The third family** (`IDP3`) keeps its mesh in surfaces, each with its own vertices (a seam
 //   already split), and its positions as 16-bit 64ths of a unit; the surfaces are read one after
 //   another into the one mesh, the first surface's first shader naming the skin (`skin_paths`).
+//   Each surface keeps its name and the materials it lists (`surfaces`: a skin file names a
+//   material by the surface's name, skin_file.hpp), every frame keeps the file's own normals
+//   packed as it packs them (`packed_normals`, `unpack_normal`: the family's light is worked out
+//   from them), and a frame places the model's tags, named places another model is hung on
+//   (`tag_names`, `Frame::tags`; tags.hpp). A model of tags alone has no mesh.
 //
 // ge:summary Classic vertex-animated models and sprites in one view: skins, mesh, morph frames
 // ge:keywords morph model mdl sprite spr skin frame group interval vertex-animation seam palette
@@ -43,13 +48,38 @@ struct Skin {
   int group = 0;                 // which group of skins it is in
 };
 
+// A tag in one frame: a place and three axes (forward, left, up), in the model's own units.
+struct TagPose {
+  std::array<float, 3> origin{};
+  std::array<std::array<float, 3>, 3> axis{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+};
+
 struct Frame {
   std::string name;
   std::vector<float> positions;  // xyz a vertex, model units
   std::array<float, 3> min{}, max{};
   float interval = 0;  // seconds this frame shows in its group; 0 for a lone frame
   int group = 0;
+  // The third family's: one a vertex, as the file packs a direction (`unpack_normal`); and one
+  // pose a tag, in the order of the model's `tag_names`.
+  std::vector<uint16_t> packed_normals;
+  std::vector<TagPose> tags;
 };
+
+// A part of the third family's mesh drawn with a material of its own: a run of the model's
+// vertices and of its indices.
+struct Surface {
+  std::string name;  // lower case, a trailing `_1` or `_2` cut: what a skin file names
+  std::vector<std::string> materials;  // the file's own, picked by the skin number
+  uint32_t first_vertex = 0, vertex_count = 0;
+  uint32_t first_index = 0, index_count = 0;
+};
+
+// A packed direction: the high byte turns about the up axis, the low byte tips from it, each a
+// 256th of a turn. The sines are single precision, as the family's light is worked out.
+void unpack_normal(uint16_t packed, float out[3]);
+// The nearest packing of a unit direction.
+uint16_t pack_normal(const float n[3]);
 
 struct Model {
   std::vector<Skin> skins;
@@ -58,7 +88,9 @@ struct Model {
   std::vector<float> st;                // two a vertex: texture coordinates, 0..1 across the skin
   std::vector<uint32_t> indices;        // three a triangle, counter-clockwise seen from outside
   std::vector<Frame> frames;
-  std::vector<int> source_vertex;  // a vertex's index in the file (before the seam split)
+  std::vector<Surface> surfaces;       // the third family's; empty for the others
+  std::vector<std::string> tag_names;  // the third family's, in the file's order
+  std::vector<int> source_vertex;      // a vertex's index in the file (before the seam split)
   std::array<float, 3> eye{};
   float radius = 0;
   uint32_t flags = 0;  // the file's effect flags (a trail, a spin), passed through

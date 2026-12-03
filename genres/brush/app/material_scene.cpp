@@ -132,7 +132,8 @@ float clamped(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 void set_all(float v[4], float to) { v[0] = v[1] = v[2] = v[3] = to; }
 void set_rgb(float v[4], float to) { v[0] = v[1] = v[2] = to; }
 
-void fill_colour(const Stage& s, float seconds, const MaterialLook& look, StageRecord* r) {
+void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const StageEntity* entity,
+                 StageRecord* r) {
   const bool scaled = look.light_scale != 1.0f;
   const float dim_white = float(int(255.0f * look.light_scale));
   set_all(r->add, 0);
@@ -169,11 +170,14 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, StageR
       break;
     }
     case ColourFrom::entity:  // the map's own entity carries no colour
+      for (int c = 0; c < 4 && entity != nullptr; ++c) r->add[c] = float(entity->colour[c]);
       break;
     case ColourFrom::one_minus_entity:
-      set_all(r->add, 255);
+      for (int c = 0; c < 4; ++c)
+        r->add[c] = entity != nullptr ? float(255 - entity->colour[c]) : 255;
       break;
-    case ColourFrom::diffuse_light:  // and no light of its own
+    case ColourFrom::diffuse_light:  // and no light of its own; an entity's is at its vertices
+      if (entity != nullptr) set_rgb(r->sign, 1);
       r->add[3] = 255;
       break;
     case ColourFrom::constant:
@@ -203,10 +207,10 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, StageR
       r->alpha_mode = 1;
       break;
     case AlphaFrom::entity:
-      alpha(0, 0);
+      alpha(entity != nullptr ? float(entity->colour[3]) : 0, 0);
       break;
     case AlphaFrom::one_minus_entity:
-      alpha(255, 0);
+      alpha(entity != nullptr ? float(255 - entity->colour[3]) : 255, 0);
       break;
     case AlphaFrom::vertex:
       alpha(0, 1);
@@ -294,8 +298,16 @@ void fill_layer(const Layer& layer, float seconds, StageLayer* out) {
 
 // The scene under construction: the pictures by what was asked of them, the materials by how a
 // texture is lit.
+// A prepared picture's key: its name and what was asked of it.
+std::string picture_key(std::string_view name, bool mipmaps, bool picmip, bool clamp) {
+  std::string key(name);
+  key += mipmaps ? "|m" : "|-";
+  key += picmip ? "p" : "-";
+  key += clamp ? "c" : "-";
+  return key;
+}
+
 struct Builder {
-  const Map& map;
   const MaterialBook& book;
   const PictureSource& source;
   MaterialScene& scene;
@@ -330,16 +342,14 @@ struct Builder {
       case PictureKind::file:
         break;
     }
-    std::string key = p.name;
-    key += p.mipmaps ? "|m" : "|-";
-    key += p.picmip ? "p" : "-";
-    key += p.clamp ? "c" : "-";
+    std::string key = picture_key(p.name, p.mipmaps, p.picmip, p.clamp);
     if (const auto it = prepared.find(key); it != prepared.end()) return it->second;
     uint32_t row = kStandInPicture;
     if (const assets::Image* img = file(p.name)) {
       ScenePicture made = prepare_picture(*img, p.mipmaps, p.picmip, scene.look);
       made.name = p.name;
       made.clamp = p.clamp;
+      made.picmip = p.picmip;
       row = uint32_t(scene.pictures.size());
       scene.pictures.push_back(std::move(made));
     } else {
@@ -349,14 +359,25 @@ struct Builder {
     return row;
   }
 
-  uint32_t material(uint32_t texture, Lit lit) {
+  // The map's texture `texture`, named `name`, lit as `lit`: a row of the scene's materials.
+  uint32_t material(uint32_t texture, const std::string& name, Lit lit) {
     const auto key = std::make_pair(texture, lit);
     if (const auto it = materials.find(key); it != materials.end()) return it->second;
-    const std::string& name = map.textures[texture].name;
+    const auto row = uint32_t(scene.materials.size());
+    scene.materials.push_back(made_for(name, lit));
+    materials.emplace(key, row);
+    return row;
+  }
+
+  // The material `name` is drawn by, lit as `lit` when no script defines it, with its pictures.
+  SceneMaterial made_for(const std::string& name, Lit lit, Unread unread = Unread::stand_in) {
     SceneMaterial made;
     const Material* scripted = book.find(name);
-    if (scripted != nullptr && !scripted->refused()) {
-      made.material = *scripted;
+    const Material* part = scripted != nullptr && scripted->refused() && unread == Unread::part_read
+                               ? book.find_part_read(name)
+                               : nullptr;
+    if (part != nullptr || (scripted != nullptr && !scripted->refused())) {
+      made.material = part != nullptr ? *part : *scripted;
       ++scene.scripted;
     } else {
       std::optional<Material> plain;
@@ -394,10 +415,7 @@ struct Builder {
       }
       made.sky_box = made.sky_pictures[0] != kStandInPicture;
     }
-    const auto row = uint32_t(scene.materials.size());
-    scene.materials.push_back(std::move(made));
-    materials.emplace(key, row);
-    return row;
+    return made;
   }
 };
 
@@ -982,12 +1000,12 @@ RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneS
 }
 
 StageRecord fill_stage(const Material& m, int stage, float seconds, const MaterialLook& look,
-                       const StageFog* fog) {
+                       const StageFog* fog, const StageEntity* entity) {
   StageRecord r;
   if (stage < 0 || size_t(stage) >= m.stages.size()) return r;
   if (m.clamp_time != 0 && seconds >= m.clamp_time) seconds = m.clamp_time;
   const Stage& s = m.stages[size_t(stage)];
-  fill_colour(s, seconds, look, &r);
+  fill_colour(s, seconds, look, entity, &r);
   fill_deforms(m, seconds, &r);
   if (fog != nullptr) {
     r.fog = *fog;
@@ -1059,7 +1077,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       model_of[model.first_surface + s] = int32_t(m);
     }
   }
-  Builder b{map, book, pictures, scene, {}, {}, {}};
+  Builder b{book, pictures, scene, {}, {}, {}};
   struct Key {
     float sort;
     uint32_t first_use;  // of the texture and page pair, among all the map's surfaces
@@ -1088,7 +1106,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     const uint32_t use =
         first_use.emplace(std::make_pair(s.texture, mesh ? -3 : page), uint32_t(first_use.size()))
             .first->second;
-    const uint32_t material = b.material(s.texture, lit);
+    const uint32_t material = b.material(s.texture, map.textures[s.texture].name, lit);
     const Key key{
         scene.materials[material].material.sort, use, uint32_t(model_of[i]), s.fog, material, page};
     grouped[key].push_back(uint32_t(i));
@@ -1099,6 +1117,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
   for (const auto& [key, surfaces] : grouped) {
     SceneRun run;
     if (!scene.runs.empty() && (key.sort != last_sort || key.first_use != last_use)) ++order;
+    if (scene.order_sorts.size() <= order) scene.order_sorts.resize(size_t(order) + 1, key.sort);
     last_sort = key.sort;
     last_use = key.first_use;
     run.order = order;
@@ -1179,6 +1198,39 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     std::memcpy(scene.maxs, map.models[0].maxs, sizeof scene.maxs);
   }
   return true;
+}
+
+uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
+                             const PictureSource& pictures, std::string_view name, Unread unread) {
+  // A name asked for both ways is two rows: a newline, which no name holds, tells them apart.
+  const std::string key = material_key(name) + (unread == Unread::part_read ? "\n" : "");
+  for (const auto& [known, row] : scene.entity_materials) {
+    if (known == key) return row;
+  }
+  // The pictures the scene holds already are found again by what was asked of them.
+  Builder b{book, pictures, scene, {}, {}, {}};
+  for (size_t i = 0; i < scene.pictures.size(); ++i) {
+    const ScenePicture& p = scene.pictures[i];
+    if (!p.name.empty()) {
+      b.prepared.emplace(picture_key(p.name, p.mipmaps, p.picmip, p.clamp), uint32_t(i));
+    }
+  }
+  // The build's counts stay the map's own.
+  const uint32_t counts[4] = {scene.missing_pictures, scene.scripted, scene.plain, scene.stand_ins};
+  const auto row = uint32_t(scene.materials.size());
+  scene.materials.push_back(b.made_for(std::string(name), Lit::by_light_grid, unread));
+  scene.missing_pictures = counts[0];
+  scene.scripted = counts[1];
+  scene.plain = counts[2];
+  scene.stand_ins = counts[3];
+  scene.entity_materials.emplace_back(key, row);
+  return row;
+}
+
+uint32_t orders_up_to(const MaterialScene& scene, float sort) {
+  uint32_t count = 0;
+  for (const float of : scene.order_sorts) count += of <= sort ? 1 : 0;
+  return count;
 }
 
 }  // namespace ge::brush::app

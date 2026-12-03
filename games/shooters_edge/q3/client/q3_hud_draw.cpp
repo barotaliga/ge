@@ -1,0 +1,110 @@
+// Quake III Arena's HUD drawn (q3_hud_draw.hpp).
+//
+// ge:summary Quake III Arena's HUD list drawn: pictures found and kept, letters cut from the sheet
+// ge:keywords q3 hud draw_q3_hud q3_hud_picture hud-art bigchars letters stretch
+// ge:skill ui shooter
+// ge:test tests/shooters_edge_q3_hud_draw_test.cpp
+#include "shooters_edge/q3/client/q3_hud_draw.hpp"
+
+#include <algorithm>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "classic/content/open.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+constexpr std::string_view kLetterSheet = "gfx/2d/bigchars";
+
+Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
+  Q3HudPicture out;
+  if (art.files == nullptr) return out;
+  std::optional<ge::assets::Image> file;
+  // A script's material of that name first: its first picture stands for it.
+  const ge::brush::Material* m = art.materials != nullptr ? art.materials->find(name) : nullptr;
+  if (m != nullptr && !m->file.empty() && m->fault.empty() && !m->stages.empty() &&
+      !m->stages[0].layers[0].frames.empty() &&
+      m->stages[0].layers[0].frames[0].kind == ge::brush::PictureKind::file) {
+    file = ge::classic::content::open_picture(*art.files, m->stages[0].layers[0].frames[0].name);
+    out.own_colour = file && m->stages[0].colour == ge::brush::ColourFrom::identity;
+  }
+  if (!file) file = ge::classic::content::open_picture(*art.files, name);
+  if (!file) return out;
+  out.image.width = file->width;
+  out.image.height = file->height;
+  out.image.rgba = std::move(file->rgba);
+  return out;
+}
+
+ge::ui::Color colour_of(const hud::Q3Tint& t) { return {t.r, t.g, t.b, t.a}; }
+
+}  // namespace
+
+const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
+  auto it = art.pictures.find(name);
+  if (it == art.pictures.end()) it = art.pictures.emplace(std::string(name), read(art, name)).first;
+  return it->second.image.empty() ? nullptr : &it->second;
+}
+
+void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
+                 int height) {
+  const float sx = static_cast<float>(width) / hud::kQ3FieldWidth;
+  const float sy = static_cast<float>(height) / hud::kQ3FieldHeight;
+  const auto on_screen = [&](float x, float y, float w, float h) {
+    return ge::ui::Rect{x * sx, y * sy, w * sx, h * sy};
+  };
+  const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
+    const Q3HudPicture* pic = q3_hud_picture(art, name);
+    if (pic == nullptr) return;
+    const ge::ui::Image* img = &pic->image;
+    ge::ui::Box b;
+    b.rect = on_screen(op.x, op.y, op.w, op.h);
+    // A script-white picture is lit `white_gain` times a tinted one, before it is blended.
+    b.fill = ge::ui::solid(pic->own_colour
+                               ? ge::ui::Color{art.white_gain, art.white_gain, art.white_gain, 1}
+                               : colour_of(op.tint));
+    b.image = img;
+    b.uv = {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)};
+    b.feather = 0;
+    dl.box(b);
+  };
+  std::vector<hud::Q3Letter> letters;
+  for (const hud::Q3HudOp& op : ops) {
+    switch (op.kind) {
+      case hud::Q3HudOp::Kind::picture:
+        whole(op.name, op);
+        break;
+      case hud::Q3HudOp::Kind::figure:
+        whole(op.fallback, op);
+        break;
+      case hud::Q3HudOp::Kind::fill:
+        dl.rect(on_screen(op.x, op.y, op.w, op.h), colour_of(op.tint));
+        break;
+      case hud::Q3HudOp::Kind::text: {
+        const Q3HudPicture* letters_of = q3_hud_picture(art, kLetterSheet);
+        if (letters_of == nullptr) break;
+        const ge::ui::Image* sheet = &letters_of->image;
+        const float cw = static_cast<float>(sheet->width) / 16;
+        const float ch = static_cast<float>(sheet->height) / 16;
+        letters.clear();
+        hud::q3_hud_letters(op, letters);
+        for (const hud::Q3Letter& l : letters) {
+          ge::ui::Box b;
+          b.rect = on_screen(l.x, l.y, l.w, l.h);
+          b.fill = ge::ui::solid(colour_of(l.tint));
+          b.image = sheet;
+          b.uv = {static_cast<float>(l.letter & 15) * cw, static_cast<float>(l.letter >> 4) * ch,
+                  cw, ch};
+          b.feather = 0;
+          dl.box(b);
+        }
+        break;
+      }
+    }
+  }
+}
+
+}  // namespace shooters_edge::client

@@ -23,17 +23,14 @@
 //   the frame's alpha reads 1.
 // - **The eye** is the game's: an origin in map units, pitch, yaw and roll in degrees (pitch
 //   down, yaw from +x toward +y), the two fields of view in degrees.
-//
 // - **The sky** is drawn first, at the far plane: for each sky run the box faces its polygons
 //   cover (`sky_faces`), with the box's pictures at the light scale, then the material's stages
 //   as cloud layers; both from a small vertex buffer written each frame.
-//
 // - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
 //   fog's colour through the fog picture (where its material takes one); its blended stages fade
 //   at their vertices.
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt on the CPU each
 //   frame and drawn from the frame's own buffers, as the sky is.
-//
 // - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
 //   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
 //   lose columns by distance (`patch_columns`). A run changed by either is drawn by indices
@@ -46,6 +43,13 @@
 //   view (material_portal.hpp): that view's draws come first, into the cleared target, and the
 //   frame's own follow over them with the depth cleared again. A mirror's draws cull the other
 //   face.
+//
+// - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
+//   material added to the scene for it (`add_entity_material`), its vertices in its own space
+//   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
+//   stages are drawn in its turn among the map's (after the map's surfaces of its material's
+//   sort, an earlier mesh before a later one), from the frame's own buffers, which hold as many
+//   as `MeshRoom` asked for at load.
 //
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
@@ -76,6 +80,25 @@ struct PlacedModel {
   float pitch = 0, yaw = 0, roll = 0;  // degrees
 };
 
+// A mesh that is not the map, on a frame: a part of a figure, an item, a missile.
+struct PlacedMesh {
+  uint32_t material = 0;                     // `add_entity_material`'s answer
+  std::span<const SceneVertex> vertices;     // in its own space; `rgba` the light on each vertex
+  std::span<const uint32_t> indices;         // a front face counter-clockwise seen from outside
+  ScenePlace place;                          // where it stands and how it is turned
+  uint8_t colour[4] = {255, 255, 255, 255};  // its own colour, for the stages that read one
+  float clock_from = 0;                      // its materials' clock counts from here, seconds
+  int32_t fog = -1;                          // the fog volume it lies in (MaterialScene::fogs)
+  // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only
+  // through a portal or a mirror (the figure the eye looks out of).
+  uint8_t shown = 0;
+};
+
+// The most a frame's meshes come to, in all: asked for at load.
+struct MeshRoom {
+  uint32_t meshes = 0, vertices = 0, indices = 0;
+};
+
 struct MaterialView {
   float eye[3] = {};
   float pitch = 0, yaw = 0, roll = 0;  // degrees
@@ -85,6 +108,8 @@ struct MaterialView {
   // The brush models to draw, in the game's entity order: of two models' surfaces of one
   // material, the earlier one's are drawn first, the world's last.
   std::span<const PlacedModel> models;
+  // The meshes that are not the map, in the game's entity order.
+  std::span<const PlacedMesh> meshes;
   // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
   std::span<const PortalPlace> portals;
   // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
@@ -123,6 +148,7 @@ struct MaterialDraw {
   wgpu::Buffer own_vertices, own_indices;
   std::vector<SceneVertex> own_staged;
   std::vector<uint32_t> own_index_staged;
+  MeshRoom mesh_room;                   // meshes the buffers hold a view
   uint32_t sky_room = 0;                // sky runs the buffers hold
   uint32_t sprite_room = 0;             // and sprite faces
   uint64_t own_vertex_room = 0;         // vertices the frame's own buffers hold
@@ -151,12 +177,18 @@ struct MaterialDraw {
   // and under it; `portal_drawn` is that surface (MaterialScene::portals), −1 none.
   uint32_t portal_calls = 0;
   int32_t portal_drawn = -1;
-  // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed model.
+  // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed
+  // model; or a mesh that is not the map (`mesh` its row in the view's, `run` unused), in its
+  // turn after the runs of its sort: `order` is twice a run's own plus two, or twice the count
+  // of orders that sort no later plus one.
   struct Item {
-    uint32_t order = 0, rank = 0;
+    uint32_t order = 0;
+    float sort = 0;  // a mesh's material's
+    uint32_t rank = 0;
     int32_t fog = -1;
     uint32_t run = 0;
     int32_t placed = -1;
+    int32_t mesh = -1;
   };
   std::vector<Item> items;
   std::vector<ScenePlace> places;                 // in step with the view's models
@@ -165,6 +197,7 @@ struct MaterialDraw {
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   uint32_t fog_passes = 0, sprites_drawn = 0;
+  uint32_t meshes_drawn = 0;     // meshes that are not the map
   uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
   uint32_t runs_hidden = 0;      // runs with nothing in sight
   uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
@@ -173,7 +206,8 @@ struct MaterialDraw {
 
 // Everything built at load; `pipelines.finish` after it.
 void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, MaterialDraw& draw,
-                          const MaterialScene& scene, uint32_t width, uint32_t height);
+                          const MaterialScene& scene, uint32_t width, uint32_t height,
+                          const MeshRoom& meshes = {});
 // A frame's records and draws for `view`.
 void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const MaterialView& view);
 // The frame drawn into `draw.colour`.

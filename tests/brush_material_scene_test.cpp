@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -442,6 +443,90 @@ TEST(a_map_groups_into_runs_in_drawing_order) {
   other.family = br::Family::v38;
   CHECK(!ba::build_material_scene(other, book, any_picture, {}, &scene, &why));
   CHECK(why.find("next:") != std::string::npos);
+}
+
+TEST(a_material_for_what_is_not_the_map_joins_the_scene) {
+  const br::Map map = hand_map();
+  const br::MaterialBook book = book_of(std::string(kScript) + R"(
+models/test/shell
+{
+	{
+		map textures/test/glow.tga
+		blendFunc GL_ONE GL_ONE
+		rgbGen entity
+		alphaGen oneMinusEntity
+	}
+}
+)");
+  ba::MaterialScene scene;
+  std::string why;
+  CHECK(ba::build_material_scene(map, book, any_picture, {}, &scene, &why));
+  const size_t materials = scene.materials.size(), pictures = scene.pictures.size();
+  const uint32_t scripted = scene.scripted, plain = scene.plain;
+
+  // A name with no script is its picture, lit by the light the map's grid gives the entity.
+  const uint32_t skin = ba::add_entity_material(scene, book, any_picture, "models/test/skin.tga");
+  CHECK(skin == materials && scene.materials.size() == materials + 1);
+  CHECK(scene.pictures.size() == pictures + 1);
+  const br::Material lit = scene.materials[skin].material;  // a copy: the scene grows below
+  CHECK(lit.stages.size() == 1 && lit.stages[0].colour == br::ColourFrom::diffuse_light);
+  CHECK(lit.sort == br::sort_class::kOpaque);
+  // Asked for again, with or without its ending, in any case: the same row.
+  CHECK(ba::add_entity_material(scene, book, any_picture, "models/test/skin") == skin);
+  CHECK(ba::add_entity_material(scene, book, any_picture, "Models/Test/Skin.TGA") == skin);
+  CHECK(scene.materials.size() == materials + 1);
+
+  // A name with a script is the script, and a picture the map holds already is not read twice.
+  const uint32_t shell = ba::add_entity_material(scene, book, any_picture, "models/test/shell");
+  CHECK(shell == skin + 1);
+  CHECK(scene.materials[shell].material.name == "models/test/shell");
+  CHECK(scene.pictures.size() == pictures + 1);
+  // The build's counts stay the map's own.
+  CHECK(scene.scripted == scripted && scene.plain == plain);
+
+  // A script that did not read is the stand-in, or for who asks what was read of it: two rows.
+  const br::ScriptFile torn{"scripts/torn.shader",
+                            "models/test/torn\n{\n\t{\n\t\tmap textures/test/glow.tga\n\t}\n"
+                            "\t{\n\t\tglimmer\n\t}\n}\n"};
+  const br::MaterialBook other = br::read_materials(std::span(&torn, 1), {}, {});
+  const uint32_t stood = ba::add_entity_material(scene, other, any_picture, "models/test/torn");
+  CHECK(scene.materials[stood].material.name == "<default>");
+  const uint32_t part =
+      ba::add_entity_material(scene, other, any_picture, "models/test/torn", ba::Unread::part_read);
+  CHECK(part != stood && scene.materials[part].material.name == "models/test/torn");
+  CHECK(scene.materials[part].material.stages.size() == 1);
+  CHECK(ba::add_entity_material(scene, other, any_picture, "models/test/torn.tga",
+                                ba::Unread::part_read) == part);
+  CHECK(ba::add_entity_material(scene, other, any_picture, "models/test/torn") == stood);
+  CHECK(scene.scripted == scripted && scene.plain == plain);
+
+  // A mesh's turn: after every run whose material sorts no later than its own.
+  uint32_t opaque = 0, all = 0;
+  uint32_t last = ~0u;
+  for (const ba::SceneRun& run : scene.runs) {
+    if (run.order == last) continue;
+    last = run.order;
+    ++all;
+    opaque += scene.materials[run.material].material.sort <= br::sort_class::kOpaque ? 1 : 0;
+  }
+  CHECK(opaque > 0 && opaque < all);
+  CHECK(ba::orders_up_to(scene, br::sort_class::kOpaque) == opaque);
+  CHECK(ba::orders_up_to(scene, 1000.0f) == all);
+  CHECK(ba::orders_up_to(scene, -1.0f) == 0);
+
+  // A stage on an entity: its own colour, the other way round, and the light at its vertices.
+  ba::MaterialLook look;
+  ba::StageEntity entity;
+  entity.colour[0] = 10, entity.colour[1] = 20, entity.colour[2] = 30, entity.colour[3] = 40;
+  ba::StageRecord r = ba::fill_stage(scene.materials[shell].material, 0, 0, look, nullptr, &entity);
+  CHECK(r.add[0] == 10 && r.add[1] == 20 && r.add[2] == 30 && r.add[3] == 215);
+  CHECK(r.sign[0] == 0 && r.sign[3] == 0);
+  r = ba::fill_stage(lit, 0, 0, look, nullptr, &entity);
+  CHECK(r.sign[0] == 1 && r.sign[1] == 1 && r.sign[2] == 1 && r.add[0] == 0);
+  CHECK(r.sign[3] == 0 && r.add[3] == 255);
+  // The map is no entity: the same rules give it black.
+  r = ba::fill_stage(lit, 0, 0, look);
+  CHECK(r.sign[0] == 0 && r.add[0] == 0 && r.add[1] == 0 && r.add[2] == 0);
 }
 
 TEST(a_sprite_turns_to_the_eye_or_pivots_about_its_long_axis) {

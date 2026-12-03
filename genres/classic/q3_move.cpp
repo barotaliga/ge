@@ -13,6 +13,7 @@
 // ge:test tests/classic_q3_move_test.cpp
 #include "classic/q3_move.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cstdlib>
 
@@ -131,79 +132,75 @@ void friction(Q3Step& s) {
   ps.velocity[2] = ps.velocity[2] * newspeed;
 }
 
+// A wish: the way the player wants to go, and how fast.
+struct Wish {
+  Vec3f dir;
+  float speed = 0;
+};
+Wish wish_of(Vec3f velocity) {
+  Wish w{velocity};
+  w.speed = sh::normalize(w.dir);
+  return w;
+}
+
 // The wish's pull: speed is added along the wish's direction until the velocity's part along it
 // reaches the wish speed. Only that part is measured, so a wish held to the side of a fast
 // velocity keeps adding: the strafe jump.
-void accelerate(Q3Step& s, Vec3f wishdir, float wishspeed, float accel) {
-  Q3PlayerState& ps = s.ps;
-  const float currentspeed = sh::dot(q3_vec(ps.velocity), wishdir);
-  const float addspeed = wishspeed - currentspeed;
-  if (addspeed <= 0) return;
-  float accelspeed = accel * s.seconds * wishspeed;
-  if (accelspeed > addspeed) accelspeed = addspeed;
-  ps.velocity[0] += accelspeed * wishdir.x;
-  ps.velocity[1] += accelspeed * wishdir.y;
-  ps.velocity[2] += accelspeed * wishdir.z;
+void pull(Q3Step& s, const Wish& wish, float accel) {
+  float* const velocity = s.ps.velocity;
+  const float room = wish.speed - sh::dot(q3_vec(velocity), wish.dir);
+  if (room <= 0) return;
+  const float offered = accel * s.seconds * wish.speed;
+  const Vec3f gain = wish.dir * (offered > room ? room : offered);
+  for (int axis = 0; axis < 3; ++axis) velocity[axis] += gain[axis];
 }
 
 // The air's pull, by the feel: its own rate, and under a feel that holds the wish (`air_wish_cap`)
 // the gain measured against the held wish while the rate still takes the whole one, so a wish
 // held to the side of the velocity keeps adding however fast the player goes.
-void air_accelerate(Q3Step& s, Vec3f wishdir, float wishspeed) {
+void air_pull(Q3Step& s, const Wish& wish) {
   const Q3Feel& feel = s.m.feel;
-  if (feel.air_wish_cap <= 0 || wishspeed <= feel.air_wish_cap) {
-    accelerate(s, wishdir, wishspeed, feel.air_accelerate);
+  if (feel.air_wish_cap <= 0 || wish.speed <= feel.air_wish_cap) {
+    pull(s, wish, feel.air_accelerate);
     return;
   }
   Q3PlayerState& ps = s.ps;
-  const float room = feel.air_wish_cap - sh::dot(q3_vec(ps.velocity), wishdir);
+  const float room = feel.air_wish_cap - sh::dot(q3_vec(ps.velocity), wish.dir);
   if (room <= 0) return;
-  float gain = feel.air_accelerate * wishspeed * s.seconds;
+  float gain = feel.air_accelerate * wish.speed * s.seconds;
   if (gain > room) gain = room;
-  q3_put(ps.velocity, sh::mad(q3_vec(ps.velocity), gain, wishdir));
+  q3_put(ps.velocity, sh::mad(q3_vec(ps.velocity), gain, wish.dir));
 }
 
 // What a command's three wishes are worth in speed: the state's speed at full deflection of the
 // largest, whatever the others are, so a diagonal runs no faster.
 float command_scale(const Q3PlayerState& ps, const Q3Command& cmd) {
-  int max = std::abs(cmd.forward_move);
-  if (std::abs(cmd.right_move) > max) max = std::abs(cmd.right_move);
-  if (std::abs(cmd.up_move) > max) max = std::abs(cmd.up_move);
-  if (!max) return 0;
-  const float total =
-      sh::root_of(static_cast<float>(cmd.forward_move * cmd.forward_move +
-                                     cmd.right_move * cmd.right_move + cmd.up_move * cmd.up_move));
-  return static_cast<float>(ps.speed) * static_cast<float>(max) / (127.0f * total);
+  int largest = 0, squares = 0;
+  const int wishes[] = {static_cast<int>(cmd.forward_move), static_cast<int>(cmd.right_move),
+                        static_cast<int>(cmd.up_move)};
+  for (const int part : wishes) {
+    largest = std::max(largest, std::abs(part));
+    squares += part * part;
+  }
+  if (largest == 0) return 0;
+  const float full = 127.0f * sh::root_of(static_cast<float>(squares));
+  return static_cast<float>(ps.speed) * static_cast<float>(largest) / full;
 }
 
-// Which of eight ways the wish runs against the view, for the legs' turn.
+// Which of eight ways the wish runs against the view, for the legs' turn: counted from straight
+// ahead round by the left. Rows by the side wish (left, none, right), columns by the forward one
+// (back, none, ahead); the middle is no wish at all.
+constexpr int32_t kNoWay = -1;
+constexpr int32_t kWay[3][3] = {{3, 2, 1}, {4, kNoWay, 0}, {5, 6, 7}};
+
 void set_movement_dir(Q3Step& s) {
-  Q3PlayerState& ps = s.ps;
-  const int8_t f = s.m.cmd.forward_move, r = s.m.cmd.right_move;
-  if (f || r) {
-    if (r == 0 && f > 0)
-      ps.movement_dir = 0;
-    else if (r < 0 && f > 0)
-      ps.movement_dir = 1;
-    else if (r < 0 && f == 0)
-      ps.movement_dir = 2;
-    else if (r < 0 && f < 0)
-      ps.movement_dir = 3;
-    else if (r == 0 && f < 0)
-      ps.movement_dir = 4;
-    else if (r > 0 && f < 0)
-      ps.movement_dir = 5;
-    else if (r > 0 && f == 0)
-      ps.movement_dir = 6;
-    else if (r > 0 && f > 0)
-      ps.movement_dir = 7;
-  } else {
-    // Standing still after a sidestep: the nearest diagonal, so the legs do not stop crooked.
-    if (ps.movement_dir == 2)
-      ps.movement_dir = 1;
-    else if (ps.movement_dir == 6)
-      ps.movement_dir = 7;
-  }
+  const auto sign = [](int v) { return (v > 0) - (v < 0); };
+  int32_t& way = s.ps.movement_dir;
+  const int32_t wished = kWay[sign(s.m.cmd.right_move) + 1][sign(s.m.cmd.forward_move) + 1];
+  if (wished != kNoWay)
+    way = wished;
+  else if (way == 2 || way == 6)
+    way += way == 2 ? -1 : 1;  // still after a sidestep: the nearest diagonal ahead
 }
 
 // The jump: 270 up, once a press. A press held from before is no jump, and its up wish is
@@ -288,11 +285,10 @@ void water_move(Q3Step& s) {
     wishvel = {0, 0, -60};  // no wish: sink
   else
     wishvel = wish_3d(s, scale);
-  Vec3f wishdir = wishvel;
-  float wishspeed = sh::normalize(wishdir);
-  if (wishspeed > static_cast<float>(ps.speed) * s.m.feel.swim_scale)
-    wishspeed = static_cast<float>(ps.speed) * s.m.feel.swim_scale;
-  accelerate(s, wishdir, wishspeed, s.m.feel.water_accelerate);
+  Wish wish = wish_of(wishvel);
+  if (wish.speed > static_cast<float>(ps.speed) * s.m.feel.swim_scale)
+    wish.speed = static_cast<float>(ps.speed) * s.m.feel.swim_scale;
+  pull(s, wish, s.m.feel.water_accelerate);
 
   // Up a slope under water at the speed it had.
   if (s.ground_plane && sh::dot(q3_vec(ps.velocity), s.ground.normal) < 0) {
@@ -310,9 +306,7 @@ void fly_move(Q3Step& s) {
   const float scale = command_scale(s.ps, s.m.cmd);
   Vec3f wishvel;
   if (scale != 0) wishvel = wish_3d(s, scale);
-  Vec3f wishdir = wishvel;
-  const float wishspeed = sh::normalize(wishdir);
-  accelerate(s, wishdir, wishspeed, kQ3FlyAccelerate);
+  pull(s, wish_of(wishvel), kQ3FlyAccelerate);
   q3_carry(s, sh::CollideMedium::fly, false);
 }
 
@@ -331,10 +325,9 @@ void air_move(Q3Step& s) {
   sh::normalize(s.right);
   const Vec3f wishvel{s.forward.x * fmove + s.right.x * smove,
                       s.forward.y * fmove + s.right.y * smove, 0};
-  Vec3f wishdir = wishvel;
-  float wishspeed = sh::normalize(wishdir);
-  wishspeed *= scale;
-  air_accelerate(s, wishdir, wishspeed);
+  Wish wish = wish_of(wishvel);
+  wish.speed *= scale;
+  air_pull(s, wish);
 
   // A plane too steep to stand on is still slid along.
   if (s.ground_plane)
@@ -388,26 +381,25 @@ void walk_move(Q3Step& s) {
   const Vec3f wishvel{s.forward.x * fmove + s.right.x * smove,
                       s.forward.y * fmove + s.right.y * smove,
                       s.forward.z * fmove + s.right.z * smove};
-  Vec3f wishdir = wishvel;
-  float wishspeed = sh::normalize(wishdir);
-  wishspeed *= scale;
+  Wish wish = wish_of(wishvel);
+  wish.speed *= scale;
 
   if (ps.move_flags & kQ3MfDucked) {
-    if (wishspeed > static_cast<float>(ps.speed) * kQ3DuckScale)
-      wishspeed = static_cast<float>(ps.speed) * kQ3DuckScale;
+    if (wish.speed > static_cast<float>(ps.speed) * kQ3DuckScale)
+      wish.speed = static_cast<float>(ps.speed) * kQ3DuckScale;
   }
   // Wading: slower by the depth, down to the swimmer's share at the eyes.
   if (s.m.water_level) {
     float water_scale = static_cast<float>(s.m.water_level) / 3.0f;
     water_scale = 1.0f - (1.0f - s.m.feel.swim_scale) * water_scale;
-    if (wishspeed > static_cast<float>(ps.speed) * water_scale)
-      wishspeed = static_cast<float>(ps.speed) * water_scale;
+    if (wish.speed > static_cast<float>(ps.speed) * water_scale)
+      wish.speed = static_cast<float>(ps.speed) * water_scale;
   }
 
   // On a slick surface, or just knocked back, the ground holds no better than the air.
   const bool loose =
       (s.ground.surface_flags & kQ3SurfSlick) || (ps.move_flags & kQ3MfTimeKnockback);
-  accelerate(s, wishdir, wishspeed, loose ? kQ3AirAccelerate : s.m.feel.accelerate);
+  pull(s, wish, loose ? kQ3AirAccelerate : s.m.feel.accelerate);
   if (loose) ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
 
   // Along the ground plane at the speed it had, so a slope neither slows nor speeds it.
@@ -459,10 +451,9 @@ void noclip_move(Q3Step& s) {
   Vec3f wishvel{s.forward.x * fmove + s.right.x * smove, s.forward.y * fmove + s.right.y * smove,
                 s.forward.z * fmove + s.right.z * smove};
   wishvel.z += static_cast<float>(s.m.cmd.up_move);
-  Vec3f wishdir = wishvel;
-  float wishspeed = sh::normalize(wishdir);
-  wishspeed *= scale;
-  accelerate(s, wishdir, wishspeed, kQ3Accelerate);
+  Wish wish = wish_of(wishvel);
+  wish.speed *= scale;
+  pull(s, wish, kQ3Accelerate);
   q3_put(ps.origin, sh::mad(q3_vec(ps.origin), s.seconds, q3_vec(ps.velocity)));
 }
 
@@ -538,82 +529,94 @@ void check_duck(Q3Step& s) {
   }
 }
 
+// How the legs carry a wish on the ground: the animation ahead and backing, how fast the bob
+// cycle turns, and whether the feet are heard.
+struct Gait {
+  int32_t ahead, backing;
+  float bob_per_msec;
+  bool heard;
+};
+constexpr Gait kCrouch{kQ3LegsWalkCrouched, kQ3LegsBackCrouched, 0.5f, false};
+constexpr Gait kRun{kQ3LegsRun, kQ3LegsBack, 0.4f, true};
+constexpr Gait kWalk{kQ3LegsWalk, kQ3LegsBackWalk, 0.3f, false};
+
+// The bob cycle turned by a gait for the step; true when it passed a quarter or three quarters,
+// where a foot comes down.
+bool foot_falls(Q3Step& s, const Gait& gait) {
+  int32_t& cycle = s.ps.bob_cycle;
+  const int32_t was = cycle;
+  const float turned = static_cast<float>(was) + gait.bob_per_msec * static_cast<float>(s.msec);
+  cycle = static_cast<int32_t>(turned) & 255;
+  return (((was + 64) ^ (cycle + 64)) & 128) != 0;
+}
+
 // The legs' animation and the bob cycle, whose half turns are the footsteps.
 void footsteps(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
   Q3Move& m = s.m;
-  m.xy_speed = sh::root_of(ps.velocity[0] * ps.velocity[0] + ps.velocity[1] * ps.velocity[1]);
+  const float* const v = ps.velocity;
+  m.xy_speed = sh::root_of(v[0] * v[0] + v[1] * v[1]);
+  const bool ducked = (ps.move_flags & kQ3MfDucked) != 0;
 
-  if (ps.ground_entity == kQ3EntityNone) {
+  if (ps.ground_entity == kQ3EntityNone) {  // in the air or the water the cycle waits
     if (ps.powerups[kQ3PowerInvulnerability]) continue_legs(ps, kQ3LegsIdleCrouched);
-    if (m.water_level > 1) continue_legs(ps, kQ3LegsSwim);  // the cycle waits in the air
-    return;
-  }
-  if (!m.cmd.forward_move && !m.cmd.right_move) {
-    if (m.xy_speed < 5) {
-      ps.bob_cycle = 0;
-      continue_legs(ps, (ps.move_flags & kQ3MfDucked) ? kQ3LegsIdleCrouched : kQ3LegsIdle);
-    }
-    return;
-  }
-
-  bool footstep = false;
-  float bobmove = 0;
-  const bool back = ps.move_flags & kQ3MfBackwardsRun;
-  if (ps.move_flags & kQ3MfDucked) {
-    bobmove = 0.5f;  // the ducked bob faster and step silently
-    continue_legs(ps, back ? kQ3LegsBackCrouched : kQ3LegsWalkCrouched);
-  } else if (!(m.cmd.buttons & kQ3ButtonWalking)) {
-    bobmove = 0.4f;
-    continue_legs(ps, back ? kQ3LegsBack : kQ3LegsRun);
-    footstep = true;
+    if (m.water_level > 1) continue_legs(ps, kQ3LegsSwim);
+  } else if (m.cmd.forward_move == 0 && m.cmd.right_move == 0) {  // no wish: idle once slow
+    if (m.xy_speed >= 5) return;
+    ps.bob_cycle = 0;
+    continue_legs(ps, ducked ? kQ3LegsIdleCrouched : kQ3LegsIdle);
   } else {
-    bobmove = 0.3f;
-    continue_legs(ps, back ? kQ3LegsBackWalk : kQ3LegsWalk);
-  }
-
-  const int32_t old = ps.bob_cycle;
-  ps.bob_cycle =
-      static_cast<int32_t>(static_cast<float>(old) + bobmove * static_cast<float>(s.msec)) & 255;
-  if (((old + 64) ^ (ps.bob_cycle + 64)) & 128) {
-    if (m.water_level == 0) {
-      if (footstep && !m.no_footsteps) s.event(footstep_for_surface(s));
-    } else if (m.water_level == 1) {
-      s.event(kQ3EvFootSplash);
-    } else if (m.water_level == 2) {
-      s.event(kQ3EvSwim);
-    }  // under water: silence
+    const Gait& gait = ducked ? kCrouch : (m.cmd.buttons & kQ3ButtonWalking) ? kWalk : kRun;
+    continue_legs(ps, (ps.move_flags & kQ3MfBackwardsRun) ? gait.backing : gait.ahead);
+    if (!foot_falls(s, gait)) return;
+    // Dry ground sounds by its surface, shallows splash, the waist swims, deeper is silent.
+    switch (m.water_level) {
+      case 0:
+        if (gait.heard && !m.no_footsteps) s.event(footstep_for_surface(s));
+        break;
+      case 1:
+        s.event(kQ3EvFootSplash);
+        break;
+      case 2:
+        s.event(kQ3EvSwim);
+        break;
+      default:
+        break;
+    }
   }
 }
 
-// Into, out of, under and up from water.
+// Into, out of, under and up from water: the surface crossed at the feet, then at the eyes.
 void water_events(Q3Step& s) {
-  const int32_t before = s.previous_water_level, now = s.m.water_level;
-  if (!before && now) s.event(kQ3EvWaterTouch);
-  if (before && !now) s.event(kQ3EvWaterLeave);
-  if (before != 3 && now == 3) s.event(kQ3EvWaterUnder);
-  if (before == 3 && now != 3) s.event(kQ3EvWaterClear);
+  const auto crossing = [&s](int32_t depth, int32_t entered, int32_t left) {
+    const bool was = s.previous_water_level >= depth, is = s.m.water_level >= depth;
+    if (was != is) s.event(is ? entered : left);
+  };
+  crossing(1, kQ3EvWaterTouch, kQ3EvWaterLeave);
+  crossing(3, kQ3EvWaterUnder, kQ3EvWaterClear);
 }
 
-void begin_weapon_change(Q3Step& s, int32_t weapon) {
+// A weapon the player may hold up: a real one, and carried.
+bool carries(const Q3PlayerState& ps, int32_t weapon) {
+  return weapon > kQ3WeaponNone && weapon < kQ3WeaponCount &&
+         (ps.stats[kQ3StatWeapons] & (1 << weapon)) != 0;
+}
+
+// The switch's two halves: the weapon in hand goes down for 200 ms, the wished one (or none,
+// when it is not carried) comes up for 250.
+void lower_weapon(Q3Step& s, int32_t wished) {
   Q3PlayerState& ps = s.ps;
-  if (weapon <= kQ3WeaponNone || weapon >= kQ3WeaponCount) return;
-  if (!(ps.stats[kQ3StatWeapons] & (1 << weapon))) return;
-  if (ps.weapon_state == kQ3WeaponDropping) return;
+  if (!carries(ps, wished) || ps.weapon_state == kQ3WeaponDropping) return;
   s.event(kQ3EvChangeWeapon);
   ps.weapon_state = kQ3WeaponDropping;
   ps.weapon_time += 200;
   start_torso(ps, kQ3TorsoDrop);
 }
-
-void finish_weapon_change(Q3Step& s) {
+void raise_weapon(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  int32_t weapon = s.m.cmd.weapon;
-  if (weapon < kQ3WeaponNone || weapon >= kQ3WeaponCount) weapon = kQ3WeaponNone;
-  if (!(ps.stats[kQ3StatWeapons] & (1 << weapon))) weapon = kQ3WeaponNone;
-  ps.weapon = weapon;
-  ps.weapon_state = kQ3WeaponRaising;
   ps.weapon_time += 250;
+  ps.weapon_state = kQ3WeaponRaising;
+  ps.weapon = carries(ps, s.m.cmd.weapon) ? s.m.cmd.weapon : int32_t{kQ3WeaponNone};
   start_torso(ps, kQ3TorsoRaise);
 }
 
@@ -649,12 +652,12 @@ void weapon(Q3Step& s) {
 
   // A switch may start once a shot's time is out, and at any time while lowering or raising.
   if (ps.weapon_time <= 0 || ps.weapon_state != kQ3WeaponFiring) {
-    if (ps.weapon != m.cmd.weapon) begin_weapon_change(s, m.cmd.weapon);
+    if (ps.weapon != m.cmd.weapon) lower_weapon(s, m.cmd.weapon);
   }
   if (ps.weapon_time > 0) return;
 
   if (ps.weapon_state == kQ3WeaponDropping) {
-    finish_weapon_change(s);
+    raise_weapon(s);
     return;
   }
   if (ps.weapon_state == kQ3WeaponRaising) {
@@ -729,87 +732,70 @@ void drop_timers(Q3Step& s) {
   }
 }
 
-// One step: the command's time is the step's end.
-void step(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
-  m.touch_count = 0;
-  m.water_type = 0;
-  m.water_level = 0;
+void put_bit(int32_t& bits, int32_t bit, bool on) { bits = on ? (bits | bit) : (bits & ~bit); }
 
-  if (ps.stats[kQ3StatHealth] <= 0) m.trace_mask &= ~kQ3Body;  // a corpse passes through bodies
+// What the command's buttons and wishes mean for the state before anything moves.
+void hear_command(Q3PlayerState& ps, Q3Move& m) {
+  Q3Command& cmd = m.cmd;
+  const bool alive = ps.stats[kQ3StatHealth] > 0;
+  if (!alive) m.trace_mask &= ~kQ3Body;  // a corpse passes through bodies
 
   // A run is never a walk, whatever the button says.
-  if (std::abs(m.cmd.forward_move) > 64 || std::abs(m.cmd.right_move) > 64)
-    m.cmd.buttons &= ~kQ3ButtonWalking;
+  if (std::max(std::abs(cmd.forward_move), std::abs(cmd.right_move)) > 64)
+    cmd.buttons &= ~kQ3ButtonWalking;
 
-  if (m.cmd.buttons & kQ3ButtonTalk)
-    ps.entity_flags |= kQ3EfTalk;
-  else
-    ps.entity_flags &= ~kQ3EfTalk;
-
-  // The firing flag, for the weapons that fire a steady beam. A weapon number outside the ammo
-  // slots has no rounds.
-  const bool has_ammo = ps.weapon >= 0 && ps.weapon < kQ3MaxWeapons && ps.ammo[ps.weapon];
-  if (!(ps.move_flags & kQ3MfRespawned) && ps.move_type != kQ3MoveIntermission &&
-      (m.cmd.buttons & kQ3ButtonAttack) && has_ammo)
-    ps.entity_flags |= kQ3EfFiring;
-  else
-    ps.entity_flags &= ~kQ3EfFiring;
-
-  if (ps.stats[kQ3StatHealth] > 0 && !(m.cmd.buttons & (kQ3ButtonAttack | kQ3ButtonUseHoldable)))
+  // The firing flag is for the weapons that fire a steady beam; a weapon number outside the
+  // ammo slots has no rounds.
+  const bool waits_for_release = (ps.move_flags & kQ3MfRespawned) != 0;
+  const bool loaded = ps.weapon >= 0 && ps.weapon < kQ3MaxWeapons && ps.ammo[ps.weapon] != 0;
+  const bool attacks = (cmd.buttons & kQ3ButtonAttack) != 0;
+  put_bit(ps.entity_flags, kQ3EfFiring,
+          attacks && loaded && !waits_for_release && ps.move_type != kQ3MoveIntermission);
+  if (alive && !(cmd.buttons & (kQ3ButtonAttack | kQ3ButtonUseHoldable)))
     ps.move_flags &= ~kQ3MfRespawned;
 
   // Talking: nothing else is heard.
-  if (m.cmd.buttons & kQ3ButtonTalk) {
-    m.cmd.buttons = kQ3ButtonTalk;
-    m.cmd.forward_move = 0;
-    m.cmd.right_move = 0;
-    m.cmd.up_move = 0;
+  const bool talking = (cmd.buttons & kQ3ButtonTalk) != 0;
+  put_bit(ps.entity_flags, kQ3EfTalk, talking);
+  if (talking) {
+    cmd.buttons = kQ3ButtonTalk;
+    cmd.forward_move = cmd.right_move = cmd.up_move = 0;
   }
+}
 
-  Q3Step s{ps, m, world};
-  s.msec = m.cmd.server_time - ps.command_time;
-  if (s.msec < 1)
-    s.msec = 1;
-  else if (s.msec > 200)
-    s.msec = 200;
-  ps.command_time = m.cmd.server_time;
-  s.previous_origin = q3_vec(ps.origin);
-  s.previous_velocity = q3_vec(ps.velocity);
+// The step's time (the command's time is its end, 1..200 ms on) and where it starts from.
+void open_step(Q3Step& s) {
+  Q3PlayerState& ps = s.ps;
+  s.msec = std::clamp(s.m.cmd.server_time - ps.command_time, 1, 200);
   s.seconds = static_cast<float>(s.msec) * 0.001f;
+  ps.command_time = s.m.cmd.server_time;
+  s.previous_velocity = q3_vec(ps.velocity);
+  s.previous_origin = q3_vec(ps.origin);
+}
 
-  q3_view_angles(ps, m.cmd);
-  view_axes(ps.view_angles, s.forward, s.right, s.up);
+// The view for the step, and what the wishes do to the flags that outlast it.
+void face(Q3Step& s) {
+  Q3PlayerState& ps = s.ps;
+  Q3Command& cmd = s.m.cmd;
+  q3_view_angles(ps, cmd);
+  const ge::shooter::ViewAxes axes = q3_view_axes(ps.view_angles);
+  s.forward = axes.forward;
+  s.right = axes.right;
+  s.up = axes.up;
 
-  if (m.cmd.up_move < 10) ps.move_flags &= ~kQ3MfJumpHeld;
+  if (cmd.up_move < 10) ps.move_flags &= ~kQ3MfJumpHeld;
+  // Backpedalling keeps its animation while coasting: only a wish ahead or to a side ends it.
+  if (cmd.forward_move != 0 || cmd.right_move != 0)
+    put_bit(ps.move_flags, kQ3MfBackwardsRun, cmd.forward_move < 0);
+  if (ps.move_type >= kQ3MoveDead) cmd.forward_move = cmd.right_move = cmd.up_move = 0;
+}
 
-  // Backpedalling keeps its animation while coasting.
-  if (m.cmd.forward_move < 0)
-    ps.move_flags |= kQ3MfBackwardsRun;
-  else if (m.cmd.forward_move > 0 || (m.cmd.forward_move == 0 && m.cmd.right_move))
-    ps.move_flags &= ~kQ3MfBackwardsRun;
-
-  if (ps.move_type >= kQ3MoveDead) {
-    m.cmd.forward_move = 0;
-    m.cmd.right_move = 0;
-    m.cmd.up_move = 0;
-  }
-
-  if (ps.move_type == kQ3MoveSpectator) {
-    check_duck(s);
-    fly_move(s);
-    drop_timers(s);
-    return;
-  }
-  if (ps.move_type == kQ3MoveNoclip) {
-    noclip_move(s);
-    drop_timers(s);
-    return;
-  }
-  if (ps.move_type == kQ3MoveFreeze) return;
-  if (ps.move_type == kQ3MoveIntermission || ps.move_type == kQ3MoveSoloIntermission) return;
-
+// A player in the world: the surroundings sensed, the one way of moving that applies, then what
+// the move left behind (ground, water, weapon, legs, sounds).
+void move_in_world(Q3Step& s) {
+  Q3PlayerState& ps = s.ps;
   set_water_level(s);
-  s.previous_water_level = m.water_level;
+  s.previous_water_level = s.m.water_level;
   check_duck(s);
   q3_find_ground(s);
   if (ps.move_type == kQ3MoveDead) dead_move(s);
@@ -822,7 +808,7 @@ void step(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
     air_move(s);  // a little wiggle on the line
   } else if (ps.move_flags & kQ3MfTimeWaterJump) {
     water_jump_move(s);
-  } else if (m.water_level > 1) {
+  } else if (s.m.water_level > 1) {
     water_move(s);
   } else if (s.walking) {
     walk_move(s);
@@ -839,9 +825,35 @@ void step(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
   water_events(s);
 
   // Whole units a second: the state is sent in fewer bits, and both ends move from the same.
-  ps.velocity[0] = q3_snap(ps.velocity[0]);
-  ps.velocity[1] = q3_snap(ps.velocity[1]);
-  ps.velocity[2] = q3_snap(ps.velocity[2]);
+  for (float& part : ps.velocity) part = q3_snap(part);
+}
+
+// One step of the move, to the command's time.
+void advance(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
+  m.touch_count = 0;
+  m.water_level = m.water_type = 0;
+  hear_command(ps, m);
+  Q3Step s{ps, m, world};
+  open_step(s);
+  face(s);
+  switch (ps.move_type) {
+    case kQ3MoveSpectator:
+      check_duck(s);
+      fly_move(s);
+      drop_timers(s);
+      break;
+    case kQ3MoveNoclip:
+      noclip_move(s);
+      drop_timers(s);
+      break;
+    case kQ3MoveFreeze:
+    case kQ3MoveIntermission:
+    case kQ3MoveSoloIntermission:
+      break;  // held where it is
+    default:
+      move_in_world(s);
+      break;
+  }
 }
 
 Q3Trace brush_trace(void* ctx, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end, int32_t /*pass*/,
@@ -873,9 +885,9 @@ int32_t brush_contents(void* ctx, Vec3f p, int32_t /*pass*/) {
 float q3_snap(float v) { return snap_whole(v); }
 
 ge::shooter::ViewAxes q3_view_axes(const float angles[3]) {
-  ge::shooter::ViewAxes a;
-  view_axes(angles, a.forward, a.right, a.up);
-  return a;
+  ge::shooter::ViewAxes axes;
+  view_axes(angles, axes.forward, axes.right, axes.up);
+  return axes;
 }
 
 void q3_jump_animation(Q3Step& s) {
@@ -888,45 +900,55 @@ void q3_jump_animation(Q3Step& s) {
   }
 }
 
-// The landing's speed is worked out exactly: the fall is solved over the height actually
-// dropped in the step (a quadratic in the step's time) from the velocity it began with, since
-// the velocity at the step's end overshoots. Its square over 10000 picks the event.
+// A fall inside one step: the vertical speed the step began with, the pull on it (downward is
+// negative) and the height change actually made. The speed at the ground is worked out exactly
+// from these, since the velocity at the step's end overshoots the landing.
+struct Fall {
+  float began, pull, dropped;
+  // The speed at the ground, squared: negative when the ground was never reached this way.
+  float reach() const { return began * began + (2 * pull) * dropped; }
+  // The speed at the ground: the pull over the time it took to get there.
+  float speed_at_ground() const {
+    const float when = (-began - sh::root_of(reach())) / pull;
+    return began + when * pull;
+  }
+};
+
+// What a landing sounds like by its hardness, hardest first; below the last a plain footstep.
+struct Thud {
+  float over;
+  int32_t event;
+  bool living_only;  // a pain sound: not the dead's
+};
+constexpr Thud kThuds[] = {
+    {60, kQ3EvFallFar, false}, {40, kQ3EvFallMedium, true}, {7, kQ3EvFallShort, false}};
+
 void q3_crash_land(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
   force_legs(ps, (ps.move_flags & kQ3MfBackwardsJump) ? kQ3LegsLandBack : kQ3LegsLand);
   ps.legs_timer = kQ3LandTimer;
 
-  const float dist = ps.origin[2] - s.previous_origin.z;
-  const float vel = s.previous_velocity.z;
-  const auto acc = static_cast<float>(-ps.gravity);
-  const float a = acc / 2;
-  const float b = vel;
-  const float c = -dist;
-  const float den = b * b - 4 * a * c;
-  if (den < 0) return;
-  const float t = (-b - sh::root_of(den)) / (2 * a);
-  float delta = vel + t * acc;
-  delta = delta * delta * 0.0001f;
+  const Fall fall{s.previous_velocity.z, static_cast<float>(-ps.gravity),
+                  ps.origin[2] - s.previous_origin.z};
+  if (fall.reach() < 0) return;
+  // The speed squared over 10000 is how hard it was.
+  float hardness = fall.speed_at_ground();
+  hardness = hardness * hardness * 0.0001f;
+  if (ps.move_flags & kQ3MfDucked) hardness *= 2;  // a ducked landing is twice as hard
+  // Water breaks the fall by its depth; under it there is no landing at all.
+  if (s.m.water_level == 3) return;
+  if (s.m.water_level == 2) hardness *= 0.25f;
+  if (s.m.water_level == 1) hardness *= 0.5f;
+  if (hardness < 1) return;
 
-  if (ps.move_flags & kQ3MfDucked) delta *= 2;  // a ducked landing is twice as hard
-  if (s.m.water_level == 3) return;             // none under water
-  if (s.m.water_level == 2) delta *= 0.25f;
-  if (s.m.water_level == 1) delta *= 0.5f;
-  if (delta < 1) return;
-
-  // A surface marked harmless (a jump pad's) is landed on in silence.
-  if (!(s.ground.surface_flags & kQ3SurfNoDamage)) {
-    if (delta > 60) {
-      s.event(kQ3EvFallFar);
-    } else if (delta > 40) {
-      if (ps.stats[kQ3StatHealth] > 0) s.event(kQ3EvFallMedium);  // a pain sound: not the dead's
-    } else if (delta > 7) {
-      s.event(kQ3EvFallShort);
-    } else {
-      s.event(footstep_for_surface(s));
-    }
+  ps.bob_cycle = 0;                                      // the footsteps start over
+  if (s.ground.surface_flags & kQ3SurfNoDamage) return;  // a jump pad's: landed on in silence
+  for (const Thud& thud : kThuds) {
+    if (!(hardness > thud.over)) continue;
+    if (!thud.living_only || ps.stats[kQ3StatHealth] > 0) s.event(thud.event);
+    return;
   }
-  ps.bob_cycle = 0;  // the footsteps start over
+  s.event(footstep_for_surface(s));
 }
 
 void q3_touch_jump_pad(Q3PlayerState& ps, int32_t pad, Vec3f launch) {
@@ -956,44 +978,47 @@ void q3_touch_jump_pad(Q3PlayerState& ps, int32_t pad, Vec3f launch) {
   ps.velocity[2] = launch.z;
 }
 
+// The view is the command's turns and the state's own offset, each a 16-bit turn that wraps;
+// the pitch stops short of straight up and down, the offset taking up what the command overran.
 void q3_view_angles(Q3PlayerState& ps, const Q3Command& cmd) {
-  if (ps.move_type == kQ3MoveIntermission || ps.move_type == kQ3MoveSoloIntermission) return;
-  if (ps.move_type != kQ3MoveSpectator && ps.stats[kQ3StatHealth] <= 0) return;
-  for (int i = 0; i < 3; ++i) {
-    auto temp = static_cast<int16_t>(static_cast<uint32_t>(cmd.angles[i]) +
-                                     static_cast<uint32_t>(ps.delta_angles[i]));
-    if (i == 0) {  // the pitch stops short of straight up and down
-      if (temp > 16000) {
-        ps.delta_angles[i] = 16000 - cmd.angles[i];
-        temp = 16000;
-      } else if (temp < -16000) {
-        ps.delta_angles[i] = -16000 - cmd.angles[i];
-        temp = -16000;
-      }
-    }
-    ps.view_angles[i] = static_cast<float>(temp) * (360.0f / 65536);
-  }
+  const bool between_maps =
+      ps.move_type == kQ3MoveIntermission || ps.move_type == kQ3MoveSoloIntermission;
+  const bool corpse = ps.move_type != kQ3MoveSpectator && ps.stats[kQ3StatHealth] <= 0;
+  if (between_maps || corpse) return;
+
+  constexpr float kDegreesATurn = 360.0f / 65536;
+  constexpr int32_t kSteepest = 16000;
+  const auto wrapped = [&](int axis) {
+    const uint32_t sum =
+        static_cast<uint32_t>(cmd.angles[axis]) + static_cast<uint32_t>(ps.delta_angles[axis]);
+    return static_cast<int32_t>(static_cast<int16_t>(sum));
+  };
+  const int32_t pitch = std::clamp(wrapped(0), -kSteepest, kSteepest);
+  if (pitch != wrapped(0)) ps.delta_angles[0] = pitch - cmd.angles[0];
+  ps.view_angles[0] = static_cast<float>(pitch) * kDegreesATurn;
+  ps.view_angles[1] = static_cast<float>(wrapped(1)) * kDegreesATurn;
+  ps.view_angles[2] = static_cast<float>(wrapped(2)) * kDegreesATurn;
 }
 
+// A command is moved in slices no longer than the fixed step (66 ms without one), each to its
+// own end time. One older than the state is dropped; one more than a second ahead moves only
+// its last second.
 void q3_move(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
-  m.touch_count = 0;
-  m.mins = {};
-  m.maxs = {};
-  m.water_type = 0;
-  m.water_level = 0;
+  m.mins = m.maxs = {};
   m.xy_speed = 0;
+  m.touch_count = 0;
+  m.water_level = m.water_type = 0;
 
-  const int32_t final_time = m.cmd.server_time;
-  if (final_time < ps.command_time) return;
-  if (final_time > ps.command_time + 1000) ps.command_time = final_time - 1000;
+  const int32_t until = m.cmd.server_time;
+  if (until < ps.command_time) return;
+  ps.command_time = std::max(ps.command_time, until - 1000);
   ps.move_frame_count = (ps.move_frame_count + 1) & ((1 << kQ3MoveFrameBits) - 1);
 
-  while (ps.command_time != final_time) {
-    int32_t msec = final_time - ps.command_time;
-    const int32_t cap = m.fixed_msec > 0 ? m.fixed_msec : 66;
-    if (msec > cap) msec = cap;
-    m.cmd.server_time = ps.command_time + msec;
-    step(ps, m, world);
+  const int32_t longest = m.fixed_msec > 0 ? m.fixed_msec : 66;
+  for (int32_t left = until - ps.command_time; left != 0; left = until - ps.command_time) {
+    m.cmd.server_time = ps.command_time + std::min(left, longest);
+    advance(ps, m, world);
+    // A jump held through a slice stays pressed for the next, so it cannot fire twice.
     if (ps.move_flags & kQ3MfJumpHeld) m.cmd.up_move = 20;
   }
 }

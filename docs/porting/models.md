@@ -14,10 +14,13 @@ player carries in the third person. The held weapon in the first person is its o
 | Engine | `engine/assets/` (`gltf.hpp`, `iqm.hpp`, `pcx.hpp`, `tga.hpp`, `image.hpp`) | Authored models and skins; the picture formats a skin comes in |
 | Engine | `engine/overview/mesh_picture.hpp` | A mesh drawn small on the CPU, as a figure or an icon (the live map) |
 | Morph plugin | `genres/morph/read.hpp`, `model.hpp` | EVERY classic model family (the first's, the second's, the third's) and the sprite families into ONE form: skins, the seam split, every frame a morph target; damage refused |
+| Morph plugin | `genres/morph/tags.hpp`, `skin_file.hpp`, `blend.hpp` | The third family's own: a tag between two frames and what hangs on it, skin files (a material a surface), a frame blended on the CPU with its packed directions, a frame's reach and the level of detail by size in the view |
 | Morph plugin | `genres/morph/skeletal.hpp` | A skeletal model posed through its clips into morph frames, so the morph pass draws it unchanged |
 | Morph plugin | `genres/morph/smooth.hpp` | Per-frame smooth normals and the optional point-normal rounding (`r_models_smooth`, `r_models_rounded`) |
 | Morph plugin | `genres/morph/carry.hpp` | A figure's pieces cut out by shared edges, a piece's rigid fit across frames, a held model placed per frame (`carried`, `carried_by`), a mesh's geodesic ends (`surface_distance`, `surface_ends`: hands, feet, head) |
 | Morph plugin | `genres/morph/glb.hpp`, `overview_mesh.hpp` | A model as glTF (classic enhance's models stage); one frame for the overview |
+| Brush plugin | `genres/brush/app/grid_light.hpp`, `material_scene.hpp` (`add_entity_material`, `PlacedMesh`) | A 46 map's light grid read at a place and laid on a mesh's vertices; a mesh that is not the map drawn by the classic picture with a material of its own |
+| Classic plugin | `genres/classic/q3_figure.hpp`, `content/q3_figure_files.hpp`, `app/q3_model_meshes.hpp` | Quake III's figure: the animation table, legs and torso on their own clocks, the swing behind the view, the three parts' places; its files with coarser levels and skin files, the default figure; models and figures as meshes of a frame at quality 0 |
 | Classic plugin | `genres/classic/vweps.hpp` | Visible weapons: the list line, model paths, the fixed list, finding gun, axe and hands, stand-ins built in memory from the player's pack |
 | Classic enhance | `games/shooters_edge/classicenhance/models.hpp`, `cached.hpp` | The pack's models as glTF with enhanced skins, sprites as PNGs; read back by name |
 | Shell | `games/shooters_edge/app/classic_models.hpp`, `figure_frames.hpp` | Models, sprites and brush items as morph meshes; one figure's frames mapped to another's by their names' kinds |
@@ -28,15 +31,16 @@ player carries in the third person. The held weapon in the first person is its o
 
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Model family | its own, one skin a model, shirt and pants colours | its own, `.pcx` skins in a folder a player model | its own (read today): a body of head, upper and lower parts joined at tags, `.skin` files | sprites in eight rotations; 3D models remixed in are baked to sprites, never the reverse |
-| Poses | the frames' names (`app/figure_frames.hpp`) | `q2/server/q2_poses.hpp`, stepped at 10 Hz and eased | its animation config: legs and torso apart | sprite frames by state |
+| Model family | its own, one skin a model, shirt and pants colours | its own, `.pcx` skins in a folder a player model | its own: a body of head, upper and lower parts joined at tags, `.skin` files, coarser levels by distance; drawn in parts at quality 0 | sprites in eight rotations; 3D models remixed in are baked to sprites, never the reverse |
+| Poses | the frames' names (`app/figure_frames.hpp`) | `q2/server/q2_poses.hpp`, stepped at 10 Hz and eased | its animation table (`q3_figure.hpp`): legs and torso apart | sprite frames by state |
 | Carried weapon | none in its model: built by `carry.hpp` from the player's pack | a weapon model a figure, the swap only | tagged weapon models: the swap only | a sprite of its own |
 | Gibs | its rules' gib models | `q2/server/q2_gibs.hpp` | its own | its own |
 
 ## Adding a game
 
 1. The model family's reader into `genres/morph`'s form, fixture writer and fuzz case. A family
-   whose parts join at tags (the third's) is joined into one form at load, not drawn in parts.
+   whose parts join at tags (the third's) is drawn in parts at quality 0, as its game drew it
+   (each part blended, lit and placed on the CPU), and joined into one form for the morph pass.
 2. `open_model` in the game's adapter; skins through the shared calls, so stand-in PNGs and the
    enhanced cache work at once.
 3. Its poses by the frames' NAMES (`figure_frames.hpp`), so remix plays another game's figure.
@@ -61,12 +65,14 @@ player carries in the third person. The held weapon in the first person is its o
 
 ## Gaps
 
-- The third family read but not drawn in the window; its tag joins and its animation config.
+- The third family is drawn at quality 0 in the `q3-look` lab, not yet in the window, and not
+  yet by the morph pass (quality 1 to 10: its parts joined into one form). A surface no skin
+  file names is left out where its game draws a stand-in picture.
 - The sector family's sprites in the morph pass, and the bake of 3D models to sprites.
 
 ## Labs and tests
 
-`morph`, `gpu-morph`, `se-models`, `se-q2-models`, `se-skins`, `se-model-lerp`, `se-own-shadow`,
+`morph`, `morph-joined`, `q3-look` (`--figure`), `gpu-morph`, `se-models`, `se-q2-models`, `se-skins`, `se-model-lerp`, `se-own-shadow`,
 `se-deaths`, `se-vweps`, `se-vweps-fit`; `tests/morph_*_test.cpp`.
 
 ## Lessons (from the carried weapons)
