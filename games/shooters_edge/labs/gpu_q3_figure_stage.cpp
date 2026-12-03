@@ -33,9 +33,13 @@ ba::MeshRoom FigureStage::room() const {
       vertices = std::max(vertices, level.vertex_count());
       indices = std::max(indices, uint32_t(level.indices.size()));
     }
-    room.meshes += surfaces;
-    room.vertices += vertices;
-    room.indices += indices;
+    // A shell draws the model once more, and a view through a portal or a mirror may draw
+    // each at a level of detail of its own.
+    const bool own = model == &held || model == &barrel;
+    const uint32_t times = (own ? held_shell : shell) >= 0 ? 4 : 2;
+    room.meshes += surfaces * times;
+    room.vertices += vertices * times;
+    room.indices += indices * times;
   }
   return room;
 }
@@ -43,7 +47,11 @@ ba::MeshRoom FigureStage::room() const {
 bool open_figure_stage(const content::SearchPath& files, std::string_view name,
                        const std::string& held, ba::MaterialScene& scene,
                        const brush::MaterialBook& book, const ba::PictureSource& pictures,
-                       FigureStage& out, std::string& error) {
+                       FigureStage& out, std::string& error, std::string_view shell,
+                       std::string_view held_shell) {
+  if (!shell.empty()) out.shell = int32_t(ba::add_entity_material(scene, book, pictures, shell));
+  if (!held_shell.empty())
+    out.held_shell = int32_t(ba::add_entity_material(scene, book, pictures, held_shell));
   content::Q3FigureAsk ask;
   const size_t slash = name.find('/');
   ask.model = std::string(name.substr(0, slash));
@@ -96,10 +104,14 @@ void third_person_view(const std::array<float, 3>& origin, float pitch, float ya
 std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::LightGrid& grid,
                                              const ba::MaterialLook& look,
                                              const std::array<float, 3>& origin, float pitch,
-                                             float yaw, const ba::MaterialView& view) {
-  // A figure that looked level this way and then tipped its view: its parts are turned to the
-  // view's yaw already, and its torso follows the pitch as it does in play (three seconds of
-  // frames: not at all within its slack, all the way past it).
+                                             float yaw, const ba::MaterialView& view,
+                                             std::span<const ba::MovingLight> lights,
+                                             std::span<const brush::Fog> fogs,
+                                             const ba::SceneEye* through) {
+  // A figure that came down from a hop looking this way, then stood for three seconds: its parts
+  // are turned to the view's yaw already, and its torso follows the pitch as it does in play.
+  // (One that has only ever stood keeps its torso level within its slack; the landing swings
+  // the torso to the pitch, and there it stays while the view holds still.)
   Q3FigureMemory memory;
   memory.legs_yaw.angle = memory.torso_yaw.angle = yaw;
   Q3FigureInput input;
@@ -107,6 +119,7 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
   input.frame_ms = 10;
   Q3FigurePose pose;
   for (input.now_ms = 1000; input.now_ms <= 4000; input.now_ms += input.frame_ms) {
+    input.legs_anim = input.now_ms < 1130 ? kQ3LegsLand : kQ3LegsIdle;
     pose = q3_pose_figure(stage.figure.table, input, memory);
   }
   // The animations held on the tables' first frame.
@@ -114,15 +127,23 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
   pose.legs_back = pose.torso_back = 0;
 
   stage.list.clear();
+  stage.list.lights = lights;
+  stage.list.fogs = fogs;
   app::Q3FigureOnFrame on;
   on.eye = ba::eye_of(view);
   on.fov_y = view.fov_y;
+  on.through = through;
+  on.shell = stage.shell;
   const Q3FigurePlaces at =
       app::add_q3_figure(stage.list, grid, look, stage.figure, stage.look, pose, origin, on);
   const content::Q3Model* parts[3] = {&stage.figure.legs, &stage.figure.torso, &stage.figure.head};
   const morph::TagPose* places[3] = {&at.legs, &at.torso, &at.head};
   for (int p = 0; p < 3; ++p) {
     stage.levels[p] = app::q3_detail_level(*parts[p], 0, places[p]->origin, on.eye, on.fov_y);
+    stage.through_levels[p] =
+        through == nullptr
+            ? -1
+            : app::q3_detail_level(*parts[p], 0, places[p]->origin, *through, on.fov_y);
   }
 
   // What it holds hangs on the torso's tag, its barrel on its own; both lit where the figure is.
@@ -134,8 +155,12 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
     gun.look = &stage.held_look;
     gun.place = morph::hung_on(at.torso, tag);
     gun.lit_at = origin;
-    gun.level = app::q3_detail_level(stage.held, 0, gun.place.origin, on.eye, on.fov_y);
-    app::add_q3_model(stage.list, grid, look, gun);
+    app::add_q3_model_by_eye(stage.list, grid, look, gun, on);
+    if (stage.held_shell >= 0) {
+      app::Q3ModelOnFrame over = gun;
+      over.material = stage.held_shell;
+      app::add_q3_model_by_eye(stage.list, grid, look, over, on);
+    }
     if (!stage.barrel.levels.empty() &&
         morph::tag_between(stage.held.levels[0], "tag_barrel", 0, 0, 1, &tag)) {
       app::Q3ModelOnFrame barrel;
@@ -149,8 +174,11 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
                    {rolled.up.x, rolled.up.y, rolled.up.z}}};
       barrel.place = morph::hung_on(gun.place, tag, own);
       barrel.lit_at = origin;
-      barrel.level = app::q3_detail_level(stage.barrel, 0, barrel.place.origin, on.eye, on.fov_y);
-      app::add_q3_model(stage.list, grid, look, barrel);
+      app::add_q3_model_by_eye(stage.list, grid, look, barrel, on);
+      if (stage.held_shell >= 0) {
+        barrel.material = stage.held_shell;
+        app::add_q3_model_by_eye(stage.list, grid, look, barrel, on);
+      }
     }
   }
   return stage.list.placed();

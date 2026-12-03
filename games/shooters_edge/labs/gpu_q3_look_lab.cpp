@@ -11,12 +11,19 @@
 // at it from the eye the game puts behind a figure (its frames then are taken in third person,
 // porting/parity/q3-look/shots.sh's `figure`): the game's models drawn as it draws them.
 //
+// `--lights` and `--player-light` add the lights that move (material_light.hpp): a list of
+// lights in the map, and one where each view's player stands (the game's frames then are taken
+// with the player holding a power-up, shots.sh's `light`). The game picks such a light's radius
+// anew each frame, so `--light-flicker=N` draws the view at each of N whole radii, the surfaces
+// holding what the widest left them, and scores the one nearest the game's frame. `--shell` and
+// `--held-shell` draw a power-up's shell over the figure and what it holds.
+//
 // `--basedir` is an install (the folder that holds `baseq3`); with none, a small map and its
 // pictures built in memory, so the lab runs anywhere.
 //
 // ge:summary Lab: a Quake III map drawn by its materials, scored against the game's own frames
 // ge:keywords lab q3 q3-look quality-0 classic-picture pixel-match within-4 material-scene
-// ge:keywords material-draw original compare look-check score
+// ge:keywords material-draw original compare look-check score moving-light power-up-shell
 // ge:skill classic brush render labs
 #include <algorithm>
 #include <chrono>
@@ -40,6 +47,8 @@
 #include "brush/material.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "classic/labs/gpu_q3_figure_stage.hpp"
+#include "classic/labs/gpu_q3_modern_view.hpp"
 #include "core/json_read.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -54,8 +63,6 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/q3_figure_fixture.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
-#include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
-#include "shooters_edge/labs/gpu_q3_modern_view.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -75,8 +82,7 @@ struct View {
   std::string map;
   ba::MaterialView eye;
   ba::MaterialView figure_eye;    // with a figure: the eye behind it
-  std::array<float, 3> origin{};  // where the player stands whose eye it is  // where the player
-                                  // stands whose eye it is
+  std::array<float, 3> origin{};  // where the player stands whose eye it is
   gl::Picture original;           // the game's own frame from this eye; width 0: none
 };
 
@@ -243,7 +249,7 @@ std::vector<uint8_t> checks(uint8_t r, uint8_t g, uint8_t b) {
   return ge::assets::encode_tga(img);
 }
 
-// The set built in memory: a map of the fixture halls, its pictures, and one script.
+// The set built in memory: a map of the fixture halls, its pictures, and its scripts.
 bool mount_own_set(cc::SearchPath& files, std::string& error) {
   br::Fixture fixture = br::sample_fixture();
   for (auto& room : fixture.rooms) {
@@ -251,13 +257,21 @@ bool mount_own_set(cc::SearchPath& files, std::string& error) {
     room.wall = "wall";
     room.ceiling = "glow";
   }
+  // The hall's floor is a mirror, so a view through a portal is drawn too.
+  fixture.rooms[0].floor = "mirror";
+  br::Entity glass;
+  glass.pairs = {{"classname", "misc_portal_surface"}, {"origin", "256 192 0"}};
+  fixture.entities.push_back(glass);
   std::vector<uint8_t> map;
   if (!br::write_bsp(fixture, br::Family::v46, &map, &error)) return false;
   const std::string_view script =
       "textures/fixture/glow\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
       "\t\tmap textures/fixture/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n"
       "\t\trgbGen identity\n\t}\n\t{\n\t\tmap textures/fixture/glow.tga\n"
-      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n";
+      "\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen wave sin 0.5 0.5 0 1\n\t}\n}\n"
+      "textures/fixture/mirror\n{\n\tportal\n\t{\n\t\tmap textures/fixture/floor.tga\n"
+      "\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n\t\talphaGen const "
+      "0.5\n\t\tdepthWrite\n\t}\n}\n";
   std::vector<std::pair<std::string, std::vector<uint8_t>>> set = {
       {"scripts/own.shader", {script.begin(), script.end()}},
       {"maps/halls.bsp", map},
@@ -302,6 +316,35 @@ double brightness(const gl::Picture& p) {
   const size_t pixels = size_t(p.width) * size_t(p.height);
   for (size_t i = 0; i < pixels; ++i) sum += p.rgba[i * 4] + p.rgba[i * 4 + 1] + p.rgba[i * 4 + 2];
   return pixels != 0 ? double(sum) / double(pixels * 3) : 0;
+}
+
+// The lights `text` lists, `;` between them: `x y z radius red green blue` each (spaces or commas
+// between the numbers), the place left out when `placed` is false (it is given later). A light
+// short of its numbers is left out.
+std::vector<ba::MovingLight> lights_of(const std::string& text, bool placed) {
+  std::vector<ba::MovingLight> out;
+  size_t from = 0;
+  while (from < text.size()) {
+    const size_t stop = std::min(text.find(';', from), text.size());
+    std::string one = text.substr(from, stop - from);
+    std::replace(one.begin(), one.end(), ',', ' ');
+    from = stop + 1;
+    std::vector<float> n;
+    const char* at = one.c_str();
+    for (char* end = nullptr;; at = end) {
+      const double value = std::strtod(at, &end);
+      if (end == at) break;
+      n.push_back(float(value));
+    }
+    const size_t first = placed ? 3 : 0;
+    if (n.size() < first + 4) continue;
+    ba::MovingLight light;
+    for (size_t k = 0; k < first; ++k) light.origin[k] = n[k];
+    light.radius = n[first];
+    for (size_t k = 0; k < 3; ++k) light.colour[k] = n[first + 1 + k];
+    out.push_back(light);
+  }
+  return out;
 }
 
 void run(gl::Lab& lab) {
@@ -395,7 +438,7 @@ void run(gl::Lab& lab) {
   if (!lab.arg("figure").empty()) {
     stage = std::make_unique<lm::FigureStage>();
     if (!lm::open_figure_stage(files, lab.arg("figure"), lab.arg("held"), scene, set.book, source,
-                               *stage, error)) {
+                               *stage, error, lab.arg("shell"), lab.arg("held-shell"))) {
       lab.fail("q3-look: no figure " + lab.arg("figure") + ": " + error,
                "next: name a figure the install holds under models/players (--figure=sarge)");
       return;
@@ -461,7 +504,13 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     lab.note("No GPU adapter on this machine: no pictures.");
-    for (const View& v : views) ls::placeholders(lab, {v.id.c_str()});
+    // The same shots in the same order as the device draws them: the digest hashes their ids.
+    const bool pairs = lab.arg_num("modern") != 0;
+    for (const View& v : views) {
+      const std::string pair = v.id + "-modern";
+      if (pairs) ls::placeholders(lab, {pair.c_str()});
+      ls::placeholders(lab, {v.id.c_str()});
+    }
     ls::checked(lab, 0, 0);
     return;
   }
@@ -469,8 +518,14 @@ void run(gl::Lab& lab) {
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   ge::gpu::PipelineSet pipelines;
   ba::MaterialDraw draw;
-  ba::create_material_draw(d, pipelines, draw, scene, w, h,
-                           stage != nullptr ? stage->room() : ba::MeshRoom{});
+  // The lights that move: the map's own list, and one where each view's player stands.
+  const std::vector<ba::MovingLight> map_lights = lights_of(lab.arg("lights"), true);
+  const std::vector<ba::MovingLight> player_light = lights_of(lab.arg("player-light"), false);
+  const int flicker = std::max(1, int(lab.arg_num("light-flicker")));
+  ba::MeshRoom room = stage != nullptr ? stage->room() : ba::MeshRoom{};
+  if (!map_lights.empty() || !player_light.empty())
+    room.lights = uint32_t(map_lights.size() + player_light.size());
+  ba::create_material_draw(d, pipelines, draw, scene, w, h, room);
   if (!pipelines.finish(d)) {
     lab.fail("q3-look: the material pipelines did not build",
              "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
@@ -480,30 +535,44 @@ void run(gl::Lab& lab) {
   std::unique_ptr<lm::ModernView> modern;
   if (lab.arg_num("modern") != 0) {
     modern = std::make_unique<lm::ModernView>();
-    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error)) {
+    lm::ModernOver over;
+    over.pictures = &source;
+    over.look = look;
+    over.sky = lab.arg_num("own-sky") != 0;
+    over.portals = lab.arg_num("through") != 0;
+    const bool played = lab.arg_num("over") != 0;
+    if (!lm::open_modern_view(d, files, map_name, bytes, w, h, {}, *modern, error,
+                              played ? &over : nullptr)) {
       lab.fail(
           "q3-look: no modern view of " + map_name + ": " + error,
           "Read the reason above (games/shooters_edge/labs/gpu_q3_modern_view.cpp). Skill: brush.");
       return;
     }
     lab.note("The modern look's sky: " + modern->sky.why);
-    lab.metric("modern.textures", modern->textures, "count");
-    lab.metric("modern.textures.pictured", modern->pictured, "count");
-    lab.metric("modern.textures.hidden", modern->hidden, "count");
-    lab.metric("modern.textures.windows", modern->windows, "count");
-    lab.metric("modern.textures.glowing", modern->glowing, "count");
-    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count");
-    lab.metric("modern.textures.as-painted", modern->full, "count");
-    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count");
+    lab.metric("modern.textures", modern->textures, "count", Det::measured);
+    lab.metric("modern.textures.pictured", modern->pictured, "count", Det::measured);
+    lab.metric("modern.textures.hidden", modern->hidden, "count", Det::measured);
+    lab.metric("modern.textures.played-over", modern->over ? modern->over->textures : 0, "count",
+               Det::measured);
+    lab.metric("modern.runs.played-over", modern->over ? modern->over->runs : 0, "count",
+               Det::measured);
+    lab.metric("modern.own-sky", modern->own_sky ? 1 : 0, "0 or 1", Det::measured);
+    lab.metric("modern.own-sun", modern->own_sun ? 1 : 0, "0 or 1", Det::measured);
+    lab.metric("modern.textures.windows", modern->windows, "count", Det::measured);
+    lab.metric("modern.textures.glowing", modern->glowing, "count", Det::measured);
+    lab.metric("modern.textures.lit-by-vertices", modern->by_vertices, "count", Det::measured);
+    lab.metric("modern.textures.as-painted", modern->full, "count", Det::measured);
+    lab.metric("modern.triangles", double(modern->scene.indices.size()) / 3.0, "count",
+               Det::measured);
     if (!modern->unpictured.empty()) {
       gl::LabTable bare{"The modern look's textures with no picture", {"texture"}, {}};
       for (const std::string& name : modern->unpictured) bare.rows.push_back({name});
-      lab.table(bare);
+      lab.table(bare, Det::measured);
     }
-    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px");
+    lab.metric("modern.light-atlas.height", modern->scene.light.height, "px", Det::measured);
   }
   ge::gpu::end_load(d);
-  lab.metric("draw.pipelines", double(draw.pipelines.size()), "count");
+  lab.metric("draw.pipelines", double(draw.pipelines.size()), "count", Det::measured);
 
   gl::LabTable scores{"Each view against the game's own frame",
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
@@ -511,7 +580,9 @@ void run(gl::Lab& lab) {
   double worst = 100;
   int portal_views = 0;
   uint32_t listed = 0, runs_hidden = 0, faces_hidden = 0, drawn = 0, meshes_drawn = 0;
+  uint32_t light_draws = 0;
   int levels[3] = {};
+  int through_level = -1;  // the legs' in a view through a portal or a mirror
   uint64_t triangles = 0;
   double frame_ms = 0;
   const bool sight = lab.arg_num("sight") != 0;
@@ -523,30 +594,86 @@ void run(gl::Lab& lab) {
       eye.pitch = v.figure_eye.pitch;
       eye.yaw = v.figure_eye.yaw;
       eye.roll = 0;
-      eye.meshes =
-          lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch, v.eye.yaw, eye);
-      meshes_drawn += uint32_t(eye.meshes.size());
-      for (int p = 0; p < 3; ++p) levels[p] = std::max(levels[p], stage->levels[p]);
     }
     eye.sight = &map;
     eye.whole = !sight;
-    const auto began = std::chrono::steady_clock::now();
-    ba::prepare_material_draw(d, draw, eye);
+    // The view's lights, the player's last with `more` on its radius. A light that flickers
+    // has stood at every radius in the frames before: what the surfaces hold from its widest
+    // is given first by a frame staged and not drawn.
+    std::vector<ba::MovingLight> lit = map_lights;
+    for (ba::MovingLight own : player_light) {
+      for (size_t k = 0; k < 3; ++k) own.origin[k] = v.origin[k];
+      lit.push_back(own);
+    }
+    const auto frame = [&](int more) {
+      std::vector<ba::MovingLight> now = lit;
+      draw.light_memory.forget();
+      if (flicker > 1 && !player_light.empty()) {
+        for (size_t i = map_lights.size(); i < now.size(); ++i)
+          now[i].radius = lit[i].radius + float(flicker - 1);
+        eye.lights = now;
+        ba::prepare_material_draw(d, draw, eye);
+      }
+      for (size_t i = map_lights.size(); i < now.size(); ++i)
+        now[i].radius = lit[i].radius + float(more);
+      eye.lights = now;
+      if (stage != nullptr) {
+        // The view through a portal or a mirror picks the figure's levels of detail anew.
+        eye.meshes = {};
+        ba::PortalView far_view;
+        const bool through =
+            lab.arg_num("view-levels") != 0 && ba::material_portal(draw, eye, &far_view);
+        const std::span<const br::Fog> fogs = lab.arg_num("figure-fog") != 0
+                                                  ? std::span<const br::Fog>(map.fogs)
+                                                  : std::span<const br::Fog>();
+        eye.meshes = lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch,
+                                      v.eye.yaw, eye, now, fogs, through ? &far_view.eye : nullptr);
+      }
+      const auto began = std::chrono::steady_clock::now();
+      ba::prepare_material_draw(d, draw, eye);
+      wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+      ba::encode_material_draw(d, draw, pipelines, e);
+      wgpu::CommandBuffer cb = e.Finish();
+      d.queue.Submit(1, &cb);
+      ge::gpu::Image img = ge::gpu::read_now(d, draw.colour);
+      frame_ms +=
+          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began)
+              .count();
+      ++drawn;
+      ba::display_frame(img.rgba, look.display_bits);
+      eye.lights = {};
+      if (stage != nullptr) stage->list.lights = {};
+      return gl::Picture{int(img.width), int(img.height), std::move(img.rgba)};
+    };
+    // The game picks a power-up's radius anew each frame: the one its frame was drawn at is the
+    // one ours comes nearest at.
+    int more = 0;
+    if (flicker > 1 && !player_light.empty() && v.original.width == int(w) &&
+        v.original.height == int(h)) {
+      double best = -1;
+      for (int step = 0; step < flicker; ++step) {
+        double within4 = 0, within16 = 0, mean = 0;
+        parted(v.original, frame(step), &within4, &within16, &mean);
+        if (within4 > best) {
+          best = within4;
+          more = step;
+        }
+      }
+      lab.metric(v.id + ".light-radius", double(player_light.front().radius) + more, "units",
+                 Det::measured);
+    }
+    const gl::Picture ours = frame(more);
+    if (stage != nullptr) {
+      meshes_drawn += uint32_t(eye.meshes.size());
+      for (int p = 0; p < 3; ++p) levels[p] = std::max(levels[p], stage->levels[p]);
+      through_level = std::max(through_level, stage->through_levels[0]);
+    }
     portal_views += draw.portal_drawn >= 0 ? 1 : 0;
     listed += draw.runs_listed;
     runs_hidden += draw.runs_hidden;
     faces_hidden += draw.faces_hidden;
+    light_draws += draw.light_draws;
     for (const ba::MaterialDraw::Call& call : draw.calls) triangles += call.count / 3;
-    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
-    ba::encode_material_draw(d, draw, pipelines, e);
-    wgpu::CommandBuffer cb = e.Finish();
-    d.queue.Submit(1, &cb);
-    ge::gpu::Image img = ge::gpu::read_now(d, draw.colour);
-    frame_ms +=
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
-    ++drawn;
-    ba::display_frame(img.rgba, look.display_bits);
-    const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
     const std::vector<std::pair<std::string, std::string>> inputs = {
         {"map", v.map},
         {"eye", ls::fixed(eye.eye[0], 1) + " " + ls::fixed(eye.eye[1], 1) + " " +
@@ -559,6 +686,10 @@ void run(gl::Lab& lab) {
       const double was_bright = brightness(ours), now_bright = brightness(now);
       lab.metric(v.id + ".classic.brightness", was_bright, "level", Det::measured);
       lab.metric(v.id + ".modern.brightness", now_bright, "level", Det::measured);
+      if (modern->portal != nullptr) {
+        lab.metric(v.id + ".modern.looks-through", modern->looks_through ? 1 : 0, "0 or 1",
+                   Det::measured);
+      }
       gl::Picture pair = gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
       gl::draw_text(pair, 10, 8, "CLASSIC, MEAN " + ls::fixed(was_bright, 1), {236, 236, 236});
       gl::draw_text(pair, 20 + ours.width, 8, "MODERN, MEAN " + ls::fixed(now_bright, 1),
@@ -614,10 +745,14 @@ void run(gl::Lab& lab) {
   if (stage != nullptr) {
     lab.metric("draw.figure-meshes", meshes_drawn, "count", Det::measured);
     lab.metric("draw.figure-legs-level", levels[0], "level", Det::measured);
+    if (through_level >= 0)
+      lab.metric("draw.figure-legs-level-through", through_level, "level", Det::measured);
   }
   lab.metric("draw.runs-listed", listed, "count", Det::measured);
   lab.metric("draw.runs-hidden", runs_hidden, "count", Det::measured);
   lab.metric("draw.faces-hidden", faces_hidden, "count", Det::measured);
+  if (!map_lights.empty() || !player_light.empty())
+    lab.metric("draw.light-draws", light_draws, "count", Det::measured);
   if (drawn != 0) {
     lab.metric("draw.triangles-a-view", double(triangles) / drawn, "count", Det::measured);
     lab.metric("draw.frame-ms", frame_ms / drawn, "ms", Det::measured);
@@ -640,14 +775,24 @@ const gl::LabSpec kSpec{
      {"models", "0", "1: doors, lifts and other brush models drawn where their entities stand"},
      {"sight", "1", "0: every surface drawn, in the eye's sight or not"},
      {"modern", "0", "1: each view also drawn in the modern look, beside the classic picture"},
+     {"over", "1", "0: the modern look without the materials played over it (flames, marks)"},
+     {"own-sky", "1", "0: the modern look under the engine's sky, not the map's own"},
+     {"through", "1", "0: the modern look's portals and mirrors show no view"},
+     {"figure-fog", "1", "0: the figure is not drawn in the fog volume it stands in"},
+     {"view-levels", "1", "0: a mirror's view draws the figure at the frame's own level of detail"},
+     {"lights", "", "lights that move, `x y z radius red green blue` each, `;` between them"},
+     {"player-light", "", "a light where each view's player stands: `radius red green blue`"},
+     {"light-flicker", "1", "the player's light tried this many whole radii up; the nearest kept"},
      {"figure", "", "a player's figure stood at each view's place and seen from behind (sarge)"},
      {"held", "models/weapons2/machinegun/machinegun.md3", "the weapon model the figure holds"},
+     {"shell", "", "with --figure: a power-up's shell drawn over it, a material (powerups/quad)"},
+     {"held-shell", "", "the same over what the figure holds (powerups/quadWeapon)"},
      {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},
      {"third-angle", "0", "with --figure: the eye swung round the figure, degrees"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},
-    "--width=160 --height=120 --views=1 --modern=1 --figure=sarge",
+    "--width=160 --height=120 --views=1 --modern=1 --figure=sarge --player-light=200,0.2,0.2,1",
     run};
 GE_LAB(kSpec);
 

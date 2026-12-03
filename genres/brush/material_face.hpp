@@ -32,12 +32,14 @@
 // ge:summary A material read as one face: its picture, cut or window, its light, its glow
 // ge:keywords material face material-face modern-look one-picture base-stage cutout window glow
 // ge:keywords hidden face-light material_face face_picture material_pictures map-picture q3
+// ge:keywords played_over played-over additive flame beam decal
 // ge:skill brush
 // ge:test tests/brush_material_face_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,11 +72,51 @@ struct MaterialFace {
   // into the first (a wall's face over a fire seen through its holes, dirt multiplied in);
   // `picture` is the one among them that sizes the face. Empty: `picture` alone.
   std::vector<FaceLayer> layers;
+  // The drawn stages that add light to the finished face (a lamp's glow, pulsing or still, an
+  // energy that scrolls over it, a shine), with nothing after them but more light: a bit a
+  // stage. (An added stage that a later one covers or multiplies is part of the surface's own
+  // colour and is not among them.) `picture` holds none of them; a renderer that plays stages
+  // over its frame draws these (`stages_played_over`), and then `glow_played` says the glow
+  // above is one of them and must not be drawn as well.
+  uint32_t light_stages = 0;
+  bool glow_played = false;
+  // Light the material adds BEFORE the stage that paints the face, where that stage leaves
+  // holes (a cutout, a window): a swirl behind a teleporter's turning rings, a glow under a
+  // grate. `picture` cannot hold it (it lies under the face, in its holes); a renderer that
+  // plays stages over its frame plays such a material whole and leaves the face out.
+  bool light_under = false;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from
 // its cloud layers); none given: every picture is.
 MaterialFace material_face(const Material& m, const MaterialFiles& files = {});
+
+// A face with no picture whose material still draws: light added to the frame (a flame, a beam,
+// a teleporter's glow), a decal laid over another surface, a tint multiplied into what is
+// behind, a plain colour. A renderer of one picture a surface leaves it out; one that can play
+// a material's own stages over its frame (app/material_over.hpp) draws these by them. Never a
+// sky, a liquid, a material the map says is not drawn or one that did not read.
+bool played_over(const Material& m, const MaterialFace& face);
+
+// A material whose surface another eye's view is looked through: a mirror, a camera's screen
+// (it sorts as a portal). A renderer that plays stages over its frame leaves the face out of
+// its own picture and plays the material whole over that view (app/material_over.hpp).
+bool looked_through(const Material& m);
+
+// The stages of `m` such a renderer plays over its frame, a bit a stage: every one (~0u) for a
+// face that is `played_over` or `looked_through` or has `light_under`; for any other face with
+// its picture, its `light_stages`; else 0.
+uint32_t stages_played_over(const Material& m, const MaterialFace& face);
+
+// The sun the map's own sky names (the first of its textures whose material is a sky that sets
+// one); null when none does.
+const Sun* map_sun(const Map& map, const MaterialBook& book);
+
+// `stages_played_over` for every texture of `map` (a 46 map), in the map's order; with `skies`,
+// every stage of a sky's material too (the map's own sky played in place of another). A texture
+// the map marks as never drawn, one with no script and one whose script did not read are 0.
+std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& book,
+                                           const MaterialFiles& files = {}, bool skies = false);
 
 // A picture by the name a script wrote, as the game finds one; false when it has none.
 using FacePictures = std::function<bool(std::string_view name, assets::Image* out)>;
@@ -91,5 +133,10 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
 // one the map itself marks as never drawn, a clip or a hint, is hidden whatever its script).
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures);
+// The same for a renderer that plays `textures_played_over` over its frame (`light_played`): a
+// face whose glow is one of the stages played (`glow_played`) is made without it, so that light
+// is in the frame once, and a face that is `looked_through` or has `light_under` is hidden.
+std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
+                                          const FacePictures& pictures, bool light_played);
 
 }  // namespace ge::brush

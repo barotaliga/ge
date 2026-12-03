@@ -16,12 +16,17 @@
 // ge:summary One stage of a 46 map's material: colour rule, coordinate moves, two-layer combine
 // ge:keywords material stage wgsl quality-0 classic-picture tcmod turbulence environment
 // ge:keywords alpha-test combine modulate add stage-record deform wave bulge fog fog-pass
+// ge:keywords moving-light light-blob
 // ge:skill brush render
 
 struct Frame {
   clip: mat4x4f,  // map units to clip space
   eye: vec4f,     // the eye, map units
   keep: vec4f,    // drawn where dot(place, keep.xyz) - keep.w is not negative
+  // Played over a frame that keeps light (material_over.hpp): x 1 (0: the classic picture, the
+  // rest unread), y what the display multiplies the finished classic frame by, z the share of
+  // that frame's white a display value of 1 stands for; its depth is 1 at the near plane.
+  over: vec4f,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -65,8 +70,8 @@ struct Record {
   range: f32,
   at_far: u32,
   unfloored: u32,
-  pad0: u32,
-  pad1: u32,
+  over: u32,  // what the colour is to a frame that keeps light (OverColour's number)
+  light: u32,  // 1: a moving light's draw, layer 0's s_axis its place and radius
   place: array<vec4f, 3>,  // the model's place: a row a map axis
   eye: vec4f,              // the eye in the model's own space
   fog: Fog,
@@ -74,6 +79,8 @@ struct Record {
   layers: array<Layer, 2>,
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
+// 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
+@group(0) @binding(2) var frame_white: texture_2d<f32>;
 
 @group(1) @binding(0) var first_picture: texture_2d<f32>;
 @group(1) @binding(1) var first_sampler: sampler;
@@ -188,6 +195,10 @@ fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
                dot(pos, records[record].layers[which].t_axis.xyz));
   } else if (coords == 5u) {
     uv = fog_coords(record, pos);
+  } else if (coords == 6u) {
+    // A moving light's blob, looked down on: the vertex's x and y from the light.
+    let light = records[record].layers[which].s_axis;
+    uv = vec2f(0.5) + (light.xy - pos.xy) * (1.0 / light.w);
   }
   for (var k = 0u; k < 4u; k++) {
     let kind = records[record].layers[which].moves[k].kind;
@@ -212,10 +223,16 @@ fn vs_main(v: VertexIn) -> VertexOut {
   let local = vec4f(pos, 1.0);
   let placed = vec3f(dot(records[v.record].place[0], local), dot(records[v.record].place[1], local),
                      dot(records[v.record].place[2], local));
-  o.clip = frame.clip * vec4f(placed, 1.0);
+  if (frame.over.x > 0.5) {
+    // Over another frame: its rows take the place measured from the eye, as its own surfaces'.
+    o.clip = frame.clip * vec4f(placed - frame.eye.xyz, 1.0);
+  } else {
+    o.clip = frame.clip * vec4f(placed, 1.0);
+  }
   o.kept = dot(placed, frame.keep.xyz) - frame.keep.w;
   if (records[v.record].at_far == 1u) {
-    o.clip.z = o.clip.w;  // the sky: behind everything
+    // The sky: behind everything.
+    o.clip.z = select(o.clip.w, 0.0, frame.over.x > 0.5);
   }
   o.record = v.record;
   // The colour as bytes: a fraction is dropped, never rounded.
@@ -223,6 +240,17 @@ fn vs_main(v: VertexIn) -> VertexOut {
   var bytes = (records[v.record].add + records[v.record].sign * stored) * records[v.record].scale;
   if (records[v.record].unfloored == 0u) {
     bytes = floor(bytes);
+  }
+  if (records[v.record].light == 1u) {
+    // A moving light: whole within half its radius above or below, nothing at the radius.
+    let light = records[v.record].layers[0].s_axis;
+    let up = light.z - pos.z;
+    var share = 0.0;
+    if (up <= light.w && up >= -light.w) {
+      share = select(2.0 * (light.w - abs(up)) * (1.0 / light.w), 1.0, abs(up) < light.w * 0.5);
+    }
+    let lit = floor(records[v.record].add.rgb * share);
+    bytes = vec4f(lit - 256.0 * floor(lit / 256.0), 255.0);
   }
   let mode = records[v.record].alpha_mode;
   if (mode == 1u) {
@@ -258,6 +286,11 @@ fn vs_main(v: VertexIn) -> VertexOut {
   return o;
 }
 
+// A display value as the light it shows (the sRGB curve).
+fn as_light(c: vec3f) -> vec3f {
+  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let first = textureSample(first_picture, first_sampler, in.uv0);
@@ -277,6 +310,21 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   // Behind a portal camera's plane: not part of its view.
   if (in.kept < 0.0) {
     discard;
+  }
+  let over = records[in.record].over;
+  if (over == 1u) {
+    // Light of its own: the display value it comes to, as light at the frame's white.
+    let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
+    return vec4f(as_light(min(c.rgb * frame.over.y, vec3f(1.0))) * white, c.a);
+  } else if (over == 2u) {
+    return vec4f(as_light(clamp(c.rgb, vec3f(0.0), vec3f(1.0))), c.a);
+  } else if (over == 3u) {
+    return vec4f(vec3f(1.0) - as_light(vec3f(1.0) - clamp(c.rgb, vec3f(0.0), vec3f(1.0))), c.a);
+  } else if (over == 4u) {
+    // A window: the first picture's texel at this pixel, as it is (a view's own frame).
+    return vec4f(textureLoad(first_picture, vec2i(in.clip.xy), 0).rgb, 1.0);
+  } else if (over == 5u) {
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return c;
 }

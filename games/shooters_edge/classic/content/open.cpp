@@ -360,6 +360,12 @@ bool open_locations(const SearchPath& files, std::string_view map, ge::classic::
 std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
                                             std::span<const uint8_t> map_file,
                                             std::vector<uint8_t>& store) {
+  return map_textures(files, map, map_file, store, false);
+}
+
+std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
+                                            std::span<const uint8_t> map_file,
+                                            std::vector<uint8_t>& store, bool light_played) {
   // A map that carries its pictures (29, BSP2) gives them; any other family's are its wall
   // texture files, found by the textures' names in whichever game's files are open, so a map of
   // one game's family draws in another's folder. A picture file of the same name stands in.
@@ -375,12 +381,14 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
       // the face is drawn (brush/material_face.hpp).
       const MaterialSet set = open_materials(files);
       return brush::material_pictures(
-          m, set.book, [&files](std::string_view name, assets::Image* to) {
+          m, set.book,
+          [&files](std::string_view name, assets::Image* to) {
             std::optional<assets::Image> img = open_picture(files, name);
             if (!img) return false;
             *to = std::move(*img);
             return true;
-          });
+          },
+          light_played);
     }
     // Every file's bytes first (a loose file's copied into `store`, which then never grows
     // again), then the views into them.

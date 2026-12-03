@@ -424,7 +424,11 @@ is the back end's arithmetic as data a vertex shader applies, `material_draw` an
   the reader's `turned` is undone) and the material's `portalRange`. A view lists what the game
   stands at them (`PortalPlace`). `portal_view` picks the first that `portal_seen` passes (all
   corners off one clip side: no; no triangle whose first corner's normal leans to the eye: no;
-  a camera's nearest first corner beyond the range: no) and has a place within 64 units;
+  a camera's nearest first corner beyond the range: no) and has a place within 64 units (of
+  several, the one nearest the surface's middle: the original takes the first entity of the
+  client's snapshot, which holds only what the player's place can see, so two mirrors in one
+  plane in two rooms never meet there; a caller that lists every place of the map would
+  otherwise hand a mirror the other room's place, and its sight with it);
   `through` carries the eye between the two frames in doubles and gives the plane to keep
   (`keep`: the shader discards what lies behind it, where the original sets a user clip plane
   on a fixed-function GL). The draw stages the same items twice (`stage_pass`), the portal's

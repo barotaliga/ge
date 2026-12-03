@@ -17,20 +17,26 @@
 //   light scale) added all round, the light from all round then capped at white at the light
 //   scale; the way the light comes from is turned into the entity's own axes. A map with no grid
 //   lights everything alike: 150 levels at the light scale both ways, from a fixed place in the
-//   sky.
+//   sky. The frame's lights that move (material_light.hpp's `MovingLight`) are then added to
+//   the one-sided light alone: each 16 levels of its colour at its own radius, more by the
+//   square of how near it stands (never counted nearer than 16 units), and the way the light
+//   comes from leans toward each as hard. A light where the entity stands leans it nowhere.
 // - **At a vertex** (`lit_colour`): the light from all round, plus the one-sided light times how
 //   squarely the vertex faces it (nothing when it faces away), a channel cut to a whole byte and
 //   capped at 255.
 //
 // ge:summary A 46 map's light grid read at a place and an entity's vertex colours from it
 // ge:keywords light-grid grid_light entity_light lit_colour lightingdiffuse diffuse-light ambient
-// ge:keywords directed light-direction model-light classic-picture quality-0 q3
+// ge:keywords directed light-direction model-light classic-picture quality-0 q3 moving-light
+// ge:keywords dynamic-light dlight
 // ge:skill brush render
 // ge:test tests/brush_grid_light_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 
+#include "brush/app/material_light.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
 
@@ -55,9 +61,10 @@ struct EntityLight {
   uint8_t ambient_bytes[3] = {};
 };
 
-// The light on an entity lit at `at` whose axes (forward, left, up) are `axis`.
+// The light on an entity lit at `at` whose axes (forward, left, up) are `axis`, under the
+// frame's `lights` that move.
 EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const float at[3],
-                         const float axis[3][3]);
+                         const float axis[3][3], std::span<const MovingLight> lights = {});
 
 // The colour of a vertex of that entity whose direction (in the entity's axes) is `direction`.
 void lit_colour(const EntityLight& light, const float direction[3], uint8_t rgba[4]);
