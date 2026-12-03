@@ -1,0 +1,281 @@
+// Quake III Arena served: the rules behind the server end, clients joining over the simulated
+// network and playing a match on the scripted hall.
+//
+// ge:summary Tests Quake III Arena served: a match played by joined clients, restarts, sight
+// ge:keywords q3 serve test match late-join leave restart sight areas visibility
+// ge:skill net shooter
+#include "brush/read.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/sim_network.hpp"
+#include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/net/q3_sight.hpp"
+#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/server/q3_scenarios.hpp"
+
+using namespace shooters_edge::net;
+
+TEST(a_match_is_served_to_clients_of_both_kinds) {
+  Q3ServeTrialOptions o;
+  o.seconds = 12;
+  o.restart_s = -1;
+  o.leave_s = -1;
+  const Q3ServeTrialReport r = run_q3_serve_trial(o);
+  CHECK(r.ok);
+  CHECK(r.faults == 0);
+  CHECK(r.fault.empty());
+  CHECK(r.clients.size() == 4);
+  for (const Q3ServeTrialClient& c : r.clients) {
+    CHECK(c.active);
+    CHECK(c.snapshots > 100);
+    CHECK(c.most_entities > 0);
+    CHECK(c.texts_differ == 0);
+  }
+  CHECK(r.clients[0].carried);
+  CHECK(!r.clients[1].carried);
+  // Twenty frames a second of the rules, after the four that settle the level.
+  CHECK(r.frames >= 4 + 12 * 20 - 1 && r.frames <= 4 + 12 * 20 + 1);
+  CHECK(r.kills > 0);
+}
+
+TEST(a_late_client_joins_a_match_under_way) {
+  Q3ServeTrialOptions o;
+  o.seconds = 10;
+  o.late_s = 5;
+  o.restart_s = -1;
+  o.leave_s = -1;
+  const Q3ServeTrialReport r = run_q3_serve_trial(o);
+  CHECK(r.ok && r.faults == 0);
+  CHECK(r.clients[3].active_s > 5);
+  CHECK(r.clients[3].active);
+  CHECK(r.clients[3].texts_differ == 0);
+}
+
+TEST(a_client_that_leaves_is_gone_from_the_rules) {
+  Q3ServeTrialOptions o;
+  o.seconds = 10;
+  o.leave_s = 5;
+  o.restart_s = -1;
+  const Q3ServeTrialReport r = run_q3_serve_trial(o);
+  CHECK(r.ok && r.faults == 0);
+  CHECK(r.clients[1].left);
+  CHECK(r.clients[0].active && r.clients[2].active);
+}
+
+TEST(a_restart_keeps_everyone_in_and_tells_them_once) {
+  Q3ServeTrialOptions o;
+  o.seconds = 12;
+  o.restart_s = 6;
+  o.leave_s = -1;
+  const Q3ServeTrialReport r = run_q3_serve_trial(o);
+  CHECK(r.ok && r.faults == 0);
+  CHECK(r.restarts == 1);
+  for (const Q3ServeTrialClient& c : r.clients) {
+    CHECK(c.active);
+    CHECK(c.restarts_told == 1);
+  }
+}
+
+TEST(a_match_holds_on_a_lossy_link_and_replays_to_the_bit) {
+  Q3ServeTrialOptions o;
+  o.preset = "wifi";
+  o.seconds = 12;
+  const Q3ServeTrialReport a = run_q3_serve_trial(o), b = run_q3_serve_trial(o);
+  CHECK(a.ok && a.faults == 0);
+  CHECK(a.digest == b.digest);
+  o.seed = 2;
+  CHECK(run_q3_serve_trial(o).digest != a.digest);
+}
+
+TEST(with_no_map_everything_is_seen_and_no_area_is_hidden) {
+  Q3Sight sight;
+  q3_sight_start(sight, nullptr);
+  const Q3Eye eye = q3_sight_eye(sight, {0, 0, 0});
+  const Q3Reach reach = q3_sight_reach(sight, {-1, -1, -1}, {1, 1, 1});
+  CHECK(q3_sight_sees(sight, eye, reach));
+  uint8_t mask[32];
+  for (uint8_t& b : mask) b = 0xff;
+  CHECK(q3_sight_show(sight, eye, mask) == 1);
+  CHECK(mask[0] == 0);
+}
+
+namespace {
+
+// The fixture halls as a version 46 map: a hall, a side room, a corridor and a vault, each a
+// cluster, joined by doorways.
+ge::brush::Map halls() {
+  ge::brush::Map map;
+  std::string error;
+  std::vector<uint8_t> bytes;
+  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v46, &bytes, &error));
+  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  return map;
+}
+
+const ge::shooter::Vec3f kInHall = {256, 192, 64}, kInSideRoom = {700, 256, 64},
+                         kInVault = {544, 672, 64};
+
+Q3Reach box_at(const Q3Sight& sight, ge::shooter::Vec3f p) {
+  return q3_sight_reach(sight, {p.x - 16, p.y - 16, p.z - 24}, {p.x + 16, p.y + 16, p.z + 32});
+}
+
+}  // namespace
+
+TEST(an_eye_sees_its_own_room_and_not_one_the_map_hides) {
+  const ge::brush::Map map = halls();
+  Q3Sight sight;
+  q3_sight_start(sight, &map);
+  const Q3Eye hall = q3_sight_eye(sight, kInHall);
+  CHECK(hall.cluster >= 0);
+  CHECK(q3_sight_sees(sight, hall, box_at(sight, kInHall)));
+  // Whatever the map's rows say of two rooms, the sight says the same.
+  for (const ge::shooter::Vec3f other : {kInSideRoom, kInVault}) {
+    const Q3Eye there = q3_sight_eye(sight, other);
+    CHECK(there.cluster >= 0 && there.cluster != hall.cluster);
+    CHECK(q3_sight_sees(sight, hall, box_at(sight, other)) ==
+          ge::brush::cluster_sees(map, hall.cluster, there.cluster));
+  }
+  // The side room and the vault have no line between them.
+  const Q3Eye side = q3_sight_eye(sight, kInSideRoom);
+  CHECK(!q3_sight_sees(sight, side, box_at(sight, kInVault)));
+  // A box outside the map is nowhere.
+  CHECK(!q3_sight_reach(sight, {9000, 9000, 9000}, {9010, 9010, 9010}).clusters);
+}
+
+TEST(a_shut_door_hides_the_area_behind_it_and_two_doors_count) {
+  ge::brush::Map map = halls();
+  // Each cluster its own area: every doorway is then a door between two areas.
+  for (ge::brush::Leaf& leaf : map.leaves) leaf.area = leaf.cluster;
+  Q3Sight sight;
+  q3_sight_start(sight, &map);
+  const Q3Eye hall = q3_sight_eye(sight, kInHall);
+  const Q3Reach door = box_at(sight, {528, 192, 64});  // in the east doorway
+  CHECK(hall.area >= 0);
+  CHECK(door.area >= 0);
+  // Shut: the hall sees its own area and nothing else, whatever the clusters' rows say.
+  CHECK(q3_sight_sees(sight, hall, box_at(sight, kInHall)));
+  CHECK(!q3_sight_joined(sight, hall.area, door.area) || hall.area == door.area);
+  uint8_t mask[32];
+  const auto hidden = [&](int32_t area) {
+    for (uint8_t& b : mask) b = 0xff;
+    q3_sight_show(sight, hall, mask);
+    return ((mask[area >> 3] >> (area & 7)) & 1) != 0;
+  };
+  const int32_t behind = hall.area == door.area ? door.area2 : door.area;
+  CHECK(behind >= 0 && behind != hall.area);
+  CHECK(!hidden(hall.area));
+  CHECK(hidden(behind));
+  // Two doors open between the pair, then one shuts: still joined; the second shuts: apart.
+  q3_sight_join(sight, hall.area, behind, true);
+  q3_sight_join(sight, hall.area, behind, true);
+  CHECK(!hidden(behind));
+  q3_sight_join(sight, hall.area, behind, false);
+  CHECK(q3_sight_joined(sight, hall.area, behind));
+  q3_sight_join(sight, hall.area, behind, false);
+  CHECK(!q3_sight_joined(sight, hall.area, behind));
+  CHECK(hidden(behind));
+  // A door shut more often than opened does not count below nothing.
+  q3_sight_join(sight, hall.area, behind, false);
+  q3_sight_join(sight, hall.area, behind, true);
+  CHECK(q3_sight_joined(sight, hall.area, behind));
+}
+
+TEST(a_view_holds_what_the_flags_and_the_eye_allow_in_number_order) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  // The rules play in their hall; what is seen is decided on the fixture halls' rooms, where
+  // the entities below are put by hand.
+  const ge::brush::Map rooms = halls();
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport socket;
+  gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.host.server.max_clients = 4;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &rooms));
+  sv::Q3Game& g = *serve->game;
+  for (int n = 0; n < 2; n++) {
+    g.user_info[n] = "\\name\\P" + std::to_string(n);
+    CHECK(sv::q3_client_connect(g, n, true, false).empty());
+    sv::q3_client_begin(g, n);
+  }
+  const auto put = [&](int number, ge::shooter::Vec3f p) {
+    sv::Q3Ent& e = g.ents[number];
+    e.r.linked = true;
+    e.r.absmin = {p.x - 16, p.y - 16, p.z - 24};
+    e.r.absmax = {p.x + 16, p.y + 16, p.z + 32};
+    e.r.link_count++;
+    g.level.entity_count = std::max(g.level.entity_count, number + 1);
+  };
+  const auto eye_at = [&](ge::shooter::Vec3f p) {
+    g.clients[0].ps.origin[0] = p.x;
+    g.clients[0].ps.origin[1] = p.y;
+    g.clients[0].ps.origin[2] = p.z;
+  };
+  Q3View view;
+  const auto has = [&](int number) {
+    CHECK(q3_serve_view(*serve, 0, view));
+    for (size_t i = 1; i < view.entities.size(); i++)
+      CHECK(view.entities[i - 1].number < view.entities[i].number);
+    for (const Q3EntityState& e : view.entities)
+      if (e.number == number) return true;
+    return false;
+  };
+  // Every entity of the level out of the way, so only the ones put here count.
+  for (int n = 0; n < g.level.entity_count; n++) g.ents[n].r.sv_flags |= sv::kQ3SvNoClient;
+  const int other = 1, thing = 900, window = 901;
+  g.ents[other].r.sv_flags = 0;
+  g.ents[0].r.sv_flags = 0;
+  eye_at(kInSideRoom);
+  put(0, kInSideRoom);
+
+  // His own player is never sent; another in his room is; one the map hides is not.
+  put(other, kInSideRoom);
+  CHECK(has(other));
+  CHECK(!has(0));
+  put(other, kInVault);
+  CHECK(!has(other));
+  // Flagged for everyone, it is sent from anywhere.
+  g.ents[other].r.sv_flags = sv::kQ3SvBroadcast;
+  CHECK(has(other));
+  // For nobody; for one client alone; for all but one.
+  put(other, kInSideRoom);
+  g.ents[other].r.sv_flags = sv::kQ3SvNoClient;
+  CHECK(!has(other));
+  g.ents[other].r.sv_flags = sv::kQ3SvSingleClient;
+  g.ents[other].r.single_client = 1;
+  CHECK(!has(other));
+  g.ents[other].r.single_client = 0;
+  CHECK(has(other));
+  g.ents[other].r.sv_flags = sv::kQ3SvNotSingleClient;
+  CHECK(!has(other));
+  g.ents[other].r.single_client = 1;
+  CHECK(has(other));
+
+  // A portal's surface in his room shows what its far point sees.
+  g.ents[other].r.sv_flags = 0;
+  put(thing, kInVault);
+  g.ents[thing].r.sv_flags = 0;
+  CHECK(!has(thing));
+  put(window, kInSideRoom);
+  sv::Q3Ent& w = g.ents[window];
+  w.r.sv_flags = sv::kQ3SvPortal;
+  w.s.origin[0] = kInSideRoom.x, w.s.origin[1] = kInSideRoom.y, w.s.origin[2] = kInSideRoom.z;
+  w.s.origin2[0] = kInVault.x, w.s.origin2[1] = kInVault.y, w.s.origin2[2] = kInVault.z;
+  CHECK(has(thing));
+  CHECK(view.eyes == 2);
+  CHECK(has(window) && has(other));
+  // With a range, only from within it.
+  w.s.generic1 = 64;
+  eye_at({kInSideRoom.x + 100, kInSideRoom.y, kInSideRoom.z});
+  CHECK(!has(thing));
+  CHECK(view.eyes == 1);
+  w.s.generic1 = 400;
+  CHECK(has(thing));
+}

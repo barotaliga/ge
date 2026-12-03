@@ -349,7 +349,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
     m.leaves.resize(n);
     for (Leaf& lf : m.leaves) {
       lf.cluster = c.i32();
-      c.skip(4);
+      lf.area = c.i32();
       for (float& x : lf.mins) x = float(c.i32());
       for (float& x : lf.maxs) x = float(c.i32());
       c.skip(16);
