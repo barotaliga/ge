@@ -31,6 +31,7 @@
 #include "classic/q2_arms.hpp"
 #include "classic/q2_body.hpp"
 #include "classic/q2_move.hpp"
+#include "classic/q3_move.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 
 namespace shooters_edge::profiles {
@@ -289,28 +290,42 @@ constexpr const RemixFigure* remix_figure(std::string_view played, std::string_v
   return nullptr;
 }
 
-// THE MOVES (`cr_physics`): the played game's players move as another game's do. Each game's move
-// keeps its own code (the step, the duck, the slide); what differs is set on it: the running speed,
-// the ground's friction and how the air steers. `lines` are the played game's server lines from
-// the next map: the classic rules' move told Quake II's (300 and 6, the air steered at 1 by the
-// whole wish, the landing pause), Quake II's told Quake's by `sv_physics`
-// (`kQ1Feel`).
+// THE MOVES (`cr_physics`): the played game's players move and collide as another game's do.
+// Each game's move keeps its own body (the step's order, the duck, the timers); what differs is
+// set on it: the running speed, the ground's friction, how the air steers, the water, and the
+// collision set under the body (shooter/collision_sets.hpp: the other game's slide, steps, ground
+// check and trace rules). `lines` are the played game's server lines from the next map: Quake's
+// rules' move told Quake II's (300 and 6, the air steered at 1 by the whole wish, the landing
+// pause, `pm_collision 2`) or Quake III Arena's; Quake II's and Quake III Arena's told another
+// game's by `sv_physics` (`q2_feel_as`, `q3_physics_as`).
 struct RemixPhysics {
-  std::string_view played;   // the content profile id whose rules play
-  std::string_view physics;  // the content profile id whose physics they take
+  std::string_view played;   // the game whose rules play
+  std::string_view physics;  // the game whose physics they take (it needs none of its content)
   std::span<const std::string_view> lines;
 };
 
 inline constexpr std::string_view kQ1PhysicsAsQ2[] = {
     "sv_maxspeed 300", "sv_friction 6",      "pm_airaccel 1",    "pm_airwish 0",
     "pm_landpause 1",  "sv_waterfriction 1", "pm_swimscale 0.5", "pm_waterjump 350",
-    "pm_airclimb 1",   "set sv_falldamage 1"};
+    "pm_collision 2",  "set sv_falldamage 1"};
+inline constexpr std::string_view kQ1PhysicsAsQ3[] = {
+    "sv_maxspeed 320",    "sv_friction 6",        "pm_airaccel 1",    "pm_airwish 0",
+    "sv_waterfriction 1", "sv_wateraccelerate 4", "pm_swimscale 0.5", "pm_waterjump 350",
+    "pm_collision 3",     "set sv_falldamage 1"};
 inline constexpr std::string_view kQ2PhysicsAsQ1[] = {"set sv_physics \"q1\""};
+inline constexpr std::string_view kQ2PhysicsAsQ3[] = {"set sv_physics \"q3\""};
+inline constexpr std::string_view kQ3PhysicsAsQ1[] = {"set sv_physics \"q1\""};
+inline constexpr std::string_view kQ3PhysicsAsQ2[] = {"set sv_physics \"q2\""};
 
 inline constexpr RemixPhysics kRemixPhysics[] = {
-    {"q1", "q2", kQ1PhysicsAsQ2},
-    {"q2", "q1", kQ2PhysicsAsQ1},
+    {"q1", "q2", kQ1PhysicsAsQ2}, {"q1", "q3", kQ1PhysicsAsQ3}, {"q2", "q1", kQ2PhysicsAsQ1},
+    {"q2", "q3", kQ2PhysicsAsQ3}, {"q3", "q1", kQ3PhysicsAsQ1}, {"q3", "q2", kQ3PhysicsAsQ2},
 };
+
+// The game a physics id names, as a player reads it ("" for none).
+constexpr std::string_view physics_game(std::string_view id) {
+  return id == "q1" ? "Quake" : id == "q2" ? "Quake II" : id == "q3" ? "Quake III Arena" : "";
+}
 
 // The physics `played`'s rules take as `physics`'s, or null (the same game, or no row).
 constexpr const RemixPhysics* remix_physics(std::string_view played, std::string_view physics) {
@@ -322,9 +337,38 @@ constexpr const RemixPhysics* remix_physics(std::string_view played, std::string
 
 // Quake's ground and air as Quake II's move takes them (`sv_physics q1`): its
 // running speed, its friction, its air steered by the strafing rule in every mode, and no landing
-// pause, so a hop chains on the landing.
+// pause, so a hop chains on the landing; and Quake's collision set under the body (number 1).
 using MoveFeel = ge::classic::Q2Feel;
-inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false};
+inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false, true, 1};
+// Quake III Arena's as Quake II's move takes them (`sv_physics q3`): a run of 320 on the same
+// friction, the air steered at 1 by the whole wish (the body's own rule with no air acceleration
+// set), no landing pause and no fixed lift for a held jump under water; and Quake III Arena's
+// collision set under the body (number 3).
+inline constexpr MoveFeel kQ3FeelOnQ2{320, 6, 0, false, 0.5f, 1, 350, true, false, 3};
+
+// The feel Quake II's move takes for `physics` (its `sv_physics`), or null: its own.
+constexpr const MoveFeel* q2_feel_as(std::string_view physics) {
+  if (physics == "q1") return &kQ1Feel;
+  if (physics == "q3") return &kQ3FeelOnQ2;
+  return nullptr;
+}
+
+// Quake's and Quake II's as Quake III Arena's move takes them (its `sv_physics`): the feel, the
+// running speed its players are given and the collision set under the body.
+struct Q3Physics {
+  ge::classic::Q3Feel feel;
+  int32_t speed = 320;
+  int collision = 0;  // shooter/collision_sets.hpp's number
+};
+inline constexpr Q3Physics kQ1PhysicsOnQ3{
+    {4, 100, 10, 10, 30, 0.7f, 4, 310, 10, true, 0, 0}, 320, 1};
+inline constexpr Q3Physics kQ2PhysicsOnQ3{
+    {6, 100, 10, 1, 0, 0.5f, 1, 350, 10, true, 144, 200}, 300, 2};
+constexpr const Q3Physics* q3_physics_as(std::string_view physics) {
+  if (physics == "q1") return &kQ1PhysicsOnQ3;
+  if (physics == "q2") return &kQ2PhysicsOnQ3;
+  return nullptr;
+}
 
 // A view model whose file holds every animation: the frame it rests on and its firing frames,
 // and the weapon of Quake II's it is (its hand's runs and its kick, genres/classic/q2_arms.hpp).

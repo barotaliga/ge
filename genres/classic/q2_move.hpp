@@ -42,13 +42,13 @@
 #include <cstdint>
 
 #include "shooter/brush_contents.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/vec.hpp"
 
 namespace ge::brush {
 class BrushTracer;
 }
-
 namespace ge::classic {
 
 using ge::shooter::kSqMaskPlayerSolid;
@@ -173,6 +173,9 @@ struct Q2Move {
   // `ground_plane` is filled from the ground trace.
   bool ladder_mask = false;
   bool ladder_flag = false;
+  // The collision set the body runs over (shooter/collision.hpp); null: the game's own, with
+  // `air_step` its switch. Another game's set takes that set's own switches.
+  const ge::shooter::CollisionSet* collision = nullptr;
   // Out.
   int touch[kSqMaxTouch] = {};
   int touches = 0;
@@ -194,7 +197,17 @@ struct Q2Feel {
   float swim_scale = 0.5f, water_friction = 1, water_jump = 350;
   bool air_step = true;      // false: no step climbed in the air, so no stair's double jump
   bool surface_lift = true;  // false: no fixed lift for jump held under water
+  // The collision set the body runs over, by its number (shooter/collision_sets.hpp): 0 the
+  // game's own under `air_step`; 1 Quake's, 3 Quake III Arena's, each under its own switches.
+  uint8_t collision = 0;
 };
+
+// The collision set a feel names, Quake II's own when it names none: the set whose trace rules a
+// map of brushes is traced by while the feel is played.
+inline const ge::shooter::CollisionSet& q2_collision_of(const Q2Feel& f) {
+  const ge::shooter::CollisionSet* named = ge::shooter::collision_by_number(f.collision);
+  return named != nullptr ? *named : ge::shooter::q2_collision();
+}
 
 // A spectator's flight as a client of `protocol` predicts it: 34 the original step (no glide), 35
 // at twice the time, 36 at twice the time with friction 4, gliding on.
@@ -215,6 +228,7 @@ inline void q2_feel(Q2Move& pm, const Q2Feel& f) {
   pm.water_jump = f.water_jump;
   pm.air_step = f.air_step;
   pm.surface_lift = f.surface_lift;
+  pm.collision = ge::shooter::collision_by_number(f.collision);
 }
 
 // One command (above). `pm.s` is the new state.
