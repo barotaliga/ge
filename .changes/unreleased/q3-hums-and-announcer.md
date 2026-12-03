@@ -1,6 +1,8 @@
 ---
 type: Added
-title: Quake III Arena's weapon hums and announcer
+title: Quake III Arena's weapon hums, announcer and lagometer
 ---
 
 In a Quake III Arena match or recording, weapons now hum in the hand (the railgun's charge, the lightning gun's arc), rockets and plasma are heard in flight, and the game speaks about your own match: the beep of a hit, the word for an award, the lead taken, tied or lost, and the time and frags left.
+
+A Quake III Arena game joined over the network draws its lag graph at the lower right (`cg_lagometer 0` hides it), and says so when the connection stops answering.

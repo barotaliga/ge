@@ -218,13 +218,57 @@ TEST(a_server_joined_is_asked_for_its_scores_while_the_board_is_wanted_every_two
   CHECK(words.size() == 2);  // let go
 }
 
+TEST(a_game_joined_draws_its_lag_graph_from_the_joins_packets_and_a_recording_none) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  ge::hud::NetHistory joined{};
+  const auto fills = [&q3] {
+    int n = 0;
+    for (const auto& op : q3.ops) n += op.kind == hud::Q3HudOp::Kind::fill ? 1 : 0;
+    return n;
+  };
+  screen->draw_recorded(dl, frame(5000), nullptr, 0, 0.0, 640, 480, "");
+  const int plain = fills();
+  CHECK(q3.lag_memory.frame_count == 0 && q3.lag_memory.snapshot_count == 0);  // a recording
+
+  screen->draw_recorded(dl, frame(5000), &joined, 0, 1.0, 640, 480, "");
+  ge::hud::net_arrived(joined, 48.0);
+  ge::hud::net_lost(joined, 1);
+  ge::hud::net_arrived(joined, 52.4);
+  screen->draw_recorded(dl, frame(5050), &joined, 0, 1.05, 640, 480, "");
+  const hud::Q3LagMemory& m = q3.lag_memory;
+  CHECK(m.snapshot_count == 3);
+  CHECK(m.snapshots[0] == 48 && m.snapshots[1] == hud::kQ3LagLost && m.snapshots[2] == 52);
+  // The frame the snapshot came on is drawn one snapshot's time behind it; a frame 30 ms on has
+  // caught up by as much, and one after the next snapshot was due is ahead.
+  CHECK(m.frame_count == 2 && m.frames[1] == -50);
+  screen->draw_recorded(dl, frame(5050), &joined, 0, 1.08, 640, 480, "");
+  CHECK(m.frame_count == 3 && m.frames[2] == -20 && m.snapshot_count == 3);
+  screen->draw_recorded(dl, frame(5050), &joined, 0, 1.17, 640, 480, "");
+  CHECK(m.frames[3] == 70);
+  CHECK(fills() > plain);  // the graph's bars are on the list
+
+  q3.show_lag = false;
+  const auto words = [&q3](std::string_view text) {
+    for (const auto& op : q3.ops)
+      if (op.text == text) return true;
+    return false;
+  };
+  screen->draw_recorded(dl, frame(5050), &joined, 10, 1.2, 640, 480, "");
+  CHECK(fills() == plain && !words("Connection Interrupted"));
+  screen->draw_recorded(dl, frame(5050), &joined, 63, 1.21, 640, 480, "");
+  CHECK(words("Connection Interrupted"));  // said with the graph or without it
+}
+
 TEST(the_huds_switches_are_settings_under_the_games_own_names) {
   const auto screen = client::make_q3_screen({});
   auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
   ge::console::Cvars v;
   client::add_q3_hud_cvars(v, q3);
   CHECK(q3.on.status && !q3.on.timer && q3.on.crosshair == 4 && q3.on.crosshair_size == 24);
-  CHECK(q3.on.centre_seconds == 3 && !q3.show_fps);
+  CHECK(q3.on.centre_seconds == 3 && !q3.show_fps && q3.show_lag);
   const auto set = [&](const char* name, const char* value) {
     v.set(name, value, ge::console::Source::local);
   };
