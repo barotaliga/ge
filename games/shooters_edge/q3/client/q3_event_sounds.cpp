@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 
+#include <iterator>
 #include <span>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -32,7 +33,7 @@ struct EventRow {
 
 // In the order a client meets them; an event may have more than one row.
 constexpr EventRow kByEvent[] = {
-    {"player/footsteps/step#.wav", gc::kQ3EvFootstep, 4, kQ3ChanBody},
+    {"*+step#.wav", gc::kQ3EvFootstep, 4, kQ3ChanBody},  // the figure's own kind
     {"player/footsteps/clank#.wav", gc::kQ3EvFootstepMetal, 4, kQ3ChanBody},
     {"player/footsteps/splash#.wav", gc::kQ3EvFootSplash, 4, kQ3ChanBody},
     {"player/footsteps/splash#.wav", gc::kQ3EvFootWade, 4, kQ3ChanBody},
@@ -137,6 +138,44 @@ std::string q3_voice_file(std::string_view figure, std::string_view cue) {
   out += figure;
   out += '/';
   out += cue;
+  return out;
+}
+
+std::string q3_voice_stand_in(std::string_view file) {
+  constexpr std::string_view kFolder = "player/", kFirst = "sarge";
+  if (!file.starts_with(kFolder)) return {};
+  const std::string_view rest = file.substr(kFolder.size());
+  const size_t stroke = rest.find('/');
+  if (stroke == std::string_view::npos) return {};
+  const std::string_view figure = rest.substr(0, stroke);
+  // The steps' folder sits beside the figures' and is nobody's voice.
+  if (figure == kFirst || figure == "footsteps") return {};
+  std::string out(kFolder);
+  out += kFirst;
+  out += rest.substr(stroke);
+  return out;
+}
+
+bool q3_figure_step(std::string_view file, Q3FigureStep& out) {
+  constexpr std::string_view kFolder = "player/", kStep = "/+step", kEnd = ".wav";
+  const size_t at = file.find(kStep);
+  if (!file.starts_with(kFolder) || at == std::string_view::npos || at <= kFolder.size())
+    return false;
+  const std::string_view tail = file.substr(at + kStep.size());
+  if (tail.size() != 1 + kEnd.size() || !tail.ends_with(kEnd) || tail[0] < '1' || tail[0] > '4')
+    return false;
+  out.figure = file.substr(kFolder.size(), at - kFolder.size());
+  out.number = tail[0];
+  return out.figure.find('/') == std::string_view::npos;
+}
+
+std::string q3_step_file(gc::Q3Footsteps kind, char number) {
+  constexpr std::string_view kWords[] = {"step", "boot", "flesh", "mech", "energy"};
+  const auto row = static_cast<size_t>(kind);
+  std::string out = "player/footsteps/";
+  out += kWords[row < std::size(kWords) ? row : 0];
+  out += number;
+  out += ".wav";
   return out;
 }
 

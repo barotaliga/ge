@@ -35,8 +35,17 @@ TEST(a_step_is_one_of_four_files_by_the_roll_on_the_bodys_channel) {
     CHECK(c.size() == 1 && c[0].channel == cl::kQ3ChanBody);
     files.insert(c[0].name);
   }
-  CHECK(files.size() == 4 && files.count("player/footsteps/step1.wav") == 1 &&
-        files.count("player/footsteps/step4.wav") == 1);
+  // A plain step is the figure's own kind: asked for in the figure's voice, opened by the kind.
+  CHECK(files.size() == 4 && files.count("*+step1.wav") == 1 && files.count("*+step4.wav") == 1);
+  cl::Q3FigureStep step;
+  const std::string asked = cl::q3_voice_file("tankjr", "*+step3.wav");
+  CHECK(cl::q3_figure_step(asked, step));
+  CHECK(step.figure == "tankjr" && step.number == '3');
+  CHECK(cl::q3_step_file(gc::Q3Footsteps::mech, step.number) == "player/footsteps/mech3.wav");
+  CHECK(cl::q3_step_file(gc::Q3Footsteps::normal, '1') == "player/footsteps/step1.wav");
+  CHECK(!cl::q3_figure_step("player/tankjr/jump1.wav", step));
+  CHECK(!cl::q3_figure_step("player/footsteps/step3.wav", step));
+  CHECK(!cl::q3_figure_step("player/tankjr/+step9.wav", step));
   CHECK(cues(gc::kQ3EvFootstepMetal)[0].name == "player/footsteps/clank1.wav");
   CHECK(cues(gc::kQ3EvSwim, 0, 0, 2)[0].name == "player/footsteps/splash3.wav");
 }
@@ -116,6 +125,11 @@ TEST(a_voice_is_the_figures_file_and_pain_is_by_the_health_left) {
         pad[0].from == cl::Q3CueFrom::place && pad[1].name == "*jump1.wav");
   CHECK(cues(gc::kQ3EvFallMedium)[0].name == "*pain100_1.wav");
   CHECK(cues(gc::kQ3EvDeath2)[0].name == "*death2.wav" && cues(gc::kQ3EvObituary).empty());
+  // A figure with no file of its own borrows the first figure's; the steps are nobody's voice.
+  CHECK(cl::q3_voice_stand_in("player/orbb/jump1.wav") == "player/sarge/jump1.wav");
+  CHECK(cl::q3_voice_stand_in("player/sarge/jump1.wav").empty());
+  CHECK(cl::q3_voice_stand_in("player/footsteps/step1.wav").empty());
+  CHECK(cl::q3_voice_stand_in("weapons/rocket/rocklf1a.wav").empty());
 }
 
 }  // namespace

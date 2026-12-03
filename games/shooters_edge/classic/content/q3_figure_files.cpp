@@ -127,6 +127,17 @@ std::vector<std::string> q3_head_file_names(const Q3FigureAsk& ask, std::string_
   return names;
 }
 
+bool open_q3_anim_table(const SearchPath& files, std::string_view model, Q3AnimTable& out,
+                        std::string& error) {
+  for (const std::string_view folder : {std::string_view(), std::string_view("characters/")}) {
+    const std::string table = joined({kPlayers, folder, model, "/animation.cfg"});
+    std::string why;
+    if (held(files, table) && read_q3_anim_table(text_of(files, table), &out, &why)) return true;
+    error = why.empty() ? joined({table, " is not in the files"}) : joined({table, ": ", why});
+  }
+  return false;
+}
+
 bool open_q3_figure(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFiles& out,
                     std::string& error) {
   out = {};
@@ -157,15 +168,7 @@ bool open_q3_figure(const SearchPath& files, const Q3FigureAsk& ask, Q3FigureFil
     return false;
   }
 
-  std::string table;
-  for (const std::string_view folder : {std::string_view(), std::string_view("characters/")}) {
-    table = joined({kPlayers, folder, ask.model, "/animation.cfg"});
-    std::string why;
-    if (held(files, table) && read_q3_anim_table(text_of(files, table), &out.table, &why)) break;
-    error = why.empty() ? joined({table, " is not in the files"}) : joined({table, ": ", why});
-    table.clear();
-  }
-  if (table.empty()) return false;
+  if (!open_q3_anim_table(files, ask.model, out.table, error)) return false;
   error.clear();
 
   out.icon = first_held(files, q3_head_file_names(ask, "icon", "skin"));

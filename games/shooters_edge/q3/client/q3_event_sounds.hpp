@@ -27,7 +27,7 @@
 // ge:summary Quake III Arena's events as sound cues: file, channel and where it is heard from
 // ge:keywords q3 event-sounds cues footsteps weapon-fire item-pickup impact voice pain
 // ge:keywords q3_event_cues q3_voice_file q3_pain_voice sound-channel
-// ge:keywords q3_weapon_hum q3_missile_hum q3_hums hum loop weapon-hum missile-hum
+// ge:keywords q3_weapon_hum q3_missile_hum q3_hums q3_voice_stand_in q3_figure_step q3_step_file step-kind hum loop weapon-hum missile-hum
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_event_sounds_test.cpp
 #pragma once
@@ -37,6 +37,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "shooters_edge/q3/defs/q3_figure.hpp"
 
 namespace shooters_edge::client {
 
@@ -74,6 +76,21 @@ std::string_view q3_pain_voice(int health);
 // A voice cue's file for a player of `figure` ("visor", or "visor/blue": the part before the
 // stroke; none: the game's first figure).
 std::string q3_voice_file(std::string_view figure, std::string_view cue);
+
+// The first figure's copy of a voice file, for a figure that ships none of its own: "" when
+// `file` is no figure's voice or is the first figure's already.
+std::string q3_voice_stand_in(std::string_view file);
+
+// A STEP is the figure's own kind of step (boots, flesh, a machine's): its cue is the voice
+// name `*+step<n>.wav`, so the file asked for is `player/<figure>/+step<n>.wav`, which no pack
+// holds. `q3_figure_step` knows such a name and gives the figure; `q3_step_file` the file under
+// the steps' folder for the figure's kind and the same number.
+struct Q3FigureStep {
+  std::string_view figure;  // a part of the file name given: lives as long as it does
+  char number = '1';
+};
+bool q3_figure_step(std::string_view file, Q3FigureStep& out);
+std::string q3_step_file(ge::classic::Q3Footsteps kind, char number);
 
 // The file that goes round on whoever holds `weapon`, `firing` it or not; none for a weapon that
 // is silent then.
