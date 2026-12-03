@@ -357,6 +357,7 @@ int water_level(const MoveWorld& world, Vec3f origin, int* watertype) {
 
 MoveResult player_move(MoveState& s, const MoveCmd& cmd, const MoveSettings& set,
                        const MoveWorld& world) {
+  if (set.step != nullptr) return set.step(s, cmd, set, world);
   MoveResult r;
   Mover m{s, set, world, r.touches};
   m.dt = static_cast<float>(cmd.msec * 0.001);

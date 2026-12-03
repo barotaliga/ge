@@ -7,6 +7,7 @@
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_server_test.cpp
 #include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/defs/q1_move.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -504,6 +505,8 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
                        ? sh::PlayerMove::original
                        : sh::PlayerMove::arena;
   settings_from_cvars(s, set, false);
+  // A program of Quake's or QuakeWorld's form moves its players by the games' own move.
+  ge::classic::q1_plays(set.move);
   std::vector<sh::BrushModel> brush_models;
   const std::vector<sh::BrushModel>& models = map_models(map, s.tracer, brush_models);
   if (models.empty()) {

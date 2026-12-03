@@ -47,6 +47,14 @@
 namespace ge::shooter {
 
 struct CollisionSet;
+struct MoveState;
+struct MoveCmd;
+struct MoveSettings;
+struct MoveResult;
+
+// A game's own move for one command of at most 50 ms (`MoveSettings::step`).
+using MoveStep = MoveResult (*)(MoveState& state, const MoveCmd& cmd, const MoveSettings& settings,
+                                const MoveWorld& world);
 
 enum class MoveType : uint8_t {
   normal,         // alive, walking
@@ -123,6 +131,10 @@ struct MoveSettings {
   // THE COLLISION the move runs over (collision.hpp): another game's slide, step and ground
   // check, with that set's own switches. Null: Quake's own, under the switches above.
   const CollisionSet* collision = nullptr;
+  // THE MOVE a game keeps for itself: `player_move` hands the whole command to it, so the game's
+  // players never feel a change to the steps here. Null: this move. It is not told on the wire: a
+  // client names the same one by the game it plays.
+  MoveStep step = nullptr;
 };
 
 inline constexpr float kLandPauseSpeed = 200;
