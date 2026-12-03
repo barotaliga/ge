@@ -113,16 +113,12 @@ TEST(a_command_takes_the_keys_the_speed_key_and_the_buttons) {
 
 TEST(the_angles_sit_on_the_sixteen_bit_grid) {
   // Angles the grid holds stay; from a half turn on they read back signed.
-  constexpr float kTurn = 360;
   const struct {
     float given, kept;
-  } on_the_grid[] = {{kTurn / 4, kTurn / 4},
-                     {-kTurn / 8, -kTurn / 8},
-                     {kTurn / 2, -kTurn / 2},
-                     {3 * kTurn / 4, -kTurn / 4}};
+  } on_the_grid[] = {{90, 90}, {-45, -45}, {180, -180}, {270, -90}};
   for (const auto& angle : on_the_grid) CHECK(sh::quantize_angle(angle.given) == angle.kept);
   // One between two steps lands within a step of itself, and stays there.
-  const float step = std::ldexp(kTurn, -16), odd = 10.001f;
+  const float step = std::ldexp(360.0f, -16), odd = 10.001f;
   const float landed = sh::quantize_angle(odd);
   CHECK(std::fabs(landed - odd) < step);
   CHECK(sh::quantize_angle(landed) == landed);

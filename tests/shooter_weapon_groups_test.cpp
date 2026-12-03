@@ -36,18 +36,17 @@ uint32_t bits(std::initializer_list<int> ws) {
 
 }  // namespace
 
-TEST(a_key_is_a_group_or_not_and_a_weapon_has_its_group) {
+TEST(weapon_groups) {
   const sh::WeaponGroups g = classic();
+
+  // Which keys are groups, and which group holds a weapon.
   CHECK(sh::is_group(g, 1) && sh::is_group(g, 5));
   CHECK(!sh::is_group(g, 6) && !sh::is_group(g, 0) && !sh::is_group(g, 10));
   CHECK(sh::group_of(g, 6) == 0);
   CHECK(sh::group_of(g, 2) == 2);
   CHECK(sh::group_of(g, 0) == -1);
-}
 
-// The best ready first, then the next, then round to the first.
-TEST(a_press_asks_for_the_best_ready_then_the_next) {
-  const sh::WeaponGroups g = classic();
+  // The best ready first, then the next, then round to the first.
   {
     sh::GroupState s;
     const sh::GroupArmed a{
@@ -62,11 +61,8 @@ TEST(a_press_asks_for_the_best_ready_then_the_next) {
     // A key that is no group is not taken.
     CHECK(sh::group_press(s, g, a, 7, 0.9) == 0);
   }
-}
 
-// A weapon carried without ammunition is passed over, but still shown, unlit as not ready.
-TEST(a_weapon_without_ammunition_is_passed_over_but_shown) {
-  const sh::WeaponGroups g = classic();
+  // A weapon carried without ammunition is passed over, but still shown, unlit as not ready.
   {
     sh::GroupState s;
     const sh::GroupArmed a{.carried = bits({1, 2, 6, 7}), .ready = bits({1, 2, 6}), .in_hand = 2};
@@ -78,12 +74,9 @@ TEST(a_weapon_without_ammunition_is_passed_over_but_shown) {
     CHECK(!l.ready[0] && l.ready[1]);
     CHECK(l.lit == 1);
   }
-}
 
-// Open after a press; the attack folds it over kCloseS into the weapon in hand; a press after
-// that starts at the best again.
-TEST(the_attack_folds_the_open_group) {
-  const sh::WeaponGroups g = classic();
+  // Open after a press; the attack folds it over kCloseS into the weapon in hand; a press after
+  // that starts at the best again.
   {
     sh::GroupState s;
     sh::GroupArmed a{.carried = bits({1, 2, 6, 7}), .ready = bits({1, 2, 6, 7}), .in_hand = 2};
@@ -108,11 +101,8 @@ TEST(the_attack_folds_the_open_group) {
     CHECK(l.more);  // the rocket launcher is the group's other weapon
     CHECK(sh::group_press(s, g, a, 1, 2.0) == 7);
   }
-}
 
-// Without the attack the group folds kOpenS after its last press; a press then starts afresh.
-TEST(the_group_folds_by_itself_after_its_last_press) {
-  const sh::WeaponGroups g = classic();
+  // Without the attack the group folds kOpenS after its last press; a press then starts afresh.
   {
     sh::GroupState s;
     const sh::GroupArmed a{.carried = bits({1, 2, 3}), .ready = bits({1, 2, 3}), .in_hand = 3};
@@ -121,11 +111,8 @@ TEST(the_group_folds_by_itself_after_its_last_press) {
     CHECK(sh::group_look(s, g, a, sh::kOpenS + sh::kCloseS + 0.01).count == 1);
     CHECK(sh::group_press(s, g, a, 3, sh::kOpenS + 1) == 3);  // the best, not the next
   }
-}
 
-// Closed: the weapon in hand alone, marked only while its group holds another carried.
-TEST(a_closed_group_marks_a_second_weapon_carried) {
-  const sh::WeaponGroups g = classic();
+  // Closed: the weapon in hand alone, marked only while its group holds another carried.
   {
     const sh::GroupState s;
     sh::GroupArmed a{.carried = bits({1, 2, 8}), .ready = bits({1, 2, 8}), .in_hand = 8};
