@@ -59,6 +59,7 @@ struct ServerCfg {
   // Every set of a server cvar, oldest first, by the cvar's name.
   std::map<std::string, std::vector<ValueSource>> history;
   std::vector<std::string> read;  // the files read, in order
+  uint64_t sets = 0;  // every set from outside code the console allowed, counted (the watch)
   Layer layer = Layer::fallback;  // the layer setting values now
 };
 

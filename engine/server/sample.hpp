@@ -11,8 +11,14 @@
 // A PLAYER'S VIEW (`player_view`, `watch_view`): a bot's own cell and every other bot within 12
 // cells of it, by number and offset, the same bytes off the live game and off a recording.
 //
+// ITS RULE (`goal`): one setting of its own, a cell's number, read from the settings `set` made
+// (`ServerConfig::created`) at create and taken as the console line `goal <cell>` after; it moves
+// no walker and only shows, when set, in the status line (`goal=<cell>`) and the public status (the
+// key `goal`).
+//
 // ge:summary The server core's sample game: bots walking a ring, a hash, for the tests and lab
 // ge:keywords server sample-game servergame test-fixture walkers ring sample_game
+// ge:keywords sample-rule goal created-setting console-line
 // ge:keywords sample-watch tv-frame tv-keyframe broadcast player-view watch-view
 // ge:skill net
 // ge:test tests/server_core_test.cpp

@@ -145,13 +145,6 @@ std::string joined(const std::vector<std::string>& parts) {
 // Files are named from the root (the layers' own paths: `mymod/server.cfg`); a name the root does
 // not have is looked for the way the game looks: in the top mod's directory, the mods under it,
 // then the base game's (a mod's server.cfg that runs `exec mymod.cfg`). `sv_mod` says which mods.
-// The settings `set` made that nothing registered, for the game's rules (a mod's own).
-void take_created(console::Console& con, ServerConfig& c) {
-  c.created.clear();
-  for (const console::Cvar* v : con.cvars().sorted())
-    if ((v->flags & console::kCreated) != 0) c.created[v->name] = v->value;
-}
-
 void mount(console::Console& con, const std::string& dir, const ServerCfg& cfg) {
   const std::filesystem::path root = dir.empty() ? std::string(".") : dir;
   std::vector<std::filesystem::path> search{root};
@@ -400,7 +393,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   }
   Server s;
   s.features = &features;
-  take_created(con, c);
+  sync_created(con, c, game, nullptr);
   c.admin_info = [&con] {
     std::string out;
     const std::string all = con.cvars().info_string(console::kServerInfo);
@@ -817,7 +810,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     hand_stop();
     matches = MatchRecorder{};  // the next match is looked for from the new map's start
     server_close(s);
-    take_created(con, c);
+    sync_created(con, c, game, nullptr);
     if (!server_open(s, game, c, c.offline ? nullptr : &sock, have_lan ? &lan : nullptr, why)) {
       std::fprintf(stderr, "%s: the match did not restart under the new mods: %s\n", game.binary,
                    why.c_str());
@@ -887,11 +880,17 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     said.pop_back();  // each line ends in a newline; print adds the last
     con.print(said);
   };
+  uint64_t created_seen = cfg.sets;
   for (int64_t n = 0; c.seconds == 0 || n < frames; n++) {
     log_check();
     if (c.realtime) {
       const auto due = start + std::chrono::duration<double>(static_cast<double>(n) * step);
       std::this_thread::sleep_until(due);
+    }
+    // A created setting the console moved since the last frame, told to the game (sync_created).
+    if (cfg.sets != created_seen) {
+      created_seen = cfg.sets;
+      sync_created(con, c, game, s.state);
     }
     server_frame(s);
     print_lines();
@@ -1314,6 +1313,24 @@ int server_main(int argc, char** argv, const ServerGame& game, const console::Ma
                  game.binary);
   }
   return 1;
+}
+
+int sync_created(const console::Console& con, ServerConfig& c, const ServerGame& game,
+                 void* state) {
+  std::map<std::string, std::string> now;
+  int taken = 0;
+  for (const console::Cvar* v : con.cvars().sorted()) {
+    if ((v->flags & console::kCreated) == 0) continue;
+    now[v->name] = v->value;
+    if (state == nullptr || game.console == nullptr) continue;
+    const auto was = c.created.find(v->name);
+    if (was != c.created.end() && was->second == v->value) continue;
+    // The line as typed; a value the console's reader would split is quoted.
+    const bool bare = !v->value.empty() && v->value.find_first_of(" \t;\"") == std::string::npos;
+    if (game.console(state, v->name + (bare ? " " + v->value : " \"" + v->value + "\""))) taken++;
+  }
+  c.created = std::move(now);
+  return taken;
 }
 
 void add_game_words(console::Console& con, const ServerGame& game,
