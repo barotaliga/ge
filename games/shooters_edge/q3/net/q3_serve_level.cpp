@@ -16,13 +16,11 @@ bool q3_serve_read_level(std::span<const uint8_t> bytes, std::string_view name, 
   out = {};
   std::string why;
   if (!br::read_bsp(bytes, &out.map, &why)) {
-    error = "the map `" + std::string(name) + "` does not read: " + why +
-            "; next: check the file with `ge map check`";
+    error = "The map \"" + std::string(name) + "\" could not be read: " + why;
     return false;
   }
   if (out.map.family != br::Family::v46) {
-    error = "the map `" + std::string(name) +
-            "` is another game's (not version 46); next: serve one of Quake III Arena's maps";
+    error = "The map \"" + std::string(name) + "\" is not a Quake III Arena map.";
     return false;
   }
   out.name = std::string(name);

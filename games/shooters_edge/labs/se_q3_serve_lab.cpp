@@ -101,9 +101,9 @@ void live(gl::Lab& lab, const cn::Q3ServeLevel& level, int port) {
   config.seed = uint32_t(lab.arg_num("seed"));
   config.rules.frag_limit = 0;
   if (!cn::q3_serve_open(*serve, socket, config, error) || !cn::q3_serve_start(*serve, level)) {
-    lab.fail("se-q3-serve: the match on `" + level.name + "` did not start: " + error +
-                 serve->fault,
-             "next: read games/shooters_edge/q3/net/q3_serve.cpp's `q3_serve_level`; skill: net");
+    lab.fail(
+        "se-q3-serve: the match on `" + level.name + "` did not start: " + error + serve->fault,
+        "next: read games/shooters_edge/q3/net/q3_serve.cpp's `q3_serve_level`; skill: net");
     return;
   }
 
@@ -233,11 +233,10 @@ void live(gl::Lab& lab, const cn::Q3ServeLevel& level, int port) {
   gl::LabTable mine{"our companions", {"name", "came", "snapshots", "score"}, {}};
   for (size_t c = 0; c < ours.size(); c++) {
     const cn::Q3ClientEnd& end = ours[c]->join.end;
-    mine.rows.push_back(
-        {"Companion" + std::to_string(c + 1),
-         cn::q3_join_carried(ours[c]->join) ? "inside the link" : "the classic way",
-         std::to_string(end.snapshots),
-         std::to_string(end.stream.newest.player.persistant[gc::kQ3PersScore])});
+    mine.rows.push_back({"Companion" + std::to_string(c + 1),
+                         cn::q3_join_carried(ours[c]->join) ? "inside the link" : "the classic way",
+                         std::to_string(end.snapshots),
+                         std::to_string(end.stream.newest.player.persistant[gc::kQ3PersScore])});
   }
   lab.table(mine);
   lab.metric("guests", double(came), "count");

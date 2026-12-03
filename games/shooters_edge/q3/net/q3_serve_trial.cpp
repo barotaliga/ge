@@ -141,10 +141,9 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
   config.seed = options.seed;
   config.rules.frag_limit = 0;
   if (!q3_serve_open(*serve, server_socket, config, report.error)) return report;
-  const bool begun =
-      options.level
-          ? q3_serve_start(*serve, *options.level)
-          : q3_serve_level(*serve, "hall", sv::q3_scenario_entities(), hall_collide, &hall->map);
+  const bool begun = options.level ? q3_serve_start(*serve, *options.level)
+                                   : q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                                                    hall_collide, &hall->map);
   if (!begun) {
     report.error = "the rules could not start on the level: " + serve->fault;
     return report;

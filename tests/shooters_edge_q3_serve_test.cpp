@@ -362,7 +362,7 @@ TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
   Q3ServeLevel refused;
   error.clear();
   CHECK(!q3_serve_read_level(other, "halls", refused, error));
-  CHECK(error.find("next:") != std::string::npos);
+  CHECK(error.find("not a Quake III Arena map") != std::string::npos);
   const uint8_t junk[16] = {1, 2, 3};
   CHECK(!q3_serve_read_level(junk, "junk", refused, error));
 }

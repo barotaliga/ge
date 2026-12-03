@@ -30,8 +30,8 @@ struct Q3ServeLevel {
   server::Q3Collide collide;
 };
 
-// Reads the map file `bytes` as level `name`. False with the reason and the next step when the
-// bytes are no map, or a map of another game's family.
+// Reads the map file `bytes` as level `name`. False with the reason, in a player's words,
+// when the bytes are no map, or a map of another game's family.
 bool q3_serve_read_level(std::span<const uint8_t> bytes, std::string_view name, Q3ServeLevel& out,
                          std::string& error);
 // Starts `level` on the server (false with `serve.fault` when the rules cannot start on it).
