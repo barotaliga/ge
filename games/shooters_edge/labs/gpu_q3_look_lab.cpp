@@ -10,6 +10,10 @@
 // `--figure=<name>` stands a player's figure at each view's place, holding `--held`, and looks
 // at it from the eye the game puts behind a figure (its frames then are taken in third person,
 // porting/parity/q3-look/shots.sh's `figure`): the game's models drawn as it draws them.
+// `--legs=<clip>` and `--torso=<clip>` play a clip on each part (`--move` the way the legs go,
+// in the game's eighths of a turn), the body leaning by the view's own velocity. The game's
+// frame does not say how long each clip had played, so with `--orig` each part's time into its
+// clip is searched for the nearest frame, and what was found is a metric beside the score.
 //
 // `--lights` and `--player-light` add the lights that move (material_light.hpp): a list of
 // lights in the map, and one where each view's player stands (the game's frames then are taken
@@ -48,6 +52,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "core/json_read.hpp"
+#include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -188,8 +193,10 @@ void run(gl::Lab& lab) {
     lab.fail("q3-look: no scene of " + map_name + ": " + error, "next: read the reason above");
     return;
   }
-  // The figure stood at each view's place, seen from behind it.
+  // The figure stood at each view's place, seen from behind it; `playing`: in motion.
   std::unique_ptr<lm::FigureStage> stage;
+  lm::FigureMotion motion;
+  const lm::FigureMotion* playing = nullptr;
   if (!lab.arg("figure").empty()) {
     stage = std::make_unique<lm::FigureStage>();
     if (!lm::open_figure_stage(files, lab.arg("figure"), lab.arg("held"), scene, set.book, source,
@@ -203,7 +210,24 @@ void run(gl::Lab& lab) {
     const auto range = float(lab.arg_num("third-range")), angle = float(lab.arg_num("third-angle"));
     for (View& v : views) {
       lm::third_person_view(v.origin, v.eye.pitch, v.eye.yaw, range, angle,
-                            v.original.width != 0 ? v.eye.eye : nullptr, &v.figure_eye);
+                            v.original.width != 0 ? v.eye.eye : nullptr, &v.figure_eye,
+                            v.eye_height, v.dead);
+    }
+    if (!lab.arg("legs").empty() || !lab.arg("torso").empty()) {
+      const std::string legs = lab.arg("legs").empty() ? "idle" : lab.arg("legs");
+      const std::string torso = lab.arg("torso").empty() ? "stand" : lab.arg("torso");
+      motion.legs_anim = lm::clip_named(legs);
+      motion.torso_anim = lm::clip_named(torso);
+      if (motion.legs_anim < 0 || motion.torso_anim < 0) {
+        lab.fail("q3-look: --legs=" + legs + " --torso=" + torso + " names no clip",
+                 "next: idle, run, back, walk, crouch, crawl, swim, jump, land or turn for the "
+                 "legs; stand, gesture, attack, drop or raise for the torso; death1 to dead3 "
+                 "for both");
+        return;
+      }
+      motion.move_dir = int32_t(lab.arg_num("move")) & 7;
+      motion.dead = motion.legs_anim <= ge::classic::kQ3AnimDead3;
+      playing = &motion;
     }
     const ba::MeshRoom room = stage->room();
     lab.metric("figure.surfaces", room.meshes, "count");
@@ -381,8 +405,9 @@ void run(gl::Lab& lab) {
         const std::span<const br::Fog> fogs = lab.arg_num("figure-fog") != 0
                                                   ? std::span<const br::Fog>(map.fogs)
                                                   : std::span<const br::Fog>();
-        eye.meshes = lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch,
-                                      v.eye.yaw, eye, now, fogs, through ? &far_view.eye : nullptr);
+        eye.meshes =
+            lm::stage_figure(*stage, map.light_grid, look, v.origin, v.eye.pitch, v.eye.yaw, eye,
+                             now, fogs, through ? &far_view.eye : nullptr, playing);
       }
       const auto began = std::chrono::steady_clock::now();
       ba::prepare_material_draw(d, draw, eye);
@@ -416,6 +441,71 @@ void run(gl::Lab& lab) {
       }
       lab.metric(v.id + ".light-radius", double(player_light.front().radius) + more, "units",
                  Det::measured);
+    }
+    // A FIGURE IN MOTION. The game's frame says which clips play and not how far into each
+    // the figure is, so each part is tried through its clip (one that repeats: through one
+    // round, long after its start) eight milliseconds a step and then one, and the frame it
+    // comes nearest the game's at is the one scored.
+    if (playing != nullptr && v.original.width == int(w) && v.original.height == int(h)) {
+      motion.velocity = v.velocity;
+      int fitted = 0;
+      const auto fit = [&](int32_t anim, int32_t& ms) {
+        const ge::classic::Q3Clip& clip = stage->figure.table.clips[size_t(anim)];
+        const int32_t whole = clip.count * clip.frame_ms, round = clip.repeat * clip.frame_ms;
+        // One played once: up to where it has stopped on its last frame and been seen to.
+        int32_t from = 0, to = whole + clip.lead_ms + 250;
+        if (round > 0) {
+          from = whole + std::max(0, (2000 - whole + round - 1) / round) * round;
+          to = from + round;
+        }
+        ms = std::clamp(ms, from, std::max(from, to - 1));
+        if (round > 0 ? round <= clip.frame_ms : clip.count <= 1) {  // a single frame
+          ms = to - 1;
+          return;
+        }
+        double best = -1;
+        int32_t at = from;
+        const auto tried = [&](int32_t t) {
+          ms = t;
+          double within4 = 0, within16 = 0, mean = 0;
+          parted(v.original, frame(more), &within4, &within16, &mean);
+          ++fitted;
+          if (within4 > best) best = within4, at = t;
+        };
+        for (int32_t t = from; t < to; t += 8) tried(t);
+        const int32_t near = at;
+        for (int32_t t = std::max(from, near - 7); t <= std::min(to - 1, near + 7); ++t)
+          if (t != near) tried(t);
+        ms = at;
+      };
+      fit(motion.torso_anim, motion.torso_ms);
+      fit(motion.legs_anim, motion.legs_ms);
+      fit(motion.torso_anim, motion.torso_ms);
+      // The game's state file gives the speed of the last snapshot, a twentieth of a second
+      // old at most, and a figure leans by its speed: one that is gaining or losing speed is
+      // tried a little faster and slower along its way, and the nearest kept.
+      const float pace = float(ge::core::hypot(v.velocity[0], v.velocity[1]));
+      if (pace > 0) {
+        double best = -1;
+        int most = 0;
+        for (int more_speed = -12; more_speed <= 12; ++more_speed) {
+          const float scale = (pace + float(more_speed)) / pace;
+          motion.velocity = {v.velocity[0] * scale, v.velocity[1] * scale, v.velocity[2]};
+          double within4 = 0, within16 = 0, mean = 0;
+          parted(v.original, frame(more), &within4, &within16, &mean);
+          ++fitted;
+          if (within4 > best || (within4 == best && std::abs(more_speed) < std::abs(most)))
+            best = within4, most = more_speed;
+        }
+        const float scale = (pace + float(most)) / pace;
+        motion.velocity = {v.velocity[0] * scale, v.velocity[1] * scale, v.velocity[2]};
+        lab.metric(v.id + ".speed-ahead", most, "units/s", Det::measured);
+      }
+      lab.metric(v.id + ".legs-played", motion.legs_ms, "ms", Det::measured);
+      lab.metric(v.id + ".torso-played", motion.torso_ms, "ms", Det::measured);
+      lab.metric(v.id + ".frames-tried", fitted, "count", Det::measured);
+      lab.metric(v.id + ".legs-clip", motion.legs_anim, "clip", Det::measured);
+      lab.metric(v.id + ".torso-clip", motion.torso_anim, "clip", Det::measured);
     }
     const gl::Picture ours = frame(more);
     if (stage != nullptr) {
@@ -544,6 +634,12 @@ const gl::LabSpec kSpec{
      {"held-shell", "", "the same over what the figure holds (powerups/quadWeapon)"},
      {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},
      {"third-angle", "0", "with --figure: the eye swung round the figure, degrees"},
+     {"legs", "",
+      "with --figure: the clip its legs play (idle, run, back, walk, crouch, crawl, swim, jump, "
+      "land, turn; death1 to dead3 for the whole figure); how far into it is found against "
+      "the game's frame"},
+     {"torso", "", "the same for its torso (stand, gesture, attack, drop, raise)"},
+     {"move", "0", "with --legs: which of eight ways it moves, 0 ahead, round by eighths"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},

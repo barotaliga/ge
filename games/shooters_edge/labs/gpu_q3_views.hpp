@@ -31,6 +31,9 @@ struct View {
   brush::app::MaterialView eye;
   brush::app::MaterialView figure_eye;  // with a figure: the eye behind it
   std::array<float, 3> origin{};        // where the player stands whose eye it is
+  std::array<float, 3> velocity{};      // how fast he moves, units a second
+  float eye_height = 26;                // his eye over his origin (less crouched, under it dead)
+  bool dead = false;                    // his health is gone
   lab::Picture original;                // the game's own frame from this eye; width 0: none
 };
 
