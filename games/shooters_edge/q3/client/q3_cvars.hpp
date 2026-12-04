@@ -40,6 +40,10 @@ void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 // held item's use) and `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
 
+// The game's third button (its gesture), held or not: `+button3` sets it and every join's moves
+// carry it. One for the program, as the keyboard is.
+bool& q3_gesture_held();
+
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);
 
 }  // namespace shooters_edge::client

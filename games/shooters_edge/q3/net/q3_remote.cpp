@@ -18,6 +18,7 @@
 #include "brush/trace.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -79,7 +80,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
-  if (q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
+  if (client::q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
   // Anything held is "any key" to the rules: it brings a dead player back and ends a wait.
   if (move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0)
     move.buttons |= gc::kQ3ButtonAny;
@@ -129,11 +130,6 @@ bool read_kept(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
 Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, q3_net_module)); }
 
 const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
-
-bool& q3_gesture_held() {
-  static bool held = false;
-  return held;
-}
 
 std::string q3_user_info(const ClientConfig& cfg) {
   std::string info;

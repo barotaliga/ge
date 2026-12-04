@@ -75,11 +75,6 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
     hud.team_rows.clear();
 }
 
-void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
-                   const net::Remote* joined) {
-  overlay_frame(hud, s, places, joined == nullptr || net::remote_team_overlay_allowed(*joined));
-}
-
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {
   std::array<std::string, sh::kTeamSlots> names, teams;
   sh::TeamBook book;
