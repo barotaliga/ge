@@ -58,6 +58,28 @@ bool keep_download(SearchPath& files, const std::string& basedir, const std::str
                    const std::vector<uint8_t>& bytes, const ge::vfs::ArchiveOrigin* origin,
                    KeptDownload* out, std::string& error);
 
+// A MAP FETCHED AS LOOSE FILES KEPT AS ITS MAP PACK (engine/vfs/map_pack.hpp), the client's
+// choice (`cl_map_pack`): while a map the client lacked is joined, the map's file and every file
+// fetched after it for that map (its sounds, models, light, place names) go into
+// `maps/<name>.pak` in the client's own folder instead of loose files, the pack written whole
+// again with each file and opened afresh, so each is used at once. A player's looks (`skins/`,
+// `players/`) and archives stay where they always went. Two maps that share a sound each get it.
+struct MapPackKeeper {
+  std::string joining;   // the map's file being joined, lower case ("maps/2forts5.bsp"); "" none
+  bool packing = false;  // that map's own file was fetched: what follows goes in its pack
+};
+// A map is joined: what is fetched from here on is that map's.
+void map_pack_begins(MapPackKeeper& keeper, std::string_view map_file);
+// Keeps `path` in the joined map's pack. False with `error` empty when the file is not the
+// pack's to hold (no map being packed, a look, an archive): the caller keeps it as ever; false
+// with the reason when the pack could not be written.
+bool keep_in_map_pack(SearchPath& files, MapPackKeeper& keeper, const std::string& path,
+                      const std::vector<uint8_t>& bytes, KeptDownload* out, std::string& error);
+
+// The map pack a server's `files` play `map_file` out of, as a path in the game
+// ("maps/2forts5.pak") for the server to name to its own clients; "" when the map is no pack's.
+std::string served_map_pack(const SearchPath& files, const std::string& map_file);
+
 // The archive the server's `files` found `path` in, for the client to keep it there; false for a
 // loose file (one on disk in the game folder wins when `files.loose_first`) or a file not found.
 bool served_origin(const SearchPath& files, const std::string& path, ge::vfs::ArchiveOrigin* out);

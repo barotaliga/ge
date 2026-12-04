@@ -120,6 +120,11 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
   // THE CONTENT FETCHED before `prespawn`: the map and every model and sound of the lists the game
   // lacks (`read_file`, `files`), asked for one at a time; one the server refuses is passed over.
   bool fetch_content = true;
+  // A map the game lacks fetched as its MAP PACK when the server names one (`*mappack` in its
+  // server info: only our own server does): that one file instead of the map and each of its
+  // sounds and models, from the web address first, then the channel. Off, or a pack that does
+  // not come: the files one by one.
+  bool fetch_map_pack = true;
   // THE MAP'S VERSIONS (shooters_edge/classic/content/map_versions.hpp): the other versions of a
   // map kept from servers before (path in the game, bytes), and the one the first `prespawn` sends:
   // the version this server took last (`remembered`), else the player's own copy, else the next
@@ -134,6 +139,9 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
                             const std::vector<uint8_t>& bytes)>
       keep_version;
   std::function<void(const std::string& map, const std::string& version)> use_map;
+  // The level's map is known and its content is about to be fetched (`maps/<name>.bsp`): what
+  // `keep_file` is handed from here on is that map's (the window's map pack keeper).
+  std::function<void(const std::string& map_file)> map_begins;
   std::vector<uint32_t> refused;
   // The checksum of the version of `map` this server took last (none: never joined it with one),
   // and the version it took this time, remembered once the client is in the game.
@@ -305,6 +313,10 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // (held while `prespawn_held`), so a server's map the player has not got is played.
   std::vector<std::string> wanted_content;
   bool prespawn_held = false;
+  // The map pack being fetched before anything else of the content ("": none), and whether the
+  // channel was asked for it yet.
+  std::string map_pack;
+  bool map_pack_asked = false;
   // The level's sound and model lists have come whole (`prespawn` sent): until then the server may
   // still be sending the model list in pieces, and a level loaded on the first piece is loaded
   // again.

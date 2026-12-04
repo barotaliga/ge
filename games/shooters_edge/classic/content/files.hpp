@@ -15,13 +15,21 @@
 // Archives are read whole at mount and checked; a file is a view into its archive where it is
 // stored unpacked.
 //
+// A MAP PACK (engine/vfs/map_pack.hpp: `maps/<name>.pak`, `.pk3` or `.pkz` beside where the map's
+// file would be, holding the map and what it needs, pathed from the game folder) is opened when
+// its map's file is asked for and nothing mounted holds it, in every game alike. One is open at a
+// time; while it is, a name nothing mounted holds is read from it, so the map's own sounds, models
+// and pictures are found by the calls that already look for them. `peek_file` reads a map out of
+// its pack without opening the pack (a list of maps' titles must not swap the pack a running map
+// reads from). `map_names` lists a pack's map too.
+//
 // ge:summary A classic game's search path: the base folder and a mod folder over it, packs, pk3s
 // ge:keywords search-path basedir game-folder mod gamedir pak pk3 pack archive find_file files
 // ge:keywords on_disk_any_case any-case letter-case
 // ge:keywords open_game_dir loose-files palette maps map_names content_packs archive_paths
 // ge:keywords map_lit lit coloured-light lits sky_box_files sky-box skybox env content-layer
 // ge:keywords client_folder search_path_text path-command files_in folder-listing scripts
-// ge:keywords files_as_listed listing-order
+// ge:keywords files_as_listed listing-order map-pack map-pak peek_file open_map_pack_of
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_files_test.cpp
 #pragma once
@@ -30,6 +38,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,6 +48,7 @@
 #include "progs/localized.hpp"
 #include "shooters_edge/classic/content/map_groups.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::classic::content {
@@ -53,6 +63,14 @@ struct FileLinks {
   std::vector<std::pair<std::string, std::string>> versions;
 };
 
+// The map pack open now (above): shared by a search path's copies, guarded by its own lock.
+struct OpenMapPack {
+  std::mutex lock;
+  std::string map;          // the map's file it is the pack of, lower case; "" none open
+  std::string name;         // the pack's own path in the game ("maps/2forts5.pak")
+  ge::vfs::SearchPath vfs;  // the pack alone
+};
+
 struct SearchPath {
   std::string folder;  // the game folder on disk, the mod's when one is named ("" none)
   // The folder the player's own files are written to and read from first (saves, recordings,
@@ -65,6 +83,8 @@ struct SearchPath {
   std::shared_ptr<MapGroups> groups = std::make_shared<MapGroups>();
   // The links (above), kept when the path is opened again (`fs_restart`); copies share them.
   std::shared_ptr<FileLinks> links = std::make_shared<FileLinks>();
+  // The map pack open now; dropped when the path is opened again.
+  std::shared_ptr<OpenMapPack> map_pack = std::make_shared<OpenMapPack>();
 };
 
 // The base folder `<basedir>/<the content profile's base folder>`, the bundled client's folder over
@@ -98,6 +118,23 @@ std::filesystem::path on_disk_any_case(const std::filesystem::path& dir, std::st
 // Empty when no place has it. The links apply (FileLinks above).
 std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name,
                                    std::vector<uint8_t>& store);
+
+// The same, but a map read out of its map pack leaves the pack that is open as it is: for a look
+// at a map that is not being played (its title in a list).
+std::span<const uint8_t> peek_file(const SearchPath& path, std::string_view name,
+                                   std::vector<uint8_t>& store);
+// The map pack open now: its map's file ("maps/2forts5.bsp"), its own path in the game
+// ("maps/2forts5.pak") and how many files it holds; all empty when none is.
+struct MapPackOpen {
+  std::string map, name;
+  size_t files = 0;
+};
+MapPackOpen open_map_pack_of(const SearchPath& path);
+// Opens the map pack of `map_file` afresh from disk in place of the one open (a pack just
+// written or added to); false, with none open, when the files hold no pack of that map.
+bool refresh_map_pack(const SearchPath& path, std::string_view map_file);
+// Every file of the map pack open now (path, bytes), in name order; empty when none is.
+ge::vfs::NamedFiles open_map_pack_files(const SearchPath& path);
 
 // The game's palette (768 bytes) from its files, by the content row's palette file
 // (`gfx/palette.lmp`, or a PCX picture's palette: profile.hpp's `palette_of`),

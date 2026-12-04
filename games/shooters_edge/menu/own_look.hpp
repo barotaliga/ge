@@ -2,8 +2,9 @@
 // packs carry menu pictures that are neither of the classic sets classic_art.hpp reads. The menu
 // loads the look's pictures once from the game's files and, while `menu_look` is not `modern`,
 // hands every page of the main menu to the look's `draw`, which answers with the rows' boxes for
-// the pointer. The pages with a view of their own (servers, recordings, SELECT GAME, the gallery)
-// keep the engine's.
+// the pointer. The list pages (servers, recordings, SELECT GAME) are written in the look's
+// letters when it hands a glyph sheet over (`lists`), on black out of a level; the gallery keeps
+// the engine's view.
 //
 // ge:summary The hooks of a game module's own menu look: load its pictures, draw a page
 // ge:keywords menu own-look hooks load draw menu_look game-module pictures pointer hit
@@ -37,6 +38,9 @@ struct OwnLook {
                const OwnLookFrame& frame, std::vector<ge::ui::Rect>* hits);
   // Where the player page's figure stands in the window (the menu draws it there, over the page).
   ge::ui::Rect (*figure)(const OwnLookFrame& frame);
+  // The look's letters as a glyph sheet the list pages are written in (classic_pages.hpp), or
+  // null when it has none; the hook itself may be null.
+  const ClassicArt* (*lists)(const void* art) = nullptr;
 };
 
 }  // namespace shooters_edge::menu

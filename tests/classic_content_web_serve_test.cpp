@@ -25,9 +25,11 @@ TEST(web_serve_answers_the_games_files_alone) {
   CHECK(web_serve_allows(w, "qw/maps/dm3.bsp", file) && file == "maps/dm3.bsp");
   CHECK(web_serve_allows(w, "KTX/Skins/Base.PCX", file) && file == "skins/base.pcx");
   CHECK(web_serve_allows(w, "qw/locs/dm3.loc", file));
-  CHECK(!web_serve_allows(w, "id1/maps/dm3.bsp", file));     // another game folder
-  CHECK(!web_serve_allows(w, "qw/pak0.pak", file));          // a pack, and not in a folder
-  CHECK(!web_serve_allows(w, "qw/maps/pak1.pak", file));     // a pack's kind is never served
+  CHECK(!web_serve_allows(w, "id1/maps/dm3.bsp", file));  // another game folder
+  CHECK(!web_serve_allows(w, "qw/pak0.pak", file));       // a pack, and not in a folder
+  // An archive beside the maps is a map's pack (engine/vfs/map_pack.hpp), the one archive served.
+  CHECK(web_serve_allows(w, "qw/maps/dm3.pak", file) && file == "maps/dm3.pak");
+  CHECK(!web_serve_allows(w, "qw/sound/dm3.pak", file));
   CHECK(!web_serve_allows(w, "qw/maps/server.cfg", file));   // not a kind the game sends
   CHECK(!web_serve_allows(w, "qw/progs/player.mdl", file));  // its switch is off
   CHECK(!web_serve_allows(w, "qw/maps/dm3", file));

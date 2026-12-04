@@ -90,7 +90,10 @@ struct Q3MenuArt {
   Q3Letters glow;       // their glow, cell for cell; not ready: no pulse
   Q3Letters banner;     // the banner capitals, A to Z; not ready: titles in `words`
   ge::ui::Image small;  // 16 x 16 cells of 16 px by character code
-  ge::ui::Image logo;   // the emblem behind the root; empty: black
+  // The small letters as the list pages' glyph sheet: white in the codes below 128, the menu's
+  // red in the same letters from 128 up, the cursor's cell before the arrow left empty.
+  ClassicArt lists;
+  ge::ui::Image logo;  // the emblem behind the root; empty: black
   // The packs' menu pictures by name (`frame2_l`, `back_0`, `switch_on`, `slider2`, `cut_frame`
   // ..); one the packs lack is left out and its place drawn plainly.
   std::map<std::string, ge::ui::Image, std::less<>> pictures;

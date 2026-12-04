@@ -161,6 +161,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/server/commands.hpp"
@@ -382,6 +383,7 @@ int run_main(int argc, char** argv) {
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
+  cl::NquakePreset nquake;  // cfg_nquake: nQuake's settings under the player's (nquake.hpp)
   cl::GameBindings bindings{.files = &files,
                             .crosshair = &hud.crosshair,
                             .mouse = &controls.mouse,
@@ -389,6 +391,7 @@ int run_main(int argc, char** argv) {
                             .items_still = &picture.items_still,
                             .model_shadows = &picture.model_shadows,
                             .flash_blend = &picture.flash_blend,
+                            .nquake = &nquake.on,
                             .view = &view_settings,
                             .stuff_level = &remote.stuff.level,
                             .frame_cap = &pacing.settings.max_fps,
@@ -425,12 +428,8 @@ int run_main(int argc, char** argv) {
                     }});             // $com_date, $com_time, $com_uptime, $random
   cl::RemixSettings remix_settings;  // bound before the configs and `+cr_enabled 1` run
   cl::bind_remix(console.cvars(), &remix_settings);
-  if (const cl::ConfigsRun ran = cl::start_configs(console, args.basedir, args.game, content_row(),
-                                                   args.plus, {series, outside});
-      ran.passed_over > 0)
-    out::status("shooters_edge: " + std::to_string(ran.passed_over) +
-                " lines of the install's configs name settings this game does not have; "
-                "passed over");
+  cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
+                         {series, outside, nquake.under(console)});
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
 
@@ -1051,7 +1050,7 @@ int run_main(int argc, char** argv) {
     menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
-    cl::run_game_settings(console, args.basedir, args.game, *content);  // its own meanings
+    cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
     switch_step("Loading the game's rules...");
     if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
       return false;
@@ -1125,6 +1124,7 @@ int run_main(int argc, char** argv) {
     cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
+    nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
     music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
     ge::audio::music_frame(music, synth, console);
@@ -1250,7 +1250,7 @@ int run_main(int argc, char** argv) {
     const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),
                                            !folder_ask.empty(), remote.active && !joined_before,
                                            bench_ask != demo_before};
-    if (cl::menu_gives_way(elsewhere_ask, attract_asked)) game_menu.hide();  // asked by hand too
+    if (cl::menu_gives_way(elsewhere_ask, attract_asked, game_menu.in_servers())) game_menu.hide();
     if (watched && cl::demo_gives_way(elsewhere_ask)) {
       bench.quit_after = false;  // `-playdemo`'s window stays for what was asked
       if (!end_bench("the player asked for something else", t, true)) return 1;
@@ -1556,7 +1556,7 @@ int run_main(int argc, char** argv) {
                                             (input.pointer_buttons & 1u) != 0,
                                             cl::zoom_of(cl::button_moves(controls))}
                         : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false},
-                    w, h, cl::playback_wall(cl::busy(demo_load) && !world, wall), t, said, error)
+                    w, h, cl::held_dt(playback, cl::busy(demo_load), !world, wall), t, said, error)
               : cl::timedemo_step(bench, error);
       for (const std::string& line : said) console.print(line);
       if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
@@ -1622,9 +1622,9 @@ int run_main(int argc, char** argv) {
       }
       // A client recording's model list may grow after its level started: the world made again
       // (and `r_reload`'s, read from the files again).
-      if (bench_map &&
-          (ds.models.size() != bench_models || std::exchange(render_words.reload_asked, false) ||
-           cl::figures_due(world.get(), demo_load, ds))) {
+      if (bench_map && (ds.models.size() != bench_models ||
+                        cl::remake_asked(playback, render_words.reload_asked) ||
+                        cl::figures_due(world.get(), demo_load, ds))) {
         const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
         if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
           return 1;
@@ -1665,7 +1665,7 @@ int run_main(int argc, char** argv) {
           drawn_remote      ? t
           : bench.clock < 0 ? ds.time
                             : bench.clock,
-          t);
+          drawn_remote ? t : playback.fx_t);
       const bool was_free = free_look.held;  // SHIFT lets go of the player and takes him back
       cl::free_look_step(free_look, shift_look && mouse.held, held.mouse.dx, held.mouse.dy,
                          controls);
