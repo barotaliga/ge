@@ -2,7 +2,8 @@
 // the game's module against the dedicated server on a simulated network: the join through a
 // server that checks packs, the level told once, frames drawn through the recording reader, the
 // hands' moves run by the server, a line said and heard, the leave; a window without the
-// packs told why it stays out; and a pack it lacks fetched, kept in its folder and mounted.
+// packs told why it stays out; a pack it lacks fetched, kept in its folder and mounted; and
+// a lift ridden on the server's own frames.
 //
 // ge:summary Tests of the window's join to a Quake III Arena server through the game's module
 // ge:keywords q3 remote join window module dedicated pure packs fetch keep hands move say test
@@ -442,6 +443,147 @@ TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
   CHECK(q3_remote(ahead.remote).predict.misses == 0);
 }
 
+// The fire button held for half a second: how many steps the drawn round count stood ahead of
+// the newest snapshot's (the round a shot takes gone before the server tells of it), and how
+// many rounds the drawn count lost in all.
+struct Fired {
+  int ahead = 0, behind = 0, spent = 0;
+};
+Fired half_a_second_of_fire(Session& s) {
+  const auto drawn = [&s] {
+    const auto* view = static_cast<const shooters_edge::client::Q3DemoView*>(
+        s.remote.demo.state.module_view.get());
+    return view != nullptr ? view->player.ammo[2] : 0;  // the machinegun's
+  };
+  Fired f;
+  const int before = drawn();
+  s.remote.hands.buttons = 1;
+  for (int i = 0; i < 50; i++) {
+    s.run(0.01);
+    const Q3Remote& q = q3_remote(s.remote);
+    const int told = q.join->end.stream.newest.player.ammo[2];
+    f.ahead += drawn() < told ? 1 : 0;
+    f.behind += drawn() > told ? 1 : 0;
+  }
+  s.remote.hands.buttons = 0;
+  s.run(1);
+  f.spent = before - drawn();
+  return f;
+}
+
+TEST(a_shot_takes_its_round_from_the_drawn_count_when_the_button_goes_down) {
+  Session told;
+  if (!told.open(game_folder("ge_q3_remote_shot_told", true), true)) return;
+  told.run(4);
+  const Fired as_told = half_a_second_of_fire(told);
+  CHECK_MSG(as_told.spent >= 4 && as_told.ahead == 0, std::to_string(as_told.spent));
+
+  Session ahead;
+  if (!ahead.open(game_folder("ge_q3_remote_shot_ahead", true), true)) return;
+  ahead.run(2);
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(ahead.remote, &map);
+  ahead.run(2);
+  const Fired run_ahead = half_a_second_of_fire(ahead);
+  // The same rounds spent, the drawn count never behind what the server told, and ahead of it
+  // in some steps; nothing to correct.
+  CHECK_MSG(run_ahead.spent == as_told.spent,
+            std::to_string(run_ahead.spent) + " against " + std::to_string(as_told.spent));
+  CHECK_MSG(run_ahead.ahead > 0 && run_ahead.behind == 0,
+            std::to_string(run_ahead.ahead) + " ahead, " + std::to_string(run_ahead.behind));
+  CHECK(q3_remote(ahead.remote).predict.misses == 0);
+  // Told not to, the count is the server's again.
+  ahead.remote.weapon.predict = false;
+  const Fired off = half_a_second_of_fire(ahead);
+  CHECK_MSG(off.ahead == 0 && off.spent == as_told.spent, std::to_string(off.ahead));
+}
+
+void write_pack(const fs::path& at, const std::vector<uint8_t>& bytes) {
+  std::ofstream(at, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+// A floor with a slab over it that bobs up and down (a lift that never stops), and the spawn
+// above the slab.
+std::vector<uint8_t> lift_bsp() {
+  br::BrushWorld world;
+  const float lo[3] = {-1024, -1024, -64}, hi[3] = {1024, 1024, 0};
+  world.models.push_back({br::box_brush(lo, hi)});
+  const float slab_lo[3] = {-96, -96, -8}, slab_hi[3] = {96, 96, 8};
+  world.models.push_back({br::box_brush(slab_lo, slab_hi)});
+  br::Entity lift;
+  lift.pairs = {{"classname", "func_bobbing"},
+                {"model", "*1"},
+                {"origin", "0 0 72"},
+                {"height", "48"},
+                {"speed", "4"}};
+  world.entities.push_back(lift);
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "0 0 160"}};
+  world.entities.push_back(spot);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &error, br::Family::v46), error);
+  return bytes;
+}
+
+// Six seconds stood on the lift: how far the drawn eye rode, its longest stride between two
+// steps of 10 ms, and how far at most it stood from where the newest snapshot has the player.
+struct Ride {
+  float travel = 0, stride = 0, apart = 0;
+};
+Ride six_seconds_on_the_lift(Session& s) {
+  Ride ride;
+  float low = 1e9f, high = -1e9f, last = s.remote.demo.state.eye.z;
+  for (int i = 0; i < 600; i++) {
+    s.run(0.01);
+    const float z = s.remote.demo.state.eye.z;
+    const auto& told = q3_remote(s.remote).join->end.stream.newest.player;
+    low = std::min(low, z), high = std::max(high, z);
+    ride.stride = std::max(ride.stride, std::abs(z - last));
+    ride.apart = std::max(ride.apart, std::abs(z - (told.origin[2] + float(told.view_height))));
+    last = z;
+  }
+  ride.travel = high - low;
+  return ride;
+}
+
+TEST(a_lift_ridden_on_the_servers_own_frames_carries_the_run_ahead_smoothly) {
+  const fs::path base = game_folder("ge_q3_remote_lift");
+  write_pack(base / "baseq3" / "lift.pk3", stored_zip({{"maps/lift.bsp", lift_bsp()}}));
+  Session told;
+  told.map = "lift";
+  if (!told.open(base, true)) return;
+  told.run(4);
+  const Ride as_told = six_seconds_on_the_lift(told);
+  remote_disconnect(told.remote);
+  told.run(1);
+
+  Session ahead;
+  ahead.map = "lift";
+  if (!ahead.open(base, true)) return;
+  ahead.run(2);
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(lift_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(ahead.remote, &map);
+  ahead.run(2);
+  CHECK(ahead.remote.predicted);
+  const Ride ridden = six_seconds_on_the_lift(ahead);
+  // The whole of the lift's travel ridden, no stride longer than the lift's own fastest
+  // (75 units a second: 0.75 a step), never further from the server's place for the player
+  // than drawn as told, and nothing to correct.
+  CHECK_MSG(as_told.travel > 95 && ridden.travel > 95 && ridden.travel < 97,
+            std::to_string(ridden.travel));
+  CHECK_MSG(ridden.stride < 0.8f, std::to_string(ridden.stride));
+  CHECK_MSG(ridden.apart <= as_told.apart && ridden.apart < 4,
+            std::to_string(ridden.apart) + " against " + std::to_string(as_told.apart));
+  CHECK(q3_remote(ahead.remote).predict.misses == 0);
+  fs::remove_all(base);
+}
+
 // `record` typed mid-match writes the level from its game state on, so the file plays whole.
 TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
   const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record";
@@ -483,11 +625,6 @@ TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
 
 // A pack beside the game's own on the server, holding a level the window's install lacks.
 std::vector<uint8_t> yard_pack() { return stored_zip({{"maps/yard.bsp", floor_bsp()}}); }
-
-void write_pack(const fs::path& at, const std::vector<uint8_t>& bytes) {
-  std::ofstream(at, std::ios::binary)
-      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-}
 
 TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   const fs::path there = game_folder("ge_q3_remote_fetch_sv");
