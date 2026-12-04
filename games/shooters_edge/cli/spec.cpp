@@ -1032,9 +1032,11 @@ gc::Spec make() {
   s.command_flags.push_back(map_pack_flags());
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
-  s.flags = {{"fs_basegame", "q1|q2", "the game: Quake or Quake II (default: the window's)"},
+  s.flags = {{"fs_basegame", "q1|q2|q3",
+              "the game: Quake, Quake II or Quake III Arena (default: the window's)"},
              {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
              {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
+             {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
              {"fs_artifacts_basedir", "0|1",
               "1: the player's saves and recordings in the install (default: the window's)"},
              {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
