@@ -347,6 +347,30 @@ Q3Letters cut_letters(ui::Image sheet, std::span<const Q3SheetRow> rows, int hei
 std::span<const Q3SheetRow> q3_word_rows() { return kWordRows; }
 std::span<const Q3SheetRow> q3_banner_rows() { return kBannerRows; }
 
+namespace {
+
+// The list pages' glyph sheet from the small letters: the upper half as it is but for the cell
+// before the arrow (the cursor blinks between the two), the lower half the same letters in red.
+ClassicArt list_sheet(const ui::Image& small) {
+  ClassicArt out;
+  if (small.width != small.height || small.width < 128 || small.width % 128 != 0) return out;
+  const auto side = static_cast<size_t>(small.width), cell = side / 16;
+  out.glyphs = ui::make_image(small.width, small.height, ui::Color{0, 0, 0, 0});
+  out.density = static_cast<float>(small.width) / 128.0f;
+  for (size_t y = 0; y < side / 2; ++y)
+    for (size_t x = 0; x < side; ++x) {
+      if (y < cell && x / cell == 12) continue;
+      const uint8_t* from = &small.rgba[(y * side + x) * 4];
+      uint8_t* plain = &out.glyphs.rgba[(y * side + x) * 4];
+      uint8_t* red = &out.glyphs.rgba[((y + side / 2) * side + x) * 4];
+      std::copy(from, from + 4, plain);
+      red[0] = from[0], red[3] = from[3];
+    }
+  return out;
+}
+
+}  // namespace
+
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   auto art = std::make_shared<Q3MenuArt>();
   std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
@@ -355,6 +379,7 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   art->words = cut_letters(std::move(*words), kWordRows, kQ3WordHeight);
   art->small = std::move(*small);
   if (!art->ready()) return nullptr;
+  art->lists = list_sheet(art->small);
   if (std::optional<ui::Image> glow = picture(find, "menu/art/font1_prop_glo.tga");
       glow && glow->width == art->words.sheet.width && glow->height == art->words.sheet.height) {
     art->glow.cells = art->words.cells;
@@ -620,8 +645,17 @@ std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture() {
   return out;
 }
 
+namespace {
+
+const ClassicArt* lists_own(const void* art) {
+  const ClassicArt& lists = static_cast<const Q3MenuArt*>(art)->lists;
+  return lists.glyphs.empty() ? nullptr : &lists;
+}
+
+}  // namespace
+
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own, draw_own, figure_own};
+  static const OwnLook look{load_own, draw_own, figure_own, lists_own};
   return look;
 }
 

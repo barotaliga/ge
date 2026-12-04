@@ -200,6 +200,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool classic() const;
   // The game's own look is up (own_look.hpp): its pictures loaded and `menu_look` not `modern`.
   bool own() const { return own_art_ != nullptr && look_ != "modern"; }
+  // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.
+  const ClassicArt* list_art() const;
+  // Black under a list page in the own look out of a level, where the look's own pages are black.
+  void own_backdrop(ge::ui::DrawList& list, int width, int height) const;
   ge::ui::Menu& main() { return main_; }
   // The game's own menu (its adapter's `menu`) in place of Quake's: the pages rebuilt. With
   // `files` and `menu_script` on, the table's menu script found there is read over it
