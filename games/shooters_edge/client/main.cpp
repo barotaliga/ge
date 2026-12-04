@@ -1379,6 +1379,7 @@ int run_main(int argc, char** argv) {
         if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
       }
     }
+    render_words.reload_asked |= cl::look_stale(world.get(), cl::busy(loader), cl::busy(demo_load));
     // A map started on the window's own server: its place names read (the same map keeps them).
     if (!remote.active && !bench.active && listen.map) {
       place_seen.on = false;
