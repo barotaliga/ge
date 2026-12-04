@@ -277,7 +277,7 @@ TEST(quake_ii_items_give_the_arenas_weapons_and_amounts) {
 // middle.
 TEST(the_arenas_shots_and_blasts_land_by_its_own_hit_set) {
   CHECK(shooters_edge::profiles::remix_hits("q2", "q3") == &sh::kQ3Hits);
-  CHECK(shooters_edge::profiles::remix_hits("q3", "q2") == &sh::kQ3Hits);  // no arsenal there yet
+  CHECK(shooters_edge::profiles::remix_hits("q3", "q2") == &sh::kQ2Hits);  // and Quake II's there
   for (const float aside : {15.5f, 14.5f}) {
     auto d = stage();
     arm(*d, "weapon_railgun", 7, sv::SqWeapon::q3_railgun);

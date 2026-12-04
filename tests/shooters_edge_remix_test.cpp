@@ -1163,15 +1163,15 @@ TEST(cr_physics_names_a_game_whose_content_is_not_loaded) {
 }
 
 // The weapons bring their game's hit set wherever they are fired whole in another game's rules
-// (Quake II's in Quake's, Quake's in Quake II's); a game's own weapons, and a pairing nothing
-// crosses yet, hit by the played game's.
+// (Quake II's in Quake's, Quake's in Quake II's, Quake III Arena's in Quake's, Quake's and Quake
+// II's in Quake III Arena's); a game's own weapons hit by the played game's.
 TEST(an_arsenal_names_the_hit_set_its_weapons_bring) {
   namespace pr = shooters_edge::profiles;
   namespace sh = ge::shooter;
   CHECK(pr::remix_hits("q1", "q2") == &sh::kQ2Hits && pr::remix_hits("q2", "q1") == &sh::kQ1Hits);
   for (const std::string_view game : {"q1", "q2", "q3"})
     CHECK(pr::remix_hits(game, game) == sh::hit_set(game));
-  CHECK(pr::remix_hits("q1", "q3") == &sh::kQ3Hits && pr::remix_hits("q3", "q2") == &sh::kQ3Hits);
+  CHECK(pr::remix_hits("q1", "q3") == &sh::kQ3Hits && pr::remix_hits("q3", "q2") == &sh::kQ2Hits);
   CHECK(pr::remix_hits("doom", "doom") == nullptr);
 }
 
