@@ -7,6 +7,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
@@ -78,7 +79,7 @@ TEST(a_recordings_team_lines_become_the_viewers_teams_rows) {
   cl::overlay_frame(hud, s, places);
   CHECK(hud.team_rows.size() == 1);
   CHECK(hud.team_rows[0].name == "mate" && hud.team_rows[0].health == 80);
-  CHECK(hud.team_rows[0].weapons == "RL" && hud.team_rows[0].armour_class == 3);
+  CHECK(hud.team_rows[0].weapons == "RLG" && hud.team_rows[0].armour_class == 3);
   cl::overlay_frame(hud, s, places, false);  // a ruleset's match: none
   CHECK(hud.team_rows.empty());
   s.time = 20;  // the lines grown old: no row
