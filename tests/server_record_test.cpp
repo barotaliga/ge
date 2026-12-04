@@ -263,7 +263,7 @@ TEST(a_recording_keeps_every_players_commands_unless_the_server_says_no) {
       CHECK(a.command_count == 0 && error.find("sv_demo_inputs") != std::string::npos);
     } else {
       CHECK(layout.by == "server" && layout.buttons == "left right");
-      CHECK(got.size() == 150U * 6U && a.command_count == got.size());
+      CHECK(got.size() == size_t{150} * 6 && a.command_count == got.size());
       // Each walker's moves to the right, summed, are how far it went: its last command's view is
       // its cell at the server's last frame.
       int64_t first = -1;

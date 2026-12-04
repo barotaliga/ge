@@ -253,7 +253,7 @@ bool stream_commands(std::span<const uint8_t> file, CommandLayout& layout,
       if (c.track != track) continue;
       got.clear();
       if (!read_commands(state, c.bytes, got, error)) {
-        error = "block " + std::to_string(b.index) + ": " + error;
+        error.insert(0, "block " + std::to_string(b.index) + ": ");
         return false;
       }
       for (const PlayerCommand& pc : got) out.push_back({c.time_ms, pc});

@@ -186,7 +186,7 @@ std::vector<uint8_t> inputs_file(bool with_track) {
   rp::stream_begin(w, h, file);
   rp::CommandState state;
   for (int f = 0; f < 40; f++) {
-    rp::stream_add(w, 1, f * 50, std::vector<uint8_t>{7});
+    rp::stream_add(w, 1, int64_t{f} * 50, std::vector<uint8_t>{7});
     if (with_track) {
       rp::PlayerCommand a, b;
       a.player = 0;
@@ -200,7 +200,7 @@ std::vector<uint8_t> inputs_file(bool with_track) {
       const rp::PlayerCommand both[] = {a, b};
       std::vector<uint8_t> chunk;
       rp::commands_chunk(state, both, chunk);
-      rp::stream_add(w, 2, f * 50, chunk);
+      rp::stream_add(w, 2, int64_t{f} * 50, chunk);
     }
     if (f % 20 == 19) {
       rp::stream_end_block(w, f == 19);
