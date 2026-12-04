@@ -608,8 +608,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   for (const ClientModule* m : client_modules()) {
     if (m->adapter != nullptr && &m->adapter() == &game) make_things = fx_of(m->id).make_things;
   }
-  if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error,
-                                            make_things, models.figures)) {
+  if (r->materials &&
+      !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
+                            models.figures, models.listed.empty() ? models.names : models.listed)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }

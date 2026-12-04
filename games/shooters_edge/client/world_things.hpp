@@ -7,7 +7,7 @@
 // draws the map alone.
 //
 //   at the read (any thread), after the map's scene is built and before its draw is created:
-//     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures});
+//     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures, models});
 //     ... create the draw with things->room() ...
 //   each frame:
 //     ThingsDrawn drawn = things->frame(ThingsFrame{fx, map, look, eye, through});
@@ -53,6 +53,9 @@ struct ThingsRead {
   // The figures the match shows as the world is read, "model/skin" each ("": a slot no one
   // is in).
   std::span<const std::string> figures;
+  // The models the match's frames name by number (entry N is number N; "": none), for what a
+  // frame stands by its model alone: a prop, a platform's second model.
+  std::span<const std::string> models;
 };
 
 // One frame's view of them.

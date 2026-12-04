@@ -84,7 +84,8 @@ const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { 
 
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
-                          std::span<const std::string> figures) {
+                          std::span<const std::string> figures,
+                          std::span<const std::string> models) {
   const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
     if (!img) return false;
@@ -103,6 +104,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.pictures = &source;
     read.map = &map;
     read.figures = figures;
+    read.models = models;
     r.things = make_things(read);
   };
   if (r.classic) {

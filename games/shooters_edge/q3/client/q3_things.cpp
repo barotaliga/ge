@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -45,7 +46,8 @@ using ge::shooter::Vec3f;
 constexpr double kRadians = 3.14159265358979323846 / 180.0;
 
 // How many of each kind a frame has room for; what does not fit is left out, later entities first.
-constexpr uint32_t kFigureRoom = 16, kItemRoom = 64, kShotRoom = 32;
+constexpr uint32_t kFigureRoom = 16, kItemRoom = 64, kShotRoom = 32, kPropRoom = 24;
+constexpr size_t kPropNumbers = 256;          // the numbers a frame can name a model with
 constexpr float kWeaponItemScale = 1.5f;      // a weapon lying about is drawn half as large again
 constexpr float kWeaponItemLift = 8;          // and this much higher, units
 constexpr int32_t kItemGrowMs = 1000;         // an item back for taking is this long growing
@@ -137,6 +139,7 @@ class Q3Things final : public WorldThings {
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
   void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
   void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);
+  void add_prop(const ThingsFrame& f, const Q3SceneProp& prop);
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                    uint8_t shown);
 
@@ -146,9 +149,10 @@ class Q3Things final : public WorldThings {
   std::array<Arm, gc::kQ3WeaponCount> arms_{};
   std::array<Thing, gc::kQ3WeaponCount> missiles_{};
   std::array<bool, gc::kQ3WeaponCount> missile_read_{};
+  std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with
   int32_t plasma_ = -1;
   Shells shells_;
-  Size figure_size_, arm_size_, item_size_, shot_size_;
+  Size figure_size_, arm_size_, item_size_, shot_size_, prop_size_;
   ba::MeshRoom room_;
 
   Q3EffectMeshes effects_;
@@ -251,6 +255,17 @@ bool Q3Things::read(const ThingsRead& r) {
     figures_.push_back(std::move(fig));
     any = true;
   }
+  // What a frame may stand by its model alone: every model the match numbers that is a file.
+  props_.resize(std::min(r.models.size(), kPropNumbers));
+  for (size_t n = 1; n < props_.size(); ++n) {
+    const std::string& name = r.models[n];
+    if (name.empty() || name[0] == '*') continue;
+    auto thing = std::make_unique<Thing>();
+    if (!q3_read_thing(r, name, *thing)) continue;
+    prop_size_ = prop_size_.larger(q3_size_of(thing->model));
+    props_[n] = std::move(thing);
+    any = true;
+  }
   if (!any) return false;
   effects_.read(r);
 
@@ -261,6 +276,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += arm_size_.times(3);  // the viewer's own weapon and its shells
   all += item_size_.times(kItemRoom);
   all += shot_size_.times(kShotRoom);
+  all += prop_size_.times(kPropRoom);
   all += effects_.room();
   room_.meshes = all.meshes;
   room_.vertices = all.vertices;
@@ -615,6 +631,20 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, with, eyes_);
 }
 
+// A model stood as its entity stands: one of its own, or the second one a platform carries.
+void Q3Things::add_prop(const ThingsFrame& f, const Q3SceneProp& prop) {
+  if (prop.model <= 0 || size_t(prop.model) >= props_.size()) return;
+  const Thing* thing = props_[size_t(prop.model)].get();
+  if (thing == nullptr) return;
+  if (!fits(q3_size_of(thing->model).times(eyes_.through != nullptr ? 2 : 1))) return;
+  ca::Q3ModelOnFrame on;
+  on.model = &thing->model;
+  on.look = &thing->look;
+  on.place = place_of(prop.origin, ge::shooter::angle_vectors(prop.angles));
+  on.lit_at = on.place.origin;
+  ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+}
+
 // A picture `radius` to each side, turned to face `eye`, in no colour of its own.
 void Q3Things::add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                            uint8_t shown) {
@@ -703,6 +733,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       add_shot(f, *scene, scene->shots[at - figures - items]);
     }
   }
+  for (const Q3SceneProp& prop : scene->props) add_prop(f, prop);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
   // A figure gone from the match is forgotten after a while.

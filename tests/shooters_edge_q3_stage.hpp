@@ -49,6 +49,9 @@ struct Stage {
   ba::PictureSource source;
   std::vector<std::string> figures{"sarge/default"};
   std::vector<std::string> names{"sarge"}, skins{""};
+  // The models the match numbers: a brush model's entry, one that is a file, one that is not.
+  std::vector<std::string> models{"", "*1", "models/powerups/instant/quad_ring.md3",
+                                  "models/mapobjects/none.md3"};
   std::unique_ptr<sc::WorldThings> things;
   sc::FxFrame fx;
   ba::MaterialView eye;
@@ -88,6 +91,7 @@ struct Stage {
     r.pictures = &source;
     r.map = &map;
     r.figures = figures;
+    r.models = models;
     return r;
   }
 
