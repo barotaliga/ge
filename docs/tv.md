@@ -223,6 +223,49 @@ final_e1m2.mvd   The decider, e1m2
 and opens a link into one; the `se-tv-playlists` lab does it with the player's own folder and
 draws the page.
 
+### Demo sources
+
+`setv --source=<address>` points a node at recordings kept somewhere on the web and offers them
+as playlists to browse, each recording fetched only when a viewer first picks it
+(`games/shooters_edge/client/tv_demo_source.hpp`, M57m). It goes with `--playlist` and
+`--playlists` or stands alone, and may be given more than once (or as a list with commas).
+
+- **The address.** `archive:<item>[/<path>]` or an Internet Archive item's page
+  (`https://archive.org/details/<item>` or `.../download/<item>`), kept to a file or a folder of
+  it when a path is given; `github:<owner>/<repo>[@<ref>][/<folder>]` or the repository's page,
+  the forms a server's map repositories take.
+- **The listing**, once as the node starts: an item's files from its metadata, a repository's
+  from its tree. A file with a recording's ending (`.dem`, `.qwd`, `.mvd`, `.dm2`, `.mvd2`,
+  `.dm_66` to `.dm_68`, `.ged`, `.geds`, `.dz`) is a recording. A Dzip or a zip archive is opened
+  by its directory alone, fetched as ranges of the file (a Dzip's head and then its directory, a
+  zip's last 64 KB and then its directory), so an item of one archive of nine thousand
+  recordings is listed for a few hundred KB in about two seconds; every entry of it that is a
+  recording is one of the source's. An item of more than 64 archives takes the small ones
+  (under 4 MB) whole, a packed recording each.
+- **The playlists**: one a folder (an archive's folders are folders too), titled by the folder's
+  last part, described by the source's title and the folder's path; a folder too long for one is
+  cut into parts. A playlist of more than 64 recordings goes to viewers as its title, its count
+  and a key: its entries are a file on the node (in the cache), fetched by that key when a viewer
+  picks it or opens a link into it.
+- **A recording's key** is the SHA-256 of the source's address and the recording's path, the same
+  every run, so a link (`#list=<id>&demo=<key>&t=<s>`) keeps working after a restart.
+- **The fetch.** A viewer's `get` for a key the node has not fetched waits while the node fetches
+  it (four at once): the whole file, or its range of the archive with a little slack, unpacked
+  (a Dzip entry written back, a zip entry inflated) and checked against the archive's checksum.
+  It is written to the cache folder (`--cache=<folder>`, by default `setv-cache` in the system's
+  temporary folder) and put in the node's library, so the next viewer and the next run are served
+  from the disk. A fetch that fails is told to the waiting viewers as missing and said in the log.
+- **What a viewer sees**: the source's playlists on the Playlists page with their counts; a
+  recording's length is not known until it is fetched, so the rows of a source's playlist show
+  none.
+
+`tests/shooters_edge_tv_demo_source_test.cpp` reads every form of the address, an item's metadata
+and a repository's tree, and lists an item of a loose recording, a Dzip and a zip from a web
+server on the loopback by ranges, fetches each recording and the cache;
+`tests/shooters_edge_tv_program_test.cpp` fetches a long playlist's entries on a pick and on a
+link; the `se-tv-sources` lab does the whole of it against an item written in code, or a real one
+with `--source=<address>`, and draws the page.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills

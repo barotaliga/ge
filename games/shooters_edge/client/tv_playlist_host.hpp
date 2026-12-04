@@ -27,6 +27,7 @@
 
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/client/tv_demo_source.hpp"
 #include "tv/net_link.hpp"
 #include "tv/playlist.hpp"
 #include "tv/websocket.hpp"
@@ -40,6 +41,10 @@ struct PlaylistTvConfig {
   std::vector<ge::net::Address> masters;   // listed there as a TV node (none: unlisted)
   uint64_t seed = 1;
   std::string shelf;  // a folder of playlist files viewers browse ("": none)
+  // Demo sources (tv_demo_source.hpp: an Internet Archive item, a GitHub repository) whose
+  // recordings viewers browse as playlists, each fetched when first picked and kept in `cache`.
+  std::vector<std::string> sources;
+  std::string cache;
 };
 
 struct PlaylistTv {
@@ -49,6 +54,7 @@ struct PlaylistTv {
   ge::tv::TvWeb web;
   bool has_web = false;
   int on_air = -1;               // the entry last said to be on the air
+  SourceHold sources;            // the demo sources' recordings, fetched on demand
   std::vector<std::string> log;  // what happened, in the operator's words, oldest first
 };
 
@@ -65,8 +71,14 @@ bool playlist_tv_load(const std::string& path, ge::tv::Node& node, std::vector<s
 // list. A file that does not read is left out and said in `log`. False when none is left.
 bool playlist_tv_shelf(const std::string& folder, ge::tv::Node& node, std::vector<std::string>& log,
                        std::string& error);
+// Each demo source listed (this waits on the web: an item's metadata, an archive's directory) and
+// its playlists put on `node`'s shelf, its recordings in `hold`. A source that does not list is
+// said in `log` and left out. False when none of them lists.
+bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& hold,
+                         ge::tv::Node& node, std::vector<std::string>& log, std::string& error);
 // The node bound at `bind` (and the WebSocket's port on the same host), the list loaded (`list`
-// may be "" when `config.shelf` names playlists to browse: then nothing is on the air), the round
+// may be "" when `config.shelf` or `config.sources` name playlists to browse: then nothing is on
+// the air), the round
 // laid on `unix_ms` (the wall clock's ms since 1970, at the node clock's 0). False with the reason
 // when a socket does not open or the list does not load.
 bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::string& list,

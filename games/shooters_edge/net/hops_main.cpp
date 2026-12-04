@@ -36,7 +36,10 @@
 //        [--name=<name>]   a list of recordings (any format the game plays, one file a line)
 //        broadcast one after another on a clock every viewer shares; a viewer may step off it
 //        and back (client/tv_playlist_host.hpp); --playlists=<folder> (with it or alone):
-//        playlist files (title:, description:, then recordings) a viewer browses and watches
+//        playlist files (title:, description:, then recordings) a viewer browses and watches;
+//        --source=<archive:<item> or github:<owner>/<repo>> (with them or alone, again for more):
+//        the recordings there as playlists to browse, each fetched when first picked and kept in
+//        --cache=<folder> (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=15] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
@@ -53,11 +56,13 @@
 // ge:keywords live-server
 // ge:keywords prx link-loss stream-port
 // ge:skill net
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <ctime>
 #include <fstream>
 #include <iterator>
@@ -144,7 +149,13 @@ void usage() {
         "      every viewer shares; listed at --master so the game's hub shows the channel.\n"
         "      --playlists=<folder> (with it or alone): every .txt there is a playlist to\n"
         "      browse (a line title: <words>, a line description: <words>, then recordings\n"
-        "      as in a list), which a viewer picks and watches from its start\n"
+        "      as in a list), which a viewer picks and watches from its start.\n"
+        "      --source=<address> (with them or alone; again for another): the recordings of an\n"
+        "      Internet Archive item (archive:<item>, its page or its download address) or a\n"
+        "      GitHub repository (github:<owner>/<repo>[@<ref>][/<folder>], its page) as\n"
+        "      playlists to browse, one a folder, a large Dzip or zip there read by its directory\n"
+        "      alone; each recording is fetched when a viewer first picks it and kept in\n"
+        "      --cache=<folder> (the system's temporary folder by default)\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
         "      [--password=<pw>] [--delay=15] [--name=tv]\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
@@ -204,6 +215,8 @@ struct Options {
   gn::Address watch;      // setv --watch: the server a spectator broadcasts
   std::string playlist;   // setv --playlist: the list of recordings broadcast on a shared clock
   std::string playlists;  // setv --playlists: a folder of playlist files viewers browse
+  std::vector<std::string> sources;  // setv --source: demo sources whose recordings they browse
+  std::string cache;                 // setv --cache: where those recordings are kept
 };
 
 int fail(const std::string& what, const std::string& next) {
@@ -421,6 +434,14 @@ int run(int argc, char** argv) {
       o.playlist = v;
     } else if (kHop == Hop::tv && flag(a, "playlists", v)) {
       o.playlists = v;
+    } else if (kHop == Hop::tv && flag(a, "source", v)) {
+      for (size_t at = 0; at <= v.size();) {
+        const size_t comma = std::min(v.find(',', at), v.size());
+        if (comma > at) o.sources.push_back(v.substr(at, comma - at));
+        at = comma + 1;
+      }
+    } else if (kHop == Hop::tv && flag(a, "cache", v)) {
+      o.cache = v;
     } else if (kHop == Hop::tv && flag(a, "web", v)) {
       o.web = std::atoi(v.c_str());
       if (o.web <= 0 || o.web > 65535)
@@ -579,9 +600,15 @@ int run(int argc, char** argv) {
       std::printf("the link loses %s of its frames each way (a test)\n",
                   ge::core::num::to_fixed(o.link_loss, 2).c_str());
     }
-  } else if (o.kind == "tv" && (!o.playlist.empty() || !o.playlists.empty())) {
+  } else if (o.kind == "tv" &&
+             (!o.playlist.empty() || !o.playlists.empty() || !o.sources.empty())) {
     shooters_edge::client::PlaylistTvConfig pc;
     pc.shelf = o.playlists;
+    pc.sources = o.sources;
+    pc.cache = !o.cache.empty()
+                   ? o.cache
+                   : (std::filesystem::temp_directory_path() / "setv-cache").string();
+    h.playlist.sources.http.user_agent = "shooters-edge-tv";
     if (!o.name.empty()) pc.name = o.name;
     pc.web_port = static_cast<uint16_t>(o.web);
     pc.masters = o.masters;
@@ -592,8 +619,8 @@ int run(int argc, char** argv) {
                                 .count();
     if (!shooters_edge::client::playlist_tv_open(h.playlist, bind, o.playlist, pc, unix_ms, error))
       return fail("the TV node did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port (and --web), and a --playlist or --playlists that names "
-                  "recordings");
+                  "pick a free --port (and --web), and a --playlist, --playlists or --source that "
+                  "names recordings");
     h.has_playlist = true;
     std::printf("tv on %s, a playlist of %zu, %zu to browse%s%s\n", gn::to_string(bind).c_str(),
                 h.playlist.host.tv.playlist.entries.size(), h.playlist.host.tv.shelf.size(),

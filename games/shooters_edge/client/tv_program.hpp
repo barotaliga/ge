@@ -10,6 +10,9 @@
 // player's own pause, skip and seek. It is LIVE while it plays the entry on the air within
 // `kLiveSlackS` of the broadcast's moment, and `program_go_live` brings it back.
 //
+// A LONG PLAYLIST (a demo source's folder of thousands) comes as its title, count and the key of
+// its entries; they are fetched from the node when it is picked, then it plays as any other.
+//
 //   Keys (USB scancodes): A the Playlists page (the same keys), Tab the playlist (Up, Down, Enter;
 //   Tab or Escape closes), `.` the next recording, `,` the previous, S shuffle, B back to live. The
 //   strip's buttons do the same by the pointer, and a click on a playlist row plays it.
@@ -76,7 +79,11 @@ struct TvProgram {
   // A SHARED MOMENT to open in place of the broadcast, until the answers come: `share_hash` from
   // `share_at_s`, in the playlist `share_list`; `share_browse`: the link asked for the Playlists
   // page. `started`: what to open first was decided.
-  // THE OVERLAY. `open`: the playlist is up, `cursor` its marked row; `browse`: the Playlists
+  // A LONG PLAYLIST'S ENTRIES (`NamedPlaylist::entries_key`) are fetched before it plays:
+// `listing` is the shelf's playlist asked for (-1: none), to open at `listing_entry` from
+// `listing_at_s`, or at the recording `listing_hash` when that is set; `listing_asked`: the get
+// went out (it is `fetching` -3 while it comes).
+// THE OVERLAY. `open`: the playlist is up, `cursor` its marked row; `browse`: the Playlists
   // page is up, `browse_cursor` its marked row; the pointer as last seen, px; `settle`: a live
   // start's seek is to be trued up once it is done; the strip shows until `shown_until`.
   int64_t answers = 0;
@@ -84,15 +91,18 @@ struct TvProgram {
   int64_t shelf_answers = 0;
   double share_at_s = 0;
   double shown_until = 0;
+  double listing_at_s = 0;
   std::vector<ge::tv::NamedPlaylist> shelf;
   std::vector<int> order;
   ge::tv::Playlist list;
-  std::string share_hash, share_list;
+  std::string share_hash, share_list, listing_hash;
   int entry = -1;
   int want = -1;
   int fetching = -1;
   int fetching_in = -1;
   int in = -1;
+  int listing = -1;
+  int listing_entry = 0;
   uint32_t seed = 1;
   int cursor = 0;
   int browse_cursor = 0;
@@ -108,6 +118,7 @@ struct TvProgram {
   bool browse = false;
   bool was_button = false;
   bool settle = false;
+  bool listing_asked = false;
 };
 
 using ProgramSend = std::function<void(std::span<const uint8_t>)>;
@@ -132,7 +143,9 @@ void program_go_live(TvProgram& p);
 void program_skip(TvProgram& p, int step);
 void program_shuffle(TvProgram& p, bool on);
 // A playlist of the shelf opened at its `entry` (the broadcast left); the Playlists page's row.
-void program_open_list(TvProgram& p, int shelf_index, int entry, double at_s);
+// A long playlist's entries are fetched first, and `hash` (when set) names the entry instead.
+void program_open_list(TvProgram& p, int shelf_index, int entry, double at_s,
+                       std::string_view hash = {});
 
 // One frame of it: the node's answers taken (the playlist, a fetched recording), what was asked
 // carried out. On `opened` the caller starts over as for any new demo (its map, its world).
