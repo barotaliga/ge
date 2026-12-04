@@ -341,6 +341,79 @@ TEST(the_consoles_settings_are_the_rules_and_its_map_lines_the_hosts) {
   CHECK(r->cvars.clashes().empty());  // every name bound once, to one meaning
 }
 
+// A map started with devmap plays with the cheats on, one started with map with them off; the
+// window's own line before a map does the same; and a vote kicks a player by name.
+TEST(devmap_turns_the_cheats_on_and_a_vote_kicks_by_name) {
+  sv::RulesRunner r = started();
+  const sv::Q3Server& s = *sv::q3_of(r);
+  r.connect(0, "one", false, false);
+  r.connect(1, "Two", false, false);
+  Hands hands;
+  hands.sends[0] = hands.sends[1] = true;
+  run(r, hands, 8);
+  CHECK(!s.game.set.cheats);
+  CHECK(r.console("devmap hall"));
+  CHECK(r->pending_map == "hall" && !s.game.set.cheats);  // from the map's start
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(s.game.set.cheats);
+  run(r, hands, 8);
+  const size_t before = r->console.size();
+  r.client_command(0, "god");
+  bool refused = false;
+  for (const sv::Q3ClientText& t : s.sent)
+    refused |= t.text.find("Cheats are not") != std::string::npos;
+  CHECK(!refused && r->console.size() == before);
+  CHECK(r.console("map hall"));
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(!s.game.set.cheats);
+  CHECK(r.console("sv_cheats 1"));  // as the window asks it of its own server
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(s.game.set.cheats);
+  run(r, hands, 8);
+  r.client_command(0, "callvote kick two");
+  r.client_command(1, "vote yes");
+  run(r, hands, 400);
+  CHECK(r->clients[1].drop && !r->clients[0].drop);
+  CHECK(r.console("kick nobody"));
+  CHECK(r->console.back() == "No player here is named nobody.");
+}
+
+// The settings a config names by the game's words: an item class kept out of the maps, a game
+// type out of range put back, the most players of a match, the blood by its other name.
+TEST(a_configs_own_names_reach_the_rules) {
+  sv::RulesRunner r = made();
+  sv::Q3Server& s = *sv::q3_of(r);
+  const auto items_of = [&](std::string_view cls) {
+    int n = 0;
+    for (const sv::Q3Ent& e : s.game.ents) n += e.in_use && e.item != 0 && e.class_name == cls;
+    return n;
+  };
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  const int rockets = items_of("weapon_rocketlauncher");
+  CHECK(rockets > 0);
+  CHECK(r.console("set disable_weapon_rocketlauncher 1"));
+  CHECK(r.console("set g_gametype 9"));
+  CHECK(r.console("g_maxgameclients 2"));
+  CHECK(r.console("com_blood 0"));
+  CHECK(r.console("g_smoothclients 0"));
+  CHECK(r.console("g_synchronousclients 1"));
+  CHECK(!s.game.set.blood && !s.game.set.smooth_clients && s.game.set.synchronous_clients);
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(items_of("weapon_rocketlauncher") == 0);
+  CHECK(s.game.set.game_type == 0 && s.game.set.max_game_clients == 2);
+  bool said = false, cleared = false;
+  for (const std::string& line : r->console) {
+    said |= line == "g_gametype 9 is out of range, defaulting to 0";
+    cleared |= line == "Gametype changed, clearing session data.";
+  }
+  CHECK(said && !cleared);
+  CHECK(r.console("set disable_weapon_rocketlauncher 0"));
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(items_of("weapon_rocketlauncher") == rockets);
+}
+
 // A restart typed with no seconds counts five down on the warm-up's clock before the host is
 // asked; a second one meanwhile is dropped.
 TEST(a_typed_restart_counts_down_before_the_host_is_asked) {
