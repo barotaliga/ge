@@ -87,8 +87,54 @@ struct FloorTriangle {
   }
 };
 
-ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss) {
+namespace {
+
+// The columns whose highest floor is a beam overhead given the floor under it. `under` and
+// `under_rgb` are each column's second highest floor.
+void see_under_beams(ov::Floors& floors, const std::vector<float>& under,
+                     const std::vector<float>& under_rgb, double samples_a_unit) {
+  const int w = floors.w, h = floors.h;
+  const int wide = std::max(1, int(kBeamWide * samples_a_unit));
+  const float level = 8;  // units: floors this near in height are one surface
+  // How far each column's surface runs along its row and along its column, in samples.
+  std::vector<int> across(size_t(w) * size_t(h), 0), along(size_t(w) * size_t(h), 0);
+  const auto runs = [&](std::vector<int>& out, int outer, int inner, auto at) {
+    for (int o = 0; o < outer; ++o) {
+      int start = 0;
+      for (int i = 1; i <= inner; ++i) {
+        const bool joined = i < inner && floors.top[at(o, i)] > ov::kNone &&
+                            floors.top[at(o, i - 1)] > ov::kNone &&
+                            std::fabs(floors.top[at(o, i)] - floors.top[at(o, i - 1)]) <= level;
+        if (joined) continue;
+        for (int k = start; k < i; ++k) out[at(o, k)] = i - start;
+        start = i;
+      }
+    }
+  };
+  runs(across, h, w, [w](int row, int column) { return size_t(row) * size_t(w) + size_t(column); });
+  runs(along, w, h, [w](int column, int row) { return size_t(row) * size_t(w) + size_t(column); });
+  std::vector<size_t> seen;
+  for (size_t s = 0; s < floors.top.size(); ++s) {
+    if (floors.top[s] <= ov::kNone || under[s] <= ov::kNone) continue;
+    if (floors.top[s] - under[s] < kBeamOver || std::min(across[s], along[s]) > wide) continue;
+    seen.push_back(s);
+  }
+  for (const size_t s : seen) {
+    floors.top[s] = under[s];
+    for (size_t c = 0; c < 3; ++c) floors.rgb[s * 3 + c] = under_rgb[s * 3 + c];
+  }
+}
+
+}  // namespace
+
+ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss, bool under_beams) {
   ov::Floors floors = ov::empty_floors(fr, ss);
+  // Each column's second highest floor, kept only to look under a beam.
+  std::vector<float> under, under_rgb;
+  if (under_beams) {
+    under.assign(floors.top.size(), ov::kNone);
+    under_rgb.assign(floors.rgb.size(), 0.0f);
+  }
   // The texture's level: a texel a unit, `scale * ss` samples a unit.
   const double samples_a_unit = fr.scale * ss;
   int mip = 0;
@@ -127,8 +173,22 @@ ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss) {
         const auto height =
             float(w[0] * tri.height[0] + w[1] * tri.height[1] + w[2] * tri.height[2]);
         const size_t sample = size_t(row) * size_t(floors.w) + size_t(column);
-        if (height <= tops[sample]) continue;
-        tops[sample] = height;
+        // Under the highest floor so far: kept as the floor under it, when that is asked for.
+        const bool below = height <= tops[sample];
+        // (A face at the highest floor's own height is that floor again, never the one under.)
+        if (below &&
+            (liquid || !under_beams || height <= under[sample] || height > tops[sample] - 1.0f))
+          continue;
+        if (!below && under_beams && !liquid) {
+          under[sample] = tops[sample];
+          for (size_t channel = 0; channel < 3; ++channel)
+            under_rgb[sample * 3 + channel] = colours[sample * 3 + channel];
+        }
+        if (below)
+          under[sample] = height;
+        else
+          tops[sample] = height;
+        float* const into = below ? &under_rgb[sample * 3] : &colours[sample * 3];
         float colour[3], light[3] = {1, 1, 1};
         texel(scene.textures, mip, lead.rect,
               tri.mixed(w, [](const DrawVertex& v) { return v.st[0]; }),
@@ -137,12 +197,14 @@ ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss) {
           light_at(scene.light, tri.mixed(w, [](const DrawVertex& v) { return v.lm[0]; }),
                    tri.mixed(w, [](const DrawVertex& v) { return v.lm[1]; }), light);
         for (size_t channel = 0; channel < 3; ++channel)
-          colours[sample * 3 + channel] =
-              std::min(1.0f, colour[channel] * (0.5f + 1.25f * light[channel]));
+          into[channel] = std::min(1.0f, colour[channel] * (0.5f + 1.25f * light[channel]));
         if (liquid) floors.wkind[sample] = uint8_t(kind);
       }
     }
   }
+  // Twice: where two beams cross, the square they share is thin only once both are seen under.
+  for (int pass = 0; pass < 2 && under_beams; ++pass)
+    see_under_beams(floors, under, under_rgb, samples_a_unit);
   return floors;
 }
 

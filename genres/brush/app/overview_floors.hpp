@@ -7,8 +7,9 @@
 //
 // ge:summary A brush map's up-facing faces drawn straight down into the overview's floors
 // ge:keywords overview map-floors top-down plan-view lightmap live-map box-model overview_floors
+// ge:keywords under-beams beam overhead second-floor
 // ge:skill brush map-design
-// ge:test tests/overview_plate_test.cpp
+// ge:test tests/brush_overview_floors_test.cpp
 #pragma once
 
 #include "brush/app/draw_data.hpp"
@@ -17,8 +18,14 @@
 
 namespace ge::brush::app {
 
-// Every face of `scene` that looks up drawn straight down (`ss` samples a pixel each way).
-ge::overview::Floors overview_floors(const Scene& scene, const ge::overview::Frame& fr, int ss);
+// A beam that crosses a room overhead: the highest floor of a column when it is at most
+// `kBeamWide` units across one way and another floor lies `kBeamOver` units or more under it.
+inline constexpr float kBeamWide = 40, kBeamOver = 56;
+
+// Every face of `scene` that looks up drawn straight down (`ss` samples a pixel each way). With
+// `under_beams` a column whose highest floor is a beam overhead shows the floor under it instead.
+ge::overview::Floors overview_floors(const Scene& scene, const ge::overview::Frame& fr, int ss,
+                                     bool under_beams = false);
 // The frame that fits `scene`'s bounds at `max_px` on its long side (map units: x, y; z up).
 ge::overview::Frame overview_frame(const Scene& scene, int max_px);
 // A small map's faces as one textured mesh (map units, z up), its atlas the texture.
