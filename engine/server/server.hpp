@@ -38,6 +38,7 @@
 // ge:summary The server core: ServerGame's table, the frame, the node, session and hosting round it
 // ge:keywords server dedicated-server listen-server server-core servergame server_frame
 // ge:keywords server_open hostname description port listen-address maxclients bots seed
+// ge:keywords recorded match-recording-hook
 // ge:keywords sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_bots sv_seed
 // ge:keywords sv_lobby sv_timeout sv_floodprot sv_floodprot_msg client-timeout sv_countdown
 // ge:keywords sv_prewar sv_idlekick sv_teamsize_min sv_lockjoin sv_homemap sv_timelimit_max
@@ -130,7 +131,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string spectator_password;  // sv_spectatorpassword: watching takes it
   int32_t tv_port = 0;           // sv_tvport: the server's own TV's port (0: none; spectators.hpp)
   int32_t tv_max_viewers = 32;   // sv_tvmaxviewers: the TV's viewers at most (0: no cap)
-  double tv_delay_s = 10;        // sv_tvdelay: what the TV's spectators see is this old, s
+  double tv_delay_s = 15;        // sv_tvdelay: what the TV's spectators see is this old, s
   std::string rcon_password;     // rcon_password: the remote console's (empty: none offered)
   std::string rendezvous;        // sv_rendezvous: the rendezvous to list with (M17r)
   std::string masters;           // sv_master: the masters to beat to, space-separated
@@ -380,6 +381,11 @@ struct ServerGame {
   // game's columns); the server adds its own (the id, the game, the server's name and address,
   // the start). Null: the game reports no matches.
   bool (*match_report)(void* game, net::MatchReport& out) = nullptr;
+  // A match's recording that is whole on disk at `path` (`sv_autorecord`: the file just closed,
+  // before it joins a series), for a game that keeps something of its own from each match; the
+  // line the server prints ("": none). May be null.
+  std::string (*recorded)(void* game, const ServerConfig& config,
+                          const std::string& path) = nullptr;
 
   // THE MATCH'S PHASE now (match.hpp: warmup, countdown, match, intermission), read after every
   // frame: the core keeps it and each change (`Server::phase`, `phase_changes`), the status record

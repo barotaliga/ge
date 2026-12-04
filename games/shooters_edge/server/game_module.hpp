@@ -31,6 +31,7 @@
 #include <utility>
 #include <vector>
 
+#include "server/match.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::server {
@@ -87,6 +88,10 @@ struct GameModule {
   // `takes_map`, so a map goes to its own game's rules when the build holds them, and to rules
   // that can run it when it does not. Null: no family is its own.
   bool (*own_map)(const MapSpec& map) = nullptr;
+  // The match's phase its `rules` hold themselves (their own warm-up, countdown and scores) when no
+  // lobby of ours runs it: a match hosted here then records itself and a server says its `status`
+  // as every game does (client/match_auto.hpp). False: its rules keep no match of their own.
+  bool (*match_phase)(const RulesRunner& rules, ge::server::LobbyPhase& out) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

@@ -35,6 +35,7 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_team_info.hpp"
 
 namespace shooters_edge::net {
 
@@ -55,6 +56,7 @@ constexpr uint8_t kSvcGeFeel = 122;        // the game's own: the move's feel
 constexpr uint8_t kSvcGeBack = 119;        // the game's own: an item taken and when it comes back
 constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, the ammunition
 constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
+constexpr uint8_t kSvcGeMatch = 116;       // the game's own: the match's phase (net/ge_ext.hpp)
 constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
 constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)
 constexpr size_t kLogKept = 512;
@@ -1083,17 +1085,23 @@ void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body) {
   std::vector<uint8_t> out;
   out.reserve(5 + 2 * (sv::kSqAmmoKinds - 1));
-  static_assert(sv::kSqWeaponCount <= 32, "the arsenal's mask holds 32 weapon rows");
-  uint32_t held = 0;
+  static_assert(sv::kSqWeaponCount <= 64, "the arsenal's mask holds 64 weapon rows");
+  static_assert(sv::kSqAmmoKinds < kArsenalMoreRows, "the kinds' count leaves its top bit free");
+  uint64_t held = 0;
   for (int w = 0; w < sv::kSqWeaponCount; w++)
-    if (sv::sq_holds(body, w)) held |= 1u << w;
+    if (sv::sq_holds(body, w)) held |= uint64_t{1} << w;
+  // The rows past 32 (another game's weapons worn) go after the ammunition, told by the top bit
+  // of the kinds' count, so a body that holds none of them is written as it always was.
+  const auto more = static_cast<uint32_t>(held >> 32);
   for (int k = 0; k < 4; k++) out.push_back(static_cast<uint8_t>(held >> (8 * k)));
-  out.push_back(static_cast<uint8_t>(sv::kSqAmmoKinds));
+  out.push_back(static_cast<uint8_t>(sv::kSqAmmoKinds | (more != 0 ? kArsenalMoreRows : 0)));
   for (int k = 1; k < sv::kSqAmmoKinds; k++) {
     const int n = std::clamp(body.ammo[k], 0, 32767);
     out.push_back(static_cast<uint8_t>(n & 255));
     out.push_back(static_cast<uint8_t>(n >> 8));
   }
+  if (more != 0)
+    for (int k = 0; k < 4; k++) out.push_back(static_cast<uint8_t>(more >> (8 * k)));
   return out;
 }
 
@@ -1311,6 +1319,12 @@ void send_frames(Q2NetServer& s) {
         c.share_sent = milli;
       }
     }
+    if (c.told_match && c.match_sent != s.match_status) {  // the match's phase, when it changed
+      rel.push_back(kSvcGeMatch);
+      rel.insert(rel.end(), s.match_status.begin(), s.match_status.end());
+      rel.push_back(0);
+      c.match_sent = s.match_status;
+    }
     if (c.told_back) write_items_back(s, c, rel);
     if (c.told_arsenal && s.game != nullptr) {  // the weapons held and the ammunition, when changed
       const std::vector<uint8_t> a = q2_arsenal_message(s.game->players[i].body);
@@ -1318,6 +1332,25 @@ void send_frames(Q2NetServer& s) {
         rel.push_back(kSvcGeArsenal);
         rel.insert(rel.end(), a.begin(), a.end());
         c.arsenal_sent = a;
+      }
+    }
+    // His team's lines twice a second, each when it changed and all of them every fourth time
+    // (a client drops a line it has not heard for 5 s): a spectator's every player, and with
+    // `sv_teaminfo` a player's teammates. A stuffed comment, so any client takes it.
+    if (s.game != nullptr && s.native == nullptr && s.now - c.team_told >= 0.5) {
+      c.team_told = s.now;
+      if (++c.team_round % 4 == 0) c.team_sent.clear();
+      c.team_sent.resize(sh::kMaxClients);
+      for (int k = 0; k < sh::kMaxClients; k++) {
+        const Q2NetClient& o = s.clients[k];
+        if (k == i || o.stage != Q2Slot::active || o.spectator) continue;
+        if (!c.spectator && !(s.cfg.team_info && sv::fight_teammates(*s.game, i, k))) continue;
+        std::string line = ge::shooter::team_info_line(sv::sq_team_info(*s.game, k));
+        if (line == c.team_sent[static_cast<size_t>(k)]) continue;
+        rel.push_back(kSvcStuffText);
+        rel.insert(rel.end(), line.begin(), line.end());
+        rel.push_back(0);
+        c.team_sent[static_cast<size_t>(k)] = std::move(line);
       }
     }
     if (c.told_tag && !c.tag_sent && !s.account_tag.empty()) {  // the logins' key, once known

@@ -8,6 +8,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -454,6 +455,19 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   const look::Picture& look = o.picture ? *o.picture : look_default;
   sounds.enhance_from(&look.ce.sounds);  // the enhanced copy of a sound under s_upscale
   se::Hud hud = se::make_hud();
+  if (const se::Hud* from = o.hud_from; from != nullptr) {  // the player's places and choices
+    for (size_t i = 0; i < hud.layout.size() && i < from->layout.size(); ++i)
+      hud.layout[i].place = from->layout[i].place;
+    hud.look = from->look, hud.viewsize = from->viewsize, hud.sbar = from->sbar;
+    hud.swap = from->swap, hud.vitals = from->vitals, hud.guns = from->guns;
+    hud.guns_all = from->guns_all, hud.ammo_all = from->ammo_all;
+    hud.fragfeed_lines = from->fragfeed_lines, hud.fragfeed_time = from->fragfeed_time;
+    hud.team_self = from->team_self;
+  }
+  hud.chat = nullptr;  // the window's chat lines are not the recording's
+  // The frag feed's death lines, the recording's game's.
+  game_obituaries(hud, *(o.game != nullptr ? *o.game : qw_adapter()).game);
+  const PlaceNames no_places;  // the team overlay's places: none read for a video
   // The status bar as the window draws it with a classic game loaded: the packs' own pictures
   // (enhanced when scr_upscale is on and the cache has them), else the free art.
   se::HudArt art;
@@ -519,10 +533,18 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
       fx_state.book = &book;
     }
     demo_fx_frame(read, demo_fx);
-    const double dt = last < 0 ? 0 : std::clamp(read.time - last, 0.0, kMostDemoGap);
-    last = read.time;
+    const double dt = last < 0 ? 0 : std::clamp(t.time - last, 0.0, kMostDemoGap);
+    last = t.time;
     vt += dt;
     if (o.messages) notices.take(read, vt);
+    for (const DemoPrint& p : read.prints)  // the deaths, for the frag feed
+      if (p.level < 3)
+        for (size_t a = 0; a < p.text.size();) {
+          size_t b = p.text.find('\n', a);
+          if (b == std::string::npos) b = p.text.size();
+          if (b > a) se::told_frag(hud, std::string_view(p.text).substr(a, b - a), vt);
+          a = b + 1;
+        }
     if (o.sound && !gif) {
       sounds.level(read, map ? &map->bsp.map : nullptr);
       if (vt >= from) {  // the clip's sounds, on the clip's own clock
@@ -577,7 +599,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (ended) break;
     // The picture at `at` is drawn between the last two frames read (demo_lerp.hpp): the
     // timeline runs `vt - at` ahead of it, and in a level the demo's clock with it.
-    const DemoState& s = o.lerp ? lerp_at(t.lerp, read, read.time - (vt - at)) : read;
+    const DemoState& s = o.lerp ? lerp_at(t.lerp, read, t.time - (vt - at)) : read;
     if (picture_lerp) picture_lerp(t.lerp);
     // The model list grows through a client recording's signon: the world is made again with it.
     if (map && (!world || s.models.size() != world_models)) {
@@ -604,6 +626,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (o.hud && !s.intermission &&
         draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {}) ==
             nullptr) {
+      overlay_frame(hud, read, no_places);
       se::fill_hud(hud, demo_status(s, at), art);
       hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),
                       se::hud_style(art));
@@ -719,7 +742,8 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
 namespace out = ge::core::output;
 
 int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
-                    const shooters_edge::look::Picture& picture, const DemoPlayback& playback) {
+                    const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
+                    const ::shooters_edge::hud::Hud* hud) {
   const VideoSettings& video = playback.video;
   // A video draws in the newer look, then video.cfg, then the + words again (video_cfg.hpp).
   std::error_code ec;
@@ -750,6 +774,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.fps = args.fps_given ? args.fps : video.fps;
   o.codec = codec == "none" ? "" : codec;
   o.hud = video.hud;
+  o.hud_from = hud;
   const shooters_edge::profiles::GameProfile* game =
       shooters_edge::profiles::find_game(args.profile);
   if (game != nullptr) o.game = &adapter_of(*game);  // its own recordings (Quake II's too)

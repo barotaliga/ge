@@ -76,6 +76,24 @@ TEST(playing_is_joined_not_watching_and_not_standby) {
   CHECK(!cn::remote_playing(r));
 }
 
+TEST(the_team_overlay_is_kept_from_a_rulesets_match_but_not_from_watching) {
+  ge::console::Console con{false};
+  cn::Remote r;
+  r.game = [] { return cn::net_module(""); };
+  cn::add_remote_commands(con, r);
+  cn::remote_rulesets_frame(r, con);
+  r.active = true;
+  CHECK(cn::remote_team_overlay_allowed(r));  // default: as the server allows
+  r.active = false;
+  con.execute("ruleset smackdown");
+  cn::remote_rulesets_frame(r, con);
+  CHECK(cn::remote_team_overlay_allowed(r));  // a recording, TV
+  r.active = true;
+  CHECK(!cn::remote_team_overlay_allowed(r));  // a match played
+  r.end.cfg.spectator = true;
+  CHECK(cn::remote_team_overlay_allowed(r));  // a match watched
+}
+
 TEST(f_ruleset_alone_explains_the_answers) {
   ge::console::Console con{false};
   cn::Remote r;

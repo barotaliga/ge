@@ -48,6 +48,7 @@
 
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q3/defs/q3_hand.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
 
@@ -90,8 +91,8 @@ struct Q3Remote {
   bool rate_delayed = false;
   uint64_t rate_delayed_count = 0;
   int32_t snapshot_age_ms = -1;
-  int weapon = 0;       // the weapon a key asked for (0: none yet)
-  std::string loading;  // the map named by the game state, for the loading screen's foot
+  ge::classic::Q3WeaponHand hand;  // the weapon the moves ask for (q3/defs/q3_hand.hpp)
+  std::string loading;             // the map named by the game state, for the loading screen's foot
   // Packs the level needs that the window lacks, the one being fetched first; and those asked
   // for since the join, so one the server's list still wants after it came is not asked again.
   std::vector<std::string> fetching, fetched;
@@ -101,6 +102,7 @@ struct Q3Remote {
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
   Q3Predict predict;
+  int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
 };
 
 // Quake III Arena's state on `r`, made on the first ask.

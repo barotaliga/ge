@@ -13,6 +13,7 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 
 using namespace shooters_edge::net;
@@ -365,4 +366,38 @@ TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
   CHECK(error.find("not a Quake III Arena map") != std::string::npos);
   const uint8_t junk[16] = {1, 2, 3};
   CHECK(!q3_serve_read_level(junk, "junk", refused, error));
+}
+
+// The server info carries the match's phase as `status`, in the words every game's server says it
+// (Standby, Countdown, In progress, End), told again as it moves: a client records the match on
+// its own from it (client/match_auto.hpp), and a stock client passes a key it does not know.
+TEST(the_server_info_says_the_match_s_phase_as_it_moves) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport socket;
+  gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.host.server.max_clients = 2;
+  config.rules.do_warmup = true;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &hall->map));
+  const auto status = [&serve] {
+    return q3_info_value(serve->host.end.game.strings[kQ3CsServerInfo], "status");
+  };
+  int64_t now_us = 0;
+  const auto run = [&](int frames) {
+    for (int i = 0; i < frames; i++) q3_serve_frame(*serve, now_us += 50'000);
+  };
+  run(4);
+  CHECK_MSG(status() == "Standby", status());  // the warm-up waits for players
+  serve->game->level.warmup_time = 0;          // the rules start the match
+  run(2);
+  CHECK_MSG(status() == "In progress", status());
+  CHECK(q3_serve_phase(*serve) == ge::server::LobbyPhase::match);
 }

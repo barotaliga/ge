@@ -227,6 +227,8 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int antilag_max_ms = 250;
   bool antilag_exact = false;
   bool antilag_projectiles = false;
+  // sv_teaminfo: players are told of their teammates (spectators of every player either way).
+  bool team_info = false;
   bool antilag_interp = false;
   bool allow_download = true, allow_players = true, allow_models = true, allow_sounds = true;
   bool allow_maps = true, allow_textures = true, allow_pics = true, allow_others = false;
@@ -316,6 +318,8 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_voice = false;         // agreed voice (`*ge_ext` bit 128)
   bool told_frames = false;        // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;          // agreed the damage it dealt (`*ge_ext` bit 1024)
+  bool told_match = false;         // agreed the match's phase (`*ge_ext` bit 65536)
+  std::string match_sent = "\n";   // the phase last told ("\n": none yet; "" no lobby)
   bool told_looks = false;         // agreed Quake's looks by name (`*ge_ext` bit 1)
   TalkState talk;                  // its voice's target, mutes (voice_route.hpp)
   std::vector<uint8_t> voice_out;  // voices relayed to it this tick (svc 121 each), unreliable
@@ -324,10 +328,15 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
   bool told_map_pack = false;             // agreed the map's pack named (`*ge_ext` bit 32768)
   std::vector<uint8_t> arsenal_sent;      // the arsenal's message last sent (empty: none yet)
-  std::vector<double> back_told;          // the rules' time each item told of comes back; -1 none
-  ge::classic::Q2Cmd last_cmd;  // the newest move the rules ran of this player, as they ran it
-  double last_cmd_at = -1;      // the network's time it came, s (-1: none yet)
-  ge::server::IdleWatch idle;   // sv_idlekick_time: when he last pressed, moved or spoke
+  // THE TEAM'S LINES (q2/server/q2_team_info.hpp): the network's time they were last sent, and
+  // each slot's line as sent, so a line goes again only when it changed.
+  double team_told = -1e9;
+  uint32_t team_round = 0;
+  std::vector<std::string> team_sent;
+  std::vector<double> back_told;  // the rules' time each item told of comes back; -1 none
+  ge::classic::Q2Cmd last_cmd;    // the newest move the rules ran of this player, as they ran it
+  double last_cmd_at = -1;        // the network's time it came, s (-1: none yet)
+  ge::server::IdleWatch idle;     // sv_idlekick_time: when he last pressed, moved or spoke
   ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   double moves_sent = -1;         // the network's time its newest moves message went, s
@@ -396,6 +405,9 @@ inline bool q2_held(const Q2NetClient& c) {
 
 struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a server
   Q2NetConfig cfg;
+  // The match's phase as its lobby says it (q2_match.hpp's q2_match_status, set each match frame;
+  // "" with no lobby), told to the clients that agreed `*ge_ext` bit 65536 as it changes.
+  std::string match_status;
   const sv::RulesRunner* rules = nullptr;
   sv::Q2Server* game = nullptr;
   sv::NativeQ2* native = nullptr;      // a hosted game library's runner (q2_native.hpp)
@@ -466,10 +478,14 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
 void q2_net_frame(Q2NetServer& s, int64_t now_us);
 
 // The arsenal's message (svc 118 after its id, to a client that agreed `*ge_ext` bit 4096): the
-// weapons `body` holds as a 32-bit mask by kSqWeapons' row, the count of ammunition kinds (`none`
-// included) as a byte, then its ammunition of each kind from 1 (shells, bullets, grenades,
-// rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts, little-endian.
+// weapons `body` holds as a 32-bit mask by kSqWeapons' row (the rows past 32 below), the count of
+// ammunition kinds (`none` included) as a byte, then its ammunition of each kind from 1 (shells,
+// bullets, grenades, rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts,
+// little-endian.
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body);
+// The bit of that message's count of ammunition kinds that says the weapon rows past 32 follow
+// the ammunition (four more bytes of the mask).
+inline constexpr int kArsenalMoreRows = 0x80;
 // Every client told the server is going, and dropped.
 void q2_net_stop(Q2NetServer& s);
 int q2_net_clients(const Q2NetServer& s);

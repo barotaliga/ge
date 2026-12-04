@@ -30,52 +30,74 @@ std::string lower(std::string s) {
   return s;
 }
 
-int setting(const con::Console& c, const char* name, int fallback) {
-  const con::Cvar* v = c.cvars().find(name);
-  return v != nullptr ? std::atoi(v->value.c_str()) : fallback;
-}
-
 bool joined_qw(const Remote& r) { return r.active && !r.watch && r.joined == nullptr; }
 bool joined_any(const Remote& r) { return r.active && !r.watch; }
+// The match's phase a server joined says, in every game's words (Standby, Countdown, In progress,
+// End): QuakeWorld's server info, Quake II's svc 116 (`*ge_ext` bit 65536), any other game's
+// server info as its stream reads it (Quake III's). `told` false: this server says none.
+std::string match_phase(const Remote& r, bool& told) {
+  std::string status;
+  if (joined_qw(r)) {
+    status = info_get(r.end.serverinfo, "status");
+  } else if (r.demo.match_told) {
+    status = r.demo.match_status;
+  } else {
+    for (const auto& [key, value] : r.demo.state.serverinfo)
+      if (lower(key) == "status") status = value;
+  }
+  told = joined_qw(r) || r.demo.match_told || !status.empty();
+  return status;
+}
+
+// A game joined whose match can be followed: one whose server says its phase.
+bool joined_match(const Remote& r) {
+  bool told = false;
+  match_phase(r, told);
+  return joined_any(r) && told;
+}
+
+void close_file(Remote& r);
+client::MatchFacts facts_of(const Remote& r);
+
+// What the joined server tells the match this frame (client/match_auto.hpp).
+client::MatchSignals match_signals(const Remote& r) {
+  client::MatchSignals s;
+  s.in_game = joined_match(r);
+  s.level = static_cast<int>(r.levels);
+  bool told = false;
+  s.standby = lower(match_phase(r, told)) == "standby";
+  s.intermission = r.demo.state.intermission;
+  s.spectating = r.end.cfg.spectator;
+  s.recording_by_hand = !r.file.path.empty() && !r.match.recording;
+  return s;
+}
+
+// The joined server's recording as the match uses it.
+client::MatchCalls match_calls(Remote& r) {
+  client::MatchCalls k;
+  k.extension = r.joined != nullptr ? r.joined->record_ext : "qwd";  // Quake II's .dm2
+  k.taken = client::recording_extensions({"qwd", "qwz", "mvd", "dm2", "dm_68"});
+  k.open = [&r](const fs::path& file, std::string& error) {
+    return remote_record_open(r, file, error);
+  };
+  k.close = [&r] { close_file(r); };
+  k.folder = [&r] {
+    return r.joined_record.folder ? fs::path(r.joined_record.folder()) : fs::path();
+  };
+  k.name = r.joined_record.match_name;
+  k.facts = [&r] { return facts_of(r); };
+  k.screenshot = r.joined_record.screenshot;
+  return k;
+}
+
+double wall_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 // The newest level's first byte in the level kept, the joined game's.
 size_t* level_from(Remote& r) {
   if (JoinedEnd* j = joined_end(r)) return &j->level_from;
   return &r.end.level_from;
-}
-
-fs::path temp_file(const fs::path& dir) { return dir / "temp" / "_match_.qwd"; }
-
-// The waiting recording moved to its name; the line said.
-std::string save_match(MatchAuto& m) {
-  m.waiting = false;
-  const std::string stem =
-      client::free_match_file(m.dir, m.name, client::recording_extensions({"qwd", "qwz", "mvd"}));
-  if (stem.empty()) return "Every name from " + m.name + "_000 to _999 is taken; nothing saved.";
-  const fs::path to = m.dir / (stem + ".qwd");
-  std::error_code ec;
-  fs::create_directories(to.parent_path(), ec);
-  fs::rename(temp_file(m.dir), to, ec);
-  if (ec)
-    return "Couldn't save the match's recording as " + to.string() + " (" + ec.message() + ").";
-  return "Match recording saved to " + stem + ".qwd.";
-}
-
-// The waiting log written to its name; the line said.
-std::string save_log(MatchAuto& m) {
-  m.log_waiting = false;
-  const std::string stem = client::free_match_file(m.dir, m.name, {"log"});
-  std::string text;
-  text.swap(m.log);
-  if (stem.empty())
-    return "Every log name from " + m.name + "_000 to _999 is taken; nothing saved.";
-  const fs::path to = m.dir / (stem + ".log");
-  std::error_code ec;
-  fs::create_directories(to.parent_path(), ec);
-  std::ofstream out(to, std::ios::binary | std::ios::trunc);
-  out.write(text.data(), static_cast<std::streamsize>(text.size()));
-  if (!out) return "Couldn't write the match's console log to " + to.string() + ".";
-  return "Match console log saved to " + stem + ".log.";
 }
 
 // The file closed, nothing said.
@@ -90,6 +112,8 @@ void put(JoinedFile& f, const uint8_t* bytes, size_t n) {
   f.out.write(reinterpret_cast<const char*>(packed.data()),
               static_cast<std::streamsize>(packed.size()));
 }
+
+client::MatchFacts facts_of(const Remote& r) { return match_facts(r); }
 
 void close_file(Remote& r) {
   if (r.file.path.empty()) return;
@@ -106,91 +130,6 @@ void close_file(Remote& r) {
   }
   r.file.out.close();
   r.file.path.clear();
-}
-
-// The console's lines kept from now on (the console's tap).
-void start_log(MatchAuto& m, con::Console& c) {
-  m.log.clear();
-  m.log_waiting = false;
-  m.logging = true;
-  c.set_tap([&m](std::string_view line) {
-    m.log.append(line);
-    m.log.push_back('\n');
-  });
-}
-
-void stop_log(MatchAuto& m, con::Console& c) {
-  if (!m.logging) return;
-  m.logging = false;
-  c.set_tap(nullptr);
-}
-
-// The match ended as a match ends (`cut`: cut short, and saved by its length).
-void end_match(Remote& r, con::Console& c, double now_s, bool cut) {
-  MatchAuto& m = r.match;
-  if (!m.running) return;
-  if (cut && m.end_at_s >= 0) cut = false;  // its scores are in: an end
-  m.running = false;
-  m.end_at_s = -1;
-  const bool short_cut = cut && now_s - m.began_s <= setting(c, "match_auto_minlength", 30);
-  const bool logged = m.logging;
-  stop_log(m, c);
-  if (m.recording) {
-    m.recording = false;
-    close_file(r);
-    m.waiting = true;
-    if (m.mode == 1) {
-      c.print("The match's recording is complete; type match_save to keep it.");
-    } else if (short_cut) {
-      c.print("The match's recording was cut short, so it isn't saved (match_save keeps it).");
-    } else {
-      c.print(save_match(m));
-    }
-  }
-  if (logged) {
-    m.log_waiting = true;
-    if (m.log_mode == 2 && short_cut) {
-      c.print("The match's console log was cut short, so it isn't saved (match_save keeps it).");
-    } else if (m.log_mode == 2) {
-      c.print(save_log(m));
-    }
-  }
-}
-
-void start_match(Remote& r, con::Console& c, double now_s) {
-  MatchAuto& m = r.match;
-  if (m.running) end_match(r, c, now_s, true);
-  if (r.end.cfg.spectator && setting(c, "match_auto_spectating", 0) == 0) return;
-  const int mode = setting(c, "match_auto_record", 0);
-  const int log_mode = setting(c, "match_auto_logconsole", 1);
-  if (mode == 0 && log_mode == 0) return;
-  if (!r.joined_record.folder) return;
-  const fs::path dir = r.joined_record.folder();
-  if (dir.empty()) return;
-  m.dir = dir;
-  m.name = r.joined_record.match_name();
-  m.mode = mode;
-  m.log_mode = log_mode;
-  m.began_s = now_s;
-  m.end_at_s = -1;
-  m.level = r.levels;
-  if (mode != 0 && !r.file.path.empty()) {
-    c.print("The match isn't recorded on its own: you are recording already.");
-  } else if (mode != 0) {
-    std::string error;
-    if (remote_record_open(r, temp_file(m.dir), error)) {
-      m.recording = true;
-      m.waiting = false;
-      c.print("Recording the match.");
-    } else {
-      c.print(error);
-    }
-  }
-  if (log_mode != 0) {
-    c.print("Logging the match's console.");
-    start_log(m, c);
-  }
-  m.running = m.recording || m.logging;
 }
 
 }  // namespace
@@ -270,7 +209,7 @@ bool remote_record_open(Remote& r, const fs::path& file, std::string& error) {
 
 std::string remote_record_close(Remote& r, con::Console& c, double now_s) {
   if (r.match.recording) {
-    end_match(r, c, now_s, false);
+    client::match_auto_end(r.match, c, match_calls(r), now_s, false);
     return " ";  // said by the match's end
   }
   if (r.file.path.empty()) return "";
@@ -318,44 +257,11 @@ void remote_record_flush(Remote& r) {
   at = 0;
 }
 
-// match_auto_sshot: at an intermission's start, the screenshot set for three frames on.
-void match_shot(Remote& r, con::Console& c, bool intermission) {
-  MatchAuto& m = r.match;
-  if (intermission && !m.intermission && setting(c, "match_auto_sshot", 0) != 0 &&
-      r.joined_record.screenshot) {
-    const client::MatchFacts f = match_facts(r);
-    const std::string type = client::match_type(f);
-    bool kind = false;
-    for (const char* k : {"duel", "ffa", "2on2", "3on3", "4on4", "tdm", "multiteam", "arena",
-                          "tfduel", "tfclanwar"})
-      kind = kind || type == k;
-    int others = 0;
-    for (size_t i = 0; i < f.players.size(); i++)
-      if (!f.players[i].spectator && static_cast<int>(i) != f.me) others++;
-    if (kind && others == 0) {
-      c.print("Auto screenshot cancelled.");
-    } else if (kind) {
-      m.shot_name = m.running ? m.name : r.joined_record.match_name();
-      m.shot_frames = 3;
-    }
-  }
-  m.intermission = intermission;
-  if (m.shot_frames <= 0) return;
-  m.shot_frames--;
-  if (m.shot_frames == 0 && intermission) {
-    std::string why;
-    if (!r.joined_record.screenshot(m.shot_name, why)) c.print(why);
-  }
-}
-
 void remote_match_frame(Remote& r, con::Console& c, double now_s) {
-  MatchAuto& m = r.match;
-  if (!joined_qw(r)) {
-    if (m.running) end_match(r, c, now_s, true);
+  if (!joined_match(r)) {
+    client::match_auto_frame(r.match, c, match_signals(r), match_calls(r), now_s);  // ended
     // Left the server: its recording ends. A Quake II join keeps its own `record` going.
     if (!joined_any(r) && !r.file.path.empty()) close_file(r);
-    m.standby = false;
-    m.level = -1;
     return;
   }
   if (!r.rerecord.empty()) {  // `rerecord`: the join just started, recorded from its first byte
@@ -366,19 +272,7 @@ void remote_match_frame(Remote& r, con::Console& c, double now_s) {
       c.print("ERROR: couldn't open.");
     r.rerecord.clear();
   }
-  if (m.level != r.levels) {  // a new level: the old one's match is over
-    if (m.running) end_match(r, c, now_s, true);
-    m.standby = false;
-    m.level = r.levels;
-  }
-  if (m.running && m.end_at_s >= 0 && now_s >= m.end_at_s) end_match(r, c, now_s, false);
-  const bool standby = lower(info_get(r.end.serverinfo, "status")) == "standby";
-  const bool intermission = r.demo.state.intermission;
-  match_shot(r, c, intermission);
-  if (m.running && standby) end_match(r, c, now_s, true);
-  if (!m.running && m.standby && !standby && !intermission) start_match(r, c, now_s);
-  if (m.running && intermission && m.end_at_s < 0) m.end_at_s = now_s + kMatchEndHoldS;
-  m.standby = standby;
+  client::match_auto_frame(r.match, c, match_signals(r), match_calls(r), now_s);
 }
 
 void add_match_record_commands(con::Console& c, Remote& r) {
@@ -431,33 +325,14 @@ void add_match_record_commands(con::Console& c, Remote& r) {
         cc.execute("reconnect");
       });
   c.set_command_related("rerecord", "record reconnect");
-  c.add_command("match_save",
-                "match_save: Keeps the match's recording, as match_auto_record 1 would.",
-                [&r](con::Console& cc, const con::Args&) {
-                  MatchAuto& m = r.match;
-                  if (m.waiting || m.log_waiting) {
-                    cc.print("Saving the match...");
-                    if (m.waiting) cc.print(save_match(m));
-                    if (m.log_waiting) cc.print(save_log(m));
-                  } else {
-                    cc.print(m.running ? "The match is still going on." : "Nothing to save.");
-                  }
-                });
-  c.add_command(
-      "match_forcestart",
-      "match_forcestart: Starts the match's own recording now, as if the match had begun.",
-      [&r, wall](con::Console& cc, const con::Args& a) {
-        if (a.size() > 1) {
-          cc.print("match_forcestart takes no words after it.");
-          return;
-        }
-        if (!joined_qw(r)) {
-          cc.print("You must be connected to a server to start a match by hand.");
-          return;
-        }
-        start_match(r, cc, wall());
-      });
-  c.set_command_related("match_forcestart", "easyrecord");
+  // `match_save` and `match_forcestart` are the window's (listen_record.cpp), for a server joined
+  // and a match hosted here alike.
+  j.match = &r.match;
+  j.match_start = [&r, &c] {
+    if (!joined_match(r)) return false;
+    client::match_auto_start(r.match, c, match_signals(r), match_calls(r), wall_s());
+    return true;
+  };
 }
 
 }  // namespace shooters_edge::net

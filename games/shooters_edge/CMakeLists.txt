@@ -271,7 +271,7 @@ se_module_sources(SHOOTERS_EDGE_HUD_SOURCES hud)
 se_drop_unbuilt(SHOOTERS_EDGE_HUD_SOURCES)
 add_library(shooters_edge_hud STATIC ${SHOOTERS_EDGE_HUD_SOURCES})
 target_include_directories(shooters_edge_hud PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs)
+target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs ge_shooter)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hud)
 
 # Its held weapons (view/): the free set's mounts, kicks and flashes, the hand that switches and
@@ -460,9 +460,17 @@ endif()
 # `secli` executable at the build's root beside the window and the dedicated server
 # (skills: agent-interface, shooter).
 if(TARGET ge_gamecli)
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp cli/demo_formats.cpp)
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
+                                           cli/demo_formats.cpp cli/hotspots.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
+  # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).
+  if(TARGET shooters_edge_livemap)
+    target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_livemap ge_lab)
+    target_compile_definitions(shooters_edge_gamecli PRIVATE SE_HOT_MAP=1)
+  else()
+    target_compile_definitions(shooters_edge_gamecli PRIVATE SE_HOT_MAP=0)
+  endif()
   if(TARGET shooters_edge_classicenhance_cli)
     target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_classicenhance_cli)
   endif()

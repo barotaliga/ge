@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "shooters_edge/client/demo_sound.hpp"
 
 namespace shooters_edge::client {
 
@@ -150,6 +151,16 @@ void add_sound_status_commands(ge::console::Console& con, const char* driver,
                         "restart is never needed.");
                   });
   con.set_command_related("snd_restart", "s_enable");
+}
+
+void add_sound_list_command(ge::console::Console& con, std::function<const DemoSounds*()> sounds) {
+  con.add_command("soundlist", "soundlist: Lists each sound read, its length and rate.",
+                  [sounds = std::move(sounds)](ge::console::Console& c, const ge::console::Args&) {
+                    const DemoSounds* read = sounds();
+                    if (read == nullptr) return c.print("No sounds loaded.");
+                    for (const std::string& line : read->list_lines()) c.print(line);
+                  });
+  con.set_command_related("soundlist", "soundinfo");
 }
 
 }  // namespace shooters_edge::client

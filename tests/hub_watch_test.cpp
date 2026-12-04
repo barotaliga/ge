@@ -127,6 +127,27 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   fs::remove_all(site.viewer_dir);
 }
 
+TEST(a_node_with_a_playlist_is_a_channel_with_a_watch_page_of_its_own) {
+  Poller p = sample(true);
+  CHECK(channels_html(p).empty());  // a node broadcasting a server is no channel
+  HubNode& tv = p.nodes[0];
+  tv.status.name = "Friday <night>";
+  tv.status.keys.emplace_back(std::string(kPlaylistKey), "12");
+  const std::string list = channels_html(p);
+  CHECK(has(list, "<h3>Channels</h3>") &&
+        has(list, "/watch/10.0.0.5:28000/0\">Friday &lt;night&gt;"));
+  CHECK(has(list, "12 recordings · 7 watching"));
+  Site site;
+  site.viewer_dir = viewer_dir(true).string();
+  Answer a;
+  CHECK(watch_answer(p, spec(), "/watch/10.0.0.5:28000/0", 0, site, a));
+  CHECK(a.code == 200 && has(a.body, "<h2>Friday &lt;night&gt;</h2>"));
+  CHECK(has(a.body, "\"--tv=ws://10.0.0.5:28080/\",\"--stream=0\""));
+  CHECK(has(a.body, "7 watching · 12 recordings") && !has(a.body, "s behind"));
+  CHECK(has(a.body, "copy it to share that moment"));
+  fs::remove_all(site.viewer_dir);
+}
+
 TEST(the_watch_page_says_why_there_is_no_picture) {
   Site none;
   Answer a;

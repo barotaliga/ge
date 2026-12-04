@@ -492,6 +492,13 @@ bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
     pictures = ge::classic::content::map_textures(*files, name, bytes, texture_store);
     source.pictures = &pictures;
   }
+  // A game with no palette of its own (its textures are in full colour) reads through a grey one.
+  std::vector<uint8_t> grey;
+  if (palette.size() < 768) {
+    grey.resize(768);
+    for (size_t i = 0; i < grey.size(); ++i) grey[i] = uint8_t(i / 3);
+    palette = grey;
+  }
   if (!ba::load_scene(pack, pack.files[0].name, palette, &scene, error, source)) return false;
   const ov::Frame fr = ba::overview_frame(scene, max_px);
   ov::picture_from_floors(ba::overview_floors(scene, fr, 2), fr, out);
@@ -887,8 +894,8 @@ void add_live_map_cvars(ge::console::Cvars& cvars, LiveMapSettings& s) {
   cvars.bind({.name = "demo_map",
               .fallback = "0",
               .flags = ge::console::kArchive,
-              .help = "The live map of a match watched on TV or in a recording, never on a server "
-                      "joined. M cycles it.",
+              .help = "The live map of a match you watch: on TV, in a recording or spectating a "
+                      "server, never while you play on one. M cycles it.",
               .kind = CvarKind::integer,
               .min = 0,
               .max = 2,

@@ -231,7 +231,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_maxclients` | players, 1..32 | server info, latched |
 | `sv_maxspectators` | spectators beside them | server info, latched |
 | `sv_password`, `sv_spectatorpassword` | a password to play, to watch; the advert says locked | server |
-| `sv_tvport`, `sv_tvdelay`, `sv_tvmaxviewers` | the server's own TV (§ Spectators on the server): its port (0: none), how far behind the match it shows it (10 s), its viewers at most (32); never voted on | server, latched |
+| `sv_tvport`, `sv_tvdelay`, `sv_tvmaxviewers` | the server's own TV (§ Spectators on the server): its port (0: none), how far behind the match it shows it (15 s), its viewers at most (32); never voted on | server, latched |
 | `sv_visibility` | `lan`, `invite` or `listed` (M17r) | server |
 | `sv_rendezvous` | the rendezvous to register and list with (host:port, 3478 when none is given): with `sv_visibility` invite or listed, the core's node registers there, and a game on its own protocol registers the node it runs for its own clients (`ServerGame::native_node`, Shooter's Edge's native link), listed with its slots and seats | server, latched |
 | `sv_master` | the masters a community's hub reads (`docs/hub.md`), space-separated, port 27900 when none is given; the server beats to each and answers status asks on its own port, a game on its own protocol too; a game's server browser lists them from there (Shooter's Edge's `sb_hubmasters`) | server, latched |
@@ -241,6 +241,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
 | `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
+| `sv_hotspots` | 1: each match the server records is read into its map's hot spots when it ends: `hotspots/<map>.hot` in the game's folder on disk, grown one match at a time and read by the server's bots (§ Every match kept); needs `sv_autorecord`; a game's rule, never voted on | game |
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
 | `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
@@ -452,6 +453,17 @@ and within 30 minutes of that one's end joins it in one demo series (`docs/tv.md
 the second match turns the two files into `<first>.geds`, every later one is added to it, and the
 loose `.ged` files are removed once the series holds them. Another line-up starts afresh, and
 `sv_autorecord 2` keeps every match a file of its own. `secli demos split` gives the matches back.
+
+**A recording handed to the game.** When a match's file is whole (before it joins a series) the
+core hands its path to the game (`ServerGame::recorded`), for whatever the game keeps from each
+match. Shooter's Edge's servers use it for `sv_hotspots 1`
+(`games/shooters_edge/client/hot_append.hpp`): the recording is read into the map's hot spots,
+`hotspots/<map>.hot` in the game's folder on disk, by a worker thread so the server's frame only
+reads the file's bytes (where players dealt and took damage, died, rocket
+jumped and spent their time: `genres/shooterbots/hotspots.hpp`), so the file grows by one match at a
+time and the server's bots learn each map from the games played there. The file is the server's
+own and is never packed with the game; a recording it already names adds nothing. `secli hotspots
+build <recordings> --out=<game folder>/hotspots` adds older recordings to the same files.
 
 ## Votes: the players change a setting for one map
 

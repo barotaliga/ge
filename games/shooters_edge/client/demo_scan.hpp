@@ -82,9 +82,12 @@ struct DemoKill {
   bool airborne = false;
   bool gib = false;
   bool telefrag = false;  // the killer teleported onto him
-  int stack = 0;          // the victim's health + armour at their most (0: unknown)
-  double stack_s = 0;     // how long before the death the stack was at its most, s
-  int stack_armour = 0;   // the armour part of it
+  // The game's own word for it where it tells each death (DemoNotice::what); "" where the scan
+  // found the kill itself. With one, a `killer` equal to the victim is his own doing.
+  const char* told = "";
+  int stack = 0;         // the victim's health + armour at their most (0: unknown)
+  double stack_s = 0;    // how long before the death the stack was at its most, s
+  int stack_armour = 0;  // the armour part of it
   // The victim's weapon in hand while last alive, and whether he owned the rocket launcher (the
   // hide: an owner killed with another weapon in hand drops no launcher; melee: unknown).
   hud::Weapon victim_weapon = hud::Weapon::melee;
@@ -118,6 +121,12 @@ struct DemoScan {
   // point a frame he is present (the movement readers', shooterbots/hops.hpp).
   std::array<std::vector<ge::shooterbots::TrackPoint>, 32> tracks;
 };
+
+// A slot's stat (demo.hpp's DemoStat) in the frame `d` stands at: every player's in a multiview
+// recording, the recording player's own in any other; -1 when the recording does not carry it.
+int32_t demo_player_stat(const Demo& d, int slot, int stat);
+// The weapon an active-weapon stat names (melee: none of the guns).
+hud::Weapon weapon_in_hand(int32_t active);
 
 // `opened` (a demo as `open_demo` left it, at its first frame) read to its end, every player's
 // track kept too when `tracks`. False with the reason and the next step when a frame does not

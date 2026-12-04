@@ -45,7 +45,7 @@ std::string printable(const std::string& s) {
 
 // `s` right-aligned to end at glyph column `end` (classic px) on row y.
 void text_right(const ClassicPen& pen, std::string_view s, float end, float y, bool alt) {
-  pen.text(s, end - 8 * static_cast<float>(s.size()), y, alt);
+  pen.text(s, end - pen.art.glyph_width * static_cast<float>(s.size()), y, alt);
 }
 
 // A note of up to two rows of `n` glyphs, cut at a word.
@@ -120,6 +120,10 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "demos", "", "demos", "DEMOS");
   const float x = kListLeft + 8;
+  // The glyphs a row and the foot hold, at the look's glyph width.
+  const float wide = art.glyph_width;
+  const auto list_chars = static_cast<size_t>((kListRight - x) / wide);
+  const auto foot_chars = static_cast<size_t>((kListRight - kFootLeft) / wide);
 
   // The place, LEFT and RIGHT turning it, and the folder open under it (its tail kept).
   const std::vector<std::string> places = place_names();
@@ -127,9 +131,9 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const std::string place = here >= 0 && here < static_cast<int>(places.size())
                                 ? "< " + lower(glyph_safe(places[static_cast<size_t>(here)])) + " >"
                                 : "< elsewhere >";
-  pen.text(place, std::floor(x + (kListChars * 8 - 8 * static_cast<float>(place.size())) / 2),
+  pen.text(place, std::floor(x + (kListRight - x - wide * static_cast<float>(place.size())) / 2),
            kListTop, false);
-  pen.text(fit_chars(glyph_safe(where()), kListChars, true), x, kListTop + 10, true);
+  pen.text(fit_chars(glyph_safe(where()), list_chars, true), x, kListTop + 10, true);
 
   // The rows: folders in the darker set ending in '/', recordings with their sizes.
   constexpr float kRowsTop = kListTop + 24;
@@ -148,11 +152,11 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     if (r == selected) classic_cursor(pen, y, t);
     if (e.folder) {
       const std::string name = e.name == ".." ? ".. up a folder" : glyph_safe(e.name) + "/";
-      pen.text(fit_chars(name, kListChars), x, y, true);
+      pen.text(fit_chars(name, list_chars), x, y, true);
       continue;
     }
     const std::string size = lower(gv::size_text(e.bytes));
-    pen.text(fit_chars(glyph_safe(e.name), kListChars - size.size() - 1), x, y, false);
+    pen.text(fit_chars(glyph_safe(e.name), list_chars - size.size() - 1), x, y, false);
     text_right(pen, size, kListRight, y, true);
   }
   if (!in_packs_ && browser_.files() == 0 && n < kFits) {
@@ -171,9 +175,9 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   // The foot: what the check said, else the selected entry, over the keys.
   constexpr float kNoteY = 172;
   if (!note().empty())
-    two_rows(pen, note(), kFootLeft, kNoteY, kFootChars, false);
+    two_rows(pen, note(), kFootLeft, kNoteY, foot_chars, false);
   else if (const gv::FolderEntry* sel = selection(); sel != nullptr && !sel->folder)
-    pen.text(fit_chars(glyph_safe(sel->path), kFootChars, true), kFootLeft, kNoteY, true);
+    pen.text(fit_chars(glyph_safe(sel->path), foot_chars, true), kFootLeft, kNoteY, true);
   pen.text("enter plays  bksp up  esc back", kFootLeft, 190, true);
 }
 
@@ -183,6 +187,7 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
                                double t) {
   problems_.clear();
   cells_.clear();
+  buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "servers", "p_multi", "", "SERVERS");

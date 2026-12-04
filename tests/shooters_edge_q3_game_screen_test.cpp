@@ -302,6 +302,15 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
                      std::pair<std::string, std::string>(theirs, ours)) != names.end();
   };
   CHECK(has("stoprecord", "stop") && has("demo", "playdemo"));
+  // A window that starts on this game binds its settings before its record commands exist: the
+  // spellings stand all the same, and find their commands when typed.
+  ge::console::Console early;
+  client::add_q3_cvars(early, values, client::GameBindings{});
+  int stopped = 0;
+  early.add_command("stop", "stop: Stops the recording.",
+                    [&stopped](ge::console::Console&, const ge::console::Args&) { ++stopped; });
+  early.execute("stoprecord");
+  CHECK(stopped == 1);
 }
 
 }  // namespace

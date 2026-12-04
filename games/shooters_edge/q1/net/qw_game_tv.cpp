@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 
+#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 
 namespace shooters_edge::net {
@@ -93,6 +94,7 @@ void qw_watch_hooks(ge::server::ServerGame& g) {
   g.watch_frame = watch_frame;
   g.watch_players = watch_players;
   g.watch_view = watch_view;
+  g.recorded = qw_recorded;  // a finished match's recording: sv_hotspots (qw_endpoint_cfg.hpp)
 }
 
 }  // namespace shooters_edge::net

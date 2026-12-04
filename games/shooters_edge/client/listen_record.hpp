@@ -51,6 +51,7 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
 #include "vfs/zstd.hpp"
 
@@ -109,6 +110,11 @@ struct ListenRecorder {
   // The map's place names as they are when the recording begins, kept in it (`//loc` lines,
   // games/shooters_edge/classic/locs.hpp) so it plays back with them; null: none kept.
   const ge::classic::Locs* places = nullptr;
+  // A match hosted here recorded on its own (match_auto.hpp: match_auto_record and kin), as on a
+  // server joined: its start out of the lobby's warmup and countdown, its end at the intermission;
+  // the calls add_record_commands sets.
+  MatchAuto match;
+  MatchCalls match_calls;
   ~ListenRecorder();
 };
 
@@ -124,12 +130,20 @@ void record_listen_end(ListenRecorder& r);
 // with the reason and the next step when the name, the folder or the server will not do.
 bool record_open(ListenRecorder& r, const Listen& l, const SearchPath& files,
                  const std::string& name, const RecordSettings& s, std::string& error);
+// The series opened at `file` (any path: a match's own recording opens its temporary file), its
+// title `title`; `record_open`'s checks of the server and of a recording already going.
+bool record_open_file(ListenRecorder& r, const Listen& l, const SearchPath& files,
+                      const std::filesystem::path& file, const std::string& title,
+                      std::string& error);
+// A hosted match's own recording, once a frame (record_tick runs it): its signals read off the
+// listen's lobby and handed to match_auto_frame.
+void listen_match_frame(ListenRecorder& r, const Listen& l, ge::console::Console& console);
 // The level being recorded added to the series and the file closed; the line to print ("" when
 // none was on).
 std::string record_close(ListenRecorder& r);
-// After the window's server frames (`frames` of them): a frame recorded; at a map change or a
-// restart the level added to the series and the next begun; the game gone, the file closed (the
-// lines printed to `console`).
+// After the window's server frames (`frames` of them): a hosted match's own recording started or
+// ended (`match`); a frame recorded; at a map change or a restart the level added to the series and
+// the next begun; the game gone, the file closed (the lines printed to `console`).
 void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Console& console);
 // RECORDING A GAME JOINED (q1/net/qw_match_record.hpp fills it): while a server is joined,
 // `record` and `stop` reach it, and `easyrecord [name]` names the file by the match
@@ -147,7 +161,13 @@ struct JoinedRecord {
   std::function<std::string()> folder;  // the game folder (add_record_commands sets it)
   // A screenshot of the next frame named `name` (the window's screenshots); false with `why`.
   std::function<bool(const std::string& name, std::string& why)> screenshot;
+  // The joined server's match recorded on its own (null: none can be), and `match_forcestart` on
+  // it (false: this server's game has no match of its own to start).
+  MatchAuto* match = nullptr;
+  std::function<bool()> match_start;
 };
+// The facts a match hosted here is named by (match_name.hpp): its players, map, rules, the time.
+MatchFacts listen_match_facts(const Listen& l, const SearchPath& files);
 
 // `record <name>`, `stop` and `easyrecord`, on `listen`'s server or the server `joined` says, the
 // file in `files`' game folder, packed as `s` says.

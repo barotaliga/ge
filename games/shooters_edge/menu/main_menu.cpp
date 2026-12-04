@@ -1152,6 +1152,7 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
       ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
       it.hint = std::string(e.hint);
       it.opens = std::string(e.opens);
+      it.entry = std::string(e.starts);
       it.prominent = e.page == "host" && e.id == "start";
       for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
       if (!e.bind.empty()) {  // a key row: its keys are its one choice
@@ -1258,6 +1259,24 @@ void tie_levels(ge::ui::Page& page, const Host& host, std::string_view from) {
 
 namespace {
 
+// The host page's MAP row: the maps the game offers with the page's rows as they stand, the one
+// picked kept when it is still among them.
+void fill_maps(const ge::ui::Page& page, ge::ui::Item& it, const Host& host) {
+  const auto offers = table_of(host).host_map;
+  const std::string was =
+      it.choices.empty() ? std::string() : it.choices[static_cast<size_t>(it.choice)];
+  it.choices.clear();
+  for (const std::string& map : host.maps)
+    if (offers == nullptr || offers(host, map, page)) it.choices.push_back(map);
+  if (it.choices.empty()) {
+    it.choices.push_back("NONE");
+    it.disabled = true;
+  }
+  it.choice = 0;
+  for (size_t i = 0; i < it.choices.size(); i++)
+    if (it.choices[i] == was) it.choice = static_cast<int>(i);
+}
+
 // The QUALITY row: the level the picture's settings make now (quality.hpp's `preset_level`), or
 // CUSTOM after the levels when they make none.
 void quality_row(const Entry& e, ge::ui::Item& it, const Host& host) {
@@ -1325,17 +1344,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         continue;
       }
       if (e->page == "host" && e->id == "map") {
-        const std::string was =
-            it.choices.empty() ? std::string() : it.choices[static_cast<size_t>(it.choice)];
-        it.choices.clear();
-        for (const std::string& map : host.maps) it.choices.push_back(map);
-        if (it.choices.empty()) {
-          it.choices.push_back("NONE");
-          it.disabled = true;
-        }
-        it.choice = 0;
-        for (size_t i = 0; i < it.choices.size(); i++)
-          if (it.choices[i] == was) it.choice = static_cast<int>(i);
+        fill_maps(*page, it, host);
         continue;
       }
       if (!e->modes_from.empty()) {  // windowed, then the full-screen modes the list offers
@@ -1390,6 +1399,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       }
     }
     if (id == "host") tie_levels(*page, host, "map");
+    if (const auto fill = table_of(host).fill) fill(host, *page);
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop())
       page->focus = -1;  // the menu moves it to the first stop
   }
@@ -1471,6 +1481,17 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     tie_levels(*page, host, e.item);
     return Outcome::none;
   }
+  // A game whose maps are made for some of its game types: the MAP row offered again.
+  if (e.kind == ge::ui::EventKind::changed && e.page == "host" &&
+      table_of(host).host_map != nullptr) {
+    if (ge::ui::Item* map = page->find("map")) {
+      const Entry* row = find_entry("host", "map", table_of(host));
+      map->disabled = row == nullptr || !shown(*row, host);
+      fill_maps(*page, *map, host);
+      tie_levels(*page, host, "map");
+    }
+    return Outcome::none;
+  }
   if (e.kind == ge::ui::EventKind::changed && e.page == "setup" &&
       (e.item == "model" || e.item == "figskin")) {
     figure_changed(*page, e.item, host);
@@ -1495,6 +1516,10 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     return Outcome::none;
   }
   if (e.kind == ge::ui::EventKind::changed) {
+    if (entry->target == Target::none) {  // a row of the game's own: its page filled again
+      if (const auto fill = table_of(host).fill) fill(host, *page);
+      return Outcome::none;
+    }
     if (entry->target == Target::client) {
       const std::string v = item_text(*entry, *it);  // "" quoted: set to nothing, not shown
       if (entry->id == quality_table().name) {       // a level writes the settings: show them all
@@ -1559,7 +1584,32 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     con.execute(coop ? "coopgame 0 " + name : "map " + name);
     return Outcome::close;
   }
-  if (!entry->line.empty()) con.execute(entry->line);
+  if (!entry->line.empty()) {
+    // Each `{id}` is the words typed into that text item of the page, or the words picked on
+    // that choice item; one left empty or dimmed holds the line back.
+    std::string line;
+    for (std::string_view rest = entry->line; !rest.empty();) {
+      const size_t open = rest.find('{'), shut = rest.find('}', open == rest.npos ? 0 : open);
+      if (open == rest.npos || shut == rest.npos) {
+        line += rest;
+        break;
+      }
+      const ge::ui::Item* typed = page->find(rest.substr(open + 1, shut - open - 1));
+      if (typed == nullptr) return Outcome::none;
+      const bool picks = typed->kind == ItemKind::choice;
+      if (picks && (typed->disabled || typed->choice < 0 ||
+                    static_cast<size_t>(typed->choice) >= typed->choices.size()))
+        return Outcome::none;
+      const std::string& words =
+          picks ? typed->choices[static_cast<size_t>(typed->choice)] : typed->entry;
+      if (words.empty()) return Outcome::none;
+      line += rest.substr(0, open);
+      for (const char c : words)  // one console word: nothing that ends or splits a line
+        if (c != ';' && c != '"' && c != ' ' && c != '\n') line += c;
+      rest.remove_prefix(shut + 1);
+    }
+    con.execute(line);
+  }
   return entry->closes ? Outcome::close : Outcome::none;
 }
 

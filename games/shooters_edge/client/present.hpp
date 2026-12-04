@@ -69,7 +69,9 @@ struct ViewState {
   std::size_t explosions_seen = 0;  // of Listen::explosions
   std::size_t blows_seen = 0;       // of Listen::blows
   bool was_grounded = true;
-  float fall_speed = 0;  // the last frame's vertical speed, units/s
+  bool gun_kick = false;  // v_gunkick: the program's punch on the view (apply_view_cvars)
+  double motion = 1;      // v_motion: the share of the uncommanded motion kept (apply_view_cvars)
+  float fall_speed = 0;   // the last frame's vertical speed, units/s
   // The eye drawn between the server's states (r_lerpmove; off: each state as run): the last two
   // states' places of the player and their server times.
   bool lerp = false;
@@ -96,6 +98,9 @@ struct ViewState {
 void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out);
 // The cvars written over the classic row into `v` (once a frame, before `frame_view`).
 void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v);
+// The intermission's idle sway at `clock` s (v_ipitch_*, v_iyaw_*, v_iroll_*) on a view's angles,
+// rad: a map played here and a recording's intermission alike.
+void intermission_sway(const ViewState& v, double clock, double& pitch, double& yaw, double& roll);
 
 // The eye after `frames` server frames this wall frame of `dt` s at time `t` s (the missiles and
 // blasts brought up to date too). The view's eye, look, fov and near are set; nothing else.

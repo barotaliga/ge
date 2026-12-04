@@ -1,6 +1,6 @@
 // The prediction settings of a server joined (qw_remote_predict.hpp).
 //
-// ge:summary The prediction settings of a server joined: cl_predict and its kin, cl_lerp
+// ge:summary The prediction settings of a server joined: cl_predict and its kin
 // ge:keywords cl_predict cl_lerp prediction smoothing qw-client remote-settings
 // ge:skill classic net console
 // ge:test tests/shooters_edge_remote_test.cpp
@@ -100,14 +100,6 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: drawn where the last frame put them; 1: run ahead (the default)"},
                    &r.predict_players);
-  con.cvars().bind({.name = "cl_lerp",
-                    .fallback = "1",
-                    .help = "Whether missiles and movers on a server you joined are drawn moving "
-                            "smoothly between the server's frames.",
-                    .kind = ge::console::CvarKind::boolean,
-                    .values = "0: drawn where the newest frame put them; 1: drawn between the last "
-                              "two frames (the default)"},
-                   &r.lerp);
 }
 
 }  // namespace shooters_edge::net

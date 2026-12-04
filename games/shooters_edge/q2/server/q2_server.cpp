@@ -27,6 +27,7 @@
 #include "progs/text.hpp"
 #include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge/q2/server/q2_actor.hpp"
+#include "shooters_edge/q2/server/q2_arena_arms.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_blend.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
@@ -53,7 +54,7 @@ namespace gc = ge::classic;
 namespace {
 
 // The weapon impulse `n` picks (1 the first): with Quake's weapons worn, Quake's `n`th.
-int impulse_weapon(const Q2Server& s, int n) { return (s.quake_arms ? kSqQuakeFirst : 0) + n - 1; }
+int impulse_weapon(const Q2Server& s, int n) { return sq_arsenal_first(s.worn_arms) + n - 1; }
 
 }  // namespace
 
@@ -173,7 +174,8 @@ void register_cvars(Q2Server& s) {
                .help = "Whose weapons, armour, ammunition and health the rules wear, from the next "
                        "map (classic remix).",
                .kind = con::CvarKind::text,
-               .values = "\"\": the game's own (the default); q1: Quake's"});
+               .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's "
+                         "weapons"});
   s.cvars.add({.name = "sv_physics",
                .fallback = "",
                .flags = con::kServer,
@@ -431,7 +433,8 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   p.pressed = 0;
   p.view_angles = {0, yaw, 0};
   p.body = sq_new_body(s.opt.pack);
-  if (s.quake_arms) sq_quake_body(p.body);  // Quake's weapons (q2_quake_arms.hpp)
+  if (s.worn_arms == SqArsenal::quake) sq_quake_body(p.body);  // Quake's weapons
+  if (s.worn_arms == SqArsenal::arena) sq_arena_body(p.body);  // Quake III Arena's
   p.body.health = static_cast<int>(p.health);
   p.mega = -1;
   p.taken.clear();
@@ -1077,8 +1080,10 @@ void fill_rows(Q2Server& s) {
     for (int k = 0; k < 4; k++) wc.numbers.ammo[k] = float(p.body.ammo[static_cast<int>(shown[k])]);
     // The bots' numbers: the weapon in hand and those carried as bits (1 << the weapon's index),
     // and every ammunition from shells on.
-    wc.numbers.held = int32_t(1) << p.hand.weapon;
-    for (int k = 0; k < kSqWeaponCount; k++)
+    // (the rows these 32 bits hold; Quake III Arena's past them are left out).
+    constexpr int kBits = 31;
+    wc.numbers.held = p.hand.weapon < kBits ? int32_t(1) << p.hand.weapon : 0;
+    for (int k = 0; k < kSqWeaponCount && k < kBits; k++)
       if (sq_holds(p.body, k)) wc.numbers.carried |= int32_t(1) << k;
     for (int k = 1; k < kSqAmmoKinds; k++) wc.numbers.stock[k - 1] = float(p.body.ammo[k]);
     wc.numbers.frags = p.frags;
@@ -1371,7 +1376,9 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
           profiles::remix_looks("q2", s.cvars.find("sv_wear")->value);
       worn != nullptr)
     s.looks = worn->looks;
-  s.quake_arms = quake_arms_worn(s);
+  s.worn_arms = quake_arms_worn(s)   ? SqArsenal::quake
+                : arena_arms_worn(s) ? SqArsenal::arena
+                                     : SqArsenal::own;
   s.entities.clear();
   int cubes = 0;                // the power cubes so far (each its own bit in coop)
   std::vector<char> inhibited;  // by the map's order: left out by skill or mode

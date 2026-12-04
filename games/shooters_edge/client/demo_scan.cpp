@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "shooters_edge/client/timedemo.hpp"
 
@@ -21,12 +22,6 @@ namespace sh = ge::shooter;
 constexpr int kSlots = 32;
 constexpr int kWeaponBits[hud::kGuns] = {1, 2, 4, 8, 16, 32, 64};  // the active-weapon stat's bits
 constexpr int32_t kItemLauncher = 32;  // the rocket launcher's bit in the items stat
-
-hud::Weapon weapon_of(int32_t active) {
-  for (int k = 0; k < hud::kGuns; k++)
-    if (active == kWeaponBits[k]) return static_cast<hud::Weapon>(k + 1);
-  return hud::Weapon::melee;
-}
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
@@ -64,6 +59,22 @@ struct Gain {
 
 }  // namespace
 
+hud::Weapon weapon_in_hand(int32_t active) {
+  for (int k = 0; k < hud::kGuns; k++)
+    if (active == kWeaponBits[k]) return static_cast<hud::Weapon>(k + 1);
+  return hud::Weapon::melee;
+}
+
+int32_t demo_player_stat(const Demo& d, int slot, int stat) {
+  const DemoState& s = d.state;
+  // A multiview recording's: the multiplayer's own, Quake II's in its view (q2_demo_mvd2.hpp).
+  if ((s.format == DemoFormat::multiview || !d.multiview_source.empty()) &&
+      static_cast<size_t>(slot) < d.player_stats.size())
+    return d.player_stats[static_cast<size_t>(slot)][static_cast<size_t>(stat)];
+  if (slot == s.player) return s.stats[stat];
+  return -1;  // unknown
+}
+
 bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool tracks) {
   out = DemoScan{};
   Timedemo t;
@@ -87,14 +98,10 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
   std::vector<DemoFlight> flying;
   std::vector<int> flying_entity;
 
-  const auto stat_of = [&](int slot, int stat) -> int32_t {
-    // A multiview recording's: the multiplayer's own, Quake II's in its view (q2_demo_mvd2.hpp).
-    if ((s.format == DemoFormat::multiview || !d.multiview_source.empty()) &&
-        static_cast<size_t>(slot) < d.player_stats.size())
-      return d.player_stats[static_cast<size_t>(slot)][static_cast<size_t>(stat)];
-    if (slot == s.player) return s.stats[stat];
-    return -1;  // unknown
-  };
+  const auto stat_of = [&](int slot, int stat) { return demo_player_stat(d, slot, stat); };
+  // A game that tells every death itself is believed over what a player's state looks like.
+  const bool told = s.format == DemoFormat::q3;
+  int64_t notices_read = s.notices_taken;
 
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
@@ -172,6 +179,28 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
         if (a > static_cast<int>(i) + 1) a--;
     }
 
+    // The deaths told since the last frame, each a kill as the game gave it.
+    for (; notices_read < s.notices_taken; notices_read++) {
+      const int64_t back = s.notices_taken - notices_read;
+      if (back > static_cast<int64_t>(s.notices.size())) continue;  // more than are kept
+      const DemoNotice& n = s.notices[s.notices.size() - static_cast<size_t>(back)];
+      DemoKill k;
+      k.t = now;
+      k.victim = n.victim;
+      k.killer = n.killer;
+      k.told = n.what;
+      k.victim_at = n.at;
+      k.telefrag = std::string_view(n.what) == "telefrag";
+      const bool other = n.killer >= 0 && n.killer != n.victim;
+      if (other && static_cast<size_t>(n.killer) < s.players.size() &&
+          s.players[static_cast<size_t>(n.killer)].present) {
+        k.killer_at = s.players[static_cast<size_t>(n.killer)].origin;
+        k.distance = dist(k.killer_at, k.victim_at);
+      }
+      out.kills.push_back(k);
+      out.deaths++;
+    }
+
     for (int k = 0; k < kSlots && static_cast<size_t>(k) < s.players.size(); k++) {
       const DemoEntity& p = s.players[static_cast<size_t>(k)];
       if (!p.present) continue;
@@ -185,7 +214,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
       std::vector<Past>& h = past[static_cast<size_t>(k)];
       if (!h.empty() && dist(p.origin, h.back().origin) >= kTeleportJump)
         jumped[static_cast<size_t>(k)] = now;
-      if (dead && !was_dead[static_cast<size_t>(k)]) {
+      if (dead && !was_dead[static_cast<size_t>(k)] && !told) {
         Death dd;
         dd.t = now;
         dd.victim = k;
@@ -258,7 +287,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
     k.stack_armour = dd.stack_armour;
     k.stack_s = dd.stack_s;
     k.victim_at = dd.victim_at;
-    k.victim_weapon = weapon_of(dd.victim_weapon);
+    k.victim_weapon = weapon_in_hand(dd.victim_weapon);
     k.victim_launcher = (dd.victim_items & kItemLauncher) != 0;
     k.victim_rockets = dd.victim_rockets;
     Gain* best = nullptr;
@@ -271,7 +300,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
     } else {
       best->left--;
       k.killer = best->slot;
-      k.weapon = weapon_of(dd.weapons[static_cast<size_t>(k.killer)]);
+      k.weapon = weapon_in_hand(dd.weapons[static_cast<size_t>(k.killer)]);
       k.killer_at = dd.origins[static_cast<size_t>(k.killer)];
       k.distance = dist(k.killer_at, dd.victim_at);
       k.telefrag = k.distance <= kTelefragReach &&

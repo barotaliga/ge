@@ -25,7 +25,8 @@ struct Frame {
   keep: vec4f,    // drawn where dot(place, keep.xyz) - keep.w is not negative
   // Played over a frame that keeps light (material_over.hpp): x 1 (0: the classic picture, the
   // rest unread), y what the display multiplies the finished classic frame by, z the share of
-  // that frame's white a display value of 1 stands for; its depth is 1 at the near plane.
+  // that frame's white a display value of 1 stands for, w the lift's gain (what is there under
+  // added light); its depth is 1 at the near plane.
   over: vec4f,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -362,6 +363,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     return vec4f(textureLoad(first_picture, vec2i(in.clip.xy), 0).rgb, 1.0);
   } else if (over == 5u) {
     return vec4f(0.0, 0.0, 0.0, 1.0);
+  } else if (over == 6u || over == 7u) {
+    // What is there, lifted under the light the next draw adds: display values added come to
+    // more light than the two lights do.
+    let added = min(c.rgb * frame.over.y, vec3f(1.0)) * select(1.0, c.a, over == 7u);
+    return vec4f(added * frame.over.w, 1.0);
   }
   return c;
 }

@@ -71,11 +71,15 @@ struct Session {
   double third_range = 100;    // cam_dist, units behind him (Quake II 60), when `dist` is none
   const ge::console::Cvar* dist = nullptr;  // cam_dist, where the window registered it
   const ge::console::Cvar* up = nullptr;    // cam_up, the same
-  bool warn_fps = true;                     // cl_warn_on_fps_rounding
-  uint32_t fps_seen = 0;                    // cl_maxfps's revision when it was last checked
-  bool fps_told = false;                    // how to turn the warning off said once
-  int grab = 1;                             // m_grab: 0 never in a window, 1 and 2 as ours
-  bool mouse = true;                        // in_enable: 0 the mouse never taken, so it never looks
+  // cam_thirdperson, the view from behind the player watched: your own view too while the server
+  // allows cheats, as cam_chase (one setting wherever the view rides a player).
+  const ge::console::Cvar* watched_behind = nullptr;
+  const ge::console::Cvars* cvars = nullptr;  // whether cheats are allowed
+  bool warn_fps = true;                       // cl_warn_on_fps_rounding
+  uint32_t fps_seen = 0;                      // cl_maxfps's revision when it was last checked
+  bool fps_told = false;                      // how to turn the warning off said once
+  int grab = 1;                               // m_grab: 0 never in a window, 1 and 2 as ours
+  bool mouse = true;          // in_enable: 0 the mouse never taken, so it never looks
   bool remap_tracks = false;  // ogg_remap_tracks (1 once Quake II registers it): take_in.hpp
   // What the last frame saw: in a game, its map ("" while it loads), the state cvars' values.
   bool joined = false;
