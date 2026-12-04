@@ -1,5 +1,8 @@
 // A client recording's commands as samples, a track's samples as the net's rows (demo_rows.hpp).
 //
+// voice: agent (training rows are read by the bots lab and its tools: their errors land in the
+// lab's report, never in front of a player)
+//
 // ge:summary demo_row_tracks' one pass over a client recording; rows_of_track's goals and views
 // ge:keywords demo rows training-rows demo_row_tracks rows_of_track gerows segment goal
 // ge:skill shooterbots replay bots

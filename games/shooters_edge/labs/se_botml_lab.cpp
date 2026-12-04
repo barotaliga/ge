@@ -184,7 +184,7 @@ void run(gl::Lab& lab) {
       if (it->is_regular_file()) paths.push_back(it->path().string());
     if (ec) {
       lab.fail("se-botml: the folder " + dir + " does not list: " + ec.message(),
-               "pass --demos=<a folder of client recordings>");
+               "next: pass --demos=<a folder of client recordings>");
       return;
     }
     std::sort(paths.begin(), paths.end());
@@ -201,7 +201,7 @@ void run(gl::Lab& lab) {
     if (bytes.empty() || !sb::read_net(bytes, net, error)) {
       lab.fail("se-botml: the net " + net_path +
                    " does not read: " + (bytes.empty() ? "the file does not open" : error),
-               "pass --net=<a .genet file the trainer wrote>");
+               "next: pass --net=<a .genet file the trainer wrote>");
       return;
     }
     if (net.view_version != sb::kNetViewVersion ||
@@ -210,7 +210,7 @@ void run(gl::Lab& lab) {
       lab.fail("se-botml: the net " + net_path + " was trained on another view (version " +
                    std::to_string(net.view_version) + ", " + std::to_string(net.inputs) + " in, " +
                    std::to_string(net.outputs()) + " out)",
-               "write the rows again with this build and train again");
+               "next: write the rows again with this build and train again");
       return;
     }
   }
@@ -223,7 +223,7 @@ void run(gl::Lab& lab) {
                    static_cast<std::streamsize>(head.size()));
     if (!rows_out) {
       lab.fail("se-botml: the rows file " + rows_path + " does not open for writing",
-               "pass --rows=<a path in a folder that exists>");
+               "next: pass --rows=<a path in a folder that exists>");
       return;
     }
   }
@@ -329,7 +329,7 @@ void run(gl::Lab& lab) {
   if (read == 0) {
     lab.fail("se-botml: no client recording read (" + std::to_string(broken) + " broken, " +
                  std::to_string(other) + " of another format)",
-             "pass --demos=<a folder of the multiplayer client's own recordings>");
+             "next: pass --demos=<a folder of the multiplayer client's own recordings>");
     return;
   }
 
