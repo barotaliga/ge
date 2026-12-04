@@ -38,7 +38,7 @@ struct DemoTransport {
   double skip_back_s = 5;      // demo_skip_back
   int bar = 1;                 // demo_bar
   int track = -1;              // demo_track
-  int lerp = 1;                // demo_lerp: drawn between frames
+  int lerp = 2;                // demo_lerp: drawn between frames (2: the speed carried on)
   int skip_messages = 1;       // demo_jump_skip_messages: what a jump reads past is not printed
   double snap_every_s = 10;    // demo_snapshots: a seek snapshot every so many seconds (0 none)
   bool paused = false;

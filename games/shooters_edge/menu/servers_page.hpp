@@ -86,6 +86,15 @@ namespace shooters_edge::menu {
 
 enum class ServersAction : uint8_t { none, leave, join };
 
+// What a click does on a box drawn by a look that draws the page itself (`set_boxes`): the page
+// left, the list asked again, the selected server joined, the next sort, the selection a row up
+// or down, and the filters' keys (full, empty, the game's mode, the ping's bound).
+enum class ServersPress : uint8_t { leave, refresh, join, sort, up, down, full, empty, mode, ping };
+struct ServersButton {
+  ge::ui::Rect box;
+  ServersPress press = ServersPress::leave;
+};
+
 class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
  public:
   ServersPage() = default;
@@ -163,6 +172,20 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void draw_classic(ge::ui::DrawList& list, const ClassicArt& art, int width, int height, double t);
   const std::vector<std::string>& problems() const { return problems_; }
 
+  // FOR A LOOK THAT DRAWS THE PAGE ITSELF (own_look.hpp's `servers`). The first row shown, the
+  // selection kept among `fits` rows; whether a refresh is under way; what is asked and what the
+  // filters hide; and the boxes it drew, for the pointer: the rows' from that first row, and
+  // its buttons'.
+  int first_row(int fits);
+  bool refreshing() const;
+  bool asks_lan() const { return lan_; }
+  bool asks_masters() const { return !config_.masters.empty(); }
+  bool hides_full() const { return hide_full_; }
+  bool hides_empty() const { return hide_empty_; }
+  const std::string& mode() const { return mode_; }
+  int max_ping() const { return max_ping_; }
+  void set_boxes(std::vector<ge::ui::Rect> rows, std::vector<ServersButton> buttons);
+
   const ge::net::ServerList& list() const { return list_; }
   const std::vector<int>& rows() const { return rows_; }
   int selected() const { return selected_; }
@@ -234,7 +257,8 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   double live_s_ = 0;         // since the selected server was last asked
   std::string chosen_;
   std::string note_;
-  std::vector<ge::ui::Rect> cells_;  // the rows drawn last, from `first_`
+  std::vector<ge::ui::Rect> cells_;     // the rows drawn last, from `first_`
+  std::vector<ServersButton> buttons_;  // a look's own buttons drawn last (`set_boxes`)
   std::vector<std::string> problems_;
   bool lan_ = true;                   // sb_lan
   std::vector<std::string> sources_;  // use_sources (one open's)

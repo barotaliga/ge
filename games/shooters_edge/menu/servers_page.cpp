@@ -936,7 +936,63 @@ int ServersPage::hit(float x, float y) const {
   return -1;
 }
 
-ServersAction ServersPage::input(const ui::MenuInput& in, bool refresh_key) {
+int ServersPage::first_row(int fits) {
+  const int n = static_cast<int>(rows_.size());
+  if (selected_ < first_) first_ = selected_;
+  if (selected_ >= first_ + fits) first_ = selected_ - fits + 1;
+  first_ = std::clamp(first_, 0, std::max(0, n - fits));
+  return first_;
+}
+
+bool ServersPage::refreshing() const { return inited_ && !gn::server_list_done(list_, now_us_); }
+
+void ServersPage::set_boxes(std::vector<ui::Rect> rows, std::vector<ServersButton> buttons) {
+  problems_.clear();
+  cells_ = std::move(rows);
+  buttons_ = std::move(buttons);
+}
+
+ServersAction ServersPage::input(const ui::MenuInput& given, bool refresh_key) {
+  // A click on a look's button is the key that does the same.
+  ui::MenuInput in = given;
+  if (in.click)
+    for (const ServersButton& b : buttons_) {
+      if (!b.box.contains(in.pointer_x, in.pointer_y)) continue;
+      in.click = false;
+      switch (b.press) {
+        case ServersPress::leave:
+          in.back = true;
+          break;
+        case ServersPress::refresh:
+          refresh_key = true;
+          break;
+        case ServersPress::join:
+          in.accept = true;
+          break;
+        case ServersPress::sort:
+          in.right = true;
+          break;
+        case ServersPress::up:
+          in.up = true;
+          break;
+        case ServersPress::down:
+          in.down = true;
+          break;
+        case ServersPress::full:
+          in.letter = 'f';
+          break;
+        case ServersPress::empty:
+          in.letter = 'e';
+          break;
+        case ServersPress::mode:
+          in.letter = 'm';
+          break;
+        case ServersPress::ping:
+          in.letter = 'p';
+          break;
+      }
+      break;
+    }
   if (in.back) return ServersAction::leave;
   if (refresh_key && inited_) {
     refresh();
@@ -994,6 +1050,7 @@ ServersAction ServersPage::input(const ui::MenuInput& in, bool refresh_key) {
 void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::MenuStyle& style) {
   problems_.clear();
   cells_.clear();
+  buttons_.clear();
   const float w = static_cast<float>(width), h = static_cast<float>(height);
   const float s = std::min(w, h) / 720.0f;
   const bool portrait = h > w;

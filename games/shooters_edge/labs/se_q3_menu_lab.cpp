@@ -10,7 +10,7 @@
 //
 // ge:summary The se-q3-menu lab: Quake III Arena's menu pages drawn in the game's own look
 // ge:keywords lab se-q3-menu q3 menu own-look root banner flames doors frames arena-page settings
-// ge:keywords small-letters switch slider pk3 fixture
+// ge:keywords small-letters switch slider pk3 fixture server-browser arena-servers
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <cstdio>
@@ -19,8 +19,11 @@
 #include <vector>
 
 #include "lab/lab.hpp"
+#include "net/sim_network.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "ui/raster.hpp"
@@ -31,6 +34,32 @@ namespace {
 namespace gl = ge::lab;
 namespace sm = shooters_edge::menu;
 namespace ui = ge::ui;
+
+// A server of the lab's own on the simulated network: asked with one byte, it answers with a
+// line of its name, map, players, places and game.
+size_t lab_status(uint8_t* out, size_t cap) {
+  if (cap < 1) return 0;
+  out[0] = '?';
+  return 1;
+}
+bool lab_reply(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
+  if (size < 2 || data[0] != '!') return false;
+  out = {};
+  std::vector<std::string> words(1);
+  for (size_t i = 1; i < size; ++i) {
+    if (data[i] == '|')
+      words.emplace_back();
+    else
+      words.back() += static_cast<char>(data[i]);
+  }
+  if (words.size() != 5) return false;
+  out.name = words[0];
+  out.map = words[1];
+  out.players = std::atoi(words[2].c_str());
+  out.max_players = std::atoi(words[3].c_str());
+  out.mode = words[4];
+  return true;
+}
 
 bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
   std::FILE* f = std::fopen(path.c_str(), "rb");
@@ -232,6 +261,56 @@ void run(gl::Lab& lab) {
               "frames either side, the rows' column between them.",
               "a frame down each side, the title above, the foot's keys in red", inputs},
              framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
+  }
+  // The server browser the look draws itself, over servers of the lab's own.
+  {
+    namespace gn = ge::net;
+    constexpr std::string_view kServers[] = {
+        "!The Longest Yard all day|q3dm17|6|8|ffa", "!Tourney night|q3tourney2|2|2|duel",
+        "!Camping Grounds team|q3dm6|5|12|team",    "!Flags at the Courtyard|q3ctf2|8|8|ctf",
+        "!An empty arena|q3dm1|0|16|ffa",
+    };
+    gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+    std::vector<gn::Transport> hosts(std::size(kServers));
+    for (size_t i = 0; i < hosts.size(); ++i)
+      gn::open_sim_transport(hosts[i], net, gn::sim_address(static_cast<uint32_t>(5 + i), 27960));
+    gn::Transport browser;
+    gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+    sm::ServersPage servers;
+    servers.set_query({lab_status, lab_reply, nullptr, nullptr});
+    servers.use_transport(&browser);
+    servers.set_lan_ports(27960, 27960);
+    std::string why;
+    const bool opened = servers.open(&why);
+    int64_t now = 0;
+    for (int step = 0; opened && step < 90; ++step) {
+      now += 16000;
+      gn::sim_advance(net, now);
+      for (size_t i = 0; i < hosts.size(); ++i) {
+        uint8_t ask[64];
+        gn::Address from;
+        while (gn::transport_receive(hosts[i], ask, sizeof ask, from, now) >= 0)
+          gn::transport_send(hosts[i], from, reinterpret_cast<const uint8_t*>(kServers[i].data()),
+                             kServers[i].size(), now);
+      }
+      servers.frame(0.016);
+    }
+    ui::DrawList page;
+    page.begin(width, height);
+    sm::draw_q3_servers(page, servers, *art, {width, height, t, false, false});
+    ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+    ui::render(page, under);
+    gl::Picture shot;
+    shot.width = under.width, shot.height = under.height;
+    shot.rgba = std::move(under.rgba);
+    lab.shot({"servers", "ARENA SERVERS AS THE GAME LAYS IT OUT",
+              "The server browser drawn by the look: what is asked and shown a row each under the "
+              "title, five servers of the lab's own in the small letters, the round buttons along "
+              "the bottom.",
+              "five rows of name, map, players, game and ping; the first on its bar; three buttons",
+              inputs},
+             shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
+    lab.metric("servers.rows", static_cast<double>(servers.rows().size()), "count");
   }
   lab.table(std::move(table), gl::Det::deterministic);
 }

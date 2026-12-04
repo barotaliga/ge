@@ -264,6 +264,10 @@ inline bool sq_power_shown(double left) {
 // and the ancient head; never ammo, the other health or the commander's head.
 bool sq_turns(int item);
 
+// Whose weapons are held: these rules' own, or another game's fired whole under classic remix
+// (Quake's eight, q2_quake_arms.hpp; Quake III Arena's nine, q2_arena_arms.hpp).
+enum class SqArsenal : uint8_t { own, quake, arena };
+
 // A player's body and what he carries.
 struct SqBody {
   int health = 100, max_health = 100;
@@ -273,9 +277,10 @@ struct SqBody {
   SqArmour armour = SqArmour::none;  // the one worn
   int armour_count = 0;              // its points
   bool blaster = true;               // the starting weapon, always held
-  // Quake's weapons worn (classic remix, q2_quake_arms.hpp): Quake's eight are held in place of
-  // these rules' own, the axe and the shotgun always, and the items give Quake's.
-  bool quake = false;
+  // Another game's weapons worn (classic remix): they are held in place of these rules' own (of
+  // Quake's the axe and the shotgun always, of Quake III Arena's the gauntlet and the machinegun),
+  // and the items give that game's.
+  SqArsenal worn = SqArsenal::own;
   double mega_until_drain = 0;  // level time a mega's count-down starts; 0 none
   int selected = 7;  // the selected item as the game's list numbers it (q2_bar.hpp); -1 none
   int cubes = 0;     // in coop, the bits of the power cubes taken (bit n: the level's cube n)

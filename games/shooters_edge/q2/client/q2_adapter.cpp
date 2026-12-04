@@ -295,7 +295,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       // the packs' by their own names: one the files lack is kept the same way.
       const server::SqWeaponRow& row = server::kSqWeapons[w];
       const bool pack_own = row.pack != gc::Q2Pack::base && name == row.view_model;
-      if (((row.pack != gc::Q2Pack::base || row.quake) &&
+      if (((row.pack != gc::Q2Pack::base || row.arsenal != server::SqArsenal::own) &&
            (!worn || w >= self.game->held_weapons.size())) ||
           pack_own) {
         out.emplace_back();

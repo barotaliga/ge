@@ -334,6 +334,8 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
+  const profiles::RemixArms* arms =
+      r.mod_rules || !r.state.on ? nullptr : profiles::remix_arms(played, items_game(s, played));
   const profiles::RemixFigure* figure = worn_figure(s, r.state, played);
   const profiles::RemixPhysics* physics =
       r.mod_rules && !s.over_mods ? nullptr : worn_physics(s, r.state, played);
@@ -345,8 +347,9 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   of_menu.sounds = s.menu;
   const std::string_view menu = heard_game(of_menu, r.state, played);
   const std::string_view charset = menu;  // the menu's game writes its letters too
-  if (worn == r.worn && looks == r.looks && figure == r.figure && physics == r.physics &&
-      heard == r.heard && monsters == r.monsters && menu == r.menu && charset == r.charset)
+  if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
+      physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
+      charset == r.charset)
     return false;
   r.heard = heard;
   r.monsters = monsters;
@@ -355,6 +358,7 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   if (r.played.empty()) r.played = std::string(played);
   r.worn = worn;
   r.looks = looks;
+  r.arms = arms;
   r.figure = figure;
   r.physics = physics;
   return true;
@@ -364,6 +368,7 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   std::vector<std::string> lines =
       r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal) : own;
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
+  if (r.arms != nullptr) lines.push_back("set sv_wear \"" + std::string(r.arms->items) + "\"");
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   // Quake II's sounds on rules of another game: its footsteps too, at each stride of a run.
@@ -381,6 +386,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   };
   tell("cr_items", r.worn != nullptr    ? r.worn->items
                    : r.looks != nullptr ? r.looks->items
+                   : r.arms != nullptr  ? r.arms->items
                                         : std::string_view());
   tell("cr_models", r.figure != nullptr ? r.figure->models : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
@@ -420,6 +426,7 @@ std::string remix_off_line(const std::string& why) {
 std::string worn_line(const RemixFiles& r) {
   const std::string_view items = r.worn != nullptr    ? r.worn->items
                                  : r.looks != nullptr ? r.looks->items
+                                 : r.arms != nullptr  ? r.arms->items
                                                       : std::string_view();
   const auto whose = [](std::string_view id) {
     const ge::classic::content::Profile* other = ge::classic::content::find_profile(id);

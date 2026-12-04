@@ -74,6 +74,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
@@ -288,6 +289,14 @@ struct DemoModuleView {
   DemoModuleView(const DemoModuleView&) = default;
   DemoModuleView& operator=(const DemoModuleView&) = default;
   virtual ~DemoModuleView() = default;
+};
+
+// The module views round the two a picture is drawn between (demo_lerp.hpp): the frame before
+// `from`'s and the one after `to`'s, either null when it is not to be drawn through.
+struct DemoViewAround {
+  const DemoModuleView* before = nullptr;
+  const DemoModuleView* next = nullptr;
+  LerpSpans spans;
 };
 
 struct DemoState {
@@ -604,14 +613,14 @@ struct Demo {
   // stock move's (with the server's stated air acceleration) until then.
   bool feel_told = false;
   ge::classic::Q2Feel feel;
-  // The weapons the player holds (a bit by Quake II's weapon row) and his ammunition of each kind
-  // (shells, bullets, grenades, rockets, cells, slugs from 1, then the mission packs' kinds) our
-  // server of Quake II last told (svc 118), when it told them: the weapon prediction's knowledge
-  // of a change. Kinds past `kArsenalAmmo` are read and passed over.
+  // The weapons the player holds (a bit by Quake II's weapon row, in two words) and his ammunition
+  // of each kind (shells, bullets, grenades, rockets, cells, slugs from 1, then the mission packs'
+  // kinds) our server of Quake II last told (svc 118), when it told them: the weapon prediction's
+  // knowledge of a change. Kinds past `kArsenalAmmo` are read and passed over.
   static constexpr int kArsenalAmmo = 16;
-  bool arsenal_told = false;
-  uint32_t arsenal_weapons = 0;
+  uint32_t arsenal_weapons[2] = {};  // rows 0..31, then 32..63
   int16_t arsenal_ammo[kArsenalAmmo] = {};
+  bool arsenal_told = false;
   // Our server of Quake II takes this client's voice (svc 121's empty message as it entered);
   // the voices it relays go into `DemoState::voice` as Quake's do.
   bool voice_taken = false;

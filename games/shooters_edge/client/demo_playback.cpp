@@ -452,6 +452,7 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
                            std::string& error) {
   t.smooth = p.lerp != 0;
+  t.lerp.curve = p.lerp >= 2;
   t.snap_every_s = p.snap_every_s;
   zoom_third_person(p, in.zoom, wall_dt_s);
   const float x = in.x, y = in.y;
