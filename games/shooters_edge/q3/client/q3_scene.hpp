@@ -75,6 +75,8 @@ struct Q3SceneFigure {
   int32_t weapon = 0;                 // held in the hands; 0 none
   int32_t powers = 0;                 // a bit a power carried (the quad's glow, a flag on the back)
   bool firing = false;
+  // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
+  int32_t fired_ms = -1;
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer
