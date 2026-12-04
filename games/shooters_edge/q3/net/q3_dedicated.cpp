@@ -20,10 +20,12 @@
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -43,6 +45,7 @@ constexpr const char* kFirstMap = "q3dm1";
 // (`Game::cvars`), set through its console.
 constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
+    shooters_edge::client::kHotRules[0],
 };
 
 struct Game {
@@ -63,11 +66,15 @@ struct Game {
   std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;       // the five as last resolved
   Q3Beats beats;
-  bool pure = true;        // sv_pure, from the next map
-  bool sends = true;       // sv_allowdownload
-  bool pure_said = false;  // the console was told why the packs are not checked
-  int64_t clock_us = 0;    // an offline game's
+  bool pure = true;               // sv_pure, from the next map
+  bool sends = true;              // sv_allowdownload
+  int32_t max_rate = 0;           // sv_maxrate
+  int32_t reserved = 0;           // sv_privateclients
+  std::string reserved_password;  // sv_privatepassword
+  bool pure_said = false;         // the console was told why the packs are not checked
+  int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
+  bool closing = false;  // the line a match's end runs is being run: a map it names is the next
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
   // const, so it is reached by pointers (`serve_ptr` is `&serve`).
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
@@ -153,18 +160,31 @@ void same_map(Game& g) {
   g.maps_served++;
 }
 
-// A match ended: the rotation's next map, else the one the rules' `nextmap` names, else this one.
+bool run_own(Game& g, std::string_view line);
+
+// A setting's text for `vstr` ("" when there is none by the name).
+std::string text_of(const Game& g, std::string_view name) {
+  const con::Cvar* held = g.cvars.find(name);
+  return held != nullptr ? held->value : std::string();
+}
+
+// A match ended: the rotation's next map, else whatever the rules' `nextmap` line comes to (a
+// map named, a config's chain of its own settings run by `vstr`, q3_lines.hpp), else this one.
 void next_map(Game& g) {
   if (!g.rotation.empty()) {
     const std::string name = g.rotation[g.rotation_at % g.rotation.size()];
     g.rotation_at++;
     if (change_map(g, name)) return;
   } else {
-    std::vector<std::string> words;
-    q3_words(g.serve.game->set.next_map, words);
-    const bool names_map =
-        words.size() > 1 && (q3_same_word(words[0], "map") || q3_same_word(words[0], "devmap"));
-    if (names_map && !q3_same_word(words[1], g.level->name) && change_map(g, words[1])) return;
+    const uint64_t before = g.maps_served;
+    g.closing = true;
+    const std::string line = g.serve.game->set.next_map;  // a command of it may set it anew
+    const bool ended = sv::q3_run_line(
+        line, [&g](std::string_view name) { return text_of(g, name); },
+        [&g](std::string_view one) { run_own(g, one); });
+    g.closing = false;
+    if (!ended) g.said.push_back("nextmap runs itself without end. The rest of it was dropped.");
+    if (g.maps_served != before) return;
   }
   same_map(g);
 }
@@ -191,12 +211,8 @@ bool run_own(Game& g, std::string_view line) {
   if (q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
     if (words.size() < 2)
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
-    else
+    else if (!g.closing || !q3_same_word(words[1], g.level->name))  // the same again: no reload
       change_map(g, words[1]);
-    return true;
-  }
-  if (q3_same_word(word, "vstr") && words.size() > 1 && q3_same_word(words[1], "nextmap")) {
-    next_map(g);
     return true;
   }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
@@ -213,6 +229,14 @@ bool run_own(Game& g, std::string_view line) {
       q3_same_word(word, "set") || q3_same_word(word, "seta") || q3_same_word(word, "sets");
   if (sets && words.size() > 1) {
     const con::Cvar* setting = g.cvars.find(words[1]);
+    if (words.size() > 2 && (setting == nullptr || words.size() > 3)) {
+      // A setting of the config's own is made here, and a value of several words is one line: a
+      // rotation keeps its lines in them (`set nextmap vstr d2`).
+      std::string value = words[2];
+      for (size_t i = 3; i < words.size(); ++i) value += " " + words[i];
+      g.cvars.set(words[1], value, con::Source::local, true);
+      return true;
+    }
     if (setting == nullptr) return false;
     set_or_say(g, *setting, words, 2);
     return true;
@@ -224,22 +248,37 @@ bool run_own(Game& g, std::string_view line) {
   return false;
 }
 
+// A line as the console runs one (q3_lines.hpp): each command the server's own to run is run,
+// each other one goes to `other`. The line a match's end runs is the next map's.
+template <class Other>
+void run_line(Game& g, std::string_view line, Other&& other) {
+  std::vector<std::string> words;
+  q3_words(line, words);
+  if (words.size() == 2 && q3_same_word(words[0], "vstr") && q3_same_word(words[1], "nextmap")) {
+    next_map(g);
+    return;
+  }
+  const bool ended = sv::q3_run_line(
+      line, [&g](std::string_view name) { return text_of(g, name); },
+      [&](std::string_view one) {
+        if (!run_own(g, one)) other(one);
+      });
+  if (!ended)
+    g.said.push_back("The line \"" + std::string(line) +
+                     "\" runs itself without end. What was left of it was dropped.");
+}
+
 // What the served match left for its owner since the last look.
 void drain(Game& g) {
   // A line run may ask for more (a map's start runs frames); each is taken once.
   for (int rounds = 0; rounds < 4 && !g.serve.asked.empty(); rounds++) {
     const std::vector<std::string> asked = std::move(g.serve.asked);
     g.serve.asked.clear();
-    for (const std::string& lines : asked) {
-      for (size_t at = 0; at <= lines.size();) {  // a vote's line may hold several
-        const size_t stop = std::min(lines.find(';', at), lines.size());
-        const std::string_view one = std::string_view(lines).substr(at, stop - at);
-        if (!run_own(g, one))
-          g.said.push_back("The rules asked for \"" + std::string(one) +
-                           "\", which this server does not run.");
-        at = stop + 1;
-      }
-    }
+    for (const std::string& lines : asked)  // a vote's line may hold several
+      run_line(g, lines, [&g](std::string_view one) {
+        g.said.push_back("The rules asked for \"" + std::string(one) +
+                         "\", which this server does not run.");
+      });
   }
   say_lines(g, g.serve.printed);
   g.serve.printed.clear();
@@ -279,9 +318,33 @@ void beat(Game& g, int64_t now_us, bool force) {
     ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
 }
 
+bool console_line(void* game, const std::string& line);
+
+// The remote console's lines that passed the password: each run as the server's console runs
+// one, what it printed sent back to its sender.
+void run_rcons(Game& g) {
+  Q3ServerEnd& end = g.serve.host.end;
+  for (std::string& note : std::exchange(end.rcon_notes, {})) g.said.push_back(std::move(note));
+  for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
+    const size_t before = g.said.size();
+    std::vector<std::string> words;
+    q3_words(ask.line, words);
+    if (!words.empty() && !console_line(&g, ask.line) && g.said.size() == before)
+      g.said.push_back("Unknown command \"" + words[0] + "\"");
+    std::string answer;
+    for (size_t i = before; i < g.said.size(); i++) answer += g.said[i] + "\n";
+    q3_server_rcon_answer(end, ask.from, answer);
+  }
+}
+
 void pass(Game& g, int64_t now_us) {
+  Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
+  told.max_rate = g.max_rate;
+  told.private_clients = std::min(g.reserved, told.max_clients);
+  told.private_password = g.reserved_password;
   q3_serve_frame(g.serve, now_us);
   drain(g);
+  run_rcons(g);
   beat(g, now_us, false);
 }
 
@@ -341,6 +404,34 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "1: sent (the default); 0: not sent",
                  .related = "sv_pure"},
                 &g->sends);
+  g->cvars.bind({.name = "sv_maxrate",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "The most bytes a second any client is sent, whatever rate it asks for.",
+                 .min = 0,
+                 .max = 100000,
+                 .values = "0: each client's own rate (the default); else a ceiling, 1000 at "
+                           "least",
+                 .related = "sv_fps"},
+                &g->max_rate);
+  g->cvars.bind({.name = "sv_privateclients",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "How many of the slots are kept for players who join with "
+                         "sv_privatepassword as their password.",
+                 .min = 0,
+                 .max = 64,
+                 .values = "0: none (the default)",
+                 .related = "sv_privatepassword sv_maxclients"},
+                &g->reserved);
+  g->cvars.bind({.name = "sv_privatepassword",
+                 .fallback = "",
+                 .flags = con::kServer,
+                 .help = "The password that seats a player in a slot kept by sv_privateclients.",
+                 .kind = con::CvarKind::text,
+                 .values = "\"\": nobody is seated there (the default)",
+                 .related = "sv_privateclients"},
+                &g->reserved_password);
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};
@@ -354,11 +445,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                    .related = "sv_hostname"},
                   &g->masters[i]);
   }
-  for (const auto& [name, value] : c.created)
-    if (g->cvars.find(name) != nullptr) g->cvars.set(name, value, con::Source::local);
+  // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
+  for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
   g->cvars.apply_latched();
   set.dedicated = true;
   if (!c.password.empty()) set.password = c.password;
+  g->config.host.server.rcon_password = c.rcon_password;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
   g->config.host.server.seed = c.seed * 2654435761u + 5;
   g->config.host.node_seed = uint64_t(c.seed) + 1;
@@ -544,6 +636,15 @@ bool console_line(void* game, const std::string& line) {
       return true;
     }
   }
+  if (std::vector<std::string> words; q3_words(line, words), words.size() > 1) {
+    if (q3_same_word(words[0], "vstr")) {  // a setting's text run: its commands, one by one
+      run_line(g, line, [&g](std::string_view one) {
+        if (g.serve.running) q3_serve_console(g.serve, std::string(one));
+      });
+      drain(g);
+      return true;
+    }
+  }
   if (run_own(g, line)) {
     drain(g);
     return true;
@@ -608,6 +709,9 @@ const gs::ServerGame& make() {
     s.base_dir = "baseq3";
     s.rules = kRules;
     s.rule_count = int(std::size(kRules));
+    static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
+    s.names = kNames;
+    s.name_count = int(std::size(kNames));
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;
@@ -642,6 +746,9 @@ const gs::ServerGame& make() {
     };
     s.phase = phase;
     s.match_report = match_report;
+    s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
+      return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
+    };
     q3_watch_hooks(s);
     return s;
   }();

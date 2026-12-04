@@ -96,6 +96,7 @@ struct Status {
   // In the order that packs it (the lint holds the padding).
   double t = 0;  // s, the client's clock
   double hurt_at = -1e9;
+  int64_t hits = 0;  // the blows he dealt that the rules report, counted: the hit marker's
   std::vector<FragRow> board;             // sorted best first; the HUD shows at most four
   std::array<double, kPowers> power_s{};  // s left of each powerup; 0: not held
   std::array<double, kGuns> picked_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};

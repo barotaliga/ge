@@ -22,12 +22,6 @@ constexpr int kSlots = 32;
 constexpr int kWeaponBits[hud::kGuns] = {1, 2, 4, 8, 16, 32, 64};  // the active-weapon stat's bits
 constexpr int32_t kItemLauncher = 32;  // the rocket launcher's bit in the items stat
 
-hud::Weapon weapon_of(int32_t active) {
-  for (int k = 0; k < hud::kGuns; k++)
-    if (active == kWeaponBits[k]) return static_cast<hud::Weapon>(k + 1);
-  return hud::Weapon::melee;
-}
-
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
   return static_cast<float>(std::sqrt(static_cast<double>(dx * dx + dy * dy + dz * dz)));
@@ -64,6 +58,22 @@ struct Gain {
 
 }  // namespace
 
+hud::Weapon weapon_in_hand(int32_t active) {
+  for (int k = 0; k < hud::kGuns; k++)
+    if (active == kWeaponBits[k]) return static_cast<hud::Weapon>(k + 1);
+  return hud::Weapon::melee;
+}
+
+int32_t demo_player_stat(const Demo& d, int slot, int stat) {
+  const DemoState& s = d.state;
+  // A multiview recording's: the multiplayer's own, Quake II's in its view (q2_demo_mvd2.hpp).
+  if ((s.format == DemoFormat::multiview || !d.multiview_source.empty()) &&
+      static_cast<size_t>(slot) < d.player_stats.size())
+    return d.player_stats[static_cast<size_t>(slot)][static_cast<size_t>(stat)];
+  if (slot == s.player) return s.stats[stat];
+  return -1;  // unknown
+}
+
 bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool tracks) {
   out = DemoScan{};
   Timedemo t;
@@ -87,14 +97,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
   std::vector<DemoFlight> flying;
   std::vector<int> flying_entity;
 
-  const auto stat_of = [&](int slot, int stat) -> int32_t {
-    // A multiview recording's: the multiplayer's own, Quake II's in its view (q2_demo_mvd2.hpp).
-    if ((s.format == DemoFormat::multiview || !d.multiview_source.empty()) &&
-        static_cast<size_t>(slot) < d.player_stats.size())
-      return d.player_stats[static_cast<size_t>(slot)][static_cast<size_t>(stat)];
-    if (slot == s.player) return s.stats[stat];
-    return -1;  // unknown
-  };
+  const auto stat_of = [&](int slot, int stat) { return demo_player_stat(d, slot, stat); };
 
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
@@ -258,7 +261,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
     k.stack_armour = dd.stack_armour;
     k.stack_s = dd.stack_s;
     k.victim_at = dd.victim_at;
-    k.victim_weapon = weapon_of(dd.victim_weapon);
+    k.victim_weapon = weapon_in_hand(dd.victim_weapon);
     k.victim_launcher = (dd.victim_items & kItemLauncher) != 0;
     k.victim_rockets = dd.victim_rockets;
     Gain* best = nullptr;
@@ -271,7 +274,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
     } else {
       best->left--;
       k.killer = best->slot;
-      k.weapon = weapon_of(dd.weapons[static_cast<size_t>(k.killer)]);
+      k.weapon = weapon_in_hand(dd.weapons[static_cast<size_t>(k.killer)]);
       k.killer_at = dd.origins[static_cast<size_t>(k.killer)];
       k.distance = dist(k.killer_at, dd.victim_at);
       k.telefrag = k.distance <= kTelefragReach &&

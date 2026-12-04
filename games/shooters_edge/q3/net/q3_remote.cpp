@@ -34,9 +34,10 @@ namespace {
 
 namespace gc = ge::classic;
 
-constexpr int kMostMs = 250;            // a stalled window pays down a quarter second, no more
-constexpr float kFullKey = 320;         // a movement key held: the hands' units a second
-constexpr int kNoFootsteps = 32;        // the server's flag that silences steps
+constexpr int kMostMs = 250;      // a stalled window pays down a quarter second, no more
+constexpr float kFullKey = 320;   // a movement key held: the hands' units a second
+constexpr int kNoFootsteps = 32;  // the server's flag that silences steps
+constexpr int kImpulseNext = 10, kImpulseBefore = 12;  // the shared command's weapon steps
 constexpr int32_t kLoadingMoveMs = 50;  // while the level loads the server wants little
 
 ClientStage shared_stage(Q3ClientStage s) {
@@ -78,7 +79,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
-  move.weapon = uint8_t(q.weapon > 0 ? q.weapon : snap.player.weapon);
+  move.weapon = uint8_t(q.hand.wanted > 0 ? q.hand.wanted : snap.player.weapon);
   return move;
 }
 
@@ -211,6 +212,19 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   r.frame_old_s = r.frame_new_s = -1;
 }
 
+std::string q3_remote_foot(const Q3Remote& q, double& progress) {
+  progress = -1;
+  if (!q.join) return {};
+  const Q3ClientEnd& end = q.join->end;
+  if (const Q3ClientEnd::Fetch& pack = end.fetch; !pack.name.empty()) {
+    if (pack.size > 0)
+      progress = std::clamp(double(pack.bytes.size()) / double(pack.size), 0.0, 1.0);
+    return pack.name;  // the console draws the bar and the share after it
+  }
+  if (end.stage != Q3ClientStage::connected && end.stage != Q3ClientStage::primed) return {};
+  return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
+}
+
 void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Remote& q = q3_remote(r);
   q.tracer.reset();
@@ -266,9 +280,15 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   Q3Remote& q = q3_remote(r);
   Q3ClientEnd& end = q.join->end;
   client::Demo& d = r.demo;
-  // A weapon key is the weapon the next moves ask for.
-  if (r.hands.impulse >= 1 && r.hands.impulse < gc::kQ3MaxWeapons) q.weapon = r.hands.impulse;
-  r.hands.impulse = 0;
+  // A weapon key is the weapon the next moves ask for; 10 and 12 are the next and the one
+  // before, as in the series' other games.
+  if (const int key = std::exchange(r.hands.impulse, 0); key != 0 && end.snapshots != 0) {
+    const gc::Q3PlayerState& me = end.stream.newest.player;
+    if (key == kImpulseNext || key == kImpulseBefore)
+      gc::q3_hand_step(q.hand, me, key == kImpulseNext ? 1 : -1);
+    else if (key < kImpulseNext)
+      gc::q3_hand_pick(q.hand, me, key);
+  }
 
   r.owed_s += wall_s;
   int ticks = 0;
@@ -286,6 +306,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (end.snapshots != q.snapshots_seen) {
     q.snapshots_seen = end.snapshots;
     q.snapshot_ms = now_ms;
+    // What the snapshot says happened to the player: a new life, a weapon picked up, an empty
+    // click.
+    gc::q3_hand_look(q.hand, end.stream.newest.player,
+                     !r.setting || r.setting("cg_autoswitch") != "0");
     // The lagometer's packet: the server's messages that never came since the last snapshot
     // (the channel's sequence moved further than messages were read), then this one.
     const Q3Snapshot& newest = end.stream.newest;

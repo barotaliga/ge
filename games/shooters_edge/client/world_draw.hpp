@@ -35,6 +35,7 @@
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
+#include "render/gpu_watch.hpp"
 #include "render/morph.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
@@ -49,6 +50,7 @@ class Synth;
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
 #include "viewmodel/held.hpp"
@@ -170,6 +172,12 @@ void record_span(const WorldDraw& w, PassTimes& p);
 // The last frame's stats (its passes, their CPU and GPU times): what gpustats reads
 // (render/gpu_watch.hpp).
 const ge::render::FrameStats& world_stats(const WorldDraw& w);
+// After a frame drawn, in every mode (a map played here, a server joined, a demo): `gpustats`'
+// look at it, and r_quality auto's at its GPU time, `wall` s the whole frame. Returns that time,
+// ms.
+double after_world_frame(const WorldDraw& w, ge::render::GpuWatch& watch,
+                         shooters_edge::menu::QualityAuto& quality, double wall,
+                         ge::console::Console& con, int width, int height);
 
 // The burn entity `entity` shows this frame (client/burning.hpp; all 0 when none).
 ge::render::MorphBurn world_burn(const WorldDraw& w, int entity);

@@ -42,9 +42,11 @@ double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, doubl
 
 GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
                               const ge::hud::NetHistory* lag, int unanswered, double t, int width,
-                              int height, std::string_view centre) {
+                              int height, std::string_view centre,
+                              const ge::hud::CrosshairSettings* crosshair) {
   for (const auto& s : screens)
-    if (s->draw_recorded(dl, ds, lag, unanswered, t, width, height, centre)) return s.get();
+    if (s->draw_recorded(dl, ds, lag, unanswered, t, width, height, centre, crosshair))
+      return s.get();
   return nullptr;
 }
 

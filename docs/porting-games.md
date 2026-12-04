@@ -142,7 +142,7 @@ that reads every game's demos is the plugin's; one that reads one game's format 
 | Layer | Settings and commands | Home |
 | --- | --- | --- |
 | Engine | The window (`vid_fullscreen`, `vid_display`, `volume`), the demo video (`demovideo_`, video.cfg), a hosting window's lobby words and settings (`ready`, `team`, `sv_lobby`, `sv_port`, `sv_maxclients`, `sv_login`), the dedicated server's `sv_` and `net_` | `engine/platform/window_cvars.hpp`, `engine/capture/video_cfg.hpp`, `engine/server/listen_console.hpp`, `engine/server/server.hpp` |
-| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`), the move and loop | `genres/shooter/controls.hpp`, `genres/shooter/demo_transport.hpp`, `genres/shooter/settings.hpp` |
+| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`; smoothing is the picture's one `r_lerpmove`, `demo_lerp` and `cl_lerp` its other names), the move and loop | `genres/shooter/controls.hpp`, `genres/shooter/demo_transport.hpp`, `genres/shooter/settings.hpp` |
 | Game module | Its default keys, a mod's `impulse`, the quick weapon's and weapon groups' settings (they read its status bar), its demo format and recording's packing, its look settings a video resets, `scr_levelstats` | The game's `client/` files beside each |
 
 A game's struct of settings derives from the shared one and adds its own fields
@@ -157,6 +157,15 @@ and a stencil volume in another. Players' configs carry each game's meaning, and
 its classic look by default**: a newer game's better picture never reaches an older game because
 both use the name. So a name means one thing per loaded game, and nothing merges two meanings
 silently.
+
+**One setting, every mode.** A setting acts wherever its subject is shown: a map played here
+(the listen server, single player, bots), a server joined, a demo and TV alike. No setting works
+"only on a QuakeWorld server" or "only in single player": the window's two frame paths (the local
+game's and the watched stream's, `client/main.cpp`) read the same values (`ViewState` and
+`DemoEyes::view` carry the view's; `draw_status_2d` draws the HUD for both; `hand_fx` lights the
+hand in both), and where two modes had two switches for one subject they became one setting with
+the others as its names (`r_lerpmove`, with `cl_lerp` and `demo_lerp`). Only what is about the
+mode itself (prediction, rates, rcon, the demo transport) belongs to one mode.
 
 **The layers.** The window registers every cvar in a layer (`console/cvar.hpp` § LAYERS,
 `games/shooters_edge/client/cvar_layers.hpp`): `engine`, `shooter` (the genre plugin), `classic`

@@ -6,6 +6,9 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/controls_page.hpp"
 
+#include <string>
+#include <utility>
+
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
 
@@ -15,14 +18,22 @@ namespace {
 
 // CUSTOMIZE CONTROLS' moves, in the classic page's order.
 constexpr Control kControls[] = {
-    {"+attack", "ATTACK"},           {"+forward", "MOVE FORWARD"},  {"+back", "MOVE BACK"},
-    {"+moveleft", "STEP LEFT"},      {"+moveright", "STEP RIGHT"},  {"+jump", "JUMP"},
-    {"+speed", "WALK / RUN"},        {"+strafe", "SIDESTEP"},       {"+left", "TURN LEFT"},
-    {"+right", "TURN RIGHT"},        {"impulse 10", "NEXT WEAPON"}, {"+movedown", "SWIM DOWN"},
-    {"+moveup", "SWIM UP"},          {"messagemode", "CHAT"},       {"messagemode2", "TEAM CHAT"},
-    {"messagemode3", "CHAT NEARBY"}, {"+voice", "TALK TO ALL"},     {"+voice_team", "TALK TO TEAM"},
-    {"+voice_near", "TALK NEARBY"},  {"+lookup", "LOOK UP"},        {"+lookdown", "LOOK DOWN"},
-    {"centerview", "CENTER VIEW"},   {"+mlook", "MOUSE LOOK"},      {"+klook", "KEYBOARD LOOK"},
+    {"+attack", "ATTACK"},           {"+forward", "MOVE FORWARD"},    {"+back", "MOVE BACK"},
+    {"+moveleft", "STEP LEFT"},      {"+moveright", "STEP RIGHT"},    {"+jump", "JUMP"},
+    {"+speed", "WALK / RUN"},        {"+strafe", "SIDESTEP"},         {"+left", "TURN LEFT"},
+    {"+right", "TURN RIGHT"},        {"weapnext", "NEXT WEAPON"},     {"weapprev", "PREV WEAPON"},
+    {"+movedown", "SWIM DOWN"},      {"+moveup", "SWIM UP"},          {"messagemode", "CHAT"},
+    {"messagemode2", "TEAM CHAT"},   {"messagemode3", "CHAT NEARBY"}, {"+voice", "TALK TO ALL"},
+    {"+voice_team", "TALK TO TEAM"}, {"+voice_near", "TALK NEARBY"},  {"+lookup", "LOOK UP"},
+    {"+lookdown", "LOOK DOWN"},      {"centerview", "CENTER VIEW"},   {"+mlook", "MOUSE LOOK"},
+    {"+klook", "KEYBOARD LOOK"},
+};
+
+// A move's older spelling: a key bound to it is the move's key all the same, so a config that
+// steps the weapons by Quake's impulses shows its keys on the weapon rows.
+constexpr std::pair<std::string_view, std::string_view> kOlderSpellings[] = {
+    {"weapnext", "impulse 10"},
+    {"weapprev", "impulse 12"},
 };
 
 }  // namespace
@@ -40,9 +51,14 @@ const Control* control_of(std::string_view id) {
 }
 
 std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string_view command) {
+  const std::string wanted = ge::console::lower(command);
+  std::string_view older;
+  for (const auto& [now, was] : kOlderSpellings)
+    if (wanted == now) older = was;
   std::vector<std::string> out;
   for (const auto& [key, cmd] : binds.table(ge::console::BindMode::game))
-    if (ge::console::lower(cmd) == ge::console::lower(command)) out.push_back(key);
+    if (const std::string bound = ge::console::lower(cmd); bound == wanted || bound == older)
+      out.push_back(key);
   return out;
 }
 

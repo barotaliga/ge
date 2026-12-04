@@ -153,3 +153,44 @@ TEST(quake_iis_folder_reads_a_map_pack_the_same_way) {
   CHECK(text_of(sp, "sound/shared.wav") == "base");
   fs::remove_all(root);
 }
+
+// One archive in the game folder carries maps' packs, in its maps folder and in its top folder,
+// beside an ordinary inner archive of game files: each map opens out of its pack, the inner
+// archive's files are found by their plain names, and a server names and reads the pack as if it
+// lay beside the map.
+TEST(map_packs_inside_a_mounted_archive_open_with_their_maps) {
+  const cc::Profile& q1 = cc::q1_profile();
+  const fs::path root = fs::temp_directory_path() / "ge_se_map_pack_nested_test";
+  fs::remove_all(root);
+  const fs::path base = root / std::string(q1.base_dir);
+  const auto pak = [](const Files& files) {
+    std::vector<uint8_t> b;
+    std::string error;
+    CHECK_MSG(ge::vfs::write_pak(files, &b, &error), error);
+    return b;
+  };
+  const std::vector<uint8_t> forts =
+      pak({{"maps/2forts5.bsp", bytes_of("FORTS")}, {"sound/forts/horn.wav", bytes_of("horn")}});
+  const std::vector<uint8_t> keep =
+      pak({{"maps/keep.bsp", bytes_of("KEEP")}, {"sound/keep/wind.wav", bytes_of("wind")}});
+  const std::vector<uint8_t> sounds = pak({{"sound/shared.wav", bytes_of("inner")}});
+  write_pack(base / "pak0.pak", {{"maps/start.bsp", bytes_of("S")}});
+  write_pack(base / "maps.pak",
+             {{"2forts5.pak", forts}, {"maps/keep.pak", keep}, {"sounds.pak", sounds}});
+  cc::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), std::string(q1.base_dir), sp, error), error);
+  CHECK(text_of(sp, "sound/shared.wav") == "inner");  // an inner archive of game files
+  CHECK(text_of(sp, "sound/forts/horn.wav").empty());
+  const std::vector<std::string> maps = cc::map_names(sp, q1);
+  CHECK(maps == (std::vector<std::string>{"start", "2forts5", "keep"}));
+
+  CHECK(text_of(sp, "maps/2forts5.bsp") == "FORTS");
+  CHECK(text_of(sp, "sound/forts/horn.wav") == "horn");
+  CHECK(cc::open_map_pack_of(sp).name == "maps/2forts5.pak");
+  CHECK(text_of(sp, "maps/2forts5.pak") == std::string(forts.begin(), forts.end()));
+  CHECK(text_of(sp, "maps/keep.bsp") == "KEEP");
+  CHECK(text_of(sp, "sound/keep/wind.wav") == "wind");
+  CHECK(cc::open_map_pack_of(sp).name == "maps/keep.pak");
+  fs::remove_all(root);
+}

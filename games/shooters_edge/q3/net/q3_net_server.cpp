@@ -312,7 +312,11 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
   q3_info_set(info, "ip", ge::net::to_string(from));
   held->connected = true;
 
-  for (size_t i = 0; i < end.slots.size() && index < 0; i++)
+  // The reserved slots come first, and only the private password is seated in them.
+  const bool invited = !end.config.private_password.empty() &&
+                       q3_info_value(info, "password") == end.config.private_password;
+  const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
+  for (size_t i = first; i < end.slots.size() && index < 0; i++)
     if (end.slots[i].state == Q3SlotState::free) index = int(i);
   if (index < 0) {
     refuse(end, from, "Server is full.");
@@ -555,7 +559,7 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.server_info = end.game.strings[kQ3CsServerInfo];
   facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
   facts.map = q3_info_value(facts.server_info, "mapname");
-  facts.max_clients = end.config.max_clients;
+  facts.max_clients = std::max(end.config.max_clients - std::max(end.config.private_clients, 0), 0);
   facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
@@ -563,6 +567,69 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
     if (slot.state >= Q3SlotState::connected)
       facts.players.push_back({slot.score, slot.ping, slot.name});
   return facts;
+}
+
+namespace {
+
+// What follows the password in an `rcon` packet's line, as written: the line the console runs.
+std::string_view rcon_line(std::string_view text) {
+  const auto blanks = [&text] {
+    while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
+  };
+  const auto word = [&text] {
+    if (!text.empty() && text.front() == '"') {
+      const size_t close = text.find('"', 1);
+      text.remove_prefix(close == std::string_view::npos ? text.size() : close + 1);
+      return;
+    }
+    while (!text.empty() && static_cast<unsigned char>(text.front()) > ' ') text.remove_prefix(1);
+  };
+  blanks(), word();  // the packet's own word
+  blanks(), word();  // the password
+  blanks();
+  return text;
+}
+
+void take_rcon(Q3ServerEnd& end, const Address& from, const Q3OobPacket& packet, int32_t now_ms) {
+  if (end.rcon_read && now_ms - end.rcon_ms < end.config.rcon_gap_ms) return;  // guesses, slowed
+  end.rcon_read = true;
+  end.rcon_ms = now_ms;
+  const std::string line(rcon_line(packet.line));
+  const std::string& password = end.config.rcon_password;
+  if (password.empty() || packet.word(1) != password) {
+    end.rcon_refused++;
+    end.rcon_notes.push_back("Bad rcon from " + ge::net::to_string(from) + ": " + line);
+    put_text(end, from,
+             password.empty() ? "print\nNo rconpassword set on the server.\n"
+                              : "print\nBad rconpassword.\n");
+    return;
+  }
+  end.rcon_runs++;
+  end.rcon_notes.push_back("Rcon from " + ge::net::to_string(from) + ": " + line);
+  end.rcon_asked.push_back({from, line});
+}
+
+}  // namespace
+
+void q3_server_rcon_answer(Q3ServerEnd& end, const Address& to, std::string_view text) {
+  std::string packet;
+  const auto flush = [&] {
+    put_text(end, to, "print\n" + packet);
+    packet.clear();
+  };
+  bool sent = false;
+  while (!text.empty()) {
+    const size_t stop = text.find('\n');
+    std::string_view row = text.substr(0, stop == std::string_view::npos ? text.size() : stop + 1);
+    text.remove_prefix(row.size());
+    if (!packet.empty() && packet.size() + row.size() > kQ3RconPacket) flush(), sent = true;
+    for (; row.size() > kQ3RconPacket; row.remove_prefix(kQ3RconPacket)) {  // one line too long
+      packet = row.substr(0, kQ3RconPacket);
+      flush(), sent = true;
+    }
+    packet += row;
+  }
+  if (!packet.empty() || !sent) flush();
 }
 
 void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const uint8_t> datagram,
@@ -582,6 +649,8 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
     } else if (q3_same_word(packet.command(), "getstatus")) {
       if (q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
+    } else if (q3_same_word(packet.command(), "rcon")) {
+      take_rcon(end, from, packet, now_ms);
     }
     return;
   }

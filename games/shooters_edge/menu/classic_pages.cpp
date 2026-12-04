@@ -183,6 +183,7 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
                                double t) {
   problems_.clear();
   cells_.clear();
+  buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "servers", "p_multi", "", "SERVERS");

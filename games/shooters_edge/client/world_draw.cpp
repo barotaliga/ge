@@ -55,6 +55,7 @@
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -1437,6 +1438,16 @@ void set_air_draws(WorldDraw& f, int n) {
 }
 
 const gr::FrameStats& world_stats(const WorldDraw& f) { return f.rec.stats; }
+
+double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
+                         shooters_edge::menu::QualityAuto& quality, double wall,
+                         ge::console::Console& con, int width, int height) {
+  const gr::FrameStats& drawn = w.rec.stats;
+  gr::gpu_watch_frame(watch, drawn, wall, con);
+  const double ms = gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
+  shooters_edge::menu::quality_auto_frame(con, quality, ms, width, height);
+  return ms;
+}
 
 void record_span(const WorldDraw& f, PassTimes& p) {
   span_add(p, f.rec.stats.gpu_span_ms());

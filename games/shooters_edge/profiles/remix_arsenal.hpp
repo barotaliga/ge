@@ -21,7 +21,7 @@
 // ge:keywords view-model pickup-model fire-sound by-role remix_arsenal held_frames
 // ge:keywords cr_models remix_figure player-figure cr_physics remix_physics sv_physics
 // ge:keywords movement-feel body-physics misc_explobox misc_deadsoldier dead-body set-piece
-// ge:keywords remix_hits hit-set hit-rules
+// ge:keywords remix_hits hit-set hit-rules remix_arms weapons-alone
 // ge:skill shooter
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -261,8 +261,24 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
   return nullptr;
 }
 
+// THE WEAPONS ALONE: the played game's own rules fire `items`'s weapons whole (its `sv_wear`),
+// and rename nothing else they draw: Quake II's rules with Quake III Arena's nine
+// (q2/server/q2_arena_arms.hpp), on Quake II's own items, armour and status bar.
+struct RemixArms {
+  std::string_view played;  // the content profile id whose rules play
+  std::string_view items;   // the content profile id whose weapons they fire
+};
+inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}};
+
+// The weapons `played`'s rules fire as `items`'s with no renames, or null.
+constexpr const RemixArms* remix_arms(std::string_view played, std::string_view items) {
+  for (const RemixArms& r : kRemixArms)
+    if (r.played == played && r.items == items) return &r;
+  return nullptr;
+}
+
 constexpr const ge::shooter::HitRules* remix_hits(std::string_view played, std::string_view items) {
-  bool whole = false;
+  bool whole = remix_arms(played, items) != nullptr;
   for (const RemixArsenal& r : kRemixArsenals) whole |= r.played == played && r.items == items;
   for (const RemixLooks& r : kRemixLooks) whole |= r.played == played && r.items == items;
   return ge::shooter::hit_set(whole ? items : played);

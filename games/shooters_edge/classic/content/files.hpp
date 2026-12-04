@@ -16,12 +16,13 @@
 // stored unpacked.
 //
 // A MAP PACK (engine/vfs/map_pack.hpp: `maps/<name>.pak`, `.pk3` or `.pkz` beside where the map's
-// file would be, holding the map and what it needs, pathed from the game folder) is opened when
-// its map's file is asked for and nothing mounted holds it, in every game alike. One is open at a
-// time; while it is, a name nothing mounted holds is read from it, so the map's own sounds, models
-// and pictures are found by the calls that already look for them. `peek_file` reads a map out of
-// its pack without opening the pack (a list of maps' titles must not swap the pack a running map
-// reads from). `map_names` lists a pack's map too.
+// file would be, or inside a mounted archive, holding the map and what it needs, pathed from the
+// game folder) is opened when its map's file is asked for and nothing mounted holds it, in every
+// game alike (the lookup and the open pack are the shooter kit's: shooter/map_pack_slot.hpp). One
+// is open at a time; while it is, a name nothing mounted holds is read from it, so the map's own
+// sounds, models and pictures are found by the calls that already look for them. `peek_file` reads
+// a map out of its pack without opening the pack (a list of maps' titles must not swap the pack a
+// running map reads from). `map_names` lists a pack's map too.
 //
 // ge:summary A classic game's search path: the base folder and a mod folder over it, packs, pk3s
 // ge:keywords search-path basedir game-folder mod gamedir pak pk3 pack archive find_file files
@@ -46,6 +47,7 @@
 #include <vector>
 
 #include "progs/localized.hpp"
+#include "shooter/map_pack_slot.hpp"
 #include "shooters_edge/classic/content/map_groups.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/map_pack.hpp"
@@ -63,13 +65,9 @@ struct FileLinks {
   std::vector<std::pair<std::string, std::string>> versions;
 };
 
-// The map pack open now (above): shared by a search path's copies, guarded by its own lock.
-struct OpenMapPack {
-  std::mutex lock;
-  std::string map;          // the map's file it is the pack of, lower case; "" none open
-  std::string name;         // the pack's own path in the game ("maps/2forts5.pak")
-  ge::vfs::SearchPath vfs;  // the pack alone
-};
+// The map pack open now (genres/shooter/map_pack_slot.hpp, where every game's lookup lives):
+// shared by a search path's copies, guarded by its own lock.
+using OpenMapPack = ge::shooter::MapPackSlot;
 
 struct SearchPath {
   std::string folder;  // the game folder on disk, the mod's when one is named ("" none)
@@ -125,10 +123,7 @@ std::span<const uint8_t> peek_file(const SearchPath& path, std::string_view name
                                    std::vector<uint8_t>& store);
 // The map pack open now: its map's file ("maps/2forts5.bsp"), its own path in the game
 // ("maps/2forts5.pak") and how many files it holds; all empty when none is.
-struct MapPackOpen {
-  std::string map, name;
-  size_t files = 0;
-};
+using MapPackOpen = ge::shooter::MapPackOpen;
 MapPackOpen open_map_pack_of(const SearchPath& path);
 // Opens the map pack of `map_file` afresh from disk in place of the one open (a pack just
 // written or added to); false, with none open, when the files hold no pack of that map.

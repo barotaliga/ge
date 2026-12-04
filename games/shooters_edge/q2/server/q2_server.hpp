@@ -703,7 +703,7 @@ struct Q2Server : RulesCommon {
   const profiles::MoveFeel* worn_feel = nullptr;
   // Quake's weapons fired whole (classic remix's `cr_items q1`, the `sv_wear q1` the rules wear,
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
-  bool quake_arms = false;
+  SqArsenal worn_arms = SqArsenal::own;
   // The intermission: level time it began (0 none) and the map it leads to; everyone stands frozen
   // at its spot, and after 5 s any button leaves.
   double intermission_at = 0;

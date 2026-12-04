@@ -305,7 +305,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double water_specks = 0;
   // r_lerpmodels, r_lerpmove: the models' animation drawn between frames, and (in the window's own
   // game) their places between the server's states (client/model_lerp.hpp); either look.
-  bool lerp_models = true, lerp_move = true;
+  bool lerp_models = true;
+  int lerp_move =
+      2;  // r_lerpmove: 0 each frame as sent, 1 straight between, 2 the speed carried on
   // cl_fakeshaft: how far the player's own lightning beam is turned from the server's line toward
   // where the view looks this frame (0: the server's line; 1: the view's, traced every frame, so
   // the beam and the marks it burns sweep with the mouse; shooters_edge's client/own_beam.hpp).
