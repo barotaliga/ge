@@ -528,6 +528,7 @@ std::vector<Row> table() {
   e = {.id = "fragfeed",
        .kind = Kind::strip,
        .anchor = Anchor::top_left,
+       .y = 0.2,  // clear of the notify lines
        .show = false,
        .help = "the frag feed: killer, weapon and victim (hud_fragfeed_show 1 turns it on)"};
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);

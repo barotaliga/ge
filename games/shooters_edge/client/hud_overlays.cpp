@@ -21,7 +21,9 @@ namespace sh = ge::shooter;
 namespace {
 
 std::string place_of(void* ctx, const sh::Vec3f& at) {
-  return place_at(*static_cast<const PlaceNames*>(ctx), at);
+  const auto& places = *static_cast<const PlaceNames*>(ctx);
+  // A map with no names shows no column, never the word for a place nobody named.
+  return places.locs.points.empty() ? std::string() : place_at(places, at);
 }
 
 bool teams_play(const DemoState& s) {

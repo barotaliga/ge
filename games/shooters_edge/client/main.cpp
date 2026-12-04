@@ -480,7 +480,7 @@ int run_main(int argc, char** argv) {
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),
-                               picture, playback);
+                               picture, playback, &hud);
   // The window first, the title's night in it at once (client/title.hpp); the rest of the start
   // (the pictures, the programs) and the first map (client/map_load.hpp) come in behind it.
   auto window = ge::platform::open_window({.title = "Shooter's Edge",
@@ -1697,7 +1697,8 @@ int run_main(int argc, char** argv) {
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
       // The frag feed's sides and the team overlay's rows (none in a ruleset's match).
-      cl::overlay_frame(hud, ds, places, !drawn_remote || sn::remote_team_overlay_allowed(remote));
+      cl::overlay_frame(hud, ds_read, places,
+                        !drawn_remote || sn::remote_team_overlay_allowed(remote));
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
