@@ -10,6 +10,7 @@
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_fight_test.cpp
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>

@@ -76,6 +76,11 @@ struct Q3SceneFigure {
   int32_t weapon = 0;                 // held in the hands; 0 none
   int32_t powers = 0;                 // a bit a power carried (the quad's glow, a flag on the back)
   bool firing = false;
+  // The entity's flags as they are: what picks the mark over its head (the connection lost,
+  // talking, an award) is read from them.
+  int32_t marks = 0;
+  // In a team game, on the viewer's own team (the viewer's own figure too).
+  bool friend_of_viewer = false;
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
   bool own = false;

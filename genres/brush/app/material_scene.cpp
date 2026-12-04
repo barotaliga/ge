@@ -1093,8 +1093,15 @@ int over_parts(const Stage& stage, OverPart out[2]) {
     return 1;
   }
   if (!dst_reads_colour) {
-    out[0] = {src, dst, OverColour::light};
-    return 1;
+    const bool adds = dst == Factor::one && (src == Factor::one || src == Factor::src_alpha);
+    if (!adds) {
+      out[0] = {src, dst, OverColour::light};
+      return 1;
+    }
+    out[0] = {Factor::dst_colour, Factor::one,
+              src == Factor::one ? OverColour::lift : OverColour::lift_alpha};
+    out[1] = {src, dst, OverColour::light};
+    return 2;
   }
   out[0] = {Factor::zero, dst, as_factor};
   out[1] = {src, Factor::one, OverColour::light};

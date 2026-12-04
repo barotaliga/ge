@@ -70,7 +70,7 @@ void demo_eyes_kick(const DemoState& read, DemoEyes& e, double dt) {
   if (e.kick == e.kick_to) e.kick_to = 0;
 }
 
-bool demo_eyes_drawn(const DemoState& s) { return s.format != DemoFormat::q2 && rider(s) >= 0; }
+bool demo_eyes_drawn(const DemoState& s) { return rider(s) >= 0; }
 
 ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& read, DemoEyes& e,
                                      const ge::camera::FirstPersonRow& row_in,
@@ -80,6 +80,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     e.clock = -1;  // the next one drawn starts over
     ge::render::FrameView v =
         demo_view(drawn, fov_y, time_s, e.view_kick == nullptr || *e.view_kick);
+    if (drawn.intermission && e.view != nullptr)  // its idle sway, as on a map played here
+      intermission_sway(*e.view, drawn.time, v.pitch, v.heading, v.roll);
     demo_view_behind(drawn, e.behind, world, v, e.side, e.up);
     demo_view_locked(drawn, e, v);
     return v;
@@ -88,12 +90,12 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   const bool cut = e.clock < 0 || clock_s < e.clock || drawn.levels != e.levels ||
                    drawn.player != e.player || read.frames < e.frames_seen;
   if (cut) {
-    const bool* gun_kick = e.gun_kick;
+    const ViewState* view = e.view;
     const bool* view_kick = e.view_kick;
     const float behind = e.behind, side = e.side, up = e.up;
     const bool lock_pos = e.lock_pos;
     e = DemoEyes{};
-    e.gun_kick = gun_kick;
+    e.view = view;
     e.view_kick = view_kick;
     e.behind = behind;
     e.side = side;
@@ -141,13 +143,23 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   s.heading = s.look_yaw;
 
   ge::camera::FirstPersonRow row = row_in;
+  // Quake II's server sends its own bob, tilts and kicks (its kick angles, laid on below) and its
+  // own eye height: the rig adds what a map of it played here adds (the idle sway, the landing
+  // dip, v_viewheight's lift), as present.cpp does for its rules' view.
+  const bool q2 = drawn.format == DemoFormat::q2;
+  if (q2) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
   const DemoEntity* me = drawn.format == DemoFormat::single
                              ? nullptr
                              : &drawn.players[static_cast<size_t>(drawn.player)];
   const bool gib = me != nullptr && me->gib;
   const bool dead = me != nullptr ? me->dead && !gib : drawn.stats[kStatHealth] <= 0;
-  const double over = gib ? kGibEyeUnits : dead ? kDeadEyeUnits : drawn.view_height;
+  const double over = q2     ? drawn.view_height
+                      : gib  ? kGibEyeUnits
+                      : dead ? kDeadEyeUnits
+                             : drawn.view_height;
   row.eye_stand_m = row.eye_crouch_m = (over - ge::shooter::kPlayerMins.z) * ge::brush::kUnitM;
+  if (e.view != nullptr && e.view->viewheight_m > 0 && !gib && !dead && !q2)  // v_eyeheight
+    row.eye_stand_m = e.view->viewheight_m;
 
   if (read.blows_taken < e.blows_seen) e.blows_seen = read.blows_taken;  // the demo opened again
   const int64_t unseen =
@@ -169,9 +181,10 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   e.was_grounded = s.grounded;
   e.fall_speed = velocity.z;
 
-  ge::camera::Pose pose = ge::camera::frame_first_person(row, s, e.eyes, dt, 1.0);
+  ge::camera::Pose pose =
+      ge::camera::frame_first_person(row, s, e.eyes, dt, e.view != nullptr ? e.view->motion : 1.0);
   demo_eyes_kick(read, e, dt);
-  if (e.gun_kick != nullptr && *e.gun_kick &&
+  if (e.view != nullptr && e.view->gun_kick &&
       e.kick != 0) {  // along the view by the kick, pitched up by half of it
     const ge::camera::Vec3 f = ge::camera::look_forward(pose.yaw, pose.pitch);
     const double k = e.kick * ge::brush::kUnitM;
@@ -206,7 +219,13 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
       pose.roll += k.angles[2] * kDeg;
     }
   }
-  if (dead || gib) pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
+  if (q2 && (e.view_kick == nullptr || *e.view_kick)) {  // its server's kick angles (cl_kickangles)
+    const sh::Vec3f k = drawn.kick, a = drawn.angles;
+    pose.yaw += engine_heading(a.y + k.y) - engine_heading(a.y);
+    pose.pitch += engine_pitch(a.x + k.x) - engine_pitch(a.x);
+    pose.roll += k.z * kDeg;
+  }
+  if ((dead || gib) && !q2) pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
   ge::render::FrameView view;
   ge::camera::to_frame_view(pose, view);
   view.fov_y = fov_y;

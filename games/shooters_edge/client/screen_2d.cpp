@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <vector>
 
+#include "shooters_edge/client/demo_playback.hpp"
+
 namespace shooters_edge::client {
 
 namespace con = ge::console;
@@ -113,6 +115,22 @@ int screen_scale(int width, int height, int setting) {
   const bool wide = width >= height;
   const int side = wide ? height : width;
   return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
+}
+
+const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud) {
+  const int cross = hud.layout.find("crosshair");
+  return cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair : nullptr;
+}
+
+float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
+                     const shooters_edge::hud::Status& status,
+                     const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
+                     const Screen2D& s, ScreenGraph& graph, double now, int width, int height) {
+  shooters_edge::hud::fill_hud(hud, status, art);
+  const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
+  const float inset = hud_inset(draw_hud_2d(dl, hud.layout, f, look, s), height);
+  draw_screen_graph(dl, graph, &s, now, width, height, screen_scale(width, height));
+  return inset;
 }
 
 }  // namespace shooters_edge::client

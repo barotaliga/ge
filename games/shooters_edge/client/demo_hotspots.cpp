@@ -121,13 +121,46 @@ int32_t stat_of(const Demo& d, int slot, int own, int stat) {
 }
 
 const char* weapon_word(const Demo& d, int slot, int own) {
-  if (!quake_family(d.state.format)) return "";
+  const DemoState& s = d.state;
+  if (s.format == DemoFormat::q3)  // the recording player's weapon number
+    return slot == own ? q3_weapon_word(s.stats[kStatActiveWeapon]) : "";
+  if (!quake_family(s.format)) {  // Quake II: the view model in a player's hand
+    const int32_t gun = demo_player_stat(d, slot, kStatWeapon);
+    if (gun <= 0 || static_cast<size_t>(gun) >= s.models.size()) return "";
+    return q2_weapon_word(s.models[static_cast<size_t>(gun)]);
+  }
   const int32_t active = stat_of(d, slot, own, kStatActiveWeapon);
   if (active < 0) return "";
   return kWeaponWord[static_cast<size_t>(weapon_in_hand(active))];
 }
 
 }  // namespace
+
+const char* q2_weapon_word(std::string_view view_model) {
+  struct Row {
+    std::string_view folder;
+    const char* word;
+  };
+  static constexpr Row kRows[] = {
+      {"v_blast", "blaster"}, {"v_shotg", "sg"},        {"v_shotg2", "ssg"}, {"v_machn", "mg"},
+      {"v_chain", "cg"},      {"v_handgr", "grenades"}, {"v_launch", "gl"},  {"v_rocket", "rl"},
+      {"v_hyperb", "hb"},     {"v_rail", "rg"},         {"v_bfg", "bfg"},
+  };
+  const size_t end = view_model.rfind('/');
+  if (end == std::string_view::npos) return "";
+  const size_t start = view_model.rfind('/', end - 1);
+  if (start == std::string_view::npos) return "";
+  const std::string_view folder = view_model.substr(start + 1, end - start - 1);
+  for (const Row& r : kRows)
+    if (r.folder == folder) return r.word;
+  return "";
+}
+
+const char* q3_weapon_word(int weapon) {
+  static constexpr const char* kWords[] = {"",   "gauntlet", "mg", "sg", "gl",
+                                           "rl", "lg",       "rg", "pg", "bfg"};
+  return weapon >= 1 && weapon <= 9 ? kWords[weapon] : "";
+}
 
 const char* demo_family(DemoFormat f) {
   switch (f) {
@@ -158,6 +191,8 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
   const Demo& d = t.demo;
   const DemoState& s = d.state;
   out.format = s.format;
+  // A recording of every player (multiview) knows who killed whom; another sees one player's part.
+  const bool every_player = s.format == DemoFormat::multiview || !d.multiview_source.empty();
 
   std::array<Slot, kSlots> slots;
   std::array<Seen, kSlots> seen;
@@ -339,7 +374,7 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
         sb::HotEvent e;
         e.kind = sb::HotKind::death;
         e.at = p.origin;
-        e.what = "world";
+        e.what = "unknown";
         cur->events.push_back(std::move(e));
       }
       if (total >= 0) sl.total = total;
@@ -391,17 +426,30 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
       const DemoKill& k = scan.kills[next_kill];
       sb::HotEvent e;
       e.at = k.victim_at;
-      if (k.killer >= 0) {
+      // A killer the recording never showed (out of the recording player's sight) has no place.
+      const bool placed =
+          k.killer >= 0 && (k.killer_at.x != 0 || k.killer_at.y != 0 || k.killer_at.z != 0);
+      const bool is_told = k.told[0] != 0;
+      if (is_told && !placed) {
+        // The game said by whom and how: a player out of sight, his own doing, or the map's.
+        e.kind = sb::HotKind::death;
+        e.what = k.killer < 0 ? k.told : k.killer == k.victim ? "self" : "player";
+      } else if (placed) {
         e.kind = sb::HotKind::kill;
         e.from = k.killer_at;
         e.speed = speed_across(slots[static_cast<size_t>(k.killer)], now);
-        if (k.telefrag)
+        if (is_told)
+          e.what = k.told;
+        else if (k.telefrag)
           e.what = "telefrag";
         else if (quake_family(s.format))
           e.what = kWeaponWord[static_cast<size_t>(k.weapon)];
+        else
+          e.what = weapon_word(d, k.killer, own);
       } else {
         e.kind = sb::HotKind::death;
-        e.what = "world";
+        // Only a recording of every player knows that no player did it.
+        e.what = k.killer >= 0 || !every_player ? "unknown" : "world";
         for (size_t i = first_flight; i < scan.flights.size(); i++) {
           const DemoFlight& f = scan.flights[i];
           if (f.t1 > now + 0.05) break;

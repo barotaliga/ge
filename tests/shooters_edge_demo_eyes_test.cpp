@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
 
@@ -146,18 +147,37 @@ TEST(a_game_joined_moves_by_its_prediction) {
   CHECK(v.roll < 0);
 }
 
-TEST(q2_and_the_intermission_are_drawn_as_read) {
+// Quake II's view goes through the rig as on a map of it played here: its server's bob and kicks
+// as sent (the rig's own zeroed), so with nothing of the rig's asked for it is the view as read.
+TEST(q2_is_drawn_as_read_through_the_rig_and_the_intermission_as_read) {
   cl::DemoEyes e;
   cl::DemoState s = client_state({0, 0, 24}, 0, 1);
   s.format = cl::DemoFormat::q2;
   s.kick = {0, 0, 3};
-  CHECK(!cl::demo_eyes_drawn(s));
+  CHECK(cl::demo_eyes_drawn(s));
   ge::render::FrameView a = cl::demo_eyes_view(s, s, e, classic(), nullptr, {}, kFov, 0, 0);
   ge::render::FrameView b = cl::demo_view(s, kFov, 0);
-  CHECK(a.roll == b.roll && a.eye[1] == b.eye[1]);
+  CHECK(std::fabs(a.roll - b.roll) < 1e-6 && std::fabs(a.eye[1] - b.eye[1]) < 1e-5);
+  CHECK(std::fabs(a.pitch - b.pitch) < 1e-6 && std::fabs(a.heading - b.heading) < 1e-6);
   s = client_state({0, 0, 24}, 0, 1);
   s.intermission = true;
   CHECK(!cl::demo_eyes_drawn(s));
+}
+
+// v_viewheight's lift (and so the rig's sway and dip) reaches Quake II's view on its servers and
+// demos, as they do on a map of it played here.
+TEST(q2_s_view_takes_v_viewheight_s_lift) {
+  cl::DemoState s = client_state({0, 0, 24}, 0, 1);
+  s.format = cl::DemoFormat::q2;
+  cl::DemoEyes plain;
+  const ge::render::FrameView as_read =
+      cl::demo_eyes_view(s, s, plain, classic(), nullptr, {}, kFov, 0, 0);
+  ge::camera::FirstPersonRow lifted = classic();
+  lifted.eye_lift_m = 0.25;
+  cl::DemoEyes raised;
+  const ge::render::FrameView up =
+      cl::demo_eyes_view(s, s, raised, lifted, nullptr, {}, kFov, 0, 0);
+  CHECK(up.eye[1] > as_read.eye[1] + 0.2);
 }
 
 TEST(a_seek_back_starts_the_rig_over) {
@@ -198,7 +218,9 @@ TEST(a_servers_kick_ramps_out_and_back_and_is_drawn_only_with_v_gunkick) {
   // On a view: off by default, the kick tracked but not drawn; on, the eye back and pitched up.
   for (const bool on : {false, true}) {
     cl::DemoEyes v_e;
-    v_e.gun_kick = &on;
+    cl::ViewState settings;
+    settings.gun_kick = on;
+    v_e.view = &settings;
     cl::DemoState f = client_state({0, 0, 24}, 0, 1);
     const ge::render::FrameView still =
         cl::demo_eyes_view(f, f, v_e, classic(), nullptr, {}, kFov, 0, 0);
@@ -313,4 +335,36 @@ TEST(cam_lockpos_stays_put_and_turns_to_the_player_and_the_keys_zoom) {
   CHECK(p.behind > 0);
   CHECK(cl::zoom_of({.forward = true}) == 1 && cl::zoom_of({.back = true}) == -1 &&
         cl::zoom_of({.forward = true, .back = true}) == 0);
+}
+
+// v_eyeheight sets the eye over the feet in a recording and on a server joined as it does on a map
+// played here; 0 keeps the recorded height.
+TEST(v_eyeheight_sets_a_recording_s_eye_as_on_a_map_played_here) {
+  const cl::DemoState f = client_state({0, 0, 24}, 0, 1);
+  cl::ViewState settings;
+  cl::DemoEyes own;
+  own.view = &settings;
+  const ge::render::FrameView recorded =
+      cl::demo_eyes_view(f, f, own, classic(), nullptr, {}, kFov, 0, 0);
+  settings.viewheight_m = 2.0;
+  cl::DemoEyes raised;
+  raised.view = &settings;
+  const ge::render::FrameView set =
+      cl::demo_eyes_view(f, f, raised, classic(), nullptr, {}, kFov, 0, 0);
+  CHECK(set.eye[1] > recorded.eye[1] + 0.5);  // y is up
+}
+
+// A recording's intermission sways idly as a map played here does (v_ipitch_*, v_iyaw_*...).
+TEST(a_recording_s_intermission_sways_as_on_a_map_played_here) {
+  cl::DemoState f = client_state({0, 0, 24}, 1.0, 1);
+  f.intermission = true;
+  cl::DemoEyes still;
+  const ge::render::FrameView plain =
+      cl::demo_eyes_view(f, f, still, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  cl::ViewState settings;  // the classic sway: 0.3 degrees of pitch at 1 radian a second
+  cl::DemoEyes swaying;
+  swaying.view = &settings;
+  const ge::render::FrameView swayed =
+      cl::demo_eyes_view(f, f, swaying, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  CHECK(std::fabs(swayed.pitch - plain.pitch) > 1e-4);
 }

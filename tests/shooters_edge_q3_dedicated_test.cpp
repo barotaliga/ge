@@ -195,6 +195,42 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   t.run(3);
   CHECK(t.told_map() == "yard");
 
+  // The end's limits are the console's to set.
+  CHECK(t.type("sv_timeout 30") && t.type("sv_maxping 250") && t.type("sv_floodprotect 0"));
+  t.run(1);
+  CHECK(t.serve().host.end.config.timeout_ms == 30000);
+  CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
+  // A browser, and the level's own server info, are told them.
+  const std::string& told = t.join->end.stream.game.strings[kQ3CsServerInfo];
+  CHECK_MSG(
+      q3_info_value(told, "sv_maxPing") == "250" && q3_info_value(told, "sv_floodProtect") == "0",
+      told);
+  CHECK(q3_info_value(told, "sv_privateClients") == "0" &&
+        q3_info_value(told, "sv_maxRate") == "0");
+  CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
+
+  // What the level tells every client, and what one player told the server, a key a line.
+  t.printed.clear();
+  CHECK(t.type("systeminfo") && t.type("dumpuser WALKER") && t.type("heartbeat"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("System info settings:\nsv_serverid ") != std::string::npos, t.printed);
+  CHECK(t.printed.find("userinfo\n--------\n") != std::string::npos);
+  CHECK_MSG(t.printed.find("\nname                Walker\n") != std::string::npos, t.printed);
+  CHECK(t.printed.find("\nrate                25000\n") != std::string::npos);
+
+  // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
+  t.printed.clear();
+  CHECK(t.type("kick Nobody"));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("No player here is named Nobody.") != std::string::npos, t.printed);
+  CHECK(game.seated(t.server.state) == 1);
+  CHECK(t.type("kick walker"));
+  t.run(1);
+  CHECK(game.seated(t.server.state) == 0);
+  t.connect();
+  t.run(3);
+  CHECK(game.seated(t.server.state) == 1);
+
   // A line neither the server nor the rules know is not taken; a kick drops him.
   t.printed.clear();
   CHECK(t.type("clientkick 3"));
@@ -209,6 +245,30 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
 // A window that makes a large level is silent for many seconds, then plays on: the link under
 // the session waits as long as the game itself would.
+TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_devmap";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "yard";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.type("devmap hall"));
+  t.run(3);
+  CHECK(t.told_map() == "hall" && t.serve().game->set.cheats);
+  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo], "sv_cheats") == "1");
+  CHECK(t.type("map yard"));
+  t.run(3);
+  CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
+  fs::remove_all(root);
+}
+
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
   fs::remove_all(root);
@@ -339,4 +399,48 @@ TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do
   double progress = 0;
   CHECK(m->remote_foot(remote, progress).empty() && progress == -1);
   CHECK(m->rulesets().empty() && m->record_tail().size() == 8 && m->weapon_command(3).empty());
+}
+
+// A config's own rotation: each map's line is kept in a setting the config made, and names the
+// next map's line for the match's end.
+TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_chain";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.offline = true;
+  c.created["d1"] = "map yard ; set nextmap vstr d2";
+  const gs::ServerGame& game = q3_dedicated_game();
+  std::string error;
+  void* g = game.create(c, error);
+  CHECK_MSG(g != nullptr, error);
+  if (g == nullptr) return;
+  const auto map_now = [&] {
+    ge::net::Status status;
+    game.fill_status(g, status);
+    return status.map;
+  };
+  CHECK(map_now() == "hall");
+  CHECK(game.console(g, "set d2 \"map hall ; set nextmap vstr d1\""));
+  CHECK(game.console(g, "vstr d1"));
+  CHECK(map_now() == "yard");
+  CHECK(q3_dedicated_serve(g).game->set.next_map == "vstr d2");
+  // The match ends: the rules ask for the next map, and the chain turns.
+  for (const char* next : {"hall", "yard", "hall"}) {
+    q3_dedicated_serve(g).asked.emplace_back("vstr nextmap");
+    for (int i = 0; i < 20; i++) game.frame(g);
+    CHECK_MSG(map_now() == next, map_now());
+  }
+  // A line that runs itself is cut off and said.
+  CHECK(game.console(g, "set loop vstr loop"));
+  CHECK(game.console(g, "vstr loop"));
+  std::vector<std::string> said;
+  game.console_lines(g, said);
+  bool told = false;
+  for (const std::string& line : said) told = told || line.find("without end") != std::string::npos;
+  CHECK(told);
+  game.destroy(g);
+  fs::remove_all(root);
 }

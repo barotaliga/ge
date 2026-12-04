@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <utility>
@@ -20,6 +22,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -229,10 +232,28 @@ void take_command(Demo& d, Play& p, std::string text) {
     read_scores(s, p, words);
 }
 
-// A sound's file kept for as long as the program runs, so a started sound may name it.
+// A sound's file kept for as long as the program runs, so a started sound may name it. Two
+// recordings may be read at once (a server's hot spot worker beside a viewer), so the set is
+// locked; a name's place in it never moves.
 const char* kept_name(std::string name) {
+  static std::mutex lock;
   static std::set<std::string, std::less<>> names;
+  const std::lock_guard<std::mutex> hold(lock);
   return names.insert(std::move(name)).first->c_str();
+}
+
+// A death's means in the hot spot file's words, in the means' own order: a weapon's word (its
+// blast the same as its shot), what the map did, the victim's own doing; "world" for the rest.
+constexpr const char* kMeansWord[] = {
+    "world", "sg",    "gauntlet", "mg",    "gl",       "gl",    "rl",
+    "rl",    "pg",    "pg",       "rg",    "lg",       "bfg",   "bfg",
+    "water", "slime", "lava",     "world", "telefrag", "world", "self",
+};
+static_assert(gc::kQ3MeansSuicide + 1 == std::size(kMeansWord) && gc::kQ3MeansShotgun == 1 &&
+              gc::kQ3MeansLava == 16 && gc::kQ3MeansTelefrag == 18);
+
+const char* means_word(int32_t means) {
+  return means >= 0 && size_t(means) < std::size(kMeansWord) ? kMeansWord[means] : "world";
 }
 
 // What happened to an entity, or to the watched player, this frame.
@@ -466,7 +487,17 @@ void read_snapshot(Demo& d, Play& p) {
         left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);
       if (event == gc::kQ3EvItemRespawn) p.returned[n] = snap.server_time;
-      // A death's notice: the player's own, at another player's hands, is kept for the board.
+      // A death's notice: every one is kept for whoever reads the match (the hot spots).
+      if (event == gc::kQ3EvObituary && e.other_entity >= 0 && e.other_entity < int32_t(kSlots)) {
+        DemoNotice told;
+        told.victim = e.other_entity;
+        told.killer =
+            e.other_entity2 >= 0 && e.other_entity2 < int32_t(kSlots) ? e.other_entity2 : -1;
+        told.what = means_word(e.event_parm);
+        told.at = at;
+        take_notice(s, told);
+      }
+      // The player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
         const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;
         p.killer = by_player && e.other_entity2 != me.client ? e.other_entity2 : -1;
@@ -538,6 +569,18 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  {
+    // Who is on the viewer's team, where the game has teams.
+    const std::vector<std::string>& told = p.reader.stream.game.strings;
+    const bool teams = net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >=
+                       gc::kQ3GameTeam;
+    const int32_t mine = me.persistant[gc::kQ3PersTeam];
+    for (Q3SceneFigure& fig : scene.figures) {
+      if (!teams || fig.client < 0 || size_t(fig.client) >= kSlots) continue;
+      const std::string& who = told[size_t(kQ3CsPlayers) + size_t(fig.client)];
+      fig.friend_of_viewer = !who.empty() && net::q3_number(info_get(who, "t")) == mine;
+    }
+  }
   for (Q3SceneFigure& fig : scene.figures) {
     if (fig.entity < 0 || fig.entity >= gc::kQ3MaxEntities) continue;
     // A shot is new to one scene, the first made after it, however the clocks stand (the

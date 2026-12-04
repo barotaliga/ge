@@ -71,6 +71,7 @@
 #include <vector>
 
 #include "server/sheet.hpp"
+#include "shooter/team_overlay.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
@@ -239,6 +240,18 @@ struct DemoBlow {
 };
 
 inline constexpr size_t kKeptBlows = 8;
+
+// A death the game itself told everyone of (a format whose game sends one for each: Quake III
+// Arena's): who died and where, at whose hands, and by what in the hot spot file's words
+// (genres/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
+struct DemoNotice {
+  int victim = 0;
+  int killer = -1;  // a player's slot; -1 no player's, the victim's own for his own doing
+  const char* what = "";
+  sh::Vec3f at;  // where the victim died, units
+};
+
+inline constexpr size_t kKeptNotices = 32;
 // The light styles a level keeps (the renderer's, genres/brush/app/draw_data.hpp's kLightStyles).
 inline constexpr size_t kDemoLightStyles = 64;
 
@@ -336,6 +349,9 @@ struct DemoState {
   // and how many in all since the demo was opened, so a look after several frames misses none.
   std::vector<DemoBlow> blows;
   int64_t blows_taken = 0;
+  // The deaths the game told of (DemoNotice): the last `kKeptNotices` and how many in all.
+  std::vector<DemoNotice> notices;
+  int64_t notices_taken = 0;
   // Quake II's damage the player dealt, as the server reports it (temporary entity 128): hits
   // counted (each with damage over 0), for the hit marker (q2_bar.hpp).
   int64_t hits = 0;
@@ -349,6 +365,11 @@ struct DemoState {
   // Multiview: the match server's start markers read (its stuffed `//ktx matchstart`).
   int64_t match_starts = 0;
   sh::Vec3f velocity;  // client and single: the recording's player's, units/s (`velocity_read`)
+  // Client: every player's velocity as his last player state carried it, units/s, by slot, and
+  // the slots that have carried one (bit k: slot k). A demo drawn between its frames reads each
+  // player's own clock from it (demo_lerp.hpp).
+  std::array<sh::Vec3f, 32> player_velocity{};
+  uint32_t player_velocity_read = 0;
   // Client, under weapon prediction: the player's weapon state from his last player state
   // (`known` false when the server sent none); the client runs it forward (net/remote_weapon.hpp).
   ge::classic::WeaponState own_weapon;
@@ -408,6 +429,9 @@ struct DemoState {
   std::array<int, 32> top{}, bottom{};  // each slot's colours (0..13)
   std::array<std::string, 32> skins;    // client, multiview: each slot's `skin` ("": none)
   std::array<std::string, 32> figures;  // client, multiview: each slot's `model` ("": none)
+  // The team lines the server stuffed (`//tinfo`, genres/shooter/team_overlay.hpp): the last one
+  // of every slot and when it came on the demo's clock; emptied with each level's server data.
+  ge::shooter::TeamBook team;
   // Client, multiview: when each slot's gun last flashed (the protocol's muzzle-flash message, the
   // demo's clock; kNeverFlashed: not yet), so its light lasts past the frame that sent it.
   std::array<double, 32> flashed = never_flashed();
@@ -458,6 +482,9 @@ void take_item_back(DemoState& s, const DemoItemBack& b);
 
 // `b` taken: kept among the last `kKeptBlows`, counted.
 void take_blow(DemoState& s, const DemoBlow& b);
+
+// `n` taken: kept among the last `kKeptNotices`, counted.
+void take_notice(DemoState& s, const DemoNotice& n);
 
 // Quake II format's player state, as its frames carry it (whole 1/8 units, 1/4 units, angle16).
 struct Q2View {
@@ -601,6 +628,10 @@ struct Demo {
   // frame said (svc 117): the classic packet's sequence it rode. `moved_told` once one came.
   uint32_t moved = 0;
   bool moved_told = false;
+  // The match's phase our server of Quake II last told (svc 116; QuakeWorld's `status` words:
+  // Standby, Countdown, In progress, End; "" no lobby), `match_told` once one came.
+  std::string match_status;
+  bool match_told = false;
   // The easy jump's share our server of Quake II last told (svc 126), 0..1; -1 none told.
   float speedjump_share = -1;
   // The tag of our server's logins' key (svc 127; "" none told).

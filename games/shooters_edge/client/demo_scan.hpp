@@ -82,9 +82,12 @@ struct DemoKill {
   bool airborne = false;
   bool gib = false;
   bool telefrag = false;  // the killer teleported onto him
-  int stack = 0;          // the victim's health + armour at their most (0: unknown)
-  double stack_s = 0;     // how long before the death the stack was at its most, s
-  int stack_armour = 0;   // the armour part of it
+  // The game's own word for it where it tells each death (DemoNotice::what); "" where the scan
+  // found the kill itself. With one, a `killer` equal to the victim is his own doing.
+  const char* told = "";
+  int stack = 0;         // the victim's health + armour at their most (0: unknown)
+  double stack_s = 0;    // how long before the death the stack was at its most, s
+  int stack_armour = 0;  // the armour part of it
   // The victim's weapon in hand while last alive, and whether he owned the rocket launcher (the
   // hide: an owner killed with another weapon in hand drops no launcher; melee: unknown).
   hud::Weapon victim_weapon = hud::Weapon::melee;

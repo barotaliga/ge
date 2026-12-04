@@ -173,7 +173,7 @@ TEST(the_servers_tv_is_set_by_its_cvars) {
   ge::console::Cvars cvars;
   sv::ServerConfig c;
   sv::add_server_cvars(cvars, c, sv::sample_game());
-  CHECK(c.tv_port == 0 && c.tv_delay_s == 10 && c.tv_max_viewers == 32);
+  CHECK(c.tv_port == 0 && c.tv_delay_s == 15 && c.tv_max_viewers == 32);
   namespace cn = ge::console;
   CHECK(cvars.set("sv_tvport", "27600", cn::Source::local) == cn::SetResult::latched);
   CHECK(cvars.set("sv_tvdelay", "30", cn::Source::local) == cn::SetResult::latched);

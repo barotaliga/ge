@@ -94,6 +94,7 @@ enum : uint8_t {
   kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
   kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
   kGeMoved = 117,       // and the newest of the player's moves through the node run
+  kGeMatch = 116,       // and the match's phase (net/ge_ext.hpp)
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose
@@ -1094,6 +1095,10 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         std::string text = m.str();
         if (ge::classic::read_recorded_loc(text, s.places)) break;
         if (read_stuffed_info(text, s.serverinfo)) break;
+        if (const auto mate = ge::shooter::parse_team_info(text)) {  // a teammate's figures
+          s.team.take(*mate, s.time);
+          break;
+        }
         if (d.stuffed.size() < kQ2StuffedKept) d.stuffed.push_back(std::move(text));
         break;
       }
@@ -1280,6 +1285,10 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         ge::server::sheet_take(d.sheet, part, text);
         break;
       }
+      case kGeMatch:  // the match's phase, in QuakeWorld's `status` words
+        d.match_status = m.str();
+        d.match_told = true;
+        break;
       case kGeShare: {  // the easy jump's share, thousandths
         const int lo = m.u8(), hi = m.u8();
         d.speedjump_share = static_cast<float>(std::min(1000, lo | hi << 8)) * 0.001f;

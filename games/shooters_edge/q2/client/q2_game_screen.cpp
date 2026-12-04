@@ -45,9 +45,10 @@ bool Q2GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
 
 bool Q2GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
-                                 int width, int height, std::string_view centre) {
+                                 int width, int height, std::string_view centre,
+                                 const ge::hud::CrosshairSettings* crosshair) {
   q2_bar_net(bar, lag, unanswered, t);  // scr_lag_draw's packets
-  if (!draw_recorded_q2_bar(dl, bar, ds, width, height, centre)) return false;
+  if (!draw_recorded_q2_bar(dl, bar, ds, width, height, centre, crosshair)) return false;
   last_ = &bar;
   return true;
 }

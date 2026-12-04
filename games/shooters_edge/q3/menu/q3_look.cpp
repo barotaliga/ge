@@ -40,20 +40,24 @@ constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 // The rows of small letters: 8 x 16 px a letter.
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kRowsTop = 96, kRowsEase = 144, kRowPitch = 18, kRowsFloor = 410;
-constexpr float kMiddle = 320, kLabelEnd = kMiddle - kSmallW, kValueStart = kMiddle + kSmallW;
+constexpr float kMiddle = 320;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
 constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
+// GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
+constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
+constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
+constexpr int kMapsShown = 4;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
 constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
-constexpr std::string_view kPictures[] = {"frame2_l",     "frame1_r",     "back_0",     "back_1",
-                                          "cut_frame",    "switch_on",    "switch_off", "slider2",
-                                          "sliderbutt_0", "sliderbutt_1", "refresh_0",  "fight_0",
-                                          "arrows_vert_0"};
+constexpr std::string_view kPictures[] = {"frame2_l",      "frame1_r",      "back_0",     "back_1",
+                                          "cut_frame",     "switch_on",     "switch_off", "slider2",
+                                          "sliderbutt_0",  "sliderbutt_1",  "refresh_0",  "fight_0",
+                                          "arrows_vert_0", "maps_selected", "unknownmap"};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -360,6 +364,7 @@ ClassicArt list_sheet(const ui::Image& small) {
   const auto side = static_cast<size_t>(small.width), cell = side / 16;
   out.glyphs = ui::make_image(small.width, small.height, ui::Color{0, 0, 0, 0});
   out.density = static_cast<float>(small.width) / 128.0f;
+  out.glyph_width = 4;  // the small letters are half as wide as tall
   for (size_t y = 0; y < side / 2; ++y)
     for (size_t x = 0; x < side; ++x) {
       if (y < cell && x / cell == 12) continue;
@@ -413,6 +418,16 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+const ui::Image* Q3MenuArt::shot(std::string_view map) const {
+  auto at = shots.find(map);
+  if (at == shots.end()) {
+    std::optional<ui::Image> read;
+    if (files) read = picture(files, "levelshots/" + std::string(map) + ".tga");
+    at = shots.emplace(std::string(map), read ? std::move(*read) : ui::Image{}).first;
+  }
+  return at->second.empty() ? nullptr : &at->second;
+}
+
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   auto art = std::make_shared<Q3MenuArt>();
   std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
@@ -436,6 +451,7 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
+  art->files = find;
   if (!art->lists.glyphs.empty()) {
     for (const auto& [name, said] : kListTitles)
       if (ui::Image title = word_picture(art->banner, said); !title.empty())
@@ -505,6 +521,9 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   const auto [first, end] = shown_rows(rows.size(), focus);
   const float top = std::max(
       kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+  l.maps = (page.id == "host" || page.id == "single") && page.find("map") != nullptr;
+  l.middle = l.maps ? kMapsMiddle : kMiddle;
+  const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
     const ui::Item& it = page.items[i];
@@ -512,13 +531,13 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     const float label = small_width(it.text);
     const std::string value = value_of(it);
     if (lone(it) && value.empty()) {
-      l.items[i] = at(kMiddle - label / 2, y, label, kSmallH);
+      l.items[i] = at(l.middle - label / 2, y, label, kSmallH);
       continue;
     }
-    float right = kValueStart + small_width(value);
+    float right = value_start + small_width(value);
     if (it.kind == ui::ItemKind::slider) right += kTrack + kSmallW;
     if (it.kind == ui::ItemKind::toggle) right += kLamp;
-    l.items[i] = at(kLabelEnd - label, y, right - (kLabelEnd - label), kSmallH);
+    l.items[i] = at(label_end - label, y, right - (label_end - label), kSmallH);
   }
   return l;
 }
@@ -538,7 +557,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
-  if (layout.kind == Kind::doors || layout.kind == Kind::rows) {
+  if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -608,8 +627,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       continue;
     }
     pen.small(art.small, it.text, x, y, ink);
-    if (focus && blink) pen.sign(art.small, 13, kMiddle - kSmallW / 2, y, ink);
-    float vx = kValueStart;
+    if (focus && blink) pen.sign(art.small, 13, layout.middle - kSmallW / 2, y, ink);
+    float vx = layout.middle + kSmallW;
     if (it.kind == ui::ItemKind::slider) {
       const double span = it.max - it.min;
       const float share =
@@ -636,6 +655,36 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.small(art.small, value, vx, y, ink);
     if (it.kind == ui::ItemKind::text && focus && blink)
       pen.sign(art.small, '_', vx + small_width(value), y, ink);
+  }
+
+  // GAME SERVER: the four maps that hold the picked one, each picture over its name.
+  if (const ui::Item* map = layout.maps ? page.find("map") : nullptr;
+      map != nullptr && !map->disabled && !map->choices.empty()) {
+    const int n = static_cast<int>(map->choices.size());
+    const int picked = std::clamp(map->choice, 0, n - 1);
+    const int first = picked / kMapsShown * kMapsShown;
+    for (int i = first; i < n && i < first + kMapsShown; ++i) {
+      const std::string& name = map->choices[static_cast<size_t>(i)];
+      const int column = (i - first) % 2;
+      const int line = (i - first) / 2;
+      const float x = kMapsLeft + kMapsPitchX * static_cast<float>(column);
+      const float y = kMapsTop + kMapsPitchY * static_cast<float>(line);
+      const ui::Image* shot = art.shot(name);
+      pen.picture(shot != nullptr ? shot : art.find("unknownmap"), {x, y, kMapW, kMapH});
+      if (i == picked) {
+        if (const ui::Image* ring = art.find("maps_selected")) {
+          pen.picture(ring, {x, y, kMapW, kMapH});
+        } else {
+          for (const ui::Rect& edge :
+               {ui::Rect{x, y, kMapW, 2}, ui::Rect{x, y + kMapH - 2, kMapW, 2},
+                ui::Rect{x, y, 2, kMapH}, ui::Rect{x + kMapW - 2, y, 2, kMapH}})
+            list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
+        }
+      }
+      const std::string_view shown = std::string_view(name).substr(0, 16);
+      pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
+                i == picked ? kYellow : kOrange);
+    }
   }
 
   if (layout.kind == Kind::root) {

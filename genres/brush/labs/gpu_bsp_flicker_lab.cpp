@@ -7,6 +7,9 @@
 // Its checks: the torch wavers round its mean with the switch on and is flat with it off; the
 // glided style meets the classic one at each step's middle and never jumps by more than a step.
 //
+// A GPU lab by name only: it draws nothing, but what it measures is in the plugin's app half,
+// which is built with the GPU.
+//
 // ge:summary Lab: the lights' flicker (r_flicker) over time: a torch's waver and the light styles
 // ge:summary stepped and glided, charted
 // ge:keywords lab r_flicker flicker light-style style_level_glided fire_flicker torch bsp-flicker

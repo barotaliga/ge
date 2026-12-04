@@ -321,6 +321,103 @@ TEST(a_prop_is_drawn_where_its_entity_stands) {
   CHECK(near(ring.place.axis[0][1], 1));  // its front along +y
 }
 
+TEST(a_carried_flag_stands_behind_its_carriers_back) {
+  Stage stage;
+  CHECK(stage.open());
+  // A map that lays the red flag out has its model read.
+  br::Entity base;
+  base.pairs = {{"classname", "team_CTF_redflag"}, {"origin", "400 64 0"}};
+  stage.map.entities.push_back(base);
+  stage.things = sc::make_q3_things(stage.read());
+  CHECK(stage.things != nullptr);
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure runner = standing(1, 0, 50);
+  runner.pose.view[1] = 90;  // looking along +y
+  const size_t bare = [&] {
+    sc::Q3Scene alone = scene;
+    alone.figures.push_back(runner);
+    return stage.frame(alone).meshes.size();
+  }();
+  runner.powers = 1 << gc::kQ3PowerRedFlag | 1 << gc::kQ3PowerBlueFlag;
+  scene.figures.push_back(runner);
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  // The red flag's model is there (the blue one's file is not in the set): one mesh more.
+  CHECK(drawn.meshes.size() == bare + 1);
+  bool found = false;
+  for (const ba::PlacedMesh& mesh : drawn.meshes) {
+    const auto& o = mesh.place.origin;
+    if (!near(o[0], runner.origin.x) || !near(o[1], runner.origin.y - 16) ||
+        !near(o[2], runner.origin.z + 16)) {
+      continue;
+    }
+    found = true;
+    CHECK(near(mesh.place.axis[0][0], -1));  // side on: its front along -x
+  }
+  CHECK(found);
+}
+
+TEST(the_muzzle_casts_a_light_while_its_flash_shows) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure shooter = standing(1, 0, 50);
+  shooter.weapon = gc::kQ3Railgun;
+  shooter.fired_ms = 300;  // long after the shot: no flash, no light
+  scene.figures.push_back(shooter);
+  CHECK(stage.frame(scene).lights.empty());
+  scene.figures[0].fired_ms = 0;
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.lights.size() == size_t{1});
+  const ba::MovingLight& l = drawn.lights[0];
+  CHECK(l.radius >= 300 && l.radius < 332);
+  CHECK(near(l.colour[0], 1) && near(l.colour[1], 0.5f) && near(l.colour[2], 0));
+  CHECK(near(l.origin[0], shooter.origin.x + 30) && near(l.origin[2], shooter.origin.z + 20));
+  // One that fires without pause casts it for as long as it fires.
+  scene.figures[0].weapon = gc::kQ3LightningGun;
+  scene.figures[0].fired_ms = -1;
+  CHECK(stage.frame(scene).lights.empty());
+  scene.figures[0].firing = true;
+  CHECK(stage.frame(scene).lights.size() == size_t{1});
+}
+
+TEST(one_mark_stands_over_a_figures_head) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  scene.figures.push_back(standing(1, 0, 50));
+  const auto marks = [&] {
+    size_t n = 0;
+    for (const ba::PlacedMesh& mesh : stage.frame(scene).meshes) {
+      // A picture facing the eye, 10 units to each side, 48 over the figure's place.
+      float lo = 1e9f, hi = -1e9f;
+      for (const auto& v : mesh.vertices) lo = std::min(lo, v.pos[2]), hi = std::max(hi, v.pos[2]);
+      if (mesh.vertices.size() == 4 && near((lo + hi) / 2, 24 + 48, 0.01f)) ++n;
+    }
+    return n;
+  };
+  CHECK(marks() == size_t{0});
+  scene.figures[0].marks = gc::kQ3EfTalk | gc::kQ3EfAwardImpressive;
+  CHECK(marks() == size_t{1});  // one mark, whatever holds
+  // A team mate alive is marked, unless the player's setting says not.
+  scene.figures[0].marks = 0;
+  scene.figures[0].friend_of_viewer = true;
+  CHECK(marks() == size_t{1});
+  stage.picture.q3fx.friend_marks = false;
+  CHECK(marks() == size_t{0});
+  scene.figures[0].marks = gc::kQ3EfAwardExcellent;  // an award is shown all the same
+  CHECK(marks() == size_t{1});
+  stage.picture.q3fx.friend_marks = true;
+  scene.figures[0].marks = gc::kQ3EfDead;
+  CHECK(marks() == size_t{0});
+  // The viewer's own is not drawn before the eye.
+  scene.figures[0].marks = gc::kQ3EfTalk;
+  scene.figures[0].own = true;
+  CHECK(marks() == size_t{0});
+}
+
 TEST(a_crowd_is_held_to_the_room_asked_for_at_load) {
   Stage stage;
   CHECK(stage.open());

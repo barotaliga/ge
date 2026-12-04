@@ -136,6 +136,55 @@ take fewer bytes.
 - **The master** (`tv_host_list`): the host beats to masters as a TV node from its own socket and
   answers status asks there with its name, the match's game and map, its viewers and the delay.
 
+### A playlist on the air
+
+`setv --playlist=<list>` broadcasts recordings one after another, round and round, in place of a
+source (`engine/tv/playlist.hpp`, `games/shooters_edge/client/tv_playlist_host.hpp`, M57k). The
+list is a text file, a recording a line, then optionally its title; `#` starts a comment and a
+file's path is beside the list unless absolute:
+
+```
+# Friday's games
+4on4_sa_vs_koff[dm2].mvd    SA vs KOFF, the decider
+duel_zero_vs_locktar.mvd
+"an old one.qwd"            A classic
+```
+
+- **Any recording the game plays** goes in the list. The node opens each file as the demo player
+  does (the format is read off the bytes, a packed file is unpacked, a series is taken entry by
+  entry) and reads it to its end once, for its length, its game and its map. A file that does
+  not open is left out and said in the node's log.
+- **One clock for everyone.** The lengths in order are one round, laid on the wall clock (the
+  time since 1970, wrapped by the round), so the broadcast stands at one entry and one moment in
+  it whoever asks: a node started again, or a second node with the same list, stands at the same
+  place.
+- **The wire.** A viewer says hello as any viewer and asks for the playlist (`playlist`, up). The
+  node answers with every entry (hash, name, title, game, map, bytes, length) and where the
+  broadcast stands at that moment. The viewer fetches the entry by its hash, as a finished file
+  (`get`), and plays it from that moment on its own clock; when it ends, the next one follows. A
+  node with no playlist answers an empty one, and the viewer watches its stream as before.
+- **The viewer may step off the broadcast**, and nothing it does reaches anyone else
+  (`games/shooters_edge/client/tv_program.hpp`): the next or the previous recording (`.` and `,`),
+  a shuffled order (S), the playlist opened (Tab; Up, Down and Enter, or a click on a row) and any
+  entry played, and the demo player's own pause, skip, seek and speed. The strip along the top
+  has the same as buttons. The viewer is LIVE while it plays the entry on the air within 3 s of
+  the broadcast's moment; B or the strip's first button brings it back, and so does loading the
+  page again.
+- **A shared moment.** The page's address follows what plays: `#demo=<the hash's first
+  12>&t=<seconds>`, written in place once a second. A link opened with one plays that recording
+  from that time in place of the broadcast; a link to a recording the list no longer has opens
+  the broadcast. A reload is told from a link opened, and returns to the broadcast.
+- **The hub** lists a node whose record says `playlist` as a channel on its front page; the
+  channel's Watch page is the node's stream 0 (`docs/hub.md` § Watching in a browser).
+
+`tests/tv_playlist_test.cpp` holds the clock, the list's text, the order, the shared moment's
+words and the wire; `tests/shooters_edge_tv_program_test.cpp` runs a node and viewers: two who
+join at different times, on clocks of their own, see the same recording within 0.3 s of each
+other and stay live across its end; a viewer who skips moves no one else and comes back; a
+shuffled order visits every recording once; a shared moment opens at its time. The
+`se-tv-playlist` lab does the same with the player's own recordings and draws what each viewer
+sees.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills
@@ -271,7 +320,7 @@ cut into records under 8000 bytes, which is what a relay takes.
 
 Our TV node's classic face (`games/shooters_edge/q1/net/qw_tv.hpp`) is a relay of its own: it
 dials a stream port (ours or any server's), answers its challenge, reads the records after `BEGIN`
-and holds each for the delay (7 s by default) before it goes to the viewers, who ask the node as a
+and holds each for the delay (15 s by default) before it goes to the viewers, who ask the node as a
 relay asks a server, with the node's own password. A connection that falls is dialled again after
 2 s, doubling to an hour. A viewer who joins mid-match is caught up from the match as the node keeps
 it (`qw_mv_state.hpp`): the level's signon as it came, the state messages since (light styles,
@@ -544,7 +593,7 @@ lost packet is sent again, rather than leaving the viewer with a frame it cannot
 data is marked as a recording played (attract loop 1), so the viewer's client does not predict.
 Stuffed lines are taken out, because they were the server's to the watcher.
 
-`setv +set fs_basegame q2 --server=<host:port> --port=27911 --delay=7` runs the relay. An
+`setv +set fs_basegame q2 --server=<host:port> --port=27911 --delay=15` runs the relay. An
 unmodified client of Quake II was measured black-box on the full game's q2dm1:
 
 | Source | What the viewer saw |
