@@ -269,8 +269,10 @@ struct Happened {
 // An event new this frame: its sounds are started. The map's own by the sound list, the
 // game's by the event (q3_event_sounds.hpp), a player's voice by the figure.
 void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
-  if (h.event == gc::kQ3EvFireWeapon && h.entity >= 0 && h.entity < gc::kQ3MaxEntities)
+  if (h.event == gc::kQ3EvFireWeapon && h.entity >= 0 && h.entity < gc::kQ3MaxEntities) {
     p.fired[size_t(h.entity)] = time;  // the flash at its muzzle
+    if (size_t(h.entity) < kSlots) s.fired[size_t(h.entity)] = s.time;
+  }
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -537,7 +539,8 @@ void read_snapshot(Demo& d, Play& p) {
         // The weapon in their hands hums, unless the server gave them a loop of its own.
         if (x.loop == 0 && !x.dead)
           x.loop = hum_index(q3_weapon_hum(e.weapon, (e.flags & gc::kQ3EfFiring) != 0));
-        if (e.client >= 0 && size_t(e.client) < kSlots) {
+        // A player's entity has his own number; a body left lying only names whose it was.
+        if (e.client >= 0 && size_t(e.client) < kSlots && e.number == e.client) {
           DemoEntity& body = s.players[size_t(e.client)];
           body = x;
           body.frame = e.legs_anim & ~gc::kQ3AnimToggle;

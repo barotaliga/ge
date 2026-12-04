@@ -30,6 +30,7 @@
 
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
+#include "console/console.hpp"
 #include "shooters_edge/classic/content/cin.hpp"
 #include "shooters_edge/classic/content/roq.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -50,7 +51,12 @@ struct Cinematic {
   ge::classic::content::RoqFrame roq_frame;
   bool film = false;
   int fps = ge::classic::content::kCinFps;  // the pictures a second of what plays
-  float shape = 0;        // the width over the height it is shown at (0: the picture's own)
+  float shape = 0;  // the width over the height it is shown at (0: the picture's own)
+  // A file's own word after its name in the chain ("intro.RoQ 1"): 1 holds its last picture until
+  // a key skips it, 2 plays it round and round.
+  std::string entry;  // the chain's words for what shows
+  bool hold = false, loop = false;
+  bool at_end = false;    // held on its last picture
   ge::ui::Image picture;  // what is on the screen
   bool still = false;     // a picture: no clock, stays
   double started = 0;     // the wall clock the movie's frame 0 was at (moved on while it waits)
@@ -66,8 +72,13 @@ struct Cinematic {
 inline bool cinematic_on(const Cinematic& c) { return !c.showing.empty() || !c.left.empty(); }
 inline bool cinematic_holds(const Cinematic& c) { return cinematic_on(c) && !c.still; }
 
-// One window frame of the player: a film asked for in `ask` joins the chain (and `ask` is
-// emptied), then `cinematic_frame` below. What the window calls, with a game or on its title.
+// The keys that skip a film where no game reads the buttons (the title): space, enter, escape or
+// the first mouse button down now.
+bool film_keys(const ge::console::Console& console);
+
+// One window frame of the player: a film asked for in `ask` takes the place of whatever plays
+// (and `ask` is emptied), then `cinematic_frame` below. What the window calls, with a game or on
+// its title.
 bool film_step(Cinematic& c, std::string& ask, const SearchPath& files, ge::audio::Synth& synth,
                bool held, bool paused, bool map_asked, double t);
 

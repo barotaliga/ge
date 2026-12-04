@@ -1804,7 +1804,8 @@ int run_main(int argc, char** argv) {
                                 cl::console_load_line(loader, load_line, console, con_view, t);
       if (console_load) caption.clear();
       if (!cl::busy(loader)) ge::audio::play_menu_music(music);  // no game: the menu's track
-      cl::film_step(listen.film, listen.cinematic, files, synth, false, con_view.open(), false, t);
+      cl::film_step(listen.film, listen.cinematic, files, synth, cl::film_keys(console),
+                    con_view.open(), false, t);
       title_frame(t, wall, caption, loader.since_s, false, console_load);
       ++presented;
       continue;

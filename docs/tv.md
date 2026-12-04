@@ -223,6 +223,44 @@ shuffled order visits every recording once; a shared moment opens at its time. T
 `se-tv-playlist` lab does the same with the player's own recordings and draws what each viewer
 sees.
 
+### Playlists to browse
+
+`setv --playlists=<folder>` offers every playlist file (`*.txt`) in a folder for viewers to browse
+and watch from the start, a whole match map by map (`engine/tv/playlist.hpp`, M57l). It goes with
+`--playlist` or stands alone: a node with playlists and nothing on the air is a channel too. A
+playlist file is the list above with a head, a title and a description on lines of their own:
+
+```
+title: SA vs KOFF, the grand final
+description: The whole final, map by map, as it was played
+final_dm2.mvd    Map one, dm2
+final_dm3.mvd    Map two, dm3
+final_e1m2.mvd   The decider, e1m2
+```
+
+- **A playlist's id** is its file's name in lower case with anything but a letter or a digit a
+  dash (`Grand Final.txt` is `grand-final`); a file with no title is shown by its id. A file
+  with no recording that opens is left out and said in the node's log, and two files with one id
+  keep the first.
+- **The wire.** A viewer asks for them once (`shelf`, up) and is sent every playlist's id, title,
+  description and entries; the recordings are the node's library's, fetched by hash as any other.
+- **The Playlists page** (A, or the strip's Playlists button; Up, Down and Enter, or a click on a
+  row; Escape closes it): each playlist's title, description, how many recordings and how long.
+  The broadcast is the first row while something is on the air. A playlist picked plays from its
+  first recording, and next, previous, shuffle and the playlist (Tab) walk that playlist; nothing
+  a viewer picks reaches anyone else. After its last recording the page comes back. Back to live
+  (B) leaves it for the broadcast.
+- **A node with nothing on the air** opens on the page, the first playlist playing under it.
+- **A link.** Inside a playlist the address reads `#list=<id>&demo=<hash>&t=<seconds>`, and a link
+  opened with one plays that playlist from that recording and time; `#playlists` opens the page.
+- **The hub** counts them (the record's `playlists`): a channel's row and its Watch page say how
+  many, with a link that opens the page.
+
+`tests/tv_playlist_test.cpp` holds a playlist file's head, the id and the wire;
+`tests/shooters_edge_tv_program_test.cpp` reads a folder, browses, picks, watches one to its end
+and opens a link into one; the `se-tv-playlists` lab does it with the player's own folder and
+draws the page.
+
 ## The server as a source
 
 `engine/server/record.hpp`. Any game on the server core (`engine/server`) that fills

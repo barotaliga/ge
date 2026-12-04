@@ -50,10 +50,10 @@ file system's have their own tables below).
 | cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 0.8 |
 | cvar.m_filter | `m_filter 0` | Each frame's mouse move averaged with the last | done | `genres/shooter/mouse_feel.cpp` |
 | cvar.cl_maxpackets | `cl_maxpackets 30` | The most packets a second sent to the server (held to 15..125) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `cl_c2spps`), read by `games/shooters_edge/q3/net/q3_remote.cpp` |
-| cvar.cl_packetdup | `cl_packetdup 1` | How many earlier moves each packet repeats against loss (0..5) | missing | rank 3: no setting; verify: what the client end repeats (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
+| cvar.cl_packetdup | `cl_packetdup 1` | How many earlier moves each packet repeats against loss (0..5) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` (held to 0..5) |
 | cvar.cl_timenudge | `cl_timeNudge 0` | Milliseconds the drawn time is moved against the server's (-30..30) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, the drawn time moved in `games/shooters_edge/q3/net/q3_remote.cpp` |
-| cvar.cl_timeout | `cl_timeout 200` | Seconds of a server's silence before the connection is dropped | missing | rank 3: ours `cl_timeout` defaults to 60 (`games/shooters_edge/q1/net/qw_remote.cpp`) and this game's client end keeps a fixed 200 s of its own (`games/shooters_edge/q3/net/q3_net_client.hpp`); verify: the setting reaches it |
-| cvar.cl_nodelta | `cl_nodelta 0` | Asks the server for whole snapshots, never deltas | missing | rank 3: none (whole snapshots are asked only round a recording's start) |
+| cvar.cl_timeout | `cl_timeout 200` | Seconds of a server's silence before the connection is dropped | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (200 with this game loaded; 0 never), read by `games/shooters_edge/q3/net/q3_remote.cpp` |
+| cvar.cl_nodelta | `cl_nodelta 0` | Asks the server for whole snapshots, never deltas | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_allowdownload | `cl_allowDownload 0` | Whether files the server names and the client lacks are fetched from it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; off, a level lacked ends the join naming the setting (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cl_maxping | `cl_maxPing 800` | The highest ping a server may have to be listed by the browser | missing | rank 3: none by this name; the browser has its own filters (`games/shooters_edge/menu/servers_page.cpp`) |
 | cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | missing | rank 3: none |
@@ -68,8 +68,8 @@ file system's have their own tables below).
 | cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | missing | rank 3: none |
 | cvar.cl_freezedemo | `cl_freezeDemo 0` | Holds a playing demo on its frame | missing | rank 3: ours is the command `demo_pause` (`genres/shooter/demo_transport.cpp`) |
 | cvar.nextdemo | `nextdemo ""` | A command run when a demo or film ends (the demo loop) | missing | rank 3: none; ours loops by `startdemos` (`games/shooters_edge/client/main.cpp`) |
-| cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | missing | rank 3: none with this game loaded |
-| cvar.cl_showsend | `cl_showSend 0` | Prints each packet sent and the moves in it | missing | rank 3: none |
+| cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`games/shooters_edge/q3/net/q3_net_client.cpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
+| cvar.cl_showsend | `cl_showSend 0` | Prints each packet sent and the moves in it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `games/shooters_edge/q3/net/q3_net_client.cpp` ("out: message N, B bytes, M moves") |
 | cvar.cl_showtimedelta | `cl_showTimeDelta 0` | Prints the drift between the client's clock and the server's | missing | rank 3: none; the lagometer draws it (`games/shooters_edge/q3/hud/q3_lagometer.cpp`) |
 | cvar.cl_debugmove | `cl_debugMove 0` | Draws the mouse's moves on the debug graph (1 yaw, 2 pitch) | missing | rank 3: none |
 | cvar.cl_noprint | `cl_noprint 0` | Nothing is printed to the console | missing | rank 3: none |
@@ -400,7 +400,7 @@ The common layer's own settings a player or a config can touch.
 | con.key.toggle | `` ` `` and `~` | Always open and close the console; they can never be bound to anything else | done | `engine/console/view.hpp` (bound to `toggleconsole` by default) |
 | con.key.enter | `ENTER`, `KP_ENTER` | Runs the line and echoes it as `]<line>` | done | `engine/console/view.cpp` |
 | con.line.slash | `\<command>` or `/<command>` | A line starting with a slash is always a command | done | `engine/console/view.hpp` |
-| con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | missing | rank 2: ours decides by `con_chat` (`engine/console/view.hpp`), which nothing in this game's module sets: verify what a bare line typed in a joined match does |
+| con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: while this game is loaded a bare line is a command when its first word is a command, an alias or a setting, else said to everyone (the console's own third way, `engine/console/view.hpp`); the game itself says every bare line in a match |
 | con.key.tab | `TAB` | Completes a command's or a setting's name; lists the matches when there are several | done | `engine/console/view.hpp` |
 | con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | missing | rank 3: the arrows do (`engine/console/view.hpp`); verify: Ctrl-P, Ctrl-N and the shifted wheel |
 | con.key.page | `PGUP`, `PGDN` | Scroll the console's text | done | `engine/console/view.hpp` |
@@ -594,10 +594,10 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.connect.localhost | `Can't reconnect to localhost.` | `reconnect` with no earlier server, or after a local game | done | `games/shooters_edge/q1/net/qw_remote.cpp` ("you haven't joined a server yet") |
 | msg.connect.not-connected | `Not connected to a server.` | `cmd`, `configstrings` or `serverstatus` with no server | done | `games/shooters_edge/net/game_commands.cpp` |
 | msg.connect.unwanted-challenge | `Unwanted challenge response received.  Ignored.` | A challenge that was not asked for | missing | rank 3: ignored without a word |
-| msg.connect.dup | `Dup connect received.  Ignored.` | A second connect answer | missing | rank 3: ignored without a word |
-| msg.connect.not-connecting | `connectResponse packet while not connecting.  Ignored.` | A connect answer out of turn | missing | rank 3: ignored without a word |
-| msg.connect.other-address | `connectResponse from a different address.  Ignored.` then `<address> should have been <address>` | A connect answer from another address | missing | rank 3: verify: such an answer is ignored; nothing is said |
-| msg.connect.runt | `<address>: Runt packet` | A packet too short to be one | missing | rank 3: ignored without a word |
+| msg.connect.dup | `Dup connect received.  Ignored.` | A second connect answer | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A second connect answer came. Ignored.") |
+| msg.connect.not-connecting | `connectResponse packet while not connecting.  Ignored.` | A connect answer out of turn | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came while not connecting. Ignored.") |
+| msg.connect.other-address | `connectResponse from a different address.  Ignored.` then `<address> should have been <address>` | A connect answer from another address | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came from <address>, not from <address>. Ignored.") |
+| msg.connect.runt | `<address>: Runt packet` | A packet too short to be one | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("<address> sent a packet too short to be one. Ignored.") |
 | msg.drop.timeout | `Server connection timed out.` | The server went silent | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.drop.unknown | `Server disconnected for unknown reason` | The server's out-of-band disconnect | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.drop.reason | `Server Disconnected - <reason>` | The server dropped the client and said why (kicked, the server quit, ...) | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (the reason itself), shown by `games/shooters_edge/q3/net/q3_remote.cpp` |
@@ -614,7 +614,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.net.entities-old | `Delta parseEntitiesNum too old.` | The same for its entities | missing | rank 3: not said |
 | msg.download.missing | `WARNING: You are missing some files referenced by the server:` then the files, `You might not be able to join the game` and `Go to the setting menu to turn on autodownload, or get the file elsewhere` | With downloads off, the packs the client lacks are listed and the join goes on | missing | rank 3: ours always fetches and says "Fetching <pack> from the server" (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | msg.download.need | `Need paks: <list>` | With downloads on, the packs about to be fetched | done | `games/shooters_edge/q3/net/q3_remote.cpp` (one "Fetching" line a pack, then "Fetched <pack> (<n> KiB)") |
-| msg.download.unasked | `Server sending download, but no download was requested` | A block nobody asked for | missing | rank 3: verify |
+| msg.download.unasked | `Server sending download, but no download was requested` | A block nobody asked for | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("The server began sending a file nobody asked it for. Ignored.") |
 | msg.download.create | `Could not create <file>` | The fetched file cannot be written | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("<pack> came but was not kept: <why>") |
 | msg.download.refused | (the server's text) | A server that will not send a file says why, and the join ends | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("The server will not send <pack>: <why>"; a level the window already holds is played without it) |
 | msg.rcon.no-password | `You must set 'rconpassword' before` / `issuing an rcon command.` | `rcon` with no password set | done | `games/shooters_edge/q1/net/qw_admin.cpp` (its usage line names `rcon_password`) |
@@ -683,12 +683,12 @@ The game's films are `.roq` files in the packs' `video/` folder.
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `games/shooters_edge/classic/content/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
-| cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | missing | rank 3: none |
-| cin.loop | `cinematic <file> 2` | Plays it again and again | missing | rank 3: none |
+| cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | done | `games/shooters_edge/client/cinematic.cpp`: the word 1 after a film's name holds its last picture until a key skips it; held by `tests/shooters_edge_cinematic_test.cpp` |
+| cin.loop | `cinematic <file> 2` | Plays it again and again | done | `games/shooters_edge/client/cinematic.cpp`: the word 2 plays the film round and round until a key skips it |
 | cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | missing | rank 3: none |
 | cin.logo | `cinematic idlogo.RoQ` | Played at every start with no other command given | missing | rank 2: the film plays by `cinematic idlogo.RoQ`, but the window does not start on it |
 | cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | missing | rank 2: the film plays by `cinematic intro.RoQ`; nothing queues it at a first start |
-| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | missing | rank 3: fire, jump or use held a second skips a film in a game; on the title nothing skips it |
+| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | done | `games/shooters_edge/client/cinematic.cpp`: fire, jump or use in a game, and space, enter, escape or the first mouse button on the title (`film_keys`), held past a film's first second, skip it |
 | cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
 | cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | missing | rank 3: none |
 | cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: the command and the player are in; the menu's CINEMATICS page is the menus' (`games/shooters_edge/q3/menu/q3_pages.cpp`) |

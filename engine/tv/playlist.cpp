@@ -97,6 +97,57 @@ bool playlist_parse(std::string_view text, std::vector<PlaylistLine>& out, std::
   return true;
 }
 
+std::string playlist_head(std::string_view text, std::string& title, std::string& description) {
+  title.clear();
+  description.clear();
+  std::string out;
+  out.reserve(text.size());
+  while (!text.empty()) {
+    const size_t nl = text.find('\n');
+    std::string_view line = text.substr(0, nl);
+    text = nl == std::string_view::npos ? std::string_view() : text.substr(nl + 1);
+    const auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r'; };
+    std::string_view words = line;
+    while (!words.empty() && blank(words.front())) words.remove_prefix(1);
+    while (!words.empty() && blank(words.back())) words.remove_suffix(1);
+    std::string* into = nullptr;
+    if (words.starts_with("title:")) {
+      into = &title;
+      words.remove_prefix(6);
+    } else if (words.starts_with("description:")) {
+      into = &description;
+      words.remove_prefix(12);
+    }
+    if (into != nullptr) {
+      while (!words.empty() && blank(words.front())) words.remove_prefix(1);
+      *into = std::string(words);
+    } else {
+      out += line;
+    }
+    out += '\n';
+  }
+  return out;
+}
+
+std::string playlist_id(std::string_view file_name) {
+  if (const size_t slash = file_name.find_last_of("/\\"); slash != std::string_view::npos)
+    file_name.remove_prefix(slash + 1);
+  if (const size_t dot = file_name.rfind('.'); dot != std::string_view::npos && dot > 0)
+    file_name = file_name.substr(0, dot);
+  std::string id;
+  for (const char c : file_name.substr(0, kMostListId)) {
+    const bool keep = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    id += keep ? c : (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : '-';
+  }
+  return id;
+}
+
+int shelf_find(const std::vector<NamedPlaylist>& shelf, std::string_view id) {
+  for (size_t i = 0; i < shelf.size(); i++)
+    if (!id.empty() && shelf[i].id == id) return static_cast<int>(i);
+  return -1;
+}
+
 std::vector<int> playlist_order(int count, bool shuffle, uint32_t seed, int first) {
   std::vector<int> order(static_cast<size_t>(std::max(count, 0)));
   std::iota(order.begin(), order.end(), 0);
@@ -148,6 +199,23 @@ bool share_parse(std::string_view text, std::string& hash, double& t_s) {
     }
   }
   return !hash.empty();
+}
+
+std::string share_list(std::string_view text) {
+  if (!text.empty() && text.front() == '#') text.remove_prefix(1);
+  while (!text.empty()) {
+    const size_t amp = text.find('&');
+    const std::string_view word = text.substr(0, amp);
+    text = amp == std::string_view::npos ? std::string_view() : text.substr(amp + 1);
+    if (!word.starts_with("list=")) continue;
+    const std::string_view id = word.substr(5);
+    const bool ok =
+        !id.empty() && id.size() <= kMostListId && std::all_of(id.begin(), id.end(), [](char c) {
+          return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+        });
+    if (ok) return std::string(id);
+  }
+  return {};
 }
 
 }  // namespace ge::tv
