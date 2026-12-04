@@ -116,6 +116,7 @@
 #include "shooters_edge/client/gpu_debug.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/install_search.hpp"
@@ -298,6 +299,7 @@ int run_main(int argc, char** argv) {
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
+    if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
     if (!line.starts_with('\n'))  // not a banner: the feeds (cl_chat_notify, scr_chathud)
       cl::tell_feeds(remote.ignore.chat, hud.notify, line, chat, se::hud_style().ink, at, &ns);
   };
@@ -476,7 +478,7 @@ int run_main(int argc, char** argv) {
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),
-                               picture, playback);
+                               picture, playback, &hud);
   // The window first, the title's night in it at once (client/title.hpp); the rest of the start
   // (the pictures, the programs) and the first map (client/map_load.hpp) come in behind it.
   auto window = ge::platform::open_window({.title = "Shooter's Edge",
@@ -540,7 +542,7 @@ int run_main(int argc, char** argv) {
       shooters_edge::menu::draw_lobby_in(overlay, game_menu.classic(), game_menu.art(), lv, w, h,
                                          true);
     }
-    game_menu.draw(overlay, w, h, t);
+    if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
     if (!caption.empty())
@@ -715,7 +717,7 @@ int run_main(int argc, char** argv) {
       chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
     }
     se::fill_hud(hud, status, chat_art);
-    se::keep_chat_only(hud);
+    se::keep_overlays_only(hud);
     const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
     const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
     const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
@@ -784,15 +786,9 @@ int run_main(int argc, char** argv) {
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
   cl::ListenHearing heard_here(synth, &picture.ce.sounds, &picture.q2fx);
-  console.add_command("soundlist", "soundlist: Lists each sound read, its length and rate.",
-                      [&](Con& c, const CArgs&) {
-                        const cl::DemoSounds* read =
-                            bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
-                        if (read == nullptr) return c.print("No sounds loaded.");
-                        for (const std::string& line : read->list_lines()) c.print(line);
-                      });
-  console.set_command_related("soundlist", "soundinfo");
-  cl::Cinematic cine;                 // Quake II's movies (cinematic.hpp)
+  cl::add_sound_list_command(console, [&] {
+    return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
+  });
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
@@ -1126,7 +1122,8 @@ int run_main(int argc, char** argv) {
     view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too
     nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
-    music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
+    music.held =
+        cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
     ge::audio::music_frame(music, synth, console);
     cl::hear_swap(synth, under_ear);                      // s_swapstereo
     cl::hear_ears(synth, under_ear);                      // s_hrtf
@@ -1393,7 +1390,7 @@ int run_main(int argc, char** argv) {
     // the window (client/map_load.hpp): started on the server once read, its world made behind
     // the window, drawn once its pipelines are compiled. A measured run waits for each step.
     if (next_map.empty() && !listen.pending_map.empty() && !cl::busy(loader) &&
-        !cl::cinematic_holds(cine))
+        !cl::cinematic_holds(listen.film))
       next_map = listen.pending_map;
     const bool elsewhere = bench.active || remote.active || bench_map;  // the world is theirs
     if (!elsewhere) told.on = false;   // the player's own cr_ settings again
@@ -1693,6 +1690,8 @@ int run_main(int argc, char** argv) {
       if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
+      cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
+                        drawn_remote ? &remote : nullptr);
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
@@ -1805,6 +1804,7 @@ int run_main(int argc, char** argv) {
                                 cl::console_load_line(loader, load_line, console, con_view, t);
       if (console_load) caption.clear();
       if (!cl::busy(loader)) ge::audio::play_menu_music(music);  // no game: the menu's track
+      cl::film_step(listen.film, listen.cinematic, files, synth, false, con_view.open(), false, t);
       title_frame(t, wall, caption, loader.since_s, false, console_load);
       ++presented;
       continue;
@@ -1851,10 +1851,9 @@ int run_main(int argc, char** argv) {
     if (cmd.impulse != 0) listen.impulse = cmd.impulse;
     // Played alone, the game and what it draws wait under the console or menu (cl_autopause).
     const bool ui_up = con_view.open() || game_menu.open();
-    if (!listen.cinematic.empty()) cl::cinematic_start(cine, std::exchange(listen.cinematic, {}));
-    const bool movie = cl::cinematic_frame(cine, files, synth, cmd.buttons != 0, ui_up,
-                                           !listen.pending_map.empty(), t);
-    for (const std::string& line : std::exchange(cine.said, {})) tell(line, t);
+    const bool movie = cl::film_step(listen.film, listen.cinematic, files, synth, cmd.buttons != 0,
+                                     ui_up, !listen.pending_map.empty(), t);
+    for (const std::string& line : std::exchange(listen.film.said, {})) tell(line, t);
     const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr &&
                                   ui_up && cl::listen_players(listen) <= 1);
     const double moved =
@@ -1929,6 +1928,7 @@ int run_main(int argc, char** argv) {
     if (listen.campaign.end == cl::LevelEnd::none) {
       se::Status hud_status = cl::status_of(listen, t);
       cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
+      cl::overlay_frame(cl::game_hud(hud, *adapter.game), listen, places, t);  // feed, team
       // A game's own bar (its own, or over the classic status while wearing its things) or ours.
       const se::HudArt* worn_art = nullptr;
       cl::GameScreen* own_bar = cl::draw_listen_bar(
@@ -1962,7 +1962,7 @@ int run_main(int argc, char** argv) {
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
-    cl::draw_cinematic(overlay, cine, w, h);
+    cl::draw_cinematic(overlay, listen.film, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);

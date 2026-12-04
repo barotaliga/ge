@@ -27,7 +27,9 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include <algorithm>
 #include <array>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -83,6 +85,23 @@ bool record_at(std::span<const uint8_t> b, size_t at, Record& r) {
 }
 
 std::string at_offset(size_t pos) { return " at byte " + std::to_string(pos); }
+
+// The team lines at the head of a record sent to one player (a stuffed text each, the team
+// overlay's): taken into the view's book whoever they were for, so a watcher sees every team told.
+void take_team_lines(DemoState& s, std::span<const uint8_t> body) {
+  constexpr uint8_t kStuffText = 9;
+  size_t at = 0;
+  while (at < body.size() && body[at] == kStuffText) {
+    const auto* from = body.data() + at + 1;
+    const auto* end = std::find(from, body.data() + body.size(), uint8_t{0});
+    if (end == body.data() + body.size()) return;
+    const auto mate = ge::shooter::parse_team_info(
+        std::string_view(reinterpret_cast<const char*>(from), static_cast<size_t>(end - from)));
+    if (!mate) return;
+    s.team.take(*mate, s.time);
+    at = static_cast<size_t>(end - body.data()) + 1;
+  }
+}
 
 }  // namespace
 
@@ -172,7 +191,11 @@ DemoRead next_multiview(Demo& d, std::string& error) {
       default:
         break;  // set: nothing the view needs
     }
-    if (!read) continue;
+    if (!read) {
+      // Another player's team lines are a spectator's too: every line any player was sent.
+      if (r.kind == kSingle) take_team_lines(s, b.subspan(r.body, r.size));
+      continue;
+    }
     // A player's own records write his stats, not the view's.
     std::array<int32_t, kStatCount> view_stats{};
     std::copy(s.stats, s.stats + kStatCount, view_stats.begin());

@@ -49,6 +49,10 @@ struct ClassicArt {
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
   std::array<uint8_t, 768> palette{};  // the pack's palette, RGB a colour (the scoreboard's fills)
   float density = 1;  // picture pixels a classic pixel: 1 the pack's own, 4 enhanced
+  // Classic px a glyph is wide on the screen (each is 8 tall): 8, or less for a look whose
+  // letters are narrower than tall. The recordings' list and SELECT GAME lay their text out by
+  // it; every other page takes it for 8.
+  float glyph_width = 8;
   // The menus' size the game sets (Quake II's `ui_scale`): 0 by the window, the largest whole
   // number of screen px a classic px that fits; 1..10 that many (a fraction too).
   float scale = 0;

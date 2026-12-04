@@ -161,7 +161,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.nextskin | `nextskin` | the test model's next skin | missing | rank 3: no such command |
 | cmd.prevskin | `prevskin` | the test model's skin before | missing | rank 3: no such command |
 | cmd.viewpos | `viewpos` | prints the map, the eye's place and the yaw: `(x y z) : yaw` | done | `games/shooters_edge/client/place_seen.cpp` (the same meaning in our words) |
-| cmd.+scores | `+scores` / `-scores` | the scoreboard while held; asks the server for scores when the last are two seconds old | missing | rank 2: the board works by our `+showscores` (`games/shooters_edge/client/controls.cpp`, `q3/client/q3_game_screen.cpp`); the game's own word is unknown, so a player's `bind TAB +scores` does nothing |
+| cmd.+scores | `+scores` / `-scores` | the scoreboard while held; asks the server for scores when the last are two seconds old | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+scores` runs our `+showscores`; the screen asks a joined server for its scores every two seconds (`games/shooters_edge/q3/client/q3_game_screen.cpp`) |
 | cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | missing | rank 2: ours narrows to 35 degrees at once (`genres/shooter/controls.cpp`), not 22.5 over 150 ms |
 | cmd.sizeup | `sizeup` | the view ten larger | missing | rank 3: ours moves `viewsize` between HUD looks (`games/shooters_edge/hud/layout.cpp`); the view is not resized |
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |

@@ -81,7 +81,7 @@ struct ClassicPen {
   void glyph(uint8_t code, float x, float y, float opacity = 1) const {
     if (code == ' ' || code == 0) return;
     ge::ui::Box b;
-    b.rect = at(x, y, 8, 8);
+    b.rect = at(x, y, art.glyph_width, 8);
     b.image = &art.glyphs;
     const float cell = 8 * art.density;
     b.uv = {static_cast<float>(code & 15) * cell, static_cast<float>(code >> 4) * cell, cell, cell};
@@ -94,7 +94,8 @@ struct ClassicPen {
   void text(std::string_view s, float x, float y, bool alt, float opacity = 1) const {
     for (size_t i = 0; i < s.size(); i++) {
       const auto c = static_cast<uint8_t>(s[i]);
-      glyph(static_cast<uint8_t>(alt ? (c | 0x80) : c), x + 8 * static_cast<float>(i), y, opacity);
+      glyph(static_cast<uint8_t>(alt ? (c | 0x80) : c), x + art.glyph_width * static_cast<float>(i),
+            y, opacity);
     }
   }
   // `s` in the second set at twice the glyphs' size (16 px a letter): a strip row the pictures have

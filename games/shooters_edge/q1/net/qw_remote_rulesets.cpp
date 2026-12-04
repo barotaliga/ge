@@ -39,6 +39,11 @@ bool remote_playing(const Remote& r) {
   return true;
 }
 
+bool remote_team_overlay_allowed(const Remote& r) {
+  const gc::Ruleset* now = r.rulesets != nullptr ? r.rulesets->current() : nullptr;
+  return now == nullptr || now->name == "default" || !remote_playing(r);
+}
+
 void add_remote_rulesets(gc::Console& con, Remote& r) {
   r.rulesets = std::make_unique<gc::Rulesets>(con, [&r] { return remote_playing(r); });
   r.rulesets->set_book(ge::classic::qw_rulesets());

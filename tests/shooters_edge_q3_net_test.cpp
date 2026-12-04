@@ -66,6 +66,7 @@ struct Table {
   std::vector<bool> in_game;
   int32_t now = 0;
   int entities = 6;
+  int32_t game_ahead = 0;  // the game's clock ahead of the end's
   // True for a datagram to lose: `up` is a client's to the server.
   std::function<bool(bool up, const Mail&)> lose;
 
@@ -164,7 +165,7 @@ struct Table {
         }
         const uint8_t areas[2] = {0xF0, 0x0F};
         cn::Q3SnapshotOut snap;
-        snap.server_time = now;
+        snap.server_time = now + game_ahead;
         snap.areas = areas;
         snap.player = &players[s];
         snap.entities = seen;
@@ -700,6 +701,79 @@ TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_res
   const cn::Q3ClientEvent* printed = first(dee, CK::printed);
   CHECK(printed && printed->text == "map: yard\n");
   CHECK(first(ann, CK::printed) == nullptr);
+}
+
+// The game's clock runs ahead of the end's (a level before left it there); the empty snapshots a
+// client let go is still sent go on from the game's time, so it reads why and does not fault.
+TEST(a_client_let_go_is_never_shown_an_earlier_time) {
+  Table t;
+  t.game_ahead = 50000;
+  Seat& ann = t.sit();
+  t.run(400);
+  const int32_t before = ann.end.stream.newest.server_time;
+  CHECK(before > 50000);
+  cn::q3_server_drop(t.server, 0, "was kicked");
+  int32_t least = before;
+  for (int i = 0; i < 10; i++) {
+    t.run(50);
+    least = std::min(least, ann.end.stream.newest.server_time);
+  }
+  CHECK_MSG(least >= before, std::to_string(least) + " after " + std::to_string(before));
+  const cn::Q3ClientEvent* dropped = first(ann, CK::dropped);
+  CHECK(dropped && dropped->text.find("was kicked") != std::string::npos);
+}
+
+// A server may ask a client to say a word back, out of band; nobody else is answered.
+TEST(a_servers_echo_is_answered_with_its_word_and_a_strangers_is_not) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(300);
+  std::vector<std::string> said;
+  t.lose = [&](bool up, const Mail& mail) {
+    cn::Q3OobPacket packet;
+    if (up && cn::q3_is_out_of_band(mail.bytes) && cn::q3_read_oob(mail.bytes, packet, false))
+      said.push_back(packet.line);
+    return false;
+  };
+  ann.inbox.push_back({gn::sim_address(9, 27960), cn::q3_oob_text("echo intruder")});
+  t.run(50);
+  CHECK(said.empty());
+  ann.inbox.push_back({t.server_address, cn::q3_oob_text("echo marco polo")});
+  t.run(50);
+  CHECK_MSG(said.size() == 1 && said[0] == "marco", said.empty() ? "(none)" : said[0]);
+}
+
+// The channel watched from the server's console: every datagram, or only what went wrong.
+TEST(the_server_notes_a_channels_datagrams_and_its_losses_when_asked) {
+  Table t;
+  t.sit();
+  t.run(300);
+  CHECK(t.server.channel_notes.empty());
+  t.server.config.show_packets = true;
+  t.run(100);
+  int in = 0, out = 0;
+  for (const std::string& line : t.server.channel_notes) {
+    in += line.find(" in: ") != std::string::npos ? 1 : 0;
+    out += line.find(" out: ") != std::string::npos ? 1 : 0;
+  }
+  CHECK_MSG(in >= 2 && out >= 1, std::to_string(in) + " in, " + std::to_string(out) + " out");
+  CHECK(t.server.channel_notes.size() <= 512);
+  t.server.config.show_packets = false;
+  t.server.config.show_drop = true;
+  t.server.channel_notes.clear();
+  t.run(100);
+  CHECK(t.server.channel_notes.empty());  // nothing lost, nothing said
+  int ups = 0;
+  t.lose = [&](bool up, const Mail&) {
+    if (!up) return false;
+    ups++;
+    return ups >= 3 && ups <= 5;
+  };
+  t.run(600);
+  CHECK(t.server.channel_notes.size() == 1);
+  CHECK_MSG(!t.server.channel_notes.empty() &&
+                t.server.channel_notes[0].find(" lost 3 before message ") != std::string::npos,
+            t.server.channel_notes.empty() ? "(none)" : t.server.channel_notes[0]);
 }
 
 TEST(a_connect_is_refused_in_words) {

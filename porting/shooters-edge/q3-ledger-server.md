@@ -21,16 +21,16 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.fraglimit` | `fraglimit 20` (S) | Frags that end a match | done | games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.timelimit` | `timelimit 0` (S) | Minutes that end a match | done | games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.g_gametype` | `g_gametype 0` (S L) | The mode, taken at the next map; the map words force 2 (single player) or back to 0 | done | games/shooters_edge/q3/server/q3_server.cpp |
-| `cvar.sv_keywords` | `sv_keywords ""` (S) | Free words a browser filters on; `demo` is put in front on a restricted install | missing | rank 3: no such setting; not in the server info |
+| `cvar.sv_keywords` | `sv_keywords ""` (S) | Free words a browser filters on; `demo` is put in front on a restricted install | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.protocol` | `protocol 68` (S R) | The protocol's number, told to browsers | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
 | `cvar.mapname` | `mapname nomap` (S R) | The map being served | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
 | `cvar.sv_privateclients` | `sv_privateClients 0` (S) | Slots kept for clients who give the private password; browsers are told the seats without them | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_hostname` | `sv_hostname noname` (S A) | The server's name in browsers | missing | rank 3: the setting is there (engine/server/server.cpp) and is told, but unset it reads `server`, not `noname` |
 | `cvar.sv_maxclients` | `sv_maxclients 8` (S L) | Client slots, taken at the next map (1 at least, 64 at most) | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.sv_maxrate` | `sv_maxRate 0` (S A) | A ceiling on every client's rate (raised to 1000 when set lower) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
-| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
-| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`flood_protect`); not in the server info |
+| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt) |
+| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt) |
+| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`flood_protect`) |
 | `cvar.sv_cheats` | `sv_cheats 1` (Y R) | Whether cheat settings and commands work; `map` sets 0, `devmap` 1 | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`devmap` raises it, `map` lowers it; told in the system info) |
 | `cvar.sv_serverid` | `sv_serverid 0` (Y R) | A number new at every map and restart, by which a client's messages name the level they know | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_pure` | `sv_pure 1` (Y) | Clients must prove they play out of the server's packs | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -53,7 +53,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_reconnectlimit` | `sv_reconnectlimit 3` | Seconds before the same client may connect again | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`reconnect_ms`) |
 | `cvar.sv_showloss` | `sv_showloss 0` | Debug: prints loss per client | missing | rank 3: no such setting |
 | `cvar.sv_padpackets` | `sv_padPackets 0` | Debug: empty operations added to every snapshot to test rates | missing | rank 3: no such setting |
-| `cvar.sv_killserver` | `sv_killserver 0` | Set to 1 (by the menu) the server shuts down at its next frame with `Server was killed.` | missing | rank 3: no such setting; `quit` ends the server |
+| `cvar.sv_killserver` | `sv_killserver 0` | Set to 1 (by the menu) the server shuts down at its next frame with `Server was killed.` | done | games/shooters_edge/q3/net/q3_dedicated.cpp; ours: everyone is let go with `Server was killed.` and the server stays up on its map (a server of ours always holds one) |
 | `cvar.sv_mapchecksum` | `sv_mapChecksum ""` (R) | The loaded map's checksum | missing | rank 3: no such setting |
 | `cvar.sv_lanforcerate` | `sv_lanForceRate 1` (A) | LAN clients get rate 99999 and a snapshot every frame | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (`unpaced`) |
 | `cvar.sv_strictauth` | `sv_strictAuth 1` (A) | Passed to the CD key service with each challenge | not-taken | our design: no CD key; accounts by tickets and login codes (docs/accounts.md) |
@@ -108,12 +108,12 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cmd.clientkick` | `clientkick <client number>` | Drops a client by slot; `Bad slot number`, `Bad client slot`, `Client <n> is not active` | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.banuser` | `banUser <player name>` | Reports a player's address to the CD key service as banned; `<name> was banned from coming back` | not-taken | our design: no CD key service; bans are `addip`/`removeip`/`listip` in the rules (games/shooters_edge/q3/server/q3_commands.cpp) and the core's ban list (engine/server/bans.hpp) |
 | `cmd.banclient` | `banClient <client number>` | The same by slot | not-taken | our design: as `banUser` |
-| `cmd.status` | `status` | Prints `map: <name>` and a row a client: num, score, ping (CNCT or ZMBI for those not in), name, lastmsg, address, qport, rate | missing | rank 3: prints the map, slot, score, ping, name and address (games/shooters_edge/q3/net/q3_dedicated.cpp); no lastmsg, qport, rate, no CNCT/ZMBI |
-| `cmd.serverinfo` | `serverinfo` | Prints `Server info settings:` and every server info key | missing | rank 3: the core's `serverinfo` (engine/console/console_builtins.cpp) lists the console's own; verify: the module's settings (fraglimit, g_gametype) in it |
+| `cmd.status` | `status` | Prints `map: <name>` and a row a client: num, score, ping (CNCT or ZMBI for those not in), name, lastmsg, address, qport, rate | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`say_status`) |
+| `cmd.serverinfo` | `serverinfo` | Prints `Server info settings:` and every server info key | done | games/shooters_edge/q3/net/q3_dedicated.cpp by the remote console; the terminal's own `serverinfo` (engine/console) lists the console's server settings |
 | `cmd.systeminfo` | `systeminfo` | Prints `System info settings:` and every system info key | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
 | `cmd.dumpuser` | `dumpuser <player name>` | Prints a player's whole user info under `userinfo`; `Usage: info <userid>` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (our own words when no one has the name) |
 | `cmd.heartbeat` | `heartbeat` | Beats to the masters now | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
-| `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | missing | rank 3: no such word; `quit` ends the program |
+| `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`empty_server`); ours: the server stays up on its map, empty |
 | `cmd.sectorlist` | `sectorlist` | Debug: counts the entities in each sector of the world | missing | rank 3: no such word |
 | `cmd.say` | `say <text>` (dedicated only) | A chat line to everyone from `console:` | missing | rank 3: the rules' `say` prints `server: <text>` as a print, not a chat line from `console:` (games/shooters_edge/q3/server/q3_commands.cpp) |
 | `cmd.game-console` | any other word | Offered to the game module first; taken there it never reaches the console's own commands | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' words: entitylist, forceteam, addip, removeip, listip, say) |
@@ -152,8 +152,8 @@ The platform's own network settings (the address, the port, the socks proxy) are
 | `cvar.cm_nocurves` | `cm_noCurves 0` (C) | Debug: curved surfaces do not collide | missing | rank 3: no such setting |
 | `cvar.cm_playercurveclip` | `cm_playerCurveClip 1` (A C) | Players collide with curved surfaces | missing | rank 3: no such setting; curves always collide (genres/brush) |
 | `cvar.cm_debugsize` | `cm_debugSize 2` | Debug: the size curved collision is drawn for | missing | rank 3: no such setting |
-| `cvar.showpackets` | `showpackets 0` (T) | Prints every datagram sent and received | missing | rank 3: no such setting on the Quake III channel; ours: `net_log` (engine/server) |
-| `cvar.showdrop` | `showdrop 0` (T) | Prints datagrams lost or out of order | missing | rank 3: no such setting on the Quake III channel |
+| `cvar.showpackets` | `showpackets 0` (T) | Prints every datagram sent and received | done | games/shooters_edge/q3/net/q3_net_server.cpp (`channel_notes`), in our own words |
+| `cvar.showdrop` | `showdrop 0` (T) | Prints datagrams lost or out of order | done | games/shooters_edge/q3/net/q3_net_server.cpp (`channel_notes`), in our own words |
 | `cvar.net_qport` | `net_qport <random>` (I) | The number that names this client's channel behind a router | missing | rank 3: our client end picks one itself (games/shooters_edge/q3/net/q3_net_client.cpp); not a setting |
 | `cvar.vm_game` | `vm_game 2` (A) | How the game module runs: 0 a native library, 1 interpreted, 2 compiled | not-taken | our design: the rules are a native C++ library of the module (docs/goals/M65g.md) |
 | `cvar.vm_cgame` | `vm_cgame 2` (A) | The same for the client game module | not-taken | our design: the client game is native C++ (docs/goals/M65g.md) |
@@ -318,18 +318,18 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.server.fraglimit` | `fraglimit` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.timelimit` | `timelimit` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.g_gametype` | `g_gametype` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.server.sv_keywords` | `sv_keywords` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
+| `info.server.sv_keywords` | `sv_keywords` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp; told when not empty |
 | `info.server.protocol` | `protocol` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.mapname` | `mapname` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.server.sv_privateclients` | `sv_privateClients` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
+| `info.server.sv_privateclients` | `sv_privateClients` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.sv_hostname` | `sv_hostname` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.sv_maxclients` | `sv_maxclients` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.server.sv_maxrate` | `sv_maxRate` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_minping` | `sv_minPing` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_maxping` | `sv_maxPing` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_floodprotect` | `sv_floodProtect` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_allowdownload` | `sv_allowDownload` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told; a browser cannot show whether the server sends files |
-| `info.server.version` | `version` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
+| `info.server.sv_maxrate` | `sv_maxRate` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_minping` | `sv_minPing` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_maxping` | `sv_maxPing` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_floodprotect` | `sv_floodProtect` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_allowdownload` | `sv_allowDownload` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.version` | `version` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp; the dedicated server tells our program's name and version |
 | `info.system.sv_cheats` | `sv_cheats` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.system.sv_serverid` | `sv_serverid` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.system.sv_pure` | `sv_pure` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
@@ -394,8 +394,8 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `msg.drop.botmap` | (an empty reason) | Bots dropped by `devmap` and the single-player map words | missing | rank 3: `devmap` keeps what `map` keeps |
 | `msg.drop.reconnect` | (the game hears the old client leave) | The same client connecting again takes its old slot | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_serve.cpp |
 | `msg.final.quit` | `Server quit` | Told to every client at `quit`, then `disconnect`, sent twice | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `msg.final.killed` | `Server was killed.` | At sv_killserver | missing | rank 3: no sv_killserver |
-| `msg.final.killserver` | `killserver` | At the `killserver` command | missing | rank 3: no such command |
+| `msg.final.killed` | `Server was killed.` | At sv_killserver | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
+| `msg.final.killserver` | `killserver` | At the `killserver` command | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `msg.final.crashed` | `Server crashed: <error>` | An error that drops the level | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the fault's own text) |
 | `msg.final.fatal` | `Server fatal crashed: <error>` | An error that ends the program | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the fault's own text) |
 | `msg.final.timewrap` | `Restarting server due to time wrapping` | The server clock nears 2^31 ms: clients dropped, `vstr nextmap` run | missing | rank 3: no such restart |

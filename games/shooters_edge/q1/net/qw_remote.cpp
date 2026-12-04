@@ -1213,6 +1213,7 @@ RemoteStep remote_step(Remote& r, double wall_s, std::vector<std::string>& said)
   }
   r.end.oob_prints.clear();
   for (std::string& line : std::exchange(r.end.web.said, {})) said.push_back(std::move(line));
+  for (std::string& line : std::exchange(r.end.repo_said, {})) said.push_back(std::move(line));
   for (std::string& line : std::exchange(r.end.to_run, {}))
     r.stuffed_run.push_back(std::move(line));
   // The server refused this version of its map: joined again at once with another (the next one
@@ -1513,6 +1514,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           r, [&cvar](const char* name, const char* fallback) { return cvar(name, fallback); });
     // Quake II's downloads over HTTP (shooters_edge/classic/content/web_downloads.hpp), registered
     // while it is the game.
+    cfg.fetch_map_repo = cvar("cl_map_repo", "1") != "0";
     cfg.web.downloads = cvar("cl_http", "1") != "0";
     cfg.web.filelists = cvar("cl_http_filelists", "1") != "0";
     cfg.web.max_connections = std::atoi(cvar("cl_http_maxconnections", "2").c_str());

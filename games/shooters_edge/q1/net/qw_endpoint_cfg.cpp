@@ -35,6 +35,10 @@ constexpr gs::GameRule kEndpointRules[] = {
      "Whether, with sv_antilag 2, a player's rockets, grenades and nails meet the others where he "
      "saw them.",
      nullptr, "0: off (the default); 1: on"},
+    {"sv_teaminfo",
+     "Whether each player is told where his teammates are, with their health, armour and weapons "
+     "(the team overlay). Spectators, TV and recordings are told of every player either way.",
+     nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
      "0: as far as the history goes (the default); 1..1000: that many"},
     {"sv_antilag_exact",
@@ -96,6 +100,12 @@ constexpr gs::GameRule kEndpointRules[] = {
      nullptr, "4194304: 4 MB (the default); 65536..67108864: that many", false, "snap snapall"},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
+    {"sv_map_repo",
+     "Map repositories the server fetches a map it lacks from, and names to its players.", nullptr,
+     "\"\": none (the default); TEXT: one or more of github:<owner>/<repo>[@<ref>][/<folder>] or "
+     "a URL, spaces between, each holding <game>/maps/<map>.bsp or .pak, or "
+     "<game>/package/<map>/",
+     false, "map"},
     {"sv_loadentfiles",
      "Whether a map's entities come from an entity file when the server has one for it.", "1",
      "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
@@ -342,6 +352,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_lanrate", 0, 1, lan_rate, error) ||
       !endpoint_int(c, "sv_antilag", 0, 2, antilag, error) ||
       !endpoint_flag(c, "sv_antilag_projectiles", cfg.antilag_projectiles, error) ||
+      !endpoint_flag(c, "sv_teaminfo", cfg.team_info, error) ||
       !endpoint_int(c, "sv_antilag_max", 0, 1000, cfg.antilag_max_ms, error) ||
       !endpoint_int(c, "sv_voip", 0, 1, voice, error) ||
       !endpoint_flag(c, "sv_voipecho", cfg.voice_echo, error) ||
@@ -394,6 +405,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   cfg.reconnect_wait_s = reconnect_wait;
   if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     cfg.download_server = it->second;
+  if (const auto it = c.rules.find("sv_map_repo"); it != c.rules.end()) cfg.map_repo = it->second;
   if (!gs::web_files_config(c, cfg.web, error)) return false;
   cfg.locked = locked != 0;
   if (const auto it = c.rules.find("lrcon_password"); it != c.rules.end())

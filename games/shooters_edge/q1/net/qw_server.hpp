@@ -210,6 +210,10 @@ struct ServerConfig {
   // server's files from instead, said in the server info as `*dlserver` (classic/content/
   // web_downloads.hpp); "": none.
   std::string download_server;
+  // sv_map_repo: the map repositories (genres/shooter/map_repo.hpp) a map the server lacks is
+  // fetched from before a change to it; `map_repo_told` is what clients read as `*maprepo` (the
+  // game folder, then each repository), so ours fetch a map they lack from there themselves.
+  std::string map_repo, map_repo_told;
   // The server's own web files (engine/server/web_files.hpp, sv_http_*): their settings, and once
   // they are served the address told (`*dlserver` when sv_download_server is not set; `{server}`
   // for the host the client joined) and their certificate's digest (`*dlpin`, "": none).
@@ -234,8 +238,9 @@ struct ServerConfig {
   int antilag = 0;                   // sv_antilag: 0 off, 1 the marked traces, 2 every line
   bool antilag_exact = false;        // sv_antilag_exact: rewind to the frame seen, with no lead
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
-  int antilag_max_ms = 0;            // sv_antilag_max: no further back than this; 0 the history
-  bool voice = false;                // offer the voice bit and relay voice
+  bool team_info = false;  // sv_teaminfo: players are told of their teammates (qw_frame.cpp)
+  int antilag_max_ms = 0;  // sv_antilag_max: no further back than this; 0 the history
+  bool voice = false;      // offer the voice bit and relay voice
   // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
   // challenge answers our client's `getchallenge native` with the ge family's native bit; our
   // clients then join through the node, everyone else as before on the same port (hybrid).
@@ -343,6 +348,7 @@ struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields b
   int statics_sent = 0;  // static entities the client has (signon and later)
   // The server's time each item it was told of comes back (ge `item-back`), by entity; -1 none.
   std::vector<double> back_told;
+  double team_told = -1e9;  // the network's time his team's lines were last sent (qw_frame.cpp)
   bool local = false;  // a seat the game plays in its own process (a bot): no address, no packets
   bool rules_bot = false;  // a local seat the rules made and run themselves (a module's add_bot)
   // The spawn parms the last map's rules saved at a map change, handed to the next map's rules
