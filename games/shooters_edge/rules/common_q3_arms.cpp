@@ -240,7 +240,12 @@ bool fire(A& q, float w, int a) {
     }
     case gc::Q3Shot::bullet: {
       gc::Q3Rand rand{static_cast<int32_t>(q.random() * 16777216.0f)};
-      const Vec3 end = own(gc::q3_bullet_end(kit(muzzle), aim, row.spread, rand));
+      // The turn about the aim by the rules' own angle call (a package links no sine).
+      q.makevectors({0, rand.unit() * 360.0f, 0});
+      const Vec3 turn = q.v_forward();
+      q.makevectors(q.v(me, q.L.f.v_angle));
+      const Vec3 end =
+          own(gc::q3_bullet_thrown(kit(muzzle), aim, row.spread, turn.y, turn.x, rand));
       mark(q, line(q, muzzle, end, me), me, points, a);
       return true;
     }

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -86,7 +87,7 @@ struct Stage {
   float& num(int slot, int field) {
     return *std::bit_cast<float*>(pg::entity_field(s->q.vm, 1 + slot, field));
   }
-  sh::Edict& body(int slot) { return s->sv.edicts[static_cast<size_t>(1 + slot)]; }
+  sh::Edict& body(int slot) { return s->sv.edicts[1 + static_cast<size_t>(slot)]; }
 };
 
 void tick(Stage& d, uint8_t buttons, int impulse = 0) {
@@ -162,20 +163,16 @@ std::string fixed(double v, int places) {
   return buf;
 }
 
-// A slot's ammunition field on the rules' player.
+// A slot's ammunition field on the rules' player (below 0: it spends none).
 int ammo_field(const Stage& d, pf::Ammo a) {
-  switch (a) {
-    case pf::Ammo::shells:
-      return d.f().ammo_shells;
-    case pf::Ammo::nails:
-      return d.f().ammo_nails;
-    case pf::Ammo::rockets:
-      return d.f().ammo_rockets;
-    case pf::Ammo::cells:
-      return d.f().ammo_cells;
-    default:
-      return -1;
-  }
+  const pg::LayoutFields& f = d.f();
+  const std::pair<pf::Ammo, int> kinds[] = {{pf::Ammo::shells, f.ammo_shells},
+                                            {pf::Ammo::nails, f.ammo_nails},
+                                            {pf::Ammo::rockets, f.ammo_rockets},
+                                            {pf::Ammo::cells, f.ammo_cells}};
+  for (const auto& [kind, field] : kinds)
+    if (kind == a) return field;
+  return -1;
 }
 
 void clocks(gl::Lab& lab) {

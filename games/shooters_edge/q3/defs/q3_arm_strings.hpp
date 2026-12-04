@@ -11,7 +11,7 @@
 //
 // ge:summary Quake III Arena's weapons' fire words, samples and obituaries as one list of strings
 // ge:keywords q3 q3-arms arm-strings fire-words obituary kill-words samples remix-weapons
-// ge:keywords q3_arm_words q3_arm_string kQ3ArmFireWords kQ3ArmStrings cr_items
+// ge:keywords q3_arm_words q3_arm_string cr_items
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_remix_q1_q3_arms_test.cpp
 #pragma once

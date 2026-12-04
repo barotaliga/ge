@@ -77,7 +77,7 @@ struct Stage {
   float& num(int slot, int field) {
     return *std::bit_cast<float*>(pg::entity_field(s->q.vm, 1 + slot, field));
   }
-  sh::Edict& body(int slot) { return s->sv.edicts[static_cast<size_t>(1 + slot)]; }
+  sh::Edict& body(int slot) { return s->sv.edicts[1 + static_cast<size_t>(slot)]; }
 };
 
 void tick(Stage& d, uint8_t buttons, int impulse = 0) {
