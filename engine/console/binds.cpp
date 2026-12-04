@@ -149,7 +149,16 @@ constexpr std::pair<std::string_view, std::string_view> kOldNames[] = {
     {"delete", "del"},         {"control", "ctrl"},
 };
 
+// A character typed with shift held, and the key it is typed on (the US layout, as the classic
+// configs that bind these assume): a bind of one is a bind of shift and that key.
+constexpr std::pair<char, std::string_view> kShifted[] = {
+    {'+', "="}, {'_', "-"}, {'{', "["}, {'}', "]"}, {'|', "\\"}, {':', "semicolon"}, {'"', "'"},
+    {'<', ","}, {'>', "."}, {'?', "/"}, {'!', "1"}, {'@', "2"},  {'#', "3"},         {'$', "4"},
+    {'%', "5"}, {'^', "6"}, {'&', "7"}, {'*', "8"}, {'(', "9"},  {')', "0"},
+};
+
 std::string new_name(const std::string& key) {
+  if (key == ";") return "semicolon";  // a config can name it only in quotes
   for (const auto& [old, now] : kOldNames)
     if (key == old) return std::string(now);
   return key;
@@ -160,8 +169,7 @@ std::string new_name(const std::string& key) {
 bool normalize_key(std::string_view name, std::string& out) {
   out.clear();
   const std::string s = lower(name);
-  // The key is the last part; a `+` alone or at the end is the key "+", typed as shift and `=`
-  // (a classic game's own config binds it).
+  // The key is the last part; a `+` alone or at the end is the key "+".
   std::vector<std::string> parts;
   size_t start = 0;
   while (true) {
@@ -174,9 +182,14 @@ bool normalize_key(std::string_view name, std::string& out) {
     start = p + 1;
   }
   for (std::string& part : parts) part = new_name(part);
-  if (parts.back() == "+") {
-    parts.back() = "=";
-    parts.insert(parts.end() - 1, "shift");
+  // A shifted character (`+`, `_`, `?`: classic games' own configs bind them) is shift and its key.
+  if (parts.back().size() == 1) {
+    for (const auto& [typed, on] : kShifted) {
+      if (parts.back()[0] != typed) continue;
+      parts.back() = std::string(on);
+      parts.insert(parts.end() - 1, "shift");
+      break;
+    }
   }
   const std::string& key = parts.back();
   if (!known_key(key)) return false;

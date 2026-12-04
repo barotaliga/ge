@@ -45,7 +45,7 @@
 // ge:keywords sv_vote_deny vote_settings sv_pauses sv_pauses_length sv_pauses_resume
 // ge:keywords sv_password sv_visibility sv_motd sv_admin sv_maprotation sv_maxspectators
 // ge:keywords sv_spectatorpassword sv_rendezvous sv_mod lan-advert multiplayer hosting
-// ge:keywords sv_mapcmd map-command server_map_loaded
+// ge:keywords sv_mapcmd map-command server_map_loaded server_map current-map
 // ge:keywords rcon_password remote-console sv_login sv_accountmaster sv_accountport
 // ge:skill net
 // ge:test tests/server_core_test.cpp
@@ -483,6 +483,10 @@ net::Status server_public_status(const Server& s);
 // `seen`, which becomes it. A dedicated server runs `sv_mapcmd` then (main.cpp); `seen` starts
 // empty, so the first map counts.
 bool server_map_loaded(const Server& s, std::string& seen);
+// The map being played now: the one the game's status names, or the configured one while the game
+// names none. A recording's name and its header's `map` read this, so a match after a map change
+// carries the map it was played on.
+std::string server_map(const Server& s);
 // `t=12.0 s frame=924 seated=8 clients=0 <the game's>`.
 std::string server_status(const Server& s);
 // What the server is: name, map, slots, address; the banner a dedicated server prints.
