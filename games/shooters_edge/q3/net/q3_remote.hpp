@@ -26,7 +26,11 @@
 // through: a door, a lift or another player in the way is a correction. A new level leaves the
 // player as the server sent it until the window hands the new level over.
 //
-// NOT YET: entities drawn between snapshots, a pack the window lacks fetched and mounted.
+// A PACK THE WINDOW LACKS (a level's system info names one not among `Remote::packs_from`) is
+// fetched down the game's own connection, one at a time, handed to `Remote::keep_pack` (the
+// game's folder and the search path), and the level is asked for again with the packs then
+// held. Until then nothing of the level is read, so the window loads it once, with its files.
+// A pack the server will not send, or one that cannot be kept, ends the join in words.
 //
 // ge:summary The window joined to a server of Quake III Arena: its client end driven by the
 // ge:summary hands, drawn through the recording reader
@@ -83,6 +87,9 @@ struct Q3Remote {
   int32_t snapshot_age_ms = -1;
   int weapon = 0;       // the weapon a key asked for (0: none yet)
   std::string loading;  // the map named by the game state, for the loading screen's foot
+  // Packs the level needs that the window lacks, the one being fetched first; and those asked
+  // for since the join, so one the server's list still wants after it came is not asked again.
+  std::vector<std::string> fetching, fetched;
   // The player run ahead of the server over the level the window loaded (null: as sent).
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead

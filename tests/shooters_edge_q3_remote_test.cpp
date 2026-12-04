@@ -1,14 +1,17 @@
 // The window joined to a server of Quake III Arena (q3/net/q3_remote.hpp): the shared remote on
 // the game's module against the dedicated server on a simulated network: the join through a
 // server that checks packs, the level told once, frames drawn through the recording reader, the
-// hands' moves run by the server, a line said and heard, the leave; and a window without the
-// packs told why it stays out.
+// hands' moves run by the server, a line said and heard, the leave; a window without the
+// packs told why it stays out; and a pack it lacks fetched, kept in its folder and mounted.
 //
 // ge:summary Tests of the window's join to a Quake III Arena server through the game's module
-// ge:keywords q3 remote join window module dedicated pure packs hands move say leave test
+// ge:keywords q3 remote join window module dedicated pure packs fetch keep hands move say test
 // ge:skill net shooter
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <span>
 
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -21,6 +24,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -149,21 +153,23 @@ struct Session {
   gn::Transport first_port, second_port;
   ge::forward::Forward first, second;
   uint16_t next_up = 31000;
+  std::string map = "hall";
+  fs::path window_base;  // the window's own install when it is not the server's
 
   bool open(const fs::path& base, bool with_packs) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(mine, net, gn::sim_address(1, kPortQ3));
     gs::ServerConfig c;
     c.root = base.string();
-    c.map = "hall";
+    c.map = map;
     c.maxclients = 4;
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     if (server.state == nullptr) return false;
     std::string why;
-    CHECK_MSG(
-        gc::content::open_game_dir(base.string(), "", files, why, *gc::content::find_profile("q3")),
-        why);
+    CHECK_MSG(gc::content::open_game_dir((window_base.empty() ? base : window_base).string(), "",
+                                         files, why, *gc::content::find_profile("q3")),
+              why);
     remote.game = [] { return net_module("q3"); };
     if (with_packs) remote.packs_from = &files.vfs;
     ClientConfig cfg;
@@ -473,6 +479,97 @@ TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
   CHECK(!s.remote.active);
   CHECK_MSG(s.remote.why.find("checks game files") != std::string::npos, s.remote.why);
   CHECK(s.new_levels == 0);
+}
+
+// A pack beside the game's own on the server, holding a level the window's install lacks.
+std::vector<uint8_t> yard_pack() { return stored_zip({{"maps/yard.bsp", floor_bsp()}}); }
+
+void write_pack(const fs::path& at, const std::vector<uint8_t>& bytes) {
+  std::ofstream(at, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
+  const fs::path there = game_folder("ge_q3_remote_fetch_sv");
+  const fs::path here = game_folder("ge_q3_remote_fetch_cl");
+  const std::vector<uint8_t> yard = yard_pack();
+  write_pack(there / "baseq3" / "yard.pk3", yard);
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  Q3Serve& serve = q3_dedicated_serve(s.server.state);
+  s.run(8);
+  const auto said = [&s](std::string_view part) {
+    return std::any_of(s.said.begin(), s.said.end(), [part](const std::string& line) {
+      return line.find(part) != std::string::npos;
+    });
+  };
+  CHECK_MSG(s.remote.active, s.remote.why);
+  CHECK(said("Fetching baseq3/yard.pk3") && said("Fetched baseq3/yard.pk3"));
+  CHECK(serve.host.end.packs_sent == 1 && serve.host.end.unpure == 0);
+  // The level came once, after its pack: read from the window's own files by then.
+  CHECK_MSG(s.new_levels == 1 && s.frames > 20,
+            std::to_string(s.new_levels) + " levels, " + std::to_string(s.frames) + " frames");
+  CHECK(joined_end(s.remote) != nullptr && joined_end(s.remote)->stage == ClientStage::active);
+  CHECK(ge::vfs::find(s.files.vfs, "maps/yard.bsp") != nullptr);
+  std::ifstream kept(here / "baseq3" / "yard.pk3", std::ios::binary);
+  const std::vector<uint8_t> on_disk((std::istreambuf_iterator<char>(kept)),
+                                     std::istreambuf_iterator<char>());
+  CHECK(on_disk == yard && !fs::exists(here / "baseq3" / "yard.pk3.part"));
+  remote_disconnect(s.remote);
+  fs::remove_all(there);
+  fs::remove_all(here);
+}
+
+TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
+  const fs::path there = game_folder("ge_q3_remote_nofetch_sv");
+  const fs::path here = game_folder("ge_q3_remote_nofetch_cl");
+  write_pack(there / "baseq3" / "yard.pk3", yard_pack());
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  CHECK(q3_dedicated_game().console(s.server.state, "sv_allowdownload 0"));
+  CHECK(q3_dedicated_game().console(s.server.state, "map yard"));
+  s.run(6);
+  CHECK(!s.remote.active && s.new_levels == 0);
+  CHECK_MSG(s.remote.why.find("will not send baseq3/yard.pk3") != std::string::npos, s.remote.why);
+  CHECK(!fs::exists(here / "baseq3" / "yard.pk3"));
+  fs::remove_all(there);
+  fs::remove_all(here);
+}
+
+TEST(only_a_plain_new_pack_of_the_games_own_folder_is_kept) {
+  const fs::path here = game_folder("ge_q3_remote_keep");
+  gc::content::SearchPath files;
+  std::string why;
+  CHECK_MSG(
+      gc::content::open_game_dir(here.string(), "", files, why, *gc::content::find_profile("q3")),
+      why);
+  const std::vector<uint8_t> yard = yard_pack();
+  const size_t mounted = files.vfs.sources.size();
+  for (const char* name :
+       {"baseq3/../yard.pk3", "missionpack/yard.pk3", "baseq3/yard.cfg", "baseq3/sub/yard.pk3",
+        "baseq3/_yard.pk3", "baseq3/pak0.pk3", "yard.pk3"}) {
+    why.clear();
+    CHECK_MSG(!keep_fetched_pack(files, name, yard, why) && !why.empty(), name);
+  }
+  const std::vector<uint8_t> junk = text("no archive at all");
+  CHECK(!keep_fetched_pack(files, "baseq3/junk.pk3", junk, why));
+  CHECK_MSG(why.find("does not open") != std::string::npos, why);
+  CHECK(files.vfs.sources.size() == mounted && !fs::exists(here / "baseq3" / "junk.pk3"));
+  CHECK_MSG(keep_fetched_pack(files, "baseq3/yard.pk3", yard, why), why);
+  CHECK(files.vfs.sources.size() == mounted + 1 && fs::exists(here / "baseq3" / "yard.pk3"));
+  fs::remove_all(here);
 }
 
 }  // namespace

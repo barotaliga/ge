@@ -333,9 +333,53 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
       q.move_time = 0;
+      // Packs the level needs and the window lacks: fetched before anything of it is read.
+      if (r.keep_pack && r.packs_from != nullptr) {
+        q.fetching = q3_packs_missing(system, q3_packs_mounted(*r.packs_from));
+        for (const std::string& name : q.fetching)
+          if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
+            dropped = "The server's " + name + " is not the one it sent";
+            gone = true;
+          }
+        if (!q.fetching.empty() && !gone) {
+          q3_client_fetch(end, q.fetching.front());
+          said.push_back("Fetching " + q.fetching.front() + " from the server");
+        }
+      }
+    }
+    if (e.kind == Q3ClientEvent::Kind::unfetched && !q.fetching.empty()) {
+      dropped = "The server will not send " + q.fetching.front() + ": " + e.text;
+      gone = true;
+    }
+    if (e.kind == Q3ClientEvent::Kind::fetched && !q.fetching.empty()) {
+      const std::string name = q.fetching.front();
+      std::string why;
+      if (!r.keep_pack(name, end.fetch.bytes, why)) {
+        dropped = name;
+        dropped += " came but was not kept: ";
+        dropped += why;
+        gone = true;
+        continue;
+      }
+      said.push_back("Fetched " + name + " (" + std::to_string(end.fetch.bytes.size() / 1024) +
+                     " KiB)");
+      q.fetched.push_back(name);
+      q.fetching.erase(q.fetching.begin());
+      if (!q.fetching.empty()) {
+        q3_client_fetch(end, q.fetching.front());
+        said.push_back("Fetching " + q.fetching.front() + " from the server");
+      } else {  // all in: the level again, told the packs now held
+        end.config.packs.packs = q3_packs_mounted(*r.packs_from);
+        q3_packs_want(end.config.packs.packs, *r.packs_from, "");
+        q3_client_command(end, "donedl");
+      }
     }
   }
   end.events.clear();
+  if (gone && end.stage != Q3ClientStage::idle) {
+    q3_client_disconnect(end, now_ms);
+    q3_join_flush(*q.join, r.now_us);
+  }
   if (!q.join->route_failed.empty()) {
     dropped = q.join->route_failed;
     gone = true;
@@ -371,6 +415,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   st.effects.clear();
   st.started.clear();
   st.stopped.clear();
+  if (!q.fetching.empty()) {  // the level waits for its packs: nothing of it is read yet
+    end.recording.bytes.clear();
+    end.recording.state_at = -1;
+    return RemoteStep::waiting;
+  }
   const bool fresh = read_kept(r, q, said);
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
   if (fresh) {  // a snapshot came: the last two kept, as read, for drawing between them

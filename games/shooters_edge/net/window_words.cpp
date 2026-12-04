@@ -7,7 +7,10 @@
 #include "shooters_edge/net/window_words.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
@@ -27,6 +30,7 @@
 #include "shooters_edge/client/team_point.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::net {
 
@@ -145,6 +149,63 @@ void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remo
   };
 }
 
+bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::string& name,
+                       std::span<const uint8_t> bytes, std::string& why) {
+  namespace fs = std::filesystem;
+  const size_t slash = name.find('/');
+  const std::string folder = name.substr(0, slash);
+  const std::string file = slash == std::string::npos ? std::string() : name.substr(slash + 1);
+  const auto folded = [](std::string text) {
+    for (char& c : text) c = char(std::tolower(uint8_t(c)));
+    return text;
+  };
+  bool plain =
+      file.size() > 4 && file.ends_with(".pk3") && file.front() != '_' && file.front() != '.';
+  for (const char c : file)
+    plain = plain && (std::isalnum(uint8_t(c)) != 0 || c == '-' || c == '_' || c == '.');
+  // The folder on disk: where a mounted source of that game's name lies.
+  fs::path home;
+  std::string game;
+  for (const ge::vfs::Source& source : files.vfs.sources) {
+    if (source.game.empty() || folded(source.game) != folded(folder)) continue;
+    game = source.game;
+    home = source.kind == ge::vfs::SourceKind::directory ? fs::path(source.path)
+                                                         : fs::path(source.path).parent_path();
+  }
+  if (home.empty() || !plain) {
+    why = "it is no pack of this game's folder";
+    return false;
+  }
+  const fs::path at = home / file;
+  std::error_code ec;
+  if (fs::exists(at, ec)) {
+    why = "a file of that name is there already";
+    return false;
+  }
+  if (!ge::vfs::add_archive(&files.vfs, at.generic_string(),
+                            std::vector<uint8_t>(bytes.begin(), bytes.end()), game, &why)) {
+    why = "it does not open as a pack (" + why + ")";
+    return false;
+  }
+  // Written beside the game's packs under another name first, so a write cut short leaves no
+  // pack behind; the next start mounts it from there.
+  const fs::path part = home / (file + ".part");
+  {
+    std::ofstream out(part, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    out.flush();
+    if (!out.good()) ec = std::make_error_code(std::errc::io_error);
+  }
+  if (!ec) fs::rename(part, at, ec);
+  if (ec) {
+    fs::remove(part, ec);
+    files.vfs.sources.pop_back();
+    why = "it could not be written to the game's folder";
+    return false;
+  }
+  return true;
+}
+
 void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                        const std::string& basedir, const std::string& game,
                        const std::string& profile, bool& locs_fetched) {
@@ -173,6 +234,10 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
         return std::vector<uint8_t>(got.begin(), got.end());
       };
   remote.packs_from = &files.vfs;
+  remote.keep_pack = [&files](const std::string& name, std::span<const uint8_t> bytes,
+                              std::string& why) {
+    return keep_fetched_pack(files, name, bytes, why);
+  };
   remote.held = ge::classic::content::held_in_folder([&files] { return files.folder; });
   // A map's other versions, kept hidden in the window's game folder (map_versions.hpp).
   namespace cc = ge::classic::content;
