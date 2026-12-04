@@ -153,8 +153,10 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   cl::Q3Scene scene;
   scene.time_ms = time_ms - lead_ms;
   int32_t entity = 64;
+  bool flags = false;  // the map lays a flag out
   for (const ge::brush::Entity& e : map.entities) {
     const int32_t row = gc::q3_find_item(e.get("classname"));
+    flags = flags || e.get("classname") == "team_CTF_redflag";
     float at[3] = {0, 0, 0};
     if (row == 0 || std::sscanf(e.get("origin").c_str(), "%f %f %f", &at[0], &at[1], &at[2]) != 3)
       continue;
@@ -179,6 +181,12 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   one.pose.view = {0, v.eye.yaw + 180, 0};
   one.pose.now_ms = time_ms;
   one.weapon = gc::kQ3RocketLauncher;
+  if (flags) {
+    // On a map with flags the first carries the red one and is typing; the second has just
+    // won an award.
+    one.powers = 1 << gc::kQ3PowerRedFlag;
+    one.marks = gc::kQ3EfTalk;
+  }
   scene.figures.push_back(one);
   cl::Q3SceneFigure two = one;
   two.entity = first + 1;
@@ -188,6 +196,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   two.weapon = gc::kQ3Machinegun;
   two.powers = 1 << gc::kQ3PowerQuad;
   two.firing = true;
+  if (flags) two.marks = gc::kQ3EfAwardImpressive;
   if (world != nullptr) {
     // With the effects it turns the lightning gun on the first figure.
     two.weapon = gc::kQ3LightningGun;
