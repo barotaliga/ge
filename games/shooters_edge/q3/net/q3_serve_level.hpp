@@ -24,7 +24,8 @@
 namespace shooters_edge::net {
 
 struct Q3ServeLevel {
-  std::string name;  // as clients are told it: "q3dm17"
+  std::string name;           // as clients are told it: "q3dm17"
+  int32_t file_checksum = 0;  // the map file's, for whoever asks (the owner fills it)
   ge::brush::Map map;
   std::unique_ptr<ge::brush::BrushTracer> tracer;
   server::Q3Collide collide;

@@ -67,8 +67,21 @@ int32_t rate_ms(const Q3ServerEnd& end, const Q3ServerSlot& slot, size_t bytes) 
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
 }
 
+// A line about a client's channel for the server's console; a console nobody reads is not let
+// grow without end.
+void note(Q3ServerEnd& end, const Q3ServerSlot& slot, const std::string& what) {
+  if (end.channel_notes.size() < 512)
+    end.channel_notes.push_back(ge::net::to_string(slot.address) + " " + what);
+}
+
 void put(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> datagram) {
   slot.bytes_out += datagram.size();
+  if (end.config.show_packets)
+    note(
+        end, slot,
+        "out: " + std::to_string(datagram.size()) + " bytes, message " +
+            std::to_string(slot.channel.outgoing_sequence - (slot.channel.sending_pieces ? 0 : 1)) +
+            (slot.channel.sending_pieces ? ", a piece" : ""));
   end.send(slot.address, datagram);
 }
 
@@ -202,7 +215,16 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
     }
   }
   Q3SnapshotOut to;
-  to.server_time = snap ? snap->server_time : now_ms;
+  if (snap) {
+    slot.game_time_sent = snap->server_time;
+    slot.game_time_sent_ms = now_ms;
+    slot.game_time_known = true;
+  }
+  // The game's clock and the end's are two; a client that has seen the game's must never be
+  // shown an earlier time, or it leaves with a fault before it reads why it was let go.
+  to.server_time = snap                   ? snap->server_time
+                   : slot.game_time_known ? slot.game_time_sent + (now_ms - slot.game_time_sent_ms)
+                                          : now_ms;
   to.flags = uint8_t(end.snapshot_bit | (slot.rate_delayed ? kQ3SnapRateDelayed : 0) |
                      (slot.state != Q3SlotState::active ? kQ3SnapNotActive : 0));
   to.areas = {frame.areas, frame.area_bytes};
@@ -229,6 +251,8 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
     // A pack going down rides the whole message alone; its state moves only when that fits.
     Q3Sending going = slot.sending;
     if (attempt == 0) q3_send_write(w, going, q3_send_budget(slot.rate, slot.snapshot_ms), now_ms);
+    for (int32_t pad = 0; attempt == 0 && pad < end.config.pad_packets; pad++)
+      w.write_byte(kQ3SvcNop);
     w.write_byte(kQ3SvcEnd);
     if (!w.overflowed) {
       if (attempt == 0) slot.sending = going;
@@ -589,7 +613,10 @@ void q3_server_level(Q3ServerEnd& end, int32_t server_id) {
   if (end.packs.pure)
     end.game.checksum_feed = int32_t(uint32_t(ge::core::next(end.rng) * 4294967295.0) | 1u);
   for (Q3ServerSlot& slot : end.slots)
-    if (slot.state >= Q3SlotState::connected) slot.state = Q3SlotState::connected;
+    if (slot.state >= Q3SlotState::connected) {
+      slot.state = Q3SlotState::connected;
+      slot.game_time_known = false;  // a new level's clock is its own
+    }
 }
 
 void q3_server_restart(Q3ServerEnd& end, int32_t server_id) {
@@ -607,6 +634,8 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
+  facts.min_ping = end.config.min_ping;
+  facts.max_ping = end.config.max_ping;
   for (const Q3ServerSlot& slot : end.slots)
     if (slot.state >= Q3SlotState::connected)
       facts.players.push_back({slot.score, slot.ping, slot.name});
@@ -708,7 +737,21 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
       continue;
     slot.address.port = from.port;
     std::span<const uint8_t> message;
-    if (q3_channel_process(slot.channel, datagram, message) != Q3ChannelRead::message) return;
+    const Q3ChannelRead read = q3_channel_process(slot.channel, datagram, message);
+    if (end.config.show_packets)
+      note(end, slot,
+           "in: " + std::to_string(datagram.size()) + " bytes, message " +
+               std::to_string(slot.channel.incoming_sequence) +
+               (read == Q3ChannelRead::piece ? ", a piece" : ""));
+    if (end.config.show_drop && read == Q3ChannelRead::stale)
+      note(end, slot,
+           "sent a message out of its order, after " +
+               std::to_string(slot.channel.incoming_sequence) + ": dropped");
+    if (end.config.show_drop && read == Q3ChannelRead::message && slot.channel.dropped > 0)
+      note(end, slot,
+           "lost " + std::to_string(slot.channel.dropped) + " before message " +
+               std::to_string(slot.channel.incoming_sequence));
+    if (read != Q3ChannelRead::message) return;
     slot.bytes_in += datagram.size();
     // A zombie's channel is kept in step; what it says is not read.
     if (slot.state == Q3SlotState::zombie) return;
@@ -726,6 +769,7 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
 }
 
 void q3_server_frame(Q3ServerEnd& end, int32_t now_ms) {
+  end.now_ms = now_ms;
   for (size_t i = 0; i < end.slots.size(); i++) {
     Q3ServerSlot& slot = end.slots[i];
     if (slot.state == Q3SlotState::free) continue;

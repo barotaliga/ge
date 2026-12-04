@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_remix_q3_arms_test.cpp
 #include "shooters_edge/q2/server/q2_arena_arms.hpp"
 
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
+
 #include <array>
 #include <string_view>
 
@@ -309,29 +311,9 @@ bool arena_missile(Q2Server& s, Q2Missile& m) {
 }
 
 SqQuakeWords sq_arena_words(int w, bool blast) {
-  switch (static_cast<SqWeapon>(w)) {
-    case SqWeapon::q3_gauntlet:
-      return {"was pummeled by"};
-    case SqWeapon::q3_machinegun:
-      return {"was machinegunned by"};
-    case SqWeapon::q3_shotgun:
-      return {"was gunned down by"};
-    case SqWeapon::q3_grenade_launcher:
-      return blast ? SqQuakeWords{"was shredded by", "'s shrapnel"}
-                   : SqQuakeWords{"ate", "'s grenade"};
-    case SqWeapon::q3_rocket_launcher:
-      return blast ? SqQuakeWords{"almost dodged", "'s rocket"} : SqQuakeWords{"ate", "'s rocket"};
-    case SqWeapon::q3_lightning:
-      return {"was electrocuted by"};
-    case SqWeapon::q3_railgun:
-      return {"was railed by"};
-    case SqWeapon::q3_plasma:
-      return {"was melted by", "'s plasmagun"};
-    case SqWeapon::q3_bfg:
-      return {"was blasted by", "'s BFG"};
-    default:
-      return {};
-  }
+  if (!sq_arena_weapon(w)) return {};
+  const gc::Q3ArmWords words = gc::q3_arm_words(w - kSqArenaFirst + gc::kQ3Gauntlet, blast);
+  return {words.words, words.tail};
 }
 
 }  // namespace shooters_edge::server

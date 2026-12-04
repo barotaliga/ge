@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/net/q3_remote.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule q3_client_module;
@@ -292,6 +293,8 @@ TEST(the_huds_switches_are_settings_under_the_games_own_names) {
 TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
   ge::console::Console c;
   const auto nothing = [](ge::console::Console&, const ge::console::Args&) {};
+  for (const char* ours : {"soundlist", "stopsound", "resetall", "screenshotjpg", "+attack"})
+    c.add_command(ours, std::string(ours) + ": a stand-in.", nothing);
   c.add_command("stop", "stop: Stops the recording.", nothing);
   c.add_command("playdemo", "playdemo <file>: Plays a recording.", nothing);
   client::GameCvarValues values;
@@ -302,6 +305,11 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
                      std::pair<std::string, std::string>(theirs, ours)) != names.end();
   };
   CHECK(has("stoprecord", "stop") && has("demo", "playdemo"));
+  // Its names for the sound's, the settings' and the screenshot's commands.
+  CHECK(has("s_list", "soundlist") && has("s_stop", "stopsound") &&
+        has("cvar_restart", "resetall"));
+  CHECK(has("screenshotjpeg", "screenshotjpg") && has("+button0", "+attack"));
+  CHECK(has("s_info", "soundinfo") && has("-button0", "-attack") && has("+scores", "+showscores"));
   // A window that starts on this game binds its settings before its record commands exist: the
   // spellings stand all the same, and find their commands when typed.
   ge::console::Console early;
@@ -311,6 +319,54 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
                     [&stopped](ge::console::Console&, const ge::console::Args&) { ++stopped; });
   early.execute("stoprecord");
   CHECK(stopped == 1);
+}
+
+TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  double volume = 0.5, speed = 3;
+  bool vsync = true;
+  v.bind({.name = "volume", .fallback = "0.5", .min = 0, .max = 1}, &volume);
+  v.bind({.name = "vid_vsync", .fallback = "1", .kind = ge::console::CvarKind::boolean}, &vsync);
+  v.bind({.name = "sensitivity", .fallback = "3", .min = 0.001, .max = 100}, &speed);
+  // A config read before the game was loaded left one of the game's names as a loose setting:
+  // its value is carried to ours, and a setting of the game's own takes the value it finds.
+  c.execute("seta com_maxfps 85; seta snaps 20\n");
+  double cap = 0;
+  v.bind({.name = "cl_maxfps", .fallback = "0", .min = 0, .max = 1000}, &cap);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  CHECK(cap == 85 && v.find("snaps")->value == "20");
+  c.execute("snaps 40\n");
+  // The mouse at the game's default; the game's names write ours, whatever their case.
+  CHECK(speed == 5);
+  c.execute("seta s_volume 0.8; seta r_swapInterval 0\n");
+  CHECK(volume == 0.8 && !vsync);
+  // A name whose setting the program lacks is no synonym, and a config's line for it fails alone.
+  CHECK(v.find("s_musicvolume") == nullptr);
+  // What a join tells the server, at the defaults and held to their ranges.
+  CHECK(v.find("snaps")->value == "40" && v.find("handicap")->value == "100");
+  CHECK(v.find("color1")->value == "4" && v.find("color2")->value == "5");
+  c.execute("handicap 2\n");
+  CHECK(v.find("handicap")->value == "5");
+  // vstr: a setting's value run as commands, before the rest of the line; a config's toggle.
+  c.execute("set louder \"s_volume 1; set act vstr quieter\"\n");
+  c.execute("set quieter \"s_volume 0.2; set act vstr louder\"\n");
+  c.execute("set act vstr louder\n");
+  c.execute("vstr act\n");
+  CHECK(volume == 1);
+  c.execute("vstr act; s_volume 0.6\n");
+  CHECK(volume == 0.6);  // the value ran first (0.2), then the line's own word
+  c.execute("vstr act\n");
+  CHECK(volume == 1);
+  c.execute("vstr nothing_by_this_name\n");
+  CHECK(volume == 1);
+  // The numbered button is the held item's use, where the window has one.
+  // The third button is the gesture, held while its key is.
+  c.execute("+button3\n");
+  CHECK(shooters_edge::net::q3_gesture_held());
+  c.execute("-button3\n");
+  CHECK(!shooters_edge::net::q3_gesture_held());
 }
 
 }  // namespace

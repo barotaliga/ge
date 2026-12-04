@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
+#include "shooters_edge/q3/net/q3_remote.hpp"
+
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -173,7 +175,125 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
          &on.shells_ms);
 }
 
+void add_q3_config_names(con::Console& c) {
+  con::Cvars& v = c.cvars();
+  // The game's spellings of settings ours has under another name: a config written for the game
+  // sets ours, and the game's menu rows find them.
+  for (const auto& [theirs, ours] :
+       {std::pair{"cl_freelook", "freelook"}, std::pair{"rconpassword", "rcon_password"},
+        std::pair{"r_fullscreen", "vid_fullscreen"}, std::pair{"r_swapinterval", "vid_vsync"},
+        std::pair{"r_dynamiclight", "r_dynamic"}, std::pair{"s_volume", "volume"},
+        std::pair{"s_musicvolume", "bgmvolume"}, std::pair{"com_maxfps", "cl_maxfps"}})
+    if (v.find(ours) != nullptr) {
+      // A config read before the game was loaded left the game's name as a loose setting: its
+      // value is carried to ours. (The console keeps a loose name it once made, so that name
+      // stays a setting of its own until the config is saved without it.)
+      std::string kept;
+      const con::Cvar* loose = v.find(theirs);
+      const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
+      if (was_loose) kept = loose->value;
+      if (was_loose) v.remove_created(theirs);
+      v.add_synonym(theirs, ours);
+      if (was_loose) v.set(ours, kept, con::Source::local);
+    }
+  // The mouse starts at the game's own speed.
+  if (v.find("sensitivity") != nullptr)
+    v.add({.name = "sensitivity",
+           .fallback = "5",
+           .flags = con::kArchive,
+           .help = "How fast the mouse turns you. Each step the mouse reports turns you this "
+                   "many times m_yaw degrees sideways and m_pitch up or down.",
+           .min = 0.001,
+           .max = 100,
+           .values = "0.001..100: that speed, higher turns faster (5 the default)",
+           .overlap = con::Overlap::same,
+           .related = "m_yaw m_pitch m_accel +zoom"});
+  // What a join tells the server of the player beside the name, the rate and the figure.
+  v.add({.name = "snaps",
+         .fallback = "40",
+         .flags = con::kArchive,
+         .help = "How many snapshots of the match you ask a server for each second. A server "
+                 "sends no more than its own frames.",
+         .kind = con::CvarKind::integer,
+         .min = 1,
+         .max = 125,
+         .values = "1..125: that many a second (40 the default)",
+         .related = "rate"});
+  v.add({.name = "handicap",
+         .fallback = "100",
+         .flags = con::kArchive,
+         .help = "A handicap you give yourself: the most health you hold, and the share of the "
+                 "damage you deal that counts.",
+         .kind = con::CvarKind::integer,
+         .min = 5,
+         .max = 100,
+         .values = "100: none (the default); 5..95: that many in a hundred"});
+  v.add({.name = "color1",
+         .fallback = "4",
+         .flags = con::kArchive,
+         .help = "The colour of your railgun's beam.",
+         .kind = con::CvarKind::integer,
+         .min = 1,
+         .max = 7,
+         .values = "1: red; 2: green; 3: yellow; 4: blue (the default); 5: cyan; 6: magenta; "
+                   "7: white",
+         .related = "color2"});
+  v.add({.name = "color2",
+         .fallback = "5",
+         .flags = con::kArchive,
+         .help = "The colour of the rings round your railgun's beam.",
+         .kind = con::CvarKind::integer,
+         .min = 1,
+         .max = 7,
+         .values = "1: red; 2: green; 3: yellow; 4: blue; 5: cyan (the default); 6: magenta; "
+                   "7: white",
+         .related = "color1"});
+  // A setting's value run as commands: what the game's configs toggle and cycle things with
+  // (`set next "say hi; set act vstr other"`, `bind x "vstr act"`). The words go to the front of
+  // the buffer, so they run before whatever follows on the line.
+  if (!c.has_command("setting_run"))
+    c.add_command("setting_run",
+                  "setting_run <setting>: Runs a setting's value as a line of commands.",
+                  [](con::Console& k, const con::Args& a) {
+                    if (a.size() != 2) {
+                      k.print("Give one setting's name: its value is run as commands.");
+                      return;
+                    }
+                    const con::Cvar* held = k.cvars().find(a[1]);
+                    if (held == nullptr) {
+                      k.print("There is no setting named " + std::string(a[1]) + ".");
+                      return;
+                    }
+                    k.insert(held->value + "\n");
+                  });
+  c.add_command_synonym("vstr", "setting_run");
+  // The game's numbered buttons: the second is the held item's use. (A spelling stands whether
+  // or not ours is registered yet: it finds its command when typed.)
+  c.add_command_synonym("+button2", "+use");
+  c.add_command_synonym("-button2", "-use");
+  // Its spellings of commands ours has under another name.
+  for (const auto& [theirs, ours] :
+       {std::pair{"s_list", "soundlist"}, std::pair{"s_info", "soundinfo"},
+        std::pair{"s_stop", "stopsound"}, std::pair{"cvar_restart", "resetall"},
+        std::pair{"screenshotjpeg", "screenshotjpg"}, std::pair{"fs_openedlist", "path"},
+        std::pair{"+button0", "+attack"}, std::pair{"-button0", "-attack"}})
+    c.add_command_synonym(theirs, ours);
+  // Its key for the scoreboard.
+  c.add_command_synonym("+scores", "+showscores");
+  c.add_command_synonym("-scores", "-showscores");
+  // The third is the gesture: a join's moves carry it while it is held.
+  if (!c.has_command("+gesture")) {
+    c.add_command("+gesture", "+gesture: Your figure makes its gesture while held.",
+                  [](con::Console&, const con::Args&) { net::q3_gesture_held() = true; });
+    c.add_command("-gesture", "-gesture: Lets the gesture's button go.",
+                  [](con::Console&, const con::Args&) { net::q3_gesture_held() = false; });
+  }
+  c.add_command_synonym("+button3", "+gesture");
+  c.add_command_synonym("-button3", "-gesture");
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
+  add_q3_config_names(c);
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
