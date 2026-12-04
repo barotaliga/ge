@@ -616,6 +616,28 @@ TEST(a_remote_consoles_answer_goes_back_in_packets_of_whole_lines) {
   CHECK(t.strays.size() == 1 && t.last_stray() == "print|");
 }
 
+TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_rest) {
+  cn::Q3ServerConfig config;
+  config.max_clients = 3;
+  config.private_clients = 1;
+  config.private_password = "inner";
+  Table t(config);
+  CHECK(cn::q3_server_browse_facts(t.server).max_clients == 2);
+  Seat& ann = t.sit("\\name\\Ann");
+  Seat& bob = t.sit("\\name\\Bob\\password\\guess");
+  t.run(300);
+  CHECK(t.server.slots[0].state == cn::Q3SlotState::free);
+  CHECK(t.server.slots[1].name == "Ann" && t.server.slots[2].name == "Bob");
+  Seat& cy = t.sit("\\name\\Cy");
+  t.run(300);
+  const cn::Q3ClientEvent* refused = first(cy, CK::refused);
+  CHECK(refused && refused->text == "Server is full.\n");
+  Seat& dee = t.sit("\\name\\Dee\\password\\inner");
+  t.run(300);
+  CHECK(t.server.slots[0].name == "Dee" && dee.end.stage >= cn::Q3ClientStage::primed);
+  CHECK(ann.end.stage >= cn::Q3ClientStage::primed && bob.end.stage >= cn::Q3ClientStage::primed);
+}
+
 TEST(a_connect_is_refused_in_words) {
   cn::Q3ServerConfig config;
   config.max_clients = 1;

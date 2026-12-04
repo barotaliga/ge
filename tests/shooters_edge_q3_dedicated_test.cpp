@@ -245,6 +245,12 @@ TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back)
   ask("rcon secret map yard");  // answered at once; the level changes on the server's next pass
   CHECK_MSG(answers.size() == 4 && t.serve().map_name == "yard",
             std::to_string(answers.size()) + " [" + answers.back() + "] " + t.serve().map_name);
+  // The settings the server end reads reach it as they are set.
+  ask("rcon secret sv_maxrate 8000");
+  ask("rcon secret sv_privateclients 2");
+  ask("rcon secret sv_privatepassword inner");
+  const Q3ServerConfig& told = t.serve().host.end.config;
+  CHECK(told.max_rate == 8000 && told.private_clients == 2 && told.private_password == "inner");
   // The server's own console saw who ran what, and never the password.
   std::vector<std::string> lines;
   q3_dedicated_game().console_lines(t.server.state, lines);

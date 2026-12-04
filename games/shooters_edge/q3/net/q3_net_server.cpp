@@ -312,7 +312,11 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
   q3_info_set(info, "ip", ge::net::to_string(from));
   held->connected = true;
 
-  for (size_t i = 0; i < end.slots.size() && index < 0; i++)
+  // The reserved slots come first, and only the private password is seated in them.
+  const bool invited = !end.config.private_password.empty() &&
+                       q3_info_value(info, "password") == end.config.private_password;
+  const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
+  for (size_t i = first; i < end.slots.size() && index < 0; i++)
     if (end.slots[i].state == Q3SlotState::free) index = int(i);
   if (index < 0) {
     refuse(end, from, "Server is full.");
@@ -555,7 +559,7 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.server_info = end.game.strings[kQ3CsServerInfo];
   facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
   facts.map = q3_info_value(facts.server_info, "mapname");
-  facts.max_clients = end.config.max_clients;
+  facts.max_clients = std::max(end.config.max_clients - std::max(end.config.private_clients, 0), 0);
   facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;

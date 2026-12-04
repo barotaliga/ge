@@ -82,8 +82,13 @@ struct Q3ServerConfig {
   int32_t timeout_ms = 200000;  // silence that drops a client
   int32_t max_rate = 0;         // bytes a second at most, whatever a client asks (0: its own)
   bool flood_protect = true;    // an active client's commands for the game: one a second
-  std::string rcon_password;    // the remote console's; empty: none is offered
-  int32_t rcon_gap_ms = 500;    // the least time between two remote console lines, whoever asks
+  // RESERVED SLOTS: the first `private_clients` slots are for clients whose info carries
+  // `private_password` as its password; everyone else is seated after them, and a browser is told
+  // the seats without them.
+  int private_clients = 0;
+  std::string private_password;
+  std::string rcon_password;  // the remote console's; empty: none is offered
+  int32_t rcon_gap_ms = 500;  // the least time between two remote console lines, whoever asks
 };
 
 // A remote console line that passed the password, for the host to run and answer
