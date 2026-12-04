@@ -25,6 +25,9 @@ TEST(the_join_settings_start_as_the_game_ships_them) {
   shooters_edge::client::add_q3_net_cvars(c);
   CHECK(value(c, "cl_c2spps") == "30" && value(c, "cl_timenudge") == "0");
   CHECK(value(c, "cl_allowdownload") == "0");
+  CHECK(value(c, "cl_packetdup") == "1" && value(c, "cl_nodelta") == "0");
+  CHECK(value(c, "cl_timeout") == "200" && value(c, "cl_shownet") == "0");
+  CHECK(value(c, "cl_showsend") == "0");
 }
 
 TEST(the_games_packet_setting_is_the_shared_one_and_the_nudge_is_held_to_its_range) {
