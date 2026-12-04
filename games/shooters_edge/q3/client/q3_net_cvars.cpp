@@ -1,7 +1,8 @@
 // The join settings' rows (q3_net_cvars.hpp).
 //
 // ge:summary Quake III Arena's join settings registered: their defaults, ranges and words
-// ge:keywords q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload rconaddress net_qport
+// ge:keywords q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload rconaddress
+// ge:keywords net_qport
 // ge:skill console net
 // ge:test tests/shooters_edge_q3_net_cvars_test.cpp
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
