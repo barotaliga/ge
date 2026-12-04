@@ -110,9 +110,9 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cmd.banclient` | `banClient <client number>` | The same by slot | not-taken | our design: as `banUser` |
 | `cmd.status` | `status` | Prints `map: <name>` and a row a client: num, score, ping (CNCT or ZMBI for those not in), name, lastmsg, address, qport, rate | missing | rank 3: prints the map, slot, score, ping, name and address (games/shooters_edge/q3/net/q3_dedicated.cpp); no lastmsg, qport, rate, no CNCT/ZMBI |
 | `cmd.serverinfo` | `serverinfo` | Prints `Server info settings:` and every server info key | missing | rank 3: the core's `serverinfo` (engine/console/console_builtins.cpp) lists the console's own; verify: the module's settings (fraglimit, g_gametype) in it |
-| `cmd.systeminfo` | `systeminfo` | Prints `System info settings:` and every system info key | missing | rank 3: no such word |
-| `cmd.dumpuser` | `dumpuser <player name>` | Prints a player's whole user info under `userinfo`; `Usage: info <userid>` | missing | rank 3: no such word on the Quake III server |
-| `cmd.heartbeat` | `heartbeat` | Beats to the masters now | missing | rank 3: beats go by themselves (games/shooters_edge/q3/net/q3_dedicated.cpp); no word to send one |
+| `cmd.systeminfo` | `systeminfo` | Prints `System info settings:` and every system info key | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
+| `cmd.dumpuser` | `dumpuser <player name>` | Prints a player's whole user info under `userinfo`; `Usage: info <userid>` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (our own words when no one has the name) |
+| `cmd.heartbeat` | `heartbeat` | Beats to the masters now | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
 | `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | missing | rank 3: no such word; `quit` ends the program |
 | `cmd.sectorlist` | `sectorlist` | Debug: counts the entities in each sector of the world | missing | rank 3: no such word |
 | `cmd.say` | `say <text>` (dedicated only) | A chat line to everyone from `console:` | missing | rank 3: the rules' `say` prints `server: <text>` as a print, not a chat line from `console:` (games/shooters_edge/q3/server/q3_commands.cpp) |

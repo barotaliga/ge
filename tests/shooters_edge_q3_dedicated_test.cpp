@@ -202,6 +202,15 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
   CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
 
+  // What the level tells every client, and what one player told the server, a key a line.
+  t.printed.clear();
+  CHECK(t.type("systeminfo") && t.type("dumpuser WALKER") && t.type("heartbeat"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("System info settings:\nsv_serverid ") != std::string::npos, t.printed);
+  CHECK(t.printed.find("userinfo\n--------\n") != std::string::npos);
+  CHECK_MSG(t.printed.find("\nname                Walker\n") != std::string::npos, t.printed);
+  CHECK(t.printed.find("\nrate                25000\n") != std::string::npos);
+
   // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
   t.printed.clear();
   CHECK(t.type("kick Nobody"));

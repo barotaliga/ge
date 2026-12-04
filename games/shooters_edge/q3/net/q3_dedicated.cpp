@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -74,6 +75,7 @@ struct Game {
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
   int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
   bool flood_protect = true;
+  bool beat_asked = false;        // `heartbeat`: the masters told at the next pass
   int32_t reserved = 0;           // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   bool pure_said = false;         // the console was told why the packs are not checked
@@ -226,6 +228,45 @@ bool run_own(Game& g, std::string_view line) {
     else if ((!g.closing || !q3_same_word(words[1], g.level->name)) &&  // the same again: no reload
              change_map(g, words[1]) && g.serve.game != nullptr)
       g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
+    return true;
+  }
+  if (q3_same_word(word, "heartbeat")) {
+    g.beat_asked = true;
+    return true;
+  }
+  if (q3_same_word(word, "systeminfo") || q3_same_word(word, "dumpuser")) {
+    // An info string a key a line: the level's system settings, or one player's own.
+    const Q3ServerEnd& end = g.serve.host.end;
+    std::string_view info;
+    if (q3_same_word(word, "systeminfo")) {
+      info = end.game.strings[size_t(kQ3CsSystemInfo)];
+      g.said.push_back("System info settings:");
+    } else if (words.size() < 2) {
+      g.said.push_back("dumpuser shows what a player told the server. Name the player.");
+      return true;
+    } else {
+      const std::string wanted = sv::q3_clean_text(rest_of(words, 1));
+      for (const Q3ServerSlot& slot : end.slots)
+        if (slot.state >= Q3SlotState::connected &&
+            q3_same_word(sv::q3_clean_text(slot.name), wanted))
+          info = slot.info;
+      if (info.empty()) {
+        g.said.push_back("No player here is named " + wanted + ".");
+        return true;
+      }
+      g.said.push_back("userinfo");
+      g.said.push_back("--------");
+    }
+    for (size_t at = 0; at < info.size();) {
+      const size_t key = at + 1;
+      const size_t mid = std::min(info.find('\\', key), info.size());
+      const size_t stop = std::min(info.find('\\', mid + 1), info.size());
+      std::string row(info.substr(key, mid - key));
+      row.resize(std::max<size_t>(row.size() + 1, 20), ' ');
+      g.said.push_back(row + std::string(info.substr(std::min(mid + 1, info.size()),
+                                                     stop - std::min(mid + 1, stop))));
+      at = stop;
+    }
     return true;
   }
   if (q3_same_word(word, "kick")) {  // by name, as a vote asks it; `all` empties the server
@@ -386,7 +427,7 @@ void pass(Game& g, int64_t now_us) {
   q3_serve_frame(g.serve, now_us);
   drain(g);
   run_rcons(g);
-  beat(g, now_us, false);
+  beat(g, now_us, std::exchange(g.beat_asked, false));
 }
 
 bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
