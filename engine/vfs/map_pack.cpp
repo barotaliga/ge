@@ -31,6 +31,13 @@ std::string folded(std::string_view s) {
   return out;
 }
 
+// "vfs: maps/keep.7z: <why>".
+std::string named(const std::string& name, const std::string& why) {
+  std::string out = "vfs: ";
+  out.append(name).append(": ").append(why);
+  return out;
+}
+
 bool fail(std::string* error, std::string why) {
   if (error != nullptr) *error = std::move(why);
   return false;
@@ -69,7 +76,7 @@ bool open_map_pack(const std::string& name, std::vector<uint8_t> bytes, std::str
     if (w != Wrapping::gzip && w != Wrapping::zstd && w != Wrapping::xz && w != Wrapping::bzip2)
       break;
     std::vector<uint8_t> under;
-    if (!unpack_layer(bytes, under, why)) return fail(error, "vfs: " + name + ": " + why);
+    if (!unpack_layer(bytes, under, why)) return fail(error, named(name, why));
     bytes = std::move(under);
     peeled = true;
   }
@@ -81,36 +88,36 @@ bool open_map_pack(const std::string& name, std::vector<uint8_t> bytes, std::str
     NamedFiles files;
     if (w == Wrapping::tar) {
       std::vector<TarEntry> entries;
-      if (!read_tar(bytes, entries, why)) return fail(error, "vfs: " + name + ": " + why);
+      if (!read_tar(bytes, entries, why)) return fail(error, named(name, why));
       for (const TarEntry& e : entries)
         files.emplace_back(e.name,
                            std::vector<uint8_t>(bytes.begin() + ptrdiff_t(e.data),
                                                 bytes.begin() + ptrdiff_t(e.data + e.size)));
     } else if (w == Wrapping::seven) {
       std::vector<SevenEntry> entries;
-      if (!read_7z(bytes, entries, why)) return fail(error, "vfs: " + name + ": " + why);
+      if (!read_7z(bytes, entries, why)) return fail(error, named(name, why));
       for (size_t i = 0; i < entries.size(); ++i) {
         if (entries[i].dir) continue;
         std::vector<uint8_t> file;
-        if (!seven_unpack(bytes, i, file, why)) return fail(error, "vfs: " + name + ": " + why);
+        if (!seven_unpack(bytes, i, file, why)) return fail(error, named(name, why));
         files.emplace_back(entries[i].name, std::move(file));
       }
     } else if (w == Wrapping::rar) {
       std::vector<RarEntry> entries;
-      if (!read_rar(bytes, entries, why)) return fail(error, "vfs: " + name + ": " + why);
+      if (!read_rar(bytes, entries, why)) return fail(error, named(name, why));
       for (size_t i = 0; i < entries.size(); ++i) {
         if (entries[i].dir) continue;
         std::vector<uint8_t> file;
-        if (!rar_unpack(bytes, i, file, why)) return fail(error, "vfs: " + name + ": " + why);
+        if (!rar_unpack(bytes, i, file, why)) return fail(error, named(name, why));
         files.emplace_back(entries[i].name, std::move(file));
       }
     } else if (w == Wrapping::lha) {
       std::vector<LhaEntry> entries;
-      if (!read_lha(bytes, &entries, &why)) return fail(error, "vfs: " + name + ": " + why);
+      if (!read_lha(bytes, &entries, &why)) return fail(error, named(name, why));
       for (const LhaEntry& e : entries) {
         if (e.method == 'd') continue;
         std::vector<uint8_t> file;
-        if (!lha_unpack(bytes, e, &file, &why)) return fail(error, "vfs: " + name + ": " + why);
+        if (!lha_unpack(bytes, e, &file, &why)) return fail(error, named(name, why));
         files.emplace_back(e.name, std::move(file));
       }
     } else if (peeled && w == Wrapping::none) {

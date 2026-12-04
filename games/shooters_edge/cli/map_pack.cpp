@@ -66,7 +66,7 @@ int run_map_pack(gc::Ctx& ctx, const std::string& basedir, const std::string& ga
       if (!all) return gc::refuse(ctx, 1, error, "secli map pack --all --dry-run");
       ++failed;
       rows.push_back(json_obj({{"map", json_str(map)}, {"error", json_str(error)}}));
-      text += map + ": " + error + "\n";
+      text.append(map).append(": ").append(error).append("\n");
       continue;
     }
     ge::vfs::MapPackWritten w;
@@ -74,7 +74,7 @@ int run_map_pack(gc::Ctx& ctx, const std::string& basedir, const std::string& ga
       if (!all) return gc::refuse(ctx, 1, error, "check the game folder is writable");
       ++failed;
       rows.push_back(json_obj({{"map", json_str(map)}, {"error", json_str(error)}}));
-      text += map + ": " + error + "\n";
+      text.append(map).append(": ").append(error).append("\n");
       continue;
     }
     ++written;

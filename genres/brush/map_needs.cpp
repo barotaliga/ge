@@ -63,7 +63,8 @@ std::vector<MapNeed> map_needs(const Map& map, std::string_view map_file) {
     const bool drawn_in = map.family == Family::v46 && classname == "misc_model";
     for (const auto& [key, written] : e.pairs) {
       const std::string value = folded(written);
-      const std::string from = classname + "." + key;
+      std::string from = classname;
+      from.append(".").append(key);
       if (world && (key == "sky" || key == "skyname")) {
         sky = value;
         continue;
@@ -117,10 +118,12 @@ std::vector<MapNeed> map_needs(const Map& map, std::string_view map_file) {
     } else if (map.family != Family::v46 && t.indexed.empty() && !t.sky) {
       // A picture standing in for pixels the map does not carry (a `*` is written `#` on disk).
       for (char& c : tex) c = c == '*' ? '#' : c;
-      needs.add(NeedKind::texture,
-                {"textures/" + name + "/" + tex + ".png", "textures/" + name + "/" + tex + ".tga",
-                 "textures/" + tex + ".png", "textures/" + tex + ".tga"},
-                "texture", true);
+      std::string own = "textures/";  // the map's own folder first
+      own.append(name).append("/").append(tex);
+      needs.add(
+          NeedKind::texture,
+          {own + ".png", own + ".tga", "textures/" + tex + ".png", "textures/" + tex + ".tga"},
+          "texture", true);
     }
   }
   needs.add(NeedKind::beside,
