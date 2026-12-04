@@ -63,7 +63,8 @@ void ring(ui::DrawList& dl, float x, float y, float r, float width, ui::Color c)
 int name_liquids(sb::HotSpots& h, const Plate& plate) {
   int named = 0;
   for (sb::HotEvent& e : h.events) {
-    if ((e.kind != sb::HotKind::death && e.kind != sb::HotKind::hurt) || e.what != "world")
+    if ((e.kind != sb::HotKind::death && e.kind != sb::HotKind::hurt) ||
+        (e.what != "world" && e.what != "unknown"))
       continue;
     const float surface = plate.liquid_surface(e.at.x, e.at.y);
     if (surface <= ov::kNone || e.at.z - kFeetBelow > surface) continue;

@@ -364,6 +364,7 @@ ClassicArt list_sheet(const ui::Image& small) {
   const auto side = static_cast<size_t>(small.width), cell = side / 16;
   out.glyphs = ui::make_image(small.width, small.height, ui::Color{0, 0, 0, 0});
   out.density = static_cast<float>(small.width) / 128.0f;
+  out.glyph_width = 4;  // the small letters are half as wide as tall
   for (size_t y = 0; y < side / 2; ++y)
     for (size_t x = 0; x < side; ++x) {
       if (y < cell && x / cell == 12) continue;

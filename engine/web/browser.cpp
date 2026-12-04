@@ -78,6 +78,27 @@ EM_JS(void, ge_web_say, (const char* line), {
   if (t) console.log(t);
 });
 
+EM_JS(char*, ge_web_fragment, (), {
+  const t = decodeURIComponent(location.hash ? location.hash.substring(1) : "");
+  const n = lengthBytesUTF8(t) + 1;
+  const p = _malloc(n);
+  stringToUTF8(t, p, n);
+  return p;
+});
+
+EM_JS(void, ge_web_set_fragment, (const char* text), {
+  const t = UTF8ToString(text);
+  try {
+    history.replaceState(null, "", location.pathname + location.search + (t ? "#" + t : ""));
+  } catch (e) {
+  }
+});
+
+EM_JS(int, ge_web_reloaded, (), {
+  const n = performance.getEntriesByType ? performance.getEntriesByType("navigation") : [];
+  return n.length && n[0].type == "reload" ? 1 : 0;
+});
+
 // The page's WebSockets, by number: each one's messages queued as they come, taken in order.
 EM_JS(int, ge_web_ws_open, (const char* url), {
   if (!Module.geSockets) Module.geSockets = [];
@@ -510,6 +531,17 @@ bool ws_take(int socket, std::vector<uint8_t>& msg) {
   ge_web_ws_take(socket, msg.data());
   return true;
 }
+
+std::string page_fragment() {
+  char* p = ge_web_fragment();
+  std::string text = p;
+  std::free(p);
+  return text;
+}
+
+void set_page_fragment(const std::string& text) { ge_web_set_fragment(text.c_str()); }
+
+bool page_reloaded() { return ge_web_reloaded() != 0; }
 
 std::string ws_why(int socket) {
   char* p = ge_web_ws_why(socket);

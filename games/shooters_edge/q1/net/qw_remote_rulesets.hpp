@@ -14,6 +14,7 @@
 // ge:summary The ruleset on a server joined: the book, the lock while joined, f_ruleset answers
 // ge:keywords ruleset rulesets f_ruleset fair-play rsn smackdown duel playing standby
 // ge:keywords add_remote_rulesets remote_rulesets_frame remote_fair_step
+// ge:keywords remote_team_overlay_allowed team-overlay
 // ge:skill classic net console
 // ge:test tests/shooters_edge_remote_rulesets_test.cpp
 #pragma once
@@ -31,6 +32,10 @@ void add_remote_rulesets(ge::console::Console& con, Remote& r);
 void remote_rulesets_frame(Remote& r, ge::console::Console& con);
 // Whether the player is playing a match now (the strict rulesets' match-only refusals).
 bool remote_playing(const Remote& r);
+// Whether the HUD may show the team overlay now: not while the player plays a match under a
+// ruleset other than default (a competition's rules give no player his teammates' figures);
+// always while watching, on TV and in a recording.
+bool remote_team_overlay_allowed(const Remote& r);
 void remote_fair_step(Remote& r, const std::vector<client::DemoPrint>& prints, double now_s);
 
 }  // namespace shooters_edge::net

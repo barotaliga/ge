@@ -423,7 +423,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   bind("sv_tvdelay", tv_delay, latched,
        "How far behind the match the server's TV shows it, in seconds, so spectators cannot tell "
        "the players where their opponents are.",
-       CvarKind::number, 0, 600, "0: as it happens; 1..600: that many seconds (10 the default)",
+       CvarKind::number, 0, 600, "0: as it happens; 1..600: that many seconds (15 the default)",
        &c.tv_delay_s);
   bind("sv_tvmaxviewers", tv_viewers, latched,
        "How many spectators may watch on the server's TV at once.", CvarKind::integer, 0,

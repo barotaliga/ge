@@ -68,6 +68,14 @@ void take_input(const char* selector, PageInput& out);
 // otherwise). Losing the focus lets every key go. True while the pointer is locked.
 bool take_play_input(const char* selector, ge::input::InputState& s);
 
+// THE PAGE'S ADDRESS, after its `#` (a shared moment: tv/playlist.hpp's `share_text`). The viewer
+// writes it as it plays, in place (no new history entry), so the address bar's link names the
+// moment on the screen; a page opened with one starts there.
+std::string page_fragment();
+void set_page_fragment(const std::string& text);  // "": the address with no `#`
+// True when the page was loaded again in place (the reload button), not opened by a link.
+bool page_reloaded();
+
 enum class WsState : uint8_t { connecting, open, closed };
 // A WebSocket to `url` (`ws://host:port/`): its number, or -1 when the browser refused the URL.
 int ws_open(const std::string& url);
