@@ -293,6 +293,8 @@ TEST(the_huds_switches_are_settings_under_the_games_own_names) {
 TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
   ge::console::Console c;
   const auto nothing = [](ge::console::Console&, const ge::console::Args&) {};
+  for (const char* ours : {"soundlist", "stopsound", "resetall", "screenshotjpg", "+attack"})
+    c.add_command(ours, std::string(ours) + ": a stand-in.", nothing);
   c.add_command("stop", "stop: Stops the recording.", nothing);
   c.add_command("playdemo", "playdemo <file>: Plays a recording.", nothing);
   client::GameCvarValues values;
@@ -303,6 +305,11 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
                      std::pair<std::string, std::string>(theirs, ours)) != names.end();
   };
   CHECK(has("stoprecord", "stop") && has("demo", "playdemo"));
+  // Its names for the sound's, the settings' and the screenshot's commands, where ours exist.
+  CHECK(has("s_list", "soundlist") && has("s_stop", "stopsound") &&
+        has("cvar_restart", "resetall"));
+  CHECK(has("screenshotjpeg", "screenshotjpg") && has("+button0", "+attack"));
+  CHECK(!has("s_info", "soundinfo") && !has("-button0", "-attack"));  // ours not there here
 }
 
 TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
@@ -346,7 +353,10 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   c.execute("vstr nothing_by_this_name\n");
   CHECK(volume == 1);
   // The numbered button is the held item's use, where the window has one.
-  CHECK(c.command_synonyms().size() == 3);  // vstr and the third button: no +use here
+  bool second_button = false;  // the held item's use: only where the window has `+use`
+  for (const auto& [theirs, ours] : c.command_synonyms())
+    second_button = second_button || theirs == "+button2";
+  CHECK(!second_button);
   // The third button is the gesture, held while its key is.
   c.execute("+button3\n");
   CHECK(shooters_edge::net::q3_gesture_held());

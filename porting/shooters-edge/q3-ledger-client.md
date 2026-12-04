@@ -114,7 +114,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.moveright | `+moveright` / `-moveright` | Sidestep right | done | `genres/shooter/controls.cpp` |
 | cmd.speed | `+speed` / `-speed` | Walk while held (run when `cl_run` is 0) | missing | rank 3: the button and the halved move are there (`genres/shooter/controls.cpp`), but the game's walking bit is never set in the move sent (`games/shooters_edge/q3/net/q3_remote.cpp`), so a walking player's steps are heard |
 | cmd.attack | `+attack` / `-attack` | Fire | done | `genres/shooter/controls.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
-| cmd.button0 | `+button0` / `-button0` | Fire, by its button number | missing | rank 3: no numbered buttons; `+attack` only |
+| cmd.button0 | `+button0` / `-button0` | Fire, by its button number | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `+attack` |
 | cmd.button1 | `+button1` / `-button1` | The talk button: the chat balloon over the player | missing | rank 3: none; the balloon is not sent while the console, the menu or a chat line is up either |
 | cmd.button2 | `+button2` / `-button2` | Use the held item (the medkit, the teleporter) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button2` runs our `+use` |
 | cmd.button3 | `+button3` / `-button3` | Gesture (taunt) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button3` runs our `+gesture`; a join's moves carry the bit (`games/shooters_edge/q3/net/q3_remote.cpp`) |
@@ -162,7 +162,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.ping | `ping <server>` | Pings one server for the menus' list | missing | rank 3: no console command; the browser pings (`games/shooters_edge/q3/net/q3_browse.cpp`) |
 | cmd.serverstatus | `serverstatus [server]` | Prints a server's settings and its players (number, score, ping, name) | missing | rank 3: the command is there (`games/shooters_edge/q1/net/qw_serverstatus.cpp`); verify: it asks a server of this game in the game's own status packet |
 | cmd.showip | `showip` | Prints this computer's addresses | done | `engine/net/net_commands.cpp` |
-| cmd.fs_openedlist | `fs_openedList` | Prints the names of the packs opened | missing | rank 3: none by this name; `path` lists them (`games/shooters_edge/client/game_folder.cpp`) |
+| cmd.fs_openedlist | `fs_openedList` | Prints the names of the packs opened | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `path`, which lists the packs opened |
 | cmd.fs_referencedlist | `fs_referencedList` | Prints the names of the packs the game has read from | missing | rank 3: none |
 | cmd.model | `model [name]` | Sets the figure and the head together, or prints "model is set to <name>" | done | the `model` setting (`games/shooters_edge/client/settings.cpp`); the head always follows it (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 
@@ -285,7 +285,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cmd.screenshot.name | `screenshot <name>` | Writes `screenshots/<name>.tga` | done | `engine/capture/screenshot.cpp` |
 | cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | missing | rank 3: ours writes a file named `silent` |
 | cmd.screenshot.levelshot | `screenshot levelshot` | Writes a small picture of the view as `levelshots/<map>.tga`, the picture a map's menu row shows | missing | rank 3: none; ours writes a file named `levelshot` |
-| cmd.screenshotjpeg | `screenshotJPEG [name, silent or levelshot]` | The same as a JPEG, `shotNNNN.jpg` | missing | rank 3: none by this name; ours is `screenshotjpg` (`engine/capture/screenshot.cpp`) |
+| cmd.screenshotjpeg | `screenshotJPEG [name, silent or levelshot]` | The same as a JPEG, `shotNNNN.jpg` | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `screenshotjpg` (the words `silent` and `levelshot` are the rows above) |
 | cmd.gfxinfo | `gfxinfo` | Prints the card (`GL_VENDOR`, `GL_RENDERER`, `GL_VERSION`, `GL_EXTENSIONS`), the pixel format, the `MODE`, the `GAMMA`, the `CPU` and each texture setting | missing | rank 3: none by this name; ours has `gpustats` and `vid_displays` |
 
 ## Sound settings and commands
@@ -306,9 +306,9 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.com_soundmegs | `com_soundMegs 8` | Megabytes kept for loaded sounds (latched) | not-taken | our design: no fixed sound pool |
 | cmd.play | `play <sound> [...]` | Plays each named sound file once; `.wav` is added when the name has no extension | done | `games/shooters_edge/client/menu_sound.cpp` |
 | cmd.music | `music <musicfile> [loopfile]` | Plays a music file, then loops the second (or the first) | missing | rank 3: ours is `music play <track>` (`engine/audio/music_console.cpp`): the game's own form is not read |
-| cmd.s_list | `s_list` | Lists every sound loaded with its size, and the total | missing | rank 3: ours is `soundlist` (`games/shooters_edge/client/main.cpp`); no synonym |
-| cmd.s_info | `s_info` | Prints the sound device's channels, sample bits, speed and the music file playing | missing | rank 3: ours is `soundinfo` (`games/shooters_edge/client/menu_sound.cpp`); no synonym |
-| cmd.s_stop | `s_stop` | Stops every sound | missing | rank 3: ours is `stopsound` (`games/shooters_edge/client/menu_sound.cpp`); no synonym |
+| cmd.s_list | `s_list` | Lists every sound loaded with its size, and the total | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundlist` |
+| cmd.s_info | `s_info` | Prints the sound device's channels, sample bits, speed and the music file playing | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundinfo` |
+| cmd.s_stop | `s_stop` | Stops every sound | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `stopsound` |
 | snd.music-format | (music files) | Music is a 22 kHz stereo PCM `.wav` streamed from the packs; another kind is refused with a warning | missing | rank 3: verify: the game's own music files play (`games/shooters_edge/q3/client/q3_event_sounds.cpp` has the effects) |
 | snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | missing | rank 3: verify: what a missing sound does with this game loaded |
 
@@ -370,7 +370,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.setu | `setu <variable> <value>` | Sets it and marks it told in the user info | done | `engine/console/console_more.cpp` |
 | cmd.reset | `reset <variable>` | Puts a setting back to its default | done | `engine/console/console_builtins.cpp` |
 | cmd.cvarlist | `cvarlist [match]` | Lists every setting with its flags (S U R I A L C) and value, then the count | done | `engine/console/console_builtins.cpp` (our own columns) |
-| cmd.cvar_restart | `cvar_restart` | Puts every setting back to its default and forgets those a config made | missing | rank 3: none by this name; ours is `resetall` (`engine/console/console_more.cpp`) |
+| cmd.cvar_restart | `cvar_restart` | Puts every setting back to its default and forgets those a config made | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `resetall` |
 | cmd.cvar.print | `<variable>` | A setting's name alone prints `"<name>" is:"<value>" default:"<default>"`, and `latched: "<value>"` when one waits | done | `engine/console/console.cpp`, `engine/console/console_builtins.cpp` |
 | cmd.cvar.set | `<variable> <value>` | A setting's name with a value sets it | done | `engine/console/console.cpp` |
 | cmd.quit | `quit` | Leaves the game | done | `games/shooters_edge/client/main.cpp` |

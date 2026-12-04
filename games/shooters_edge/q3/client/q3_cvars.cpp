@@ -256,6 +256,13 @@ void add_q3_config_names(con::Console& c) {
     c.add_command_synonym("+button2", "+use");
     c.add_command_synonym("-button2", "-use");
   }
+  // Its spellings of commands ours has under another name.
+  for (const auto& [theirs, ours] :
+       {std::pair{"s_list", "soundlist"}, std::pair{"s_info", "soundinfo"},
+        std::pair{"s_stop", "stopsound"}, std::pair{"cvar_restart", "resetall"},
+        std::pair{"screenshotjpeg", "screenshotjpg"}, std::pair{"fs_openedlist", "path"},
+        std::pair{"+button0", "+attack"}, std::pair{"-button0", "-attack"}})
+    if (c.has_command(ours)) c.add_command_synonym(theirs, ours);
   // Its key for the scoreboard.
   if (c.has_command("+showscores")) {
     c.add_command_synonym("+scores", "+showscores");
