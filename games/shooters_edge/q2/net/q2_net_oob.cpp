@@ -242,6 +242,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   c.told_voice = s.cfg.voice && (ext & kGeVoice) != 0;
   c.told_frames = (ext & kGeEveryFrame) != 0;
   c.told_hits = (ext & kGeHitReports) != 0;
+  c.told_match = (ext & kGeMatchPhase) != 0;
   c.told_looks = (ext & kGeNamedEffects) != 0;
   c.userid = s.next_userid++;
   c.spectator = spectator;

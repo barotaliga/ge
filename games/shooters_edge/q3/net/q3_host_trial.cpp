@@ -211,6 +211,7 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
           case Q3ClientEvent::Kind::snapshot:
           case Q3ClientEvent::Kind::fetched:
           case Q3ClientEvent::Kind::unfetched:
+          case Q3ClientEvent::Kind::printed:
           case Q3ClientEvent::Kind::dropped:
             break;
         }
