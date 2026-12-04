@@ -20,3 +20,6 @@ Run on the maintainer's Mac (Metal, a release build), not in the container:
 - **`make fmt-check` is red there on a file main holds** when Homebrew's clang-format is a later
   patch of CI's major (18.1.8 against CI's): judge the format gate by your own files only
   (`clang-format --dry-run --Werror <files>`), and do not reformat the file it names.
+- **Run a touched lab's smoke digest yourself there**: `build/release/labs <id> --smoke --quiet
+  --check-digests=tests/digests`. The precheck on that machine passed two changes that moved a
+  lab's digest, and main went red on Linux; the digest it prints is the same on both machines.
