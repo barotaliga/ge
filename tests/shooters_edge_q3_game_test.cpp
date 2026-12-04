@@ -320,6 +320,57 @@ TEST(a_blast_lands_by_the_hit_set_it_names) {
   CHECK(by_q2.z == 0 && by_q2.x > 147.4f && by_q2.x < 147.6f);
 }
 
+TEST(a_shots_line_meets_a_player_by_the_hit_set_it_names) {
+  Match m;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(4);
+  m.place(0, {-300, 300, 24}, 0);
+  m.place(1, {80, 0, 24}, 0);
+  m.frame();
+  const sh::Vec3f bo = m.g.ents[1].r.origin;
+  const auto line = [&](const sh::HitRules& hits, float beside, float over) {
+    const sh::Vec3f from{bo.x - 200, bo.y + beside, bo.z + over};
+    const sh::Vec3f to{bo.x + 200, bo.y + beside, bo.z + over};
+    return sv::q3_shot_trace(m.g, hits, from, to, 0);
+  };
+  // Straight at him: each set stops its own skin short of its own box's side.
+  CHECK(line(sh::kQ3Hits, 0, 6).entity == 1 && line(sh::kQ3Hits, 0, 6).end.x == bo.x - 15.125f);
+  for (const sh::HitRules* set : {&sh::kQ1Hits, &sh::kQ2Hits}) {
+    const gc::Q3Trace met = line(*set, 0, 6);
+    CHECK(met.entity == 1 && met.end.x == bo.x - 16.03125f);
+    CHECK(met.normal == (sh::Vec3f{-1, 0, 0}) && (met.contents & gc::kQ3Body));
+  }
+  // Half a unit outside the game's own box is half a unit inside Quake's and Quake II's.
+  CHECK(line(sh::kQ3Hits, 15.5f, 6).entity != 1);
+  CHECK(line(sh::kQ1Hits, 15.5f, 6).entity == 1 && line(sh::kQ2Hits, 15.5f, 6).entity == 1);
+  // The set's own box and stop are the game's own trace's: over a fan of lines the two agree on
+  // who is met and where.
+  int met_count = 0;
+  for (int across = -36; across <= 36; ++across)
+    for (int up = -7; up <= 9; ++up) {
+      const float beside = float(across) * 0.5f, over = float(up) * 4.0f + 0.3f;
+      const gc::Q3Trace own = line(sh::kQ3Hits, beside, over);
+      const sh::Vec3f from{bo.x - 200, bo.y + beside, bo.z + over};
+      const sh::Vec3f to{bo.x + 200, bo.y + beside, bo.z + over};
+      const sh::ShotMeet set = sh::shot_meets(
+          sh::kQ3Hits, from, to, sh::shot_box(sh::kQ3Hits, bo, false, m.g.ents[1].r.maxs.z));
+      CHECK(set.hit() == (own.entity == 1));
+      if (!set.hit()) continue;
+      ++met_count;
+      CHECK(std::fabs(set.fraction - own.fraction) < 1e-6f);
+    }
+  CHECK(met_count > 200);
+  // Everyone is back in the space after a set's line, and a line past everyone meets what the
+  // game's own trace does: the hall's east wall.
+  CHECK(m.g.ents[0].r.linked && m.g.ents[1].r.linked);
+  const sh::Vec3f from{bo.x - 200, bo.y + 100, bo.z}, far{bo.x + 2000, bo.y + 100, bo.z};
+  const gc::Q3Trace wall = sv::q3_shot_trace(m.g, sh::kQ1Hits, from, far, 0);
+  const gc::Q3Trace own_wall = sv::q3_shot_trace(m.g, sh::kQ3Hits, from, far, 0);
+  CHECK(wall.entity == gc::kQ3EntityWorld && wall.fraction == own_wall.fraction);
+}
+
 TEST(a_weapon_is_picked_up_and_comes_back) {
   Match m;
   m.start();

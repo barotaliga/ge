@@ -70,6 +70,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "shooter/hit_rules.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
@@ -667,6 +668,10 @@ struct Q2Server : RulesCommon {
   void* lag_ctx = nullptr;
   int lag_shooter = -1;
   bool lag_missiles = false;
+  // Whose rules a line is tested by while another game's weapon fires it (`FightHitScope`,
+  // genres/shooter/hit_rules.hpp): each player met in that set's box, the line stopped its skin
+  // short. Null: the game's own.
+  const sh::HitRules* line_hits = nullptr;
   Q2Missile missiles[kQ2Missiles];
   int weapon_models[kSqWeaponCount] = {};   // each weapon's view model in the model list
   int carried_models[kSqWeaponCount] = {};  // each weapon as another player sees it carried

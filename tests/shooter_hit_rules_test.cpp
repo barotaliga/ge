@@ -1,13 +1,18 @@
 // Tests: the hit sets (genres/shooter/hit_rules.hpp): each game's blast reaches, counts, looks and
 // pushes as that game's own rules do, the sets are found by id and number, and the same blast on
-// the same body differs set by set where the games do.
+// the same body differs set by set where the games do. A direct hit: each set's box and how near
+// a line stops to it, Quake's held to a line through a box hull.
 //
-// ge:summary Tests: the three games' hit sets answer a blast as each game's own rules do
-// ge:keywords test hit-rules blast_points blast_sight blow_push hit_set q1 q2 q3
+// ge:summary Tests: the three games' hit sets answer a blast and a shot as each game's rules do
+// ge:keywords test hit-rules blast_points blast_sight blow_push hit_set q1 q2 q3 shot_box
+// ge:keywords shot_meets skin direct-hit
 // ge:skill shooter testing
 // ge:test tests/shooter_hit_rules_test.cpp
+#include <string>
+
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooter/hull.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 
@@ -87,6 +92,82 @@ TEST(the_same_rocket_on_the_same_player_lands_differently_set_by_set) {
   CHECK(q3 == 46);                        // 64 units to the box, of 120
   CHECK(sh::blow_push(sh::kQ1Hits, q1, false) > sh::blow_push(sh::kQ3Hits, q3, false));
   CHECK(sh::blow_push(sh::kQ3Hits, q3, false) > sh::blow_push(sh::kQ2Hits, q2, false));
+}
+
+TEST(a_shot_meets_each_sets_own_box) {
+  const sh::Vec3f place{100, 50, 24};
+  // Standing: Quake's and Quake II's 32 wide, Quake III Arena's 30, all 24 under to 32 over.
+  for (const sh::HitRules* set : {&sh::kQ1Hits, &sh::kQ2Hits, &sh::kQ3Hits}) {
+    const float half = set == &sh::kQ3Hits ? 15.0f : 16.0f;
+    const sh::HitBox b = sh::shot_box(*set, place, false, 32);
+    CHECK(b.low == (sh::Vec3f{100 - half, 50 - half, 0}));
+    CHECK(b.high == (sh::Vec3f{100 + half, 50 + half, 56}));
+  }
+  // Ducked: Quake II's top 4 over the place, Quake III Arena's 16; Quake's set knows no duck
+  // and keeps the body's own top.
+  CHECK(sh::shot_box(sh::kQ2Hits, place, true, 16).high.z == 28);
+  CHECK(sh::shot_box(sh::kQ3Hits, place, true, 4).high.z == 40);
+  CHECK(sh::shot_box(sh::kQ1Hits, place, true, 4).high.z == 28);
+  CHECK(sh::shot_box(sh::kQ1Hits, place, true, 16).high.z == 40);
+}
+
+TEST(a_line_stops_each_sets_skin_short_of_the_side_it_meets) {
+  const sh::Vec3f place{0, 0, 24};
+  const sh::Vec3f from{-200, 0, 30}, to{200, 0, 30};
+  const auto stops_at = [&](const sh::HitRules& set, sh::Vec3f a, sh::Vec3f b) {
+    const sh::ShotMeet met = sh::shot_meets(set, a, b, sh::shot_box(set, place, false, 32));
+    CHECK(met.hit() && met.normal == (sh::Vec3f{-1, 0, 0}));
+    return (a + (b - a) * met.fraction).x;
+  };
+  CHECK(stops_at(sh::kQ1Hits, from, to) == -16.03125f);
+  CHECK(stops_at(sh::kQ2Hits, from, to) == -16.03125f);
+  CHECK(stops_at(sh::kQ3Hits, from, to) == -15.125f);
+  // Half a unit inside Quake's box's side is half a unit outside Quake III Arena's.
+  const sh::Vec3f beside{-200, 15.5f, 30}, past{200, 15.5f, 30};
+  CHECK(stops_at(sh::kQ1Hits, beside, past) == -16.03125f);
+  CHECK(!sh::shot_meets(sh::kQ3Hits, beside, past, sh::shot_box(sh::kQ3Hits, place, false, 32))
+             .hit());
+  // A line that ends a sixteenth short of the side: Quake III Arena's set meets it (within its
+  // eighth) where it starts; the others miss.
+  const sh::Vec3f near{-15.0625f - 1, 0, 30}, nearer{-15.0625f, 0, 30};
+  const sh::ShotMeet q3 =
+      sh::shot_meets(sh::kQ3Hits, near, nearer, sh::shot_box(sh::kQ3Hits, place, false, 32));
+  CHECK(q3.hit() && q3.fraction > 0.93f && q3.fraction < 0.94f);
+  const sh::Vec3f short_of{-16.0625f, 0, 30};
+  CHECK(!sh::shot_meets(sh::kQ1Hits, from, short_of, sh::shot_box(sh::kQ1Hits, place, false, 32))
+             .hit());
+  // From inside the box: met at once. Along a side, never through it: a miss.
+  CHECK(sh::shot_meets(sh::kQ2Hits, place, to, sh::shot_box(sh::kQ2Hits, place, false, 32))
+            .fraction == 0);
+  const sh::Vec3f over{-200, 0, 57}, over_end{200, 0, 57};
+  CHECK(!sh::shot_meets(sh::kQ1Hits, over, over_end, sh::shot_box(sh::kQ1Hits, place, false, 32))
+             .hit());
+}
+
+TEST(quakes_set_meets_a_body_where_a_line_through_its_box_hull_does) {
+  // Quake's own trace against a body is a line through the six planes of its box, stopped 1/32
+  // back: the set's box and stop are held to it over a fan of lines, hits and misses alike.
+  const sh::Vec3f place{0, 0, 24};
+  const sh::HitBox box = sh::shot_box(sh::kQ1Hits, place, false, 32);
+  const sh::BoxHull body = sh::make_box_hull(box.low, box.high);
+  int hits = 0, misses = 0;
+  for (int across = -40; across <= 40; ++across)
+    for (int up = -8; up <= 8; ++up) {
+      const sh::Vec3f from{-300, float(across) * 0.9f, 30 + float(up) * 6.1f};
+      const sh::Vec3f to{300, float(across) * 0.7f, 28 - float(up) * 0.7f};
+      const sh::HullTrace theirs = sh::trace_hull_original(body.hull(), from, to);
+      const sh::ShotMeet ours = sh::shot_meets(sh::kQ1Hits, from, to, box);
+      CHECK(ours.hit() == (theirs.fraction < 1));
+      if (!ours.hit()) {
+        ++misses;
+        continue;
+      }
+      ++hits;
+      const sh::Vec3f end = from + (to - from) * ours.fraction;
+      CHECK(sh::length(end - theirs.endpos) < 0.01f);
+      CHECK(ours.normal == theirs.plane.normal);
+    }
+  CHECK_MSG(hits > 300 && misses > 300, std::to_string(hits) + " " + std::to_string(misses));
 }
 
 }  // namespace

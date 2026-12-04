@@ -44,6 +44,7 @@ namespace {
 
 constexpr float kTrailBeside = 4, kTrailBelow = -1;  // a rail's trail starts nearer the drawn gun
 constexpr int32_t kNoMark = 255;                     // a rail's end that leaves no explosion
+constexpr float kPlayerTop = 32;                     // a standing player's box over his place
 constexpr std::string_view kMissileNames[gc::kQ3WeaponCount] = {
     "", "", "", "", "grenade", "rocket", "", "", "plasma", "bfg", "hook"};
 
@@ -58,15 +59,15 @@ struct Shot {
   sh::ViewAxes aim;
   sh::Vec3f muzzle;
   bool quad = false;
+  // Whose rules its lines are tested by: the game's own unless the weapon is another game's.
+  const sh::HitRules* hits = &sh::kQ3Hits;
 
   int32_t me() const { return by.s.number; }
   // A damage under the damage power, cut to a whole number.
   int32_t hurts(int32_t base) const {
     return quad ? static_cast<int32_t>(static_cast<float>(base) * g.set.quad_factor) : base;
   }
-  gc::Q3Trace line(sh::Vec3f end) const {
-    return q3_trace(g.space, g.ents, muzzle, {}, {}, end, me(), gc::kQ3MaskShot);
-  }
+  gc::Q3Trace line(sh::Vec3f end) const { return q3_shot_trace(g, *hits, muzzle, end, me()); }
   gc::Q3Trace reach(float far) const { return line(sh::mad(muzzle, far, aim.forward)); }
   void hurt(Q3Ent& target, const sh::Vec3f& at, int32_t damage, int32_t means) {
     q3_damage(g, target,
@@ -75,7 +76,8 @@ struct Shot {
                .inflictor = me(),
                .attacker = me(),
                .dir = &aim.forward,
-               .point = &at});
+               .point = &at,
+               .hits = hits});
   }
   // A hit on a living player of another side, counted.
   void count_hit(const Q3Ent& target) { c.accuracy_hits += q3_counts_as_hit(g, target, me()); }
@@ -349,6 +351,40 @@ bool q3_counts_as_hit(const Q3Game& g, const Q3Ent& target, int32_t attacker) {
   if (!by.is_client || &by == &target) return false;
   const bool alive = g.client_of(target).ps.stats[gc::kQ3StatHealth] > 0;
   return alive && !q3_same_team(g, target, by);
+}
+
+gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, sh::Vec3f end,
+                          int32_t pass) {
+  const auto own = [&] {
+    return q3_trace(g.space, g.ents, start, {}, {}, end, pass, gc::kQ3MaskShot);
+  };
+  if (&hits == &sh::kQ3Hits) return own();
+  // The living players stand aside while the game's own trace finds what else the line meets;
+  // then each is met in the set's box, and the nearest of all is the line's end.
+  int32_t aside[gc::kQ3MaxClients];
+  int count = 0;
+  for (int32_t n = 0; n < g.level.max_clients; ++n) {
+    Q3Ent& e = g.ents[n];
+    if (n == pass || !e.in_use || !e.r.linked || !is_flesh(e) || e.health <= 0) continue;
+    aside[count++] = n;
+    q3_unlink(g.space, e);
+  }
+  gc::Q3Trace best = own();
+  for (const int32_t n : std::span(aside).first(static_cast<size_t>(count))) {
+    Q3Ent& e = g.ents[n];
+    q3_link(g.space, e);
+    const bool ducked = e.r.maxs.z < kPlayerTop;
+    const sh::ShotMeet met =
+        sh::shot_meets(hits, start, end, sh::shot_box(hits, e.r.origin, ducked, e.r.maxs.z));
+    if (met.fraction >= best.fraction) continue;
+    best = {};
+    best.fraction = met.fraction;
+    best.normal = met.normal;
+    best.contents = gc::kQ3Body;
+    best.entity = n;
+  }
+  best.end = start + (end - start) * best.fraction;
+  return best;
 }
 
 bool q3_check_gauntlet_attack(Q3Game& g, Q3Ent& e) {

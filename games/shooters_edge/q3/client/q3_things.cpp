@@ -169,13 +169,11 @@ bool Q3Things::read(const ThingsRead& r) {
   const std::span<const gc::Q3Item> table = gc::q3_items();
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
-  bool any = false;
   const auto read_item = [&](size_t row) {
     for (size_t m = 0; m < 2; ++m) {
       if (item_read_[row][m] || table[row].models[m].empty()) continue;
       item_read_[row][m] = q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
       if (!item_read_[row][m]) continue;
-      any = true;
       Size both = q3_size_of(items_[row][0].model);
       both += q3_size_of(items_[row][1].model);
       item_size_ = item_size_.larger(both);
@@ -230,8 +228,14 @@ bool Q3Things::read(const ThingsRead& r) {
   shells_.unseen = q3_material_of(r, "powerups/invisibility");
   shells_.regen = q3_material_of(r, "powerups/regen");
 
-  // The figures the match shows, each once.
-  for (const std::string& name : r.figures) {
+  // The figures the match shows, each once; and, a level read before anyone in it is known (a
+  // server just joined), the default one, which whoever is met first wears until the level is
+  // read again.
+  std::vector<std::string> wanted(r.figures.begin(), r.figures.end());
+  if (std::all_of(wanted.begin(), wanted.end(), [](const std::string& n) { return n.empty(); })) {
+    wanted.emplace_back("sarge/default");
+  }
+  for (const std::string& name : wanted) {
     if (name.empty()) continue;
     const size_t slash = name.find('/');
     Figure fig;
@@ -253,7 +257,6 @@ bool Q3Things::read(const ThingsRead& r) {
     fig.size += q3_size_of(fig.files.head);
     figure_size_ = figure_size_.larger(fig.size);
     figures_.push_back(std::move(fig));
-    any = true;
   }
   // What a frame may stand by its model alone: every model the match numbers that is a file.
   props_.resize(std::min(r.models.size(), kPropNumbers));
@@ -264,9 +267,8 @@ bool Q3Things::read(const ThingsRead& r) {
     if (!q3_read_thing(r, name, *thing)) continue;
     prop_size_ = prop_size_.larger(q3_size_of(thing->model));
     props_[n] = std::move(thing);
-    any = true;
   }
-  if (!any) return false;
+  // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.
   effects_.read(r);
 
   // A figure may be drawn twice over (a shell, or a second view's level of detail).

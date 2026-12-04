@@ -23,3 +23,6 @@ Run on the maintainer's Mac (Metal, a release build), not in the container:
 - **Run a touched lab's smoke digest yourself there**: `build/release/labs <id> --smoke --quiet
   --check-digests=tests/digests`. The precheck on that machine passed two changes that moved a
   lab's digest, and main went red on Linux; the digest it prints is the same on both machines.
+- **After a shader changes, make every world's pipelines on the Mac**:
+  `games/shooters_edge/labs/pipelines-check.sh --q1=<id1> --q2=<baseq2> --q3=<install>` loads each
+  game's world a look at a time and prints what Apple's compiler refused (a minute, release).
