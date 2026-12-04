@@ -152,6 +152,11 @@ struct Q2ClientConfig {
   // `ask_arsenal`: asks our server for the weapons the player holds and his ammunition (`*ge_ext`
   // bit 4096), the weapon prediction's knowledge of a change (q2/net/q2_weapon.hpp).
   bool ask_arsenal = false;
+  // `ask_map_pack`: asks our server to name the map pack its map is played out of (`*ge_ext` bit
+  // 32768, the stuffed `mappack <path>`): a map the game lacks is then fetched as that one file,
+  // over HTTP first, in place of the map and each of its files. A pack that does not come or does
+  // not read: the files one by one, as from any server.
+  bool ask_map_pack = false;
   // `cl_nodelta`: no frame is ever acknowledged, so the server sends each one whole (more bytes,
   // nothing lost to a dropped packet's delta); a server that forbids it (`sv_allow_nodelta 0`)
   // may refuse.
@@ -194,6 +199,9 @@ struct Q2ClientConfig {
   std::function<void(const std::string& path, const std::vector<uint8_t>& bytes,
                      const ge::vfs::ArchiveOrigin* origin)>
       keep_file;
+  // The level's map is known and its files are about to be fetched (`maps/<name>.bsp`): what
+  // `keep_file` is handed from here on is that map's (the window's map pack keeper).
+  std::function<void(const std::string& map_file)> map_begins;
   // A download cut short is held (shooters_edge/classic/content/downloads.hpp), each piece added as
   // it comes, and the next time the file is asked for, the rest asked from the held length; dropped
   // once whole.
@@ -264,6 +272,9 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   bool fetched_origin = false;
   ge::vfs::ArchiveOrigin fetching_origin;
   std::string held_begin;
+  // The map pack the server named for this level ("": none), and the one being fetched before
+  // anything else of the level.
+  std::string map_pack, map_pack_fetch;
   // The stage the level's fetch is at (q2/net/q2_fetch.hpp: 1 the map and models, 2 what they and
   // the level name, 3 the map's textures; 0 none begun) and every path asked for this connection,
   // each asked once.

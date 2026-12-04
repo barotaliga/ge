@@ -90,6 +90,10 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   double rate = 1;        // times `speed`: the live map's fly (0 while it dives, then catching up)
   // The demo's own clock for its effects, the fire and the held weapon, s (playback_fx_step).
   double fx_t = 0;
+  // The world is being made again because the look changed (`r_reload`, a quality that needs
+  // other files): the recording stands until it is there (`playback_held`).
+  bool remaking = false;
+  bool held = false;  // this frame the recording stands behind a load (`playback_held`)
   // The demo playing:
   DemoScan scan;
   ge::replay::Highlights highlights;  // the tracked player's
@@ -192,10 +196,22 @@ void add_demo_commands(ge::console::Console& console, std::string& ask, bool& pa
 // plays, with no markers).
 bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error);
 
-// The wall time a frame of playback moves by: none while the level's world is still being made
-// and nothing of it is drawn yet (`world_coming`), so a recording never plays unseen behind a
-// load; else `dt`.
-inline double playback_wall(bool world_coming, double dt) { return world_coming ? 0 : dt; }
+// The wall time a frame of playback moves by: none while the recording stands behind a load, so
+// it never plays unseen; else `dt`. It stands while `loading` (the level's world is being made)
+// with nothing of it to draw yet (`unseen`) or with the whole world made again (`p.remaking`,
+// which ends with the load); a model that arrives while the old world still draws holds nothing.
+// Kept in `p.held`, so the recording's effects stand with it (`playback_fx_step`).
+inline double held_dt(DemoPlayback& p, bool loading, bool unseen, double dt) {
+  p.remaking = p.remaking && loading;
+  p.held = loading && (unseen || p.remaking);
+  return p.held ? 0 : dt;
+}
+// True, once, when the world was asked to be made again (`asked`, taken): `p.remaking` from then.
+inline bool remake_asked(DemoPlayback& p, bool& asked) {
+  const bool was = asked;
+  asked = false;
+  return was ? (p.remaking = true) : false;
+}
 
 // One frame of playback: the keys and the pointer read (on a `w` x `h` px target), a seek, skip or
 // jump asked carried out, then the demo moved on by `wall_dt_s` at the speed (none while paused).
