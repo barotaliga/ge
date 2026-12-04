@@ -234,7 +234,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   ops.insert(ops.end(), std::make_move_iterator(board_ops.begin()),
              std::make_move_iterator(board_ops.end()));
-  draw_q3_hud(dl, art, ops, width, height);
+  draw_q3_hud(dl, art, ops, width, height, &figures);
   return true;
 }
 
