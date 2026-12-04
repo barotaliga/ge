@@ -134,7 +134,9 @@ void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_
 
 bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
-                                 int width, int height, std::string_view centre) {
+                                 int width, int height, std::string_view centre,
+                                 const ge::hud::CrosshairSettings* crosshair) {
+  (void)crosshair;  // Quake III's own HUD draws its crosshair (q3_hud.hpp)
   const Q3DemoView* view = q3_demo_view(ds);
   if (view == nullptr) return false;
   const int time = view->server_time;

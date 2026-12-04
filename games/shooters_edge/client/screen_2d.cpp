@@ -117,6 +117,11 @@ int screen_scale(int width, int height, int setting) {
   return side >= (wide ? 2160 : 3840) ? 4 : side >= (wide ? 720 : 1280) ? 2 : 1;
 }
 
+const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud) {
+  const int cross = hud.layout.find("crosshair");
+  return cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair : nullptr;
+}
+
 float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,

@@ -125,9 +125,11 @@ bool q2_world_of(const DemoState& ds, server::RulesWorld& out);
 // A recording's (or a joined server's) Quake II bar run and drawn on `dl` over a `width` x
 // `height` window, and its hit marker (`DemoState::hits`) at the centre in red, fading; false when
 // `ds` has none to draw (`q2_world_of`). `centre`: the centre print shown now ("" none), written
-// over it in the bar's letters (`add_q2_screen`).
+// over it in the bar's letters (`add_q2_screen`); `crosshair` the crosshair as set (null: none),
+// drawn as on a map played here.
 bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds, int width,
-                          int height, std::string_view centre = {});
+                          int height, std::string_view centre = {},
+                          const ge::hud::CrosshairSettings* crosshair = nullptr);
 
 // The bar's scale (screen_2d.hpp's screen_scale) by its `screen`'s scr_scale.
 int q2_bar_scale(const Q2Bar& bar, int width, int height);

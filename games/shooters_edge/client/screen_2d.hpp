@@ -75,6 +75,9 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
                      const Screen2D& s, ScreenGraph& graph, double now, int width, int height);
+// The crosshair as set while the HUD's layout shows it, for a game's own bar to draw in every mode;
+// null: hidden.
+const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud);
 // Whether the scoreboard may be drawn: scr_draw2d 1 and 2.
 inline bool shows_scores(const Screen2D& s) { return s.draw2d == 1 || s.draw2d == 2; }
 

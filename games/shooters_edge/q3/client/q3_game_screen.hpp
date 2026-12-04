@@ -42,8 +42,8 @@ class Q3GameScreen final : public GameScreen {
   Q3GameScreen(const ClientModule& m, const ScreenSetup& setup);
 
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
-                     int unanswered, double t, int width, int height,
-                     std::string_view centre) override;
+                     int unanswered, double t, int width, int height, std::string_view centre,
+                     const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)

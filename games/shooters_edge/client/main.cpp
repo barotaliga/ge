@@ -1693,8 +1693,9 @@ int run_main(int argc, char** argv) {
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
-          t < hud.centre_until ? std::string_view(hud.centre) : std::string_view());
-      if (own_bar == nullptr)  // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+          t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(),
+          cl::shown_crosshair(hud));  // a game's own bar: its crosshair as on a map played here
+      if (own_bar == nullptr)         // the HUD as on a map played here (scr_draw2d, scr_timegraph)
         playback.bar_bottom_px = cl::draw_status_2d(
             overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art), hud_look(),
             game_cvars.screen_2d, screen_graph, t, w, h);
@@ -1924,13 +1925,10 @@ int run_main(int argc, char** argv) {
       se::Status hud_status = cl::status_of(listen, t);
       cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
       // A game's own bar (its own, or over the classic status while wearing its things) or ours.
-      const int cross = hud.layout.find("crosshair");
       const se::HudArt* worn_art = nullptr;
       cl::GameScreen* own_bar = cl::draw_listen_bar(
           game_cvars.screens, overlay, listen.rules, files, remix, hud_status,
-          !listen.campaign_host,
-          cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair
-                                                                          : nullptr,
+          !listen.campaign_host, cl::shown_crosshair(hud),
           t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), t, w, h,
           worn_art);
       if (own_bar == nullptr) {
