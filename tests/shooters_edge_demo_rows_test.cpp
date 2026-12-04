@@ -80,7 +80,7 @@ TEST(a_scripted_walk_reads_into_samples_and_rows) {
   // Inside the halls a wall is always within reach of some ray.
   float least = 1;
   for (int k = 0; k < sb::kNetRays; ++k)
-    least = std::min(least, set.views[static_cast<size_t>(6 + k)]);
+    least = std::min(least, set.views[size_t{6} + static_cast<size_t>(k)]);
   CHECK(least < 1);
 
   std::vector<uint8_t> file = cl::rows_header();

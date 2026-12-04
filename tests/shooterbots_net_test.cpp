@@ -181,7 +181,7 @@ TEST(the_view_on_an_open_floor) {
   for (int k = 0; k < sb::kNetRays; ++k) CHECK(v[static_cast<size_t>(6 + k)] == 1);
   for (int k = 0; k < 2 * sb::kNetDrops; ++k)
     CHECK(v[static_cast<size_t>(6 + sb::kNetRays + k)] < 0.01f);
-  const size_t g = static_cast<size_t>(6 + sb::kNetRays + 2 * sb::kNetDrops);
+  const size_t g = size_t{6} + sb::kNetRays + 2 * size_t{sb::kNetDrops};
   CHECK(std::fabs(v[g] - 0.5f) < 1e-4f && std::fabs(v[g + 1]) < 1e-4f && v[g + 2] == 0);
   CHECK(v[g + 3] == 2);                       // 2000 ahead, held to 2
   CHECK(std::fabs(v[g + 4] - 1.0f) < 1e-4f);  // 512 to his left

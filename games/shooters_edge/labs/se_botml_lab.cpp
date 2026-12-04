@@ -245,7 +245,7 @@ void run(gl::Lab& lab) {
         written ? cl::write_client_demo(cl::loop_script("halls", {256, 192, 24}, 120, 600))
                 : la::read_whole(paths[i]);
     if (!cl::open_demo(std::move(bytes), d, error)) {
-      if (broken++ < 3) lab.note("skipped " + name + ": " + error);
+      if (broken++ < 3) lab.note(std::string("skipped ").append(name).append(": ").append(error));
       continue;
     }
     if (d.state.format != cl::DemoFormat::client) {
@@ -254,7 +254,7 @@ void run(gl::Lab& lab) {
     }
     cl::RowRead rr;
     if (!cl::demo_row_tracks(d, rr, error)) {
-      if (broken++ < 3) lab.note("skipped " + name + ": " + error);
+      if (broken++ < 3) lab.note(std::string("skipped ").append(name).append(": ").append(error));
       continue;
     }
     ++read;
@@ -263,7 +263,13 @@ void run(gl::Lab& lab) {
       if (track.samples.empty()) continue;
       la::StudyMap* m = maps.get(track.map, error);
       if (m == nullptr) {
-        if (no_map++ < 3) lab.note("skipped " + name + "'s " + track.map + ": " + error);
+        if (no_map++ < 3)
+          lab.note(std::string("skipped ")
+                       .append(name)
+                       .append("'s ")
+                       .append(track.map)
+                       .append(": ")
+                       .append(error));
         continue;
       }
       cl::RowSet set;
