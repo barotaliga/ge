@@ -47,25 +47,31 @@ else()
 endif()
 set_target_properties(ge_test_q2_native_game PROPERTIES PREFIX "" OUTPUT_NAME game
   SUFFIX ${ge_native_suffix} LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixturemod
-  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixturemod)
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixturemod
+  ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixturemod)
 foreach(config Debug Release RelWithDebInfo MinSizeRel)
   string(TOUPPER ${config} upper)
   set_target_properties(ge_test_q2_native_game PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixturemod
-    RUNTIME_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixturemod)
+    RUNTIME_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixturemod
+    ARCHIVE_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixturemod)
 endforeach()
-# The same game on the newer interface (version 3302), in its own mod folder.
+# The same game on the newer interface (version 3302), in its own mod folder. Both are named
+# `game`, so each keeps its import library (MSVC's game.lib and game.exp) in its own folder too:
+# side by side in one, the two links wrote over each other's.
 add_library(ge_test_q2_native_game_new MODULE shooters_edge_q2_native_fixture_game.cpp)
 target_include_directories(ge_test_q2_native_game_new PRIVATE ${PROJECT_SOURCE_DIR}/games)
 target_compile_definitions(ge_test_q2_native_game_new PRIVATE FIXTURE_NEW_INTERFACE=1)
 set_target_properties(ge_test_q2_native_game_new PROPERTIES PREFIX "" OUTPUT_NAME game
   SUFFIX ${ge_native_suffix} LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixture3302
-  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixture3302)
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixture3302
+  ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/q2_native/fixture3302)
 foreach(config Debug Release RelWithDebInfo MinSizeRel)
   string(TOUPPER ${config} upper)
   set_target_properties(ge_test_q2_native_game_new PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixture3302
-    RUNTIME_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixture3302)
+    RUNTIME_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixture3302
+    ARCHIVE_OUTPUT_DIRECTORY_${upper} ${PROJECT_BINARY_DIR}/q2_native/fixture3302)
 endforeach()
 foreach(src ${GE_TEST_SOURCES})
   get_filename_component(name ${src} NAME_WE)
