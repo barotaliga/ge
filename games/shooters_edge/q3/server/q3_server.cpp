@@ -311,7 +311,7 @@ void add_settings(Q3Server& s) {
          .help = "Whose weapons the players fire in the game's own slots, with the rules for "
                  "hitting players those weapons bring, from the next map (classic remix).",
          .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's"});
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
 }
 
 // The physics the players take from this map on (`sv_physics`), and the trace's rules that go
