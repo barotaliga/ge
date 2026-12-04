@@ -266,11 +266,16 @@ double flicker_at(const PointLight& l, double t) {
 
 namespace {
 
+// A texel's light against white's, linear.
+double light_of(const uint8_t* t) {
+  return 0.2126 * srgb_decode(t[0]) + 0.7152 * srgb_decode(t[1]) + 0.0722 * srgb_decode(t[2]);
+}
+
 // A sky texture's colours (RGBA, w x h): the left half its cloud layer, a texel with alpha 1 (the
 // palette's first colour) see-through; the right half its back layer.
 SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
   SkyColours c;
-  double clouds = 0, backs = 0;
+  double clouds = 0, backs = 0, blacks = 0;
   for (uint32_t y = 0; y < h; ++y)
     for (uint32_t x = 0; x < w; ++x) {
       const uint8_t* t = &rgba[(size_t(y) * w + x) * 4];
@@ -279,7 +284,9 @@ SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t
       double* sum = front ? c.cloud : c.back;
       for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
       (front ? clouds : backs) += 1;
+      if (!front && light_of(t) < kSkyBlack) blacks += 1;
     }
+  c.black = blacks / std::max(backs, 1.0);
   for (int k = 0; k < 3; ++k) {
     c.cloud[k] /= std::max(clouds, 1.0);
     c.back[k] /= std::max(backs, 1.0);
@@ -298,7 +305,7 @@ SkyColours sky_box_colours(const Scene& scene) {
   if (n == 0 || scene.sky_box.levels.empty()) return c;
   const std::vector<uint8_t>& texels = scene.sky_box.levels[0];
   const uint32_t w = scene.sky_box.width;
-  double sum[3] = {0, 0, 0}, count = 0;
+  double sum[3] = {0, 0, 0}, count = 0, blacks = 0;
   for (uint32_t f = 0; f < 6; ++f) {
     if (kSkyBoxLook[f][1] < 0) continue;  // the face below the horizon
     const bool side = kSkyBoxLook[f][1] == 0;
@@ -308,10 +315,12 @@ SkyColours sky_box_colours(const Scene& scene) {
         const uint8_t* t = &texels[((size_t(oy) + j) * w + ox + i) * 4];
         for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
         count += 1;
+        if (light_of(t) < kSkyBlack) blacks += 1;
       }
   }
   if (count <= 0) return c;
   for (int k = 0; k < 3; ++k) c.cloud[k] = c.back[k] = sum[k] / count;
+  c.black = blacks / count;
   c.cover = 0.5;
   c.found = true;
   return c;

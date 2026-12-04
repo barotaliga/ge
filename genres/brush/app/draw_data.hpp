@@ -173,11 +173,17 @@ struct Atlas {
 
 // The classic sky texture's colours, the means of its texels in linear light (0..1): its cloud
 // layer (the left half) where it is not see-through, its back layer (the right half), and the
-// share of the cloud layer that is cloud. `found` false: the map has no sky texture.
+// share of the cloud layer that is cloud. `found` false: the map has no sky texture. `black`
+// is the share of the back layer's texels (a sky box's: of every texel read) darker than
+// `kSkyBlack` of white: the black between a space sky's stars, which a mean colour hides behind
+// one bright planet. A thousandth: a dark smoke's texels (a few thousandths of white, the darkest
+// a classic sky texture paints its night with) are not black, and keep their air.
+inline constexpr double kSkyBlack = 0.001;
 struct SkyColours {
   double cloud[3] = {0, 0, 0};
   double back[3] = {0, 0, 0};
   double cover = 0;
+  double black = 0;
   bool found = false;
 };
 

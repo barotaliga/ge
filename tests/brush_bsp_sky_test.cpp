@@ -198,15 +198,32 @@ TEST(a_dark_sky_texture_is_the_maps_night_and_a_bright_one_its_day) {
   CHECK(!ba::dark_sky(ba::pick_sky(ba::SkyColours{})));
 }
 
-TEST(a_46_maps_airless_sky_keeps_its_day_and_every_other_dark_sky_its_night) {
-  // A black sky is the void; a 46 map under it stays at the void's day, another family's map is
-  // seen under its night, and a dark smoke is a night for both.
+TEST(an_airless_sky_keeps_its_day_and_every_other_dark_sky_its_night) {
+  // A black sky is the void, which stays at the void's day; a dark smoke is a night.
   const ba::SkyPick space = ba::pick_sky(colours(0.004, 0.004, 0.004, 0.2), "q3dm17");
-  CHECK(space.type == "void" && ba::dark_sky(space));
-  CHECK(!ba::dark_sky(space, ge::brush::Family::v46));
-  CHECK(ba::dark_sky(space, ge::brush::Family::v38));
+  CHECK(space.type == "void" && ba::no_air(space) && !ba::dark_sky(space));
+  // No air, no cloud: the stack is empty and the frame's cloud with it.
+  CHECK(space.layer_count == 0 && ba::clouds_of(space, 100, 0).count == 0);
   const ba::SkyPick smoke = ba::pick_sky(colours(0.012, 0.006, 0.005, 0.6), "q3dm1");
-  CHECK(ba::dark_sky(smoke, ge::brush::Family::v46) && ba::dark_sky(smoke, ge::brush::Family::v29));
+  CHECK(!ba::no_air(smoke) && ba::dark_sky(smoke) && smoke.layer_count > 0);
+}
+
+TEST(a_sky_that_is_mostly_black_is_space_whatever_its_planets_colour_its_mean) {
+  // A space box: a red nebula and a brown planet in a field of black, its mean a dark red that
+  // would read as smoke. Two parts in three of it are black: there is no air.
+  ba::SkyColours stars = colours(0.007, 0.003, 0.005, 0.5);
+  CHECK(ba::pick_sky(stars, "space").type == "ash");
+  stars.black = 0.69;
+  const ba::SkyPick space = ba::pick_sky(stars, "space");
+  CHECK(space.type == "void" && ba::no_air(space) && !ba::dark_sky(space));
+  // A dusk with dark hills under it is a fifth black and keeps its air; so does a night's dark
+  // smoke, one texel in twenty of it black, and its night with it.
+  ba::SkyColours dusk = colours(0.36, 0.035, 0.005, 0.5);
+  dusk.black = 0.2;
+  CHECK(ba::pick_sky(dusk, "boss1").type == "hell");
+  ba::SkyColours smoke = colours(0.012, 0.006, 0.005, 0.6);
+  smoke.black = 0.054;
+  CHECK(ba::dark_sky(ba::pick_sky(smoke, "e1m5")));
 }
 
 TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {

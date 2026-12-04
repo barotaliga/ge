@@ -600,7 +600,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->sky = ba::pick_sky(r->scene.sky_colours, map.name);
   r->night = r->sky;
   ba::night_over(r->night, map.name);
-  r->dark = ba::dark_sky(r->sky, r->scene.map.family);
+  r->dark = ba::dark_sky(r->sky);
   r->top_y = r->scene.maxs[1];
   // The loaded game's own things in the classic picture: its module's, found by its adapter.
   MakeThings make_things = nullptr;
@@ -982,6 +982,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
+  // A sky with no air (a space map's): the map's own sky pictures through its sky faces in the
+  // modern look too, its stars and planets where the map has them and as bright as it has them.
+  // A 46 map's sky is its materials' in either look.
+  if (f.has_map && !f.own_sky && ba::no_air(f.sky) && f.scene.map.family != ge::brush::Family::v46)
+    o.pack_sky = true;
   // The software look's light, as the map's game's renderer worked it out (a 46 map has no
   // software look: its classic picture is its materials').
   if (f.has_map && f.scene.map.family != ge::brush::Family::v46) {

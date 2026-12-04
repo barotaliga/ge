@@ -206,7 +206,10 @@ SkyPick pick_sky(const SkyColours& c, std::string_view map) {
   const double r = seen[0] / std::max(hi, 1e-9), g = seen[1] / std::max(hi, 1e-9),
                b = seen[2] / std::max(hi, 1e-9);
   std::string hue;
-  if (sat < 0.2) {
+  if (c.black >= kSpaceSky) {
+    p.type = "void";
+    hue = "black (" + pct(c.black) + " of it between its stars)";
+  } else if (sat < 0.2) {
     p.type = y < 0.01 ? "void" : "ash";
     hue = y < 0.01 ? "black" : "grey";
   } else if (r >= g && r >= b) {
@@ -247,7 +250,11 @@ SkyPick pick_sky(const SkyColours& c, std::string_view map) {
   for (int k = 0; k < 3; ++k) p.tint[k] = std::sqrt(seen[k] / std::max(hi, 1e-9));
   p.cover = std::clamp(c.cover, 0.1, 0.9);
   p.bright = y;
-  deal_day(p);
+  // No air holds no cloud: a void's stack is empty, whatever cloud its texture's front layer had.
+  if (no_air(p))
+    p.layer_count = 0;
+  else
+    deal_day(p);
   p.why = "a " + hue + " sky (" + pct(y) + " bright, " + pct(sat) + " saturated) with " +
           pct(c.cover) + " cloud: " + p.type + ", the sun at " +
           core::num::to_fixed(p.sun_elevation, 0) + " degrees, the sky at " + pct(p.sky_light) +
@@ -255,12 +262,9 @@ SkyPick pick_sky(const SkyColours& c, std::string_view map) {
   return p;
 }
 
-bool dark_sky(const SkyPick& p) { return p.bright < kDarkSky; }
+bool no_air(const SkyPick& p) { return p.type == "void"; }
 
-bool dark_sky(const SkyPick& p, brush::Family family) {
-  if (family == brush::Family::v46 && p.type == "void") return false;
-  return dark_sky(p);
-}
+bool dark_sky(const SkyPick& p) { return !no_air(p) && p.bright < kDarkSky; }
 
 void set_cover(SkyPick& p, double cover) {
   if (p.layer_count == 0 || p.layers[0].cover <= 0) return;

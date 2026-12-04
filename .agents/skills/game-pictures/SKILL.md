@@ -11,7 +11,7 @@ Pick the tool by what is fixed in the question:
 
 | The question is about | Tool | Units and notes |
 | --- | --- | --- |
-| A SPOT on a map (a wall, a crate, a light) | `build/<preset>/labs se-client --game=<folder of packs> --map=<name> --views="x,y,z,yaw,pitch;..."` | The map's own units and the game's degrees (Quake: pitch positive looks down). Headless, ~20 s a map, the classic and the modern look side by side, the player's settings untouched |
+| A SPOT on a map (a wall, a crate, a light) | `build/<preset>/labs se-client --game=<folder of packs> --map=<name> --views="x,y,z,yaw,pitch;..."` | The map's own units and the game's degrees (Quake: pitch positive looks down). Headless, ~20 s a map, the classic and the modern look side by side, the player's settings untouched. A Quake II spot behind a door from the last one: add `--settle=8`, so a server frame runs and the areas shown follow the player (else the eye sees the map from outside) |
 | One SETTING's effect at that spot | the same with `--cvars="r_relief 0"` (the modern side) or `--before="<cvars>"` (left side drawn modern with those) | One switch per run; crop and stack the two |
 | What the ORIGINAL game shows there | `classic-compare` skill: `scripts/original.sh` with `POS` and `ANGLES` | Its eye is 22 units over the origin; the GL renderer's picture is darker than the game seen on a screen |
 | A MOMENT of a recorded demo | `build/<preset>/se +set fs_basegame <id> [+set <cvar> <v>] -demovideo <demo> <out.mp4> --fps=30 --from=<s> --seconds=<n>`, then `ffmpeg -ss <t> -i out.mp4 -frames:v 1 f.png` | The demo's clock from its start; `+set` works for one run |
