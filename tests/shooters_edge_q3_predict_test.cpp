@@ -85,6 +85,21 @@ TEST(a_miss_is_drawn_away_over_frames_and_at_once_when_smoothing_is_off) {
   CHECK(most == 0.0);
 }
 
+TEST(a_player_the_server_puts_elsewhere_is_drawn_there_at_once_with_no_glide) {
+  cn::Q3PredictTrialOptions o;
+  o.shove_s = -1;
+  o.put_s = 5;
+  o.put_units = 400;
+  const cn::Q3PredictTrialReport r = cn::run_q3_predict_trial(o);
+  CHECK_MSG(r.ok, r.error);
+  CHECK(r.puts == 1);
+  // Not a miss, nothing glided: one stride of about the whole way, and the run goes on ahead.
+  CHECK_MSG(r.misses == 0, std::to_string(r.misses));
+  CHECK_MSG(r.put_glide == 0.0, std::to_string(r.put_glide));
+  CHECK_MSG(r.put_stride > 380 && r.put_stride < 420, std::to_string(r.put_stride));
+  CHECK_MSG(r.behind_most < 4.0, std::to_string(r.behind_most));
+}
+
 TEST(a_session_replays_to_the_bit) {
   cn::Q3PredictTrialOptions o;
   o.preset = "bad";

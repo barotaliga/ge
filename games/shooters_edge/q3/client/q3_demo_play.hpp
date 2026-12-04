@@ -68,6 +68,13 @@ Q3ReplayEye q3_replay_eye();
 int q3_demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error);
 bool q3_demo_follow(Demo& d, int slot, std::string& error);
 
+// THE PLAYER'S OWN EVENTS HEARD AHEAD of the server (a joined game's player run ahead of it,
+// q3/net/q3_predict.hpp): the events `ahead`'s move made that have not been heard are started in
+// `d.state.started` now, and the snapshot that later carries the same event at the same count
+// is not heard again. An event the server tells differently is heard as the server tells it.
+// The number started.
+int q3_hear_ahead(Demo& d, const ge::classic::Q3PlayerState& ahead);
+
 // The whole stream behind the frame last read (every field of the newest snapshot's player and
 // entities, the config strings), or null when `d` is not this format's.
 const net::Q3ServerStream* q3_demo_stream(const Demo& d);

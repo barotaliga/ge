@@ -36,6 +36,7 @@ using gc::protocol::info_get;
 
 constexpr size_t kSlots = 32;        // the shared state's players
 constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
+constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that are remembered
 
 struct Play final : DemoModuleState {
   Q3DemoReader reader;      // `reader.file` is set from the demo's bytes at each read
@@ -50,6 +51,10 @@ struct Play final : DemoModuleState {
   // The player's own events heard so far (the state's count of them, the event put on from
   // outside), and when each player last cried out in pain.
   int32_t own_events = 0, own_outside = 0;
+  // Those of them heard ahead of the server, by their count (`kAheadKept` of them), and the
+  // count past the last of them.
+  std::array<int32_t, kAheadKept> ahead = {};
+  int32_t ahead_to = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
   // The announcer's: how the watched player (`stood_for`, -1 none yet) stood a frame ago, and
   // what has been said this level.
@@ -322,13 +327,17 @@ void take_own_events(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t
   }
   p.own_outside = me.external_event;
   // A count that fell is another life's or another player's: nothing of it is old news.
-  if (me.event_sequence < p.own_events) p.own_events = me.event_sequence;
+  if (me.event_sequence < p.own_events) {
+    p.own_events = me.event_sequence;
+    p.ahead_to = std::min(p.ahead_to, me.event_sequence);
+  }
   const int32_t first = std::max(p.own_events, me.event_sequence - gc::kQ3MaxPlayerEvents);
   for (int32_t n = first; n < me.event_sequence; n++) {
     const auto slot = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
     h.event = me.events[slot] & ~gc::kQ3EventBits;
     h.parm = me.event_parms[slot];
-    if (h.event != 0) take_event(s, p, h, time);
+    const bool heard = n < p.ahead_to && p.ahead[size_t(n) % kAheadKept] == h.event;
+    if (h.event != 0 && !heard) take_event(s, p, h, time);
   }
   p.own_events = me.event_sequence;
 }
@@ -535,6 +544,31 @@ void q3_play_begin(Demo& d) {
   d.state.view_height = 26;
   d.pos = 0;
   d.module_state.state = std::make_unique<Play>();
+}
+
+int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
+  Play* p = play_of(d);
+  if (d.state.format != DemoFormat::q3 || p == nullptr) return 0;
+  Happened h;
+  h.entity = ahead.client;
+  h.voice = ahead.client;
+  h.weapon = ahead.weapon;
+  h.quad = ahead.powerups[gc::kQ3PowerQuad] != 0;
+  h.at = {ahead.origin[0], ahead.origin[1], ahead.origin[2]};
+  int started = 0;
+  const int32_t first = std::max(p->own_events, ahead.event_sequence - gc::kQ3MaxPlayerEvents);
+  for (int32_t n = first; n < ahead.event_sequence; n++) {
+    const auto slot = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
+    h.event = ahead.events[slot] & ~gc::kQ3EventBits;
+    h.parm = ahead.event_parms[slot];
+    int32_t& kept = p->ahead[size_t(n) % kAheadKept];
+    if (h.event == 0 || (n < p->ahead_to && kept == h.event)) continue;
+    kept = h.event;
+    take_event(d.state, *p, h, ahead.command_time);
+    started++;
+  }
+  p->ahead_to = std::max(p->ahead_to, ahead.event_sequence);
+  return started;
 }
 
 const net::Q3ServerStream* q3_demo_stream(const Demo& d) {

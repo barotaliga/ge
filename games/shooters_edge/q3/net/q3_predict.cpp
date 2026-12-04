@@ -44,8 +44,25 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   const bool had = p.base_message >= 0;
   const bool fresh = snap.message != p.base_message;
 
+  // The server put the player somewhere at once: the guesses made before it are of the old
+  // place, and what was being glided away went with it.
+  const int32_t mark = snap.player.entity_flags & gc::kQ3EfTeleportBit;
+  const bool put = fresh && p.put_mark >= 0 && mark != p.put_mark;
+  if (fresh) p.put_mark = mark;
+  if (put) {
+    p.puts++;
+    p.smooth.correction = {};
+    for (Q3Predict::Guess& g : p.guesses) g = {};
+  }
+
+  // Carried by a lift the last snapshot had him on: its answer is taken as it comes.
+  if (fresh && p.solids != nullptr)
+    q3_solids_from(end.stream, snap, snap.player.client, p.solids->solids);
+  const bool rode = p.solids != nullptr && q3_solid_moves(*p.solids, snap.player.ground_entity);
+  if (fresh && rode) p.smooth.correction = {};
+
   // A new snapshot answers one of the moves already guessed.
-  if (fresh && had) {
+  if (fresh && had && !put && !rode) {
     for (const Q3Predict::Guess& g : p.guesses) {
       if (g.server_time != snap.player.command_time || g.server_time == 0) continue;
       p.answers++;
@@ -64,6 +81,11 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   p.base_message = snap.message;
 
   gc::Q3PlayerState ps = snap.player;
+  // Where a lift stood on has gone on to by `at_ms`, from where the snapshot has it.
+  const auto carried = [&](int32_t at_ms) {
+    return p.solids != nullptr ? q3_solid_carries(*p.solids, ps.ground_entity, at_ms) : Vec3f{};
+  };
+  Vec3f lifted;
   if (!p.off && p.world.trace != nullptr && runs_on(ps)) {
     // The moves the server has not run, oldest first; all of them must still be held.
     const int32_t held = std::min<int32_t>(end.move_number, kQ3MovesHeld);
@@ -82,7 +104,8 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         move.fixed_msec = p.fixed_msec;
         move.no_footsteps = p.no_footsteps;
         gc::q3_move(ps, move, p.world);
-        p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps)};
+        lifted = carried(move.cmd.server_time);
+        p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps) + lifted};
         p.replayed++;
       }
       p.predicted = true;
@@ -98,7 +121,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   p.events_heard = std::max(p.events_heard, ps.event_sequence);
 
   p.state = ps;
-  drawn = ge::shooter::smoothed(p.smooth, place(ps));
+  drawn = ge::shooter::smoothed(p.smooth, place(ps) + lifted);
   return true;
 }
 
