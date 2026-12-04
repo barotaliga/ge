@@ -268,6 +268,10 @@ gl::Picture timeline(const std::vector<std::pair<int64_t, double>>& light,
 }
 
 int64_t probe_length_ms(const std::string& path) {
+#if defined(_WIN32)
+  (void)path;  // the probe's command line is a POSIX shell's: no outside check here
+  return -1;
+#else
   if (std::system("ffprobe -version > /dev/null 2>&1") != 0) return -1;  // NOLINT(cert-env33-c)
   const std::string cmd =
       "ffprobe -v error -show_entries format=duration -of csv=p=0 '" + path + "' 2>/dev/null";
@@ -277,6 +281,7 @@ int64_t probe_length_ms(const std::string& path) {
   const bool got = std::fgets(buf, sizeof buf, p) != nullptr;
   pclose(p);
   return got ? std::llround(std::strtod(buf, nullptr) * 1000) : -1;
+#endif
 }
 
 void run(gl::Lab& lab) {
