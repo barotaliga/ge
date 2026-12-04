@@ -180,6 +180,7 @@ const Cut& classic_cut(Bytes ged, std::string_view extension) {
     net::DemoPiece& piece = cut.pieces.emplace_back();
     piece.name = std::move(v.name);
     piece.map = std::move(v.map);
+    piece.level = v.level;
     piece.player = v.player;
     piece.player_name = std::move(v.player_name);
     piece.frames = v.frames;

@@ -29,6 +29,7 @@ namespace shooters_edge::client {
 struct ExportedView {
   std::string name;  // a file name for it
   std::string map;
+  int level = 0;            // its place among the recording's levels, from 0
   int player = -1;          // the slot whose view it is
   std::string player_name;  // as the recording names the slot ("" when it names no one)
   int64_t frames = 0;       // source frames it holds

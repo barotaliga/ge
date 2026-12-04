@@ -181,7 +181,9 @@ DemoRead next_multiview(Demo& d, std::string& error) {
       std::copy(st.begin(), st.end(), s.stats);
     }
     DemoMsg m{b.subspan(r.body, r.size)};
+    const int levels_before = s.levels;
     const bool ok = read_client_messages(d, m, error);
+    if (s.levels != levels_before) d.level_from = rec;
     if (stats_of >= 0) {
       std::copy(s.stats, s.stats + kStatCount,
                 d.player_stats[static_cast<size_t>(stats_of)].begin());

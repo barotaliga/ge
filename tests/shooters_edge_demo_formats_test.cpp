@@ -61,6 +61,35 @@ TEST(a_multiview_recording_is_cut_into_every_players_recording_by_the_engines_ex
   CHECK(!rp::export_demos(mvd, ask, formats, none, error) || none.files.empty());
 }
 
+// A recording kept across a map change and brought in as one replay file: a recording a
+// player a level.
+TEST(a_multiview_recording_through_a_map_change_is_cut_a_player_a_level) {
+  const cl::MatchScript halls = cl::highlight_match("halls"), yard = cl::highlight_match("yard");
+  std::vector<uint8_t> two = cl::write_multiview_match(halls);
+  const std::vector<uint8_t> next = cl::write_multiview_match(yard);
+  two.resize(two.size() - 17);  // the first's disconnect
+  two.insert(two.end(), next.begin(), next.end());
+  std::vector<uint8_t> ged;
+  std::string error;
+  CHECK_MSG(cl::pack_demo(two, ged, error), error);
+  rp::ExportResult made;
+  CHECK_MSG(rp::export_demos(ged, {}, shooters_edge::cli::se_demo_formats(), made, error), error);
+  CHECK_MSG(made.levels == 2 && made.files.size() == halls.players.size() * 2,
+            std::to_string(made.levels) + " levels, " + std::to_string(made.files.size()));
+  int on_halls = 0, on_yard = 0;
+  for (const rp::ExportFile& f : made.files) {
+    on_halls += f.map == "halls" ? 1 : 0;
+    on_yard += f.map == "yard" ? 1 : 0;
+    // Each is that one level's and no more.
+    cl::Demo d;
+    CHECK_MSG(cl::open_demo(f.bytes, d, error), error);
+    while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    }
+    CHECK_MSG(d.state.levels == 1 && d.state.map == f.map && d.state.frames > 0, f.name);
+  }
+  CHECK(on_halls == static_cast<int>(halls.players.size()) && on_yard == on_halls);
+}
+
 TEST(two_players_recordings_of_one_match_are_read_and_placed_by_the_engines_merge) {
   const cl::MatchScript m = cl::highlight_match();
   const std::vector<uint8_t> mvd = packed_match(m);

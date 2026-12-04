@@ -49,6 +49,53 @@ std::string file_letters(const std::string& name) {
   return out;
 }
 
+// One level's recording cut into its players' views, added to `out`.
+void level_views(const std::vector<uint8_t>& recording, int level, int pov, DemoFormat from,
+                 DemoFormat to, std::vector<ExportedView>& out) {
+  Demo d;
+  std::string error;
+  if (!open_demo(recording, d, error)) return;
+  // Who plays, and under what name: read off every frame where the recording says so (the
+  // multiplayer protocol's); a module's format names no one here, so each slot is tried.
+  std::array<bool, kSlots> plays{};
+  std::array<std::string, kSlots> names;
+  const bool told = from == DemoFormat::multiview;
+  std::string map;
+  for (;;) {
+    std::string why;
+    const DemoRead r = next_frame(d, why);
+    if (r != DemoRead::frame) break;  // a recording cut short still gives what it holds
+    if (map.empty()) map = d.state.map;
+    if (!told) break;
+    for (size_t k = 0; k < kSlots && k < d.state.players.size(); k++) {
+      // A slot plays when it is in the frame under a name and does not watch.
+      if (!d.state.players[k].present || d.state.spectator[k] || d.state.names[k].empty()) continue;
+      plays[k] = true;
+      names[k] = d.state.names[k];
+    }
+  }
+  for (int k = 0; k < kSlots; k++) {
+    const size_t slot = static_cast<size_t>(k);
+    if (pov >= 0 ? k != pov : (told && !plays[slot])) continue;
+    ConvertOptions options;
+    options.pov = k;
+    ExportedView view;
+    ConvertNotes notes;
+    std::string why;
+    if (!convert_demo(recording, to, options, view.bytes, notes, why) || notes.frames == 0)
+      continue;
+    view.player = k;
+    view.player_name = names[slot];
+    view.map = map;
+    view.level = level;
+    view.frames = notes.frames;
+    view.name = map + "_p" + std::to_string(k) +
+                (names[slot].empty() ? std::string() : "_" + file_letters(names[slot])) +
+                extension(to);
+    out.push_back(std::move(view));
+  }
+}
+
 }  // namespace
 
 bool export_target(DemoFormat from, DemoFormat& to) {
@@ -85,43 +132,27 @@ bool export_views(const std::vector<uint8_t>& recording, int pov, DemoFormat to,
     error = "a " + format_words(from) + " is not written as a " + format_words(to);
     return false;
   }
-  // Who plays, and under what name: read off every frame where the recording says so (the
-  // multiplayer protocol's); a module's format names no one here, so each slot is tried.
-  std::array<bool, kSlots> plays{};
-  std::array<std::string, kSlots> names;
-  const bool told = from == DemoFormat::multiview;
-  std::string map;
+  // A recording kept through a map change holds its levels one after another: each level's own
+  // bytes start at the first record read after the last frame of the level before it.
+  std::vector<size_t> starts;
+  int counted = 0;
   for (;;) {
     std::string why;
-    const DemoRead r = next_frame(d, why);
-    if (r != DemoRead::frame) break;  // a recording cut short still gives what it holds
-    if (map.empty()) map = d.state.map;
-    if (!told) break;
-    for (size_t k = 0; k < kSlots && k < d.state.players.size(); k++) {
-      // A slot plays when it is in the frame under a name and does not watch.
-      if (!d.state.players[k].present || d.state.spectator[k] || d.state.names[k].empty()) continue;
-      plays[k] = true;
-      names[k] = d.state.names[k];
-    }
+    const size_t before = d.pos;
+    if (next_frame(d, why) != DemoRead::frame) break;
+    if (d.state.levels == counted) continue;
+    counted = d.state.levels;
+    starts.push_back(starts.empty() ? 0 : d.level_from > starts.back() ? d.level_from : before);
   }
-  for (int k = 0; k < kSlots; k++) {
-    const size_t slot = static_cast<size_t>(k);
-    if (pov >= 0 ? k != pov : (told && !plays[slot])) continue;
-    ConvertOptions options;
-    options.pov = k;
-    ExportedView view;
-    ConvertNotes notes;
-    std::string why;
-    if (!convert_demo(recording, to, options, view.bytes, notes, why) || notes.frames == 0)
-      continue;
-    view.player = k;
-    view.player_name = names[slot];
-    view.map = map;
-    view.frames = notes.frames;
-    view.name = map + "_p" + std::to_string(k) +
-                (names[slot].empty() ? std::string() : "_" + file_letters(names[slot])) +
-                extension(to);
-    out.push_back(std::move(view));
+  if (starts.size() < 2) {
+    level_views(recording, 0, pov, from, to, out);
+  } else {
+    for (size_t k = 0; k < starts.size(); k++) {
+      const size_t end = k + 1 < starts.size() ? starts[k + 1] : d.bytes.size();
+      const std::vector<uint8_t> level(d.bytes.begin() + static_cast<long>(starts[k]),
+                                       d.bytes.begin() + static_cast<long>(end));
+      level_views(level, static_cast<int>(k), pov, from, to, out);
+    }
   }
   if (out.empty()) {
     error =
