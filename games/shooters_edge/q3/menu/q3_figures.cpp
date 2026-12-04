@@ -35,6 +35,12 @@ std::string_view skin_of(std::string_view file) {
   return file.substr(kPicture.size(), dot - kPicture.size());
 }
 
+// The head picture a figure in a skin is listed by, without its extension.
+std::string head_picture(std::string_view model, std::string_view skin) {
+  std::string path(kRoot);
+  return path.append(model).append("/").append(kPicture).append(skin);
+}
+
 }  // namespace
 
 std::vector<Figure> q3_player_figures(const ge::vfs::SearchPath& files) {
@@ -64,7 +70,8 @@ const FigureBook& q3_figure_book() {
                                .setting = "model",
                                .model = "sarge",
                                .skin = kFirstSkin,
-                               .bare_model = true};
+                               .bare_model = true,
+                               .picture = head_picture};
   return book;
 }
 

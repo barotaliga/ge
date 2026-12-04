@@ -8,6 +8,7 @@
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
 #include <algorithm>
@@ -861,6 +862,11 @@ void GameMenu::update_figure(const ui::MenuInput& in, const Host& host, double d
   if (look.q2) look.top = look.bottom = -1;  // Quake II's figures wear their skins' own colours
   look.vweps = ge::console::parse_number(host_value(host, "r_drawvweps"), x) && x != 0;
   if (const ui::Item* w = main_.top().find("figweapon"); w != nullptr) look.weapon = w->choice;
+  if (const FigureBook* book = game_table(table_of(host)).figures;
+      book != nullptr && book->picture != nullptr) {
+    const auto [model, skin] = split_look(host_value(host, book->setting), *book);
+    look.picture = book->picture(model, skin);
+  }
   figure_.set_files(host.files, art_.palette);
   figure_.set_look(look);
   figure_.update({.x = in.pointer_x, .y = in.pointer_y, .held = in.pointer_held, .click = in.click},
@@ -874,6 +880,11 @@ void GameMenu::draw_figure(ui::DrawList& list) {
   if (pic != nullptr) {
     ui::Box b;
     b.rect = figure_box_;
+    if (figure_.still()) {  // a square picture, centred in the figure's place
+      const float side = std::min(figure_box_.w, figure_box_.h) * 0.6f;
+      b.rect = {figure_box_.x + (figure_box_.w - side) / 2,
+                figure_box_.y + (figure_box_.h - side) / 2, side, side};
+    }
     b.image = pic;
     b.uv = {0, 0, static_cast<float>(pic->width), static_cast<float>(pic->height)};
     b.feather = 0;
