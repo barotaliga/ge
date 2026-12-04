@@ -413,7 +413,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.mg.flash | machinegun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.sg.sounds | shotgun sounds | the shot sound; no impact sound | done | S |
 | fx.sg.brass | shotgun shells | two shells thrown, one to each side, lying three times as long as the machinegun's | done | `games/shooters_edge/q3/client/q3_gibs.cpp` (`q3_shells_thrown`); the puff of smoke is `fx.sg.smoke` |
-| fx.sg.smoke | shotgun muzzle smoke | a puff of smoke rising from the muzzle (not under water) | missing | rank 3: no puff |
+| fx.sg.smoke | shotgun muzzle smoke | a puff of smoke rising from the muzzle (not under water) | done | `games/shooters_edge/q3/client/q3_effect_meshes.cpp` (`q3_muzzle_smoke_look`) |
 | fx.sg.impact | shotgun pellets | eleven pellets by the shot's seed, each a small flash and a radius 4 dent, or blood on a body | done | `q3_scene.cpp`, E, M |
 | fx.sg.flash | shotgun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.gl.sounds | grenade launcher sounds | the launch sound, one of two bounces, the explosion | done | S |
