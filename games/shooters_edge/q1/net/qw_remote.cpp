@@ -738,6 +738,11 @@ bool remote_join_outlived_its_game(const Remote& r) {
 }
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
+  // cam_hightrack while spectating, as in a demo and on TV (qw_follow.hpp's QwHandFollow::high).
+  if (std::exchange(r.follow.high_dropped, false))
+    con.cvars().set("cam_hightrack", "0", ge::console::Source::code);
+  const ge::console::Cvar* high = con.cvars().find("cam_hightrack");
+  r.follow.high = high != nullptr && high->on();
   // The game opened under a join it never answered: the join asked again, in the game's protocol.
   if (remote_join_outlived_its_game(r)) con.execute("connect " + std::string(r.asked));
   // A server browser's commands from this machine (`localid`), and the id it got wrong cleared.
@@ -1069,6 +1074,11 @@ void snap_step(Remote& r, std::vector<std::string>& said) {
   client_upload_start(r.end, std::move(picture));
 }
 
+// Settings of the game loaded that its server reads from a player's user info: told at the join
+// and whenever one moves. Quake III Arena's `cg_autoswitch` is whether a weapon picked up is
+// taken in hand, which that game's server decides for a seat sending the shared command.
+constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
+
 // `rate` and `password` as the window's settings now have them, told to the server joined when
 // they moved since the join (Quake's `setinfo`, Quake II's whole user info again).
 void user_info_step(Remote& r) {
@@ -1106,6 +1116,12 @@ void user_info_step(Remote& r) {
     if (now.empty() || now == *held) continue;
     *held = now;
     client_command(r.end, std::string("setinfo ") + key + " \"" + now + "\"");
+  }
+  for (size_t i = 0; i < std::size(kGameInfoSettings); ++i) {
+    const std::string now = r.setting(kGameInfoSettings[i]);
+    if (now.empty() || now == r.seen_game_info[i]) continue;
+    r.seen_game_info[i] = now;
+    client_command(r.end, std::string("setinfo ") + kGameInfoSettings[i] + " " + now);
   }
   // `msg` and `noaim` as they now are.
   if (const std::string m = r.setting("msg"); !m.empty() && std::atoi(m.c_str()) != c.msg) {
@@ -1495,6 +1511,14 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.msg = std::atoi(cvar("msg", "1").c_str());
     cfg.noaim = cvar("noaim", "0") == "1";
     cfg.extra_info = r.extra_info;
+    for (size_t i = 0; i < std::size(kGameInfoSettings); ++i) {
+      const std::string now = cvar(kGameInfoSettings[i], "");
+      r.seen_game_info[i] = now;
+      if (now.empty()) continue;  // not a setting of the game loaded
+      std::erase_if(cfg.extra_info,
+                    [i](const auto& kv) { return kv.first == kGameInfoSettings[i]; });
+      cfg.extra_info.emplace_back(kGameInfoSettings[i], now);
+    }
     cfg.ruleset = cvar("ruleset", "default");  // the competition ruleset (qw_remote_rulesets.hpp)
     cfg.password = cvar("password", "");       // a closed server's password
     // `spectator 1` joins to watch; any other word but 0 is a spectators' password as well.
@@ -1877,15 +1901,6 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .values = "3: the new move and the two before (the default); 2: the new one "
                                 "and the one before; 1: the new one; 0: none"},
                      &r.c2s_impulse_backup);
-    con.cvars().bind({.name = "v_gunkick",
-                      .fallback = "0",
-                      .flags = ge::console::kArchive,
-                      .help = "Whether the view kicks back when a QuakeWorld server or a recording "
-                              "says your weapon fired.",
-                      .kind = ge::console::CvarKind::boolean,
-                      .values = "0: no kick (the default); 1: kicks",
-                      .related = "v_kickpitch"},
-                     &r.gunkick);
   }
   con.cvars().bind(
       {.name = "cl_voip",

@@ -1,5 +1,6 @@
 // THE LIVE MAP IN THE WINDOW (live_map.hpp): what the window keeps to show it while a match is
-// watched, on TV (`se -tv`) or in a recording played, and never on a server joined live.
+// watched, on TV (`se -tv`), in a recording played or spectating a server joined, and never while
+// playing on one.
 //
 // - THE LEVEL: each new level its plate is made on another thread from the map file the window
 //   loaded; the map shows once it is done. A build with no threads (the web viewer's,

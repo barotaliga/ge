@@ -17,7 +17,8 @@
 //   QwFollow f;   cfg.brain = [&] { return follow_command(f, client); };
 //   every tick, before client_tick: follow_tick(f, client)
 //
-// BY HAND (`follow_by_hand`): a window joined as a spectator picks for itself. The first press of
+// BY HAND (`follow_by_hand`): a window joined as a spectator picks for itself, unless
+// `cam_hightrack` is on (QwHandFollow::high: the top fragger, as above). The first press of
 // attack while free follows a player (the one after the last followed, slot order upward and
 // wrapping), the next press lets go and flies free again; while following, jump moves to the
 // next player, and jump with move down held to the one before. Nobody to follow says "No target
@@ -70,6 +71,11 @@ struct QwHandFollow {
   int last = -1;                  // the last one followed: the next attack starts after him
   uint8_t buttons = 0;            // the last command's buttons (a press is a new bit)
   std::vector<std::string> said;  // the lines for the console, taken by the window
+  // cam_hightrack 1 (the window's, every frame): the top fragger followed as a demo's view and a
+  // broadcast's watcher are (follow_tick), the presses not taken; attack or jump pressed asks for
+  // it off (`high_dropped`), the player's own pick, as demo_track turns it off in a demo.
+  bool high = false;
+  bool high_dropped = false;
 };
 // One move of a spectator: the presses in `cmd` taken; while following, `cmd` made the followed
 // player's (no movement, his angles, the teleport queued) and `view` turned to his, true. False

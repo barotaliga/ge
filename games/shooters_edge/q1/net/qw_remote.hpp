@@ -215,6 +215,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
   // The window's `topcolor` and `bottomcolor` last seen: a change of them is told the server.
   std::string seen_top, seen_bottom;
+  // The loaded game's own settings its server reads from the user info (`kGameInfoSettings`),
+  // as last told.
+  std::string seen_game_info[1];
   sp::ChannelTrace trace;  // showpackets, showdrop: the channel's lines (add_remote_commands)
   ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (qw_remote_macros.hpp)
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.
@@ -341,16 +344,15 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool predict = true;                        // cl_predict: 0 draws the server's place
   bool predicted = false;                     // the last step drew a prediction
   bool predict_players = true;                // cl_predict_players: the other players run ahead
-  bool lerp = true;                           // cl_lerp: 0 puts entities at the newest frame's
-  bool solid_players = true;                  // cl_predict_solid: others block the prediction
-  bool voip = true;                           // cl_voip: ask for voice when joining
+  bool lerp = true;           // r_lerpmove (cl_lerp): 0 puts entities at the newest frame's
+  bool solid_players = true;  // cl_predict_solid: others block the prediction
+  bool voip = true;           // cl_voip: ask for voice when joining
   bool kept = false;
   // cl_physfps, cl_physfps_spectator: the moves a second asked for (qw_client.hpp's
   // `client_move_rate`), taken by the client every step; the tick clock's fraction of a
   // microsecond.
   int physfps = 0, physfps_spectator = 77;
   int c2spps = 0, c2s_impulse_backup = 3;  // cl_c2spps, cl_c2sImpulseBackup (qw_client.hpp)
-  bool gunkick = false;  // v_gunkick: the server's kicks drawn on the view (client/demo_eyes.hpp)
   // Quake II's cl_ignore_stufftext and its whitelist file (read at each join; "" none).
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;

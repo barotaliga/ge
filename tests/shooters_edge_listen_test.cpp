@@ -870,6 +870,30 @@ TEST(a_demo_s_hand_holds_the_recorder_s_weapon_none_without_a_view_model_and_sin
   CHECK(!step().drawn);
 }
 
+// A recording's or a server's weapon bobs and swings with the walk as on a map played here (its
+// eyes' speed, footing and bob); without a walk it stands still.
+TEST(a_watched_hand_bobs_with_the_walk_as_on_a_map_played_here) {
+  cl::DemoState s;
+  s.stats[cl::kStatHealth] = 100;
+  s.stats[cl::kStatWeapon] = 5;
+  s.stats[cl::kStatActiveWeapon] = 32;
+  const shooters_edge::view::ViewSettings settings;
+  const ge::render::FrameView frame;
+  cl::DemoEyes walk;
+  walk.velocity = {320, 0, 0};
+  walk.was_grounded = true;
+  walk.eyes.bob = 0.02;
+  cl::HeldState still, walking;
+  double moved = 0;
+  for (int i = 0; i < 60; i++) {
+    const auto a = cl::step_demo_held(s, still, settings, {}, frame, 0, 0.013);
+    const auto b = cl::step_demo_held(s, walking, settings, {}, frame, 0, 0.013, &walk);
+    for (int k = 0; k < 3; k++)
+      moved = std::max(moved, std::abs(a.placement.shift_m[k] - b.placement.shift_m[k]));
+  }
+  CHECK(moved > 1e-4);
+}
+
 // A Quake II recording names the held weapon by its view model among the level's models; Quake's
 // items bits it never sends, so the hand held the blaster through every recording.
 TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {

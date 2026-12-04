@@ -87,6 +87,10 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
        "0: none; 1: all of them; 0..1: that share", &out.shake},
   };
   for (const Row& r : rows) {
+    const bool follow = r.field == &out.chasedist || r.field == &out.chaseheight ||
+                        r.field == &out.fovspeed || r.field == &out.camblend ||
+                        r.field == &out.shake;
+    if (follow && !d.follow_rows) continue;
     // The registry copies the fallback and the help (console/cvar.hpp's Cvar).
     const std::string fallback = text(r.fallback);
     c.bind({.name = r.name,
