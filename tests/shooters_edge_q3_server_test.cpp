@@ -302,6 +302,7 @@ TEST(a_votes_restart_and_kick_reach_the_host) {
   run(r, hands, 300);  // a new vote is refused for a while after the last
   r.client_command(0, "callvote map_restart");
   run(r, hands, 400);
+  // A vote's line names its value, an empty one here: no seconds to wait.
   CHECK(r->pending_map == "hall");
   CHECK(r->pending_change == sv::MapChange::restart);
   // The host starts the map again: the same seats, a new match.
@@ -338,6 +339,26 @@ TEST(the_consoles_settings_are_the_rules_and_its_map_lines_the_hosts) {
   CHECK(!r->console.empty() && r->console.back().find("\"5\"") != std::string::npos);
   CHECK(!r.console("no_such_word 1"));
   CHECK(r->cvars.clashes().empty());  // every name bound once, to one meaning
+}
+
+// A restart typed with no seconds counts five down on the warm-up's clock before the host is
+// asked; a second one meanwhile is dropped.
+TEST(a_typed_restart_counts_down_before_the_host_is_asked) {
+  sv::RulesRunner r = started();
+  r.connect(0, "one", false, false);
+  Hands hands;
+  hands.sends[0] = true;
+  run(r, hands, 8);
+  const sv::Q3Server& s = *sv::q3_of(r);
+  CHECK(r.console("map_restart"));
+  CHECK(r->pending_map.empty() && s.restart_at == s.time_ms + 5000);
+  CHECK(s.game.config[sv::kQ3CsWarmup] == std::to_string(s.restart_at));
+  CHECK(r.console("map_restart 1"));
+  run(r, hands, 370);  // 4.8 s
+  CHECK(r->pending_map.empty());
+  run(r, hands, 30);
+  CHECK(r->pending_map == "hall" && r->pending_change == sv::MapChange::restart);
+  CHECK(s.restart_at == 0);
 }
 
 // Classic remix's `sv_physics` (M65k): from the next map the players' bodies take another game's

@@ -558,3 +558,53 @@ TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
   game.destroy(g);
   fs::remove_all(root);
 }
+
+// The match log is a file in the base folder, added to match after match; another name moves
+// it, an empty one keeps none; and every player is told how long a fixed step is.
+TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_log";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.created["g_logsync"] = "1";
+  c.created["pmove_fixed"] = "1";
+  c.created["pmove_msec"] = "12";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  const auto read = [](const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  };
+  const std::string first = read(root / "baseq3" / "games.log");
+  CHECK_MSG(first.find("InitGame: \\sv_hostname\\") != std::string::npos, first);
+  CHECK(first.find("\\mapname\\hall\\") != std::string::npos);
+  CHECK(first.find("ClientBegin: 0") != std::string::npos);
+  CHECK(first.find("  0:0") == 0 || first.find("\n  0:0") != std::string::npos);  // the clock
+  const std::string system = t.join->end.stream.game.strings[kQ3CsSystemInfo];
+  CHECK_MSG(q3_info_value(system, "pmove_fixed") == "1", system);
+  CHECK(q3_info_value(system, "pmove_msec") == "12");
+  // Another name: the lines from here on go there, the first file as it was.
+  CHECK(t.type("g_log other.log"));
+  CHECK(t.type("map yard"));
+  t.run(1);
+  CHECK(read(root / "baseq3" / "games.log").size() >= first.size());
+  const std::string second = read(root / "baseq3" / "other.log");
+  CHECK_MSG(second.find("InitGame: ") != std::string::npos, second);
+  // A restart in place with another game type waiting: the map is started again from its file.
+  CHECK(t.type("g_gametype 3"));
+  CHECK(t.serve().game->set.game_type == 0);
+  CHECK(t.type("map_restart"));
+  CHECK(t.serve().game->set.game_type == 3 && t.serve().restart_at == 0);
+  // No name: nothing more is written.
+  CHECK(t.type("g_log \"\""));
+  t.run(0.5);
+  const size_t kept = read(root / "baseq3" / "other.log").size();
+  CHECK(t.type("map hall"));
+  t.run(1);
+  CHECK(read(root / "baseq3" / "other.log").size() == kept);
+  // The files are removed with the temp folder when another run starts.
+}
