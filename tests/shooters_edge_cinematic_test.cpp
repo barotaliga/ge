@@ -81,6 +81,7 @@ TEST(a_film_plays_at_its_own_pictures_a_second_in_colour_shown_four_by_three) {
     cells.push_back(cell);
   }
   std::vector<std::vector<uint8_t>> frames;
+  frames.reserve(20);
   for (int k = 0; k < 20; ++k) frames.emplace_back(size_t{16} * 8, uint8_t(k));
   const std::vector<int16_t> sound(size_t{22050} * 2, 300);
   std::vector<uint8_t> pak;

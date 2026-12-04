@@ -1,5 +1,8 @@
 // The .roq reader and the fixture writer (roq.hpp).
 //
+// The colour weights and their rounding are the format's own, which every film was made for:
+// Copyright (C) 1999-2005 Id Software, Inc.
+//
 // ge:summary The .roq reader (cells, block codes, motion between two pages, sound) and its writer
 // ge:keywords roq film decode cells motion pages sound fixture write_roq
 // ge:skill classic

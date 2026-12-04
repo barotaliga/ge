@@ -74,8 +74,8 @@ TEST(a_written_film_reads_back_picture_for_picture) {
     bool same = true;
     for (int y = 0; y < 16; ++y)
       for (int x = 0; x < 32; ++x) {
-        const cc::RoqCell& c = book[frames[k][size_t(y / 2) * 16 + size_t(x / 2)]];
-        const auto want = cc::roq_colour(c.luma[size_t((y & 1) * 2 + (x & 1))], c.blue, c.red);
+        const cc::RoqCell& c = book[frames[k][size_t(y) / 2 * 16 + size_t(x) / 2]];
+        const auto want = cc::roq_colour(c.luma[size_t(y & 1) * 2 + size_t(x & 1)], c.blue, c.red);
         const uint8_t* got = pixel(f, 32, x, y);
         same = same && got[0] == want[0] && got[1] == want[1] && got[2] == want[2] && got[3] == 255;
       }

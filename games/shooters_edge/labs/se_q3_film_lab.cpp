@@ -103,7 +103,9 @@ void run(ge::lab::Lab& lab) {
       frames_out.write(reinterpret_cast<const char*>(f.rgba.data()),
                        static_cast<std::streamsize>(f.rgba.size()));
   }
-  if (step == cc::RoqStep::fault) lab.fail("se-q3-film: " + error, "The film is damaged.");
+  if (step == cc::RoqStep::fault)
+    lab.fail("se-q3-film: " + error,
+             "The film is damaged: take it out of the packs again. Skill: classic.");
   lab.metric("width", roq.width, "px");
   lab.metric("height", roq.height, "px");
   lab.metric("fps", roq.fps, "pictures/s");
