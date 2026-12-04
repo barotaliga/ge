@@ -94,6 +94,7 @@ enum : uint8_t {
   kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
   kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
   kGeMoved = 117,       // and the newest of the player's moves through the node run
+  kGeMatch = 116,       // and the match's phase (net/ge_ext.hpp)
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose
@@ -1220,16 +1221,19 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         d.moved_told = true;
         break;
       case kGeArsenal: {  // the weapons held (a mask by row), then each ammunition's count
-        const uint32_t held = static_cast<uint32_t>(m.i32());
-        const int kinds = m.u8();
+        uint64_t held = static_cast<uint32_t>(m.i32());
+        const int count = m.u8();
+        const int kinds = count & 0x7f;  // its top bit: the rows past 32 follow the ammunition
         int16_t ammo[Demo::kArsenalAmmo] = {};
         for (int k = 1; k < kinds; k++) {
           const auto n = static_cast<int16_t>(m.i16());
           if (k < Demo::kArsenalAmmo) ammo[k] = n;
         }
+        if ((count & 0x80) != 0) held |= uint64_t{static_cast<uint32_t>(m.i32())} << 32;
         if (m.bad) break;
         d.arsenal_told = true;
-        d.arsenal_weapons = held;
+        d.arsenal_weapons[0] = static_cast<uint32_t>(held);
+        d.arsenal_weapons[1] = static_cast<uint32_t>(held >> 32);
         std::copy(std::begin(ammo), std::end(ammo), std::begin(d.arsenal_ammo));
         break;
       }
@@ -1277,6 +1281,10 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         ge::server::sheet_take(d.sheet, part, text);
         break;
       }
+      case kGeMatch:  // the match's phase, in QuakeWorld's `status` words
+        d.match_status = m.str();
+        d.match_told = true;
+        break;
       case kGeShare: {  // the easy jump's share, thousandths
         const int lo = m.u8(), hi = m.u8();
         d.speedjump_share = static_cast<float>(std::min(1000, lo | hi << 8)) * 0.001f;

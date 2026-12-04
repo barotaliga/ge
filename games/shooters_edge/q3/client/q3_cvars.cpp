@@ -10,6 +10,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/q3/client/q3_net_cvars.hpp"
 
 namespace shooters_edge::client {
 
@@ -157,6 +158,13 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: its skull or its brain alone; 1: all of them (the default)",
           .related = "com_blood"},
          &on.gibs);
+  v.bind({.name = "cg_drawFriend",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "The mark over the heads of your own team in a team game.",
+          .values = "0: none; 1: drawn (the default)",
+          .related = "cg_draw2D"},
+         &on.friend_marks);
 }
 
 void add_q3_config_names(con::Console& c) {
@@ -251,23 +259,20 @@ void add_q3_config_names(con::Console& c) {
                     k.insert(held->value + "\n");
                   });
   c.add_command_synonym("vstr", "setting_run");
-  // The game's numbered buttons: the second is the held item's use.
-  if (c.has_command("+use")) {
-    c.add_command_synonym("+button2", "+use");
-    c.add_command_synonym("-button2", "-use");
-  }
+  // The game's numbered buttons: the second is the held item's use. (A spelling stands whether
+  // or not ours is registered yet: it finds its command when typed.)
+  c.add_command_synonym("+button2", "+use");
+  c.add_command_synonym("-button2", "-use");
   // Its spellings of commands ours has under another name.
   for (const auto& [theirs, ours] :
        {std::pair{"s_list", "soundlist"}, std::pair{"s_info", "soundinfo"},
         std::pair{"s_stop", "stopsound"}, std::pair{"cvar_restart", "resetall"},
         std::pair{"screenshotjpeg", "screenshotjpg"}, std::pair{"fs_openedlist", "path"},
         std::pair{"+button0", "+attack"}, std::pair{"-button0", "-attack"}})
-    if (c.has_command(ours)) c.add_command_synonym(theirs, ours);
+    c.add_command_synonym(theirs, ours);
   // Its key for the scoreboard.
-  if (c.has_command("+showscores")) {
-    c.add_command_synonym("+scores", "+showscores");
-    c.add_command_synonym("-scores", "-showscores");
-  }
+  c.add_command_synonym("+scores", "+showscores");
+  c.add_command_synonym("-scores", "-showscores");
   // The third is the gesture: a join's moves carry it while it is held.
   if (!c.has_command("+gesture")) {
     c.add_command("+gesture", "+gesture: Your figure makes its gesture while held.",
@@ -284,11 +289,24 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
-  // The game's own spellings of the recording commands, while it is the game loaded.
-  if (c.has_command("stop")) c.add_command_synonym("stoprecord", "stop");
-  if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");
+  add_q3_net_cvars(c);
+  // The weapon in hand (q3/defs/q3_hand.hpp): read by the join's own hand, and told to the
+  // window's own server in the player's info.
+  c.cvars().add({.name = "cg_autoswitch",
+                 .fallback = "1",
+                 .flags = con::kArchive | con::kUserInfo,
+                 .help = "Whether a weapon you pick up is taken in hand at once.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: taken in hand, the machinegun apart (the default); 0: the weapon "
+                           "in hand stays",
+                 .related = "weapnext weapprev"});
+  // The game's own spellings of the recording commands, while it is the game loaded. A spelling
+  // finds its command when it is typed, so these stand whichever is registered first: a window
+  // that starts on this game binds its settings before its record commands exist.
+  c.add_command_synonym("stoprecord", "stop");
+  c.add_command_synonym("demo", "playdemo");
   // Its `record` needs no name: the recording is the first free of demo0000 to demo9999.
-  if (c.has_command("record_next")) c.add_command_own("record", "record_next");
+  c.add_command_own("record", "record_next");
 }
 
 }  // namespace shooters_edge::client

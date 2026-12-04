@@ -30,6 +30,7 @@
 
 #include "render/view.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
@@ -128,10 +129,11 @@ int pack_held_weapon(std::string_view model, size_t held);
 // The hand in a recorded game whose frame is `frame` (timedemo.hpp's demo_view): the weapon the
 // recording's HUD shows at the view's eye and look; not drawn while the recorder holds no view
 // model (a spectator) or the level has ended; when the recorder dies, the weapon sinks out of view.
-// shortcut: no shot and no stride (the recording's weapon frame and velocity are not read), so the
-// weapon neither kicks, flashes nor bobs; read them for that.
+// `walk` (the view's eyes over the stream: its speed, footing and bob) bobs and swings the weapon
+// as on a map played here (v_bob, r_viewmodel_sway); null: it stands still.
 view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::ViewSettings& settings,
                                std::span<const ge::viewmodel::HeldModel> models,
-                               const ge::render::FrameView& frame, double t, double dt);
+                               const ge::render::FrameView& frame, double t, double dt,
+                               const DemoEyes* walk = nullptr);
 
 }  // namespace shooters_edge::client

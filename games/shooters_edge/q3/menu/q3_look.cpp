@@ -19,6 +19,8 @@
 #include "brush/material.hpp"
 #include "core/libm/libm.hpp"
 #include "morph/read.hpp"
+#include "net/server_list.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 
 namespace shooters_edge::menu {
@@ -38,19 +40,24 @@ constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 // The rows of small letters: 8 x 16 px a letter.
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kRowsTop = 96, kRowsEase = 144, kRowPitch = 18, kRowsFloor = 410;
-constexpr float kMiddle = 320, kLabelEnd = kMiddle - kSmallW, kValueStart = kMiddle + kSmallW;
+constexpr float kMiddle = 320;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
 constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
+// GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
+constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
+constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
+constexpr int kMapsShown = 4;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
 constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
-constexpr std::string_view kPictures[] = {"frame2_l",     "frame1_r",    "back_0",     "back_1",
-                                          "cut_frame",    "switch_on",   "switch_off", "slider2",
-                                          "sliderbutt_0", "sliderbutt_1"};
+constexpr std::string_view kPictures[] = {"frame2_l",      "frame1_r",      "back_0",     "back_1",
+                                          "cut_frame",     "switch_on",     "switch_off", "slider2",
+                                          "sliderbutt_0",  "sliderbutt_1",  "refresh_0",  "fight_0",
+                                          "arrows_vert_0", "maps_selected", "unknownmap"};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -410,6 +417,16 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+const ui::Image* Q3MenuArt::shot(std::string_view map) const {
+  auto at = shots.find(map);
+  if (at == shots.end()) {
+    std::optional<ui::Image> read;
+    if (files) read = picture(files, "levelshots/" + std::string(map) + ".tga");
+    at = shots.emplace(std::string(map), read ? std::move(*read) : ui::Image{}).first;
+  }
+  return at->second.empty() ? nullptr : &at->second;
+}
+
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   auto art = std::make_shared<Q3MenuArt>();
   std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
@@ -433,6 +450,7 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
+  art->files = find;
   if (!art->lists.glyphs.empty()) {
     for (const auto& [name, said] : kListTitles)
       if (ui::Image title = word_picture(art->banner, said); !title.empty())
@@ -502,6 +520,9 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   const auto [first, end] = shown_rows(rows.size(), focus);
   const float top = std::max(
       kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+  l.maps = (page.id == "host" || page.id == "single") && page.find("map") != nullptr;
+  l.middle = l.maps ? kMapsMiddle : kMiddle;
+  const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
     const size_t i = rows[r];
     const ui::Item& it = page.items[i];
@@ -509,13 +530,13 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     const float label = small_width(it.text);
     const std::string value = value_of(it);
     if (lone(it) && value.empty()) {
-      l.items[i] = at(kMiddle - label / 2, y, label, kSmallH);
+      l.items[i] = at(l.middle - label / 2, y, label, kSmallH);
       continue;
     }
-    float right = kValueStart + small_width(value);
+    float right = value_start + small_width(value);
     if (it.kind == ui::ItemKind::slider) right += kTrack + kSmallW;
     if (it.kind == ui::ItemKind::toggle) right += kLamp;
-    l.items[i] = at(kLabelEnd - label, y, right - (kLabelEnd - label), kSmallH);
+    l.items[i] = at(label_end - label, y, right - (label_end - label), kSmallH);
   }
   return l;
 }
@@ -535,7 +556,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
-  if (layout.kind == Kind::doors || layout.kind == Kind::rows) {
+  if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -605,8 +626,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       continue;
     }
     pen.small(art.small, it.text, x, y, ink);
-    if (focus && blink) pen.sign(art.small, 13, kMiddle - kSmallW / 2, y, ink);
-    float vx = kValueStart;
+    if (focus && blink) pen.sign(art.small, 13, layout.middle - kSmallW / 2, y, ink);
+    float vx = layout.middle + kSmallW;
     if (it.kind == ui::ItemKind::slider) {
       const double span = it.max - it.min;
       const float share =
@@ -635,6 +656,36 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       pen.sign(art.small, '_', vx + small_width(value), y, ink);
   }
 
+  // GAME SERVER: the four maps that hold the picked one, each picture over its name.
+  if (const ui::Item* map = layout.maps ? page.find("map") : nullptr;
+      map != nullptr && !map->disabled && !map->choices.empty()) {
+    const int n = static_cast<int>(map->choices.size());
+    const int picked = std::clamp(map->choice, 0, n - 1);
+    const int first = picked / kMapsShown * kMapsShown;
+    for (int i = first; i < n && i < first + kMapsShown; ++i) {
+      const std::string& name = map->choices[static_cast<size_t>(i)];
+      const int column = (i - first) % 2;
+      const int line = (i - first) / 2;
+      const float x = kMapsLeft + kMapsPitchX * static_cast<float>(column);
+      const float y = kMapsTop + kMapsPitchY * static_cast<float>(line);
+      const ui::Image* shot = art.shot(name);
+      pen.picture(shot != nullptr ? shot : art.find("unknownmap"), {x, y, kMapW, kMapH});
+      if (i == picked) {
+        if (const ui::Image* ring = art.find("maps_selected")) {
+          pen.picture(ring, {x, y, kMapW, kMapH});
+        } else {
+          for (const ui::Rect& edge :
+               {ui::Rect{x, y, kMapW, 2}, ui::Rect{x, y + kMapH - 2, kMapW, 2},
+                ui::Rect{x, y, 2, kMapH}, ui::Rect{x + kMapW - 2, y, 2, kMapH}})
+            list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
+        }
+      }
+      const std::string_view shown = std::string_view(name).substr(0, 16);
+      pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
+                i == picked ? kYellow : kOrange);
+    }
+  }
+
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
     return;
@@ -657,6 +708,178 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       hint.remove_prefix(std::min(hint.size(), take + (take < hint.size() && hint[take] == ' ')));
     }
   }
+}
+
+namespace {
+
+// The server browser's places on the screen.
+constexpr float kAskTop = 80, kAskLabelEnd = 312, kAskValue = 328;  // what is asked, a row each
+constexpr float kPingLabelEnd = 512, kPingValue = 528;              // the ping's bound, beside
+constexpr float kServersTop = 168, kServersLeft = 40;
+constexpr int kServersFit = 11;
+constexpr size_t kNameFit = 28, kMapFit = 12, kPlayersFit = 5, kModeFit = 10, kPingFit = 4;
+constexpr size_t kServerFit = kNameFit + kMapFit + kPlayersFit + kModeFit + kPingFit + 4;
+constexpr ui::Rect kArrows{551, 191, 64, 128};
+constexpr float kStateTop = 352, kFactsTop = 368, kKeysTop = 392;
+constexpr ui::Rect kRefresh{256, 416, 128, 64}, kFight{512, 416, 128, 64};
+
+// A server's words as the small letters write them: colour marks and control bytes dropped.
+std::string plain(std::string_view said) {
+  std::string out;
+  for (size_t i = 0; i < said.size(); ++i) {
+    const auto c = static_cast<unsigned char>(said[i] & 0x7f);
+    if (c == '^' && i + 1 < said.size() && said[i + 1] != '^') {
+      ++i;
+      continue;
+    }
+    if (c >= 0x20 && c != 0x7f) out += static_cast<char>(c);
+  }
+  return out;
+}
+
+// `text` in a column `n` letters wide: cut to it, padded on the right, or on the left to end it.
+std::string column(std::string text, size_t n, bool ends = false) {
+  if (text.size() > n) text.resize(n);
+  const std::string pad(n - text.size(), ' ');
+  return ends ? pad + text : text + pad;
+}
+
+}  // namespace
+
+void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
+                     const OwnLookFrame& frame) {
+  namespace gn = ge::net;
+  const Q3Layout l = screen_of(frame);
+  const Pen pen{list, l};
+  std::vector<ui::Rect> rows;
+  std::vector<ServersButton> buttons;
+  list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)},
+            frame.in_level ? shade(kBlack, 1, 0.6f) : kBlack);
+  constexpr std::string_view kTitle = "ARENA SERVERS";
+  const bool plate = art.banner.ready() && art.banner.spells(kTitle);
+  const Q3Letters& head = plate ? art.banner : art.words;
+  pen.words(head, kTitle, kMiddle - head.width(kTitle) / 2, kBannerTop, 1, plate ? kWhite : kRed);
+
+  // What is asked and shown: a row each, pressed to change it.
+  struct Ask {
+    std::string_view label;
+    std::string value;
+    int lamp;  // 1 lit, 0 dark, -1 none
+    ServersPress press;
+  };
+  const std::string source = !page.asks_masters() ? "Local"
+                             : page.asks_lan()    ? "Local and Internet"
+                                                  : "Internet";
+  const Ask asks[] = {
+      {"Servers:", source, -1, ServersPress::refresh},
+      {"Game Type:", page.mode().empty() ? "All" : plain(page.mode()), -1, ServersPress::mode},
+      {"Sort By:", page.sort_words(), -1, ServersPress::sort},
+      {"Show Full:", page.hides_full() ? "off" : "on", page.hides_full() ? 0 : 1,
+       ServersPress::full},
+      {"Show Empty:", page.hides_empty() ? "off" : "on", page.hides_empty() ? 0 : 1,
+       ServersPress::empty},
+  };
+  float y = kAskTop;
+  for (const Ask& a : asks) {
+    pen.small(art.small, a.label, kAskLabelEnd - small_width(a.label), y, kOrange);
+    float x = kAskValue;
+    if (a.lamp >= 0)
+      if (const ui::Image* lamp = art.find(a.lamp != 0 ? "switch_on" : "switch_off")) {
+        pen.picture(lamp, {x, y + 2, kLamp, kLamp});
+        x += kLamp;
+      }
+    pen.small(art.small, a.value, x, y, kOrange);
+    buttons.push_back({pen.at(kAskLabelEnd - 12 * kSmallW, y, 30 * kSmallW, kSmallH), a.press});
+    y += kSmallH;
+  }
+  constexpr std::string_view kPing = "Max Ping:";
+  const std::string bound = page.max_ping() > 0 ? std::to_string(page.max_ping()) : "Any";
+  const float ping_y = kAskTop + 4 * kSmallH;
+  pen.small(art.small, kPing, kPingLabelEnd - small_width(kPing), ping_y, kOrange);
+  pen.small(art.small, bound, kPingValue, ping_y, kOrange);
+  buttons.push_back({pen.at(kPingLabelEnd - small_width(kPing), ping_y, 20 * kSmallW, kSmallH),
+                     ServersPress::ping});
+
+  // The servers: name, map, players over places, the game and the ping.
+  const gn::ServerList& found = page.list();
+  const std::vector<int>& shown = page.rows();
+  const int n = static_cast<int>(shown.size());
+  const int first = page.first_row(kServersFit);
+  const bool blink = static_cast<int>(frame.t * 1000.0 / 200.0) % 2 == 0;
+  const float bar = small_width("x") * static_cast<float>(kServerFit + 2);
+  for (int r = first; r < n && r < first + kServersFit; ++r) {
+    const gn::ServerEntry& e = found.entries[static_cast<size_t>(shown[static_cast<size_t>(r)])];
+    const float row_y = kServersTop + kSmallH * static_cast<float>(r - first);
+    const ui::Rect box = pen.at(kServersLeft - kSmallW, row_y, bar, kSmallH);
+    rows.push_back(box);
+    const bool selected = r == page.selected();
+    if (selected) {
+      list.rect(box, shade(kOrange, 1, 0.3f));
+      if (blink) pen.sign(art.small, 13, kServersLeft - 2 * kSmallW, row_y, kYellow);
+    }
+    const std::string line =
+        column(plain(e.info.name), kNameFit) + ' ' + column(plain(e.info.map), kMapFit) + ' ' +
+        column(std::to_string(e.info.players) + "/" + std::to_string(e.info.max_players),
+               kPlayersFit, true) +
+        ' ' + column(plain(e.info.mode), kModeFit) + ' ' +
+        column(e.ping_ms < 0 ? "-" : std::to_string(std::min(e.ping_ms, 999)), kPingFit, true);
+    pen.small(art.small, line, kServersLeft, row_y,
+              selected     ? kYellow
+              : e.answered ? kOrange
+                           : kGrey);
+  }
+  if (const ui::Image* arrows = art.find("arrows_vert_0")) {
+    pen.picture(arrows, kArrows);
+    buttons.push_back({pen.at(kArrows.x, kArrows.y, kArrows.w, kArrows.h / 2), ServersPress::up});
+    buttons.push_back({pen.at(kArrows.x, kArrows.y + kArrows.h / 2, kArrows.w, kArrows.h / 2),
+                       ServersPress::down});
+  }
+
+  // How the refresh stands, then what went wrong or the selected server's address and players.
+  const bool going = page.refreshing();
+  const int answered = gn::server_list_answered(found);
+  std::string state = n > 0 || answered > 0
+                          ? std::to_string(answered) + (answered == 1 ? " server" : " servers")
+                      : going ? "Looking for servers..."
+                              : "No servers found";
+  if (page.hidden() > 0) state += ", " + std::to_string(page.hidden()) + " hidden";
+  if (going && answered > 0) state += ", refreshing";
+  const auto centred = [&](std::string text, float at, ui::Color ink) {
+    if (text.size() > 76) text.resize(76);
+    pen.small(art.small, text, kMiddle - small_width(text) / 2, at, ink);
+  };
+  centred(state, kStateTop, kWhite);
+  if (!page.note().empty()) {
+    centred(plain(page.note()), kFactsTop, kOrange);
+  } else if (page.selected() < n) {
+    const gn::ServerEntry& e =
+        found.entries[static_cast<size_t>(shown[static_cast<size_t>(page.selected())])];
+    std::string facts = gn::to_string(e.address);
+    for (const gn::ServerPlayer& p : e.info.roster)
+      if (!p.spectator) facts += "  " + plain(p.name) + " " + std::to_string(p.frags);
+    centred(facts, kFactsTop, kOrange);
+  }
+  centred("ENTER joins  R refreshes  F E M P filter  LEFT RIGHT sort", kKeysTop, kGrey);
+
+  // The round buttons: the way back, the list asked again, the selected server joined.
+  const struct {
+    std::string_view picture, words;
+    ui::Rect at;
+    ServersPress press;
+  } round[] = {{"back_0", "BACK", kBack, ServersPress::leave},
+               {"refresh_0", "REFRESH", kRefresh, ServersPress::refresh},
+               {"fight_0", "FIGHT", kFight, ServersPress::join}};
+  for (const auto& b : round) {
+    if (const ui::Image* img = art.find(b.picture)) {
+      pen.picture(img, b.at);
+    } else {
+      constexpr float kSize = 0.6f;
+      pen.words(art.words, b.words, b.at.x + (b.at.w - art.words.width(b.words) * kSize) / 2,
+                b.at.y + (b.at.h - art.words.height * kSize) / 2, kSize, kRed);
+    }
+    buttons.push_back({pen.at(b.at.x, b.at.y, b.at.w, b.at.h), b.press});
+  }
+  page.set_boxes(std::move(rows), std::move(buttons));
 }
 
 std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture() {
@@ -704,10 +927,15 @@ const ClassicArt* lists_own(const void* art) {
   return lists.glyphs.empty() ? nullptr : &lists;
 }
 
+void servers_own(const void* art, ui::DrawList& list, ServersPage& page,
+                 const OwnLookFrame& frame) {
+  draw_q3_servers(list, page, *static_cast<const Q3MenuArt*>(art), frame);
+}
+
 }  // namespace
 
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own, draw_own, figure_own, lists_own};
+  static const OwnLook look{load_own, draw_own, figure_own, lists_own, servers_own};
   return look;
 }
 

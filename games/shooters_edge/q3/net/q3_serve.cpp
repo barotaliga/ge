@@ -9,6 +9,8 @@
 
 #include "net/address.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
+#include "shooters_edge/server/match_rules.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -50,6 +52,7 @@ void write_own_strings(Q3Serve& s, bool tell) {
   pair("capturelimit", std::to_string(set.capture_limit));
   pair("dmflags", std::to_string(set.dm_flags));
   pair("g_needpass", set.password.empty() ? "0" : "1");
+  pair("status", sv::phase_status(q3_serve_phase(s)));  // the match's phase, as every game says it
   std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
   q3_packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
@@ -312,6 +315,11 @@ void q3_serve_restart(Q3Serve& serve) {
   carry_asks(serve);
 }
 
+ge::server::LobbyPhase q3_serve_phase(const Q3Serve& serve) {
+  if (!serve.running || serve.game == nullptr) return ge::server::LobbyPhase::warmup;
+  return sv::q3_match_phase(*serve.game);
+}
+
 void q3_serve_settings_told(Q3Serve& serve) {
   if (serve.running) write_own_strings(serve, true);  // a text that did not move is not told
 }
@@ -418,6 +426,10 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
     carry_asks(serve);
     run_console(serve);
     stepped = true;
+    if (const int phase = int(q3_serve_phase(serve)); phase != serve.phase_told) {
+      serve.phase_told = phase;
+      write_own_strings(serve, true);  // the server info's `status` told as the phase moves
+    }
   }
   if (stepped && serve.running) {
     Q3View view;

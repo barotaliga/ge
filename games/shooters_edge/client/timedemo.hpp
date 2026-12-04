@@ -184,7 +184,8 @@ struct DemoTimeline {
   double t = 0;      // s
   double last = -1;  // the last frame's own demo time (-1: a level's first frame next)
   // A frame read; `new_level` when it starts a level.
-  void frame(const DemoState& s, bool new_level);
+  // `time` is the frame's on the playback's clock (under 0: the state's own).
+  void frame(const DemoState& s, bool new_level, double time = -1);
 };
 
 // WHAT THE FRAMES READ SINCE THE LAST DRAW CARRIED, kept while `Timedemo::hear` is on (playdemo):
@@ -243,6 +244,11 @@ struct Timedemo {
   // copy of the reader, kept so its vectors are used again. Not while a seek reads on.
   Demo ahead;
   bool seeking = false;
+  // The last frame read's time on the playback's clock: its own, or a client's recording's on the
+  // steady clock while it is drawn on the curve (demo_lerp.hpp § A STEADY CLOCK). The paced run,
+  // the timeline and the frames kept all run on it.
+  double time = -1;
+  SteadyClock steady;
 };
 
 // The end of a run, told: a paced one says it ended or why it stopped; a timed one `say`s its

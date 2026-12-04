@@ -78,10 +78,9 @@ struct Window {
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
     cl::add_cvars(console, controls);
-    // The remote's cl_predict and cl_lerp as q1/net/qw_remote.cpp registers them (each game's
-    // negative spelling maps on them).
+    // The remote's cl_predict as q1/net/qw_remote.cpp registers it (each game's negative spelling
+    // maps on it); cl_lerp is the picture's r_lerpmove.
     console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
-    console.cvars().add({.name = "cl_lerp", .fallback = "1", .kind = con::CvarKind::boolean});
     console.cvars().set_layer(cl::kLayerClassic);
     shooters_edge::look::add_picture_cvars(console, picture);
     console.cvars().set_layer(cl::kLayerEngine);
@@ -254,10 +253,10 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(cl::auto_gender("Female/athena") == "female" && cl::auto_gender("cyborg/oni911") == "male");
   CHECK(cl::auto_gender("crakhor/x") == "none" && cl::auto_gender("crackhor") == "female");
   CHECK(w.controls.mouse.per_frame);            // its own m_accel
-  v.set("cl_nolerp", "1", con::Source::local);  // our cl_lerp the other way round
-  CHECK(v.find("cl_lerp")->value == "0");
+  v.set("cl_nolerp", "1", con::Source::local);  // our r_lerpmove the other way round
+  CHECK(v.find("cl_lerp")->value == "0" && !w.picture.lerp_move);
   v.set("cl_nolerp", "0", con::Source::local);
-  CHECK(v.find("cl_lerp")->value == "1");
+  CHECK(v.find("r_lerpmove")->value == "1" && v.find("demo_lerp")->value == "1");
   CHECK(v.find("vid_ref") != nullptr && v.synonym("vid_ref") == nullptr);  // the classic look's own
   CHECK(v.synonym("cl_nopred") == nullptr);  // Quake's spelling only while Quake is loaded
   v.set("cl_predict_crouch", "2", con::Source::local);  // the eye's height on every server

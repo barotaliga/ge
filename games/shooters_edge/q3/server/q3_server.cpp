@@ -23,6 +23,7 @@
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
@@ -319,6 +320,11 @@ bool playing(const Q3Server& s, int slot) {
          s.game.clients[slot].pers.connected != Q3Connected::no;
 }
 
+// His info's settings that are his hand's.
+void read_hand_settings(Q3Server& s, int slot) {
+  s.hands[slot].autoswitch = q3_info_get(s.game.user_info[slot], "cg_autoswitch") != "0";
+}
+
 // A seated player asks the rules in and, let in, begins; refused, he is dropped with the reason.
 void let_in(Q3Server& s, int slot, bool first_time) {
   ClientInfo& c = s.clients[slot];
@@ -332,34 +338,21 @@ void let_in(Q3Server& s, int slot, bool first_time) {
   q3_client_begin(s.game, slot);
   s.hands[slot] = Q3Hand{};
   s.hands[slot].command_time = s.time_ms;
+  read_hand_settings(s, slot);
 }
 
 // THE WEAPON IN HAND.
 
-bool has_rounds(const gc::Q3PlayerState& ps, int weapon) { return ps.ammo[weapon] != 0; }
+// A shared command's impulse, in the series' own numbers: 1 to 9 a weapon, 10 the next, 12 the
+// one before.
+constexpr int kImpulseNext = 10, kImpulseBefore = 12;
 
 void keep_hand(Q3Hand& hand, const gc::Q3PlayerState& ps, int impulse) {
-  const int32_t owned = ps.stats[gc::kQ3StatWeapons];
-  const int32_t spawns = ps.persistant[gc::kQ3PersSpawnCount];
-  if (std::exchange(hand.spawn_count, spawns) != spawns) {
-    hand.weapon = static_cast<uint8_t>(ps.weapon);
-  } else if (const int32_t fresh = owned & ~hand.owned & ~(1 << gc::kQ3Machinegun); fresh) {
-    for (int w = gc::kQ3WeaponCount - 1; w > gc::kQ3WeaponNone; --w)
-      if (fresh & (1 << w)) {
-        hand.weapon = static_cast<uint8_t>(w);
-        break;
-      }
-  }
-  hand.owned = owned;
-  if (impulse > gc::kQ3WeaponNone && impulse < gc::kQ3WeaponCount && (owned & (1 << impulse)))
-    hand.weapon = static_cast<uint8_t>(impulse);
-  if (hand.weapon > gc::kQ3Gauntlet && !has_rounds(ps, hand.weapon)) {
-    for (int w = gc::kQ3WeaponCount - 1; w > gc::kQ3WeaponNone; --w)
-      if ((owned & (1 << w)) && has_rounds(ps, w)) {
-        hand.weapon = static_cast<uint8_t>(w);
-        break;
-      }
-  }
+  gc::q3_hand_look(hand.choice, ps, hand.autoswitch);
+  if (impulse == kImpulseNext || impulse == kImpulseBefore)
+    gc::q3_hand_step(hand.choice, ps, impulse == kImpulseNext ? 1 : -1);
+  else if (impulse > gc::kQ3WeaponNone && impulse < kImpulseNext)
+    gc::q3_hand_pick(hand.choice, ps, impulse);
 }
 
 int8_t axis(int units) {
@@ -400,28 +393,66 @@ void pass_on(Q3Server& s, Q3ClientText text) {
   s.sent.push_back(std::move(text));
 }
 
-// One line the rules asked of the server's console.
-void run_asked(Q3Server& s, std::string_view line) {
+// A setting's text for `vstr` ("" when there is none by the name).
+std::string setting_text(const Q3Server& s, std::string_view name) {
+  const con::Cvar* held = s.cvars.find(name);
+  return held != nullptr ? held->value : std::string();
+}
+
+// `set <name> <words...>`: the words are one value, and a name nobody registered becomes a
+// setting of the config's own. A rotation keeps its lines in such settings, and each line names
+// the next (`set nextmap vstr d2`).
+void make_setting(Q3Server& s, const std::vector<std::string_view>& words) {
+  std::string value(words[2]);
+  for (size_t i = 3; i < words.size(); ++i) value.append(" ").append(words[i]);
+  s.cvars.set(words[1], value, con::Source::local, true);
+}
+
+// One command the rules asked of the server's console. `closing`: it came of the line a match's
+// end runs, so a map it names follows this one as the next level. True when it changes the map.
+bool run_command(Q3Server& s, std::string_view line, bool closing) {
   const std::vector<std::string_view> words = q3_split_words(line);
-  if (words.empty()) return;
+  if (words.empty()) return false;
+  const bool sets = words[0] == "set" || words[0] == "seta" || words[0] == "sets";
   if (words[0] == "map_restart") {
     s.pending_map = s.map_name;
     s.pending_change = MapChange::restart;
-  } else if (words[0] == "vstr" && words.size() > 1 && words[1] == "nextmap") {
-    const std::vector<std::string_view> next = q3_split_words(s.game.set.next_map);
-    const bool names_map = next.size() > 1 && (next[0] == "map" || next[0] == "devmap");
-    s.pending_map = names_map ? std::string(next[1]) : s.map_name;
-    s.pending_change = MapChange::change_level;
-  } else if ((words[0] == "map" || words[0] == "devmap") && words.size() > 1) {
+    return true;
+  }
+  if ((words[0] == "map" || words[0] == "devmap") && words.size() > 1) {
     s.pending_map = std::string(words[1]);
-    s.pending_change = MapChange::new_game;
-  } else if (words[0] == "clientkick" && words.size() > 1) {
+    s.pending_change = closing ? MapChange::change_level : MapChange::new_game;
+    return true;
+  }
+  if (words[0] == "clientkick" && words.size() > 1) {
     if (const int32_t n = q3_read_int(words[1]); seated(s, n)) s.clients[n].drop = true;
+  } else if (sets && words.size() > 2) {
+    make_setting(s, words);
   } else if (words.size() > 1 && s.cvars.find(words[0]) != nullptr) {
     s.cvars.set(words[0], words[1], con::Source::local);
   } else {
     s.console.push_back("The rules asked for \"" + std::string(line) +
                         "\", which this server does not run.");
+  }
+  return false;
+}
+
+// One line the rules asked of the server's console (q3_lines.hpp: its commands, a setting's
+// text run for `vstr`). The line a match's end runs always ends in a level: the same map again
+// when nothing it came to names one.
+void run_asked(Q3Server& s, std::string_view line) {
+  const std::vector<std::string_view> asked = q3_split_words(line);
+  const bool closing = asked.size() == 2 && asked[0] == "vstr" && asked[1] == "nextmap";
+  bool changed = false;
+  const bool ended = q3_run_line(
+      line, [&s](std::string_view name) { return setting_text(s, name); },
+      [&](std::string_view one) { changed = run_command(s, one, closing) || changed; });
+  if (!ended)
+    s.console.push_back("The line \"" + std::string(line) +
+                        "\" runs itself without end. What was left of it was dropped.");
+  if (closing && !changed) {
+    s.pending_map = s.map_name;
+    s.pending_change = MapChange::change_level;
   }
 }
 
@@ -432,12 +463,7 @@ void drain(Q3Server& s) {
   g.out.clear();
   while (s.console_read < g.console.size()) {
     const std::string asked = g.console[s.console_read++];
-    size_t at = 0;
-    while (at <= asked.size()) {  // a vote's line may hold several, a semicolon between
-      const size_t stop = std::min(asked.find(';', at), asked.size());
-      run_asked(s, std::string_view(asked).substr(at, stop - at));
-      at = stop + 1;
-    }
+    run_asked(s, asked);  // a vote's line may hold several, a semicolon between
   }
   for (const Q3ClientText& gone : g.drops) {
     if (!seated(s, gone.client)) continue;
@@ -677,6 +703,7 @@ void q3_connect(void* r, int slot, const std::string& name, bool spectator, bool
     set_pair(c, "name", name);
     if (playing(s, slot)) {
       s.game.user_info[slot] = info_text(c);
+      read_hand_settings(s, slot);
       q3_client_userinfo_changed(s.game, slot);
       after_call(s);
     }
@@ -742,6 +769,21 @@ bool q3_console(void* r, const std::string& line) {
   Q3Server& s = of(r);
   std::vector<std::string_view> words = q3_split_words(line);
   if (words.empty()) return true;
+  if (words[0] == "vstr" && words.size() > 1) {  // a setting's text run, command by command
+    bool all = true;
+    const bool ended = q3_run_line(
+        line, [&s](std::string_view name) { return setting_text(s, name); },
+        [&](std::string_view one) { all = q3_console(r, std::string(one)) && all; });
+    if (!ended)
+      s.console.push_back("The line \"" + line +
+                          "\" runs itself without end. What was left of it was dropped.");
+    return all;
+  }
+  const bool sets = words[0] == "set" || words[0] == "seta" || words[0] == "sets";
+  if (sets && words.size() >= 3 && (words.size() > 3 || s.cvars.find(words[1]) == nullptr)) {
+    make_setting(s, words);
+    return true;
+  }
   if (words[0] == "set" && words.size() >= 3) words.erase(words.begin());
   const std::string_view word = words[0];
   if ((word == "map" || word == "devmap") && words.size() >= 2) {
@@ -773,6 +815,7 @@ void q3_user_info(void* r, int slot, const std::string& key, const std::string& 
   set_pair(s.clients[slot], key, value);
   if (!playing(s, slot)) return;
   s.game.user_info[slot] = info_text(s.clients[slot]);
+  read_hand_settings(s, slot);
   q3_client_userinfo_changed(s.game, slot);
   after_call(s);
 }
@@ -853,7 +896,7 @@ gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
   for (int k = 0; k < 3; ++k) out.angles[k] = (view[k] - hand.spent[k]) & kTurnMask;
   if (cmd.buttons & sh::kButtonAttack) out.buttons |= gc::kQ3ButtonAttack;
   if (cmd.buttons & sh::kButtonUse) out.buttons |= gc::kQ3ButtonUseHoldable;
-  out.weapon = hand.weapon;
+  out.weapon = hand.choice.wanted;
   out.forward_move = axis(cmd.forward);
   out.right_move = axis(cmd.side);
   out.up_move = (cmd.buttons & sh::kButtonJump) ? int8_t{127} : axis(cmd.up);

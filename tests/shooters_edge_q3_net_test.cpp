@@ -566,6 +566,142 @@ TEST(the_original_programs_datagrams_are_read_by_both_ends) {
   }
 }
 
+TEST(a_player_on_the_servers_own_network_is_sent_every_frame_unless_told_not_to) {
+  for (const bool forced : {true, false}) {
+    cn::Q3ServerConfig config;
+    config.lan_force_rate = forced;
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far\\rate\\2000\\snaps\\5");
+    Seat& near = t.sit("\\name\\Near\\rate\\2000\\snaps\\5");
+    near.address = gn::ipv4(192, 168, 1, 5, 27960);
+    Seat& link = t.sit("\\name\\Link\\rate\\25000\\snaps\\5");
+    link.address = gn::Address{
+        gn::Family::ipv6, {0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7}, 27960};
+    t.run(1500);
+    CHECK(far.end.stage == cn::Q3ClientStage::active && near.end.stage == far.end.stage);
+    const uint64_t far_before = far.end.snapshots, near_before = near.end.snapshots;
+    t.run(2000);
+    const uint64_t far_got = far.end.snapshots - far_before;
+    const uint64_t near_got = near.end.snapshots - near_before;
+    CHECK_MSG(far_got >= 8 && far_got <= 12, std::to_string(far_got));
+    if (forced) CHECK(link.end.snapshots + 2 >= near.end.snapshots);  // sat a moment later
+    if (forced)
+      CHECK_MSG(near_got >= 38, std::to_string(near_got));  // every 50 ms frame of the table
+    else
+      CHECK_MSG(near_got >= 8 && near_got <= 12, std::to_string(near_got));
+  }
+}
+
+TEST(the_handshakes_round_trip_is_held_to_the_ping_limits_except_on_the_own_network) {
+  cn::Q3ServerConfig config;
+  config.min_ping = 500;  // the table's handshake takes a step or two of 10 ms
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    Seat& near = t.sit("\\name\\Near");
+    near.address = gn::ipv4(10, 0, 0, 5, 27960);
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes high pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+    CHECK(near.end.stage >= cn::Q3ClientStage::primed);
+  }
+  config.min_ping = 0;
+  config.max_ping = 5;
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes low pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+  }
+  config.min_ping = 5;
+  config.max_ping = 500;
+  Table t(config);
+  Seat& far = t.sit("\\name\\Far");
+  t.run(600);
+  CHECK(first(far, CK::refused) == nullptr && far.end.stage >= cn::Q3ClientStage::primed);
+}
+
+TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
+  const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
+  {
+    Table none;  // no password set: nobody runs a line
+    cn::q3_server_receive(none.server, from, cn::q3_oob_text("rcon secret status"), 1000);
+    CHECK_MSG(none.last_stray() == "print|No rconpassword set on the server.\n", none.last_stray());
+    CHECK(none.server.rcon_asked.empty() && none.server.rcon_refused == 1);
+  }
+  cn::Q3ServerConfig config;
+  config.rcon_password = "secret";
+  Table t(config);
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon guess map q3dm1"), 1000);
+  CHECK_MSG(t.last_stray() == "print|Bad rconpassword.\n", t.last_stray());
+  CHECK(t.server.rcon_asked.empty());
+  CHECK(t.server.rcon_notes.size() == 1 &&
+        t.server.rcon_notes[0] == "Bad rcon from 10.0.0.9:27960: map q3dm1");
+  // Half a second passes between two, whoever sends them and whatever they hold.
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon secret status"), 1400);
+  CHECK(t.strays.size() == 1 && t.server.rcon_asked.empty());
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon \"secret\"  say \"two  words\" ok"),
+                        1500);
+  CHECK(t.strays.size() == 1 && t.server.rcon_runs == 1);
+  CHECK(t.server.rcon_asked.size() == 1 && t.server.rcon_asked[0].from == from);
+  if (!t.server.rcon_asked.empty())
+    CHECK_MSG(t.server.rcon_asked[0].line == "say \"two  words\" ok", t.server.rcon_asked[0].line);
+  CHECK(t.server.rcon_notes.back() == "Rcon from 10.0.0.9:27960: say \"two  words\" ok");
+  for (const std::string& note : t.server.rcon_notes) CHECK(note.find("secret") == note.npos);
+}
+
+TEST(a_remote_consoles_answer_goes_back_in_packets_of_whole_lines) {
+  Table t;
+  const gn::Address to = gn::ipv4(10, 0, 0, 9, 27960);
+  std::string text;
+  for (int i = 0; i < 60; i++) text += "row " + std::to_string(i) + std::string(40, '.') + "\n";
+  text += std::string(2300, 'x') + "\n";  // one line longer than a packet
+  cn::q3_server_rcon_answer(t.server, to, text);
+  std::string back;
+  for (const Mail& mail : t.strays) {
+    cn::Q3OobPacket packet;
+    CHECK(cn::q3_read_oob(mail.bytes, packet, false) && packet.line == "print");
+    CHECK(packet.rest.size() <= cn::kQ3RconPacket && !packet.rest.empty());
+    back += packet.rest;
+  }
+  CHECK(t.strays.size() == 6 && back == text);
+  CHECK(t.strays[0].bytes.size() > 900);  // filled with whole lines, not one a packet
+  t.strays.clear();
+  cn::q3_server_rcon_answer(t.server, to, "");  // a line that said nothing is still answered
+  CHECK(t.strays.size() == 1 && t.last_stray() == "print|");
+}
+
+TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_rest) {
+  cn::Q3ServerConfig config;
+  config.max_clients = 3;
+  config.private_clients = 1;
+  config.private_password = "inner";
+  Table t(config);
+  CHECK(cn::q3_server_browse_facts(t.server).max_clients == 2);
+  Seat& ann = t.sit("\\name\\Ann");
+  Seat& bob = t.sit("\\name\\Bob\\password\\guess");
+  t.run(300);
+  CHECK(t.server.slots[0].state == cn::Q3SlotState::free);
+  CHECK(t.server.slots[1].name == "Ann" && t.server.slots[2].name == "Bob");
+  Seat& cy = t.sit("\\name\\Cy");
+  t.run(300);
+  const cn::Q3ClientEvent* refused = first(cy, CK::refused);
+  CHECK(refused && refused->text == "Server is full.\n");
+  Seat& dee = t.sit("\\name\\Dee\\password\\inner");
+  t.run(300);
+  CHECK(t.server.slots[0].name == "Dee" && dee.end.stage >= cn::Q3ClientStage::primed);
+  CHECK(ann.end.stage >= cn::Q3ClientStage::primed && bob.end.stage >= cn::Q3ClientStage::primed);
+  // A remote console's answer reaches a player in the game as words to say.
+  cn::q3_server_rcon_answer(t.server, t.server.slots[0].address, "map: yard\n");
+  t.run(100);
+  const cn::Q3ClientEvent* printed = first(dee, CK::printed);
+  CHECK(printed && printed->text == "map: yard\n");
+  CHECK(first(ann, CK::printed) == nullptr);
+}
+
 TEST(a_connect_is_refused_in_words) {
   cn::Q3ServerConfig config;
   config.max_clients = 1;

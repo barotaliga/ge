@@ -30,7 +30,38 @@ constexpr int32_t kCommandGapMs = 1000;             // flood protection's pace
 // A client still naming the old level this long after its game state went out is sent it again.
 constexpr int32_t kGameStateAgainMs = 2000;
 
+// An address no router carries past its own network: IPv4's private, link-local and loopback
+// blocks, and IPv6's loopback, link-local and unique local ones.
+struct Block {
+  uint32_t prefix;
+  int bits;
+};
+constexpr Block kOwnBlocks[] = {
+    {0x0a000000u, 8}, {0xac100000u, 12}, {0xc0a80000u, 16}, {0xa9fe0000u, 16}, {0x7f000000u, 8}};
+
+bool on_own_network(const ge::net::Address& a) {
+  if (a.family == ge::net::Family::ipv4) {
+    uint32_t host = 0;
+    for (int i = 0; i < 4; i++) host = host << 8 | a.bytes[i];
+    for (const Block& block : kOwnBlocks)
+      if ((host ^ block.prefix) >> (32 - block.bits) == 0) return true;
+    return false;
+  }
+  if (a.family != ge::net::Family::ipv6) return false;
+  // The first sixteen bits name the block: link-local is their top ten, unique local their top
+  // seven; loopback is all zero up to a last one.
+  const unsigned top = unsigned(a.bytes[0]) << 8 | a.bytes[1];
+  if (top >> 6 == 0x3fa || top >> 9 == 0x7e) return true;
+  const std::span<const uint8_t> all(a.bytes);
+  return all.back() == 1 && std::count(all.begin(), all.end(), 0) == std::ptrdiff_t(all.size() - 1);
+}
+
+bool unpaced(const Q3ServerEnd& end, const Q3ServerSlot& slot) {
+  return end.config.lan_force_rate && on_own_network(slot.address);
+}
+
 int32_t rate_ms(const Q3ServerEnd& end, const Q3ServerSlot& slot, size_t bytes) {
+  if (unpaced(end, slot)) return 0;
   int32_t rate = slot.rate;
   if (end.config.max_rate > 0) rate = std::min(rate, std::max(1000, end.config.max_rate));
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
@@ -90,7 +121,7 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
   }
   int32_t wait = rate_ms(end, slot, message.size());
   slot.rate_delayed = wait >= slot.snapshot_ms;
-  if (!slot.rate_delayed) wait = slot.snapshot_ms;
+  if (!slot.rate_delayed) wait = unpaced(end, slot) ? 0 : slot.snapshot_ms;
   // A loading client's empty snapshots come a second apart, unless a pack rides them.
   if (slot.state != Q3SlotState::active && slot.sending.name.empty())
     wait = std::max(wait, kIdleSnapshotMs);
@@ -309,10 +340,27 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
     refuse(end, from, "No or bad challenge for address.");
     return;
   }
+  // A first connect on this challenge is held to the ping limits by the handshake's round trip;
+  // one turned away asks for a new challenge and is measured again.
+  if (!held->connected && !on_own_network(from)) {
+    const int32_t trip = now_ms - held->ms;
+    const bool too_near = end.config.min_ping > 0 && trip < end.config.min_ping;
+    const bool too_far = end.config.max_ping > 0 && trip > end.config.max_ping;
+    if (too_near || too_far) {
+      held->ms = -1;
+      refuse(end, from,
+             too_near ? "This server takes high pings only." : "This server takes low pings only.");
+      return;
+    }
+  }
   q3_info_set(info, "ip", ge::net::to_string(from));
   held->connected = true;
 
-  for (size_t i = 0; i < end.slots.size() && index < 0; i++)
+  // The reserved slots come first, and only the private password is seated in them.
+  const bool invited = !end.config.private_password.empty() &&
+                       q3_info_value(info, "password") == end.config.private_password;
+  const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
+  for (size_t i = first; i < end.slots.size() && index < 0; i++)
     if (end.slots[i].state == Q3SlotState::free) index = int(i);
   if (index < 0) {
     refuse(end, from, "Server is full.");
@@ -555,7 +603,7 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.server_info = end.game.strings[kQ3CsServerInfo];
   facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
   facts.map = q3_info_value(facts.server_info, "mapname");
-  facts.max_clients = end.config.max_clients;
+  facts.max_clients = std::max(end.config.max_clients - std::max(end.config.private_clients, 0), 0);
   facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
@@ -563,6 +611,69 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
     if (slot.state >= Q3SlotState::connected)
       facts.players.push_back({slot.score, slot.ping, slot.name});
   return facts;
+}
+
+namespace {
+
+// What follows the password in an `rcon` packet's line, as written: the line the console runs.
+std::string_view rcon_line(std::string_view text) {
+  const auto blanks = [&text] {
+    while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
+  };
+  const auto word = [&text] {
+    if (!text.empty() && text.front() == '"') {
+      const size_t close = text.find('"', 1);
+      text.remove_prefix(close == std::string_view::npos ? text.size() : close + 1);
+      return;
+    }
+    while (!text.empty() && static_cast<unsigned char>(text.front()) > ' ') text.remove_prefix(1);
+  };
+  blanks(), word();  // the packet's own word
+  blanks(), word();  // the password
+  blanks();
+  return text;
+}
+
+void take_rcon(Q3ServerEnd& end, const Address& from, const Q3OobPacket& packet, int32_t now_ms) {
+  if (end.rcon_read && now_ms - end.rcon_ms < end.config.rcon_gap_ms) return;  // guesses, slowed
+  end.rcon_read = true;
+  end.rcon_ms = now_ms;
+  const std::string line(rcon_line(packet.line));
+  const std::string& password = end.config.rcon_password;
+  if (password.empty() || packet.word(1) != password) {
+    end.rcon_refused++;
+    end.rcon_notes.push_back("Bad rcon from " + ge::net::to_string(from) + ": " + line);
+    put_text(end, from,
+             password.empty() ? "print\nNo rconpassword set on the server.\n"
+                              : "print\nBad rconpassword.\n");
+    return;
+  }
+  end.rcon_runs++;
+  end.rcon_notes.push_back("Rcon from " + ge::net::to_string(from) + ": " + line);
+  end.rcon_asked.push_back({from, line});
+}
+
+}  // namespace
+
+void q3_server_rcon_answer(Q3ServerEnd& end, const Address& to, std::string_view text) {
+  std::string packet;
+  const auto flush = [&] {
+    put_text(end, to, "print\n" + packet);
+    packet.clear();
+  };
+  bool sent = false;
+  while (!text.empty()) {
+    const size_t stop = text.find('\n');
+    std::string_view row = text.substr(0, stop == std::string_view::npos ? text.size() : stop + 1);
+    text.remove_prefix(row.size());
+    if (!packet.empty() && packet.size() + row.size() > kQ3RconPacket) flush(), sent = true;
+    for (; row.size() > kQ3RconPacket; row.remove_prefix(kQ3RconPacket)) {  // one line too long
+      packet = row.substr(0, kQ3RconPacket);
+      flush(), sent = true;
+    }
+    packet += row;
+  }
+  if (!packet.empty() || !sent) flush();
 }
 
 void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const uint8_t> datagram,
@@ -582,6 +693,8 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
     } else if (q3_same_word(packet.command(), "getstatus")) {
       if (q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
+    } else if (q3_same_word(packet.command(), "rcon")) {
+      take_rcon(end, from, packet, now_ms);
     }
     return;
   }

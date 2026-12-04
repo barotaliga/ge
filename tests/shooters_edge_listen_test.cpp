@@ -870,6 +870,30 @@ TEST(a_demo_s_hand_holds_the_recorder_s_weapon_none_without_a_view_model_and_sin
   CHECK(!step().drawn);
 }
 
+// A recording's or a server's weapon bobs and swings with the walk as on a map played here (its
+// eyes' speed, footing and bob); without a walk it stands still.
+TEST(a_watched_hand_bobs_with_the_walk_as_on_a_map_played_here) {
+  cl::DemoState s;
+  s.stats[cl::kStatHealth] = 100;
+  s.stats[cl::kStatWeapon] = 5;
+  s.stats[cl::kStatActiveWeapon] = 32;
+  const shooters_edge::view::ViewSettings settings;
+  const ge::render::FrameView frame;
+  cl::DemoEyes walk;
+  walk.velocity = {320, 0, 0};
+  walk.was_grounded = true;
+  walk.eyes.bob = 0.02;
+  cl::HeldState still, walking;
+  double moved = 0;
+  for (int i = 0; i < 60; i++) {
+    const auto a = cl::step_demo_held(s, still, settings, {}, frame, 0, 0.013);
+    const auto b = cl::step_demo_held(s, walking, settings, {}, frame, 0, 0.013, &walk);
+    for (int k = 0; k < 3; k++)
+      moved = std::max(moved, std::abs(a.placement.shift_m[k] - b.placement.shift_m[k]));
+  }
+  CHECK(moved > 1e-4);
+}
+
 // A Quake II recording names the held weapon by its view model among the level's models; Quake's
 // items bits it never sends, so the hand held the blaster through every recording.
 TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
@@ -1816,4 +1840,32 @@ TEST(quake_twos_gun_sway_turns_and_moves_the_held_weapon_and_sets_ours_aside) {
                 std::fabs(in.place.game_shift_m[0]) < 1e-5 &&
                 std::fabs(in.place.game_shift_m[1]) < 1e-5,
             std::to_string(in.place.game_shift_m[2]));
+}
+
+// A hosting page's rows read the next game's settings before any server is up: the game's rules
+// made aside, with the lines asked of the next server run on them.
+TEST(the_next_games_settings_are_known_before_a_server_is_up) {
+  cl::Listen l;
+  const ge::console::Cvars* ahead = cl::listen_settings(l, "q3");
+  CHECK(ahead != nullptr);
+  if (ahead == nullptr) return;
+  const ge::console::Cvar* type = ahead->find("g_gametype");
+  CHECK(type != nullptr && type->value == "0");
+  // The page's choice is a line for the next server: the row shows it at once.
+  l.opt.console.emplace_back("g_gametype 3");
+  l.opt.console.emplace_back("fraglimit 15");
+  ahead = cl::listen_settings(l, "q3");
+  CHECK(ahead != nullptr);
+  if (ahead == nullptr) return;
+  const ge::console::Cvar* picked = ahead->find("g_gametype");
+  const ge::console::Cvar* limit = ahead->find("fraglimit");
+  CHECK(picked != nullptr && picked->value == "3");
+  CHECK(limit != nullptr && limit->value == "15");
+  // The same lines again make nothing anew.
+  CHECK(cl::listen_settings(l, "q3") == ahead);
+  // Another game's rules are its own; a game whose rules are a program's has none before a map.
+  const ge::console::Cvars* other = cl::listen_settings(l, "q2");
+  CHECK(other != nullptr && other->find("g_gametype") == nullptr);
+  CHECK(cl::listen_settings(l, "q1") == nullptr);
+  CHECK(cl::listen_settings(l, "") == nullptr);
 }

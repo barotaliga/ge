@@ -49,19 +49,19 @@ file system's have their own tables below).
 | cvar.m_forward | `m_forward 0.25` | How far the mouse's up and down moves you when it does not look | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 1 |
 | cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 0.8 |
 | cvar.m_filter | `m_filter 0` | Each frame's mouse move averaged with the last | done | `genres/shooter/mouse_feel.cpp` |
-| cvar.cl_maxpackets | `cl_maxpackets 30` | The most packets a second sent to the server (held to 15..125) | missing | rank 2: a move goes out every 8 ms at most, fixed (`games/shooters_edge/q3/net/q3_remote.hpp`); no setting |
+| cvar.cl_maxpackets | `cl_maxpackets 30` | The most packets a second sent to the server (held to 15..125) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `cl_c2spps`), read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_packetdup | `cl_packetdup 1` | How many earlier moves each packet repeats against loss (0..5) | missing | rank 3: no setting; verify: what the client end repeats (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
-| cvar.cl_timenudge | `cl_timeNudge 0` | Milliseconds the drawn time is moved against the server's (-30..30) | missing | rank 2: none |
+| cvar.cl_timenudge | `cl_timeNudge 0` | Milliseconds the drawn time is moved against the server's (-30..30) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, the drawn time moved in `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_timeout | `cl_timeout 200` | Seconds of a server's silence before the connection is dropped | missing | rank 3: ours `cl_timeout` defaults to 60 (`games/shooters_edge/q1/net/qw_remote.cpp`) and this game's client end keeps a fixed 200 s of its own (`games/shooters_edge/q3/net/q3_net_client.hpp`); verify: the setting reaches it |
 | cvar.cl_nodelta | `cl_nodelta 0` | Asks the server for whole snapshots, never deltas | missing | rank 3: none (whole snapshots are asked only round a recording's start) |
-| cvar.cl_allowdownload | `cl_allowDownload 0` | Whether files the server names and the client lacks are fetched from it | missing | rank 2: a pack lacked is always fetched (`games/shooters_edge/q3/net/q3_remote.cpp`); no switch, and the menu's AUTOMATIC DOWNLOADING row is dimmed |
+| cvar.cl_allowdownload | `cl_allowDownload 0` | Whether files the server names and the client lacks are fetched from it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; off, a level lacked ends the join naming the setting (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cl_maxping | `cl_maxPing 800` | The highest ping a server may have to be listed by the browser | missing | rank 3: none by this name; the browser has its own filters (`games/shooters_edge/menu/servers_page.cpp`) |
 | cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | missing | rank 3: none |
 | cvar.cl_motd | `cl_motd 1` | Whether the message of the day is asked of the update server on a connect | missing | rank 3: none; nothing asks an update server |
 | cvar.cl_motdstring | `cl_motdString ""` | The message of the day received, read-only | missing | rank 3: none |
 | cvar.cl_anonymous | `cl_anonymous 0` | Sent with the key check and in user info | missing | rank 3: none |
 | cvar.rconpassword | `rconPassword ""` | The password `rcon` sends | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `rcon_password` |
-| cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | missing | rank 3: ours is `rcon_address` (`games/shooters_edge/q1/net/qw_remote.cpp`); the game's spelling is not a synonym |
+| cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `rcon_address`) |
 | cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | missing | rank 3: none by this name; ours has `cl_beginmapcmd`, run at every map (`games/shooters_edge/client/session.hpp`) |
 | cvar.timedemo | `timedemo 0` | With 1, a demo plays every frame as fast as it can and reports frames a second at its end | missing | rank 3: ours is a command, `timedemo <demo>` (`games/shooters_edge/client/demo_playback.cpp`); `timedemo 1` then `demo x` does not time it |
 | cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | missing | rank 3: none; ours exports a demo as video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
@@ -130,7 +130,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.button13 | `+button13` / `-button13` | Button bit 13, free for a mod | missing | rank 3: none |
 | cmd.button14 | `+button14` / `-button14` | Button bit 14, free for a mod | missing | rank 3: none |
 | cmd.mlook | `+mlook` / `-mlook` | Mouse look while held (when free look is off) | done | `genres/shooter/controls.cpp` |
-| cmd.any-key-bit | (any key down) | A key held with no menu up sets the "any key" bit in the move, which respawns a dead player and leaves an intermission | missing | rank 2: the bit is never sent (`games/shooters_edge/q3/net/q3_remote.cpp`); verify: fire and jump still respawn |
+| cmd.any-key-bit | (any key down) | A key held with no menu up sets the "any key" bit in the move, which respawns a dead player and leaves an intermission | done | `games/shooters_edge/q3/net/q3_remote.cpp` (a button or a movement key held) |
 | cmd.toggleconsole | `toggleconsole` | Opens or closes the console | done | `engine/console/view.cpp` |
 | cmd.messagemode | `messagemode` | Opens a chat line to everyone (prompt `say:`) | done | `engine/console/talk.cpp` |
 | cmd.messagemode2 | `messagemode2` | Opens a chat line to the team (prompt `say_team:`) | done | `engine/console/talk.cpp` |

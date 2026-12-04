@@ -177,6 +177,7 @@ void join(gl::Lab& lab, const std::string& server) {
             fetched_bytes = c.fetch.bytes;
             break;
           case sn::Q3ClientEvent::Kind::unfetched:
+          case sn::Q3ClientEvent::Kind::printed:
             unfetched = shown(e.text);
             break;
           case sn::Q3ClientEvent::Kind::dropped:

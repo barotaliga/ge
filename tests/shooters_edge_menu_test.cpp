@@ -507,9 +507,17 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   CHECK(item(g.main(), "controls", "c0")->disabled);               // no +attack button here
   CHECK(g.main().focus("c5"));                                     // JUMP
   // The look keys close the page: look up and down, center view, mouse and keyboard look.
-  CHECK(item(g.main(), "controls", "c19")->text == "LOOK UP");
-  CHECK(item(g.main(), "controls", "c21")->text == "CENTER VIEW");
-  CHECK(item(g.main(), "controls", "c23")->text == "KEYBOARD LOOK");
+  CHECK(item(g.main(), "controls", "c20")->text == "LOOK UP");
+  CHECK(item(g.main(), "controls", "c22")->text == "CENTER VIEW");
+  CHECK(item(g.main(), "controls", "c24")->text == "KEYBOARD LOOK");
+  // The weapon steps are two rows, and a key bound by Quake's impulse is the row's key too.
+  CHECK(item(g.main(), "controls", "c10")->text == "NEXT WEAPON");
+  CHECK(item(g.main(), "controls", "c11")->text == "PREV WEAPON");
+  w.con.execute("bind pgdn \"impulse 10\"; bind ] weapnext; bind [ \"impulse 12\"");
+  CHECK(sm::bound_keys(w.con.binds(), "weapnext") == (std::vector<std::string>{"]", "pgdn"}));
+  CHECK(sm::bound_keys(w.con.binds(), "weapprev") == std::vector<std::string>{"["});
+  sm::unbind_control(w.con, "weapnext");
+  CHECK(sm::bound_keys(w.con.binds(), "weapnext").empty());
   MenuInput accept;
   accept.accept = true;
   g.update(accept, false, host, 0.016);
@@ -769,7 +777,7 @@ TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
   CHECK(sm::load_classic_art(fixture_find(files), &art, &error));
   g.set_art(art);
   g.show(host, "controls");
-  for (const char* row : {"c1", "c23", "c19", "c1"}) {
+  for (const char* row : {"c1", "c24", "c20", "c1"}) {
     CHECK(g.main().focus(row));
     DrawList dl;
     dl.begin(640, 400);

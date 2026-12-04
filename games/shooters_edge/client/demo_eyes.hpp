@@ -48,6 +48,8 @@
 
 namespace shooters_edge::client {
 
+struct ViewState;  // present.hpp
+
 inline constexpr float kGroundProbe = 2;      // units: how far under the feet a floor counts
 inline constexpr float kFloorNormal = 0.7f;   // the steepest floor stood on (its normal's z)
 inline constexpr float kMostStepUnits = 64;   // a frame's move farther than this is no move
@@ -70,10 +72,13 @@ struct DemoEyes {
   double feet_time = -1;  // its time, s
   sh::Vec3f velocity{};   // estimated from the frames read, units/s
   bool was_grounded = true;
-  float fall_speed = 0;             // the last look's vertical speed, units/s
-  int64_t kicks_seen = 0;           // of DemoState::kicks_taken
-  float kick = 0, kick_to = 0;      // the gun kick and where it ramps to, units (negative: back)
-  const bool* gun_kick = nullptr;   // v_gunkick: the kick drawn when on (kept across a cut)
+  float fall_speed = 0;         // the last look's vertical speed, units/s
+  int64_t kicks_seen = 0;       // of DemoState::kicks_taken
+  float kick = 0, kick_to = 0;  // the gun kick and where it ramps to, units (negative: back)
+  // The window's view settings, the same in every mode (present.hpp's ViewState: v_gunkick, the
+  // kick drawn when on; v_eyeheight, the eye over the feet in place of the recorded one); kept
+  // across a cut.
+  const ViewState* view = nullptr;
   const bool* view_kick = nullptr;  // Quake II's cl_kickangles: the server's kick angles drawn
   ArmsKick arms_kick{};             // Quake II's weapons on other rules: their kick (arms_kick.hpp)
   float behind = 0;       // cam_thirdperson's distance behind the player, units (0: his own eyes)

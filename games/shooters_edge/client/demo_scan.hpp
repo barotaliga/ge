@@ -119,6 +119,12 @@ struct DemoScan {
   std::array<std::vector<ge::shooterbots::TrackPoint>, 32> tracks;
 };
 
+// A slot's stat (demo.hpp's DemoStat) in the frame `d` stands at: every player's in a multiview
+// recording, the recording player's own in any other; -1 when the recording does not carry it.
+int32_t demo_player_stat(const Demo& d, int slot, int stat);
+// The weapon an active-weapon stat names (melee: none of the guns).
+hud::Weapon weapon_in_hand(int32_t active);
+
 // `opened` (a demo as `open_demo` left it, at its first frame) read to its end, every player's
 // track kept too when `tracks`. False with the reason and the next step when a frame does not
 // read.

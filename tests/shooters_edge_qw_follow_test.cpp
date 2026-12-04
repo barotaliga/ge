@@ -213,3 +213,26 @@ TEST(a_spectator_follows_by_hand_with_attack_and_jump) {
   ge::shooter::MoveCmd idle;
   CHECK(cn::follow_by_hand(h, *c, idle, view) && h.camera.slot == 5);
 }
+
+// cam_hightrack while spectating a server, as in a demo and on TV: the top fragger is followed and
+// the server told; the spectator's own pick (attack) turns it off.
+TEST(cam_hightrack_follows_the_top_fragger_while_spectating_and_a_pick_drops_it) {
+  auto c = std::make_unique<cn::QwClientEnd>();
+  c->stage = cn::ClientStage::active;
+  c->playernum = 0;
+  c->userinfos[0] = "\\name\\watcher\\*spectator\\1";
+  c->userinfos[2] = "\\name\\runner";
+  c->userinfos[5] = "\\name\\leader";
+  c->frags[2] = 3;
+  c->frags[5] = 9;
+  cn::QwHandFollow h;
+  h.high = true;
+  ge::shooter::Vec3f view{};
+  ge::shooter::MoveCmd idle;
+  cn::follow_by_hand(h, *c, idle, view);
+  CHECK(h.camera.slot == 5 && h.camera.told == 5);
+  ge::shooter::MoveCmd pick;
+  pick.buttons = ge::shooter::kButtonAttack;
+  cn::follow_by_hand(h, *c, pick, view);
+  CHECK(!h.high && h.high_dropped);
+}

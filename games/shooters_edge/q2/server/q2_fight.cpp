@@ -27,6 +27,7 @@
 #include "shooter/aim_help.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
+#include "shooters_edge/q2/server/q2_arena_arms.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
@@ -84,35 +85,6 @@ constexpr Carried kCarried[] = {
     {SqWeapon::chainfist, "#w_chainfist.md2", gc::Q2Pack::ground_zero},
 };
 
-constexpr const char* kMissileModels[kSqShotKinds] = {"models/objects/laser/tris.md2",
-                                                      "",
-                                                      "",
-                                                      "models/objects/grenade/tris.md2",
-                                                      "models/objects/rocket/tris.md2",
-                                                      "",
-                                                      "sprites/s_bfg1.sp2",
-                                                      "models/objects/grenade2/tris.md2",
-                                                      "models/objects/boomrang/tris.md2",
-                                                      "models/objects/blaser/tris.md2",
-                                                      "sprites/s_photon.sp2",
-                                                      "models/objects/rocket/tris.md2",
-                                                      "models/objects/loogy/tris.md2",
-                                                      "models/weapons/z_trap/tris.md2",
-                                                      "models/proj/flechette/tris.md2",
-                                                      "models/weapons/g_prox/tris.md2",
-                                                      "models/weapons/g_tesla/tris.md2",
-                                                      "models/proj/disintegrator/tris.md2",
-                                                      "models/weapons/g_nuke/tris.md2",
-                                                      "",
-                                                      "",
-                                                      "models/proj/laser2/tris.md2",
-                                                      "models/items/defender/tris.md2",
-                                                      "models/items/hunter/tris.md2",
-                                                      "models/items/vengnce/tris.md2",
-                                                      "progs/spike.mdl",
-                                                      "progs/s_spike.mdl",
-                                                      "progs/grenade.mdl",
-                                                      "progs/missile.mdl"};
 constexpr const char* kClick = gc::kQ2NoAmmo;
 constexpr const char* kBoom = gc::kQ2RocketBoom;
 constexpr const char* kGrenadeBoom = gc::kQ2GrenadeBoom;
@@ -388,11 +360,14 @@ bool can_damage(Q2Server& s, sh::Vec3f at, int i, const sh::HitRules& hits = sh:
 // The hit set a weapon brings (genres/shooter/hit_rules.hpp): Quake's weapons hit by Quake's
 // rules, everything else by the game's own. And the speed a blow of `knockback` adds by it.
 const sh::HitRules& hits_of(int weapon) {
-  return *profiles::remix_hits("q2", sq_quake_weapon(weapon) ? "q1" : "q2");
+  return *profiles::remix_hits("q2", sq_quake_weapon(weapon)   ? "q1"
+                                     : sq_arena_weapon(weapon) ? "q3"
+                                                               : "q2");
 }
 float push_of(int weapon, int knockback, bool own) {
-  return sq_quake_weapon(weapon) ? sh::blow_push(sh::kQ1Hits, float(knockback), own)
-                                 : sq_knockback(knockback, kMass, own);
+  if (sq_quake_weapon(weapon) || sq_arena_weapon(weapon))
+    return sh::blow_push(hits_of(weapon), float(knockback), own);
+  return sq_knockback(knockback, kMass, own);
 }
 
 // A blow on player `target` from `attacker` (a slot; -1 the world) along `dir`: pushed, shared
@@ -710,9 +685,10 @@ void rail(Q2Server& s, int slot, sh::Vec3f start, const sh::ViewAxes& ax, int da
 
 // Quake II's weapons by the names the aim help's lists use (shot_help.hpp).
 constexpr const char* kSqAimNames[kSqWeaponCount] = {
-    "blaster", "sg", "ssg", "mg",   "cg",  "gl",  "rl",   "hb", "rg",  "bfg",
-    "hg",      "ir", "ph",  "trap", "cf",  "etf", "prox", "pb", "dis", "tesla",
-    "axe",     "sg", "ssg", "ng",   "sng", "gl",  "rl",   "lg"};
+    "blaster", "sg", "ssg", "mg",   "cg",  "gl",  "rl",   "hb", "rg",       "bfg",
+    "hg",      "ir", "ph",  "trap", "cf",  "etf", "prox", "pb", "dis",      "tesla",
+    "axe",     "sg", "ssg", "ng",   "sng", "gl",  "rl",   "lg", "gauntlet", "mg",
+    "sg",      "gl", "rl",  "lg",   "rg",  "pg",  "bfg"};
 
 // Whether the aim help acts for `slot`'s shot of weapon `w`: granted, and the weapon allowed.
 bool aim_helped_weapon(const Q2Server& s, int slot, int w) {
@@ -1001,7 +977,8 @@ void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
   if (kSqWeapons[w].pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
-  if (kSqWeapons[w].quake) return quake_fire(s, slot, shots);
+  if (sq_quake_weapon(w)) return quake_fire(s, slot, shots);
+  if (sq_arena_weapon(w)) return arena_fire(s, slot, shots);
   // The phalanx's second ball (its frame then 9) makes no flash and no noise of its own.
   const bool second = w == int(SqWeapon::phalanx) && p.hand.frame == 9;
   // A shot is a noise, but for a silenced one and a thrown grenade (heard when it bursts).
@@ -1112,7 +1089,7 @@ void fight_precache(Q2Server& s) {
     return static_cast<int>(s.models.size()) - 1;
   };
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (sq_weapon_plays(w, s.opt.pack, s.quake_arms))
+    if (sq_weapon_plays(w, s.opt.pack, s.worn_arms))
       s.weapon_models[w] = model(kSqWeapons[w].view_model);
   // The weapons as others see them carried: names a client takes from the player's own model
   // folder ("#" and the file), in the order a client numbers them from 1 (the skin's high byte).
@@ -1120,16 +1097,18 @@ void fight_precache(Q2Server& s) {
     if (gc::q2_pack_has(s.opt.pack, c.pack))
       s.carried_models[static_cast<int>(c.weapon)] = model(c.name);
   for (int k = 0; k < kSqShotKinds; k++)
-    if (sq_shot_flies(k, s.opt.pack, s.quake_arms)) s.missile_models[k] = model(kMissileModels[k]);
+    if (sq_shot_flies(k, s.opt.pack, s.worn_arms)) s.missile_models[k] = model(kSqShotModels[k]);
   gibs_precache(s);
   const auto add_sound = [&s](const char* name) {
     if (std::find(s.sounds.begin(), s.sounds.end(), name) == s.sounds.end())
       s.sounds.emplace_back(name);
   };
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (sq_weapon_plays(w, s.opt.pack, s.quake_arms)) add_sound(kSqWeapons[w].sound);
-  if (s.quake_arms)
+    if (sq_weapon_plays(w, s.opt.pack, s.worn_arms)) add_sound(kSqWeapons[w].sound);
+  if (s.worn_arms == SqArsenal::quake)
     for (const char* name : kQuakeArmSounds) add_sound(name);
+  if (s.worn_arms == SqArsenal::arena)
+    for (const char* name : kArenaArmSounds) add_sound(name);
   for (const char* name :
        {kClick, kBoom, kGrenadeBoom, kBounce, kHandBounce, kFuse, kGib, kSqHandSound[0].sample,
         kSqHandSound[1].sample, kSqHandSound[2].sample, kSqHandSound[3].sample})
@@ -1174,6 +1153,7 @@ void fight_spawn(Q2Server& s, int slot) {
   p.hunter_cam = -1;
   p.view = {};
   quake_arms_spawn(s, slot);
+  arena_arms_spawn(s, slot);
 }
 
 namespace {
@@ -1387,7 +1367,7 @@ void fight_clear(Q2Server& s) {
 void fight_step(Q2Server& s, int slot, bool attack) {
   Q2Player& p = s.players[slot];
   if (!fightable(s, slot)) return;
-  if (s.quake_arms) quake_arms_frame(s, slot, attack);
+  if (s.worn_arms == SqArsenal::quake) quake_arms_frame(s, slot, attack);
   // g_swap_speed: frames a lower or raise advances a frame; 1 or less, or 65535 or more, is 1.
   const int swap = s.cvars.find("g_swap_speed")->integer();
   if (const ge::console::Cvar* fast = s.cvars.find("g_fast_weap_switch"); fast != nullptr)
@@ -1408,7 +1388,8 @@ void fight_step(Q2Server& s, int slot, bool attack) {
 void fight_missiles(Q2Server& s) {
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   for (Q2Missile& m : s.missiles) {
-    if (!m.live || gz_missile(s, m) || quake_missile(s, m)) continue;  // theirs, by their rules
+    if (!m.live || gz_missile(s, m) || quake_missile(s, m) || arena_missile(s, m))
+      continue;  // theirs, by their rules
     if (s.level_time + 0.001 >= m.dies_at) {
       if (grenade(m.kind))
         explode(s, m, m.origin, -1);
@@ -1724,7 +1705,9 @@ void fight_rows(Q2Server& s) {
     const SqWeaponRow& r = kSqWeapons[p.hand.weapon];
     n.weapon = float(p.hand.weapon + 1);
     n.weapon_model = p.alive && s.intermission_at <= 0 ? s.weapon_models[p.hand.weapon] : 0;
-    n.weapon_frame = float(quake_view_frame(s, p));  // the hand's own but for Quake's weapons
+    // The hand's own but for another game's weapons: Quake's by its runs, Quake III Arena's
+    // models a single frame.
+    n.weapon_frame = sq_arena_weapon(p.hand.weapon) ? 0 : float(quake_view_frame(s, p));
     n.current_ammo = r.ammo == SqAmmo::none ? 0 : float(p.body.ammo[static_cast<int>(r.ammo)]);
     w.entities[size_t(i) + 1].loop = player_loop(s, p);
   }

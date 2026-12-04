@@ -14,11 +14,11 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/q2/server/q2_arena_arms.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_quake_arms.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 
@@ -36,8 +36,8 @@ bool fightable(const Q2Server& s, int i) {
 
 // The weapon called `name` that plays under the server's pack; -1 none.
 int weapon_named(const Q2Server& s, std::string_view name) {
-  const int w = sq_weapon_named(name, s.quake_arms);
-  return sq_weapon_plays(w, s.opt.pack, s.quake_arms) ? w : -1;
+  const int w = sq_weapon_named(name, s.worn_arms);
+  return sq_weapon_plays(w, s.opt.pack, s.worn_arms) ? w : -1;
 }
 
 // The weapon a thrown ammunition is (the grenades, The Reckoning's traps); -1 none.
@@ -66,12 +66,12 @@ constexpr SqWeapon kReckoningCycle[] = {SqWeapon::blaster,
 constexpr int kReckoningCycleSize = static_cast<int>(std::size(kReckoningCycle));
 
 int cycle_size(const Q2Server& s) {
-  if (s.quake_arms) return kSqWeaponCount - kSqQuakeFirst;  // Quake's eight, in Quake's order
+  if (s.worn_arms != SqArsenal::own) return sq_arsenal_size(s.worn_arms);  // in its own order
   return s.opt.pack == gc::Q2Pack::reckoning ? kReckoningCycleSize
                                              : int(SqWeapon::hand_grenade) + 1;
 }
 int cycle_at(const Q2Server& s, int k) {
-  if (s.quake_arms) return kSqQuakeFirst + k;
+  if (s.worn_arms != SqArsenal::own) return sq_arsenal_first(s.worn_arms) + k;
   return s.opt.pack == gc::Q2Pack::reckoning ? int(kReckoningCycle[k]) : k;
 }
 int cycle_place(const Q2Server& s, int w) {
@@ -128,9 +128,9 @@ int reckoning_toggle(const Q2Server& s, int slot, int w, std::string& refused) {
 void fight_took(Q2Server& s, int slot, int item, int before) {
   stats_item(s, slot, item);
   Q2Player& p = s.players[slot];
-  if (p.body.quake) {  // Quake's weapons worn: the Quake weapon the item gives (q2_quake_arms.hpp)
-    const SqQuakeTake t = sq_quake_take(item);
-    const int w = sq_weapon_of_item(t.item, true);
+  if (p.body.worn != SqArsenal::own) {  // another game's weapons worn: the one the item gives
+    const SqWornTake t = sq_worn_take(p.body.worn, item);
+    const int w = sq_weapon_of_item(t.item, p.body.worn);
     if (w < 0 || p.body.counts[t.item] != 1) return;  // only a newly owned weapon
     // Quake's choice: in deathmatch only a weapon ranked above the one in hand.
     if (!deathmatch(s) || w > p.hand.weapon) sq_choose(p.hand, p.body, w);
