@@ -426,7 +426,7 @@ The common layer's own settings a player or a config can touch.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.fs_game | `fs_game ""` | The mod folder read over the base game's (set at start, told to clients) | missing | rank 2: none by this name; ours takes `-game <folder>` on the command line (`games/shooters_edge/client/args.cpp`), so a launcher's `+set fs_game <mod>` does nothing |
+| cvar.fs_game | `fs_game ""` | The mod folder read over the base game's (set at start, told to clients) | done | `games/shooters_edge/client/args.cpp`: a launcher's `+set fs_game <folder>` is taken as `-game <folder>`; held by `tests/shooters_edge_args_test.cpp`. Inside the window the mod is picked on SELECT GAME's MODS |
 | cvar.fs_basepath | `fs_basepath <the install's folder>` | Where the game is installed (set at start) | missing | rank 3: ours is `fs_basedir_q3` (docs/goals/M74g.md); the game's name is unknown |
 | cvar.fs_homepath | `fs_homepath <the user's folder>` | Where files are written: configs, demos, screenshots, downloads | missing | rank 3: none by this name; ours writes beside the install taken in (`games/shooters_edge/client/installs.cpp`) |
 | cvar.fs_cdpath | `fs_cdpath <the CD's folder>` | A read-only copy of the game on a CD, read after the install | not-taken | our design: no CD |

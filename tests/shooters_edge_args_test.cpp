@@ -92,6 +92,15 @@ TEST(the_game_is_a_setting_and_a_mod_its_folder) {
   cl::Args e;
   CHECK(parse_words({"--game=rogue"}, e, why));
   CHECK(e.game == "rogue" && e.game_set);
+  // A launcher's `+set fs_game <folder>` names the mod's folder too; the flag wins over it.
+  cl::Args f;
+  CHECK(parse_words({"+set", "fs_basegame", "q3", "+set", "fs_game", "osp", "+map", "q3dm6"}, f,
+                    why));
+  CHECK(f.game == "osp" && f.game_set);
+  CHECK((f.plus == std::vector<std::string>{"+set", "fs_basegame", "q3", "+map", "q3dm6"}));
+  cl::Args both;
+  CHECK(parse_words({"-game", "cpma", "+set", "fs_game", "osp"}, both, why));
+  CHECK(both.game == "cpma" && both.plus.empty());
   // The flags the settings replaced are gone: refused as any unknown flag.
   for (const char* gone : {"-classic", "-basedir"}) {
     cl::Args c;
