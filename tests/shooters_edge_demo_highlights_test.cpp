@@ -215,7 +215,7 @@ TEST(a_recording_waits_for_its_world) {
   std::vector<std::string> said;
   const auto step = [&](bool world_coming) {
     return cl::playback_step(p, t, {{}, -1, -1, false}, 1280, 720,
-                             cl::playback_wall(world_coming, 0.05), 0, said, error);
+                             cl::held_dt(p, world_coming, true, 0.05), 0, said, error);
   };
   step(false);  // the level's start read
   const double here = t.timeline.t;
@@ -223,6 +223,35 @@ TEST(a_recording_waits_for_its_world) {
   CHECK(t.timeline.t == here);
   for (int i = 0; i < 10; ++i) step(false);
   CHECK(t.timeline.t > here + 0.1);  // drawn: it plays from where it stood
+}
+
+TEST(a_recording_stands_while_its_world_is_made_again) {
+  cl::DemoPlayback p;
+  // A model arriving while the old world still draws holds nothing.
+  CHECK(cl::held_dt(p, true, false, 0.05) == 0.05);
+  CHECK(!p.held);
+  // The world asked to be made again: taken once, and the recording stands until the load ends.
+  bool asked = true;
+  CHECK(cl::remake_asked(p, asked));
+  CHECK(!asked && !cl::remake_asked(p, asked));
+  CHECK(cl::held_dt(p, true, false, 0.05) == 0);
+  CHECK(p.held);
+  const double fx = p.fx_t;
+  CHECK(cl::playback_fx_step(p, true, 0.05) == 0);  // its effects stand with it
+  CHECK(p.fx_t == fx);
+  CHECK(cl::held_dt(p, false, false, 0.05) == 0.05);  // the world is there: it plays on
+  CHECK(!p.held && !p.remaking);
+  CHECK(cl::held_dt(p, true, false, 0.05) == 0.05);  // the next model holds nothing again
+}
+
+TEST(the_picture_clock_keeps_the_recordings_pace) {
+  // What moves by itself in the picture (a sky's layers, a surface's animation) reads this clock.
+  cl::DemoPlayback p;
+  p.speed = 0.25;
+  CHECK(cl::playback_fx_step(p, true, 0.4) == 0.1);
+  p.paused = true;
+  CHECK(cl::playback_fx_step(p, true, 0.4) == 0);
+  CHECK(p.fx_t == 0.1);
 }
 
 TEST(the_playback_keys_skip_jump_speed_and_pause) {
