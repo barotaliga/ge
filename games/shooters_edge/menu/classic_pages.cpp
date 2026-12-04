@@ -82,6 +82,8 @@ void classic_list_frame(const ClassicPen& pen, std::string_view page, std::strin
   pen.dl.rect({0, 0, static_cast<float>(pen.dl.width()), static_cast<float>(pen.dl.height())},
               ui::hex(0x000000, 0.6f));
   pen.picture(pen.art.find("qplaque"), 16, 4);
+  for (const ClassicArt::Decor& d : pen.art.decor)
+    if (d.page == page) pen.picture(pen.art.find(d.picture), d.x, d.y);
   // Quake II's plates: its banner, or the page's words on a banner, above the 200 px screen.
   const bool plates = pen.art.plates();
   const float top = plates ? -16.0f : 4.0f;
@@ -181,6 +183,7 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
                                double t) {
   problems_.clear();
   cells_.clear();
+  buttons_.clear();
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "servers", "p_multi", "", "SERVERS");

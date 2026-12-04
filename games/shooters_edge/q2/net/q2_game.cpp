@@ -44,6 +44,7 @@
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/content/web_serve.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -301,7 +302,7 @@ std::span<const gs::GameRule> all_rules() {
           std::span<const gs::GameRule>(gs::kStatusRules),
           std::span<const gs::GameRule>(gs::kLrconRules),
           std::span<const gs::GameRule>(gs::kWebFilesRules), std::span<const gs::GameRule>(kRules),
-          cl::remix_rules()})
+          std::span<const gs::GameRule>(cl::kHotRules), cl::remix_rules()})
       for (const gs::GameRule& r : t) out.push_back(r);
     return out;
   }();
@@ -608,7 +609,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     no.game = mod;
     no.settings.emplace_back("hostname", c.hostname);
     for (const auto& [rule, value] : c.rules)
-      if (!value.empty() && rule != "lrcon_password") no.settings.emplace_back(rule, value);
+      if (!value.empty() && rule != "lrcon_password" && !cl::is_hot_rule(rule))
+        no.settings.emplace_back(rule, value);
     std::unique_ptr<sv::NativeQ2> ns = sv::load_native_q2(no, error);
     if (!ns) return nullptr;
     ns->map_checksum = sv::q2_map_checksum(g->map->file);
@@ -629,6 +631,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   for (const auto& [rule, value] : c.rules) {
     if (value.empty() || cl::is_remix_rule(rule)) continue;  // unset: the rules' own default
+    if (cl::is_hot_rule(rule)) continue;                     // the server's own
     if (rule.rfind("sv_download", 0) == 0 || rule == "sv_banmode" || rule == "sv_maxrate" ||
         rule == "sv_minrate" || rule == "sv_zombietime" || rule == "lrcon_password" ||
         rule == "sv_ghosttime" || rule == "sv_nodelta" || rule == "sv_pingmethod" ||
@@ -1641,6 +1644,9 @@ const gs::ServerGame& make() {
     s.tv_keyframe = tv_state;
     s.player_view = player_view;
     s.phase = phase;
+    s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
+      return cl::hot_recorded(c, "baseq2", path);  // sv_hotspots
+    };
     s.match_report = [](void* game, ge::net::MatchReport& out) {
       return q2_match_report(static_cast<Game*>(game)->match, out);
     };

@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
 using namespace shooters_edge::net;
@@ -147,6 +148,8 @@ struct Session {
   int new_levels = 0, frames = 0;
   int jumps_heard = 0;  // the jump's cry among the sounds started, over every step
   RemoteStep last = RemoteStep::waiting;
+  std::vector<std::string> feet;    // the console's foot line, each change of it in order
+  std::vector<double> pack_shares;  // a coming pack's share, step by step
   // Two hops between the window and the server when `hops` is set: the first lets through to
   // the second only, the second to `second_allows`.
   bool hops = false;
@@ -217,6 +220,10 @@ struct Session {
       if (!remote.active) continue;
       last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
       if (last == RemoteStep::new_level) new_levels++;
+      double share = -1;
+      const std::string foot = remote.active ? q3_remote_foot(q3_remote(remote), share) : "";
+      if (feet.empty() || feet.back() != foot) feet.push_back(foot);
+      if (foot.ends_with(".pk3")) pack_shares.push_back(share);
       if (last == RemoteStep::frame || last == RemoteStep::new_level) frames++;
       for (const auto& p : remote.demo.state.prints) printed.push_back(p.text);
       for (const auto& sound : remote.demo.state.started)
@@ -658,7 +665,82 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   const std::vector<uint8_t> on_disk((std::istreambuf_iterator<char>(kept)),
                                      std::istreambuf_iterator<char>());
   CHECK(on_disk == yard && !fs::exists(here / "baseq3" / "yard.pk3.part"));
+  // The foot of the loading screen named the pack with its share while it came, then the level,
+  // and is empty in the match.
+  const auto pack_at = std::find(s.feet.begin(), s.feet.end(), "baseq3/yard.pk3");
+  const auto level_at = std::find(s.feet.begin(), s.feet.end(), "Loading yard...");
+  CHECK(pack_at != s.feet.end() && level_at != s.feet.end() && pack_at < level_at);
+  CHECK(!s.feet.empty() && s.feet.back().empty());
+  CHECK(!s.pack_shares.empty() && std::is_sorted(s.pack_shares.begin(), s.pack_shares.end()));
+  for (const double share : s.pack_shares) CHECK(share == -1 || (share >= 0 && share <= 1));
+  CHECK_MSG(s.pack_shares.back() > 0, std::to_string(s.pack_shares.back()));
   remote_disconnect(s.remote);
+  fs::remove_all(there);
+  fs::remove_all(here);
+}
+
+TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
+  ge::console::Console con{false};
+  Remote r;
+  add_remote_commands(con, r);
+  con.execute("connect 127.0.0.1");  // no game of its own yet: the first game's protocol and port
+  CHECK(r.active && r.joined == nullptr && r.server_name == "127.0.0.1:27500");
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == nullptr);  // the same game still: the join goes on
+  r.game = [] { return net_module("q3"); };
+  CHECK(remote_join_outlived_its_game(r));
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q3"));
+  CHECK_MSG(r.server_name == "127.0.0.1:27960", r.server_name);
+  CHECK(!remote_join_outlived_its_game(r));
+  remote_disconnect(r);
+  // Given up before the game opened: asked again all the same. Left by hand: not.
+  r.game = nullptr;
+  con.execute("connect 127.0.0.1");
+  remote_disconnect(r);
+  r.game = [] { return net_module("q3"); };
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q3"));
+  con.execute("disconnect");
+  r.game = nullptr;
+  CHECK(!remote_join_outlived_its_game(r));
+  remote_queue_frame(r, con);
+  CHECK(!r.active);
+}
+
+TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
+  Session s;
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_timenudge" ? std::string("-45") : std::string();
+  };
+  s.remote.c2spps = 60;
+  if (!s.open(game_folder("ge_q3_remote_settings"), true)) return;
+  s.run(3);
+  const Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr && q.join->end.config.max_packets == 60 && q.time_nudge_ms == -30);
+  remote_disconnect(s.remote);
+}
+
+TEST(with_downloads_off_a_level_the_game_lacks_ends_the_join_naming_the_setting) {
+  const fs::path there = game_folder("ge_q3_remote_nodl_sv");
+  const fs::path here = game_folder("ge_q3_remote_nodl_cl");
+  write_pack(there / "baseq3" / "yard.pk3", yard_pack());
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_allowdownload" ? std::string("0") : std::string();
+  };
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  s.run(6);
+  CHECK(!s.remote.active && s.new_levels == 0);
+  CHECK_MSG(s.remote.why.find("Set cl_allowdownload to 1") != std::string::npos, s.remote.why);
+  CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
+  CHECK(!fs::exists(here / "baseq3" / "yard.pk3"));
   fs::remove_all(there);
   fs::remove_all(here);
 }

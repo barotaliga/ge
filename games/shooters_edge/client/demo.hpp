@@ -74,6 +74,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
@@ -290,6 +291,14 @@ struct DemoModuleView {
   virtual ~DemoModuleView() = default;
 };
 
+// The module views round the two a picture is drawn between (demo_lerp.hpp): the frame before
+// `from`'s and the one after `to`'s, either null when it is not to be drawn through.
+struct DemoViewAround {
+  const DemoModuleView* before = nullptr;
+  const DemoModuleView* next = nullptr;
+  LerpSpans spans;
+};
+
 struct DemoState {
   // The game module whose format the recording is (client_module.hpp); null: Quake's own.
   const ClientModule* module = nullptr;
@@ -340,6 +349,11 @@ struct DemoState {
   // Multiview: the match server's start markers read (its stuffed `//ktx matchstart`).
   int64_t match_starts = 0;
   sh::Vec3f velocity;  // client and single: the recording's player's, units/s (`velocity_read`)
+  // Client: every player's velocity as his last player state carried it, units/s, by slot, and
+  // the slots that have carried one (bit k: slot k). A demo drawn between its frames reads each
+  // player's own clock from it (demo_lerp.hpp).
+  std::array<sh::Vec3f, 32> player_velocity{};
+  uint32_t player_velocity_read = 0;
   // Client, under weapon prediction: the player's weapon state from his last player state
   // (`known` false when the server sent none); the client runs it forward (net/remote_weapon.hpp).
   ge::classic::WeaponState own_weapon;
@@ -592,6 +606,10 @@ struct Demo {
   // frame said (svc 117): the classic packet's sequence it rode. `moved_told` once one came.
   uint32_t moved = 0;
   bool moved_told = false;
+  // The match's phase our server of Quake II last told (svc 116; QuakeWorld's `status` words:
+  // Standby, Countdown, In progress, End; "" no lobby), `match_told` once one came.
+  std::string match_status;
+  bool match_told = false;
   // The easy jump's share our server of Quake II last told (svc 126), 0..1; -1 none told.
   float speedjump_share = -1;
   // The tag of our server's logins' key (svc 127; "" none told).
@@ -604,14 +622,14 @@ struct Demo {
   // stock move's (with the server's stated air acceleration) until then.
   bool feel_told = false;
   ge::classic::Q2Feel feel;
-  // The weapons the player holds (a bit by Quake II's weapon row) and his ammunition of each kind
-  // (shells, bullets, grenades, rockets, cells, slugs from 1, then the mission packs' kinds) our
-  // server of Quake II last told (svc 118), when it told them: the weapon prediction's knowledge
-  // of a change. Kinds past `kArsenalAmmo` are read and passed over.
+  // The weapons the player holds (a bit by Quake II's weapon row, in two words) and his ammunition
+  // of each kind (shells, bullets, grenades, rockets, cells, slugs from 1, then the mission packs'
+  // kinds) our server of Quake II last told (svc 118), when it told them: the weapon prediction's
+  // knowledge of a change. Kinds past `kArsenalAmmo` are read and passed over.
   static constexpr int kArsenalAmmo = 16;
-  bool arsenal_told = false;
-  uint32_t arsenal_weapons = 0;
+  uint32_t arsenal_weapons[2] = {};  // rows 0..31, then 32..63
   int16_t arsenal_ammo[kArsenalAmmo] = {};
+  bool arsenal_told = false;
   // Our server of Quake II takes this client's voice (svc 121's empty message as it entered);
   // the voices it relays go into `DemoState::voice` as Quake's do.
   bool voice_taken = false;

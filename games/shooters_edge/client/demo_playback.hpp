@@ -15,7 +15,8 @@
 // | Home, End | `demo_seek <s>` | the start / a second before the end; any time by hand ("1:23") |
 // | the bar | | a press on the track drags the playhead, the release seeks; the button plays or
 // pauses | | | `demo_highlights` | list the highlights (everyone's, the tracked player's marked) |
-// | | `demo_lerp 0|1` | drawn between the demo's frames (1, demo_lerp.hpp) or each as read |
+// | | `demo_lerp 0|1|2` | each frame as read, straight between frames, or between with the speed
+// carried across them (2, the default; demo_lerp.hpp) |
 // | | `demo_bar 0|1|2` | the bar: hidden, shown a while after the pointer moves or a key (1),
 // always |
 // | | `demo_clock 0|1|2` | a clock: none, the time since the demo began, the recording's own
@@ -216,6 +217,12 @@ inline bool remake_asked(DemoPlayback& p, bool& asked) {
 // One frame of playback: the keys and the pointer read (on a `w` x `h` px target), a seek, skip or
 // jump asked carried out, then the demo moved on by `wall_dt_s` at the speed (none while paused).
 // `now_s` is the app's clock. Lines for the console in `say`.
+// A stream watched live (TV): the watched player's choices a played demo makes too (the player
+// asked for by name, cam_autotrack, cam_hightrack), the third person's zoom (`zoom`, as
+// zoom_third_person), the stream moved on by `wall_dt_s` and the watched player's record
+// (demo_status) gathered.
+TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
+                       std::vector<std::string>& say, std::string& error);
 TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
                            std::string& error);

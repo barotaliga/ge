@@ -9,9 +9,11 @@
 #include "shooters_edge/client/listen_record.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <system_error>
@@ -20,6 +22,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -421,11 +424,20 @@ bool record_open(ListenRecorder& r, const Listen& l, const SearchPath& files,
     error = "record: there is no game folder to keep recordings in (pick the game's folder first)";
     return false;
   }
+  return record_open_file(r, l, files, fs::path(own_folder(files)) / (name + ".geds"), name, error);
+}
+
+bool record_open_file(ListenRecorder& r, const Listen& l, const SearchPath& files,
+                      const std::filesystem::path& file, const std::string& title,
+                      std::string& error) {
+  if (r.on || r.file.is_open()) {
+    error = "Already recording " + r.path + ". Type \"stop\" to end it first.";
+    return false;
+  }
   if (l.server == nullptr) {
     error = "record: there is no game running to record (start a map first)";
     return false;
   }
-  const fs::path file = fs::path(own_folder(files)) / (name + ".geds");
   std::error_code ec;
   fs::create_directories(file.parent_path(), ec);
   r.file.open(file, std::ios::binary | std::ios::trunc);
@@ -442,7 +454,7 @@ bool record_open(ListenRecorder& r, const Listen& l, const SearchPath& files,
   std::vector<uint8_t> head;
   ge::replay::series_begin(
       head, {{std::string(ge::replay::kSeriesKind), l.campaign_host ? "campaign" : "matches"},
-             {std::string(ge::replay::kSeriesTitle), name}});
+             {std::string(ge::replay::kSeriesTitle), title}});
   write_bytes(r, head);
   level_begin(r, l);
   return true;
@@ -465,6 +477,7 @@ std::string record_close(ListenRecorder& r) {
 }
 
 void record_tick(ListenRecorder& r, const Listen& l, int frames, ge::console::Console& console) {
+  listen_match_frame(r, l, console);
   if (!r.on) return;
   if (l.server == nullptr) {  // the game left (a disconnect, the menu's quit): the file closed
     console.print("record: the game ended, so the recording ends here");
@@ -504,13 +517,104 @@ bool record_name_fits(const std::string& name) {
 
 bool joined_now(const JoinedRecord* j) { return j != nullptr && j->joined && j->joined(); }
 
+double wall_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 }  // namespace
+
+MatchFacts listen_match_facts(const Listen& l, const SearchPath& files) {
+  MatchFacts f;
+  f.me = 0;  // the window's player is the server's first slot
+  f.gamedir = fs::path(files.folder).filename().string();
+  if (l.map != nullptr) f.map = l.map->name;
+  if (l.server == nullptr) return f;
+  const shooters_edge::server::RulesCommon& s = *l.server;
+  for (int slot = 0; slot < ge::shooter::kMaxClients; slot++) {
+    const shooters_edge::server::ClientInfo& c = s.clients[slot];
+    if (!c.active) continue;
+    NamedPlayer p;
+    p.name = shooters_edge::server::info_value(c.userinfo, "name");
+    p.team = shooters_edge::server::info_value(c.userinfo, "team");
+    p.spectator = c.spectator;
+    f.players.push_back(p);
+  }
+  const auto num = [&s](const char* name, int fallback) {
+    const ge::console::Cvar* v = s.cvars.find(name);
+    return v != nullptr ? static_cast<int>(v->number) : fallback;
+  };
+  f.teamplay = num("teamplay", 0);
+  f.timelimit = num("timelimit", 0);
+  f.fraglimit = num("fraglimit", 0);
+  f.deathmatch = num("deathmatch", 1);
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#if defined(_WIN32)
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  f.year = local.tm_year + 1900;
+  f.month = local.tm_mon + 1;
+  f.day = local.tm_mday;
+  f.hour = local.tm_hour;
+  f.minute = local.tm_min;
+  f.second = local.tm_sec;
+  return f;
+}
+
+void listen_match_frame(ListenRecorder& r, const Listen& l, ge::console::Console& console) {
+  MatchSignals s;
+  // A match hosted here: our lobby's phases, else the phases the game's own rules keep (Quake III's
+  // warm-up and scores: the game module's `match_phase`), in every game alike.
+  ge::server::LobbyPhase phase = ge::server::LobbyPhase::warmup;
+  bool phased = false;
+  if (l.server != nullptr && l.room != nullptr) {
+    phase = l.room->lobby.phase;
+    phased = true;
+  } else if (l.server != nullptr && l.rules != nullptr) {
+    const shooters_edge::server::GameModule* m = shooters_edge::server::rules_module(*l.rules);
+    phased = m != nullptr && m->match_phase != nullptr && m->match_phase(*l.rules, phase);
+  }
+  s.in_game = phased;
+  s.level = 0;  // the lobby restarts the map for the match: its phases say when a match ends
+  if (s.in_game) {
+    s.standby =
+        phase == ge::server::LobbyPhase::warmup || phase == ge::server::LobbyPhase::countdown;
+    s.intermission = phase == ge::server::LobbyPhase::intermission;
+    s.spectating = l.server->clients[0].spectator;
+  }
+  s.recording_by_hand = r.on && !r.match.recording;
+  match_auto_frame(r.match, console, s, r.match_calls, wall_s());
+}
 
 void add_record_commands(ge::console::Console& console, ListenRecorder& r, const Listen& listen,
                          const SearchPath& files, const RecordSettings& s, JoinedRecord* joined) {
   using Con = ge::console::Console;
   using CArgs = ge::console::Args;
   if (joined != nullptr) joined->folder = [&files] { return files.folder; };
+  // A match hosted here recorded on its own: the same settings and words as on a server joined.
+  add_match_cvars(console);
+  r.match_calls.extension = "geds";
+  r.match_calls.taken = recording_extensions({"geds", "ged"});
+  r.match_calls.open = [&r, &listen, &files](const fs::path& file, std::string& error) {
+    return record_open_file(r, listen, files, file, file.stem().string(), error);
+  };
+  r.match_calls.close = [&r] { (void)record_close(r); };
+  r.match_calls.folder = [&files] { return fs::path(own_folder(files)); };
+  r.match_calls.facts = [&listen, &files] { return listen_match_facts(listen, files); };
+  r.match_calls.name = [&listen, &files, &console] {
+    return match_name(listen_match_facts(listen, files), match_words(console.cvars()),
+                      [&console](const std::string& name) {
+                        const ge::console::Cvar* v = console.cvars().find(name);
+                        return v != nullptr ? v->value : std::string();
+                      });
+  };
+  r.match_calls.screenshot = [joined](const std::string& name, std::string& why) {
+    if (joined != nullptr && joined->screenshot) return joined->screenshot(name, why);
+    why = "No screenshot can be taken here.";
+    return false;
+  };
   console.add_command(
       "record",
       "record <name>: Records the game until stop, a disconnect or quitting, level after level. A "
@@ -533,6 +637,10 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
               m->joined_record(c, a, *joined);  // the game's own words
               return;
             }
+        if (!on_server && r.match.recording) {
+          c.print("The match is being recorded on its own; type stop to end that first.");
+          return;
+        }
         if (!on_server) {
           std::string error;
           if (!record_open(r, listen, files, a[1], s, error))
@@ -599,6 +707,10 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
                             return;
                           }
                         }
+                        if (r.match.recording) {  // a match's own: ended as a match ends
+                          match_auto_end(r.match, c, r.match_calls, wall_s(), false);
+                          return;
+                        }
                         const std::string line = record_close(r);
                         c.print(line.empty() ? "Not recording a demo." : line);
                       });
@@ -621,13 +733,34 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
       "easyrecord",
       "easyrecord [name]: Records the server you are on, the file named by the match or by the "
       "name you give, numbered so nothing is overwritten.",
-      [joined](Con& c, const CArgs& a) {
-        if (!joined_now(joined)) {
-          c.print("You must be connected to a server to easyrecord.");
-          return;
-        }
+      [&r, &listen, &files, &s, joined](Con& c, const CArgs& a) {
         if (a.size() > 2) {
           c.print("Usage: easyrecord [name]");
+          return;
+        }
+        if (!joined_now(joined)) {  // the game played here, named by its match as a server's is
+          if (listen.server == nullptr) {
+            c.print("You must be in a game to easyrecord.");
+            return;
+          }
+          if (r.match.recording) {
+            c.print("The match is being recorded on its own; type stop to end that first.");
+            return;
+          }
+          const std::string name =
+              a.size() == 2 ? clean_match_text(a[1], true) : r.match_calls.name();
+          const fs::path folder = own_folder(files);
+          const std::string stem = free_match_file(folder, name, r.match_calls.taken);
+          if (stem.empty()) {
+            c.print("Every name from " + name + "_000 to _999 is taken.");
+            return;
+          }
+          std::string error;
+          (void)s;
+          if (!record_open_file(r, listen, files, folder / (stem + ".geds"), stem, error))
+            c.print(error);
+          else
+            c.print("Recording to " + stem + ".geds.");
           return;
         }
         if (joined->automatic()) {
@@ -652,6 +785,40 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
           c.print("Recording to " + stem + "." + ext + ".");
       });
   console.set_command_related("easyrecord", "record stop");
+  // The match recorded on its own, on a server joined or a match hosted here.
+  console.add_command(
+      "match_save", "match_save: Keeps the match's recording, as match_auto_record 1 would.",
+      [&r, joined](Con& c, const CArgs&) {
+        MatchAuto& m = joined_now(joined) && joined->match != nullptr ? *joined->match : r.match;
+        const std::vector<std::string> said = match_auto_save(m);
+        if (said.empty()) c.print(m.running ? "The match is still going on." : "Nothing to save.");
+        for (const std::string& line : said) c.print(line);
+      });
+  console.add_command(
+      "match_forcestart",
+      "match_forcestart: Starts the match's own recording now, as if the match had begun.",
+      [&r, &listen, joined](Con& c, const CArgs& a) {
+        if (a.size() > 1) {
+          c.print("match_forcestart takes no words after it.");
+          return;
+        }
+        if (joined_now(joined)) {
+          if (!joined->match_start || !joined->match_start())
+            c.print("This server's game has no match to start by hand.");
+          return;
+        }
+        if (listen.server == nullptr) {
+          c.print("You must be in a game to start a match by hand.");
+          return;
+        }
+        MatchSignals now;
+        now.in_game = true;
+        now.level = 0;
+        now.spectating = listen.server->clients[0].spectator;
+        now.recording_by_hand = r.on && !r.match.recording;
+        match_auto_start(r.match, c, now, r.match_calls, wall_s());
+      });
+  console.set_command_related("match_forcestart", "easyrecord match_save");
 }
 
 }  // namespace shooters_edge::client

@@ -43,7 +43,8 @@ void qw_tv_frame(QwTv& tv, QwServer& s, std::vector<uint8_t>& out);
 void qw_tv_keyframe(QwTv& tv, QwServer& s, std::vector<uint8_t>& out);
 // The recorder taken out of the server's streams (before the server goes).
 void qw_tv_stop(QwTv& tv, QwServer& s);
-// The watch hooks filled in: a kept match per watcher, a player's view off it.
+// The watch hooks filled in: a kept match per watcher, a player's view off it; and what is kept
+// of a finished recording (`recorded`: sv_hotspots).
 void qw_watch_hooks(ge::server::ServerGame& g);
 
 }  // namespace shooters_edge::net

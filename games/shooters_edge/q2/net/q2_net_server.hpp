@@ -316,6 +316,8 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_voice = false;         // agreed voice (`*ge_ext` bit 128)
   bool told_frames = false;        // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;          // agreed the damage it dealt (`*ge_ext` bit 1024)
+  bool told_match = false;         // agreed the match's phase (`*ge_ext` bit 65536)
+  std::string match_sent = "\n";   // the phase last told ("\n": none yet; "" no lobby)
   bool told_looks = false;         // agreed Quake's looks by name (`*ge_ext` bit 1)
   TalkState talk;                  // its voice's target, mutes (voice_route.hpp)
   std::vector<uint8_t> voice_out;  // voices relayed to it this tick (svc 121 each), unreliable
@@ -396,6 +398,9 @@ inline bool q2_held(const Q2NetClient& c) {
 
 struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a server
   Q2NetConfig cfg;
+  // The match's phase as its lobby says it (q2_match.hpp's q2_match_status, set each match frame;
+  // "" with no lobby), told to the clients that agreed `*ge_ext` bit 65536 as it changes.
+  std::string match_status;
   const sv::RulesRunner* rules = nullptr;
   sv::Q2Server* game = nullptr;
   sv::NativeQ2* native = nullptr;      // a hosted game library's runner (q2_native.hpp)
@@ -466,10 +471,14 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
 void q2_net_frame(Q2NetServer& s, int64_t now_us);
 
 // The arsenal's message (svc 118 after its id, to a client that agreed `*ge_ext` bit 4096): the
-// weapons `body` holds as a 32-bit mask by kSqWeapons' row, the count of ammunition kinds (`none`
-// included) as a byte, then its ammunition of each kind from 1 (shells, bullets, grenades,
-// rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts, little-endian.
+// weapons `body` holds as a 32-bit mask by kSqWeapons' row (the rows past 32 below), the count of
+// ammunition kinds (`none` included) as a byte, then its ammunition of each kind from 1 (shells,
+// bullets, grenades, rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts,
+// little-endian.
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body);
+// The bit of that message's count of ammunition kinds that says the weapon rows past 32 follow
+// the ammunition (four more bytes of the mask).
+inline constexpr int kArsenalMoreRows = 0x80;
 // Every client told the server is going, and dropped.
 void q2_net_stop(Q2NetServer& s);
 int q2_net_clients(const Q2NetServer& s);

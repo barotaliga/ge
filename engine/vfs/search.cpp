@@ -8,6 +8,7 @@
 #include "vfs/search.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -178,10 +179,90 @@ bool walk(const fs::path& dir, bool skip_archives, std::vector<std::string>* fil
   return true;
 }
 
-}  // namespace
+// An archive's name without its folder and ending when it is one an archive mounts from its own
+// top folder (`pak1.pak`, `extras.pk3`, `more.pkz`), folded; empty for any other name, one in a
+// folder and one turned off by a leading `_`.
+std::string inner_archive_stem(std::string_view name) {
+  if (name.empty() || name[0] == '_' || name.find_first_of("/\\") != std::string_view::npos) {
+    return {};
+  }
+  const std::string folded = lower(std::string(name));
+  for (const std::string_view ending : {".pak", ".pk3", ".pkz"}) {
+    if (folded.size() > ending.size() && ends_with(folded, ending)) {
+      return folded.substr(0, folded.size() - ending.size());
+    }
+  }
+  return {};
+}
 
-bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
-                 const std::string& game, std::string* error) {
+// Whether `sp` holds a file `maps/<stem>.<any ending>`: an archive named for one map and carrying
+// it is that map's pack, opened when the map is asked for and never mounted with the rest.
+bool holds_own_map(const SearchPath& sp, const std::string& stem) {
+  const std::string head = "maps/" + stem + ".";
+  for (const SearchPath::Slot& slot : sp.slots) {
+    if (!slot.used || slot.name_len <= head.size()) continue;
+    if (std::string_view(sp.names).substr(slot.name_at, head.size()) == head) return true;
+  }
+  return false;
+}
+
+bool mount_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
+                   const std::string& game, std::string* error, int depth);
+
+constexpr int kInnerDepth = 4;  // archives inside archives are followed this deep, no deeper
+
+// Mounts the archives in the top folder of the archive `sp.sources[at]` over it, in the order a
+// game directory's are (numbered packs by number, the others by name), each followed in turn. One
+// that does not read as an archive stays the plain file it was indexed as.
+void mount_inner(SearchPath& sp, uint32_t at, int depth) {
+  if (depth >= kInnerDepth) return;
+  struct Inner {
+    int64_t number;
+    std::string stem, name;
+    uint32_t entry;
+    uint64_t size;
+  };
+  std::vector<Inner> inner;
+  {
+    const Source& s = sp.sources[at];
+    const auto note = [&](const std::string& name, size_t entry, uint64_t size) {
+      std::string stem = inner_archive_stem(name);
+      if (stem.empty()) return;
+      const int64_t n = pak_number(lower(name));
+      inner.push_back({n < 0 ? INT64_MAX : n, std::move(stem), name, uint32_t(entry), size});
+    };
+    if (s.kind == SourceKind::pack) {
+      for (size_t i = 0; i < s.pak.entries.size(); ++i) {
+        note(s.pak.entries[i].path, i, s.pak.entries[i].size);
+      }
+    } else if (s.kind == SourceKind::zip) {
+      for (size_t i = 0; i < s.zip.entries.size(); ++i) {
+        note(s.zip.entries[i].name, i, s.zip.entries[i].size);
+      }
+    }
+  }
+  std::sort(inner.begin(), inner.end(), [](const Inner& a, const Inner& b) {
+    return a.number != b.number ? a.number < b.number : lower(a.name) < lower(b.name);
+  });
+  for (const Inner& in : inner) {
+    std::vector<uint8_t> bytes;
+    if (!read(sp, FileRef{at, in.entry, in.size}, &bytes, nullptr)) continue;
+    // Read on its own first: a map's pack is told by what it holds, and a file that is no archive
+    // must leave nothing behind.
+    SearchPath alone;
+    const std::string name = sp.sources[at].path + "/" + in.name;
+    if (!mount_archive(&alone, name, std::move(bytes), sp.sources[at].game, nullptr, depth + 1)) {
+      continue;
+    }
+    if (holds_own_map(alone, in.stem)) continue;
+    const auto first = uint32_t(sp.sources.size());
+    for (Source& s : alone.sources) sp.sources.push_back(std::move(s));
+    for (uint32_t i = first; i < sp.sources.size(); ++i) index_source(sp, i);
+  }
+}
+
+bool mount_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
+                   const std::string& game, std::string* error, int depth) {
   Source s;
   s.path = name;
   s.game = game;
@@ -206,8 +287,17 @@ bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> b
     }
   }
   sp->sources.push_back(std::move(s));
-  index_source(*sp, uint32_t(sp->sources.size() - 1));
+  const auto at = uint32_t(sp->sources.size() - 1);
+  index_source(*sp, at);
+  mount_inner(*sp, at, depth);
   return true;
+}
+
+}  // namespace
+
+bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
+                 const std::string& game, std::string* error) {
+  return mount_archive(sp, name, std::move(bytes), game, error, 0);
 }
 
 bool add_directory(SearchPath* sp, const std::string& dir, const std::string& game,

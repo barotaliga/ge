@@ -538,6 +538,18 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  {
+    // Who is on the viewer's team, where the game has teams.
+    const std::vector<std::string>& told = p.reader.stream.game.strings;
+    const bool teams = net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >=
+                       gc::kQ3GameTeam;
+    const int32_t mine = me.persistant[gc::kQ3PersTeam];
+    for (Q3SceneFigure& fig : scene.figures) {
+      if (!teams || fig.client < 0 || size_t(fig.client) >= kSlots) continue;
+      const std::string& who = told[size_t(kQ3CsPlayers) + size_t(fig.client)];
+      fig.friend_of_viewer = !who.empty() && net::q3_number(info_get(who, "t")) == mine;
+    }
+  }
   for (Q3SceneFigure& fig : scene.figures) {
     if (fig.entity < 0 || fig.entity >= gc::kQ3MaxEntities) continue;
     // A shot is new to one scene, the first made after it, however the clocks stand (the
@@ -631,11 +643,15 @@ DemoRead next_q3(Demo& d, std::string& error) {
 }
 
 void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
-                     std::shared_ptr<DemoModuleView>& drawn) {
+                     std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& around) {
   if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
   Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
   out = static_cast<const Q3DemoView&>(to);
-  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene);
+  const auto scene_of = [](const DemoModuleView* v) {
+    return v != nullptr ? &static_cast<const Q3DemoView*>(v)->scene : nullptr;
+  };
+  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene, scene_of(around.before),
+                 scene_of(around.next), around.spans);
 }
 
 const Q3DemoView* q3_demo_view(const DemoState& ds) {

@@ -535,6 +535,28 @@ TEST(mvd_autotrack_follows_the_plan_and_your_own_pick_turns_it_off) {
   CHECK(p.autotrack == 0 && t.demo.track == 1);
 }
 
+// TV watched live picks the watched player as a played demo does: cam_autotrack follows its plan.
+TEST(a_live_stream_follows_autotrack_as_a_played_demo_does) {
+  ge::console::Console con{false};
+  cl::DemoPlayback p;
+  cl::Timedemo t = opened();
+  cl::add_playback_commands(con, p, t);
+  std::string error;
+  CHECK(cl::playback_begin(p, t, error));
+  con.run_now("autotrack");
+  std::vector<std::string> said;
+  bool followed = false;
+  for (int i = 0; i < 200; i++) {
+    cl::live_step(p, t, 0.05, 0, said, error);
+    const int slot = cl::autotrack_at(p.plan, t.timeline.t);
+    if (slot >= 0) {
+      CHECK(t.demo.track == slot);
+      followed = true;
+    }
+  }
+  CHECK(p.plan_state == 1 && followed);
+}
+
 // The effects' clock runs with the demo at its speed and stands while it is held; a game joined or
 // a timed run keeps the wall's.
 TEST(the_effects_clock_runs_with_the_demo_and_stands_while_it_is_held) {

@@ -134,7 +134,7 @@ int hold(Stage& d, sv::SqAmmo a, double seconds, float pitch = -60) {
 TEST(a_spawn_holds_quakes_axe_and_shotgun) {
   auto d = stage();
   const sv::Q2Player& p = d->p(0);
-  CHECK(d->s().quake_arms && p.body.quake);
+  CHECK(d->s().worn_arms == sv::SqArsenal::quake && p.body.worn == sv::SqArsenal::quake);
   CHECK(p.hand.weapon == int(sv::SqWeapon::q1_shotgun));
   CHECK(ammo(p, sv::SqAmmo::shells) == 25);
   CHECK(sv::sq_holds(p.body, int(sv::SqWeapon::q1_axe)));

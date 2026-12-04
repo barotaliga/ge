@@ -16,8 +16,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/sim_network.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -47,6 +50,22 @@ Image strip(int (*ink)(int)) {
   for (int x = 0; x < 64; ++x)
     for (int y = 0; y < ink(x); ++y) img.rgba[(static_cast<size_t>(y) * 64 + x) * 4 + 3] = 255;
   return img;
+}
+
+// A server on the simulated network: asked with one byte, it answers with its name.
+size_t toy_status(uint8_t* out, size_t cap) {
+  if (cap < 1) return 0;
+  out[0] = '?';
+  return 1;
+}
+bool toy_reply(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
+  if (size < 2 || data[0] != '!') return false;
+  out = {};
+  out.name = std::string(reinterpret_cast<const char*>(data) + 1, size - 1);
+  out.map = "q3dm1";
+  out.players = 1;
+  out.max_players = 8;
+  return true;
 }
 
 float screen_y(const sm::Q3Layout& l, const Rect& r) { return (r.y - l.y) / l.scale; }
@@ -249,6 +268,8 @@ TEST(the_list_pages_are_written_in_the_looks_small_letters) {
   const ge::ui::Image* title = lists->find("list_servers");
   CHECK(title != nullptr && lists->find("list_demos") != nullptr);
   if (title != nullptr) CHECK(title->height == sm::kQ3BannerHeight && title->width > 100);
+  // The fixture carries no frames, so no page is dressed; with them the recordings' page is.
+  CHECK(lists->decor.empty());
   // 'A' (65) in white where the sheet has it, in red 128 codes on; the cell before the arrow empty.
   const auto px = [&](int code, int x, int y) {
     return &lists->glyphs.rgba[(static_cast<size_t>(code / 16 * 16 + y) * 256 +
@@ -264,4 +285,91 @@ TEST(the_list_pages_are_written_in_the_looks_small_letters) {
   list.begin(640, 480);
   games.draw_classic(list, *lists, 640, 480, 0.1);
   CHECK(games.problems().empty());
+}
+
+// The server browser the look draws itself: the rows under what is asked, and every box it
+// draws pressed like the key that does the same.
+TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
+  namespace gn = ge::net;
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && sm::q3_look().servers != nullptr);
+  if (art == nullptr) return;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport hosts[2], browser;
+  gn::open_sim_transport(hosts[0], net, gn::sim_address(5, 27960));
+  gn::open_sim_transport(hosts[1], net, gn::sim_address(6, 27960));
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+  sm::ServersPage page;
+  page.set_query({toy_status, toy_reply, nullptr, nullptr});
+  page.use_transport(&browser);
+  page.set_lan_ports(27960, 27960);
+  std::string why;
+  CHECK(page.open(&why));
+  int64_t now = 0;
+  for (int step = 0; step < 90; ++step) {
+    now += 16000;
+    gn::sim_advance(net, now);
+    for (gn::Transport& host : hosts) {
+      uint8_t ask[64];
+      gn::Address from;
+      while (gn::transport_receive(host, ask, sizeof ask, from, now) >= 0) {
+        const uint8_t reply[] = {'!', '^', '1', 'r', 'e', 'd'};
+        gn::transport_send(host, from, reply, sizeof reply, now);
+      }
+    }
+    page.frame(0.016);
+  }
+  CHECK(page.rows().size() == 2);
+  // On the game's own screen: the window twice its size puts every box at twice its place.
+  const sm::OwnLookFrame frame{1280, 960, 0.0, false, false};
+  DrawList list;
+  list.begin(frame.width, frame.height);
+  sm::draw_q3_servers(list, page, *art, frame);
+  CHECK(page.problems().empty());
+  const auto click = [&](float x, float y) {
+    MenuInput in;
+    in.click = true;
+    in.pointer_x = 2 * x;
+    in.pointer_y = 2 * y;
+    return page.input(in, false);
+  };
+  // The second row of servers (rows 16 apart from 168) is selected and joined by a click.
+  CHECK(page.selected() == 0);
+  CHECK(click(100, 168 + 16 + 8) == sm::ServersAction::join);
+  CHECK(page.selected() == 1 && !page.chosen().empty());
+  // What is shown is a row each from 80: the fourth is the full servers' switch.
+  CHECK(!page.hides_full());
+  CHECK(click(300, 80 + 3 * 16 + 8) == sm::ServersAction::none);
+  CHECK(page.hides_full());
+  sm::draw_q3_servers(list, page, *art, frame);
+  // The round buttons along the bottom: fight on the right, the way back on the left.
+  CHECK(click(576, 448) == sm::ServersAction::join);
+  CHECK(click(64, 448) == sm::ServersAction::leave);
+  // A click on nothing does nothing.
+  CHECK(click(320, 300) == sm::ServersAction::none);
+}
+
+// GAME SERVER: the rows stand in the left half, clear of the maps' pictures to their right.
+TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("multi") && menu.open("host"));
+  Page* host = menu.page("host");
+  Item* map = host != nullptr ? host->find("map") : nullptr;
+  CHECK(map != nullptr);
+  if (map == nullptr) return;
+  map->choices = {"q3dm1", "q3dm2", "q3dm3"};
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+  CHECK(l.maps && l.middle < 320);
+  for (const Rect& box : l.items) CHECK(box.w <= 0 || box.x + box.w <= 344 || box.y >= 416);
+  // No picture of q3dm1 in the fixture: the look draws without it.
+  CHECK(art->shot("q3dm1") == nullptr);
+  DrawList list;
+  list.begin(640, 480);
+  sm::draw_q3(list, menu, *art, l, frame);
+  // Another page keeps the middle of the screen.
+  menu.close();
+  CHECK(!sm::layout_q3(menu, *art, frame).maps);
 }

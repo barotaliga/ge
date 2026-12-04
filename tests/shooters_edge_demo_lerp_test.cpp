@@ -4,7 +4,9 @@
 // window's paced run: the walker drawn on his straight line at the clock's time, evenly spaced
 // between the recording's frames, the teleporter not dragged across the map, the eye riding the
 // tracked player's drawn origin, `demo_lerp 0` drawing each frame as read, and a single-player
-// recording's walking monster gliding over its strides; the player's velocity drawn between.
+// recording's walking monster gliding over its strides; the player's velocity drawn between; a
+// client's recording's coarse stamps evened by the steady clock and its players drawn on their
+// own clocks.
 //
 // ge:summary Tests: a demo drawn between its frames, the snapping rules, the paced run smooth
 // ge:keywords test demo lerp interpolation smooth teleport respawn gib shortest-angle playdemo
@@ -287,4 +289,192 @@ TEST(the_players_velocity_is_drawn_between_the_frames) {
   const cl::DemoState& d = cl::lerp_at(l, s, 1.05);
   CHECK(near(d.velocity.x, 160));
   CHECK(near(d.velocity.y, -80));
+}
+
+// A STEADY CLOCK: frames 13 ms apart stamped on a grid of 4 ms come 12 and 16 ms apart by turns;
+// the steady clock gives them back their even pace, never runs back, takes a stall as read, and a
+// look ahead leaves it where it stood.
+TEST(a_steady_clock_evens_out_coarse_stamps) {
+  cl::SteadyClock c;
+  const double grid = 1.0 / 256, base = 33000;
+  double last = -1, worst_read = 0, worst = 0;
+  for (int k = 0; k < 400; k++) {
+    const double read = base + std::floor(k * 0.013 / grid) * grid;
+    const double before = c.time;
+    CHECK(cl::steady_peek(c, read) == cl::steady_peek(c, read) && c.time == before);
+    const double at = cl::steady_step(c, read);
+    CHECK(at > last);
+    if (k > 200) {
+      worst = std::max(worst, std::fabs(at - last - 0.013));
+      worst_read = std::max(worst_read, std::fabs(at - read));
+    }
+    last = at;
+  }
+  CHECK(worst < 0.0006);                            // the stamps' own spans are 1.3 and 2.6 ms off
+  CHECK(worst_read < 0.006);                        // and it stays with them
+  CHECK(cl::steady_step(c, last + 1) == last + 1);  // a stall: as read
+  CHECK(cl::steady_step(c, last) == last);          // a seek back: as read
+}
+
+// A PLAYER'S OWN CLOCK: a client's recording's player runs 320 units a second on his own
+// commands, 13 ms each, and a frame holds one of them, two or none. Drawn by the frames' clock he
+// races and stands by turns; on his own clock (the curve's) his pace holds far better. The
+// straight line (`demo_lerp 1`) draws him by the frames' clock, as read.
+TEST(a_player_is_drawn_on_his_own_clock) {
+  const int pattern[] = {1, 1, 2, 0, 1, 1, 1, 2, 0, 1};
+  const auto frame = [&](int i) {
+    int commands = 0;
+    for (int k = 1; k <= i; k++) commands += pattern[k % 10];
+    cl::DemoState s;
+    s.format = cl::DemoFormat::client;
+    s.frames = i + 1;
+    s.map = "x";
+    s.players = {body({static_cast<float>(commands) * 320 * 0.013f, 0, 24})};
+    s.player_velocity[0] = {320, 0, 0};
+    s.player_velocity_read = 1;
+    s.time = 1 + i * 0.013;
+    return s;
+  };
+  double worst[2] = {0, 0};
+  for (const bool curve : {false, true}) {
+    cl::DemoLerp l;
+    l.curve = curve;
+    float last = 0;
+    int64_t picture = 0;
+    for (int i = 0; i < 200; i++) {
+      const cl::DemoState s = frame(i);
+      cl::lerp_frame(l, s);
+      if (curve) cl::lerp_ahead(l, frame(i + 1));
+      for (;; picture++) {  // 240 pictures a second, each in the span before the frame read
+        const double at = 1 + static_cast<double>(picture) / 240;
+        if (at >= s.time) break;
+        const float x = cl::lerp_at(l, s, at).players[0].origin.x;
+        if (i > 20)
+          worst[curve ? 1 : 0] =
+              std::max<double>(worst[curve ? 1 : 0], std::fabs(x - last - 320.0f / 240));
+        CHECK(x >= last);  // never back
+        last = x;
+      }
+    }
+  }
+  CHECK(worst[0] > 1.3);  // by the frames' clock: a picture's whole step missing or doubled
+  CHECK(worst[1] < 0.5 * worst[0]);
+}
+
+// THE CURVE: a frame's pace is the mean of the spans either side, never one that runs back.
+TEST(a_frames_pace_is_the_spans_mean_and_never_runs_back) {
+  CHECK(near(cl::lerp_knot(10, 10, 1), 10));        // a steady move: its own pace
+  CHECK(near(cl::lerp_knot(10, 20, 1), 15));        // speeding up: between the two
+  CHECK(near(cl::lerp_knot(5, 20, 2), 40.0f / 3));  // a span twice as long after: weighed by it
+  CHECK(cl::lerp_knot(10, 0, 1) == 0);              // a stop is sharp
+  CHECK(cl::lerp_knot(0, 10, 1) == 0);              // and a start
+  CHECK(cl::lerp_knot(10, -10, 1) == 0);            // and a turn back
+  CHECK(near(cl::lerp_knot(1, 100, 1), 3));         // held under three times the smaller
+  // The curve passes both places and is the straight line where the paces agree.
+  CHECK(near(cl::lerp_curve(0, 3, 10, 7), 0) && near(cl::lerp_curve(1, 3, 10, 7), 10));
+  for (int i = 0; i <= 8; i++) {
+    const float f = static_cast<float>(i) / 8;
+    CHECK(near(cl::lerp_curve(f, 10, 10, 10), 10 * f));
+  }
+  // Never past a place nor back, at the steepest paces a knot gives.
+  float last = 0;
+  for (int i = 1; i <= 100; i++) {
+    const float at = cl::lerp_curve(static_cast<float>(i) / 100, 30, 10, 30);
+    CHECK(at >= last - 1e-4f && at <= 10 + 1e-4f);
+    last = at;
+  }
+}
+
+// A runner speeding up over four frames: on the curve his speed runs on across the frames, where
+// the straight line changes it at each one.
+TEST(the_curve_carries_the_speed_across_a_frame) {
+  const float xs[] = {0, 8, 24, 48, 80};  // 80, 160, 240, 320 units a second at ten frames
+  for (const bool curve : {false, true}) {
+    cl::DemoLerp l;
+    l.curve = curve;
+    cl::DemoState s;
+    s.format = cl::DemoFormat::client;
+    s.map = "halls";
+    s.frames = 2;
+    s.player = 0;
+    s.players = {body({xs[0], 0, 24})};
+    s.time = 1.0;
+    cl::lerp_frame(l, s);
+    s.players = {body({xs[1], 0, 24})};
+    s.time = 1.1;
+    cl::lerp_frame(l, s);
+    float worst = 0;  // the largest change of step between two pictures
+    float last = xs[1], step = -1;
+    for (int k = 2; k <= 3; k++) {
+      s.players = {body({xs[k], 0, 24})};
+      s.time = 1.0 + 0.1 * k;
+      cl::lerp_frame(l, s);
+      cl::DemoState ahead = s;  // the frame after, read ahead
+      ahead.players = {body({xs[k + 1], 0, 24})};
+      ahead.time = s.time + 0.1;
+      if (curve) cl::lerp_ahead(l, ahead);
+      for (int i = 1; i <= 10; i++) {
+        const float x = cl::lerp_at(l, s, s.time - 0.1 + 0.01 * i).players[0].origin.x;
+        CHECK(x >= last - 1e-3f);  // never back
+        if (step >= 0) worst = std::max(worst, std::fabs((x - last) - step));
+        step = x - last;
+        last = x;
+      }
+      CHECK(near(last, xs[k]));  // through the frame's own place
+    }
+    // Straight: 1.6 to 2.4 units a picture in one go at the frame. Curved: a tenth of that.
+    CHECK_MSG(curve ? worst < 0.2f : worst > 0.7f, ("worst " + std::to_string(worst)).c_str());
+  }
+}
+
+// A format whose module keeps its own scene has no player of the frame's list under the view: the
+// eye itself is drawn between the frames', and at the newer one over a teleport.
+TEST(a_view_with_no_player_entry_is_drawn_between_too) {
+  cl::DemoLerp l;
+  cl::DemoState s;
+  s.format = cl::DemoFormat::q3;
+  s.frames = 2;
+  s.player = 3;
+  s.eye = {0, 0, 50};
+  s.angles = {0, 350, 0};
+  s.time = 1.0;
+  cl::lerp_frame(l, s);
+  s.eye = {16, 0, 50};
+  s.angles = {0, 10, 0};
+  s.time = 1.05;
+  cl::lerp_frame(l, s);
+  const cl::DemoState& d = cl::lerp_at(l, s, 1.025);
+  CHECK(near(d.eye.x, 8) && near(d.angles.y, 360));
+  s.eye = {1016, 0, 50};
+  s.teleport_bit = true;
+  s.time = 1.1;
+  cl::lerp_frame(l, s);
+  CHECK(near(cl::lerp_at(l, s, 1.075).eye.x, 1016));
+}
+
+// A recording whose clock starts hours on (a server long up, its first messages without a time)
+// is taken up there: the playback does not stand still until the clock comes.
+TEST(a_frame_far_ahead_of_the_clock_is_not_waited_for) {
+  cl::Timedemo t = opened(true);
+  std::string error;
+  CHECK(cl::playdemo_step(t, 0.0125, 1, error) != cl::TimedemoStep::error);
+  t.clock = t.demo.state.time - 5000;  // as if the first frame had carried no time
+  CHECK(cl::playdemo_step(t, 0.0125, 1, error) != cl::TimedemoStep::error);
+  CHECK(std::fabs(t.clock - t.demo.state.time) < 1e-9);
+  CHECK(t.lerp.f >= 1 || !t.lerp.between);
+}
+
+// The frame read ahead leaves the reader where it stood: the playback reads the same frames.
+TEST(reading_ahead_does_not_move_the_reader) {
+  cl::Timedemo a = opened(true), b = opened(true);
+  b.lerp.curve = false;  // no frame read ahead
+  std::string error;
+  for (int i = 0; i < 60; i++) {
+    const cl::TimedemoStep sa = cl::timedemo_step(a, error), sb = cl::timedemo_step(b, error);
+    CHECK(sa == sb);
+    if (sa == cl::TimedemoStep::end) break;
+    CHECK(a.demo.pos == b.demo.pos && a.demo.state.time == b.demo.state.time);
+    CHECK(a.demo.state.players[0].origin.x == b.demo.state.players[0].origin.x);
+    if (a.lerp.ahead) CHECK(a.lerp.next.time > a.demo.state.time);
+  }
 }

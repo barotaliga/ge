@@ -6,26 +6,41 @@
 // words, laid over the pages Shooter's Edge shares with Quake (the match a player hosts, the
 // picture, classic remix, the questions). A page defined here replaces Quake's page of the same id.
 //
-// - The root holds the game's rows after SELECT GAME: single player (a match against bots on the
-//   hosting page, the game having no campaign of saves), multiplayer, setup, demos, cinematics,
-//   mods and exit.
+// - The root holds the game's rows after SELECT GAME: single player, multiplayer, setup, demos,
+//   cinematics, mods and exit.
+// - SINGLE PLAYER opens CHOOSE LEVEL: the arenas the packs' lists made for one player, in their
+//   tiers of four (training first, the final last), the tier's pictures beside the rows, the
+//   score the arena is played to and who waits there; FIGHT starts the arena to that score, and
+//   SKIRMISH opens the hosting page for a match by the player's own rules.
 // - SETUP opens the player's page (name, handicap, the figure and its skin picked from the files),
 // the controls (the keys, then the
 //   mouse's rows), the system's picture and sound, and the game options: one row a setting, some
 //   inverted ("high quality sky" is the fast sky switched off).
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
 //   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
+// - GAME SERVER (the hosting page) asks the game type in the game's four (free for all,
+//   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
+//   cooperative, teamplay and the monsters' skill.
+//   The MAP row offers the maps the packs' arena lists say were made for the game type picked
+//   (q3_arenas.hpp), and the look shows their pictures beside the rows.
+// - MULTIPLAYER has SPECIFY beside the browser: the page a server's address and port are typed
+//   on, and FIGHT, which joins it.
 // - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
 //   it lights up the day that name is registered.
 //
 // ge:summary Quake III Arena's main menu table: root, setup, game options, in-game and team pages
 // ge:keywords q3-menu quake-iii-arena menu pages setup game-options in-game-page team-page
-// ge:keywords handicap crosshair simple-items marks brass dynamic-lights fast-sky bots restart
+// ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
+// ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
+// ge:keywords choose-level single-player tiers training final fight skirmish
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
+#include <algorithm>
+#include <string>
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -51,6 +66,29 @@ constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"8
                                 {"60", "60"},    {"55", "55"}, {"50", "50"}, {"45", "45"},
                                 {"40", "40"},    {"35", "35"}, {"30", "30"}, {"25", "25"},
                                 {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
+
+// The four games a match is hosted as, by the number the rules read.
+constexpr Choice kGameTypes[] = {{"FREE FOR ALL", "0"},
+                                 {"TOURNAMENT", "1"},
+                                 {"TEAM DEATHMATCH", "3"},
+                                 {"CAPTURE THE FLAG", "4"}};
+// The hosting page's GAME TYPE row, in place of Quake's.
+constexpr Entry kHostGameType = {.page = "host",
+                                 .id = "g_gametype",
+                                 .text = "GAME TYPE",
+                                 .kind = ItemKind::choice,
+                                 .hint = "Which game the match is, from its first map on.",
+                                 .needs = "g_gametype",
+                                 .target = Target::server,
+                                 .choices = kGameTypes};
+
+// MULTIPLAYER's door to the page a server's address is typed on.
+constexpr Entry kSpecify = {.page = "multi",
+                            .id = "specify",
+                            .text = "SPECIFY",
+                            .hint = "Join a server by its address.",
+                            .opens = "specify",
+                            .needs = "connect"};
 
 struct Switch {
   std::string_view page, cvar, text, hint;
@@ -146,8 +184,7 @@ constexpr Entry kQ3[] = {
      .id = "games",
      .text = "SELECT GAME",
      .hint = "Pick the game you play and find it on this computer."},
-    row(Door{"main", "single", "SINGLE PLAYER", "host", "A match against bots, by your rules.",
-             "sv", true}),
+    row(Door{"main", "single", "SINGLE PLAYER", "single", "The arenas, tier by tier.", "sv", true}),
     row(Door{"main", "multi", "MULTIPLAYER", "multi", "Join a match, or host one.", {}, true}),
     row(Door{"main", "options", "SETUP", "options", "You, your keys, the picture and the game."}),
     {.page = "main",
@@ -260,6 +297,58 @@ constexpr Entry kQ3[] = {
               "Leave the match for the main menu."}),
     row(Door{"game", "quit", "EXIT GAME", "quit", "Leave the game."}),
 
+    // CHOOSE LEVEL: the single-player arenas by tier (`fill_levels` fills the four rows).
+    {.page = "single",
+     .id = "tier",
+     .text = "TIER",
+     .kind = ItemKind::choice,
+     .hint = "Four arenas a tier, then the next."},
+    {.page = "single",
+     .id = "map",
+     .text = "ARENA",
+     .kind = ItemKind::choice,
+     .hint = "The arena you fight in."},
+    {.page = "single",
+     .id = "score",
+     .text = "FRAG LIMIT",
+     .kind = ItemKind::choice,
+     .hint = "The score that wins the arena."},
+    {.page = "single",
+     .id = "bots",
+     .text = "OPPONENTS",
+     .kind = ItemKind::choice,
+     .hint = "Who waits for you there."},
+    {.page = "single",
+     .id = "fight",
+     .text = "FIGHT",
+     .hint = "Enter the arena.",
+     .line = "sv g_gametype 0; sv fraglimit {score}; map {map}",
+     .needs = "map",
+     .closes = true},
+    row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
+    leave("single"),
+
+    // SPECIFY SERVER: a server joined by its address, typed.
+    {.page = "specify",
+     .id = "address",
+     .text = "ADDRESS",
+     .kind = ItemKind::text,
+     .hint = "The server's name or number."},
+    {.page = "specify",
+     .id = "port",
+     .text = "PORT",
+     .kind = ItemKind::text,
+     .hint = "The port it listens on.",
+     .starts = "27960"},
+    {.page = "specify",
+     .id = "fight",
+     .text = "FIGHT",
+     .hint = "Join the server at this address.",
+     .line = "connect {address}:{port}",
+     .needs = "connect",
+     .closes = true},
+    leave("specify"),
+
     // START: the side joined.
     row(Order{"team", "red", "JOIN RED", "team red", "team", "Play for the red team."}),
     row(Order{"team", "blue", "JOIN BLUE", "team blue", "team", "Play for the blue team."}),
@@ -275,7 +364,9 @@ constexpr Entry kQ3[] = {
 
 constexpr PageTitle kQ3Pages[] = {
     {"main", ""},
+    {"single", "CHOOSE LEVEL"},
     {"multi", "MULTIPLAYER"},
+    {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
@@ -306,6 +397,111 @@ bool has_page(std::string_view page) {
   return false;
 }
 
+// The packs' arena lists as last read (none with no files), read again when the files or the
+// count of maps change.
+const std::vector<Q3Arena>& arenas_of(const Host& host) {
+  static std::vector<Q3Arena> arenas;
+  static const ge::vfs::SearchPath* read_for = nullptr;
+  static size_t maps_then = 0;
+  if (host.files != read_for || host.maps.size() != maps_then) {
+    arenas = host.files != nullptr ? read_q3_arenas(*host.files) : std::vector<Q3Arena>();
+    read_for = host.files;
+    maps_then = host.maps.size();
+  }
+  return arenas;
+}
+
+// One row of CHOOSE LEVEL set to `words`, the one picked kept when it is still among them; with
+// none it reads NONE and is dimmed.
+void offer(ge::ui::Item* row, std::vector<std::string> words) {
+  if (row == nullptr) return;
+  const std::string was = row->choices.empty() || row->choice < 0
+                              ? std::string()
+                              : row->choices[static_cast<size_t>(row->choice)];
+  row->disabled = row->disabled || words.empty();
+  if (words.empty()) words.emplace_back("NONE");
+  row->choices = std::move(words);
+  row->choice = 0;
+  for (size_t i = 0; i < row->choices.size(); i++)
+    if (row->choices[i] == was) row->choice = static_cast<int>(i);
+}
+
+// CHOOSE LEVEL's rows from the arena lists: the tiers (the training arena, the single-player
+// arenas four a tier in the lists' order, the final), the picked tier's arenas the packs hold,
+// and the picked arena's score and opponents. The opponents stay dimmed: FIGHT seats none.
+void fill_levels(const Host& host, ge::ui::Page& page) {
+  if (page.id != "single") return;
+  struct Tier {
+    std::string name;
+    std::vector<const Q3Arena*> arenas;
+  };
+  constexpr size_t kTierSize = 4;
+  std::vector<Tier> tiers;
+  Tier training{"TRAINING", {}}, last{"FINAL", {}};
+  for (const Q3Arena& arena : arenas_of(host)) {
+    if (!q3_arena_plays(arena, 2)) continue;
+    if (!host.maps.empty() &&
+        std::find(host.maps.begin(), host.maps.end(), arena.map) == host.maps.end())
+      continue;
+    if (arena.special) {
+      (arena.kind == "training" ? training : last).arenas.push_back(&arena);
+      continue;
+    }
+    if (tiers.empty() || tiers.back().arenas.size() == kTierSize)
+      tiers.push_back({"TIER " + std::to_string(tiers.size() + 1), {}});
+    tiers.back().arenas.push_back(&arena);
+  }
+  if (!training.arenas.empty()) tiers.insert(tiers.begin(), std::move(training));
+  if (!last.arenas.empty()) tiers.push_back(std::move(last));
+
+  ge::ui::Item* tier = page.find("tier");
+  ge::ui::Item* map = page.find("map");
+  if (tier == nullptr || map == nullptr) return;
+  tier->disabled = map->disabled = false;
+  std::vector<std::string> names;
+  names.reserve(tiers.size());
+  for (const Tier& t : tiers) names.push_back(t.name);
+  offer(tier, std::move(names));
+  const Tier* picked = tiers.empty() ? nullptr : &tiers[static_cast<size_t>(tier->choice)];
+  names.clear();
+  if (picked != nullptr)
+    for (const Q3Arena* a : picked->arenas) names.push_back(a->map);
+  offer(map, std::move(names));
+  const Q3Arena* arena =
+      picked != nullptr ? picked->arenas[static_cast<size_t>(map->choice)] : nullptr;
+
+  if (ge::ui::Item* score = page.find("score")) {
+    score->disabled = arena == nullptr;
+    offer(score, {arena != nullptr && arena->fraglimit > 0 ? std::to_string(arena->fraglimit)
+                                                           : std::string("20")});
+  }
+  if (ge::ui::Item* bots = page.find("bots")) {
+    std::string who = arena != nullptr ? arena->bots : std::string();
+    for (char& c : who) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    bots->choices = {who.empty() ? std::string("NONE") : who};
+    bots->choice = 0;
+    bots->disabled = true;
+  }
+  if (ge::ui::Item* fight = page.find("fight"))
+    fight->disabled = fight->disabled || arena == nullptr;
+}
+
+// GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
+// map was made for it; a map no list names is a free for all's. With no list at all (no files,
+// or packs that carry none) every map is offered.
+bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& page) {
+  const std::vector<Q3Arena>& arenas = arenas_of(host);
+  if (arenas.empty()) return true;
+  const ge::ui::Item* type = page.find("g_gametype");
+  int game = 0;
+  if (type != nullptr && type->choice >= 0 &&
+      static_cast<size_t>(type->choice) < std::size(kGameTypes))
+    game = kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
+  for (const Q3Arena& arena : arenas)
+    if (arena.map == map) return q3_arena_plays(arena, game);
+  return game == 0;
+}
+
 }  // namespace
 
 const MenuTable& q3_menu() {
@@ -314,6 +510,17 @@ const MenuTable& q3_menu() {
     for (const Entry& e : entries()) {
       // One renderer drew this game: the row that picks which of two to match has no place.
       if (e.page == "video" && e.id == "vid_ref") continue;
+      // The hosting page: the game's own four types where Quake asks deathmatch or cooperative;
+      // teams are a game type here, and no monsters fight at a skill.
+      if (e.page == "host" && e.id == "deathmatch") {
+        out.push_back(kHostGameType);
+        continue;
+      }
+      if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
+      // The game has no episodes: the map is picked by its picture.
+      if (e.page == "host" && (e.id == "episode" || e.id == "level")) continue;
+      // MULTIPLAYER: the server named by its address, after the browser's row.
+      if (e.page == "multi" && e.id == "host") out.push_back(kSpecify);
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
     }
@@ -325,7 +532,9 @@ const MenuTable& q3_menu() {
                                .in_level = "game",
                                .game = "q3",
                                .figures = &q3_figure_book(),
-                               .look = &q3_look()};
+                               .look = &q3_look(),
+                               .host_map = host_offers,
+                               .fill = fill_levels};
   return table;
 }
 

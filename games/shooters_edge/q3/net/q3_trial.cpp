@@ -417,6 +417,7 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
             }
             case Q3ClientEvent::Kind::fetched:
             case Q3ClientEvent::Kind::unfetched:
+            case Q3ClientEvent::Kind::printed:
             case Q3ClientEvent::Kind::dropped:
               break;
           }

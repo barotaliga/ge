@@ -24,12 +24,25 @@
 //   bar with the blinking arrow in the middle, a dimmed row grey; as many rows as fit round the
 //   focus, the focused row's hint along the bottom.
 //
+// - GAME SERVER and CHOOSE LEVEL (a page with a MAP row): the rows moved to the left half, and
+//   to their right four of the maps' pictures (`levelshots/`), two by two, each over its name:
+//   the four that hold the picked map, that one under the packs' selection picture, its name
+//   yellow.
+// - THE SERVER BROWSER (`draw_q3_servers`): ARENA SERVERS in the banner capitals; under it what
+//   is asked and shown, a row each, the label ending left of the middle and the value right of
+//   it (the source, the game type, the sort, full and empty servers as lamps; the ping's bound
+//   to their right), every row pressed to change it; the servers in the small letters, eleven
+//   rows of name, map, players, game and ping, the selected one yellow on its bar, the packs'
+//   arrows beside them; how the refresh stands and the selected server's address and players;
+//   and the packs' round buttons along the bottom: back, refresh and fight.
+//
 // Nothing here ships: the pictures are the player's.
 //
 // ge:summary Quake III Arena's menu look: letters cut from the packs' sheets, pages drawn in them
 // ge:keywords q3-menu quake-iii-arena menu look own-look proportional letters cut sheet banner
 // ge:keywords glow pulse small-letters slider hint 640x480 logo frames back-picture cut-frame
-// ge:keywords switch lamp track knob rights-line arena-page
+// ge:keywords switch lamp track knob rights-line arena-page server-browser arena-servers buttons
+// ge:keywords game-server map-pictures levelshots
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #pragma once
@@ -104,6 +117,12 @@ struct Q3MenuArt {
   mutable ge::ui::Image flames_shot;
   mutable double flames_t = -1;
 
+  // The maps' pictures (`levelshots/<map>`), read through `files` the first time each is shown;
+  // one the files lack is kept empty and drawn as the packs' picture of an unknown map.
+  FindFile files;
+  mutable std::map<std::string, ge::ui::Image, std::less<>> shots;
+  const ge::ui::Image* shot(std::string_view map) const;
+
   bool ready() const { return words.ready() && !small.empty(); }
   const ge::ui::Image* find(std::string_view name) const {
     const auto at = pictures.find(name);
@@ -120,13 +139,19 @@ struct Q3Layout {
   float x = 0, y = 0;  // the 640 x 480 screen's top left in the window
   // How the page is drawn: the root, a page of doors, the page over an arena, or rows of values.
   enum class Kind : uint8_t { root, doors, arena, rows } kind = Kind::rows;
-  float size = 1;  // the capitals' size on a column (the arena's page three quarters)
-  int back = -1;   // the item drawn as the way back's picture; -1: none
+  float size = 1;      // the capitals' size on a column (the arena's page three quarters)
+  float middle = 320;  // rows: the screen column the labels end left of and the values start at
+  bool maps = false;   // rows: the page a match's map is picked on, its pictures beside the rows
+  int back = -1;       // the item drawn as the way back's picture; -1: none
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
+
+// The server browser on the 640 x 480 screen (above), its boxes handed to `page`.
+void draw_q3_servers(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
+                     const OwnLookFrame& frame);
 
 // The labs' and the tests' stand-in: the three sheets and the small letters painted in code as
 // plain blocks in the packs' formats (every letter a block of its own width in its row), as path

@@ -91,6 +91,10 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   // Dimmed while no classic game is open (`Host::game_open`): Shooter's Edge has no game of its
   // own, so there is nothing to play until SELECT GAME opens one.
   bool needs_game = false;
+  // A text item: the words it starts with. An action's `line` may name a text item of its page
+  // as `{id}`, written out as that item's words when the line runs (a choice item: the words
+  // picked); with one of them empty or dimmed the line is not run and the page stays.
+  std::string_view starts = {};
 };
 
 // A page of a menu: its id and its title ("" for the root, which shows the game's own picture).
@@ -103,6 +107,8 @@ struct PageTitle {
 // adapter hands it out: client/game_adapter.hpp's `menu`), so a game shows its own pages, its own
 // modes (a game with no single-player campaign has no SINGLE PLAYER) and its own words.
 // Quake's is `classic_menu()`.
+struct Host;
+
 struct MenuTable {
   std::span<const PageTitle> pages;
   std::span<const Entry> entries;
@@ -124,6 +130,14 @@ struct MenuTable {
   bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
   // The game's own menu look (own_look.hpp): its packs' menu pictures, drawn by its module.
   const struct OwnLook* look = nullptr;
+  // Whether the hosting page offers `map` with its rows as they stand (a game whose maps are
+  // made for some of its game types); null: every map. Asked again when a row of the page
+  // changes.
+  bool (*host_map)(const Host& host, std::string_view map, const ge::ui::Page& page) = nullptr;
+  // A page's rows the game fills from its own files (a list of levels in tiers); null: none.
+  // Called for every page when the menu is refreshed, and for a page when one of its rows that
+  // writes no setting changes.
+  void (*fill)(const Host& host, ge::ui::Page& page) = nullptr;
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }

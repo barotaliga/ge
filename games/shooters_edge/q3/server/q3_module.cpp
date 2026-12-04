@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "brush/map.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -37,6 +38,13 @@ RulesRunner make_rules(const ModuleRules& opt) {
 
 bool runs(const RulesRunner& rules) { return q3_of(rules) != nullptr; }
 
+bool match_phase(const RulesRunner& rules, ge::server::LobbyPhase& out) {
+  const Q3Server* s = q3_of(rules);
+  if (s == nullptr) return false;
+  out = q3_match_phase(s->game);  // its own warm-up, countdown and scores
+  return true;
+}
+
 }  // namespace
 
 extern const GameModule q3_game_module;
@@ -45,6 +53,7 @@ const GameModule q3_game_module{.id = "q3",
                                 .takes_map = &own_map,
                                 .make_rules = &make_rules,
                                 .runs = &runs,
-                                .own_map = &own_map};
+                                .own_map = &own_map,
+                                .match_phase = &match_phase};
 
 }  // namespace shooters_edge::server

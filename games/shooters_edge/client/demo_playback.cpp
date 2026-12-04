@@ -80,6 +80,20 @@ double step_speed(double now, int dir) {
 }
 
 // Autotrack and the top fragger: the slot the view rides now, into `t`.
+void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
+
+// The player asked for by name, then autotrack and the top fragger: the slot the view rides.
+void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
+  if (!p.track_name_done && !t.demo.state.map.empty()) {
+    p.track_name_done = true;
+    const int slot = t.demo.state.format == DemoFormat::multiview
+                         ? name_track_slot(t.demo.state, p.track_name)
+                         : -1;
+    if (slot >= 0) t.demo.track = slot;
+  }
+  follow(p, t, say);
+}
+
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   const DemoState& s = t.demo.state;
   if ((p.autotrack == 0 && p.hightrack == 0) || s.format == DemoFormat::single) return;
@@ -448,10 +462,22 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
 
 }  // namespace
 
+TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
+                       std::vector<std::string>& say, std::string& error) {
+  t.smooth = p.lerp != 0;
+  t.lerp.curve = p.lerp >= 2;
+  zoom_third_person(p, zoom, wall_dt_s);
+  watch_choices(p, t, say);
+  const TimedemoStep step = playdemo_step(t, wall_dt_s, p.rate, error);
+  demo_status_frame(p.watched, t.demo);
+  return step;
+}
+
 TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
                            std::string& error) {
   t.smooth = p.lerp != 0;
+  t.lerp.curve = p.lerp >= 2;
   t.snap_every_s = p.snap_every_s;
   zoom_third_person(p, in.zoom, wall_dt_s);
   const float x = in.x, y = in.y;
@@ -487,14 +513,7 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
   if (tap(kKeyEnd)) p.seek_ask = std::max(0.0, length - 1);
   if (key) p.shown_until = now_s + kBarShowS;
 
-  if (!p.track_name_done && !t.demo.state.map.empty()) {  // the player asked for by name
-    p.track_name_done = true;
-    const int slot = t.demo.state.format == DemoFormat::multiview
-                         ? name_track_slot(t.demo.state, p.track_name)
-                         : -1;
-    if (slot >= 0) t.demo.track = slot;
-  }
-  follow(p, t, say);
+  watch_choices(p, t, say);
   mark(p, t);
   // The match server's start marker read: the player's f_demomatchstart (a seek back reads the
   // recording again from its start, so only a count that grew runs it).

@@ -327,13 +327,19 @@ std::vector<std::string> attract_words(const std::string& list, const SearchPath
   return held.empty() ? words : held;
 }
 
-void DemoTimeline::frame(const DemoState& s, bool new_level) {
+void DemoTimeline::frame(const DemoState& s, bool new_level, double time) {
+  if (time < 0) time = s.time;
   if (new_level) last = -1;
-  if (last >= 0) t += std::clamp(s.time - last, 0.0, kTimelineGap);
-  last = s.time;
+  if (last >= 0) t += std::clamp(time - last, 0.0, kTimelineGap);
+  last = time;
 }
 
 namespace {
+
+// Whether `t`'s frames are timed on the steady clock (demo_lerp.hpp § A STEADY CLOCK).
+bool steadied(const Timedemo& t, const DemoState& s) {
+  return t.smooth && t.lerp.curve && s.format == DemoFormat::client;
+}
 
 // A snapshot taken when the timeline has gone `snap_every_s` past the last one (the first at the
 // first frame drawn), the bytes lent back to the demo rather than copied.
@@ -352,6 +358,20 @@ void snap(Timedemo& t) {
 }
 
 }  // namespace
+
+void demo_peek(Timedemo& t) {
+  // A copy of the reader (the bytes lent to it, not copied) reads the frame after: the reader
+  // itself stands where it stood.
+  std::vector<uint8_t> bytes = std::move(t.demo.bytes);
+  t.ahead = t.demo;
+  t.ahead.bytes = std::move(bytes);
+  std::string error;
+  const DemoRead r = next_frame(t.ahead, error);
+  t.demo.bytes = std::move(t.ahead.bytes);
+  if (r != DemoRead::frame) return;
+  const DemoState& s = t.ahead.state;
+  lerp_ahead(t.lerp, s, steadied(t, s) ? steady_peek(t.steady, s.time) : s.time);
+}
 
 TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
   std::vector<DemoEffect> effects;  // every frame read's, the ones not drawn too
@@ -372,6 +392,8 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       continue;
     }
     DemoState& s = t.demo.state;
+    if (s.levels != t.levels) t.steady = {};  // a level's clock starts over
+    t.time = steadied(t, s) && !s.map.empty() ? steady_step(t.steady, s.time) : s.time;
     if (!effects.empty()) {
       effects.insert(effects.end(), s.effects.begin(), s.effects.end());
       s.effects.swap(effects);
@@ -389,19 +411,20 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       effects.swap(s.effects);
       continue;
     }
-    if (t.smooth)
-      lerp_frame(t.lerp, s, s.levels != t.levels);
-    else
+    if (t.smooth) {
+      lerp_frame(t.lerp, s, s.levels != t.levels, t.time);
+      if (t.lerp.curve && !t.seeking) demo_peek(t);
+    } else
       t.lerp.to.levels = -1;  // switched on again later: not drawn from a frame long gone
     if (s.levels != t.levels) {
       t.levels = s.levels;
       t.skip = kSkipAfterLevel;
       t.last_ns = 0;
-      t.timeline.frame(s, true);
+      t.timeline.frame(s, true, t.time);
       snap(t);
       return TimedemoStep::new_level;
     }
-    t.timeline.frame(s, false);
+    t.timeline.frame(s, false, t.time);
     snap(t);
     return TimedemoStep::frame;
   }
@@ -410,8 +433,7 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
 TimedemoStep playdemo_step(Timedemo& t, double wall_dt_s, double speed, std::string& error) {
   if (t.clock < 0) {  // the first frame with a map starts the clock at its time
     const TimedemoStep first = timedemo_step(t, error);
-    if (first == TimedemoStep::frame || first == TimedemoStep::new_level)
-      t.clock = t.demo.state.time;
+    if (first == TimedemoStep::frame || first == TimedemoStep::new_level) t.clock = t.time;
     return first;
   }
   // A stalled frame (a level's load, a window dragged) moves the demo on by at most a tenth of a
@@ -423,7 +445,7 @@ TimedemoStep playdemo_step(Timedemo& t, double wall_dt_s, double speed, std::str
   std::vector<DemoEffect> effects;
   // The next demo frame is read once the clock reaches the time it will carry; its time is known
   // only after reading it, so the run reads while the last frame read is behind the clock.
-  while (t.demo.state.time < t.clock) {
+  while (t.time < t.clock) {
     const TimedemoStep s = timedemo_step(t, error);
     effects.insert(effects.end(), t.demo.state.effects.begin(), t.demo.state.effects.end());
     if (s == TimedemoStep::end || s == TimedemoStep::error) {
@@ -431,8 +453,16 @@ TimedemoStep playdemo_step(Timedemo& t, double wall_dt_s, double speed, std::str
       break;
     }
     if (s == TimedemoStep::new_level) {  // a level's clock starts over: the run's with it
-      t.clock = t.demo.state.time;
+      t.clock = t.time;
       out = s;
+      break;
+    }
+    // A frame far ahead of the clock is the recording's clock starting somewhere else (a server
+    // hours up, whose first messages carried no time): the run takes it up there, not drawn from
+    // the frame before, rather than standing still until it comes.
+    if (t.time > t.clock + kMostPlayAhead) {
+      t.clock = t.time;
+      t.lerp.between = false;
       break;
     }
   }
@@ -464,19 +494,24 @@ TimedemoStep demo_seek(Timedemo& t, double timeline_s, std::string& error) {
     t.demo.track = track;
   }
   TimedemoStep out = TimedemoStep::frame;
+  t.seeking = true;  // no frame read on the way is drawn: none is read ahead of
   const bool stop_at_intermission = std::exchange(t.seek_stops_at_intermission, false);
   while (t.timeline.t < timeline_s || t.demo.state.map.empty()) {
     if (stop_at_intermission && t.demo.state.intermission && !t.demo.state.map.empty()) break;
     const TimedemoStep s = timedemo_step(t, error);
-    if (s == TimedemoStep::error) return s;
+    if (s == TimedemoStep::error) {
+      t.seeking = false;
+      return s;
+    }
     if (s == TimedemoStep::end) {
       out = TimedemoStep::end;
       break;
     }
   }
-  t.clock = t.demo.state.time;
+  t.seeking = false;
+  t.clock = t.time;
   t.skip = 0;
-  if (t.smooth) lerp_frame(t.lerp, t.demo.state, true);  // not drawn from before the seek
+  if (t.smooth) lerp_frame(t.lerp, t.demo.state, true, t.time);  // not drawn from before the seek
   std::vector<DemoPrint> prints =
       t.seek_prints ? std::move(t.heard.prints) : std::vector<DemoPrint>{};
   t.heard.clear();                     // what the seek read past is not played

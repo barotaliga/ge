@@ -417,6 +417,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   t.demo.track = o.track;
   t.start.track = o.track;
   t.smooth = o.lerp;
+  t.lerp.curve = o.curve;
   report.found = t.found;
   report.format =
       std::string(format_name(t.demo.state.format)) + (t.demo.state.voice_format ? " + voice" : "");
@@ -518,8 +519,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
       fx_state.book = &book;
     }
     demo_fx_frame(read, demo_fx);
-    const double dt = last < 0 ? 0 : std::clamp(read.time - last, 0.0, kMostDemoGap);
-    last = read.time;
+    const double dt = last < 0 ? 0 : std::clamp(t.time - last, 0.0, kMostDemoGap);
+    last = t.time;
     vt += dt;
     if (o.messages) notices.take(read, vt);
     if (o.sound && !gif) {
@@ -576,7 +577,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (ended) break;
     // The picture at `at` is drawn between the last two frames read (demo_lerp.hpp): the
     // timeline runs `vt - at` ahead of it, and in a level the demo's clock with it.
-    const DemoState& s = o.lerp ? lerp_at(t.lerp, read, read.time - (vt - at)) : read;
+    const DemoState& s = o.lerp ? lerp_at(t.lerp, read, t.time - (vt - at)) : read;
     if (picture_lerp) picture_lerp(t.lerp);
     // The model list grows through a client recording's signon: the world is made again with it.
     if (map && (!world || s.models.size() != world_models)) {
@@ -760,6 +761,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.gif_width = args.gif_width;
   o.track = playback.track;
   o.lerp = playback.lerp != 0;
+  o.curve = playback.lerp >= 2;
   o.autotrack = args.autotrack;
   o.picture = &picture;
   DemoVideoReport r;
