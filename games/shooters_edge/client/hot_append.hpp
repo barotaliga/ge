@@ -62,7 +62,8 @@ bool append_hotspots(std::vector<uint8_t> bytes, const std::string& name,
 // `ServerGame::recorded` for a game whose folder under the server's root is `folder`: with
 // `sv_hotspots` on, `path`'s bytes are taken at once and appended to `<root>/<folder>/hotspots/`
 // BY A WORKER THREAD, so the server's frame pays for reading the file from disk and nothing else
-// (a 20 minute match takes a second or more to read through). The worker prints what it did on
+// (reading a 20 minute 4on4 through takes about 0.22 s in a release build, a 10 minute duel
+// 0.08 s: many frames of a server). The worker prints what it did on
 // the server's console when it is done, takes one recording at a time and finishes its last
 // before the process ends. The answer is a line only when the recording cannot be read.
 std::string hot_recorded(const ge::server::ServerConfig& config, std::string_view folder,
