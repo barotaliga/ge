@@ -1,7 +1,7 @@
 ---
 title: A native program's field and function share one name space; a lab aims through the listen's view
 date: 2026-11-27
-scope: games/shooters_edge/rules/campaign_decl.hpp, games/shooters_edge/labs/se_remix_campaign_lab.cpp
+scope: games/shooters_edge/rules/campaign_decl.hpp, games/shooters_edge/labs/gpu_se_remix_campaign_lab.cpp
 concepts: [native-program, x-list, field-name, function-name, lab-aim, listen-view, dodge]
 ---
 
