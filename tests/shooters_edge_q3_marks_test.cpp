@@ -175,6 +175,32 @@ TEST(a_burst_stamps_its_mark_once_and_the_mark_outlives_it) {
   CHECK(lying_on(stage.frame(empty_at(15000)).meshes, 1, 0) == nullptr);
 }
 
+TEST(a_rails_hole_is_in_its_shooters_second_colour) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = burst_at(1000, true);
+  scene.effects[0].weapon = gc::kQ3Railgun;
+  scene.effects[0].mark = sc::Q3Mark::hole;
+  scene.effects[0].mark_radius = 24;
+  scene.effects[0].colour = {0, 0, 1};
+  scene.effects[0].colour2 = {1, 0.5f, 0};
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  const ba::PlacedMesh* hole = lying_on(drawn.meshes, 1, 0);
+  CHECK(hole != nullptr);
+  if (hole == nullptr) return;
+  CHECK(hole->vertices[0].rgba[0] == 255 && hole->vertices[0].rgba[1] == 127 &&
+        hole->vertices[0].rgba[2] == 0);
+  // A burst that names no colours leaves its mark white.
+  Stage other;
+  CHECK(other.open());
+  const sc::ThingsDrawn plain = other.frame(burst_at(1000, true));
+  const ba::PlacedMesh* dent = lying_on(plain.meshes, 1, 0);
+  CHECK(dent != nullptr);
+  if (dent == nullptr) return;
+  CHECK(dent->vertices[0].rgba[0] == 255 && dent->vertices[0].rgba[1] == 255 &&
+        dent->vertices[0].rgba[2] == 255);
+}
+
 TEST(a_burst_in_the_air_or_with_no_mark_stamps_nothing) {
   Stage stage;
   CHECK(stage.open());

@@ -225,12 +225,25 @@ TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
   CHECK(blood.meshes.size() == size_t{1});
   CHECK(near(middle_of(blood.meshes[0]), {200, 100, 60}, 0.01f));
   CHECK(near(half_side_of(blood.meshes[0]), 24, 0.01f));
+  // The viewer's own blood is not in the view from its own eyes; another's beside it is.
+  sc::Q3Scene struck = at_time(5000);
+  sc::Q3SceneFigure self = standing(3, 0, 100);
+  self.own = true;
+  self.client = 3;
+  struck.figures.push_back(self);
+  const size_t unhurt = stage.frame(struck).meshes.size();
+  struck.effects.push_back(
+      {.kind = sc::Q3EffectKind::blood, .owner = 3, .age = 0.2f, .at = {200, 100, 60}});
+  CHECK(stage.frame(struck).meshes.size() == unhurt);
+  struck.effects[0].owner = 4;
+  CHECK(stage.frame(struck).meshes.size() == unhurt + 1);
 
   // A rail's strip runs from where it ended back to the muzzle, lower than the shot went, in a
   // colour that falls with its life; the first corner is drawn at a quarter of it.
   scene.effects[0] = {.kind = sc::Q3EffectKind::rail,
                       .weapon = gc::kQ3Railgun,
                       .owner = 0,
+                      .colour = {0, 0, 1},
                       .age = 0.5f,
                       .at = {100, 100, 100},
                       .to = {100, 356, 100}};
@@ -247,6 +260,12 @@ TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
   CHECK(near(ge::shooter::length(across), 12, 0.01f));
   CHECK(near(strip[2].st[0], 1) && near(strip[1].st[1], 1));
   CHECK(strip[1].rgba[2] == 95 && strip[0].rgba[2] == 23 && strip[1].rgba[3] == 127);
+  CHECK(strip[1].rgba[0] == 0 && strip[1].rgba[1] == 0);
+  // Another shooter's is in that shooter's colour.
+  scene.effects[0].colour = {1, 0.5f, 0};
+  const sc::ThingsDrawn orange = stage.frame(scene);
+  CHECK(orange.meshes[0].vertices[1].rgba[0] == 95 && orange.meshes[0].vertices[1].rgba[1] == 47 &&
+        orange.meshes[0].vertices[1].rgba[2] == 0);
 
   // The teleport's model stands 24 units under the place and fades with its colour.
   scene.effects[0] = {

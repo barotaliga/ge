@@ -45,11 +45,9 @@ constexpr int32_t kDripMs = 2000;     // how long a drip of blood is seen
 constexpr float kDripSinks = 40;      // and how far it sinks meanwhile
 constexpr float kDripNear = 20;       // an eye this near does not see it
 constexpr float kPlumApart = 20;      // two scores this near in height: the later starts lower
-constexpr std::array<float, 3> kOwnColour{1, 1, 1};  // a mark's, where the scene names none
+constexpr std::array<float, 3> kOwnColour{1, 1, 1};  // a pellet's dent: the wall's own shade
 // A standing body about its place, and how a living one is told from the line's own shooter.
 constexpr float kBodyMins[3] = {-15, -15, -24}, kBodyMaxs[3] = {15, 15, 32};
-// The colour a rail is drawn in where the scene names none for its shooter.
-constexpr float kRailColour[3] = {0, 0, 1};
 
 struct Trail {
   int32_t weapon;
@@ -207,6 +205,7 @@ struct Q3EffectMeshes::Draw {
   const ca::Q3FrameEyes& eyes;
   ca::Q3MeshList& list;
   const ba::MeshRoom& most;
+  int32_t viewer = -1;  // the player whose eyes the frame is seen through; -1: nobody's
 
   bool fits(const Q3ThingSize& more) const {
     const ba::MeshRoom now = list.room();
@@ -220,9 +219,12 @@ struct Q3EffectMeshes::Draw {
     shape(eyes.eye, uint8_t(eyes.through != nullptr ? 1 : 0));
     if (eyes.through != nullptr) shape(*eyes.through, uint8_t(2));
   }
-  void picture(const Vec3f& at, float radius, float degrees, const ba::PlacedMesh& mesh) const {
+  // `beyond`: in the view through a mirror or a portal alone, as the viewer's own figure is.
+  void picture(const Vec3f& at, float radius, float degrees, const ba::PlacedMesh& mesh,
+               bool beyond = false) const {
     if (int32_t(mesh.material) < 0 || !fits({2, 8, 12})) return;
     by_each_eye([&](const ba::SceneEye& eye, uint8_t shown) {
+      if (beyond && shown != 2) return;
       ba::PlacedMesh seen = mesh;
       seen.shown = shown;
       add_q3_picture(list, eye, at, radius, degrees, seen);
@@ -496,11 +498,12 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
     case Q3EffectKind::blood:
       mesh.material = uint32_t(materials_.blood);
       mesh.clock_from = float(born_ms) * 0.001f;
-      d.picture(e.at, kBloodRadius, turn, mesh);
+      // The viewer's own would cover the eye it is struck from.
+      d.picture(e.at, kBloodRadius, turn, mesh, e.owner >= 0 && e.owner == d.viewer);
       return;
     case Q3EffectKind::rail: {
       mesh.material = uint32_t(materials_.core);
-      for (int k = 0; k < 3; ++k) mesh.colour[k] = byte_of(kRailColour[k] * 0.75f * left);
+      for (size_t k = 0; k < 3; ++k) mesh.colour[k] = byte_of(e.colour[k] * 0.75f * left);
       mesh.colour[3] = byte_of(left);
       mesh.clock_from = float(born_ms) * 0.001f;
       // From where it ended back to the muzzle; the far end's first corner is drawn dim.
@@ -601,6 +604,9 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   Draw d{f, scene, eyes, list, most};
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.own) d.viewer = fig.client;
+  }
   trails(scene);
   // What is kept from earlier frames and still lives, then this frame's own.
   std::erase_if(kept_, [&](const Kept& kept) {
@@ -625,8 +631,9 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (size_t i = 0; i < scene.effects.size(); ++i) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0 || e.mark == Q3Mark::none) continue;
+    // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
-                 float(chance(e.at, int32_t(e.mark)) % 360u), kOwnColour, now_ms_);
+                 float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);
   }
   fall(*f.map);
   thrown(scene);

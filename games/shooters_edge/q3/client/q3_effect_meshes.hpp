@@ -7,10 +7,11 @@
 //   half while it thins from a third solid to nothing; the others are a small model turned to
 //   the wall (the bullet's flash, the plasma's and the rail's ring), drawn by the burst's own
 //   material on a clock that starts with it.
-// - **Blood**: a picture 24 units to a side's half, turned at random.
+// - **Blood**: a picture 24 units to a side's half, turned at random. The viewer's own (the
+//   scene's `owner` is the figure marked `own`) is seen through a mirror or a portal alone.
 // - **A rail**: one strip from where it ended to the muzzle, six units to each side and lying
-//   lower than the shot went (twelve units at the muzzle, eight at the end), in the shooter's
-//   colour, fading to nothing over its life.
+//   lower than the shot went (twelve units at the muzzle, eight at the end), in the scene's
+//   `colour` for it (its shooter's first), fading to nothing over its life.
 // - **A flash** where a player arrived or left: the teleport's model 24 units under the place,
 //   its colour falling to nothing.
 // - **A line** is cut at the first wall or the first body of another player (`q3_line_cut`).
@@ -25,8 +26,9 @@
 //   that stands in it.
 //
 // - **Marks and shadows** (q3_marks.hpp): a burst stamps its mark on the wall on its first
-//   frame, a pellet a bullet's dent where it met a wall, and a shadow lies under every figure
-//   the things' drawer says stands in the frame.
+//   frame in the effect's `colour2` (a rail's hole in its shooter's second colour; white for
+//   every other), a pellet a bullet's dent where it met a wall, and a shadow lies under every
+//   figure the things' drawer says stands in the frame.
 //
 // - **A body burst apart** (q3_gibs.hpp): ten pieces thrown on the frame the scene lists the
 //   burst as fresh, each a model stepped through the map every frame of its five to eight
