@@ -44,14 +44,14 @@ TEST(a_model_s_surfaces_are_one_mesh_with_their_pictures_stacked_and_the_bare_le
     return name == "skins/low" ? &low : name == "skins/high" ? &high : nullptr;
   };
   const ge::overview::Mesh mesh = client::q3_figure_mesh(model, nullptr, both);
-  CHECK(mesh.tw == 16 && mesh.th == 20 && mesh.tex.size() == 16 * 20 * 4);
+  CHECK(mesh.tw == 16 && mesh.th == 20 && mesh.tex.size() == size_t{16} * 20 * 4);
   CHECK(mesh.pos.size() == 18 && mesh.idx.size() == 6 && mesh.idx[3] == 3);
   // The second surface's texels lie under the first's: its rectangle starts four rows down.
   CHECK(mesh.rect[0] == 0 && mesh.rect[1] == 0 && mesh.rect[2] == 8 && mesh.rect[3] == 4);
   CHECK(mesh.rect[12 + 1] == 4 && mesh.rect[12 + 2] == 16 && mesh.rect[12 + 3] == 16);
-  CHECK(mesh.st[4 * 2] == 8 && mesh.st[4 * 2 + 1] == 4);  // (0.5, 0) of the second picture
-  CHECK(mesh.tex[0] == 255 && mesh.tex[1] == 0);          // the first picture's red
-  CHECK(mesh.tex[4 * 16 * 4] == 0 && mesh.tex[4 * 16 * 4 + 1] == 255);
+  CHECK(mesh.st[8] == 8 && mesh.st[9] == 4);          // (0.5, 0) of the second picture
+  CHECK(mesh.tex[0] == 255 && mesh.tex[1] == 0);      // the first picture's red
+  CHECK(mesh.tex[256] == 0 && mesh.tex[257] == 255);  // four rows of sixteen texels down
   const client::Q3FigureBox box = client::q3_figure_box(mesh);
   CHECK(box.lo[2] == 0 && box.hi[2] == 8 && box.hi[0] == 4);
   // A skin file dresses a surface in another material; one with no picture is left out.

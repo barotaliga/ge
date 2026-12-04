@@ -1,4 +1,4 @@
-// ge:summary Quake III Arena's HUD figures: a model's mesh with stacked pictures, the eye's view, the cache
+// ge:summary Quake III Arena's HUD figures: a model's mesh, painted stages, the eye's view, the cache
 // ge:keywords q3 hud figure q3_hud_figure q3_figure_mesh q3_figure_view turned-model cpu-raster
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_figures_test.cpp
@@ -111,7 +111,7 @@ ge::ui::Image q3_paint_material(const ge::brush::Material& m, const Q3FigurePict
     const std::vector<uint8_t>& px = laid[s].image->rgba;
     for (size_t i = 0; i + 3 < px.size(); i += 4)
       for (size_t c = 0; c < 3; ++c) sum[c] += px[i + c];
-    const double count = std::max<double>(1, static_cast<double>(px.size() / 4)) * 255.0;
+    const double count = std::max(1.0, static_cast<double>(px.size()) / 4.0) * 255.0;
     for (size_t c = 0; c < 3; ++c) mean[s][c] = static_cast<float>(sum[c] / count);
   }
   const bool cut = laid[0].stage->alpha_test != ge::brush::AlphaTest::none && !laid[0].mirrored;
@@ -235,7 +235,8 @@ ge::overview::Mesh q3_figure_mesh(const ge::morph::Model& model, const ge::morph
     const auto w = static_cast<float>(sheet.image->width);
     const auto h = static_cast<float>(sheet.image->height);
     const auto base = static_cast<uint32_t>(out.pos.size() / 3);
-    for (uint32_t v = surface.first_vertex; v < surface.first_vertex + surface.vertex_count; ++v) {
+    for (size_t v = surface.first_vertex; v < size_t{surface.first_vertex} + surface.vertex_count;
+         ++v) {
       out.pos.insert(out.pos.end(), {at[v * 3], at[v * 3 + 1], at[v * 3 + 2]});
       out.st.insert(out.st.end(),
                     {model.st[v * 2] * w, static_cast<float>(sheet.top) + model.st[v * 2 + 1] * h});
