@@ -1481,6 +1481,9 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       return con.cvars().synonym_value(*s);
     return std::string();
   };
+  r.told = [&con](const std::string& name, const std::string& value) {
+    if (con.cvars().find(name)) con.cvars().set(name, value, ge::console::Source::code);
+  };
   // The player's own `record` of the server joined ends when the window leaves it (a disconnect,
   // a reconnect to watch instead, another server): closed here with its line, never silently.
   const auto own_recording_ends = [&r](Con& c) {

@@ -196,6 +196,11 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
           s.players[static_cast<size_t>(n.killer)].present) {
         k.killer_at = s.players[static_cast<size_t>(n.killer)].origin;
         k.distance = dist(k.killer_at, k.victim_at);
+      } else if (other && n.killer == s.player) {
+        // The recording player has no entity of his own in this game: he stands under his eye.
+        k.killer_at = s.eye;
+        k.killer_at.z -= s.view_height;
+        k.distance = dist(k.killer_at, k.victim_at);
       }
       out.kills.push_back(k);
       out.deaths++;

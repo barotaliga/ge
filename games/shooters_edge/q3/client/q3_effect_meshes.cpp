@@ -32,6 +32,7 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 // How many of each a frame has room for; what does not fit is left out, the newest first.
 constexpr uint32_t kEffectRoom = 48, kKeptRoom = 320, kLineRoom = 16;
 constexpr uint32_t kGibRoom = 6 * kQ3GibPieces, kPlumRoom = 8;
+constexpr uint32_t kShellRoom = 48;  // shells in flight or lying; the oldest make way
 constexpr int32_t kBurstMs = 600, kHalfSecondMs = 500;
 constexpr float kBallOff = 16;                 // a ball of fire stands this far off its wall
 constexpr float kBloodRadius = 24;             // blood's picture, half its side
@@ -333,7 +334,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   room_ += picture.times(2 * kKeptRoom);
   room_ += bolt.times(2 * kLineRoom);
   room_ += model_size_.times(2 * kLineRoom);
-  room_ += gib_size_.times(2 * kGibRoom);
+  room_ += gib_size_.times(2 * (kGibRoom + kShellRoom));
   room_ += picture.times(2 * kQ3PlumMost * kPlumRoom);
   marks_.read(r);
   room_ += marks_.room();
@@ -432,6 +433,25 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       plums_.push_back(plum);
     }
   }
+  // A shell or two from the breech of each shot new to this scene (the same scene drawn again
+  // throws none).
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.fired_ms != 0) continue;
+    int32_t& last = shelled_ms_[fig.entity];
+    if (last == now_ms_) continue;
+    last = now_ms_;
+    const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
+    const float breech[3] = {fig.origin.x, fig.origin.y, fig.origin.z + 24};
+    const bool wet =
+        world_ != nullptr && (uint32_t(world_->contents(breech)) & uint32_t(gc::kQ3Water)) != 0;
+    const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
+                                             wet, chance(fig.origin, now_ms_));
+    for (uint32_t n = 0; n < thrown.count; ++n) {
+      if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
+      shells_.push_back(thrown.shells[n]);
+    }
+  }
+  if (shelled_ms_.size() > 256) shelled_ms_.clear();
 }
 
 // Every piece in flight brought to this frame: a drip for each step of the clock it flew
@@ -463,6 +483,11 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
     }
   }
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
+  for (Q3Gib& shell : shells_) {
+    if (shell.seen_ms >= now_ms_) continue;
+    if (q3_gib_step(shell, world_.get(), now_ms_).lost) shell.ends_ms = now_ms_;
+  }
+  std::erase_if(shells_, [&](const Q3Gib& shell) { return now_ms_ >= shell.ends_ms; });
 }
 
 void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
@@ -624,7 +649,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   });
   begins(scene);
   // A clock that ran back: what was in flight belongs to a time not yet come.
-  if (scene.time_ms < stamped_ms_) gibs_.clear();
+  if (scene.time_ms < stamped_ms_) gibs_.clear(), shells_.clear(), shelled_ms_.clear();
   std::erase_if(plums_, [&](const Plum& plum) {
     return plum.born_ms > now_ms_ || now_ms_ - plum.born_ms >= kQ3PlumMs;
   });
@@ -656,6 +681,15 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     // Lit as where it lies, though it sinks into the floor at its end.
     d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
             &gib.seen);
+  }
+  for (const Q3Gib& shell : shells_) {
+    if (!has_gib_[size_t(shell.part)]) continue;
+    const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors(q3_gib_turned(shell));
+    const float axes[3][3] = {{turned.forward.x, turned.forward.y, turned.forward.z},
+                              {-turned.right.x, -turned.right.y, -turned.right.z},
+                              {turned.up.x, turned.up.y, turned.up.z}};
+    d.model(gib_models_[size_t(shell.part)], -1, q3_gib_shown(shell, now_ms_), axes, whole, 0,
+            &shell.seen);
   }
   for (Kept& kept : kept_) {
     if (kept.drip) {

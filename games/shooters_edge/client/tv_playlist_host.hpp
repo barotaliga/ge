@@ -39,6 +39,7 @@ struct PlaylistTvConfig {
   uint16_t web_port = 0;                   // the WebSocket viewers' TCP port (0: none)
   std::vector<ge::net::Address> masters;   // listed there as a TV node (none: unlisted)
   uint64_t seed = 1;
+  std::string shelf;  // a folder of playlist files viewers browse ("": none)
 };
 
 struct PlaylistTv {
@@ -59,7 +60,13 @@ bool playlist_measure(std::vector<uint8_t> bytes, ge::tv::PlaylistEntry& out, st
 // said in `log`. False with the reason when the list does not read or no recording is left.
 bool playlist_tv_load(const std::string& path, ge::tv::Node& node, std::vector<std::string>& log,
                       std::string& error);
-// The node bound at `bind` (and the WebSocket's port on the same host), the list loaded, the round
+// Every playlist file (`*.txt`) of `folder`, by name, into `node`'s shelf of playlists to browse
+// and its library: each one's `title:` and `description:` lines, then its recordings as in a
+// list. A file that does not read is left out and said in `log`. False when none is left.
+bool playlist_tv_shelf(const std::string& folder, ge::tv::Node& node, std::vector<std::string>& log,
+                       std::string& error);
+// The node bound at `bind` (and the WebSocket's port on the same host), the list loaded (`list`
+// may be "" when `config.shelf` names playlists to browse: then nothing is on the air), the round
 // laid on `unix_ms` (the wall clock's ms since 1970, at the node clock's 0). False with the reason
 // when a socket does not open or the list does not load.
 bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::string& list,

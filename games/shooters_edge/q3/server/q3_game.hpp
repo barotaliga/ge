@@ -83,6 +83,8 @@ inline constexpr int32_t kQ3PlayerEventDenied = 1, kQ3PlayerEventGauntlet = 2,
 
 inline constexpr int32_t kQ3DfNoFalling = 8, kQ3DfFixedFov = 16, kQ3DfNoFootsteps = 32;
 
+struct Q3Wear;
+
 struct Q3Settings {
   int32_t game_type = gc::kQ3GameFreeForAll;
   int32_t max_clients = 8;
@@ -102,6 +104,9 @@ struct Q3Settings {
   gc::Q3Feel feel{};
   float worn_speed = 0;
   const ge::shooter::CollisionSet* collision = nullptr;
+  // Another game's weapons in the slots (the server's `sv_wear`, read as a map starts;
+  // q3_worn_arms.hpp); null: the game's own.
+  const Q3Wear* wear = nullptr;
   int32_t weapon_respawn = 5, weapon_team_respawn = 30;
   int32_t force_respawn = 20;
   int32_t inactivity = 0;
@@ -207,6 +212,9 @@ struct Q3Client {
   int32_t last_kill_time = 0;
   bool fire_held = false;
   int32_t hook = -1;
+  // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, and the nailgun's barrel.
+  int32_t worn_spent = 0;
+  bool worn_left_barrel = false;
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
 };
@@ -226,9 +234,12 @@ struct Q3Level {
   int32_t flag_called_time[gc::kQ3TeamSpectator] = {};
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
-  // The gravity the map's world names: the server's setting from the next frame on, and told
-  // to everyone when that changes it. Empty once taken.
+  // The gravity the map's world names: the server's setting from the next frame on. Empty once
+  // taken.
   std::string world_gravity;
+  // The watched settings as last told to everyone (q3_frame.cpp): empty until a level's first
+  // frame notes them.
+  std::vector<std::string> told_settings;
   int32_t connected_clients = 0, non_spectator_clients = 0, playing_clients = 0;
   int32_t sorted_clients[gc::kQ3MaxClients] = {};
   int32_t follow1 = -1, follow2 = -1;
