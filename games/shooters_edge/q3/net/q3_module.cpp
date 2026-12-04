@@ -188,7 +188,9 @@ int demo_export(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& ou
     DemoPiece& piece = out.emplace_back();
     piece.name = std::move(m.name);
     piece.map = std::move(m.map);
+    piece.level = m.level;
     piece.player = m.player;
+    piece.player_name = std::move(m.player_name);
     piece.frames = m.notes.snapshots;
     piece.bytes = std::move(m.bytes);
   }

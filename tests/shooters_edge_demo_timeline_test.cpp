@@ -79,7 +79,7 @@ TEST(a_recording_of_every_view_and_bytes_that_are_none_are_refused_in_words) {
   std::vector<cl::DemoTimeline> lines;
   std::string error;
   CHECK(!cl::demo_timelines(cl::write_multiview_match(cl::highlight_match()), lines, error));
-  CHECK_MSG(error.find("one player's recording") != std::string::npos, error);
+  CHECK_MSG(error.find("one player's own recording") != std::string::npos, error);
   CHECK(!cl::demo_timelines({1, 2, 3}, lines, error));
 }
 

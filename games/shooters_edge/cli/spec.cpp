@@ -7,6 +7,8 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
 
+#include "shooters_edge/cli/demo_formats.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -819,9 +821,14 @@ int cmd_demos_export(gc::Ctx& ctx) {
       if (m->demo_export == nullptr) continue;
       error.clear();
       done = m->demo_export(entries[i], pov, pieces, error);
-      if (done != 0) game = m->name;
-      if (done != 0) break;
+      if (done > 0) game = m->name;
+      if (done > 0) break;
     }
+    // A module cannot tell another game's replay file from a damaged one of its own: what it
+    // said is kept for when the converters do not take the file either.
+    const std::string module_said = done < 0 ? error : std::string();
+    if (done < 0) pieces.clear();
+    if (done < 0) done = 0;
     // No module's own: a multiview recording (or a file that packs one), a view a player
     // through the converters (client/demo_export.hpp).
     if (done == 0) {
@@ -836,6 +843,7 @@ int cmd_demos_export(gc::Ctx& ctx) {
                           "secli demos export " + ctx.words[0] + " --as=dem");
       if (!opened || !client::export_views(entry, pov, to, views, error)) {
         done = -1;
+        if (!opened && !module_said.empty()) error = module_said;
       } else {
         done = static_cast<int>(views.size());
         game = client::format_words(to);
@@ -984,6 +992,10 @@ gc::Spec make() {
   s.offers = ge::progs::cli::tools();
   for (const std::string& t : ge::brush::cli::tools()) s.offers.push_back(t);
   s.offers.emplace_back("mod");
+  s.offers.emplace_back("demo-export");
+  s.offers.emplace_back("demo-merge");
+  s.demo_formats = se_demo_formats();
+  s.view_readers = se_view_readers();
   s.tool = [](std::string_view program, std::string_view name,
               const std::vector<std::string>& args) {
     return name == "brush" ? ge::brush::cli::run_tool(program, name, args)
