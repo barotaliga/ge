@@ -88,6 +88,7 @@ struct Q3Server : RulesCommon {
   int32_t time_ms = 0;  // the level's clock
   double host_ms = 0;   // the host's, which the level's follows a rules frame at a time
   int32_t fps = 20;     // sv_fps
+  int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none)
   uint32_t starts = 0;
   bool paused = false;
   int next_userid = 1;

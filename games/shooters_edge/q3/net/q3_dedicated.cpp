@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
@@ -87,6 +88,15 @@ struct Game {
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
+  // The match log kept as a file (g_log under the base folder; "" keeps none), each write
+  // pushed to the disk at once when g_logsync is on.
+  std::string log_name = "games.log";
+  bool log_sync = false;
+  std::string log_folder;  // where it is written: the root's base folder
+  std::string log_open;    // the path `log_file` is open on
+  std::ofstream log_file;
+  const sv::Q3Game* log_of = nullptr;  // the match `log_at` counts in
+  size_t log_at = 0;                   // how much of its log is written
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -290,6 +300,17 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back("No player here is named " + wanted + ".");
     return true;
   }
+  if (q3_same_word(word, "map_restart")) {
+    // A restart in place cannot seat more players or play another game: with either waiting for
+    // a map, the map is started again from its file. Otherwise the line is the match's own.
+    bool waits = false;
+    for (const char* name : {"sv_maxclients", "g_gametype"})
+      if (const con::Cvar* held = g.cvars.find(name); held != nullptr) waits |= held->has_latched;
+    if (!waits) return false;
+    g.said.push_back("A setting that waits for a map was changed: the map starts again.");
+    same_map(g);
+    return true;
+  }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
     const int n = int(sv::q3_read_int(words[1]));
     Q3ServerEnd& end = g.serve.host.end;
@@ -412,6 +433,32 @@ void run_rcons(Game& g) {
   }
 }
 
+// THE MATCH LOG ON DISK: whatever the rules logged since the last pass is added to the file's
+// end, so a file kept across matches holds them one after another. A file that cannot be opened
+// is said once and asked for again only under another name.
+void keep_log(Game& g) {
+  const sv::Q3Game& game = *g.serve.game;
+  if (g.log_of != &game || game.log.size() < g.log_at) {
+    g.log_of = &game;
+    g.log_at = 0;
+  }
+  const std::string path = g.log_name.empty() ? std::string() : g.log_folder + "/" + g.log_name;
+  if (path != g.log_open) {
+    if (g.log_file.is_open()) g.log_file.close();
+    g.log_file.clear();
+    g.log_open = path;
+    if (!path.empty()) {
+      g.log_file.open(path, std::ios::app | std::ios::binary);
+      if (!g.log_file) g.said.push_back("The match log " + path + " could not be opened.");
+    }
+  }
+  const std::string_view fresh = std::string_view(game.log).substr(g.log_at);
+  g.log_at = game.log.size();
+  if (fresh.empty() || !g.log_file.is_open()) return;
+  g.log_file.write(fresh.data(), std::streamsize(fresh.size()));
+  if (g.log_sync) g.log_file.flush();
+}
+
 void pass(Game& g, int64_t now_us) {
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
@@ -425,6 +472,7 @@ void pass(Game& g, int64_t now_us) {
   told.private_clients = std::min(g.reserved, told.max_clients);
   told.private_password = g.reserved_password;
   q3_serve_frame(g.serve, now_us);
+  keep_log(g);
   drain(g);
   run_rcons(g);
   beat(g, now_us, std::exchange(g.beat_asked, false));
@@ -470,6 +518,23 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "20 by default",
                  .related = "sv_maxclients"},
                 &g->fps);
+  g->log_folder = c.root + "/" + std::string(g->content->base_dir);
+  g->cvars.bind({.name = "g_log",
+                 .fallback = "games.log",
+                 .flags = con::kServer,
+                 .help = "The file the match log is added to, in the game's base folder: every "
+                         "start, join, kill, item, chat line and score with the match clock.",
+                 .kind = con::CvarKind::text,
+                 .values = "games.log by default; empty: no file",
+                 .related = "g_logsync"},
+                &g->log_name);
+  g->cvars.bind({.name = "g_logsync",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Whether each line of the match log reaches the disk as it is written.",
+                 .values = "0: when the system writes it (the default); 1: at once",
+                 .related = "g_log"},
+                &g->log_sync);
   g->cvars.bind({.name = "sv_pure",
                  .fallback = "1",
                  .flags = con::kServer | con::kLatch,

@@ -340,6 +340,53 @@ TEST(a_real_clocks_uneven_passes_lose_no_time_and_no_snapshot) {
   CHECK(serve->game->clients[0].ps.ping < 35);
 }
 
+// A restart asked by name waits five seconds with the count told on the warm-up's clock, or the
+// seconds named; none, or a server that opens its matches with a warm-up, restarts at once.
+TEST(a_restart_asked_by_name_counts_down_first) {
+  namespace sv = shooters_edge::server;
+  namespace gn = ge::net;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport socket;
+  gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &hall->map));
+  int64_t now_us = 0;
+  const auto run = [&](int ms) {
+    for (const int64_t until = now_us + int64_t(ms) * 1000; now_us < until;) {
+      now_us += 10'000;
+      gn::sim_advance(net, now_us);
+      q3_serve_frame(*serve, now_us);
+    }
+  };
+  run(500);
+  const std::string& count = serve->game->config[sv::kQ3CsWarmup];
+  CHECK(serve->restarts == 0 && count.empty());
+  q3_serve_console(*serve, "map_restart");
+  CHECK(serve->restarts == 0 && serve->restart_at == serve->time + 5000);
+  CHECK(count == std::to_string(serve->restart_at));
+  q3_serve_console(*serve, "map_restart 1");  // one waits already
+  run(4800);
+  CHECK(serve->restarts == 0);
+  run(400);
+  CHECK(serve->restarts == 1 && serve->restart_at == 0 && count.empty());
+  q3_serve_console(*serve, "map_restart 2");
+  run(1900);
+  CHECK(serve->restarts == 1);
+  run(300);
+  CHECK(serve->restarts == 2);
+  q3_serve_console(*serve, "map_restart 0");
+  CHECK(serve->restarts == 3);
+  serve->game->set.do_warmup = true;
+  q3_serve_console(*serve, "map_restart");
+  CHECK(serve->restarts == 4 && serve->restart_at == 0);
+}
+
 TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
   namespace br = ge::brush;
   std::vector<uint8_t> bytes;

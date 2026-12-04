@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <bitset>
+#include <cstdlib>
 
 #include "net/address.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -58,6 +59,9 @@ void write_own_strings(Q3Serve& s, bool tell) {
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
   system += "\\g_synchronousClients\\";
   system += set.synchronous_clients ? "1" : "0";
+  // Steps of one length for every player: a client predicts its own move by the same.
+  system += set.pmove_fixed ? "\\pmove_fixed\\1" : "\\pmove_fixed\\0";
+  system += "\\pmove_msec\\" + std::to_string(set.pmove_msec);
   if (tell) {
     q3_server_set_string(s.host.end, kQ3CsServerInfo, browser);
     q3_server_set_string(s.host.end, kQ3CsSystemInfo, system);
@@ -96,6 +100,20 @@ void carry_asks(Q3Serve& s) {
   }
 }
 
+// A RESTART ASKED BY NAME, with the seconds until it (5 when none are named): everyone sees the
+// count on the warm-up's clock first, and the match starts again when it runs out. No seconds, or
+// a server whose matches open with a warm-up of their own, restarts at once; one asked while
+// another waits is dropped.
+void ask_restart(Q3Serve& s, const std::vector<std::string>& words) {
+  constexpr int32_t kUsualWaitS = 5;
+  if (s.restart_at != 0) return;
+  const int32_t wait_s = words.size() > 1 ? std::max(0, std::atoi(words[1].c_str())) : kUsualWaitS;
+  if (wait_s == 0 || s.game->set.do_warmup) return q3_serve_restart(s);
+  s.restart_at = s.time + wait_s * 1000;
+  s.game->config[sv::kQ3CsWarmup] = std::to_string(s.restart_at);
+  s.game->config_changed.push_back(sv::kQ3CsWarmup);
+}
+
 // The rules' console lines: a restart is run here, the rest wait for the owner.
 void run_console(Q3Serve& s) {
   std::vector<std::string> lines = std::move(s.game->console);
@@ -104,7 +122,7 @@ void run_console(Q3Serve& s) {
     std::vector<std::string> words;
     q3_words(line, words);
     if (!words.empty() && q3_same_word(words[0], "map_restart")) {
-      if (s.running) q3_serve_restart(s);
+      if (s.running) ask_restart(s, words);
     } else {
       s.asked.push_back(std::move(line));
     }
@@ -255,6 +273,7 @@ bool q3_serve_level(Q3Serve& serve, std::string_view map_name, std::string_view 
   Q3ServerEnd& end = serve.host.end;
   if (serve.running) sv::q3_game_end(g);
   serve.running = false;
+  serve.restart_at = 0;
   serve.fault.clear();
   serve.map_name = map_name;
   serve.entities = entities;
@@ -289,6 +308,7 @@ bool q3_serve_level(Q3Serve& serve, std::string_view map_name, std::string_view 
 
 void q3_serve_restart(Q3Serve& serve) {
   if (!serve.running) return;
+  serve.restart_at = 0;
   sv::Q3Game& g = *serve.game;
   Q3ServerEnd& end = serve.host.end;
   sv::q3_game_end(g);
@@ -329,7 +349,7 @@ void q3_serve_console(Q3Serve& serve, std::string_view line) {
   q3_words(line, owned);
   if (owned.empty()) return;
   if (q3_same_word(owned[0], "map_restart")) {
-    q3_serve_restart(serve);
+    if (serve.running) ask_restart(serve, owned);
     return;
   }
   if (!serve.running) return;
@@ -423,6 +443,7 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   while (serve.running && serve.residual_us >= frame_us) {
     serve.residual_us -= frame_us;
     run_frame(serve, serve.config.frame_ms);
+    if (serve.restart_at != 0 && serve.time > serve.restart_at) q3_serve_restart(serve);
     carry_asks(serve);
     run_console(serve);
     stepped = true;
