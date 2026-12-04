@@ -738,6 +738,11 @@ bool remote_join_outlived_its_game(const Remote& r) {
 }
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
+  // cam_hightrack while spectating, as in a demo and on TV (qw_follow.hpp's QwHandFollow::high).
+  if (std::exchange(r.follow.high_dropped, false))
+    con.cvars().set("cam_hightrack", "0", ge::console::Source::code);
+  const ge::console::Cvar* high = con.cvars().find("cam_hightrack");
+  r.follow.high = high != nullptr && high->on();
   // The game opened under a join it never answered: the join asked again, in the game's protocol.
   if (remote_join_outlived_its_game(r)) con.execute("connect " + std::string(r.asked));
   // A server browser's commands from this machine (`localid`), and the id it got wrong cleared.
