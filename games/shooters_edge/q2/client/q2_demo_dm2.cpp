@@ -1231,7 +1231,8 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         if ((count & 0x80) != 0) held |= uint64_t{static_cast<uint32_t>(m.i32())} << 32;
         if (m.bad) break;
         d.arsenal_told = true;
-        d.arsenal_weapons = held;
+        d.arsenal_weapons[0] = static_cast<uint32_t>(held);
+        d.arsenal_weapons[1] = static_cast<uint32_t>(held >> 32);
         std::copy(std::begin(ammo), std::end(ammo), std::begin(d.arsenal_ammo));
         break;
       }

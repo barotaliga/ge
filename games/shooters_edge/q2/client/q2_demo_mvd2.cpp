@@ -616,7 +616,6 @@ struct Mvd2ToQ2 final : ConvertStream {
         case server::SqShot::q3_plasma:
           return 8;
         case server::SqShot::q3_bfg:
-          return 64;
         case server::SqShot::tracker:
         case server::SqShot::heat_beam:
           return 64;

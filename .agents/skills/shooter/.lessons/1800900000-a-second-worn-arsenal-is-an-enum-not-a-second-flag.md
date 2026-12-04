@@ -2,7 +2,7 @@
 title: A second worn arsenal is an enum on the row, the body and the server, and the last-rows tests become ranges
 date: 2026-12-04
 scope: games/shooters_edge/q2/server, games/shooters_edge/q2/net, games/shooters_edge/profiles
-concepts: [remix, arsenal, sv_wear, q3-arms, weapon-rows, arsenal-mask, wire, hit-set]
+concepts: [remix, arsenal, sv-wear, q3-arms, weapon-rows, arsenal-mask, wire, hit-set]
 ---
 
 Quake II's rules held one other game's weapons by a flag in three places (the row's, the body's,
