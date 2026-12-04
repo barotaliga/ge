@@ -50,6 +50,7 @@ enum class TrackKind : uint8_t {
   chat = 7,
   voice = 8,
   radar = 9,
+  commands = 10,  // commands.hpp
 };
 
 enum class TrackCodec : uint8_t { stored = 0, zstd = 1, field = 2 };

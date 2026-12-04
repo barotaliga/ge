@@ -114,6 +114,21 @@ void tv_frame(const void* g, std::vector<uint8_t>& out) {
   }
 }
 
+// Each walker's step of the last frame as a player's command: `left` or `right` held, the move to
+// the right, the view turned to its cell round the ring.
+void tv_commands(const void* g, std::vector<replay::PlayerCommand>& out) {
+  const auto* s = static_cast<const Sample*>(g);
+  for (size_t i = 0; i < s->moved.size(); i++) {
+    replay::PlayerCommand c;
+    c.player = static_cast<uint32_t>(i);
+    c.msec = 17;
+    c.buttons = s->moved[i] < 0 ? 1u : s->moved[i] > 0 ? 2u : 0u;
+    c.move[1] = static_cast<float>(s->moved[i]);
+    c.view[1] = static_cast<float>(s->at[i]) * (360.0f / static_cast<float>(kRing));
+    out.push_back(c);
+  }
+}
+
 void tv_keyframe(const void* g, std::vector<uint8_t>& out) {
   const auto* s = static_cast<const Sample*>(g);
   put_u(out, static_cast<uint64_t>(s->frames));
@@ -202,6 +217,9 @@ ServerGame make() {
   g.version = 1;
   g.tv_frame = tv_frame;
   g.tv_keyframe = tv_keyframe;
+  g.tv_commands = tv_commands;
+  g.command_buttons = "left right";
+  g.command_move = "cells a frame: forward, right, up";
   g.watch_open = watch_open;
   g.watch_close = watch_close;
   g.watch_keyframe = watch_keyframe;

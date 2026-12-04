@@ -150,10 +150,12 @@ TEST(spectators_on_the_servers_own_tv_see_the_match_behind_its_delay) {
       first = b.index;
       CHECK(!b.chunks.empty() && b.chunks.front().track == sv::kRecordKeyframeTrack);
     }
-    for (const rp::Chunk& ch : b.chunks)
+    for (const rp::Chunk& ch : b.chunks) {
+      if (ch.track == sv::kRecordCommandsTrack) continue;
       read = (ch.track == sv::kRecordKeyframeTrack ? g.watch_keyframe(w, ch.bytes, error)
                                                    : g.watch_frame(w, ch.bytes, error)) &&
              read;
+    }
   }
   CHECK_MSG(read && error.empty(), error);
   // At 9 s the blocks out are those up to 6 s (the delay): the newest keyframe among them is 4 s's.

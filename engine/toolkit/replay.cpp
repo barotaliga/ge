@@ -6,14 +6,19 @@
 // ge:test tests/toolkit_replay_test.cpp
 #include "toolkit/replay.hpp"
 
+#include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
+#include "replay/commands.hpp"
 #include "replay/export.hpp"
+#include "replay/series.hpp"
 
 namespace ge::toolkit {
 
@@ -252,6 +257,156 @@ Outcome run_merge(const Call& call) {
   return o;
 }
 
+// One player's commands in a file, summed for the table.
+struct InputSum {
+  int64_t commands = 0, msec = 0, first_ms = -1, last_ms = 0;
+  double turned = 0.0;    // degrees of yaw and pitch, every change added up
+  int64_t held[32] = {};  // commands with each button held
+  float yaw = 0.0F, pitch = 0.0F;
+};
+
+Outcome run_inputs(const Call& call) {
+  Outcome o;
+  const std::string& file = call.words[0];
+  const std::string self = call.program + " replay inputs " + file;
+  std::vector<uint8_t> bytes;
+  if (!read_file(file, bytes)) {
+    o.findings.push_back({Severity::error, "cannot read " + file, file, "check the path"});
+    return o;
+  }
+  // A series' entries one after another, a replay file as the one entry.
+  struct Entry {
+    std::string name;
+    std::span<const uint8_t> bytes;
+  };
+  std::vector<Entry> entries;
+  replay::SeriesView series;
+  std::string error;
+  if (replay::is_series(bytes)) {
+    if (!replay::read_series(bytes, series, error)) {
+      o.findings.push_back({Severity::error, error, file, "give a .ged or a .geds the game wrote"});
+      return o;
+    }
+    for (const replay::SeriesEntry& e : series.entries) entries.push_back({e.name, e.bytes});
+  } else {
+    entries.push_back({fs::path(file).stem().string(), bytes});
+  }
+  const std::string only = flag_value(call, "player");
+  const std::string out_path = flag_value(call, "out");
+  std::string tsv =
+      "entry\ttime_ms\tplayer\tmsec\tbuttons\tpitch\tyaw\troll\tforward\tright\tup\t"
+      "select\tmouse_x\tmouse_y\n";
+  int with = 0;
+  int64_t total = 0;
+  o.result = "{\"entries\":[";
+  for (size_t e = 0; e < entries.size(); e++) {
+    replay::CommandLayout layout;
+    std::vector<replay::TimedCommand> commands;
+    const bool has = replay::stream_commands(entries[e].bytes, layout, commands, error);
+    if (!has) o.findings.push_back({Severity::note, entries[e].name + ": " + error, file, ""});
+    std::map<uint32_t, InputSum> players;
+    for (const replay::TimedCommand& t : commands) {
+      const replay::PlayerCommand& c = t.command;
+      if (!only.empty() && std::to_string(c.player) != only) continue;
+      InputSum& p = players[c.player];
+      if (p.first_ms < 0) {
+        p.first_ms = t.time_ms;
+      } else {
+        p.turned += std::fabs(static_cast<double>(c.view[1]) - static_cast<double>(p.yaw)) +
+                    std::fabs(static_cast<double>(c.view[0]) - static_cast<double>(p.pitch));
+      }
+      p.yaw = c.view[1];
+      p.pitch = c.view[0];
+      p.last_ms = t.time_ms;
+      p.commands++;
+      p.msec += c.msec;
+      for (int b = 0; b < 32; b++) p.held[b] += (c.buttons >> b) & 1U;
+      if (!out_path.empty()) {
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "%s\t%lld\t%u\t%u\t%u\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%d\t%d\t%d\n",
+                      entries[e].name.c_str(), static_cast<long long>(t.time_ms), c.player, c.msec,
+                      c.buttons, static_cast<double>(c.view[0]), static_cast<double>(c.view[1]),
+                      static_cast<double>(c.view[2]), static_cast<double>(c.move[0]),
+                      static_cast<double>(c.move[1]), static_cast<double>(c.move[2]), c.select,
+                      c.mouse[0], c.mouse[1]);
+        tsv += line;
+      }
+    }
+    with += has ? 1 : 0;
+    o.result += cat({e ? "," : "", "{\"entry\":", json_text(entries[e].name),
+                     ",\"by\":", json_text(layout.by), ",\"buttons\":", json_text(layout.buttons),
+                     ",\"players\":["});
+    if (has)
+      o.text += cat({entries[e].name, "  recorded by the ", layout.by,
+                     "  buttons: ", layout.buttons.empty() ? "(unnamed)" : layout.buttons, "\n"});
+    bool first = true;
+    for (const auto& [slot, p] : players) {
+      total += p.commands;
+      const double seconds = static_cast<double>(p.last_ms - p.first_ms) / 1000.0;
+      char line[160];
+      std::snprintf(line, sizeof line,
+                    "  player %-3u %7lld commands  %6.1f s  %5.1f a second  "
+                    "turned %.0f degrees ",
+                    slot, static_cast<long long>(p.commands), seconds,
+                    seconds > 0.0 ? static_cast<double>(p.commands) / seconds : 0.0, p.turned);
+      o.text += line;
+      std::string held_json;
+      for (int b = 0; b < 32; b++) {
+        if (p.held[b] == 0) continue;
+        std::string name = replay::button_name(layout, b);
+        if (name.empty()) name = "bit" + std::to_string(b);
+        const int share = static_cast<int>(100 * p.held[b] / p.commands);
+        o.text += cat({" ", name, " ", std::to_string(share), "%"});
+        held_json +=
+            cat({held_json.empty() ? "" : ",", json_text(name), ":", std::to_string(p.held[b])});
+      }
+      o.text += "\n";
+      o.result += cat(
+          {first ? "" : ",", "{\"player\":", std::to_string(slot),
+           ",\"commands\":", std::to_string(p.commands), ",\"msec\":", std::to_string(p.msec),
+           ",\"from_ms\":", std::to_string(p.first_ms), ",\"to_ms\":", std::to_string(p.last_ms),
+           ",\"turned_degrees\":", std::to_string(static_cast<int64_t>(p.turned)), ",\"held\":{",
+           held_json, "}}"});
+      first = false;
+    }
+    o.result += "]}";
+  }
+  o.result += "],\"commands\":" + std::to_string(total) + "}";
+  if (with == 0) {
+    o.findings.push_back(
+        {Severity::error, "no recording in " + file + " holds players' input", file,
+         "record on a server with sv_demo_inputs 1 (the default) whose game hands its commands "
+         "over; older recordings and other formats hold none"});
+    return o;
+  }
+  if (!out_path.empty()) {
+    std::error_code ec;
+    const fs::path path(out_path);
+    if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(tsv.data(), static_cast<std::streamsize>(tsv.size()));
+    if (!out) {
+      o.findings.push_back(
+          {Severity::error, "cannot write " + out_path, out_path,
+           "name a file in a folder that can be written: " + self + " --out=<file.tsv>"});
+      return o;
+    }
+    o.written.push_back(out_path);
+  }
+  o.summary = cat({std::to_string(total), " commands in ", std::to_string(with),
+                   with == 1 ? " recording" : " recordings",
+                   out_path.empty() ? "" : ", every one a line of " + out_path});
+  if (out_path.empty()) o.next = self + " --out=inputs.tsv (every command as a line)";
+  return o;
+}
+
+constexpr Flag kInputsFlags[] = {
+    {"player", "<slot>", "one player's commands, by slot number (default: every player's)"},
+    {"out", "<file.tsv>",
+     "every command written as a line of tab-separated text: entry, time, player, msec, buttons, "
+     "pitch, yaw, roll, forward, right, up, select, mouse x and y"}};
+
 constexpr Flag kMergeFlags[] = {{"title", "<text>", "the series' title, for a list"}};
 
 constexpr Flag kExportFlags[] = {
@@ -273,6 +428,12 @@ constexpr Row kRows[] = {
      "level's views placed on one timeline; a line a view says how it was placed",
      kMergeFlags, "replay merge final.geds razor.qwd sly.qwd fox.qwd", "game-cli", run_merge, "",
      "demo-merge"},
+    {"replay inputs", "<file>", 1, 1, "see",
+     "what every player pressed in a replay file (.ged) or a demo series (.geds): a line a player "
+     "with its commands, their rate, how far the view turned and how often each button was held; "
+     "--out writes every command as a line for another program",
+     kInputsFlags, "replay inputs clanfight.geds --player=3 --out=razor.tsv", "game-cli",
+     run_inputs},
 };
 
 }  // namespace
