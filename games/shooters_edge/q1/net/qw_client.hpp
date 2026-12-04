@@ -57,6 +57,7 @@
 #include "net/tunnel.hpp"
 #include "net/voice_codec.hpp"
 #include "server/sheet.hpp"
+#include "shooter/map_repo.hpp"
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
@@ -125,6 +126,11 @@ struct ClientConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grou
   // sounds and models, from the web address first, then the channel. Off, or a pack that does
   // not come: the files one by one.
   bool fetch_map_pack = true;
+  // A map the game lacks fetched from the MAP REPOSITORIES the server names (`*maprepo` in its
+  // server info: only our own server does; genres/shooter/map_repo.hpp) before anything is asked
+  // of the server: the map's pack, the map, or its package folder, kept as one file. Off
+  // (`cl_map_repo 0`), or no repository gives it: the server's own files as above.
+  bool fetch_map_repo = true;
   // THE MAP'S VERSIONS (shooters_edge/classic/content/map_versions.hpp): the other versions of a
   // map kept from servers before (path in the game, bytes), and the one the first `prespawn` sends:
   // the version this server took last (`remembered`), else the player's own copy, else the next
@@ -389,6 +395,10 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // `*dlserver` or the player's `cl_http_url`, the files lacked are fetched from it first, `begin`
   // held, the channel taking what it gives back; its lines for the player in `web.said`.
   ge::classic::content::WebDownloads web;
+  // The map being fetched from the server's map repositories (ClientConfig::fetch_map_repo), and
+  // its lines for the player.
+  ge::shooter::MapRepoFetch repo;
+  std::vector<std::string> repo_said;
 
   // Voice.
   client::VoiceOut voice;     // the frames cut and coded (client/voice_out.hpp)

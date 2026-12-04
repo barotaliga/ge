@@ -823,3 +823,56 @@ by one. A server's download switches for maps gate the pack as they gate the map
 for that level joins it, the pack written whole again each time and opened at once. Players'
 skins and figures are no map's and stay where they always went; so does a file the server said
 comes out of an archive.
+
+**Carried by the map itself.** A map's file may carry its files as a zip on its end
+(`maps/<name>.bsp`, the map's bytes and then a whole zip, each file pathed from the game folder):
+one file a client that knows nothing of it still reads as the map. Read from the mounted files,
+such a map becomes the pack open now (`appended_zip_at` in `engine/vfs/zip.hpp`,
+`open_appended_map_pack`, `note_map_read` in `genres/shooter/map_pack_slot.hpp`), named as the
+map's own file, so a server offers no second file for it.
+
+## Map repositories
+
+A server need not keep every map it can play. A MAP REPOSITORY (`genres/shooter/map_repo.hpp`,
+for every shooter game) is a web address, or a GitHub repository, that holds maps by game folder;
+the server fetches a map from it the first time the map is asked for and names the repository to
+its players, so a server's library is as large as the repository and its disk holds only what it
+has played.
+
+**The layout.** Under the repository's address, `<game>` the game folder's name (`id1`, a mod's
+`fortress`), a map is looked for in three shapes, the first found taken:
+
+| Shape | Where | Kept as |
+| --- | --- | --- |
+| The map's pack | `<game>/maps/<name>.pak` or `.pk3` | that file |
+| The map alone, or with its files on its end as a zip | `<game>/maps/<name>.bsp` | that file |
+| A package folder | `<game>/package/<name>/...`, each file pathed from the game folder (`maps/<name>.bsp`, `sound/...`, `progs/...`) | the map's pack, built from them |
+
+A package folder is listed first (a GitHub repository's tree; a plain web address has no listing,
+so only the first two shapes), then its files are fetched several at once. Only the kinds of file
+a map carries are taken (`kMapRepoKinds`), at plain paths, up to 2000 files and 512 MB a map; a
+file the repository keeps in large file storage (a pointer where the file would be) is fetched
+from its media address. Several repositories are tried in the order named.
+
+**The address** (`read_map_repo`): `github:<owner>/<repo>[@<ref>][/<folder>]`, the repository's
+page `https://github.com/<owner>/<repo>[/tree/<ref>[/<folder>]]`, or any `http://` or `https://`
+address the game folders lie under. No ref: the default branch.
+
+**On the server** (`sv_map_repo`, one or more addresses with spaces between; QuakeWorld's server
+today). A change to a map the server lacks (the console's `map`, the rotation, a passed `vote
+map`, which is then taken for any plain name) starts the fetch; the match goes on meanwhile and
+the players are told as it starts, every five seconds as it comes, and when the map is here, with
+the repository's page for a person to get it himself. The file is kept in the game folder and the
+change happens. A map no repository holds leaves the server where it is, said. Nothing is fetched
+for a map the server has.
+
+**To the players.** The server info names the game folder and the repositories (`*maprepo`). Our
+client, joining a map it lacks, asks the repositories itself before it asks the server anything
+(`cl_map_repo`, on by default), keeps the one file and holds its files as fetched; with nothing
+come it falls back to the server's pack and then its files one by one, as any client that knows
+nothing of repositories does from the start: the server reads them out of what it kept.
+
+```
+// server.cfg of a Team Fortress server
+sv_map_repo "github:FortressOne/map-repo"
+```
