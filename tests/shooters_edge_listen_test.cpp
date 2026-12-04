@@ -1855,8 +1855,12 @@ TEST(the_next_games_settings_are_known_before_a_server_is_up) {
   l.opt.console.emplace_back("g_gametype 3");
   l.opt.console.emplace_back("fraglimit 15");
   ahead = cl::listen_settings(l, "q3");
-  CHECK(ahead != nullptr && ahead->find("g_gametype")->value == "3");
-  CHECK(ahead->find("fraglimit")->value == "15");
+  CHECK(ahead != nullptr);
+  if (ahead == nullptr) return;
+  const ge::console::Cvar* picked = ahead->find("g_gametype");
+  const ge::console::Cvar* limit = ahead->find("fraglimit");
+  CHECK(picked != nullptr && picked->value == "3");
+  CHECK(limit != nullptr && limit->value == "15");
   // The same lines again make nothing anew.
   CHECK(cl::listen_settings(l, "q3") == ahead);
   // Another game's rules are its own; a game whose rules are a program's has none before a map.
