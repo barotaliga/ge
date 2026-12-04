@@ -13,11 +13,13 @@
 // ge:keywords foundsecret setangle typed-text listen_campaign level-change wants_campaign
 // ge:keywords coop party companions addbot removebot
 // ge:skill shooter testing
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "core/math.hpp"
 #include "shooters_edge/client/campaign_view.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -444,4 +446,26 @@ TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
   remix.pack.clear();
   remix.state.on = false;
   CHECK(cl::campaign_program(l.opt) == &pack);
+}
+
+// v_gunkick is one setting wherever a shot kicks the view: on a map played here the program's
+// punch moves the eye only while it is on (as a server's kicks and a recording's do).
+TEST(the_program_s_punch_moves_the_view_only_with_v_gunkick) {
+  ge::progs::Progs stub;
+  std::string error;
+  CHECK_MSG(sv::build_campaign_stub(stub, error), error);
+  cl::Listen l;
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 0"};
+  CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
+  l.server->sv.edicts[1].punchangle = {-2, 0, 0};  // a shot's kick, the view tipped up
+  const auto pitch = [&](bool gun_kick) {
+    cl::ViewState v;
+    v.gun_kick = gun_kick;
+    cl::frame_view(l, v, 1, l.server->sv.time, 0.013);
+    return v.pose.pitch;
+  };
+  const double still = pitch(false), kicked = pitch(true);
+  CHECK(kicked != still);
+  CHECK(std::abs(std::abs(kicked - still) - 2 * ge::core::kPi / 180) < 1e-6);
 }

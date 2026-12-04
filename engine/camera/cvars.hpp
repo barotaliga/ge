@@ -65,6 +65,7 @@ struct CameraCvars {
   double fov = 0, viewheight = 0;
   double viewlift = 0;   // a game's own raise of the eye (FirstPersonRow::eye_lift_m), units
   bool bobhead = false;  // a game's own: the weapon's bob carried by the eye too (bob_eye)
+  bool gunkick = false;  // a game's own: a weapon's kick on firing moves the view
   // A game's own idle sway shape (pitch, yaw, roll): each axis's rate, rad/s, and its degrees at
   // a scale of 1; all 0: the rig's (FirstPersonRow::idle_*).
   double idle_cycle[3] = {0, 0, 0}, idle_level[3] = {0, 0, 0};

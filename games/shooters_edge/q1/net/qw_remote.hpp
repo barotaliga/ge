@@ -349,7 +349,6 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // microsecond.
   int physfps = 0, physfps_spectator = 77;
   int c2spps = 0, c2s_impulse_backup = 3;  // cl_c2spps, cl_c2sImpulseBackup (qw_client.hpp)
-  bool gunkick = false;  // v_gunkick: the server's kicks drawn on the view (client/demo_eyes.hpp)
   // Quake II's cl_ignore_stufftext and its whitelist file (read at each join; "" none).
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;

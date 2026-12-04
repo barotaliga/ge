@@ -88,6 +88,16 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
           .kind = ge::console::CvarKind::boolean,
           .values = "0: only its own (the default); 1: the weapon's too"},
          &out.bobhead);
+  // One setting for every way a shot kicks the view: the rules' punch on a map played here, the
+  // kicks a server or a recording sends (demo_eyes.hpp).
+  c.bind({.name = "v_gunkick",
+          .fallback = "0",
+          .flags = ge::console::kArchive,
+          .help = "Whether your view kicks back when your weapon fires.",
+          .kind = ge::console::CvarKind::boolean,
+          .values = "0: no kick (the default); 1: kicks",
+          .related = "v_kickpitch"},
+         &out.gunkick);
 }
 
 void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
@@ -99,6 +109,7 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
     v.idle_cycle[k] = c.idle_cycle[k];
     v.idle_level[k] = c.idle_level[k];
   }
+  v.gun_kick = c.gunkick;
   auto period = [](double cycle) { return cycle > 0 ? kTau / cycle : 0.0; };
   v.row.idle_pitch_share = -c.idle_level[0];
   v.row.idle_yaw_share = -c.idle_level[1];
@@ -263,10 +274,13 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
       v.pose.roll += k.angles[2] * kDeg;
     }
   }
-  // The program's punch on the view (pitch down and yaw left positive in the map's angles).
-  v.pose.pitch -= me.punch.x * kDeg;
-  v.pose.yaw -= me.punch.y * kDeg;
-  v.pose.roll += me.punch.z * kDeg;
+  // The program's punch on the view (pitch down and yaw left positive in the map's angles), as
+  // v_gunkick says.
+  if (v.gun_kick) {
+    v.pose.pitch -= me.punch.x * kDeg;
+    v.pose.yaw -= me.punch.y * kDeg;
+    v.pose.roll += me.punch.z * kDeg;
+  }
   if (me.dead && me.rules_view) {  // the rules' dead view: on its side, looking up at the killer
     v.pose.pitch = engine_pitch(me.v_angle.x);
     v.pose.yaw = engine_heading(me.v_angle.y);

@@ -69,7 +69,8 @@ struct ViewState {
   std::size_t explosions_seen = 0;  // of Listen::explosions
   std::size_t blows_seen = 0;       // of Listen::blows
   bool was_grounded = true;
-  float fall_speed = 0;  // the last frame's vertical speed, units/s
+  bool gun_kick = false;  // v_gunkick: the program's punch on the view (apply_view_cvars)
+  float fall_speed = 0;   // the last frame's vertical speed, units/s
   // The eye drawn between the server's states (r_lerpmove; off: each state as run): the last two
   // states' places of the player and their server times.
   bool lerp = false;

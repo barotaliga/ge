@@ -962,7 +962,7 @@ int run_main(int argc, char** argv) {
   shown.rules_settings = &game_cvars.rules_view;  // the rules' view (Quake II's cl_adjustfov)
   bool mouse_off_said = false;  // the system refused the mouse once: said, never again
   cl::DemoFreeLook free_look;   // SHIFT held over a demo (demo_free_look.hpp)
-  cl::DemoEyes demo_eyes{.gun_kick = &remote.gunkick,
+  cl::DemoEyes demo_eyes{.gun_kick = &camera_cvars.gunkick,
                          .view_kick = &game_cvars.rules_view.kick_angles};
   ge::ui::Vec2 last_pointer;
   cl::FxState fx_state = cl::fx_state_for(&places);  // loc_draw's markers among the effects
