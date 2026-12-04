@@ -214,6 +214,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
   // The window's `topcolor` and `bottomcolor` last seen: a change of them is told the server.
   std::string seen_top, seen_bottom;
+  // The loaded game's own settings its server reads from the user info (`kGameInfoSettings`),
+  // as last told.
+  std::string seen_game_info[1];
   sp::ChannelTrace trace;  // showpackets, showdrop: the channel's lines (add_remote_commands)
   ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (qw_remote_macros.hpp)
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.

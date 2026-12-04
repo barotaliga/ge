@@ -532,7 +532,10 @@ TEST(the_binds_buttons_make_the_command_always_run_and_sidestep) {
   CHECK(con.binds().get(ge::console::BindMode::game, "w") == "+back");
   con.key("w", true);
   con.key("mouse1", true);
-  con.key("mwheelup", true);
+  // The wheel steps the weapons by the words every game knows (net/game_commands.hpp).
+  CHECK(con.binds().get(ge::console::BindMode::game, "mwheeldown") == "weapnext");
+  CHECK(con.binds().get(ge::console::BindMode::game, "mwheelup") == "weapprev");
+  con.execute("impulse 10");
   con.run();
   ge::input::InputState in;
   sh::MoveCmd cmd = cl::read_controls(cl::button_moves(c), in, c);

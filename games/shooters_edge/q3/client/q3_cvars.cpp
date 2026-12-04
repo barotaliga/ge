@@ -161,6 +161,16 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+  // The weapon in hand (q3/defs/q3_hand.hpp): read by the join's own hand, and told to the
+  // window's own server in the player's info.
+  c.cvars().add({.name = "cg_autoswitch",
+                 .fallback = "1",
+                 .flags = con::kArchive | con::kUserInfo,
+                 .help = "Whether a weapon you pick up is taken in hand at once.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: taken in hand, the machinegun apart (the default); 0: the weapon "
+                           "in hand stays",
+                 .related = "weapnext weapprev"});
   // The game's own spellings of the recording commands, while it is the game loaded. A spelling
   // finds its command when it is typed, so these stand whichever is registered first: a window
   // that starts on this game binds its settings before its record commands exist.
