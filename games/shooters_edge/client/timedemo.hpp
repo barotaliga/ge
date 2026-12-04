@@ -277,6 +277,12 @@ struct AskedElsewhere {
   bool joined = false;  // a server joined this frame
   bool demo = false;    // another demo asked for
 };
+// The menu is put away for a map or a recording asked for this frame, typed in the console as
+// much as picked from a page: the player asked to see it. A title recording (`attract`) plays
+// behind the menu instead.
+inline bool menu_gives_way(const AskedElsewhere& a, bool attract) {
+  return a.map || (a.demo && !attract);
+}
 inline bool demo_gives_way(const AskedElsewhere& a) {
   return a.map || a.save || a.folder || a.joined || a.demo;
 }

@@ -1113,6 +1113,12 @@ TEST(a_title_demo_gives_way_to_a_map_asked_for_before_it_starts) {
   CHECK(demo_gives_way(AskedElsewhere{.folder = true}));
   CHECK(demo_gives_way(AskedElsewhere{.joined = true}));
   CHECK(demo_gives_way(AskedElsewhere{.demo = true}));
+  // The menu is put away for a map or a recording asked for, not for the title's own recording.
+  using shooters_edge::client::menu_gives_way;
+  CHECK(menu_gives_way(AskedElsewhere{.map = true}, false));
+  CHECK(menu_gives_way(AskedElsewhere{.demo = true}, false));
+  CHECK(!menu_gives_way(AskedElsewhere{.demo = true}, true));
+  CHECK(!menu_gives_way(AskedElsewhere{.save = true}, false));
 }
 
 // A recording's player in a pool, read off the level's point hull (Quake's and QuakeWorld's

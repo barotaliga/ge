@@ -8,9 +8,8 @@ concepts: [recipe, macos, metal, window, main-menu, playdemo, screenshot, quake3
 Run on the maintainer's Mac (Metal, a release build), not in the container:
 
 - **The person sees the window.** It opens over their work, on the title's menu, and a `playdemo`
-  or `map` typed by the recipe starts under that menu until `menu_press escape`: press it on the
-  line after the command (it answers `menu closed` while the world is still being made), not
-  after the load's sleep. Say in the thread that a recipe is about to run and what it will show,
+  or `map` typed by the recipe closes that menu itself (it once stayed up until `menu_press
+  escape`; pressing it now would open the menu again). Say in the thread that a recipe is about to run and what it will show,
   or the first report of it is theirs.
 - **A release build needs short sleeps**: the packs' recording is drawn 20 s after `playdemo`, a
   joined match 45 s after `map`, where the container's debug build wants minutes.
