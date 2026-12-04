@@ -55,7 +55,7 @@ struct Table {
   gs::Server server;
   std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
   int32_t next_move = 0, snapshot_ms = 0;
-  std::string printed;
+  std::string printed, dropped;  // the console's lines; why the client was last let go
 
   bool open(const gs::ServerConfig& c) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
@@ -86,7 +86,11 @@ struct Table {
       gn::sim_advance(net, server.now_us);
       q3_join_frame(*join, server.now_us);
       for (const Q3ClientEvent& e : join->end.events)
-        if (e.kind == Q3ClientEvent::Kind::snapshot) snapshot_ms = now;
+        if (e.kind == Q3ClientEvent::Kind::snapshot) {
+          snapshot_ms = now;
+        } else if (e.kind == Q3ClientEvent::Kind::dropped) {
+          dropped = e.text;
+        }
       join->end.events.clear();
       if (join->end.stage >= Q3ClientStage::primed && now >= next_move) {
         next_move = now + 10;
@@ -218,6 +222,31 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK_MSG(t.printed.find("\nname                Walker\n") != std::string::npos, t.printed);
   CHECK(t.printed.find("\nrate                25000\n") != std::string::npos);
 
+  // The server info a key a line; `status` with every column a client's row has.
+  t.printed.clear();
+  CHECK(t.type("sv_keywords \"duel;late\"") && t.type("serverinfo") && t.type("status"));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("Server info settings:\nsv_hostname ") != std::string::npos, t.printed);
+  CHECK(t.printed.find("num score ping name            lastmsg address               qport rate\n"
+                       "--- ----- ---- --------------- ------- --------------------- ----- -----\n"
+                       "  0     0 ") != std::string::npos);
+  CHECK_MSG(t.printed.find(" Walker          ") != std::string::npos &&
+                t.printed.find(" 25000\n") != std::string::npos,
+            t.printed);
+  {
+    const std::string& now = t.join->end.stream.game.strings[kQ3CsServerInfo];
+    CHECK_MSG(q3_info_value(now, "sv_keywords") == "duellate", now);
+    CHECK(q3_info_value(now, "version").find("ShootersEdge") == 0);
+  }
+  // The channel watched on the console.
+  t.printed.clear();
+  CHECK(t.type("showpackets 1"));
+  t.run(0.2);
+  CHECK(t.type("showpackets 0"));
+  CHECK_MSG(
+      t.printed.find(" in: ") != std::string::npos && t.printed.find(" out: ") != std::string::npos,
+      t.printed);
+
   // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
   t.printed.clear();
   CHECK(t.type("kick Nobody"));
@@ -239,6 +268,25 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK_MSG(t.printed.find("No client sits in slot 3.") != std::string::npos, t.printed);
   CHECK(t.join->end.stage != Q3ClientStage::active);
   CHECK(game.seated(t.server.state) == 0);
+  // The server emptied by a word, then by the setting, which reads 0 again; it stays up.
+  for (const char* line : {"killserver", "sv_killserver 1"}) {
+    t.connect();
+    t.run(3);
+    CHECK(game.seated(t.server.state) == 1);
+    t.printed.clear();
+    CHECK(t.type(line));
+    t.run(1);
+    CHECK_MSG(game.seated(t.server.state) == 0, line);
+    CHECK_MSG(t.printed.find("Everyone was let go: ") != std::string::npos, t.printed);
+    CHECK(t.join->end.stage != Q3ClientStage::active);
+    CHECK_MSG(
+        t.dropped.find(line[0] == 'k' ? "killserver" : "Server was killed.") != std::string::npos,
+        t.dropped);
+  }
+  t.printed.clear();
+  CHECK(t.type("sv_killserver"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("sv_killserver is \"0\"") != std::string::npos, t.printed);
   gs::server_close(t.server);
   fs::remove_all(root);
 }

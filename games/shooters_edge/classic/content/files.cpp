@@ -188,7 +188,12 @@ std::span<const uint8_t> find_in_map_pack(const SearchPath& path, std::string_vi
 
 std::span<const uint8_t> find_unlinked(const SearchPath& path, std::string_view name,
                                        std::vector<uint8_t>& store, bool peek) {
-  if (const std::span<const uint8_t> b = find_mounted(path, name, store); !b.empty()) return b;
+  if (const std::span<const uint8_t> b = find_mounted(path, name, store); !b.empty()) {
+    // A map carrying its own files on its end opens them as its pack.
+    if (!peek && path.map_pack)
+      ge::shooter::note_map_read(*path.map_pack, places_of(path), name, b);
+    return b;
+  }
   return find_in_map_pack(path, name, store, peek);
 }
 

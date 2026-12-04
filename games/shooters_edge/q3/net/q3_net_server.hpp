@@ -93,6 +93,9 @@ struct Q3ServerConfig {
   // the seats without them.
   int private_clients = 0;
   std::string private_password;
+  // The channel watched: every datagram of a client's channel, in or out, noted in `channel_notes`
+  // (show_packets); every gap and every datagram out of its order noted there (show_drop).
+  bool show_packets = false, show_drop = false;
   std::string rcon_password;  // the remote console's; empty: none is offered
   int32_t rcon_gap_ms = 500;  // the least time between two remote console lines, whoever asks
 };
@@ -164,6 +167,10 @@ struct Q3ServerSlot {
   int32_t game_state_message = -1;   // the message that carried its game state
   int32_t game_state_ms = 0;         // when that went out
   int32_t next_snapshot_ms = 0;
+  // The game's time in the last snapshot the game filled for it, and when that went out: a
+  // snapshot with nothing in it (to a client let go) goes on from there, never back.
+  int32_t game_time_sent = 0, game_time_sent_ms = 0;
+  bool game_time_known = false;
   int32_t next_piece_ms = 0;  // when the next piece of a message still going out may go
   int32_t last_packet_ms = 0;
   int32_t connected_ms = 0;
@@ -229,6 +236,9 @@ struct Q3ServerEnd {
   int32_t rcon_ms = 0;     // when the last one was read
   bool rcon_read = false;  // one was
   uint64_t rcon_runs = 0, rcon_refused = 0;
+
+  std::vector<std::string> channel_notes;  // config.show_packets and show_drop; the host takes them
+  int32_t now_ms = 0;                      // the clock of the last frame
 
   uint64_t challenges_sent = 0, connects = 0, refused = 0, strangers = 0, damaged = 0;
 };

@@ -225,17 +225,24 @@ inline constexpr float q3_seeded_spread(int32_t& seed) {
   return 2.0f * (unit - 0.5f);
 }
 
-// A bullet's end: `kQ3LineReach` along the aim, thrown round it by three draws of `rand`.
-inline ge::shooter::Vec3f q3_bullet_end(ge::shooter::Vec3f muzzle, const ge::shooter::ViewAxes& aim,
-                                        float spread, Q3Rand& rand) {
+// A bullet's end: `kQ3LineReach` along the aim, thrown round it by three draws of `rand`: a turn
+// about the aim, then how far up and how far aside along it. `q3_bullet_thrown` takes the turn's
+// sine and cosine, for a caller that has its own.
+inline ge::shooter::Vec3f q3_bullet_thrown(ge::shooter::Vec3f muzzle,
+                                           const ge::shooter::ViewAxes& aim, float spread,
+                                           float turn_sin, float turn_cos, Q3Rand& rand) {
   using ge::shooter::mad;
-  float r = rand.unit() * 3.14159265358979323846f * 2.0f;
-  const float u =
-      static_cast<float>(core::libm::sin(static_cast<double>(r))) * rand.spread() * spread * 16;
-  r = static_cast<float>(core::libm::cos(static_cast<double>(r))) * rand.spread() * spread * 16;
+  const float u = turn_sin * rand.spread() * spread * 16;
+  const float r = turn_cos * rand.spread() * spread * 16;
   ge::shooter::Vec3f end = mad(muzzle, kQ3LineReach, aim.forward);
   end = mad(end, r, aim.right);
   return mad(end, u, aim.up);
+}
+inline ge::shooter::Vec3f q3_bullet_end(ge::shooter::Vec3f muzzle, const ge::shooter::ViewAxes& aim,
+                                        float spread, Q3Rand& rand) {
+  const auto turn = static_cast<double>(rand.unit() * 3.14159265358979323846f * 2.0f);
+  return q3_bullet_thrown(muzzle, aim, spread, static_cast<float>(core::libm::sin(turn)),
+                          static_cast<float>(core::libm::cos(turn)), rand);
 }
 
 // A unit vector at right angles to the unit vector `v`: the axis `v` leans on least, laid into

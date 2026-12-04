@@ -46,6 +46,7 @@ void score_death(A& q, int32_t targ, int32_t attacker) {
     }
     note_frag(q, attacker, targ);
     if (q2_obituary(q, targ, attacker)) return;  // a Quake II weapon's own words
+    if (q3_obituary(q, targ, attacker)) return;  // a Quake III Arena weapon's own
     if (!q.is(told, "")) {
       say_all(q, kPrintMedium, {told});
       return;
@@ -71,12 +72,22 @@ void blow_push(A& q, int32_t targ, int32_t inflictor, float damage) {
   Vec3 dir = q.v(targ, q.L.f.origin) -
              (q.v(inflictor, q.L.f.absmin) + q.v(inflictor, q.L.f.absmax)) * 0.5f;
   dir = q.normalize(dir);
-  if (on(q.g(g_q2_blow))) {  // Quake II's weapon (common_q2_arms.cpp): its hit set's push
+  // Another game's weapon (common_q2_arms.cpp, common_q3_arms.cpp): its hit set's push; 1 Quake
+  // II's, 2 Quake III Arena's shot along its line, 3 its blast from under its middle, 4 its
+  // missile's own hit along its flight.
+  if (on(q.g(g_q2_blow))) {
     const float kick = q.g(g_q2_kick) < 0 ? damage : q.g(g_q2_kick);
     const int32_t owner = q.i(inflictor, q.L.f.owner);
     const bool own = (inflictor == targ) | (owner == targ);
-    const float push = ge::shooter::blow_push(ge::shooter::kQ2Hits,
-                                              static_cast<float>(static_cast<int>(kick)), own);
+    const ge::shooter::HitRules& set =
+        q.g(g_q2_blow) >= 2 ? ge::shooter::kQ3Hits : ge::shooter::kQ2Hits;
+    if (q.g(g_q2_blow) == 4) dir = q.normalize(q.v(inflictor, q.L.f.velocity));
+    if (q.g(g_q2_blow) == 3) {
+      Vec3 from = (q.v(inflictor, q.L.f.absmin) + q.v(inflictor, q.L.f.absmax)) * 0.5f;
+      from.z -= set.push_lift;
+      dir = q.normalize(q.v(targ, q.L.f.origin) - from);
+    }
+    const float push = ge::shooter::blow_push(set, static_cast<float>(static_cast<int>(kick)), own);
     q.set_v(targ, q.L.f.velocity, q.v(targ, q.L.f.velocity) + dir * push);
     return;
   }
