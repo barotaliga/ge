@@ -13,6 +13,7 @@
 #include <string_view>
 #include <utility>
 
+#include "server/match.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
@@ -375,6 +376,9 @@ void q3_check_exit_rules(Q3Game& g);
 void q3_check_votes(Q3Game& g);
 // The match stops where it is: everyone goes to the intermission point and is sent the scores.
 void q3_begin_intermission(Q3Game& g);
+// The match's phase the rules hold: warm-up until they start the match (no warm-up asked: the
+// match from the start), the countdown, the match, the scores once they end it.
+ge::server::LobbyPhase q3_match_phase(const Q3Game& g);
 void q3_move_to_intermission(Q3Game& g, Q3Ent& e);
 void q3_find_intermission_point(Q3Game& g);
 // Makes `client` his team's leader, and gives a team that has none one.

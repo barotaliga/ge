@@ -51,6 +51,20 @@ TEST(a_map_of_family_46_runs_on_quake_iii_arenas_rules) {
   CHECK(r->cvars.find("sv_maxclients")->integer() == 12);
 }
 
+// A game whose rules keep their own match says its phase to the window (a match hosted here then
+// records itself, client/match_auto.hpp): Quake III's warm-up first, before the rules start it.
+TEST(quake_iii_arenas_rules_say_their_match_s_phase) {
+  const sv::GameModule* q3 = sv::game_module("q3");
+  if (q3 == nullptr) return;
+  CHECK(q3->match_phase != nullptr);
+  const sv::RulesRunner r = q3->make_rules({});
+  ge::server::LobbyPhase phase = ge::server::LobbyPhase::intermission;
+  CHECK(q3->match_phase(r, phase));
+  CHECK(phase != ge::server::LobbyPhase::intermission);
+  const sv::RulesRunner other = sv::game_module("q2")->make_rules({});
+  CHECK(!q3->match_phase(other, phase));  // not its rules
+}
+
 TEST(a_modules_rules_take_the_servers_numbers) {
   sv::ModuleRules opt;
   opt.max_clients = 12;
