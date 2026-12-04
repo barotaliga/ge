@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q2_combat_test.cpp
 #include "shooters_edge/q2/server/q2_combat.hpp"
 
+#include "shooters_edge/q2/server/q2_arena_arms.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
@@ -72,18 +73,18 @@ SqStep grenade_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
 
 }  // namespace
 
-int sq_weapon_of_item(int item, bool quake) {
+int sq_weapon_of_item(int item, SqArsenal worn) {
   if (item < 0 || item >= kSqItemCount) return -1;
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (kSqWeapons[w].quake == quake && kSqWeapons[w].item != nullptr &&
+    if (kSqWeapons[w].arsenal == worn && kSqWeapons[w].item != nullptr &&
         std::string_view(kSqWeapons[w].item) == kSqItems[item].classname)
       return w;
   return -1;
 }
 
-int sq_weapon_named(std::string_view name, bool quake) {
+int sq_weapon_named(std::string_view name, SqArsenal worn) {
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (kSqWeapons[w].quake == quake && fold_equal(name, kSqWeapons[w].name)) return w;
+    if (kSqWeapons[w].arsenal == worn && fold_equal(name, kSqWeapons[w].name)) return w;
   return -1;
 }
 
@@ -95,8 +96,8 @@ int sq_item_named(std::string_view name) {
 
 bool sq_holds(const SqBody& body, int w) {
   if (w < 0 || w >= kSqWeaponCount) return false;
-  if (kSqWeapons[w].quake != body.quake) return false;  // Quake's alone when worn, else never
-  if (kSqWeapons[w].item == nullptr) return body.quake || body.blaster;
+  if (kSqWeapons[w].arsenal != body.worn) return false;  // the worn game's alone, else never
+  if (kSqWeapons[w].item == nullptr) return body.worn != SqArsenal::own || body.blaster;
   const int item = sq_item(kSqWeapons[w].item, kSqWeapons[w].pack);
   if (item >= 0 && kSqItems[item].kind == SqKind::ammo)  // the hand grenade: held while stocked
     return ammo_of(body, kSqItems[item].ammo) > 0;
@@ -110,7 +111,9 @@ bool sq_can_fire(const SqBody& body, int w) {
 }
 
 int sq_best_weapon(const SqBody& body) {
-  if (body.quake) {  // Quake's choice: the lightning gun down to the axe, the launchers never
+  if (body.worn == SqArsenal::arena) return arena_best_weapon(body);
+  if (body.worn ==
+      SqArsenal::quake) {  // Quake's choice: the lightning gun down to the axe, the launchers never
     constexpr SqWeapon kOrder[] = {SqWeapon::q1_lightning, SqWeapon::q1_super_nailgun,
                                    SqWeapon::q1_super_shotgun, SqWeapon::q1_nailgun,
                                    SqWeapon::q1_shotgun};
@@ -280,7 +283,8 @@ bool sq_flash_plays(int value, const char* sample) {
 int sq_armour_save(SqBody& body, int damage, bool energy) {
   if (body.armour == SqArmour::none || body.armour_count <= 0 || damage <= 0) return 0;
   const SqArmourRow& a = kSqArmours[static_cast<int>(body.armour)];
-  const float share = energy && !body.quake ? a.energy : a.normal;  // Quake's knows no energy
+  const float share =
+      energy && body.worn != SqArsenal::quake ? a.energy : a.normal;  // Quake's knows no energy
   const float exact = share * float(damage);
   int saved = static_cast<int>(exact);
   if (float(saved) < exact) saved++;  // rounded up
@@ -363,7 +367,9 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
       words = "tripped on " + pronoun(gender, false) + " own grenade";
     else if (blast && (weapon == int(SqWeapon::rocket_launcher) ||
                        weapon == int(SqWeapon::q1_rocket_launcher) ||
-                       weapon == int(SqWeapon::q1_grenade_launcher)))
+                       weapon == int(SqWeapon::q1_grenade_launcher) ||
+                       weapon == int(SqWeapon::q3_rocket_launcher) ||
+                       weapon == int(SqWeapon::q3_grenade_launcher)))
       words = "blew " + pronoun(gender, true) + " up";
     else if (weapon == int(SqWeapon::bfg) && (blast || how == kSqHowDirect))
       words = "should have used a smaller gun";
@@ -383,6 +389,10 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
   }
   if (sq_quake_weapon(weapon)) {  // Quake's (q2_quake_arms.hpp)
     const SqQuakeWords w = sq_quake_words(weapon);
+    words = w.words, tail = w.tail;
+  }
+  if (sq_arena_weapon(weapon)) {  // Quake III Arena's (q2_arena_arms.hpp)
+    const SqQuakeWords w = sq_arena_words(weapon, blast);
     words = w.words, tail = w.tail;
   }
   switch (weapon) {

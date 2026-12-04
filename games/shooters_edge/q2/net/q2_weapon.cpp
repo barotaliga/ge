@@ -143,7 +143,7 @@ void know_frame(Q2Known& k, const dc::Demo& d, int32_t frame, int weapon, int am
     }
   }
   if (weapon < 0) return;
-  k.weapons |= 1u << weapon;
+  k.weapons |= uint64_t{1} << weapon;
   const int a = static_cast<int>(sv::kSqWeapons[weapon].ammo);
   if (a > 0) {  // the frame's own count, newer than any arsenal
     k.ammo[a] = static_cast<int16_t>(ammo);
@@ -156,7 +156,7 @@ sv::SqBody body_of(const Q2Known& k) {
   sv::SqBody b;
   b.blaster = true;  // never lost
   for (int w = 0; w < sv::kSqWeaponCount; w++) {
-    if ((k.weapons & (1u << w)) == 0 || sv::kSqWeapons[w].item == nullptr) continue;
+    if ((k.weapons & (uint64_t{1} << w)) == 0 || sv::kSqWeapons[w].item == nullptr) continue;
     const int item = sv::sq_item(sv::kSqWeapons[w].item);
     if (item >= 0 && sv::kSqItems[item].kind != sv::SqKind::ammo) b.counts[item] = 1;
   }

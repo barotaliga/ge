@@ -36,6 +36,7 @@
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -78,11 +79,33 @@ enum class SqWeapon : uint8_t {
   q1_grenade_launcher,
   q1_rocket_launcher,
   q1_lightning,
+  // Quake III Arena's nine (q2_arena_arms.hpp), fired whole the same way (`cr_items q3`), in its
+  // own order.
+  q3_gauntlet,
+  q3_machinegun,
+  q3_shotgun,
+  q3_grenade_launcher,
+  q3_rocket_launcher,
+  q3_lightning,
+  q3_railgun,
+  q3_plasma,
+  q3_bfg,
 };
-inline constexpr int kSqWeaponCount = 28;
+inline constexpr int kSqWeaponCount = 37;
 inline constexpr int kSqQuakeFirst = int(SqWeapon::q1_axe);
-// Whether weapon `w` is one of Quake's.
-constexpr bool sq_quake_weapon(int w) { return w >= kSqQuakeFirst && w < kSqWeaponCount; }
+inline constexpr int kSqArenaFirst = int(SqWeapon::q3_gauntlet);
+// Whether weapon `w` is one of Quake's, or one of Quake III Arena's.
+constexpr bool sq_quake_weapon(int w) { return w >= kSqQuakeFirst && w < kSqArenaFirst; }
+constexpr bool sq_arena_weapon(int w) { return w >= kSqArenaFirst && w < kSqWeaponCount; }
+// An arsenal's first row and how many it holds (the rules' own: the whole table from 0).
+constexpr int sq_arsenal_first(SqArsenal a) {
+  return a == SqArsenal::quake ? kSqQuakeFirst : a == SqArsenal::arena ? kSqArenaFirst : 0;
+}
+constexpr int sq_arsenal_size(SqArsenal a) {
+  return a == SqArsenal::quake   ? kSqArenaFirst - kSqQuakeFirst
+         : a == SqArsenal::arena ? kSqWeaponCount - kSqArenaFirst
+                                 : kSqQuakeFirst;
+}
 
 // What one shot is. The Reckoning's after the base game's: the ion ripper's bouncing bolt, the
 // hyper guard's blue bolt, the phalanx's plasma ball, the beta maiden's homing rocket, the gekk's
@@ -125,51 +148,37 @@ enum class SqShot : uint8_t {
   q1_super_spike,
   q1_grenade,
   q1_rocket,
+  // Quake III Arena's (q2_arena_arms.hpp): the grenade that bounces, the rocket, the plasma
+  // gun's ball and the BFG's.
+  q3_grenade,
+  q3_rocket,
+  q3_plasma,
+  q3_bfg,
 };
-inline constexpr int kSqShotKinds = 29;
+inline constexpr int kSqShotKinds = 33;
 inline constexpr int kSqQuakeShotFirst = int(SqShot::q1_spike);
-// Whether shot kind `k` is one of Quake's.
-constexpr bool sq_quake_shot(SqShot k) { return int(k) >= kSqQuakeShotFirst; }
+inline constexpr int kSqArenaShotFirst = int(SqShot::q3_grenade);
+// Whether shot kind `k` is one of Quake's, or one of Quake III Arena's.
+constexpr bool sq_quake_shot(SqShot k) {
+  return int(k) >= kSqQuakeShotFirst && int(k) < kSqArenaShotFirst;
+}
+constexpr bool sq_arena_shot(SqShot k) { return int(k) >= kSqArenaShotFirst; }
 // Each kind's effect bits in flight (its trail and light on a client): a bolt the blaster's (8), a
 // grenade's smoke (32), a rocket's (16), the BFG's ball (128) with its frames run fast (0x2000);
 // the ion ripper's trail (0x00100000), the blue bolt's (0x00400000), the plasma's (0x01000000,
 // its frames fast), the spit the blaster's; Ground Zero's mines and bomb the grenade's smoke, the
 // disruptor's bolt the tracker's (0x04000000), the green bolt the blaster's and the tracker's;
-// Quake's spikes none, its grenade the grenade's smoke, its rocket the rocket's.
-inline constexpr int kSqShotEffects[kSqShotKinds] = {8,
-                                                     0,
-                                                     0,
-                                                     32,
-                                                     16,
-                                                     0,
-                                                     128 | 0x2000,
-                                                     32,
-                                                     0x00100000,
-                                                     0x00400000,
-                                                     0x01000000 | 0x2000,
-                                                     16,
-                                                     8,
-                                                     0,
-                                                     0,
-                                                     32,
-                                                     32,
-                                                     0x04000000,
-                                                     32,
-                                                     0,
-                                                     0,
-                                                     8 | 0x04000000,
-                                                     0,
-                                                     0,
-                                                     0,
-                                                     0,
-                                                     0,
-                                                     32,
-                                                     16};
+// Quake's spikes none, its grenade the grenade's smoke, its rocket the rocket's; Quake III
+// Arena's grenade and rocket the same, its plasma the blue bolt's, its BFG's ball the BFG's.
+inline constexpr int kSqShotEffects[kSqShotKinds] = {
+    8,  0, 0, 32, 16, 0,  128 | 0x2000, 32, 0x00100000, 0x00400000, 0x01000000 | 0x2000,
+    16, 8, 0, 0,  32, 32, 0x04000000,   32, 0,          0,          8 | 0x04000000,
+    0,  0, 0, 0,  0,  32, 16,           32, 16,         0x00400000, 128 | 0x2000};
 // The render flag each kind is drawn with (8 full bright: the ion ripper's bolt, the flechette;
 // 0x8000 seen through IR goggles: Ground Zero's mines and bomb; its spheres both).
 inline constexpr int kSqShotRender[kSqShotKinds] = {
-    0,      0,      0, 0,      0, 0, 0, 0,          8,          0,          0, 0, 0, 0, 8,
-    0x8000, 0x8000, 0, 0x8000, 0, 0, 0, 8 | 0x8000, 8 | 0x8000, 8 | 0x8000, 0, 0, 0, 0};
+    0, 0,      0, 0, 0, 0,          0,          0,          8, 0, 0, 0, 0, 0, 8, 0x8000, 0x8000,
+    0, 0x8000, 0, 0, 0, 8 | 0x8000, 8 | 0x8000, 8 | 0x8000, 0, 0, 0, 0, 0, 0, 0, 0};
 
 struct SqWeaponRow {       // NOLINT(clang-analyzer-optin.performance.Padding): a table
   const char* name;        // the name a player reads and `use` takes
@@ -188,9 +197,9 @@ struct SqWeaponRow {       // NOLINT(clang-analyzer-optin.performance.Padding): 
   // The rules it belongs to (q2_pack.hpp): its view model, sound and shots are registered only
   // under its pack, so the base game's lists do not move.
   gc::Q2Pack pack = gc::Q2Pack::base;
-  // Quake's (q2_quake_arms.hpp): held, registered and fired only when the rules wear Quake's
-  // weapons, and then alone.
-  bool quake = false;
+  // Whose it is: another game's (q2_quake_arms.hpp, q2_arena_arms.hpp) is held, registered and
+  // fired only when the rules wear that game's weapons, and then alone.
+  SqArsenal arsenal = SqArsenal::own;
 };
 
 // A base game's weapon's row: its numbers the shared hand's (shooters_edge/q2/defs/q2_arms.hpp), so
@@ -249,7 +258,39 @@ constexpr SqWeaponRow sq_quake_row(int i, const char* name, const char* item, Sq
           0,
           0,
           gc::Q2Pack::base,
-          true};
+          SqArsenal::quake};
+}
+
+// One of Quake III Arena's weapons' row (`ge::classic::kQ3Arms`' row `weapon`: its name, its
+// damage), by the same frames as Quake's rows: its weapon clock in steps of the hand (0.1 s) is
+// its `period`, a weapon of one step fires each step while attack is held. `view` is its model,
+// `sound` its shot's.
+constexpr SqWeaponRow sq_arena_row(int weapon, const char* item, const char* view,
+                                   const char* sound, SqAmmo ammo, SqShot shot) {
+  const ge::classic::Q3Arm& a = ge::classic::q3_arm(weapon);
+  const int period = a.refire_ms <= 100 ? 1 : a.refire_ms / 100;
+  const bool held = period == 1;
+  const int last_fire = held ? 2 : period - 1;
+  return {a.name.data(),
+          item,
+          view,
+          sound,
+          ammo,
+          ammo == SqAmmo::none ? 0 : 1,
+          0,
+          last_fire,
+          last_fire + 1,
+          last_fire + 2,
+          1,
+          held ? 2 : 1,
+          shot,
+          a.damage,
+          a.damage,
+          a.damage,
+          0,
+          0,
+          gc::Q2Pack::base,
+          SqArsenal::arena};
 }
 
 inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
@@ -322,6 +363,31 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     sq_quake_row(6, "Rocket Launcher", "weapon_rocketlauncher", SqAmmo::rockets, 8,
                  SqShot::q1_rocket),
     sq_quake_row(7, "Thunderbolt", "weapon_railgun", SqAmmo::cells, 1, SqShot::rail),
+    // Quake III Arena's (q2_arena_arms.hpp): each kept as the item of these rules whose place
+    // it takes; the gauntlet and the machinegun are a spawn's.
+    sq_arena_row(ge::classic::kQ3Gauntlet, nullptr, "models/weapons2/gauntlet/gauntlet.md3",
+                 "weapons/melee/fstatck.wav", SqAmmo::none, SqShot::pellets),
+    sq_arena_row(ge::classic::kQ3Machinegun, nullptr, "models/weapons2/machinegun/machinegun.md3",
+                 "weapons/machinegun/machgf1b.wav", SqAmmo::bullets, SqShot::bullet),
+    sq_arena_row(ge::classic::kQ3Shotgun, "weapon_supershotgun",
+                 "models/weapons2/shotgun/shotgun.md3", "weapons/shotgun/sshotf1b.wav",
+                 SqAmmo::shells, SqShot::pellets),
+    sq_arena_row(ge::classic::kQ3GrenadeLauncher, "weapon_grenadelauncher",
+                 "models/weapons2/grenadel/grenadel.md3", "weapons/grenade/grenlf1a.wav",
+                 SqAmmo::grenades, SqShot::q3_grenade),
+    sq_arena_row(ge::classic::kQ3RocketLauncher, "weapon_rocketlauncher",
+                 "models/weapons2/rocketl/rocketl.md3", "weapons/rocket/rocklf1a.wav",
+                 SqAmmo::rockets, SqShot::q3_rocket),
+    sq_arena_row(ge::classic::kQ3LightningGun, "weapon_chaingun",
+                 "models/weapons2/lightning/lightning.md3", "weapons/lightning/lg_fire.wav",
+                 SqAmmo::cells, SqShot::rail),
+    sq_arena_row(ge::classic::kQ3Railgun, "weapon_railgun", "models/weapons2/railgun/railgun.md3",
+                 "weapons/railgun/railgf1a.wav", SqAmmo::slugs, SqShot::rail),
+    sq_arena_row(ge::classic::kQ3PlasmaGun, "weapon_hyperblaster",
+                 "models/weapons2/plasma/plasma.md3", "weapons/plasma/hyprbf1a.wav", SqAmmo::cells,
+                 SqShot::q3_plasma),
+    sq_arena_row(ge::classic::kQ3Bfg, "weapon_bfg", "models/weapons2/bfg/bfg.md3",
+                 "weapons/bfg/bfg_fire.wav", SqAmmo::cells, SqShot::q3_bfg),
 };
 
 // A row's runs of frames and how weapon `w`'s fire frames fire, as the shared hand steps them.
@@ -329,7 +395,7 @@ constexpr ge::classic::Q2ArmFrames sq_runs(const SqWeaponRow& r) {
   return {r.last_activate, r.last_fire, r.last_idle, r.last_deactivate, r.fire_from, r.fire_to};
 }
 constexpr ge::classic::Q2Held sq_held_fire(int w) {
-  if (sq_quake_weapon(w))  // the nailguns and the lightning gun: a shot each step while held
+  if (sq_quake_weapon(w) || sq_arena_weapon(w))  // another game's: a shot each step while held
     return kSqWeapons[w].fire_to > kSqWeapons[w].fire_from ? ge::classic::Q2Held::loop
                                                            : ge::classic::Q2Held::once;
   return w >= 0 && w < ge::classic::kQ2ArmCount ? ge::classic::kQ2Arms[w].held
@@ -347,22 +413,25 @@ inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {
     gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
     gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
     gc::Q2Pack::ground_zero, gc::Q2Pack::base,        gc::Q2Pack::base,
-    gc::Q2Pack::base,        gc::Q2Pack::base};  // Quake's last: registered only when its weapons
-                                                 // are worn
-// Whether shot kind `k` flies under `pack`, with Quake's weapons worn or not (`quake`).
-constexpr bool sq_shot_flies(int k, gc::Q2Pack pack, bool quake) {
-  return sq_quake_shot(SqShot(k)) ? quake : gc::q2_pack_has(pack, kSqShotPacks[k]);
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base};
+// Whether shot kind `k` flies under `pack` with `worn`'s weapons held: another game's last, each
+// registered only while its weapons are worn.
+constexpr bool sq_shot_flies(int k, gc::Q2Pack pack, SqArsenal worn) {
+  if (sq_quake_shot(SqShot(k))) return worn == SqArsenal::quake;
+  if (sq_arena_shot(SqShot(k))) return worn == SqArsenal::arena;
+  return gc::q2_pack_has(pack, kSqShotPacks[k]);
 }
 // Whether a weapon steps and throws as the hand grenade does (the grenades and the trap).
 constexpr bool sq_thrown(int w) {
   return w == int(SqWeapon::hand_grenade) || w == int(SqWeapon::trap);
 }
-// Whether weapon `w` plays under `pack` (the base game's always, a pack's under it); with Quake's
-// weapons worn (`quake`), Quake's eight alone.
-constexpr bool sq_weapon_plays(int w, gc::Q2Pack pack, bool quake = false) {
+// Whether weapon `w` plays under `pack` (the base game's always, a pack's under it); with another
+// game's weapons worn (`worn`), that game's alone.
+constexpr bool sq_weapon_plays(int w, gc::Q2Pack pack, SqArsenal worn = SqArsenal::own) {
   if (w < 0 || w >= kSqWeaponCount) return false;
-  if (quake || kSqWeapons[w].quake) return quake && kSqWeapons[w].quake;
-  return gc::q2_pack_has(pack, kSqWeapons[w].pack);
+  if (kSqWeapons[w].arsenal != worn) return false;
+  return worn != SqArsenal::own || gc::q2_pack_has(pack, kSqWeapons[w].pack);
 }
 
 // The hand grenade's fuse, s, lit at frame 11; its throw's speed runs from the least (let go at
@@ -370,23 +439,24 @@ constexpr bool sq_weapon_plays(int w, gc::Q2Pack pack, bool quake = false) {
 inline constexpr double kSqGrenadeFuse = 3.2;
 inline constexpr float kSqThrowLeast = 400, kSqThrowMost = 800;
 
-// The weapon `item` (an item row) gives, or -1 when it gives none; `quake`: among Quake's, by the
-// item that stands for it (q2_quake_arms.hpp).
-int sq_weapon_of_item(int item, bool quake = false);
-// The weapon called `name` (its name, any case), or -1; `quake`: among Quake's.
-int sq_weapon_named(std::string_view name, bool quake = false);
+// The weapon `item` (an item row) gives, or -1 when it gives none; `worn`: among that game's, by
+// the item that stands for it (q2_quake_arms.hpp, q2_arena_arms.hpp).
+int sq_weapon_of_item(int item, SqArsenal worn = SqArsenal::own);
+// The weapon called `name` (its name, any case), or -1; `worn`: among that game's.
+int sq_weapon_named(std::string_view name, SqArsenal worn = SqArsenal::own);
 
 // The item a player calls `name` (its pickup name, any case), or -1.
 int sq_item_named(std::string_view name);
 
 // Whether `body` holds weapon `w` (the blaster always; Quake's axe and shotgun always when Quake's
-// are worn, and none of these rules' own then).
+// are worn, Quake III Arena's gauntlet and machinegun when its are, and none of these rules' own
+// then).
 bool sq_holds(const SqBody& body, int w);
 // Whether `body` holds `w` and the ammo for a shot of it.
 bool sq_can_fire(const SqBody& body, int w);
 // The best weapon with ammo: railgun, hyperblaster, chaingun, machinegun, super shotgun (2 shells
 // or more), shotgun, blaster; with Quake's worn: lightning gun, super nailgun, super shotgun,
-// nailgun, shotgun, axe.
+// nailgun, shotgun, axe; with Quake III Arena's, the newest it can fire (q2_arena_arms.hpp).
 int sq_best_weapon(const SqBody& body);
 
 enum class SqHandState : uint8_t { activating, ready, firing, dropping };

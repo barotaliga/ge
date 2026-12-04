@@ -610,7 +610,7 @@ struct Demo {
   // of a change. Kinds past `kArsenalAmmo` are read and passed over.
   static constexpr int kArsenalAmmo = 16;
   bool arsenal_told = false;
-  uint32_t arsenal_weapons = 0;
+  uint64_t arsenal_weapons = 0;
   int16_t arsenal_ammo[kArsenalAmmo] = {};
   // Our server of Quake II takes this client's voice (svc 121's empty message as it entered);
   // the voices it relays go into `DemoState::voice` as Quake's do.
