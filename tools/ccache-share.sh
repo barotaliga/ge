@@ -58,6 +58,17 @@ bootstrap() {
     echo "ccache-share: tools/setup-ubuntu.sh failed; building without the compiler cache" >&2
 }
 
+# The compiler cache's size limit where a share is used (GE_CCACHE_SHARE_SIZE, default 3G): a
+# whole debug build's objects are about 1.5 GB and a release build's come on top, so a smaller
+# cache evicts what the next container's first build needs (a 1.2 GB one, restored into a new
+# container, hit a third of its first build). Set whenever it differs, so a container keeps no
+# smaller limit set by hand.
+size_limit() {
+  command -v ccache >/dev/null || return 0
+  local want="${GE_CCACHE_SHARE_SIZE:-3G}"
+  [[ "$(ccache -k max_size 2>/dev/null)" == "$want" ]] || ccache -M "$want" >/dev/null 2>&1 || true
+}
+
 # The local directory of a cache, or nothing when this machine has none.
 local_of() {
   case "$1" in
@@ -119,6 +130,17 @@ save_one() {
     -z "$(find "$dir" -newer "$manifest" -print -quit 2>/dev/null)" ]]; then
     return 0
   fi
+  # A compiler cache much smaller than the one saved (cut down by a small limit, or of a build
+  # that stopped early) never replaces it: the next container would compile what this one lacks.
+  if [[ "$name" == ccache && -f "$manifest" ]]; then
+    local have saved
+    have="$(du -sm "$dir" 2>/dev/null | cut -f1)"
+    saved="$(awk 'NR > 1 { s += $2 } END { printf "%.0f", s / 1048576 }' "$manifest")"
+    if ((${have:-0} * 10 < ${saved:-0} * 7)); then
+      echo "ccache-share: this cache (${have} MB) is under 70% of the one saved (${saved} MB); kept the saved one" >&2
+      return 0
+    fi
+  fi
   mkdir -p "$share"
   id="$(date -u +%Y%m%dT%H%M%S)-$(hostname | tr -cd 'A-Za-z0-9' | cut -c1-12)-$$"
   local t=$SECONDS
@@ -146,6 +168,7 @@ case "${1:-}" in
   where) echo "$share" ;;
   restore)
     bootstrap
+    size_limit
     restore_one ccache
     restore_one deps
     ;;
@@ -160,6 +183,7 @@ case "${1:-}" in
     fi
     exec 8>"${TMPDIR:-/tmp}/ge-ccache-share-save.lock"
     flock -n 8 || exit 0 # a save from this machine is already running
+    size_limit
     save_one ccache
     save_one deps
     ;;

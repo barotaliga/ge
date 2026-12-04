@@ -56,7 +56,7 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
 `tools/session-start.sh` is the cloud session's SessionStart hook (registered in
 `.claude/settings.json`, the one Claude-specific config file; the script lives in `tools/` with the
 other checks). It returns at once and leaves a detached worker that runs `tools/setup-ubuntu.sh --https-mirrors`
-(the container's proxy passes HTTPS alone) and then `make build` into `build/debug/`. One worker at a time (`build/session-start.lock`); the log is
+(the container's proxy passes HTTPS alone) and then `make build-lean` into `build/debug/` (every object, library and program, no test executable: the debug tests' executables together overran a container's disk and failed the build). One worker at a time (`build/session-start.lock`); the log is
 `build/session-start.log`, the state `build/session-start.status`; `--wait` blocks until it ends.
 It does nothing outside a cloud session unless `GE_SESSION_BUILD=1`. 
 

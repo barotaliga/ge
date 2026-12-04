@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build build-lean test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -69,6 +69,18 @@ build:
 	@tools/ccache-share.sh restore
 	tools/configure.sh $(PRESET)
 	cmake --build --preset $(PRESET)
+	@tools/ccache-share.sh save
+
+# Everything but the test executables: every object, every library and every program, as
+# precheck's wide build has it. The debug preset's test executables are about 200 MB each under
+# ASan, more than a cloud container's disk holds at once; `make test T=<regex>` and precheck link
+# the ones they run. The session's start (tools/session-start.sh) builds this.
+build-lean:
+	@tools/ccache-share.sh restore
+	tools/configure.sh $(PRESET)
+	ninja -C build/$(PRESET) -t targets all | awk -F': ' \
+	  '$$2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $$1 } $$2 ~ /_EXECUTABLE_LINKER/ && $$1 !~ /^tests\// { print $$1 }' | \
+	  grep -v '^/' | xargs ninja -C build/$(PRESET)
 	@tools/ccache-share.sh save
 
 # Every test case in parallel, one per core (CTEST_PARALLEL_LEVEL overrides). T=<regex> runs only
