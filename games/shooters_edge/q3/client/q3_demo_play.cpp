@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -241,44 +242,18 @@ const char* kept_name(std::string name) {
   return names.insert(std::move(name)).first->c_str();
 }
 
-// A death's means in the hot spot file's words: the weapon's, or what the map did.
+// A death's means in the hot spot file's words, in the means' own order: a weapon's word (its
+// blast the same as its shot), what the map did, the victim's own doing; "world" for the rest.
+constexpr const char* kMeansWord[] = {
+    "world", "sg",    "gauntlet", "mg",    "gl",       "gl",    "rl",
+    "rl",    "pg",    "pg",       "rg",    "lg",       "bfg",   "bfg",
+    "water", "slime", "lava",     "world", "telefrag", "world", "self",
+};
+static_assert(gc::kQ3MeansSuicide + 1 == std::size(kMeansWord) && gc::kQ3MeansShotgun == 1 &&
+              gc::kQ3MeansLava == 16 && gc::kQ3MeansTelefrag == 18);
+
 const char* means_word(int32_t means) {
-  switch (means) {
-    case gc::kQ3MeansShotgun:
-      return "sg";
-    case gc::kQ3MeansGauntlet:
-      return "gauntlet";
-    case gc::kQ3MeansMachinegun:
-      return "mg";
-    case gc::kQ3MeansGrenade:
-    case gc::kQ3MeansGrenadeSplash:
-      return "gl";
-    case gc::kQ3MeansRocket:
-    case gc::kQ3MeansRocketSplash:
-      return "rl";
-    case gc::kQ3MeansPlasma:
-    case gc::kQ3MeansPlasmaSplash:
-      return "pg";
-    case gc::kQ3MeansRailgun:
-      return "rg";
-    case gc::kQ3MeansLightning:
-      return "lg";
-    case gc::kQ3MeansBfg:
-    case gc::kQ3MeansBfgSplash:
-      return "bfg";
-    case gc::kQ3MeansWater:
-      return "water";
-    case gc::kQ3MeansSlime:
-      return "slime";
-    case gc::kQ3MeansLava:
-      return "lava";
-    case gc::kQ3MeansTelefrag:
-      return "telefrag";
-    case gc::kQ3MeansSuicide:
-      return "self";
-    default:
-      return "world";
-  }
+  return means >= 0 && size_t(means) < std::size(kMeansWord) ? kMeansWord[means] : "world";
 }
 
 // What happened to an entity, or to the watched player, this frame.
