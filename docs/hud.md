@@ -134,6 +134,22 @@ those straight from the player's packs at start (or a lab from classic-enhance's
 no choice between the two: with a classic game loaded its own pictures are drawn, and the free art
 only with Shooter's Edge's own content (`client/classic_pictures.hpp`'s `hud_art_of`).
 
+Two more elements are any shooter's (`genres/shooter`), off until the player turns them on so no
+look's stock picture changes. **The frag feed** (`hud_fragfeed_show`, top left;
+`shooter/frag_feed.hpp`) is the last deaths as short lines, the killer's name, the weapon and the
+victim's, each name in the colour of its side to the viewer; a game gives it its death lines as
+templates (`shooter/obituaries.hpp`), which read a printed line back into who killed whom with
+what, so it works on any server and in any recording, and a death it shows is not also said in the
+notify lines. **The team overlay** (`hud_team_show`, bottom right; `shooter/team_overlay.hpp`) is
+a table of the viewer's team, a row a player: name, place by the map's place names, health and
+armour (the armour in its class's colour), the best weapons as one word and the rounds for the
+best. The server tells each player of the team twice a second in a stuffed comment line a client
+that does not know it skips, when the server allows it (`sv_teaminfo 1`, off by default); a
+spectator, TV and a recording are told of every player always, and under a competition ruleset
+the table is hidden while the player plays a match. Both are strips, so the
+layout's cvars place and scale them (`hud_fragfeed_anchor`, `hud_team_x`, ...); `hud_sbar`
+between 0 and 1 draws the classic bar's panels see-through over a full-height view.
+
 ### The crosshair
 
 `hud/crosshair.hpp` is any game's crosshair as the player sets it: `crosshair` (0 none, 1 the

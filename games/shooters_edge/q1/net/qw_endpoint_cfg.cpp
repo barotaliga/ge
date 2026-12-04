@@ -35,6 +35,10 @@ constexpr gs::GameRule kEndpointRules[] = {
      "Whether, with sv_antilag 2, a player's rockets, grenades and nails meet the others where he "
      "saw them.",
      nullptr, "0: off (the default); 1: on"},
+    {"sv_teaminfo",
+     "Whether each player is told where his teammates are, with their health, armour and weapons "
+     "(the team overlay). Spectators, TV and recordings are told of every player either way.",
+     nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
      "0: as far as the history goes (the default); 1..1000: that many"},
     {"sv_antilag_exact",
@@ -342,6 +346,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_lanrate", 0, 1, lan_rate, error) ||
       !endpoint_int(c, "sv_antilag", 0, 2, antilag, error) ||
       !endpoint_flag(c, "sv_antilag_projectiles", cfg.antilag_projectiles, error) ||
+      !endpoint_flag(c, "sv_teaminfo", cfg.team_info, error) ||
       !endpoint_int(c, "sv_antilag_max", 0, 1000, cfg.antilag_max_ms, error) ||
       !endpoint_int(c, "sv_voip", 0, 1, voice, error) ||
       !endpoint_flag(c, "sv_voipecho", cfg.voice_echo, error) ||

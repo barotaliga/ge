@@ -35,7 +35,7 @@ struct Q2TvRelayConfig {
   Q2TvConfig face;              // the viewers' side: the name, the password, the limits
   std::string watcher = "tv";   // the watcher's name on the server
   std::string server_password;  // the server's, when it asks one
-  double delay_s = 7;           // the match held back this long
+  double delay_s = 15;          // the match held back this long
   double whole_every = 2;       // s between whole frames asked of the server
 };
 

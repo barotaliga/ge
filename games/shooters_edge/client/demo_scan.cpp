@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "shooters_edge/client/timedemo.hpp"
 
@@ -98,6 +99,9 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
   std::vector<int> flying_entity;
 
   const auto stat_of = [&](int slot, int stat) { return demo_player_stat(d, slot, stat); };
+  // A game that tells every death itself is believed over what a player's state looks like.
+  const bool told = s.format == DemoFormat::q3;
+  int64_t notices_read = s.notices_taken;
 
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
@@ -175,6 +179,28 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
         if (a > static_cast<int>(i) + 1) a--;
     }
 
+    // The deaths told since the last frame, each a kill as the game gave it.
+    for (; notices_read < s.notices_taken; notices_read++) {
+      const int64_t back = s.notices_taken - notices_read;
+      if (back > static_cast<int64_t>(s.notices.size())) continue;  // more than are kept
+      const DemoNotice& n = s.notices[s.notices.size() - static_cast<size_t>(back)];
+      DemoKill k;
+      k.t = now;
+      k.victim = n.victim;
+      k.killer = n.killer;
+      k.told = n.what;
+      k.victim_at = n.at;
+      k.telefrag = std::string_view(n.what) == "telefrag";
+      const bool other = n.killer >= 0 && n.killer != n.victim;
+      if (other && static_cast<size_t>(n.killer) < s.players.size() &&
+          s.players[static_cast<size_t>(n.killer)].present) {
+        k.killer_at = s.players[static_cast<size_t>(n.killer)].origin;
+        k.distance = dist(k.killer_at, k.victim_at);
+      }
+      out.kills.push_back(k);
+      out.deaths++;
+    }
+
     for (int k = 0; k < kSlots && static_cast<size_t>(k) < s.players.size(); k++) {
       const DemoEntity& p = s.players[static_cast<size_t>(k)];
       if (!p.present) continue;
@@ -188,7 +214,7 @@ bool scan_demo(const Demo& opened, DemoScan& out, std::string& error, bool track
       std::vector<Past>& h = past[static_cast<size_t>(k)];
       if (!h.empty() && dist(p.origin, h.back().origin) >= kTeleportJump)
         jumped[static_cast<size_t>(k)] = now;
-      if (dead && !was_dead[static_cast<size_t>(k)]) {
+      if (dead && !was_dead[static_cast<size_t>(k)] && !told) {
         Death dd;
         dd.t = now;
         dd.victim = k;

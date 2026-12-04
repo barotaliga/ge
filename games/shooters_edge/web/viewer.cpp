@@ -19,6 +19,13 @@
 // (`unpack_more`). Play starts two blocks in, so a block's second of travel is already in hand;
 // when the recording runs out before the next block, the picture holds its last frame.
 //
+// A PLAYLIST ON THE AIR (docs/tv.md § A playlist on the air): a node that broadcasts a playlist
+// answers the viewer's ask with its entries and where the broadcast stands; the entry on the air
+// is fetched over the same WebSocket and played from that moment with the demo's own controls
+// (client/tv_program.hpp: Tab the playlist, `.` and `,` the next and the previous, S shuffle, B
+// back to live). The page's address follows what plays (`#demo=<hash>&t=<seconds>`), so the link
+// in the address bar opens that moment; a reload returns to the broadcast.
+//
 // ge:summary Shooter's Edge's web viewer: packs and a demo fetched, the world drawn on the canvas
 // ge:keywords web viewer browser wasm webgpu canvas demo playdemo hub watch shooters_edge_viewer
 // ge:keywords live broadcast tv websocket transport seek pause speed play-bar
@@ -48,6 +55,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/tv_program.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -181,6 +189,7 @@ int main(int argc, char** argv) {
       return fail("The broadcast did not answer. Open it in the game below.",
                   "no WebSocket to " + args.tv);
     ge::web::ws_send(broadcast.socket, ge::tv::tv_hello("web viewer", false));
+    ge::web::ws_send(broadcast.socket, ge::tv::tv_playlist_ask());
   } else {
     ge::web::say("Loading the demo...");
     std::vector<uint8_t> demo_bytes;
@@ -234,6 +243,15 @@ int main(int argc, char** argv) {
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
+  // A playlist on the air (client/tv_program.hpp), when the node broadcasts one. A link's moment
+  // is opened in place of the broadcast; a reload returns to the broadcast.
+  cl::TvProgram program;
+  program.seed = static_cast<uint32_t>(ge::web::next_frame() * 1000) | 1u;
+  if (live && !ge::web::page_reloaded()) cl::program_open_share(program, ge::web::page_fragment());
+  std::string shared;  // the page's address as last written
+  const cl::ProgramSend to_node = [&](std::span<const uint8_t> m) {
+    ge::web::ws_send(broadcast.socket, m);
+  };
   double last_ms = ge::web::next_frame();
   for (uint64_t frame = 0;; frame++) {
     const double now_ms = ge::web::next_frame();
@@ -243,7 +261,20 @@ int main(int argc, char** argv) {
     if (live) {
       std::string line;
       if (!pump(broadcast, t, line, error)) return fail(line, error);
-      if (!broadcast.open) {
+      const cl::ProgramNews news = cl::program_step(program, broadcast.watch, t, playback,
+                                                    now_ms / 1000.0, to_node, line, error);
+      if (news == cl::ProgramNews::loading) ge::web::say(line);
+      if (news == cl::ProgramNews::failed) {
+        if (program.list.entries.size() < 2) return fail(line, error);
+        std::fprintf(stderr, "shooters_edge_viewer: %s\n", error.c_str());
+        ge::web::say(line);
+        cl::program_skip(program, 1);
+      }
+      if (!program.list.entries.empty()) {
+        if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
+          return fail("The connection to the TV was lost. Load the page again.");
+        if (program.entry < 0) continue;  // the first recording is still on its way
+      } else if (!broadcast.open) {
         if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
           return fail("The broadcast stopped before the match was shown.");
         const char* line =
@@ -258,16 +289,35 @@ int main(int argc, char** argv) {
     for (const int k : page.pressed)
       if (k >= 0 && k < static_cast<int>(keys.size())) keys[static_cast<size_t>(k)] = true;
     std::vector<std::string> lines;
-    if (const int to = shooters_edge::livemap::watch_keys(live_map, keys, t.demo.state, live, true);
+    // A node's stream runs on the node's clock; a playlist's recording is a demo played.
+    const bool listed = !program.list.entries.empty();
+    const bool stream = live && !listed;
+    const bool list_keys =
+        listed && cl::program_input(program, t, {keys, page.x, page.y, page.button},
+                                    static_cast<int>(w), static_cast<int>(h), now_ms / 1000.0);
+    if (list_keys) keys.fill(false);  // the playlist is up: the keys are its own
+    if (const int to =
+            shooters_edge::livemap::watch_keys(live_map, keys, t.demo.state, stream, true);
         to >= 0)
       t.demo.track = playback.track = to;  // the map's Space: the next player
     playback.rate = shooters_edge::livemap::watch_fly_step(live_map, dt);  // held, then caught up
     const cl::PlaybackInput in{keys, page.x, page.y, page.button};
-    const cl::TimedemoStep st =
-        live ? cl::playdemo_step(t, dt, playback.rate, error)
-             : cl::playback_step(playback, t, in, static_cast<int>(w), static_cast<int>(h), dt,
-                                 now_ms / 1000.0, lines, error);
+    cl::TimedemoStep st =
+        stream ? cl::playdemo_step(t, dt, playback.rate, error)
+               : cl::playback_step(playback, t, in, static_cast<int>(w), static_cast<int>(h), dt,
+                                   now_ms / 1000.0, lines, error);
     for (const std::string& l : lines) std::fprintf(stderr, "%s\n", l.c_str());
+    if (listed && (st == cl::TimedemoStep::error || st == cl::TimedemoStep::end)) {
+      // A recording that stops part way is left as one that ended: the next one follows.
+      if (st == cl::TimedemoStep::error)
+        std::fprintf(stderr, "shooters_edge_viewer: %s\n", error.c_str());
+      cl::program_ended(program, now_ms / 1000.0);
+      st = cl::TimedemoStep::frame;  // its last frame held until the next one is in
+    }
+    if (listed) {
+      if (std::string now = cl::program_share(program, t); now != shared)
+        ge::web::set_page_fragment(shared = std::move(now));
+    }
     if (st == cl::TimedemoStep::error)
       return fail(live ? "The broadcast stopped part way. Open it in the game below."
                        : "The demo stopped part way. Download it and play it in the game.",
@@ -333,9 +383,12 @@ int main(int argc, char** argv) {
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
     shooters_edge::livemap::watch_frame(live_map, files, map->file, s, overlay, static_cast<int>(w),
                                         static_cast<int>(h), playback.bar_bottom_px);
-    if (!live)
+    if (!stream)
       cl::playback_draw(overlay, playback, t, static_cast<int>(w), static_cast<int>(h),
                         now_ms / 1000.0);
+    if (listed)
+      cl::program_draw(overlay, program, t, static_cast<int>(w), static_cast<int>(h),
+                       now_ms / 1000.0);
     cl::draw_world(*device, *world, view, fx, nullptr, dt, overlay, target);
     surface.present();
   }
