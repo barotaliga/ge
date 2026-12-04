@@ -715,4 +715,17 @@ std::span<const std::string> demo_vweps(const DemoState& s);
 // name of a file is not played (the track `last` stays).
 int q2_music_track(const std::string& text, int last);
 
+// Whether the moment suits making the world again for the figures a match shows now, read with
+// `read_with` (each client's "figure/skin", "": none). A world read before anyone was named (a
+// server just joined: the level is read before its first frame) is made again at once, so nobody
+// plays a match in a stand-in's look; one read with names waits until the viewer is down or the
+// level has ended, when a pause in the picture costs nothing.
+inline bool figures_moment(std::span<const std::string> read_with, const DemoState& s) {
+  if (s.intermission || s.stats[kStatHealth] <= 0) return true;
+  for (const std::string& name : read_with) {
+    if (!name.empty()) return false;
+  }
+  return true;
+}
+
 }  // namespace shooters_edge::client

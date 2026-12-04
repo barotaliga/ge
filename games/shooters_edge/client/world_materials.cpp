@@ -53,7 +53,8 @@ struct WorldMaterials {
   MaterialsReadPtr read;  // the scenes the draws point into
   ba::MaterialDraw draw;  // the classic picture
   ba::MaterialShow show;
-  std::unique_ptr<ba::BspPortal> portal;  // the modern frame's view through a portal
+  const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
+  std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   bool made_over = false;
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
@@ -84,7 +85,8 @@ const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { 
 
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
-                          std::span<const std::string> figures) {
+                          std::span<const std::string> figures,
+                          std::span<const std::string> models) {
   const ba::PictureSource source = [&files](std::string_view name, ge::assets::Image* out) {
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
     if (!img) return false;
@@ -103,6 +105,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.pictures = &source;
     read.map = &map;
     read.figures = figures;
+    read.models = models;
     r.things = make_things(read);
   };
   if (r.classic) {
@@ -180,6 +183,10 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDra
   ba::set_over_window(r.over, w.portal->view.colour_view);
 }
 
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture) {
+  w.picture = picture;
+}
+
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
 
 bool materials_stood_in(const WorldMaterials& w) {
@@ -228,6 +235,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.fx = fx;
   frame.map = &map;
   frame.look = &r.look;
+  frame.picture = w.picture;
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
   const ThingsDrawn drawn = r.things->frame(frame);
@@ -301,6 +309,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     frame.fx = fx;
     frame.map = &map;
     frame.look = &r.look;
+    frame.picture = w.picture;
     frame.eye = &eye;
     frame.through = looks ? &through.eye : nullptr;
     const ThingsDrawn drawn = r.things->frame(frame);

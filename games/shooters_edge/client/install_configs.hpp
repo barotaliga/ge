@@ -10,8 +10,10 @@
 //   the client folder's `configs/config.cfg`, as the bundled client finds it.
 // - **The order** (`start_configs`, each game's steps in client/load_order.hpp): `default.cfg` (a
 //   copy on disk; the one inside the base folder's first pack is the game's own and is not run);
-//   then the install's main config and the files its client runs after it (below); then the
-//   series' one config and the window's own saved `config.cfg` (client/settings.hpp), so a change
+//   then a preset under the player's settings where the game has one and the player's files hold
+//   it on (`SeriesConfig::under_player`: Quake's `cfg_nquake`, q1/client/nquake.hpp); then the
+//   install's main config and the files its client runs after it (below); then the series' one
+//   config and the window's own saved `config.cfg` (client/settings.hpp), so a change
 //   made in this game sticks; then the command line's `+set` pairs, then its other `+` commands.
 //   - Quake: `<client folder>/configs/config.cfg`, with `autoexec.cfg` run just before
 //     it and again after it, as the bundled client does;
@@ -36,6 +38,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -60,19 +63,31 @@ struct ConfigsRun {
 struct SeriesConfig {
   std::vector<std::filesystem::path> files;  // in turn: settings.hpp's `series_settings_files`
   std::function<void(const std::function<void()>&)> outside;
+  // A preset under the player's settings (Quake's `cfg_nquake`: q1/client/nquake.hpp), run after
+  // default.cfg and before any file of the player's, and given those files (the install's main
+  // config, the series' and the game's own saved ones) to read whether it is wanted.
+  std::function<void(std::span<const std::filesystem::path>)> under_player;
 };
 
 // The game's own saved settings (`<game folder>/settings/config.cfg`) run, as another game is
 // loaded; false when there are none. Where the loaded game has `fs_autoexec` (Quake II) and it is
 // on, each game folder's autoexec.cfg (the base's, then the mod's) and postexec.cfg run after.
-bool run_game_settings(ge::console::Console& con, const std::string& basedir,
-                       const std::string& game, const ge::classic::content::Profile& content);
+// `under_player` (as SeriesConfig's) is given the game's own saved file before it runs.
+bool run_game_settings(
+    ge::console::Console& con, const std::string& basedir, const std::string& game,
+    const ge::classic::content::Profile& content,
+    const std::function<void(std::span<const std::filesystem::path>)>& under_player = {});
 
 // The startup over `con` (its search path set to `config_dirs` first by the caller), with the
 // command line's words `plus` (from the first `+` word on).
 ConfigsRun start_configs(ge::console::Console& con, const std::string& basedir,
                          const std::string& game, const ge::classic::content::Profile& content,
                          const std::vector<std::string>& plus, const SeriesConfig& series = {});
+// `start_configs`, and one status line when the install's configs named settings this game does
+// not have (the window's start).
+void start_configs_told(ge::console::Console& con, const std::string& basedir,
+                        const std::string& game, const ge::classic::content::Profile& content,
+                        const std::vector<std::string>& plus, const SeriesConfig& series);
 
 // The recordings a mod folder's own start file plays at the title (in the mod's packs or loose:
 // `quake.rc`'s `startdemos` words, the last such line's, or else default.cfg's demo aliases, as

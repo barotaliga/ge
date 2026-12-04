@@ -339,6 +339,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
 struct Stood {
   cl::Q3Scene scene;
   std::vector<cl::Placed> movers;
+  std::vector<std::string> models;  // the models the rules numbered, by number
 };
 
 std::vector<std::string> inline_names(const ge::brush::Map& map, const std::string& name) {
@@ -347,8 +348,8 @@ std::vector<std::string> inline_names(const ge::brush::Map& map, const std::stri
   return names;
 }
 
-bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, Stood& out,
-                 std::string& error) {
+bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, int32_t game_type,
+                 Stood& out, std::string& error) {
   namespace gc = ge::classic;
   namespace sv = shooters_edge::server;
   const sv::RulesRunner rules = sv::q3_runner(sv::make_q3_server({}));
@@ -356,6 +357,7 @@ bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, St
   sv::MapSpec spec;
   spec.name = v.map;
   spec.brushes = std::shared_ptr<const ge::brush::Map>(std::shared_ptr<void>(), &map);
+  sv::q3_of(rules)->game.set.game_type = game_type;
   if (!rules.start(spec, error)) return false;
   sv::Q3Server& s = *sv::q3_of(rules);
   sv::Q3Ent& player = s.game.ents[0];
@@ -401,7 +403,14 @@ bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, St
     mover.origin = gc::q3_at(e.s.pos, at_ms);
     mover.angles = gc::q3_at(e.s.apos, at_ms);
     out.movers.push_back(mover);
+    // What rides it: its second model, a prop where the brushes stand.
+    if (e.s.model2 > 0)
+      out.scene.props.push_back(
+          {.entity = n, .model = e.s.model2, .origin = mover.origin, .angles = mover.angles});
   }
+  out.models.assign(size_t(sv::kQ3MaxModels), std::string());
+  for (size_t i = 1; i < out.models.size(); ++i)
+    out.models[i] = s.game.config[size_t(sv::kQ3CsModels) + i];
   return true;
 }
 
@@ -960,7 +969,9 @@ void run(gl::Lab& lab) {
                "next: read the reason; a map the rules cannot start has no figure to act in it");
       return;
     }
-    if (rules_stood(map->bsp.map, views[k], int32_t(at_s * 1000), stood[k], error)) continue;
+    if (rules_stood(map->bsp.map, views[k], int32_t(at_s * 1000), int32_t(lab.arg_num("gametype")),
+                    stood[k], error))
+      continue;
     lab.note("The game's rules did not stand " + views[k].id + " (" + error +
              "): the map's doors and lifts are drawn at rest.");
     by_rules = false;
@@ -1014,6 +1025,7 @@ void run(gl::Lab& lab) {
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
     if (by_rules) models.names = names;
+    if (by_rules && !stood.empty()) models.listed = stood.back().models;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
@@ -1247,6 +1259,9 @@ const gl::LabSpec kSpec{
       "1: the game's own rules run to each view's moment with a player stood at it, and the "
       "frame carries what they hold (doors, lifts and platforms where they are then; with "
       "--things=0 the map's items too); 0: the map alone, its doors and lifts at rest"},
+     {"gametype", "0",
+      "the game the rules play (g_gametype): 0 free for all, 4 capture the flag (a flag stands "
+      "in no other)"},
      {"figure", "",
       "a figure doing something in the game (sarge): the rules' own player, seen from the eye "
       "the game puts behind a figure; --orig then holds its third-person frames"},

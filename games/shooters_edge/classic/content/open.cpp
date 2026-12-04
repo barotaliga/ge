@@ -192,7 +192,7 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
   const classic::content::AssetKind& maps = content.maps;
   const std::string path = classic::content::asset_path(maps, name);
   std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes = find_file(files, path, store);
+  const std::span<const uint8_t> bytes = peek_file(files, path, store);
   if (bytes.empty()) {
     error = "There is no " + path + " in the game's files. Type \"maps\" to list the maps.";
     return false;

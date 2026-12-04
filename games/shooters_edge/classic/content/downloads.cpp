@@ -82,6 +82,52 @@ bool keep_download(SearchPath& files, const std::string& basedir, const std::str
   return true;
 }
 
+void map_pack_begins(MapPackKeeper& keeper, std::string_view map_file) {
+  keeper.joining.assign(map_file);
+  for (char& c : keeper.joining)
+    c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  keeper.packing = false;
+}
+
+bool keep_in_map_pack(SearchPath& files, MapPackKeeper& keeper, const std::string& path,
+                      const std::vector<uint8_t>& bytes, KeptDownload* out, std::string& error) {
+  error.clear();
+  if (keeper.joining.empty() || files.folder.empty()) return false;
+  std::string name = path;
+  for (char& c : name) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  ge::vfs::NamedFiles held;
+  if (name == keeper.joining) {
+    keeper.packing = true;  // the map itself starts its pack
+  } else {
+    if (!keeper.packing || name.starts_with("skins/") || name.starts_with("players/") ||
+        !ge::vfs::map_pack_stem(name).empty())
+      return false;
+    if (open_map_pack_of(files).map != keeper.joining && !refresh_map_pack(files, keeper.joining))
+      return false;  // the pack is gone: loose again
+    held = open_map_pack_files(files);
+    std::erase_if(held, [&name](const auto& f) { return f.first == name; });
+  }
+  held.emplace_back(name, bytes);
+  ge::vfs::MapPackWritten written;
+  std::string why;
+  if (!ge::vfs::write_map_pack(files.folder, held, keeper.joining, &written, &why)) {
+    error = why;
+    return false;
+  }
+  out->on_disk = written.on_disk;
+  out->in_archive = true;
+  out->held = out->count = written.files;
+  out->mounted = refresh_map_pack(files, keeper.joining);
+  return true;
+}
+
+std::string served_map_pack(const SearchPath& files, const std::string& map_file) {
+  std::vector<uint8_t> store;
+  if (find_file(files, map_file, store).empty()) return {};
+  const MapPackOpen open = open_map_pack_of(files);
+  return open.map == map_file ? open.name : std::string();
+}
+
 bool served_origin(const SearchPath& files, const std::string& path, ge::vfs::ArchiveOrigin* out) {
   if (files.loose_first && !files.folder.empty() && !on_disk_any_case(files.folder, path).empty())
     return false;

@@ -126,7 +126,7 @@ float hud_inset(std::span<const ge::hud::Placed> placed, int height) {
 }
 
 double playback_fx_step(DemoPlayback& p, bool demo, double dt) {
-  const double step = !demo ? dt : p.paused ? 0 : dt * p.speed * p.rate;
+  const double step = p.held ? 0 : !demo ? dt : p.paused ? 0 : dt * p.speed * p.rate;
   p.fx_t += step;
   return step;
 }

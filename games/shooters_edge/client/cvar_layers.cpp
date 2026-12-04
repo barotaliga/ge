@@ -125,6 +125,7 @@ void add_first(con::Console& c, const GameBindings& b) {
   if (b.light_lift != nullptr) *b.light_lift = 0;
   if (b.no_glow != nullptr) *b.no_glow = false;
   if (b.q2fx != nullptr) *b.q2fx = {};  // Quake II's effect switches set aside
+  if (b.q3fx != nullptr) *b.q3fx = {};  // and Quake III Arena's
   if (b.music != nullptr) {             // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
     b.music->enabled = true;
     b.music->shuffle = false;
@@ -159,6 +160,20 @@ void add_first(con::Console& c, const GameBindings& b) {
                               "left unlit by them",
                     .related = "r_dynamic"},
                    b.flash_blend);
+  // nQuake's settings under the player's own (q1/client/nquake.hpp): read off the player's files
+  // before they run, so the line a saved config holds decides the start.
+  if (b.nquake != nullptr)
+    c.cvars().bind({.name = "cfg_nquake",
+                    .fallback = "0",
+                    .flags = con::kArchive,
+                    .help = "Whether the settings, binds and aliases of nQuake, the QuakeWorld "
+                            "bundle, lie under your own.",
+                    .kind = con::CvarKind::boolean,
+                    .values = "0: the game's own (the default); 1: nQuake's, loaded at once when "
+                              "turned on and before your own config at every start. Turning it "
+                              "off keeps the settings it made; its binds and aliases go at the "
+                              "next start"},
+                   b.nquake);
   // Its ambience of water and sky (sound/ambience.hpp): how loud, and how fast it swells and fades.
   c.cvars().bind({.name = "ambient_level",
                   .fallback = "0.3",

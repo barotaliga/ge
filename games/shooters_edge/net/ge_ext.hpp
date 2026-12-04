@@ -42,10 +42,13 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // II's server, svc id 118 when they change (the window predicts a weapon change on them:
 // q2/net/q2_weapon.hpp); the native link on the QuakeWorld server (`native_config`): our client
 // asks `getchallenge native`, and a server with the link answers kMagicNative with the bit in the
-// challenge, which sends the client back to join through the server's node; no one else sees it.
+// challenge, which sends the client back to join through the server's node; no one else sees it;
+// the map pack on Quake II's server (bit 32768): the stuffed line `mappack <path>` before
+// `precache` when the map is played out of its pack (engine/vfs/map_pack.hpp), which our client
+// fetches whole in place of the map and each of its files.
 constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
                    kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
                    kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
-                   kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384;
+                   kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384, kGeMapPack = 32768;
 
 }  // namespace shooters_edge::net

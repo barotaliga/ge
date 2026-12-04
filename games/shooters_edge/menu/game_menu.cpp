@@ -360,6 +360,14 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
     }
   }
   main_ = build_menu(*table_, select_game_);
+  // The game's own look, its pictures read from the same files.
+  own_art_.reset();
+  if (const OwnLook* own = game_table(*table_).look; own != nullptr && files != nullptr)
+    own_art_ = own->load([files](std::string_view path, std::vector<uint8_t>& store) {
+      const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
+      if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
+      return std::span<const uint8_t>(store);
+    });
   return *table_;
 }
 
@@ -384,6 +392,18 @@ void GameMenu::set_game(std::string basedir) { game_ = std::move(basedir); }
 bool GameMenu::classic() const {
   if (!art_.menu_ready()) return false;
   return look_ == "classic" || look_ == "auto";
+}
+
+const ClassicArt* GameMenu::list_art() const {
+  if (classic()) return &art_;
+  if (!own()) return nullptr;
+  const OwnLook* look = game_table(*table_).look;
+  return look != nullptr && look->lists != nullptr ? look->lists(own_art_.get()) : nullptr;
+}
+
+void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const {
+  if (classic() || in_level_) return;
+  list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ge::ui::hex(0x000000));
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
@@ -691,6 +711,7 @@ void GameMenu::dress_quit(const Host& host) {
 }
 
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
+  in_level_ = host.in_level;
   ui::MenuInput in = real;
   // A recipe's key, after a page it opened is up, never while a key is being bound; on a closed
   // menu only escape counts (it opens it, as the key does), and the rest wait for it to open.
@@ -921,27 +942,43 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_servers_) {
-    if (classic())
-      servers_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      servers_.draw_classic(list, *art, width, height, t);
+    } else
       servers_.draw(list, width, height, style_);
     problems_ = servers_.problems();
     return;
   }
   if (in_demos_) {
-    if (classic())
-      demos_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      demos_.draw_classic(list, *art, width, height, t);
+    } else
       demos_.draw(list, width, height, style_);
     problems_ = demos_.problems();
     return;
   }
   if (in_games_) {
-    if (classic())
-      games_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      games_.draw_classic(list, *art, width, height, t);
+    } else
       games_.draw(list, width, height, style_);
     problems_ = games_.problems();
+    return;
+  }
+  if (own()) {
+    problems_.clear();
+    const MenuTable& own_table = game_table(*table_);
+    const OwnLookFrame frame{width, height, t, in_level_,
+                             in_level_ && main_.top().id == own_table.in_level};
+    own_table.look->draw(own_art_.get(), list, main_, frame, &hits_);
+    if (main_.top().id == "setup" && figure_.ready()) {
+      figure_box_ = own_table.look->figure(frame);
+      swatches_ = {};
+      draw_figure(list);
+    }
     return;
   }
   if (classic()) {

@@ -310,7 +310,7 @@ ModelLoad demo_models(const DemoState& s, MapLoad& load) {
 
 bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s) {
   if (world == nullptr || busy(load) || !world_wants_figures(*world)) return false;
-  if (!s.intermission && s.stats[kStatHealth] > 0) return false;
+  if (!figures_moment(load.figures, s)) return false;
   return demo_figures(s) != load.figures;
 }
 

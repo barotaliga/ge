@@ -390,7 +390,7 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   write(root / "id1" / "default.cfg",
         "unbindall\nbind 1 \"impulse 1\"\nbind space +jump\nbind tab +showscores\n");
   const fs::path series = root / "series" / "config.cfg";
-  const cl::SeriesConfig run_series{{series}, {}};
+  const cl::SeriesConfig run_series{{series}, {}, {}};
   const auto bound = [](const ge::console::Console& c, const char* key) {
     return c.binds().get(ge::console::BindMode::game, key);
   };

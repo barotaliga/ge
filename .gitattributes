@@ -3,3 +3,6 @@ docs/goals/ge-backlog.md merge=union
 # Shell scripts keep LF on every checkout: Git for Windows' default (core.autocrlf=true) would give
 # them CRLF, and bash stops at the first line (tools/setup-windows.ps1 repairs older checkouts).
 *.sh text eol=lf
+# The nQuake configs (games/shooters_edge/q1/client/nq/) are kept byte for byte as nQuake ships
+# them (CRLF line ends, the game's own high characters), so no checkout converts them.
+games/shooters_edge/q1/client/nq/** -text

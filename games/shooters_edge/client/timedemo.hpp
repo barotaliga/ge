@@ -285,9 +285,11 @@ struct AskedElsewhere {
 };
 // The menu is put away for a map or a recording asked for this frame, typed in the console as
 // much as picked from a page: the player asked to see it. A title recording (`attract`) plays
-// behind the menu instead.
-inline bool menu_gives_way(const AskedElsewhere& a, bool attract) {
-  return a.map || (a.demo && !attract);
+// behind the menu instead. A server joined puts it away the same way (typed in the console, or
+// on the command line of a window started straight into a match), except while the server
+// browser is up (`browsing`): that page says itself whether it stays over the match joined.
+inline bool menu_gives_way(const AskedElsewhere& a, bool attract, bool browsing = false) {
+  return a.map || (a.demo && !attract) || (a.joined && !browsing);
 }
 inline bool demo_gives_way(const AskedElsewhere& a) {
   return a.map || a.save || a.folder || a.joined || a.demo;

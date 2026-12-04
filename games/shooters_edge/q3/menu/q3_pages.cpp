@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "shooters_edge/q3/menu/q3_figures.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::menu {
@@ -310,9 +311,12 @@ bool has_page(std::string_view page) {
 const MenuTable& q3_menu() {
   static const std::vector<Entry> rows = [] {
     std::vector<Entry> out(std::begin(kQ3), std::end(kQ3));
-    for (const Entry& e : entries())
+    for (const Entry& e : entries()) {
+      // One renderer drew this game: the row that picks which of two to match has no place.
+      if (e.page == "video" && e.id == "vid_ref") continue;
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
+    }
     return out;
   }();
   static const MenuTable table{.pages = kQ3Pages,
@@ -320,7 +324,8 @@ const MenuTable& q3_menu() {
                                .empty_slot = kEmptySlot,
                                .in_level = "game",
                                .game = "q3",
-                               .figures = &q3_figure_book()};
+                               .figures = &q3_figure_book(),
+                               .look = &q3_look()};
   return table;
 }
 

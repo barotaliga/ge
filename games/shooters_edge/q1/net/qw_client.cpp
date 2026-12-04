@@ -24,6 +24,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
+#include "vfs/map_pack.hpp"
 
 namespace shooters_edge::net {
 
@@ -212,6 +213,24 @@ void start_skins(QwClientEnd& c) {
 uint32_t version_sum(const std::string& map, const std::vector<uint8_t>& bsp);
 void next_content_or_prespawn(QwClientEnd& c);
 
+// A map pack fetched: every file of it held as fetched this join, the map's checksum taken from
+// the map inside. A pack that does not read, or holds no such map, gives nothing: the files are
+// then asked for one by one.
+void take_map_pack(QwClientEnd& c, const std::vector<uint8_t>& bytes) {
+  if (c.models.size() < 2) return;
+  const std::string& world = c.models[1];
+  ge::vfs::SearchPath pack;
+  std::string why;
+  if (!ge::vfs::open_map_pack(c.map_pack, bytes, world, &pack, &why)) return;
+  for (const ge::vfs::Listed& l : ge::vfs::list(pack)) {
+    std::vector<uint8_t> file;
+    if (ge::vfs::read(pack, l.ref, &file, &why))
+      c.downloaded[std::string(l.name)] = std::move(file);
+  }
+  if (const auto map = c.downloaded.find(world); map != c.downloaded.end())
+    c.map_sum = version_sum(world, map->second);
+}
+
 void step_web(QwClientEnd& c) {
   wd::WebDone done;
   wd::web_step(
@@ -231,6 +250,7 @@ void step_web(QwClientEnd& c) {
     }
     if (c.prespawn_held && path == world) c.map_sum = version_sum(path, bytes);  // one it lacked
     if (c.cfg.keep_file) c.cfg.keep_file(c.gamedir, path, bytes, nullptr);
+    if (path == c.map_pack) take_map_pack(c, bytes);
     c.downloaded[path] = std::move(bytes);
   }
   // What the web gave back goes over the channel: the map's version asked there again.
@@ -238,6 +258,8 @@ void step_web(QwClientEnd& c) {
     if (c.web_version && path == world) {
       c.web_version = false;
       c.fetch_version = true;
+    } else if (path == c.map_pack) {
+      // The channel is asked next (next_content_or_prespawn).
     } else if (c.prespawn_held) {
       c.wanted_content.push_back(path);
     } else {
@@ -278,6 +300,7 @@ void finish_download(QwClientEnd& c, bool ok) {
     c.downloaded[c.dl.name] = c.dl.bytes;
     if (c.cfg.keep_file)
       c.cfg.keep_file(c.gamedir, c.dl.name, c.dl.bytes, c.dl.has_origin ? &c.dl.origin : nullptr);
+    if (c.dl.name == c.map_pack) take_map_pack(c, c.dl.bytes);
     if (c.dl.chunked) client_command(c, "nextdl -1 100 " + std::to_string(c.dl.number));
   }
   c.dl = ClientDownload{};
@@ -510,6 +533,26 @@ void send_prespawn(QwClientEnd& c) {
 
 // The next of the content lacked asked for, or, with none left, `prespawn`.
 void next_content_or_prespawn(QwClientEnd& c) {
+  // The map's pack before anything else: from the web address, then the channel; once it is
+  // held (or neither gave it) the rest, which a pack held leaves nothing of.
+  if (!c.map_pack.empty() && !c.dl.active) {
+    if (c.downloaded.count(c.map_pack) == 0) {
+      if (c.web.on && !c.web.asked.contains(c.map_pack))
+        wd::web_queue(c.web, web_config(c), c.map_pack);
+      if (c.web.on && wd::web_busy(c.web)) return;
+      if (!c.map_pack_asked) {
+        c.map_pack_asked = true;
+        c.dl = ClientDownload{};
+        c.dl.name = c.map_pack;
+        c.dl.active = true;
+        c.dl.chunked = c.ext.has(ExtFamily::x, kXChunkedDl);
+        c.dl.number = ++c.downloads_started;
+        client_command(c, "download " + c.dl.name);
+        return;
+      }
+    }
+    c.map_pack.clear();
+  }
   // From the server's web address first, the map and the rest at once: the channel waits until
   // the web is done and takes what it gave back.
   if (c.web.on && !c.dl.active) {
@@ -596,7 +639,18 @@ void choose_map_version(QwClientEnd& c) {
 void start_content(QwClientEnd& c) {
   c.wanted_content.clear();
   c.prespawn_held = true;
+  if (c.cfg.map_begins && c.models.size() >= 2) c.cfg.map_begins(c.models[1]);
   choose_map_version(c);
+  // A map the game lacks whose server names its pack: the pack is fetched first.
+  c.map_pack.clear();
+  c.map_pack_asked = false;
+  if (c.cfg.fetch_map_pack && c.cfg.fetch_content && c.cfg.read_file && c.models.size() >= 2 &&
+      !c.fetch_version && !has_file(c, c.models[1])) {
+    const std::string pack = info_get(c.serverinfo, "*mappack");
+    const std::string_view stem = ge::vfs::map_pack_stem(pack);
+    if (plain_name(pack, true) && !stem.empty() && std::string(stem) + ".bsp" == c.models[1])
+      c.map_pack = pack;
+  }
   if (c.cfg.fetch_content && c.cfg.read_file) {  // a client with no files cannot tell
     const auto want = [&c](const std::string& path) {
       if (!plain_name(path, true) || has_file(c, path)) return;

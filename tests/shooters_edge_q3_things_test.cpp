@@ -209,6 +209,18 @@ TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
   const sc::ThingsDrawn turned = stage.frame(scene);
   CHECK(near(turned.meshes[0].place.origin[0], 6) && near(turned.meshes[0].place.origin[1], 74));
   stage.eye.yaw = 0;
+  // A shot just left it: the flash at the muzzle, a third mesh, gone again once the shot is old.
+  // Holding the trigger alone flashes nothing on a weapon of single shots.
+  scene.figures[0].fired_ms = 10;
+  const sc::ThingsDrawn flashed = stage.frame(scene);
+  CHECK(flashed.meshes.size() == size_t{3});
+  CHECK(near(flashed.meshes[2].place.origin[0], 10 + 30));
+  scene.figures[0].fired_ms = 60;
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  scene.figures[0].fired_ms = -1;
+  scene.figures[0].firing = true;
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  scene.figures[0].firing = false;
   // A quad is a shell over each part; a weapon whose hands were not read is not drawn, nor is
   // a dead player's.
   scene.figures[0].powers = 1 << gc::kQ3PowerQuad;
@@ -289,6 +301,24 @@ TEST(a_figure_that_was_not_read_wears_one_that_was) {
   scene.figures[0].client = 0;
   stage.frame(scene);
   CHECK(!stage.things->stood_in());
+}
+
+TEST(a_prop_is_drawn_where_its_entity_stands) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  // The second model a platform carries: turned as the platform is, at its place.
+  scene.props.push_back({.entity = 70, .model = 2, .origin = {96, 64, 40}, .angles = {0, 90, 0}});
+  // A number the match gave a brush model, one whose file is missing, one past the list.
+  scene.props.push_back({.entity = 71, .model = 1, .origin = {0, 0, 0}});
+  scene.props.push_back({.entity = 72, .model = 3, .origin = {0, 0, 0}});
+  scene.props.push_back({.entity = 73, .model = 200, .origin = {0, 0, 0}});
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{1});
+  const ba::PlacedMesh& ring = drawn.meshes[0];
+  CHECK(near(ring.place.origin[0], 96) && near(ring.place.origin[2], 40));
+  CHECK(near(ring.place.axis[0][1], 1));  // its front along +y
 }
 
 TEST(a_crowd_is_held_to_the_room_asked_for_at_load) {

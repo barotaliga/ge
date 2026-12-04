@@ -312,6 +312,10 @@ class Console {
   // A host's reader tried after the directories find nothing (a game's packs, say); the
   // directories still come first and writes still go to the first of them.
   void set_fallback_reader(Reader read);
+  // `run` with `read` the only files `exec` finds (a preset's own pack, whose configs exec each
+  // other by name and must not reach the player's files of the same names); the directories, the
+  // host's reader and the fallback come back after. Writes still go where they went.
+  void with_files(Reader read, const std::function<void()>& run);
   // A SESSION'S OWN CONFIG (a game's `-config <file>`): `config.cfg` is read from and written to
   // this file in place of the search directories' (startup, `cfg_save`, `cfg_load`, a game's
   // save of its settings), and the startup skips `autoexec.cfg`, so a session (a measurement, a
