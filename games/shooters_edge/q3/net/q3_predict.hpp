@@ -9,6 +9,11 @@
 // another player in the way) the new prediction is taken at once and the jump is drawn away
 // over a few frames (`Smoothing`, shooter/predict.hpp): the view glides to where it now belongs.
 //
+// WHAT IS IN THE WAY: the level alone, or with `solids` set the level and every entity the
+// snapshot marks solid (q3_predict_solids.hpp). A lift stood on carries the guess; its answer
+// is taken as it comes with nothing glided, since the server moves a lift once a frame of its
+// own and the player's moves between them.
+//
 // WHAT IS NOT PREDICTED: a player the snapshot says is following another, at an intermission or
 // with no usable snapshot is drawn as the server sent it (`predicted` false). More unanswered
 // moves than the end holds means the oldest are gone: the snapshot is drawn as it is.
@@ -33,6 +38,7 @@
 #include "shooter/predict.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
+#include "shooters_edge/q3/net/q3_predict_solids.hpp"
 
 namespace shooters_edge::net {
 
@@ -42,9 +48,12 @@ struct Q3PredictedEvent {
 
 struct Q3Predict {
   ge::classic::Q3World world;  // what the move traces against: the level, as the server has it
-  bool off = false;            // draw the server's state (the game's own "no prediction" switch)
-  int32_t fixed_msec = 0;      // the server's fixed step when it has one (its system info)
-  bool no_footsteps = false;   // the server's setting
+  // Set: `world` is its, and it is filled off each new snapshot with the doors, lifts and other
+  // players in the way (q3_predict_solids.hpp); a lift stood on carries the guess with it.
+  Q3SolidWorld* solids = nullptr;
+  bool off = false;           // draw the server's state (the game's own "no prediction" switch)
+  int32_t fixed_msec = 0;     // the server's fixed step when it has one (its system info)
+  bool no_footsteps = false;  // the server's setting
   ge::shooter::Smoothing smooth;
 
   ge::classic::Q3PlayerState state =

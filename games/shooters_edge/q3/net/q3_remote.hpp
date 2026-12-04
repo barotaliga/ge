@@ -85,6 +85,7 @@ struct Q3Remote {
   std::string loading;  // the map named by the game state, for the loading screen's foot
   // The player run ahead of the server over the level the window loaded (null: as sent).
   std::shared_ptr<ge::brush::BrushTracer> tracer;
+  std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
   Q3Predict predict;
 };
 
