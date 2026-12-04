@@ -448,8 +448,9 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
   using Con = ge::console::Console;
   // A film of the game's by name (`video/<file>`), through the window's own player.
   con.add_command("cinematic",
-                  "cinematic <file>: Plays one of the game's films, by its file's name under "
-                  "video. Hold fire, jump or use to skip it.",
+                  "cinematic <file> [1|2]: Plays one of the game's films, by its file's name "
+                  "under video; 1 holds its last picture, 2 plays it round and round. Hold "
+                  "fire, jump or use to skip it.",
                   [&listen, &files](Con& k, const CArgs& a) {
                     if (a.size() < 2) {
                       k.print("Name a film of the game's, as its file is called.");
@@ -461,6 +462,9 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
                       return;
                     }
                     listen.cinematic = a[1];
+                    // The film's own word: 1 holds its last picture, 2 plays it round and round.
+                    if (a.size() > 2 && (a[2] == "1" || a[2] == "2"))
+                      listen.cinematic += " " + std::string(a[2]);
                   });
   if (content.campaign == nullptr) {
     for (const char* name : {"newgame", "coopgame", "save", "load", "savegame", "loadgame"})

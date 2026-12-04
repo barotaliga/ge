@@ -111,6 +111,58 @@ TEST(a_film_plays_at_its_own_pictures_a_second_in_colour_shown_four_by_three) {
   CHECK(!cl::cinematic_on(c));
 }
 
+TEST(a_films_word_holds_its_last_picture_or_plays_it_again_and_a_new_film_takes_its_place) {
+  // Two films of ten pictures at ten a second: picture k of the first is cell k, of the second
+  // cell 10 + k.
+  std::vector<cc::RoqCell> cells;
+  for (int n = 0; n < 20; ++n) {
+    cc::RoqCell cell;
+    cell.luma.fill(uint8_t(10 + n * 10));
+    cells.push_back(cell);
+  }
+  std::vector<std::vector<uint8_t>> one, two;
+  one.reserve(10), two.reserve(10);
+  for (int k = 0; k < 10; ++k) {
+    one.emplace_back(size_t{8} * 8, uint8_t(k));
+    two.emplace_back(size_t{8} * 8, uint8_t(10 + k));
+  }
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(ge::vfs::write_pak({{"video/one.roq", cc::write_roq(16, 16, 10, cells, one, 0, {})},
+                            {"video/two.roq", cc::write_roq(16, 16, 10, cells, two, 0, {})}},
+                           &pak, &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  ge::audio::Synth synth;
+  const auto grey = [](int cell) { return cc::roq_colour(uint8_t(10 + cell * 10), 128, 128)[0]; };
+  // Held: past its end the last picture stays, until a key held a moment skips it.
+  cl::Cinematic c;
+  std::string ask = "one.roq 1";
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 0.0) && ask.empty());
+  CHECK(c.hold && !c.loop && c.showing == "one.roq");
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 5.0));
+  CHECK(c.at_end && c.picture.rgba[0] == grey(9));
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 60.0) && c.at_end);
+  CHECK(!cl::film_step(c, ask, files, synth, true, false, false, 61.0));
+  CHECK(!cl::cinematic_on(c));
+  // Round and round: after its last picture its first shows again.
+  ask = "one.roq 2";
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 100.0));
+  CHECK(c.loop && c.picture.rgba[0] == grey(0));
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 100.55));
+  CHECK(c.picture.rgba[0] == grey(5));
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 101.2));  // past its end
+  CHECK(cl::cinematic_on(c) && c.showing == "one.roq" && c.picture.rgba[0] == grey(0));
+  // Another film asked for takes its place at once, and its word is its own.
+  ask = "two.roq";
+  CHECK(cl::film_step(c, ask, files, synth, false, false, false, 101.3));
+  CHECK(c.showing == "two.roq" && !c.loop && c.picture.rgba[0] == grey(10));
+  CHECK(!cl::film_step(c, ask, files, synth, false, false, false, 103.0));
+  // The title's skip keys: none is down in a console nobody pressed a key in.
+  ge::console::Console console;
+  CHECK(!cl::film_keys(console));
+}
+
 TEST(a_button_held_past_a_second_skips_and_a_missing_movie_is_passed_over) {
   const cl::SearchPath files = packs();
   ge::audio::Synth synth;

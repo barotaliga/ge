@@ -400,7 +400,7 @@ The common layer's own settings a player or a config can touch.
 | con.key.toggle | `` ` `` and `~` | Always open and close the console; they can never be bound to anything else | done | `engine/console/view.hpp` (bound to `toggleconsole` by default) |
 | con.key.enter | `ENTER`, `KP_ENTER` | Runs the line and echoes it as `]<line>` | done | `engine/console/view.cpp` |
 | con.line.slash | `\<command>` or `/<command>` | A line starting with a slash is always a command | done | `engine/console/view.hpp` |
-| con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | missing | rank 2: ours decides by `con_chat` (`engine/console/view.hpp`), which nothing in this game's module sets: verify what a bare line typed in a joined match does |
+| con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: while this game is loaded a bare line is a command when its first word is a command, an alias or a setting, else said to everyone (the console's own third way, `engine/console/view.hpp`); the game itself says every bare line in a match |
 | con.key.tab | `TAB` | Completes a command's or a setting's name; lists the matches when there are several | done | `engine/console/view.hpp` |
 | con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | missing | rank 3: the arrows do (`engine/console/view.hpp`); verify: Ctrl-P, Ctrl-N and the shifted wheel |
 | con.key.page | `PGUP`, `PGDN` | Scroll the console's text | done | `engine/console/view.hpp` |
@@ -683,12 +683,12 @@ The game's films are `.roq` files in the packs' `video/` folder.
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `games/shooters_edge/classic/content/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
-| cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | missing | rank 3: none |
-| cin.loop | `cinematic <file> 2` | Plays it again and again | missing | rank 3: none |
+| cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | done | `games/shooters_edge/client/cinematic.cpp`: the word 1 after a film's name holds its last picture until a key skips it; held by `tests/shooters_edge_cinematic_test.cpp` |
+| cin.loop | `cinematic <file> 2` | Plays it again and again | done | `games/shooters_edge/client/cinematic.cpp`: the word 2 plays the film round and round until a key skips it |
 | cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | missing | rank 3: none |
 | cin.logo | `cinematic idlogo.RoQ` | Played at every start with no other command given | missing | rank 2: the film plays by `cinematic idlogo.RoQ`, but the window does not start on it |
 | cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | missing | rank 2: the film plays by `cinematic intro.RoQ`; nothing queues it at a first start |
-| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | missing | rank 3: fire, jump or use held a second skips a film in a game; on the title nothing skips it |
+| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | done | `games/shooters_edge/client/cinematic.cpp`: fire, jump or use in a game, and space, enter, escape or the first mouse button on the title (`film_keys`), held past a film's first second, skip it |
 | cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
 | cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | missing | rank 3: none |
 | cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: the command and the player are in; the menu's CINEMATICS page is the menus' (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
