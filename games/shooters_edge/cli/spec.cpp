@@ -8,6 +8,7 @@
 #include "shooters_edge/cli/spec.hpp"
 
 #include "shooters_edge/cli/demo_formats.hpp"
+#include "shooters_edge/cli/hotspots.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1021,6 +1022,8 @@ gc::Spec make() {
   s.command_flags.push_back(
       {"demos convert",
        {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
+  for (const gc::Command& c : hotspots_commands()) s.commands.push_back(c);
+  for (const gc::CommandFlags& f : hotspots_flags()) s.command_flags.push_back(f);
   s.commands.push_back(
       {"map pack", "<name>|--all",
        "a map and the files it names (sounds, models, sky, light) packed as maps/<name>.pak "
@@ -1059,11 +1062,28 @@ gc::Spec make() {
       "and `qc profile` look inside a progs; `pak ls` and `pak extract` read the packs. `mod "
       "check` "
       "loads a C++ mod package as the game would, and `mod pack`, `mod key` and `mod sign` ready "
-      "one to share.";
+      "one to share. `hotspots build <recordings or folders>` reads matches into each map's hot "
+      "spot file (`<map>.hot`: where damage was dealt and taken, kills, deaths, rocket jumps, time "
+      "spent) and its pictures from above; `hotspots draw <file>` draws one again and `hotspots "
+      "maps <folder>` says which map each recording is of.";
   return s;
 }
 
 }  // namespace
+
+bool game_files(const gc::Ctx& ctx, std::string_view id, ge::classic::content::SearchPath& out,
+                std::string& error) {
+  const ge::classic::content::Profile* profile = ge::classic::content::find_profile(id);
+  const cl::BaseGame base = base_game(ctx);
+  const std::string dir = profile == nullptr ? std::string() : base.dir(std::string(id));
+  if (profile == nullptr || dir.empty()) {
+    error = "no install is set for the game `" + std::string(id) + "`; next: pass --fs_basedir_" +
+            std::string(id) + "=<its folder>";
+    return false;
+  }
+  const std::string game = ctx.has("game") ? ctx.flag("game") : cl::game_of(dir, *profile);
+  return cl::open_game_dir(dir, game, out, error, *profile);
+}
 
 const gc::Spec& spec() {
   static const gc::Spec s = make();
