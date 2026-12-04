@@ -112,7 +112,8 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::men
     return;
   }
   if (l.campaign_host && c.end != LevelEnd::none) {
-    menu::draw_level_text(dl, art, w, h, c.text, typed_chars(c, l.server->sv.time, print_speed),
+    const double now = l.server != nullptr ? l.server->sv.time : c.ended_at;  // its text typed out
+    menu::draw_level_text(dl, art, w, h, c.text, typed_chars(c, now, print_speed),
                           c.end == LevelEnd::finale);
     return;
   }
