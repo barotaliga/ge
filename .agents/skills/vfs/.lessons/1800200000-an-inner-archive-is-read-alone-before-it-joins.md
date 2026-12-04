@@ -2,7 +2,7 @@
 title: An inner archive is mounted into a search path of its own first, then moved in
 date: 2026-12-04
 scope: engine/vfs/search.cpp
-concepts: [nested-archive, pak-in-pak, add_archive, map-pack, mount-order, depth]
+concepts: [nested-archive, pak-in-pak, add-archive, map-pack, mount-order, depth]
 ---
 
 `add_archive` mounts the archives in an archive's top folder over it. Each one is read into a
