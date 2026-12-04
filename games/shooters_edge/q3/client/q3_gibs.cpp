@@ -21,17 +21,24 @@ using ge::shooter::Vec3f;
 constexpr float kFall = 800;         // units a second, each second
 constexpr float kThrowAcross = 250;  // either way, on each level axis
 constexpr float kThrowUp = 250;      // upwards, give or take as much again
-constexpr float kKept = 0.6f;        // of its speed, off whatever it strikes
 constexpr float kRestsUnder = 40;    // upward units a second left on a floor
 constexpr int32_t kLivesMs = 5000, kLivesMoreMs = 3000;
 constexpr int32_t kSinksMs = 1000;
 constexpr float kSinks = 16;
 
 constexpr const char* kModels[kQ3GibParts] = {
-    "models/gibs/skull.md3", "models/gibs/brain.md3",   "models/gibs/abdomen.md3",
-    "models/gibs/arm.md3",   "models/gibs/chest.md3",   "models/gibs/fist.md3",
-    "models/gibs/foot.md3",  "models/gibs/forearm.md3", "models/gibs/intestine.md3",
+    "models/gibs/skull.md3",
+    "models/gibs/brain.md3",
+    "models/gibs/abdomen.md3",
+    "models/gibs/arm.md3",
+    "models/gibs/chest.md3",
+    "models/gibs/fist.md3",
+    "models/gibs/foot.md3",
+    "models/gibs/forearm.md3",
+    "models/gibs/intestine.md3",
     "models/gibs/leg.md3",
+    "models/weapons2/shells/m_shell.md3",
+    "models/weapons2/shells/s_shell.md3",
 };
 // What follows the head, in the order thrown.
 constexpr Q3GibPart kBody[kQ3GibPieces - 1] = {
@@ -96,6 +103,7 @@ Q3GibStep q3_gib_step(Q3Gib& gib, ge::brush::BrushTracer* world, int32_t now_ms)
   // No world, or nothing in the way: it flew the whole leg.
   if (world == nullptr || !(way.fraction < 1)) {
     gib.seen = next;
+    gib.flown_ms += now_ms - was_ms;
     step.flew = true;
     return step;
   }
@@ -113,7 +121,7 @@ Q3GibStep q3_gib_step(Q3Gib& gib, ge::brush::BrushTracer* world, int32_t now_ms)
   const int32_t struck_ms = was_ms + int32_t(float(now_ms - was_ms) * way.fraction);
   const Vec3f coming = q3_gib_speed(gib, struck_ms);
   const float into = ge::shooter::dot(coming, step.facing);
-  gib.speed = ge::shooter::mad(coming, -2.0f * into, step.facing) * kKept;
+  gib.speed = ge::shooter::mad(coming, -2.0f * into, step.facing) * gib.kept;
   gib.from = step.at;
   gib.since_ms = now_ms;
   gib.resting = way.all_solid || (step.facing.z > 0 && gib.speed.z < kRestsUnder);
@@ -125,6 +133,46 @@ Q3GibDrips q3_gib_drips(int32_t from_ms, int32_t to_ms) {
   drips.first = kQ3GibDripMs * ((from_ms + kQ3GibDripMs) / kQ3GibDripMs);
   drips.to_ms = to_ms;
   return drips;
+}
+
+Q3Shells q3_shells_thrown(int32_t weapon, const Vec3f& at, const Vec3f& view, int32_t now_ms,
+                          int32_t lie_ms, bool wet, uint32_t seed) {
+  Q3Shells out;
+  const bool one = weapon == gc::kQ3Machinegun;
+  if ((!one && weapon != gc::kQ3Shotgun) || lie_ms <= 0) return out;
+  ge::core::Rng rng = ge::core::make_rng(seed);
+  const auto about = [&rng](float middle, float spread) {
+    return middle + float(ge::core::range(rng, -double(spread), double(spread)));
+  };
+  const ge::shooter::ViewAxes way = ge::shooter::angle_vectors(view);
+  const float slowed = wet ? 0.1f : 1.0f;
+  out.count = one ? 1 : 2;
+  for (uint32_t n = 0; n < out.count; ++n) {
+    Q3Gib& shell = out.shells[n];
+    shell.part = one ? Q3GibPart::machinegun_shell : Q3GibPart::shotgun_shell;
+    // Ahead, to the right and up, by the shooter's own axes.
+    const float ahead = one ? 0.0f : about(60, 60);
+    const float right = one ? about(50, 40) : about(n == 0 ? -40.0f : 40.0f, 10);
+    const float up = about(100, 50);
+    shell.speed = (way.forward * ahead + way.right * right + way.up * up) * slowed;
+    shell.from = shell.seen =
+        at + way.forward * 8.0f + way.right * (one ? 4.0f : 0.0f) + way.up * 24.0f;
+    // The machinegun's has been on its way for up to 15 ms already.
+    shell.since_ms = now_ms - (one ? ge::core::int_in(rng, 0, 15) : 0);
+    shell.seen_ms = now_ms;
+    const int32_t more = ge::core::int_in(rng, 0, std::max(one ? lie_ms / 4 : lie_ms, 1) - 1);
+    shell.ends_ms = now_ms + (one ? lie_ms : 3 * lie_ms) + more;
+    shell.kept = one ? 0.4f * slowed : 0.3f;
+    shell.stained = true;  // it stains nothing
+    shell.lay = {float(ge::core::int_in(rng, 0, 31)), float(ge::core::int_in(rng, 0, 31)),
+                 float(ge::core::int_in(rng, 0, 31))};
+    shell.turning = one ? Vec3f{2, 1, 0} : Vec3f{1, 0.5f, 0};
+  }
+  return out;
+}
+
+Vec3f q3_gib_turned(const Q3Gib& gib) {
+  return ge::shooter::mad(gib.lay, float(gib.flown_ms) * 0.001f, gib.turning);
 }
 
 Vec3f q3_gib_shown(const Q3Gib& gib, int32_t now_ms) {

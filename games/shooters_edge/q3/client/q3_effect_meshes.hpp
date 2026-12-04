@@ -182,6 +182,8 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  std::vector<Q3Gib> shells_;                        // thrown from a breech, lying about
+  std::unordered_map<int32_t, int32_t> shelled_ms_;  // a shooter's entity: its last shot's clock
   std::vector<Plum> plums_;
   float plum_height_ = -1e30f;                     // where the last score was scored
   std::unordered_map<int32_t, int32_t> trail_ms_;  // a missile's entity: the clock of its last puff
