@@ -1,0 +1,230 @@
+// Quake III Arena's menu look (games/shooters_edge/q3/menu/q3_look.hpp): the sheets' letters cut
+// by their rows (touching letters parted, a letter in two pieces joined, a sheet that does not hold
+// its letters refused), the look loaded through the menu's hooks, each kind of page laid out where
+// the game puts it (the root's column, a page of doors with the way back in its corner, the page
+// over an arena, rows of settings round the middle), and the flaming banner's light drawn where
+// the model hangs, a part that covers hiding the light behind it.
+//
+// ge:summary Tests Quake III Arena's menu look: letters cut, pages laid out, the banner's light
+// ge:keywords test q3-menu own-look cut-letters layout root doors arena rows banner fixture
+// ge:skill ui testing
+#include <cstdint>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/q3/menu/q3_banner.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
+#include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "ui/draw.hpp"
+#include "ui/raster.hpp"
+
+namespace sm = shooters_edge::menu;
+using namespace ge::ui;
+
+namespace {
+
+const std::map<std::string, std::vector<uint8_t>, std::less<>>& files() {
+  static const auto f = sm::q3_look_fixture();
+  return f;
+}
+
+std::span<const uint8_t> find(std::string_view path, std::vector<uint8_t>&) {
+  const auto at = files().find(path);
+  return at != files().end() ? std::span<const uint8_t>(at->second) : std::span<const uint8_t>();
+}
+
+std::span<const uint8_t> find_nothing(std::string_view, std::vector<uint8_t>&) { return {}; }
+
+// A 64 x 16 sheet with one row at the top; `ink(x)` says whether column x is inked, and how tall.
+Image strip(int (*ink)(int)) {
+  Image img = make_image(64, 16, Color{0, 0, 0, 0});
+  for (int x = 0; x < 64; ++x)
+    for (int y = 0; y < ink(x); ++y) img.rgba[(static_cast<size_t>(y) * 64 + x) * 4 + 3] = 255;
+  return img;
+}
+
+float screen_y(const sm::Q3Layout& l, const Rect& r) { return (r.y - l.y) / l.scale; }
+float screen_x(const sm::Q3Layout& l, const Rect& r) { return (r.x - l.x) / l.scale; }
+
+}  // namespace
+
+TEST(letters_are_the_inked_runs_of_their_row) {
+  const sm::Q3SheetRow rows[] = {{0, "AB"}};
+  const sm::Q3Letters got = sm::cut_letters(
+      strip([](int x) { return (x >= 2 && x < 12) || (x >= 20 && x < 26) ? 12 : 0; }), rows, 12);
+  CHECK(got.ready());
+  CHECK(got.cell('A')->x == 2 && got.cell('A')->w == 10);
+  CHECK(got.cell('b')->x == 20 && got.cell('b')->w == 6);  // a small letter is its capital
+  CHECK(got.cell('C') == nullptr && !got.spells("ABC") && got.spells("A B"));
+  CHECK(got.width("AB") == 10 + 3 + 6);
+}
+
+TEST(touching_letters_part_at_the_thinnest_ink_and_pieces_join) {
+  // Two letters joined by a bridge two rows tall at columns 14 and 15.
+  const sm::Q3SheetRow two[] = {{0, "AB"}};
+  const sm::Q3Letters parted = sm::cut_letters(
+      strip([](int x) { return x >= 2 && x < 28 ? (x == 14 || x == 15 ? 2 : 12) : 0; }), two, 12);
+  CHECK(parted.ready());
+  CHECK(parted.cell('A')->x == 2 && parted.cell('A')->w == 12);
+  CHECK(parted.cell('B')->x == 14 && parted.cell('B')->w == 14);
+  // One letter in two pieces a column apart, then another well clear of it.
+  const sm::Q3Letters joined = sm::cut_letters(
+      strip([](int x) {
+        return (x >= 2 && x < 5) || (x >= 6 && x < 9) || (x >= 20 && x < 30) ? 12 : 0;
+      }),
+      two, 12);
+  CHECK(joined.cell('A')->x == 2 && joined.cell('A')->w == 7);
+  CHECK(joined.cell('B')->x == 20);
+  // A row that cannot hold its letters cuts to nothing.
+  const sm::Q3SheetRow five[] = {{0, "ABCDE"}};
+  CHECK(!sm::cut_letters(strip([](int x) { return x >= 2 && x < 12 ? 12 : 0; }), five, 12).ready());
+}
+
+TEST(the_look_loads_through_the_menus_hooks_or_not_at_all) {
+  CHECK(sm::q3_menu().look == &sm::q3_look());
+  CHECK(sm::q3_look().load(find) != nullptr);
+  CHECK(sm::q3_look().load(find_nothing) == nullptr);
+  const auto art = sm::load_q3_menu_art(find);
+  CHECK(art != nullptr && art->words.spells("SINGLE PLAYER") && art->glow.ready());
+  CHECK(art->banner.spells("GAME OPTIONS") && !art->flames.ready() && art->logo.empty());
+}
+
+TEST(the_root_is_a_centred_column_from_its_row) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {1280, 960, 0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::root && l.scale == 2 && l.back < 0);
+  const Page& page = menu.top();
+  CHECK(l.items.size() == page.items.size());
+  if (l.items.size() != page.items.size()) return;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    CHECK(screen_y(l, l.items[i]) == 134 + 34 * static_cast<float>(i));
+    const float w = art->words.width(page.items[i].text);
+    CHECK(screen_x(l, l.items[i]) == 320 - w / 2 && l.items[i].w == w * 2);
+  }
+  // A wide window keeps the screen's shape in its middle.
+  const sm::Q3Layout wide = sm::layout_q3(menu, *art, {1920, 960, 0, false, false});
+  CHECK(wide.scale == 2 && wide.x == 320 && wide.y == 0);
+}
+
+TEST(a_page_of_doors_keeps_the_column_and_puts_the_way_back_in_the_corner) {
+  const auto with_back = [] {
+    auto f = sm::q3_look_fixture();
+    f["menu/art/back_0.tga"] = f["gfx/2d/bigchars.tga"];
+    return f;
+  }();
+  const sm::FindFile finder = [&](std::string_view path, std::vector<uint8_t>&) {
+    const auto at = with_back.find(path);
+    return at != with_back.end() ? std::span<const uint8_t>(at->second)
+                                 : std::span<const uint8_t>();
+  };
+  const auto art = sm::load_q3_menu_art(finder);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("options"));
+  const Page& page = menu.top();
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::doors);
+  int back = -1;
+  for (size_t i = 0; i < page.items.size(); ++i)
+    if (page.items[i].kind == ItemKind::back) back = static_cast<int>(i);
+  if (back >= 0) {
+    CHECK(l.back == back);
+    const Rect& r = l.items[static_cast<size_t>(back)];
+    CHECK(r.x == 0 && r.y == 416 && r.w == 128 && r.h == 64);
+  }
+  // Without the picture the way back stays a row of the column.
+  const auto plain = sm::load_q3_menu_art(find);
+  CHECK(sm::layout_q3(menu, *plain, {640, 480, 0, false, false}).back == -1);
+  // The first door stands no lower than the root's first row.
+  CHECK(screen_y(l, l.items[0]) <= 134);
+}
+
+TEST(the_page_over_an_arena_is_the_column_at_three_quarters) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("game"));
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, true, true});
+  CHECK(l.kind == sm::Q3Layout::Kind::arena && l.size == 0.75f);
+  CHECK(screen_y(l, l.items[0]) == 88 && screen_y(l, l.items[1]) == 88 + 28);
+  // With no arena behind it the screen is covered, as on any other page.
+  CHECK(sm::layout_q3(menu, *art, {640, 480, 0, false, false}).kind != sm::Q3Layout::Kind::arena);
+}
+
+TEST(settings_are_rows_round_the_middle) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("options") && menu.open("prefs"));
+  const Page& page = menu.top();
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, {640, 480, 0, false, false});
+  CHECK(l.kind == sm::Q3Layout::Kind::rows);
+  float last = 0;
+  int shown = 0;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const Rect& r = l.items[i];
+    if (r.w <= 0) continue;
+    ++shown;
+    CHECK(r.y > last && r.y + r.h <= 430);
+    last = r.y;
+    if (page.items[i].kind == ItemKind::toggle) {
+      CHECK(r.x == 312 - 8 * static_cast<float>(page.items[i].text.size()));
+      CHECK(r.right() > 328);
+    }
+  }
+  CHECK(shown >= 10);
+  // The page draws: something lands on the picture, the focused row's bar among it.
+  Image target = make_image(640, 480, Color{0, 0, 0, 1});
+  DrawList dl;
+  dl.begin(640, 480);
+  sm::draw_q3(dl, menu, *art, l, {640, 480, 0, false, false});
+  render(dl, target);
+  size_t lit = 0;
+  for (size_t i = 0; i < target.rgba.size(); i += 4) lit += target.rgba[i] > 100 ? 1 : 0;
+  CHECK(lit > 2000);
+}
+
+TEST(the_banner_is_light_where_the_model_hangs) {
+  sm::Q3Banner banner;
+  // A wall 200 wide and 40 tall facing the eye, its middle 32 above the model's origin, so it
+  // stands in the middle of the view.
+  banner.pos = {0, -100, 12, 0, 100, 12, 0, 100, 52, 0, -100, 52};
+  banner.st = {0, 1, 1, 1, 1, 0, 0, 0};
+  banner.idx = {0, 1, 2, 0, 2, 3};
+  CHECK(!banner.ready() && sm::draw_q3_banner(banner, 64, 12, 0).empty());
+  // Three stages of light, as the game's own banner has: the first two swell and fade together.
+  ge::brush::Wave swell{ge::brush::Cycle::sine, 0.5f, 0.5f, 0, 0.2f};
+  ge::brush::CoordMove slide;
+  slide.kind = ge::brush::MoveKind::scroll;
+  slide.scroll[0] = 0.33f;
+  const Image flame = make_image(4, 4, Color{0.2f, 0.1f, 0, 1});
+  banner.parts.push_back({0,
+                          6,
+                          {{flame, true, false, {slide}, swell},
+                           {flame, true, false, {}, swell},
+                           {flame, true, false, {}, {}}}});
+  const Image shot = sm::draw_q3_banner(banner, 640, 120, 1.25);
+  CHECK(shot.width == 640 && shot.height == 120);
+  if (shot.width != 640 || shot.height != 120) return;
+  const auto alpha = [&shot](int x, int y) {
+    return shot.rgba[(static_cast<size_t>(y) * 640 + static_cast<size_t>(x)) * 4 + 3];
+  };
+  CHECK(alpha(320, 60) > 100);                     // three layers of the flame's light, summed
+  CHECK(alpha(4, 60) == 0 && alpha(320, 2) == 0);  // none beside the wall or above it
+  // The first two layers swell and fade: a quarter round later the middle is dimmer.
+  const Image later = sm::draw_q3_banner(banner, 640, 120, 3.75);
+  CHECK(later.rgba[(60 * 640 + 320) * 4 + 3] < alpha(320, 60));
+  // A part that covers, nearer the eye, is solid and hides the light behind it.
+  sm::Q3Banner wall = banner;
+  wall.pos.insert(wall.pos.end(), {10, -50, 22, 10, 50, 22, 10, 50, 42, 10, -50, 42});
+  wall.st.insert(wall.st.end(), {0, 1, 1, 1, 1, 0, 0, 0});
+  wall.idx.insert(wall.idx.end(), {4, 5, 6, 4, 6, 7});
+  wall.parts.push_back({6, 6, {{make_image(2, 2, Color{0, 0, 1, 1}), false, false, {}, {}}}});
+  const Image both = sm::draw_q3_banner(wall, 640, 120, 3.75);
+  const uint8_t* mid = &both.rgba[(size_t{60} * 640 + 320) * 4];
+  CHECK(mid[3] == 255 && mid[2] == 255 && mid[0] == 0);  // the wall, the light behind it hidden
+  CHECK(both.rgba[(60 * 640 + 180) * 4 + 3] == later.rgba[(60 * 640 + 180) * 4 + 3]);
+}
