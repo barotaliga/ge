@@ -66,6 +66,7 @@ struct Q3Blow {
   bool by_other_player = false;  // another player dealt it: that player's handicap scales it
   int32_t dealer_max_health = 100;
   int32_t push_most = kQ3PushMost;  // damage counted toward the push at most (0: all of it)
+  int32_t knock = -1;  // the points the push counts in the damage's place (below 0: the damage)
 };
 
 // What the rules know of the one hurt beyond its player state.
@@ -99,7 +100,9 @@ inline Q3Hurt q3_hurt(Q3PlayerState& ps, const Q3Blow& blow, Q3Target target = {
   else
     flags |= kQ3BlowNoPush;
 
-  int32_t push = blow.push_most > 0 && damage > blow.push_most ? blow.push_most : damage;
+  int32_t push = blow.knock >= 0                                 ? blow.knock
+                 : blow.push_most > 0 && damage > blow.push_most ? blow.push_most
+                                                                 : damage;
   if (target.no_knockback || (flags & kQ3BlowNoPush)) push = 0;
   if (push) {
     const ge::shooter::Vec3f kick = dir * (push_scale * static_cast<float>(push) / kQ3PushMass);

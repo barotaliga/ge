@@ -185,6 +185,7 @@ struct Q3Ent {
   // A missile of another game's weapon: the hit set it flies, lands and bursts by; null: the
   // game's own.
   const ge::shooter::HitRules* hits = nullptr;
+  int32_t knock = -1;  // a missile's own hit pushes by these points (below 0: its damage)
   int32_t means = 0,
           splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;

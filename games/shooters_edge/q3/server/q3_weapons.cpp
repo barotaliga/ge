@@ -32,6 +32,7 @@
 // ge:keywords accuracy-hit quad muzzle rail-trail
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
+#include <algorithm>
 #include <span>
 
 #include "shooters_edge/q1/defs/q1_arms.hpp"
@@ -71,7 +72,7 @@ struct Shot {
   }
   gc::Q3Trace line(sh::Vec3f end) const { return q3_shot_trace(g, *hits, muzzle, end, me()); }
   gc::Q3Trace reach(float far) const { return line(sh::mad(muzzle, far, aim.forward)); }
-  void hurt(Q3Ent& target, const sh::Vec3f& at, int32_t damage, int32_t means) {
+  void hurt(Q3Ent& target, const sh::Vec3f& at, int32_t damage, int32_t means, int32_t knock = -1) {
     q3_damage(g, target,
               {.damage = damage,
                .means = means,
@@ -79,7 +80,8 @@ struct Shot {
                .attacker = me(),
                .dir = &aim.forward,
                .point = &at,
-               .hits = hits});
+               .hits = hits,
+               .knock = knock});
   }
   // A hit on a living player of another side, counted.
   void count_hit(const Q3Ent& target) { c.accuracy_hits += q3_counts_as_hit(g, target, me()); }
@@ -173,7 +175,7 @@ void reward_rail(Shot& shot, int hits) {
   q3_award(shot.g, shot.c, gc::kQ3EfAwardImpressive, gc::kQ3PersImpressive);
 }
 
-void fire_rail(Shot& shot, const gc::Q3Arm& arm) {
+void fire_rail(Shot& shot, const gc::Q3Arm& arm, int32_t knock = -1) {
   Q3Game& g = shot.g;
   const sh::Vec3f far = sh::mad(shot.muzzle, arm.reach, shot.aim.forward);
   const sh::Vec3f seen_from =
@@ -187,7 +189,7 @@ void fire_rail(Shot& shot, const gc::Q3Arm& arm) {
     Q3Ent& target = g.ents[hit.entity];
     if (target.take_damage) {
       hits += q3_counts_as_hit(g, target, shot.me());
-      shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means);
+      shot.hurt(target, hit.end, shot.hurts(arm.damage), arm.means, knock);
     }
     if (hit.contents & gc::kQ3Solid) break;
     passed[through++] = hit.entity;
@@ -338,7 +340,8 @@ void strike(Q3Game& g, Q3Ent& m, gc::Q3Trace hit) {
                .attacker = m.r.owner,
                .dir = &way,
                .point = &at,
-               .hits = set_of(m)});
+               .hits = set_of(m),
+               .knock = m.knock});
   }
   if (m.s.weapon == gc::kQ3GrapplingHook) return land_hook(g, m, hit, other);
 
@@ -368,15 +371,19 @@ gc::Q3Trajectory flight(const Shot& shot, sh::Vec3f from, sh::Vec3f rate, bool f
   return path;
 }
 
-// The slot's missile launched on `path` with the row's numbers: it looks and is told as the
-// slot's own, and flies, lands and bursts by the worn set.
-void launch_worn(Shot& shot, int32_t weapon, const gc::Q3Trajectory& path, gc::Q3Missile row) {
-  const gc::Q3Missile own = gc::q3_missile(weapon);
-  row.means = own.means;
+// A missile launched on `path` with the row's numbers: it looks and is told as `look`'s own
+// (the slot's, or the plasma ball for a slot that throws nothing), and flies, lands and bursts by
+// the worn set.
+Q3Ent& launch_worn(Shot& shot, int32_t look, const gc::Q3Trajectory& path, gc::Q3Missile row) {
+  const gc::Q3Missile own = gc::q3_missile(look);
+  const int32_t held = shot.by.s.weapon;
+  row.means = look == held ? own.means : gc::q3_arm(held).means;
   row.blast_means = own.blast_means;
   row.damage = shot.hurts(row.damage);
   row.blast = shot.hurts(row.blast);
-  launch(shot.g, shot.by, weapon, path, row).hits = shot.hits;
+  Q3Ent& m = launch(shot.g, shot.by, look, path, row);
+  m.hits = shot.hits;
+  return m;
 }
 
 // A cut along the aim: what stands within `reach` takes the row's damage.
@@ -389,25 +396,40 @@ void worn_cut(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
   shot.hurt(target, hit.end, shot.hurts(static_cast<int32_t>(row.damage)), means);
 }
 
-// Pellets thrown `across` and `up` round the aim by the game's random numbers, two draws each.
-// A player's pellets are one blow; a wall is marked where each lands.
-void worn_pellets(Shot& shot, int count, float across, float up, int32_t each, int32_t means) {
+// Lines thrown round an aim by the game's random numbers, two draws each: `across` and `up` are
+// shares of the forward line. `one_blow`: a player's pellets land as one blow (else each is its
+// own, pushing by `knock`); a wall is marked where each lands.
+struct Spray {
+  int count = 1;
+  float across = 0, up = 0;
+  float reach = 0;
+  int32_t each = 0;
+  int32_t knock = -1;
+  bool one_blow = true;
+};
+void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray, int32_t means) {
   Q3Game& g = shot.g;
   int32_t summed[gc::kQ3MaxClients] = {};
   sh::Vec3f met_at[gc::kQ3MaxClients];
-  for (int i = 0; i < count; ++i) {
-    const float aside = g.rand.spread() * across;
-    const float over = g.rand.spread() * up;
-    const sh::Vec3f way =
-        sh::mad(sh::mad(shot.aim.forward, aside, shot.aim.right), over, shot.aim.up);
-    gc::Q3Trace hit = shot.line(sh::mad(shot.muzzle, gc::kQ1PelletReach, way));
+  bool counted = false;
+  const auto count_once = [&](const Q3Ent& target) {
+    if (counted || !q3_counts_as_hit(g, target, shot.me())) return;
+    counted = true;
+    ++shot.c.accuracy_hits;
+  };
+  for (int i = 0; i < spray.count; ++i) {
+    const float aside = g.rand.spread() * spray.across;
+    const float over = g.rand.spread() * spray.up;
+    const sh::Vec3f way = sh::mad(sh::mad(aim.forward, aside, aim.right), over, aim.up);
+    gc::Q3Trace hit = shot.line(sh::mad(shot.muzzle, spray.reach, way));
     if (hit.fraction >= 1 || !takes_mark(hit)) continue;
     Q3Ent& target = g.ents[hit.entity];
-    if (is_flesh(target)) {
-      summed[hit.entity] += each;
+    if (is_flesh(target) && spray.one_blow) {
+      summed[hit.entity] += spray.each;
       met_at[hit.entity] = hit.end;
     } else if (target.take_damage) {
-      shot.hurt(target, hit.end, each, means);
+      count_once(target);
+      shot.hurt(target, hit.end, spray.each, means, spray.knock);
     } else {
       hit.end = gc::q3_snap_towards(hit.end, shot.muzzle);
       Q3Ent& told = q3_temp_entity(g, hit.end, gc::kQ3EvBulletHitWall);
@@ -415,14 +437,10 @@ void worn_pellets(Shot& shot, int count, float across, float up, int32_t each, i
       told.s.event_parm = q3_dir_byte(hit.normal);
     }
   }
-  bool counted = false;
   for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
     if (summed[n] == 0) continue;
     Q3Ent& target = g.ents[n];
-    if (!counted && q3_counts_as_hit(g, target, shot.me())) {
-      counted = true;
-      ++shot.c.accuracy_hits;
-    }
+    count_once(target);
     shot.hurt(target, met_at[n], summed[n], means);
   }
 }
@@ -454,6 +472,116 @@ void worn_beam(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
     mark(shot.g, middle, gc::kQ3EvMissileMiss);
 }
 
+// QUAKE II'S, by its own numbers (q2/defs/q2_arms.hpp): a line hit pushes by the weapon's
+// knockback, a bolt by its 1 and a rocket's own hit not at all.
+
+constexpr float kQ2Across = gc::kQ2BulletSpreadH / gc::kQ2ShotRange;
+constexpr float kQ2Up = gc::kQ2BulletSpreadV / gc::kQ2ShotRange;
+constexpr float kQ2SuperAcross = gc::kQ2SuperSpreadH / gc::kQ2ShotRange;
+constexpr float kQ2SuperUp = gc::kQ2SuperSpreadV / gc::kQ2ShotRange;
+// The chaingun's shots in a row: a bullet each for the first five, two for the next five, then
+// three; a gap this long between two shots starts the run over.
+constexpr int kQ2SpinSteps = 5;
+constexpr int32_t kQ2SpinGapMs = 150;
+
+// How many bullets the chaingun's shot is, the rounds past the first taken here.
+int chain_bullets(Shot& shot, int32_t weapon) {
+  Q3Client& c = shot.c;
+  const int32_t now = c.ps.command_time;
+  if (now - c.worn_run_time > kQ2SpinGapMs) c.worn_run = 0;
+  c.worn_run_time = now;
+  const int run = c.worn_run++;
+  int more = run < kQ2SpinSteps ? 0 : run < 2 * kQ2SpinSteps ? 1 : 2;
+  int32_t& rounds = c.ps.ammo[weapon];
+  if (rounds >= 0) {
+    more = std::min(more, rounds);
+    rounds -= more;
+  }
+  return 1 + more;
+}
+
+void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bool whole) {
+  Q3Game& g = shot.g;
+  const gc::Q2ArmId id = q3_worn_q2_id(row);
+  const gc::Q2Arm& arm = gc::q2_arm(id);
+  const int32_t means = gc::q3_arm(weapon).means;
+  const int32_t each = shot.hurts(arm.damage_dm);
+  switch (id) {
+    case gc::Q2ArmId::blaster:
+    case gc::Q2ArmId::hyperblaster: {
+      gc::Q3Missile bolt{};
+      bolt.damage = arm.damage_dm;
+      bolt.life_ms = static_cast<int32_t>(gc::kQ2BoltLife * 1000);
+      launch_worn(shot, gc::kQ3PlasmaGun,
+                  flight(shot, shot.muzzle, shot.aim.forward * gc::kQ2BoltSpeed, false), bolt)
+          .knock = arm.kick;
+      return;
+    }
+    case gc::Q2ArmId::super_shotgun: {
+      const Spray half{.count = gc::kQ2SuperHalfPellets,
+                       .across = kQ2SuperAcross,
+                       .up = kQ2SuperUp,
+                       .reach = gc::kQ2ShotRange,
+                       .each = each,
+                       .knock = arm.kick,
+                       .one_blow = false};
+      // Its last shell alone is one half, straight ahead.
+      if (!whole) return worn_pellets(shot, shot.aim, half, means);
+      for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
+        const float* view = shot.c.ps.view_angles;
+        const float turned[3] = {view[0], view[1] + turn, view[2]};
+        worn_pellets(shot, gc::q3_view_axes(turned), half, means);
+      }
+      return;
+    }
+    case gc::Q2ArmId::machinegun:
+    case gc::Q2ArmId::chaingun:
+      return worn_pellets(shot, shot.aim,
+                          {.count = id == gc::Q2ArmId::chaingun ? chain_bullets(shot, weapon) : 1,
+                           .across = kQ2Across,
+                           .up = kQ2Up,
+                           .reach = gc::kQ2ShotRange,
+                           .each = each,
+                           .knock = arm.kick,
+                           .one_blow = false},
+                          means);
+    case gc::Q2ArmId::grenade_launcher: {
+      const float over = g.rand.spread() * gc::kQ2GrenadeScatter;
+      const float aside = g.rand.spread() * gc::kQ2GrenadeScatter;
+      const sh::Vec3f rate = sh::mad(
+          sh::mad(shot.aim.forward * gc::kQ2GrenadeSpeed, gc::kQ2GrenadeLift + over, shot.aim.up),
+          aside, shot.aim.right);
+      gc::Q3Missile grenade{};
+      grenade.blast = arm.damage_dm;
+      grenade.radius = static_cast<int32_t>(gc::kQ2GrenadeRadius);
+      grenade.life_ms = static_cast<int32_t>(gc::kQ2GrenadeFuse * 1000);
+      grenade.bounces = true;
+      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade);
+      return;
+    }
+    case gc::Q2ArmId::rocket_launcher: {
+      gc::Q3Missile rocket{};
+      const auto extra = static_cast<int32_t>(g.rand.unit() * (gc::kQ2RocketExtra + 1));
+      rocket.damage = arm.damage_dm + std::min<int32_t>(extra, gc::kQ2RocketExtra);
+      rocket.blast = gc::kQ2RocketSplash;
+      rocket.radius = static_cast<int32_t>(gc::kQ2RocketRadius);
+      rocket.life_ms = static_cast<int32_t>(gc::kQ2RocketLife * 1000);
+      launch_worn(shot, weapon,
+                  flight(shot, shot.muzzle, shot.aim.forward * gc::kQ2RocketSpeed, false), rocket)
+          .knock = arm.kick;
+      return;
+    }
+    case gc::Q2ArmId::railgun: {
+      gc::Q3Arm rail = gc::q3_arm(weapon);
+      rail.damage = arm.damage_dm;
+      rail.reach = gc::kQ2ShotRange;
+      return fire_rail(shot, rail, gc::kQ2RailKickDm);
+    }
+    default:
+      return;
+  }
+}
+
 void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
   using profiles::Fire;
   Q3Game& g = shot.g;
@@ -465,10 +593,13 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       return worn_cut(shot, row, means);
     case Fire::pellets: {
       const bool super = whole && row.count > gc::kQ1ShotgunPellets;
-      return worn_pellets(shot, super ? gc::kQ1SuperPellets : gc::kQ1ShotgunPellets,
-                          super ? gc::kQ1SuperAcross : gc::kQ1ShotgunAcross,
-                          super ? gc::kQ1SuperUp : gc::kQ1ShotgunUp,
-                          shot.hurts(static_cast<int32_t>(gc::kQ1PelletDamage)), means);
+      return worn_pellets(shot, shot.aim,
+                          {.count = super ? gc::kQ1SuperPellets : gc::kQ1ShotgunPellets,
+                           .across = super ? gc::kQ1SuperAcross : gc::kQ1ShotgunAcross,
+                           .up = super ? gc::kQ1SuperUp : gc::kQ1ShotgunUp,
+                           .reach = gc::kQ1PelletReach,
+                           .each = shot.hurts(static_cast<int32_t>(gc::kQ1PelletDamage))},
+                          means);
     }
     case Fire::spike: {
       const bool heavy = whole && row.damage > gc::kQ1SpikeDamage;
@@ -481,8 +612,9 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       gc::Q3Missile nail{};
       nail.damage = static_cast<int32_t>(heavy ? gc::kQ1SuperSpikeDamage : gc::kQ1SpikeDamage);
       nail.life_ms = static_cast<int32_t>(gc::kQ1SpikeLife * 1000);
-      return launch_worn(shot, weapon,
-                         flight(shot, from, shot.aim.forward * gc::kQ1SpikeSpeed, false), nail);
+      launch_worn(shot, weapon, flight(shot, from, shot.aim.forward * gc::kQ1SpikeSpeed, false),
+                  nail);
+      return;
     }
     case Fire::grenade: {
       // Thrown up as well as ahead, scattered a little unless the aim is level.
@@ -500,7 +632,8 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       grenade.radius = grenade.blast + 40;
       grenade.life_ms = static_cast<int32_t>(gc::kQ1GrenadeFuse * 1000);
       grenade.bounces = true;
-      return launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade);
+      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade);
+      return;
     }
     case Fire::rocket: {
       gc::Q3Missile rocket{};
@@ -509,13 +642,14 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       rocket.blast = static_cast<int32_t>(gc::kQ1RocketSplash);
       rocket.radius = rocket.blast + 40;
       rocket.life_ms = static_cast<int32_t>(gc::kQ1RocketLife * 1000);
-      return launch_worn(shot, weapon,
-                         flight(shot, shot.muzzle, shot.aim.forward * gc::kQ1RocketSpeed, false),
-                         rocket);
+      launch_worn(shot, weapon,
+                  flight(shot, shot.muzzle, shot.aim.forward * gc::kQ1RocketSpeed, false), rocket);
+      return;
     }
     case Fire::beam:
       return worn_beam(shot, row, means);
     default:
+      if (profiles::fire_is_q2(row.fire)) fire_worn_q2(shot, row, weapon, whole);
       return;
   }
 }

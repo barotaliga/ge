@@ -212,9 +212,11 @@ struct Q3Client {
   int32_t last_kill_time = 0;
   bool fire_held = false;
   int32_t hook = -1;
-  // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, and the nailgun's barrel.
+  // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, the nailgun's barrel, and
+  // the chaingun's shots in a row with the time of the last.
   int32_t worn_spent = 0;
   bool worn_left_barrel = false;
+  int32_t worn_run = 0, worn_run_time = 0;
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
 };
