@@ -125,7 +125,8 @@ std::string served_map_pack(const SearchPath& files, const std::string& map_file
   std::vector<uint8_t> store;
   if (find_file(files, map_file, store).empty()) return {};
   const MapPackOpen open = open_map_pack_of(files);
-  return open.map == map_file ? open.name : std::string();
+  // A map carrying its files on its own end is no pack to name: it is the map's file itself.
+  return open.map == map_file && open.name != map_file ? open.name : std::string();
 }
 
 bool served_origin(const SearchPath& files, const std::string& path, ge::vfs::ArchiveOrigin* out) {

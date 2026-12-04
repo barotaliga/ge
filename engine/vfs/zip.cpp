@@ -49,6 +49,28 @@ bool same_name(std::string_view a, std::string_view b) {
   return true;
 }
 
+size_t appended_zip_at(std::span<const uint8_t> bytes) {
+  if (bytes.size() < 22 + 4) return 0;
+  const size_t lowest = bytes.size() > 22 + 65535 ? bytes.size() - 22 - 65535 : 0;
+  size_t end = bytes.size();
+  for (size_t at = bytes.size() - 22;; at--) {
+    if (u32(bytes, at) == 0x06054b50) {
+      end = at;
+      break;
+    }
+    if (at == lowest) break;
+  }
+  if (end == bytes.size()) return 0;
+  const uint64_t dir_size = u32(bytes, end + 12);
+  const uint64_t dir_at = u32(bytes, end + 16);
+  if (dir_at == 0xffffffff || dir_size + dir_at >= end) return 0;  // zip64, or a zip from byte 0
+  const size_t start = end - size_t(dir_size + dir_at);
+  // The directory must lie where that start puts it (or be empty), and the zip must open there.
+  if (dir_size != 0 && u32(bytes, end - size_t(dir_size)) != 0x02014b50) return 0;
+  if (dir_at != 0 && u32(bytes, start) != 0x04034b50) return 0;
+  return start;
+}
+
 bool read_zip(std::span<const uint8_t> bytes, Zip* out, std::string* error) {
   out->entries.clear();
   if (bytes.size() < 22) {

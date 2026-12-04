@@ -34,6 +34,10 @@ struct Zip {
 
 // The directory of the zip in `bytes`; false with the reason in `*error`.
 bool read_zip(std::span<const uint8_t> bytes, Zip* out, std::string* error);
+// Where a zip APPENDED to another file starts in `bytes` (a map with its own files zipped onto its
+// end): the end record is found, and the directory it names lies that far before it. 0 when the
+// bytes end in no zip, or are a zip from their first byte.
+size_t appended_zip_at(std::span<const uint8_t> bytes);
 // The names and sizes of the zip at `path`, read from its end record and central directory alone
 // (a few seeks, never the whole file): enough to tell what a large archive holds before reading
 // it. `data` stays 0 and nothing is checked past the directory; false with the reason.
