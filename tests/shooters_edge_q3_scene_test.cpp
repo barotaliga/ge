@@ -108,6 +108,32 @@ TEST(what_is_hidden_or_only_an_event_or_a_trigger_is_in_no_list) {
   CHECK(scene.lights.empty());
 }
 
+TEST(a_placed_model_and_what_a_mover_carries_are_props_and_ride_between_snapshots) {
+  client::Q3Scene scene;
+  scene.time_ms = 1000;
+  cl::Q3EntityState lift = entity(50, cl::kQ3KindMover);
+  lift.solid = 0xffffff;  // its own model is the map's brushes
+  lift.model = 3;
+  lift.model2 = 9;
+  lift.pos.base[2] = 64;
+  client::q3_scene_add(scene, lift);
+  cl::Q3EntityState placed = entity(51, cl::kQ3KindGeneral);
+  placed.model = 12;
+  client::q3_scene_add(scene, placed);
+  client::q3_scene_add(scene, entity(52, cl::kQ3KindMover));  // nothing named: no prop
+  CHECK(scene.props.size() == 2);
+  if (scene.props.size() != 2) return;
+  CHECK(scene.props[0].entity == 50 && scene.props[0].model == 9 && scene.props[0].origin.z == 64);
+  CHECK(scene.props[1].entity == 51 && scene.props[1].model == 12);
+  client::Q3Scene before = scene;
+  before.time_ms = 950;
+  before.props[0].origin.z = 56;
+  before.props[0].angles.y = 350;
+  scene.props[0].angles.y = 10;
+  client::q3_scene_glide(before, 0.5f, scene);
+  CHECK(scene.props[0].origin.z == 60 && scene.props[0].angles.y == 360);
+}
+
 TEST(a_carried_light_is_its_colour_and_four_units_a_step_of_reach) {
   client::Q3Scene scene;
   cl::Q3EntityState door = entity(50, cl::kQ3KindMover);
