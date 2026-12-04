@@ -51,6 +51,18 @@ constexpr gs::GameRule kRules[] = {
     shooters_edge::client::kHotRules[0],
 };
 
+// The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
+// to the disk at once when g_logsync is on.
+struct MatchLog {
+  std::string name = "games.log";
+  std::string folder;  // where it is written: the root's base folder
+  std::string open;    // the path `file` is open on
+  std::ofstream file;
+  const sv::Q3Game* of = nullptr;  // the match `at` counts in
+  size_t at = 0;                   // how much of its log is written
+  bool sync = false;
+};
+
 struct Game {
   con::Cvars cvars{true};
   gc::content::SearchPath files;
@@ -88,15 +100,7 @@ struct Game {
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
-  // The match log kept as a file (g_log under the base folder; "" keeps none), each write
-  // pushed to the disk at once when g_logsync is on.
-  std::string log_name = "games.log";
-  bool log_sync = false;
-  std::string log_folder;  // where it is written: the root's base folder
-  std::string log_open;    // the path `log_file` is open on
-  std::ofstream log_file;
-  const sv::Q3Game* log_of = nullptr;  // the match `log_at` counts in
-  size_t log_at = 0;                   // how much of its log is written
+  MatchLog log;
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -437,26 +441,27 @@ void run_rcons(Game& g) {
 // end, so a file kept across matches holds them one after another. A file that cannot be opened
 // is said once and asked for again only under another name.
 void keep_log(Game& g) {
+  MatchLog& log = g.log;
   const sv::Q3Game& game = *g.serve.game;
-  if (g.log_of != &game || game.log.size() < g.log_at) {
-    g.log_of = &game;
-    g.log_at = 0;
+  if (log.of != &game || game.log.size() < log.at) {
+    log.of = &game;
+    log.at = 0;
   }
-  const std::string path = g.log_name.empty() ? std::string() : g.log_folder + "/" + g.log_name;
-  if (path != g.log_open) {
-    if (g.log_file.is_open()) g.log_file.close();
-    g.log_file.clear();
-    g.log_open = path;
+  const std::string path = log.name.empty() ? std::string() : log.folder + "/" + log.name;
+  if (path != log.open) {
+    if (log.file.is_open()) log.file.close();
+    log.file.clear();
+    log.open = path;
     if (!path.empty()) {
-      g.log_file.open(path, std::ios::app | std::ios::binary);
-      if (!g.log_file) g.said.push_back("The match log " + path + " could not be opened.");
+      log.file.open(path, std::ios::app | std::ios::binary);
+      if (!log.file) g.said.push_back("The match log " + path + " could not be opened.");
     }
   }
-  const std::string_view fresh = std::string_view(game.log).substr(g.log_at);
-  g.log_at = game.log.size();
-  if (fresh.empty() || !g.log_file.is_open()) return;
-  g.log_file.write(fresh.data(), std::streamsize(fresh.size()));
-  if (g.log_sync) g.log_file.flush();
+  const std::string_view fresh = std::string_view(game.log).substr(log.at);
+  log.at = game.log.size();
+  if (fresh.empty() || !log.file.is_open()) return;
+  log.file.write(fresh.data(), std::streamsize(fresh.size()));
+  if (log.sync) log.file.flush();
 }
 
 void pass(Game& g, int64_t now_us) {
@@ -518,7 +523,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "20 by default",
                  .related = "sv_maxclients"},
                 &g->fps);
-  g->log_folder = c.root + "/" + std::string(g->content->base_dir);
+  g->log.folder = c.root + "/" + std::string(g->content->base_dir);
   g->cvars.bind({.name = "g_log",
                  .fallback = "games.log",
                  .flags = con::kServer,
@@ -527,14 +532,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .kind = con::CvarKind::text,
                  .values = "games.log by default; empty: no file",
                  .related = "g_logsync"},
-                &g->log_name);
+                &g->log.name);
   g->cvars.bind({.name = "g_logsync",
                  .fallback = "0",
                  .flags = con::kServer,
                  .help = "Whether each line of the match log reaches the disk as it is written.",
                  .values = "0: when the system writes it (the default); 1: at once",
                  .related = "g_log"},
-                &g->log_sync);
+                &g->log.sync);
   g->cvars.bind({.name = "sv_pure",
                  .fallback = "1",
                  .flags = con::kServer | con::kLatch,

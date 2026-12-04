@@ -85,9 +85,9 @@ struct Q3Server : RulesCommon {
   Q3Game game;
   std::shared_ptr<const ge::brush::Map> map;  // null until a map starts
   std::unique_ptr<ge::brush::BrushTracer> tracer;
-  int32_t time_ms = 0;  // the level's clock
-  double host_ms = 0;   // the host's, which the level's follows a rules frame at a time
-  int32_t fps = 20;     // sv_fps
+  int32_t time_ms = 0;     // the level's clock
+  double host_ms = 0;      // the host's, which the level's follows a rules frame at a time
+  int32_t fps = 20;        // sv_fps
   int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none)
   uint32_t starts = 0;
   bool paused = false;

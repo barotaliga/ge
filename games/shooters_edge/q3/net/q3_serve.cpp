@@ -33,8 +33,8 @@ void run_frame(Q3Serve& s, int32_t step_ms) {
   s.frames++;
 }
 
-// The two texts the server writes itself.
-void write_own_strings(Q3Serve& s, bool tell) {
+// What the server tells of itself to whoever asks: its name, its map and the rules' settings.
+std::string own_server_info(const Q3Serve& s) {
   const sv::Q3Settings& set = s.game->set;
   std::string browser;
   const auto pair = [&](std::string_view key, const std::string& value) {
@@ -54,6 +54,13 @@ void write_own_strings(Q3Serve& s, bool tell) {
   pair("dmflags", std::to_string(set.dm_flags));
   pair("g_needpass", set.password.empty() ? "0" : "1");
   pair("status", sv::phase_status(q3_serve_phase(s)));  // the match's phase, as every game says it
+  return browser;
+}
+
+// The two texts the server writes itself.
+void write_own_strings(Q3Serve& s, bool tell) {
+  const sv::Q3Settings& set = s.game->set;
+  std::string browser = own_server_info(s);
   std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
   q3_packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
@@ -235,6 +242,7 @@ void fill_game_state(Q3Serve& s) {
 bool start_rules(Q3Serve& s, bool restart) {
   sv::Q3Game& g = *s.game;
   s.starts++;
+  g.set.server_info = own_server_info(s);  // the match log's first line
   sv::q3_game_start(g, s.entities, s.collide, s.time, s.config.seed + s.starts, restart);
   std::fill(s.reach_link.begin(), s.reach_link.end(), -1);
   q3_sight_start(s.sight, s.sight.map);

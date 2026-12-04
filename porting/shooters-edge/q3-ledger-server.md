@@ -103,13 +103,8 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cmd.devmap` | `devmap <name>` | The same with cheats on and bots dropped | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (cheats on for that map, off again at the next `map`); no bots to drop |
 | `cmd.spmap` | `spmap <name>` | Starts a level in single-player mode: g_gametype 2, no warm-up, 8 slots, bots dropped | missing | rank 3: not a word of the dedicated server; the window's single player is the client half's |
 | `cmd.spdevmap` | `spdevmap <name>` | `spmap` (cheats stay off) | missing | rank 3: not a word of the dedicated server |
-<<<<<<< Updated upstream
-| `cmd.map_restart` | `map_restart [seconds]` | Restarts the match in place; with a delay (5 by default, unless warm-up is on) clients see the countdown first; a changed sv_maxclients or g_gametype reloads the level instead (`variable change -- restarting.`) | missing | rank 2: restarts at once: no delay and no countdown (games/shooters_edge/q3/net/q3_serve.cpp) |
-| `cmd.kick` | `kick <player name>` | Drops a player by name (`was kicked`); `kick all`, `kick allbots`; usage text; `Player <name> is not on the server`; `Cannot kick host player` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (by name for a vote, the remote console and the rules; `all`); the terminal's own `kick` is still the core's, by seat |
-=======
 | `cmd.map_restart` | `map_restart [seconds]` | Restarts the match in place; with a delay (5 by default, unless warm-up is on) clients see the countdown first; a changed sv_maxclients or g_gametype reloads the level instead (`variable change -- restarting.`) | done | the wait and its count on the warm-up's clock: games/shooters_edge/q3/net/q3_serve.cpp and games/shooters_edge/q3/server/q3_server.cpp (`ask_restart`); a waiting `sv_maxclients` or `g_gametype` starts the map again from its file: games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cmd.kick` | `kick <player name>` | Drops a player by name (`was kicked`); `kick all`, `kick allbots`; usage text; `Player <name> is not on the server`; `Cannot kick host player` | missing | rank 2: `kick` is the core's and reads the native link's seats (engine/server/admin.cpp); a stock client is dropped only by number; no `all`, `allbots` |
->>>>>>> Stashed changes
+| `cmd.kick` | `kick <player name>` | Drops a player by name (`was kicked`); `kick all`, `kick allbots`; usage text; `Player <name> is not on the server`; `Cannot kick host player` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (by name for a vote, the remote console and the rules; `all`); the terminal's own `kick` is still the core's, by seat |
 | `cmd.clientkick` | `clientkick <client number>` | Drops a client by slot; `Bad slot number`, `Bad client slot`, `Client <n> is not active` | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.banuser` | `banUser <player name>` | Reports a player's address to the CD key service as banned; `<name> was banned from coming back` | not-taken | our design: no CD key service; bans are `addip`/`removeip`/`listip` in the rules (games/shooters_edge/q3/server/q3_commands.cpp) and the core's ban list (engine/server/bans.hpp) |
 | `cmd.banclient` | `banClient <client number>` | The same by slot | not-taken | our design: as `banUser` |
@@ -181,11 +176,7 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | --- | --- | --- | --- | --- |
 | `cmd.cmdlist` | `cmdlist [match]` | Lists the commands, then `<n> commands` | done | engine/console/console_builtins.cpp |
 | `cmd.exec` | `exec <file>` | Runs a config file (`.cfg` added); `execing <file>` or `couldn't exec <file>` | done | engine/console/console_builtins.cpp |
-<<<<<<< Updated upstream
 | `cmd.vstr` | `vstr <variable>` | Runs a setting's text as commands | done | `games/shooters_edge/q3/server/q3_lines.hpp`, run by `games/shooters_edge/q3/net/q3_dedicated.cpp` |
-=======
-| `cmd.vstr` | `vstr <variable>` | Runs a setting's text as commands | done | games/shooters_edge/q3/server/q3_lines.hpp, run by both hosts (games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/server/q3_server.cpp) |
->>>>>>> Stashed changes
 | `cmd.echo` | `echo <text>` | Prints its words | done | engine/console/console_builtins.cpp |
 | `cmd.wait` | `wait [frames]` | Holds the rest of the buffer for that many frames (1) | missing | rank 3: `wait` holds one frame (engine/console/console_builtins.cpp); verify: a count after it |
 | `cmd.toggle` | `toggle <variable>` | Turns a setting between 0 and 1 | done | engine/console/script.cpp |
@@ -711,11 +702,7 @@ The call names as the module's public list gives them, in the server's order. No
 | `rule.sv.map.clients` | clients across a map change | Kept connected and sent the new game state at their next message | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `rule.sv.maxclients` | a new sv_maxclients | At the next map the slots are resized, never below the highest slot in use | done | games/shooters_edge/q3/net/q3_dedicated.cpp (latched; verify the floor) |
 | `rule.sv.restart` | a restart in place | A new server id, the snapshot flag flipped, the game restarted, three frames, every client told `map_restart` and asked in again, one more frame; no new game state | done | games/shooters_edge/q3/net/q3_serve.cpp |
-<<<<<<< Updated upstream
 | `rule.sv.nextmap` | a match's end | The game runs `vstr nextmap`; `nextmap` is `map_restart 0` unless a config set another line | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`next_map` runs what `nextmap` comes to; `sv_maprotation` wins when set) |
-=======
-| `rule.sv.nextmap` | a match's end | The game runs `vstr nextmap`; `nextmap` is `map_restart 0` unless a config set another line | done | the line is run whole, its `vstr` chain with it: games/shooters_edge/q3/server/q3_lines.hpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
->>>>>>> Stashed changes
 | `rule.sv.final` | the last words | At shutdown every client is sent a `print` and `disconnect` at once, twice | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_host.cpp |
 | `rule.sv.heartbeat` | heartbeats | Every 300 s to each of five masters (port 27950 unless named), only when `dedicated` is 2; two more at shutdown | done | games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (sent whenever a master is named) |
 | `rule.sv.status-flood` | browser asks | Every `getinfo` and `getstatus` is answered | done | games/shooters_edge/q3/net/q3_browse.cpp (ours answers ten at once and ten a second, by design: docs/goals/M65v.md) |

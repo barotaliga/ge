@@ -459,7 +459,8 @@ TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   };
   const std::string first = read(root / "baseq3" / "games.log");
-  CHECK_MSG(first.find("InitGame: ") != std::string::npos, first);
+  CHECK_MSG(first.find("InitGame: \\sv_hostname\\") != std::string::npos, first);
+  CHECK(first.find("\\mapname\\hall\\") != std::string::npos);
   CHECK(first.find("ClientBegin: 0") != std::string::npos);
   CHECK(first.find("  0:0") == 0 || first.find("\n  0:0") != std::string::npos);  // the clock
   const std::string system = t.join->end.stream.game.strings[kQ3CsSystemInfo];
