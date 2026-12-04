@@ -211,6 +211,19 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   r.frame_old_s = r.frame_new_s = -1;
 }
 
+std::string q3_remote_foot(const Q3Remote& q, double& progress) {
+  progress = -1;
+  if (!q.join) return {};
+  const Q3ClientEnd& end = q.join->end;
+  if (const Q3ClientEnd::Fetch& pack = end.fetch; !pack.name.empty()) {
+    if (pack.size > 0)
+      progress = std::clamp(double(pack.bytes.size()) / double(pack.size), 0.0, 1.0);
+    return pack.name;  // the console draws the bar and the share after it
+  }
+  if (end.stage != Q3ClientStage::connected && end.stage != Q3ClientStage::primed) return {};
+  return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
+}
+
 void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Remote& q = q3_remote(r);
   q.tracer.reset();

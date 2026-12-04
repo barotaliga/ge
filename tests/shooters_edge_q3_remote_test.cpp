@@ -147,6 +147,8 @@ struct Session {
   int new_levels = 0, frames = 0;
   int jumps_heard = 0;  // the jump's cry among the sounds started, over every step
   RemoteStep last = RemoteStep::waiting;
+  std::vector<std::string> feet;    // the console's foot line, each change of it in order
+  std::vector<double> pack_shares;  // a coming pack's share, step by step
   // Two hops between the window and the server when `hops` is set: the first lets through to
   // the second only, the second to `second_allows`.
   bool hops = false;
@@ -217,6 +219,10 @@ struct Session {
       if (!remote.active) continue;
       last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
       if (last == RemoteStep::new_level) new_levels++;
+      double share = -1;
+      const std::string foot = remote.active ? q3_remote_foot(q3_remote(remote), share) : "";
+      if (feet.empty() || feet.back() != foot) feet.push_back(foot);
+      if (foot.ends_with(".pk3")) pack_shares.push_back(share);
       if (last == RemoteStep::frame || last == RemoteStep::new_level) frames++;
       for (const auto& p : remote.demo.state.prints) printed.push_back(p.text);
       for (const auto& sound : remote.demo.state.started)
@@ -658,6 +664,15 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   const std::vector<uint8_t> on_disk((std::istreambuf_iterator<char>(kept)),
                                      std::istreambuf_iterator<char>());
   CHECK(on_disk == yard && !fs::exists(here / "baseq3" / "yard.pk3.part"));
+  // The foot of the loading screen named the pack with its share while it came, then the level,
+  // and is empty in the match.
+  const auto pack_at = std::find(s.feet.begin(), s.feet.end(), "baseq3/yard.pk3");
+  const auto level_at = std::find(s.feet.begin(), s.feet.end(), "Loading yard...");
+  CHECK(pack_at != s.feet.end() && level_at != s.feet.end() && pack_at < level_at);
+  CHECK(!s.feet.empty() && s.feet.back().empty());
+  CHECK(!s.pack_shares.empty() && std::is_sorted(s.pack_shares.begin(), s.pack_shares.end()));
+  for (const double share : s.pack_shares) CHECK(share == -1 || (share >= 0 && share <= 1));
+  CHECK_MSG(s.pack_shares.back() > 0, std::to_string(s.pack_shares.back()));
   remote_disconnect(s.remote);
   fs::remove_all(there);
   fs::remove_all(here);
