@@ -53,6 +53,14 @@ void write_own_strings(Q3Serve& s, bool tell) {
   pair("dmflags", std::to_string(set.dm_flags));
   pair("g_needpass", set.password.empty() ? "0" : "1");
   pair("status", sv::phase_status(q3_serve_phase(s)));  // the match's phase, as every game says it
+  // The end's own limits, as a browser shows them.
+  const Q3ServerConfig& limits = s.host.end.config;
+  pair("sv_privateClients", std::to_string(limits.private_clients));
+  pair("sv_maxRate", std::to_string(limits.max_rate));
+  pair("sv_minPing", std::to_string(limits.min_ping));
+  pair("sv_maxPing", std::to_string(limits.max_ping));
+  pair("sv_floodProtect", limits.flood_protect ? "1" : "0");
+  pair("sv_allowDownload", s.host.end.packs.sends ? "1" : "0");
   std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
   q3_packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
