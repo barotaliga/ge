@@ -764,7 +764,11 @@ TEST(the_server_notes_a_channels_datagrams_and_its_losses_when_asked) {
   t.run(100);
   CHECK(t.server.channel_notes.empty());  // nothing lost, nothing said
   int ups = 0;
-  t.lose = [&](bool up, const Mail&) { return up && ++ups >= 3 && ups <= 5; };
+  t.lose = [&](bool up, const Mail&) {
+    if (!up) return false;
+    ups++;
+    return ups >= 3 && ups <= 5;
+  };
   t.run(600);
   CHECK(t.server.channel_notes.size() == 1);
   CHECK_MSG(!t.server.channel_notes.empty() &&

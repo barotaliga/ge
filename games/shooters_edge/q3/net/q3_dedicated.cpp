@@ -68,23 +68,23 @@ struct Game {
   std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;       // the five as last resolved
   Q3Beats beats;
+  int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
   bool sends = true;        // sv_allowdownload
-  int32_t max_rate = 0;     // sv_maxrate
   bool lan_unpaced = true;  // sv_lanforcerate
+  bool flood_protect = true;
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
   int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
-  bool flood_protect = true;
   bool beat_asked = false;  // `heartbeat`: the masters told at the next pass
-  std::string keywords;     // sv_keywords
   bool kill = false;        // sv_killserver: everyone is let go at the next pass
   bool show_packets = false, show_drop = false;  // showpackets, showdrop
-  int32_t reserved = 0;                          // sv_privateclients
-  std::string reserved_password;                 // sv_privatepassword
   bool pure_said = false;  // the console was told why the packs are not checked
-  int64_t clock_us = 0;    // an offline game's
+  bool closing = false;    // the line a match's end runs is being run: a map it names is the next
+  int32_t reserved = 0;    // sv_privateclients
+  std::string reserved_password;  // sv_privatepassword
+  std::string keywords;           // sv_keywords
+  int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
-  bool closing = false;  // the line a match's end runs is being run: a map it names is the next
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
   // const, so it is reached by pointers (`serve_ptr` is `&serve`).
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
