@@ -101,3 +101,14 @@ TEST(damage_before_a_kill_is_read_where_the_victim_stood) {
   for (const sb::HotEvent& e : h.events)
     if (e.kind == sb::HotKind::hit || e.kind == sb::HotKind::hurt) CHECK(e.damage > 1);
 }
+
+TEST(the_other_families_weapons_have_words) {
+  CHECK(std::string(cl::q2_weapon_word("models/weapons/v_rail/tris.md2")) == "rg");
+  CHECK(std::string(cl::q2_weapon_word("models/weapons/v_shotg2/tris.md2")) == "ssg");
+  CHECK(std::string(cl::q2_weapon_word("models/weapons/v_shotg/tris.md2")) == "sg");
+  CHECK(std::string(cl::q2_weapon_word("models/objects/gibs/tris.md2")).empty());
+  CHECK(std::string(cl::q2_weapon_word("tris.md2")).empty());
+  CHECK(std::string(cl::q3_weapon_word(1)) == "gauntlet");
+  CHECK(std::string(cl::q3_weapon_word(7)) == "rg" && std::string(cl::q3_weapon_word(9)) == "bfg");
+  CHECK(std::string(cl::q3_weapon_word(0)).empty() && std::string(cl::q3_weapon_word(10)).empty());
+}

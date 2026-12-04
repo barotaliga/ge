@@ -121,13 +121,46 @@ int32_t stat_of(const Demo& d, int slot, int own, int stat) {
 }
 
 const char* weapon_word(const Demo& d, int slot, int own) {
-  if (!quake_family(d.state.format)) return "";
+  const DemoState& s = d.state;
+  if (s.format == DemoFormat::q3)  // the recording player's weapon number
+    return slot == own ? q3_weapon_word(s.stats[kStatActiveWeapon]) : "";
+  if (!quake_family(s.format)) {  // Quake II: the view model in a player's hand
+    const int32_t gun = demo_player_stat(d, slot, kStatWeapon);
+    if (gun <= 0 || static_cast<size_t>(gun) >= s.models.size()) return "";
+    return q2_weapon_word(s.models[static_cast<size_t>(gun)]);
+  }
   const int32_t active = stat_of(d, slot, own, kStatActiveWeapon);
   if (active < 0) return "";
   return kWeaponWord[static_cast<size_t>(weapon_in_hand(active))];
 }
 
 }  // namespace
+
+const char* q2_weapon_word(std::string_view view_model) {
+  struct Row {
+    std::string_view folder;
+    const char* word;
+  };
+  static constexpr Row kRows[] = {
+      {"v_blast", "blaster"}, {"v_shotg", "sg"},        {"v_shotg2", "ssg"}, {"v_machn", "mg"},
+      {"v_chain", "cg"},      {"v_handgr", "grenades"}, {"v_launch", "gl"},  {"v_rocket", "rl"},
+      {"v_hyperb", "hb"},     {"v_rail", "rg"},         {"v_bfg", "bfg"},
+  };
+  const size_t end = view_model.rfind('/');
+  if (end == std::string_view::npos) return "";
+  const size_t start = view_model.rfind('/', end - 1);
+  if (start == std::string_view::npos) return "";
+  const std::string_view folder = view_model.substr(start + 1, end - start - 1);
+  for (const Row& r : kRows)
+    if (r.folder == folder) return r.word;
+  return "";
+}
+
+const char* q3_weapon_word(int weapon) {
+  static constexpr const char* kWords[] = {"",   "gauntlet", "mg", "sg", "gl",
+                                           "rl", "lg",       "rg", "pg", "bfg"};
+  return weapon >= 1 && weapon <= 9 ? kWords[weapon] : "";
+}
 
 const char* demo_family(DemoFormat f) {
   switch (f) {
@@ -399,6 +432,8 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
           e.what = "telefrag";
         else if (quake_family(s.format))
           e.what = kWeaponWord[static_cast<size_t>(k.weapon)];
+        else
+          e.what = weapon_word(d, k.killer, own);
       } else {
         e.kind = sb::HotKind::death;
         e.what = "world";

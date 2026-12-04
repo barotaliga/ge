@@ -95,11 +95,21 @@ TEST(the_servers_hook_waits_for_the_rule) {
   CHECK(cl::hot_recorded(c, "game", rec.string()).empty());  // unset: off
   c.rules["sv_hotspots"] = "0";
   CHECK(cl::hot_recorded(c, "game", rec.string()).empty());
+  CHECK(cl::hot_wait().empty());
   CHECK(!fs::exists(dir / "game" / "hotspots"));
+  // On: the bytes are taken at once and a worker reads them, so the file may go meanwhile (a
+  // match that joins a series); the same match twice is read one after the other.
   c.rules["sv_hotspots"] = "1";
-  const std::string said = cl::hot_recorded(c, "game", rec.string());
-  CHECK_MSG(said.find("added to") != std::string::npos, said.c_str());
+  CHECK(cl::hot_recorded(c, "game", rec.string()).empty());
+  CHECK(cl::hot_recorded(c, "game", rec.string()).empty());
+  fs::remove(rec);
+  const std::vector<std::string> said = cl::hot_wait();
+  CHECK(said.size() == 2);
+  if (said.size() == 2) {
+    CHECK_MSG(said[0].find("added to") != std::string::npos, said[0].c_str());
+    CHECK_MSG(said[1].find("read before") != std::string::npos, said[1].c_str());
+  }
   CHECK(fs::exists(dir / "game" / "hotspots" / "halls.hot"));
-  CHECK(cl::hot_recorded(c, "game", rec.string()).find("read before") != std::string::npos);
+  CHECK(cl::hot_recorded(c, "game", rec.string()).find("cannot read") != std::string::npos);
   CHECK(cl::is_hot_rule("sv_hotspots") && !cl::is_hot_rule("sv_autorecord"));
 }

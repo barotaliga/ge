@@ -458,7 +458,8 @@ loose `.ged` files are removed once the series holds them. Another line-up start
 core hands its path to the game (`ServerGame::recorded`), for whatever the game keeps from each
 match. Shooter's Edge's servers use it for `sv_hotspots 1`
 (`games/shooters_edge/client/hot_append.hpp`): the recording is read into the map's hot spots,
-`hotspots/<map>.hot` in the game's folder on disk (where players dealt and took damage, died, rocket
+`hotspots/<map>.hot` in the game's folder on disk, by a worker thread so the server's frame only
+reads the file's bytes (where players dealt and took damage, died, rocket
 jumped and spent their time: `genres/shooterbots/hotspots.hpp`), so the file grows by one match at a
 time and the server's bots learn each map from the games played there. The file is the server's
 own and is never packed with the game; a recording it already names adds nothing. `secli hotspots
