@@ -34,11 +34,20 @@ void event(Q3ClientEnd& end, Q3ClientEvent::Kind kind, std::string text = {},
   end.events.push_back({kind, std::move(text), sequence});
 }
 
+// A line for the player's console; a console nobody reads is not let grow without end.
+void note(Q3ClientEnd& end, std::string line) {
+  if (end.notes.size() < 256) end.notes.push_back(std::move(line));
+}
+
 // One block of the file being fetched: the awaited one is kept and acknowledged, any other
 // is one the server sent again.
 void take_block(Q3ClientEnd& end, Q3DownloadBlock& d) {
   Q3ClientEnd::Fetch& f = end.fetch;
-  if (f.name.empty() || d.block != (f.block & 0xFFFF)) return;
+  if (f.name.empty()) {
+    if (d.block == 0) note(end, "The server began sending a file nobody asked it for. Ignored.");
+    return;
+  }
+  if (d.block != (f.block & 0xFFFF)) return;
   if (d.block == 0 && f.block == 0) {
     if (d.file_size < 0) {
       f = {};
@@ -98,6 +107,9 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
     end.moves_out += uint64_t(count);
   }
   q3_write_client_end(w);
+  if (end.config.show_send)
+    note(end, "out: message " + std::to_string(sequence) + ", " + std::to_string(w.size()) +
+                  " bytes, " + std::to_string(std::max(count, 0)) + " moves");
   end.sent[size_t(sequence & (kQ3SnapshotBackup - 1))] = {end.move_number, now_ms};
   end.last_send_ms = now_ms;
   end.messages_out++;
@@ -217,7 +229,29 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     take_command(end, c, now_ms);
     if (end.stage == Q3ClientStage::idle) return;
   }
-  if (news.snapshot && !news.snapshot_valid) end.snapshots_thrown++;
+  if (end.config.show_net > 0) {
+    std::string line = "in: message " + std::to_string(sequence) + ", " +
+                       std::to_string(message.size()) + " bytes";
+    if (end.config.show_net > 1) {
+      if (news.game_state) line += ", a game state";
+      if (news.last_command >= news.first_command)
+        line += ", commands " + std::to_string(news.first_command) + " to " +
+                std::to_string(news.last_command);
+      if (news.snapshot_valid)
+        line += end.stream.newest.delta_message >= 0
+                    ? ", a snapshot from message " + std::to_string(end.stream.newest.delta_message)
+                    : std::string(", a whole snapshot");
+      if (!news.downloads.empty()) line += ", a file's block";
+    }
+    if (end.config.show_net > 2 && news.snapshot_valid)
+      line += ", " + std::to_string(end.stream.newest.entity_count) + " entities";
+    note(end, std::move(line));
+  }
+  if (news.snapshot && !news.snapshot_valid) {
+    end.snapshots_thrown++;
+    note(end, "A snapshot built on one no longer held was thrown away (message " +
+                  std::to_string(sequence) + ").");
+  }
   if (news.snapshot_valid) {
     end.snapshots++;
     if (end.stream.newest.delta_message >= 0) end.snapshots_delta++;
@@ -232,10 +266,19 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
 void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uint8_t> datagram,
                       int32_t now_ms) {
   Q3OobPacket packet;
-  if (!q3_read_oob(datagram, packet, false) || !ge::net::same_host(from, end.server)) return;
+  if (!q3_read_oob(datagram, packet, false)) return;
   const std::string_view command = packet.command();
+  if (!ge::net::same_host(from, end.server)) {
+    if (q3_same_word(command, "connectResponse"))
+      note(end, "A connect answer came from " + ge::net::to_string(from) + ", not from " +
+                    ge::net::to_string(end.server) + ". Ignored.");
+    return;
+  }
   if (q3_same_word(command, "challengeResponse")) {
-    if (end.stage != Q3ClientStage::asking) return;
+    if (end.stage != Q3ClientStage::asking) {
+      note(end, "A challenge nobody asked for came. Ignored.");
+      return;
+    }
     end.challenge = q3_number(packet.word(1));
     end.offered = std::string(packet.word(2));
     end.stage = Q3ClientStage::connecting;
@@ -243,7 +286,12 @@ void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uin
     end.tries = 0;
     end.step_ms = kLongAgo;
   } else if (q3_same_word(command, "connectResponse")) {
-    if (end.stage != Q3ClientStage::connecting) return;
+    if (end.stage != Q3ClientStage::connecting) {
+      note(end, end.stage > Q3ClientStage::connecting
+                    ? "A second connect answer came. Ignored."
+                    : "A connect answer came while not connecting. Ignored.");
+      return;
+    }
     end.server = from;
     end.channel = Q3Channel{};
     end.channel.client = true;
@@ -348,6 +396,10 @@ void q3_client_receive(Q3ClientEnd& end, const Address& from, std::span<const ui
     return;
   }
   if (end.stage < Q3ClientStage::connected || from != end.server) return;
+  if (datagram.size() < 4) {
+    note(end, ge::net::to_string(from) + " sent a packet too short to be one. Ignored.");
+    return;
+  }
   std::span<const uint8_t> message;
   if (q3_channel_process(end.channel, datagram, message) != Q3ChannelRead::message) return;
   end.bytes_in += datagram.size();
