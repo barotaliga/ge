@@ -6,6 +6,10 @@
 //   from the game server whose record lists the stream; the other live broadcasts by interest;
 //   Open in the game (`<id>://tv/...`). A node that takes no browser viewers, or a hub without a
 //   built viewer, gets the same page with the reason where the picture would be.
+//   A CHANNEL is a TV node that broadcasts a playlist of recordings on a shared clock (its record
+//   says `playlist`, docs/tv.md § A playlist on the air): its Watch page is stream 0, named by
+//   the node, and says how to share the moment on the screen; `channels_html` lists the channels
+//   for the front page.
 // - `/demo/{sha256}`: one archived demo in the viewer, read by hash from the hub's own `/d/...`
 //   path; the demo's map, players and length, Play in the game, Download, and its Map (radar.hpp).
 // - `/content/{sha256}.pak.zst`: a demo's content pack (content.hpp), which the Demo page hands the
@@ -35,7 +39,7 @@
 // ge:summary The hub's Watch, Demo and Play pages around the web viewer, and its files served
 // ge:keywords hub watch demo page web-viewer canvas websocket tv viewer-files wasm loader
 // ge:keywords watch_answer watch_path viewer_built player_built play-page play_page join-page
-// ge:keywords join_page play-here
+// ge:keywords join_page play-here channel playlist channels_html
 // ge:skill net
 // ge:test tests/hub_watch_test.cpp
 #pragma once
@@ -53,12 +57,17 @@ namespace ge::hub {
 
 // The status key a TV node's record carries its WebSocket port in (tv/net_link.hpp writes it).
 inline constexpr std::string_view kWebPortKey = "web";
+// The status key a TV node that broadcasts a playlist carries its entries' count in.
+inline constexpr std::string_view kPlaylistKey = "playlist";
 // The bots a Play page's match seats beside the player.
 inline constexpr int kPlayBots = 3;
 // The viewer's files are cached this long.
 inline constexpr int kViewerMaxAgeS = 3600;
 
 std::string watch_path(const net::Address& node, uint32_t stream);
+// The channels (TV nodes with a playlist on the air) as a heading and a list of links to their
+// Watch pages; "" when there is none.
+std::string channels_html(const Poller& p);
 // True when `site.viewer_dir` holds `<id>_viewer.js`.
 bool viewer_built(const Site& site, const HubSpec& spec);
 // True when `site.viewer_dir` holds `<id>_play.js`, the player.

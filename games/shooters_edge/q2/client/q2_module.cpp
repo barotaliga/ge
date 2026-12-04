@@ -5,7 +5,9 @@
 // ge:keywords q2 client-module module-table q2_client_module
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -32,6 +34,8 @@
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
@@ -111,6 +115,39 @@ bool joined_status(const DemoState& s, double t, hud::Status& out) {
   return true;
 }
 
+// THE DEATH LINES its servers print, as the frag feed's templates: every weapon and cause said
+// each way it lands, by himself or by another, for each of the three genders, the victim written
+// as %1 and the killer as %2. The feed's word for each weapon is its short name.
+void obituaries(ge::shooter::ObituaryBook& book) {
+  static constexpr const char* kWords[] = {
+      "bl",      "sg",  "ssg",  "mg",   "cg",        "gl",  "rl",   "hb",   "rg",       "bfg",
+      "grenade", "ion", "phal", "trap", "chainfist", "etf", "prox", "beam", "disr",     "tesla",
+      "axe",     "sg",  "ssg",  "ng",   "sng",       "gl",  "rl",   "lg",   "gauntlet", "mg",
+      "sg",      "gl",  "rl",   "lg",   "rg",        "pg",  "bfg"};
+  static_assert(std::size(kWords) == server::kSqWeaponCount, "a word for every weapon");
+  std::vector<std::string> seen;
+  const auto add = [&](int weapon, const char* word, bool self) {
+    for (int how = 0; how < 4; ++how)
+      for (const char* gender : {"male", "female", ""}) {
+        bool by_killer = false;
+        const std::string line =
+            server::sq_obituary("%1", self ? "" : "%2", self, weapon, how, gender, &by_killer);
+        if (std::find(seen.begin(), seen.end(), line) != seen.end()) continue;
+        seen.push_back(line);
+        const bool named = line.find("%2") != std::string::npos;
+        const std::string key = std::string(named  ? "obit_"
+                                            : self ? "self_"
+                                                   : "world_") +
+                                (named || self ? word : "");
+        book.add(key, line);
+      }
+  };
+  for (int w = 0; w < server::kSqWeaponCount; ++w)
+    add(w, kWords[w], false), add(w, kWords[w], true);
+  add(-1, "", true);
+  for (int cause = 100; cause < 120; ++cause) add(cause, "", false), add(cause, "", true);
+}
+
 }  // namespace
 
 extern const ClientModule q2_client_module;
@@ -138,6 +175,7 @@ const ClientModule q2_client_module{
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,
     .add_cvars = &add_q2_cvars,
+    .obituaries = &obituaries,
     .listen_recording = &q2_listen_recording,
     .recording_extension = "dm2",
     .joined_record = &q2_joined_record,

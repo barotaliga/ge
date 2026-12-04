@@ -264,6 +264,8 @@ TEST(the_list_pages_are_written_in_the_looks_small_letters) {
   CHECK(lists != nullptr);
   if (lists == nullptr) return;
   CHECK(lists->glyphs.width == 256 && lists->density == 2);
+  // The small letters are half as wide as tall: the list pages write them so.
+  CHECK(lists->glyph_width == 4);
   // Each list page's title set in the banner capitals, as tall as they are.
   const ge::ui::Image* title = lists->find("list_servers");
   CHECK(title != nullptr && lists->find("list_demos") != nullptr);

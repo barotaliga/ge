@@ -25,6 +25,10 @@
 // node sees is sent down to every viewer. THE VIEWER LIST: each relay reports how many watch under
 // it, so the first node knows the whole tree's count, and every node tells its viewers that count.
 //
+// A PLAYLIST (playlist.hpp): a node may broadcast a list of its library's recordings on a shared
+// clock instead of a source. A greeted viewer asks for it and is sent the entries and where the
+// broadcast stands on the node's clock at that update; it fetches the entry's file and plays it.
+//
 // FINISHED FILES: a node may hold a library of finished replay files (library.hpp). Any greeted
 // viewer may ask for the list and for a file by its SHA-256; a viewer that said hello for files
 // only (the hub's archive, a download) gets no live stream and is not counted as watching.
@@ -47,6 +51,7 @@
 
 #include "replay/stream.hpp"
 #include "tv/library.hpp"
+#include "tv/playlist.hpp"
 
 namespace ge::tv {
 
@@ -54,19 +59,22 @@ inline constexpr uint8_t kWireVersion = 1;
 
 // THE WIRE: one message a reliable, ordered link carries; the first byte is its kind.
 enum class Msg : uint8_t {
-  hello = 1,    // up: the wire version, 1 when the viewer relays, its name
-  header = 2,   // down: the replay file's header bytes
-  block = 3,    // down: a piece of a block's bytes as the file holds them; the byte after the
-                // kind is 1 while more pieces follow
-  chat = 4,     // up: the line; down: who said it and the line
-  viewers = 5,  // down: how many watch the whole tree; up (from a relay): how many under it
-  ended = 6,    // down: the source finished and every block is out
-  refused = 7,  // down: why the viewer was turned away
-  list = 8,     // up: the library's files, please
-  files = 9,    // down: how many, then each file's hash, name, bytes and game
-  get = 10,     // up: a file by its SHA-256
-  file = 11,    // down: a piece of that file; the byte after the kind is 1 while more follow, 0
-                // on the last, 2 when the node has no such file
+  hello = 1,      // up: the wire version, 1 when the viewer relays, its name
+  header = 2,     // down: the replay file's header bytes
+  block = 3,      // down: a piece of a block's bytes as the file holds them; the byte after the
+                  // kind is 1 while more pieces follow
+  chat = 4,       // up: the line; down: who said it and the line
+  viewers = 5,    // down: how many watch the whole tree; up (from a relay): how many under it
+  ended = 6,      // down: the source finished and every block is out
+  refused = 7,    // down: why the viewer was turned away
+  list = 8,       // up: the library's files, please
+  files = 9,      // down: how many, then each file's hash, name, bytes and game
+  get = 10,       // up: a file by its SHA-256
+  file = 11,      // down: a piece of that file; the byte after the kind is 1 while more follow, 0
+                  // on the last, 2 when the node has no such file
+  playlist = 12,  // up: the playlist and where it stands, please; down: how many entries, each
+                  // one's hash, name, title, game, map, bytes and length in ms, then the entry
+                  // on the air (-1 as 0, else its number plus 1) and how far into it, ms
 };
 
 // What a viewer's hello says it is.
@@ -106,6 +114,7 @@ struct Viewer {
   size_t fetch_at = 0;
   bool fetching = false;
   bool fetch_missing = false;  // the asked file is not here: say so
+  bool want_playlist = false;  // a `playlist` came
 };
 
 struct ChatLine {
@@ -133,6 +142,9 @@ struct Node {
   std::vector<ChatLine> up;    // lines a relay passes to its own source (net_link sends them)
   int64_t tree = -1;           // the whole tree's count a relay heard from above; -1: count its own
   std::vector<LibraryFile> library;  // finished files a viewer may list and fetch
+  // The recordings on the air in order (playlist.hpp), its epoch on `tv_update`'s clock; each
+  // entry's file is in `library`. Empty: the node broadcasts its source alone.
+  Playlist playlist;
   // Counters.
   int64_t bytes_in = 0, bytes_out = 0, blocks_in = 0;
 };
@@ -177,12 +189,18 @@ struct Watch {
   std::vector<uint8_t> fetched;  // the file asked for, so far
   bool fetch_done = false;
   bool fetch_missing = false;
+  // The node's playlist as it last sent it (`playlists` counts the answers, so a viewer sees a
+  // new one): the entries, and where the broadcast stood when the answer was written.
+  Playlist playlist;
+  PlaylistAt on_air;
+  int64_t playlists = 0;
 };
 
 std::vector<uint8_t> tv_hello(std::string_view name, bool relay);
 std::vector<uint8_t> tv_hello_files(std::string_view name);  // files only: no stream
 std::vector<uint8_t> tv_list();
 std::vector<uint8_t> tv_get(std::string_view sha256);
+std::vector<uint8_t> tv_playlist_ask();
 std::vector<uint8_t> tv_chat(std::string_view who, std::string_view text);
 std::vector<uint8_t> tv_count(int64_t viewers);
 // A node's message taken in; `fresh` (may be null) gets the stream bytes it added (the header or
