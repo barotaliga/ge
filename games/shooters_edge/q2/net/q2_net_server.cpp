@@ -35,6 +35,7 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/q2/server/q2_team_info.hpp"
 
 namespace shooters_edge::net {
 
@@ -1318,6 +1319,25 @@ void send_frames(Q2NetServer& s) {
         rel.push_back(kSvcGeArsenal);
         rel.insert(rel.end(), a.begin(), a.end());
         c.arsenal_sent = a;
+      }
+    }
+    // His team's lines twice a second, each when it changed and all of them every fourth time
+    // (a client drops a line it has not heard for 5 s): a spectator's every player, and with
+    // `sv_teaminfo` a player's teammates. A stuffed comment, so any client takes it.
+    if (s.game != nullptr && s.native == nullptr && s.now - c.team_told >= 0.5) {
+      c.team_told = s.now;
+      if (++c.team_round % 4 == 0) c.team_sent.clear();
+      c.team_sent.resize(sh::kMaxClients);
+      for (int k = 0; k < sh::kMaxClients; k++) {
+        const Q2NetClient& o = s.clients[k];
+        if (k == i || o.stage != Q2Slot::active || o.spectator) continue;
+        if (!c.spectator && !(s.cfg.team_info && sv::fight_teammates(*s.game, i, k))) continue;
+        std::string line = ge::shooter::team_info_line(sv::sq_team_info(*s.game, k));
+        if (line == c.team_sent[static_cast<size_t>(k)]) continue;
+        rel.push_back(kSvcStuffText);
+        rel.insert(rel.end(), line.begin(), line.end());
+        rel.push_back(0);
+        c.team_sent[static_cast<size_t>(k)] = std::move(line);
       }
     }
     if (c.told_tag && !c.tag_sent && !s.account_tag.empty()) {  // the logins' key, once known

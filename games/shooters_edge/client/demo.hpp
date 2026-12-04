@@ -71,6 +71,7 @@
 #include <vector>
 
 #include "server/sheet.hpp"
+#include "shooter/team_overlay.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
@@ -399,6 +400,9 @@ struct DemoState {
   std::array<int, 32> top{}, bottom{};  // each slot's colours (0..13)
   std::array<std::string, 32> skins;    // client, multiview: each slot's `skin` ("": none)
   std::array<std::string, 32> figures;  // client, multiview: each slot's `model` ("": none)
+  // The team lines the server stuffed (`//tinfo`, genres/shooter/team_overlay.hpp): the last one
+  // of every slot and when it came on the demo's clock; emptied with each level's server data.
+  ge::shooter::TeamBook team;
   // Client, multiview: when each slot's gun last flashed (the protocol's muzzle-flash message, the
   // demo's clock; kNeverFlashed: not yet), so its light lasts past the frame that sent it.
   std::array<double, 32> flashed = never_flashed();

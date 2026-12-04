@@ -6,6 +6,7 @@
 # plugin
 # (bsp_world: a read map's clip hulls as the server's brush models). What only an imported classic
 # game needs (its files, protocol, tables, Quake II's move, the classic look) is games/shooters_edge/classic;
-# the bots that play through the kit are genres/shooterbots.
-ge_add_genre(shooter ENGINE core assets audio console input lab water net save vfs PLUGINS brush move
+# the bots that play through the kit are genres/shooterbots. The HUD pieces every shooter shows (the
+# frag feed, the team overlay) are cut into the HUD kit's strip cells here (hud: no GPU).
+ge_add_genre(shooter ENGINE core assets audio console hud input lab water net save vfs PLUGINS brush move
   APP gpu render water wind console)

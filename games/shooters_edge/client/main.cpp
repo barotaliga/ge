@@ -116,6 +116,7 @@
 #include "shooters_edge/client/gpu_debug.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/install_search.hpp"
@@ -164,6 +165,7 @@
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -298,6 +300,8 @@ int run_main(int argc, char** argv) {
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
+    // A death the frag feed shows (hud_fragfeed_show) is not said twice.
+    if (!chat && se::told_frag(hud, line, at)) return;
     if (!line.starts_with('\n'))  // not a banner: the feeds (cl_chat_notify, scr_chathud)
       cl::tell_feeds(remote.ignore.chat, hud.notify, line, chat, se::hud_style().ink, at, &ns);
   };
@@ -557,6 +561,7 @@ int run_main(int argc, char** argv) {
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
+  cl::game_obituaries(hud, *adapter.game);  // the frag feed reads this game's death lines
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,
@@ -715,7 +720,7 @@ int run_main(int argc, char** argv) {
       chat_art.glyphs = font != nullptr ? *font : ge::ui::Image{};
     }
     se::fill_hud(hud, status, chat_art);
-    se::keep_chat_only(hud);
+    se::keep_overlays_only(hud);
     const ge::hud::Frame f = hud.layout.frame(w, h, se::hud_style());
     const cl::ChatExtras& x = remote.ignore.chat;  // at Quake II's scr_chathud_x and _y
     const auto kept = se::place_chat_px(hud, f, x.hud_x, x.hud_y, bar.chat_scale(w, h));
@@ -1044,6 +1049,7 @@ int run_main(int argc, char** argv) {
     places.game_dir = std::filesystem::path(basedir) / args.game;
     const sp::GameProfile& was_game = *adapter.game;
     adapter = cl::adapter_of(sp::game_or_quake(args.profile));
+    cl::game_obituaries(hud, *adapter.game);
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
@@ -1690,6 +1696,8 @@ int run_main(int argc, char** argv) {
       if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
+      // The frag feed's sides and the team overlay's rows (none in a ruleset's match).
+      cl::overlay_frame(hud, ds, places, !drawn_remote || sn::remote_team_overlay_allowed(remote));
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
@@ -1921,6 +1929,7 @@ int run_main(int argc, char** argv) {
     if (listen.campaign.end == cl::LevelEnd::none) {
       se::Status hud_status = cl::status_of(listen, t);
       cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
+      cl::overlay_frame(hud, listen, places, t);  // the frag feed's sides, the team's rows
       // A game's own bar (its own, or over the classic status while wearing its things) or ours.
       const int cross = hud.layout.find("crosshair");
       const se::HudArt* worn_art = nullptr;

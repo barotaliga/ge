@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -113,10 +114,12 @@ enum Id : uint8_t {
   min_powers,
   frags,
   notify,
+  fragfeed,
   chat,
   centre,
   classic_centre,
   wgroup,
+  team,
   kIdCount,
 };
 
@@ -140,6 +143,8 @@ gh::StripShape lined(int align, float gap = 3) {
   return s;
 }
 
+// The frag feed's and the team overlay's type, art px (a glyph sheet's cell).
+constexpr float kOverlayType = 8;
 // The art px a count cell takes: three figures of the strip's type.
 constexpr float kCountW = 20;
 // The see-through bar's column: a gun's slot and an ammunition's box (cut from the inventory bar),
@@ -519,6 +524,15 @@ std::vector<Row> table() {
   // screen: a pickup or a server's line wraps only at the screen's edge (or its own newline).
   e.feed_size = 18, e.feed_w = kWholeWidth, e.feed_share = 1;
   put(notify, e, kAll);
+  // The frag feed (genres/shooter/frag_feed.hpp), under the notify lines; off until asked for.
+  e = {.id = "fragfeed",
+       .kind = Kind::strip,
+       .anchor = Anchor::top_left,
+       .show = false,
+       .help = "the frag feed: killer, weapon and victim (hud_fragfeed_show 1 turns it on)"};
+  e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
+  e.strip.line_gap = 2, e.strip.text_size = kOverlayType;
+  put(fragfeed, e, kAll);
   e = {.id = "chat",
        .kind = Kind::feed,
        .anchor = Anchor::bottom_left,  // the newest line lowest
@@ -552,6 +566,19 @@ std::vector<Row> table() {
   e.strip.vertical = true, e.strip.text_at = Anchor::top_right, e.strip.text_dx = 2;
   e.strip.text_dy = -3;
   put(wgroup, e, kAll);
+  // The team overlay (genres/shooter/team_overlay.hpp), a little up from the corner so it clears
+  // a status bar as wide as the screen; off until asked for.
+  e = {.id = "team",
+       .kind = Kind::strip,
+       .anchor = Anchor::bottom_right,
+       .y = -0.13,
+       .show = false,
+       .help =
+           "the team overlay: each teammate's place, health, armour, weapons and rounds "
+           "(hud_team_show 1 turns it on)"};
+  e.unit = 2, e.snap = true, e.strip = strip(0, 0, 5);
+  e.strip.line_gap = 2, e.strip.align = 2, e.strip.text_size = kOverlayType;
+  put(team, e, kAll);
   return t;
 }
 
@@ -945,10 +972,37 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_sbar",
        .fallback = "1",
-       .help = "Whether the classic look's status bar and inventory bar panels are drawn.",
-       .kind = ge::console::CvarKind::boolean,
-       .values = "0: their pieces alone over the world; 1: the panels (the default)"},
+       .help = "How solid the classic look's status bar and inventory bar panels are.",
+       .kind = ge::console::CvarKind::number,
+       .min = 0,
+       .max = 1,
+       .values = "0: no panels, their pieces alone over the world, the guns in a column; between: "
+                 "the panels that see-through over a full-height view (0.5: half); 1: the panels "
+                 "whole, the view over them (the default)"},
       &hud.sbar);
+  con.cvars().bind({.name = "hud_fragfeed_lines",
+                    .fallback = "4",
+                    .help = "How many lines the frag feed shows at most.",
+                    .kind = ge::console::CvarKind::integer,
+                    .min = 1,
+                    .max = 16,
+                    .related = "hud_fragfeed_show hud_fragfeed_time"},
+                   &hud.fragfeed_lines);
+  con.cvars().bind({.name = "hud_fragfeed_time",
+                    .fallback = "4",
+                    .help = "How long a line of the frag feed stays before it fades, in seconds.",
+                    .kind = ge::console::CvarKind::number,
+                    .min = 0.5,
+                    .max = 60,
+                    .related = "hud_fragfeed_show hud_fragfeed_lines"},
+                   &hud.fragfeed_time);
+  con.cvars().bind({.name = "hud_team_self",
+                    .fallback = "1",
+                    .help = "Whether the team overlay has a row for you too.",
+                    .kind = ge::console::CvarKind::boolean,
+                    .values = "0: your teammates alone; 1: you too (the default)",
+                    .related = "hud_team_show"},
+                   &hud.team_self);
   con.cvars().bind(
       {.name = "hud_swap",
        .fallback = "0",
@@ -992,6 +1046,56 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                                                               {"sizedown", "sizeup viewsize"}};
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
+
+namespace {
+
+// The elements viewsize 120 and a free spectator keep: the crosshair and the words.
+bool stays(size_t i) {
+  return i == crosshair || i == notify || i == chat || i == centre || i == classic_centre ||
+         i == fragfeed || i == team;
+}
+
+// The weapon words the classic games' death lines name, by the HUD's gun (status.hpp's order).
+constexpr std::array<std::string_view, kGuns> kGunWords = {"sg", "ssg", "ng", "sng",
+                                                           "gl", "rl",  "lg"};
+
+// The column a strip's lines are aligned on, by the side of the screen its anchor is on.
+int align_of(const gh::Element& e) {
+  const std::optional<Anchor> a = gh::anchor_from(e.place.anchor);
+  return a ? static_cast<int>(*a) % 3 : e.spec.strip.align;
+}
+
+// The frag feed's and the team overlay's cells (genres/shooter), in the art's plain type, each
+// aligned on its anchor's side.
+void overlay_cells(Hud& hud, gh::Content& feed, gh::Content& table, const HudArt& art, double t) {
+  gh::Layout& L = hud.layout;
+  hud.fragfeed.configure(static_cast<size_t>(std::max(hud.fragfeed_lines, 1)), hud.fragfeed_time);
+  hud.fragfeed.expire(t);
+  feed.cells.clear();
+  feed.face = &art.plain_face;
+  if (L[fragfeed].place.show && !hud.fragfeed.lines().empty()) {
+    hud.frag_icons.clear();
+    for (size_t k = 0; k < kGuns; ++k)
+      if (!art.gun[k].empty()) hud.frag_icons.push_back({kGunWords[k], &art.gun[k]});
+    ge::shooter::FragLook look;
+    look.text_size = kOverlayType;
+    look.icons = hud.frag_icons;
+    ge::shooter::frag_cells(hud.fragfeed, t, art.plain_face, look, feed.cells);
+    L[fragfeed].spec.strip.align = align_of(L[fragfeed]);
+  }
+  feed.on &= !feed.cells.empty();
+  table.cells.clear();
+  table.face = &art.plain_face;
+  if (L[team].place.show && !hud.team_rows.empty()) {
+    ge::shooter::TeamLook look;
+    look.text_size = kOverlayType;
+    ge::shooter::team_cells(hud.team_rows, art.plain_face, look, table.cells);
+    L[team].spec.strip.align = align_of(L[team]);
+  }
+  table.on &= !table.cells.empty();
+}
+
+}  // namespace
 
 void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   const gh::Style st = hud_style();
@@ -1232,11 +1336,14 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   // hud_sbar 0: the classic look's pieces with neither bar's panel under them, the guns and the
   // ammunition counts out of the inventory row into a column up the right edge (hud_swap 1: the
   // left); hud_sbar 1: the row, no column.
-  if (hud.sbar == 0) {
+  // Between, the panels at that opacity under the row.
+  if (hud.sbar <= 0) {
     at(sbar).color = at(ibar).color = ui::Color{1, 1, 1, 0};
     at(ibar_guns).on = at(ibar_ammo).on = false;
     at(hud.swap != 0 ? sbar_column : sbar_column_left).on = false;
   } else {
+    at(sbar).color = at(ibar).color =
+        ui::Color{1, 1, 1, static_cast<float>(std::min(hud.sbar, 1.0))};
     at(sbar_column).on = at(sbar_column_left).on = false;
   }
 
@@ -1317,6 +1424,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(chat).feed = hud.chat;
   at(chat).t = s.t;
   at(chat).on &= hud.chat != nullptr && !hud.chat->lines().empty();
+  overlay_cells(hud, at(fragfeed), at(team), art, s.t);
   // viewsize: 110 drops the inventory bar (its pieces hang from it), 120 every status element.
   if (hud.viewsize >= 110)
     for (const Id id : {ibar, ibar_ammo, ibar_guns, ibar_items, ibar_runes, ibar_frags, sbar_column,
@@ -1324,8 +1432,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
       at(id).on = false;
   if (hud.viewsize >= 120)
     for (size_t i = 0; i < L.size(); ++i)
-      if (i != crosshair && i != notify && i != chat && i != centre && i != classic_centre)
-        L[i].content.on = false;
+      if (!stays(i)) L[i].content.on = false;
 
   group_cells(at(wgroup), s, art, count_ink);
 
@@ -1346,15 +1453,38 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   // crosshair and the words (his strip is drawn in the bar's place, client/scores.hpp).
   if (s.free_spectator)
     for (size_t i = 0; i < L.size(); ++i)
-      if (i != crosshair && i != notify && i != chat && i != centre && i != classic_centre)
-        L[i].content.on = false;
+      if (!stays(i)) L[i].content.on = false;
 }
 
-void keep_chat_only(Hud& hud) {
+void keep_overlays_only(Hud& hud) {
   gh::Layout& L = hud.layout;
   for (size_t i = 0; i < L.size(); ++i)
-    if (i != chat) L[i].content.on = false;
+    if (i != chat && i != fragfeed && i != team) L[i].content.on = false;
 }
+
+void set_roster(Hud& hud, std::span<const std::string> names, std::span<const std::string> teams,
+                int me, bool teamplay) {
+  for (size_t i = 0; i < hud.names.size(); ++i) {
+    // Assigned only when changed: a name's string is not copied every frame.
+    const std::string_view n = i < names.size() ? std::string_view(names[i]) : std::string_view();
+    const std::string_view t = i < teams.size() ? std::string_view(teams[i]) : std::string_view();
+    if (hud.names[i] != n) hud.names[i] = std::string(n);
+    if (hud.teams[i] != t) hud.teams[i] = std::string(t);
+  }
+  hud.me = me;
+  hud.teamplay = teamplay;
+}
+
+bool told_frag(Hud& hud, std::string_view line, double t) {
+  if (hud.obituaries.size() == 0) return false;
+  std::optional<ge::shooter::Obituary> o = hud.obituaries.read(line, hud.names);
+  if (!o) return false;
+  hud.fragfeed.push(std::move(*o), ge::shooter::Roster{hud.names, hud.teams, hud.me, hud.teamplay},
+                    t);
+  return hud.layout[fragfeed].place.show;
+}
+
+bool team_overlay_on(const Hud& hud) { return hud.layout[team].place.show; }
 
 gh::ElementPlace place_chat_px(Hud& hud, const gh::Frame& f, double x, double y, int scale) {
   gh::Element& e = hud.layout[chat];
@@ -1377,7 +1507,7 @@ gh::ElementPlace place_chat_px(Hud& hud, const gh::Frame& f, double x, double y,
 void restore_chat(Hud& hud, const gh::ElementPlace& kept) { hud.layout[chat].place = kept; }
 
 float status_lift(const Hud& hud, int height) {
-  if (hud.sbar == 0 || height <= 0) return 0;
+  if (hud.sbar < 1 || height <= 0) return 0;  // a see-through bar covers nothing
   const gh::Layout& L = hud.layout;
   const gh::Element& bar = L[sbar];
   if (!bar.shown) return 0;
@@ -1388,7 +1518,7 @@ float status_lift(const Hud& hud, int height) {
 
 float status_bar_unit(const Hud& hud) {
   const gh::Element& bar = hud.layout[sbar];
-  return hud.sbar != 0 && bar.shown ? bar.drawn_unit : 0;
+  return hud.sbar > 0 && bar.shown ? bar.drawn_unit : 0;
 }
 
 double view_over_bars(Hud& hud, int height) {

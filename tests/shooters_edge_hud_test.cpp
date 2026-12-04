@@ -9,6 +9,7 @@
 // ge:keywords portrait flash low-figures shield layout-problems
 // ge:skill ui testing
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <span>
@@ -148,15 +149,100 @@ TEST(a_free_spectator_shows_no_figures_of_his_own) {
   CHECK(content(hud, "sbar").on && content(hud, "sbar_health").on);
 }
 
-TEST(keep_chat_only_leaves_the_chat_lines_alone_on) {
+TEST(keep_overlays_only_leaves_the_chat_lines_and_overlays_on) {
   se::Hud hud = se::make_hud();
   gh::Feed feed{4, -1, 1, 0.15};
   feed.push("Ranger: hello", ui::Color{1, 1, 1, 1}, 0);
   hud.chat = &feed;
   se::fill_hud(hud, armed(), art());
   CHECK(content(hud, "sbar").on && content(hud, "chat").on);
-  se::keep_chat_only(hud);
+  se::keep_overlays_only(hud);
   CHECK(!content(hud, "sbar").on && !content(hud, "crosshair").on && content(hud, "chat").on);
+}
+
+// hud_sbar between 0 and 1: the panels that see-through under the row (no column), the view the
+// whole screen's height.
+TEST(hud_sbar_half_draws_the_panels_see_through_and_lifts_nothing) {
+  se::Hud hud = se::make_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  con.execute("hud_sbar 0.5");
+  se::fill_hud(hud, armed(), art());
+  CHECK(content(hud, "sbar").color.a == 0.5f && content(hud, "ibar").color.a == 0.5f);
+  CHECK(content(hud, "ibar_guns").on && !content(hud, "sbar_column").on);
+  draw(hud, 1280, 720);
+  CHECK(se::status_lift(hud, 720) == 0.0f);  // the world shows through: nothing to stand over
+  CHECK(se::status_bar_unit(hud) >= 1);      // the bar is still there for the score strip
+  con.execute("hud_sbar 3");                 // held to its range
+  se::fill_hud(hud, armed(), art());
+  CHECK(content(hud, "sbar").color.a == 1.0f);
+}
+
+// The frag feed: off until asked for, so a death's line stays in the notify feed; on, the line is
+// read into killer, weapon picture and victim and the caller is told to keep it out of the notify.
+TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
+  se::Hud hud = se::make_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  hud.obituaries.add("obit_rl", "%1 rides %2's rocket%n");
+  hud.obituaries.add("world_fall_1", "%1 cratered%n");
+  const std::array<std::string, 3> names{"anna", "bo", "cy"}, teams{"red", "blue", "red"};
+  se::set_roster(hud, names, teams, 0, true);
+  CHECK(!se::told_frag(hud, "bo rides anna's rocket\n", 1));  // read, but the feed is hidden
+  CHECK(!se::told_frag(hud, "anna picked up the rocket launcher\n", 1));
+  se::Status s = armed();
+  s.t = 2;
+  se::fill_hud(hud, s, art());
+  CHECK(!content(hud, "fragfeed").on && !content(hud, "team").on);  // the classic look untouched
+  con.execute("hud_fragfeed_show 1");
+  CHECK(se::told_frag(hud, "cy cratered\n", 2));
+  se::fill_hud(hud, s, art());
+  CHECK(content(hud, "fragfeed").on);
+  const std::vector<gh::Cell>& cells = content(hud, "fragfeed").cells;
+  CHECK(cells.size() == 5);
+  CHECK(cells[0].text == "anna" && cells[1].image == &art().gun[5] && cells[2].text == "bo");
+  CHECK(cells[3].text == "cy" && cells[3].breaks && cells[4].text == "FALL");
+  const auto placed = draw(hud, 1280, 720);
+  const gh::Element& e = hud.layout[static_cast<size_t>(hud.layout.find("fragfeed"))];
+  CHECK(e.shown && e.drawn.x < 200 && e.drawn.y < 300);  // top left
+  // The lines fade and the element goes; viewsize 120 and a game's own bar keep it.
+  con.execute("viewsize 120");
+  se::fill_hud(hud, s, art());
+  CHECK(content(hud, "fragfeed").on && !content(hud, "sbar").on);
+  se::keep_overlays_only(hud);
+  CHECK(content(hud, "fragfeed").on);
+  s.t = 30;
+  se::fill_hud(hud, s, art());
+  CHECK(!content(hud, "fragfeed").on);
+}
+
+// The team overlay: the client's rows as a table at the bottom right, its lines flush right; on
+// the left of the screen they are flush left.
+TEST(the_team_overlay_is_opt_in_and_stands_bottom_right) {
+  se::Hud hud = se::make_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  hud.team_rows.resize(2);
+  hud.team_rows[0].name = "anna", hud.team_rows[0].place = "quad", hud.team_rows[0].health = 108;
+  hud.team_rows[0].armour = 79, hud.team_rows[0].weapons = "RLG", hud.team_rows[0].ammo = 9;
+  hud.team_rows[1].name = "cy", hud.team_rows[1].health = 100;
+  se::fill_hud(hud, armed(), art());
+  CHECK(!se::team_overlay_on(hud) && !content(hud, "team").on);
+  con.execute("hud_team_show 1");
+  CHECK(se::team_overlay_on(hud));
+  se::fill_hud(hud, armed(), art());
+  CHECK(content(hud, "team").on && content(hud, "team").cells.size() == 12);
+  draw(hud, 1280, 720);
+  const gh::Element& e = hud.layout[static_cast<size_t>(hud.layout.find("team"))];
+  CHECK(e.shown && e.drawn.x + e.drawn.w > 1280 - 60 && e.drawn.y > 360);
+  CHECK(e.spec.strip.align == 2);
+  con.execute("hud_team_anchor bottom_left");
+  se::fill_hud(hud, armed(), art());
+  draw(hud, 1280, 720);
+  CHECK(e.drawn.x < 60 && e.spec.strip.align == 0);
+  hud.team_rows.clear();  // nobody to show: the element is off
+  se::fill_hud(hud, armed(), art());
+  CHECK(!content(hud, "team").on);
 }
 
 // Quake II's scr_chathud_x and _y place its chat lines by its 2D pixels, then the player's
@@ -167,7 +253,7 @@ TEST(quake_iis_chat_lines_sit_at_its_pixels_and_the_players_place_comes_back) {
   feed.push("Ranger: hello", ui::Color{1, 1, 1, 1}, 0);
   hud.chat = &feed;
   se::fill_hud(hud, armed(), art());
-  se::keep_chat_only(hud);
+  se::keep_overlays_only(hud);
   const gh::Element& chat = hud.layout[static_cast<size_t>(hud.layout.find("chat"))];
   const gh::ElementPlace before = chat.place;
   const gh::Style st = se::hud_style();

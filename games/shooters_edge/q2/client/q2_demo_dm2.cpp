@@ -1094,6 +1094,10 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         std::string text = m.str();
         if (ge::classic::read_recorded_loc(text, s.places)) break;
         if (read_stuffed_info(text, s.serverinfo)) break;
+        if (const auto mate = ge::shooter::parse_team_info(text)) {  // a teammate's figures
+          s.team.take(*mate, s.time);
+          break;
+        }
         if (d.stuffed.size() < kQ2StuffedKept) d.stuffed.push_back(std::move(text));
         break;
       }

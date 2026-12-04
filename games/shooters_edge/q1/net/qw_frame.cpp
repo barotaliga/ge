@@ -14,6 +14,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -21,7 +22,9 @@
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
 #include "shooter/client.hpp"
+#include "shooter/team_overlay.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/defs/q1_team_gear.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 
@@ -497,6 +500,59 @@ void send_items_back(QwServer& s) {
   }
 }
 
+// THE TEAM'S LINES (genres/shooter/team_overlay.hpp), twice a second in each spawned client's
+// datagram: a spectator is told of every player; a player in a team game of his teammates, when
+// the server allows it (`sv_teaminfo`, off unless set: a match's rules may forbid it). A
+// client of ours is sent the weapons' word, the rounds, the armour's class and the powerups
+// too; any other the first eight fields, which it reads by Quake's item bits or skips as a
+// comment.
+void send_team_info(QwServer& s) {
+  constexpr double kEvery = 0.5;
+  const ge::console::Cvar* tp = s.game->cvars.find("teamplay");
+  const bool teams = tp != nullptr && tp->number != 0;
+  std::array<std::string, sh::kMaxClients> team, plain, geared;
+  std::array<bool, sh::kMaxClients> made{};
+  const auto playing = [&](int k) {
+    const QwClient& c = s.clients[k];
+    return c.state == ConnState::spawned && !c.spectator;
+  };
+  const auto make = [&](int k) {
+    if (made[static_cast<size_t>(k)]) return;
+    made[static_cast<size_t>(k)] = true;
+    int32_t st[kStats] = {};
+    player_stats(s, k, st, false);
+    sh::TeamInfo t;
+    t.slot = k;
+    t.origin = s.game->sv.edicts[static_cast<size_t>(k) + 1].origin;
+    t.health = st[0], t.armour = st[4];
+    t.items = static_cast<uint32_t>(st[15]);
+    plain[static_cast<size_t>(k)] = sh::team_info_line(t);
+    t.geared = true;
+    t.gear = ge::classic::q1_team_gear(t.items);
+    const int ammo[4] = {st[6], st[7], st[8], st[9]};
+    t.ammo = ge::classic::q1_team_ammo(t.items, ammo);
+    geared[static_cast<size_t>(k)] = sh::team_info_line(t);
+  };
+  for (int k = 0; k < sh::kMaxClients; k++)
+    if (playing(k)) team[static_cast<size_t>(k)] = info_get(s.clients[k].userinfo, "team");
+  for (int j = 0; j < sh::kMaxClients; j++) {
+    QwClient& c = s.clients[j];
+    if (c.state != ConnState::spawned || c.local || s.now - c.team_told < kEvery) continue;
+    if (!c.spectator && !(teams && s.cfg.team_info)) continue;
+    c.team_told = s.now;
+    const bool ours = c.ext[ExtFamily::ge] != 0;
+    for (int k = 0; k < sh::kMaxClients; k++) {
+      if (k == j || !playing(k)) continue;
+      if (!c.spectator && team[static_cast<size_t>(k)] != team[static_cast<size_t>(j)]) continue;
+      make(k);
+      SvcMsg m;
+      m.id = svc::stufftext;
+      m.strings = {(ours ? geared : plain)[static_cast<size_t>(k)]};
+      unreliable_svc(s, j, m);
+    }
+  }
+}
+
 }  // namespace
 
 void route_events(QwServer& s) {
@@ -507,6 +563,7 @@ void route_events(QwServer& s) {
   s.counts.events += static_cast<int64_t>(out.events.size());
   send_static_updates(s);
   send_items_back(s);
+  send_team_info(s);
   for (int j = 0; j < sh::kMaxClients; j++) {
     QwClient& c = s.clients[j];
     if (c.state != ConnState::spawned) continue;

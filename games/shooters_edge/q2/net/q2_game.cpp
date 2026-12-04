@@ -176,6 +176,10 @@ constexpr gs::GameRule kRules[] = {
      "Whether, with sv_antilag 2, a player's rockets, grenades and bolts meet the others where he "
      "saw them.",
      nullptr, "0: off (the default); 1: on"},
+    {"sv_teaminfo",
+     "Whether each player is told where his teammates are, with their health, armour and weapons "
+     "(the team overlay). Spectators, TV and recordings are told of every player either way.",
+     nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_interp", "Whether a shot sees the others one frame further back, as drawn.",
      nullptr, "0: off (the default); 1: a frame (1 / sv_fps) further back"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
@@ -829,6 +833,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       !endpoint_number(c, "sv_antilag_interp", 1, interp, error) ||
       !endpoint_number(c, "sv_antilag_max", 1000, most, error))
     return nullptr;
+  int team_info = 0;
+  if (!endpoint_number(c, "sv_teaminfo", 1, team_info, error)) return nullptr;
+  g->cfg.team_info = team_info == 1;
   g->cfg.antilag = antilag;
   g->cfg.antilag_exact = exact == 1;
   g->cfg.antilag_projectiles = projectiles == 1;

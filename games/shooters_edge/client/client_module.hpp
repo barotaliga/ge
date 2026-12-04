@@ -32,6 +32,10 @@
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 
+namespace ge::shooter {
+class ObituaryBook;
+}
+
 namespace ge::brush {
 struct Map;
 }  // namespace ge::brush
@@ -164,6 +168,9 @@ struct ClientModule {
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
+  // ITS DEATH LINES for the frag feed (hud_overlays.hpp): what its servers print when a player
+  // dies, as templates (%1 the victim, %2 the killer), for a game whose profile has no words.
+  void (*obituaries)(ge::shooter::ObituaryBook& book) = nullptr;
   // ITS RECORDINGS (listen_record.cpp): the listen game's own recording when its rules play `l`
   // (the map's place names `places` in its signon), begun now; null under other rules. A joined
   // server's recording's extension ("dm2") and its own words for `record` there.
