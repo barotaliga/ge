@@ -141,7 +141,8 @@ float eye_x(int c, int k) { return static_cast<float>(px(c, k)) / 8.0f; }
 
 TEST(two_players_views_of_one_match_carry_the_same_servers_clock) {
   // What `replay merge` places Quake II's recordings by: each player's own `.dm2` of the match
-  // read as a view, whose clock is the server's and whose one path is the recorder's own.
+  // read as a view, whose clock is the server's and whose paths are the recorder's own and the
+  // other's as seen.
   std::vector<cl::ViewMarks> first;
   for (const int pov : {0, 1}) {
     cl::ConvertOptions o;
@@ -157,7 +158,10 @@ TEST(two_players_views_of_one_match_carry_the_same_servers_clock) {
     const cl::ViewMarks& l = lines[0];
     CHECK(l.format == cl::DemoFormat::q2 && l.map == "q2dm1" && l.player == pov);
     CHECK_MSG(l.clock.size() >= 4, std::to_string(l.clock.size()));
-    CHECK(l.paths.size() == 1 && l.paths[0].player == pov && !l.paths[0].points.empty());
+    // Its own path and the other player's, where it saw him.
+    CHECK_MSG(l.paths.size() == 2, std::to_string(l.paths.size()));
+    for (const auto& path : l.paths)
+      CHECK(path.player >= 0 && path.player <= 1 && !path.points.empty());
     if (pov == 0) {
       first = lines;
       continue;
@@ -168,6 +172,21 @@ TEST(two_players_views_of_one_match_carry_the_same_servers_clock) {
     for (size_t k = 0; k < a.clock.size() && k < l.clock.size(); k++) {
       CHECK(a.clock[k].server_ms == l.clock[k].server_ms);
       CHECK(a.clock[k].local_ms == l.clock[k].local_ms);
+    }
+    // Where the first saw the second is where the second was, to the wire's eighth of a unit
+    // and the half-height between an eye and a body.
+    if (a.paths.size() == 2 && l.paths.size() == 2) {
+      const auto& seen = a.paths[1].points;  // player 1 in player 0's view
+      const auto& own = l.paths[1].points;   // player 1 in his own
+      int held = 0;
+      for (const auto& p : seen)
+        for (const auto& q : own)
+          if (q.local_ms == p.local_ms) {
+            CHECK_MSG(std::abs(p.x - q.x) < 1.0f && std::abs(p.y - q.y) < 1.0f,
+                      std::to_string(p.x) + " against " + std::to_string(q.x));
+            held++;
+          }
+      CHECK_MSG(held >= 4, std::to_string(held));
     }
   }
 }

@@ -140,6 +140,10 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
       const size_t me = static_cast<size_t>(s.player);
       if (s.player >= 0 && s.player < kSlots && me < s.players.size())
         stand(level, s.player, at, s.players[me].origin);
+      // And everyone else it saw this frame, where it saw them.
+      for (size_t k = 0; k < s.players.size() && k < kSlots; k++)
+        if (k != me && s.players[k].present && !s.spectator[k])
+          stand(level, static_cast<int>(k), at, s.players[k].origin);
     } else if (single) {
       for (int n = 1; n <= s.max_clients && static_cast<size_t>(n) < s.entities.size(); n++)
         if (s.entities[static_cast<size_t>(n)].present)
