@@ -1,0 +1,42 @@
+// A GAME'S OWN MENU LOOK: the hooks a game module hands the menu (`MenuTable::look`) when its
+// packs carry menu pictures that are neither of the classic sets classic_art.hpp reads. The menu
+// loads the look's pictures once from the game's files and, while `menu_look` is not `modern`,
+// hands every page of the main menu to the look's `draw`, which answers with the rows' boxes for
+// the pointer. The pages with a view of their own (servers, recordings, SELECT GAME, the gallery)
+// keep the engine's.
+//
+// ge:summary The hooks of a game module's own menu look: load its pictures, draw a page
+// ge:keywords menu own-look hooks load draw menu_look game-module pictures pointer hit
+// ge:skill ui
+// ge:test tests/shooters_edge_q3_look_test.cpp
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "shooters_edge/menu/classic_art.hpp"
+#include "ui/draw.hpp"
+#include "ui/menu.hpp"
+
+namespace shooters_edge::menu {
+
+struct OwnLookFrame {
+  int width = 0, height = 0;  // the window, px
+  double t = 0;               // seconds, for what blinks and pulses
+  bool in_level = false;      // a level shows behind the menu
+  bool level_page = false;    // ... and the page up is the one ESCAPE opens in a level
+};
+
+struct OwnLook {
+  // The look's pictures read through `find`; null when the files do not carry them (the menu
+  // keeps the engine's look).
+  std::shared_ptr<const void> (*load)(const FindFile& find);
+  // The page up drawn from what `load` returned; `hits` filled index for index with the page's
+  // items (an empty box: a row not drawn).
+  void (*draw)(const void* art, ge::ui::DrawList& list, const ge::ui::Menu& menu,
+               const OwnLookFrame& frame, std::vector<ge::ui::Rect>* hits);
+  // Where the player page's figure stands in the window (the menu draws it there, over the page).
+  ge::ui::Rect (*figure)(const OwnLookFrame& frame);
+};
+
+}  // namespace shooters_edge::menu

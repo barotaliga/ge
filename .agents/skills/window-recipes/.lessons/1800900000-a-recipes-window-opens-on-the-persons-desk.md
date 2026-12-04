@@ -13,8 +13,10 @@ Run on the maintainer's Mac (Metal, a release build), not in the container:
   or the first report of it is theirs.
 - **A release build needs short sleeps**: the packs' recording is drawn 20 s after `playdemo`, a
   joined match 45 s after `map`, where the container's debug build wants minutes.
-- **Freeze before a pair of pictures.** `demo_speed 0.001` holds one moment, so `r_quality 0` and
-  `r_quality 10` (five seconds apart, the look's world is remade) are the same frame in two looks.
+- **Freeze with `pause`, never a tiny `demo_speed`.** `pause` typed while a recording plays
+  stops it and `pause` again resumes. `demo_speed 0.001` is slow, not still: the sky's clouds
+  kept scrolling and the view drifted across each look's reload, and a sky that differed between
+  two pictures was reported as a quality's fault when it was only the clouds.
 - **Many pictures on one sheet**: `ffmpeg -pattern_type glob -i 'name-*.jpg' -vf
   "scale=426:240,tile=6x4" sheet.jpg` (no ImageMagick or Pillow on the machine).
 - **`make fmt-check` is red there on a file main holds** when Homebrew's clang-format is a later
