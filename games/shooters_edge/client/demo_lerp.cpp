@@ -9,6 +9,7 @@
 #include "shooters_edge/client/client_module.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace shooters_edge::client {
@@ -166,8 +167,10 @@ bool lerp_entity(const DemoEntity& a, const DemoEntity& b, float f, DemoEntity& 
 namespace {
 
 // What `s`'s frame left that moves, into `p`.
-void pose_of(const DemoState& s, DemoPose& p) {
-  p.time = s.time;
+void pose_of(const DemoState& s, DemoPose& p, double time) {
+  p.time = time < 0 ? s.time : time;
+  p.player_velocity = s.player_velocity;
+  p.player_velocity_read = s.format == DemoFormat::client ? s.player_velocity_read : 0;
   p.levels = s.levels;
   p.player = s.player;
   p.intermission = s.intermission;
@@ -183,22 +186,63 @@ void pose_of(const DemoState& s, DemoPose& p) {
   p.view = s.module_view;
 }
 
-}  // namespace
-
-void lerp_ahead(DemoLerp& l, const DemoState& s) {
-  pose_of(s, l.next);
-  const double span = l.next.time - l.to.time;
-  l.ahead = !s.map.empty() && l.next.levels == l.to.levels && span > 0 && span <= kMostLerpGap;
+// Each player's own clock at `b`, the frame after `a` (A PLAYER'S OWN CLOCK); none when `b` is
+// not drawn from `a`.
+void own_clocks(const DemoPose& a, DemoPose& b, bool between) {
+  b.own.fill(0);
+  const auto span = static_cast<float>(b.time - a.time);
+  if (!between || !(span > 0) || span > kMostLerpGap) return;
+  const size_t players = std::min({a.players.size(), b.players.size(), b.own.size()});
+  for (size_t k = 0; k < players; k++) {
+    if ((a.player_velocity_read & b.player_velocity_read & (1u << k)) == 0) continue;
+    const DemoEntity& from = a.players[k];
+    const DemoEntity& to = b.players[k];
+    if (!player_glides(from, to)) continue;
+    const float x = to.origin.x - from.origin.x, y = to.origin.y - from.origin.y;
+    // The velocity over the move: the mean of the two ends', level (a step up or a fall's speed
+    // says nothing of the time).
+    const float vx = 0.5f * (a.player_velocity[k].x + b.player_velocity[k].x);
+    const float vy = 0.5f * (a.player_velocity[k].y + b.player_velocity[k].y);
+    const float speed2 = vx * vx + vy * vy;
+    float lead = a.own[k];
+    if (speed2 >= kOwnLeastSpeed * kOwnLeastSpeed) {
+      const float moved = std::clamp((x * vx + y * vy) / speed2, 0.0f, 3 * span);
+      lead += moved - span;
+    }
+    b.own[k] = std::clamp(lead * kOwnEase, -kOwnMost, kOwnMost);
+  }
 }
 
-void lerp_frame(DemoLerp& l, const DemoState& s, bool cut) {
+}  // namespace
+
+double steady_step(SteadyClock& c, double read) {
+  const double last = c.read;
+  c.read = read;
+  if (c.time < 0 || !(read > last)) return c.time = read;  // the first frame, a seek back
+  if (!(c.pace > 0)) c.pace = std::min(read - last, kSteadyMost);
+  const double due = c.time + c.pace;
+  const double off = read - due;
+  if (std::fabs(off) > kSteadyMost) return c.time = read;  // a stall, a jump: as read
+  c.pace = std::max(c.pace + kSteadyPace * off, 0.001);
+  return c.time = std::max(due + kSteadyPull * off, c.time + 1e-6);
+}
+
+void lerp_ahead(DemoLerp& l, const DemoState& s, double time) {
+  pose_of(s, l.next, time);
+  const double span = l.next.time - l.to.time;
+  l.ahead = !s.map.empty() && l.next.levels == l.to.levels && span > 0 && span <= kMostLerpGap;
+  own_clocks(l.to, l.next, l.ahead);
+}
+
+void lerp_frame(DemoLerp& l, const DemoState& s, bool cut, double time) {
   std::swap(l.before, l.from);  // the oldest's vectors are filled again below, as `to`
   std::swap(l.from, l.to);
   l.before_between = l.between;
   DemoPose& p = l.to;
-  pose_of(s, p);
+  pose_of(s, p, time);
   l.ahead = false;
   l.between = !cut && s.frames > 1 && l.from.levels == p.levels && p.time > l.from.time;
+  own_clocks(l.from, p, l.between && l.curve);
   // The strides: a thing still through the frame before that moves now steps from where it was
   // drawn when the frame before stood, over the time since its last move.
   const DemoPose& a = l.from;
@@ -233,6 +277,45 @@ void lerp_frame(DemoLerp& l, const DemoState& s, bool cut) {
     st.moved = p.time;
   }
 }
+
+namespace {
+
+// Player `k` drawn on his own clock at `time` (A PLAYER'S OWN CLOCK): between the two frames of
+// the four held whose own times `time` lies between. False when he has none (drawn by the frames'
+// clock). `was`, `will` and `spans` are the curve's, for the middle two.
+bool on_own_clock(const DemoLerp& l, size_t k, double time, bool turn, const DemoEntity* was,
+                  const DemoEntity* will, const LerpSpans& spans, DemoEntity& out) {
+  const DemoPose* a = &l.from;
+  const DemoPose* b = &l.to;
+  if (!l.curve || k >= a->own.size() ||
+      (a->player_velocity_read & b->player_velocity_read & (1u << k)) == 0 ||
+      !player_glides(a->players[k], b->players[k]))
+    return false;
+  const auto at = [k](const DemoPose& p) { return p.time + static_cast<double>(p.own[k]); };
+  const auto has = [k](const DemoPose& p, const DemoPose& q) {  // `p` then `q`, his move between
+    const double span = q.time - p.time;
+    return k < p.players.size() && k < q.players.size() && span > 0 && span <= kMostLerpGap &&
+           (p.player_velocity_read & (1u << k)) != 0 && player_glides(p.players[k], q.players[k]);
+  };
+  if (time < at(*a) && l.before_between && has(l.before, *a)) {
+    b = a;
+    a = &l.before;
+    was = will = nullptr;
+  } else if (time > at(*b) && l.ahead && has(*b, l.next)) {
+    a = b;
+    b = &l.next;
+    was = will = nullptr;
+  }
+  const double span = at(*b) - at(*a);
+  const auto f = static_cast<float>(span > 0 ? std::clamp((time - at(*a)) / span, 0.0, 1.0) : 1.0);
+  DemoEntity moved;
+  lerp_player(a->players[k], b->players[k], f, true, moved, was, will, spans);
+  out.origin = moved.origin;
+  if (turn) out.angles = moved.angles;
+  return true;
+}
+
+}  // namespace
 
 double lerp_fraction(const DemoLerp& l, double time) {
   if (!l.between) return 1;
@@ -287,7 +370,8 @@ const DemoState& lerp_at(DemoLerp& l, const DemoState& s, double time) {
         before != nullptr && k < before->players.size() ? &before->players[k] : nullptr;
     const DemoEntity* will =
         next != nullptr && k < next->players.size() ? &next->players[k] : nullptr;
-    if (!lerp_player(a.players[k], b.players[k], f, turn, d.players[k], was, will, spans))
+    if (!on_own_clock(l, k, time, turn, was, will, spans, d.players[k]) &&
+        !lerp_player(a.players[k], b.players[k], f, turn, d.players[k], was, will, spans))
       l.snapped++;
   }
   const size_t entities = std::min(a.entities.size(), b.entities.size());
