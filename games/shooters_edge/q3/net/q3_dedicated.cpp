@@ -172,6 +172,7 @@ void tell_packs(Game& g, const std::string& map) {
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
+  sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
@@ -195,6 +196,7 @@ bool change_map(Game& g, const std::string& name) {
 // The same map from its file's start: a new match, not a restart in place.
 void same_map(Game& g) {
   g.cvars.apply_latched();
+  sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   tell_packs(g, g.level->name);
   if (q3_serve_start(g.serve, *g.level)) g.said.push_back("Serving the map " + g.level->name + ".");
   g.maps_served++;

@@ -162,6 +162,11 @@ void tell_changes(Q3Game& g) {
 void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, int32_t time,
                    uint32_t seed, bool restart) {
   clear_match(g, restart);
+  if (g.set.game_type < 0 || g.set.game_type >= gc::kQ3GameTypeCount) {
+    q3_print(
+        g, "g_gametype " + std::to_string(g.set.game_type) + " is out of range, defaulting to 0\n");
+    g.set.game_type = gc::kQ3GameFreeForAll;
+  }
   q3_read_bans(g);
   g.rand.seed = static_cast<int32_t>(seed);
   Q3Level& level = g.level;
@@ -171,6 +176,7 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
   level.sound_fry = q3_sound_index(g, "sound/player/fry.wav");
   // Sessions kept under another game type mean nothing here.
   level.new_session = g.session_game_type != g.set.game_type;
+  if (level.new_session) q3_print(g, "Gametype changed, clearing session data.\n");
   level.max_clients = g.set.max_clients;
   for (int32_t n = 0; n < level.max_clients; ++n) g.ents[n].is_client = true;
   q3_space_clear(g.space, map);

@@ -53,6 +53,8 @@ std::string own_server_info(const Q3Serve& s) {
   pair("capturelimit", std::to_string(set.capture_limit));
   pair("dmflags", std::to_string(set.dm_flags));
   pair("g_needpass", set.password.empty() ? "0" : "1");
+  pair("g_maxGameClients", std::to_string(set.max_game_clients));
+  pair("gamename", "baseq3");
   pair("status", sv::phase_status(q3_serve_phase(s)));  // the match's phase, as every game says it
   // The end's own limits, as a browser shows them.
   const Q3ServerConfig& limits = s.host.end.config;
