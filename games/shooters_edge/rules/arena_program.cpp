@@ -12,6 +12,7 @@
 #include <iterator>
 
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/rules/arena_decl.hpp"
 
 namespace shooters_edge::server {
@@ -31,12 +32,14 @@ constexpr se_rules_def_v1 kFields[] = {SE_COMMON_FIELDS(SE_X) SE_ARENA_FIELDS(SE
 // NOLINTNEXTLINE(bugprone-suspicious-missing-comma)
 constexpr const char* kOwnStrings[] = {SE_RULES_STRINGS(SE_X)};
 #undef SE_X
-// The rules' strings, then Quake II's weapons' (q2_arm_strings.hpp).
+// The rules' strings, then Quake II's weapons' (q2_arm_strings.hpp) and Quake III Arena's
+// (q3_arm_strings.hpp).
 constexpr auto kStrings = [] {
-  std::array<const char*, ar::kStringCount + gc::kQ2ArmStringCount> a{};
+  std::array<const char*, ar::kStringCount + gc::kQ2ArmStringCount + gc::kQ3ArmStringCount> a{};
   size_t n = 0;
   for (const char* s : kOwnStrings) a[n++] = s;
   for (const char* s : gc::kQ2ArmStrings) a[n++] = s;
+  for (const char* s : gc::kQ3ArmStrings) a[n++] = s;
   return a;
 }();
 #define SE_X(name, qc_name) {qc_name, &run_rule<ar::A, &ar::name>, 0, nullptr},
