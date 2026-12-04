@@ -172,6 +172,29 @@ TEST(two_players_views_of_one_match_carry_the_same_servers_clock) {
   }
 }
 
+TEST(a_q2_recording_through_two_levels_gives_each_level_alone) {
+  std::vector<uint8_t> view;
+  cl::ConvertNotes notes;
+  std::string error;
+  CHECK_MSG(cl::convert_demo(match(), cl::DemoFormat::q2, {}, view, notes, error), error);
+  // The level twice over: the first's end mark (a length of -1) left out.
+  std::vector<uint8_t> two = view;
+  CHECK(two.size() > 4);
+  two.resize(two.size() - 4);
+  two.insert(two.end(), view.begin(), view.end());
+  std::vector<cl::ViewMarks> lines;
+  CHECK_MSG(cl::demo_timelines(two, lines, error), error);
+  CHECK_MSG(lines.size() == 2, std::to_string(lines.size()));
+  for (const cl::ViewMarks& l : lines) {
+    std::vector<cl::ViewMarks> alone;
+    CHECK_MSG(cl::demo_timelines(l.alone, alone, error), error);
+    CHECK(alone.size() == 1);
+    if (alone.size() != 1) continue;
+    CHECK(alone[0].map == l.map && alone[0].clock.size() == l.clock.size());
+    CHECK(alone[0].end_ms == l.end_ms);
+  }
+}
+
 }  // namespace
 
 TEST(an_mvd2_opens_as_the_lowest_players_view_and_plays_frame_by_frame) {

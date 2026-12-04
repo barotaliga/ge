@@ -293,6 +293,35 @@ TEST(two_players_recordings_merge_as_views_placed_by_the_servers_clock) {
         std::to_string(merged.views[0].sync.offset_ms));
 }
 
+// A recording kept through a map change holds a game state a level: each level's blocks alone
+// are a recording of that level.
+TEST(a_recording_through_two_levels_gives_each_level_alone) {
+  Match m("ge_q3_convert_levels");
+  if (m.server.state == nullptr) return;
+  m.run(3, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::vector<Q3Exported> all;
+  std::string error;
+  CHECK_MSG(q3_replay_export(m.rec.bytes, kQ3EveryPlayer, all, error), error);
+  if (all.empty()) return;
+  // The level twice over: the first's end mark (two words of -1) left out.
+  std::vector<uint8_t> two = all[0].bytes;
+  CHECK(two.size() > 8);
+  two.resize(two.size() - 8);
+  two.insert(two.end(), all[0].bytes.begin(), all[0].bytes.end());
+  std::vector<shooters_edge::client::ViewMarks> lines;
+  CHECK_MSG(shooters_edge::client::demo_timelines(two, lines, error), error);
+  CHECK_MSG(lines.size() == 2, std::to_string(lines.size()));
+  for (const shooters_edge::client::ViewMarks& l : lines) {
+    std::vector<shooters_edge::client::ViewMarks> alone;
+    CHECK_MSG(shooters_edge::client::demo_timelines(l.alone, alone, error), error);
+    CHECK(alone.size() == 1);
+    if (alone.size() != 1) continue;
+    CHECK(alone[0].map == l.map && alone[0].clock.size() == l.clock.size());
+    CHECK(alone[0].end_ms == l.end_ms);
+  }
+}
+
 TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
   namespace cl = shooters_edge::client;
   // The game's network module hands the reader the way to make an eye.

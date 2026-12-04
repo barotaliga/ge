@@ -94,6 +94,31 @@ TEST(a_demo_through_two_levels_gives_each_level_alone_as_a_demo) {
   CHECK(lines.size() == 1 && lines[0].alone.empty());
 }
 
+TEST(a_client_recording_through_two_levels_gives_each_level_alone) {
+  std::vector<uint8_t> two =
+      cl::write_client_demo(cl::loop_script("halls", {128, 192, 24}, 64, 90));
+  const std::vector<uint8_t> next =
+      cl::write_client_demo(cl::loop_script("yard", {128, 192, 24}, 32, 60));
+  two.resize(two.size() - 18);  // the first's disconnect: a time, a type, a length, 8, one byte
+  two.insert(two.end(), next.begin(), next.end());
+  std::vector<cl::ViewMarks> lines;
+  std::string error;
+  CHECK_MSG(cl::demo_timelines(two, lines, error), error);
+  CHECK_MSG(lines.size() == 2, std::to_string(lines.size()));
+  if (lines.size() != 2) return;
+  CHECK(lines[0].map == "halls" && lines[1].map == "yard");
+  for (const cl::ViewMarks& l : lines) {
+    std::vector<cl::ViewMarks> alone;
+    CHECK_MSG(cl::demo_timelines(l.alone, alone, error), error);
+    CHECK(alone.size() == 1);
+    if (alone.size() != 1) continue;
+    CHECK(alone[0].map == l.map && alone[0].format == cl::DemoFormat::client);
+    CHECK(alone[0].paths.size() == 1 && l.paths.size() == 1);
+    CHECK(alone[0].paths[0].points.size() == l.paths[0].points.size());
+    CHECK(alone[0].end_ms == l.end_ms);
+  }
+}
+
 TEST(a_printed_lines_key_is_the_same_in_every_view) {
   const std::string plain = "Thresh rides b2's rocket\n";
   std::string gold = plain;
