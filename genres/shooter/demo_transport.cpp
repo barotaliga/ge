@@ -214,12 +214,13 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
       &p.bar);
   console.cvars().bind(
       {.name = "demo_lerp",
-       .fallback = "1",
-       .help = "Whether a played demo is drawn between its frames, so it moves smoothly.",
+       .fallback = "2",
+       .help = "How a played demo is drawn between its frames, so it moves smoothly.",
        .kind = console::CvarKind::integer,
        .min = 0,
-       .max = 1,
-       .values = "0: each frame as read; 1: between frames (the default)",
+       .max = 2,
+       .values = "0: each frame as read; 1: straight between frames; 2: between frames with "
+                 "each move's speed carried on across them (the default)",
        .related = "demo_speed"},
       &p.lerp);
   console.cvars().bind({.name = "demo_jump_skip_messages",

@@ -631,11 +631,15 @@ DemoRead next_q3(Demo& d, std::string& error) {
 }
 
 void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
-                     std::shared_ptr<DemoModuleView>& drawn) {
+                     std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& around) {
   if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
   Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
   out = static_cast<const Q3DemoView&>(to);
-  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene);
+  const auto scene_of = [](const DemoModuleView* v) {
+    return v != nullptr ? &static_cast<const Q3DemoView*>(v)->scene : nullptr;
+  };
+  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene, scene_of(around.before),
+                 scene_of(around.next), around.spans);
 }
 
 const Q3DemoView* q3_demo_view(const DemoState& ds) {
