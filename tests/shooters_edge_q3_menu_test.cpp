@@ -82,6 +82,9 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   }
   // The pages shared with Quake keep its rows: the match hosted, the picture.
   CHECK(item(m, "host", "start") != nullptr && item(m, "video", "vid_fullscreen") != nullptr);
+  // Which of two renderers the classic look matches: this game had one, so the row is left out.
+  CHECK(item(m, "video", "vid_ref") == nullptr && item(m, "video", "r_quality") != nullptr);
+  CHECK(item(sm::build_menu(sm::classic_menu()), "video", "vid_ref") != nullptr);
   CHECK(item(m, "multi", "join") != nullptr);
   CHECK(item(m, "main", "single")->opens == "host");
 }
