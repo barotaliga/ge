@@ -371,6 +371,45 @@ ClassicArt list_sheet(const ui::Image& small) {
 
 }  // namespace
 
+namespace {
+
+// `text` set in `letters` as one picture, the letters' own pixels; empty when a letter is missing.
+ui::Image word_picture(const Q3Letters& letters, std::string_view text) {
+  if (!letters.ready() || !letters.spells(text)) return {};
+  const int width = static_cast<int>(letters.width(text)),
+            height = static_cast<int>(letters.height);
+  ui::Image out = ui::make_image(width, height, ui::Color{0, 0, 0, 0});
+  int x = 0;
+  for (const char ch : text) {
+    const Q3Letters::Cell* cell = letters.cell(ch);
+    const int w = cell != nullptr ? static_cast<int>(cell->w) : static_cast<int>(kSpace);
+    for (int row = 0; cell != nullptr && row < height; ++row) {
+      const int from_y = static_cast<int>(cell->y) + row;
+      if (from_y >= letters.sheet.height) break;
+      for (int col = 0; col < w && x + col < width; ++col) {
+        const int from_x = static_cast<int>(cell->x) + col;
+        if (from_x >= letters.sheet.width) break;
+        const size_t from =
+            (static_cast<size_t>(from_y) * static_cast<size_t>(letters.sheet.width) +
+             static_cast<size_t>(from_x)) *
+            4;
+        const size_t to =
+            (static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(x + col)) *
+            4;
+        std::copy_n(&letters.sheet.rgba[from], 4, &out.rgba[to]);
+      }
+    }
+    x += w + static_cast<int>(kLetterGap);
+  }
+  return out;
+}
+
+// The list pages' titles in the banner capitals, by the name the pages ask for.
+constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
+    {"list_servers", "ARENA SERVERS"}, {"list_demos", "DEMOS"}, {"list_games", "SELECT GAME"}};
+
+}  // namespace
+
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   auto art = std::make_shared<Q3MenuArt>();
   std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
@@ -394,6 +433,19 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
+  if (!art->lists.glyphs.empty()) {
+    for (const auto& [name, said] : kListTitles)
+      if (ui::Image title = word_picture(art->banner, said); !title.empty())
+        art->lists.pictures.emplace(name, std::move(title));
+    // The recordings' page stands between the two frames, as the game's own does: each frame at
+    // its place on the 640 x 480 screen, in the list pages' 320 x 200 one (20 px lower).
+    const float density = art->lists.density;
+    for (const auto& [name, at] : {std::pair{"frame2_l", kFrameLeft}, {"frame1_r", kFrameRight}})
+      if (const ui::Image* frame = art->find(name)) {
+        art->lists.pictures.emplace(name, *frame);
+        art->lists.decor.push_back({"demos", name, at.x / density, at.y / density - 20});
+      }
+  }
   return art;
 }
 
