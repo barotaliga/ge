@@ -42,7 +42,8 @@
 // that is new, that was put somewhere at once (`jump_mark` flipped) or that moved farther than
 // `kQ3GlideMost` is drawn where the newest has it. The clocks (`time_ms`, a figure's `now_ms`, an
 // item's `back_ms`) are the drawn moment's, and the lightning is laid anew from where its
-// figures are drawn. Effects stay the newest snapshot's.
+// figures are drawn. An effect stays where the newest has it and is as old as the drawn moment
+// makes it (its `age` scaled back by its life so far), so a fade runs at the picture's rate.
 //
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.

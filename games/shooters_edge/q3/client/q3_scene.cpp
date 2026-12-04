@@ -170,6 +170,13 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene) {
     if (const Q3SceneLight* was = same(from.lights, light.entity); was != nullptr)
       between(was->origin, f, light.origin);
   }
+  // An effect's age runs evenly from its birth, so the drawn moment's is the newest's scaled
+  // by how much of its life so far the drawn moment has seen; one not yet begun is at its start.
+  for (Q3SceneEffect& fx : scene.effects) {
+    const int32_t lived = newest - fx.born_ms;
+    if (lived <= 0 || !(fx.age > 0)) continue;
+    fx.age *= float(std::max(0, lived - ahead)) / float(lived);
+  }
   // The lines again, from where the figures are drawn.
   scene.lines.clear();
   q3_scene_lines(scene);
