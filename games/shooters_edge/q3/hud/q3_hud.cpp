@@ -542,4 +542,13 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
   if (!in.scores_up) centre_message(b);
 }
 
+void q3_recording_line(std::string_view name, int64_t bytes, std::vector<Q3HudOp>& out) {
+  constexpr float kCell = 8;
+  Q3HudOp& op = out.emplace_back();
+  op.kind = Q3HudOp::Kind::text;
+  op.text = "RECORDING " + std::string(name) + ": " + std::to_string(bytes / 1024) + "k";
+  op.x = (kQ3FieldWidth - kCell * static_cast<float>(op.text.size())) / 2, op.y = 20;
+  op.w = kCell, op.h = kCell;
+}
+
 }  // namespace shooters_edge::hud

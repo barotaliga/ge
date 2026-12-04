@@ -25,6 +25,8 @@
 //   (q3_arenas.hpp), and the look shows their pictures beside the rows.
 // - MULTIPLAYER has SPECIFY beside the browser: the page a server's address and port are typed
 //   on, and FIGHT, which joins it.
+// - CINEMATICS opens the films' page: the logo, the intro, the seven tiers' films and the end,
+//   each row playing its film through the window's player (`cinematic <file>`).
 // - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
 //   it lights up the day that name is registered.
 //
@@ -192,10 +194,32 @@ constexpr Entry kQ3[] = {
      .text = "DEMOS",
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
-    row(Order{"main", "cinematics", "CINEMATICS", "cinematic intro.roq", "cinematic",
-              "The game's films."}),
+    row(Door{"main", "cinematics", "CINEMATICS", "cinematics", "The game's films.", "cinematic"}),
     {.page = "main", .id = "mods", .text = "MODS", .hint = "The mods beside the game."},
     row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
+
+    // The films, each played through the window's own player.
+    row(Order{"cinematics", "idlogo", "ID LOGO", "cinematic idlogo.RoQ", "cinematic",
+              "The maker's logo."}),
+    row(Order{"cinematics", "intro", "INTRO", "cinematic intro.RoQ", "cinematic",
+              "The opening film."}),
+    row(Order{"cinematics", "tier1", "TIER 1", "cinematic tier1.RoQ", "cinematic",
+              "The first tier's film."}),
+    row(Order{"cinematics", "tier2", "TIER 2", "cinematic tier2.RoQ", "cinematic",
+              "The second tier's film."}),
+    row(Order{"cinematics", "tier3", "TIER 3", "cinematic tier3.RoQ", "cinematic",
+              "The third tier's film."}),
+    row(Order{"cinematics", "tier4", "TIER 4", "cinematic tier4.RoQ", "cinematic",
+              "The fourth tier's film."}),
+    row(Order{"cinematics", "tier5", "TIER 5", "cinematic tier5.RoQ", "cinematic",
+              "The fifth tier's film."}),
+    row(Order{"cinematics", "tier6", "TIER 6", "cinematic tier6.RoQ", "cinematic",
+              "The sixth tier's film."}),
+    row(Order{"cinematics", "tier7", "TIER 7", "cinematic tier7.RoQ", "cinematic",
+              "The seventh tier's film."}),
+    row(Order{"cinematics", "end", "END", "cinematic end.RoQ 1", "cinematic",
+              "The closing film, held on its last picture."}),
+    leave("cinematics"),
 
     // Setup.
     row(Door{"options", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
@@ -376,6 +400,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"weapon", "HELD WEAPON"},
     {"sound", "SOUND"},
     {"prefs", "GAME OPTIONS"},
+    {"cinematics", "CINEMATICS"},
     {"remix", "CLASSIC REMIX"},
     {"r_weather", "WEATHER"},
     {"server", "SERVER INFO"},

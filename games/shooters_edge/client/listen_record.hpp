@@ -33,7 +33,7 @@
 // ge:keywords record stop listen-record mvdz mvd multiview packed zstd demo_pack signon frame
 // ge:keywords packetentities playerinfo record_listen_begin record_listen_frame record_listen_end
 // ge:keywords record_tick add_record_commands ready recorded-places loc-lines geds demo-series
-// ge:keywords record-across-levels game-recording listen_recording joined_record
+// ge:keywords record-across-levels game-recording listen_recording joined_record recording_now
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_listen_record_test.cpp
 #pragma once
@@ -174,5 +174,11 @@ MatchFacts listen_match_facts(const Listen& l, const SearchPath& files);
 void add_record_commands(ge::console::Console& console, ListenRecorder& r, const Listen& listen,
                          const SearchPath& files, const RecordSettings& s,
                          JoinedRecord* joined = nullptr);
+
+// What is being recorded now, for a screen that draws it (Screen2D::recording): the file's name
+// without folder or extension and its bytes so far, the listen game's series or the joined
+// server's recording; false: nothing is. Both outlive what is returned.
+std::function<bool(std::string& name, int64_t& bytes)> recording_now(const ListenRecorder& r,
+                                                                     const JoinedRecord& joined);
 
 }  // namespace shooters_edge::client

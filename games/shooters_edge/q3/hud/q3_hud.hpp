@@ -29,7 +29,7 @@
 // ge:summary Quake III Arena's HUD as pictures, text, fills and figures on a 640x480 field
 // ge:keywords q3 hud status-bar number-field weapon-bar crosshair centre-print scores powerups
 // ge:keywords pickup warm-up vote ammo-warning attacker figure icons-3d field-640 q3_hud_layout
-// ge:keywords rewards medals crosshair-name aimed-at
+// ge:keywords rewards medals crosshair-name aimed-at recording-line q3_recording_line
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #pragma once
@@ -159,6 +159,10 @@ struct Q3Letter {
 void q3_hud_letters(const Q3HudOp& text, std::vector<Q3Letter>& out);
 // How many letters a line takes on the field (its colour marks left out).
 int q3_hud_text_length(std::string_view text);
+
+// The line drawn while the game is recorded, across the top in small letters: the recording's
+// `name` and the thousands of bytes written so far. Added to `out`.
+void q3_recording_line(std::string_view name, int64_t bytes, std::vector<Q3HudOp>& out);
 
 // A flag's figure sways: its yaw at `time` ms, 60 degrees each way over some twelve seconds.
 float q3_flag_sway(int time);

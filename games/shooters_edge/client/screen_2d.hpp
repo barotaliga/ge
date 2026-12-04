@@ -12,12 +12,15 @@
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
 // ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
-// ge:keywords screen_scale scr_scale
+// ge:keywords screen_scale scr_scale recording-now
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -43,6 +46,10 @@ struct Screen2D {
   // The world of the frame watched, kept up to date by the window (null: none read): a game's
   // screen asks it whether a line of sight is clear.
   const server::BspMap* world = nullptr;
+  // The recording being written (`record`), set by the window: its file's name without folder or
+  // extension and the bytes in it so far; false (or unset): none. A game's screen draws its own
+  // line of it.
+  std::function<bool(std::string& name, int64_t& bytes)> recording;
 };
 
 // scr_draw2d, scr_timegraph, scr_debuggraph, scr_debuggraph_height, scr_debuggraph_scale and

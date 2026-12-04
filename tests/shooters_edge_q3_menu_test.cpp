@@ -70,6 +70,11 @@ TEST(the_root_and_the_in_game_page_read_in_the_games_words) {
   CHECK(words(t, "main") == root);
   CHECK(words(t, "game") == arena);
   CHECK(words(t, "prefs").size() == 13);  // the game's eleven, the lagometer, back
+  // CINEMATICS opens the films' page: the logo, the intro, the seven tiers' and the end.
+  const std::vector<std::string_view> films = {"ID LOGO", "INTRO",  "TIER 1", "TIER 2",
+                                               "TIER 3",  "TIER 4", "TIER 5", "TIER 6",
+                                               "TIER 7",  "END",    "BACK"};
+  CHECK(words(t, "cinematics") == films);
 }
 
 TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
