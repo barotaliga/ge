@@ -163,6 +163,14 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: none; 1: drawn (the default)",
           .related = "cg_draw2D"},
          &on.friend_marks);
+  v.bind({.name = "cg_brassTime",
+          .fallback = "2500",
+          .flags = con::kArchive,
+          .help = "How long a shell thrown by the machinegun lies, in milliseconds; the "
+                  "shotgun's lie three times as long.",
+          .values = "0: no shells are thrown; 2500 (the default)",
+          .related = "cg_gibs"},
+         &on.shells_ms);
 }
 
 bool& q3_gesture_held() {

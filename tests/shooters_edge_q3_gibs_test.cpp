@@ -168,3 +168,48 @@ TEST(a_piece_drips_every_150_ms_of_the_clock_and_sinks_at_its_end) {
   gib.resting = false;
   CHECK(near(sc::q3_gib_shown(gib, 8500).z, 10));
 }
+
+TEST(a_shot_throws_its_shells_from_the_breech) {
+  const Vec3f at{100, 200, 24};
+  // Looking along +x: ahead is +x, the right is -y.
+  const sc::Q3Shells none =
+      sc::q3_shells_thrown(gc::kQ3Railgun, at, {0, 0, 0}, 1000, 2500, false, 7);
+  CHECK(none.count == 0u);
+  CHECK(sc::q3_shells_thrown(gc::kQ3Machinegun, at, {0, 0, 0}, 1000, 0, false, 7).count == 0u);
+  for (uint32_t seed = 1; seed < 40; ++seed) {
+    const sc::Q3Shells mg =
+        sc::q3_shells_thrown(gc::kQ3Machinegun, at, {0, 0, 0}, 1000, 2500, false, seed);
+    CHECK(mg.count == 1u);
+    const sc::Q3Gib& one = mg.shells[0];
+    CHECK(one.part == sc::Q3GibPart::machinegun_shell);
+    CHECK(near(one.from.x, 108) && near(one.from.y, 196) && near(one.from.z, 48));
+    CHECK(near(one.speed.x, 0) && one.speed.y <= -10 && one.speed.y >= -90);
+    CHECK(one.speed.z >= 50 && one.speed.z <= 150);
+    CHECK(one.ends_ms >= 3500 && one.ends_ms < 3500 + 625);
+    CHECK(one.since_ms <= 1000 && one.since_ms >= 985);
+    CHECK(near(one.kept, 0.4f) && one.stained);
+    const sc::Q3Shells sg =
+        sc::q3_shells_thrown(gc::kQ3Shotgun, at, {0, 0, 0}, 1000, 2500, false, seed);
+    CHECK(sg.count == 2u);
+    CHECK(sg.shells[0].speed.y >= 30 && sg.shells[0].speed.y <= 50);    // to the left
+    CHECK(sg.shells[1].speed.y <= -30 && sg.shells[1].speed.y >= -50);  // to the right
+    CHECK(sg.shells[0].speed.x >= 0 && sg.shells[0].speed.x <= 120);
+    CHECK(near(sg.shells[0].from.y, 200) && near(sg.shells[0].kept, 0.3f));
+    CHECK(sg.shells[0].ends_ms >= 8500 && sg.shells[0].ends_ms < 11000);
+    // Under water: a tenth of the speed, and the machinegun's a tenth of its bounce.
+    const sc::Q3Shells wet =
+        sc::q3_shells_thrown(gc::kQ3Machinegun, at, {0, 0, 0}, 1000, 2500, true, seed);
+    CHECK(wet.shells[0].speed.z <= 15 && near(wet.shells[0].kept, 0.04f));
+  }
+}
+
+TEST(a_shell_turns_while_it_flies_and_lies_as_it_fell) {
+  sc::Q3Shells mg =
+      sc::q3_shells_thrown(gc::kQ3Machinegun, {0, 0, 0}, {0, 0, 0}, 1000, 2500, false, 3);
+  sc::Q3Gib& shell = mg.shells[0];
+  const Vec3f lay = sc::q3_gib_turned(shell);
+  CHECK(lay.x >= 0 && lay.x <= 31 && lay.y >= 0 && lay.y <= 31);
+  CHECK(sc::q3_gib_step(shell, nullptr, 1500).flew);
+  const Vec3f turned = sc::q3_gib_turned(shell);
+  CHECK(near(turned.x, lay.x + 1) && near(turned.y, lay.y + 0.5f) && near(turned.z, lay.z));
+}
