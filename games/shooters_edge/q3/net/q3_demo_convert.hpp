@@ -33,6 +33,9 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/q3/server/q3_server_message.hpp"
+
 namespace shooters_edge::net {
 
 struct Q3ConvertNotes {
@@ -42,6 +45,12 @@ struct Q3ConvertNotes {
   int64_t areas_dropped = 0;  // snapshots whose area bits the target has no place for
   int32_t player = -1;        // the view: the recording's player, or the eye taken
 };
+
+// ONE EYE'S SNAPSHOT AS A MATCH OF ONE PLAYER: `player`'s state as the snapshot has it, and the
+// entities it carries as what that player alone was sent. `out` keeps nothing of before but its
+// lines.
+void q3_tv_from_eye(const Q3ServerStream& stream, const Q3Snapshot& snap, int player,
+                    Q3TvState& out);
 
 // A client recording as a replay file. False with `error` for bytes that are not one, or one
 // with no snapshot in it.

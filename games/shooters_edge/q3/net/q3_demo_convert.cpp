@@ -217,6 +217,25 @@ std::string not_ours(const std::string& why) {
 
 }  // namespace
 
+void q3_tv_from_eye(const Q3ServerStream& stream, const Q3Snapshot& snap, int player,
+                    Q3TvState& out) {
+  out.server_time = snap.server_time;
+  out.strings = stream.game.strings;
+  out.players = {};
+  out.players[size_t(player)].present = true;
+  out.players[size_t(player)].state = snap.player;
+  for (Q3TvEntity& e : out.entities) e.present = false;
+  for (int i = 0; i < snap.entity_count; i++) {
+    const Q3EntityState& state = stream.entity(snap, i);
+    if (state.number < 0 || state.number >= kQ3MaxEntities - 1) continue;
+    Q3TvEntity& e = out.entities[size_t(state.number)];
+    e.present = true;
+    e.audience = Q3TvFor::only;
+    e.client = uint8_t(player);
+    e.state = state;
+  }
+}
+
 bool q3_demo_to_replay(std::span<const uint8_t> recording, std::vector<uint8_t>& out,
                        Q3ConvertNotes& notes, std::string& error) {
   notes = {};
@@ -259,21 +278,7 @@ bool q3_demo_to_replay(std::span<const uint8_t> recording, std::vector<uint8_t>&
     const Q3Snapshot& snap = d.stream.newest;
     player = std::clamp(d.stream.game.client, 0, int(now.players.size()) - 1);
     notes.player = player;
-    now.server_time = snap.server_time;
-    now.strings = d.stream.game.strings;
-    now.players = {};
-    now.players[size_t(player)].present = true;
-    now.players[size_t(player)].state = snap.player;
-    for (Q3TvEntity& e : now.entities) e.present = false;
-    for (int i = 0; i < snap.entity_count; i++) {
-      const Q3EntityState& state = d.stream.entity(snap, i);
-      if (state.number < 0 || state.number >= kQ3MaxEntities - 1) continue;
-      Q3TvEntity& e = now.entities[size_t(state.number)];
-      e.present = true;
-      e.audience = Q3TvFor::only;
-      e.client = uint8_t(player);
-      e.state = state;
-    }
+    q3_tv_from_eye(d.stream, snap, player, now);
     for (const uint8_t b : std::span<const uint8_t>(snap.areas, snap.area_bytes))
       if (b != 0) {
         notes.areas_dropped++;
