@@ -179,10 +179,27 @@ std::vector<uint8_t> files_msg(const Node& node) {
   return m;
 }
 
-std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
-  auto m = msg_of(Msg::playlist);
-  put_u(m, node.playlist.entries.size());
-  for (const PlaylistEntry& e : node.playlist.entries) {
+// A list's entries read (as `put_entries` wrote them). False when the message is broken.
+bool read_entries(In& in, size_t size, Playlist& list) {
+  const uint64_t n = in.u();
+  if (in.bad || n > kMostPlaylist || n > (size - in.at)) return false;
+  for (uint64_t i = 0; i < n && !in.bad; i++) {
+    PlaylistEntry e;
+    e.sha256 = in.text();
+    e.name = in.text();
+    e.title = in.text();
+    e.game = in.text();
+    e.map = in.text();
+    e.bytes = in.u();
+    e.length_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
+    list.entries.push_back(std::move(e));
+  }
+  return !in.bad;
+}
+
+void put_entries(std::vector<uint8_t>& m, const Playlist& list) {
+  put_u(m, list.entries.size());
+  for (const PlaylistEntry& e : list.entries) {
     put_text(m, e.sha256);
     put_text(m, e.name);
     put_text(m, e.title);
@@ -191,6 +208,23 @@ std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
     put_u(m, e.bytes);
     put_u(m, static_cast<uint64_t>(std::max<int64_t>(e.length_ms, 0)));
   }
+}
+
+std::vector<uint8_t> shelf_msg(const Node& node) {
+  auto m = msg_of(Msg::shelf);
+  put_u(m, node.shelf.size());
+  for (const NamedPlaylist& n : node.shelf) {
+    put_text(m, n.id);
+    put_text(m, n.title);
+    put_text(m, n.description);
+    put_entries(m, n.list);
+  }
+  return m;
+}
+
+std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
+  auto m = msg_of(Msg::playlist);
+  put_entries(m, node.playlist);
   const PlaylistAt at = playlist_at(node.playlist, now_ms);
   put_u(m, static_cast<uint64_t>(at.entry) + 1);
   put_u(m, static_cast<uint64_t>(at.offset_ms));
@@ -205,6 +239,12 @@ bool send_files(Node& node, Viewer& v, const Send& send, int64_t now_ms) {
     if (!send(v.link, m)) return false;
     node.bytes_out += static_cast<int64_t>(m.size());
     v.want_playlist = false;
+  }
+  if (v.want_shelf) {
+    const auto m = shelf_msg(node);
+    if (!send(v.link, m)) return false;
+    node.bytes_out += static_cast<int64_t>(m.size());
+    v.want_shelf = false;
   }
   if (v.want_list) {
     const auto m = files_msg(node);
@@ -297,6 +337,10 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
     case Msg::playlist:
       if (!v->greeted) return false;
       v->want_playlist = true;
+      return true;
+    case Msg::shelf:
+      if (!v->greeted) return false;
+      v->want_shelf = true;
       return true;
     case Msg::get: {
       const std::string hash = in.text();
@@ -415,6 +459,8 @@ std::vector<uint8_t> tv_list() { return msg_of(Msg::list); }
 
 std::vector<uint8_t> tv_playlist_ask() { return msg_of(Msg::playlist); }
 
+std::vector<uint8_t> tv_shelf_ask() { return msg_of(Msg::shelf); }
+
 std::vector<uint8_t> tv_get(std::string_view sha256) {
   auto m = msg_of(Msg::get);
   put_text(m, sha256);
@@ -496,21 +542,27 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
       w.have_list = true;
       return true;
     }
-    case Msg::playlist: {
+    case Msg::shelf: {
       const uint64_t n = in.u();
-      if (in.bad || n > kMostPlaylist || n > (msg.size() - in.at)) break;
-      Playlist list;
+      if (in.bad || n > kMostShelf || n > (msg.size() - in.at)) break;
+      std::vector<NamedPlaylist> shelf;
       for (uint64_t i = 0; i < n && !in.bad; i++) {
-        PlaylistEntry e;
-        e.sha256 = in.text();
-        e.name = in.text();
-        e.title = in.text();
-        e.game = in.text();
-        e.map = in.text();
-        e.bytes = in.u();
-        e.length_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
-        list.entries.push_back(std::move(e));
+        NamedPlaylist one;
+        one.id = in.text();
+        one.title = in.text();
+        one.description = in.text();
+        if (!read_entries(in, msg.size(), one.list)) in.bad = true;
+        shelf.push_back(std::move(one));
       }
+      if (in.bad) break;
+      w.shelf = std::move(shelf);
+      w.shelves++;
+      return true;
+    }
+    case Msg::playlist: {
+      Playlist list;
+      if (!read_entries(in, msg.size(), list)) break;
+      const uint64_t n = list.entries.size();
       PlaylistAt at;
       at.entry = static_cast<int>(std::min<uint64_t>(in.u(), n)) - 1;
       at.offset_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
