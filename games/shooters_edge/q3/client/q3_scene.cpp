@@ -101,6 +101,7 @@ void q3_scene_own(Q3Scene& scene, const gc::Q3PlayerState& own) {
   const Vec3f turned = {own.view_angles[0], own.view_angles[1], own.view_angles[2]};
   Q3SceneFigure f = figure_of(e, at, turned, scene.time_ms);
   f.own = true;
+  f.bob_cycle = own.bob_cycle;
   scene.figures.push_back(f);
 }
 

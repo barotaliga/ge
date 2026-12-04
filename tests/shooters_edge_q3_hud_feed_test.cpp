@@ -171,4 +171,18 @@ TEST(rewards_wait_their_turn_three_seconds_each_and_none_comes_with_a_change_of_
   CHECK(client::q3_reward_icon(m.reward) == "medal_capture" && m.reward_since == 9100);
 }
 
+TEST(the_player_under_the_crosshair_is_kept_with_when_and_nobody_changes_nothing) {
+  client::Q3HudMemory m;
+  hud::Q3HudInput in;
+  client::q3_hud_fill(m, armed(), 1000, in);
+  CHECK(in.aimed_at == -1 && in.aimed_since == 0);
+  client::q3_hud_aim(m, 3, 1200);
+  client::q3_hud_aim(m, -1, 1500);  // the eye left: the name runs out from when it was last on
+  client::q3_hud_fill(m, armed(), 1500, in);
+  CHECK(in.aimed_at == 3 && in.aimed_since == 1200);
+  client::q3_hud_aim(m, 5, 1600);
+  client::q3_hud_fill(m, armed(), 1600, in);
+  CHECK(in.aimed_at == 5 && in.aimed_since == 1600);
+}
+
 }  // namespace

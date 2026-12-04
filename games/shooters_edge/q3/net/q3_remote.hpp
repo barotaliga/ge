@@ -56,6 +56,10 @@ class BrushTracer;
 struct Map;
 }  // namespace ge::brush
 
+namespace shooters_edge::client {
+struct Q3DemoView;
+}  // namespace shooters_edge::client
+
 namespace shooters_edge::net {
 
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
@@ -70,6 +74,7 @@ struct Q3Remote {
   // and the one drawn between them.
   std::shared_ptr<const client::DemoModuleView> view_old, view_new;
   std::shared_ptr<client::DemoModuleView> view_drawn;
+  std::shared_ptr<client::Q3DemoView> view_ahead;  // the drawn view with the run ahead's weapon
   int64_t heard_ahead = 0;  // the player's own events started before a snapshot told them
   int32_t snapshot_ms = 0;  // the join's clock when the newest snapshot came
   int32_t move_ms = 0;      // and when the last move was made

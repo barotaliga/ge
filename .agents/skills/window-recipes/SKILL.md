@@ -44,6 +44,10 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
 
 ## Rules that cost a round each
 
+- **The main page goes away by itself.** A window that starts with no map opens its main page;
+  a recipe's `map`, `playdemo` or `connect` closes it, as the same words typed in the console do,
+  so a recipe never presses ESCAPE to see the game (`menu_press escape` after them would open
+  the menu again). A picture with the page over the game is a bug: say so.
 - **Give the window time.** The first `sleep 3` lets the window open before `connect`; a join takes
   10 s or more on a stock server (the map, the model checks, a match mod's greeting).
 - **Match the server's files.** A stock QuakeWorld server checks the map's checksum and drops a

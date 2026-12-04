@@ -491,6 +491,24 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
+    // And seen: the weapon in hand, its clock and its rounds are the run ahead's, so the
+    // round a shot takes leaves the count when the button goes down.
+    if (r.weapon.predict && st.module_view) {
+      if (!q.view_ahead || q.view_ahead.use_count() != 1)
+        q.view_ahead = std::make_shared<client::Q3DemoView>();
+      *q.view_ahead = static_cast<const client::Q3DemoView&>(*st.module_view);
+      gc::Q3PlayerState& shown = q.view_ahead->player;
+      const gc::Q3PlayerState& ahead = q.predict.state;
+      shown.weapon = ahead.weapon;
+      shown.weapon_state = ahead.weapon_state;
+      shown.weapon_time = ahead.weapon_time;
+      std::copy(std::begin(ahead.ammo), std::end(ahead.ammo), std::begin(shown.ammo));
+      st.module_view = q.view_ahead;
+      st.stats[client::kStatActiveWeapon] = ahead.weapon;
+      st.stats[client::kStatAmmo] = ahead.weapon >= 0 && ahead.weapon < gc::kQ3MaxWeapons
+                                        ? ahead.ammo[size_t(ahead.weapon)]
+                                        : 0;
+    }
   }
   return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }

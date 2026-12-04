@@ -142,6 +142,7 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   host.in_level = false;
   g.update({}, true, host, 0.016);
   CHECK(g.open() && g.main().top().id == "main");
+  CHECK(!g.auto_enhance());  // classic enhance reads the palette games: this start runs none
   // MODS there is lit and opens the games, where a game's mods are listed under it.
   CHECK(!item(g.main(), "main", "mods")->disabled);
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "main", .item = "mods"}, g.main(),

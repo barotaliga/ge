@@ -214,6 +214,17 @@ void crosshair(Board& b) {
             in.on.crosshair_health ? q3_health_tint(in.health, in.armour) : kWhite);
 }
 
+// The name of the player under the crosshair, at half strength, fading out a second after the
+// eye left them. Shown wherever the crosshair is.
+void crosshair_name(Board& b) {
+  const Q3HudInput& in = b.in;
+  if (in.on.crosshair <= 0 || !in.on.crosshair_names) return;
+  const Q3HudFace* who = b.face(in.aimed_at);
+  const float seen = fade(in.time, in.aimed_since, kQ3AimedShownMs);
+  if (who == nullptr || who->name.empty() || seen <= 0) return;
+  b.say_centred(who->name, 170, kBig, kBig, with_alpha(kWhite, seen * 0.5F));
+}
+
 // The weapons owned in a row for a moment after a change, the chosen one framed and named.
 void weapon_bar(Board& b) {
   const Q3HudInput& in = b.in;
@@ -507,11 +518,13 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
   if (in.watching) {
     watching(b);
     crosshair(b);
+    crosshair_name(b);
   } else if (b.alive() && !in.scores_up) {
     if (in.on.status) bar(b);
     if (in.on.ammo_warning && in.low_ammo != 0)
       b.say_centred(in.low_ammo == 2 ? "OUT OF AMMO" : "LOW AMMO WARNING", 64, kBig, kBig);
     crosshair(b);
+    crosshair_name(b);
     weapon_bar(b);
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
     reward(b);

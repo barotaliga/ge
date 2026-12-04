@@ -166,6 +166,9 @@ Files q3_things_fixture() {
         {{"tag_barrel", {22, 0, 0}}, {"tag_flash", {30, 0, 0}}});
   thing("models/weapons2/machinegun/machinegun_barrel.md3", {0, -1, -1}, {8, 1, 1}, metal, {});
   thing("models/weapons2/machinegun/machinegun_flash.md3", {0, -4, -4}, {6, 4, 4}, glow, {});
+  // The hands the viewer's own weapon hangs on: where the grip is before the eye.
+  thing("models/weapons2/machinegun/machinegun_hand.md3", {-1, -1, -1}, {1, 1, 1}, metal,
+        {{"tag_weapon", {10, -6, -8}}});
   thing("models/weapons2/lightning/lightning.md3", {-2, -3, -3}, {20, 3, 3}, metal,
         {{"tag_flash", {20, 0, 0}}});
   thing("models/weapons2/lightning/lightning_flash.md3", {0, -4, -4}, {6, 4, 4}, glow, {});
