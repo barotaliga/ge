@@ -1405,7 +1405,8 @@ int run_main(int argc, char** argv) {
     }
     if (!elsewhere) {
       bool fresh = false;
-      const bool was_loading = cl::busy(loader);  // and failed, nothing up: the title again
+      // A load that failed with nothing up: the title again. A joined server's level is up.
+      const bool was_loading = cl::busy(loader) && !remote.active;
       if (const int code = cl::take_load(loader, window_at(t), listen, console, measured, t, world,
                                          world_current, fresh))
         return code;

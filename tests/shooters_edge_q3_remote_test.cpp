@@ -685,6 +685,38 @@ TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
   fs::remove_all(here);
 }
 
+TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
+  const fs::path there = game_folder("ge_q3_remote_without_sv");
+  const fs::path here = game_folder("ge_q3_remote_without_cl");
+  write_pack(there / "baseq3" / "yard.pk3", yard_pack());
+  write_pack(here / "baseq3" / "yard.pk3", yard_pack());
+  // The server's own extra: looks and words, nothing the level is read from.
+  write_pack(there / "baseq3" / "zextra.pk3", stored_zip({{"scripts/extra.txt", {'x', '\n'}}}));
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  CHECK(q3_dedicated_game().console(s.server.state, "sv_allowdownload 0"));
+  CHECK(q3_dedicated_game().console(s.server.state, "map yard"));
+  s.run(8);
+  CHECK_MSG(s.remote.active, s.remote.why);
+  const auto told = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.find("will not send baseq3/zextra.pk3, so the match is played without it") !=
+           std::string::npos;
+  });
+  CHECK_MSG(told == 1, std::to_string(told));
+  CHECK_MSG(s.new_levels == 1 && s.frames > 20,
+            std::to_string(s.new_levels) + " levels, " + std::to_string(s.frames) + " frames");
+  CHECK(!fs::exists(here / "baseq3" / "zextra.pk3"));
+  remote_disconnect(s.remote);
+  fs::remove_all(there);
+  fs::remove_all(here);
+}
+
 TEST(only_a_plain_new_pack_of_the_games_own_folder_is_kept) {
   const fs::path here = game_folder("ge_q3_remote_keep");
   gc::content::SearchPath files;
