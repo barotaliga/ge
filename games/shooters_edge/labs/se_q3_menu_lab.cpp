@@ -1,0 +1,216 @@
+// The se-q3-menu lab: Quake III Arena's menu in its own look (q3/menu/q3_look.hpp), one picture a
+// page: the root under its flaming banner (with SELECT GAME and as the game built alone has it), a
+// page of doors between the frames, the page ESCAPE opens in an arena, and pages of settings in the
+// small letters with a switch, a choice and a slider focused in turn.
+//
+// With `--pack` the letters, frames, emblem and banner are the player's own. With none the look is
+// drawn from its stand-in sheets (plain blocks for letters), so the layout reads with nothing
+// loaded: that is what the smoke run digests. `--t` is the moment drawn (the banner's flames and
+// sway, the focused row's pulse).
+//
+// ge:summary The se-q3-menu lab: Quake III Arena's menu pages drawn in the game's own look
+// ge:keywords lab se-q3-menu q3 menu own-look root banner flames doors frames arena-page settings
+// ge:keywords small-letters switch slider pk3 fixture
+// ge:skill labs ui
+// ge:test tests/shooters_edge_q3_look_test.cpp
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "lab/lab.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
+#include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "ui/raster.hpp"
+#include "vfs/search.hpp"
+
+namespace {
+
+namespace gl = ge::lab;
+namespace sm = shooters_edge::menu;
+namespace ui = ge::ui;
+
+bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
+  std::FILE* f = std::fopen(path.c_str(), "rb");
+  if (f == nullptr) return false;
+  uint8_t chunk[65536];
+  for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
+    out.insert(out.end(), chunk, chunk + n);
+  std::fclose(f);
+  return true;
+}
+
+// One picture: the pages opened in turn from the root, the row focused, and whether an arena
+// shows behind.
+struct Scene {
+  const char* id;
+  std::vector<const char*> pages;
+  const char* focus;
+  bool arena;
+  bool alone;  // the game built alone: no SELECT GAME on the root
+  const char* title;
+  const char* caption;
+  const char* look_for;
+};
+
+const Scene kScenes[] = {
+    {"root",
+     {},
+     "single",
+     false,
+     false,
+     "THE ROOT",
+     "The emblem behind, the flaming banner across the top, the rows in red capitals from row 134.",
+     "SINGLE PLAYER glows; the other rows are darker red; the rights line runs along the bottom."},
+    {"root-alone",
+     {},
+     "multi",
+     false,
+     true,
+     "THE ROOT OF THE GAME BUILT ALONE",
+     "With no other game to pick, the root is the game's own seven rows from row 134.",
+     "Row for row where the game's own menu has them; MULTIPLAYER glows."},
+    {"setup",
+     {"options"},
+     "player",
+     false,
+     false,
+     "SETUP, A PAGE OF DOORS",
+     "The column between the packs' two frames under the title in the banner capitals.",
+     "PLAYER glows; the way back is the picture in the lower left corner."},
+    {"arena",
+     {"game"},
+     "start",
+     true,
+     false,
+     "THE PAGE ESCAPE OPENS IN AN ARENA",
+     "The arena left showing (here a grey ground), the cut frame, the rows at three quarters.",
+     "The rows stand inside the frame; nothing else is drawn over the arena."},
+    {"options",
+     {"options", "prefs"},
+     "cg_marks",
+     false,
+     false,
+     "GAME OPTIONS, A SWITCH FOCUSED",
+     "Rows of the small letters: the label left of the middle, the value right of it.",
+     "The focused row is yellow on an orange bar with the arrow; switches show their lamps."},
+    {"sound",
+     {"options", "sound"},
+     "",
+     false,
+     false,
+     "SOUND, A SLIDER FOCUSED",
+     "A slider is the packs' track and knob, its number after it.",
+     "The knob stands on the track."},
+    {"player",
+     {"options", "setup"},
+     "",
+     false,
+     false,
+     "PLAYER SETTINGS",
+     "The name's row takes typed words; the figure's rows are choices.",
+     "The rows line up."},
+};
+
+gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
+                 std::vector<ui::Rect>* hits) {
+  ui::Image target = ui::make_image(frame.width, frame.height, ui::Color{0.3F, 0.32F, 0.35F, 1});
+  ui::DrawList dl;
+  dl.begin(frame.width, frame.height);
+  const sm::Q3Layout l = sm::layout_q3(menu, art, frame);
+  sm::draw_q3(dl, menu, art, l, frame);
+  *hits = l.items;
+  ui::render(dl, target);
+  gl::Picture pic;
+  pic.width = target.width;
+  pic.height = target.height;
+  pic.rgba = std::move(target.rgba);
+  return pic;
+}
+
+void run(gl::Lab& lab) {
+  ge::vfs::SearchPath files;
+  bool have_pack = false;
+  for (std::string rest = lab.arg("pack"); !rest.empty();) {
+    const size_t comma = rest.find(',');
+    const std::string path = rest.substr(0, comma);
+    rest = comma == std::string::npos ? std::string() : rest.substr(comma + 1);
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!read_whole(path, bytes) ||
+        !ge::vfs::add_archive(&files, path, std::move(bytes), "baseq3", &error)) {
+      lab.fail("se-q3-menu: the pack " + path + " does not read" +
+                   (error.empty() ? std::string() : ": " + error),
+               "next: pass --pack=<the game's pak0.pk3>");
+      return;
+    }
+    have_pack = true;
+  }
+  const auto fixture = sm::q3_look_fixture();
+  const sm::FindFile find = [&](std::string_view path, std::vector<uint8_t>& store) {
+    store.clear();
+    if (!have_pack) {
+      const auto at = fixture.find(path);
+      return at != fixture.end() ? std::span<const uint8_t>(at->second)
+                                 : std::span<const uint8_t>();
+    }
+    const ge::vfs::FileRef* f = ge::vfs::find(files, path);
+    if (f == nullptr || !ge::vfs::read(files, *f, &store, nullptr)) store.clear();
+    return std::span<const uint8_t>(store);
+  };
+  const std::shared_ptr<const sm::Q3MenuArt> art = sm::load_q3_menu_art(find);
+  if (art == nullptr) {
+    lab.fail(
+        "se-q3-menu: the packs do not hold the menu's letters (menu/art/font1_prop.tga, "
+        "gfx/2d/bigchars.tga)",
+        "next: pass --pack=<the game's pak0.pk3>");
+    return;
+  }
+  const double t = std::atof(lab.arg("t").c_str());
+  const int width = std::atoi(lab.arg("width").c_str());
+  const int height = std::atoi(lab.arg("height").c_str());
+  const std::vector<std::pair<std::string, std::string>> inputs = {
+      {"pack", have_pack ? "the player's" : "none"}, {"t", lab.arg("t")}};
+  gl::LabTable table{"What each page draws", {"page", "kind", "rows", "rows shown"}, {}};
+  for (const Scene& s : kScenes) {
+    ui::Menu menu = sm::build_menu(sm::q3_menu(), !s.alone);
+    for (const char* page : s.pages) menu.open(page);
+    if (s.focus[0] != 0)
+      menu.focus(s.focus);
+    else
+      menu.move_focus(1);
+    const sm::OwnLookFrame frame{width, height, t, s.arena, s.arena};
+    std::vector<ui::Rect> hits;
+    const gl::Picture pic = draw(*art, menu, frame, &hits);
+    // A pack's pictures are the player's: their pixels are shown, never hashed.
+    lab.shot({s.id, s.title, s.caption, s.look_for, inputs}, pic,
+             have_pack ? gl::Det::measured : gl::Det::deterministic);
+    int shown = 0;
+    for (const ui::Rect& r : hits) shown += r.w > 0 ? 1 : 0;
+    const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+    const char* kinds[] = {"root", "doors", "arena", "rows"};
+    table.rows.push_back({s.id, kinds[static_cast<int>(l.kind)],
+                          std::to_string(menu.top().items.size()), std::to_string(shown)});
+    lab.metric(std::string(s.id) + ".shown", shown, "count");
+  }
+  lab.table(std::move(table), gl::Det::deterministic);
+}
+
+const gl::LabSpec kSpec{
+    "se-q3-menu",
+    gl::LabKind::picture,
+    "game:shooters_edge",
+    "Quake III Arena's menu in its own look (q3/menu/q3_look.hpp): root, doors, arena, settings",
+    "ui",
+    "Does every page of Quake III Arena's menu read in the game's own letters and pictures, each "
+    "part where the game puts it?",
+    {{"pack", "", "the game's packs to draw with (comma-separated paths to .pk3 files)"},
+     {"t", "0.35", "the moment drawn, seconds (the flames, the sway, the pulse)"},
+     {"width", "640", "the picture's width, px"},
+     {"height", "480", "the picture's height, px"}},
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

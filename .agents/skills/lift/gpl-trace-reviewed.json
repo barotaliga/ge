@@ -222,6 +222,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kAim, our bots' aiming hand at four skills (the wander in degrees and its rate, the settle time, the damping, the slew in degrees a second): tuning numbers of our own, measured against people's play, in round steps that another table happens to hold four of. The hand they feed is the engine's (engine/ai); no routine, structure or name is shared"
+    },
+    {
+      "file": "games/shooters_edge/q3/menu/q3_look.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: where Quake III Arena's own menu pictures sit on its 640 by 480 screen (the frames' and the back corner's rectangles, the rows' first line and pitch): the places the packs' art is drawn for, which a look that matches the original pixel for pixel must use. Layout data the art fixes; the layout, the letter cutter and the drawing are our own code"
     }
   ]
 }
