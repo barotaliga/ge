@@ -35,12 +35,22 @@
 //              it at the first wall or body and puts the weapon's mark or its bolt there.
 //              Made by `q3_scene_lines` once the figures and the effects are in
 //
+// BETWEEN TWO SNAPSHOTS (`q3_scene_glide`): a picture drawn while the newest snapshot is still
+// ahead of the clock shows that snapshot's scene moved back towards the one before it, so what
+// moves glides at any frame rate. A figure, an item, a shot and a carried light found in both by
+// its entity stands between its two places (a figure's look turned the shortest way round); one
+// that is new, that was put somewhere at once (`jump_mark` flipped) or that moved farther than
+// `kQ3GlideMost` is drawn where the newest has it. The clocks (`time_ms`, a figure's `now_ms`, an
+// item's `back_ms`) are the drawn moment's, and the lightning is laid anew from where its
+// figures are drawn. Effects stay the newest snapshot's.
+//
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.
 //
 // ge:summary Quake III Arena's frame sorted into figures, items, shots, lights and effects
 // ge:keywords q3 scene q3_scene_add q3_scene_own figure item missile light pose drawer seam
 // ge:keywords effect burst mark rail blood plum q3_scene_lines pellets lightning-bolt
+// ge:keywords q3_scene_glide between-snapshots interpolation smooth glide
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #pragma once
@@ -153,5 +163,10 @@ void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
 // The scene's `lines`, from its figures and its effects as they stand. A figure's line starts
 // at its standing eye (a crouched one's is drawn from there too).
 void q3_scene_lines(Q3Scene& scene);
+
+inline constexpr float kQ3GlideMost = 256;  // units: a thing that moved farther is not between
+// `scene` (a copy of the newer snapshot's) moved back towards `from` (the one before it): drawn
+// `f` of the way from `from` to itself, 0..1.
+void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene);
 
 }  // namespace shooters_edge::client

@@ -28,6 +28,9 @@
 // apart (`DemoLerp::strides`, r_lerpmove): from where it was drawn, the same pace rule as a model's
 // frame (model_lerp.hpp's `frame_pace`). Every rule that snaps an entity ends its stride too.
 //
+// A format's module draws its own view of the frame between too (`ClientModule::view_between`:
+// Quake III Arena's scene of figures, items and shots).
+//
 // What is not drawn between: a model's animation frame (one frame drawn), the statics, the stats
 // and the HUD, the sounds and effects (they belong to the frame that carried them).
 //
@@ -42,6 +45,7 @@
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "shooters_edge/client/demo.hpp"
@@ -65,6 +69,7 @@ struct DemoPose {
   float fov = 0;              // Quake II's field of view sent (drawn between, as a zoom eases in)
   bool teleport_bit = false;  // Quake II's view toggle (DemoState::teleport_bit)
   std::vector<DemoEntity> entities, players;
+  std::shared_ptr<const DemoModuleView> view;  // the format's module's own of the frame
 };
 
 // An entity's stride (the rule above), by its number.
@@ -83,6 +88,8 @@ struct DemoLerp {
   DemoState drawn;       // the last `lerp_at`'s
   double f = 1;          // the last `lerp_at`'s fraction (1: `to` as read)
   int snapped = 0;       // the last `lerp_at`'s players and entities drawn at `to` by a rule
+  // The module's own view drawn between (client_module.hpp's `view_between`), used again.
+  std::shared_ptr<DemoModuleView> view_drawn;
 };
 
 // The frame just read into `s` kept as `to` (the last `to` becomes `from`). `cut` (a seek) or a

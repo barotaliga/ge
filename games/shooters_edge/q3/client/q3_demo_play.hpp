@@ -104,6 +104,10 @@ struct Q3DemoView final : DemoModuleView {
   // What moves in the frame, sorted for whoever draws it (q3_scene.hpp).
   Q3Scene scene;
 };
+// The module's `view_between`: `to`'s view with its scene glided back towards `from`'s
+// (q3_scene.hpp's `q3_scene_glide`); the rest is `to`'s.
+void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
+                     std::shared_ptr<DemoModuleView>& drawn);
 // `ds`'s view when the frame is this format's, else null.
 const Q3DemoView* q3_demo_view(const DemoState& ds);
 
