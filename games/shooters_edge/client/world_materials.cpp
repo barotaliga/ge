@@ -30,6 +30,17 @@ namespace br = ge::brush;
 namespace cc = ge::classic::content;
 namespace gr = ge::render;
 
+namespace {
+// The game's lights against the frame's dynamic strength: with `r_fx_lights` where it stands by
+// default (a fifth), a light of the game's adds to a wall what the game's own picture adds there
+// (measured on q3dm6: a rocket's light on the wall beside it). The player's setting still
+// scales it.
+constexpr double kThingsLightBoost = 5;
+// The game's blob is whole near its middle and gone a little under half way to its radius; the
+// frame's lights fall off in a straight line, so one that ends half way out lights as much wall.
+constexpr double kThingsLightReach = 0.5;
+}  // namespace
+
 struct MaterialsRead {
   bool classic = false;
   std::vector<uint8_t> store;  // the bytes of picture files read loose
@@ -248,8 +259,9 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
     if (!(l.radius > 0)) continue;
     ba::DynamicLight lit;
     br::to_engine(l.origin, lit.pos);
-    lit.radius = double(l.radius) * br::kUnitM;
+    lit.radius = double(l.radius) * br::kUnitM * kThingsLightReach;
     for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
+    lit.boost = kThingsLightBoost;
     w.over_lit.push_back(lit);
   }
   return w.over_lit;
