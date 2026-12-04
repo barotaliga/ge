@@ -230,6 +230,33 @@ void q3_remote_stop(Remote& r) {
   q.join.reset();
 }
 
+namespace {
+
+// The most a thing moves between two snapshots and is still drawn between them, units: further is
+// a teleport or a respawn, drawn where the newest snapshot has it.
+constexpr float kMostBetween = 256.0f;
+
+// `shown` placed between `was` and `is` at `t` (0 the older, 1 the newer): those in both with one
+// model that moved, and no further than `kMostBetween`. The count placed.
+int drawn_between(std::vector<client::DemoEntity>& shown,
+                  const std::vector<client::DemoEntity>& was,
+                  const std::vector<client::DemoEntity>& is, float t) {
+  int placed = 0;
+  const size_t count = std::min({shown.size(), was.size(), is.size()});
+  for (size_t i = 0; i < count; i++) {
+    if (!was[i].present || !is[i].present || !shown[i].present || was[i].model != is[i].model)
+      continue;
+    const sh::Vec3f step = is[i].origin - was[i].origin;
+    const float far = sh::length(step);
+    if (far == 0 || far > kMostBetween) continue;
+    shown[i].origin = was[i].origin + step * t;
+    placed++;
+  }
+  return placed;
+}
+
+}  // namespace
+
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
   Q3Remote& q = q3_remote(r);
   Q3ClientEnd& end = q.join->end;
@@ -340,11 +367,26 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   st.stopped.clear();
   const bool fresh = read_kept(r, q, said);
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
-  if (fresh) {
+  if (fresh) {  // a snapshot came: the last two kept, as read, for drawing between them
     q.frames++;
+    r.ents_old.swap(r.ents_new);
+    r.ents_new = st.entities;
+    r.players_old.swap(r.players_new);
+    r.players_new = st.players;
+    q.eye_old = q.eye_new;
+    q.eye_new = st.eye;
+    q.view_old = q.view_new;
+    q.view_new = st.module_view;
     r.frame_old_s = r.frame_new_s;
     r.frame_new_s = now_s;
+    if (st.levels != r.levels) {  // a new level: nothing to draw between
+      r.ents_old.clear();
+      r.players_old.clear();
+      r.frame_old_s = -1;
+      q.view_old.reset();
+    }
   }
+  if (q.view_new) st.module_view = q.view_new;  // as read, until it is drawn between below
   // The drawn view: the hands' angles and the turn the server holds for the player.
   if (!st.intermission && end.stream.newest.valid) {
     const gc::Q3PlayerState& me = end.stream.newest.player;
@@ -357,6 +399,30 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (!fresh) return RemoteStep::waiting;
     r.levels = st.levels;
     return RemoteStep::new_level;
+  }
+  // Everything between the last two snapshots, one snapshot behind the newest (cl_lerp).
+  r.lerped = 0;
+  if (r.lerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
+    const double f = (now_s - r.frame_new_s) / (r.frame_new_s - r.frame_old_s);
+    const auto t = static_cast<float>(std::clamp(f, 0.0, 1.0));
+    r.lerped = drawn_between(st.entities, r.ents_old, r.ents_new, t) +
+               drawn_between(st.players, r.players_old, r.players_new, t);
+    // The game's scene: its figures, items, missiles and carried lights.
+    if (q.view_old && q.view_new) {
+      client::q3_view_between(*q.view_old, *q.view_new, t, q.view_drawn);
+      st.module_view = q.view_drawn;
+      r.lerped++;
+    }
+    // The eye too, until the player's own moves place it (below): a step further than a
+    // teleport's is drawn where the newest snapshot has it.
+    const sh::Vec3f step = q.eye_new - q.eye_old;
+    const float far = sh::length(step);
+    if (!st.intermission && far > 0 && far <= kMostBetween) {
+      st.eye = q.eye_old + step * t;
+      r.lerped++;
+    } else {
+      st.eye = q.eye_new;
+    }
   }
   // The player run ahead of the server, every window frame.
   r.predicted = false;
