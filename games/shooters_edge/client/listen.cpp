@@ -1370,6 +1370,21 @@ bool listen_rules_word(Listen& l, const std::string& line) {
   return l.rules->client_command(0, line) != sv::CommandResult::bad;
 }
 
+const ge::console::Cvars* listen_settings(Listen& l, std::string_view game) {
+  if (l.server != nullptr) return &l.server->cvars;
+  const sv::GameModule* module = sv::game_module(game);
+  if (module == nullptr || module->make_rules == nullptr) return nullptr;
+  if (!l.ahead || l.ahead_game != game || l.ahead_lines != l.opt.console) {
+    l.ahead = module->make_rules(sv::ModuleRules{});
+    l.ahead_game = std::string(game);
+    l.ahead_lines = l.opt.console;
+    if (!l.ahead) return nullptr;
+    for (const std::string& line : l.ahead_lines) l.ahead.console(line);
+    l.ahead->cvars.apply_latched();  // a setting of the next map is the next game's from its start
+  }
+  return &l.ahead->cvars;
+}
+
 int listen_players(const Listen& l) {
   if (l.server == nullptr) return 0;
   int n = 0;
