@@ -1,7 +1,7 @@
 ---
 title: The window's Quake campaign runs the packs' own program, not the engine's campaign rules
 date: 2026-11-27
-scope: games/shooters_edge/client/game_folder.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/labs/se_remix_campaign_lab.cpp
+scope: games/shooters_edge/client/game_folder.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/labs/gpu_se_remix_campaign_lab.cpp
 concepts: [campaign, pack-progs, own-campaign, remix-campaign, campaign-program, cr-monsters, cr-items, recipe]
 ---
 
