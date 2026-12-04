@@ -610,6 +610,16 @@ void Console::set_files(Reader read, Writer write) {
 
 void Console::set_fallback_reader(Reader read) { fallback_ = std::move(read); }
 
+void Console::with_files(Reader read, const std::function<void()>& run) {
+  Reader reader = std::exchange(reader_, std::move(read));
+  Reader fallback = std::exchange(fallback_, nullptr);
+  std::filesystem::path config = std::exchange(config_, {});  // config.cfg from the pack too
+  run();
+  reader_ = std::move(reader);
+  fallback_ = std::move(fallback);
+  config_ = std::move(config);
+}
+
 bool Console::read_file(std::string_view name, std::string& text) const {
   if (!config_.empty() && name == kConfigFile) {
     std::ifstream in(config_, std::ios::binary);

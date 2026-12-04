@@ -161,6 +161,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/server/commands.hpp"
@@ -382,6 +383,7 @@ int run_main(int argc, char** argv) {
   cl::ScreenGraph screen_graph;  // scr_timegraph in every other game (client/screen_2d.hpp)
   cl::UnderEar under_ear;        // the muffle under water (s_underwater, client/room_ear.hpp)
   cl::add_under_cvars(console, under_ear);
+  cl::NquakePreset nquake;  // cfg_nquake: nQuake's settings under the player's (nquake.hpp)
   cl::GameBindings bindings{.files = &files,
                             .crosshair = &hud.crosshair,
                             .mouse = &controls.mouse,
@@ -389,6 +391,7 @@ int run_main(int argc, char** argv) {
                             .items_still = &picture.items_still,
                             .model_shadows = &picture.model_shadows,
                             .flash_blend = &picture.flash_blend,
+                            .nquake = &nquake.on,
                             .view = &view_settings,
                             .stuff_level = &remote.stuff.level,
                             .frame_cap = &pacing.settings.max_fps,
@@ -425,12 +428,8 @@ int run_main(int argc, char** argv) {
                     }});             // $com_date, $com_time, $com_uptime, $random
   cl::RemixSettings remix_settings;  // bound before the configs and `+cr_enabled 1` run
   cl::bind_remix(console.cvars(), &remix_settings);
-  if (const cl::ConfigsRun ran = cl::start_configs(console, args.basedir, args.game, content_row(),
-                                                   args.plus, {series, outside});
-      ran.passed_over > 0)
-    out::status("shooters_edge: " + std::to_string(ran.passed_over) +
-                " lines of the install's configs name settings this game does not have; "
-                "passed over");
+  cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
+                         {series, outside, nquake.under(console)});
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
 
@@ -1051,7 +1050,7 @@ int run_main(int argc, char** argv) {
     menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
-    cl::run_game_settings(console, args.basedir, args.game, *content);  // its own meanings
+    cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
     switch_step("Loading the game's rules...");
     if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
       return false;
@@ -1125,6 +1124,7 @@ int run_main(int argc, char** argv) {
     cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
+    nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
     music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
     ge::audio::music_frame(music, synth, console);
