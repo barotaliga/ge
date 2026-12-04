@@ -567,9 +567,13 @@ struct Mvd2ToQ2 final : ConvertStream {
     const std::string& model = r.level.config_strings[cs];
     for (int k = 0; k < server::kSqWeaponCount; k++) {
       if (model != server::kSqWeapons[k].view_model) continue;
-      if (server::kSqWeapons[k].quake) {  // Quake's own: the axe none, the rest by their order
+      if (server::sq_quake_weapon(k)) {  // Quake's own: the axe none, the rest by their order
         const int q = k - server::kSqQuakeFirst;
         return q == 0 ? 0 : 1 << (q - 1);
+      }
+      if (server::sq_arena_weapon(k)) {  // Quake III Arena's, by the role each plays
+        constexpr int kBits[] = {0, 4, 2, 16, 32, 64, 64, 8, 64};
+        return kBits[k - server::kSqArenaFirst];
       }
       switch (server::kSqWeapons[k].shot) {
         case server::SqShot::pellets:
@@ -604,9 +608,14 @@ struct Mvd2ToQ2 final : ConvertStream {
         case server::SqShot::q1_super_spike:
           return 8;
         case server::SqShot::q1_grenade:
+        case server::SqShot::q3_grenade:
           return 16;
         case server::SqShot::q1_rocket:
+        case server::SqShot::q3_rocket:
           return 32;
+        case server::SqShot::q3_plasma:
+          return 8;
+        case server::SqShot::q3_bfg:
         case server::SqShot::tracker:
         case server::SqShot::heat_beam:
           return 64;

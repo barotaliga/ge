@@ -10,7 +10,7 @@
 
 #include "shooters_edge/q1/defs/q1_body.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
-#include "shooters_edge/q2/server/q2_quake_arms.hpp"
+#include "shooters_edge/q2/server/q2_arena_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -30,7 +30,8 @@ bool add_ammo(SqBody& b, SqAmmo kind, int amount) {
 
 bool take_armour(const SqItem& it, SqBody& b) {
   const int worn = static_cast<int>(b.armour);
-  if (b.quake && it.amount != 0) {  // Quake's armour (classic remix): the better one replaces
+  if (b.worn == SqArsenal::quake &&
+      it.amount != 0) {  // Quake's armour (classic remix): the better one replaces
     if (!gc::q1_takes_armour(worn, b.armour_count, it.amount)) return false;
     b.armour = static_cast<SqArmour>(it.amount);
     b.armour_count = gc::kQ1Armours[it.amount].value;
@@ -55,7 +56,8 @@ bool take_health(const SqItem& it, int item, SqBody& b, bool deathmatch, double 
     return true;
   }
   const bool mega = it.amount == gc::kQ2HealthMega;
-  if (b.quake) {  // Quake's boxes (classic remix): the small ones 15, the large 25, the mega to 250
+  if (b.worn == SqArsenal::quake) {  // Quake's boxes (classic remix): the small ones 15, the large
+                                     // 25, the mega to 250
     const int limit = mega ? gc::kQ1MegaLimit : b.max_health;
     if (b.health >= limit) return false;
     const int points = mega                              ? gc::kQ1HealthMega
@@ -176,8 +178,8 @@ SqBody sq_new_body(gc::Q2Pack pack) {
 bool sq_pick_up(int item, SqBody& b, bool deathmatch, int skill, double now, int count) {
   if (item < 0 || item >= kSqItemCount) return false;
   const SqItem& it = kSqItems[item];
-  if (b.quake) {  // Quake's weapons worn: its weapon and its amounts (q2_quake_arms.hpp)
-    const SqQuakeTake t = sq_quake_take(item);
+  if (b.worn != SqArsenal::own) {  // another game's weapons worn: its weapon and its amounts
+    const SqWornTake t = sq_worn_take(b.worn, item);
     if (t.ammo != SqAmmo::none && it.kind == SqKind::weapon) {
       add_ammo(b, t.ammo, t.amount);
       b.counts[t.item]++;
