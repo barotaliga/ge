@@ -245,6 +245,12 @@ TEST(the_list_pages_are_written_in_the_looks_small_letters) {
   CHECK(lists != nullptr);
   if (lists == nullptr) return;
   CHECK(lists->glyphs.width == 256 && lists->density == 2);
+  // Each list page's title set in the banner capitals, as tall as they are.
+  const ge::ui::Image* title = lists->find("list_servers");
+  CHECK(title != nullptr && lists->find("list_demos") != nullptr);
+  if (title != nullptr) CHECK(title->height == sm::kQ3BannerHeight && title->width > 100);
+  // The fixture carries no frames, so no page is dressed; with them the recordings' page is.
+  CHECK(lists->decor.empty());
   // 'A' (65) in white where the sheet has it, in red 128 codes on; the cell before the arrow empty.
   const auto px = [&](int code, int x, int y) {
     return &lists->glyphs.rgba[(static_cast<size_t>(code / 16 * 16 + y) * 256 +

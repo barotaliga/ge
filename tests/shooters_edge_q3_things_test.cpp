@@ -209,6 +209,18 @@ TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
   const sc::ThingsDrawn turned = stage.frame(scene);
   CHECK(near(turned.meshes[0].place.origin[0], 6) && near(turned.meshes[0].place.origin[1], 74));
   stage.eye.yaw = 0;
+  // A shot just left it: the flash at the muzzle, a third mesh, gone again once the shot is old.
+  // Holding the trigger alone flashes nothing on a weapon of single shots.
+  scene.figures[0].fired_ms = 10;
+  const sc::ThingsDrawn flashed = stage.frame(scene);
+  CHECK(flashed.meshes.size() == size_t{3});
+  CHECK(near(flashed.meshes[2].place.origin[0], 10 + 30));
+  scene.figures[0].fired_ms = 60;
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  scene.figures[0].fired_ms = -1;
+  scene.figures[0].firing = true;
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  scene.figures[0].firing = false;
   // A quad is a shell over each part; a weapon whose hands were not read is not drawn, nor is
   // a dead player's.
   scene.figures[0].powers = 1 << gc::kQ3PowerQuad;
