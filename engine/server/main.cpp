@@ -85,7 +85,7 @@ constexpr ServerFlag kServerFlags[] = {
     {"--admin", "TEXT", "sv_admin", "how to reach the server's owner", 0},
     {"--tvport", "N", "sv_tvport", "spectators watch on this port, behind a delay (default none)",
      0},
-    {"--tvdelay", "S", "sv_tvdelay", "how far behind the match they see it (default 10 s)", 0},
+    {"--tvdelay", "S", "sv_tvdelay", "how far behind the match they see it (default 15 s)", 0},
     {"--root", "PATH", nullptr, "where the game directories are (default here)", 1},
     {"--base", "DIR", nullptr, "the base game directory, its server.cfg read first", 1},
     {"--mod", "A,B", nullptr, "mods over the base, lowest first: each one's server.cfg after it",

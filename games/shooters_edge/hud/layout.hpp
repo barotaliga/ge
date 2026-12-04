@@ -27,17 +27,14 @@
 //   - MINIMAL: figures only, small and a little faded: health and armour bottom left, the rounds
 //     bottom right, the keys and the powerups only while held.
 //
-// THE OPTIONS, each a cvar: `hud_sbar 0` draws the classic look without its two panels, the guns
-// owned and the ammunition counts in a column on the inventory row's right end (`hud_swap 1`:
-// left); `hud_vitals left|right` puts every other look's health and armour on that side (`right`
-// mirrored); `hud_guns ammo|pairs|row` groups the guns (`look`: each look's own); `hud_guns_all 0`
-// shows only the guns owned, `hud_ammo_all 0` only the ammunition in hand. The armour's icon shows
-// its type; while the classic bars show, the weapon in hand is raised over them (`status_lift`).
-//
-// `viewsize` steps the bars away as Quake did: at 100 or under every element shows; at
-// 110 the classic look drops its inventory bar (the status bar alone); at 120 every look drops its
-// status elements (the bar, the corners, the arcs), leaving the crosshair, the feed and the centre
-// message.
+// THE OPTIONS, each a cvar: `hud_sbar` is how solid the classic look's two panels are: 1 whole,
+// the view over them; under 1 that see-through over a full-height view; 0 gone, the guns owned
+// and the ammunition counts in a column on the inventory row's right end (`hud_swap 1`: left);
+// `hud_vitals left|right` puts every other look's health and armour on that side; `hud_guns
+// ammo|pairs|row` groups the guns (`look`: each look's own); `hud_guns_all 0` shows only the guns
+// owned, `hud_ammo_all 0` only the ammunition in hand. The armour's icon shows its type; while the
+// classic bars show, the weapon in hand is raised over them (`status_lift`). The frag feed and the
+// team overlay (`hud_fragfeed_show`, `hud_team_show`, both off until asked): § below.
 //
 // Every look shows the crosshair, the notify feed (top left), scr_chathud's `chat` (lower left)
 // and the centre message, and with cl_weapongroups 1 the WEAPON GROUP (`hud_wgroup_*`): a column on
@@ -50,26 +47,32 @@
 // (health or armour 25 or under, ammunition 10 or under); the shield shows "666" over its disc.
 //
 // ge:summary Shooter's Edge's HUDs: the classic status bar and five other looks, hud_style
-// ge:keywords place_chat_px restore_chat scr_chathud_x scr_chathud_y
+// ge:keywords place_chat_px restore_chat scr_chathud_x scr_chathud_y hud_swap cl_hudswap cl_sbar
 // ge:keywords hud shooter status-bar inventory-bar classic modern compact hud_style looks hud_sbar
 // ge:keywords sbar-background transparent arena tactical minimal shield-bar loadout hud_vitals
-// ge:keywords hud_swap cl_hudswap cl_sbar overlay-column sbar_column
 // ge:keywords hud_guns hud_guns_all hud_ammo_all grouping pairs status_lift lift health armour ammo
 // ge:keywords face portrait weapons keys powerups runes frags crosshair notify centre-message ring
 // ge:keywords arcs fill_hud add_cvars layout elements viewsize wgroup weapon-group hud_wgroup
+// ge:keywords frag-feed fragfeed hud_fragfeed told_frag team-overlay hud_team team_rows set_roster
+// ge:keywords overlay-column sbar_column hud_team_self sbar-opacity keep_overlays_only
 // ge:skill ui console
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "console/console.hpp"
 #include "hud/corner_readouts.hpp"
 #include "hud/feed.hpp"
 #include "hud/layout.hpp"
+#include "shooter/frag_feed.hpp"
+#include "shooter/obituaries.hpp"
+#include "shooter/team_overlay.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/hud/status.hpp"
@@ -104,13 +107,30 @@ struct Hud {
   ge::hud::Layout layout;
   std::string look = "classic";  // bound to hud_style
   int32_t viewsize = 100;        // bound to viewsize: 110 drops the inventory bar, 120 every bar
-  int32_t sbar = 1;  // hud_sbar: the classic look's two panels drawn (0: its pieces alone)
-  int32_t swap = 0;  // hud_swap: hud_sbar 0's column of guns and counts on the left edge
+  // hud_sbar: how solid the classic look's two panels are (1 whole; under 1 see-through over a
+  // full-height view; 0 its pieces alone, the guns in a column)
+  double sbar = 1;
+  int32_t swap = 0;             // hud_swap: hud_sbar 0's column of guns and counts on the left edge
   std::string vitals = "left";  // hud_vitals: the side health and armour stand on (right: mirrored)
   std::string guns = "look";    // hud_guns: ammo, pairs or row; look: each look's own
   int32_t guns_all = 1;         // hud_guns_all: every gun, those not owned dim (0: owned ones)
   int32_t ammo_all = 1;         // hud_ammo_all: all four counts (0: the kind in hand alone)
   ge::hud::Feed notify{4, 4.0, 0.8, 0.15};
+  // The frag feed (above): the loaded game's death lines, the feed, and its settings.
+  ge::shooter::ObituaryBook obituaries;
+  std::string obituaries_of;  // the game they were read for (the client's `game_hud`)
+  ge::shooter::FragFeed fragfeed{4, 4.0, 0.8};
+  int32_t fragfeed_lines = 4;  // hud_fragfeed_lines
+  double fragfeed_time = 4;    // hud_fragfeed_time, s
+  // The players as the viewer knows them (`set_roster`), for the feed's colours and a line that
+  // could be read two ways.
+  std::array<std::string, ge::shooter::kTeamSlots> names, teams;
+  int me = -1;
+  bool teamplay = false;
+  // The team overlay (above): this frame's rows, the client's to fill.
+  std::vector<ge::shooter::TeamRow> team_rows;
+  int32_t team_self = 1;                          // hud_team_self: the viewer's own row too
+  std::vector<ge::shooter::FragIcon> frag_icons;  // the art's guns by weapon word (fill_hud)
   ge::hud::Feed* chat = nullptr;      // the chat lines on screen (scr_chathud), the client's
   ge::hud::ReadoutSettings readouts;  // scr_showspeed, scr_clock (the top-right corner)
   ge::hud::CrosshairSettings
@@ -136,9 +156,39 @@ void add_cvars(ge::console::Console& con, Hud& hud);
 // Writes every element's content for this frame from the status and the art: the active look's
 // elements on (as the status calls for), every other look's off.
 void fill_hud(Hud& hud, const Status& s, const HudArt& art);
-// After `fill_hud`: every element off but the chat lines (scr_chathud), for a game whose own bar
-// draws the rest (Quake II's).
-void keep_chat_only(Hud& hud);
+// After `fill_hud`: every element off but the chat lines (scr_chathud), the frag feed and the
+// team overlay, for a game whose own bar draws the rest (Quake II's).
+void keep_overlays_only(Hud& hud);
+
+// `viewsize` steps the bars away as Quake did: at 100 or under every element shows; at
+// 110 the classic look drops its inventory bar (the status bar alone); at 120 every look drops its
+// status elements (the bar, the corners, the arcs), leaving the crosshair, the feed and the centre
+// message.
+
+// THE FRAG FEED AND THE TEAM OVERLAY (genres/shooter/frag_feed.hpp, team_overlay.hpp), in every
+// look and under a game's own bar, each off until the player turns it on (`hud_fragfeed_show 1`,
+// `hud_team_show 1`), so a game looks as it always did until asked:
+//   - `fragfeed` (top left, under the notify lines): the last deaths as killer, the weapon's
+//     picture and victim, read off the lines the server prints by the loaded game's death lines
+//     (`Hud::obituaries`, `told_frag`); while it shows, those lines stay out of the notify feed.
+//     `hud_fragfeed_lines` (4) and `hud_fragfeed_time` (4 s) size and time it.
+//   - `team` (bottom right): a row a teammate: name, place, health and armour, the best weapons'
+//     word, the best weapon's rounds (`Hud::team_rows`, which the client writes each frame from
+//     the team lines the server sends). `hud_team_self 0` leaves the viewer's own row out.
+// Both are placed, sized, faded and hidden by their `hud_fragfeed_*` and `hud_team_*` settings
+// like every element; their columns follow the side of the screen they are anchored on.
+
+// The players this frame, as the viewer knows them: each slot's name and team as the server
+// prints them, the viewer's own slot (-1 none) and whether teams play.
+void set_roster(Hud& hud, std::span<const std::string> names, std::span<const std::string> teams,
+                int me, bool teamplay);
+// A line the server printed (not chat), at `t` on the HUD's clock: when the loaded game's death
+// lines read it as a death, it goes on the frag feed. True when the feed shows it, so the caller
+// keeps the line out of the notify feed.
+bool told_frag(Hud& hud, std::string_view line, double t);
+// Whether the player has the team overlay on (`hud_team_show`): the client fills `team_rows`
+// only then.
+bool team_overlay_on(const Hud& hud);
 // The chat lines placed by pixels of a game's own 2D drawing (Quake II's scr_chathud_x and _y),
 // `scale` screen px each, on frame `f`: `x` from the left; `y` the lines' top from the top, or
 // when negative their foot up from the bottom. Returns the player's place (hud_chat_*) it

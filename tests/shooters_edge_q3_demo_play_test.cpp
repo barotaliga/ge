@@ -19,11 +19,13 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
 #include "shooters_edge/client/demo_lerp.hpp"
+#include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
@@ -490,4 +492,78 @@ TEST(a_recording_drawn_between_two_frames_glides_its_scene_and_keeps_the_readers
   const cl::DemoModuleView* kept = drawn.module_view.get();
   CHECK(cl::lerp_at(lerp, d.state, mid).module_view.get() == kept);
   CHECK(cl::q3_demo_view(cl::lerp_at(lerp, d.state, lerp.to.time)) == newest);
+}
+
+// Three deaths told: Bo (in sight, at 64 0 0) rails Cy, who is out of sight; Cy then kills Bo
+// from where the recording cannot see; Cy falls in the lava.
+std::vector<uint8_t> killed() {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\78";
+  int32_t sequence = 20;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.view_height = 26;
+  me.stats[gc::kQ3StatHealth] = 100;
+  cn::Q3EntityState bo = {};
+  bo.number = 3;
+  bo.type = gc::kQ3KindPlayer;
+  bo.client = 3;
+  bo.pos.base[0] = 64.0f;
+  struct Told {
+    int at, victim, killer, means;
+    float x;
+  };
+  const Told told[] = {{1, 5, 3, gc::kQ3MeansRailgun, 500},
+                       {2, 3, 5, gc::kQ3MeansRocketSplash, 64},
+                       {3, 5, gc::kQ3EntityWorld, gc::kQ3MeansLava, 700}};
+  for (int k = 0; k < 5; k++, sequence++) {
+    std::vector<cn::Q3EntityState> entities = {bo};
+    for (const Told& t : told) {
+      if (k != t.at && k != t.at + 1) continue;  // an event's entity is sent for a while
+      cn::Q3EntityState notice = {};
+      notice.number = 200 + t.at;
+      notice.type = int32_t(gc::kQ3KindEvents) + int32_t(gc::kQ3EvObituary);
+      notice.other_entity = t.victim;
+      notice.other_entity2 = t.killer;
+      notice.event_parm = t.means;
+      notice.pos.base[0] = t.x;
+      entities.push_back(notice);
+    }
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+TEST(every_death_the_game_tells_of_is_a_kill_of_the_scan_once) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(killed(), d, error));
+  cl::DemoScan scan;
+  CHECK_MSG(cl::scan_demo(d, scan, error), error.c_str());
+  CHECK_MSG(scan.kills.size() == 3, std::to_string(scan.kills.size()));
+  if (scan.kills.size() != 3) return;
+  const cl::DemoKill& rail = scan.kills[0];
+  CHECK(rail.victim == 5 && rail.killer == 3 && std::string_view(rail.told) == "rg");
+  CHECK(rail.victim_at.x == 500.0f && rail.killer_at.x == 64.0f && rail.distance == 436.0f);
+  const cl::DemoKill& splash = scan.kills[1];  // the killer was never seen: no place
+  CHECK(splash.victim == 3 && splash.killer == 5 && std::string_view(splash.told) == "rl");
+  CHECK(splash.killer_at.x == 0.0f && splash.distance == 0.0f);
+  const cl::DemoKill& lava = scan.kills[2];
+  CHECK(lava.victim == 5 && lava.killer == -1 && std::string_view(lava.told) == "lava");
+  CHECK(scan.deaths == 3);
 }

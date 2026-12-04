@@ -554,6 +554,31 @@ TEST(a_demo_keeps_each_frame_s_printed_lines_for_the_player_it_follows) {
   }
 }
 
+TEST(a_multiview_recording_keeps_the_team_lines_sent_to_any_player) {
+  // The print for slot 3 alone becomes a team line for slot 3 alone: a view riding slot 0 keeps
+  // it too, since a watcher is told every team.
+  std::vector<uint8_t> bytes = cl::write_multiview_demo(script());
+  const std::string old_body = std::string("\x08\x02") + "for slot 3\n" + '\0';
+  const auto at = std::search(bytes.begin(), bytes.end(), old_body.begin(), old_body.end());
+  CHECK(at != bytes.end());
+  if (at == bytes.end()) return;
+  const std::string body = std::string("\x09") + "//tinfo 1 10 20 30 75 50 0 \"\"\n" + '\0';
+  const auto size_at = at - 4;  // the record's size, little-endian, before its body
+  *size_at = static_cast<uint8_t>(body.size());
+  const auto from = bytes.erase(at, at + static_cast<long>(old_body.size()));
+  bytes.insert(from, body.begin(), body.end());
+  for (const int track : {0, 3}) {
+    std::string error;
+    cl::Demo d;
+    CHECK_MSG(cl::open_demo(bytes, d, error), error);
+    d.track = track;
+    while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    }
+    CHECK(d.state.team.at[1] > -1e8 && d.state.team.info[1].health == 75);
+    CHECK(d.state.team.at[0] < -1e8);
+  }
+}
+
 TEST(a_played_demo_gathers_what_the_frames_between_draws_carried) {
   cl::SearchPath files;
   std::string error;

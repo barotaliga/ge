@@ -21,16 +21,16 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.fraglimit` | `fraglimit 20` (S) | Frags that end a match | done | games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.timelimit` | `timelimit 0` (S) | Minutes that end a match | done | games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.g_gametype` | `g_gametype 0` (S L) | The mode, taken at the next map; the map words force 2 (single player) or back to 0 | done | games/shooters_edge/q3/server/q3_server.cpp |
-| `cvar.sv_keywords` | `sv_keywords ""` (S) | Free words a browser filters on; `demo` is put in front on a restricted install | missing | rank 3: no such setting; not in the server info |
+| `cvar.sv_keywords` | `sv_keywords ""` (S) | Free words a browser filters on; `demo` is put in front on a restricted install | missing | rank 3: no such setting |
 | `cvar.protocol` | `protocol 68` (S R) | The protocol's number, told to browsers | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
 | `cvar.mapname` | `mapname nomap` (S R) | The map being served | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
 | `cvar.sv_privateclients` | `sv_privateClients 0` (S) | Slots kept for clients who give the private password; browsers are told the seats without them | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_hostname` | `sv_hostname noname` (S A) | The server's name in browsers | missing | rank 3: the setting is there (engine/server/server.cpp) and is told, but unset it reads `server`, not `noname` |
 | `cvar.sv_maxclients` | `sv_maxclients 8` (S L) | Client slots, taken at the next map (1 at least, 64 at most) | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.sv_maxrate` | `sv_maxRate 0` (S A) | A ceiling on every client's rate (raised to 1000 when set lower) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
-| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
-| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`flood_protect`); not in the server info |
+| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt) |
+| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt) |
+| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`flood_protect`) |
 | `cvar.sv_cheats` | `sv_cheats 1` (Y R) | Whether cheat settings and commands work; `map` sets 0, `devmap` 1 | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`devmap` raises it, `map` lowers it; told in the system info) |
 | `cvar.sv_serverid` | `sv_serverid 0` (Y R) | A number new at every map and restart, by which a client's messages name the level they know | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_pure` | `sv_pure 1` (Y) | Clients must prove they play out of the server's packs | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -321,14 +321,14 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.server.sv_keywords` | `sv_keywords` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
 | `info.server.protocol` | `protocol` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.mapname` | `mapname` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.server.sv_privateclients` | `sv_privateClients` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
+| `info.server.sv_privateclients` | `sv_privateClients` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.sv_hostname` | `sv_hostname` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.sv_maxclients` | `sv_maxclients` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.server.sv_maxrate` | `sv_maxRate` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_minping` | `sv_minPing` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_maxping` | `sv_maxPing` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_floodprotect` | `sv_floodProtect` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
-| `info.server.sv_allowdownload` | `sv_allowDownload` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told; a browser cannot show whether the server sends files |
+| `info.server.sv_maxrate` | `sv_maxRate` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_minping` | `sv_minPing` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_maxping` | `sv_maxPing` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_floodprotect` | `sv_floodProtect` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
+| `info.server.sv_allowdownload` | `sv_allowDownload` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.server.version` | `version` | Server info (config string 0 and `getstatus`) | missing | rank 3: not told |
 | `info.system.sv_cheats` | `sv_cheats` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.system.sv_serverid` | `sv_serverid` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |

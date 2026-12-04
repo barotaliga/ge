@@ -198,7 +198,10 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   } else if (web.empty()) {
     no_viewer = "This broadcast takes no viewers in a browser; open it in the game below.";
   }
-  const std::string title = source ? source->status.name : "Broadcast";
+  const std::string listed = tv && tv->have ? status_key(tv->status, kPlaylistKey) : std::string();
+  const std::string title = source            ? source->status.name
+                            : !listed.empty() ? tv->status.name
+                                              : "Broadcast";
   std::string h = head(spec, title, false) + nav(spec, "") + "<main class=\"watch\">";
   h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
   if (source) {
@@ -212,11 +215,21 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
       no_viewer);
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
        html_escape(gn::to_string(node)) + "/" + std::to_string(stream) + "\">Open in the game</a>";
-  if (tv && tv->have) {
+  if (tv && tv->have && !listed.empty()) {
+    h += "<span class=\"small\">" + status_key(tv->status, "viewers") + " watching · " +
+         html_escape(listed) + " recordings</span>";
+  } else if (tv && tv->have) {
     h += "<span class=\"small\">" + status_key(tv->status, "viewers") + " watching · " +
          status_key(tv->status, "delay_s") + " s behind</span>";
   }
-  h += "</p></section><aside>";
+  h += "</p>";
+  if (!listed.empty()) {
+    h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
+         "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
+         "with Back to live or by loading the page again. The page's address follows what you "
+         "watch: copy it to share that moment.</p>";
+  }
+  h += "</section><aside>";
   if (source) h += "<h3>Scoreboard</h3>" + scoreboard_html(spec, source->status);
   if (!others.empty()) {
     h += "<h3>Also live</h3><ul class=\"also\">";
@@ -438,6 +451,19 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
 }
 
 }  // namespace
+
+std::string channels_html(const Poller& p) {
+  std::string rows;
+  for (const HubNode& n : p.nodes) {
+    if (!n.have || n.kind != gn::NodeKind::tv) continue;
+    const std::string count = status_key(n.status, kPlaylistKey);
+    if (count.empty()) continue;
+    rows += "<li><a href=\"" + watch_path(n.address, 0) + "\">" + html_escape(n.status.name) +
+            "</a> <small>" + html_escape(count) + " recordings · " +
+            html_escape(status_key(n.status, "viewers")) + " watching</small></li>";
+  }
+  return rows.empty() ? rows : "<h3>Channels</h3><ul class=\"also\">" + rows + "</ul>";
+}
 
 std::string watch_path(const gn::Address& node, uint32_t stream) {
   return "/watch/" + html_escape(gn::to_string(node)) + "/" + std::to_string(stream);

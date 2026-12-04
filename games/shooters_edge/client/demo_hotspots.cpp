@@ -191,6 +191,8 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
   const Demo& d = t.demo;
   const DemoState& s = d.state;
   out.format = s.format;
+  // A recording of every player (multiview) knows who killed whom; another sees one player's part.
+  const bool every_player = s.format == DemoFormat::multiview || !d.multiview_source.empty();
 
   std::array<Slot, kSlots> slots;
   std::array<Seen, kSlots> seen;
@@ -372,7 +374,7 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
         sb::HotEvent e;
         e.kind = sb::HotKind::death;
         e.at = p.origin;
-        e.what = "world";
+        e.what = "unknown";
         cur->events.push_back(std::move(e));
       }
       if (total >= 0) sl.total = total;
@@ -424,11 +426,21 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
       const DemoKill& k = scan.kills[next_kill];
       sb::HotEvent e;
       e.at = k.victim_at;
-      if (k.killer >= 0) {
+      // A killer the recording never showed (out of the recording player's sight) has no place.
+      const bool placed =
+          k.killer >= 0 && (k.killer_at.x != 0 || k.killer_at.y != 0 || k.killer_at.z != 0);
+      const bool is_told = k.told[0] != 0;
+      if (is_told && !placed) {
+        // The game said by whom and how: a player out of sight, his own doing, or the map's.
+        e.kind = sb::HotKind::death;
+        e.what = k.killer < 0 ? k.told : k.killer == k.victim ? "self" : "player";
+      } else if (placed) {
         e.kind = sb::HotKind::kill;
         e.from = k.killer_at;
         e.speed = speed_across(slots[static_cast<size_t>(k.killer)], now);
-        if (k.telefrag)
+        if (is_told)
+          e.what = k.told;
+        else if (k.telefrag)
           e.what = "telefrag";
         else if (quake_family(s.format))
           e.what = kWeaponWord[static_cast<size_t>(k.weapon)];
@@ -436,7 +448,8 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
           e.what = weapon_word(d, k.killer, own);
       } else {
         e.kind = sb::HotKind::death;
-        e.what = "world";
+        // Only a recording of every player knows that no player did it.
+        e.what = k.killer >= 0 || !every_player ? "unknown" : "world";
         for (size_t i = first_flight; i < scan.flights.size(); i++) {
           const DemoFlight& f = scan.flights[i];
           if (f.t1 > now + 0.05) break;

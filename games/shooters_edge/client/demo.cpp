@@ -542,6 +542,12 @@ void take_blow(DemoState& s, const DemoBlow& b) {
   s.blows_taken++;
 }
 
+void take_notice(DemoState& s, const DemoNotice& n) {
+  if (s.notices.size() >= kKeptNotices) s.notices.erase(s.notices.begin());
+  s.notices.push_back(n);
+  s.notices_taken++;
+}
+
 void take_item_back(DemoState& s, const DemoItemBack& b) {
   std::erase_if(s.items_back,
                 [&](const DemoItemBack& k) { return k.entity == b.entity || k.at + 1 < s.time; });

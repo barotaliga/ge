@@ -197,9 +197,16 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
   // The end's limits are the console's to set.
   CHECK(t.type("sv_timeout 30") && t.type("sv_maxping 250") && t.type("sv_floodprotect 0"));
-  t.run(0.1);
+  t.run(1);
   CHECK(t.serve().host.end.config.timeout_ms == 30000);
   CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
+  // A browser, and the level's own server info, are told them.
+  const std::string& told = t.join->end.stream.game.strings[kQ3CsServerInfo];
+  CHECK_MSG(
+      q3_info_value(told, "sv_maxPing") == "250" && q3_info_value(told, "sv_floodProtect") == "0",
+      told);
+  CHECK(q3_info_value(told, "sv_privateClients") == "0" &&
+        q3_info_value(told, "sv_maxRate") == "0");
   CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
 
   // What the level tells every client, and what one player told the server, a key a line.

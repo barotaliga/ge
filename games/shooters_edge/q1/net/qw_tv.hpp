@@ -64,7 +64,7 @@ struct TvConfig {
   std::string hostname;          // its name to viewers, `<it> (live: <server's>)` (empty: `name`)
   std::string server_password;   // the server's stream password (empty: none)
   std::string password;          // the node's own, for its viewers (empty: none)
-  double delay_s = 7;            // a record's wait between arriving and going out
+  double delay_s = 15;           // a record's wait between arriving and going out
   int max_viewers = 1000;        // at once
   double pending_s = 5;          // a viewer's handshake
   double viewer_timeout_s = 30;  // no bytes taken for this long drops a viewer

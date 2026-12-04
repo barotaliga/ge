@@ -271,7 +271,7 @@ se_module_sources(SHOOTERS_EDGE_HUD_SOURCES hud)
 se_drop_unbuilt(SHOOTERS_EDGE_HUD_SOURCES)
 add_library(shooters_edge_hud STATIC ${SHOOTERS_EDGE_HUD_SOURCES})
 target_include_directories(shooters_edge_hud PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs)
+target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vfs ge_shooter)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hud)
 
 # Its held weapons (view/): the free set's mounts, kicks and flashes, the hand that switches and

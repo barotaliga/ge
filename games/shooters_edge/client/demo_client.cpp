@@ -361,6 +361,7 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
   DemoState& s = d.state;
   d.ext_fte = d.ext_mvd = 0;
   s.vweps.clear();  // a level's list comes in its own signon
+  s.team.clear();   // and its team lines after it
   int32_t v = m.i32();
   for (int i = 0; i < 8 && !m.bad; i++, v = m.i32()) {
     const uint32_t tag = static_cast<uint32_t>(v);
@@ -553,6 +554,10 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         if (ge::classic::read_recorded_loc(text, s.places))
           break;                                                // a place name the recording kept
         if (ge::classic::read_vwep_line(text, s.vweps)) break;  // the visible weapons' list
+        if (const auto mate = ge::shooter::parse_team_info(text)) {  // a teammate's figures
+          s.team.take(*mate, s.time);
+          break;
+        }
         if (text.rfind(word, 0) == 0) {
           const size_t end = text.find('"', word.size());
           set_info(s.serverinfo,
