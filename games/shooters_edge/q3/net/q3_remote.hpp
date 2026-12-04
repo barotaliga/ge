@@ -60,9 +60,15 @@ struct Q3Remote {
   std::unique_ptr<Q3Join> join;  // joined to a server of Quake III Arena (null: not)
   JoinedEnd shared;              // what the shared remote reads of any module's end
   int64_t frames = 0;            // frames drawn from its stream
-  int32_t snapshot_ms = 0;       // the join's clock when the newest snapshot came
-  int32_t move_ms = 0;           // and when the last move was made
-  int32_t move_time = 0;         // the last move's server time: the next is later
+  // The eye as the last two snapshots had it: what a player not run ahead is drawn between.
+  ge::shooter::Vec3f eye_old{}, eye_new{};
+  // The game's own view (its scene of figures, items and missiles) of the last two snapshots,
+  // and the one drawn between them.
+  std::shared_ptr<const client::DemoModuleView> view_old, view_new;
+  std::shared_ptr<client::DemoModuleView> view_drawn;
+  int32_t snapshot_ms = 0;  // the join's clock when the newest snapshot came
+  int32_t move_ms = 0;      // and when the last move was made
+  int32_t move_time = 0;    // the last move's server time: the next is later
   uint64_t snapshots_seen = 0;
   // THE LAGOMETER'S FEED. Each snapshot that came is one packet of `shared.net`, with the ping
   // the server says the player has; the server's messages that never came before it are its lost

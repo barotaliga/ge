@@ -21,6 +21,7 @@
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/demo_timeline.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 
@@ -137,6 +138,62 @@ std::vector<uint8_t> duel() {
 }
 
 float eye_x(int c, int k) { return static_cast<float>(px(c, k)) / 8.0f; }
+
+TEST(two_players_views_of_one_match_carry_the_same_servers_clock) {
+  // What `replay merge` places Quake II's recordings by: each player's own `.dm2` of the match
+  // read as a view, whose clock is the server's and whose one path is the recorder's own.
+  std::vector<cl::ViewMarks> first;
+  for (const int pov : {0, 1}) {
+    cl::ConvertOptions o;
+    o.pov = pov;
+    std::vector<uint8_t> view;
+    cl::ConvertNotes notes;
+    std::string error;
+    CHECK_MSG(cl::convert_demo(match(), cl::DemoFormat::q2, o, view, notes, error), error);
+    std::vector<cl::ViewMarks> lines;
+    CHECK_MSG(cl::demo_timelines(view, lines, error), error);
+    CHECK(lines.size() == 1);
+    if (lines.size() != 1) return;
+    const cl::ViewMarks& l = lines[0];
+    CHECK(l.format == cl::DemoFormat::q2 && l.map == "q2dm1" && l.player == pov);
+    CHECK_MSG(l.clock.size() >= 4, std::to_string(l.clock.size()));
+    CHECK(l.paths.size() == 1 && l.paths[0].player == pov && !l.paths[0].points.empty());
+    if (pov == 0) {
+      first = lines;
+      continue;
+    }
+    // The same frames of one server: the same server's time at the same place in each view.
+    const cl::ViewMarks& a = first[0];
+    CHECK(a.clock.size() == l.clock.size());
+    for (size_t k = 0; k < a.clock.size() && k < l.clock.size(); k++) {
+      CHECK(a.clock[k].server_ms == l.clock[k].server_ms);
+      CHECK(a.clock[k].local_ms == l.clock[k].local_ms);
+    }
+  }
+}
+
+TEST(a_q2_recording_through_two_levels_gives_each_level_alone) {
+  std::vector<uint8_t> view;
+  cl::ConvertNotes notes;
+  std::string error;
+  CHECK_MSG(cl::convert_demo(match(), cl::DemoFormat::q2, {}, view, notes, error), error);
+  // The level twice over: the first's end mark (a length of -1) left out.
+  std::vector<uint8_t> two = view;
+  CHECK(two.size() > 4);
+  two.resize(two.size() - 4);
+  two.insert(two.end(), view.begin(), view.end());
+  std::vector<cl::ViewMarks> lines;
+  CHECK_MSG(cl::demo_timelines(two, lines, error), error);
+  CHECK_MSG(lines.size() == 2, std::to_string(lines.size()));
+  for (const cl::ViewMarks& l : lines) {
+    std::vector<cl::ViewMarks> alone;
+    CHECK_MSG(cl::demo_timelines(l.alone, alone, error), error);
+    CHECK(alone.size() == 1);
+    if (alone.size() != 1) continue;
+    CHECK(alone[0].map == l.map && alone[0].clock.size() == l.clock.size());
+    CHECK(alone[0].end_ms == l.end_ms);
+  }
+}
 
 }  // namespace
 

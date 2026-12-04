@@ -24,6 +24,7 @@
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -288,6 +289,65 @@ br::Map hall_map() {
   CHECK_MSG(br::write_bsp(halls, br::Family::v46, &bytes, &error), error);
   CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
   return map;
+}
+
+// A second's walk as drawn: the window frames in which the eye moved at all, those in which it
+// moved a stride (more than 8 units), and those in which something was drawn between two
+// snapshots.
+struct Walk {
+  int moved = 0, strides = 0, between = 0, frames = 0;
+  int scene_behind = 0;  // frames whose drawn scene is at a moment before the newest snapshot's
+};
+
+Walk walk_a_second(Session& s) {
+  Walk w;
+  const shooters_edge::client::DemoState& st = s.remote.demo.state;
+  s.remote.hands.forward = 320;
+  s.run(0.5);  // up to speed
+  auto eye = st.eye;
+  const int64_t until = s.server.now_us + 1000000;
+  while (s.server.now_us < until) {
+    s.run(0.004);
+    const float step = std::abs(st.eye.x - eye.x) + std::abs(st.eye.y - eye.y);
+    w.moved += step > 0 ? 1 : 0;
+    w.strides += step > 8 ? 1 : 0;
+    eye = st.eye;
+    w.between += s.remote.lerped > 0 ? 1 : 0;
+    const auto* drawn = shooters_edge::client::q3_demo_view(st);
+    const auto* newest =
+        static_cast<const shooters_edge::client::Q3DemoView*>(q3_remote(s.remote).view_new.get());
+    if (drawn != nullptr && newest != nullptr && drawn->scene.time_ms < newest->scene.time_ms)
+      w.scene_behind++;
+    w.frames++;
+  }
+  s.remote.hands.forward = 0;
+  return w;
+}
+
+TEST(between_two_snapshots_the_window_draws_what_moved_between_them) {
+  // No level is handed over, so the player is not run ahead: what is drawn is the server's.
+  Session smooth;
+  if (!smooth.open(game_folder("ge_q3_remote_lerp"), true)) return;
+  smooth.remote.view = {0, 90, 0};
+  smooth.run(3);
+  const Walk on = walk_a_second(smooth);
+  Session plain;
+  if (!plain.open(game_folder("ge_q3_remote_lerp_off"), true)) return;
+  plain.remote.view = {0, 90, 0};
+  plain.remote.lerp = false;  // cl_lerp 0
+  plain.run(3);
+  const Walk off = walk_a_second(plain);
+  // Off, the eye stands still between snapshots and jumps a stride at each; on, it is drawn
+  // along the stride a window frame at a time.
+  CHECK_MSG(off.between == 0 && on.between > on.frames / 2,
+            std::to_string(on.between) + " of " + std::to_string(on.frames));
+  // The game's own scene is drawn at a moment between the two snapshots as well.
+  CHECK_MSG(off.scene_behind == 0 && on.scene_behind > on.frames / 2,
+            std::to_string(on.scene_behind));
+  CHECK_MSG(off.moved < off.frames / 3 && on.moved > on.frames * 2 / 3,
+            std::to_string(on.moved) + " against " + std::to_string(off.moved));
+  CHECK_MSG(off.strides > 10 && on.strides < off.strides / 4,
+            std::to_string(on.strides) + " against " + std::to_string(off.strides));
 }
 
 TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
