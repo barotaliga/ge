@@ -32,7 +32,8 @@ a new pure game links only `shooter`.
   picture, sound and script in it: run it on the player's own install after touching a row, a
   load order or an open call (`labs content-open --basedir=<install> --game=<id>`).
   **Map packs** (`docs/levels.md` § Map packs): `find_file` opens `maps/<name>.pak` (any archive
-  the engine reads) when a map's file is asked for and nothing mounted holds it, and reads the
+  the engine reads; beside the map, or inside a mounted archive) through the shooter kit's slot
+  (`shooter/map_pack_slot.hpp`) when a map's file is asked for and nothing mounted holds it, and reads the
   map's other files from it under everything mounted; `peek_file` for a look that must not swap
   the open pack; `content/map_pack_build.hpp` plans a pack from a map's needs
   (`brush/map_needs.hpp`) for `secli map pack`.
