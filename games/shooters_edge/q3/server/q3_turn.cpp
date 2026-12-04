@@ -37,6 +37,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -280,7 +281,13 @@ void run(Turn& t) {
   // The gauntlet only fires when it touches someone, which the rules find before the move.
   const bool punching = ps.weapon == gc::kQ3Gauntlet && ps.weapon_time <= 0 &&
                         (held & (gc::kQ3ButtonAttack | gc::kQ3ButtonTalk)) == gc::kQ3ButtonAttack;
-  m.gauntlet_hit = punching && q3_check_gauntlet_attack(g, e);
+  const Q3Wear* wear = g.set.wear;
+  const bool swings = wear != nullptr && wear->arm[gc::kQ3Gauntlet] != nullptr;
+  m.gauntlet_hit = punching && !swings && q3_check_gauntlet_attack(g, e);
+  if (wear != nullptr) m.worn = &wear->clock;
+  const int32_t held_weapon = ps.weapon;
+  const bool counted = held_weapon >= 0 && held_weapon < gc::kQ3MaxWeapons;
+  const int32_t rounds = counted ? ps.ammo[held_weapon] : 0;
   if (e.flags & kQ3FlForceGesture) {
     e.flags ^= kQ3FlForceGesture;
     t.cmd.buttons |= gc::kQ3ButtonGesture;
@@ -295,6 +302,7 @@ void run(Turn& t) {
                                                  : gc::kQ3MaskPlayerSolid;
   c.old_origin = gc::q3_vec(ps.origin);
   gc::q3_move(ps, m, world_of(g));
+  c.worn_spent = counted && ps.weapon == held_weapon ? rounds - ps.ammo[held_weapon] : 0;
   note_events();
   show(g, e, c);
   share_predicted_event(g, ps);

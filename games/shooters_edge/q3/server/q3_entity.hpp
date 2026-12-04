@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooter/hit_rules.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
@@ -181,6 +182,9 @@ struct Q3Ent {
   int32_t health = 0;
   bool take_damage = false;
   int32_t damage = 0, splash_damage = 0, splash_radius = 0;
+  // A missile of another game's weapon: the hit set it flies, lands and bursts by; null: the
+  // game's own.
+  const ge::shooter::HitRules* hits = nullptr;
   int32_t means = 0,
           splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;
