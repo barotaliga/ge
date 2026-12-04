@@ -65,10 +65,13 @@ struct Game {
   std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;       // the five as last resolved
   Q3Beats beats;
-  bool pure = true;        // sv_pure, from the next map
-  bool sends = true;       // sv_allowdownload
-  bool pure_said = false;  // the console was told why the packs are not checked
-  int64_t clock_us = 0;    // an offline game's
+  bool pure = true;               // sv_pure, from the next map
+  bool sends = true;              // sv_allowdownload
+  int32_t max_rate = 0;           // sv_maxrate
+  int32_t reserved = 0;           // sv_privateclients
+  std::string reserved_password;  // sv_privatepassword
+  bool pure_said = false;         // the console was told why the packs are not checked
+  int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
   // const, so it is reached by pointers (`serve_ptr` is `&serve`).
@@ -281,9 +284,33 @@ void beat(Game& g, int64_t now_us, bool force) {
     ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
 }
 
+bool console_line(void* game, const std::string& line);
+
+// The remote console's lines that passed the password: each run as the server's console runs
+// one, what it printed sent back to its sender.
+void run_rcons(Game& g) {
+  Q3ServerEnd& end = g.serve.host.end;
+  for (std::string& note : std::exchange(end.rcon_notes, {})) g.said.push_back(std::move(note));
+  for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
+    const size_t before = g.said.size();
+    std::vector<std::string> words;
+    q3_words(ask.line, words);
+    if (!words.empty() && !console_line(&g, ask.line) && g.said.size() == before)
+      g.said.push_back("Unknown command \"" + words[0] + "\"");
+    std::string answer;
+    for (size_t i = before; i < g.said.size(); i++) answer += g.said[i] + "\n";
+    q3_server_rcon_answer(end, ask.from, answer);
+  }
+}
+
 void pass(Game& g, int64_t now_us) {
+  Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
+  told.max_rate = g.max_rate;
+  told.private_clients = std::min(g.reserved, told.max_clients);
+  told.private_password = g.reserved_password;
   q3_serve_frame(g.serve, now_us);
   drain(g);
+  run_rcons(g);
   beat(g, now_us, false);
 }
 
@@ -343,6 +370,34 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "1: sent (the default); 0: not sent",
                  .related = "sv_pure"},
                 &g->sends);
+  g->cvars.bind({.name = "sv_maxrate",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "The most bytes a second any client is sent, whatever rate it asks for.",
+                 .min = 0,
+                 .max = 100000,
+                 .values = "0: each client's own rate (the default); else a ceiling, 1000 at "
+                           "least",
+                 .related = "sv_fps"},
+                &g->max_rate);
+  g->cvars.bind({.name = "sv_privateclients",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "How many of the slots are kept for players who join with "
+                         "sv_privatepassword as their password.",
+                 .min = 0,
+                 .max = 64,
+                 .values = "0: none (the default)",
+                 .related = "sv_privatepassword sv_maxclients"},
+                &g->reserved);
+  g->cvars.bind({.name = "sv_privatepassword",
+                 .fallback = "",
+                 .flags = con::kServer,
+                 .help = "The password that seats a player in a slot kept by sv_privateclients.",
+                 .kind = con::CvarKind::text,
+                 .values = "\"\": nobody is seated there (the default)",
+                 .related = "sv_privateclients"},
+                &g->reserved_password);
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};
@@ -361,6 +416,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cvars.apply_latched();
   set.dedicated = true;
   if (!c.password.empty()) set.password = c.password;
+  g->config.host.server.rcon_password = c.rcon_password;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
   g->config.host.server.seed = c.seed * 2654435761u + 5;
   g->config.host.node_seed = uint64_t(c.seed) + 1;
@@ -610,6 +666,9 @@ const gs::ServerGame& make() {
     s.base_dir = "baseq3";
     s.rules = kRules;
     s.rule_count = int(std::size(kRules));
+    static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
+    s.names = kNames;
+    s.name_count = int(std::size(kNames));
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;

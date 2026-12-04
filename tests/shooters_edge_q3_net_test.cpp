@@ -566,6 +566,78 @@ TEST(the_original_programs_datagrams_are_read_by_both_ends) {
   }
 }
 
+TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
+  const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
+  {
+    Table none;  // no password set: nobody runs a line
+    cn::q3_server_receive(none.server, from, cn::q3_oob_text("rcon secret status"), 1000);
+    CHECK_MSG(none.last_stray() == "print|No rconpassword set on the server.\n", none.last_stray());
+    CHECK(none.server.rcon_asked.empty() && none.server.rcon_refused == 1);
+  }
+  cn::Q3ServerConfig config;
+  config.rcon_password = "secret";
+  Table t(config);
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon guess map q3dm1"), 1000);
+  CHECK_MSG(t.last_stray() == "print|Bad rconpassword.\n", t.last_stray());
+  CHECK(t.server.rcon_asked.empty());
+  CHECK(t.server.rcon_notes.size() == 1 &&
+        t.server.rcon_notes[0] == "Bad rcon from 10.0.0.9:27960: map q3dm1");
+  // Half a second passes between two, whoever sends them and whatever they hold.
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon secret status"), 1400);
+  CHECK(t.strays.size() == 1 && t.server.rcon_asked.empty());
+  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon \"secret\"  say \"two  words\" ok"),
+                        1500);
+  CHECK(t.strays.size() == 1 && t.server.rcon_runs == 1);
+  CHECK(t.server.rcon_asked.size() == 1 && t.server.rcon_asked[0].from == from);
+  if (!t.server.rcon_asked.empty())
+    CHECK_MSG(t.server.rcon_asked[0].line == "say \"two  words\" ok", t.server.rcon_asked[0].line);
+  CHECK(t.server.rcon_notes.back() == "Rcon from 10.0.0.9:27960: say \"two  words\" ok");
+  for (const std::string& note : t.server.rcon_notes) CHECK(note.find("secret") == note.npos);
+}
+
+TEST(a_remote_consoles_answer_goes_back_in_packets_of_whole_lines) {
+  Table t;
+  const gn::Address to = gn::ipv4(10, 0, 0, 9, 27960);
+  std::string text;
+  for (int i = 0; i < 60; i++) text += "row " + std::to_string(i) + std::string(40, '.') + "\n";
+  text += std::string(2300, 'x') + "\n";  // one line longer than a packet
+  cn::q3_server_rcon_answer(t.server, to, text);
+  std::string back;
+  for (const Mail& mail : t.strays) {
+    cn::Q3OobPacket packet;
+    CHECK(cn::q3_read_oob(mail.bytes, packet, false) && packet.line == "print");
+    CHECK(packet.rest.size() <= cn::kQ3RconPacket && !packet.rest.empty());
+    back += packet.rest;
+  }
+  CHECK(t.strays.size() == 6 && back == text);
+  CHECK(t.strays[0].bytes.size() > 900);  // filled with whole lines, not one a packet
+  t.strays.clear();
+  cn::q3_server_rcon_answer(t.server, to, "");  // a line that said nothing is still answered
+  CHECK(t.strays.size() == 1 && t.last_stray() == "print|");
+}
+
+TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_rest) {
+  cn::Q3ServerConfig config;
+  config.max_clients = 3;
+  config.private_clients = 1;
+  config.private_password = "inner";
+  Table t(config);
+  CHECK(cn::q3_server_browse_facts(t.server).max_clients == 2);
+  Seat& ann = t.sit("\\name\\Ann");
+  Seat& bob = t.sit("\\name\\Bob\\password\\guess");
+  t.run(300);
+  CHECK(t.server.slots[0].state == cn::Q3SlotState::free);
+  CHECK(t.server.slots[1].name == "Ann" && t.server.slots[2].name == "Bob");
+  Seat& cy = t.sit("\\name\\Cy");
+  t.run(300);
+  const cn::Q3ClientEvent* refused = first(cy, CK::refused);
+  CHECK(refused && refused->text == "Server is full.\n");
+  Seat& dee = t.sit("\\name\\Dee\\password\\inner");
+  t.run(300);
+  CHECK(t.server.slots[0].name == "Dee" && dee.end.stage >= cn::Q3ClientStage::primed);
+  CHECK(ann.end.stage >= cn::Q3ClientStage::primed && bob.end.stage >= cn::Q3ClientStage::primed);
+}
+
 TEST(a_connect_is_refused_in_words) {
   cn::Q3ServerConfig config;
   config.max_clients = 1;

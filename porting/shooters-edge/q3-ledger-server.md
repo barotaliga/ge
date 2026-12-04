@@ -24,10 +24,10 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_keywords` | `sv_keywords ""` (S) | Free words a browser filters on; `demo` is put in front on a restricted install | missing | rank 3: no such setting; not in the server info |
 | `cvar.protocol` | `protocol 68` (S R) | The protocol's number, told to browsers | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
 | `cvar.mapname` | `mapname nomap` (S R) | The map being served | done | games/shooters_edge/q3/net/q3_serve.cpp (server info key) |
-| `cvar.sv_privateclients` | `sv_privateClients 0` (S) | Slots kept for clients who give the private password; browsers are told the seats without them | missing | rank 2: no reserved slots on the Quake III server end |
+| `cvar.sv_privateclients` | `sv_privateClients 0` (S) | Slots kept for clients who give the private password; browsers are told the seats without them | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_hostname` | `sv_hostname noname` (S A) | The server's name in browsers | missing | rank 3: the setting is there (engine/server/server.cpp) and is told, but unset it reads `server`, not `noname` |
 | `cvar.sv_maxclients` | `sv_maxclients 8` (S L) | Client slots, taken at the next map (1 at least, 64 at most) | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/server/q3_server.cpp |
-| `cvar.sv_maxrate` | `sv_maxRate 0` (S A) | A ceiling on every client's rate (raised to 1000 when set lower) | missing | rank 2: the end has the ceiling (games/shooters_edge/q3/net/q3_net_server.cpp max_rate) but no setting reaches it |
+| `cvar.sv_maxrate` | `sv_maxRate 0` (S A) | A ceiling on every client's rate (raised to 1000 when set lower) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | missing | rank 3: no ping limits on the Quake III end |
 | `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | missing | rank 3: no ping limits on the Quake III end |
 | `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | missing | rank 3: always on (games/shooters_edge/q3/net/q3_net_server.cpp flood_protect); cannot be set, not in the server info |
@@ -38,8 +38,8 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_paknames` | `sv_pakNames ""` (Y R) | Their names | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `cvar.sv_referencedpaks` | `sv_referencedPaks ""` (Y R) | The ids of the packs the level used, which a client lacking them may fetch | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `cvar.sv_referencedpaknames` | `sv_referencedPakNames ""` (Y R) | Their names with the folder | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `cvar.rconpassword` | `rconPassword ""` (T) | The password of the remote console; empty turns it off | missing | rank 1: no remote console for a stock client's `rcon` packet; the core's `rcon_password` (engine/server/admin.cpp) serves the native link only |
-| `cvar.sv_privatepassword` | `sv_privatePassword ""` (T) | The password that opens the reserved slots | missing | rank 2: no reserved slots |
+| `cvar.rconpassword` | `rconPassword ""` (T) | The password of the remote console; empty turns it off | done | games/shooters_edge/q3/net/q3_dedicated.cpp (a synonym of the core's `rcon_password`, read when the server starts) |
+| `cvar.sv_privatepassword` | `sv_privatePassword ""` (T) | The password that opens the reserved slots | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_fps` | `sv_fps 20` (T) | The rules' frames a second (under 1 is put to 10) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_timeout` | `sv_timeout 200` (T) | Seconds of silence that drop a client | missing | rank 3: fixed at 200 s (games/shooters_edge/q3/net/q3_net_server.cpp timeout_ms); the console's sv_timeout does not reach the Quake III end |
 | `cvar.sv_zombietime` | `sv_zombietime 2` (T) | Seconds a dropped client's slot is kept for its last message | missing | rank 3: fixed at 2 s (games/shooters_edge/q3/net/q3_net_server.cpp zombie_ms) |
@@ -226,7 +226,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `oob.inforesponse` | `infoResponse\n<info>` (server to browser) | The short info string | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `oob.getstatus` | `getstatus [challenge]` (browser to server) | Asks for the whole server info and the players | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_browse.cpp |
 | `oob.statusresponse` | `statusResponse\n<info>\n<players>` (server to browser) | The server info with the challenge, then `<score> <ping> "<name>"` a line | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `oob.rcon` | `rcon <password> <command>` (admin to server) | Runs a console line on the server, its prints sent back in `print` packets; at most one every 500 ms; `No rconpassword set on the server.`, `Bad rconpassword.` | missing | rank 1: the Quake III server end reads no `rcon` packet (games/shooters_edge/q3/net/q3_net_server.cpp) |
+| `oob.rcon` | `rcon <password> <command>` (admin to server) | Runs a console line on the server, its prints sent back in `print` packets; at most one every 500 ms; `No rconpassword set on the server.`, `Bad rconpassword.` | done | games/shooters_edge/q3/net/q3_net_server.cpp (`take_rcon`, `q3_server_rcon_answer`), run by games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `oob.heartbeat` | `heartbeat QuakeArena-1\n` (server to master) | Tells a master the server is up; the master then asks `getinfo` | done | games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `oob.getipauthorize` | `getIpAuthorize <challenge> <ip> <game> 0 <strict>` (server to the CD key service) | Asks whether the client at that address holds a valid key | not-taken | our design: no CD key; accounts (docs/accounts.md) |
 | `oob.ipauthorize` | `ipAuthorize <challenge> <accept\|demo\|unknown\|deny> [reason]` (CD key service to server) | The answer: accept sends the challenge, the others a refusal | not-taken | our design: no CD key |
@@ -361,7 +361,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.user.snaps` | `snaps` | User info, as the server reads it: Snapshots a second, held to 1..30; 20 when absent | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `info.user.handicap` | `handicap` | User info, as the server reads it: Put to 100 when not 1..100 or longer than four characters | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `info.user.ip` | `ip` | User info, as the server reads it: Set by the server to the client's address (`localhost` for a local one) and kept through info changes | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `info.user.password` | `password` | User info, as the server reads it: Matched against the private password for a reserved slot (the game module reads it too) | missing | rank 2: the reserved slots' half is absent; the game's password is the rules' (games/shooters_edge/q3/server/q3_server.cpp) |
+| `info.user.password` | `password` | User info, as the server reads it: Matched against the private password for a reserved slot (the game module reads it too) | done | games/shooters_edge/q3/net/q3_net_server.cpp (the reserved slots), the rules' own password beside it |
 
 ## Refusals, drops and the server's words, quoted exactly
 
@@ -406,9 +406,9 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `msg.dl.disabled.pure` | `Could not download "<name>" because autodownloading is disabled on the server.` and `You will need to get this file elsewhere before you can connect to this pure server.` | sv_allowDownload 0 on a pure server | done | games/shooters_edge/q3/net/q3_net_server.cpp (ours: `This server does not send files. Get "<name>" elsewhere and put it in the game folder.`) |
 | `msg.dl.disabled.unpure` | the same first line and `The server you are connecting to is not a pure server, set autodownload to No in your settings and you might be able to join the game anyway.` | sv_allowDownload 0 on a server that checks nothing | missing | rank 3: one text for both cases; the hint to turn autodownload off is not given |
 | `msg.dl.notfound` | `File "<name>" not found on server for autodownloading.` | The server has no such file | done | games/shooters_edge/q3/net/q3_net_server.cpp (ours: `The server does not hold "<name>".`) |
-| `msg.rcon.nopassword` | `No rconpassword set on the server.` | `rcon` while rconPassword is empty | missing | rank 1: no remote console |
-| `msg.rcon.bad` | `Bad rconpassword.` | `rcon` with the wrong password | missing | rank 1: no remote console |
-| `msg.con.rcon` | `Rcon from <address>:` / `Bad rcon from <address>:` and the line | Printed on the server's console for every remote line | missing | rank 1: no remote console |
+| `msg.rcon.nopassword` | `No rconpassword set on the server.` | `rcon` while rconPassword is empty | done | games/shooters_edge/q3/net/q3_net_server.cpp |
+| `msg.rcon.bad` | `Bad rconpassword.` | `rcon` with the wrong password | done | games/shooters_edge/q3/net/q3_net_server.cpp |
+| `msg.con.rcon` | `Rcon from <address>:` / `Bad rcon from <address>:` and the line | Printed on the server's console for every remote line | done | games/shooters_edge/q3/net/q3_net_server.cpp (one line each, the sender and the line) |
 | `msg.con.nomap` | `Can't find map maps/<name>.bsp` | `map` with a name no pack has; the match goes on | done | games/shooters_edge/q3/net/q3_dedicated.cpp (ours: `There is no map "<name>" in the game's packs.`) |
 | `msg.con.notrunning` | `Server is not running.` | An operator command before any map | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the server never runs without a map) |
 | `msg.con.noplayer` | `No player specified.` / `Player <name> is not on the server` | `kick`, `banUser`, `dumpuser` with no or an unknown name | missing | rank 3: by-name words are absent on the Quake III server |
@@ -706,7 +706,7 @@ The call names as the module's public list gives them, in the server's order. No
 | `rule.sv.final` | the last words | At shutdown every client is sent a `print` and `disconnect` at once, twice | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_host.cpp |
 | `rule.sv.heartbeat` | heartbeats | Every 300 s to each of five masters (port 27950 unless named), only when `dedicated` is 2; two more at shutdown | done | games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (sent whenever a master is named) |
 | `rule.sv.status-flood` | browser asks | Every `getinfo` and `getstatus` is answered | done | games/shooters_edge/q3/net/q3_browse.cpp (ours answers ten at once and ten a second, by design: docs/goals/M65v.md) |
-| `rule.sv.rcon` | the remote console | One line every 500 ms from anyone; the output goes back in `print` packets of about 1000 bytes | missing | rank 1: not built for the Quake III protocol |
+| `rule.sv.rcon` | the remote console | One line every 500 ms from anyone; the output goes back in `print` packets of about 1000 bytes | done | games/shooters_edge/q3/net/q3_net_server.cpp (`rcon_gap_ms`, `kQ3RconPacket`) |
 | `rule.sv.pause` | pause | A local game with one client stops while that client pauses | missing | rank 3: not this server end's; verify the window's local match |
 | `rule.sv.bots` | bot clients | A bot takes a client slot with no channel; `map` keeps bots, `devmap` and the single-player words drop them | missing | rank 3: our bots are the rules' own (genres/shooterbots); the drop on `devmap` is not kept |
 | `rule.dl.blocks` | a download | Blocks of 2048 bytes numbered from 0, eight ahead of the last acknowledged; block 0 carries the file's size | done | games/shooters_edge/q3/net/q3_packs.cpp |
