@@ -62,6 +62,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/hud/layout.hpp"
 
 namespace shooters_edge::client {
 
@@ -72,6 +73,9 @@ struct DemoVideoOptions {
   std::string file;       // the video: .mp4, .webm, .mkv or .gif ("" in memory: `memory`)
   std::string container;  // "mp4" or "mkv"; "" by the file's name (Matroska in memory)
   std::vector<uint8_t>* memory = nullptr;  // with no file: the video's bytes, when not null
+  // The HUD as the player set it (its places, the frag feed and the team overlay on or off,
+  // `hud_sbar`): the video's HUD starts as a copy. Null: the stock table.
+  const ::shooters_edge::hud::Hud* hud_from = nullptr;
   int width = 1280, height = 720;
   double fps = 30;
   std::string codec = "auto";  // capture/video.hpp: auto, h264, hevc, av1; "" uncompressed (.mkv)
@@ -178,6 +182,7 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
 // words and HUD are then `playback.video`'s (its cvars) where `args` gives no flag. The exit code:
 // 0 done, 1 no GPU device, 2 the export failed or `playback.video` names no size.
 int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
-                    const shooters_edge::look::Picture& picture, const DemoPlayback& playback);
+                    const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
+                    const ::shooters_edge::hud::Hud* hud = nullptr);
 
 }  // namespace shooters_edge::client

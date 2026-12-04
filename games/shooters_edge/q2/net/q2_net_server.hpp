@@ -227,6 +227,8 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int antilag_max_ms = 250;
   bool antilag_exact = false;
   bool antilag_projectiles = false;
+  // sv_teaminfo: players are told of their teammates (spectators of every player either way).
+  bool team_info = false;
   bool antilag_interp = false;
   bool allow_download = true, allow_players = true, allow_models = true, allow_sounds = true;
   bool allow_maps = true, allow_textures = true, allow_pics = true, allow_others = false;
@@ -326,10 +328,15 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
   bool told_map_pack = false;             // agreed the map's pack named (`*ge_ext` bit 32768)
   std::vector<uint8_t> arsenal_sent;      // the arsenal's message last sent (empty: none yet)
-  std::vector<double> back_told;          // the rules' time each item told of comes back; -1 none
-  ge::classic::Q2Cmd last_cmd;  // the newest move the rules ran of this player, as they ran it
-  double last_cmd_at = -1;      // the network's time it came, s (-1: none yet)
-  ge::server::IdleWatch idle;   // sv_idlekick_time: when he last pressed, moved or spoke
+  // THE TEAM'S LINES (q2/server/q2_team_info.hpp): the network's time they were last sent, and
+  // each slot's line as sent, so a line goes again only when it changed.
+  double team_told = -1e9;
+  uint32_t team_round = 0;
+  std::vector<std::string> team_sent;
+  std::vector<double> back_told;  // the rules' time each item told of comes back; -1 none
+  ge::classic::Q2Cmd last_cmd;    // the newest move the rules ran of this player, as they ran it
+  double last_cmd_at = -1;        // the network's time it came, s (-1: none yet)
+  ge::server::IdleWatch idle;     // sv_idlekick_time: when he last pressed, moved or spoke
   ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   double moves_sent = -1;         // the network's time its newest moves message went, s
