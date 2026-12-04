@@ -417,6 +417,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   t.demo.track = o.track;
   t.start.track = o.track;
   t.smooth = o.lerp;
+  t.lerp.curve = o.curve;
   report.found = t.found;
   report.format =
       std::string(format_name(t.demo.state.format)) + (t.demo.state.voice_format ? " + voice" : "");
@@ -760,6 +761,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.gif_width = args.gif_width;
   o.track = playback.track;
   o.lerp = playback.lerp != 0;
+  o.curve = playback.lerp >= 2;
   o.autotrack = args.autotrack;
   o.picture = &picture;
   DemoVideoReport r;
