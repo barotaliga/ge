@@ -282,7 +282,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   client::Demo& d = r.demo;
   // A weapon key is the weapon the next moves ask for; 10 and 12 are the next and the one
   // before, as in the series' other games.
-  if (const int key = std::exchange(r.hands.impulse, std::uint8_t{0}); key != 0 && end.snapshots != 0) {
+  if (const int key = std::exchange(r.hands.impulse, std::uint8_t{0});
+      key != 0 && end.snapshots != 0) {
     const gc::Q3PlayerState& me = end.stream.newest.player;
     if (key == kImpulseNext || key == kImpulseBefore)
       gc::q3_hand_step(q.hand, me, key == kImpulseNext ? 1 : -1);
