@@ -1,0 +1,91 @@
+// WHAT A TRAINED BOT'S NET SEES AND WHAT IT ANSWERS (net.hpp the net, docs/goals/M82.md). One
+// function makes the net's input from a player's place in a map, and it is the same function for
+// a recorded person (a training row, read off his recording) and for a bot at run time, so the
+// net is asked in play exactly what it was taught on.
+//
+// THE VIEW (`net_view`, `kNetInputs` floats, version `kNetViewVersion`; a change to any of it
+// raises the version, and a net of another version is refused):
+//   0..2   his velocity along his view's yaw, to its left and up, over 400 units/s
+//   3      his speed across the floor over 400
+//   4      1 on the ground (the player's box traced 2 units down meets a floor), else 0
+//   5      his view's pitch over 90 (down positive)
+//   6..29  the room: his box swept `kNetRayReach` units level along 24 headings, 15 degrees
+//          apart counter-clockwise from his yaw; the share of the reach it went (1: nothing hit)
+//   30..45 the floor ahead: at 8 headings (45 degrees apart from his yaw) and two distances
+//          (`kNetDropNear`, `kNetDropFar`, no further than the room's ray that way went), his box
+//          dropped `kNetDropReach` units; the share it fell (0: floor there, 1: a pit)
+//   46..51 where he is going: the near goal and the far goal, each along his yaw, to its left and
+//          up, over 512 units, held to +-2
+// THE GOALS are where the player will be a little later: for a recorded person the place he
+// really reached `kNetGoalNearS` and `kNetGoalFarS` seconds on (hindsight); for a bot the points
+// that far along its route. So the net learns HOW a person gets somewhere, and what picks the
+// somewhere stays the bot's own planning.
+//
+// THE ANSWER (`kNetOutputs` floats, six heads of scores side by side, the highest score of a head
+// is its pick): forward (back, none, ahead), side (left, none, right), jump (no, yes), attack (no,
+// yes), the yaw's turn rate (21 bins: 0 and +-7.5 x 2^k degrees/s, k 0..9, counter-clockwise
+// positive) and the pitch's (9 bins: 0 and +-15 x 2^k, k 0..3, down positive). A person's command
+// becomes the six picks (`net_labels`: each rate's nearest bin); the net's scores become a command
+// (`net_action`: each head's best, a rate read as the mean of its best bin and the two beside it
+// by their shares, so a turn is smooth and never the mean of a left and a right).
+//
+// Pure, deterministic (floats, core's libm), allocation-free.
+//
+// ge:summary The trained bot's view and answer: 52 inputs from a place in a map, six output heads
+// ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
+// ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_net_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+
+#include "shooter/world.hpp"
+
+namespace ge::shooterbots {
+
+inline constexpr uint32_t kNetViewVersion = 1;
+inline constexpr int kNetRays = 24;
+inline constexpr int kNetDrops = 8;
+inline constexpr int kNetInputs = 6 + kNetRays + 2 * kNetDrops + 6;
+inline constexpr float kNetRayReach = 768;
+inline constexpr float kNetDropNear = 64, kNetDropFar = 192, kNetDropReach = 256;
+inline constexpr double kNetGoalNearS = 1.0, kNetGoalFarS = 4.0;
+
+inline constexpr int kNetHeads = 6;
+inline constexpr int kNetYawBins = 21, kNetPitchBins = 9;
+inline constexpr std::array<int, kNetHeads> kNetHeadSizes = {3, 3,           2,
+                                                             2, kNetYawBins, kNetPitchBins};
+inline constexpr int kNetOutputs = 3 + 3 + 2 + 2 + kNetYawBins + kNetPitchBins;
+
+struct NetSelf {
+  shooter::Vec3f origin, velocity;  // units, units/s
+  float yaw = 0, pitch = 0;         // the view, degrees
+  shooter::Vec3f goal_near, goal_far;
+};
+
+// What hands do in one command.
+struct NetAction {
+  int forward = 0, side = 0;  // -1 back/left, 0, 1 ahead/right
+  bool jump = false, attack = false;
+  float yaw_rate = 0, pitch_rate = 0;  // degrees/s
+};
+
+// A head's pick each, in the heads' order.
+struct NetLabels {
+  std::array<int, kNetHeads> pick{};
+};
+
+// The turn rate a yaw bin or a pitch bin stands for, degrees/s.
+float net_yaw_bin(int bin);
+float net_pitch_bin(int bin);
+
+// `self` in `world` as the net's input: `out` holds `kNetInputs` floats.
+void net_view(const shooter::MoveWorld& world, const NetSelf& self, std::span<float> out);
+NetLabels net_labels(const NetAction& action);
+// `scores` (`kNetOutputs` floats, a net's output) as a command's worth of hands.
+NetAction net_action(std::span<const float> scores);
+
+}  // namespace ge::shooterbots

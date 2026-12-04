@@ -1,0 +1,148 @@
+// The trained bot's view made from a place in a map, a command as picks, scores as a command
+// (net_view.hpp).
+//
+// ge:summary net_view's rays and floor drops, net_labels' nearest bins, net_action's smooth rates
+// ge:keywords net-view net_view net_labels net_action rays floor-drop bins softmax
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_net_test.cpp
+#include "shooterbots/net_view.hpp"
+
+#include <algorithm>
+
+#include "core/libm/libm.hpp"
+
+namespace ge::shooterbots {
+
+namespace {
+
+namespace sh = ge::shooter;
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+float clamp2(float v) { return v < -2 ? -2.0f : v > 2 ? 2.0f : v; }
+
+// The level unit vector `deg` degrees counter-clockwise from +x.
+sh::Vec3f heading(double deg) {
+  return {static_cast<float>(ge::core::libm::cos(deg * kRadians)),
+          static_cast<float>(ge::core::libm::sin(deg * kRadians)), 0};
+}
+
+// Bin 0 is 0; then pairs (+, -) of `first` x 2^k.
+float bin_rate(int bin, float first) {
+  if (bin <= 0) return 0;
+  const int k = (bin - 1) / 2;
+  const float mag = first * static_cast<float>(1 << k);
+  return (bin - 1) % 2 == 0 ? mag : -mag;
+}
+
+int nearest_bin(float rate, int bins, float first) {
+  int best = 0;
+  float best_d = rate < 0 ? -rate : rate;
+  for (int b = 1; b < bins; ++b) {
+    float d = rate - bin_rate(b, first);
+    if (d < 0) d = -d;
+    if (d < best_d) {
+      best_d = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+int best_of(std::span<const float> s) {
+  int best = 0;
+  for (int i = 1; i < static_cast<int>(s.size()); ++i)
+    if (s[static_cast<size_t>(i)] > s[static_cast<size_t>(best)]) best = i;
+  return best;
+}
+
+// The bins in the order of their rates: ..., -2f, -f, 0, f, 2f, ...
+int ordered_bin(int rank, int bins) {
+  const int half = (bins - 1) / 2;
+  if (rank == half) return 0;
+  if (rank > half) return 2 * (rank - half - 1) + 1;  // positive, growing
+  return 2 * (half - rank - 1) + 2;                   // negative, growing away from 0
+}
+
+// The best bin's rate and its two neighbours' (by rate), weighed by their shares of the three.
+float smooth_rate(std::span<const float> s, float first) {
+  const int bins = static_cast<int>(s.size());
+  const int best = best_of(s);
+  int rank = 0;
+  for (int r = 0; r < bins; ++r)
+    if (ordered_bin(r, bins) == best) rank = r;
+  double sum = 0, mean = 0;
+  for (int r = std::max(0, rank - 1); r <= std::min(bins - 1, rank + 1); ++r) {
+    const int b = ordered_bin(r, bins);
+    const double share = ge::core::libm::exp(static_cast<double>(s[static_cast<size_t>(b)]) -
+                                             static_cast<double>(s[static_cast<size_t>(best)]));
+    sum += share;
+    mean += share * static_cast<double>(bin_rate(b, first));
+  }
+  return static_cast<float>(mean / sum);
+}
+
+}  // namespace
+
+float net_yaw_bin(int bin) { return bin_rate(bin, 7.5f); }
+float net_pitch_bin(int bin) { return bin_rate(bin, 15.0f); }
+
+void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> out) {
+  const sh::Vec3f ahead = heading(self.yaw);
+  const sh::Vec3f left = {-ahead.y, ahead.x, 0};
+  const sh::Vec3f flat = {self.velocity.x, self.velocity.y, 0};
+  size_t n = 0;
+  out[n++] = sh::dot(self.velocity, ahead) / 400.0f;
+  out[n++] = sh::dot(self.velocity, left) / 400.0f;
+  out[n++] = self.velocity.z / 400.0f;
+  out[n++] = sh::length(flat) / 400.0f;
+  const sh::HullTrace floor =
+      sh::player_trace(world, self.origin, self.origin - sh::Vec3f{0, 0, 2});
+  out[n++] = floor.fraction < 1 && floor.plane.normal.z >= 0.7f ? 1.0f : 0.0f;
+  out[n++] = self.pitch / 90.0f;
+  const size_t rays = n;
+  for (int k = 0; k < kNetRays; ++k) {
+    const sh::Vec3f dir = heading(static_cast<double>(self.yaw) + 15.0 * k);
+    out[n++] = sh::player_trace(world, self.origin, self.origin + dir * kNetRayReach).fraction;
+  }
+  for (int k = 0; k < kNetDrops; ++k) {
+    const sh::Vec3f dir = heading(static_cast<double>(self.yaw) + 45.0 * k);
+    const float open = out[rays + static_cast<size_t>(3 * k)] * kNetRayReach;
+    for (float want : {kNetDropNear, kNetDropFar}) {
+      const sh::Vec3f over = self.origin + dir * std::min(want, open);
+      const sh::HullTrace drop =
+          sh::player_trace(world, over, over - sh::Vec3f{0, 0, kNetDropReach});
+      out[n++] = drop.startsolid ? 0.0f : drop.fraction;
+    }
+  }
+  for (const sh::Vec3f goal : {self.goal_near, self.goal_far}) {
+    const sh::Vec3f to = goal - self.origin;
+    out[n++] = clamp2(sh::dot(to, ahead) / 512.0f);
+    out[n++] = clamp2(sh::dot(to, left) / 512.0f);
+    out[n++] = clamp2(to.z / 512.0f);
+  }
+}
+
+NetLabels net_labels(const NetAction& a) {
+  NetLabels l;
+  l.pick = {a.forward + 1,
+            a.side + 1,
+            a.jump ? 1 : 0,
+            a.attack ? 1 : 0,
+            nearest_bin(a.yaw_rate, kNetYawBins, 7.5f),
+            nearest_bin(a.pitch_rate, kNetPitchBins, 15.0f)};
+  return l;
+}
+
+NetAction net_action(std::span<const float> s) {
+  NetAction a;
+  a.forward = best_of(s.subspan(0, 3)) - 1;
+  a.side = best_of(s.subspan(3, 3)) - 1;
+  a.jump = best_of(s.subspan(6, 2)) == 1;
+  a.attack = best_of(s.subspan(8, 2)) == 1;
+  a.yaw_rate = smooth_rate(s.subspan(10, kNetYawBins), 7.5f);
+  a.pitch_rate = smooth_rate(s.subspan(10 + kNetYawBins, kNetPitchBins), 15.0f);
+  return a;
+}
+
+}  // namespace ge::shooterbots
