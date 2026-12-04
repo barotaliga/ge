@@ -117,7 +117,8 @@ void tick(Duel& d, uint8_t buttons, float pitch, uint8_t impulse = 0) {
     packets[c].sequence = ++d.sequence;
     sh::MoveCmd cmd;
     cmd.msec = 13;
-    cmd.angles = {named(d.ps(c), 0, c == 0 ? pitch : 0), named(d.ps(c), 1, c == 0 ? 0 : 180), 0};
+    cmd.angles = {named(d.ps(c), 0, c == 0 ? pitch : 0.0f),
+                  named(d.ps(c), 1, c == 0 ? 0.0f : 180.0f), 0};
     if (c == 0) {
       cmd.buttons = buttons;
       cmd.impulse = impulse;
