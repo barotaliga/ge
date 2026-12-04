@@ -56,6 +56,10 @@ struct Play {
   int64_t others = 0, others_repeats = 0;
   std::vector<double> others_ticks, turn_ticks;  // every change of step, of turn
   double others_judder = 0, others_step = 0;
+  // The other players alone (no shot, no nail, no door): the same sums.
+  int64_t players = 0;
+  std::vector<double> players_ticks;
+  double players_judder = 0, players_step = 0;
   double turn_judder = 0;  // the view's yaw: the mean change of its turn a picture, degrees
   int64_t turns = 0;
 };
@@ -120,7 +124,7 @@ bool play(std::vector<uint8_t> bytes, int track, int how, double fps, Play& out,
   double yaw = 0, turn = 0;
   int yaws = 0;
   // One other's picture: its step beside its last two, counted while it moves.
-  const auto other = [&](size_t slot, const cl::DemoEntity& e) {
+  const auto other = [&](size_t slot, const cl::DemoEntity& e, bool player) {
     if (slot >= others.size()) others.resize(slot + 1);
     Other& o = others[slot];
     if (!e.present) {
@@ -143,6 +147,12 @@ bool play(std::vector<uint8_t> bytes, int track, int how, double fps, Play& out,
       out.others_judder += std::fabs(o.step - o.before);
       out.others_ticks.push_back(std::fabs(o.step - o.before));
       if (o.step < 1e-6) out.others_repeats++;
+      if (player) {
+        out.players++;
+        out.players_step += o.step;
+        out.players_judder += std::fabs(o.step - o.before);
+        out.players_ticks.push_back(std::fabs(o.step - o.before));
+      }
     }
     o.before = o.step;
     o.step = step;
@@ -159,9 +169,12 @@ bool play(std::vector<uint8_t> bytes, int track, int how, double fps, Play& out,
     const cl::DemoState& d = cl::demo_drawn(t);
     if (d.map.empty() || d.intermission) continue;
     for (size_t k = 0; k < d.players.size(); k++)
-      if (static_cast<int>(k) != d.player) other(k, d.players[k]);
+      if (static_cast<int>(k) != d.player) other(k, d.players[k], true);
+    // A single recording's players are its first entities.
+    const bool single = d.format == cl::DemoFormat::single;
     for (size_t n = 1; n < d.entities.size(); n++)
-      if (static_cast<int>(n) != d.view_entity) other(d.players.size() + n, d.entities[n]);
+      if (static_cast<int>(n) != d.view_entity)
+        other(d.players.size() + n, d.entities[n], single && static_cast<int>(n) <= d.max_clients);
     {
       double now = d.angles.y - yaw;
       while (now > 180) now -= 360;
@@ -292,6 +305,22 @@ void run(gl::Lab& lab) {
   others("straight between frames (demo_lerp 1)", "straight", straight);
   others("the speed carried on (demo_lerp 2)", "smooth", smooth);
   lab.table(o);
+  // The other players alone: what a shot's or a nail's start does not hide.
+  gl::LabTable pl{"the other players alone per picture",
+                  {"drawn", "moving pictures", "mean step u", "judder u", "worst tick u"},
+                  {}};
+  const auto players = [&](const char* name, const char* key, Play& p) {
+    const double tick = most(p.players_ticks);
+    const double n = static_cast<double>(std::max<int64_t>(p.players, 1));
+    pl.rows.push_back({name, std::to_string(p.players), to_fixed(p.players_step / n, 2),
+                       to_fixed(p.players_judder / n, 2), to_fixed(tick, 2)});
+    lab.metric(std::string(key) + ".players-judder", p.players_judder / n, "u");
+    lab.metric(std::string(key) + ".players-worst-tick", tick, "u");
+  };
+  players("each frame as read (demo_lerp 0)", "raw", raw);
+  players("straight between frames (demo_lerp 1)", "straight", straight);
+  players("the speed carried on (demo_lerp 2)", "smooth", smooth);
+  lab.table(pl);
   for (const auto& [name, n] :
        {std::pair{"raw", a}, std::pair{"straight", line}, std::pair{"smooth", b}}) {
     lab.metric(std::string(name) + ".mean-step", n.mean, "u");
