@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -229,10 +231,54 @@ void take_command(Demo& d, Play& p, std::string text) {
     read_scores(s, p, words);
 }
 
-// A sound's file kept for as long as the program runs, so a started sound may name it.
+// A sound's file kept for as long as the program runs, so a started sound may name it. Two
+// recordings may be read at once (a server's hot spot worker beside a viewer), so the set is
+// locked; a name's place in it never moves.
 const char* kept_name(std::string name) {
+  static std::mutex lock;
   static std::set<std::string, std::less<>> names;
+  const std::lock_guard<std::mutex> hold(lock);
   return names.insert(std::move(name)).first->c_str();
+}
+
+// A death's means in the hot spot file's words: the weapon's, or what the map did.
+const char* means_word(int32_t means) {
+  switch (means) {
+    case gc::kQ3MeansShotgun:
+      return "sg";
+    case gc::kQ3MeansGauntlet:
+      return "gauntlet";
+    case gc::kQ3MeansMachinegun:
+      return "mg";
+    case gc::kQ3MeansGrenade:
+    case gc::kQ3MeansGrenadeSplash:
+      return "gl";
+    case gc::kQ3MeansRocket:
+    case gc::kQ3MeansRocketSplash:
+      return "rl";
+    case gc::kQ3MeansPlasma:
+    case gc::kQ3MeansPlasmaSplash:
+      return "pg";
+    case gc::kQ3MeansRailgun:
+      return "rg";
+    case gc::kQ3MeansLightning:
+      return "lg";
+    case gc::kQ3MeansBfg:
+    case gc::kQ3MeansBfgSplash:
+      return "bfg";
+    case gc::kQ3MeansWater:
+      return "water";
+    case gc::kQ3MeansSlime:
+      return "slime";
+    case gc::kQ3MeansLava:
+      return "lava";
+    case gc::kQ3MeansTelefrag:
+      return "telefrag";
+    case gc::kQ3MeansSuicide:
+      return "self";
+    default:
+      return "world";
+  }
 }
 
 // What happened to an entity, or to the watched player, this frame.
@@ -466,7 +512,17 @@ void read_snapshot(Demo& d, Play& p) {
         left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);
       if (event == gc::kQ3EvItemRespawn) p.returned[n] = snap.server_time;
-      // A death's notice: the player's own, at another player's hands, is kept for the board.
+      // A death's notice: every one is kept for whoever reads the match (the hot spots).
+      if (event == gc::kQ3EvObituary && e.other_entity >= 0 && e.other_entity < int32_t(kSlots)) {
+        DemoNotice told;
+        told.victim = e.other_entity;
+        told.killer =
+            e.other_entity2 >= 0 && e.other_entity2 < int32_t(kSlots) ? e.other_entity2 : -1;
+        told.what = means_word(e.event_parm);
+        told.at = at;
+        take_notice(s, told);
+      }
+      // The player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
         const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;
         p.killer = by_player && e.other_entity2 != me.client ? e.other_entity2 : -1;

@@ -239,6 +239,18 @@ struct DemoBlow {
 };
 
 inline constexpr size_t kKeptBlows = 8;
+
+// A death the game itself told everyone of (a format whose game sends one for each: Quake III
+// Arena's): who died and where, at whose hands, and by what in the hot spot file's words
+// (genres/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
+struct DemoNotice {
+  int victim = 0;
+  int killer = -1;  // a player's slot; -1 no player's, the victim's own for his own doing
+  const char* what = "";
+  sh::Vec3f at;  // where the victim died, units
+};
+
+inline constexpr size_t kKeptNotices = 32;
 // The light styles a level keeps (the renderer's, genres/brush/app/draw_data.hpp's kLightStyles).
 inline constexpr size_t kDemoLightStyles = 64;
 
@@ -336,6 +348,9 @@ struct DemoState {
   // and how many in all since the demo was opened, so a look after several frames misses none.
   std::vector<DemoBlow> blows;
   int64_t blows_taken = 0;
+  // The deaths the game told of (DemoNotice): the last `kKeptNotices` and how many in all.
+  std::vector<DemoNotice> notices;
+  int64_t notices_taken = 0;
   // Quake II's damage the player dealt, as the server reports it (temporary entity 128): hits
   // counted (each with damage over 0), for the hit marker (q2_bar.hpp).
   int64_t hits = 0;
@@ -458,6 +473,9 @@ void take_item_back(DemoState& s, const DemoItemBack& b);
 
 // `b` taken: kept among the last `kKeptBlows`, counted.
 void take_blow(DemoState& s, const DemoBlow& b);
+
+// `n` taken: kept among the last `kKeptNotices`, counted.
+void take_notice(DemoState& s, const DemoNotice& n);
 
 // Quake II format's player state, as its frames carry it (whole 1/8 units, 1/4 units, angle16).
 struct Q2View {

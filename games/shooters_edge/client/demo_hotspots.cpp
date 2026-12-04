@@ -429,11 +429,18 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
       // A killer the recording never showed (out of the recording player's sight) has no place.
       const bool placed =
           k.killer >= 0 && (k.killer_at.x != 0 || k.killer_at.y != 0 || k.killer_at.z != 0);
-      if (placed) {
+      const bool is_told = k.told[0] != 0;
+      if (is_told && !placed) {
+        // The game said by whom and how: a player out of sight, his own doing, or the map's.
+        e.kind = sb::HotKind::death;
+        e.what = k.killer < 0 ? k.told : k.killer == k.victim ? "self" : "player";
+      } else if (placed) {
         e.kind = sb::HotKind::kill;
         e.from = k.killer_at;
         e.speed = speed_across(slots[static_cast<size_t>(k.killer)], now);
-        if (k.telefrag)
+        if (is_told)
+          e.what = k.told;
+        else if (k.telefrag)
           e.what = "telefrag";
         else if (quake_family(s.format))
           e.what = kWeaponWord[static_cast<size_t>(k.weapon)];
