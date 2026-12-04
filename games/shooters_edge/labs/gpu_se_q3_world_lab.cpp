@@ -28,10 +28,17 @@
 // so its pieces lie or fly with their drips and stains, and the score for it rises over the
 // first figure.
 //
+// `--rules=1` (the default) runs the game's own rules to each view's moment, as the game's frame
+// was staged: the map started, a player let in and set where the view stands, the level's clock
+// run to the view's. The frame then carries what the rules hold: every door, lift and platform
+// where its path has it at that moment, and (with `--things=0`) the items lying in the map,
+// sorted as the client sorts a snapshot. `--rules=0` draws the map alone, its doors at rest.
+//
 // ge:summary Lab: a Quake III map through the window's world frame, classic picture and modern look
 // ge:keywords lab se-q3-world q3 v46 world-draw window classic-picture quality-0 modern-look
 // ge:keywords pixel-match within-4-levels original-frame material-over own-sky create_world_draw
 // ge:keywords things figures items shots staged-scene effects smoke rail bolt burst
+// ge:keywords rules movers doors lifts platforms placed-by-the-rules
 // ge:skill render brush classic labs
 #include <algorithm>
 #include <chrono>
@@ -69,6 +76,11 @@
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/server/rules_runner.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
 
@@ -291,6 +303,81 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   return scene;
 }
 
+// THE GAME'S OWN RULES STOOD AT A VIEW, as the game's frame of it was staged: the map started, a
+// player let in and set where the view stands with nothing able to hurt him, his commands sent
+// until the level's clock reaches `at_ms`. What the rules hold then is what a frame of the game
+// carries: each brush model where its path has it at that moment (`movers`, a model list's
+// entry `1 + N` for inline model N: `inline_names`), and the rest through the client's own
+// sorter of a snapshot (`scene`: the items lying in the map).
+struct Stood {
+  cl::Q3Scene scene;
+  std::vector<cl::Placed> movers;
+};
+
+std::vector<std::string> inline_names(const ge::brush::Map& map, const std::string& name) {
+  std::vector<std::string> names = {"", name};
+  for (size_t n = 1; n < map.models.size(); ++n) names.push_back("*" + std::to_string(n));
+  return names;
+}
+
+bool rules_stood(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, Stood& out,
+                 std::string& error) {
+  namespace gc = ge::classic;
+  namespace sv = shooters_edge::server;
+  const sv::RulesRunner rules = sv::q3_runner(sv::make_q3_server({}));
+  rules.connect(0, "eye", false, false);
+  sv::MapSpec spec;
+  spec.name = v.map;
+  spec.brushes = std::shared_ptr<const ge::brush::Map>(std::shared_ptr<void>(), &map);
+  if (!rules.start(spec, error)) return false;
+  sv::Q3Server& s = *sv::q3_of(rules);
+  sv::Q3Ent& player = s.game.ents[0];
+  sv::Q3Client& seat = s.game.clients[0];
+  if (seat.pers.connected != sv::Q3Connected::yes) {
+    error = "the rules let no player in";
+    return false;
+  }
+  // Set there, not sent: no flash, no throw, nobody killed.
+  const ge::shooter::Vec3f at{v.origin[0], v.origin[1], v.origin[2]};
+  sv::q3_unlink(s.game.space, player);
+  gc::q3_put(seat.ps.origin, at);
+  gc::q3_put(seat.ps.velocity, {});
+  seat.ps.entity_flags ^= gc::kQ3EfTeleportBit;
+  player.flags |= sv::kQ3FlGodMode | sv::kQ3FlNoTarget;
+  gc::q3_player_to_entity(seat.ps, player.s, true);
+  player.r.origin = at;
+  sv::q3_link(s.game.space, player);
+  // The frame the view's moment falls in: the rules' last one at or before it.
+  const int32_t step = 1000 / std::max(s.fps, 1);
+  ge::shooter::Packet packet;
+  packet.client = 0;
+  for (int host = 0; s.time_ms + step <= at_ms && host < 20000; ++host) {
+    ++packet.sequence;
+    for (ge::shooter::MoveCmd& c : packet.cmds) c.msec = 13;
+    rules.frame(&packet, 1);
+  }
+  out = {};
+  out.scene.time_ms = at_ms;
+  for (int32_t n = 1; n < gc::kQ3MaxEntities; ++n) {
+    const sv::Q3Ent& e = s.game.ents[n];
+    if (!e.in_use || !e.r.linked || (e.s.flags & gc::kQ3EfNoDraw) != 0 ||
+        (e.r.sv_flags & sv::kQ3SvNoClient) != 0)
+      continue;
+    if (e.s.solid != sv::kQ3SolidBrushModel) {
+      cl::q3_scene_add(out.scene, e.s);
+      continue;
+    }
+    if (e.s.model <= 0 || size_t(e.s.model) >= map.models.size()) continue;
+    cl::Placed mover;
+    mover.entity = n;
+    mover.modelindex = 1 + e.s.model;
+    mover.origin = gc::q3_at(e.s.pos, at_ms);
+    mover.angles = gc::q3_at(e.s.apos, at_ms);
+    out.movers.push_back(mover);
+  }
+  return true;
+}
+
 struct LookRun {
   const char* id;     // the shot's suffix and the metrics' prefix
   const char* word;   // r_look's
@@ -358,6 +445,18 @@ void run(gl::Lab& lab) {
   const std::vector<std::string> figures = {"sarge/default", "visor/default"};
   const std::vector<std::string> figure_names = {"sarge", "visor"}, figure_skins = {"", ""};
 
+  // What the game's rules hold at each view's moment; a map they cannot play stays at rest.
+  std::vector<Stood> stood(views.size());
+  bool by_rules = lab.arg_num("rules") != 0;
+  for (size_t k = 0; by_rules && k < views.size(); ++k) {
+    const double at_s = seconds > 0 ? seconds : views[k].eye.seconds;
+    if (rules_stood(map->bsp.map, views[k], int32_t(at_s * 1000), stood[k], error)) continue;
+    lab.note("The game's rules did not stand " + views[k].id + " (" + error +
+             "): the map's doors and lifts are drawn at rest.");
+    by_rules = false;
+  }
+  const std::vector<std::string> names = inline_names(map->bsp.map, map_name);
+
   std::vector<const LookRun*> runs;
   for (const LookRun& l : kLooks)
     if (looks == "both" || looks == l.word) runs.push_back(&l);
@@ -396,6 +495,7 @@ void run(gl::Lab& lab) {
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things) models.figures = figures;
+    if (by_rules) models.names = names;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
@@ -419,9 +519,12 @@ void run(gl::Lab& lab) {
       const double at_s = seconds > 0 ? seconds : v.eye.seconds;
       const ge::render::FrameView view = frame_view(v.eye, at_s);
       const int32_t first = 1 + 4 * int32_t(&v - views.data());
-      const cl::Q3Scene scene =
-          staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0, effects ? tracer.get() : nullptr);
+      const Stood& held = stood[size_t(&v - views.data())];
+      const cl::Q3Scene scene = things ? staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0,
+                                                effects ? tracer.get() : nullptr)
+                                       : held.scene;
       cl::FxFrame fx;
+      if (by_rules) fx.models = held.movers;
       if (things) {
         fx.q3_figures = figure_names;
         fx.q3_skins = figure_skins;
@@ -439,7 +542,7 @@ void run(gl::Lab& lab) {
         earlier.time_s = at_s - double(lead) * 0.001;
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
-      if (things) fx.q3 = &scene;
+      if (things || by_rules) fx.q3 = &scene;
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
@@ -540,6 +643,10 @@ const gl::LabSpec kSpec{
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "
       "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets)"},
+     {"rules", "1",
+      "1: the game's own rules run to each view's moment with a player stood at it, and the "
+      "frame carries what they hold (doors, lifts and platforms where they are then; with "
+      "--things=0 the map's items too); 0: the map alone, its doors and lifts at rest"},
      {"hold", "0", "fail when a scored view is under this share within 4 levels, %"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"}},

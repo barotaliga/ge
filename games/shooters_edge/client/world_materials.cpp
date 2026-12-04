@@ -188,6 +188,8 @@ bool materials_stood_in(const WorldMaterials& w) {
 
 bool materials_own_sky(const WorldMaterials& w) { return !w.read->classic && w.read->own_sky; }
 
+std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
+
 ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint32_t height) {
   constexpr double kDegrees = 180.0 / 3.14159265358979323846;
   ba::MaterialView eye;
@@ -285,10 +287,10 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
 }
 
 void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
-                               ba::MaterialView eye, double gamma, const FxFrame* fx) {
+                               ba::MaterialView eye, double gamma, const FxFrame* fx, bool placed) {
   MaterialsRead& r = *w.read;
   eye.sight = &map;
-  if (eye.models.empty()) eye.models = r.models;
+  if (!placed && eye.models.empty()) eye.models = r.models;
   if (eye.portals.empty()) eye.portals = r.portals;
   if (r.things != nullptr && fx != nullptr) {
     // The view the frame draws first, through a portal or a mirror, picks its own levels of

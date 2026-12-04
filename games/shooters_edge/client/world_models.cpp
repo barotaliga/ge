@@ -1053,6 +1053,24 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
   }
 }
 
+void place_brush_models(const WorldModels& m, std::span<const Placed> placed,
+                        std::span<const ba::PlacedModel> rest, std::vector<ba::PlacedModel>& out) {
+  out.clear();
+  for (const Placed& p : placed) {
+    if (p.modelindex <= 0 || size_t(p.modelindex) >= m.brush_of.size()) continue;
+    const uint32_t n = m.brush_of[size_t(p.modelindex)];
+    if (n == 0) continue;
+    ba::PlacedModel at;
+    at.model = n;
+    at.origin[0] = p.origin.x, at.origin[1] = p.origin.y, at.origin[2] = p.origin.z;
+    at.pitch = p.angles.x, at.yaw = p.angles.y, at.roll = p.angles.z;
+    out.push_back(at);
+  }
+  for (const ba::PlacedModel& still : rest)
+    if (std::find(m.brush_of.begin(), m.brush_of.end(), still.model) == m.brush_of.end())
+      out.push_back(still);
+}
+
 bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
                     std::vector<float>& out) {
   out.clear();
