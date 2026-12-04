@@ -510,12 +510,21 @@ void send_team_info(QwServer& s) {
   constexpr double kEvery = 0.5;
   const ge::console::Cvar* tp = s.game->cvars.find("teamplay");
   const bool teams = tp != nullptr && tp->number != 0;
-  std::array<std::string, sh::kMaxClients> team, plain, geared;
-  std::array<bool, sh::kMaxClients> made{};
   const auto playing = [&](int k) {
     const QwClient& c = s.clients[k];
     return c.state == ConnState::spawned && !c.spectator;
   };
+  // Who is told this frame; most frames nobody, and nothing is made.
+  const auto due = [&](int j) {
+    const QwClient& c = s.clients[j];
+    if (c.state != ConnState::spawned || c.local || s.now - c.team_told < kEvery) return false;
+    return c.spectator || (teams && s.cfg.team_info);
+  };
+  bool any = false;
+  for (int j = 0; j < sh::kMaxClients && !any; j++) any = due(j);
+  if (!any) return;
+  std::array<std::string, sh::kMaxClients> team, plain, geared;
+  std::array<bool, sh::kMaxClients> made{};
   const auto make = [&](int k) {
     if (made[static_cast<size_t>(k)]) return;
     made[static_cast<size_t>(k)] = true;
@@ -537,8 +546,7 @@ void send_team_info(QwServer& s) {
     if (playing(k)) team[static_cast<size_t>(k)] = info_get(s.clients[k].userinfo, "team");
   for (int j = 0; j < sh::kMaxClients; j++) {
     QwClient& c = s.clients[j];
-    if (c.state != ConnState::spawned || c.local || s.now - c.team_told < kEvery) continue;
-    if (!c.spectator && !(teams && s.cfg.team_info)) continue;
+    if (!due(j)) continue;
     c.team_told = s.now;
     const bool ours = c.ext[ExtFamily::ge] != 0;
     for (int k = 0; k < sh::kMaxClients; k++) {
