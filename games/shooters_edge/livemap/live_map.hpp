@@ -1,6 +1,7 @@
 // THE LIVE MAP: a match watched from above, the map alive under it (docs/goals/M62.md). What a
-// spectator sees on TV or in a recording played back, full screen or in a corner of the view he
-// rides, and never on a server joined live: a player could read every enemy's place off it.
+// spectator sees on TV, in a recording played back or spectating a server joined, full screen or in
+// a corner of the view he rides; never while playing on a server: he could read every enemy's place
+// off it.
 //
 // THE PLATE (`build_plate`, once a level, on any thread): the map drawn straight down from its
 // own faces (the engine's overview, engine/overview/plate.hpp, over the brush plugin's floors),

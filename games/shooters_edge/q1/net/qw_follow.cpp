@@ -95,7 +95,13 @@ bool follow_by_hand(QwHandFollow& h, QwClientEnd& c, sh::MoveCmd& cmd, sh::Vec3f
     return false;
   }
   const auto pressed = [&](uint8_t bit) { return (cmd.buttons & bit) != 0 && (was & bit) == 0; };
-  if (pressed(sh::kButtonAttack)) {
+  if (h.high && (pressed(sh::kButtonAttack) || pressed(sh::kButtonJump))) {
+    h.high = false;  // the player's own pick: cam_hightrack off, as a demo's pick turns it off
+    h.high_dropped = true;
+  }
+  if (h.high) {
+    follow_tick(f, c);  // the top fragger, told to the server
+  } else if (pressed(sh::kButtonAttack)) {
     const bool free = f.slot < 0;
     f.slot = free ? follow_next(c, h.last, 1) : -1;
     if (free && f.slot < 0) h.said.push_back("No target found ...\n");

@@ -249,3 +249,28 @@ TEST(the_player_page_shows_the_figures_own_head_picture) {
   view.set_look(look);
   CHECK(!view.ready() && view.picture(300, 400) == nullptr);
 }
+
+// SPECIFY SERVER: the address and the port typed, FIGHT joins there; with no address it waits.
+TEST(specify_joins_the_server_at_the_address_typed) {
+  World w;
+  w.command("connect");
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "specify");
+  Menu& m = g.main();
+  CHECK(item(m, "multi", "specify") != nullptr && item(m, "multi", "specify")->opens == "specify");
+  const Item* port = item(m, "specify", "port");
+  CHECK(port != nullptr && port->kind == ItemKind::text && port->entry == "27960");
+  const ge::ui::MenuEvent fight{.kind = EventKind::activated, .page = "specify", .item = "fight"};
+  CHECK(sm::apply_event(fight, m, host) == sm::Outcome::none);
+  CHECK(w.ran.empty());
+  // Typed through the menu's own input: the address has the focus first.
+  MenuInput in;
+  in.typed = "arena.example";
+  g.update(in, false, host, 0.016);
+  CHECK(item(m, "specify", "address")->entry == "arena.example");
+  CHECK(sm::apply_event(fight, m, host) == sm::Outcome::close);
+  CHECK(w.ran.size() == 1 && w.ran[0] == "connect arena.example:27960");
+}

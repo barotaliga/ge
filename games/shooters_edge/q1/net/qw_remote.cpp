@@ -747,6 +747,11 @@ bool remote_join_outlived_its_game(const Remote& r) {
 }
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
+  // cam_hightrack while spectating, as in a demo and on TV (qw_follow.hpp's QwHandFollow::high).
+  if (std::exchange(r.follow.high_dropped, false))
+    con.cvars().set("cam_hightrack", "0", ge::console::Source::code);
+  const ge::console::Cvar* high = con.cvars().find("cam_hightrack");
+  r.follow.high = high != nullptr && high->on();
   // A server answered the join once it is past its first ask; one no server answered, sent before
   // the game opened, is asked again in the game's protocol.
   if (r.active && !r.asked.empty() && !r.asked_answered) {
