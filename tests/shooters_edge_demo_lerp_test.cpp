@@ -300,11 +300,14 @@ TEST(a_frames_pace_is_the_spans_mean_and_never_runs_back) {
   CHECK(near(cl::lerp_knot(1, 100, 1), 3));         // held under three times the smaller
   // The curve passes both places and is the straight line where the paces agree.
   CHECK(near(cl::lerp_curve(0, 3, 10, 7), 0) && near(cl::lerp_curve(1, 3, 10, 7), 10));
-  for (float f = 0; f <= 1; f += 0.125f) CHECK(near(cl::lerp_curve(f, 10, 10, 10), 10 * f));
+  for (int i = 0; i <= 8; i++) {
+    const float f = static_cast<float>(i) / 8;
+    CHECK(near(cl::lerp_curve(f, 10, 10, 10), 10 * f));
+  }
   // Never past a place nor back, at the steepest paces a knot gives.
   float last = 0;
-  for (float f = 0.01f; f <= 1; f += 0.01f) {
-    const float at = cl::lerp_curve(f, 30, 10, 30);
+  for (int i = 1; i <= 100; i++) {
+    const float at = cl::lerp_curve(static_cast<float>(i) / 100, 30, 10, 30);
     CHECK(at >= last - 1e-4f && at <= 10 + 1e-4f);
     last = at;
   }
