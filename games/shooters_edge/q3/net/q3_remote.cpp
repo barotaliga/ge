@@ -217,7 +217,9 @@ void tell_fetch(Remote& r, Q3Remote& q) {
 
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   Q3Remote& q = q3_remote(r);
+  std::shared_ptr<Q3Sweep> sweep = std::move(q.sweep);  // a sweep outlives the join
   q = Q3Remote{};
+  q.sweep = std::move(sweep);
   q.join = std::make_unique<Q3Join>();
   r.demo = client::Demo{};  // the last join's level left behind
   client::q3_play_begin(r.demo);

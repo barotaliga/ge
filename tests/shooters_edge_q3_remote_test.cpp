@@ -783,12 +783,68 @@ TEST(the_connections_words_say_what_the_join_holds) {
   // The packs the level is played out of: the game folder's, by their names without endings.
   const std::vector<std::string> packs = q3_remote_packs_read(s.remote);
   CHECK_MSG(packs.size() == 1 && packs[0].find("baseq3/") != std::string::npos, packs[0]);
+  // The one the level's map comes out of among them.
+  const ge::vfs::FileRef* level = ge::vfs::find(s.files.vfs, "maps/hall.bsp");
+  CHECK(level != nullptr);
+  if (level != nullptr) {
+    const ge::vfs::Source& source = s.files.vfs.sources[level->source];
+    const std::string from = source.game + "/" + fs::path(source.path).stem().string();
+    CHECK_MSG(packs[0].find(from) != std::string::npos, packs[0] + " lacks " + from);
+  }
   // cl_showtimedelta: a line a snapshot, a number of milliseconds.
   const auto deltas = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
     return line.starts_with("time delta ") && line.size() > 11;
   });
   CHECK_MSG(deltas > 10, std::to_string(deltas));
   remote_disconnect(s.remote);
+}
+
+TEST(a_server_looked_for_from_the_console_is_a_line_and_the_count) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_sweep"), true)) return;
+  gn::Transport asker;
+  gn::open_sim_transport(asker, s.net, gn::sim_address(2, 40000));
+  Q3Sweep sweep;
+  sweep.link = &asker;
+  std::string why;
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  std::vector<std::string> lines;
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 2, lines.empty() ? "" : lines[0]);
+  if (lines.size() == 2) {
+    CHECK_MSG(lines[0].starts_with(gn::to_string(gn::sim_address(0, kPortQ3)) + " "), lines[0]);
+    CHECK_MSG(lines[0].find(" ms 0/4 hall ") != std::string::npos, lines[0]);  // not in yet
+    CHECK(lines[1] == "1 of 1 servers answered.");
+  }
+  // Slower than cl_maxping: asked and counted, never listed.
+  sweep.max_ping_ms = 1;
+  lines.clear();
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 1 && lines[0] == "0 of 1 servers answered.",
+            lines.empty() ? "" : lines[0]);
+  remote_disconnect(s.remote);
+}
+
+TEST(the_server_words_say_what_they_need) {
+  ge::console::Console con{false};
+  Remote r;
+  r.game = [] { return net_module("q3"); };
+  add_q3_remote_words(con, r);
+  con.execute("ping");
+  CHECK(con.output().back() == "Usage: ping <server>");
+  con.execute("ping not..an..address..");
+  CHECK(con.output().back() == "Bad server address: not..an..address..");
+  con.execute("globalservers 0");
+  CHECK(con.output().back() == "Usage: globalservers <master# 0-1> <protocol> [keywords]");
+  con.execute("globalservers 0 68");  // no sb_masters here
+  CHECK(con.output().back() == "No master server address given.");
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

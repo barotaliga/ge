@@ -65,7 +65,11 @@ namespace shooters_edge::net {
 
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
 
+struct Q3Sweep;  // q3_remote_words.hpp
+
 struct Q3Remote {
+  // Servers looked for from the console (`localservers`, `ping`), kept across joins.
+  std::shared_ptr<Q3Sweep> sweep;
   std::unique_ptr<Q3Join> join;  // joined to a server of Quake III Arena (null: not)
   JoinedEnd shared;              // what the shared remote reads of any module's end
   int64_t frames = 0;            // frames drawn from its stream
