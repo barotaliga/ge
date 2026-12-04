@@ -278,6 +278,7 @@ make setup        # once per machine: the setup script above that fits it (sudo 
 make run:fall_line # a game's window, its executable built first on the release preset (make run lists them; ARGS go to the game)
 make quake3       # one classic game alone, built as its own client and opened (make quake, make quake2 the same; make build:quake3 only builds): the engine, the plugins and that one game module, in build/release-q3
 make build        # cmake --preset debug && cmake --build (PRESET=release for -O2, no sanitizers)
+make build-lean   # everything but the test executables (what a cloud session's start builds: the debug tests' executables overrun its disk)
 make test         # build + ctest;  make test T=cli_ builds and runs only the tests the regex names
 make fmt          # clang-format in place;  make fmt-check is what CI runs
 make precheck     # BEFORE EVERY PUSH: fmt, agents, libm, fragments, build, lint, the tests and the labs' digests the change reaches (~40 s, more when it reaches labs)
@@ -312,7 +313,7 @@ make shaders-check # every embedded WGSL shader compiled by Tint offline, set by
 
 **A cloud session starts the build itself.** `.claude/settings.json`'s SessionStart hook runs
 `tools/session-start.sh`, which runs `tools/setup-ubuntu.sh` (the one list of Linux packages, CI's
-too) and then `make build` (the debug preset, reusing `build/debug/`) in the background while you read. Before you
+too) and then `make build-lean` (the debug preset, reusing `build/debug/`: everything but the test executables, which `make test T=` and precheck link as they run them) in the background while you read. Before you
 rely on the build, `tools/session-start.sh --wait` blocks until it is done and exits with its
 result; the output is `build/session-start.log`, the one-line state `build/session-start.status`.
 `make build`, `make test`, `make shaders-check` and precheck wait for it on their own (`tools/configure.sh`), so
