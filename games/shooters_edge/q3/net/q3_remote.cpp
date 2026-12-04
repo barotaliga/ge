@@ -78,6 +78,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
+  if (q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
   move.weapon = uint8_t(q.weapon > 0 ? q.weapon : snap.player.weapon);
   return move;
 }
@@ -125,6 +126,11 @@ Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, 
 
 const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
 
+bool& q3_gesture_held() {
+  static bool held = false;
+  return held;
+}
+
 std::string q3_user_info(const ClientConfig& cfg) {
   std::string info;
   const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
@@ -159,6 +165,7 @@ bool q3_remote_user_info(Remote& r) {
   tell("model", figure);
   tell("headmodel", figure);
   tell("password", r.setting("password"));
+  for (const char* key : {"snaps", "handicap", "color1", "color2"}) tell(key, r.setting(key));
   if (moved) q3_client_set_info(q.join->end, info);
   return moved;
 }
@@ -173,6 +180,11 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   Q3ClientConfig cc;
   cc.qport = uint16_t(clock ^ (clock >> 16));
   cc.info = q3_user_info(cfg);
+  // The game's own settings of the player, where the window holds them.
+  if (r.setting)
+    for (const char* key : {"snaps", "handicap", "color1", "color2"})
+      if (const std::string value = r.setting(key); !value.empty())
+        q3_info_set(cc.info, key, value);
   if (r.packs_from != nullptr) {
     cc.packs.packs = q3_packs_mounted(*r.packs_from);
     q3_packs_want(cc.packs.packs, *r.packs_from, "");

@@ -40,9 +40,9 @@ file system's have their own tables below).
 | cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 150 with this game loaded |
 | cvar.cl_anglespeedkey | `cl_anglespeedkey 1.5` | How much faster the turn keys turn while the speed key is held | done | `genres/shooter/controls.cpp` |
 | cvar.cl_run | `cl_run 1` | Always run; the speed key then walks | done | `genres/shooter/controls.cpp` |
-| cvar.sensitivity | `sensitivity 5` | Mouse speed | missing | rank 2: the setting is there (`genres/shooter/controls.cpp`) but its default is 3; this game's layer gives it no default of its own |
+| cvar.sensitivity | `sensitivity 5` | Mouse speed | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting's default is 5 while this game is loaded |
 | cvar.cl_mouseaccel | `cl_mouseAccel 0` | Mouse acceleration: sensitivity grows with the mouse's speed | missing | rank 3: ours is `m_accel` (`genres/shooter/mouse_feel.cpp`); the game's spelling is not a synonym in its layer |
-| cvar.cl_freelook | `cl_freelook 1` | The mouse always looks up and down, no look key needed | missing | rank 2: ours is `freelook` (`genres/shooter/controls.cpp`); the game's name is unknown, so the menu's FREE LOOK row (`games/shooters_edge/q3/menu/q3_pages.cpp`) is dimmed |
+| cvar.cl_freelook | `cl_freelook 1` | The mouse always looks up and down, no look key needed | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `freelook`; the menu's FREE LOOK row is live |
 | cvar.cl_showmouserate | `cl_showmouserate 0` | Prints the mouse's rate and the accelerated sensitivity each frame | missing | rank 3: none |
 | cvar.m_pitch | `m_pitch 0.022` | Degrees of pitch a mouse count at sensitivity 1; negative inverts | done | `genres/shooter/controls.cpp` |
 | cvar.m_yaw | `m_yaw 0.022` | Degrees of yaw a mouse count at sensitivity 1 | done | `genres/shooter/controls.cpp` |
@@ -60,7 +60,7 @@ file system's have their own tables below).
 | cvar.cl_motd | `cl_motd 1` | Whether the message of the day is asked of the update server on a connect | missing | rank 3: none; nothing asks an update server |
 | cvar.cl_motdstring | `cl_motdString ""` | The message of the day received, read-only | missing | rank 3: none |
 | cvar.cl_anonymous | `cl_anonymous 0` | Sent with the key check and in user info | missing | rank 3: none |
-| cvar.rconpassword | `rconPassword ""` | The password `rcon` sends | missing | rank 2: ours is `rcon_password` (`games/shooters_edge/q1/net/qw_remote.cpp`); the game's spelling is not a synonym |
+| cvar.rconpassword | `rconPassword ""` | The password `rcon` sends | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `rcon_password` |
 | cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | missing | rank 3: ours is `rcon_address` (`games/shooters_edge/q1/net/qw_remote.cpp`); the game's spelling is not a synonym |
 | cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | missing | rank 3: none by this name; ours has `cl_beginmapcmd`, run at every map (`games/shooters_edge/client/session.hpp`) |
 | cvar.timedemo | `timedemo 0` | With 1, a demo plays every frame as fast as it can and reports frames a second at its end | missing | rank 3: ours is a command, `timedemo <demo>` (`games/shooters_edge/client/demo_playback.cpp`); `timedemo 1` then `demo x` does not time it |
@@ -116,8 +116,8 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.attack | `+attack` / `-attack` | Fire | done | `genres/shooter/controls.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cmd.button0 | `+button0` / `-button0` | Fire, by its button number | missing | rank 3: no numbered buttons; `+attack` only |
 | cmd.button1 | `+button1` / `-button1` | The talk button: the chat balloon over the player | missing | rank 3: none; the balloon is not sent while the console, the menu or a chat line is up either |
-| cmd.button2 | `+button2` / `-button2` | Use the held item (the medkit, the teleporter) | missing | rank 2: ours is `+use`, which sends the game's use bit (`games/shooters_edge/q3/net/q3_remote.cpp`); a config that binds `+button2`, as the game's own default layout does, gets an unknown command |
-| cmd.button3 | `+button3` / `-button3` | Gesture (taunt) | missing | rank 2: none: the bit is never sent |
+| cmd.button2 | `+button2` / `-button2` | Use the held item (the medkit, the teleporter) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button2` runs our `+use` |
+| cmd.button3 | `+button3` / `-button3` | Gesture (taunt) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button3` runs our `+gesture`; a join's moves carry the bit (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cmd.button4 | `+button4` / `-button4` | The walking bit, by its number | missing | rank 3: none |
 | cmd.button5 | `+button5` / `-button5` | Button bit 5 (the mission pack's "affirmative") | missing | rank 3: none |
 | cmd.button6 | `+button6` / `-button6` | Button bit 6 ("negative") | missing | rank 3: none |
@@ -195,7 +195,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_overbrightbits | `r_overBrightBits 1` | How far the picture is brightened past full by the gamma ramp (latched) | missing | rank 3: none; verify: the map's light is as bright as the game's at its defaults |
 | cvar.r_ignorehwgamma | `r_ignorehwgamma 0` | Never touch the display's gamma ramp (latched) | missing | rank 3: ours is `vid_hwgamma` (`engine/platform/window_cvars.cpp`), the other way round |
 | cvar.r_mode | `r_mode 3` | The video mode by number, 3 is 640x480, -1 the custom size (latched) | missing | rank 2: none by this name; ours is `vid_fullscreen` with `vid_modelist`, and `vid_geometry` in a window (`engine/platform/window_cvars.cpp`) |
-| cvar.r_fullscreen | `r_fullscreen 1` | Full screen or a window (latched) | missing | rank 2: ours is `vid_fullscreen` (`engine/platform/window_cvars.cpp`); the game's name is not a synonym |
+| cvar.r_fullscreen | `r_fullscreen 1` | Full screen or a window (latched) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_fullscreen` |
 | cvar.r_customwidth | `r_customwidth 1600` | Width when `r_mode` is -1 (latched) | missing | rank 3: ours is `vid_geometry` (`engine/platform/window_cvars.cpp`) |
 | cvar.r_customheight | `r_customheight 1024` | Height when `r_mode` is -1 (latched) | missing | rank 3: ours is `vid_geometry` (`engine/platform/window_cvars.cpp`) |
 | cvar.r_customaspect | `r_customaspect 1` | The pixels' shape when `r_mode` is -1 (latched) | not-taken | our design: pixels are square |
@@ -218,11 +218,11 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_fastsky | `r_fastsky 0` | The sky drawn in one colour; portals are not drawn either | done | `games/shooters_edge/classic/app/look.cpp` |
 | cvar.r_ingamevideo | `r_inGameVideo 1` | Films playing on surfaces in a level | missing | rank 3: none: no film player |
 | cvar.r_drawsun | `r_drawSun 0` | The sun's flare in the sky | missing | rank 3: none |
-| cvar.r_dynamiclight | `r_dynamiclight 1` | Shots and blasts light the walls | missing | rank 2: ours is `r_dynamic` (`games/shooters_edge/classic/app/look.cpp`); the game's name is unknown, so the menu's DYNAMIC LIGHTS row is dimmed |
+| cvar.r_dynamiclight | `r_dynamiclight 1` | Shots and blasts light the walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `r_dynamic`; the menu's DYNAMIC LIGHTS row is live |
 | cvar.r_dlightbacks | `r_dlightBacks 1` | Moving lights also light faces turned away | missing | rank 3: none |
 | cvar.r_finish | `r_finish 0` | Wait for the card to finish each frame (the menus' sync every frame) | missing | rank 3: none; the menu's SYNC EVERY FRAME row is dimmed |
 | cvar.r_texturemode | `r_textureMode GL_LINEAR_MIPMAP_NEAREST` | How textures are filtered, by the OpenGL name | done | `games/shooters_edge/classic/app/look.cpp` (takes the same names) |
-| cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | missing | rank 2: ours is `vid_vsync` (`engine/platform/pacing.cpp`); the game's name is not a synonym |
+| cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_vsync` |
 | cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | missing | rank 2: ours is `gamma`, lower brighter (`games/shooters_edge/classic/app/look.cpp`); the game's name is not there |
 | cvar.r_faceplanecull | `r_facePlaneCull 1` | Faces turned away are skipped | missing | rank 3: none |
 | cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | missing | rank 3: none |
@@ -293,8 +293,8 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.s_volume | `s_volume 0.8` | How loud the effects are | missing | rank 2: ours is `volume` (`engine/platform/window_cvars.cpp`); the game's name is not a synonym, so a config's line is unknown |
-| cvar.s_musicvolume | `s_musicvolume 0.25` | How loud the music is | missing | rank 2: ours is `bgmvolume` (`engine/audio/music_console.cpp`); the game's name is not a synonym |
+| cvar.s_volume | `s_volume 0.8` | How loud the effects are | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `volume` (ours starts at 0.7) |
+| cvar.s_musicvolume | `s_musicvolume 0.25` | How loud the music is | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `bgmvolume` (ours starts at 1) |
 | cvar.s_separation | `s_separation 0.5` | How far apart left and right are mixed | missing | rank 3: none |
 | cvar.s_doppler | `s_doppler 1` | The pitch of a flying rocket's sound shifts as it passes | missing | rank 3: none; verify: whether a rocket's hum shifts |
 | cvar.s_khz | `s_khz 22` | The mixing rate: 11, 22 or 44 kHz | not-taken | our design: one 48 kHz mix (`engine/audio/voice.hpp`) |
@@ -319,7 +319,7 @@ The common layer's own settings a player or a config can touch.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cvar.com_maxfps | `com_maxfps 85` | The most frames a second | missing | rank 2: ours is `cl_maxfps`, default 0 for no cap (`engine/platform/pacing.cpp`); the game's name is not a synonym, and the frame rate decides how far the game's jumps reach |
+| cvar.com_maxfps | `com_maxfps 85` | The most frames a second | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `cl_maxfps`; ours starts with no cap, and a config's 85 sets it |
 | cvar.com_blood | `com_blood 1` | Blood and gibs shown | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.developer | `developer 0` | Developer lines reach the console | done | `games/shooters_edge/client/session.cpp` |
 | cvar.logfile | `logfile 0` | The console is also written to `qconsole.log` (2: flushed every line) | done | `games/shooters_edge/client/console_log.cpp` (the file is named by `logfile_name`) |
@@ -360,7 +360,7 @@ The common layer's own settings a player or a config can touch.
 | --- | --- | --- | --- | --- |
 | cmd.cmdlist | `cmdlist [match]` | Lists every command, or those matching a pattern, and their count | done | `engine/console/console_builtins.cpp` |
 | cmd.exec | `exec <filename>` | Runs a config file (`.cfg` added); says `execing <file>` or `couldn't exec <file>` | done | `engine/console/console_builtins.cpp` |
-| cmd.vstr | `vstr <variablename>` | Runs a setting's text as a command line; the way the game's configs cycle and toggle | missing | rank 1: none in the client's console (only the server's `vstr nextmap` is read, `games/shooters_edge/q3/server/q3_server.cpp`); most players' configs use it |
+| cmd.vstr | `vstr <variablename>` | Runs a setting's text as a command line; the way the game's configs cycle and toggle | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `vstr` runs our `setting_run`, the setting's value put at the front of the buffer; held by `tests/shooters_edge_q3_game_screen_test.cpp` |
 | cmd.echo | `echo <text>` | Prints the text | done | `engine/console/console_builtins.cpp` |
 | cmd.wait | `wait [frames]` | Holds the rest of the line for one frame, or the number given | missing | rank 3: the command is there (`engine/console/console_builtins.cpp`) for one frame only: a count is not read |
 | cmd.toggle | `toggle <variable>` | Flips a setting between 0 and 1 | done | `engine/console/script.cpp` |
@@ -514,7 +514,7 @@ below. The menus' own default list is the menus' reader's.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| bind.default-cfg | `exec default.cfg` | The pack's own layout and settings are run first at every start | missing | rank 2: the pack's `default.cfg` is run (`games/shooters_edge/client/install_configs.cpp`), but the window's own move keys are kept over it and its binds of `+button2`, `+button3` and `vstr` lines are unknown commands |
+| bind.default-cfg | `exec default.cfg` | The pack's own layout and settings are run first at every start | done | `games/shooters_edge/client/install_configs.cpp` runs the pack's `default.cfg`; its `+button2`, `+scores` and `vstr` words are known (`games/shooters_edge/q3/client/q3_cvars.cpp`). The window's own move keys are kept over it, our design; `weapongrabbed` on its backslash is a word the game itself lacks |
 | bind.console | `` ` `` / `~` | The console, fixed in the program | done | `engine/console/view.hpp` |
 | bind.escape | `ESCAPE` | The menu, fixed in the program | done | `games/shooters_edge/menu/game_menu.cpp` |
 | bind.alt-enter | `ALT` + `ENTER` | Full screen or a window, fixed in the program | done | `engine/platform/window_cvars.cpp` |
@@ -530,14 +530,14 @@ the connect and again whenever one changes.
 | --- | --- | --- | --- | --- |
 | info.name | `name UnnamedPlayer` | The player's name | missing | rank 3: sent (`games/shooters_edge/q3/net/q3_remote.cpp`); the default name is "player" |
 | info.rate | `rate 3000` | Bytes a second the server may send | missing | rank 3: sent, never under 1000; the default is 2500 (`games/shooters_edge/client/settings.cpp`) |
-| info.snaps | `snaps 20` | Snapshots a second asked of the server | missing | rank 2: always sent as 40; no setting (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.snaps | `snaps 20` | Snapshots a second asked of the server | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `snaps` (ours starts at 40), told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.model | `model sarge` | The figure and skin | done | `games/shooters_edge/q3/net/q3_remote.cpp` (sarge when unset) |
 | info.headmodel | `headmodel sarge` | The head and its skin | missing | rank 3: always the same as `model`; no setting |
 | info.team_model | `team_model james` | The figure worn in a team game | missing | rank 3: not sent, no setting |
 | info.team_headmodel | `team_headmodel *james` | The head worn in a team game | missing | rank 3: not sent, no setting |
-| info.color1 | `color1 4` | The rail trail's colour | missing | rank 2: always sent as 4; no setting |
-| info.color2 | `color2 5` | The rail trail's second colour | missing | rank 3: always sent as 5; no setting |
-| info.handicap | `handicap 100` | The share of health and harm the player plays with | missing | rank 2: always sent as 100; no setting, so the menu's HANDICAP row (`games/shooters_edge/q3/menu/q3_pages.cpp`) is dimmed |
+| info.color1 | `color1 4` | The rail trail's colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color1`, told at the join and when it moves |
+| info.color2 | `color2 5` | The rail trail's second colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color2`, told at the join and when it moves |
+| info.handicap | `handicap 100` | The share of health and harm the player plays with | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `handicap` (5 to 100), told at the join and when it moves; the menu's HANDICAP row is live |
 | info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | missing | rank 3: not sent |
 | info.sex | `sex male` | Which voice lines and words the player gets | missing | rank 3: not sent, no setting; the figure's own file decides (`games/shooters_edge/q3/defs/q3_figure.cpp`) |
 | info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | missing | rank 3: not sent |

@@ -107,6 +107,10 @@ struct Q3Remote {
 Q3Remote& q3_remote(Remote& r);
 const Q3Remote& q3_remote(const Remote& r);
 
+// The game's third button (its gesture), held or not: the window's `+button3` sets it and every
+// join's moves carry it. One for the program, as the keyboard is.
+bool& q3_gesture_held();
+
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
 std::string q3_user_info(const ClientConfig& cfg);
 // The window's settings told to the server when one moved while joined: the name, the rate, the
