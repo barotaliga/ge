@@ -159,6 +159,20 @@ void add_first(con::Console& c, const GameBindings& b) {
                               "left unlit by them",
                     .related = "r_dynamic"},
                    b.flash_blend);
+  // nQuake's settings under the player's own (q1/client/nquake.hpp): read off the player's files
+  // before they run, so the line a saved config holds decides the start.
+  if (b.nquake != nullptr)
+    c.cvars().bind({.name = "cfg_nquake",
+                    .fallback = "0",
+                    .flags = con::kArchive,
+                    .help = "Whether the settings, binds and aliases of nQuake, the QuakeWorld "
+                            "bundle, lie under your own.",
+                    .kind = con::CvarKind::boolean,
+                    .values = "0: the game's own (the default); 1: nQuake's, loaded at once when "
+                              "turned on and before your own config at every start. Turning it "
+                              "off keeps the settings it made; its binds and aliases go at the "
+                              "next start"},
+                   b.nquake);
   // Its ambience of water and sky (sound/ambience.hpp): how loud, and how fast it swells and fades.
   c.cvars().bind({.name = "ambient_level",
                   .fallback = "0.3",

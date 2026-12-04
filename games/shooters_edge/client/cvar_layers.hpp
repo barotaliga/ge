@@ -82,6 +82,9 @@ struct GameBindings {
   bool* items_still = nullptr;   // Quake II's `cl_nobob` (the picture's items_still)
   int* model_shadows = nullptr;  // Quake II's `gl_shadows` (the picture's model_shadows)
   bool* flash_blend = nullptr;   // Quake's `gl_flashblend` (the picture's flash_blend); off in II
+  // Quake's `cfg_nquake`: the QuakeWorld bundle's configs under the player's settings
+  // (q1/client/nquake.hpp's NquakePreset::on); no such setting in II.
+  bool* nquake = nullptr;
   // The held weapon's settings: Quake II's `hand` (2 draws no weapon), `cl_gun_x/y/z` and
   // `cl_gunfov`; Quake's `r_viewmodel_size` and `r_viewmodel_offset`.
   shooters_edge::view::ViewSettings* view = nullptr;
