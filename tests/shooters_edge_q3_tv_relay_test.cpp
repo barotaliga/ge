@@ -128,6 +128,7 @@ struct Viewer {
   std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
   int snapshots = 0, wrong = 0, checked = 0;
   int32_t newest_ms = 0;
+  bool fire = false;  // held on the next moves
 
   Viewer(gn::SimNetwork& net, uint32_t host, const gn::Address& face, int64_t now_us) {
     gn::open_sim_transport(port, net, gn::sim_address(host, kPortQ3));
@@ -154,6 +155,7 @@ struct Viewer {
     if (join->end.stage >= Q3ClientStage::primed && now % 10 == 0) {
       Q3Command move = {};
       move.server_time = now;
+      move.buttons = fire ? ge::classic::kQ3ButtonAttack : 0;
       q3_client_move(join->end, move, now);
     }
     q3_join_flush(*join, now_us);
@@ -345,6 +347,17 @@ TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) 
   CHECK_MSG(checked > 60 && wrong == 0,
             std::to_string(checked) + " checked, " + std::to_string(wrong) + " wrong");
   CHECK_MSG(q3_tv_relay_status(relay).find("a spectator on") == 0, q3_tv_relay_status(relay));
+  // A viewer's fire asks for the next player: the node's own ride moves on, and the viewer with it.
+  const int rode = viewer.join->end.stream.newest.player.client;
+  const int64_t asks = relay.follow_asks;
+  viewer.fire = true;
+  m.run(3, [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    viewer.frame(now_us, nullptr);
+  });
+  const int rides = viewer.join->end.stream.newest.player.client;
+  CHECK_MSG(relay.follow_asks == asks + 1, std::to_string(relay.follow_asks - asks));
+  CHECK_MSG(rides != rode && rides <= 1, std::to_string(rode) + " then " + std::to_string(rides));
   // Three in the match's seats: two players and the relay; the seat is given back at the close.
   const auto seated = [&m] {
     int n = 0;
