@@ -136,14 +136,14 @@ void know_frame(Q2Known& k, const dc::Demo& d, int32_t frame, int weapon, int am
   if (d.arsenal_told) {
     static_assert(sv::kSqAmmoKinds <= dc::Demo::kArsenalAmmo && sv::kSqAmmoKinds <= 16,
                   "the arsenal and the seen mask hold every kind");
-    k.weapons = d.arsenal_weapons;
+    k.weapons = uint64_t{d.arsenal_weapons[0]} | (uint64_t{d.arsenal_weapons[1]} << 32);
     for (int a = 1; a < sv::kSqAmmoKinds; a++) {
       k.ammo[a] = d.arsenal_ammo[a];
       k.ammo_seen = static_cast<uint16_t>(k.ammo_seen | 1u << a);
     }
   }
   if (weapon < 0) return;
-  k.weapons |= 1u << weapon;
+  k.weapons |= uint64_t{1} << weapon;
   const int a = static_cast<int>(sv::kSqWeapons[weapon].ammo);
   if (a > 0) {  // the frame's own count, newer than any arsenal
     k.ammo[a] = static_cast<int16_t>(ammo);
@@ -156,7 +156,7 @@ sv::SqBody body_of(const Q2Known& k) {
   sv::SqBody b;
   b.blaster = true;  // never lost
   for (int w = 0; w < sv::kSqWeaponCount; w++) {
-    if ((k.weapons & (1u << w)) == 0 || sv::kSqWeapons[w].item == nullptr) continue;
+    if ((k.weapons & (uint64_t{1} << w)) == 0 || sv::kSqWeapons[w].item == nullptr) continue;
     const int item = sv::sq_item(sv::kSqWeapons[w].item);
     if (item >= 0 && sv::kSqItems[item].kind != sv::SqKind::ammo) b.counts[item] = 1;
   }

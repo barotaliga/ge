@@ -171,6 +171,73 @@ TEST(find_below_finds_the_copy_a_later_source_hides) {
   CHECK(!vfs::find_below(sp, "only.txt", 0).has_value());
 }
 
+// An archive mounts the archives in its own top folder over itself, in the order a game directory
+// mounts its own, and theirs in turn; a map's pack, an archive turned off, one in a folder and a
+// file that only looks like an archive are left alone.
+TEST(an_archive_mounts_the_archives_inside_it) {
+  std::string error;
+  const auto pak = [&](const Files& files) {
+    std::vector<uint8_t> b;
+    CHECK_MSG(vfs::write_pak(files, &b, &error), error);
+    return b;
+  };
+  const std::vector<uint8_t> deepest = pak({{"deep.txt", text("deepest")}});
+  const std::vector<uint8_t> pak2 = pak({{"a.txt", text("pak2")}, {"b.txt", text("pak2")}});
+  const std::vector<uint8_t> pak10 =
+      pak({{"a.txt", text("pak10")}, {"inner.pak", deepest}, {"n.txt", text("pak10")}});
+  const std::vector<uint8_t> extras =
+      vfs::write_stored_zip({{"a.txt", text("extras")}, {"sound/x.wav", text("extras wav")}});
+  const std::vector<uint8_t> off = pak({{"a.txt", text("off")}, {"off.txt", text("off")}});
+  const std::vector<uint8_t> in_folder = pak({{"folder.txt", text("in a folder")}});
+  const std::vector<uint8_t> map_pack =
+      pak({{"maps/2forts5.bsp", text("the map")}, {"sound/fort.wav", text("fort")}});
+  const std::vector<uint8_t> outer = pak({{"a.txt", text("outer")},
+                                          {"o.txt", text("outer")},
+                                          {"PAK10.PAK", pak10},
+                                          {"pak2.pak", pak2},
+                                          {"extras.pk3", extras},
+                                          {"_off.pak", off},
+                                          {"stuff/more.pak", in_folder},
+                                          {"2forts5.pak", map_pack},
+                                          {"broken.pak", text("PACKnot one at all")}});
+  vfs::SearchPath sp;
+  CHECK_MSG(vfs::add_archive(&sp, "all.pak", outer, "base", &error), error);
+  CHECK(contents(sp, "o.txt") == "outer");
+  CHECK(contents(sp, "b.txt") == "pak2");  // an inner archive's file by its plain name
+  CHECK(contents(sp, "n.txt") == "pak10");
+  CHECK(contents(sp, "a.txt") == "extras");  // unnumbered over pak10 over pak2 over the outer
+  CHECK(contents(sp, "Sound\\X.wav") == "extras wav");
+  CHECK(contents(sp, "deep.txt") == "deepest");  // an inner archive's own inner archive
+  CHECK(contents(sp, "off.txt") == "<none>");
+  CHECK(contents(sp, "folder.txt") == "<none>");        // only the top folder's archives
+  CHECK(vfs::find(sp, "stuff/more.pak") != nullptr);    // still a file
+  CHECK(contents(sp, "maps/2forts5.bsp") == "<none>");  // a map's pack waits for its map
+  CHECK(contents(sp, "sound/fort.wav") == "<none>");
+  CHECK(vfs::find(sp, "2forts5.pak") != nullptr);
+  CHECK(contents(sp, "broken.pak") == "PACKnot one at all");  // no archive: a plain file
+  const vfs::FileRef* b = vfs::find(sp, "b.txt");
+  CHECK(b != nullptr && sp.sources[b->source].path == "all.pak/pak2.pak");
+  const vfs::FileRef* deep = vfs::find(sp, "deep.txt");
+  CHECK(deep != nullptr && sp.sources[deep->source].path == "all.pak/PAK10.PAK/inner.pak");
+
+  // An archive later mounted still wins over everything inside an earlier one.
+  CHECK(vfs::add_archive(&sp, "later.pak", pak({{"a.txt", text("later")}}), "base", &error));
+  CHECK(contents(sp, "a.txt") == "later");
+
+  // Archives nested deeper than the limit stop being followed; nothing loops.
+  std::vector<uint8_t> nest = pak({{"level.txt", text("0")}});
+  for (int i = 1; i <= 8; ++i) {
+    nest = pak({{"level" + std::to_string(i) + ".txt", text("x")}, {"in.pak", nest}});
+  }
+  vfs::SearchPath deep_sp;
+  CHECK_MSG(vfs::add_archive(&deep_sp, "nest.pak", nest, "base", &error), error);
+  CHECK(contents(deep_sp, "level8.txt") == "x");
+  CHECK(contents(deep_sp, "level5.txt") == "x");
+  CHECK(contents(deep_sp, "level4.txt") == "x");  // four deep
+  CHECK(contents(deep_sp, "level3.txt") == "<none>");
+  CHECK(deep_sp.sources.size() == 5);
+}
+
 TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   const fs::path root = fs::temp_directory_path() / "ge_vfs_search_layout";
   fs::remove_all(root);

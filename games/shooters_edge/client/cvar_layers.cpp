@@ -316,7 +316,7 @@ void add_first(con::Console& c, const GameBindings& b) {
   // Its switches named for what they turn off, ours for what they turn on: its 1 is our 0.
   for (const auto& [name, ours] :
        {std::pair{"cl_nopred", "cl_predict"}, std::pair{"cl_nopred_weapon", "cl_predict_weapon"},
-        std::pair{"cl_nolerp", "cl_lerp"}})
+        std::pair{"cl_nolerp", "r_lerpmove"}})
     if (c.cvars().find(ours) != nullptr)
       c.cvars().add_mapped_synonym(name, ours, {{"1", "0"}, {"0", "1"}});
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port

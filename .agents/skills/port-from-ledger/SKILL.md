@@ -35,7 +35,8 @@ bound for GPL-2.0-or-later code, and for a reference no tier can take (Quake 4's
 | Quake II, the server | `porting/shooters-edge/q2-ledger-server.md` |
 | Quake II, the client | `porting/shooters-edge/q2-ledger-client.md` |
 | The mission packs (Scourge of Armagon, Dissolution of Eternity, The Reckoning, Ground Zero) | `porting/shooters-edge/mission-packs-ledger.md` (rows `imp`, `hip`, `rog1`, `xat`, `gz`) |
-| A game with no ledger yet (Quake III Arena, Doom, any later one) | write it first: § 5 |
+| Quake III Arena: the client engine, the client's game and the menus, the game rules, the server and common layer | `porting/shooters-edge/q3-ledger-client.md`, `q3-ledger-cgame-ui.md`, `q3-ledger-game.md`, `q3-ledger-server.md` |
+| A game with no ledger yet (Doom, any later one) | write it first: § 5 |
 
 The row ids are stable (`cmd.give`, `cvar.sv_gravity`, `ent.func_door`, `msg.obit.rocket`,
 `menu.options.video`, `svc.muzzleflash2`, `dmf.1024`): `grep -n "cvar.cl_" <ledger>` lists an

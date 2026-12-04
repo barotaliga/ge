@@ -98,6 +98,7 @@ struct DemoVideoOptions {
   bool sound = true;
   bool lerp =
       true;  // drawn between the demo's frames (demo_lerp.hpp), as `demo_lerp` in the window
+  bool curve = true;  // each move's speed carried across the frames (`demo_lerp 2`)
   // Quake's bob, strafe roll and damage kick rebuilt on the eye (demo_eyes.hpp) by
   // `view_row` (null: the classic row); false: the eye as recorded.
   bool classic_view = true;

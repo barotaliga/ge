@@ -24,6 +24,9 @@
 // Needs the player's own installs (`--game=<folder>/id1`, `--remix=<folder holding baseq2>`); with
 // none (the smoke run) it notes that and passes.
 //
+// A GPU lab by its name only: it draws nothing, but the window's frame it runs steps the
+// effects (client/world_fx.hpp), which are built with the GPU.
+//
 // ge:summary Lab: cr_monsters through a campaign's own level change, then the first lift ridden
 // ge:keywords lab se-remix-campaign cr_monsters remix campaign changelevel skill-gate lift
 // ge:keywords before_map level-change monsters-swapped exception crash side-step

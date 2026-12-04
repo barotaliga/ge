@@ -707,9 +707,9 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .values = "50: fifty (the default); a number: that many"},
            &b.console_view->list_threshold);
   }
-  // Its cl_nolerp, our cl_lerp the other way round: its 1 (the newest frame's places) is our 0.
-  if (v.find("cl_lerp") != nullptr)
-    v.add_mapped_synonym("cl_nolerp", "cl_lerp", {{"1", "0"}, {"0", "1"}});
+  // Its cl_nolerp, our r_lerpmove the other way round: its 1 (the newest frame's places) is our 0.
+  if (v.find("r_lerpmove") != nullptr)
+    v.add_mapped_synonym("cl_nolerp", "r_lerpmove", {{"1", "0"}, {"0", "1"}});
   if (b.show_misses != nullptr)
     v.bind({.name = "cl_showmiss",
             .fallback = "0",

@@ -21,11 +21,21 @@
 // ge:test tests/gamecli_cli_test.cpp
 #pragma once
 
+#include <string>
+#include <string_view>
+
 #include "gamecli/gamecli.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 
 namespace shooters_edge::cli {
 
 // The Spec `secli` runs.
 const ge::gamecli::Spec& spec();
+
+// The files of the install the window's settings (or `--fs_basedir_<id>`) name for the game `id`
+// (`q1`, `q2`, `q3`), with `--game`'s folder over its base; false with the reason and the next
+// step.
+bool game_files(const ge::gamecli::Ctx& ctx, std::string_view id,
+                ge::classic::content::SearchPath& out, std::string& error);
 
 }  // namespace shooters_edge::cli

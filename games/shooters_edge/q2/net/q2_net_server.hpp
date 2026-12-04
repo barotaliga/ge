@@ -473,10 +473,14 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
 void q2_net_frame(Q2NetServer& s, int64_t now_us);
 
 // The arsenal's message (svc 118 after its id, to a client that agreed `*ge_ext` bit 4096): the
-// weapons `body` holds as a 32-bit mask by kSqWeapons' row, the count of ammunition kinds (`none`
-// included) as a byte, then its ammunition of each kind from 1 (shells, bullets, grenades,
-// rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts, little-endian.
+// weapons `body` holds as a 32-bit mask by kSqWeapons' row (the rows past 32 below), the count of
+// ammunition kinds (`none` included) as a byte, then its ammunition of each kind from 1 (shells,
+// bullets, grenades, rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts,
+// little-endian.
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body);
+// The bit of that message's count of ammunition kinds that says the weapon rows past 32 follow
+// the ammunition (four more bytes of the mask).
+inline constexpr int kArsenalMoreRows = 0x80;
 // Every client told the server is going, and dropped.
 void q2_net_stop(Q2NetServer& s);
 int q2_net_clients(const Q2NetServer& s);

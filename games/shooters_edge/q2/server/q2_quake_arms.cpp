@@ -184,7 +184,7 @@ SqQuakeTake sq_quake_take(int item) {
 }
 
 void sq_quake_body(SqBody& b) {
-  b.quake = true;
+  b.worn = SqArsenal::quake;
   b.blaster = false;
   b.max_ammo[at(SqAmmo::shells)] = 100;
   b.max_ammo[at(SqAmmo::bullets)] = 200;
@@ -204,7 +204,7 @@ void quake_arms_spawn(Q2Server& s, int slot) {
   p.q1_beam_next = 0;
   p.q1_beam_held = false;
   p.q1_run_from = p.q1_last_shot = -100;
-  if (!p.body.quake) return;
+  if (p.body.worn != SqArsenal::quake) return;
   p.hand.weapon = int(SqWeapon::q1_shotgun);
 }
 

@@ -513,6 +513,9 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       std::printf("autorecord: %s (%zu bytes, %.0f s)\n", match_path.c_str(),
                   matches.rec.bytes.size(),
                   static_cast<double>(s.now_us - matches.started_us) / 1e6);
+    if (match_out && game.recorded != nullptr && s.state != nullptr)
+      if (const std::string line = game.recorded(s.state, c, match_path); !line.empty())
+        std::printf("%s\n", line.c_str());
     if (!match_out || c.autorecord != 1) return;
     // A clan fight kept together: the same line-up as the last match joins its series.
     const net::MatchReport* r = matches.rec.summarised ? &s.reports.back() : nullptr;

@@ -17,6 +17,15 @@
 // whose name is `pak` and a digit numbered by the digits (`pak1.pkz`, `pak2-maps.pak`; equal
 // numbers by name), every other name after them by name.
 //
+// ARCHIVES INSIDE ARCHIVES. An archive mounts the archives in its own top folder (`*.pak`, `*.pk3`,
+// `*.pkz`) the way a game directory mounts its own: over itself, numbered packs by number and the
+// others by name, each one's own inner archives followed in turn, four deep at most. So a whole
+// game, or a set of them, ships as one file, and every file of every inner archive is found by its
+// plain name. An inner archive whose name starts with `_` is off; one that does not read as an
+// archive stays the plain file it is; one named for a map it carries (`2forts5.pak` holding
+// `maps/2forts5.<ending>`) is that map's pack (map_pack.hpp) and is left as a file for the map's
+// lookup. A source's `path` says where it was found: `<the outer archive>/<its entry>`.
+//
 // Names (directory entries, archive entries, the files' own) are compared as the archives' systems
 // did: ASCII case folded and '\\' read as '/' (`same_name`). A directory is listed when it is
 // mounted and read from disk when a file of it is read; an archive is read whole at mount and
@@ -34,6 +43,7 @@
 // ge:keywords vfs search-path gamedir game-directory mount pak pk3 pk3dir zip loose-files override
 // ge:keywords find lookup hash no-allocation read view list priority add_game game-layout
 // ge:keywords archives-over-loose pkz game_archives read_from_pack load-order
+// ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
 #pragma once
@@ -116,7 +126,8 @@ bool archive_has(const std::string& at, std::string_view path);
 // question ("is this the full game?") that `add_game` would answer by reading every archive whole.
 bool game_has_file(const std::string& root, const std::string& game, std::string_view path,
                    const GameLayout& layout = {});
-// Mounts one archive from memory (a pack or a zip, told by its first bytes) under `name`.
+// Mounts one archive from memory (a pack or a zip, told by its first bytes) under `name`, and the
+// archives in its top folder over it (above).
 bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
                  const std::string& game, std::string* error);
 // Mounts the files of a directory on disk (every file under it) as one source.

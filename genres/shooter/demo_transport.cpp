@@ -212,16 +212,6 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
            "0: hidden; 1: after the pointer moves or a key is pressed (the default); 2: always",
        .related = "demo_seek demo_pause"},
       &p.bar);
-  console.cvars().bind(
-      {.name = "demo_lerp",
-       .fallback = "1",
-       .help = "Whether a played demo is drawn between its frames, so it moves smoothly.",
-       .kind = console::CvarKind::integer,
-       .min = 0,
-       .max = 1,
-       .values = "0: each frame as read; 1: between frames (the default)",
-       .related = "demo_speed"},
-      &p.lerp);
   console.cvars().bind({.name = "demo_jump_skip_messages",
                         .fallback = "1",
                         .flags = console::kArchive,

@@ -730,7 +730,16 @@ void remote_run_stuffed(Remote& r, ge::console::Console& con) {
   for (const std::string& line : std::exchange(r.stuffed_run, {})) con.execute(line, source);
 }
 
+bool remote_join_outlived_its_game(const Remote& r) {
+  if (!r.active || r.watch || r.asked.empty() || window_module(r) == r.joined) return false;
+  const JoinedEnd* theirs = joined_end(r);
+  const ClientStage at = theirs != nullptr ? theirs->stage : r.nq ? r.nq->stage : r.end.stage;
+  return at == ClientStage::challenge;
+}
+
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
+  // The game opened under a join it never answered: the join asked again, in the game's protocol.
+  if (remote_join_outlived_its_game(r)) con.execute("connect " + std::string(r.asked));
   // A server browser's commands from this machine (`localid`), and the id it got wrong cleared.
   if (std::exchange(r.end.localid_refused, false)) con.execute("localid \"\"");
   for (const std::string& line : std::exchange(r.end.local_commands, {})) con.execute(line);
@@ -1575,6 +1584,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       c.print("connect: " + error);
       return;
     }
+    r.asked = address;
     if (!r.port_note.empty()) c.print(r.port_note);
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
@@ -1867,15 +1877,6 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                       .values = "3: the new move and the two before (the default); 2: the new one "
                                 "and the one before; 1: the new one; 0: none"},
                      &r.c2s_impulse_backup);
-    con.cvars().bind({.name = "v_gunkick",
-                      .fallback = "0",
-                      .flags = ge::console::kArchive,
-                      .help = "Whether the view kicks back when a QuakeWorld server or a recording "
-                              "says your weapon fired.",
-                      .kind = ge::console::CvarKind::boolean,
-                      .values = "0: no kick (the default); 1: kicks",
-                      .related = "v_kickpitch"},
-                     &r.gunkick);
   }
   con.cvars().bind(
       {.name = "cl_voip",

@@ -181,6 +181,9 @@ struct RemixFiles {
   const profiles::RemixArsenal* worn = nullptr;
   // The other game's things the played game's rules wear by name (`sv_wear`), or null.
   const profiles::RemixLooks* looks = nullptr;
+  // The other game's weapons the played game's own rules fire with nothing renamed (`sv_wear`),
+  // or null.
+  const profiles::RemixArms* arms = nullptr;
   // The figure every player is drawn as (`cr_models`), or null: each their own.
   const profiles::RemixFigure* figure = nullptr;
   // How the players move (`cr_physics`): the server lines that set the other game's, or null.
@@ -198,7 +201,9 @@ struct RemixFiles {
   // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
   bool mod_rules = false;
   // True while the rules or the players wear the other game's things: read from `files`.
-  bool wearing() const { return worn != nullptr || looks != nullptr || figure != nullptr; }
+  bool wearing() const {
+    return worn != nullptr || looks != nullptr || arms != nullptr || figure != nullptr;
+  }
   // True while the server reads the other game's files: wearing, or `cr_monsters` naming the other
   // game (its monsters' models and sounds).
   bool from_files() const { return wearing() || (!monsters.empty() && monsters != played); }
