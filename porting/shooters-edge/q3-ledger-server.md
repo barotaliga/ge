@@ -60,7 +60,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_running` | `sv_running 0` (R) | 1 while a server runs | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`told_state`) |
 | `cvar.sv_paused` | `sv_paused 0` (R) | 1 while a local game with one client is paused | done | games/shooters_edge/q3/net/q3_dedicated.cpp; always 0: a server of its own never pauses |
 | `cvar.dedicated` | `dedicated 0` (L; 1 R in the dedicated program) | 0 a client, 1 a LAN server, 2 a server that beats to masters | not-taken | our design: sesv is the dedicated program and `sv_visibility lan\|invite\|listed` says who finds it (docs/servers.md) |
-| `cvar.fs_game.sv` | `fs_game ""` (I Y) | The mod folder, told to clients so they switch to it | missing | rank 2: the mod folder (`-game`, `sv_mod`) is told in `getinfo` but not in the system info, so a stock client does not switch |
+| `cvar.fs_game.sv` | `fs_game ""` (I Y) | The mod folder, told to clients so they switch to it | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the top of `--mod`/`sv_mod`'s folders), told in games/shooters_edge/q3/net/q3_serve.cpp |
 | `cvar.sv_rankings` | `sv_enableRankings`, `sv_rankingsActive` | The global rankings service's switches (set by its own code, never registered at start) | not-taken | our design: accounts and match reports (docs/accounts.md); that service is no part of the release's server |
 | `cvar.bot_enable` | `bot_enable 1` | Whether bots may be added (latched) | missing | rank 3: ours: `sv_bots` and `addbot` (engine/server); the name is not taken |
 | `cvar.bot_developer` | `bot_developer 0` | Bot debug prints (cheat) | not-taken | our design: bots are genres/shooterbots on their own navigation (docs/porting/bots.md); no area file, nothing to debug or breed by these names |
@@ -338,7 +338,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.system.sv_referencedpaks` | `sv_referencedPaks` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | missing | rank 3: not told; a client reads 1 |
-| `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | missing | rank 2: not told: a stock client stays in its base folder on a server that runs a mod |
+| `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp; the game's own client switches to the folder and fetches its packs |
 | `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.protocol` | `protocol` | `infoResponse`: 68 | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.hostname` | `hostname` | `infoResponse`: The server's name | done | games/shooters_edge/q3/net/q3_browse.cpp |

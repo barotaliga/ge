@@ -21,6 +21,7 @@
 #include "net/tunnel.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -85,6 +86,7 @@ struct Game {
   int32_t reserved = 0;    // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   std::string keywords;           // sv_keywords
+  std::string mod;                // the mod folder ("" the base game alone)
   int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
@@ -155,6 +157,7 @@ void tell_packs(Game& g, const std::string& map) {
 
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
+  g.serve.host.end.game_folder = g.mod;
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
@@ -460,6 +463,7 @@ void pass(Game& g, int64_t now_us) {
   told.show_packets = g.show_packets;
   told.show_drop = g.show_drop;
   g.serve.config.keywords = g.keywords;
+  g.serve.host.end.game_folder = g.mod;
   g.serve.host.end.config.pad_packets = g.pad_packets;
   // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
   // the next map starts it from nothing.
@@ -506,7 +510,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
         "build it with q3 among its games";
     return nullptr;
   }
-  if (!gc::content::open_game_dir(c.root, "", g->files, error, *g->content)) return nullptr;
+  // THE MOD FOLDER: the top of `sv_mod`'s folders is searched over the base game's, and told to
+  // browsers (`game`) and to clients (the system info's `fs_game`), who switch to theirs.
+  std::string mod =
+      c.mod.substr(c.mod.find_last_of(',') == std::string::npos ? 0 : c.mod.find_last_of(',') + 1);
+  while (!mod.empty() && mod.front() == ' ') mod.erase(0, 1);
+  while (!mod.empty() && mod.back() == ' ') mod.pop_back();
+  std::string refused;
+  gc::content::game_folder_check(mod, g->content->base_dir, refused);
+  if (!refused.empty())
+    g->said.push_back("The mod folder's name may hold letters, digits, _ and - only.");
+  if (!gc::content::open_game_dir(c.root, mod, g->files, error, *g->content)) return nullptr;
+  g->mod = mod;
   // The rules' settings, bound to the match the port will serve.
   g->serve.game = std::make_unique<sv::Q3Game>();
   sv::Q3Settings& set = g->serve.game->set;
