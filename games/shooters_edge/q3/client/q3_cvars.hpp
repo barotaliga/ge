@@ -4,7 +4,8 @@
 // `cg_drawicons`, `cg_draw3dicons`, `cg_drawtimer`, `cg_drawfps`, `cg_drawattacker`,
 // `cg_drawammowarning`, `cg_drawrewards`), the crosshair (`cg_drawcrosshair`, `cg_crosshairsize`,
 // `cg_crosshairx`, `cg_crosshairy`, `cg_crosshairhealth`) and how long a centred message stays
-// (`cg_centertime`). Every name is the game's own, so none meets another layer's.
+// (`cg_centertime`); and its effect switches (`com_blood`, `cg_gibs`), bound to the picture's.
+// Every name is the game's own, so none meets another layer's.
 //
 // ge:summary Quake III Arena's own settings: the HUD's switches under the game's names
 // ge:keywords q3 cvars add_q3_cvars cg_draw2d cg_drawstatus cg_drawicons cg_draw3dicons
@@ -16,6 +17,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 
 namespace shooters_edge::client {
 
@@ -24,6 +26,9 @@ struct GameCvarValues;
 
 // The HUD's switches on `v`, bound to `screen`'s.
 void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
+
+// The effect switches on `v`, bound to `on` (shooters_edge/q3/defs/q3_fx_switches.hpp).
+void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // Quake III Arena's row's add_cvars.
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);

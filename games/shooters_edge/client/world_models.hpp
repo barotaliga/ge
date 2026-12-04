@@ -231,6 +231,9 @@ struct ModelLoad {
   // in), for a game whose figures are no entry of the server's list (world_things.hpp: the
   // materials of everything it draws join the map's scene at the read).
   std::span<const std::string> figures{};
+  // The list a game's things are numbered by where that is not `names` (world_things.hpp's
+  // `ThingsRead::models`); empty: `names`.
+  std::span<const std::string> listed{};
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is

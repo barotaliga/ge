@@ -475,6 +475,39 @@ TEST(an_item_grows_as_it_comes_back_and_a_grenade_keeps_the_way_it_left) {
   CHECK(near(rest.place.axis[0][2], 1));
 }
 
+TEST(blood_and_pieces_are_left_out_by_the_players_switches) {
+  const Vec3f from{256, 192, 60};
+  const auto burst = [&](bool blood, bool gibs) {
+    Stage stage;
+    stage.walled = true;
+    CHECK(stage.open());
+    stage.picture.q3fx = {.blood = blood, .gibs = gibs};
+    sc::Q3Scene scene = at_time(5000);
+    scene.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
+    scene.effects.push_back(
+        {.kind = sc::Q3EffectKind::blood, .owner = 3, .age = 0.2f, .at = {200, 100, 60}});
+    return stage.frame(scene).meshes.size();
+  };
+  // The fixture holds four of the pieces' models, the head (skull or brain) among them.
+  CHECK(burst(true, true) == size_t{5});
+  CHECK(burst(true, false) == size_t{2});  // the head alone, and the blood
+  CHECK(burst(false, true) == size_t{0});  // no blood: no pieces either
+  CHECK(burst(false, false) == size_t{0});
+
+  // Switched off mid-flight: what was thrown is gone with its drips.
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
+  CHECK(stage.frame(scene).meshes.size() == size_t{4});
+  scene.time_ms = 5100;
+  scene.effects[0].fresh = false;
+  CHECK(stage.frame(scene).meshes.size() > size_t{4});
+  stage.picture.q3fx.blood = false;
+  CHECK(stage.frame(scene).meshes.empty());
+}
+
 TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   Stage stage;
   stage.walled = true;

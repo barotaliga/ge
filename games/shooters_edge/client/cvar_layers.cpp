@@ -125,6 +125,7 @@ void add_first(con::Console& c, const GameBindings& b) {
   if (b.light_lift != nullptr) *b.light_lift = 0;
   if (b.no_glow != nullptr) *b.no_glow = false;
   if (b.q2fx != nullptr) *b.q2fx = {};  // Quake II's effect switches set aside
+  if (b.q3fx != nullptr) *b.q3fx = {};  // and Quake III Arena's
   if (b.music != nullptr) {             // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
     b.music->enabled = true;
     b.music->shuffle = false;

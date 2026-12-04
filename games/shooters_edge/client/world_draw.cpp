@@ -611,8 +611,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       make_things = fx_of(m->id).make_things;
     }
   }
-  if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error,
-                                            make_things, models.figures)) {
+  if (r->materials &&
+      !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
+                            models.figures, models.listed.empty() ? models.names : models.listed)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
@@ -718,6 +719,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
+      materials_picture(*f.materials, f.picture);
     }
   } else if (step == 3) {
     GE_ZONE("load.models");
