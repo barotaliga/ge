@@ -1841,3 +1841,31 @@ TEST(quake_twos_gun_sway_turns_and_moves_the_held_weapon_and_sets_ours_aside) {
                 std::fabs(in.place.game_shift_m[1]) < 1e-5,
             std::to_string(in.place.game_shift_m[2]));
 }
+
+// A hosting page's rows read the next game's settings before any server is up: the game's rules
+// made aside, with the lines asked of the next server run on them.
+TEST(the_next_games_settings_are_known_before_a_server_is_up) {
+  cl::Listen l;
+  const ge::console::Cvars* ahead = cl::listen_settings(l, "q3");
+  CHECK(ahead != nullptr);
+  if (ahead == nullptr) return;
+  const ge::console::Cvar* type = ahead->find("g_gametype");
+  CHECK(type != nullptr && type->value == "0");
+  // The page's choice is a line for the next server: the row shows it at once.
+  l.opt.console.emplace_back("g_gametype 3");
+  l.opt.console.emplace_back("fraglimit 15");
+  ahead = cl::listen_settings(l, "q3");
+  CHECK(ahead != nullptr);
+  if (ahead == nullptr) return;
+  const ge::console::Cvar* picked = ahead->find("g_gametype");
+  const ge::console::Cvar* limit = ahead->find("fraglimit");
+  CHECK(picked != nullptr && picked->value == "3");
+  CHECK(limit != nullptr && limit->value == "15");
+  // The same lines again make nothing anew.
+  CHECK(cl::listen_settings(l, "q3") == ahead);
+  // Another game's rules are its own; a game whose rules are a program's has none before a map.
+  const ge::console::Cvars* other = cl::listen_settings(l, "q2");
+  CHECK(other != nullptr && other->find("g_gametype") == nullptr);
+  CHECK(cl::listen_settings(l, "q1") == nullptr);
+  CHECK(cl::listen_settings(l, "") == nullptr);
+}
