@@ -2,7 +2,7 @@
 title: Compare two looks with the things staged and by region before naming what is dark
 date: 2026-12-04
 scope: games/shooters_edge/client/world_materials.cpp, games/shooters_edge/labs/gpu_se_q3_world_lab.cpp
-concepts: [modern-look, classic-light, moving-lights, r_fx_lights, things-lit, bare-frame, region-means, additive-over-lit-wall]
+concepts: [modern-look, classic-light, moving-lights, fx-lights-setting, things-lit, bare-frame, region-means, additive-over-lit-wall]
 ---
 
 A burst that read darker in the modern look was first put down to the room. The bare frames of
