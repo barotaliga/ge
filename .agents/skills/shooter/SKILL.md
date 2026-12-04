@@ -19,6 +19,7 @@ edges. `docs/shooters-edge.md` is the design;
 | `shooter/brush_hull.hpp/.cpp` | Hulls from convex brushes as a plane chain: `build_point_hull`, `build_box_hull`, the player's box |
 | `shooter/bsp_world.hpp/.cpp` | A read brush map (29, BSP2) as the server's brush models: hull 0 from the node tree, hulls 1 and 2 from the clip nodes |
 | `shooter/world.hpp/.cpp` | A move's solids (`MoveWorld`): `player_trace`, `box_free`, `water_contents`, `brush_contents` |
+| `shooter/map_pack_slot.hpp/.cpp` | A map's pack for any shooter game (`docs/levels.md` § Map packs): `find_map_pack` (beside the map among the mounted files, in a mounted archive's top folder, on disk), `MapPackSlot` (the one open pack), `read_through_map_pack` (a map's file opens its pack, other names read from it; `peek`), `open_map_pack`, `refresh_map_pack`, `map_pack_files` |
 | `shooter/pmove.hpp/.cpp` | The move: `MoveCmd`, `MoveSettings`, `MoveState`, `player_move`, `run_command` (the 50 ms split) |
 | `shooter/q2_move.hpp/.cpp` | Quake II's move: `Q2State` (packed eighths), `Q2Cmd`, `q2_move` over a `Q2World`; `Q2BrushWorld` over a 38 map's `BrushTracer` |
 | `games/shooters_edge/q2/server/q2_server.hpp/.cpp` | Quake II's rules as a runner (form `"q2"`): the map from `MapSpec::brushes`, spawn points, each command through `q2_move`, the 10 Hz frame, `kill` and the respawn, `fill_rows` into the world |

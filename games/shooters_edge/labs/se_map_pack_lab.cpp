@@ -30,6 +30,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
+#include "shooter/map_pack_slot.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_pack_build.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -266,6 +267,47 @@ void run(gl::Lab& lab) {
     lab.fail("se-map-pack: " + std::to_string(kinds.size() - static_cast<size_t>(ok)) +
                  " archive kinds did not open as the map's pack",
              "next: run tests/vfs_map_pack_test.cpp");
+
+  // The pack inside another archive, and archives inside archives.
+  {
+    const auto packed = [&](const vfs::NamedFiles& in) {
+      std::vector<uint8_t> out;
+      vfs::write_pak(in, &out, &error);
+      return out;
+    };
+    const std::vector<uint8_t> in_maps = packed({{"maps/halls.pak", pak}});
+    const std::vector<uint8_t> in_top = packed({{"halls.pak", pak}});
+    const std::vector<std::pair<std::string, std::vector<uint8_t>>> carriers = {
+        {"maps.pak/maps/halls.pak", in_maps},
+        {"maps.pak/halls.pak", in_top},
+        {"all.pak/pak0.pak + all.pak/maps.pak/halls.pak",
+         packed({{"pak0.pak", pak0}, {"maps.pak", in_top}})},
+    };
+    gl::LabTable nested{"The pack inside another archive",
+                        {"lies at", "sources", "pack found as", "files", "map", "the game's drip"},
+                        {}};
+    int found_in = 0;
+    for (const auto& [where, bytes] : carriers) {
+      vfs::SearchPath mounted;
+      std::string why;
+      vfs::add_archive(&mounted, where.substr(0, where.find('/')), bytes, "id1", &why);
+      ge::shooter::FoundMapPack found;
+      const bool any = ge::shooter::find_map_pack({&mounted, "", ".bsp"}, "maps/halls.bsp", &found);
+      std::vector<uint8_t> got;
+      const vfs::FileRef* f = any ? vfs::find(found.vfs, "maps/halls.bsp") : nullptr;
+      const bool right = f != nullptr && vfs::read(found.vfs, *f, &got, &why) && got == map;
+      found_in += right ? 1 : 0;
+      nested.rows.push_back(
+          {where, std::to_string(mounted.sources.size()), any ? found.name : "not found",
+           std::to_string(found.vfs.files), right ? "the same" : "differs",
+           vfs::find(mounted, "sound/ambience/drip1.wav") != nullptr ? "found" : "-"});
+    }
+    lab.table(nested);
+    lab.metric("nested.found", found_in, "count");
+    if (found_in != static_cast<int>(carriers.size()))
+      lab.fail("se-map-pack: a pack inside another archive was not found",
+               "next: run tests/shooter_map_pack_slot_test.cpp");
+  }
 
   // 3. Over the network.
   std::vector<uint8_t> arena_pack;
