@@ -769,7 +769,7 @@ TEST(soundlist_lists_each_sound_read_with_its_length_and_the_missing_ones) {
   CHECK_MSG(all.find("land.wav") != std::string::npos, all);
   CHECK_MSG(all.find("not found") != std::string::npos && all.find("gone.wav") != std::string::npos,
             all);
-  CHECK_MSG(lines.back().find("1 sounds, 0.0 MB") == 0, all);
+  CHECK_MSG(lines.back() == "1 sounds, 0.0 MB; 0 started, 0 loops", all);
 }
 
 TEST(cl_footsteps_0_starts_no_footstep_and_every_other_sound) {
