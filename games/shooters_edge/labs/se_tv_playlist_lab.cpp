@@ -20,12 +20,14 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -83,9 +85,21 @@ double round_place(const tv::Playlist& p, int e, double t_s) {
   return before + t_s;
 }
 
-gl::Picture overlay_picture(const Viewer& v, double now_s, bool open) {
+// The strip (and the playlist when `open`) as the viewer draws them, over `under` when a picture
+// was given (a frame of the recording), else over a plain ground.
+gl::Picture overlay_picture(const Viewer& v, double now_s, bool open, const gl::Picture* under) {
   const int w = 1280, h = 720;
   ge::ui::Image img = ge::ui::make_image(w, h, ge::ui::hex(0x1b2430));
+  if (under && under->width > 0 && under->height > 0)
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++) {
+        const size_t from =
+            (static_cast<size_t>(y * under->height / h) * static_cast<size_t>(under->width) +
+             static_cast<size_t>(x * under->width / w)) *
+            4;
+        const size_t to = (static_cast<size_t>(y) * w + static_cast<size_t>(x)) * 4;
+        for (size_t c = 0; c < 3; c++) img.rgba[to + c] = under->rgba[from + c];
+      }
   cl::TvProgram p = v.program;
   p.open = open;
   p.cursor = std::max(p.entry, 0);
@@ -107,7 +121,8 @@ void run(gl::Lab& lab) {
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir);
   std::vector<std::string> files = split_list(lab.arg("files"));
-  if (files.empty()) {
+  const std::string own_list = lab.arg("list");
+  if (files.empty() && own_list.empty()) {
     const auto put = [&](const char* name, const std::vector<uint8_t>& bytes) {
       std::ofstream out(dir / name, std::ios::binary);
       out.write(reinterpret_cast<const char*>(bytes.data()),
@@ -125,8 +140,10 @@ void run(gl::Lab& lab) {
   tv::Node node;
   std::vector<std::string> log;
   std::string error;
-  if (!cl::playlist_tv_load((dir / "list.txt").string(), node, log, error)) {
-    lab.fail("se-tv-playlist: " + error, "next: pass --files=<recordings' paths>");
+  if (!cl::playlist_tv_load(own_list.empty() ? (dir / "list.txt").string() : own_list, node, log,
+                            error)) {
+    lab.fail("se-tv-playlist: " + error,
+             "next: pass --files=<recordings' paths> or --list=<a playlist file>");
     return;
   }
   for (const std::string& l : log) lab.note(l);
@@ -135,6 +152,8 @@ void run(gl::Lab& lab) {
 
   // The run: the node's clock starts `start` s into the round.
   const double start = lab.arg_num("start"), seconds = lab.arg_num("seconds");
+  const std::optional<gl::Picture> under =
+      lab.arg("under").empty() ? std::nullopt : gl::read_png(lab.arg("under"));
   node.playlist.epoch_ms = -static_cast<int64_t>(start * 1000);
   Viewer ann, bo, cy;
   ann.name = "ann";
@@ -240,7 +259,7 @@ void run(gl::Lab& lab) {
         cl::program_live(bo.program, bo.t, now + bo.clock_off))
       pair_worst = std::max(pair_worst, std::fabs(ann.t.timeline.t - bo.t.timeline.t));
     if (shot_at < 0 && skipped && !back && bo.program.entry >= 0 && bo.program.want < 0 &&
-        now > bo_skips + 1)
+        now >= bo_back - 1)
       shot_at = now;
     if (shot_at == now) {
       const std::vector<std::pair<std::string, std::string>> in = {
@@ -250,13 +269,13 @@ void run(gl::Lab& lab) {
                   "Bo's strip after Next: the first button brings him back to live, the title "
                   "names what he plays, then previous, next, shuffle and the playlist",
                   "the first button reads BACK TO LIVE (grey), not LIVE (red)", in},
-                 overlay_picture(bo, now + bo.clock_off, false));
+                 overlay_picture(bo, now + bo.clock_off, false, under ? &*under : nullptr));
       if (lab.wants("playlist"))
         lab.shot({"playlist", "THE PLAYLIST OPEN",
                   "The playlist over the picture: every recording with its game, map and "
                   "length; the row he plays in blue, the row the broadcast shows marked ON AIR",
                   "ON AIR is on another row than the blue one: he stepped off the broadcast", in},
-                 overlay_picture(bo, now + bo.clock_off, true));
+                 overlay_picture(bo, now + bo.clock_off, true, under ? &*under : nullptr));
     }
   }
 
@@ -322,16 +341,18 @@ void run(gl::Lab& lab) {
       v->place.label = v->name;
       c.traces.push_back(v->place);
     }
-    lab.shot({"round",
-              "ONE CLOCK FOR EVERYONE",
-              "The broadcast's place in the round against each viewer's: ann on it throughout; "
-              "bo on it from when he joins, a recording ahead after Next, back on it after Back "
-              "to live; cy at the moment of ann's link, behind the broadcast",
-              "ann's and bo's lines lie on the broadcast's but for bo's step; cy's runs beside it",
-              {{"files", lab.arg("files").empty() ? "(three written in code)" : "the player's own"},
-               {"start", lab.arg("start")},
-               {"seconds", lab.arg("seconds")}}},
-             gl::to_picture(gl::line_chart(c).plot));
+    lab.shot(
+        {"round",
+         "ONE CLOCK FOR EVERYONE",
+         "The broadcast's place in the round against each viewer's: ann on it throughout; "
+         "bo on it from when he joins, a recording ahead after Next, back on it after Back "
+         "to live; cy at the moment of ann's link, behind the broadcast",
+         "ann's and bo's lines lie on the broadcast's but for bo's step; cy's runs beside it",
+         {{"files", lab.arg("files").empty() && lab.arg("list").empty() ? "(three written in code)"
+                                                                        : "the player's own"},
+          {"start", lab.arg("start")},
+          {"seconds", lab.arg("seconds")}}},
+        gl::to_picture(gl::line_chart(c).plot));
   }
   std::filesystem::remove_all(dir);
 }
@@ -349,8 +370,12 @@ const gl::LabSpec kSpec{
         {"files", "",
          "recordings' paths, comma-separated, in play order (any format the game plays); empty: "
          "three written in code"},
+        {"list", "", "a playlist file (a recording a line, then its title) in place of --files"},
         {"start", "3", "how far into the round the broadcast stands when the run starts, s"},
         {"seconds", "40", "the run's length, s"},
+        {"under", "",
+         "a PNG drawn under the strip in the shots (a frame of the recording the viewer plays); "
+         "empty: a plain ground"},
     },
     "",
     run,
