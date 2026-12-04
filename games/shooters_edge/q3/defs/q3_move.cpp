@@ -672,7 +672,9 @@ void weapon(Q3Step& s) {
     return;
   }
 
-  if (ps.weapon == kQ3Gauntlet) {
+  const bool slot = ps.weapon >= 0 && ps.weapon < kQ3MaxWeapons;
+  const Q3WornClock* worn = slot ? m.worn : nullptr;
+  if (ps.weapon == kQ3Gauntlet && !(worn != nullptr && worn->swings)) {
     if (!m.gauntlet_hit) {  // the gauntlet fires only on a touch
       ps.weapon_time = 0;
       ps.weapon_state = kQ3WeaponReady;
@@ -685,16 +687,21 @@ void weapon(Q3Step& s) {
   ps.weapon_state = kQ3WeaponFiring;
 
   // The weapon is the state's own number: one outside the ammo slots has no rounds.
-  const bool slot = ps.weapon >= 0 && ps.weapon < kQ3MaxWeapons;
   if (!slot || !ps.ammo[ps.weapon]) {
     s.event(kQ3EvNoAmmo);
     ps.weapon_time += 500;
     return;
   }
-  if (ps.ammo[ps.weapon] != -1) --ps.ammo[ps.weapon];  // -1: never runs out
+  int32_t& rounds = ps.ammo[ps.weapon];
+  const int32_t takes = worn != nullptr && worn->cost[ps.weapon] > 1 ? worn->cost[ps.weapon] : 1;
+  if (rounds != -1) rounds -= takes < rounds ? takes : rounds;  // -1: never runs out
 
   s.event(kQ3EvFireWeapon);
-  ps.weapon_time += q3_refire_ms(ps.weapon, ps.powerups[kQ3PowerHaste] != 0);
+  const bool haste = ps.powerups[kQ3PowerHaste] != 0;
+  const int32_t add = worn != nullptr ? worn->refire_ms[ps.weapon] : 0;
+  ps.weapon_time += add <= 0 ? q3_refire_ms(ps.weapon, haste)
+                    : haste  ? static_cast<int32_t>(static_cast<float>(add) / kQ3HasteRefire)
+                             : add;
 }
 
 void torso_animation(Q3Step& s) {

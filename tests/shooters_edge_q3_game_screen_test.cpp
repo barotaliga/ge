@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/view.hpp"
 #include "hud/net_graph.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -319,6 +320,11 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
                     [&stopped](ge::console::Console&, const ge::console::Args&) { ++stopped; });
   early.execute("stoprecord");
   CHECK(stopped == 1);
+  // A bare line typed in the console is said unless its first word is a command or a setting.
+  ge::console::ConsoleView view(early);
+  CHECK(view.game_chat == -1);
+  client::add_q3_cvars(early, values, client::GameBindings{.console_view = &view});
+  CHECK(view.game_chat == 2);
 }
 
 TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {

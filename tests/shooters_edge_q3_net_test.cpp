@@ -1123,6 +1123,59 @@ TEST(a_strangers_word_is_not_taken) {
   CHECK(dropped && dropped->text == "Server disconnected for unknown reason");
 }
 
+TEST(packets_out_of_turn_are_named_on_the_console_and_ignored) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(500);
+  ann.end.notes.clear();
+  const auto heard = [&ann](std::string_view words) {
+    for (const std::string& line : ann.end.notes)
+      if (line.find(words) != std::string::npos) return true;
+    return false;
+  };
+  const gn::Address stranger = gn::ipv4(10, 9, 9, 9, 27960);
+  const std::vector<uint8_t> answer = cn::q3_oob_text("connectResponse");
+  cn::q3_client_receive(ann.end, stranger, answer, t.now);
+  CHECK(heard("A connect answer came from 10.9.9.9:27960"));
+  cn::q3_client_receive(ann.end, t.server_address, answer, t.now);
+  CHECK(heard("A second connect answer came"));
+  cn::q3_client_receive(ann.end, t.server_address, cn::q3_oob_text("challengeResponse 7"), t.now);
+  CHECK(heard("A challenge nobody asked for"));
+  const uint8_t runt[] = {1, 0, 0};
+  cn::q3_client_receive(ann.end, t.server_address, runt, t.now);
+  CHECK(heard("too short to be one"));
+  CHECK(ann.end.notes.size() == 4 && ann.end.stage == cn::Q3ClientStage::active);
+  t.run(300);
+  CHECK(ann.end.stage == cn::Q3ClientStage::active);
+}
+
+TEST(a_watched_connection_writes_a_line_a_message_each_way) {
+  Table t;
+  Seat& ann = t.sit();
+  t.run(500);
+  CHECK(ann.end.notes.empty());  // quiet unless asked
+  ann.end.config.show_net = 3;
+  ann.end.config.show_send = true;
+  t.run(300);
+  int in = 0, out = 0, entities = 0;
+  for (const std::string& line : ann.end.notes) {
+    in += line.starts_with("in: message ") ? 1 : 0;
+    out += line.starts_with("out: message ") && line.ends_with(" moves") ? 1 : 0;
+    entities +=
+        line.find("a snapshot from message") != std::string::npos && line.ends_with(" entities")
+            ? 1
+            : 0;
+  }
+  CHECK_MSG(in >= 3 && out >= 3 && entities >= 2, ann.end.notes.empty() ? "" : ann.end.notes[0]);
+  // Size alone at 1.
+  ann.end.notes.clear();
+  ann.end.config.show_net = 1;
+  ann.end.config.show_send = false;
+  t.run(200);
+  CHECK(!ann.end.notes.empty());
+  for (const std::string& line : ann.end.notes) CHECK_MSG(line.ends_with(" bytes"), line);
+}
+
 TEST(a_session_holds_over_every_network) {
   for (const char* preset : {"lan", "wifi", "bad", "awful"}) {
     cn::Q3TrialOptions options;

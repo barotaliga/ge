@@ -55,7 +55,7 @@ struct Slot {
   std::vector<Past> past;  // the last second
   int32_t total = -1;      // health and armour (-1: unknown)
   bool alive = false;
-  double fired = -1e9, flashed = kNeverFlashed, seen_t = -1e9;
+  double fired = -1e9, flashed = kNeverFlashed, shot = kNeverFlashed, seen_t = -1e9;
   int beam_by = -1;
   double beam_t = -1e9, own_blast_t = -1e9;
   // A blast under him that may throw him, and the flight when it did.
@@ -112,6 +112,12 @@ void frame_players(const Demo& d, std::array<Seen, kSlots>& out, int& own) {
     if (!p.present || s.spectator[k]) continue;
     const int32_t health = demo_player_stat(d, static_cast<int>(k), kStatHealth);
     out[k] = {true, p.dead || (health != -1 && health <= 0), p.origin, p.angles.y};
+  }
+  // Quake III Arena sends the recording player no entity of his own: he stands under his eye.
+  if (s.format == DemoFormat::q3 && own >= 0 && own < kSlots) {
+    sh::Vec3f at = s.eye;
+    at.z -= s.view_height;
+    out[static_cast<size_t>(own)] = {true, s.stats[kStatHealth] <= 0, at, s.angles.y};
   }
 }
 
@@ -239,6 +245,8 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
       Slot& sl = slots[static_cast<size_t>(k)];
       const double flashed = s.flashed[static_cast<size_t>(k)];
       if (flashed != sl.flashed) sl.flashed = flashed, sl.fired = now;
+      if (s.fired[static_cast<size_t>(k)] != sl.shot)
+        sl.shot = s.fired[static_cast<size_t>(k)], sl.fired = now;
       if (s.format == DemoFormat::single && static_cast<size_t>(k) + 1 < s.entities.size() &&
           (s.entities[static_cast<size_t>(k) + 1].effects & kMuzzleFlashBit) != 0)
         sl.fired = now;
@@ -364,7 +372,7 @@ bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, st
             e.what = weapon != nullptr ? weapon : "";
           } else {
             e.kind = sb::HotKind::hurt;
-            e.what = "world";
+            e.what = every_player ? "world" : "unknown";
           }
           cur->events.push_back(std::move(e));
         }

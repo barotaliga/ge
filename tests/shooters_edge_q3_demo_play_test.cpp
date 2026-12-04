@@ -18,6 +18,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_hotspots.hpp"
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
@@ -525,8 +526,13 @@ std::vector<uint8_t> killed() {
   const Told told[] = {{1, 5, 3, gc::kQ3MeansRailgun, 500},
                        {2, 3, 5, gc::kQ3MeansRocketSplash, 64},
                        {3, 5, gc::kQ3EntityWorld, gc::kQ3MeansLava, 700}};
+  // Bo's body from an earlier death lies far off: it names him and is not him.
+  cn::Q3EntityState body = bo;
+  body.number = 80;
+  body.flags = gc::kQ3EfDead;
+  body.pos.base[0] = 900.0f;
   for (int k = 0; k < 5; k++, sequence++) {
-    std::vector<cn::Q3EntityState> entities = {bo};
+    std::vector<cn::Q3EntityState> entities = {bo, body};
     for (const Told& t : told) {
       if (k != t.at && k != t.at + 1) continue;  // an event's entity is sent for a while
       cn::Q3EntityState notice = {};
@@ -566,4 +572,77 @@ TEST(every_death_the_game_tells_of_is_a_kill_of_the_scan_once) {
   const cl::DemoKill& lava = scan.kills[2];
   CHECK(lava.victim == 5 && lava.killer == -1 && std::string_view(lava.told) == "lava");
   CHECK(scan.deaths == 3);
+}
+
+// The recording player (slot 0, at 100 0 0) has no entity of his own: he is hurt for 40 after Bo
+// fired, facing him, and kills Cy, who is out of sight.
+std::vector<uint8_t> own_fight() {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\79";
+  int32_t sequence = 20;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.view_height = 26;
+  me.origin[0] = 100.0f;
+  me.stats[gc::kQ3StatHealth] = 100;
+  cn::Q3EntityState bo = {};
+  bo.number = 3;
+  bo.type = gc::kQ3KindPlayer;
+  bo.client = 3;
+  bo.pos.base[0] = 400.0f;
+  bo.apos.base[1] = 180.0f;  // facing the recording player
+  for (int k = 0; k < 6; k++, sequence++) {
+    if (k == 1) bo.event = gc::kQ3EvFireWeapon | gc::kQ3EventBit1;
+    if (k == 2) me.stats[gc::kQ3StatHealth] = 60;
+    std::vector<cn::Q3EntityState> entities = {bo};
+    if (k == 4 || k == 5) {
+      cn::Q3EntityState notice = {};
+      notice.number = 200;
+      notice.type = int32_t(gc::kQ3KindEvents) + int32_t(gc::kQ3EvObituary);
+      notice.other_entity = 5;
+      notice.other_entity2 = 0;
+      notice.event_parm = gc::kQ3MeansRailgun;
+      notice.pos.base[0] = 700.0f;
+      entities.push_back(notice);
+    }
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+TEST(the_recording_player_stands_under_his_eye_for_his_damage_and_his_kills) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(own_fight(), d, error));
+  cl::HotRead read;
+  CHECK_MSG(cl::demo_hotspots(d, "own.dm_68", read, error), error.c_str());
+  CHECK(read.maps.size() == 1);
+  if (read.maps.size() != 1) return;
+  int hits = 0, kills = 0;
+  for (const ge::shooterbots::HotEvent& e : read.maps[0].events) {
+    if (e.kind == ge::shooterbots::HotKind::hit) {
+      hits++;
+      CHECK(e.damage == 40 && e.at.x == 100.0f && e.from.x == 400.0f);
+    }
+    if (e.kind == ge::shooterbots::HotKind::kill) {
+      kills++;
+      CHECK(e.from.x == 100.0f && e.at.x == 700.0f && e.what == "rg");
+    }
+  }
+  CHECK_MSG(hits == 1 && kills == 1, (std::to_string(hits) + " " + std::to_string(kills)).c_str());
 }

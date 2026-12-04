@@ -289,6 +289,9 @@ void add_q3_config_names(con::Console& c) {
 
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
+  // A line typed in the console with no slash: a command when its first word is one (or an alias
+  // or a setting), else said to everyone, as the game says a bare line in a match.
+  if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
