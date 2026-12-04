@@ -1250,7 +1250,8 @@ int run_main(int argc, char** argv) {
     const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),
                                            !folder_ask.empty(), remote.active && !joined_before,
                                            bench_ask != demo_before};
-    if (cl::menu_gives_way(elsewhere_ask, attract_asked)) game_menu.hide();  // asked by hand too
+    if (cl::menu_gives_way(elsewhere_ask, attract_asked, game_menu.in_servers()))
+      game_menu.hide();  // asked by hand too
     if (watched && cl::demo_gives_way(elsewhere_ask)) {
       bench.quit_after = false;  // `-playdemo`'s window stays for what was asked
       if (!end_bench("the player asked for something else", t, true)) return 1;
