@@ -1537,6 +1537,7 @@ int run_main(int argc, char** argv) {
       // r_lerpmove in every mode: a demo's frames and a monster's strides, a server's movers, TV.
       bench.smooth = playback.lerp = remote.lerp = bench.lerp.strides = picture.lerp_move;
       const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
+      const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed
       if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
                                          keys_free && !drawn_remote);
           to >= 0)
@@ -1546,16 +1547,15 @@ int run_main(int argc, char** argv) {
           drawn_remote ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level
                                                                 : cl::TimedemoStep::frame)
           : tv_watch.on
-              ? cl::tv_live_hold(tv_watch.live, tv_watch.client.watch,
-                                 cl::playdemo_step(bench, wall, playback.rate, error), bench)
+              ? cl::tv_live_hold(tv_watch.live, tv_watch.client.watch,  // watched as a demo is
+                                 cl::live_step(playback, bench, wall, zoom, said, error), bench)
           : bench.paced
               ? cl::playback_step(
                     playback, bench,
                     keys_free
                         ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
                                             input.pointer_y * px_per_unit,
-                                            (input.pointer_buttons & 1u) != 0,
-                                            cl::zoom_of(cl::button_moves(controls))}
+                                            (input.pointer_buttons & 1u) != 0, zoom}
                         : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false},
                     w, h, cl::held_dt(playback, cl::busy(demo_load), !world, wall), t, said, error)
               : cl::timedemo_step(bench, error);
@@ -1746,7 +1746,7 @@ int run_main(int argc, char** argv) {
       bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
       // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
       in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
-      in_hand.recording = !drawn_remote;  // r_viewmodel_lastfired plays back alone
+      in_hand.recording = !drawn_remote || remote.end.cfg.spectator;  // r_viewmodel_lastfired
       auto hand =
           cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
       if (drawn_remote) cl::quick_hand(controls.quick, hand);
