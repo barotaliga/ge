@@ -11,6 +11,9 @@
 // path in the map's units (default: from start to start of the map's player spawns); without a
 // pack it walks the sample fixture's halls. The chart draws the counts along the walk.
 //
+// A GPU lab by name only: it draws nothing, but what it measures is in the plugin's app half,
+// which is built with the GPU.
+//
 // ge:summary Lab: the frame's lights chosen along a walk: drawn, shadowed, leaking, dark,
 // ge:summary popping
 // ge:keywords lab bsp-light-set light-pick light-pop light-swap choose_lights deal_cubes walk

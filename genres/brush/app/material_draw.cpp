@@ -768,6 +768,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     frame.over[0] = 1;
     frame.over[1] = float(1 << std::clamp(scene.look.display_bits, 0, 8));
     frame.over[2] = view.white_share;
+    frame.over[3] = kOverLift;
   }
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   device.queue.WriteBuffer(d.frames[pass.frame], 0, &frame, sizeof frame);
