@@ -1,11 +1,13 @@
 // games/shooters_edge/client/world_materials.hpp: a map of another family asks nothing of its
 // materials; a 46 map read for either look gives a picture for each of its textures and its
-// scene reads; a frame's eye is turned into a map's (units, degrees, both fields of view).
+// scene reads; the loaded game's things are made with the scene of either look; a frame's eye is
+// turned into a map's (units, degrees, both fields of view).
 //
 // ge:summary Tests for the window's 46 maps: the read for each look, the eye's conversion
 // ge:keywords test shooters-edge world-materials read_materials materials_view v46 classic-picture
 // ge:skill render brush testing
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/client/world_things.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -39,6 +42,24 @@ bool open(Set& set) {
   return !set.map_file.empty() &&
          cc::add_archive(set.files, "pak0.pk3", ge::vfs::write_stored_zip(files), error) &&
          br::read_bsp(set.map_file, &set.map, &error);
+}
+
+// A game's things that draw nothing, and what the read handed them.
+int things_made = 0;
+bool things_whole = false;
+
+class NoThings final : public sc::WorldThings {
+ public:
+  ge::brush::app::MeshRoom room() const override { return {}; }
+  sc::ThingsDrawn frame(const sc::ThingsFrame&) override { return {}; }
+  bool stood_in() const override { return false; }
+};
+
+std::unique_ptr<sc::WorldThings> make_no_things(const sc::ThingsRead& read) {
+  ++things_made;
+  things_whole = read.files != nullptr && read.scene != nullptr && read.book != nullptr &&
+                 read.pictures != nullptr && read.map != nullptr && read.figures.size() == 2;
+  return std::make_unique<NoThings>();
 }
 
 }  // namespace
@@ -65,6 +86,25 @@ TEST(a_46_map_is_read_for_either_look) {
     std::string error;
     CHECK(sc::read_materials_scene(*read, set.files, set.map, sky, error));
     CHECK(error.empty());
+  }
+}
+
+TEST(the_games_things_are_made_with_the_scene_of_either_look) {
+  Set set;
+  CHECK(open(set));
+  const std::vector<std::string> figures = {"sarge/default", ""};
+  for (const bool classic : {true, false}) {
+    sc::MaterialsReadPtr read =
+        sc::read_materials(set.files, cc::kFixtureMap, set.map_file, classic);
+    CHECK(read != nullptr);
+    if (!read) continue;
+    things_made = 0;
+    things_whole = false;
+    ge::brush::app::SkyPick sky;
+    std::string error;
+    CHECK(sc::read_materials_scene(*read, set.files, set.map, sky, error, make_no_things, figures));
+    CHECK(things_made == 1);
+    CHECK(things_whole);
   }
 }
 

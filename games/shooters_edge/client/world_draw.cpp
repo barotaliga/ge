@@ -128,6 +128,7 @@ struct WorldDraw {
   std::vector<float> casters;       // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
   std::vector<effects::Light> kept;         // this frame's lights less the kinds put out
+  std::vector<effects::Light> lit;          // and with the lights the game's own things light
   std::vector<gr::BeamShape> beam_shapes;   // kMaxBeamDraws, built each frame
   std::vector<gr::BeamLook> beam_looks;     // a laser's own look, beside its shape
   std::vector<gr::BeamDraw> beam_draws;
@@ -1081,8 +1082,20 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
     // lift; the figures still take them.
+    // The game's own things of the frame (world_things.hpp) are made first: what they light
+    // joins the moment's lights.
+    std::span<const effects::Light> lit = lights;
+    if (f.materials) {
+      const std::span<const effects::Light> more =
+          begin_materials_over(*f.materials, f.scene.map, materials_view(view, f.w, f.h), &fx);
+      if (!more.empty()) {
+        f.lit.assign(lights.begin(), lights.end());
+        f.lit.insert(f.lit.end(), more.begin(), more.end());
+        lit = f.lit;
+      }
+    }
     ba::set_dynamic_lights(
-        f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lights);
+        f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();
          k++)  // the server's flicker, pulses and switches
       if (f.bsp.light_styles[k] != fx.light_styles[k])

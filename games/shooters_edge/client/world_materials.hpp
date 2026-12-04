@@ -22,9 +22,9 @@
 //   size_materials(device, *w, bsp, width, height);       // with the frame's targets, and again
 //
 // The doors, lifts and portal cameras stand at rest (shooters_edge/classic/app/q3_map_places.hpp)
-// until a game places them. What a game stands in the classic picture beyond the map (figures,
-// items, shots, their lights) is its module's (world_things.hpp), read with the scene and asked
-// each frame.
+// until a game places them. What a game stands in the map beyond the map itself (figures,
+// items, shots, their lights) is its module's (world_things.hpp), read with the look's scene and
+// asked each frame: part of the classic picture, played over the modern frame.
 //
 // ge:summary The window's 46 maps: the classic picture at quality 0, stages over the modern frame
 // ge:keywords world-materials q3 v46 classic-picture quality-0 modern-look material-over own-sky
@@ -73,7 +73,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
 // the map's own sun stood in `sky` where its sky's material names one. False with the reason.
-// `make_things`: the loaded game's things for the classic picture (ClientModule::make_things;
+// `make_things`: the loaded game's things, for either look (ClientModule::make_things;
 // null: none), read here with the `figures` the match shows.
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
@@ -110,9 +110,16 @@ bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played
 ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, uint32_t width,
                                             uint32_t height);
 
-// THE MODERN FRAME. After the frame's uniforms are written (`staged`) and the map prepared:
-// what is played over the frame from `eye`, and the view through a portal when one is in the
-// picture. `white_share`: bsp_draw.hpp's `Options::brightness`.
+// THE MODERN FRAME, in two halves. First, before the frame's lights are set: the portal `eye`
+// looks through, and the game's things of the frame whose scene `fx` carries (null: none), made
+// for that view. What it returns is the lights those things light, as the frame's own are
+// (metres, bsp_draw.hpp's `set_dynamic_lights`), good until the next call.
+std::span<const ge::brush::app::DynamicLight> begin_materials_over(
+    WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
+    const FxFrame* fx);
+// Then, after the frame's uniforms are written (`staged`) and the map prepared: what is played
+// over the frame from the same `eye`, the things with it, and the view through the portal.
+// `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::Map& map,
                             const ge::brush::app::MaterialView& eye,
                             const ge::render::FrameUniforms& staged, double white_share);
@@ -146,7 +153,7 @@ struct MaterialsStats {
   uint32_t fog_passes = 0;
   bool own_sky = false, own_sun = false, portal = false;
   bool looked_through = false;  // the last frame drew a portal's view
-  // The last frame's meshes and moving lights of the game's things (the classic picture).
+  // The last frame's meshes and moving lights of the game's things, in either look.
   uint32_t things = 0, things_lights = 0;
 };
 MaterialsStats materials_stats(const WorldMaterials& w);
