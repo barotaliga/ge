@@ -47,6 +47,7 @@
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {
@@ -97,6 +98,8 @@ struct GameBindings {
   // Quake II's effect switches (the picture's q2fx: shooters_edge/q2/defs/q2_fx_switches.hpp); off
   // in Quake.
   ge::classic::Q2FxSwitches* q2fx = nullptr;
+  // Quake III Arena's (the picture's q3fx); on in every other game.
+  ge::classic::Q3FxSwitches* q3fx = nullptr;
   // The chat's extras: Quake II's own `cl_chat_sound` (chat_lines.hpp), "" in every other game.
   ChatExtras* chat = nullptr;
   // The console's view: Quake II's `con_auto_chat` (console/view.hpp's game_chat; -1 in every other

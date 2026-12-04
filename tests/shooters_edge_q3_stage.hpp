@@ -19,6 +19,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
@@ -49,9 +50,13 @@ struct Stage {
   ba::PictureSource source;
   std::vector<std::string> figures{"sarge/default"};
   std::vector<std::string> names{"sarge"}, skins{""};
+  // The models the match numbers: a brush model's entry, one that is a file, one that is not.
+  std::vector<std::string> models{"", "*1", "models/powerups/instant/quad_ring.md3",
+                                  "models/mapobjects/none.md3"};
   std::unique_ptr<sc::WorldThings> things;
   sc::FxFrame fx;
   ba::MaterialView eye;
+  ge::classic::look::Picture picture;  // the player's settings a frame is drawn with
 
   bool open() {
     std::string error;
@@ -88,6 +93,7 @@ struct Stage {
     r.pictures = &source;
     r.map = &map;
     r.figures = figures;
+    r.models = models;
     return r;
   }
 
@@ -112,6 +118,7 @@ struct Stage {
     f.map = walled ? &hall : &map;
     f.look = &look;
     f.eye = &eye;
+    f.picture = &picture;
     return things->frame(f);
   }
 };

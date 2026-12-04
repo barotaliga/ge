@@ -396,6 +396,7 @@ int run_main(int argc, char** argv) {
                             .light_lift = &picture.light_lift,
                             .no_glow = &picture.no_glow,
                             .q2fx = &picture.q2fx,
+                            .q3fx = &picture.q3fx,
                             .chat = &remote.ignore.chat,
                             .console_view = &con_view,
                             .music = &music,

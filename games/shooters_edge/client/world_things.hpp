@@ -7,7 +7,7 @@
 // draws the map alone.
 //
 //   at the read (any thread), after the map's scene is built and before its draw is created:
-//     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures});
+//     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures, models});
 //     ... create the draw with things->room() ...
 //   each frame:
 //     ThingsDrawn drawn = things->frame(ThingsFrame{fx, map, look, eye, through});
@@ -36,6 +36,10 @@
 #include "brush/material.hpp"
 #include "shooters_edge/client/files.hpp"
 
+namespace ge::classic::look {
+struct Picture;
+}
+
 namespace shooters_edge::client {
 
 struct FxFrame;
@@ -53,6 +57,9 @@ struct ThingsRead {
   // The figures the match shows as the world is read, "model/skin" each ("": a slot no one
   // is in).
   std::span<const std::string> figures;
+  // The models the match's frames name by number (entry N is number N; "": none), for what a
+  // frame stands by its model alone: a prop, a platform's second model.
+  std::span<const std::string> models;
 };
 
 // One frame's view of them.
@@ -63,6 +70,8 @@ struct ThingsFrame {
   const ge::brush::app::MaterialView* eye = nullptr;
   // The eye of the view through a portal or a mirror the frame draws first; null: none.
   const ge::brush::app::SceneEye* through = nullptr;
+  // The player's picture settings, a game's own effect switches among them; null: as made.
+  const ge::classic::look::Picture* picture = nullptr;
 };
 
 // What a frame came to; good until the things' next frame.
