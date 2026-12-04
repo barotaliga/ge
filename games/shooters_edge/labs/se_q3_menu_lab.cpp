@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "lab/lab.hpp"
+#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -215,6 +216,22 @@ void run(gl::Lab& lab) {
               "white rows, a red title and foot, the arrow beside the selected row", inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("games.problems", static_cast<double>(games.problems().size()), "count");
+    // The recordings' page between the game's two frames.
+    sm::DemosPage demos;
+    ui::DrawList page;
+    page.begin(width, height);
+    page.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ui::hex(0x000000));
+    demos.draw_classic(page, *lists, width, height, t);
+    ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+    ui::render(page, under);
+    gl::Picture framed;
+    framed.width = under.width, framed.height = under.height;
+    framed.rgba = std::move(under.rgba);
+    lab.shot({"recordings", "THE RECORDINGS' PAGE BETWEEN THE GAME'S FRAMES",
+              "DEMOS with no folder to list: the title in the banner capitals, the game's two "
+              "frames either side, the rows' column between them.",
+              "a frame down each side, the title above, the foot's keys in red", inputs},
+             framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
   }
   lab.table(std::move(table), gl::Det::deterministic);
 }
