@@ -410,16 +410,35 @@ static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
 // - `factor_left`: a factor the blend takes from one (one minus it multiplies the frame): what
 //   is left after it is made light;
 // - `window`: not a stage's colour at all but the first picture's texel at the pixel, as it is
-//   (a portal's surface showing the view looked through it); `unlit`: nothing, black.
-enum class OverColour : uint8_t { display, light, factor, factor_left, window, unlit };
+//   (a portal's surface showing the view looked through it); `unlit`: nothing, black;
+// - `lift`, `lift_alpha`: how much brighter what is there becomes under light added to it
+//   (`kOverLift` times the display value added, the second by the colour's alpha too). Two
+//   display values added come to more light than their two lights added, by a share that
+//   grows with what was there and is nothing over black.
+enum class OverColour : uint8_t {
+  display,
+  light,
+  factor,
+  factor_left,
+  window,
+  unlit,
+  lift,
+  lift_alpha
+};
+// The lift's gain. The whole difference would take 5 over one layer, but layers of light over
+// each other each lift what the ones before them left (a beam's, a ball's), and nothing clamps
+// a frame that keeps light as a display clamps at white: 2 takes back about half the difference
+// over a lit wall and leaves a stack of layers its colour.
+inline constexpr float kOverLift = 2;
 struct OverPart {
   Factor src = Factor::one, dst = Factor::zero;
   OverColour colour = OverColour::light;
 };
 // A stage's blend as one or two draws over such a frame, in order. A blend whose source adds
 // light while its destination factor reads the source's colour needs the colour as two things
-// at once: it is two draws, the frame multiplied first and the light added after. The frame
-// keeps no alpha: a factor that reads it reads 1.
+// at once: it is two draws, the frame multiplied first and the light added after. Light added
+// to the whole of what is there is two draws too: what is there lifted, then the light. The
+// frame keeps no alpha: a factor that reads it reads 1.
 int over_parts(const Stage& stage, OverPart out[2]);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
