@@ -245,7 +245,7 @@ struct Views {
   bool ok = false;
   std::string error;
   std::vector<uint8_t> plain;
-  std::vector<client::DemoTimeline> timelines;
+  std::vector<client::ViewMarks> timelines;
 };
 
 const Views& views_of(Bytes file) {
@@ -270,12 +270,12 @@ bool view_read(Bytes file, std::vector<rp::ReadView>& out, std::string& error) {
     error = views.error;
     return false;
   }
-  for (const client::DemoTimeline& t : views.timelines) {
+  for (const client::ViewMarks& t : views.timelines) {
     // A file through several levels gives a view a level: the level's own bytes, which must read
     // as that level and no more before they are packed.
     const bool whole = views.timelines.size() == 1;
     if (!whole) {
-      std::vector<client::DemoTimeline> again;
+      std::vector<client::ViewMarks> again;
       std::string why;
       if (t.alone.empty() || !client::demo_timelines(t.alone, again, why) || again.size() != 1 ||
           again.front().map != t.map) {

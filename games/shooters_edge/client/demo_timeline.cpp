@@ -25,7 +25,7 @@ int64_t to_ms(double seconds) { return static_cast<int64_t>(std::llround(seconds
 // The level being read: its timeline and each slot's path while it is read.
 struct Level {
   size_t from = 0;  // where the level's bytes start in the recording
-  DemoTimeline line;
+  ViewMarks line;
   double began = 0;  // the demo's clock at the level's first frame
   std::array<TimelinePath, kSlots> by_slot;
   std::array<int32_t, kSlots> frags{};  // as last told, a client recording's
@@ -53,7 +53,7 @@ uint64_t frags_key(int player, int count) {
   return print_key("\x01frags " + std::to_string(player) + " " + std::to_string(count));
 }
 
-bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& out,
+bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
                     std::string& error) {
   out.clear();
   Demo d;
