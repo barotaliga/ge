@@ -176,6 +176,18 @@ std::span<const uint8_t> read_through_map_pack(MapPackSlot& slot, const MapPackP
   return bytes;
 }
 
+void note_map_read(MapPackSlot& slot, const MapPackPlaces& places, std::string_view name,
+                   std::span<const uint8_t> bytes) {
+  std::string map = folded(name);
+  if (!ends_in(map, places.map_ending)) return;
+  const std::scoped_lock held(slot.lock);
+  if (slot.map == map) return;
+  FoundMapPack found;
+  if (!ge::vfs::open_appended_map_pack(map, bytes, &found.vfs)) return;
+  found.name = map;
+  hold(slot, map, std::move(found));
+}
+
 MapPackOpen open_map_pack(MapPackSlot& slot) {
   const std::scoped_lock held(slot.lock);
   return {slot.map, slot.name, slot.vfs.files};

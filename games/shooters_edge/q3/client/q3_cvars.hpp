@@ -8,6 +8,7 @@
 // Every name is the game's own, so none meets another layer's.
 //
 // ge:summary Quake III Arena's own settings: the HUD's switches under the game's names
+// ge:keywords vstr setting_run add_q3_config_names snaps handicap color1 com_maxfps s_volume
 // ge:keywords q3 cvars add_q3_cvars cg_draw2d cg_drawstatus cg_drawicons cg_draw3dicons
 // ge:keywords cg_drawtimer cg_drawfps cg_drawattacker cg_drawammowarning cg_drawrewards
 // ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy
@@ -31,6 +32,14 @@ void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // Quake III Arena's row's add_cvars.
+// The names a config written for the game uses, while it is the game loaded: its spellings of
+// settings ours has (`cl_freelook`, `rconpassword`, `r_fullscreen`, `r_swapinterval`,
+// `r_dynamiclight`, `s_volume`, `s_musicvolume`, `com_maxfps`), the mouse's speed at the game's
+// default, what a join tells a server of the player (`snaps`, `handicap`, `color1`, `color2`),
+// `vstr` (a setting's value run as commands), `+scores` (the scoreboard's key), `+button2` (the
+// held item's use) and `+button3` (the gesture).
+void add_q3_config_names(ge::console::Console& c);
+
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);
 
 }  // namespace shooters_edge::client

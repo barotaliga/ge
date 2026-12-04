@@ -929,6 +929,8 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
           s.cfg.map_pack ? s.cfg.map_pack("maps/" + qc.map_name + ".bsp") : std::string();
       !pack.empty())
     info_set(s.serverinfo, "*mappack", pack, kServerInfoBytes);
+  if (!s.cfg.map_repo_told.empty())
+    info_set(s.serverinfo, "*maprepo", s.cfg.map_repo_told, kServerInfoBytes);
   if (s.cfg.cheats) {  // the rules' sv_cheats with it: god, give, noclip and fly
     info_set(s.serverinfo, "*cheats", "ON", kServerInfoBytes);
     qc.cvars.set("sv_cheats", "1", ge::console::Source::local, true);

@@ -57,7 +57,7 @@ namespace shooters_edge::net {
 
 struct Q3TvRelayConfig {
   Q3TvFaceConfig face;
-  double delay_s = 7;   // added to whatever the source already holds back
+  double delay_s = 15;  // added to whatever the source already holds back
   double retry_s = 5;   // a source lost is dialled again after this long
   double quiet_s = 15;  // a source that sends nothing this long counts as lost
   uint64_t seed = 1;

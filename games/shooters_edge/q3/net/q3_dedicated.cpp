@@ -21,6 +21,7 @@
 #include "net/tunnel.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -31,6 +32,7 @@
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -68,20 +70,25 @@ struct Game {
   std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;       // the five as last resolved
   Q3Beats beats;
+  int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
   bool sends = true;        // sv_allowdownload
-  int32_t max_rate = 0;     // sv_maxrate
   bool lan_unpaced = true;  // sv_lanforcerate
+  bool flood_protect = true;
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
   int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
-  bool flood_protect = true;
-  bool beat_asked = false;        // `heartbeat`: the masters told at the next pass
-  int32_t reserved = 0;           // sv_privateclients
+  bool beat_asked = false;  // `heartbeat`: the masters told at the next pass
+  bool kill = false;        // sv_killserver: everyone is let go at the next pass
+  bool show_packets = false, show_drop = false;  // showpackets, showdrop
+  int32_t pad_packets = 0;                       // sv_padpackets
+  bool pure_said = false;  // the console was told why the packs are not checked
+  bool closing = false;    // the line a match's end runs is being run: a map it names is the next
+  int32_t reserved = 0;    // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
-  bool pure_said = false;         // the console was told why the packs are not checked
+  std::string keywords;           // sv_keywords
+  std::string mod;                // the mod folder ("" the base game alone)
   int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
-  bool closing = false;  // the line a match's end runs is being run: a map it names is the next
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
   // const, so it is reached by pointers (`serve_ptr` is `&serve`).
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
@@ -113,7 +120,17 @@ std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, s
   }
   auto level = std::make_unique<Q3ServeLevel>();
   if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
+  level->file_checksum = int32_t(shooters_edge::server::md4_word(bytes));
   return level;
+}
+
+// The settings only the server writes: what map file it holds and whether a match runs.
+void told_state(Game& g) {
+  const auto tell = [&g](const char* name, const std::string& value) {
+    g.cvars.set(name, value, con::Source::code);
+  };
+  tell("sv_mapchecksum", g.level ? std::to_string(g.level->file_checksum) : std::string());
+  tell("sv_running", g.serve.running ? "1" : "0");
 }
 
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
@@ -140,10 +157,12 @@ void tell_packs(Game& g, const std::string& map) {
 
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
+  g.serve.host.end.game_folder = g.mod;
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
   g.level = std::move(fresh);
+  told_state(g);
   g.maps_served++;
   if (started) g.said.push_back("Serving the map " + g.level->name + ".");
   return started;
@@ -208,6 +227,17 @@ void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string
     g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
 }
 
+constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
+
+// THE SERVER EMPTIED: every client let go with `told` as the last word. A server of ours always
+// holds a map, so it stays up on this one for whoever comes next.
+void empty_server(Game& g, const std::string& told) {
+  Q3ServerEnd& end = g.serve.host.end;
+  for (size_t n = 0; n < end.slots.size(); n++)
+    if (end.slots[n].state >= Q3SlotState::connected) q3_server_drop(end, int(n), told);
+  g.said.push_back("Everyone was let go: " + told);
+}
+
 // Words `from` on as one value, a space between.
 std::string rest_of(const std::vector<std::string>& words, size_t from) {
   std::string value;
@@ -234,13 +264,19 @@ bool run_own(Game& g, std::string_view line) {
     g.beat_asked = true;
     return true;
   }
-  if (q3_same_word(word, "systeminfo") || q3_same_word(word, "dumpuser")) {
-    // An info string a key a line: the level's system settings, or one player's own.
+  if (q3_same_word(word, "killserver")) {
+    empty_server(g, "killserver");
+    return true;
+  }
+  const bool whole_info = q3_same_word(word, "systeminfo") || q3_same_word(word, "serverinfo");
+  if (whole_info || q3_same_word(word, "dumpuser")) {
+    // An info string a key a line: the level's server or system settings, or one player's own.
     const Q3ServerEnd& end = g.serve.host.end;
     std::string_view info;
-    if (q3_same_word(word, "systeminfo")) {
-      info = end.game.strings[size_t(kQ3CsSystemInfo)];
-      g.said.push_back("System info settings:");
+    if (whole_info) {
+      const bool system = q3_same_word(word, "systeminfo");
+      info = end.game.strings[size_t(system ? kQ3CsSystemInfo : kQ3CsServerInfo)];
+      g.said.push_back(system ? "System info settings:" : "Server info settings:");
     } else if (words.size() < 2) {
       g.said.push_back("dumpuser shows what a player told the server. Name the player.");
       return true;
@@ -424,9 +460,27 @@ void pass(Game& g, int64_t now_us) {
   told.flood_protect = g.flood_protect;
   told.private_clients = std::min(g.reserved, told.max_clients);
   told.private_password = g.reserved_password;
+  told.show_packets = g.show_packets;
+  told.show_drop = g.show_drop;
+  g.serve.config.keywords = g.keywords;
+  g.serve.host.end.game_folder = g.mod;
+  g.serve.host.end.config.pad_packets = g.pad_packets;
+  // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
+  // the next map starts it from nothing.
+  if (g.serve.running && g.serve.time > kClockEndMs) {
+    empty_server(g, "Restarting server due to time wrapping");
+    g.serve.time = 0;
+    next_map(g);
+  }
+  if (g.kill) {
+    empty_server(g, "Server was killed.");
+    g.cvars.set("sv_killserver", "0", con::Source::local);
+  }
   q3_serve_frame(g.serve, now_us);
   drain(g);
   run_rcons(g);
+  for (std::string& line : std::exchange(g.serve.host.end.channel_notes, {}))
+    g.said.push_back(std::move(line));
   beat(g, now_us, std::exchange(g.beat_asked, false));
 }
 
@@ -456,7 +510,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
         "build it with q3 among its games";
     return nullptr;
   }
-  if (!gc::content::open_game_dir(c.root, "", g->files, error, *g->content)) return nullptr;
+  // THE MOD FOLDER: the top of `sv_mod`'s folders is searched over the base game's, and told to
+  // browsers (`game`) and to clients (the system info's `fs_game`), who switch to theirs.
+  std::string mod =
+      c.mod.substr(c.mod.find_last_of(',') == std::string::npos ? 0 : c.mod.find_last_of(',') + 1);
+  while (!mod.empty() && mod.front() == ' ') mod.erase(0, 1);
+  while (!mod.empty() && mod.back() == ' ') mod.pop_back();
+  std::string refused;
+  gc::content::game_folder_check(mod, g->content->base_dir, refused);
+  if (!refused.empty())
+    g->said.push_back("The mod folder's name may hold letters, digits, _ and - only.");
+  if (!gc::content::open_game_dir(c.root, mod, g->files, error, *g->content)) return nullptr;
+  g->mod = mod;
   // The rules' settings, bound to the match the port will serve.
   g->serve.game = std::make_unique<sv::Q3Game>();
   sv::Q3Settings& set = g->serve.game->set;
@@ -580,6 +645,69 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "\"\": nobody is seated there (the default)",
                  .related = "sv_privateclients"},
                 &g->reserved_password);
+  g->cvars.bind({.name = "sv_keywords",
+                 .fallback = "",
+                 .flags = con::kServer,
+                 .help = "Free words about this server, told to server lists that filter on them.",
+                 .kind = con::CvarKind::text,
+                 .values = "\"\": none (the default)",
+                 .related = "sv_hostname"},
+                &g->keywords);
+  g->cvars.bind({.name = "sv_killserver",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Set to 1, every player is let go; it then reads 0.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: nothing (the default); 1: empty the server now",
+                 .related = "sv_timeout"},
+                &g->kill);
+  g->cvars.bind({.name = "sv_padpackets",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Adds this many operations that do nothing to every snapshot, to test "
+                         "how players' rates hold.",
+                 .min = 0,
+                 .max = 1000,
+                 .values = "0: none (the default)",
+                 .related = "sv_maxrate showpackets"},
+                &g->pad_packets);
+  g->cvars.add({.name = "sv_mapchecksum",
+                .fallback = "",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "The checksum of the map file being served.",
+                .kind = con::CvarKind::text,
+                .values = "written by the server",
+                .related = "sv_pure"});
+  g->cvars.add({.name = "sv_running",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while a match runs on this server.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_paused"});
+  g->cvars.add({.name = "sv_paused",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while the match is paused; a server of its own never pauses.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_running"});
+  g->cvars.bind({.name = "showpackets",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Prints every datagram of a player's channel, in and out, on the console.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: quiet (the default); 1: a line a datagram",
+                 .related = "showdrop"},
+                &g->show_packets);
+  g->cvars.bind({.name = "showdrop",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Prints every datagram a player's channel lost or got out of its order.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: quiet (the default); 1: a line a loss",
+                 .related = "showpackets"},
+                &g->show_drop);
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};
@@ -606,6 +734,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->config.host.protocol = mode->second;
   g->config.seed = c.seed;
   g->config.host_name = c.hostname;
+  g->config.version = kProgramVersion;
   for (size_t at = 0; at < c.maprotation.size();) {
     const size_t stop = std::min(c.maprotation.find(' ', at), c.maprotation.size());
     if (stop > at) g->rotation.push_back(c.maprotation.substr(at, stop - at));
@@ -747,24 +876,38 @@ std::string status(const void* game) {
   return "frames=" + std::to_string(s.frames) + " snapshots=" + std::to_string(s.snapshots);
 }
 
-// `status`: the map and every client held, a line each.
+// `status`: the map and every client held, a line each: its slot, score, ping (CNCT while it
+// loads, ZMBI once dropped), name, the time since it last sent, its address, qport and rate.
 void say_status(Game& g) {
   const Q3Serve& s = g.serve;
   g.said.push_back("map: " + g.level->name);
-  g.said.push_back("slot score ping name            address");
+  g.said.push_back("num score ping name            lastmsg address               qport rate");
+  g.said.push_back("--- ----- ---- --------------- ------- --------------------- ----- -----");
   const Q3ServerEnd& end = s.host.end;
+  const auto cell = [](std::string& row, const std::string& text, size_t width, bool right) {
+    const size_t pad = width > text.size() ? width - text.size() : 0;
+    row += right ? std::string(pad, ' ') + text : text + std::string(pad, ' ');
+    row += ' ';
+  };
   for (size_t n = 0; n < end.slots.size() && int(n) < s.game->set.max_clients; n++) {
-    if (end.slots[n].state < Q3SlotState::connected) continue;
+    const Q3ServerSlot& slot = end.slots[n];
+    if (slot.state == Q3SlotState::free) continue;
     const sv::Q3Client& c = s.game->clients[n];
-    std::string name = c.pers.name;
-    name.resize(std::max<size_t>(name.size(), 15), ' ');
-    std::string row = std::to_string(n);
-    row.resize(5, ' ');
-    row += std::to_string(c.ps.persistant[gc::kQ3PersScore]);
-    row.resize(11, ' ');
-    row += std::to_string(c.ps.ping);
-    row.resize(16, ' ');
-    g.said.push_back(row + name + " " + ge::net::to_string(end.slots[n].address));
+    std::string row;
+    cell(row, std::to_string(n), 3, true);
+    cell(row, std::to_string(c.ps.persistant[gc::kQ3PersScore]), 5, true);
+    cell(row,
+         slot.state == Q3SlotState::zombie  ? "ZMBI"
+         : slot.state < Q3SlotState::active ? "CNCT"
+                                            : std::to_string(std::min(c.ps.ping, 9999)),
+         4, true);
+    cell(row, slot.name, 15, false);
+    cell(row, std::to_string(std::max(0, end.now_ms - slot.last_packet_ms)), 7, true);
+    cell(row, ge::net::to_string(slot.address), 21, false);
+    cell(row, std::to_string(slot.channel.qport), 5, true);
+    cell(row, std::to_string(slot.rate), 5, true);
+    row.pop_back();
+    g.said.push_back(std::move(row));
   }
 }
 

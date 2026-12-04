@@ -55,7 +55,7 @@ struct Table {
   gs::Server server;
   std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
   int32_t next_move = 0, snapshot_ms = 0;
-  std::string printed;
+  std::string printed, dropped;  // the console's lines; why the client was last let go
 
   bool open(const gs::ServerConfig& c) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
@@ -86,7 +86,11 @@ struct Table {
       gn::sim_advance(net, server.now_us);
       q3_join_frame(*join, server.now_us);
       for (const Q3ClientEvent& e : join->end.events)
-        if (e.kind == Q3ClientEvent::Kind::snapshot) snapshot_ms = now;
+        if (e.kind == Q3ClientEvent::Kind::snapshot) {
+          snapshot_ms = now;
+        } else if (e.kind == Q3ClientEvent::Kind::dropped) {
+          dropped = e.text;
+        }
       join->end.events.clear();
       if (join->end.stage >= Q3ClientStage::primed && now >= next_move) {
         next_move = now + 10;
@@ -197,9 +201,16 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
   // The end's limits are the console's to set.
   CHECK(t.type("sv_timeout 30") && t.type("sv_maxping 250") && t.type("sv_floodprotect 0"));
-  t.run(0.1);
+  t.run(1);
   CHECK(t.serve().host.end.config.timeout_ms == 30000);
   CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
+  // A browser, and the level's own server info, are told them.
+  const std::string& told = t.join->end.stream.game.strings[kQ3CsServerInfo];
+  CHECK_MSG(
+      q3_info_value(told, "sv_maxPing") == "250" && q3_info_value(told, "sv_floodProtect") == "0",
+      told);
+  CHECK(q3_info_value(told, "sv_privateClients") == "0" &&
+        q3_info_value(told, "sv_maxRate") == "0");
   CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
 
   // What the level tells every client, and what one player told the server, a key a line.
@@ -210,6 +221,31 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK(t.printed.find("userinfo\n--------\n") != std::string::npos);
   CHECK_MSG(t.printed.find("\nname                Walker\n") != std::string::npos, t.printed);
   CHECK(t.printed.find("\nrate                25000\n") != std::string::npos);
+
+  // The server info a key a line; `status` with every column a client's row has.
+  t.printed.clear();
+  CHECK(t.type("sv_keywords \"duel;late\"") && t.type("serverinfo") && t.type("status"));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("Server info settings:\nsv_hostname ") != std::string::npos, t.printed);
+  CHECK(t.printed.find("num score ping name            lastmsg address               qport rate\n"
+                       "--- ----- ---- --------------- ------- --------------------- ----- -----\n"
+                       "  0     0 ") != std::string::npos);
+  CHECK_MSG(t.printed.find(" Walker          ") != std::string::npos &&
+                t.printed.find(" 25000\n") != std::string::npos,
+            t.printed);
+  {
+    const std::string& now = t.join->end.stream.game.strings[kQ3CsServerInfo];
+    CHECK_MSG(q3_info_value(now, "sv_keywords") == "duellate", now);
+    CHECK(q3_info_value(now, "version").find("ShootersEdge") == 0);
+  }
+  // The channel watched on the console.
+  t.printed.clear();
+  CHECK(t.type("showpackets 1"));
+  t.run(0.2);
+  CHECK(t.type("showpackets 0"));
+  CHECK_MSG(
+      t.printed.find(" in: ") != std::string::npos && t.printed.find(" out: ") != std::string::npos,
+      t.printed);
 
   // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
   t.printed.clear();
@@ -232,7 +268,92 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK_MSG(t.printed.find("No client sits in slot 3.") != std::string::npos, t.printed);
   CHECK(t.join->end.stage != Q3ClientStage::active);
   CHECK(game.seated(t.server.state) == 0);
+  // What only the server writes: the map file's checksum, that a match runs; a hand is refused.
+  t.printed.clear();
+  CHECK(t.type("sv_mapchecksum") && t.type("sv_running 0") && t.type("sv_running"));
+  CHECK(t.type("sv_paused") && t.type("sv_padpackets 12"));
+  t.connect();
+  t.run(3);
+  CHECK_MSG(t.printed.find("sv_mapchecksum is \"\"") == std::string::npos &&
+                t.printed.find("sv_mapchecksum is \"") != std::string::npos,
+            t.printed);
+  CHECK_MSG(t.printed.find("sv_running is \"1\"") != std::string::npos, t.printed);
+  CHECK(t.printed.find("sv_paused is \"0\"") != std::string::npos);
+  // Snapshots padded with operations that do nothing are read all the same.
+  CHECK(t.serve().host.end.config.pad_packets == 12);
+  CHECK(game.seated(t.server.state) == 1 && t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.type("sv_padpackets 0") && t.type("clientkick 0"));
+  t.run(3);
+
+  // The level clock near its end: everyone is let go and the next map starts it from nothing.
+  t.connect();
+  t.run(3);
+  t.serve().time = 0x70000000;
+  t.dropped.clear();
+  t.run(1);
+  CHECK_MSG(t.dropped.find("time wrapping") != std::string::npos, t.dropped);
+  CHECK_MSG(t.serve().time < 60000, std::to_string(t.serve().time));
+  CHECK(t.serve().running && game.seated(t.server.state) == 0);
+  t.run(3);
+
+  // The server emptied by a word, then by the setting, which reads 0 again; it stays up.
+  for (const char* line : {"killserver", "sv_killserver 1"}) {
+    t.connect();
+    t.run(3);
+    CHECK(game.seated(t.server.state) == 1);
+    t.printed.clear();
+    CHECK(t.type(line));
+    t.run(1);
+    CHECK_MSG(game.seated(t.server.state) == 0, line);
+    CHECK_MSG(t.printed.find("Everyone was let go: ") != std::string::npos, t.printed);
+    CHECK(t.join->end.stage != Q3ClientStage::active);
+    CHECK_MSG(
+        t.dropped.find(line[0] == 'k' ? "killserver" : "Server was killed.") != std::string::npos,
+        t.dropped);
+  }
+  t.printed.clear();
+  CHECK(t.type("sv_killserver"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("sv_killserver is \"0\"") != std::string::npos, t.printed);
   gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
+// A server started over a mod folder serves that folder's maps and says so: to browsers as
+// `game`, to clients as the system info's `fs_game`, which the game's own client switches to.
+TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mod";
+  fs::remove_all(root);
+  write_maps(root);
+  fs::create_directories(root / "arena" / "maps");
+  fs::copy_file(root / "baseq3" / "maps" / "hall.bsp", root / "arena" / "maps" / "pit.bsp");
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "pit";
+  c.mod = "arena";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active && t.told_map() == "pit");
+  const std::string& system = t.join->end.stream.game.strings[kQ3CsSystemInfo];
+  CHECK_MSG(q3_info_value(system, "fs_game") == "arena", system);
+  CHECK(q3_server_browse_facts(t.serve().host.end).game_folder == "arena");
+  CHECK(t.type("map hall"));  // the base game's maps are under it still
+  t.run(4);
+  CHECK(t.told_map() == "hall");
+  gs::server_close(t.server);
+  fs::remove_all(root);
+
+  // The base game alone tells no folder.
+  write_maps(root);
+  c.map = "hall";
+  c.mod = "";
+  Table plain;
+  if (!plain.open(c)) return;
+  CHECK(q3_info_value(plain.serve().host.end.game.strings[kQ3CsSystemInfo], "fs_game").empty());
+  gs::server_close(plain.server);
   fs::remove_all(root);
 }
 

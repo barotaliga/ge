@@ -1,0 +1,151 @@
+// A MAP REPOSITORY: a web address, or a GitHub repository, that holds maps for a game, so a server
+// keeps a vast library without keeping the files, and hands its players the address in place of
+// the bytes. A repository is laid out by game folder, and a map is asked for in three shapes, the
+// first found taken:
+// 1. `<game>/maps/<name>.pak` or `.pk3`: the map's pack (engine/vfs/map_pack.hpp), kept as it came;
+// 2. `<game>/maps/<name>.bsp`: the map alone, or with its files appended as a zip, kept as it came;
+// 3. `<game>/package/<name>/...`: a folder holding the map and what it needs, each file pathed
+//    from the game folder (`maps/<name>.bsp`, `sound/...`, `progs/...`). The folder is listed (a
+//    GitHub repository's tree; any other address has no listing and no third shape), its files
+//    fetched several at once and written as the map's pack.
+// Several repositories are tried in the order named.
+//
+// THE ADDRESS (`read_map_repo`): `github:<owner>/<repo>[@<ref>][/<folder>]`, the repository's page
+// `https://github.com/<owner>/<repo>[/tree/<ref>[/<folder>]]`, or any `http://` or `https://`
+// address files lie under. A GitHub repository is read through its raw files, its tree listing
+// and, for a file kept in large file storage (a pointer where the file would be), its media
+// address; the default branch when no ref is named.
+//
+// WHAT IS TAKEN: a map's name of letters, digits and `_-+.` only; from a package, files of the
+// kinds a map carries (`kMapRepoKinds`) at plain paths, at most `most_files` and `most_bytes` in
+// all; anything else is passed over and said. The map itself must come or the fetch fails.
+//
+// A fetch is stepped each frame and never blocks: `map_repo_start`, `map_repo_step` until it is
+// over, then `map_repo_keep` writes what came into a game folder.
+//
+// ge:summary A map fetched from a map repository (a web address or a GitHub repository), 3 shapes
+// ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
+// ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
+// ge:keywords appended-zip map-pack download server-library
+// ge:skill shooter net
+// ge:test tests/shooter_map_repo_test.cpp
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "net/http_fetch.hpp"
+#include "vfs/map_pack.hpp"
+
+namespace ge::shooter {
+
+struct MapRepo {
+  std::string named;  // as it was spelled
+  std::string files;  // the address files are asked under, a `/` at its end
+  // A folder's listing is asked at `list_head + <folder> + list_tail`, a JSON object whose `tree`
+  // lists `{path, type}` under that folder; "" both: the address has no listing.
+  std::string list_head, list_tail;
+  std::string media;  // where a file kept as a large-file pointer is asked instead ("" none)
+  std::string page;   // an address a person can open in a browser
+};
+
+// `text` as a repository; false when it is none of the forms above.
+bool read_map_repo(std::string_view text, MapRepo* out);
+// A setting's list of repositories (spaces, commas or semicolons between them), those that read.
+std::vector<MapRepo> read_map_repos(std::string_view list);
+// Whether `name` may be asked of a repository (above).
+bool map_repo_name_ok(std::string_view name);
+
+// The kinds of file taken from a package folder, lower case, no dot.
+inline constexpr std::array<std::string_view, 22> kMapRepoKinds = {
+    "bsp", "ent", "lit", "loc",  "wav", "ogg", "mdl", "md2",  "md3",    "spr",   "sp2",
+    "txt", "png", "jpg", "jpeg", "tga", "pcx", "wal", "skin", "shader", "arena", "rtlights"};
+
+struct MapRepoOptions {
+  ge::net::HttpOptions http;  // the agent, the proxy, the roots, the stall
+  std::string map_ending = ".bsp";
+  int connections = 4;                      // a package's files fetched at once
+  size_t most_files = 2000;                 // a package's files at most
+  uint64_t most_bytes = uint64_t{1} << 29;  // everything fetched for one map at most
+};
+
+enum class MapRepoShape : uint8_t { none, pack, map, package };
+enum class MapRepoState : uint8_t { idle, running, done, failed };
+
+struct MapRepoFetch {
+  MapRepoState state = MapRepoState::idle;
+  std::vector<MapRepo> repos;
+  std::string game, map;
+  MapRepoOptions options;
+  // What came (`done`): the shape, the repository it came from, the files pathed from the game
+  // folder (a pack or a map: the one file), a line for each thing worth telling, and on `failed`
+  // why.
+  MapRepoShape shape = MapRepoShape::none;
+  size_t repo = 0;
+  ge::vfs::NamedFiles files;
+  std::vector<std::string> said;
+  std::string error;
+  // The work: the candidate asked now, a package's listed files and the fetches running.
+  int stage = 0;
+  ge::net::HttpFetch one;
+  struct Slot {
+    ge::net::HttpFetch fetch;
+    size_t file = 0;
+    bool media = false;
+  };
+  std::vector<std::string> listed;  // a package's paths, from the game folder
+  size_t next = 0, left = 0;
+  std::vector<Slot> slots;
+  uint64_t bytes = 0;
+};
+
+// Starts fetching the map `map` (no folder, no ending) of the game folder `game` from `repos` at
+// `now_s`; a name that may not be asked, or no repository, fails at once.
+void map_repo_start(MapRepoFetch& f, std::vector<MapRepo> repos, std::string game,
+                    const std::string& map, const MapRepoOptions& options, double now_s);
+// Moves it on; true once it is over (`done` or `failed`).
+bool map_repo_step(MapRepoFetch& f, double now_s);
+void map_repo_cancel(MapRepoFetch& f);
+// The bytes come so far, for a progress line.
+uint64_t map_repo_received(const MapRepoFetch& f);
+// The address of the repository a finished fetch came from, for a person ("" when none did).
+std::string map_repo_page(const MapRepoFetch& f);
+
+// A finished fetch as the one file to keep, named from the game folder: a pack or a map as it
+// came (`maps/<name>.pak`, `maps/<name>.bsp`), a package built as the map's pack.
+bool map_repo_file(const MapRepoFetch& f, std::string* name, std::vector<uint8_t>* bytes,
+                   std::string* error);
+// Keeps that file in the game folder `dir` on disk; `*kept` is its name. False with the reason
+// and the next step.
+bool map_repo_keep(const MapRepoFetch& f, const std::string& dir, std::string* kept,
+                   std::string* error);
+
+// A SERVER'S USE OF ONE: a map it is asked to change to and lacks is fetched before the change,
+// which waits meanwhile (the match goes on), and kept in the game folder, so the server holds
+// only the maps it has played. The players are told as it starts, every few seconds as it comes,
+// and when it is ready, with the repository's address for a person to get the map himself.
+struct MapRepoHost {
+  std::vector<MapRepo> repos;  // the setting, read
+  MapRepoOptions options;
+  MapRepoFetch fetch;
+  std::string map;  // the map being fetched ("": none)
+  double said_s = 0;
+};
+enum class MapRepoHold : uint8_t { waiting, kept, failed };
+// One step of fetching `map` for the game folder `game`, kept in `dir` on disk; called each frame
+// until it is not `waiting`. `say` takes each line for the players. `kept`: `*file` is what was
+// written, from the game folder; `failed`: `*file` is why (no repository holds it, or the disk).
+MapRepoHold map_repo_hold(MapRepoHost& h, const std::string& game, const std::string& map,
+                          const std::string& dir, double now_s,
+                          const std::function<void(const std::string&)>& say, std::string* file);
+// What a server tells its clients (`*maprepo`): the game folder, then each repository as it was
+// spelled, spaces between; "" with no repository. `read_map_repo_told` reads it back.
+std::string map_repo_told(const MapRepoHost& h, const std::string& game);
+bool read_map_repo_told(std::string_view told, std::string* game, std::vector<MapRepo>* repos);
+
+}  // namespace ge::shooter
