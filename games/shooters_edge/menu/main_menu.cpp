@@ -1511,7 +1511,8 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.page == "options" && e.item == "screenshots") return Outcome::screenshots;
   if (e.item == "join" && entry->opens.empty()) return Outcome::servers;
   if (e.item == "demos" && entry->opens.empty()) return Outcome::demos;
-  if (e.page == "main" && e.item == "games") return Outcome::games;
+  // SELECT GAME, and a game's own MODS row: the games, each with its packs and mods.
+  if (e.page == "main" && (e.item == "games" || e.item == "mods")) return Outcome::games;
   // NEW GAME with a game running: the question first (its YES runs `newgame`).
   if (e.page == "single" && e.item == "new" && host.server != nullptr && menu.open("newgame"))
     return Outcome::none;
