@@ -1409,7 +1409,8 @@ GNU General Public License, version 2 or (at your option) any later version
 License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
 depends on GPL code (`tools/check-plugins.mjs`). The third tier is GPL-3.0-or-later: a game module
-whose source is under version 3 (Doom 3's, M66), in a folder of its own. Each classic game is a
+whose source is under version 3 (Doom 3's, M66; Return to Castle Wolfenstein's, M77; Wolfenstein:
+Enemy Territory's, M78), each in a folder of its own. Each classic game is a
 module picked at build time (`SE_GAMES`), and a build goes out under the highest tier it includes
 (`BUILD-LICENCE.txt`). Version 2 or later is what the classic games themselves say, checked
 against each source's own notice:
@@ -1426,12 +1427,14 @@ against each source's own notice:
 | Frogbot | Released as "GPL" with no version (a forum post); GPL v2 §9 then lets a user pick any version | Yes |
 | Doom and Doom II (id's linuxdoom release) | The GPL v2 text in `LICENSE.TXT` with no version in the files (GPL v2 § 9: any version); id's later copy in Doom 3 BFG's `doomclassic/` says v3 or later | Yes: read the linuxdoom release, not the BFG copy |
 | Doom 3 (id Software's release) | GPL v3 or any later version, plus id's additional terms (warranty, liability, notices and trademarks, origin, indemnification: all of the kinds GPL v3 § 7 allows) | No: read directly only for Doom 3's own GPL-3.0-or-later module; the clean room for every other destination (below) |
+| Return to Castle Wolfenstein, Wolfenstein: Enemy Territory (id Software's releases; M77, M78) | GPL v3 or any later version, plus id's additional terms, as released; checked against the files' own notice when each is listed in the sources' manifest | No: each read directly only for its own GPL-3.0-or-later module; the clean room for every other destination (below) |
 | Quake 4 | Only the game code's SDK, under id/Raven's proprietary licence; its engine is Doom 3's | No: the clean room (below) |
 
-Every source but Doom 3 says "version 2, or any later version", so the GPL side is
+Every source but Doom 3 and the two Wolfenstein games says "version 2, or any later version", so the GPL side is
 GPL-2.0-or-later, the same terms as the games it plays, and it stays there. Doom 3's code comes in
 under v3 with its additional terms in its own module alone (`games/shooters_edge/d3/`, its
-`LICENSE.md`), so only a build that includes Doom 3 is GPL-3.0-or-later as a whole; "or later" is
+`LICENSE.md`), so only a build that includes Doom 3 is GPL-3.0-or-later as a whole (the two Wolfenstein games
+the same, each in its own module: `rtcw/`, `et/`); "or later" is
 what lets the GPL-2.0-or-later code be part of that build. No GPL-2.0-or-later directory depends
 on the GPL-3.0 module (`tools/check-plugins.mjs`), and what Doom 3 shares with other games (its
 formats' readers) is written in the GPL-2.0-or-later plugins from public descriptions and

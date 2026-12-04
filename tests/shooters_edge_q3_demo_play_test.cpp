@@ -365,6 +365,26 @@ TEST(the_games_events_are_heard_once_each_in_the_voice_of_whoever_they_happen_to
   CHECK(s.started.empty());  // a second cry inside half a second is not given
 }
 
+TEST(a_shot_is_new_to_the_one_scene_made_after_it) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(), d, error));
+  // Bo (entity 3) fires in the second frame: his figure says so in that scene alone.
+  const auto fired_ms = [&d]() {
+    const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+    if (view == nullptr) return -2;
+    for (const cl::Q3SceneFigure& fig : view->scene.figures)
+      if (fig.entity == 3) return fig.fired_ms;
+    return -2;
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(fired_ms() == -1);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(fired_ms() == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(fired_ms() == 200);  // 200 ms a frame: long past the flash
+}
+
 TEST(a_recording_heard_opens_its_sounds_as_its_own_game_does) {
   // The packs hold the first figure's cry alone: the game gives it to a figure with none.
   std::vector<float> tone(2205);

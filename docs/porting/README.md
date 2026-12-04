@@ -114,7 +114,8 @@ is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:
 | --- | --- | --- |
 | A GPL-2.0-or-later directory | GPL "version 2 or any later version", or permissive | **Read directly**: open it, grep it, run it; then write our own code (§ Behaviour, not code) |
 | Doom 3's GPL-3.0-or-later module | Doom 3's GPL-3.0 source | **Read directly**, by a session that writes nowhere else |
-| A GPL-2.0-or-later directory | GPL-3.0 source (an idea of Doom 3's for a shared module) | The clean room, on its own roadmap row |
+| Another GPL-3.0-or-later game's module (Return to Castle Wolfenstein's, Wolfenstein: Enemy Territory's) | That game's GPL-3.0 source | **Read directly**, by a session that writes nowhere else |
+| A GPL-2.0-or-later directory | GPL-3.0 source (an idea of Doom 3's or of either Wolfenstein game's for a shared module) | The clean room, on its own roadmap row |
 | An MPL-2.0 directory (the engine, a non-shooter genre module) | Any GPL source, this tree's GPL directories included | The clean room, on its own roadmap row |
 | Anywhere | Source no tier can take (Quake 4's game SDK, GPL version 2 only, no licence) | The clean room |
 

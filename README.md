@@ -192,7 +192,7 @@ The tree has three licence tiers, split by directory so that a game built on the
 | --- | --- | --- |
 | Everything not listed below: `engine/`, `games/fall_line/`, the plugins `helicopter`, `mountain`, `paramotor`, `racing`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
 | The first-person games' code: `genres/brush/`, `genres/morph/`, `genres/move/`, `genres/rooms/`, `genres/shooter/`, `genres/shooterbots/`, `games/shooters_edge/classic/`, `genres/progs/`, `games/shooters_edge/` (classic enhance with it) and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
-| A game module of Shooter's Edge whose source is under version 3 (Doom 3's, M66): its own `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
+| A game module of Shooter's Edge whose source is under version 3 (Doom 3's, M66; Return to Castle Wolfenstein's, M77; Wolfenstein: Enemy Territory's, M78): its own `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
 
 **A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is
 file-level: changes to the engine's files are shared under MPL-2.0, and a game's own files are
