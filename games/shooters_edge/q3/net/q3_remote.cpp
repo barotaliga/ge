@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
+#include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "vfs/search.hpp"
 
@@ -213,13 +214,17 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
 void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Remote& q = q3_remote(r);
   q.tracer.reset();
+  q.solids.reset();
   Q3Predict fresh;
   fresh.fixed_msec = q.predict.fixed_msec;
   fresh.no_footsteps = q.predict.no_footsteps;
   q.predict = fresh;
   if (level == nullptr || level->family != ge::brush::Family::v46) return;
   q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
-  q.predict.world = gc::Q3BrushWorld{q.tracer.get()}.world();
+  q.solids = std::make_shared<Q3SolidWorld>();
+  q.solids->map = server::q3_brush_collide(*q.tracer);
+  q.predict.solids = q.solids.get();
+  q.predict.world = q.solids->world();
 }
 
 void q3_remote_stop(Remote& r) {
@@ -319,6 +324,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       // A new level: the old one's brushes are the window's to drop, and the server's step and
       // footsteps are told again.
       q.tracer.reset();
+      q.solids.reset();
       q.predict = Q3Predict{};
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
@@ -434,6 +440,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     const float* at = q.predict.state.origin;
     r.prediction = {at[0], at[1], at[2]};
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
+    // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
+    q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
   }
   return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }
