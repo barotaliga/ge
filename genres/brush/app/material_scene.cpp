@@ -506,8 +506,12 @@ void fill_deforms(const Material& m, float seconds, StageRecord* r) {
         to.v[1] = d.bulge_height;
         to.v[2] = seconds * d.bulge_speed;
         break;
-      case DeformKind::none:
       case DeformKind::normals:
+        to.kind = 4;
+        to.v[0] = d.wave.amplitude;
+        to.v[1] = seconds * d.wave.frequency;
+        break;
+      case DeformKind::none:
       case DeformKind::projection_shadow:
       case DeformKind::autosprite:
       case DeformKind::autosprite2:

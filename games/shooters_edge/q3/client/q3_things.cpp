@@ -423,11 +423,9 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
         mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
     add(barrel);
   }
-  // The flash of a weapon that fires without pause; a single shot's flash is one of the frame's
-  // effects.
-  const bool steady = fig.weapon == gc::kQ3LightningGun || fig.weapon == gc::kQ3Gauntlet ||
-                      fig.weapon == gc::kQ3GrapplingHook;
-  if (steady && fig.firing && arm.has_flash &&
+  // The flash at the muzzle: while a weapon that fires without pause does, or just after a
+  // single shot.
+  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float sway = (flicker(now_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
     ca::Q3ModelOnFrame flash;
@@ -503,9 +501,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
         mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
     add(barrel);
   }
-  const bool steady = fig.weapon == gc::kQ3LightningGun || fig.weapon == gc::kQ3Gauntlet ||
-                      fig.weapon == gc::kQ3GrapplingHook;
-  if (steady && fig.firing && arm.has_flash &&
+  if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float turn = (flicker(scene.time_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
     ca::Q3ModelOnFrame flash;

@@ -135,23 +135,58 @@ fn table_value(cycle: u32, place: f32) -> f32 {
   return 0.0;
 }
 
-// The vertex where the record's deforms leave it.
-fn deformed(record: u32, v: VertexIn) -> vec3f {
+// A value at every whole point of space and time, -1 .. 1, the same wherever it is asked.
+fn drift_point(p: vec4i) -> f32 {
+  let q = bitcast<vec4u>(p) * vec4u(0x9e3779b1u, 0x85ebca77u, 0xc2b2ae3du, 0x27d4eb2fu);
+  var h = q.x ^ q.y ^ q.z ^ q.w;
+  h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
+  h = (h ^ (h >> 12u)) * 0x297a2d39u;
+  h = h ^ (h >> 15u);
+  return f32(h >> 8u) * (2.0 / 16777215.0) - 1.0;
+}
+
+// The same between the whole points: each of the sixteen round `at` by how near it is.
+fn drift(at: vec4f) -> f32 {
+  let low = floor(at);
+  let part = at - low;
+  var sum = 0.0;
+  for (var corner = 0u; corner < 16u; corner++) {
+    let step = vec4u(corner, corner >> 1u, corner >> 2u, corner >> 3u) & vec4u(1u);
+    let near = mix(1.0 - part, part, vec4f(step));
+    sum += drift_point(vec4i(low) + vec4i(step)) * near.x * near.y * near.z * near.w;
+  }
+  return sum;
+}
+
+// A vertex and its normal where the record's deforms leave them.
+struct Moved {
+  pos: vec3f,
+  nrm: vec3f,
+}
+
+fn deformed(record: u32, v: VertexIn) -> Moved {
   var pos = v.pos;
+  var nrm = v.nrm;
   for (var k = 0u; k < 3u; k++) {
     let kind = records[record].deforms[k].kind;
     let d = records[record].deforms[k].v;
     if (kind == 1u) {
       let place = (d.z + (pos.x + pos.y + pos.z) * d.w) + records[record].deforms[k].turn;
-      pos = pos + v.nrm * (d.x + table_value(records[record].deforms[k].cycle, place) * d.y);
+      pos = pos + nrm * (d.x + table_value(records[record].deforms[k].cycle, place) * d.y);
     } else if (kind == 2u) {
       pos = pos + d.xyz;
     } else if (kind == 3u) {
       let step = i32((1024.0 / 6.283185307179586) * (v.st.x * d.x + d.z)) & 1023;
-      pos = pos + v.nrm * (sin(f32(step) * (6.283185307179586 / 1023.0)) * d.y);
+      pos = pos + nrm * (sin(f32(step) * (6.283185307179586 / 1023.0)) * d.y);
+    } else if (kind == 4u) {
+      // The normal alone, leaned by d.x a different way along each axis, drifting at d.y.
+      let at = pos * 0.98;
+      let lean = vec3f(drift(vec4f(at, d.y)), drift(vec4f(at.x + 100.0, at.yz, d.y)),
+                       drift(vec4f(at.x + 200.0, at.yz, d.y)));
+      nrm = normalize(nrm + lean * d.x);
     }
   }
-  return pos;
+  return Moved(pos, nrm);
 }
 
 // A point's fog coordinates: across, how deep the eye looks into the fog toward it; down, how
@@ -178,7 +213,7 @@ fn fog_cover(st: vec2f) -> f32 {
   return sqrt(floor(min(depth * 8.0, 1.0) * 255.0) / 255.0);
 }
 
-fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
+fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f, nrm: vec3f) -> vec2f {
   let coords = records[record].layers[which].coords;
   var uv = vec2f(0.0);
   if (coords == 1u) {
@@ -188,7 +223,7 @@ fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
   } else if (coords == 3u) {
     // The eye's mirror image in the surface, read sideways and up.
     let viewer = normalize(records[record].eye.xyz - pos);
-    let mirrored = v.nrm * (2.0 * dot(v.nrm, viewer)) - viewer;
+    let mirrored = nrm * (2.0 * dot(nrm, viewer)) - viewer;
     uv = vec2f(0.5 + mirrored.y * 0.5, 0.5 - mirrored.z * 0.5);
   } else if (coords == 4u) {
     uv = vec2f(dot(pos, records[record].layers[which].s_axis.xyz),
@@ -219,7 +254,9 @@ fn layer_coords(record: u32, which: u32, v: VertexIn, pos: vec3f) -> vec2f {
 @vertex
 fn vs_main(v: VertexIn) -> VertexOut {
   var o: VertexOut;
-  let pos = deformed(v.record, v);
+  let moved = deformed(v.record, v);
+  let pos = moved.pos;
+  let nrm = moved.nrm;
   let local = vec4f(pos, 1.0);
   let placed = vec3f(dot(records[v.record].place[0], local), dot(records[v.record].place[1], local),
                      dot(records[v.record].place[2], local));
@@ -256,7 +293,7 @@ fn vs_main(v: VertexIn) -> VertexOut {
   if (mode == 1u) {
     // A highlight: the map's one fixed light mirrored in the surface toward the eye.
     let to_light = normalize(vec3f(-960.0, 1980.0, 96.0) - pos);
-    let mirrored = v.nrm * (2.0 * dot(v.nrm, to_light)) - to_light;
+    let mirrored = nrm * (2.0 * dot(nrm, to_light)) - to_light;
     let toward = dot(mirrored, normalize(records[v.record].eye.xyz - pos));
     var shine = 0.0;
     if (toward >= 0.0) {
@@ -281,8 +318,8 @@ fn vs_main(v: VertexIn) -> VertexOut {
     }
   }
   o.colour = bytes / 255.0;
-  o.uv0 = layer_coords(v.record, 0u, v, pos);
-  o.uv1 = layer_coords(v.record, 1u, v, pos);
+  o.uv0 = layer_coords(v.record, 0u, v, pos, nrm);
+  o.uv1 = layer_coords(v.record, 1u, v, pos, nrm);
   return o;
 }
 

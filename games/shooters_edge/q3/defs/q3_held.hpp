@@ -13,12 +13,15 @@
 //   sine of the clock in seconds, on all three angles).
 // - **A wide view** lowers the weapon: a fifth of a unit for each degree of the field of view
 //   past 90 (`q3_held_drop`).
+// - **The flash at the muzzle** (`q3_flash_shown`, for any figure's weapon, not the viewer's
+//   alone): the lightning gun, the gauntlet and the grapple show it for as long as they fire;
+//   every other weapon for the fiftieth of a second after a shot left it.
 //
 // A sine is taken in double and rounded to float.
 //
 // ge:summary Quake III Arena's first-person weapon as numbers: the hands' frame, the sway, the drop
 // ge:keywords q3 held-weapon first-person view-weapon hands hand-frame sway bob drift fov-drop
-// ge:keywords q3_hands_frame q3_held_sway q3_held_drop
+// ge:keywords q3_hands_frame q3_held_sway q3_held_drop q3_flash_shown muzzle-flash
 // ge:skill classic shooter
 // ge:test tests/classic_q3_held_test.cpp
 #pragma once
@@ -69,5 +72,15 @@ inline std::array<float, 3> q3_held_sway(float floor_speed, int32_t bob_cycle, i
 // How far below the eye a field of view of `fov` degrees across puts the weapon, units (0 or
 // less).
 inline float q3_held_drop(float fov) { return fov > 90.0f ? -0.2f * (fov - 90.0f) : 0.0f; }
+
+// Whether `weapon` shows its flash: `firing` is the figure's firing flag, `fired_ms` the time
+// since a shot left the weapon (below 0: none known).
+inline constexpr int32_t kQ3FlashMs = 20;
+inline bool q3_flash_shown(int32_t weapon, bool firing, int32_t fired_ms) {
+  if (weapon == kQ3LightningGun || weapon == kQ3Gauntlet || weapon == kQ3GrapplingHook) {
+    return firing;
+  }
+  return fired_ms >= 0 && fired_ms <= kQ3FlashMs;
+}
 
 }  // namespace ge::classic
