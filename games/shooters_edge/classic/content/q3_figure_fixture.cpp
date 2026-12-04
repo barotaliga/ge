@@ -161,6 +161,7 @@ Files q3_things_fixture() {
   thing("models/powerups/health/mega_sphere.md3", {-9, -9, -3}, {9, 9, 15}, metal, {});
   thing("models/powerups/instant/quad.md3", {-5, -5, 0}, {5, 5, 16}, glow, {});
   thing("models/powerups/instant/quad_ring.md3", {-12, -12, -1}, {12, 12, 1}, metal, {});
+  thing("models/flags/r_flag.md3", {-1, -8, 0}, {1, 8, 40}, glow, {});
   // A weapon's model is made about its grip, so its middle lies ahead of where it is held.
   thing("models/weapons2/machinegun/machinegun.md3", {-2, -2, -3}, {22, 2, 3}, metal,
         {{"tag_barrel", {22, 0, 0}}, {"tag_flash", {30, 0, 0}}});
