@@ -9,7 +9,7 @@
 //   its maps' files in a folder; a recording the file already names adds nothing, so the same
 //   match may be handed over twice.
 // - THE SERVER'S HOOK (`hot_recorded`): what a game's `ServerGame::recorded` calls with the
-//   finished recording; the line it answers is printed on the server's console.
+//   finished recording; the reading runs on a worker thread, off the server's frame.
 //
 // ge:summary sv_hotspots: a server's finished recording appended to its map's hot spot file
 // ge:keywords hotspots hot-spots sv_hotspots append_hotspots hot_recorded server-learns autorecord
@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "server/server.hpp"
 
@@ -54,9 +55,19 @@ struct HotAppend {
 bool append_hotspots(const std::filesystem::path& recording, const std::filesystem::path& dir,
                      HotAppend& out, std::string& error);
 
+// The same for a recording's bytes, called `name` in each file's sources.
+bool append_hotspots(std::vector<uint8_t> bytes, const std::string& name,
+                     const std::filesystem::path& dir, HotAppend& out, std::string& error);
+
 // `ServerGame::recorded` for a game whose folder under the server's root is `folder`: with
-// `sv_hotspots` on, `path` appended to `<root>/<folder>/hotspots/`; the line to print ("": off).
+// `sv_hotspots` on, `path`'s bytes are taken at once and appended to `<root>/<folder>/hotspots/`
+// BY A WORKER THREAD, so the server's frame pays for reading the file from disk and nothing else
+// (a 20 minute match takes a second or more to read through). The worker prints what it did on
+// the server's console when it is done, takes one recording at a time and finishes its last
+// before the process ends. The answer is a line only when the recording cannot be read.
 std::string hot_recorded(const ge::server::ServerConfig& config, std::string_view folder,
                          const std::string& path);
+// Blocks until the worker has nothing left, and gives the lines it said since the last call.
+std::vector<std::string> hot_wait();
 
 }  // namespace shooters_edge::client
