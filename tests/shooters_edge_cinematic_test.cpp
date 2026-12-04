@@ -14,7 +14,9 @@
 #include "audio/synth.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/cin.hpp"
+#include "shooters_edge/classic/content/roq.hpp"
 #include "shooters_edge/client/cinematic.hpp"
+#include "ui/draw.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -66,6 +68,46 @@ TEST(a_movie_plays_on_the_clock_waits_for_the_menu_and_gives_way_to_the_last_pic
   CHECK(c.picture.width == 4 && c.picture.rgba[0] == 7);
   CHECK(cl::cinematic_frame(c, files, synth, true, false, false, 60.0));   // no skip, no clock
   CHECK(!cl::cinematic_frame(c, files, synth, false, false, true, 61.0));  // a new game
+  CHECK(!cl::cinematic_on(c));
+}
+
+TEST(a_film_plays_at_its_own_pictures_a_second_in_colour_shown_four_by_three) {
+  // A film of 20 pictures at 10 a second, 32 by 16, each picture one cell all over: picture k is
+  // cell k, a grey that brightens.
+  std::vector<cc::RoqCell> cells;
+  for (int n = 0; n < 20; ++n) {
+    cc::RoqCell cell;
+    cell.luma.fill(uint8_t(10 + n * 10));
+    cells.push_back(cell);
+  }
+  std::vector<std::vector<uint8_t>> frames;
+  frames.reserve(20);
+  for (int k = 0; k < 20; ++k) frames.emplace_back(size_t{16} * 8, uint8_t(k));
+  const std::vector<int16_t> sound(size_t{22050} * 2, 300);
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(ge::vfs::write_pak({{"video/logo.RoQ", cc::write_roq(32, 16, 10, cells, frames, 1, sound)}},
+                           &pak, &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  ge::audio::Synth synth;
+  cl::Cinematic c;
+  cl::cinematic_start(c, "logo.RoQ");
+  CHECK(cl::cinematic_frame(c, files, synth, false, false, false, 5.0));
+  CHECK(c.showing == "logo.RoQ" && c.film && c.fps == 10 && c.shown == 0);
+  CHECK(c.picture.width == 32 && c.picture.height == 16);
+  CHECK(c.picture.rgba[0] == cc::roq_colour(10, 128, 128)[0] && c.picture.rgba[3] == 255);
+  CHECK(c.left_sound && c.left_sound->rate == 22050 && c.left_sound->samples.size() == 44100);
+  CHECK(cl::cinematic_frame(c, files, synth, false, false, false, 5.55));
+  CHECK(c.shown == 5 && c.picture.rgba[0] == cc::roq_colour(60, 128, 128)[0]);
+  // Shown four by three whatever its own shape: on a 1600 by 900 screen, 1200 wide in the middle.
+  ge::ui::DrawList dl;
+  dl.begin(1600, 900);
+  cl::draw_cinematic(dl, c, 1600, 900);
+  const ge::ui::Rect shown = dl.cmds().back().box.rect;
+  CHECK(shown.w == 1200 && shown.h == 900 && shown.x == 200 && shown.y == 0);
+  // Past its last picture it is over, and nothing is left on the screen.
+  CHECK(!cl::cinematic_frame(c, files, synth, false, false, false, 7.5));
   CHECK(!cl::cinematic_on(c));
 }
 

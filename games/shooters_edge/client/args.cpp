@@ -201,6 +201,17 @@ bool parse(int argc, char** argv, Args& a, std::string& why) {
       a.plus.emplace_back(arg);
     }
   }
+  // A launcher's own spelling of the mod's folder (`+set fs_game <folder>`, Quake III Arena's):
+  // the folder is taken as `-game` gives it, and the words leave the console's line.
+  for (size_t w = 0; w + 2 < a.plus.size(); ++w) {
+    const std::string& set = a.plus[w];
+    if ((set != "+set" && set != "+seta" && set != "+sets") || a.plus[w + 1] != "fs_game") continue;
+    if (!a.game_set) a.game = a.plus[w + 2];
+    a.game_set = true;
+    a.plus.erase(a.plus.begin() + static_cast<std::ptrdiff_t>(w),
+                 a.plus.begin() + static_cast<std::ptrdiff_t>(w) + 3);
+    break;
+  }
   return true;
 }
 
