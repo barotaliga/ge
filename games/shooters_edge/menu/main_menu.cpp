@@ -1152,6 +1152,7 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
       ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
       it.hint = std::string(e.hint);
       it.opens = std::string(e.opens);
+      it.entry = std::string(e.starts);
       it.prominent = e.page == "host" && e.id == "start";
       for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
       if (!e.bind.empty()) {  // a key row: its keys are its one choice
@@ -1559,7 +1560,25 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     con.execute(coop ? "coopgame 0 " + name : "map " + name);
     return Outcome::close;
   }
-  if (!entry->line.empty()) con.execute(entry->line);
+  if (!entry->line.empty()) {
+    // Each `{id}` is the words typed into that text item of the page; one left empty holds the
+    // line back.
+    std::string line;
+    for (std::string_view rest = entry->line; !rest.empty();) {
+      const size_t open = rest.find('{'), shut = rest.find('}', open == rest.npos ? 0 : open);
+      if (open == rest.npos || shut == rest.npos) {
+        line += rest;
+        break;
+      }
+      const ge::ui::Item* typed = page->find(rest.substr(open + 1, shut - open - 1));
+      if (typed == nullptr || typed->entry.empty()) return Outcome::none;
+      line += rest.substr(0, open);
+      for (const char c : typed->entry)  // one console word: nothing that ends or splits a line
+        if (c != ';' && c != '"' && c != ' ' && c != '\n') line += c;
+      rest.remove_prefix(shut + 1);
+    }
+    con.execute(line);
+  }
   return entry->closes ? Outcome::close : Outcome::none;
 }
 

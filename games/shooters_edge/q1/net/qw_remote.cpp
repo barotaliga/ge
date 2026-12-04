@@ -1074,6 +1074,11 @@ void snap_step(Remote& r, std::vector<std::string>& said) {
   client_upload_start(r.end, std::move(picture));
 }
 
+// Settings of the game loaded that its server reads from a player's user info: told at the join
+// and whenever one moves. Quake III Arena's `cg_autoswitch` is whether a weapon picked up is
+// taken in hand, which that game's server decides for a seat sending the shared command.
+constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
+
 // `rate` and `password` as the window's settings now have them, told to the server joined when
 // they moved since the join (Quake's `setinfo`, Quake II's whole user info again).
 void user_info_step(Remote& r) {
@@ -1111,6 +1116,12 @@ void user_info_step(Remote& r) {
     if (now.empty() || now == *held) continue;
     *held = now;
     client_command(r.end, std::string("setinfo ") + key + " \"" + now + "\"");
+  }
+  for (size_t i = 0; i < std::size(kGameInfoSettings); ++i) {
+    const std::string now = r.setting(kGameInfoSettings[i]);
+    if (now.empty() || now == r.seen_game_info[i]) continue;
+    r.seen_game_info[i] = now;
+    client_command(r.end, std::string("setinfo ") + kGameInfoSettings[i] + " " + now);
   }
   // `msg` and `noaim` as they now are.
   if (const std::string m = r.setting("msg"); !m.empty() && std::atoi(m.c_str()) != c.msg) {
@@ -1500,6 +1511,14 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.msg = std::atoi(cvar("msg", "1").c_str());
     cfg.noaim = cvar("noaim", "0") == "1";
     cfg.extra_info = r.extra_info;
+    for (size_t i = 0; i < std::size(kGameInfoSettings); ++i) {
+      const std::string now = cvar(kGameInfoSettings[i], "");
+      r.seen_game_info[i] = now;
+      if (now.empty()) continue;  // not a setting of the game loaded
+      std::erase_if(cfg.extra_info,
+                    [i](const auto& kv) { return kv.first == kGameInfoSettings[i]; });
+      cfg.extra_info.emplace_back(kGameInfoSettings[i], now);
+    }
     cfg.ruleset = cvar("ruleset", "default");  // the competition ruleset (qw_remote_rulesets.hpp)
     cfg.password = cvar("password", "");       // a closed server's password
     // `spectator 1` joins to watch; any other word but 0 is a spectators' password as well.

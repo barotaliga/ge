@@ -340,3 +340,47 @@ TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do
   CHECK(m->remote_foot(remote, progress).empty() && progress == -1);
   CHECK(m->rulesets().empty() && m->record_tail().size() == 8 && m->weapon_command(3).empty());
 }
+
+// A config's own rotation: each map's line is kept in a setting the config made, and names the
+// next map's line for the match's end.
+TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_chain";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.offline = true;
+  c.created["d1"] = "map yard ; set nextmap vstr d2";
+  const gs::ServerGame& game = q3_dedicated_game();
+  std::string error;
+  void* g = game.create(c, error);
+  CHECK_MSG(g != nullptr, error);
+  if (g == nullptr) return;
+  const auto map_now = [&] {
+    ge::net::Status status;
+    game.fill_status(g, status);
+    return status.map;
+  };
+  CHECK(map_now() == "hall");
+  CHECK(game.console(g, "set d2 \"map hall ; set nextmap vstr d1\""));
+  CHECK(game.console(g, "vstr d1"));
+  CHECK(map_now() == "yard");
+  CHECK(q3_dedicated_serve(g).game->set.next_map == "vstr d2");
+  // The match ends: the rules ask for the next map, and the chain turns.
+  for (const char* next : {"hall", "yard", "hall"}) {
+    q3_dedicated_serve(g).asked.emplace_back("vstr nextmap");
+    for (int i = 0; i < 20; i++) game.frame(g);
+    CHECK_MSG(map_now() == next, map_now());
+  }
+  // A line that runs itself is cut off and said.
+  CHECK(game.console(g, "set loop vstr loop"));
+  CHECK(game.console(g, "vstr loop"));
+  std::vector<std::string> said;
+  game.console_lines(g, said);
+  bool told = false;
+  for (const std::string& line : said) told = told || line.find("without end") != std::string::npos;
+  CHECK(told);
+  game.destroy(g);
+  fs::remove_all(root);
+}
