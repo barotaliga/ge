@@ -228,6 +228,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: where Quake III Arena's own menu pictures sit on its 640 by 480 screen (the frames' and the back corner's rectangles, the rows' first line and pitch): the places the packs' art is drawn for, which a look that matches the original pixel for pixel must use. Layout data the art fixes; the layout, the letter cutter and the drawing are our own code"
+    },
+    {
+      "file": "games/shooters_edge/classic/content/roq.cpp",
+      "name": "weights",
+      "level": "warn",
+      "why": "numbers: the four colour weights of the film format (1.402, 0.34414, 0.71414, 1.772: the standard ones for luma and two chromas) with the format's own rounding, which every film's cells were made for and another decoder's pictures were held to within two levels. Data the format fixes, kept in one table apart from the code; the reader itself (whole pages, a painter and a code reader of our own) shares no routine, structure or name"
     }
   ]
 }

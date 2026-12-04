@@ -96,6 +96,7 @@ struct Q3ServerConfig {
   // The channel watched: every datagram of a client's channel, in or out, noted in `channel_notes`
   // (show_packets); every gap and every datagram out of its order noted there (show_drop).
   bool show_packets = false, show_drop = false;
+  int32_t pad_packets = 0;    // operations that do nothing added to every snapshot, to test rates
   std::string rcon_password;  // the remote console's; empty: none is offered
   int32_t rcon_gap_ms = 500;  // the least time between two remote console lines, whoever asks
 };

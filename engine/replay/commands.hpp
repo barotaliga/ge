@@ -41,7 +41,7 @@
 // ge:summary The commands track: every player's buttons, view angles and moves, command by command
 // ge:keywords commands track player-input usercmd keys buttons keystrokes mouse view-angles move
 // ge:keywords commands_chunk read_commands commands_reset commands_meta stream_commands
-// ge:keywords PlayerCommand CommandState input-recording demo-inputs training-data
+// ge:keywords player-command command-state input-recording demo-inputs training-data
 // ge:skill replay
 // ge:test tests/replay_commands_test.cpp
 #pragma once
@@ -79,6 +79,7 @@ struct PlayerCommand {
 struct CommandState {
   std::vector<PlayerCommand> last;  // by player slot
   std::vector<uint8_t> seen;        // 1: the slot has a command in this block
+  std::vector<uint8_t> scratch;     // the writer's: one command's fields before its mask
 };
 
 // The state started over: at each block's end when writing, at each block's start when reading.

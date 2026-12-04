@@ -73,6 +73,35 @@ struct Reader {
 // Floats compared by their bits, so -0 and a NaN's payload are kept as written.
 bool same(float a, float b) { return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b); }
 
+// One command's changed fields gathered as they are found: each field that differs from the
+// player's command before sets its bit and adds its bytes, and the mask is written ahead of them
+// once every field has been asked.
+struct Changes {
+  uint8_t mask;
+  std::vector<uint8_t>& body;
+  void number(uint8_t bit, uint64_t now, uint64_t before) {
+    if (now == before) return;
+    mask |= bit;
+    put_u(body, now);
+  }
+  // `count` floats under one bit: all of them written when any differs.
+  void reals(uint8_t bit, const float* now, const float* before, int count) {
+    bool differ = false;
+    for (int i = 0; i < count; i++) differ |= !same(now[i], before[i]);
+    if (!differ) return;
+    mask |= bit;
+    for (int i = 0; i < count; i++) put_f(body, now[i], before[i]);
+  }
+  // `count` numbers that belong to this command alone: written when any is not 0.
+  void once(uint8_t bit, const int32_t* now, int count) {
+    bool any = false;
+    for (int i = 0; i < count; i++) any |= now[i] != 0;
+    if (!any) return;
+    mask |= bit;
+    for (int i = 0; i < count; i++) put_s(body, now[i]);
+  }
+};
+
 PlayerCommand& slot(CommandState& s, uint32_t player) {
   if (s.last.size() <= player) {
     s.last.resize(player + 1);
@@ -98,33 +127,23 @@ void commands_reset(CommandState& s) {
 void commands_chunk(CommandState& s, std::span<const PlayerCommand> commands,
                     std::vector<uint8_t>& out) {
   put_u(out, commands.size());
+  Changes ch{0, s.scratch};
   for (const PlayerCommand& c : commands) {
-    PlayerCommand& p = slot(s, c.player);
-    uint8_t mask = 0;
-    if (c.msec != p.msec) mask |= kCmdMsec;
-    if (c.buttons != p.buttons) mask |= kCmdButtons;
-    if (!same(c.view[0], p.view[0])) mask |= kCmdPitch;
-    if (!same(c.view[1], p.view[1])) mask |= kCmdYaw;
-    if (!same(c.view[2], p.view[2])) mask |= kCmdRoll;
-    if (!same(c.move[0], p.move[0]) || !same(c.move[1], p.move[1]) || !same(c.move[2], p.move[2]))
-      mask |= kCmdMove;
-    if (c.select != 0) mask |= kCmdSelect;
-    if (c.mouse[0] != 0 || c.mouse[1] != 0) mask |= kCmdMouse;
+    PlayerCommand& before = slot(s, c.player);
+    ch.mask = 0;
+    ch.body.clear();
+    // The fields in the order the mask's bits run, which is the order a reader takes them in.
+    ch.number(kCmdMsec, c.msec, before.msec);
+    ch.number(kCmdButtons, c.buttons, before.buttons);
+    static constexpr uint8_t kAngle[3] = {kCmdPitch, kCmdYaw, kCmdRoll};
+    for (int a = 0; a < 3; a++) ch.reals(kAngle[a], &c.view[a], &before.view[a], 1);
+    ch.reals(kCmdMove, c.move, before.move, 3);
+    ch.once(kCmdSelect, &c.select, 1);
+    ch.once(kCmdMouse, c.mouse, 2);
     put_u(out, c.player);
-    out.push_back(mask);
-    if (mask & kCmdMsec) put_u(out, c.msec);
-    if (mask & kCmdButtons) put_u(out, c.buttons);
-    if (mask & kCmdPitch) put_f(out, c.view[0], p.view[0]);
-    if (mask & kCmdYaw) put_f(out, c.view[1], p.view[1]);
-    if (mask & kCmdRoll) put_f(out, c.view[2], p.view[2]);
-    if (mask & kCmdMove)
-      for (int i = 0; i < 3; i++) put_f(out, c.move[i], p.move[i]);
-    if (mask & kCmdSelect) put_s(out, c.select);
-    if (mask & kCmdMouse) {
-      put_s(out, c.mouse[0]);
-      put_s(out, c.mouse[1]);
-    }
-    p = c;
+    out.push_back(ch.mask);
+    out.insert(out.end(), ch.body.begin(), ch.body.end());
+    before = c;
     s.seen[c.player] = 1;
   }
 }

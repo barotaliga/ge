@@ -54,6 +54,12 @@ TEST(an_info_answer_is_short_and_carries_the_askers_word_back) {
   Q3BrowseFacts mod = facts();
   mod.game_folder = "arena";
   CHECK(q3_info_answer(mod, "").find("\\game\\arena") != std::string::npos);
+  // The join's ping limits are told only when set.
+  CHECK(q3_info_answer(mod, "").find("Ping") == std::string::npos);
+  mod.min_ping = 40;
+  mod.max_ping = 250;
+  const std::string limited = q3_info_answer(mod, "");
+  CHECK_MSG(limited.find("\\minPing\\40\\maxPing\\250") != std::string::npos, limited);
 }
 
 TEST(a_status_answer_is_the_server_info_and_a_line_a_client) {

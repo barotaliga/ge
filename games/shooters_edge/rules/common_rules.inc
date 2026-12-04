@@ -62,6 +62,10 @@ bool q2_weapon_frame(A& q);
 void q2_weapon_precache(A& q);
 bool q2_obituary(A& q, int32_t targ, int32_t attacker);
 void q2_footsteps(A& q);
+// common_q3_arms: Quake III Arena's weapons whole, when the arsenal's rows name them
+bool q3_weapon_frame(A& q);
+void q3_weapon_precache(A& q);
+bool q3_obituary(A& q, int32_t targ, int32_t attacker);
 // common_items
 void backpack_drop(A& q);
 // A dead player's power (`kItQuad` or `kItInvisibility`) left where they died with the time it had

@@ -2,7 +2,7 @@
 title: A new track in a server's stream breaks every reader that says "keyframe, else frame"; take chunks by their track
 date: 2026-12-04
 scope: engine/server/record.cpp, engine/replay/commands.hpp, tests/server_record_test.cpp, engine/lab/labs/tv_lab.cpp, engine/lab/labs/server_record_lab.cpp
-concepts: [track, commands-track, player-input, reader, unknown-track, server-record, tv_commands, shared-frame]
+concepts: [track, commands-track, player-input, reader, unknown-track, server-record, tv-commands, shared-frame]
 ---
 
 The server's stream had two tracks for a year, and four readers (two tests, two labs) fed every
