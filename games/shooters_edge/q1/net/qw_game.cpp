@@ -1972,7 +1972,6 @@ gs::ServerGame make() {
   g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
   g.listing = listing_protocol("qw");
   g.match_report = match_report;
-  g.recorded = qw_recorded;  // sv_hotspots
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {
     sheet_rows(*static_cast<const Game*>(game), out);
