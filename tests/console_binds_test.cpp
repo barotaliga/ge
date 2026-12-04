@@ -23,6 +23,30 @@ TEST(key_names) {
   CHECK(!normalize_key("", k) && k.empty());
 }
 
+// Every punctuation key by its character, and each character typed with shift as shift and its
+// key, so a classic config's `bind _ sizedown` is read.
+TEST(punctuation_keys_and_their_shifted_characters) {
+  std::string k;
+  for (const char* key : {"-", "=", "[", "]", "'", ",", ".", "/", "\\", "`"})
+    CHECK_MSG(normalize_key(key, k) && k == key, key);
+  CHECK(normalize_key(";", k) && k == "semicolon");
+  const std::pair<const char*, const char*> shifted[] = {
+      {"_", "shift+-"},  {"+", "shift+="},         {"{", "shift+["},  {"}", "shift+]"},
+      {"|", "shift+\\"}, {":", "shift+semicolon"}, {"\"", "shift+'"}, {"<", "shift+,"},
+      {">", "shift+."},  {"?", "shift+/"},         {"!", "shift+1"},  {"@", "shift+2"},
+      {"#", "shift+3"},  {"$", "shift+4"},         {"%", "shift+5"},  {"^", "shift+6"},
+      {"&", "shift+7"},  {"*", "shift+8"},         {"(", "shift+9"},  {")", "shift+0"},
+  };
+  for (const auto& [typed, key] : shifted) CHECK_MSG(normalize_key(typed, k) && k == key, typed);
+  CHECK(normalize_key("ctrl+_", k) && k == "ctrl+shift+-");
+  CHECK(normalize_key("shift+_", k) && k == "shift+-");
+  Console c;
+  c.execute("bind _ sizedown\nbind - sizedown\nbind \";\" messagemode\n");
+  CHECK(c.binds().get(BindMode::game, "shift+-") == "sizedown");
+  CHECK(c.binds().get(BindMode::game, "-") == "sizedown");
+  CHECK(c.binds().get(BindMode::game, "semicolon") == "messagemode");
+}
+
 TEST(older_key_names_are_read_as_the_key_they_name) {
   std::string k;
   CHECK(normalize_key("UPARROW", k) && k == "up");
