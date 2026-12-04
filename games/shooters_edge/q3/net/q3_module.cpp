@@ -138,12 +138,7 @@ void on_command(Remote& r, const std::string& line) {
 }
 
 std::string on_foot(const Remote& r, double& progress) {
-  progress = -1;
-  const Q3Remote& q = q3_remote(r);
-  if (!q.join) return {};
-  const Q3ClientStage stage = q.join->end.stage;
-  if (stage != Q3ClientStage::connected && stage != Q3ClientStage::primed) return {};
-  return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
+  return q3_remote_foot(q3_remote(r), progress);
 }
 
 std::string on_frame(Remote&, double, std::vector<std::string>&) { return {}; }

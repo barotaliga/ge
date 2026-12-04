@@ -208,7 +208,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   double frame_old_s = -1, frame_new_s = -1;  // lerp: the last two frames' times (network clock)
   const std::vector<sh::BrushModel>* world = nullptr;  // prediction: the level's models ([0] world)
   std::string server_name;                             // as asked ("host:port")
-  std::string why;                                     // why it dropped
+  std::string asked;  // `connect`'s address as typed: a join asked again reads its port anew
+  std::string why;    // why it dropped
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (qw_remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
@@ -400,6 +401,9 @@ std::string remote_queue_step(Remote& r, std::vector<std::string>& said);
 // The window's frame of it: its news printed on the console, and `connect` run once found; then the
 // match recorded on its own (qw_match_record.hpp) and the answers to an rcon sent while not joined.
 void remote_queue_frame(Remote& r, ge::console::Console& con);
+// A join still unanswered that went out in another game's protocol than the window's now (asked
+// before the game's folder had opened): `remote_queue_frame` asks it again in the game's own.
+bool remote_join_outlived_its_game(const Remote& r);
 // What the server stuffed (`stuffed_run`) run in `con`: a Quake II server's as typed
 // (cl_ignore_stufftext filtered it), a QuakeWorld server's as the server's (console.hpp: only the
 // commands a game lets a server run, and only the server's own settings).

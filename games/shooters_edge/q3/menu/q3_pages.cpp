@@ -15,12 +15,16 @@
 //   inverted ("high quality sky" is the fast sky switched off).
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
 //   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
+// - GAME SERVER (the hosting page) asks the game type in the game's four (free for all,
+//   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
+//   cooperative, teamplay and the monsters' skill.
 // - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
 //   it lights up the day that name is registered.
 //
 // ge:summary Quake III Arena's main menu table: root, setup, game options, in-game and team pages
 // ge:keywords q3-menu quake-iii-arena menu pages setup game-options in-game-page team-page
-// ge:keywords handicap crosshair simple-items marks brass dynamic-lights fast-sky bots restart
+// ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
+// ge:keywords dynamic-lights fast-sky bots restart
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <string_view>
@@ -51,6 +55,21 @@ constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"8
                                 {"60", "60"},    {"55", "55"}, {"50", "50"}, {"45", "45"},
                                 {"40", "40"},    {"35", "35"}, {"30", "30"}, {"25", "25"},
                                 {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
+
+// The four games a match is hosted as, by the number the rules read.
+constexpr Choice kGameTypes[] = {{"FREE FOR ALL", "0"},
+                                 {"TOURNAMENT", "1"},
+                                 {"TEAM DEATHMATCH", "3"},
+                                 {"CAPTURE THE FLAG", "4"}};
+// The hosting page's GAME TYPE row, in place of Quake's.
+constexpr Entry kHostGameType = {.page = "host",
+                                 .id = "g_gametype",
+                                 .text = "GAME TYPE",
+                                 .kind = ItemKind::choice,
+                                 .hint = "Which game the match is, from its first map on.",
+                                 .needs = "g_gametype",
+                                 .target = Target::server,
+                                 .choices = kGameTypes};
 
 struct Switch {
   std::string_view page, cvar, text, hint;
@@ -314,6 +333,13 @@ const MenuTable& q3_menu() {
     for (const Entry& e : entries()) {
       // One renderer drew this game: the row that picks which of two to match has no place.
       if (e.page == "video" && e.id == "vid_ref") continue;
+      // The hosting page: the game's own four types where Quake asks deathmatch or cooperative;
+      // teams are a game type here, and no monsters fight at a skill.
+      if (e.page == "host" && e.id == "deathmatch") {
+        out.push_back(kHostGameType);
+        continue;
+      }
+      if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
     }

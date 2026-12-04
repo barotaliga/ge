@@ -86,6 +86,16 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   CHECK(item(m, "video", "vid_ref") == nullptr && item(m, "video", "r_quality") != nullptr);
   CHECK(item(sm::build_menu(sm::classic_menu()), "video", "vid_ref") != nullptr);
   CHECK(item(m, "multi", "join") != nullptr);
+  // The match hosted is one of the game's four types; Quake's rows for it are left out.
+  const ge::ui::Item* type = item(m, "host", "g_gametype");
+  CHECK(type != nullptr && type->text == "GAME TYPE");
+  if (type != nullptr) {
+    const std::vector<std::string> types = {"FREE FOR ALL", "TOURNAMENT", "TEAM DEATHMATCH",
+                                            "CAPTURE THE FLAG"};
+    CHECK(type->choices == types);
+  }
+  CHECK(item(m, "host", "deathmatch") == nullptr && item(m, "host", "teamplay") == nullptr);
+  CHECK(item(m, "host", "skill") == nullptr && item(m, "host", "fraglimit") != nullptr);
   CHECK(item(m, "main", "single")->opens == "host");
 }
 
