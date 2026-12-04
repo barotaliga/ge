@@ -186,8 +186,15 @@ void pose_of(const DemoState& s, DemoPose& p, double time) {
   p.view = s.module_view;
 }
 
-// Each player's own clock at `b`, the frame after `a` (A PLAYER'S OWN CLOCK); none when `b` is
-// not drawn from `a`.
+// A PLAYER'S OWN CLOCK: the server moves a player when his own commands come and sends where he
+// stood after the last one, so between two frames he has moved for one command, two or none,
+// whatever the time between the frames. Where the recording carries his velocity (a client's), how
+// long he moved is the way he went along his velocity over its speed. Each frame's place then has
+// its own time, the frame's plus `own`: the moved time over the frame's, summed, eased back to
+// none (`kOwnEase`) and held under `kOwnMost` so it stays within the four frames held. A player
+// slower than `kOwnLeastSpeed` eases back to the frames' clock.
+//
+// Each player's own clock at `b`, the frame after `a`; none when `b` is not drawn from `a`.
 void own_clocks(const DemoPose& a, DemoPose& b, bool between) {
   b.own.fill(0);
   const auto span = static_cast<float>(b.time - a.time);
@@ -215,6 +222,11 @@ void own_clocks(const DemoPose& a, DemoPose& b, bool between) {
 
 }  // namespace
 
+// A STEADY CLOCK: a client's recording stamps each frame with the time its packet came, kept in
+// 32 bits: hours into a server's day that is a grid of 4 ms, on top of the network's own
+// unevenness, so frames 13 ms apart read as 12 and 16 by turns and everything drawn between them
+// changes speed at each. Each frame's time here is the last one's plus the pace, both pulled a
+// little towards the stamp; a stamp more than `kSteadyMost` off (a stall, a seek) is taken as read.
 double steady_step(SteadyClock& c, double read) {
   const double last = c.read;
   c.read = read;

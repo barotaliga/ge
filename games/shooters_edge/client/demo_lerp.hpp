@@ -33,22 +33,10 @@
 // Two frames less than `kLeastCurveSpan` apart are drawn straight. `demo_lerp 1` keeps the
 // straight line throughout, as the classic clients draw a demo.
 //
-// A STEADY CLOCK (`SteadyClock`, under the curve): a client's recording stamps each frame with the
-// time its packet came, kept in 32 bits: hours into a server's day that is a grid of 4 ms, on top
-// of the network's own unevenness, so frames 13 ms apart read as 12 and 16 by turns and everything
-// drawn between them changes speed at each. The playback (timedemo.hpp) runs such a recording on a
-// clock that follows the stamps slowly (`steady_step`): each frame's time is the last one's plus
-// the pace, both pulled a little towards the stamp, and a stamp more than `kSteadyMost` off (a
-// stall, a seek) is taken as read.
-//
-// A PLAYER'S OWN CLOCK (`DemoPose::own`, under the curve): the server moves a player when his own
-// commands come and sends where he stood after the last one, so between two frames he has moved
-// for one command, two or none, whatever the time between the frames. Where the recording carries
-// his velocity (a client's), how long he moved is read back from it: the way he went along his
-// velocity, over its speed. Each frame's place then has its own time, the frame's plus `own` (the
-// moved time over the frame's, summed, eased back to none and held under `kOwnMost`), and a
-// picture draws him between the two of the four frames held whose own times it lies between. A
-// player slower than `kOwnLeastSpeed` or not moved at all eases back to the frames' clock.
+// A STEADY CLOCK, A PLAYER'S OWN CLOCK (under the curve; `SteadyClock`, `DemoPose::own`): a
+// client's recording stamps its frames on a coarse clock, which the playback follows slowly, and
+// its players move on their own commands: each one's place has its own time, read from his
+// velocity, and he is drawn between the frames whose own times the picture lies between.
 //
 // A STRIDE: a thing that is not a player and stood still through the frame before (a walking
 // monster, which the program moves a stride at a time, ten a second, while a recording holds 72
@@ -68,8 +56,7 @@
 // ge:summary A demo drawn between its last two frames: players, entities and the view interpolated
 // ge:keywords demo interpolation lerp smooth smoothing jerky stutter multiview mvd playdemo
 // ge:keywords demovideo between-frames one-frame-behind teleport snap respawn gib setangle
-// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity demo_lerp shortest-angle
-// ge:keywords steady-clock steady_step own-clock player-velocity packet-jitter time-stamp judder
+// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity demo_lerp steady-clock own-clock
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
 #pragma once
