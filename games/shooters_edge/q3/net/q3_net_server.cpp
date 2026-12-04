@@ -251,6 +251,8 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
     // A pack going down rides the whole message alone; its state moves only when that fits.
     Q3Sending going = slot.sending;
     if (attempt == 0) q3_send_write(w, going, q3_send_budget(slot.rate, slot.snapshot_ms), now_ms);
+    for (int32_t pad = 0; attempt == 0 && pad < end.config.pad_packets; pad++)
+      w.write_byte(kQ3SvcNop);
     w.write_byte(kQ3SvcEnd);
     if (!w.overflowed) {
       if (attempt == 0) slot.sending = going;
@@ -632,6 +634,8 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
+  facts.min_ping = end.config.min_ping;
+  facts.max_ping = end.config.max_ping;
   for (const Q3ServerSlot& slot : end.slots)
     if (slot.state >= Q3SlotState::connected)
       facts.players.push_back({slot.score, slot.ping, slot.name});

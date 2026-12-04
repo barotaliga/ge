@@ -2,6 +2,7 @@
 //
 // ge:summary Quake III Arena's join settings registered: their defaults, ranges and words
 // ge:keywords q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload rconaddress
+// ge:keywords net_qport
 // ge:skill console net
 // ge:test tests/shooters_edge_q3_net_cvars_test.cpp
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -39,6 +40,80 @@ void add_q3_net_cvars(con::Console& c) {
          .help = "Whether a pack a server plays and you lack is fetched from it when you join.",
          .kind = con::CvarKind::boolean,
          .values = "0: not fetched (the default); 1: fetched and kept beside the game's own",
+         .related = "connect"});
+  v.add({.name = "cl_packetdup",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "How many of your earlier packets' moves each packet repeats, against loss.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 5,
+         .values = "0: none; 1: the packet before (the default); up to 5",
+         .related = "cl_maxpackets"});
+  v.add({.name = "cl_nodelta",
+         .fallback = "0",
+         .help = "Asks the server for whole snapshots, never the change from one before.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: changes (the default); 1: whole, much more to carry",
+         .related = "rate"});
+  v.add({.name = "cl_shownet",
+         .fallback = "0",
+         .help = "Prints each message read from the server on the console.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 3,
+         .values = "0: quiet (the default); 1: its size; 2: what it carried; 3: its entities too",
+         .related = "cl_showsend"});
+  v.add({.name = "cl_showsend",
+         .fallback = "0",
+         .help = "Prints each packet sent to the server and the moves in it on the console.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: quiet (the default); 1: a line a packet",
+         .related = "cl_shownet"});
+  v.add({.name = "cl_timeout",
+         .fallback = "200",
+         .flags = con::kArchive,
+         .help = "How long a joined server may send nothing before you leave it, in seconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 86400,
+         .values = "0: never; 1..86400: that many seconds (200 the default)",
+         .overlap = con::Overlap::same,
+         .related = "connect"});
+  // Written by the window while joined, for a connect screen to read.
+  v.add({.name = "cl_currentserveraddress",
+         .fallback = "",
+         .flags = con::kReadOnly,
+         .help = "The address of the server last joined.",
+         .kind = con::CvarKind::text,
+         .values = "written by the game",
+         .related = "connect"});
+  v.add({.name = "cl_downloadname",
+         .fallback = "",
+         .flags = con::kReadOnly,
+         .help = "The pack being fetched from the server, empty when none is.",
+         .kind = con::CvarKind::text,
+         .values = "written by the game",
+         .related = "cl_allowdownload"});
+  for (const auto& [name, help] :
+       {std::pair{"cl_downloadsize", "The size in bytes of the pack being fetched."},
+        std::pair{"cl_downloadcount", "The bytes of the pack being fetched that have come."},
+        std::pair{"cl_downloadtime", "When the fetch began, in milliseconds of the game's clock."}})
+    v.add({.name = name,
+           .fallback = "0",
+           .flags = con::kReadOnly,
+           .help = help,
+           .kind = con::CvarKind::integer,
+           .values = "written by the game",
+           .related = "cl_downloadname"});
+  v.add({.name = "net_qport",
+         .fallback = "0",
+         .help = "The number that names your connection to a server behind a router that moves "
+                 "your port.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 65535,
+         .values = "0: a new one picked at each join (the default); else that number",
          .related = "connect"});
   if (v.find("rcon_address") != nullptr) v.add_synonym("rconaddress", "rcon_address");
 }

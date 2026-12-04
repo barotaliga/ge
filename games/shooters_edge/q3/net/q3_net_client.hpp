@@ -63,7 +63,11 @@ struct Q3ClientConfig {
   int max_packets = 30;         // messages a second at most while in the game
   int packet_repeats = 1;       // messages each move rides beside its own (0 to 5)
   bool no_delta = false;        // always ask for whole snapshots
-  std::string ask;              // a word after the challenge request's own ("": a plain request)
+  // The connection watched, in `notes`: each server message read (1: its size; 2: what it
+  // carried; 3: its entities too), each message sent.
+  int show_net = 0;
+  bool show_send = false;
+  std::string ask;  // a word after the challenge request's own ("": a plain request)
   // The packs this client plays out of (q3_packs.hpp), for a server that checks them; each
   // one `wanted` is named in the proof as read from.
   Q3PackList packs;
@@ -140,6 +144,9 @@ struct Q3ClientEnd {
   std::string long_string;  // a long config string's pieces so far
 
   std::vector<Q3ClientEvent> events;
+  // Lines for the player's console the owner takes: packets that came out of turn and were
+  // ignored, snapshots thrown away, and what `show_net` and `show_send` ask for.
+  std::vector<std::string> notes;
   uint64_t messages_in = 0, messages_out = 0, moves_out = 0, snapshots = 0, snapshots_delta = 0,
            snapshots_thrown = 0, game_states = 0, bytes_in = 0, bytes_out = 0;
   // A file coming down the connection (`q3_client_fetch`).

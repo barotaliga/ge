@@ -165,6 +165,14 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: none; 1: drawn (the default)",
           .related = "cg_draw2D"},
          &on.friend_marks);
+  v.bind({.name = "cg_brassTime",
+          .fallback = "2500",
+          .flags = con::kArchive,
+          .help = "How long a shell thrown by the machinegun lies, in milliseconds; the "
+                  "shotgun's lie three times as long.",
+          .values = "0: no shells are thrown; 2500 (the default)",
+          .related = "cg_gibs"},
+         &on.shells_ms);
 }
 
 void add_q3_config_names(con::Console& c) {
@@ -286,6 +294,9 @@ void add_q3_config_names(con::Console& c) {
 
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
+  // A line typed in the console with no slash: a command when its first word is one (or an alias
+  // or a setting), else said to everyone, as the game says a bare line in a match.
+  if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));

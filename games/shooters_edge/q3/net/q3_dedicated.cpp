@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
@@ -21,6 +22,7 @@
 #include "net/tunnel.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -31,6 +33,7 @@
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -48,6 +51,18 @@ constexpr const char* kFirstMap = "q3dm1";
 constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     shooters_edge::client::kHotRules[0],
+};
+
+// The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
+// to the disk at once when g_logsync is on.
+struct MatchLog {
+  std::string name = "games.log";
+  std::string folder;  // where it is written: the root's base folder
+  std::string open;    // the path `file` is open on
+  std::ofstream file;
+  const sv::Q3Game* of = nullptr;  // the match `at` counts in
+  size_t at = 0;                   // how much of its log is written
+  bool sync = false;
 };
 
 struct Game {
@@ -78,11 +93,13 @@ struct Game {
   bool beat_asked = false;  // `heartbeat`: the masters told at the next pass
   bool kill = false;        // sv_killserver: everyone is let go at the next pass
   bool show_packets = false, show_drop = false;  // showpackets, showdrop
+  int32_t pad_packets = 0;                       // sv_padpackets
   bool pure_said = false;  // the console was told why the packs are not checked
   bool closing = false;    // the line a match's end runs is being run: a map it names is the next
   int32_t reserved = 0;    // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   std::string keywords;           // sv_keywords
+  std::string mod;                // the mod folder ("" the base game alone)
   int64_t clock_us = 0;           // an offline game's
   uint64_t maps_served = 0;
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
@@ -90,6 +107,7 @@ struct Game {
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
+  MatchLog log;
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -116,7 +134,17 @@ std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, s
   }
   auto level = std::make_unique<Q3ServeLevel>();
   if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
+  level->file_checksum = int32_t(shooters_edge::server::md4_word(bytes));
   return level;
+}
+
+// The settings only the server writes: what map file it holds and whether a match runs.
+void told_state(Game& g) {
+  const auto tell = [&g](const char* name, const std::string& value) {
+    g.cvars.set(name, value, con::Source::code);
+  };
+  tell("sv_mapchecksum", g.level ? std::to_string(g.level->file_checksum) : std::string());
+  tell("sv_running", g.serve.running ? "1" : "0");
 }
 
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
@@ -143,10 +171,12 @@ void tell_packs(Game& g, const std::string& map) {
 
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
+  g.serve.host.end.game_folder = g.mod;
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
   g.level = std::move(fresh);
+  told_state(g);
   g.maps_served++;
   if (started) g.said.push_back("Serving the map " + g.level->name + ".");
   return started;
@@ -210,6 +240,8 @@ void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string
   if (const con::Cvar* now = g.cvars.find(name); now != nullptr && now->has_latched)
     g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
 }
+
+constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
 
 // THE SERVER EMPTIED: every client let go with `told` as the last word. A server of ours always
 // holds a map, so it stays up on this one for whoever comes next.
@@ -306,6 +338,17 @@ bool run_own(Game& g, std::string_view line) {
     // No bots sit on this server, so `allbots` finds none and says nothing.
     if (dropped == 0 && !all && !q3_same_word(words[1], "allbots"))
       g.said.push_back("No player here is named " + wanted + ".");
+    return true;
+  }
+  if (q3_same_word(word, "map_restart")) {
+    // A restart in place cannot seat more players or play another game: with either waiting for
+    // a map, the map is started again from its file. Otherwise the line is the match's own.
+    bool waits = false;
+    for (const char* name : {"sv_maxclients", "g_gametype"})
+      if (const con::Cvar* held = g.cvars.find(name); held != nullptr) waits |= held->has_latched;
+    if (!waits) return false;
+    g.said.push_back("A setting that waits for a map was changed: the map starts again.");
+    same_map(g);
     return true;
   }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
@@ -430,6 +473,33 @@ void run_rcons(Game& g) {
   }
 }
 
+// THE MATCH LOG ON DISK: whatever the rules logged since the last pass is added to the file's
+// end, so a file kept across matches holds them one after another. A file that cannot be opened
+// is said once and asked for again only under another name.
+void keep_log(Game& g) {
+  MatchLog& log = g.log;
+  const sv::Q3Game& game = *g.serve.game;
+  if (log.of != &game || game.log.size() < log.at) {
+    log.of = &game;
+    log.at = 0;
+  }
+  const std::string path = log.name.empty() ? std::string() : log.folder + "/" + log.name;
+  if (path != log.open) {
+    if (log.file.is_open()) log.file.close();
+    log.file.clear();
+    log.open = path;
+    if (!path.empty()) {
+      log.file.open(path, std::ios::app | std::ios::binary);
+      if (!log.file) g.said.push_back("The match log " + path + " could not be opened.");
+    }
+  }
+  const std::string_view fresh = std::string_view(game.log).substr(log.at);
+  log.at = game.log.size();
+  if (fresh.empty() || !log.file.is_open()) return;
+  log.file.write(fresh.data(), std::streamsize(fresh.size()));
+  if (log.sync) log.file.flush();
+}
+
 void pass(Game& g, int64_t now_us) {
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
@@ -445,11 +515,21 @@ void pass(Game& g, int64_t now_us) {
   told.show_packets = g.show_packets;
   told.show_drop = g.show_drop;
   g.serve.config.keywords = g.keywords;
+  g.serve.host.end.game_folder = g.mod;
+  g.serve.host.end.config.pad_packets = g.pad_packets;
+  // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
+  // the next map starts it from nothing.
+  if (g.serve.running && g.serve.time > kClockEndMs) {
+    empty_server(g, "Restarting server due to time wrapping");
+    g.serve.time = 0;
+    next_map(g);
+  }
   if (g.kill) {
     empty_server(g, "Server was killed.");
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
   q3_serve_frame(g.serve, now_us);
+  keep_log(g);
   drain(g);
   run_rcons(g);
   for (std::string& line : std::exchange(g.serve.host.end.channel_notes, {}))
@@ -483,7 +563,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
         "build it with q3 among its games";
     return nullptr;
   }
-  if (!gc::content::open_game_dir(c.root, "", g->files, error, *g->content)) return nullptr;
+  // THE MOD FOLDER: the top of `sv_mod`'s folders is searched over the base game's, and told to
+  // browsers (`game`) and to clients (the system info's `fs_game`), who switch to theirs.
+  std::string mod =
+      c.mod.substr(c.mod.find_last_of(',') == std::string::npos ? 0 : c.mod.find_last_of(',') + 1);
+  while (!mod.empty() && mod.front() == ' ') mod.erase(0, 1);
+  while (!mod.empty() && mod.back() == ' ') mod.pop_back();
+  std::string refused;
+  gc::content::game_folder_check(mod, g->content->base_dir, refused);
+  if (!refused.empty())
+    g->said.push_back("The mod folder's name may hold letters, digits, _ and - only.");
+  if (!gc::content::open_game_dir(c.root, mod, g->files, error, *g->content)) return nullptr;
+  g->mod = mod;
   // The rules' settings, bound to the match the port will serve.
   g->serve.game = std::make_unique<sv::Q3Game>();
   sv::Q3Settings& set = g->serve.game->set;
@@ -497,6 +588,23 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "20 by default",
                  .related = "sv_maxclients"},
                 &g->fps);
+  g->log.folder = c.root + "/" + std::string(g->content->base_dir);
+  g->cvars.bind({.name = "g_log",
+                 .fallback = "games.log",
+                 .flags = con::kServer,
+                 .help = "The file the match log is added to, in the game's base folder: every "
+                         "start, join, kill, item, chat line and score with the match clock.",
+                 .kind = con::CvarKind::text,
+                 .values = "games.log by default; empty: no file",
+                 .related = "g_logsync"},
+                &g->log.name);
+  g->cvars.bind({.name = "g_logsync",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Whether each line of the match log reaches the disk as it is written.",
+                 .values = "0: when the system writes it (the default); 1: at once",
+                 .related = "g_log"},
+                &g->log.sync);
   g->cvars.bind({.name = "sv_pure",
                  .fallback = "1",
                  .flags = con::kServer | con::kLatch,
@@ -623,6 +731,37 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "0: nothing (the default); 1: empty the server now",
                  .related = "sv_timeout"},
                 &g->kill);
+  g->cvars.bind({.name = "sv_padpackets",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Adds this many operations that do nothing to every snapshot, to test "
+                         "how players' rates hold.",
+                 .min = 0,
+                 .max = 1000,
+                 .values = "0: none (the default)",
+                 .related = "sv_maxrate showpackets"},
+                &g->pad_packets);
+  g->cvars.add({.name = "sv_mapchecksum",
+                .fallback = "",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "The checksum of the map file being served.",
+                .kind = con::CvarKind::text,
+                .values = "written by the server",
+                .related = "sv_pure"});
+  g->cvars.add({.name = "sv_running",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while a match runs on this server.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_paused"});
+  g->cvars.add({.name = "sv_paused",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while the match is paused; a server of its own never pauses.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_running"});
   g->cvars.bind({.name = "showpackets",
                  .fallback = "0",
                  .flags = con::kServer,

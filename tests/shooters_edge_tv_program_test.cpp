@@ -306,3 +306,102 @@ TEST(a_shared_moment_opens_that_recording_at_that_time_in_place_of_the_broadcast
   // The words of nothing playing are none.
   CHECK(cl::program_share(cl::TvProgram{}, cl::Timedemo{}).empty());
 }
+
+namespace {
+
+// The folder of `make_list` with two playlist files to browse beside it; the folder's path.
+std::string make_shelf() {
+  const std::filesystem::path dir = std::filesystem::path(make_list()).parent_path() / "shelf";
+  std::filesystem::create_directories(dir);
+  std::ofstream(dir / "Grand Final.txt") << "title: 9 vs DR\n"
+                                            "description: The whole final, map by map\n"
+                                            "../two.qwd  Map one\n"
+                                            "../three.qwd Map two\n";
+  std::ofstream(dir / "warmup.txt") << "../one.qwd\n";
+  std::ofstream(dir / "broken.txt") << "title: Nothing that plays\n../junk.qwd\n";
+  return dir.string();
+}
+
+}  // namespace
+
+TEST(a_folder_of_playlist_files_is_read_with_titles_and_descriptions) {
+  tv::Node node;
+  std::vector<std::string> log;
+  std::string error;
+  CHECK_MSG(cl::playlist_tv_shelf(make_shelf(), node, log, error), error);
+  CHECK(node.shelf.size() == 2);  // the broken one is left out and said
+  CHECK(node.shelf[0].id == "grand-final" && node.shelf[0].title == "9 vs DR" &&
+        node.shelf[0].description == "The whole final, map by map");
+  CHECK(node.shelf[0].list.entries.size() == 2 && node.shelf[0].list.entries[0].title == "Map one");
+  CHECK(node.shelf[1].id == "warmup" && node.shelf[1].title == "warmup" &&
+        node.shelf[1].description.empty());
+  CHECK(node.library.size() == 3);  // every recording once, for a viewer to fetch
+  bool said = false;
+  for (const std::string& l : log) said = said || l.find("broken.txt") != std::string::npos;
+  CHECK(said);
+  CHECK(!cl::playlist_tv_shelf("/no/such/folder", node, log, error));
+}
+
+TEST(a_viewer_browses_the_playlists_picks_one_and_watches_it_to_its_end) {
+  Rig r;
+  if (!load(r)) return;
+  std::vector<std::string> log;
+  std::string error;
+  CHECK_MSG(cl::playlist_tv_shelf(make_shelf(), r.node, log, error), error);
+  r.now = 1.0;
+  Viewer a, b;
+  r.join(a, 1, 0);
+  r.join(b, 2, 0);
+  r.run(0.5);
+  CHECK(r.live(a) && a.program.shelf.size() == 2 && !a.program.browse);
+  r.tap(a, 4);  // A: the Playlists page, the broadcast its first row
+  CHECK(a.program.browse && a.program.browse_cursor == 0);
+  r.tap(a, 81);  // Down: 9 vs DR
+  r.tap(a, 40);  // Enter
+  r.run(0.5);
+  CHECK(!a.program.browse && a.program.in == 0 && a.program.entry == 0 && !r.live(a));
+  CHECK(a.t.name == "Map one" && r.live(b));  // nobody else moved
+  const std::string words = cl::program_share(a.program, a.t);
+  CHECK_MSG(words.starts_with("list=grand-final&demo=" +
+                              r.node.shelf[0].list.entries[0].sha256.substr(0, 12)),
+            words);
+  // It plays on into its second recording, and at the end the page comes back.
+  r.run(4.2);
+  CHECK(a.program.in == 0 && a.program.entry == 1 && a.t.name == "Map two");
+  r.run(5.5);
+  CHECK(a.program.browse && a.program.browse_cursor == 1);
+  // The page's first row is the broadcast again.
+  r.tap(a, 82);  // Up
+  r.tap(a, 40);
+  r.run(0.5);
+  CHECK(a.program.in < 0 && r.live(a));
+  // A link with the playlist opens it at its moment.
+  Viewer c;
+  CHECK(cl::program_open_share(
+      c.program,
+      "#list=grand-final&demo=" + r.node.shelf[0].list.entries[1].sha256.substr(0, 12) + "&t=2"));
+  r.join(c, 3, 9.0);
+  r.run(0.5);
+  CHECK(c.program.in == 0 && c.program.entry == 1);
+  CHECK_MSG(c.t.timeline.t > 2.0 && c.t.timeline.t < 3.0, std::to_string(c.t.timeline.t));
+  // A link to the page alone opens it over the broadcast.
+  Viewer d;
+  CHECK(cl::program_open_share(d.program, "#playlists"));
+  r.join(d, 4, 0);
+  r.run(0.5);
+  CHECK(d.program.browse && r.live(d));
+}
+
+TEST(a_node_with_playlists_and_nothing_on_the_air_opens_on_the_page) {
+  Rig r;
+  std::vector<std::string> log;
+  std::string error;
+  CHECK_MSG(cl::playlist_tv_shelf(make_shelf(), r.node, log, error), error);
+  Viewer a;
+  r.join(a, 1, 0);
+  r.run(0.5);
+  CHECK(cl::program_listed(a.program) && a.program.browse);
+  CHECK(a.program.in == 0 && a.program.entry == 0 && !r.live(a));  // the first one plays under it
+  r.tap(a, 5);  // B: there is no broadcast to go back to
+  CHECK(a.program.in == 0);
+}
