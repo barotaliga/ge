@@ -18,6 +18,7 @@
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "vfs/search.hpp"
 
@@ -245,10 +246,23 @@ std::string_view edition_words(Edition e, const ge::classic::content::Profile& c
 
 std::string folder_over(const std::string& basedir, const ge::classic::content::Profile& content,
                         std::string* pack) {
-  const std::string asked = std::exchange(*pack, std::string());
-  return !asked.empty() && ge::classic::content::find_pack(content, asked) != nullptr
-             ? asked
-             : game_of(basedir, content);
+  std::string asked = std::exchange(*pack, std::string());
+  if (asked.empty()) return game_of(basedir, content);
+  if (ge::classic::content::find_pack(content, asked) != nullptr) return asked;
+  const std::vector<std::string> mods = mods_of(basedir, content);
+  return std::find(mods.begin(), mods.end(), asked) != mods.end() ? asked
+                                                                  : game_of(basedir, content);
+}
+
+std::vector<std::string> mods_of(const std::string& basedir,
+                                 const ge::classic::content::Profile& content) {
+  std::vector<std::string> out;
+  const std::string own = game_of(basedir, content);
+  const GameAdapter& adapter = adapter_of(content.id);
+  for (ModFolder& m : adapter.list_mods(adapter, basedir))
+    if (m.folder != own && ge::classic::content::find_pack(content, m.folder) == nullptr)
+      out.push_back(std::move(m.folder));
+  return out;
 }
 
 std::vector<const ge::classic::content::MissionPack*> packs_of(
@@ -294,6 +308,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
     };
     g.playing = on && std::none_of(packs.begin(), packs.end(), pack_playing);
     const std::string install = g.install;
+    const size_t own_row = rows.size();
     rows.push_back(std::move(g));
     for (const ge::classic::content::MissionPack* m : packs) {
       shooters_edge::menu::GameRow r;
@@ -302,6 +317,18 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
       r.pack = std::string(m->folder);
       r.pack_name = std::string(m->name);
       r.playing = pack_playing(m);
+      rows.push_back(std::move(r));
+    }
+    // Its mods after its packs: a folder beside the game's with packs or programs of its own.
+    if (!there) continue;
+    for (std::string& mod : mods_of(basedir, p)) {
+      shooters_edge::menu::GameRow r;
+      r.id = std::string(p.id);
+      r.install = install;
+      r.playing = on && playing_folder == mod;
+      if (r.playing) rows[own_row].playing = false;
+      r.pack_name = mod;
+      r.pack = std::move(mod);
       rows.push_back(std::move(r));
     }
   }

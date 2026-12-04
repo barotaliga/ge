@@ -197,7 +197,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
     if (!n.starts_with("taken") || !n.ends_with(".txt")) continue;
     std::ifstream in(it->path());
     std::string line;
-    if (!in || !std::getline(in, line) || line != "taken 2") continue;
+    if (!in || !std::getline(in, line) || line != "taken 3") continue;
     bool print_ok = false, music_ok = !music, any = false, files_ok = true;
     std::vector<const classic::content::MissionPack*> found;
     bool held_base = true;
@@ -236,7 +236,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
 void write_taken(const fs::path& dir, const std::string& from, const std::string& print, bool music,
                  const ImportReport& r) {
   std::error_code ec;
-  std::string text = "taken 2\nsource " + fs::weakly_canonical(from, ec).generic_string() +
+  std::string text = "taken 3\nsource " + fs::weakly_canonical(from, ec).generic_string() +
                      "\nfingerprint " + print + "\nmusic " + (music ? "1" : "0") + "\nbase " +
                      (r.base ? "1" : "0") + "\n";
   for (const classic::content::MissionPack* m : r.packs)
@@ -599,6 +599,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   struct Root {
     std::string at, name;
     bool archives;
+    bool mod = false;  // a mod's folder: its loose programs and configs at its top come too
   };
   std::vector<Root> roots;
   if (out->base) {
@@ -618,6 +619,27 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       for (const TreeFile& t : tree.files)
         if (t.path == f.pack_file)
           singles.emplace_back(folder + "/" + classic::content::pack_name(*game, 0), &t);
+  }
+  // A mod beside the base folder (a folder that is no pack of the game's, with archives or
+  // game programs at its top) comes in with the game under its own name, to be picked as a mission
+  // pack is.
+  out->mods.clear();
+  for (const TreeFile& f : tree.files) {
+    if (!out->base) break;
+    const std::string l = lower(f.path);
+    if (!l.starts_with(lp)) continue;
+    const std::string rest = l.substr(lp.size());
+    const size_t cut = rest.find('/');
+    if (cut == std::string::npos || rest.find('/', cut + 1) != std::string::npos ||
+        !(archive_name(rest.substr(cut + 1)) || ext_of(rest) == ".dat"))
+      continue;
+    const std::string at = lp + rest.substr(0, cut + 1);
+    if (base_like(rest.substr(0, cut)) || music_folder(rest.substr(0, cut)) ||
+        classic::content::find_pack(*game, rest.substr(0, cut)) != nullptr ||
+        std::any_of(roots.begin(), roots.end(), [&](const Root& r) { return r.at == at; }))
+      continue;
+    out->mods.push_back(f.path.substr(lp.size(), cut));
+    roots.push_back({at, out->mods.back(), true, true});
   }
   const auto put = [&](const std::string& rel, const std::vector<uint8_t>& bytes) {
     say("copying " + rel);
@@ -642,7 +664,8 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       if (!l.starts_with(root.at)) continue;
       const std::string rest = l.substr(root.at.size());
       const size_t slash = rest.find('/');
-      const bool keep = slash == std::string::npos ? root.archives && archive_name(rest)
+      const bool loose = root.mod && (ext_of(rest) == ".dat" || ext_of(rest) == ".cfg");
+      const bool keep = slash == std::string::npos ? (root.archives && archive_name(rest)) || loose
                                                    : content_folder(rest.substr(0, slash));
       if (!keep) continue;
       picks.push_back({root.name + "/" + rest, &f,
@@ -669,20 +692,6 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   if (!out->base)
     out->notes.push_back(std::string(game->what) + " itself was not in " + from +
                          "; its mission packs play only over it, so take it in too");
-  // Another add-on beside the base folder (a third party's pack, a mod): named and left.
-  for (const TreeFile& f : tree.files) {
-    if (!out->base) break;
-    const std::string l = lower(f.path);
-    if (!l.starts_with(lp) || last_part(l) != classic::content::pack_name(*game, 0)) continue;
-    const std::string folder = parent_of(l.substr(lp.size()));
-    if (folder.empty() || folder.find('/') != std::string::npos || base_like(folder) ||
-        std::any_of(packs.begin(), packs.end(),
-                    [&](const FoundPack& p) { return p.named && p.root == lp + folder + "/"; }))
-      continue;
-    out->notes.push_back(parent_of(f.path).substr(prefix.size()) + " beside " +
-                         std::string(game->base_dir) + " is not one of " + std::string(game->what) +
-                         "'s mission packs this game plays; it was left where it is");
-  }
   // A release that prints its words by key (progs/localized.hpp) keeps their table in its own
   // archives beside the base folder (`*.kpf`): that one file is taken out of the first that has
   // it and kept loose in the base folder, where the game reads it.

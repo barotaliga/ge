@@ -13,8 +13,11 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "replay/series.hpp"
+#include "server/autorecord.hpp"
 #include "server/listen_console.hpp"
 #include "server/main.hpp"
+#include "server/record.hpp"
 #include "server/sample.hpp"
 #include "server/trial.hpp"
 #include "shooter/server.hpp"
@@ -289,6 +292,50 @@ TEST(sv_mapcmd_is_due_once_after_each_map_loads) {
   CHECK(seen == "ring");
   g_map = "";  // a game between maps names none: nothing is due
   CHECK(!server_map_loaded(s, seen));
+}
+
+// A recording's header `map` ("" when it has none).
+std::string recorded_map(const ge::server::Recording& rec) {
+  for (const auto& [k, v] : ge::replay::ged_meta(rec.bytes))
+    if (k == "map") return v;
+  return "";
+}
+
+// A match recorded after the game changed map is named by, and says in its header, the map it was
+// played on, not the map the server started on.
+TEST(a_recording_after_a_map_change_carries_the_new_map) {
+  ServerGame game = sample_game();
+  game.fill_status = map_status;
+  ServerConfig c;
+  c.map = "ring";
+  c.bots = 2;
+  c.offline = true;
+  Server s;
+  std::string error;
+  CHECK_MSG(server_open(s, game, c, nullptr, nullptr, error), error);
+  g_map = "ring";
+  Recording first;
+  CHECK_MSG(record_begin(first, s, error), error);
+  for (int n = 0; n < 10; n++) {
+    server_frame(s);
+    record_frame(first, s);
+  }
+  record_finish(first, s);
+  CHECK(server_map(s) == "ring" && recorded_map(first) == "ring");
+  g_map = "dm2";  // the game moves on
+  server_frame(s);
+  Recording second;
+  CHECK_MSG(record_begin(second, s, error), error);
+  server_frame(s);
+  record_frame(second, s);
+  record_finish(second, s);
+  CHECK(s.config.map == "ring");  // the setting still names the first map
+  CHECK(server_map(s) == "dm2" && recorded_map(second) == "dm2");
+  CHECK(match_record_name(server_map(s), 1794732612) == "dm2-20261115-085012.ged");
+  g_map = "";  // a game between maps names none: the configured map stands in
+  CHECK(server_map(s) == "ring");
+  g_map = "ring";
+  server_close(s);
 }
 
 // The public status's `goal` key ("" when the sample game's rule is unset).

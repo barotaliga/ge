@@ -3,7 +3,8 @@
 // picture a staged moment: the plain bar, a bar with everything on it, the passing moments (a
 // pickup, a blow, low ammunition, a message), a flag game, a warm-up and a watcher's screen.
 //
-// With `--pack` the pictures and letters are the player's own, and `--backdrop-<scene>` lays a
+// With `--pack` the pictures and letters are the player's own, the figures their models turned
+// (q3/client/q3_hud_figures.hpp), and `--backdrop-<scene>` lays a
 // scene over a picture (a frame of the game itself with its HUD off, to hold ours beside the
 // game's own). With neither, every picture's place is drawn as an outlined box, so the layout
 // reads with nothing loaded: that is what the smoke run digests. When the packs hold a recording,
@@ -29,6 +30,7 @@
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
@@ -118,12 +120,14 @@ std::vector<Scene> scenes(bool flat) {
     client::q3_hud_see(m, ps, 1000);
     ps.powerups[cl::kQ3PowerQuad] = 1356 + 28400;
     ps.stats[cl::kQ3StatHoldable] = cl::q3_find_item(cl::kQ3ItemHoldable, cl::kQ3HoldMedkit);
+    client::q3_hud_aim(m, 1, 1356);  // the eye on another player
     hud::Q3HudInput& in =
         stage("full", "A FULL BAR",
-              "Armour worn, a power running, an item held for use, and the weapon bar up after a "
-              "change of weapon.",
+              "Armour worn, a power running, an item held for use, the weapon bar up after a "
+              "change of weapon, and another player under the crosshair.",
               "amber 200 with the armour's picture, a red 28 beside the power's icon above the "
-              "scores, the held item at the right edge, the chosen weapon framed and named",
+              "scores, the held item at the right edge, the chosen weapon framed and named, the "
+              "other player's name at half strength above the crosshair",
               ps, m, 1356);
     in.select_since = 1000, in.selected = cl::kQ3RocketLauncher;
     in.leader = 0, in.frag_limit = 20;
@@ -210,7 +214,8 @@ gl::Picture draw(const std::vector<hud::Q3HudOp>& ops, client::Q3HudArt& art,
   if (backdrop != nullptr) target.rgba = backdrop->rgba;
   ui::DrawList dl;
   dl.begin(w, h);
-  client::draw_q3_hud(dl, art, ops, w, h);
+  static client::Q3HudFigures figures;  // the models read once for every picture of the run
+  client::draw_q3_hud(dl, art, ops, w, h, &figures);
   const float sx = static_cast<float>(w) / hud::kQ3FieldWidth;
   const float sy = static_cast<float>(h) / hud::kQ3FieldHeight;
   missing = 0;

@@ -126,6 +126,11 @@ void from_above(WorldDraw& w, bool on);
 // (`r_textures_upscale`, `r_models_upscale`, `r_rebake`, `r_bloom`, `r_bloom_strength`): the window
 // makes it again (the menu closed).
 bool world_stale(const WorldDraw& w);
+// Whether a Quake III map's world was read for the other look than the picture now asks for
+// (`r_quality` taken across 0 in the console, under a recording or a match joined as much as on
+// the window's own server): true asks the window to make it again, as `r_reload` does. Never
+// with no world, and not while a load is under way (`loading`), so one crossing asks once.
+bool look_stale(const WorldDraw* w, bool loading, bool loading_too = false);
 // Whether the last frame drew a figure in another's look, its own not being among those the
 // world was read with (`ModelLoad::figures`: a player who joined since, or changed figure). The
 // window makes the world again with the match's figures when the moment suits (the viewer down,

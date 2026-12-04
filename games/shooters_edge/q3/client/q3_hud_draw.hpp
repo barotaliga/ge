@@ -6,11 +6,12 @@
 // colour is plain white by its script takes no tint and no fade, and is drawn `white_gain` times
 // as bright: the game's picture is lit that much brighter than its 2D layer's own colours (the
 // crosshairs are such). A line of text is cut from the game's sheet of letters, 16 by 16 of
-// them. A figure is drawn as its `fallback` picture: the 2D layer turns no models.
+// them. A figure is its model turned when the caller keeps figures (q3_hud_figures.hpp), else
+// its `fallback` picture; a head the files lack is the default figure's.
 //
 // ge:summary Quake III Arena's HUD list drawn on the 2D layer with the packs' pictures and letters
 // ge:keywords q3 hud draw_q3_hud q3_hud_picture hud-art bigchars letters field-640 stretch
-// ge:keywords material-picture fallback figure draw-list
+// ge:keywords material-picture fallback figure draw-list q3_figure_picture head-icon missing-skin
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
 #pragma once
@@ -43,8 +44,17 @@ struct Q3HudArt {
 // The picture `name` stands for, or null when the files hold none.
 const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name);
 
-// `ops` drawn over a `width` by `height` screen.
+// The picture that stands for a figure whose flat picture is `name`. A player's head the files
+// lack (`models/players/<figure>/icon_<skin>`: the figure or its skin is not there) is the
+// default figure's, as the figure drawn in the world is then; any other name is itself.
+std::string_view q3_figure_picture(Q3HudArt& art, std::string_view name);
+
+struct Q3HudFigures;  // q3_hud_figures.hpp
+
+// `ops` drawn over a `width` by `height` screen. With `figures`, a figure whose model the files
+// hold is that model turned (q3_hud_figures.hpp), as tall in pixels as its square on the screen
+// and stretched across it; without, or for a model that cannot be turned, its flat picture.
 void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
-                 int height);
+                 int height, Q3HudFigures* figures = nullptr);
 
 }  // namespace shooters_edge::client

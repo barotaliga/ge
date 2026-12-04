@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "morph/tags.hpp"
@@ -16,12 +18,6 @@
 namespace ge::classic::labs {
 
 namespace ba = brush::app;
-
-namespace {
-
-constexpr float kEyeHeight = 26;  // a standing figure's eye over its origin
-
-}  // namespace
 
 ba::MeshRoom FigureStage::room() const {
   ba::MeshRoom room;
@@ -74,9 +70,40 @@ bool open_figure_stage(const content::SearchPath& files, std::string_view name,
   return true;
 }
 
+int32_t clip_named(std::string_view word) {
+  static const std::pair<std::string_view, int32_t> kWords[] = {
+      {"idle", kQ3LegsIdle},           {"run", kQ3LegsRun},
+      {"back", kQ3LegsBack},           {"walk", kQ3LegsWalk},
+      {"crouch", kQ3LegsIdleCrouched}, {"crawl", kQ3LegsWalkCrouched},
+      {"swim", kQ3LegsSwim},           {"jump", kQ3LegsJump},
+      {"land", kQ3LegsLand},           {"turn", kQ3LegsTurn},
+      {"jumpback", kQ3LegsJumpBack},   {"landback", kQ3LegsLandBack},
+      {"stand", kQ3TorsoStand},        {"stand2", kQ3TorsoStand2},
+      {"gesture", kQ3TorsoGesture},    {"attack", kQ3TorsoAttack},
+      {"attack2", kQ3TorsoAttack2},    {"drop", kQ3TorsoDrop},
+      {"raise", kQ3TorsoRaise},        {"death1", kQ3AnimDeath1},
+      {"dead1", kQ3AnimDead1},         {"death2", kQ3AnimDeath2},
+      {"dead2", kQ3AnimDead2},         {"death3", kQ3AnimDeath3},
+      {"dead3", kQ3AnimDead3}};
+  for (const auto& [name, anim] : kWords)
+    if (word == name) return anim;
+  return -1;
+}
+
 void third_person_view(const std::array<float, 3>& origin, float pitch, float yaw, float range,
-                       float angle, const float* known_eye, ba::MaterialView* view) {
-  const shooter::Vec3f own_eye{origin[0], origin[1], origin[2] + kEyeHeight};
+                       float angle, const float* known_eye, ba::MaterialView* view,
+                       float eye_height, bool dead) {
+  const shooter::Vec3f own_eye{origin[0], origin[1], origin[2] + eye_height};
+  if (dead && known_eye != nullptr) {
+    // A dead one's look is level and turned toward what killed it, which no frame says: the
+    // eye stands straight behind that look, swung round by the angle, so the look is found
+    // from where the eye is.
+    pitch = 0;
+    yaw = float(core::libm::atan2(double(known_eye[1] - origin[1]),
+                                  double(known_eye[0] - origin[0])) *
+                (180 / 3.14159265358979323846)) -
+          (180 - angle);
+  }
   // What the eye looks at: far ahead of the figure, its look held to 45 degrees down.
   const shooter::ViewAxes toward = shooter::angle_vectors({std::min(pitch, 45.0f), yaw, 0});
   float focus[3] = {own_eye.x + 512 * toward.forward.x, own_eye.y + 512 * toward.forward.y,
@@ -101,30 +128,66 @@ void third_person_view(const std::array<float, 3>& origin, float pitch, float ya
   view->roll = 0;
 }
 
-std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::LightGrid& grid,
-                                             const ba::MaterialLook& look,
-                                             const std::array<float, 3>& origin, float pitch,
-                                             float yaw, const ba::MaterialView& view,
-                                             std::span<const ba::MovingLight> lights,
-                                             std::span<const brush::Fog> fogs,
-                                             const ba::SceneEye* through) {
-  // A figure that came down from a hop looking this way, then stood for three seconds: its parts
-  // are turned to the view's yaw already, and its torso follows the pitch as it does in play.
-  // (One that has only ever stood keeps its torso level within its slack; the landing swings
-  // the torso to the pitch, and there it stays while the view holds still.)
-  Q3FigureMemory memory;
-  memory.legs_yaw.angle = memory.torso_yaw.angle = yaw;
+std::span<const ba::PlacedMesh> stage_figure(
+    FigureStage& stage, const brush::LightGrid& grid, const ba::MaterialLook& look,
+    const std::array<float, 3>& origin, float pitch, float yaw, const ba::MaterialView& view,
+    std::span<const ba::MovingLight> lights, std::span<const brush::Fog> fogs,
+    const ba::SceneEye* through, const FigureMotion* motion) {
   Q3FigureInput input;
   input.view = {pitch, yaw, 0};
-  input.frame_ms = 10;
+  input.frame_ms = motion != nullptr ? 1 : 10;
   Q3FigurePose pose;
-  for (input.now_ms = 1000; input.now_ms <= 4000; input.now_ms += input.frame_ms) {
-    input.legs_anim = input.now_ms < 1130 ? kQ3LegsLand : kQ3LegsIdle;
-    pose = q3_pose_figure(stage.figure.table, input, memory);
+  // IN MOTION, a millisecond a step. A part does not take up a new clip the moment its state
+  // names it: the clip begins when the frame the part was coming to has shown, up to a frame of
+  // the old clip later. So the legs are given theirs at a fixed moment, a first pass finds when
+  // the clip began (`begun`), and the frame is taken as long after that as the legs have played;
+  // the torso, which stood on a frame that holds, is given its clip that long before the frame.
+  // (A clip the part was already in is named with its restart mark, so it starts anew.)
+  constexpr int32_t kStood = 1000, kGiven = 6000;
+  const auto renamed = [](int32_t anim, int32_t rest) {
+    return anim == rest ? anim | kQ3AnimToggle : anim;
+  };
+  const auto played = [&](int32_t end, int32_t torso_from, int32_t* begun) {
+    Q3FigureMemory memory;
+    memory.legs_yaw.angle = memory.torso_yaw.angle = yaw;
+    input.torso_anim = kQ3TorsoStand;
+    input.move_dir = 0;
+    input.velocity = {};
+    input.dead = false;
+    for (input.now_ms = kStood; input.now_ms <= end; input.now_ms += input.frame_ms) {
+      input.legs_anim = input.now_ms < kStood + 130 ? kQ3LegsLand : kQ3LegsIdle;
+      if (motion != nullptr && input.now_ms > kGiven) {
+        input.legs_anim = renamed(motion->legs_anim, kQ3LegsIdle);
+        input.move_dir = motion->move_dir;
+        input.velocity = motion->velocity;
+        input.dead = motion->dead;
+      }
+      if (motion != nullptr && input.now_ms > torso_from)
+        input.torso_anim = renamed(motion->torso_anim, kQ3TorsoStand);
+      pose = q3_pose_figure(stage.figure.table, input, memory);
+    }
+    if (begun != nullptr && motion != nullptr) {
+      const Q3Clip& clip = stage.figure.table.clips[size_t(motion->legs_anim)];
+      *begun = memory.legs.clip_from - clip.lead_ms;
+    }
+  };
+  if (motion == nullptr) {
+    // A figure that came down from a hop looking this way, then stood for three seconds: its
+    // parts are turned to the view's yaw already, and its torso follows the pitch as it does in
+    // play. (One that has only ever stood keeps its torso level within its slack; the landing
+    // swings the torso to the pitch, and there it stays while the view holds still.)
+    played(4000, 0, nullptr);
+  } else {
+    int32_t begun = kGiven;
+    played(kGiven + 1, kGiven + 1, &begun);
+    const int32_t end = std::max(begun + motion->legs_ms, kGiven + 1);
+    played(end, std::max(end - motion->torso_ms, kStood + 200), nullptr);
   }
-  // The animations held on the tables' first frame.
-  pose.legs_frame = pose.legs_before = pose.torso_frame = pose.torso_before = 0;
-  pose.legs_back = pose.torso_back = 0;
+  if (motion == nullptr) {
+    // The animations held on the tables' first frame.
+    pose.legs_frame = pose.legs_before = pose.torso_frame = pose.torso_before = 0;
+    pose.legs_back = pose.torso_back = 0;
+  }
 
   stage.list.clear();
   stage.list.lights = lights;
@@ -149,7 +212,8 @@ std::span<const ba::PlacedMesh> stage_figure(FigureStage& stage, const brush::Li
   // What it holds hangs on the torso's tag, its barrel on its own; both lit where the figure is.
   morph::TagPose tag;
   if (!stage.held.levels.empty() &&
-      morph::tag_between(stage.figure.torso.levels[0], "tag_weapon", 0, 0, 1, &tag)) {
+      morph::tag_between(stage.figure.torso.levels[0], "tag_weapon", pose.torso_before,
+                         pose.torso_frame, 1 - pose.torso_back, &tag)) {
     app::Q3ModelOnFrame gun;
     gun.model = &stage.held;
     gun.look = &stage.held_look;

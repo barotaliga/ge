@@ -435,6 +435,28 @@ TEST(select_game_lists_each_mission_pack_under_its_game) {
   CHECK(!rows[0].playing && !rows[1].playing && rows[2].playing);
 }
 
+TEST(select_game_lists_a_games_mods_after_its_packs_and_plays_one_over_the_install) {
+  const fs::path install = fresh("mods-install");
+  write_pack(install / kBase / "pak0.pak", {{"maps/start.bsp", {1}}});
+  write_pack(install / "rogue" / "pak0.pak", {{"maps/r1m1.bsp", {1}}});
+  write_pack(install / "arena" / "pak0.pak", {{"maps/a1.bsp", {1}}});
+  fs::create_directories(install / "empty");  // nothing of its own: no mod
+  cl::BaseGame base;
+  base.dirs["q1"] = install.string();
+  const auto& q1 = ge::classic::content::q1_profile();
+  const std::vector<std::string> mods = cl::mods_of(install.string(), q1);
+  CHECK_MSG(mods == std::vector<std::string>{"arena"}, std::to_string(mods.size()));
+  auto rows = cl::game_rows(base, "q1", install.string(), {}, "arena");
+  CHECK_MSG(rows.size() == 3, std::to_string(rows.size()));
+  if (rows.size() != 3) return;
+  CHECK(rows[1].pack == "rogue" && rows[2].pack == "arena" && rows[2].pack_name == "arena");
+  CHECK(!rows[0].playing && !rows[1].playing && rows[2].playing);
+  std::string ask = "arena";
+  CHECK(cl::folder_over(install.string(), q1, &ask) == "arena" && ask.empty());
+  ask = "empty";
+  CHECK(cl::folder_over(install.string(), q1, &ask) == cl::game_of(install.string(), q1));
+}
+
 // NEW GAME as each Quake II game's default.cfg names it: the pack's own first map, its movies
 // first; a cfg with no `newgame` alias, or one that starts no map, names none.
 TEST(new_game_takes_the_map_and_movies_the_default_cfg_names) {

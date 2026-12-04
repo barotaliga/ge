@@ -121,8 +121,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void set_game(std::string basedir);
   const std::string& game() const { return game_; }
   // `fs_enhance_auto`: a game loaded is enhanced at once (never in a build without classic
-  // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
-  bool auto_enhance() const { return auto_; }
+  // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses), when it is a game classic
+  // enhance reads: one of the palette games. Another game's start says nothing of it.
+  bool auto_enhance() const;
   // `r_quality auto`'s state: the window hands it each drawn frame's GPU span
   // (`quality_auto_frame`).
   QualityAuto& quality_auto() { return quality_auto_; }

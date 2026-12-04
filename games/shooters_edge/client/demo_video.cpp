@@ -624,6 +624,11 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
+    // The game's own things of this frame, as a window's frame hands them to their drawer.
+    if (s.module != nullptr && s.module->frame_things != nullptr) {
+      const FrameThings own = s.module->frame_things(s);
+      fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
+    }
     draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(device, out);
     const ge::lab::Picture p{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};

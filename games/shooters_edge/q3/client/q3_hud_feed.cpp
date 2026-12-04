@@ -195,6 +195,11 @@ void q3_hud_names(hud::Q3HudInput& in) {
   }
 }
 
+void q3_hud_aim(Q3HudMemory& m, int client, int time) {
+  if (client < 0) return;
+  m.aimed_at = client, m.aimed_since = time;
+}
+
 void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hud::Q3HudInput& in) {
   const auto items = cl::q3_items();
   in.time = time;
@@ -222,6 +227,7 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
                          ? items[static_cast<size_t>(held)].icon
                          : std::string_view{};
   in.attacker = ps.persistant[cl::kQ3PersAttacker];
+  in.aimed_at = m.aimed_at, in.aimed_since = m.aimed_since;
 
   in.select_since = m.select_since;
   in.selected = m.selected;

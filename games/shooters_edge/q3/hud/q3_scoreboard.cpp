@@ -72,7 +72,8 @@ struct Sheet {
   void say_centred(const std::string& line, float y) {
     say(line, (kQ3FieldWidth - kCell * static_cast<float>(q3_hud_text_length(line))) / 2, y);
   }
-  void figure(std::string_view model, std::string_view flat, float x, float y, float side) {
+  void figure(std::string_view model, std::string_view flat, float x, float y, float side,
+              float yaw = 180) {
     if (!in.icons_3d || model.empty()) {
       if (in.icons && !flat.empty())
         add(Q3HudOp::Kind::picture, x, y, side, side, {1, 1, 1, 1}).name = flat;
@@ -81,7 +82,7 @@ struct Sheet {
     Q3HudOp& op = add(Q3HudOp::Kind::figure, x, y, side, side, {1, 1, 1, 1});
     op.name = model;
     op.fallback = flat;
-    op.yaw = 180;
+    op.yaw = yaw;
   }
 
   // What stands left of the head: a flag carried, else a bot's skill or a handicap, and a
@@ -89,7 +90,8 @@ struct Sheet {
   void marker(const Q3BoardRow& r, float y) {
     if (r.flag >= 1 && r.flag <= 3) {
       const auto f = static_cast<size_t>(r.flag);
-      figure(in.flag_model[f], in.flag_icon[f], kMarkX, y - form.mark_lift, form.mark);
+      figure(in.flag_model[f], in.flag_icon[f], kMarkX, y - form.mark_lift, form.mark,
+             q3_flag_sway(in.time));
       return;
     }
     const bool tournament = in.game_type == 1;

@@ -61,7 +61,10 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
       v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
       v.origin[size_t(k)] =
           float(number("state.origin." + std::to_string(k), v.eye.eye[k] - (k == 2 ? 26 : 0)));
+      v.velocity[size_t(k)] = float(number("state.velocity." + std::to_string(k), 0));
     }
+    v.eye_height = float(number("state.viewheight", 26));
+    v.dead = number("state.health", 100) <= 0;
     v.eye.pitch = float(number("state.angles.0", 0));
     v.eye.yaw = float(number("state.angles.1", 0));
     v.eye.roll = float(number("state.angles.2", 0));
