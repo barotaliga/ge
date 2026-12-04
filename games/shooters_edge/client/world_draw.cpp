@@ -606,7 +606,10 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // The loaded game's own things in the classic picture: its module's, found by its adapter.
   MakeThings make_things = nullptr;
   for (const ClientModule* m : client_modules()) {
-    if (m->adapter != nullptr && &m->adapter() == &game) make_things = fx_of(m->id).make_things;
+    // By the game it plays, not by address: the window reads with its own copy of the adapter.
+    if (m->adapter != nullptr && m->adapter().game == game.game) {
+      make_things = fx_of(m->id).make_things;
+    }
   }
   if (r->materials && !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error,
                                             make_things, models.figures)) {

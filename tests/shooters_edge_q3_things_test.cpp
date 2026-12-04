@@ -221,6 +221,23 @@ TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
   CHECK(stage.frame(scene).meshes.empty());
 }
 
+TEST(a_level_read_before_anyone_is_known_still_draws_its_things) {
+  // A server just joined: the level is read before the first snapshot names a player.
+  Stage stage;
+  stage.figures.clear();
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 0;
+  sc::Q3SceneFigure own = standing(0, 0, 0);
+  own.own = true;
+  own.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(own);
+  sc::Q3SceneFigure other = standing(1, 1, 96);
+  scene.figures.push_back(other);
+  // The viewer's weapon and its barrel, and the other player in the default figure's three parts.
+  CHECK(stage.frame(scene).meshes.size() == size_t{5});
+}
+
 TEST(a_figure_back_in_the_frame_stands_whole_and_faces_the_way_it_looks) {
   // The legs' forward axis in the frame at `time_ms`, the figure looking along `yaw`.
   const auto legs_ahead = [](Stage& stage, int32_t time_ms, float yaw, bool there) {
