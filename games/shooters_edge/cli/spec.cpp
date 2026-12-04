@@ -555,7 +555,7 @@ int cmd_demos_timeline(gc::Ctx& ctx) {
   std::vector<uint8_t> bytes;
   if (file.empty() || !read_bytes(file, bytes))
     return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
-  std::vector<client::DemoTimeline> lines;
+  std::vector<client::ViewMarks> lines;
   std::string error;
   if (!client::demo_timelines(std::move(bytes), lines, error))
     return gc::refuse(ctx, 1, file.filename().string() + " gives no timeline: " + error,
@@ -563,7 +563,7 @@ int cmd_demos_timeline(gc::Ctx& ctx) {
   const auto num = [](int64_t v) { return json_num(static_cast<long long>(v)); };
   std::vector<std::string> rows;
   std::string text;
-  for (const client::DemoTimeline& l : lines) {
+  for (const client::ViewMarks& l : lines) {
     std::vector<std::string> clock, events, paths;
     for (const client::TimelineClock& c : l.clock)
       clock.push_back(json_arr({num(c.local_ms), num(c.server_ms)}));
