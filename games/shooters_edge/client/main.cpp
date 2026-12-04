@@ -588,12 +588,8 @@ int run_main(int argc, char** argv) {
   };
   cl::add_team_chat(console, chat);
   // DEMOS: the game's recordings anywhere on the machine, each checked before it plays.
-  const auto demo_places = [&] {
-    game_menu.demos().set_game_places(
-        {{"GAME", cl::settings_dir(args.basedir, args.game).parent_path().string()}});
-  };
-  game_menu.demos().set_extensions(cl::listed_extensions(adapter.game->demo_extensions));
-  demo_places();
+  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
+                 cl::settings_dir(args.basedir, args.game).parent_path().string());
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
   });
@@ -865,7 +861,7 @@ int run_main(int argc, char** argv) {
   const auto rebuild_world = [&](const cl::LoadedMap& map, const cl::ModelLoad& load,
                                  const cl::SearchPath& from, bool now, bool keep = false) {
     if (!keep) world.reset();
-    cl::load_world(demo_load, from, map, picture, load.names, adapter, 0, load.vweps);
+    cl::load_world(demo_load, from, map, picture, load.names, adapter, 0, load.vweps, load.figures);
     cl::level_music(music, map.spec.entities);  // the level's own track
     return !now || cl::step_demo_world(demo_load, window_at(0), true, world);
   };
@@ -1051,7 +1047,6 @@ int run_main(int argc, char** argv) {
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    game_menu.demos().set_extensions(cl::listed_extensions(adapter.game->demo_extensions));
     menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
@@ -1078,7 +1073,8 @@ int run_main(int argc, char** argv) {
     next_map = game_content.first_map;
     game_menu.set_game(basedir);
     shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
-    demo_places();
+    cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
+                   cl::settings_dir(args.basedir, args.game).parent_path().string());
     cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
     save_settings();  // the player's settings go on in the new folder
     out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
@@ -1598,7 +1594,7 @@ int run_main(int argc, char** argv) {
           console.print(v);
           if (drawn_remote) console.append("disconnect");
         }
-        if (!rebuild_world(*bench_map, {ds.models, {}, cl::demo_vweps(ds)}, from, !paced)) return 1;
+        if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced)) return 1;
         demo_world = true;
         demo_level_t = t;
         bench_models = ds.models.size();
@@ -1624,9 +1620,10 @@ int run_main(int argc, char** argv) {
       // A client recording's model list may grow after its level started: the world made again
       // (and `r_reload`'s, read from the files again).
       if (bench_map &&
-          (ds.models.size() != bench_models || std::exchange(render_words.reload_asked, false))) {
+          (ds.models.size() != bench_models || std::exchange(render_words.reload_asked, false) ||
+           cl::figures_due(world.get(), demo_load, ds))) {
         const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
-        if (!rebuild_world(*bench_map, {ds.models, {}, cl::demo_vweps(ds)}, from, !paced, true))
+        if (!rebuild_world(*bench_map, cl::demo_models(ds, demo_load), from, !paced, true))
           return 1;
         bench_models = ds.models.size();
       }

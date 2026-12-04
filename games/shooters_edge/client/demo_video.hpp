@@ -154,6 +154,12 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
                   const ge::render::FrameView& view, FxState& state, double t, double dt,
                   FxFrame& out);
 
+// THE MATCH'S FIGURES READ WITH THE WORLD, for a game whose figures are no entry of the server's
+// model list (its module has `frame_things`, client_module.hpp): each client's "model/skin" as
+// `s` names them ("": a slot no one is in); empty for any other game. `demo_models` and
+// `figures_due` (map_load.hpp) read a world with them and tell when to read it again.
+std::vector<std::string> demo_figures(const DemoState& s);
+
 // `o.demo` from `files` into `o.file` on `device`. False with the reason and the next step.
 bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVideoOptions& o,
                 DemoVideoReport& report, std::string& error,

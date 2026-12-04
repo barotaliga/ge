@@ -437,6 +437,8 @@ void read_snapshot(Demo& d, Play& p) {
       left.client = e.client, left.other = e.other_entity, left.count = e.time;
       left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
       left.viewer = me.client;
+      if (e.client >= 0 && e.client < int32_t(kSlots))
+        left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);
       if (event == gc::kQ3EvItemRespawn) p.returned[n] = snap.server_time;
       // A death's notice: the player's own, at another player's hands, is kept for the board.

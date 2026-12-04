@@ -9,6 +9,8 @@
 
 #include <algorithm>
 
+#include "shooters_edge/menu/demos_page.hpp"
+
 namespace shooters_edge::client {
 
 std::string packed_extension(DemoFormat base, bool voice) {
@@ -36,6 +38,23 @@ std::vector<std::string> listed_extensions(std::span<const std::string_view> gam
   return out;
 }
 
+std::vector<ge::vfs::FolderEntry> packed_demos(const ge::vfs::SearchPath& files,
+                                               std::span<const std::string> extensions) {
+  std::vector<ge::vfs::FolderEntry> out;
+  for (const ge::vfs::Listed& f : ge::vfs::list(files)) {
+    if (files.sources[f.ref.source].kind == ge::vfs::SourceKind::directory) continue;
+    const bool ours = std::ranges::any_of(
+        extensions, [&](const std::string& e) { return !e.empty() && f.name.ends_with(e); });
+    if (!ours) continue;
+    ge::vfs::FolderEntry row;
+    row.path = std::string(f.name);
+    row.name = row.path.substr(row.path.find_last_of('/') + 1);
+    row.bytes = static_cast<decltype(row.bytes)>(f.ref.size);
+    out.push_back(std::move(row));
+  }
+  return out;
+}
+
 bool demo_name(std::string_view name) {
   std::string n(name);
   for (char& c : n) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
@@ -51,6 +70,14 @@ bool demo_name(std::string_view name) {
         ".jpg", ".jpeg", ".png", ".gif", ".sha256", ".md5",  ".sig", ".asc", ".json", ".xml"})
     if (ext == doc) return false;
   return true;
+}
+
+void list_demos(menu::DemosPage& page, const ge::vfs::SearchPath& files,
+                std::span<const std::string_view> game, const std::string& folder) {
+  page.set_game_places({{"GAME", folder}});
+  std::vector<std::string> kinds = listed_extensions(game);
+  page.set_packed(packed_demos(files, kinds));
+  page.set_extensions(std::move(kinds));
 }
 
 }  // namespace shooters_edge::client

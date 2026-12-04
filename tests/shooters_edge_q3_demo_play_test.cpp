@@ -87,9 +87,15 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   CHECK(view->scene.time_ms == 10000 && !view->scene.items.empty());
   CHECK(view->scene.items[0].item == 10 && view->scene.items[0].origin.x == -256.0f);
   CHECK(!view->scene.figures.empty() && view->scene.figures.back().own);
+  // The module hands the same scene to the world's drawer, with each client's look.
+  CHECK(s.module != nullptr && s.module->frame_things != nullptr);
+  const cl::FrameThings things = s.module->frame_things(s);
+  CHECK(things.q3 == &view->scene && things.figures.data() == s.figures.data());
+  CHECK(things.skins.size() == s.skins.size());
   cl::DemoState other = s;
   other.format = cl::DemoFormat::q2;
   CHECK(cl::q3_demo_view(other) == nullptr);
+  CHECK(s.module->frame_things(other).q3 == nullptr);
   CHECK(cl::q3_demo_stream(d)->game.strings[32] == "models/items/one.md3");
   const cl::DemoEntity& item = s.entities[70];
   CHECK(item.present && item.origin.x == -256.0f && item.origin.z == 16.0f);
