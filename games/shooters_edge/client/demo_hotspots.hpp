@@ -42,6 +42,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooterbots/hotspots.hpp"
@@ -76,6 +77,13 @@ struct HotRead {
 // `opened` (a demo as `open_demo` left it) read to its end; `name` is what each map's source is
 // called. False with the reason and the next step when a frame does not read.
 bool demo_hotspots(const Demo& opened, const std::string& name, HotRead& out, std::string& error);
+
+// A WEAPON'S WORD in the other families. Quake II: by the view model in the hand, a file of the
+// game's packs (`models/weapons/v_rail/tris.md2` is "rg"; a multiview recording knows every
+// player's, a client recording its own player's). Quake III Arena: by the weapon's number in the
+// recording player's state (1 the gauntlet to 9 the BFG). "" when not one of the game's.
+const char* q2_weapon_word(std::string_view view_model);
+const char* q3_weapon_word(int weapon);
 
 // The map `opened` starts on, read off its first frames alone (the signon; "" when it names none).
 std::string demo_first_map(const Demo& opened);

@@ -49,7 +49,7 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
 TimedemoStep tv_live_hold(const TvLive& live, const ge::tv::Watch& watch, TimedemoStep step,
                           Timedemo& t) {
   if (step != TimedemoStep::end || !live.open || watch.ended) return step;
-  t.clock = t.demo.state.time;  // ran out before the next block: hold the last frame
+  t.clock = t.time;  // ran out before the next block: hold the last frame
   return TimedemoStep::frame;
 }
 
