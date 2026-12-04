@@ -538,6 +538,18 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  {
+    // Who is on the viewer's team, where the game has teams.
+    const std::vector<std::string>& told = p.reader.stream.game.strings;
+    const bool teams = net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >=
+                       gc::kQ3GameTeam;
+    const int32_t mine = me.persistant[gc::kQ3PersTeam];
+    for (Q3SceneFigure& fig : scene.figures) {
+      if (!teams || fig.client < 0 || size_t(fig.client) >= kSlots) continue;
+      const std::string& who = told[size_t(kQ3CsPlayers) + size_t(fig.client)];
+      fig.friend_of_viewer = !who.empty() && net::q3_number(info_get(who, "t")) == mine;
+    }
+  }
   for (Q3SceneFigure& fig : scene.figures) {
     if (fig.entity < 0 || fig.entity >= gc::kQ3MaxEntities) continue;
     // A shot is new to one scene, the first made after it, however the clocks stand (the

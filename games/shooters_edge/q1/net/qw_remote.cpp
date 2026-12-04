@@ -730,11 +730,20 @@ void remote_run_stuffed(Remote& r, ge::console::Console& con) {
   for (const std::string& line : std::exchange(r.stuffed_run, {})) con.execute(line, source);
 }
 
+namespace {
+
+double steady_s() {
+  using namespace std::chrono;
+  return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+
+constexpr double kAskAgainWithinS = 120;
+
+}  // namespace
+
 bool remote_join_outlived_its_game(const Remote& r) {
-  if (!r.active || r.watch || r.asked.empty() || window_module(r) == r.joined) return false;
-  const JoinedEnd* theirs = joined_end(r);
-  const ClientStage at = theirs != nullptr ? theirs->stage : r.nq ? r.nq->stage : r.end.stage;
-  return at == ClientStage::challenge;
+  if (r.watch || r.asked.empty() || r.asked_answered) return false;
+  return window_module(r) != r.asked_under && steady_s() - r.asked_at_s < kAskAgainWithinS;
 }
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
@@ -743,7 +752,13 @@ void remote_queue_frame(Remote& r, ge::console::Console& con) {
     con.cvars().set("cam_hightrack", "0", ge::console::Source::code);
   const ge::console::Cvar* high = con.cvars().find("cam_hightrack");
   r.follow.high = high != nullptr && high->on();
-  // The game opened under a join it never answered: the join asked again, in the game's protocol.
+  // A server answered the join once it is past its first ask; one no server answered, sent before
+  // the game opened, is asked again in the game's protocol.
+  if (r.active && !r.asked.empty() && !r.asked_answered) {
+    const JoinedEnd* theirs = joined_end(r);
+    const ClientStage at = theirs != nullptr ? theirs->stage : r.nq ? r.nq->stage : r.end.stage;
+    r.asked_answered = at != ClientStage::challenge;
+  }
   if (remote_join_outlived_its_game(r)) con.execute("connect " + std::string(r.asked));
   // A server browser's commands from this machine (`localid`), and the id it got wrong cleared.
   if (std::exchange(r.end.localid_refused, false)) con.execute("localid \"\"");
@@ -1609,6 +1624,9 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       return;
     }
     r.asked = address;
+    r.asked_under = window_module(r);
+    r.asked_at_s = steady_s();
+    r.asked_answered = false;
     if (!r.port_note.empty()) c.print(r.port_note);
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
@@ -1755,6 +1773,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     }
                     own_recording_ends(c);
                     remote_disconnect(r);
+                    r.asked.clear();
                     c.print("disconnected from " + r.server_name);
                   });
   con.set_command_related("disconnect", "connect reconnect");

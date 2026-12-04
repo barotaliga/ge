@@ -1,7 +1,9 @@
-// A MATCH RECORDED ON ITS OWN, in every mode a match is played: a server joined (QuakeWorld's,
-// q1/net/qw_match_record.hpp) and a match hosted here (the listen server's lobby,
-// listen_record.hpp). One set of settings, one lifecycle; each mode gives the signals and its
-// recording's calls.
+// A MATCH RECORDED ON ITS OWN, in every game and every mode a match is played: a server joined
+// (q1/net/qw_match_record.hpp: any server that says its phase in every game's words, Standby,
+// Countdown, In progress, End: QuakeWorld's and Quake III's server info `status`, Quake II's svc
+// 116 under `*ge_ext` bit 65536) and a match hosted here (listen_record.hpp: our lobby's phases, or
+// the phases the game's own rules keep, server/game_module.hpp's `match_phase`). One set of
+// settings, one lifecycle; each mode gives the signals and its recording's calls.
 //
 // - **The match's start and end** (`match_auto_frame`): it starts when the game leaves its standby
 //   (a QuakeWorld server's `status`, a hosted match's warmup and countdown) outside an

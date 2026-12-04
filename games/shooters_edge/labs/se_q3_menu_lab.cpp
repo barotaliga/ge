@@ -149,6 +149,24 @@ const Scene kScenes[] = {
      "SPECIFY SERVER",
      "The page a server's address is typed on: the address, the port it starts with, FIGHT.",
      "The address row is focused with its cursor; the port reads 27960."},
+    {"single",
+     {"single"},
+     "map",
+     false,
+     false,
+     "CHOOSE LEVEL, A TIER'S ARENAS",
+     "The single-player arenas by tier: the tier, the arena picked among its four pictures, the "
+     "score it is played to, who waits there (dimmed: FIGHT seats no bots yet), FIGHT, SKIRMISH.",
+     "The third arena is under the selection picture; OPPONENTS is dim."},
+    {"host",
+     {"multi", "host"},
+     "map",
+     false,
+     false,
+     "GAME SERVER, THE MAP PICKED BY ITS PICTURE",
+     "The rows in the left half; to their right the four maps that hold the picked one, each "
+     "picture over its name (the packs' picture of an unknown map where they hold none).",
+     "The second map is under the selection picture, its name yellow; MAP is the focused row."},
 };
 
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
@@ -214,6 +232,26 @@ void run(gl::Lab& lab) {
   for (const Scene& s : kScenes) {
     ui::Menu menu = sm::build_menu(sm::q3_menu(), !s.alone);
     for (const char* page : s.pages) menu.open(page);
+    // The hosting page's maps, as the window fills them from the files.
+    if (ui::Page* host = menu.page("host"); host != nullptr)
+      if (ui::Item* map = host->find("map"); map != nullptr) {
+        map->choices = {"q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5", "q3dm6"};
+        map->choice = 1;
+      }
+    // CHOOSE LEVEL's rows, as the arena lists fill them.
+    if (ui::Page* single = menu.page("single"); single != nullptr) {
+      const auto set = [&](const char* id, std::vector<std::string> words, int choice, bool dim) {
+        if (ui::Item* it = single->find(id); it != nullptr) {
+          it->choices = std::move(words);
+          it->choice = choice;
+          it->disabled = dim;
+        }
+      };
+      set("tier", {"TRAINING", "TIER 1", "TIER 2"}, 1, false);
+      set("map", {"q3dm1", "q3dm2", "q3dm3", "q3tourney1"}, 2, false);
+      set("score", {"10"}, 0, false);
+      set("bots", {"ORBB HUNTER"}, 0, true);
+    }
     if (s.focus[0] != 0)
       menu.focus(s.focus);
     else

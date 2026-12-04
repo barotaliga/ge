@@ -22,6 +22,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -564,10 +565,20 @@ MatchFacts listen_match_facts(const Listen& l, const SearchPath& files) {
 
 void listen_match_frame(ListenRecorder& r, const Listen& l, ge::console::Console& console) {
   MatchSignals s;
-  s.in_game = l.server != nullptr && l.room != nullptr;  // a match hosted here, with its lobby
+  // A match hosted here: our lobby's phases, else the phases the game's own rules keep (Quake III's
+  // warm-up and scores: the game module's `match_phase`), in every game alike.
+  ge::server::LobbyPhase phase = ge::server::LobbyPhase::warmup;
+  bool phased = false;
+  if (l.server != nullptr && l.room != nullptr) {
+    phase = l.room->lobby.phase;
+    phased = true;
+  } else if (l.server != nullptr && l.rules != nullptr) {
+    const shooters_edge::server::GameModule* m = shooters_edge::server::rules_module(*l.rules);
+    phased = m != nullptr && m->match_phase != nullptr && m->match_phase(*l.rules, phase);
+  }
+  s.in_game = phased;
   s.level = 0;  // the lobby restarts the map for the match: its phases say when a match ends
   if (s.in_game) {
-    const ge::server::LobbyPhase phase = l.room->lobby.phase;
     s.standby =
         phase == ge::server::LobbyPhase::warmup || phase == ge::server::LobbyPhase::countdown;
     s.intermission = phase == ge::server::LobbyPhase::intermission;

@@ -254,6 +254,8 @@ void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uin
   } else if (q3_same_word(command, "print")) {
     if (end.stage == Q3ClientStage::asking || end.stage == Q3ClientStage::connecting)
       event(end, Q3ClientEvent::Kind::refused, packet.rest);
+    else if (end.stage >= Q3ClientStage::connected)
+      event(end, Q3ClientEvent::Kind::printed, packet.rest);
   } else if (q3_same_word(command, "disconnect")) {
     if (end.stage >= Q3ClientStage::connected && from == end.server &&
         now_ms - end.last_packet_ms >= kDeafMs)

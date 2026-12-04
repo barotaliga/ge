@@ -351,8 +351,13 @@ struct Blow {
 struct Listen {
   const ge::progs::Progs* progs = nullptr;
   ListenOptions opt;
-  std::shared_ptr<LoadedMap> map;     // the map playing (a match's is the server's too)
-  sv::RulesRunner* rules = nullptr;   // the rules playing: the match server's, or the campaign's
+  std::shared_ptr<LoadedMap> map;    // the map playing (a match's is the server's too)
+  sv::RulesRunner* rules = nullptr;  // the rules playing: the match server's, or the campaign's
+  // The next game's rules made aside for their settings (`listen_settings`): the game they are
+  // of and the lines run on them.
+  sv::RulesRunner ahead;
+  std::string ahead_game;
+  std::vector<std::string> ahead_lines;
   sv::RulesCommon* server = nullptr;  // what they keep (`*rules`'s): the loop, the lists, the sink
   // A match: the engine's server on `opt.game` and the window's content it was opened with; its
   // socket (closed when nobody may join), declared first so the server, which says goodbye to its
@@ -571,6 +576,12 @@ void listen_print(Listen& l, int level, const std::string& text);
 // The people playing in the game the window hosts (its own player and those who joined; never
 // a bot, so a game with companions alone still pauses under the menu).
 int listen_players(const Listen& l);
+// The settings a menu's rows read and dim by: the server's while the window hosts one. Before
+// one, the settings the next game starts with, for a game whose rules are built in (`game`, the
+// game module's id): its rules made aside, the lines asked of the next server (`opt.console`)
+// run on them, so a hosting page's rows are lit and show what was chosen before the first map.
+// Null when nothing is hosted and the game's rules are a program's.
+const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
 // An administrator's line on the window's own server (`users`, `status`, `speedjump`: ListenHost's
 // `admin`): false when no match is hosted or the line is none of them, the answer in `out`.
 bool listen_admin(Listen& l, const std::string& line, std::string& out);

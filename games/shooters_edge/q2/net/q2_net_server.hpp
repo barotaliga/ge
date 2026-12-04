@@ -318,6 +318,8 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool told_voice = false;         // agreed voice (`*ge_ext` bit 128)
   bool told_frames = false;        // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;          // agreed the damage it dealt (`*ge_ext` bit 1024)
+  bool told_match = false;         // agreed the match's phase (`*ge_ext` bit 65536)
+  std::string match_sent = "\n";   // the phase last told ("\n": none yet; "" no lobby)
   bool told_looks = false;         // agreed Quake's looks by name (`*ge_ext` bit 1)
   TalkState talk;                  // its voice's target, mutes (voice_route.hpp)
   std::vector<uint8_t> voice_out;  // voices relayed to it this tick (svc 121 each), unreliable
@@ -403,6 +405,9 @@ inline bool q2_held(const Q2NetClient& c) {
 
 struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a server
   Q2NetConfig cfg;
+  // The match's phase as its lobby says it (q2_match.hpp's q2_match_status, set each match frame;
+  // "" with no lobby), told to the clients that agreed `*ge_ext` bit 65536 as it changes.
+  std::string match_status;
   const sv::RulesRunner* rules = nullptr;
   sv::Q2Server* game = nullptr;
   sv::NativeQ2* native = nullptr;      // a hosted game library's runner (q2_native.hpp)

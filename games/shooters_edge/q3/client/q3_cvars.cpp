@@ -8,6 +8,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/q3/client/q3_net_cvars.hpp"
 
 namespace shooters_edge::client {
 
@@ -155,12 +156,20 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: its skull or its brain alone; 1: all of them (the default)",
           .related = "com_blood"},
          &on.gibs);
+  v.bind({.name = "cg_drawFriend",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "The mark over the heads of your own team in a team game.",
+          .values = "0: none; 1: drawn (the default)",
+          .related = "cg_draw2D"},
+         &on.friend_marks);
 }
 
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+  add_q3_net_cvars(c);
   // The weapon in hand (q3/defs/q3_hand.hpp): read by the join's own hand, and told to the
   // window's own server in the player's info.
   c.cvars().add({.name = "cg_autoswitch",
