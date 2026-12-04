@@ -43,6 +43,34 @@ TEST(startup_order) {
   CHECK(c.problems().empty());
 }
 
+// A preset's own pack (`with_files`): its configs exec each other by name and find only the pack's
+// copies, never the player's files of the same names; the player's come back after.
+TEST(a_pack_s_configs_find_only_the_pack_s_files) {
+  Console c;
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  use_files(c, {{"configs/config.cfg", "fov 120"}, {"autoexec.cfg", "echo player"}});
+  const std::map<std::string, std::string> pack = {
+      {"autoexec.cfg", "exec configs/config.cfg\necho pack $fov"},
+      {"configs/config.cfg", "fov 100"}};
+  c.with_files(
+      [&pack](std::string_view name, std::string& text) {
+        const auto it = pack.find(std::string(name));
+        if (it == pack.end()) return false;
+        text = it->second;
+        return true;
+      },
+      [&c] {
+        c.exec_file("autoexec.cfg");
+        while (c.pending()) c.run();
+      });
+  CHECK(c.cvars().find("fov")->number == 100);
+  CHECK(!c.output().empty() && c.output().back() == "pack 100");
+  c.exec_file("autoexec.cfg");  // the player's own again
+  while (c.pending()) c.run();
+  CHECK(c.output().back() == "player");
+  CHECK(c.problems().empty());
+}
+
 // A session's own config (a game's `-config <file>`): read in place of the player's config.cfg,
 // autoexec.cfg skipped, and every save of config.cfg written to it; the player's files untouched.
 TEST(a_session_config_is_read_and_saved_in_place_of_the_players) {

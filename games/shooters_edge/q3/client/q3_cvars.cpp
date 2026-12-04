@@ -140,8 +140,25 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
            &(screen.on.*m.field));
 }
 
+void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
+  v.bind({.name = "com_blood",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Blood where a body is struck, and the pieces of one that bursts.",
+          .values = "0: neither; 1: both (the default)",
+          .related = "cg_gibs"},
+         &on.blood);
+  v.bind({.name = "cg_gibs",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Every piece of a body that bursts.",
+          .values = "0: its skull or its brain alone; 1: all of them (the default)",
+          .related = "com_blood"},
+         &on.gibs);
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
-  (void)b;
+  if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
   // The game's own spellings of the recording commands, while it is the game loaded.

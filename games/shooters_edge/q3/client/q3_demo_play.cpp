@@ -21,6 +21,7 @@
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -63,7 +64,10 @@ struct Play final : DemoModuleState {
   Q3Announced announced;
   Q3CountDown count_down;
   Q3AnnouncerLine line;
-  std::vector<Q3LiveEffect> effects;  // what events left to be seen, while each lives
+  std::vector<Q3LiveEffect> effects;                // what events left to be seen, while each lives
+  std::array<int32_t, gc::kQ3MaxEntities> fired{};  // ms: when its weapon last fired; 0 never
+  // The `fired` a scene has shown new, and that scene's clock.
+  std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
@@ -244,6 +248,8 @@ struct Happened {
 // An event new this frame: its sounds are started. The map's own by the sound list, the
 // game's by the event (q3_event_sounds.hpp), a player's voice by the figure.
 void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
+  if (h.event == gc::kQ3EvFireWeapon && h.entity >= 0 && h.entity < gc::kQ3MaxEntities)
+    p.fired[size_t(h.entity)] = time;  // the flash at its muzzle
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -532,6 +538,18 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  for (Q3SceneFigure& fig : scene.figures) {
+    if (fig.entity < 0 || fig.entity >= gc::kQ3MaxEntities) continue;
+    // A shot is new to one scene, the first made after it, however the clocks stand (the
+    // player's own is fired ahead of the server's frames): there it has just left the weapon.
+    const size_t n = size_t(fig.entity);
+    if (p.fired[n] == 0) continue;
+    // The scene it is new to is remembered by its clock, so the same frame read twice says
+    // the same.
+    if (p.flashed[n] != p.fired[n]) p.flashed[n] = p.fired[n], p.flashed_at[n] = snap.server_time;
+    const bool fresh = p.flashed_at[n] == snap.server_time;
+    fig.fired_ms = fresh ? 0 : std::max(snap.server_time - p.fired[n], gc::kQ3FlashMs + 1);
+  }
   for (Q3SceneItem& item : scene.items)
     if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)
       item.back_ms = snap.server_time - since;
@@ -613,11 +631,15 @@ DemoRead next_q3(Demo& d, std::string& error) {
 }
 
 void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
-                     std::shared_ptr<DemoModuleView>& drawn) {
+                     std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& around) {
   if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
   Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
   out = static_cast<const Q3DemoView&>(to);
-  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene);
+  const auto scene_of = [](const DemoModuleView* v) {
+    return v != nullptr ? &static_cast<const Q3DemoView*>(v)->scene : nullptr;
+  };
+  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene, scene_of(around.before),
+                 scene_of(around.next), around.spans);
 }
 
 const Q3DemoView* q3_demo_view(const DemoState& ds) {

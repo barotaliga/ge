@@ -47,6 +47,7 @@
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q2/defs/q2_fx_switches.hpp"
+#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::menu {
@@ -82,6 +83,9 @@ struct GameBindings {
   bool* items_still = nullptr;   // Quake II's `cl_nobob` (the picture's items_still)
   int* model_shadows = nullptr;  // Quake II's `gl_shadows` (the picture's model_shadows)
   bool* flash_blend = nullptr;   // Quake's `gl_flashblend` (the picture's flash_blend); off in II
+  // Quake's `cfg_nquake`: the QuakeWorld bundle's configs under the player's settings
+  // (q1/client/nquake.hpp's NquakePreset::on); no such setting in II.
+  bool* nquake = nullptr;
   // The held weapon's settings: Quake II's `hand` (2 draws no weapon), `cl_gun_x/y/z` and
   // `cl_gunfov`; Quake's `r_viewmodel_size` and `r_viewmodel_offset`.
   shooters_edge::view::ViewSettings* view = nullptr;
@@ -97,6 +101,8 @@ struct GameBindings {
   // Quake II's effect switches (the picture's q2fx: shooters_edge/q2/defs/q2_fx_switches.hpp); off
   // in Quake.
   ge::classic::Q2FxSwitches* q2fx = nullptr;
+  // Quake III Arena's (the picture's q3fx); on in every other game.
+  ge::classic::Q3FxSwitches* q3fx = nullptr;
   // The chat's extras: Quake II's own `cl_chat_sound` (chat_lines.hpp), "" in every other game.
   ChatExtras* chat = nullptr;
   // The console's view: Quake II's `con_auto_chat` (console/view.hpp's game_chat; -1 in every other

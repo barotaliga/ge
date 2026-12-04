@@ -10,6 +10,8 @@
 #include <cctype>
 #include <utility>
 
+#include "vfs/map_pack.hpp"
+
 namespace ge::classic::content {
 
 namespace {
@@ -31,7 +33,11 @@ bool web_serve_allows(const WebServe& rules, const std::string& path, std::strin
   const size_t dot = file.rfind('.');
   if (dot == std::string::npos || file.find('/', dot) != std::string::npos) return false;
   const std::string kind = file.substr(dot + 1);
-  if (std::find(rules.kinds.begin(), rules.kinds.end(), kind) == rules.kinds.end()) return false;
+  // A map's pack (maps/<name>.pak, engine/vfs/map_pack.hpp) is the one archive served.
+  const bool map_pack = file.rfind("maps/", 0) == 0 && file.find('/', 5) == std::string::npos &&
+                        !ge::vfs::map_pack_stem(file).empty();
+  if (!map_pack && std::find(rules.kinds.begin(), rules.kinds.end(), kind) == rules.kinds.end())
+    return false;
   return !rules.allowed || rules.allowed(file);
 }
 

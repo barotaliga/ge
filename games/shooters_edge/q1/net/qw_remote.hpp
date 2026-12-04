@@ -305,6 +305,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
                             const std::vector<uint8_t>& bytes)>
       keep_version;
   std::function<void(const std::string& map, const std::string& version)> use_map;
+  // A level's map is known and its files are about to be fetched: the window's map pack keeper
+  // (`cl_map_pack`, shooters_edge/classic/content/downloads.hpp) takes what follows as that map's.
+  std::function<void(const std::string& map_file)> map_begins;
   std::function<std::optional<uint32_t>(const std::string& server, const std::string& map)>
       remembered;
   std::function<void(const std::string& server, const std::string& map, uint32_t sum)> keep_choice;

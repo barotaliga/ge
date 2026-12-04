@@ -23,6 +23,8 @@
 #include "shooters_edge/net/voice_route.hpp"
 #include "shooters_edge/q2/net/q2_fetch.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
+#include "vfs/map_pack.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::net {
 
@@ -69,7 +71,8 @@ std::string userinfo_of(const Q2ClientEnd& c) {
       (c.cfg.voice ? kGeVoice : 0u) | (c.cfg.ask_frames ? kGeEveryFrame : 0u) |
       (c.cfg.ask_back ? kGeItemBack : 0u) | (c.cfg.ask_hits ? kGeHitReports : 0u) |
       (c.cfg.ask_sheet ? kGeSettings : 0u) | (c.cfg.ask_arsenal ? kGeArsenal : 0u) |
-      (c.cfg.ask_looks ? kGeNamedEffects : 0u);
+      (c.cfg.ask_looks ? kGeNamedEffects : 0u) |
+      (c.cfg.fetch && c.cfg.ask_map_pack ? kGeMapPack : 0u);
   if (ext != 0) info_set(u, "*ge_ext", std::to_string(ext));
   return u;
 }
@@ -254,6 +257,34 @@ void queue_next_stage(Q2ClientEnd& c) {
   }
 }
 
+// The level's first files queued: the map and its models with `fetch_level`, else the map alone;
+// then what the caller wants.
+void queue_level(Q2ClientEnd& c) {
+  c.fetch_stage = 1;
+  const std::vector<std::string>& models = q2_demo(c).state.models;
+  if (c.cfg.fetch_level) {
+    for (const std::string& path : q2_fetch_models(q2_demo(c).state)) queue_fetch(c, path);
+  } else if (models.size() > 1 && models[1].rfind("maps/", 0) == 0) {
+    queue_fetch(c, models[1]);
+  }
+  for (const std::string& w : c.cfg.want) queue_fetch(c, w);
+}
+
+// A map pack fetched: every file of it held as fetched on this connection, so none of them is
+// asked for. A pack that does not read or holds no such map gives nothing.
+void take_map_pack(Q2ClientEnd& c, const std::string& name, const std::vector<uint8_t>& bytes) {
+  const std::vector<std::string>& models = q2_demo(c).state.models;
+  if (models.size() < 2) return;
+  ge::vfs::SearchPath pack;
+  std::string why;
+  if (!ge::vfs::open_map_pack(name, bytes, models[1], &pack, &why)) return;
+  for (const ge::vfs::Listed& l : ge::vfs::list(pack)) {
+    std::vector<uint8_t> file;
+    if (ge::vfs::read(pack, l.ref, &file, &why))
+      c.downloaded[std::string(l.name)] = std::move(file);
+  }
+}
+
 // THE DOWNLOADS: the next file asked for, or the held `begin` sent once none is left.
 void next_fetch(Q2ClientEnd& c) {
   c.fetching.clear();
@@ -269,6 +300,11 @@ void next_fetch(Q2ClientEnd& c) {
       if (wd::web_busy(c.http)) return;
     }
     if (!c.fetch_queue.empty()) break;
+    if (!c.map_pack_fetch.empty()) {  // the pack came or did not: the level's files it lacks still
+      c.map_pack_fetch.clear();
+      queue_level(c);
+      continue;
+    }
     if (c.fetch_stage < 1 || c.fetch_stage >= 3 || !c.cfg.fetch_level) {
       if (!c.held_begin.empty()) q2_client_command(c, c.held_begin);
       c.held_begin.clear();
@@ -291,15 +327,22 @@ void next_fetch(Q2ClientEnd& c) {
 // the level's stages after the map and its models follow (q2/net/q2_fetch.hpp).
 void start_fetch(Q2ClientEnd& c, const std::string& begin) {
   c.fetch_queue.clear();
-  c.fetch_stage = 1;
-  const std::vector<std::string>& models = q2_demo(c).state.models;
-  if (c.cfg.fetch_level) {
-    for (const std::string& path : q2_fetch_models(q2_demo(c).state)) queue_fetch(c, path);
-  } else if (models.size() > 1 && models[1].rfind("maps/", 0) == 0) {
-    queue_fetch(c, models[1]);
-  }
-  for (const std::string& w : c.cfg.want) queue_fetch(c, w);
+  c.fetch_stage = 0;
+  c.map_pack_fetch.clear();
   c.held_begin = begin;
+  const std::vector<std::string>& models = q2_demo(c).state.models;
+  if (c.cfg.map_begins && models.size() > 1) c.cfg.map_begins(models[1]);
+  // A map the game lacks whose server named its pack: the pack first, the rest after it.
+  const std::string pack = std::exchange(c.map_pack, {});
+  const std::string_view stem = ge::vfs::map_pack_stem(pack);
+  if (!stem.empty() && models.size() > 1 && std::string(stem) + ".bsp" == models[1] &&
+      wanted(c, models[1]) && wanted(c, pack)) {
+    c.asked.insert(pack);
+    c.fetch_queue.push_back(pack);
+    c.map_pack_fetch = pack;
+  } else {
+    queue_level(c);
+  }
   next_fetch(c);
 }
 
@@ -344,6 +387,7 @@ void take_downloads(Q2ClientEnd& c) {
     c.http.said.push_back("[UDP] " + c.fetching + " [DONE] " + files_left(c));
     if (c.cfg.keep_file)
       c.cfg.keep_file(c.fetching, c.fetched_bytes, c.fetched_origin ? &c.fetching_origin : nullptr);
+    if (c.fetching == c.map_pack_fetch) take_map_pack(c, c.fetching, c.fetched_bytes);
     next_fetch(c);
   }
   q2_demo(c).download_pieces.clear();
@@ -361,6 +405,7 @@ void step_http(Q2ClientEnd& c) {
       done);
   for (auto& [path, bytes] : done.files) {
     if (c.cfg.keep_file) c.cfg.keep_file(path, bytes, nullptr);
+    if (path == c.map_pack_fetch) take_map_pack(c, path, bytes);
     c.downloaded[path] = std::move(bytes);
   }
   c.fetch_queue.insert(c.fetch_queue.begin(), done.back.begin(), done.back.end());
@@ -421,6 +466,8 @@ void run_stuffed(Q2ClientEnd& c) {
       } else if (w[0] == "cmd" && line.size() > 4) {
         q2_client_command(c, line.substr(4));
         c.signon_steps++;
+      } else if (w[0] == "mappack") {  // the map's pack, named before `precache` (`ask_map_pack`)
+        c.map_pack = w.size() > 1 && c.cfg.ask_map_pack ? w[1] : std::string();
       } else if (w[0] == "precache") {
         const std::string begin = "begin" + (w.size() > 1 ? " " + w[1] : std::string());
         if (c.cfg.fetch)

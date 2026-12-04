@@ -47,7 +47,7 @@
 //   vertex (grid_light.hpp) where its colour rule asks for the grid's (`StageEntity`). On the
 //   map itself, which is no entity, those rules give black.
 //
-// Not here yet: a deform of the normals alone, a noise wave (its base alone).
+// Not here yet: a noise wave (its base alone).
 //
 // ge:summary A 46 map as its materials draw it: prepared pictures, brightened light, runs, stages
 // ge:keywords material scene material-scene quality-0 classic-picture picmip mipmap box-filter
@@ -354,6 +354,7 @@ struct StageLayer {
 // One deform as a vertex shader applies it. kind 0: nothing. 1: along the normal by
 // v[0] + v[1] · table((v[2] + (x + y + z) · v[3]) + turn), the table `cycle`'s (Cycle's number).
 // 2: by the vector v. 3: along the normal by v[1] · sine table at (s · v[0] + v[2]) radians.
+// 4: the normal alone leaned by v[0], drifting with v[1] (what mirrors the eye crawls).
 struct StageDeform {
   float v[4] = {};
   float turn = 0;

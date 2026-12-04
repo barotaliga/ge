@@ -76,6 +76,7 @@
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
+#include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/menu/server_page.hpp"
@@ -197,6 +198,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void settle() { settle_ = true; }
   // The look the menu draws in now.
   bool classic() const;
+  // The game's own look is up (own_look.hpp): its pictures loaded and `menu_look` not `modern`.
+  bool own() const { return own_art_ != nullptr && look_ != "modern"; }
+  // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.
+  const ClassicArt* list_art() const;
+  // Black under a list page in the own look out of a level, where the look's own pages are black.
+  void own_backdrop(ge::ui::DrawList& list, int width, int height) const;
   ge::ui::Menu& main() { return main_; }
   // The game's own menu (its adapter's `menu`) in place of Quake's: the pages rebuilt. With
   // `files` and `menu_script` on, the table's menu script found there is read over it
@@ -229,6 +236,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ge::console::Console* con_ = nullptr;
   std::string look_ = "auto";
   ClassicArt art_;
+  std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
+  bool in_level_ = false;                // a level shows behind the menu (the last update's)
   ge::ui::Menu main_;
   ge::ui::MenuView view_;
   ge::ui::MenuStyle style_;

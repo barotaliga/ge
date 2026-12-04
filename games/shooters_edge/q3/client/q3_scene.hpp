@@ -62,6 +62,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
@@ -75,6 +76,8 @@ struct Q3SceneFigure {
   int32_t weapon = 0;                 // held in the hands; 0 none
   int32_t powers = 0;                 // a bit a power carried (the quad's glow, a flag on the back)
   bool firing = false;
+  // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
+  int32_t fired_ms = -1;
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer
@@ -181,6 +184,9 @@ void q3_scene_lines(Q3Scene& scene);
 inline constexpr float kQ3GlideMost = 256;  // units: a thing that moved farther is not between
 // `scene` (a copy of the newer snapshot's) moved back towards `from` (the one before it): drawn
 // `f` of the way from `from` to itself, 0..1.
-void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene);
+// With `before` (the scene before `from`'s) and `next` (the one after `scene`'s) a figure runs on
+// the curve through the ones it glides out of and into (demo_lerp.hpp's THE CURVE).
+void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene* before = nullptr,
+                    const Q3Scene* next = nullptr, const LerpSpans& spans = {});
 
 }  // namespace shooters_edge::client

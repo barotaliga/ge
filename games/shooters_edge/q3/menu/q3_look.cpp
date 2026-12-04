@@ -1,0 +1,714 @@
+// Quake III Arena's menu look (q3_look.hpp): the letters cut from the packs' sheets, the page laid
+// out on the 640 x 480 screen and drawn.
+//
+// ge:summary Quake III Arena's menu look: cutting the sheets' letters, the layout, the drawing
+// ge:keywords q3-menu quake-iii-arena menu look letters cut sheet layout draw column rows banner
+// ge:keywords glow pulse slider hint
+// ge:skill ui
+// ge:test tests/shooters_edge_q3_look_test.cpp
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "assets/tga.hpp"
+#include "brush/jpeg.hpp"
+#include "brush/material.hpp"
+#include "core/libm/libm.hpp"
+#include "morph/read.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
+
+namespace shooters_edge::menu {
+
+namespace ui = ge::ui;
+
+namespace {
+
+constexpr float kScreenW = 640, kScreenH = 480;
+constexpr float kLetterGap = 3, kSpace = 8;  // between two letters, and a space's own width
+constexpr uint8_t kInk = 64;                 // a pixel this opaque belongs to a letter
+constexpr int kLeastPiece = 6;               // no letter cut from touching ones is narrower
+
+// The column of capitals: its first row, the rows' pitch, and the same on the arena's page.
+constexpr float kColumnTop = 134, kColumnPitch = 34, kColumnFloor = 440, kColumnGap = 12;
+constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
+// The rows of small letters: 8 x 16 px a letter.
+constexpr float kSmallW = 8, kSmallH = 16;
+constexpr float kRowsTop = 96, kRowsEase = 144, kRowPitch = 18, kRowsFloor = 410;
+constexpr float kMiddle = 320, kLabelEnd = kMiddle - kSmallW, kValueStart = kMiddle + kSmallW;
+constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
+constexpr float kLamp = 16;                 // a switch's lamp, square
+constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
+constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
+constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
+constexpr double kFlamesRate = 30;  // the banner's pictures a second
+constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
+constexpr std::string_view kRights =
+    "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
+constexpr std::string_view kPictures[] = {"frame2_l",     "frame1_r",    "back_0",     "back_1",
+                                          "cut_frame",    "switch_on",   "switch_off", "slider2",
+                                          "sliderbutt_0", "sliderbutt_1"};
+
+constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
+constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
+constexpr ui::Color kWhite = ui::hex(0xffffff), kBlack = ui::hex(0x000000);
+constexpr ui::Color kDarkRed = ui::hex(0x800000);
+
+constexpr Q3SheetRow kWordRows[] = {
+    {4, "ABCDEFGHIJKLM"}, {34, "NOPQRSTUVWXY"}, {64, "Z0123456897"}, {94, "`-=~"},
+    {122, "!@#$%^&*()"},  {152, "_+[]\\/{}<>"}, {181, "|;:,.'\"?"},
+};
+constexpr Q3SheetRow kBannerRows[] = {
+    {12, "ABCDEFG"}, {55, "HIJKLMN"}, {97, "OPQRSTU"}, {139, "VWXYZ"}};
+
+char capital(char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; }
+
+ui::Color shade(ui::Color c, float k, float alpha = 1) {
+  return {c.r * k, c.g * k, c.b * k, c.a * alpha};
+}
+
+// A row's value in the game's words: a switch reads on or off beside its lamp.
+std::string value_of(const ui::Item& it) { return ui::item_value(it, "on", "off"); }
+
+bool lone(const ui::Item& it) {
+  return it.kind == ui::ItemKind::action || it.kind == ui::ItemKind::back ||
+         it.kind == ui::ItemKind::label;
+}
+
+// A page the game shows as its column of capitals: nothing on it holds a value, a label on it is
+// only a gap, and its rows fit.
+bool column_page(const ui::Page& page, const Q3MenuArt& art) {
+  float tall = 0;
+  for (const ui::Item& it : page.items) {
+    if (it.kind == ui::ItemKind::label && it.text.empty()) {
+      tall += kColumnGap;
+      continue;
+    }
+    if (it.kind != ui::ItemKind::action && it.kind != ui::ItemKind::back) return false;
+    if (!art.words.spells(it.text)) return false;
+    tall += kColumnPitch;
+  }
+  return tall > 0 && tall <= kColumnFloor - kColumnTop + 2 * kColumnPitch;
+}
+
+// The 640 x 480 screen in a window: as tall as the window, centred.
+Q3Layout screen_of(const OwnLookFrame& frame) {
+  Q3Layout l;
+  const auto width = static_cast<float>(frame.width), height = static_cast<float>(frame.height);
+  l.scale = std::min(width / kScreenW, height / kScreenH);
+  l.x = (width - kScreenW * l.scale) / 2;
+  l.y = (height - kScreenH * l.scale) / 2;
+  return l;
+}
+
+// Draws on the 640 x 480 screen of a layout.
+struct Pen {
+  ui::DrawList& dl;
+  const Q3Layout& l;
+
+  ui::Rect at(float x, float y, float w, float h) const {
+    return {l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
+  }
+  void cut(const ui::Image& img, const ui::Rect& from, const ui::Rect& to, ui::Color c) const {
+    ui::Box b;
+    b.rect = to;
+    b.fill = ui::solid(c);
+    b.image = &img;
+    b.uv = from;
+    b.feather = 0;
+    dl.box(b);
+  }
+  // `text` in a sheet's letters from (x, y), `size` screen px a sheet px.
+  void words(const Q3Letters& f, std::string_view text, float x, float y, float size,
+             ui::Color c) const {
+    for (const char ch : text) {
+      const Q3Letters::Cell* cell = f.cell(ch);
+      if (cell != nullptr)
+        cut(f.sheet, {cell->x, cell->y, cell->w, f.height},
+            at(x, y, cell->w * size, f.height * size), c);
+      x += ((cell != nullptr ? cell->w : kSpace) + kLetterGap) * size;
+    }
+  }
+  void picture(const ui::Image* img, const ui::Rect& to, ui::Color c = kWhite) const {
+    if (img == nullptr) return;
+    cut(*img, {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)},
+        at(to.x, to.y, to.w, to.h), c);
+  }
+  void sign(const ui::Image& small, int code, float x, float y, ui::Color c) const {
+    if (code <= ' ' && code != 13) return;
+    const float cell = static_cast<float>(small.width) / 16.0f;
+    cut(small,
+        {static_cast<float>(code % 16) * cell, static_cast<float>(code >> 4) * cell, cell, cell},
+        at(x, y, kSmallW, kSmallH), c);
+  }
+  void small(const ui::Image& img, std::string_view text, float x, float y, ui::Color c) const {
+    for (const char ch : text) {
+      sign(img, static_cast<unsigned char>(ch), x, y, c);
+      x += kSmallW;
+    }
+  }
+};
+
+float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
+
+// The rows of small letters a page shows of its `n`: `first` on, as many as fit, the `focus`ed
+// one among them.
+std::pair<size_t, size_t> shown_rows(size_t n, size_t focus) {
+  const size_t fit = static_cast<size_t>((kRowsFloor - kRowsTop) / kRowPitch);
+  if (n <= fit) return {0, n};
+  const size_t first = std::min(focus > fit / 2 ? focus - fit / 2 : 0, n - fit);
+  return {first, first + fit};
+}
+
+// A picture by its path; one named as a .tga may be a .jpg in the files, and one named with no
+// ending either.
+std::optional<ui::Image> picture(const FindFile& find, std::string_view path) {
+  std::string stem(path);
+  if (const size_t dot = stem.rfind('.'); dot != std::string::npos && dot > stem.rfind('/'))
+    stem.resize(dot);
+  for (const std::string_view ending : {".tga", ".jpg"}) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bytes = find(stem + std::string(ending), store);
+    if (bytes.empty()) continue;
+    std::optional<ge::assets::Image> read =
+        ending == ".jpg" ? ge::brush::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
+    if (!read || read->width <= 0 || read->height <= 0) continue;
+    ui::Image out;
+    out.width = read->width;
+    out.height = read->height;
+    out.rgba = std::move(read->rgba);
+    return out;
+  }
+  return std::nullopt;
+}
+
+// A material's stage as the banner draws it; nothing when the stage has no picture the files hold.
+std::optional<Q3BannerLayer> banner_layer(const FindFile& find, const ge::brush::Stage& stage) {
+  using ge::brush::Factor;
+  const ge::brush::Layer& from = stage.layers[0];
+  if (!stage.active || from.frames.empty()) return std::nullopt;
+  Q3BannerLayer out;
+  const ge::brush::Picture& named = from.frames.front();
+  if (named.kind == ge::brush::PictureKind::file) {
+    std::optional<ui::Image> img = picture(find, named.name);
+    if (!img) return std::nullopt;
+    out.picture = std::move(*img);
+  } else {
+    out.picture = ui::make_image(1, 1, kWhite);
+  }
+  out.adds = stage.dst == Factor::one;
+  out.mirrored = from.coords == ge::brush::CoordsFrom::environment;
+  out.moves = from.moves;
+  if (stage.colour == ge::brush::ColourFrom::wave) out.wave = stage.colour_wave;
+  return out;
+}
+
+// The banner's model, each of its parts with the stages the packs' script gives its material (a
+// material with no script: its picture alone, covering).
+Q3Banner banner_of(const FindFile& find) {
+  Q3Banner out;
+  std::vector<uint8_t> store;
+  std::span<const uint8_t> bytes = find("models/mapobjects/banner/banner5.md3", store);
+  ge::morph::Model model;
+  std::string why;
+  if (bytes.empty() || !ge::morph::read_model(bytes, "banner5.md3", &model, &why) ||
+      model.frames.empty() || model.surfaces.empty())
+    return out;
+  ge::brush::ScriptFile script{"scripts/models.shader", {}};
+  bytes = find(script.name, store);
+  script.text.assign(bytes.begin(), bytes.end());
+  const ge::brush::MaterialBook book =
+      ge::brush::read_materials({&script, 1}, {}, {.merge_layers = false});
+  const ge::morph::Frame& frame = model.frames.front();
+  out.pos = frame.positions;
+  out.st = model.st;
+  out.idx = model.indices;
+  if (frame.packed_normals.size() * 3 == out.pos.size()) {
+    out.normal.resize(out.pos.size());
+    for (size_t i = 0; i < frame.packed_normals.size(); ++i)
+      ge::morph::unpack_normal(frame.packed_normals[i], &out.normal[i * 3]);
+  }
+  for (const ge::morph::Surface& surface : model.surfaces) {
+    if (surface.materials.empty()) continue;
+    std::string name = surface.materials.front();
+    if (const size_t dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    Q3BannerPart part{surface.first_index, surface.index_count, {}};
+    const ge::brush::Material* material = book.find(name);
+    if (material != nullptr && material->scripted && !material->refused()) {
+      for (const ge::brush::Stage& stage : material->stages)
+        if (std::optional<Q3BannerLayer> layer = banner_layer(find, stage))
+          part.layers.push_back(std::move(*layer));
+    } else if (std::optional<ui::Image> img = picture(find, name + ".tga")) {
+      part.layers.push_back({std::move(*img), false, false, {}, {}});
+    }
+    if (!part.layers.empty()) out.parts.push_back(std::move(part));
+  }
+  return out;
+}
+
+void draw_own(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLookFrame& frame,
+              std::vector<ui::Rect>* hits) {
+  const Q3MenuArt& a = *static_cast<const Q3MenuArt*>(art);
+  const Q3Layout l = layout_q3(menu, a, frame);
+  draw_q3(list, menu, a, l, frame);
+  if (hits != nullptr) *hits = l.items;
+}
+
+// The player page's figure: right of the rows, between the title and the frames' foot.
+ui::Rect figure_own(const OwnLookFrame& frame) {
+  const Q3Layout l = screen_of(frame);
+  return {l.x + kFigure.x * l.scale, l.y + kFigure.y * l.scale, kFigure.w * l.scale,
+          kFigure.h * l.scale};
+}
+
+std::shared_ptr<const void> load_own(const FindFile& find) { return load_q3_menu_art(find); }
+
+}  // namespace
+
+const Q3Letters::Cell* Q3Letters::cell(char c) const {
+  const auto code = static_cast<unsigned char>(capital(c));
+  return code < cells.size() && cells[code].w > 0 ? &cells[code] : nullptr;
+}
+
+bool Q3Letters::spells(std::string_view text) const {
+  return std::all_of(text.begin(), text.end(),
+                     [this](char c) { return c == ' ' || cell(c) != nullptr; });
+}
+
+float Q3Letters::width(std::string_view text) const {
+  float w = 0;
+  for (const char c : text) {
+    const Cell* at = cell(c);
+    w += (at != nullptr ? at->w : kSpace) + kLetterGap;
+  }
+  return text.empty() ? 0 : w - kLetterGap;
+}
+
+Q3Letters cut_letters(ui::Image sheet, std::span<const Q3SheetRow> rows, int height) {
+  Q3Letters out;
+  const int w = sheet.width, h = sheet.height;
+  if (sheet.empty() || height <= 0) return out;
+  std::vector<int> ink(static_cast<size_t>(w));
+  std::vector<std::pair<int, int>> runs;
+  for (const Q3SheetRow& row : rows) {
+    // The band's ink a column, and the runs of columns holding a letter's pixels.
+    std::fill(ink.begin(), ink.end(), 0);
+    runs.clear();
+    const int floor = std::min(h, row.top + height);
+    int open = -1;
+    for (int x = 0; x <= w; ++x) {
+      bool letter = false;
+      for (int y = std::max(row.top, 0); x < w && y < floor; ++y) {
+        const uint8_t a = sheet.rgba[(static_cast<size_t>(y) * w + x) * 4 + 3];
+        ink[static_cast<size_t>(x)] += a;
+        letter = letter || a > kInk;
+      }
+      if (letter && open < 0) open = x;
+      if (!letter && open >= 0) runs.emplace_back(std::exchange(open, -1), x);
+    }
+    const size_t want = row.letters.size();
+    // A letter in pieces: the two runs nearest each other are one.
+    while (runs.size() > want && runs.size() > 1) {
+      size_t near = 0;
+      for (size_t i = 1; i + 1 < runs.size(); ++i)
+        if (runs[i + 1].first - runs[i].second < runs[near + 1].first - runs[near].second) near = i;
+      runs[near].second = runs[near + 1].second;
+      runs.erase(runs.begin() + static_cast<std::ptrdiff_t>(near) + 1);
+    }
+    // Letters that touch: the widest run parts where its ink is thinnest.
+    while (runs.size() < want) {
+      const auto widest = std::max_element(
+          runs.begin(), runs.end(),
+          [](const auto& p, const auto& q) { return p.second - p.first < q.second - q.first; });
+      if (widest == runs.end() || widest->second - widest->first <= 2 * kLeastPiece) return {};
+      int part = widest->first + kLeastPiece;
+      for (int x = part; x < widest->second - kLeastPiece; ++x)
+        if (ink[static_cast<size_t>(x)] < ink[static_cast<size_t>(part)]) part = x;
+      const int end = std::exchange(widest->second, part);
+      runs.insert(widest + 1, {part, end});
+    }
+    for (size_t i = 0; i < want; ++i) {
+      const auto code = static_cast<unsigned char>(row.letters[i]);
+      if (code < out.cells.size())
+        out.cells[code] = {static_cast<float>(runs[i].first), static_cast<float>(row.top),
+                           static_cast<float>(runs[i].second - runs[i].first)};
+    }
+  }
+  out.height = static_cast<float>(height);
+  out.sheet = std::move(sheet);
+  return out;
+}
+
+std::span<const Q3SheetRow> q3_word_rows() { return kWordRows; }
+std::span<const Q3SheetRow> q3_banner_rows() { return kBannerRows; }
+
+namespace {
+
+// The list pages' glyph sheet from the small letters: the upper half as it is but for the cell
+// before the arrow (the cursor blinks between the two), the lower half the same letters in red.
+ClassicArt list_sheet(const ui::Image& small) {
+  ClassicArt out;
+  if (small.width != small.height || small.width < 128 || small.width % 128 != 0) return out;
+  const auto side = static_cast<size_t>(small.width), cell = side / 16;
+  out.glyphs = ui::make_image(small.width, small.height, ui::Color{0, 0, 0, 0});
+  out.density = static_cast<float>(small.width) / 128.0f;
+  for (size_t y = 0; y < side / 2; ++y)
+    for (size_t x = 0; x < side; ++x) {
+      if (y < cell && x / cell == 12) continue;
+      const uint8_t* from = &small.rgba[(y * side + x) * 4];
+      uint8_t* plain = &out.glyphs.rgba[(y * side + x) * 4];
+      uint8_t* red = &out.glyphs.rgba[((y + side / 2) * side + x) * 4];
+      std::copy(from, from + 4, plain);
+      red[0] = from[0], red[3] = from[3];
+    }
+  return out;
+}
+
+}  // namespace
+
+namespace {
+
+// `text` set in `letters` as one picture, the letters' own pixels; empty when a letter is missing.
+ui::Image word_picture(const Q3Letters& letters, std::string_view text) {
+  if (!letters.ready() || !letters.spells(text)) return {};
+  const int width = static_cast<int>(letters.width(text)),
+            height = static_cast<int>(letters.height);
+  ui::Image out = ui::make_image(width, height, ui::Color{0, 0, 0, 0});
+  int x = 0;
+  for (const char ch : text) {
+    const Q3Letters::Cell* cell = letters.cell(ch);
+    const int w = cell != nullptr ? static_cast<int>(cell->w) : static_cast<int>(kSpace);
+    for (int row = 0; cell != nullptr && row < height; ++row) {
+      const int from_y = static_cast<int>(cell->y) + row;
+      if (from_y >= letters.sheet.height) break;
+      for (int col = 0; col < w && x + col < width; ++col) {
+        const int from_x = static_cast<int>(cell->x) + col;
+        if (from_x >= letters.sheet.width) break;
+        const size_t from =
+            (static_cast<size_t>(from_y) * static_cast<size_t>(letters.sheet.width) +
+             static_cast<size_t>(from_x)) *
+            4;
+        const size_t to =
+            (static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(x + col)) *
+            4;
+        std::copy_n(&letters.sheet.rgba[from], 4, &out.rgba[to]);
+      }
+    }
+    x += w + static_cast<int>(kLetterGap);
+  }
+  return out;
+}
+
+// The list pages' titles in the banner capitals, by the name the pages ask for.
+constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
+    {"list_servers", "ARENA SERVERS"}, {"list_demos", "DEMOS"}, {"list_games", "SELECT GAME"}};
+
+}  // namespace
+
+std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
+  auto art = std::make_shared<Q3MenuArt>();
+  std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
+  std::optional<ui::Image> small = picture(find, "gfx/2d/bigchars.tga");
+  if (!words || !small) return nullptr;
+  art->words = cut_letters(std::move(*words), kWordRows, kQ3WordHeight);
+  art->small = std::move(*small);
+  if (!art->ready()) return nullptr;
+  art->lists = list_sheet(art->small);
+  if (std::optional<ui::Image> glow = picture(find, "menu/art/font1_prop_glo.tga");
+      glow && glow->width == art->words.sheet.width && glow->height == art->words.sheet.height) {
+    art->glow.cells = art->words.cells;
+    art->glow.height = art->words.height;
+    art->glow.sheet = std::move(*glow);
+  }
+  if (std::optional<ui::Image> banner = picture(find, "menu/art/font2_prop.tga"))
+    art->banner = cut_letters(std::move(*banner), kBannerRows, kQ3BannerHeight);
+  if (std::optional<ui::Image> logo = picture(find, "textures/sfx/logo512.jpg"))
+    art->logo = std::move(*logo);
+  for (const std::string_view name : kPictures)
+    if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
+      art->pictures.emplace(name, std::move(*img));
+  art->flames = banner_of(find);
+  if (!art->lists.glyphs.empty()) {
+    for (const auto& [name, said] : kListTitles)
+      if (ui::Image title = word_picture(art->banner, said); !title.empty())
+        art->lists.pictures.emplace(name, std::move(title));
+    // The recordings' page stands between the two frames, as the game's own does: each frame at
+    // its place on the 640 x 480 screen, in the list pages' 320 x 200 one (20 px lower).
+    const float density = art->lists.density;
+    for (const auto& [name, at] : {std::pair{"frame2_l", kFrameLeft}, {"frame1_r", kFrameRight}})
+      if (const ui::Image* frame = art->find(name)) {
+        art->lists.pictures.emplace(name, *frame);
+        art->lists.decor.push_back({"demos", name, at.x / density, at.y / density - 20});
+      }
+  }
+  return art;
+}
+
+Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame) {
+  Q3Layout l = screen_of(frame);
+  const ui::Page& page = menu.top();
+  const bool column = column_page(page, art);
+  l.kind = !column              ? Q3Layout::Kind::rows
+           : frame.level_page   ? Q3Layout::Kind::arena
+           : page.title.empty() ? Q3Layout::Kind::root
+                                : Q3Layout::Kind::doors;
+  l.items.assign(page.items.size(), {});
+  const auto at = [&l](float x, float y, float w, float h) {
+    return ui::Rect{l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
+  };
+  // The way back is the corner's picture on a page that covers the screen, when the packs have it.
+  if (l.kind != Q3Layout::Kind::arena && l.kind != Q3Layout::Kind::root &&
+      art.find("back_0") != nullptr)
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (page.items[i].kind == ui::ItemKind::back) l.back = static_cast<int>(i);
+  if (column) {
+    const bool arena = l.kind == Q3Layout::Kind::arena;
+    l.size = arena ? kArenaSize : 1.0f;
+    const float pitch = arena ? kArenaPitch : kColumnPitch;
+    float tall = 0;
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (static_cast<int>(i) != l.back)
+        tall += page.items[i].kind == ui::ItemKind::label ? kColumnGap : pitch;
+    float y = std::min(arena ? kArenaTop : kColumnTop, kColumnFloor - tall);
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const ui::Item& it = page.items[i];
+      if (static_cast<int>(i) == l.back) {
+        l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      } else if (it.kind == ui::ItemKind::label) {
+        y += kColumnGap;
+      } else {
+        const float w = art.words.width(it.text) * l.size;
+        l.items[i] = at(kMiddle - w / 2, y, w, art.words.height * l.size);
+        y += pitch;
+      }
+    }
+    return l;
+  }
+  std::vector<size_t> rows;
+  size_t focus = 0;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    if (static_cast<int>(i) == l.back) {
+      l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      continue;
+    }
+    if (static_cast<int>(i) == page.focus) focus = rows.size();
+    rows.push_back(i);
+  }
+  const auto [first, end] = shown_rows(rows.size(), focus);
+  const float top = std::max(
+      kRowsTop, std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+  for (size_t r = first; r < end; ++r) {
+    const size_t i = rows[r];
+    const ui::Item& it = page.items[i];
+    const float y = top + static_cast<float>(r - first) * kRowPitch;
+    const float label = small_width(it.text);
+    const std::string value = value_of(it);
+    if (lone(it) && value.empty()) {
+      l.items[i] = at(kMiddle - label / 2, y, label, kSmallH);
+      continue;
+    }
+    float right = kValueStart + small_width(value);
+    if (it.kind == ui::ItemKind::slider) right += kTrack + kSmallW;
+    if (it.kind == ui::ItemKind::toggle) right += kLamp;
+    l.items[i] = at(kLabelEnd - label, y, right - (kLabelEnd - label), kSmallH);
+  }
+  return l;
+}
+
+void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, const Q3Layout& layout,
+             const OwnLookFrame& frame) {
+  using Kind = Q3Layout::Kind;
+  const Pen pen{list, layout};
+  const ui::Page& page = menu.top();
+  const float pulse =
+      0.5f + 0.5f * static_cast<float>(ge::core::libm::sin(frame.t * 1000.0 / 75.0));
+  const bool blink = static_cast<int>(frame.t * 1000.0 / 200.0) % 2 == 0;
+
+  // What lies behind: the arena itself under its own page, else black, the emblem on the root.
+  if (layout.kind != Kind::arena)
+    list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)}, kBlack);
+  if (layout.kind == Kind::root && !art.logo.empty())
+    pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
+  if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
+  if (layout.kind == Kind::doors || layout.kind == Kind::rows) {
+    pen.picture(art.find("frame2_l"), kFrameLeft);
+    pen.picture(art.find("frame1_r"), kFrameRight);
+  }
+
+  // The top: the flaming banner on the root, the page's title on the others.
+  if (layout.kind == Kind::root && art.flames.ready()) {
+    const ui::Rect to = pen.at(kFlames.x, kFlames.y, kFlames.w, kFlames.h);
+    // Drawn at the game's own size at most and thirty times a second: the CPU fills it (about
+    // 8 ms a picture), and the flames move no faster than that shows.
+    const int w = std::clamp(static_cast<int>(to.w), 320, static_cast<int>(kFlames.w));
+    const int h = static_cast<int>(static_cast<float>(w) * kFlames.h / kFlames.w);
+    const double moment = std::floor(frame.t * kFlamesRate) / kFlamesRate;
+    if (art.flames_t != moment || art.flames_shot.width != w) {
+      ui::Image shot = draw_q3_banner(art.flames, w, h, moment);
+      art.flames_shot.width = shot.width;
+      art.flames_shot.height = shot.height;
+      art.flames_shot.rgba = std::move(shot.rgba);
+      ++art.flames_shot.revision;
+      art.flames_t = moment;
+    }
+    pen.cut(art.flames_shot, {0, 0, static_cast<float>(w), static_cast<float>(h)}, to, kWhite);
+  } else if (layout.kind != Kind::arena) {
+    const std::string_view title =
+        page.title.empty() ? std::string_view("QUAKE III ARENA") : std::string_view(page.title);
+    const bool plate = art.banner.ready() && art.banner.spells(title);
+    const Q3Letters& head = plate ? art.banner : art.words;
+    const float size = std::min(1.0f, (kScreenW - 40) / std::max(1.0f, head.width(title)));
+    pen.words(head, title, kMiddle - head.width(title) * size / 2, kBannerTop, size,
+              plate ? kWhite : kRed);
+  }
+
+  const auto screen_x = [&layout](const ui::Rect& r) { return (r.x - layout.x) / layout.scale; };
+  const auto screen_y = [&layout](const ui::Rect& r) { return (r.y - layout.y) / layout.scale; };
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const ui::Rect& box = layout.items[i];
+    if (box.w <= 0) continue;
+    const ui::Item& it = page.items[i];
+    const bool focus = static_cast<int>(i) == page.focus && it.stop();
+    const float x = screen_x(box), y = screen_y(box);
+    if (static_cast<int>(i) == layout.back) {
+      pen.picture(art.find("back_0"), kBack);
+      if (focus) pen.picture(art.find("back_1"), kBack, shade(kWhite, 1, pulse));
+      continue;
+    }
+    if (layout.kind != Kind::rows) {
+      const float size = layout.size;
+      pen.words(art.words, it.text, x + 2, y + 2, size, kBlack);
+      if (it.disabled) {
+        pen.words(art.words, it.text, x, y, size, kGrey);
+      } else if (focus) {
+        pen.words(art.words, it.text, x, y, size, kRed);
+        if (art.glow.ready()) pen.words(art.glow, it.text, x, y, size, shade(kRed, 1, pulse));
+      } else {
+        pen.words(art.words, it.text, x, y, size, shade(kRed, 0.7f));
+      }
+      continue;
+    }
+    const ui::Color ink = it.kind == ui::ItemKind::label ? kWhite
+                          : it.disabled                  ? kGrey
+                          : focus                        ? kYellow
+                                                         : kOrange;
+    if (focus) list.rect(box, shade(kOrange, 1, 0.3f));
+    const std::string value = value_of(it);
+    if (lone(it) && value.empty()) {
+      pen.small(art.small, it.text, x, y, ink);
+      if (focus && blink) pen.sign(art.small, 13, x - 2 * kSmallW, y, ink);
+      continue;
+    }
+    pen.small(art.small, it.text, x, y, ink);
+    if (focus && blink) pen.sign(art.small, 13, kMiddle - kSmallW / 2, y, ink);
+    float vx = kValueStart;
+    if (it.kind == ui::ItemKind::slider) {
+      const double span = it.max - it.min;
+      const float share =
+          span > 0 ? static_cast<float>(std::clamp((it.value - it.min) / span, 0.0, 1.0)) : 0;
+      const ui::Image* track = art.find("slider2");
+      const ui::Image* knob = art.find(focus ? "sliderbutt_1" : "sliderbutt_0");
+      if (track != nullptr && knob != nullptr) {
+        // The track's picture is wider than what it shows, the knob's taller.
+        pen.cut(*track, {0, 0, kTrack, kSmallH}, pen.at(vx, y, kTrack, kSmallH), ink);
+        pen.cut(*knob, {0, 0, 12, 20}, pen.at(vx + kSmallW + kTravel * share - 2, y - 2, 12, 20),
+                kWhite);
+      } else {
+        list.rect(pen.at(vx, y + 6, kTrack, 4), shade(ink, 0.45f));
+        list.rect(pen.at(vx + share * (kTrack - 6), y + 1, 6, 14), ink);
+      }
+      vx += kTrack + kSmallW;
+    }
+    if (it.kind == ui::ItemKind::toggle) {
+      if (const ui::Image* lamp = art.find(it.on ? "switch_on" : "switch_off")) {
+        pen.picture(lamp, {vx, y + 2, kLamp, kLamp});
+        vx += kLamp;
+      }
+    }
+    pen.small(art.small, value, vx, y, ink);
+    if (it.kind == ui::ItemKind::text && focus && blink)
+      pen.sign(art.small, '_', vx + small_width(value), y, ink);
+  }
+
+  if (layout.kind == Kind::root) {
+    pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
+    return;
+  }
+  // The focused row's hint, centred between the way back and the screen's right edge, on two
+  // lines when one does not hold it.
+  if (layout.kind == Kind::rows && page.focus >= 0 &&
+      static_cast<size_t>(page.focus) < page.items.size()) {
+    std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
+    const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
+    float y = kHintTop;
+    for (int line = 0; line < 2 && !hint.empty(); ++line, y += kSmallH) {
+      size_t take = hint.size();
+      if (take > fit) {
+        take = hint.rfind(' ', fit);
+        if (take == std::string_view::npos || line == 1) take = fit;
+      }
+      const std::string_view words = hint.substr(0, take);
+      pen.small(art.small, words, kMiddle - small_width(words) / 2, y, kWhite);
+      hint.remove_prefix(std::min(hint.size(), take + (take < hint.size() && hint[take] == ' ')));
+    }
+  }
+}
+
+std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture() {
+  const auto sheet = [](std::span<const Q3SheetRow> rows, int height, int least) {
+    ge::assets::Image img;
+    img.width = img.height = 256;
+    img.rgba.assign(size_t{256} * 256 * 4, 0);
+    for (const Q3SheetRow& row : rows) {
+      int x = 2;
+      for (size_t i = 0; i < row.letters.size(); ++i) {
+        const int w = least + static_cast<int>(i % 4) * 2;
+        for (int y = row.top + 1; y < row.top + height - 1; ++y)
+          for (int k = x; k < x + w; ++k)
+            for (int c = 0; c < 4; ++c)
+              img.rgba[(static_cast<size_t>(y) * 256 + static_cast<size_t>(k)) * 4 +
+                       static_cast<size_t>(c)] = 255;
+        x += w + 4;
+      }
+    }
+    return ge::assets::encode_tga(img);
+  };
+  std::map<std::string, std::vector<uint8_t>, std::less<>> out;
+  out["menu/art/font1_prop.tga"] = sheet(kWordRows, kQ3WordHeight, 10);
+  out["menu/art/font1_prop_glo.tga"] = out["menu/art/font1_prop.tga"];
+  out["menu/art/font2_prop.tga"] = sheet(kBannerRows, kQ3BannerHeight, 22);
+  ge::assets::Image small;
+  small.width = small.height = 256;
+  small.rgba.assign(size_t{256} * 256 * 4, 0);
+  for (int code = 33; code < 128; ++code)
+    for (int y = 3; y < 13; ++y)
+      for (int x = 4; x < 12; ++x)
+        for (int c = 0; c < 4; ++c)
+          small.rgba[(static_cast<size_t>(code / 16 * 16 + y) * 256 +
+                      static_cast<size_t>(code % 16 * 16 + x)) *
+                         4 +
+                     static_cast<size_t>(c)] = 255;
+  out["gfx/2d/bigchars.tga"] = ge::assets::encode_tga(small);
+  return out;
+}
+
+namespace {
+
+const ClassicArt* lists_own(const void* art) {
+  const ClassicArt& lists = static_cast<const Q3MenuArt*>(art)->lists;
+  return lists.glyphs.empty() ? nullptr : &lists;
+}
+
+}  // namespace
+
+const OwnLook& q3_look() {
+  static const OwnLook look{load_own, draw_own, figure_own, lists_own};
+  return look;
+}
+
+}  // namespace shooters_edge::menu

@@ -1,0 +1,139 @@
+// QUAKE III ARENA'S MENU LOOK: the main menu drawn in the game's own letters and pictures, read
+// from the player's packs (own_look.hpp's hooks, `q3_look`), on a 640 x 480 screen scaled to the
+// window's height and centred, the window black beside it:
+//
+// - the packs' proportional capitals (`menu/art/font1_prop`), their glow and the banner capitals
+//   (`font2_prop`) are sheets with no table beside them, so the letters are CUT here: each row of a
+//   sheet is a band at a known height holding known letters in order; the band's inked columns are
+//   its letters, runs that touch split where the ink is thinnest and a letter in two pieces (a
+//   double quote) joined (`cut_letters`). A sheet whose rows do not hold their letters cuts to
+//   nothing and the menu keeps the engine's look;
+// - THE ROOT: the emblem (`textures/sfx/logo512`) over the whole screen, the flaming banner across
+//   its top (q3_banner.hpp, drawn again thirty times a second at 640 x 120 at most), the rows a
+//   column of red capitals from row 134, 34 apart, centred, each over its black shadow: the
+//   focused row at full red under its glow pulsing, the others at seven tenths, a dimmed one
+//   grey; the game's line of rights along row 450 in dark red;
+// - A PAGE OF DOORS (nothing on it holds a value: SETUP): the same column over black, between the
+//   packs' two frames, the page's title across the top in the banner capitals, and the way back
+//   as the packs' own picture in the lower left corner, its lit copy pulsing while it is focused;
+// - THE PAGE ESCAPE OPENS IN AN ARENA: the arena left showing, the packs' cut frame in the
+//   middle and the rows in the red capitals at three quarters of their size, 28 apart;
+// - EVERY OTHER PAGE: rows of the small letters (`gfx/2d/bigchars` at half width) 18 apart: the
+//   label ending a letter left of the middle, the value a letter right of it (a switch as the
+//   packs' lamp, a slider as their track and knob), orange, the focused row yellow on an orange
+//   bar with the blinking arrow in the middle, a dimmed row grey; as many rows as fit round the
+//   focus, the focused row's hint along the bottom.
+//
+// Nothing here ships: the pictures are the player's.
+//
+// ge:summary Quake III Arena's menu look: letters cut from the packs' sheets, pages drawn in them
+// ge:keywords q3-menu quake-iii-arena menu look own-look proportional letters cut sheet banner
+// ge:keywords glow pulse small-letters slider hint 640x480 logo frames back-picture cut-frame
+// ge:keywords switch lamp track knob rights-line arena-page
+// ge:skill ui
+// ge:test tests/shooters_edge_q3_look_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include <map>
+#include <string>
+
+#include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/q3/menu/q3_banner.hpp"
+#include "ui/draw.hpp"
+#include "ui/image.hpp"
+#include "ui/menu.hpp"
+
+namespace shooters_edge::menu {
+
+// A sheet of letters of differing widths and where each one sits in it.
+struct Q3Letters {
+  struct Cell {
+    float x = 0, y = 0, w = 0;  // the letter's ink in the sheet, px; w 0: the sheet has none
+  };
+  ge::ui::Image sheet;
+  std::array<Cell, 128> cells{};
+  float height = 0;  // a row's height, px
+
+  bool ready() const { return !sheet.empty() && height > 0; }
+  // The cell `c` is drawn from (a small letter its capital), or null.
+  const Cell* cell(char c) const;
+  // Every letter of `text` but its spaces has a cell.
+  bool spells(std::string_view text) const;
+  // `text`'s width at the sheet's own size, px.
+  float width(std::string_view text) const;
+};
+
+// One row of a sheet: where its band starts and the letters it holds, left to right.
+struct Q3SheetRow {
+  int top = 0;
+  std::string_view letters;
+};
+
+// The letters of `sheet` cut by its rows, each `height` px tall (above). Not ready when a row's
+// ink cannot be made into its letters.
+Q3Letters cut_letters(ge::ui::Image sheet, std::span<const Q3SheetRow> rows, int height);
+
+// The rows of the packs' capitals and of their banner capitals, and the rows' heights.
+std::span<const Q3SheetRow> q3_word_rows();
+std::span<const Q3SheetRow> q3_banner_rows();
+inline constexpr int kQ3WordHeight = 27, kQ3BannerHeight = 36;
+
+struct Q3MenuArt {
+  Q3Letters words;      // the red capitals (white in the sheet, coloured as drawn)
+  Q3Letters glow;       // their glow, cell for cell; not ready: no pulse
+  Q3Letters banner;     // the banner capitals, A to Z; not ready: titles in `words`
+  ge::ui::Image small;  // 16 x 16 cells of 16 px by character code
+  // The small letters as the list pages' glyph sheet: white in the codes below 128, the menu's
+  // red in the same letters from 128 up, the cursor's cell before the arrow left empty.
+  // Its pictures: each list page's title in the banner capitals (`list_servers`, `list_demos`,
+  // `list_games`).
+  ClassicArt lists;
+  ge::ui::Image logo;  // the emblem behind the root; empty: black
+  // The packs' menu pictures by name (`frame2_l`, `back_0`, `switch_on`, `slider2`, `cut_frame`
+  // ..); one the packs lack is left out and its place drawn plainly.
+  std::map<std::string, ge::ui::Image, std::less<>> pictures;
+  Q3Banner flames;  // the root's banner; not ready: the game's name in the banner capitals
+  // The banner as last drawn, and the moment and size it was drawn for.
+  mutable ge::ui::Image flames_shot;
+  mutable double flames_t = -1;
+
+  bool ready() const { return words.ready() && !small.empty(); }
+  const ge::ui::Image* find(std::string_view name) const {
+    const auto at = pictures.find(name);
+    return at != pictures.end() ? &at->second : nullptr;
+  }
+};
+
+// The look's pictures through `find`; null when the capitals or the small letters are missing or
+// do not cut.
+std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find);
+
+struct Q3Layout {
+  float scale = 1;     // window px a screen px
+  float x = 0, y = 0;  // the 640 x 480 screen's top left in the window
+  // How the page is drawn: the root, a page of doors, the page over an arena, or rows of values.
+  enum class Kind : uint8_t { root, doors, arena, rows } kind = Kind::rows;
+  float size = 1;  // the capitals' size on a column (the arena's page three quarters)
+  int back = -1;   // the item drawn as the way back's picture; -1: none
+  std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
+};
+Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
+void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
+             const Q3Layout& layout, const OwnLookFrame& frame);
+
+// The labs' and the tests' stand-in: the three sheets and the small letters painted in code as
+// plain blocks in the packs' formats (every letter a block of its own width in its row), as path
+// and bytes. No frames, emblem or banner model: the look draws without them.
+std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture();
+
+// The hooks Quake III Arena's menu table carries.
+const OwnLook& q3_look();
+
+}  // namespace shooters_edge::menu

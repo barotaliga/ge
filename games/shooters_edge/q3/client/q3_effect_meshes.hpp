@@ -76,6 +76,7 @@
 #include "shooters_edge/q3/client/q3_plum.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/defs/q3_fx_switches.hpp"
 
 namespace shooters_edge::client {
 
@@ -166,6 +167,7 @@ class Q3EffectMeshes {
   void drip(Draw& d, const Kept& kept);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
+  ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them
   Q3Thing bullet_, ring_, teleport_, crackle_;
   bool has_bullet_ = false, has_ring_ = false, has_teleport_ = false, has_crackle_ = false;
   struct Materials {

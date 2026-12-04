@@ -287,6 +287,25 @@ TEST(a_stage_becomes_the_numbers_a_vertex_shader_applies) {
   CHECK(none.layers[0].coords == 0 && none.deforms[0].kind == 0);
 }
 
+TEST(a_deform_of_the_normals_leans_them_and_moves_no_vertex) {
+  const br::MaterialBook book = book_of(R"(textures/test/cloth
+{
+	deformVertexes normal 0.2 0.5
+	{
+		map textures/test/shine.tga
+		tcGen environment
+	}
+}
+)");
+  const br::Material* cloth = book.find("textures/test/cloth");
+  CHECK(cloth != nullptr && !cloth->refused());
+  if (cloth == nullptr) return;
+  // The lean and how far it has drifted: the frequency times the clock.
+  const ba::StageRecord at = ba::fill_stage(*cloth, 0, 3, ba::MaterialLook{});
+  CHECK(at.deforms[0].kind == 4 && at.deforms[0].v[0] == 0.2f && at.deforms[0].v[1] == 1.5f);
+  CHECK(at.deforms[1].kind == 0);
+}
+
 TEST(fog_covers_by_the_depth_looked_into_it) {
   CHECK(ba::fog_factor(1.0f / 512, 31.0f / 32) == 0);
   CHECK(ba::fog_factor(0, 1) == 0);

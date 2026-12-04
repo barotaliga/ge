@@ -249,6 +249,11 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // with a random setting it must bring back (THE FORCED RECONNECT); "" none.
   std::string force_reconnect;
   std::function<bool(const std::string& path, std::vector<uint8_t>* out)> read_file;
+  // The map pack the level's map is played out of (engine/vfs/map_pack.hpp), as a path in the
+  // game ("maps/q2dm1.pk3"); "" when the map is no pack's. Named to a client that agreed it
+  // (`*ge_ext` bit 32768) in the stuffed line `mappack <path>` before `precache`; any other client
+  // is told nothing and fetches the map and its files one by one out of the pack.
+  std::function<std::string()> map_pack;
   std::function<bool(const std::string& path, ge::vfs::ArchiveOrigin* out)> file_origin;
   // The file as the raw deflate stream it is stored as in a `.pkz`, false for any other: sent as
   // it lies (message 22) to a 36 client at minor 1021 or later that has zlib, from its start.
@@ -317,6 +322,7 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int64_t voice_in = 0, voice_heard = 0;  // its voice messages taken; voices relayed to it
   bool told_back = false;                 // agreed the items coming back (`*ge_ext` bit 512)
   bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
+  bool told_map_pack = false;             // agreed the map's pack named (`*ge_ext` bit 32768)
   std::vector<uint8_t> arsenal_sent;      // the arsenal's message last sent (empty: none yet)
   std::vector<double> back_told;          // the rules' time each item told of comes back; -1 none
   ge::classic::Q2Cmd last_cmd;  // the newest move the rules ran of this player, as they ran it

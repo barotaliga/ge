@@ -69,6 +69,7 @@ struct ScreenSetup;
 struct GameCvarValues;
 struct DemoState;
 struct DemoModuleView;
+struct DemoViewAround;
 struct Q3Scene;
 struct HeldState;
 struct PlayerState;
@@ -153,9 +154,11 @@ struct ClientModule {
   FrameThings (*frame_things)(const DemoState& s) = nullptr;
   // A recording of its format drawn between two frames (demo_lerp.hpp): its own view of the
   // frame (`DemoState::module_view`) as it stands `f` of the way from `from`'s to `to`'s, 0..1,
-  // into `drawn`, which the hook makes or uses again when no one else holds it.
+  // into `drawn`, which the hook makes or uses again when no one else holds it. `around` holds
+  // the frames' views on either side, for the curve through them (demo_lerp.hpp's THE CURVE).
   void (*view_between)(const DemoModuleView& from, const DemoModuleView& to, float f,
-                       std::shared_ptr<DemoModuleView>& drawn) = nullptr;
+                       std::shared_ptr<DemoModuleView>& drawn,
+                       const DemoViewAround& around) = nullptr;
   // ITS OWN SCREEN (game_screen.hpp): the 2D it draws itself, made once by the window.
   std::unique_ptr<GameScreen> (*make_screen)(const ScreenSetup& setup) = nullptr;
   // The HUD's status of the player on a server of its own joined (`s` the client's recording, read

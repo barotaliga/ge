@@ -31,6 +31,11 @@ a new pure game links only `shooter`.
   (`labs/content_open_lab.cpp`) mounts a game folder by its row and opens every map, model,
   picture, sound and script in it: run it on the player's own install after touching a row, a
   load order or an open call (`labs content-open --basedir=<install> --game=<id>`).
+  **Map packs** (`docs/levels.md` § Map packs): `find_file` opens `maps/<name>.pak` (any archive
+  the engine reads) when a map's file is asked for and nothing mounted holds it, and reads the
+  map's other files from it under everything mounted; `peek_file` for a look that must not swap
+  the open pack; `content/map_pack_build.hpp` plans a pack from a map's needs
+  (`brush/map_needs.hpp`) for `secli map pack`.
   **A game's materials** (`content/materials.hpp`): `open_materials(files)` reads every
   `scripts/*.shader` into one book (`brush/material.hpp`) in the order the game lists them
   (`files_as_listed`: the zip searched first first, a zip's files in its own order; never

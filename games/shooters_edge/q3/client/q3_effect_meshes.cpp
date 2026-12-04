@@ -14,6 +14,7 @@
 #include <string>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
@@ -414,12 +415,14 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0) continue;
     if (e.kind == Q3EffectKind::gibs) {
+      if (!on_.blood) continue;
       // The oldest body's pieces make way.
       if (gibs_.size() + kQ3GibPieces > kGibRoom) {
         gibs_.erase(gibs_.begin(), gibs_.begin() + std::ptrdiff_t(kQ3GibPieces));
       }
       for (const Q3Gib& gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
         gibs_.push_back(gib);
+        if (!on_.gibs) break;  // the skull or the brain alone
       }
     } else if (e.kind == Q3EffectKind::plum) {
       if (plums_.size() >= kPlumRoom) plums_.erase(plums_.begin());
@@ -463,6 +466,7 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
 }
 
 void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
+  if (e.kind == Q3EffectKind::blood && !on_.blood) return;
   const float left = std::clamp(1.0f - e.age, 0.0f, 1.0f);
   const uint32_t roll = chance(e.at, e.weapon + 16 * int32_t(e.kind));
   const float turn = float(roll % 360u);
@@ -602,6 +606,12 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   if (f.map != traced_) {
     world_ = std::make_unique<ge::brush::BrushTracer>(*f.map);
     traced_ = f.map;
+  }
+  on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
+  // Blood switched off takes the pieces in flight and their drips with it.
+  if (!on_.blood) {
+    gibs_.clear();
+    std::erase_if(kept_, [](const Kept& kept) { return kept.drip; });
   }
   Draw d{f, scene, eyes, list, most};
   for (const Q3SceneFigure& fig : scene.figures) {

@@ -74,6 +74,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
@@ -288,6 +289,14 @@ struct DemoModuleView {
   DemoModuleView(const DemoModuleView&) = default;
   DemoModuleView& operator=(const DemoModuleView&) = default;
   virtual ~DemoModuleView() = default;
+};
+
+// The module views round the two a picture is drawn between (demo_lerp.hpp): the frame before
+// `from`'s and the one after `to`'s, either null when it is not to be drawn through.
+struct DemoViewAround {
+  const DemoModuleView* before = nullptr;
+  const DemoModuleView* next = nullptr;
+  LerpSpans spans;
 };
 
 struct DemoState {
@@ -705,5 +714,18 @@ std::span<const std::string> demo_vweps(const DemoState& s);
 // Quake II's music configstring read: "" or "0" stops (0), a number 1 to 99 is that track, a
 // name of a file is not played (the track `last` stays).
 int q2_music_track(const std::string& text, int last);
+
+// Whether the moment suits making the world again for the figures a match shows now, read with
+// `read_with` (each client's "figure/skin", "": none). A world read before anyone was named (a
+// server just joined: the level is read before its first frame) is made again at once, so nobody
+// plays a match in a stand-in's look; one read with names waits until the viewer is down or the
+// level has ended, when a pause in the picture costs nothing.
+inline bool figures_moment(std::span<const std::string> read_with, const DemoState& s) {
+  if (s.intermission || s.stats[kStatHealth] <= 0) return true;
+  for (const std::string& name : read_with) {
+    if (!name.empty()) return false;
+  }
+  return true;
+}
 
 }  // namespace shooters_edge::client

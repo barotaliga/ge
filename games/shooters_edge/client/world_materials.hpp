@@ -74,12 +74,13 @@ const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
 // the map's own sun stood in `sky` where its sky's material names one. False with the reason.
 // `make_things`: the loaded game's things, for either look (ClientModule::make_things;
-// null: none), read here with the `figures` the match shows.
+// null: none), read here with the `figures` the match shows and the `models` its frames number.
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
                           ge::brush::app::SkyPick& sky, std::string& error,
                           MakeThings make_things = nullptr,
-                          std::span<const std::string> figures = {});
+                          std::span<const std::string> figures = {},
+                          std::span<const std::string> models = {});
 
 // THE GPU'S HALF.
 struct WorldMaterials;
@@ -100,6 +101,9 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
 void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::app::BspDraw& bsp,
                     uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height);
 
+// The player's picture settings for the game's things (ThingsFrame::picture), which must outlive
+// the draws; null: as made.
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
 // The last classic picture drew a figure with a look that is not its own (WorldThings::stood_in).
 bool materials_stood_in(const WorldMaterials& w);

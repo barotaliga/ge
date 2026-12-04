@@ -305,6 +305,16 @@ std::vector<uint8_t> packed(const Q2NetClient& c, std::vector<uint8_t> msg) {
   return out;
 }
 
+// `precache <count>` as the signon's last stuffed text; before it `mappack <path>` for a client
+// that agreed the map's pack named, when the map is played out of one.
+std::string precache_text(const Q2NetServer& s, const Q2NetClient& c, const std::string& count) {
+  std::string pack = c.told_map_pack && s.cfg.allow_download && s.cfg.allow_maps && s.cfg.map_pack
+                         ? s.cfg.map_pack()
+                         : std::string();
+  if (pack.find_first_of(" \"\n;") != std::string::npos) pack.clear();
+  return (pack.empty() ? std::string() : "mappack " + pack + "\n") + "precache " + count + "\n";
+}
+
 // A later protocol's signon after the server data, all at once and in order: on the newer
 // channel the game state (minor below 1024) or the configstring then baseline streams; on the old
 // channel the configstrings then the baselines in reliable messages that fit a packet; each
@@ -329,7 +339,7 @@ void queue_signon(Q2NetServer& s, Q2NetClient& c) {
     for (const auto& [n, one] : c.signon.baselines) add(one);
     if (!batch.empty()) c.signon_queue.push_back(packed(c, std::move(batch)));
   }
-  const std::string line = "precache " + std::to_string(s.count) + "\n";
+  const std::string line = precache_text(s, c, std::to_string(s.count));
   std::vector<uint8_t> pre = {kSvcStuffText};
   pre.insert(pre.end(), line.begin(), line.end());
   pre.push_back(0);
@@ -611,7 +621,7 @@ void string_command(Q2NetServer& s, int slot, const std::string& line) {
   } else if (cmd == "baselines") {
     if (c.stage == Q2Slot::signon && c.protocol == kQ2NetProtocol)
       signon_share(c, c.signon.baselines, at, "cmd baselines " + count + " ",
-                   "precache " + count + "\n");
+                   precache_text(s, c, count));
   } else if (cmd == "nextserver") {  // a show watched to its end (q2_net_server.hpp)
     if (s.nextserver) s.nextserver(w.size() > 1 ? std::atoi(w[1].c_str()) : -1);
   } else if (cmd == "begin") {

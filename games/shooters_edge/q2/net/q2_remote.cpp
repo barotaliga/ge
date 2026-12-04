@@ -81,12 +81,13 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.packetdup = q2_remote(r).join.packetdup;
   s.maxpackets = q2_remote(r).join.maxpackets;
   s.instantpacket = q2_remote(r).join.instantpacket;
-  s.ask_moves = true;    // the other players' moves, to run them forward (q2_predict.hpp)
-  s.ask_back = true;     // the items coming back, drawn ahead of time (r_respawns)
-  s.ask_hits = true;     // the damage dealt, the hit marker's (cl_hit_markers)
-  s.ask_looks = true;    // Quake's looks of Quake's weapons (classic remix)
-  s.ask_sheet = true;    // the settings sheet, the server settings page's
-  s.ask_arsenal = true;  // the weapons held and the ammunition, a weapon change predicted
+  s.ask_moves = true;     // the other players' moves, to run them forward (q2_predict.hpp)
+  s.ask_back = true;      // the items coming back, drawn ahead of time (r_respawns)
+  s.ask_hits = true;      // the damage dealt, the hit marker's (cl_hit_markers)
+  s.ask_looks = true;     // Quake's looks of Quake's weapons (classic remix)
+  s.ask_sheet = true;     // the settings sheet, the server settings page's
+  s.ask_map_pack = true;  // the map's pack fetched whole from our server
+  s.ask_arsenal = true;   // the weapons held and the ammunition, a weapon change predicted
   s.read_file = [&r](const std::string& path) {
     return r.read_file ? r.read_file("", path) : std::vector<uint8_t>{};
   };
@@ -94,6 +95,9 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.keep_file = [&r](const std::string& path, const std::vector<uint8_t>& bytes,
                      const ge::vfs::ArchiveOrigin* origin) {
     if (r.keep_file) r.keep_file("", path, bytes, origin);
+  };
+  s.map_begins = [&r](const std::string& map_file) {
+    if (r.map_begins) r.map_begins(map_file);
   };
   s.held = r.held;  // a download cut short resumed
   s.brain = [&r](int) {
