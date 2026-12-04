@@ -141,6 +141,14 @@ const Scene kScenes[] = {
      "PLAYER SETTINGS",
      "The name's row takes typed words; the figure's rows are choices.",
      "The rows line up."},
+    {"specify",
+     {"multi", "specify"},
+     "address",
+     false,
+     false,
+     "SPECIFY SERVER",
+     "The page a server's address is typed on: the address, the port it starts with, FIGHT.",
+     "The address row is focused with its cursor; the port reads 27960."},
 };
 
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
