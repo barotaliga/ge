@@ -520,6 +520,9 @@ struct Demo {
   bool strafe_hack = false;
   bool replay_v2 = false;  // it came out of a replay file version 2 (.ged)
   size_t pos = 0;
+  // Where the record that began the newest level starts, when the format's reader tells (a
+  // multiview recording's, whose frames end a record into the next level); else 0.
+  size_t level_from = 0;
   DemoState state;
   std::vector<DemoEntity> baselines;  // by entity number
   // The client format's packet-entity frames by the low 6 bits of their packet's sequence.

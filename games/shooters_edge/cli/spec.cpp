@@ -790,9 +790,11 @@ int cmd_demos_split(gc::Ctx& ctx) {
                     "secli demos play <file> watches one");
 }
 
-// `demos export <name>`: every single-view recording a replay file (.ged) or a demo series
-// (.geds) holds, in the game's own format: one a player a level, or one player's with `--pov`
-// (NetModule::demo_export). Written beside the file, each named after it, its map and player.
+// `demos export <name>`: every single-view recording a replay file (.ged), a demo series (.geds)
+// or a plain multiview recording holds, in the game's own format: one a player a level, or one
+// player's with `--pov` (a slot or a name), in another of the game's formats with `--as`. The
+// same export as `replay export` (the engine's, over cli/demo_formats.hpp); a plain multiview
+// recording is packed as a replay file first. Written beside the file.
 int cmd_demos_export(gc::Ctx& ctx) {
   if (ctx.words.size() != 1)
     return gc::refuse(ctx, 2, "demos export takes a replay file (.ged) or a demo series (.geds)",
@@ -802,97 +804,50 @@ int cmd_demos_export(gc::Ctx& ctx) {
   std::vector<uint8_t> bytes;
   if (file.empty() || !read_bytes(file, bytes))
     return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
-  const int pov = ctx.has("pov") ? std::atoi(ctx.flag("pov").c_str()) : -1;
-  // A series is its replay files in order; one replay file is a series of one.
-  ge::replay::SeriesView series;
+  ge::replay::ExportAsk ask;
+  ask.stem = entry_name(file);
+  ask.player = ctx.flag("pov");
+  ask.extension = ctx.flag("as");
+  const std::vector<ge::replay::DemoFormat> formats = se_demo_formats();
+  ge::replay::ExportResult made;
   std::string error;
-  std::vector<std::span<const uint8_t>> entries;
-  if (ge::replay::read_series(bytes, series, error))
-    for (const ge::replay::SeriesEntry& e : series.entries) entries.emplace_back(e.bytes);
-  else
-    entries.emplace_back(bytes);
-  const std::string stem = entry_name(file);
-  std::vector<std::string> rows;
-  std::string text, game;
-  for (size_t i = 0; i < entries.size(); i++) {
-    std::vector<net::DemoPiece> pieces;
-    int done = 0;
-    for (const net::NetModule* m : net::net_modules()) {
-      if (m->demo_export == nullptr) continue;
-      error.clear();
-      done = m->demo_export(entries[i], pov, pieces, error);
-      if (done > 0) game = m->name;
-      if (done > 0) break;
-    }
-    // A module cannot tell another game's replay file from a damaged one of its own: what it
-    // said is kept for when the converters do not take the file either.
-    const std::string module_said = done < 0 ? error : std::string();
-    if (done < 0) pieces.clear();
-    if (done < 0) done = 0;
-    // No module's own: a multiview recording (or a file that packs one), a view a player
-    // through the converters (client/demo_export.hpp).
-    if (done == 0) {
-      const std::vector<uint8_t> entry(entries[i].begin(), entries[i].end());
-      client::DemoFormat from{}, to{};
-      std::vector<client::ExportedView> views;
-      // A recording of one view has no usual target: `export_views` says so in words.
-      const bool opened = client::export_source(entry, from, error);
-      if (opened) (void)client::export_target(from, to);
-      if (opened && ctx.has("as") && !client::format_of_name("x." + ctx.flag("as"), to))
-        return gc::refuse(ctx, 2, "'" + ctx.flag("as") + "' names no recording format",
-                          "secli demos export " + ctx.words[0] + " --as=dem");
-      if (!opened || !client::export_views(entry, pov, to, views, error)) {
-        done = -1;
-        if (!opened && !module_said.empty()) error = module_said;
-      } else {
-        done = static_cast<int>(views.size());
-        game = client::format_words(to);
-        for (client::ExportedView& v : views) {
-          net::DemoPiece& piece = pieces.emplace_back();
-          piece.name = std::move(v.name);
-          piece.map = std::move(v.map);
-          piece.player = v.player;
-          piece.frames = v.frames;
-          piece.bytes = std::move(v.bytes);
-        }
-      }
-    }
-    // One player is asked for: an entry he is not in gives no file, and the next goes on.
-    if (done < 0 && pov >= 0 && entries.size() > 1) continue;
-    if (done <= 0)
+  if (!ge::replay::export_demos(bytes, ask, formats, made, error)) {
+    // Not a replay file or a series: a plain multiview recording is one once packed.
+    std::vector<uint8_t> packed;
+    std::string why;
+    if (!client::pack_demo(bytes, packed, why) ||
+        !ge::replay::export_demos(packed, ask, formats, made, why))
       return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
                         "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
-                        "[--pov=<player>]");
-    for (const net::DemoPiece& piece : pieces) {
-      std::string leaf = stem;
-      if (entries.size() > 1) leaf.append(i < 9 ? "-0" : "-").append(std::to_string(i + 1));
-      leaf.append("-").append(piece.name);
-      const fs::path out = file.parent_path() / leaf;
-      if (fs::exists(out))
-        return gc::refuse(ctx, 1, out.string() + " is already there",
-                          "delete or rename it, then export again");
-      if (!write_bytes(out, piece.bytes))
-        return gc::refuse(ctx, 1, "cannot write " + out.string(), "check the folder's permissions");
-      rows.push_back(json_obj({{"file", json_str(out.string())},
-                               {"entry", json_num(static_cast<long long>(i) + 1)},
-                               {"map", json_str(piece.map)},
-                               {"player", json_num(piece.player)},
-                               {"frames", json_num(static_cast<long long>(piece.frames))},
-                               {"bytes", json_num(static_cast<long long>(piece.bytes.size()))}}));
-      text += out.string() + "  " + kib(piece.bytes.size()) + "  " + piece.map + ", player " +
-              std::to_string(piece.player) + "\n";
-    }
+                        "[--pov=<player>] [--as=<format>]");
   }
-  if (rows.empty())
-    return gc::refuse(ctx, 1,
-                      "player " + std::to_string(pov) + " is in none of " +
-                          file.filename().string() + "'s matches",
-                      "secli demos export " + ctx.words[0] + " writes every player's");
-  return gc::answer(ctx, json_obj({{"files", json_arr(rows)}, {"game", json_str(game)}}), text,
-                    std::to_string(rows.size()) +
-                        (rows.size() == 1 ? " recording" : " recordings") + " out of " +
-                        file.filename().string() + " (" + game + ")",
-                    "secli demos play <file> watches one");
+  std::vector<std::string> rows;
+  std::string text;
+  for (const ge::replay::ExportFile& f : made.files) {
+    const fs::path out = file.parent_path() / f.name;
+    if (fs::exists(out))
+      return gc::refuse(ctx, 1, out.string() + " is already there",
+                        "delete or rename it, then export again");
+    if (!write_bytes(out, f.bytes))
+      return gc::refuse(ctx, 1, "cannot write " + out.string(), "check the folder's permissions");
+    rows.push_back(json_obj({{"file", json_str(out.string())},
+                             {"entry", json_str(f.entry)},
+                             {"map", json_str(f.map)},
+                             {"level", json_num(f.level + 1)},
+                             {"player", json_num(f.player.id)},
+                             {"name", json_str(f.player.name)},
+                             {"bytes", json_num(static_cast<long long>(f.bytes.size()))}}));
+    text += out.string() + "  " + kib(f.bytes.size()) + "  " + f.map + ", player " +
+            std::to_string(f.player.id) + "\n";
+  }
+  std::vector<std::string> skipped;
+  skipped.reserve(made.skipped.size());
+  for (const std::string& line : made.skipped) skipped.push_back(json_str(line));
+  return gc::answer(
+      ctx, json_obj({{"files", json_arr(rows)}, {"skipped", json_arr(skipped)}}), text,
+      std::to_string(rows.size()) + (rows.size() == 1 ? " recording" : " recordings") + " out of " +
+          file.filename().string(),
+      "secli demos play <file> watches one");
 }
 
 // `demos merge <series> <recording>...`: the recordings, replay files and series in order as one
