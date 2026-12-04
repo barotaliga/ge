@@ -163,6 +163,11 @@ struct ServerConfig {
   // The archive `read_file`'s file at `path` is in (engine/vfs/partial.hpp); false (or unset) for
   // a loose file.
   std::function<bool(const std::string& path, ge::vfs::ArchiveOrigin* out)> file_origin;
+  // The map pack the map's file `map_file` is played out of (engine/vfs/map_pack.hpp), as a path
+  // `read_file` reads ("maps/2forts5.pak"); "" (or unset) when the map is no pack's. Said in the
+  // server info as `*mappack`, which only our own client reads: it fetches that one file where it
+  // lacks the map, while any other client asks for the map and its files one by one as ever.
+  std::function<std::string(const std::string& map_file)> map_pack;
   // Every file name in the server's game folder (lower case), for `listskins`; unset: none.
   std::function<std::vector<std::string>()> list_files;
   std::string hostname = "Shooter's Edge";

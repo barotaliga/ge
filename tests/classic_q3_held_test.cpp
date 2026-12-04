@@ -48,3 +48,13 @@ TEST(a_view_wider_than_ninety_degrees_lowers_the_weapon) {
   CHECK(gc::q3_held_drop(90) == 0 && gc::q3_held_drop(70) == 0);
   CHECK(std::abs(gc::q3_held_drop(110) + 4.0f) < 1e-5f);
 }
+
+TEST(a_single_shot_flashes_for_a_fiftieth_of_a_second_and_a_steady_weapon_while_it_fires) {
+  CHECK(gc::q3_flash_shown(gc::kQ3Machinegun, false, 0));
+  CHECK(gc::q3_flash_shown(gc::kQ3RocketLauncher, false, 20));
+  CHECK(!gc::q3_flash_shown(gc::kQ3RocketLauncher, false, 21));
+  CHECK(!gc::q3_flash_shown(gc::kQ3Machinegun, true, -1));
+  CHECK(gc::q3_flash_shown(gc::kQ3LightningGun, true, -1));
+  CHECK(!gc::q3_flash_shown(gc::kQ3LightningGun, false, 0));
+  CHECK(gc::q3_flash_shown(gc::kQ3Gauntlet, true, 500));
+}

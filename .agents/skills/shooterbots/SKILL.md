@@ -35,7 +35,7 @@ plugin's layout and rules.
   `hop_start_book` (people's hop starts as the pilot's recipe book).
 - **A map's hot spots:** `hotspots` (the `.hot` file a game's reader fills from recordings:
   damage dealt and taken, kills, deaths, rocket jumps, time spent; its layers merged into spots,
-  rates and camping spots; docs/goals/M77.md).
+  rates and camping spots; docs/goals/M80.md).
 - **Deciding (the fighter):** `fighter` (mode, goal, weapon, trigger) and its parts
   (`fighter_parts.hpp`: `fighter_items`, `fighter_doors`, `fighter_goto`, `fighter_setup`),
   `mind` (team lines, roles, calls), `team`, `knowledge` (the items seen, recalled, timed),

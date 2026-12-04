@@ -1,5 +1,5 @@
 // LAB `se-hotspots`: A MAP'S HOT SPOTS FROM RECORDED GAMES, as `secli hotspots build` makes them
-// (docs/goals/M77.md): every demo in `--dir` (or `--file`; by default scripted matches written in
+// (docs/goals/M80.md): every demo in `--dir` (or `--file`; by default scripted matches written in
 // code on the fixture halls) read into its map's hot spot file (client/demo_hotspots.hpp,
 // genres/shooterbots/hotspots.hpp) and drawn over the live map's plate (livemap/hot_map.hpp).
 //

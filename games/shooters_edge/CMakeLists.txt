@@ -203,6 +203,7 @@ endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/q1/net/*.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/download_cvars.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
@@ -362,6 +363,15 @@ target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_
                                                   ge_ui ge_replay ge_morph shooters_edge_menu
                                                   shooters_edge_enhance ge_tv)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_client)
+# The QuakeWorld bundle's configs, the pack `cfg_nquake` lays under the player's settings
+# (q1/client/nquake.hpp; q1/client/nq/README.md says which files and their licence).
+foreach(pair autoexec:autoexec.cfg default:settings.cfg config:configs/config.cfg
+             preset:configs/preset.cfg)
+  string(REPLACE ":" ";" pair "${pair}")
+  list(GET pair 0 sym)
+  list(GET pair 1 file)
+  ge_embed_binary(shooters_edge_client se_nq_${sym} ${CMAKE_CURRENT_SOURCE_DIR}/q1/client/nq/${file})
+endforeach()
 # The world's frame (client/world_draw.cpp), the modern look's water, liquids, flames and weather
 # behind the classic-enhance switches (client/world_extras.cpp), the effects fed to it
 # (client/world_fx.cpp), the models standing in it (client/world_models.cpp, the packs' own) and
@@ -450,8 +460,8 @@ endif()
 # `secli` executable at the build's root beside the window and the dedicated server
 # (skills: agent-interface, shooter).
 if(TARGET ge_gamecli)
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/demo_formats.cpp
-                                           cli/hotspots.cpp)
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
+                                           cli/demo_formats.cpp cli/hotspots.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).

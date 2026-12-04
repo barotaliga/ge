@@ -30,6 +30,7 @@
 #include "shooters_edge/client/team_point.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -260,17 +261,31 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
   remote.keep_choice = [&files](const std::string& server, const std::string& map, uint32_t sum) {
     cc::keep_choice(files.folder, server, map, sum);
   };
-  remote.keep_file = [&files, &basedir, &game, content, &locs_fetched](
+  // A map fetched file by file kept as its map pack (`cl_map_pack`): the keeper knows the map
+  // being joined and whether its own file was fetched.
+  const auto keeper = std::make_shared<cc::MapPackKeeper>();
+  remote.map_begins = [keeper](const std::string& map_file) {
+    cc::map_pack_begins(*keeper, map_file);
+  };
+  remote.keep_file = [&remote, &files, &basedir, &game, content, &locs_fetched, keeper](
                          const std::string& gamedir, const std::string& path,
                          const std::vector<uint8_t>& bytes, const ge::vfs::ArchiveOrigin* origin) {
     if (path.starts_with("locs/")) locs_fetched = true;
     const std::string base(content().base_dir);
     const bool ours = gamedir.empty() || gamedir == game || gamedir == base;
-    ge::classic::content::KeptDownload kept;
+    cc::KeptDownload kept;
     std::string why;
-    if (!ge::classic::content::keep_download(files, basedir, base, gamedir, ours, path, bytes,
-                                             origin, &kept, why))
+    const bool pack =
+        ours && origin == nullptr && remote.setting && remote.setting("cl_map_pack") == "1";
+    if (pack && cc::keep_in_map_pack(files, *keeper, path, bytes, &kept, why)) return;
+    if (!why.empty()) ge::core::output::status("shooters_edge: " + why);  // kept loose instead
+    if (!cc::keep_download(files, basedir, base, gamedir, ours, path, bytes, origin, &kept, why)) {
       ge::core::output::status("shooters_edge: " + why);
+      return;
+    }
+    // A map pack the server sent whole: opened at once, so its map is read out of it.
+    if (const std::string_view stem = ge::vfs::map_pack_stem(path); ours && !stem.empty())
+      cc::refresh_map_pack(files, std::string(stem) + ".bsp");
   };
 }
 

@@ -1647,6 +1647,8 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   game.cfg.file_origin = [&game](const std::string& path, ge::vfs::ArchiveOrigin* out) {
     return ge::classic::content::served_origin(game.files, path, out);
   };
+  game.cfg.map_pack =  // `*mappack`, for our own clients
+      std::bind_front(ge::classic::content::served_map_pack, std::cref(game.files));
   game.cfg.list_files = [&game] {
     std::vector<std::string> names;
     for (const ge::vfs::Listed& l : ge::vfs::list(game.files.vfs)) names.emplace_back(l.name);

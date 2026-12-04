@@ -866,6 +866,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     out->assign(got.begin(), got.end());
     return !out->empty();
   };
+  // The pack the map is played out of, named to our own clients (`mappack`).
+  g->cfg.map_pack = [gp] {
+    namespace cc = ge::classic::content;
+    return gp->map ? cc::served_map_pack(gp->files, "maps/" + gp->map->name + ".bsp")
+                   : std::string();
+  };
   g->cfg.file_origin = [gp](const std::string& path, ge::vfs::ArchiveOrigin* out) {
     return ge::classic::content::served_origin(gp->files, path, out);
   };

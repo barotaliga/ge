@@ -12,12 +12,14 @@
 #include <functional>
 #include <iterator>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
 
 #include "console/cfg.hpp"
 #include "console/lex.hpp"
+#include "core/output.hpp"
 #include "shooters_edge/client/load_order.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "vfs/search.hpp"
@@ -328,19 +330,24 @@ std::vector<fs::path> config_dirs(const std::string& basedir, const std::string&
 }
 
 bool run_game_settings(con::Console& c, const std::string& basedir, const std::string& game,
-                       const ge::classic::content::Profile& content) {
+                       const ge::classic::content::Profile& content,
+                       const std::function<void(std::span<const fs::path>)>& under_player) {
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
+  const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
   if (defaults_wanted(c, {})) {
     // The player's own binds laid over the new game's defaults, never the last game's defaults.
     const std::vector<con::BindChange> mine = c.binds().changes();
     c.drop_default_aliases();  // the last game's own aliases go; the player's stay
     run_defaults(c, root, game, content, load_order_of(content), out);
+    if (under_player) under_player({&own, 1});  // a preset's binds among the game's defaults
     c.binds().keep_defaults();
     c.keep_alias_defaults();
     c.binds().apply(mine);
+  } else if (under_player) {
+    under_player({&own, 1});
   }
-  const bool ran = run_path(c, settings_dir(basedir, game) / con::kConfigFile);
+  const bool ran = run_path(c, own);
   const con::Cvar* again = c.cvars().find("fs_autoexec");
   if (again == nullptr || !again->on()) return ran;
   run_folder_autoexecs(c, root, game, content, out);
@@ -408,6 +415,12 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
       case StartStep::defaults:
         steps.push_back(own_step([&] {
           if (defaults_wanted(c, sets)) run_defaults(c, root, game, content, order, out);
+          if (series.under_player) {
+            std::vector<fs::path> player = series.files;
+            if (!main.empty()) player.insert(player.begin(), main);
+            player.push_back(own);
+            series.under_player(player);
+          }
         }));
         break;
       case StartStep::autoexec_before_main:
@@ -457,6 +470,16 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   con::start(c, steps, plus);
   counting(false);
   return out;
+}
+
+void start_configs_told(con::Console& c, const std::string& basedir, const std::string& game,
+                        const ge::classic::content::Profile& content,
+                        const std::vector<std::string>& plus, const SeriesConfig& series) {
+  if (const ConfigsRun ran = start_configs(c, basedir, game, content, plus, series);
+      ran.passed_over > 0)
+    ge::core::output::status("shooters_edge: " + std::to_string(ran.passed_over) +
+                             " lines of the install's configs name settings this game does not "
+                             "have; passed over");
 }
 
 std::string mod_startdemos(const std::string& basedir, const std::string& game,

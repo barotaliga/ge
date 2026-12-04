@@ -1009,6 +1009,7 @@ void run(gl::Lab& lab) {
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
                       {}};
   double worst = 100;
+  double lit_classic = 0, lit_modern = 0;  // each look's mean level, with the things staged
   for (const LookRun* l : runs) {
     const std::string pre = std::string(l->id) + ".";
     shooters_edge::look::Picture picture;
@@ -1217,11 +1218,26 @@ void run(gl::Lab& lab) {
                  Det::measured);
     }
     if (drawn != 0) lab.metric(pre + "mean-level", level / drawn, "0..255", Det::measured);
+    if (drawn != 0 && things)
+      (std::string_view(l->word) == "classic" ? lit_classic : lit_modern) = level / drawn;
     if (drawn != 0 && level / drawn < 2)
       lab.fail("se-q3-world: the " + std::string(l->word) + " look of " + map_name +
                    " is black (mean level " + ls::fixed(level / drawn, 2) + ")",
                "Check that the world took the 46 branch (client/world_materials.cpp's "
                "read_materials) and what materials_stats counts. Skill: render.");
+  }
+  // The things' light in the modern look against the classic picture's: the frames' mean levels.
+  if (lit_classic > 0 && lit_modern > 0) {
+    const double share = 100 * lit_modern / lit_classic;
+    lab.metric("things-lit.modern-of-classic", share, "%", Det::measured);
+    const double apart = lab.arg_num("hold-lit");
+    if (apart > 0 && std::abs(share - 100) > apart)
+      lab.fail("se-q3-world: with the things staged the modern look of " + map_name + " is at " +
+                   ls::fixed(share, 1) + "% of the classic picture's mean level, more than " +
+                   ls::fixed(apart, 0) + "% apart",
+               "The game's lights reach the modern frame through client/world_materials.cpp "
+               "(kThingsLightBoost, kThingsLightReach): compare a wall beside a rocket in both "
+               "looks. Skill: render.");
   }
   if (!scores.rows.empty()) {
     lab.table(scores, Det::measured);
@@ -1280,6 +1296,8 @@ const gl::LabSpec kSpec{
      {"third-range", "40", "with --figure: how far behind the figure the eye stands, units"},
      {"third-angle", "0", "with --figure: the eye swung round the figure, degrees"},
      {"hold", "0", "fail when a scored view is under this share within 4 levels, %"},
+     {"hold-lit", "0",
+      "with --things: fail when the modern look's mean level is this far from the classic's, %"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"}},
     "--width=160 --height=120 --views=1 --things=2",

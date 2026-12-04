@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -227,4 +228,42 @@ TEST(the_banner_is_light_where_the_model_hangs) {
   const uint8_t* mid = &both.rgba[(size_t{60} * 640 + 320) * 4];
   CHECK(mid[3] == 255 && mid[2] == 255 && mid[0] == 0);  // the wall, the light behind it hidden
   CHECK(both.rgba[(60 * 640 + 180) * 4 + 3] == later.rgba[(60 * 640 + 180) * 4 + 3]);
+}
+
+TEST(the_list_pages_are_written_in_the_looks_small_letters) {
+  const auto fixture = sm::q3_look_fixture();
+  const sm::FindFile find = [&](std::string_view path, std::vector<uint8_t>& store) {
+    store.clear();
+    const auto at = fixture.find(path);
+    return at != fixture.end() ? std::span<const uint8_t>(at->second) : std::span<const uint8_t>();
+  };
+  const sm::OwnLook& look = sm::q3_look();
+  const std::shared_ptr<const void> art = look.load(find);
+  CHECK(art != nullptr && look.lists != nullptr);
+  if (art == nullptr || look.lists == nullptr) return;
+  const sm::ClassicArt* lists = look.lists(art.get());
+  CHECK(lists != nullptr);
+  if (lists == nullptr) return;
+  CHECK(lists->glyphs.width == 256 && lists->density == 2);
+  // Each list page's title set in the banner capitals, as tall as they are.
+  const ge::ui::Image* title = lists->find("list_servers");
+  CHECK(title != nullptr && lists->find("list_demos") != nullptr);
+  if (title != nullptr) CHECK(title->height == sm::kQ3BannerHeight && title->width > 100);
+  // The fixture carries no frames, so no page is dressed; with them the recordings' page is.
+  CHECK(lists->decor.empty());
+  // 'A' (65) in white where the sheet has it, in red 128 codes on; the cell before the arrow empty.
+  const auto px = [&](int code, int x, int y) {
+    return &lists->glyphs.rgba[(static_cast<size_t>(code / 16 * 16 + y) * 256 +
+                                static_cast<size_t>(code % 16 * 16 + x)) *
+                               4];
+  };
+  CHECK(px(65, 8, 8)[0] == 255 && px(65, 8, 8)[1] == 255 && px(65, 8, 8)[3] == 255);
+  CHECK(px(65 + 128, 8, 8)[0] == 255 && px(65 + 128, 8, 8)[1] == 0 && px(65 + 128, 8, 8)[3] == 255);
+  CHECK(px(12, 8, 8)[3] == 0);
+  sm::GamesPage games;
+  games.set_games({{.id = "q3", .install = "quake3", .playing = true}});
+  ge::ui::DrawList list;
+  list.begin(640, 480);
+  games.draw_classic(list, *lists, 640, 480, 0.1);
+  CHECK(games.problems().empty());
 }

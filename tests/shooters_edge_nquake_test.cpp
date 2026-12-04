@@ -1,0 +1,138 @@
+// nQuake's configs as a preset (games/shooters_edge/q1/client/nquake.hpp): the pack compiled in,
+// run with only its own files found and in nQuake's first-start order, the console's keys kept,
+// the player's files read for `cfg_nquake`, and the start's two moments.
+//
+// ge:summary Tests nQuake's preset: the pack, its run, cfg_nquake read off the player's files
+// ge:keywords nquake cfg_nquake preset with_files first-start
+// ge:skill console shooter
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "console/console.hpp"
+#include "shooters_edge/q1/client/nquake.hpp"
+
+namespace cl = shooters_edge::client;
+namespace con = ge::console;
+namespace fs = std::filesystem;
+
+namespace {
+
+void write(const fs::path& p, const std::string& text) {
+  fs::create_directories(p.parent_path());
+  std::ofstream f(p, std::ios::binary);
+  f << text;
+}
+
+// A console with the player's own files of the pack's names, and a setting nQuake sets.
+void player_console(con::Console& c) {
+  c.cvars().add({.name = "sensitivity", .fallback = "3", .flags = con::kArchive});
+  const std::map<std::string, std::string> files = {{"configs/config.cfg", "sensitivity 12"},
+                                                    {"autoexec.cfg", "echo the player's"}};
+  c.set_files(
+      [files](std::string_view name, std::string& text) {
+        const auto it = files.find(std::string(name));
+        if (it == files.end()) return false;
+        text = it->second;
+        return true;
+      },
+      [](std::string_view, std::string_view) { return true; });
+}
+
+double sensitivity(const con::Console& c) { return c.cvars().find("sensitivity")->number; }
+
+}  // namespace
+
+TEST(the_pack_holds_the_four_files_of_the_first_start) {
+  std::vector<std::string> names;
+  for (const cl::NquakeFile& f : cl::nquake_files()) {
+    names.emplace_back(f.name);
+    CHECK(!f.text.empty());
+  }
+  CHECK(names == (std::vector<std::string>{"autoexec.cfg", "nquake_default.cfg",
+                                           "configs/config.cfg", "configs/preset.cfg"}));
+  CHECK(cl::nquake_files()[0].text.find("exec nquake_default.cfg") != std::string_view::npos);
+  CHECK(cl::nquake_files()[1].text.find("unbindall") != std::string_view::npos);
+}
+
+// The chain runs from the pack alone: its `exec configs/config.cfg` finds the pack's (which marks
+// the first start), never the player's of that name, so the defaults and the preset run.
+TEST(the_pack_runs_as_on_the_first_start_from_its_own_files) {
+  con::Console c;
+  player_console(c);
+  c.binds().set(con::BindMode::game, "nonus", "toggleconsole");
+  c.add_command("+zoom", "Narrows the view.", [](con::Console&, const con::Args&) {
+  });  // the game's own: nQuake's alias passed over
+  const int passed_over = cl::run_nquake(c);
+  CHECK(sensitivity(c) == 7.4);  // nquake_default.cfg's, not the player's 12
+  CHECK(c.binds().get(con::BindMode::game, "w") == "+forward");           // configs/preset.cfg's
+  CHECK(c.binds().get(con::BindMode::game, "nonus") == "toggleconsole");  // kept over unbindall
+  CHECK(passed_over > 0);       // its client's own settings, passed over quietly
+  CHECK(c.problems().empty());  // nor is an alias of the game's own command's name refused
+  for (const std::string& line : c.output()) CHECK(line != "the player's");
+  // The player's files are found again after.
+  c.exec_file("autoexec.cfg");
+  while (c.pending()) c.run();
+  CHECK(!c.output().empty() && c.output().back() == "the player's");
+}
+
+TEST(cfg_nquake_is_the_last_line_of_the_player_s_files_that_sets_it) {
+  const fs::path dir = fs::temp_directory_path() / "ge_nquake_test";
+  fs::remove_all(dir);
+  write(dir / "series.cfg", "seta cfg_nquake \"1\"\n");
+  write(dir / "own.cfg", "// nothing about it\nfov 100\n");
+  write(dir / "off.cfg", "set cfg_nquake 0; fov 90\n");
+  const std::vector<fs::path> on = {dir / "series.cfg", dir / "missing.cfg", dir / "own.cfg"};
+  CHECK(cl::nquake_in_files(on));
+  const std::vector<fs::path> off = {dir / "series.cfg", dir / "off.cfg"};
+  CHECK(!cl::nquake_in_files(off));
+  const std::vector<fs::path> none = {dir / "own.cfg"};
+  CHECK(!cl::nquake_in_files(none));
+  CHECK(cl::nquake_in_files(none, true));
+  fs::remove_all(dir);
+}
+
+// Before the player's files when they hold it on (their settings then win); turned on later, the
+// pack laid over the settings as they stand, once, and again only after it was turned off.
+TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
+  const fs::path dir = fs::temp_directory_path() / "ge_nquake_preset_test";
+  fs::remove_all(dir);
+  write(dir / "config.cfg", "cfg_nquake 1\n");
+  const std::vector<fs::path> files = {dir / "config.cfg"};
+  {
+    con::Console c;
+    player_console(c);
+    cl::NquakePreset p;
+    p.under_player(c, files);
+    CHECK(p.laid && sensitivity(c) == 7.4);
+    c.cvars().set("sensitivity", "5", con::Source::local);  // the player's own config after it
+    p.on = true;
+    p.check(c);  // already under them: not again
+    CHECK(sensitivity(c) == 5);
+  }
+  {
+    con::Console c;
+    player_console(c);
+    cl::NquakePreset p;
+    p.under_player(c, {});  // the player's files never turned it on
+    CHECK(!p.laid && sensitivity(c) == 3);
+    p.check(c);
+    CHECK(sensitivity(c) == 3);
+    p.on = true;  // turned on in the console
+    p.check(c);
+    CHECK(p.laid && sensitivity(c) == 7.4);
+    CHECK(c.output().back() == "nQuake's settings are loaded.");
+    c.cvars().set("sensitivity", "5", con::Source::local);
+    p.check(c);
+    CHECK(sensitivity(c) == 5);
+    p.on = false;
+    p.check(c);
+    p.on = true;
+    p.check(c);  // off and on again: laid again
+    CHECK(sensitivity(c) == 7.4);
+  }
+  fs::remove_all(dir);
+}
