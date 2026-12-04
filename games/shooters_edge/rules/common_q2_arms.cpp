@@ -29,6 +29,7 @@
 
 #include "core/num.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
@@ -125,6 +126,7 @@ void hit(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points, 
 // the distance to its middle; half on the attacker, the knockback the blow's points; `spare` is
 // left out. The walk asks a little wider than the radius, since it finds things by their middles.
 constexpr float kBoxReach = 64;
+constexpr const ge::shooter::HitRules& kArmHits = *profiles::remix_hits("q1", "q2");
 ge::shooter::Vec3f kit(Vec3 v) { return {v.x, v.y, v.z}; }
 void q2_radius(A& q, int32_t inflictor, int32_t attacker, float points, int32_t spare, float radius,
                int a) {
@@ -136,7 +138,7 @@ void q2_radius(A& q, int32_t inflictor, int32_t attacker, float points, int32_t 
       const Vec3 place = q.v(e, q.L.f.origin);
       const Vec3 low = place + q.v(e, q.L.f.mins), high = place + q.v(e, q.L.f.maxs);
       const Vec3 mid = place + (q.v(e, q.L.f.mins) + q.v(e, q.L.f.maxs)) * 0.5f;
-      float d = ge::shooter::blast_points(ge::shooter::kQ2Hits, kit(at), points, radius,
+      float d = ge::shooter::blast_points(kArmHits, kit(at), points, radius,
                                           {kit(place), kit(low), kit(high), kit(mid)});
       if (e == attacker) d = d * 0.5f;
       if ((d > 0) & quake_sees(q, inflictor, e)) {

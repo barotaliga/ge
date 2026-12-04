@@ -21,11 +21,28 @@
 // what is theirs alone (the armour's share, a blast halved on oneself, what a body weighs, a
 // server's own scale of the push); the set is what goes with the WEAPON.
 //
+// A DIRECT HIT is the set's other half: the box a shot is tested against and how near to it a
+// line stops.
+//
+// | | Quake | Quake II | Quake III Arena |
+// | --- | --- | --- | --- |
+// | A standing player's box | 32 wide, 24 under his place to 32 over | the same | 30 wide, the same
+// height | | A ducked player's top | the body's own (nobody ducks there) | 4 over | 16 over |
+// | A line stops | 1/32 short of the side it meets | the same | 1/8 short |
+// | A line that ends short of a side | misses | misses | meets it when it ends within the 1/8 |
+//
+// A game's rules test their own weapons' shots their own way (their traces, held by their
+// recorded matches); `shot_box` and `shot_meets` are how another game's rules test a weapon that
+// brings this set, and `tests/shooter_hit_rules_test.cpp` holds them to the box and the stop each
+// game's own trace has.
+//
 // Every function is pure and whole in floats, so a set gives the same answer in every game.
 //
-// ge:summary A game's rules for a blast on a body as one set: reach, points, sight lines, push
+// ge:summary A game's rules for hitting a body as one set: a blast's reach, points, sight lines
+// ge:summary and push, a shot's box and how near a line stops to it
 // ge:keywords hit-rules hit-set blast radius-damage falloff sight-lines push knockback cr_items
 // ge:keywords remix q1 q2 q3 hit_set hit_by_number blast_points blast_sight blast_push
+// ge:keywords direct-hit hit-box shot_box shot_meets skin trace-margin ducked
 // ge:skill shooter
 // ge:test tests/shooter_hit_rules_test.cpp
 #pragma once
@@ -54,6 +71,14 @@ struct HitRules {
   float push_own = 0;      // the same on the one who fired it
   float push_most = 0;     // points counted toward the push at most (0: all)
   float radius_over = -1;  // a blast with no radius has its damage plus this (below 0: never)
+  // A direct hit: the box a shot meets about a standing player's place (half its width, how far
+  // under and over the place), a ducked player's top (0: the body's own), how far short of a
+  // side a line stops, and whether a line ending within that of a side meets it.
+  float box_half = 16;
+  float box_under = 24, box_over = 32;
+  float box_ducked = 0;
+  float skin = 0.03125f;
+  bool skin_reaches = false;
 };
 
 inline constexpr HitRules kQ1Hits{.id = "q1",
@@ -63,15 +88,23 @@ inline constexpr HitRules kQ1Hits{.id = "q1",
                                   .push_a_point = 8,
                                   .push_own = 8,
                                   .radius_over = 40};
-inline constexpr HitRules kQ2Hits{
-    .id = "q2", .points_to_middle = true, .per_unit = 0.5f, .push_a_point = 2.5f, .push_own = 8};
+inline constexpr HitRules kQ2Hits{.id = "q2",
+                                  .points_to_middle = true,
+                                  .per_unit = 0.5f,
+                                  .push_a_point = 2.5f,
+                                  .push_own = 8,
+                                  .box_ducked = 4};
 inline constexpr HitRules kQ3Hits{.id = "q3",
                                   .rim_misses = true,
                                   .sight_to_middle = true,
                                   .push_lift = 24,
                                   .push_a_point = 5,
                                   .push_own = 5,
-                                  .push_most = 200};
+                                  .push_most = 200,
+                                  .box_half = 15,
+                                  .box_ducked = 16,
+                                  .skin = 0.125f,
+                                  .skin_reaches = true};
 
 // The set of the game `id`, or null; a set by its number, or null; a set's number, 0 for none.
 constexpr const HitRules* hit_set(std::string_view id) {
@@ -152,6 +185,56 @@ inline Vec3f blast_push_way(const HitRules& rules, Vec3f at, const HitBody& body
 constexpr float blow_push(const HitRules& rules, float points, bool own) {
   if (rules.push_most > 0 && points > rules.push_most) points = rules.push_most;
   return points * (own ? rules.push_own : rules.push_a_point);
+}
+
+// The box a shot under `rules` is tested against for a living player at `place`, whose own box
+// reaches `own_top` over it; `ducked`: he is down.
+struct HitBox {
+  Vec3f low, high;
+};
+constexpr HitBox shot_box(const HitRules& rules, Vec3f place, bool ducked, float own_top) {
+  const float top = !ducked ? rules.box_over : rules.box_ducked > 0 ? rules.box_ducked : own_top;
+  return {{place.x - rules.box_half, place.y - rules.box_half, place.z - rules.box_under},
+          {place.x + rules.box_half, place.y + rules.box_half, place.z + top}};
+}
+
+// A line from `from` to `to` against `box` under `rules`: the share of the way it gets before it
+// stops the set's skin short of the side it meets (1: it misses; 0: it starts inside or within
+// the skin), and that side's normal.
+struct ShotMeet {
+  float fraction = 1;
+  Vec3f normal;
+  bool hit() const { return fraction < 1; }
+};
+inline ShotMeet shot_meets(const HitRules& rules, Vec3f from, Vec3f to, const HitBox& box) {
+  const float within = rules.skin_reaches ? rules.skin : 0;
+  float enter = -1, leave = 1;
+  Vec3f normal;
+  bool outside = false;
+  for (int axis = 0; axis < 3; ++axis) {
+    // How far outside each of the axis's two sides the line starts and ends.
+    const float sides[2][2] = {{from[axis] - box.high[axis], to[axis] - box.high[axis]},
+                               {box.low[axis] - from[axis], box.low[axis] - to[axis]}};
+    for (int side = 0; side < 2; ++side) {
+      const float before = sides[side][0], after = sides[side][1];
+      if (before > 0) {
+        outside = true;
+        if (after >= before || after >= within) return {};  // never through this side
+        const float f = (before - rules.skin) / (before - after);
+        if (f > enter) {
+          enter = f;
+          normal = {};
+          normal[axis] = side == 0 ? 1.0f : -1.0f;
+        }
+      } else if (after > 0) {
+        const float f = (before + rules.skin) / (before - after);
+        if (f < leave) leave = f;
+      }
+    }
+  }
+  if (!outside) return {0, {}};
+  if (enter >= leave) return {};
+  return {enter > 0 ? enter : 0, normal};
 }
 
 }  // namespace ge::shooter
