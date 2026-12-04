@@ -33,6 +33,7 @@
 // ge:skill net shooter replay labs
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -43,6 +44,7 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
@@ -151,6 +153,65 @@ uint64_t fold_frame(uint64_t h, const cl::DemoState& s) {
   for (const cl::DemoPrint& p : s.prints) mix(p.text.data(), p.text.size());
   for (const cl::DemoSound& p : s.started) mix(&p.sound, sizeof p.sound);
   return h;
+}
+
+// HOW FAR THE WATCHED MATCH'S OTHER FIGURES MOVE FROM ONE PICTURE TO THE NEXT at a display's 60
+// pictures a second, the window's way (the paced playback): `smooth` draws each picture between
+// the last two frames read (the scene glided, q3_scene.hpp), else it shows the newest.
+struct Glide {
+  std::vector<double> clock, step;  // one figure's, by the pictures it ran in, for the chart
+  double judder = 0, repeats = 0;   // every figure's: the mean change of step, the share stood
+  int64_t pictures = 0;
+};
+Glide glide(const Recording& rec, bool smooth) {
+  constexpr double kFps = 60;
+  Glide out;
+  cl::Timedemo t;
+  std::string error;
+  if (!cl::open_demo(rec.bytes, t.demo, error)) return out;
+  t.start = t.demo;
+  t.active = t.paced = true;
+  t.smooth = smooth;
+  struct Last {
+    ge::shooter::Vec3f at{};
+    double step = -1;
+    bool seen = false;
+  };
+  std::array<Last, 64> last{};
+  int charted = -1;
+  int64_t moving = 0, stood = 0;
+  double change = 0;
+  for (int64_t i = 0; i < 400'000; i++) {
+    const cl::TimedemoStep st = cl::playdemo_step(t, 1.0 / kFps, 1, error);
+    if (st == cl::TimedemoStep::error || st == cl::TimedemoStep::end) break;
+    const cl::Q3DemoView* view = cl::q3_demo_view(cl::demo_drawn(t));
+    if (view == nullptr) continue;
+    std::array<bool, 64> here{};
+    for (const cl::Q3SceneFigure& f : view->scene.figures) {
+      if (f.own || f.pose.dead || f.entity < 0 || f.entity >= 64) continue;
+      Last& l = last[size_t(f.entity)];
+      here[size_t(f.entity)] = true;
+      const ge::shooter::Vec3f gap = f.origin - l.at;
+      const double step = std::sqrt(double(ge::shooter::dot(gap, gap)));
+      const bool run = l.seen && step < 60;  // a respawn or a teleporter is no step
+      if (run && l.step >= 0 && (step > 0.5 || l.step > 0.5)) {
+        moving++;
+        stood += step < 1e-6 ? 1 : 0;
+        change += std::fabs(step - l.step);
+        if (charted < 0) charted = f.entity;
+        if (f.entity == charted && out.step.size() < 180)
+          out.clock.push_back(double(out.step.size())), out.step.push_back(step);
+      }
+      l.step = run ? step : -1;
+      l.at = f.origin, l.seen = true;
+    }
+    for (size_t n = 0; n < last.size(); n++)
+      if (!here[n]) last[n] = Last{};
+    out.pictures++;
+  }
+  if (moving > 0)
+    out.judder = change / double(moving), out.repeats = double(stood) / double(moving);
+  return out;
 }
 
 Played play(const Recording& rec, int64_t snapshots) {
@@ -444,6 +505,28 @@ void run(gl::Lab& lab) {
                 "items as fixed dots, players along the floors, missiles in straight runs",
                 {{"recording", rec.name}}},
                gl::to_picture(gl::line_chart(world).plot), det);
+    }
+    if (own && k == 1u) {  // a real match: the scripted one has no one else running
+      const Glide newest = glide(rec, false), glided = glide(rec, true);
+      gl::LineChart steps;
+      steps.frame = {"A FIGURE'S STEP FROM PICTURE TO PICTURE AT 60 A SECOND",
+                     rec.name + ": one other player, the first pictures it runs in",
+                     "pictures it ran in, in order", "units moved since the picture before"};
+      steps.spikes = false;
+      steps.traces = {{"the newest snapshot shown", newest.clock, newest.step},
+                      {"drawn between two snapshots", glided.clock, glided.step}};
+      lab.shot({"glide",
+                steps.frame.title,
+                "The other figures of a watched match drawn between the last two snapshots "
+                "read: a snapshot shown as it comes stands still some pictures and moves "
+                "twice in others; glided, each picture moves about the same.",
+                "the glided trace level, the newest one a comb between zero and double",
+                {{"recording", rec.name}}},
+               gl::to_picture(gl::line_chart(steps).plot), det);
+      lab.metric("glide.judder-newest", newest.judder, "units", det);
+      lab.metric("glide.judder-between", glided.judder, "units", det);
+      lab.metric("glide.stood-newest", newest.repeats * 100, "%", det);
+      lab.metric("glide.stood-between", glided.repeats * 100, "%", det);
     }
     if (other != 0)
       lab.fail("se-q3-demo: " + rec.name + ": " + std::to_string(other) + " of " +

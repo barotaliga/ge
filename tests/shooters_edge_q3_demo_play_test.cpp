@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -391,4 +392,28 @@ TEST(an_item_that_came_back_says_how_long_ago_in_the_scene) {
   CHECK(back() == 0);
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(back() == 200);
+}
+
+TEST(a_recording_drawn_between_two_frames_glides_its_scene_and_keeps_the_readers_own) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(true), d, error));
+  cl::DemoLerp lerp;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  cl::lerp_frame(lerp, d.state);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  cl::lerp_frame(lerp, d.state);
+  const cl::Q3DemoView* newest = cl::q3_demo_view(d.state);
+  CHECK(newest != nullptr && lerp.from.view && lerp.to.view.get() == newest);
+  const int32_t t0 = cl::q3_demo_view(cl::DemoState{d.state})->server_time;
+  const double mid = (lerp.from.time + lerp.to.time) / 2;
+  const cl::DemoState& drawn = cl::lerp_at(lerp, d.state, mid);
+  const cl::Q3DemoView* between = cl::q3_demo_view(drawn);
+  CHECK(between != nullptr && between != newest);
+  CHECK(between->scene.time_ms < newest->scene.time_ms && newest->scene.time_ms == t0);
+  CHECK(between->player.weapon == newest->player.weapon);
+  // The next picture uses the same copy again; at the frame's own time the reader's stands.
+  const cl::DemoModuleView* kept = drawn.module_view.get();
+  CHECK(cl::lerp_at(lerp, d.state, mid).module_view.get() == kept);
+  CHECK(cl::q3_demo_view(cl::lerp_at(lerp, d.state, lerp.to.time)) == newest);
 }
