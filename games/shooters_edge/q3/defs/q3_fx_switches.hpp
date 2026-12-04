@@ -6,6 +6,8 @@
 //   all (so nothing drips from them and nothing stains the floor).
 // - `cg_gibs` 0: a body that bursts throws its one skull or brain and nothing more.
 // - `cg_drawFriend` 0: no mark over the heads of the viewer's team in a team game.
+// - `cg_brassTime`: how long a shell thrown by the machinegun lies, in milliseconds (the
+//   shotgun's three times as long); 0 or less throws none.
 //
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
 // ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces
@@ -13,12 +15,15 @@
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #pragma once
 
+#include <cstdint>
+
 namespace ge::classic {
 
 struct Q3FxSwitches {
   bool blood = true;         // com_blood
   bool gibs = true;          // cg_gibs
   bool friend_marks = true;  // cg_drawFriend
+  int32_t shells_ms = 2500;  // cg_brassTime
 };
 
 }  // namespace ge::classic

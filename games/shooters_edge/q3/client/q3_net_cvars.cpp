@@ -80,6 +80,32 @@ void add_q3_net_cvars(con::Console& c) {
          .values = "0: never; 1..86400: that many seconds (200 the default)",
          .overlap = con::Overlap::same,
          .related = "connect"});
+  // Written by the window while joined, for a connect screen to read.
+  v.add({.name = "cl_currentserveraddress",
+         .fallback = "",
+         .flags = con::kReadOnly,
+         .help = "The address of the server last joined.",
+         .kind = con::CvarKind::text,
+         .values = "written by the game",
+         .related = "connect"});
+  v.add({.name = "cl_downloadname",
+         .fallback = "",
+         .flags = con::kReadOnly,
+         .help = "The pack being fetched from the server, empty when none is.",
+         .kind = con::CvarKind::text,
+         .values = "written by the game",
+         .related = "cl_allowdownload"});
+  for (const auto& [name, help] :
+       {std::pair{"cl_downloadsize", "The size in bytes of the pack being fetched."},
+        std::pair{"cl_downloadcount", "The bytes of the pack being fetched that have come."},
+        std::pair{"cl_downloadtime", "When the fetch began, in milliseconds of the game's clock."}})
+    v.add({.name = name,
+           .fallback = "0",
+           .flags = con::kReadOnly,
+           .help = help,
+           .kind = con::CvarKind::integer,
+           .values = "written by the game",
+           .related = "cl_downloadname"});
   v.add({.name = "net_qport",
          .fallback = "0",
          .help = "The number that names your connection to a server behind a router that moves "
