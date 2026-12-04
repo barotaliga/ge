@@ -4,7 +4,9 @@
 // window's paced run: the walker drawn on his straight line at the clock's time, evenly spaced
 // between the recording's frames, the teleporter not dragged across the map, the eye riding the
 // tracked player's drawn origin, `demo_lerp 0` drawing each frame as read, and a single-player
-// recording's walking monster gliding over its strides; the player's velocity drawn between.
+// recording's walking monster gliding over its strides; the player's velocity drawn between; a
+// client's recording's coarse stamps evened by the steady clock and its players drawn on their
+// own clocks.
 //
 // ge:summary Tests: a demo drawn between its frames, the snapping rules, the paced run smooth
 // ge:keywords test demo lerp interpolation smooth teleport respawn gib shortest-angle playdemo
@@ -287,6 +289,76 @@ TEST(the_players_velocity_is_drawn_between_the_frames) {
   const cl::DemoState& d = cl::lerp_at(l, s, 1.05);
   CHECK(near(d.velocity.x, 160));
   CHECK(near(d.velocity.y, -80));
+}
+
+// A STEADY CLOCK: frames 13 ms apart stamped on a grid of 4 ms come 12 and 16 ms apart by turns;
+// the steady clock gives them back their even pace, never runs back, takes a stall as read, and a
+// look ahead leaves it where it stood.
+TEST(a_steady_clock_evens_out_coarse_stamps) {
+  cl::SteadyClock c;
+  const double grid = 1.0 / 256, base = 33000;
+  double last = -1, worst_read = 0, worst = 0;
+  for (int k = 0; k < 400; k++) {
+    const double read = base + std::floor(k * 0.013 / grid) * grid;
+    const double before = c.time;
+    CHECK(cl::steady_peek(c, read) == cl::steady_peek(c, read) && c.time == before);
+    const double at = cl::steady_step(c, read);
+    CHECK(at > last);
+    if (k > 200) {
+      worst = std::max(worst, std::fabs(at - last - 0.013));
+      worst_read = std::max(worst_read, std::fabs(at - read));
+    }
+    last = at;
+  }
+  CHECK(worst < 0.0006);                            // the stamps' own spans are 1.3 and 2.6 ms off
+  CHECK(worst_read < 0.006);                        // and it stays with them
+  CHECK(cl::steady_step(c, last + 1) == last + 1);  // a stall: as read
+  CHECK(cl::steady_step(c, last) == last);          // a seek back: as read
+}
+
+// A PLAYER'S OWN CLOCK: a client's recording's player runs 320 units a second on his own
+// commands, 13 ms each, and a frame holds one of them, two or none. Drawn by the frames' clock he
+// races and stands by turns; on his own clock (the curve's) his pace holds far better. The
+// straight line (`demo_lerp 1`) draws him by the frames' clock, as read.
+TEST(a_player_is_drawn_on_his_own_clock) {
+  const int pattern[] = {1, 1, 2, 0, 1, 1, 1, 2, 0, 1};
+  const auto frame = [&](int i) {
+    int commands = 0;
+    for (int k = 1; k <= i; k++) commands += pattern[k % 10];
+    cl::DemoState s;
+    s.format = cl::DemoFormat::client;
+    s.frames = i + 1;
+    s.map = "x";
+    s.players = {body({static_cast<float>(commands) * 320 * 0.013f, 0, 24})};
+    s.player_velocity[0] = {320, 0, 0};
+    s.player_velocity_read = 1;
+    s.time = 1 + i * 0.013;
+    return s;
+  };
+  double worst[2] = {0, 0};
+  for (const bool curve : {false, true}) {
+    cl::DemoLerp l;
+    l.curve = curve;
+    float last = 0;
+    int64_t picture = 0;
+    for (int i = 0; i < 200; i++) {
+      const cl::DemoState s = frame(i);
+      cl::lerp_frame(l, s);
+      if (curve) cl::lerp_ahead(l, frame(i + 1));
+      for (;; picture++) {  // 240 pictures a second, each in the span before the frame read
+        const double at = 1 + static_cast<double>(picture) / 240;
+        if (at >= s.time) break;
+        const float x = cl::lerp_at(l, s, at).players[0].origin.x;
+        if (i > 20)
+          worst[curve ? 1 : 0] =
+              std::max<double>(worst[curve ? 1 : 0], std::fabs(x - last - 320.0f / 240));
+        CHECK(x >= last);  // never back
+        last = x;
+      }
+    }
+  }
+  CHECK(worst[0] > 1.3);  // by the frames' clock: a picture's whole step missing or doubled
+  CHECK(worst[1] < 0.5 * worst[0]);
 }
 
 // THE CURVE: a frame's pace is the mean of the spans either side, never one that runs back.
