@@ -14,11 +14,13 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
+#include "replay/stream.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "server/spectators.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
@@ -61,6 +63,7 @@ struct Match {
   // The first player's height at each time of the match, as the step that reached it left it
   // (his own commands move him again before the next), and the clock then.
   std::map<int32_t, float> where;
+  std::map<int32_t, float> where_second;  // the second player's, the same way
   std::map<int32_t, int64_t> when;
 
   explicit Match(const char* name) : base(install(name)) {
@@ -112,6 +115,8 @@ struct Match {
       if (serve().running &&
           where.emplace(serve().time, serve().game->clients[0].ps.origin[2]).second)
         when[serve().time] = server.now_us;
+      if (serve().running)
+        where_second.emplace(serve().time, serve().game->clients[1].ps.origin[2]);
       others(server.now_us);
     }
   }
@@ -255,6 +260,103 @@ TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_
   const std::vector<uint8_t> junk(4096, uint8_t{7});
   CHECK(!q3_tv_relay_play(other, face, junk, {}, error));
   CHECK_MSG(error.find("Quake III Arena") != std::string::npos, error);
+}
+
+// One player's own recording has one eye: the viewers ride with the recorder and are sent the
+// match as the recorder was.
+TEST(a_players_own_recording_is_played_as_a_match_of_that_one_player) {
+  Match m("ge_q3_tv_relay_own");
+  if (m.server.state == nullptr) return;
+  m.run(4, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  std::vector<uint8_t> own;
+  Q3ConvertNotes notes;
+  std::string error;
+  CHECK_MSG(q3_replay_to_demo(m.rec.bytes, 0, own, notes, error), error);
+  CHECK(!ge::replay::is_stream(own));
+  gn::Transport face;
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  Q3TvRelay relay;
+  CHECK_MSG(q3_tv_relay_play(relay, face, own, {}, error), error);
+  CHECK_MSG(q3_tv_players(relay.state) <= 1, std::to_string(q3_tv_players(relay.state)));
+  int64_t now_us = m.server.now_us;
+  Viewer viewer(m.net, 6, face.local, now_us);
+  const int64_t until = now_us + 3'000'000;
+  int others = 0, entities = 0;
+  while (now_us < until) {
+    now_us += 5000;
+    gn::sim_advance(m.net, now_us);
+    q3_tv_relay_update(relay, now_us);
+    const int before = viewer.snapshots;
+    viewer.frame(now_us, &m.where);
+    if (viewer.snapshots == before) continue;
+    const Q3Snapshot& s = viewer.join->end.stream.newest;
+    others += s.player.client != 0 ? 1 : 0;
+    entities += s.entity_count;
+  }
+  CHECK(viewer.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(viewer.snapshots > 30, std::to_string(viewer.snapshots));
+  CHECK_MSG(others == 0, std::to_string(others));  // nobody else to ride with
+  CHECK_MSG(
+      viewer.checked > 20 && viewer.wrong == 0,
+      std::to_string(viewer.checked) + " checked, " + std::to_string(viewer.wrong) + " wrong");
+  CHECK_MSG(entities > 0, "the other player, as the recorder saw them");
+  // Fire asks for the next player; there is none, so the view stays.
+  CHECK_MSG(q3_tv_relay_status(relay).find("hall") != std::string::npos, q3_tv_relay_status(relay));
+}
+
+// A server of the game itself has no TV port: the relay sits on it as a spectator, asks to ride
+// with a player, and shows its viewers what it is sent.
+TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) {
+  Match m("ge_q3_tv_relay_seat");
+  if (m.server.state == nullptr) return;
+  m.run(1, [](int64_t) {});  // the two players seated first: slots 0 and 1
+  gn::Transport up, face;
+  gn::open_sim_transport(up, m.net, gn::sim_address(8, kPortQ3));
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  Q3TvRelay relay;
+  Q3TvRelayConfig rc;
+  rc.delay_s = 1;
+  q3_tv_relay_watch(relay, up, face, gn::sim_address(0, kPortQ3), rc, m.server.now_us);
+  Viewer viewer(m.net, 6, face.local, m.server.now_us);
+  int rode_nobody = 0, late = 0, checked = 0, wrong = 0;
+  m.run(10, [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    const int before = viewer.snapshots;
+    viewer.frame(now_us, nullptr);
+    if (viewer.snapshots == before) return;
+    const Q3Snapshot& s = viewer.join->end.stream.newest;
+    if (m.serve().time < 6000) return;  // the seat taken, a player asked for and the delay run
+    rode_nobody += s.player.client > 1 ? 1 : 0;
+    const int32_t behind = m.serve().time - s.server_time;
+    late += behind < 1000 || behind > 1400 ? 1 : 0;
+    const auto& where = s.player.client == 0 ? m.where : m.where_second;
+    const auto at = where.find(s.server_time);
+    if (at == where.end()) return;
+    checked++;
+    wrong += at->second != s.player.origin[2] ? 1 : 0;
+  });
+  CHECK_MSG(relay.eye_snapshots > 100, std::to_string(relay.eye_snapshots));
+  CHECK_MSG(relay.follow_asks >= 1 && relay.follow_asks <= 2, std::to_string(relay.follow_asks));
+  CHECK(viewer.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(viewer.snapshots > 60, std::to_string(viewer.snapshots));
+  CHECK_MSG(rode_nobody == 0, std::to_string(rode_nobody));
+  CHECK_MSG(late == 0, std::to_string(late));
+  CHECK_MSG(checked > 60 && wrong == 0,
+            std::to_string(checked) + " checked, " + std::to_string(wrong) + " wrong");
+  CHECK_MSG(q3_tv_relay_status(relay).find("a spectator on") == 0, q3_tv_relay_status(relay));
+  // Three in the match's seats: two players and the relay; the seat is given back at the close.
+  const auto seated = [&m] {
+    int n = 0;
+    for (const auto& c : m.serve().game->clients)
+      n += c.pers.connected != decltype(c.pers.connected)::no ? 1 : 0;
+    return n;
+  };
+  const int with_relay = seated();
+  q3_tv_relay_close(relay, m.server.now_us);
+  m.run(0.5, [](int64_t) {});
+  CHECK_MSG(seated() == with_relay - 1,
+            std::to_string(with_relay) + " then " + std::to_string(seated()));
 }
 
 // The game's row of the module table, which `setv +set fs_basegame q3` asks.

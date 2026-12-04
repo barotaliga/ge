@@ -10,12 +10,15 @@
 
 #include "replay/stream.hpp"
 #include "server/record.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
 namespace {
 
+namespace gc = ge::classic;
 namespace gn = ge::net;
 namespace rp = ge::replay;
 constexpr size_t kLargestDatagram = 2048;
@@ -151,6 +154,92 @@ void from_server(Q3TvRelay& r, int64_t now_us) {
   r.retry_at_us = now_us + us_of(r.config.retry_s);
 }
 
+// The relay's seat on a server of the game: a spectator, named as the face is.
+void seat(Q3TvRelay& r, int64_t now_us) {
+  forget(r);
+  r.eye_keyed = false;
+  r.eye_lines.clear();
+  std::string name;
+  for (const char c : r.config.face.name)
+    if (c != '\\' && c != '"' && c != ';') name += c;
+  Q3ClientConfig cc;
+  cc.info = "\\name\\" + name + "\\rate\\25000\\snaps\\40\\team\\s";
+  if (!r.config.server_password.empty()) cc.info += "\\password\\" + r.config.server_password;
+  r.watch = std::make_unique<Q3Join>();
+  q3_join_start(*r.watch, *r.up_port, cc, r.server, false, r.config.seed + uint64_t(r.dials),
+                now_us);
+  r.dials++;
+  r.retry_at_us = -1;
+  r.last_bytes_us = now_us;
+  r.follow_asked_us = r.moved_us = now_us;
+}
+
+// A pass of the seat: each snapshot sent to it becomes a step at the time it came.
+void from_game(Q3TvRelay& r, int64_t now_us) {
+  if (r.retry_at_us >= 0) {
+    if (now_us >= r.retry_at_us) seat(r, now_us);
+    return;
+  }
+  Q3Join& j = *r.watch;
+  Q3ClientEnd& end = j.end;
+  const int32_t now_ms = int32_t(now_us / 1000);
+  q3_join_frame(j, now_us);
+  std::string lost;
+  for (Q3ClientEvent& e : end.events) {
+    if (e.kind == Q3ClientEvent::Kind::dropped) {
+      lost = "the server dropped the relay: " + e.text;
+    } else if (e.kind == Q3ClientEvent::Kind::refused) {
+      lost = "the server turned the relay away: " + e.text;
+    } else if (e.kind == Q3ClientEvent::Kind::game_state) {
+      r.eye_lines.clear();
+    } else if (e.kind == Q3ClientEvent::Kind::command) {
+      if (!e.text.starts_with("cs ")) r.eye_lines.push_back({-1, std::move(e.text)});
+    } else if (e.kind == Q3ClientEvent::Kind::snapshot && end.stream.newest.valid) {
+      const Q3Snapshot& snap = end.stream.newest;
+      const int player = std::clamp(snap.player.client, 0, int(r.eye_now.players.size()) - 1);
+      q3_tv_from_eye(end.stream, snap, player, r.eye_now);
+      std::vector<uint8_t> bytes;
+      if (!r.eye_keyed) {
+        r.eye_last = r.eye_now;
+        q3_tv_write_keyframe(r.eye_last, bytes);
+        r.steps.push_back({now_ms, true, std::move(bytes)});
+        bytes.clear();
+        r.eye_keyed = true;
+      }
+      r.eye_now.lines = std::move(r.eye_lines);
+      r.eye_lines.clear();
+      q3_tv_write_frame(r.eye_last, r.eye_now, bytes);
+      r.steps.push_back({now_ms, false, std::move(bytes)});
+      r.eye_now.lines.clear();
+      r.eye_last = r.eye_now;
+      r.last_bytes_us = now_us;
+      r.eye_snapshots++;
+      // Riding with nobody: ask for the next player, now and then.
+      if ((snap.player.move_flags & gc::kQ3MfFollow) == 0 &&
+          now_us - r.follow_asked_us >= 2'000'000) {
+        q3_client_command(end, "follownext");
+        r.follow_asked_us = now_us;
+        r.follow_asks++;
+      }
+    }
+  }
+  end.events.clear();
+  // A seat that sends no moves is taken for a lost one: an idle move twenty times a second.
+  if (end.stage >= Q3ClientStage::primed && now_us - r.moved_us >= 50'000) {
+    Q3Command move = {};
+    move.server_time = end.stream.newest.valid ? end.stream.newest.server_time : now_ms;
+    q3_client_move(end, move, now_ms);
+    r.moved_us = now_us;
+  }
+  q3_join_flush(j, now_us);
+  if (lost.empty() && j.failed) lost = "the server could not be reached";
+  if (lost.empty() && now_us - r.last_bytes_us > us_of(r.config.quiet_s))
+    lost = "the server went quiet";
+  if (lost.empty()) return;
+  r.log.push_back(lost + "; joining again in " + std::to_string(int(r.config.retry_s)) + " s");
+  r.retry_at_us = now_us + us_of(r.config.retry_s);
+}
+
 // The recording from its start again, as a new level to the viewers.
 void rewind(Q3TvRelay& r) {
   forget(r);
@@ -175,20 +264,37 @@ void q3_tv_relay_open(Q3TvRelay& relay, gn::Transport& up_port, gn::Transport& f
   dial(relay, now_us);
 }
 
+void q3_tv_relay_watch(Q3TvRelay& relay, gn::Transport& up_port, gn::Transport& face_port,
+                       const gn::Address& server, const Q3TvRelayConfig& config, int64_t now_us) {
+  relay.config = config;
+  relay.up_port = &up_port;
+  relay.face_port = &face_port;
+  relay.server = server;
+  relay.now_us = now_us;
+  relay.file.clear();
+  start_face(relay);
+  seat(relay, now_us);
+}
+
 bool q3_tv_relay_play(Q3TvRelay& relay, gn::Transport& face_port,
                       std::span<const uint8_t> recording, const Q3TvRelayConfig& config,
                       std::string& error) {
   relay.config = config;
   relay.config.delay_s = 0;  // nothing to hold a finished match back from
   relay.face_port = &face_port;
-  relay.file.assign(recording.begin(), recording.end());
+  // One player's own recording is played as a match of that one player: the same file a server
+  // would have kept had it shown nobody else.
+  Q3ConvertNotes notes;
+  std::string why;
+  if (rp::is_stream(recording) || !q3_demo_to_replay(recording, relay.file, notes, why))
+    relay.file.assign(recording.begin(), recording.end());
   forget(relay);
   relay.stream = relay.file;
   // The first keyframe read once here, so a file of another game is refused before anyone joins.
   Q3TvState probe;
   if (!rp::is_stream(relay.stream) || !read_blocks(relay, error) || relay.steps.empty() ||
       !relay.steps.front().keyframe || !q3_tv_read(probe, relay.steps.front().bytes, error)) {
-    error = "it is not a recording of a Quake III Arena match made by one of our servers" +
+    error = "it is not a recording of a Quake III Arena match, a server's or a player's own" +
             (error.empty() ? std::string() : " (" + error + ")");
     return false;
   }
@@ -214,7 +320,9 @@ void beat(Q3TvRelay& relay, int64_t now_us, bool force) {
 void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us) {
   relay.now_us = now_us;
   const int32_t now_ms = int32_t(now_us / 1000);
-  if (relay.file.empty()) {
+  if (relay.watch != nullptr) {
+    from_game(relay, now_us);
+  } else if (relay.file.empty()) {
     from_server(relay, now_us);
   } else if (relay.steps.empty() && relay.error.empty()) {
     rewind(relay);
@@ -228,13 +336,19 @@ void q3_tv_relay_update(Q3TvRelay& relay, int64_t now_us) {
   beat(relay, now_us, false);
 }
 
-void q3_tv_relay_close(Q3TvRelay& relay, int64_t now_us) { beat(relay, now_us, true); }
+void q3_tv_relay_close(Q3TvRelay& relay, int64_t now_us) {
+  beat(relay, now_us, true);
+  if (relay.watch == nullptr || relay.retry_at_us >= 0) return;
+  q3_client_disconnect(relay.watch->end, int32_t(now_us / 1000));  // the seat given back
+  q3_join_flush(*relay.watch, now_us);
+}
 
 std::string q3_tv_relay_status(const Q3TvRelay& relay) {
   const std::string map = q3_info_value(relay.state.strings[kQ3CsServerInfo], "mapname");
-  std::string out = relay.file.empty()
-                        ? "watching " + gn::to_string(relay.server)
-                        : "playing a recording, round " + std::to_string(relay.rounds + 1);
+  std::string out =
+      relay.file.empty()
+          ? (relay.watch != nullptr ? "a spectator on " : "watching ") + gn::to_string(relay.server)
+          : "playing a recording, round " + std::to_string(relay.rounds + 1);
   if (!relay.error.empty()) return out + ": " + relay.error;
   out += relay.started ? ", " + map + " at " + std::to_string(relay.state.server_time / 1000) + " s"
                        : ", waiting for the match";
