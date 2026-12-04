@@ -22,6 +22,17 @@
 // (the eye, angles and field of view; the others still between) | | the clock | | the two frames
 // more than `kMostLerpGap` apart (a stall: `to` as read), a level's start, a seek |
 //
+// THE CURVE (`DemoLerp::curve`, `demo_lerp 2`): a straight line between two frames changes speed
+// at every frame, which shows as a tick in a turn or a run at a recording of ten or twenty frames
+// a second. So a move runs on a cubic through the two frames' places whose pace at each is the
+// mean of the spans either side of it (`lerp_knot`, `lerp_curve`): the speed runs on across the
+// frames. That takes the frame before `from` (`before`) and the frame after `to` (`next`, which
+// the playback reads ahead from a copy of the reader, timedemo.hpp's `demo_peek`; where there is
+// none, a live broadcast's newest frame, the move arrives at its own pace). It never passes a
+// frame's place nor runs back: a move that stops or turns round is as sharp as it was played.
+// Two frames less than `kLeastCurveSpan` apart are drawn straight. `demo_lerp 1` keeps the
+// straight line throughout, as the classic clients draw a demo.
+//
 // A STRIDE: a thing that is not a player and stood still through the frame before (a walking
 // monster, which the program moves a stride at a time, ten a second, while a recording holds 72
 // frames a second) is drawn over the time since its last move instead of between two frames 14 ms
@@ -56,6 +67,9 @@ namespace shooters_edge::client {
 inline constexpr float kPlayerSnapUnits = 150;  // a player moving farther in a frame: not between
 inline constexpr float kEntitySnapUnits = 200;  // an entity moving farther in a frame: not between
 inline constexpr double kMostLerpGap = 0.25;    // frames further apart are not drawn between, s
+// Frames closer than this are drawn straight: at fifty a second and more the line's change of
+// speed is too small to see, and a curve would follow the jitter of when each packet came.
+inline constexpr double kLeastCurveSpan = 0.02;
 
 // What one frame left that moves: the time, the view, the players and entities.
 struct DemoPose {
@@ -82,12 +96,17 @@ struct DemoStride {
 
 struct DemoLerp {
   bool strides = true;  // draw a still thing's moves over their time (r_lerpmove)
+  bool curve = true;    // the curve through the frames either side (`demo_lerp 2`; false: straight)
   std::vector<DemoStride> stride;
+  DemoPose before;       // the frame before `from`
+  DemoPose next;         // the frame after `to`, read ahead (`lerp_ahead`)
+  bool ahead = false;    // `next` may be drawn towards (false: none read, another level, a gap)
   DemoPose from, to;     // the frame before the last read, and the last
   bool between = false;  // `from` may be drawn from (false: a level's first frame, a seek)
-  DemoState drawn;       // the last `lerp_at`'s
-  double f = 1;          // the last `lerp_at`'s fraction (1: `to` as read)
-  int snapped = 0;       // the last `lerp_at`'s players and entities drawn at `to` by a rule
+  bool before_between = false;  // `before` may be drawn from: `between` as the last frame had it
+  DemoState drawn;              // the last `lerp_at`'s
+  double f = 1;                 // the last `lerp_at`'s fraction (1: `to` as read)
+  int snapped = 0;              // the last `lerp_at`'s players and entities drawn at `to` by a rule
   // The module's own view drawn between (client_module.hpp's `view_between`), used again.
   std::shared_ptr<DemoModuleView> view_drawn;
 };
@@ -104,10 +123,27 @@ const DemoState& lerp_at(DemoLerp& l, const DemoState& s, double time);
 double lerp_fraction(const DemoLerp& l, double time);
 // `a` to `b` by `f`, degrees, the shortest way round (180 apart: the other way round from `a`).
 float lerp_angle(float a, float b, float f);
+// The frame after the last one kept, read ahead into `s` (a copy of the reader's state): `next`.
+// The next `lerp_frame` forgets it.
+void lerp_ahead(DemoLerp& l, const DemoState& s);
+// The pace at a frame, as a move over the span after it: `came` is the move over the span before,
+// `goes` the move over the span after, `k` the after span's length over the before's. The spans'
+// mean, held under three times the smaller so the curve never runs back; 0 when the two disagree
+// in direction or either stands.
+float lerp_knot(float came, float goes, float k);
+// How far from `a` a picture at `f` stands on the cubic that leaves at pace `leave`, moves `move`
+// over the span and arrives at pace `arrive` (all as moves over this span).
+float lerp_curve(float f, float leave, float move, float arrive);
 // One player between two frames by the rules above; `angles` false keeps `b`'s angles (his view
-// was set). True when drawn between, false when drawn at `b`.
-bool lerp_player(const DemoEntity& a, const DemoEntity& b, float f, bool angles, DemoEntity& out);
+// was set). True when drawn between, false when drawn at `b`. With `before` (the frame before
+// `a`'s) and `next` (the one after `b`'s) he is on the curve through those he glides out of and
+// into; `k` holds the spans' ratios.
+bool lerp_player(const DemoEntity& a, const DemoEntity& b, float f, bool angles, DemoEntity& out,
+                 const DemoEntity* before = nullptr, const DemoEntity* next = nullptr,
+                 const LerpSpans& k = {});
 // One entity between two frames by the rules above. True when drawn between.
-bool lerp_entity(const DemoEntity& a, const DemoEntity& b, float f, DemoEntity& out);
+bool lerp_entity(const DemoEntity& a, const DemoEntity& b, float f, DemoEntity& out,
+                 const DemoEntity* before = nullptr, const DemoEntity* next = nullptr,
+                 const LerpSpans& k = {});
 
 }  // namespace shooters_edge::client

@@ -108,6 +108,11 @@ struct Q3Remote {
 Q3Remote& q3_remote(Remote& r);
 const Q3Remote& q3_remote(const Remote& r);
 
+// The line at the console's foot while a server is joined: the pack coming down the connection
+// with the share of it that has come (`progress` 0..1; -1 while its size is unknown), else the
+// level being loaded; "" once the match plays.
+std::string q3_remote_foot(const Q3Remote& q, double& progress);
+
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
 std::string q3_user_info(const ClientConfig& cfg);
 // The window's settings told to the server when one moved while joined: the name, the rate, the

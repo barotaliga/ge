@@ -175,92 +175,15 @@ std::span<const uint8_t> find_mounted(const SearchPath& path, std::string_view n
   return store;
 }
 
-std::string lower_name(std::string_view name) {
-  std::string out(name);
-  for (char& c : out) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-  return out;
+ge::shooter::MapPackPlaces places_of(const SearchPath& path) {
+  return {&path.vfs, path.folder, ".bsp"};
 }
 
-// `name` out of the pack `vfs`, copied into `store` (the pack may be swapped under a view).
-std::span<const uint8_t> from_pack(const ge::vfs::SearchPath& vfs, std::string_view name,
-                                   std::vector<uint8_t>& store) {
-  const ge::vfs::FileRef* ref = ge::vfs::find(vfs, name);
-  std::string why;
-  if (ref == nullptr || !ge::vfs::read(vfs, *ref, &store, &why)) return {};
-  return store;
-}
-
-// The map pack beside the map's file `map` (lower case) mounted into `out`; false when the files
-// hold none that reads and holds the map. The mounted sources are asked for each ending by name;
-// the game folder on disk (a pack written since the mount) is listed once.
-bool mount_map_pack(const SearchPath& path, const std::string& map, std::string& pack_name,
-                    ge::vfs::SearchPath& out) {
-  std::string why;
-  for (const std::string_view ending : ge::vfs::kMapPackEndings) {
-    const std::string at = ge::vfs::map_pack_name(map, ending);
-    if (at.empty()) return false;
-    const ge::vfs::FileRef* ref = ge::vfs::find(path.vfs, at);
-    std::vector<uint8_t> held;
-    if (ref == nullptr || !ge::vfs::read(path.vfs, *ref, &held, &why)) continue;
-    if (!ge::vfs::open_map_pack(at, std::move(held), map, &out, &why)) continue;
-    pack_name = at;
-    return true;
-  }
-  if (path.folder.empty()) return false;
-  const size_t slash = map.rfind('/');
-  const std::string dir_name = slash == std::string::npos ? std::string() : map.substr(0, slash);
-  const fs::path dir =
-      dir_name.empty() ? fs::path(path.folder) : on_disk_any_case(path.folder, dir_name);
-  std::error_code ec;
-  if (dir.empty() || !fs::is_directory(dir, ec)) return false;
-  const std::string stem = ge::vfs::map_pack_name(map, "");
-  // Every file there named as this map's pack, the ending looked for first first.
-  std::vector<std::pair<size_t, fs::path>> found;
-  for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
-    const std::string file =
-        lower_name(dir_name.empty() ? e.path().filename().string()
-                                    : dir_name + "/" + e.path().filename().string());
-    if (file.size() <= stem.size() || file.compare(0, stem.size(), stem) != 0) continue;
-    for (size_t i = 0; i < ge::vfs::kMapPackEndings.size(); ++i)
-      if (file.compare(stem.size(), std::string::npos, ge::vfs::kMapPackEndings[i]) == 0)
-        found.emplace_back(i, e.path());
-  }
-  std::sort(found.begin(), found.end());
-  for (const auto& [rank, at] : found) {
-    std::vector<uint8_t> held;
-    const std::string name = stem + std::string(ge::vfs::kMapPackEndings[rank]);
-    if (!fs::is_regular_file(at, ec) || !read_whole(at, held)) continue;
-    if (!ge::vfs::open_map_pack(name, std::move(held), map, &out, &why)) continue;
-    pack_name = name;
-    return true;
-  }
-  return false;
-}
-
-// A name nothing mounted holds, from the map pack: a map's file opens its pack (`peek`: reads it
-// without), any other name is read from the pack open now.
+// A name nothing mounted holds, from the map pack.
 std::span<const uint8_t> find_in_map_pack(const SearchPath& path, std::string_view name,
                                           std::vector<uint8_t>& store, bool peek) {
   if (!path.map_pack) return {};
-  OpenMapPack& open = *path.map_pack;
-  const std::scoped_lock held(open.lock);
-  const bool is_map = name.size() > 4 && same_name(name.substr(name.size() - 4), ".bsp");
-  if (!is_map)
-    return open.map.empty() ? std::span<const uint8_t>{} : from_pack(open.vfs, name, store);
-  const std::string map = lower_name(name);
-  // The open pack's own map, or a map it holds as any other file (a model that is a map).
-  if (!open.map.empty())
-    if (const std::span<const uint8_t> b = from_pack(open.vfs, name, store); !b.empty()) return b;
-  ge::vfs::SearchPath pack;
-  std::string pack_name;
-  if (!mount_map_pack(path, map, pack_name, pack)) return {};
-  const std::span<const uint8_t> bytes = from_pack(pack, name, store);
-  if (!peek && !bytes.empty()) {
-    open.map = map;
-    open.name = std::move(pack_name);
-    open.vfs = std::move(pack);
-  }
-  return bytes;
+  return ge::shooter::read_through_map_pack(*path.map_pack, places_of(path), name, store, peek);
 }
 
 std::span<const uint8_t> find_unlinked(const SearchPath& path, std::string_view name,
@@ -299,36 +222,15 @@ std::span<const uint8_t> peek_file(const SearchPath& path, std::string_view name
 }
 
 MapPackOpen open_map_pack_of(const SearchPath& path) {
-  if (!path.map_pack) return {};
-  const std::scoped_lock held(path.map_pack->lock);
-  return {path.map_pack->map, path.map_pack->name, path.map_pack->vfs.files};
+  return path.map_pack ? ge::shooter::open_map_pack(*path.map_pack) : MapPackOpen{};
 }
 
 bool refresh_map_pack(const SearchPath& path, std::string_view map_file) {
-  if (!path.map_pack) return false;
-  OpenMapPack& open = *path.map_pack;
-  const std::scoped_lock held(open.lock);
-  const std::string map = lower_name(map_file);
-  ge::vfs::SearchPath pack;
-  std::string name;
-  const bool found = mount_map_pack(path, map, name, pack);
-  open.map = found ? map : std::string();
-  open.name = found ? std::move(name) : std::string();
-  open.vfs = found ? std::move(pack) : ge::vfs::SearchPath{};
-  return found;
+  return path.map_pack && ge::shooter::refresh_map_pack(*path.map_pack, places_of(path), map_file);
 }
 
 ge::vfs::NamedFiles open_map_pack_files(const SearchPath& path) {
-  ge::vfs::NamedFiles out;
-  if (!path.map_pack) return out;
-  const std::scoped_lock held(path.map_pack->lock);
-  std::string why;
-  for (const ge::vfs::Listed& l : ge::vfs::list(path.map_pack->vfs)) {
-    std::vector<uint8_t> bytes;
-    if (ge::vfs::read(path.map_pack->vfs, l.ref, &bytes, &why))
-      out.emplace_back(std::string(l.name), std::move(bytes));
-  }
-  return out;
+  return path.map_pack ? ge::shooter::map_pack_files(*path.map_pack) : ge::vfs::NamedFiles{};
 }
 
 std::span<const uint8_t> game_palette(const SearchPath& path, std::vector<uint8_t>& store,
@@ -429,6 +331,15 @@ std::vector<std::string> map_names(const SearchPath& path,
       const std::string as_map = std::string(stem) + std::string(maps.ext);
       const std::string_view m = ge::classic::content::asset_name(maps, as_map);
       if (!m.empty() && m.find('/') == std::string_view::npos) names.emplace(m);
+      // One in an archive's top folder names its map too (`maps.pak` holding `2forts5.pak`),
+      // unless it was mounted as an archive of the game's files.
+      const ge::vfs::Source& in = path.vfs.sources[l.ref.source];
+      if (in.kind == ge::vfs::SourceKind::directory || stem.find('/') != std::string_view::npos)
+        continue;
+      const std::string inner = in.path + "/" + std::string(ge::vfs::stored_name(path.vfs, l.ref));
+      const bool mounted = std::any_of(path.vfs.sources.begin(), path.vfs.sources.end(),
+                                       [&](const ge::vfs::Source& s) { return s.path == inner; });
+      if (!mounted) names.emplace(stem);
     }
   }
   std::vector<std::string> out;

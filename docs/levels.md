@@ -751,17 +751,31 @@ maps/2forts5.pak
   archive or a tar is unpacked whole into memory; gzip, zstd, xz or bzip2 around one is peeled
   first (`.tar.gz`), and around a bare map it is the map alone, packed (`maps/2forts5.gz`).
   `kMapPackEndings` lists the endings looked for, the first first.
-- **Opened with its map, in every game.** A game folder mounts no map pack; the classic search
-  path (`games/shooters_edge/classic/content/files.hpp`) opens one when a map's file is asked for
-  and nothing mounted holds it, and keeps one open at a time. While it is open, a name nothing
+- **Opened with its map, in every game.** A game folder mounts no map pack; the shooter kit's
+  slot (`genres/shooter/map_pack_slot.hpp`, which any shooter game's files call; the classic search
+  path, `games/shooters_edge/classic/content/files.hpp`, does) opens one when a map's file is asked
+  for and nothing mounted holds it, and keeps one open at a time. While it is open, a name nothing
   mounted holds is read from it, so the calls that already look for a map's sounds, models, sky
   and light find them. `peek_file` reads a map out of its pack without opening it (a list of
   titles), and `map_names` lists a pack's map.
 - **Under the game, never over it.** A pack fills in what the game lacks and replaces nothing a
   player has: a pack's own copy of a file the game mounts is never read. An archive in the maps
   folder that does not hold `maps/<its name>.bsp` is not a map pack and is left alone.
+- **Inside another archive too.** One archive can carry many maps' packs: `maps.pak` holding
+  `maps/2forts5.pak`, or `2forts5.pak` in its top folder. A map's pack is looked for beside the
+  map among the mounted files (a loose file or an archive's entry), then in the top folder of a
+  mounted archive, then on disk in the game folder (a pack written since the mount); a candidate
+  that does not hold the map is passed over. Wherever it lay, the pack is named
+  `maps/<name>.<ending>`, and a server hands it on under that name.
 - **Whole on its own.** Two maps that share a sound each carry a copy. That costs disk and buys a
   map that is one file.
+
+**Archives inside archives** are the engine's, for every file of every game
+(`engine/vfs/search.hpp`): a mounted archive mounts the archives in its own top folder (`.pak`,
+`.pk3`, `.pkz`) over itself, as a game folder mounts its own, four deep at most. A whole game
+ships as one file (`all.pak` holding `pak0.pak`, `pak1.pak` and `maps.pak`), and every file inside
+is found by its plain name. The one inner archive not mounted is a map's pack (named for a map it
+carries), which waits for its map as above.
 
 **What a map needs** (`genres/brush/map_needs.hpp`) is read off the map alone: its entities' sound
 keys, the world's music, any other key whose value ends like a sound, a model or a picture (a
