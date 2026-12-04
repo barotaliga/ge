@@ -268,7 +268,7 @@ TEST(two_players_recordings_merge_as_views_placed_by_the_servers_clock) {
   CHECK_MSG(q3_replay_export(m.rec.bytes, kQ3EveryPlayer, all, error), error);
   CHECK(all.size() == 2);
   if (all.size() != 2) return;
-  std::vector<shooters_edge::client::DemoTimeline> lines;
+  std::vector<shooters_edge::client::ViewMarks> lines;
   CHECK_MSG(shooters_edge::client::demo_timelines(all[0].bytes, lines, error), error);
   CHECK(lines.size() == 1 && lines[0].player == all[0].player && lines[0].clock.size() > 20);
   CHECK(lines.size() == 1 && lines[0].paths.size() == 1);
@@ -286,7 +286,7 @@ TEST(two_players_recordings_merge_as_views_placed_by_the_servers_clock) {
         merged.views[0].sync.offset_ms - merged.views[1].sync.offset_ms ==
             lines[0].clock.front().server_ms -
                 [&] {
-                  std::vector<shooters_edge::client::DemoTimeline> other;
+                  std::vector<shooters_edge::client::ViewMarks> other;
                   (void)shooters_edge::client::demo_timelines(all[1].bytes, other, error);
                   return other.empty() ? 0 : other[0].clock.front().server_ms;
                 }(),

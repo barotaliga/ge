@@ -4,14 +4,14 @@
 // `q3_effects_start` reads one event and adds what it leaves to the live list:
 //
 //   a bullet on a wall        the machinegun's burst there, facing off the wall
-//   a bullet in a body        blood
+//   a bullet in a body        blood, of the player struck
 //   a missile on a wall       its weapon's burst (a grenade's, a rocket's and the BFG's with a
 //                             ball of fire and a light; a rocket's lasts a second, the others
 //                             six tenths)
 //   a missile in a body       blood, and the burst too for a grenade or a rocket
-//   a rail                    its line for four tenths of a second in the shooter's colours,
-//                             and the railgun's burst where it ended unless the surface takes
-//                             no mark (the direction byte 255)
+//   a rail                    its line for four tenths of a second in the shooter's two colours,
+//                             and the railgun's burst where it ended, in them too, unless the
+//                             surface takes no mark (the direction byte 255)
 //   a shotgun                 its spread, for a drawer to scatter by the seed
 //   a player in or out        a flash for half a second
 //   a body burst apart        its pieces for five seconds
@@ -47,6 +47,9 @@ struct Q3EffectAsk {
   ge::shooter::Vec3f at{};
   ge::shooter::Vec3f far{};  // its second place (a rail's muzzle, a shotgun's aim)
   int32_t viewer = -1;       // whose eyes the frame is seen through
+  // The colour numbers the entity's player chose (a rail's core and its ring): bit 0 red,
+  // bit 1 green, bit 2 blue.
+  int32_t colour = 7, colour2 = 7;
 };
 
 // An effect while it lives.

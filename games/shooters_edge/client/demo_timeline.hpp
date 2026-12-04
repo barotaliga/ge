@@ -48,7 +48,7 @@ struct TimelinePath {
   std::vector<TimelinePoint> points;
 };
 
-struct DemoTimeline {
+struct ViewMarks {
   DemoFormat format = DemoFormat::single;
   std::string map;
   int player = -1;                   // the slot whose view it is
@@ -57,6 +57,9 @@ struct DemoTimeline {
   std::vector<TimelineClock> clock;
   std::vector<TimelineEvent> events;
   std::vector<TimelinePath> paths;  // one a player seen, slots rising
+  // The level alone as a recording of the same format, when the file runs through several
+  // levels (empty when it holds one: the file is the level).
+  std::vector<uint8_t> alone;
 };
 
 // A printed line's key: FNV-1a over its letters with the colour bit off and the line's end
@@ -69,7 +72,7 @@ uint64_t frags_key(int player, int count);
 // `recording` (any form `open_demo` takes, of one view) as a timeline a level. False with
 // `error` when it does not open, holds every player's view (a multiview recording: it needs no
 // lining up), or holds no frame. A recording cut short gives what it holds.
-bool demo_timelines(std::vector<uint8_t> recording, std::vector<DemoTimeline>& out,
+bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
                     std::string& error);
 
 }  // namespace shooters_edge::client

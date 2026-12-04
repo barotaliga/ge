@@ -73,6 +73,9 @@ void DemosPage::open() {
   facts_.clear();
   refused_ = false;
   first_ = 0;
+  packs_place_ = packed_.empty() ? -1 : static_cast<int>(game_places_.size());
+  in_packs_ = false;
+  packed_at_ = std::clamp(packed_at_, 0, std::max(0, static_cast<int>(packed_.size()) - 1));
   if (!last_dir_.empty() && browser_.open(last_dir_)) return;
   for (const gv::Place& p : places)
     if (browser_.open(p.path)) return;
@@ -90,25 +93,90 @@ int DemosPage::hit_place(float x, float y) const {
   return -1;
 }
 
+const gv::FolderEntry* DemosPage::selection() const {
+  if (!in_packs_) return browser_.selection();
+  return packed_.empty() ? nullptr : &packed_[static_cast<size_t>(packed_at_)];
+}
+
+std::vector<std::string> DemosPage::place_names() const {
+  std::vector<std::string> out;
+  for (const gv::Place& p : browser_.places()) out.push_back(p.name);
+  if (packs_place_ >= 0)
+    out.insert(out.begin() + std::min<ptrdiff_t>(packs_place_, out.size()), "PACKS");
+  return out;
+}
+
+int DemosPage::place() const {
+  if (in_packs_) return packs_place_;
+  const int at = browser_.place();
+  return at >= 0 && packs_place_ >= 0 && at >= packs_place_ ? at + 1 : at;
+}
+
+bool DemosPage::show_place(int index) {
+  if (index == packs_place_ && packs_place_ >= 0) {
+    in_packs_ = true;
+    first_ = 0;
+    return true;
+  }
+  const int folder = packs_place_ >= 0 && index > packs_place_ ? index - 1 : index;
+  const std::vector<gv::Place>& places = browser_.places();
+  if (folder < 0 || folder >= static_cast<int>(places.size())) return false;
+  if (!browser_.open(places[static_cast<size_t>(folder)].path)) return false;
+  in_packs_ = false;
+  return true;
+}
+
+void DemosPage::step_place(int by) {
+  const int count = static_cast<int>(browser_.places().size()) + (packs_place_ >= 0 ? 1 : 0);
+  if (count == 0) return;
+  const int from = place() < 0 ? (by > 0 ? -1 : count) : place();
+  for (int k = 1; k <= count; k++)  // a place that no longer opens is passed over
+    if (show_place(((from + by * k) % count + count) % count)) return;
+}
+
+DemosAction DemosPage::input_packs(const ui::MenuInput& in) {
+  if (in.back) return DemosAction::leave;
+  const int n = static_cast<int>(packed_.size());
+  if (in.up) packed_at_--;
+  if (in.down) packed_at_++;
+  bool go = in.accept;
+  if (in.pointer_moved || in.click) {
+    const int pointed = hit_row(in.pointer_x, in.pointer_y);
+    if (pointed >= 0 && pointed < n) {
+      packed_at_ = pointed;
+      go = go || in.click;
+    }
+  }
+  packed_at_ = std::clamp(packed_at_, 0, std::max(0, n - 1));
+  if (!go || n == 0) return DemosAction::none;
+  packed_chosen_ = packed_[static_cast<size_t>(packed_at_)].path;
+  facts_ = "from the game's own files";
+  return DemosAction::play;
+}
+
 DemosAction DemosPage::input(const ui::MenuInput& in) {
+  if (in.click) {
+    if (const int p = hit_place(in.pointer_x, in.pointer_y); p >= 0) {
+      show_place(p);
+      refused_ = false;
+      return DemosAction::none;
+    }
+  }
+  if (in.left || in.right) {
+    step_place(in.right ? 1 : -1);
+    if (refused_) browser_.set_note({});
+    refused_ = false;
+    return DemosAction::none;
+  }
+  if (in_packs_) return input_packs(in);
   if (in.refresh) {
     browser_.set_order(order_);
     browser_.rescan();
     return DemosAction::none;
   }
-  if (in.click) {
-    const int p = hit_place(in.pointer_x, in.pointer_y);
-    if (p >= 0 && p < static_cast<int>(browser_.places().size())) {
-      browser_.open(browser_.places()[static_cast<size_t>(p)].path);
-      refused_ = false;
-      return DemosAction::none;
-    }
-  }
   gv::BrowseInput bi;
   bi.up = in.up;
   bi.down = in.down;
-  bi.left = in.left;
-  bi.right = in.right;
   bi.accept = in.accept;
   bi.back = in.back;
   bi.parent = in.del;
@@ -154,7 +222,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float title_base = margin + title;
   list.text(bold, title, margin, title_base, kTitle, style.text, ui::Align::left, style.tracking);
   const float title_w = bold.advance(kTitle, title, style.tracking);
-  const std::string& dir = browser_.dir();
+  const std::string dir = where();
   float row_y = title_base;
   if (portrait) {
     row_y += line;
@@ -166,13 +234,13 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   }
 
   // The places: chips in a row (wrapped on a narrow screen), the one the folder is in lit.
-  const int here = browser_.place();
+  const int here = place();
   const float chip_h = std::max(word * 1.7f, 30 * s);
   const float pad = 14 * s, gap = 8 * s;
   float cx = margin, cy = row_y + line * 0.8f;
-  const std::vector<gv::Place>& places = browser_.places();
+  const std::vector<std::string> places = place_names();
   for (size_t i = 0; i < places.size(); i++) {
-    const float cw = small.advance(places[i].name, word * 0.85f) + 2 * pad;
+    const float cw = small.advance(places[i], word * 0.85f) + 2 * pad;
     if (cx > margin && cx + cw > margin + inner) {
       cx = margin;
       cy += chip_h + gap;
@@ -181,7 +249,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
     chips_.push_back(chip);
     const bool lit = static_cast<int>(i) == here;
     list.rect(chip, lit ? style.accent : style.slab, style.radius * s);
-    list.text(small, word * 0.85f, cx + pad, cy + chip_h * 0.5f + word * 0.3f, places[i].name,
+    list.text(small, word * 0.85f, cx + pad, cy + chip_h * 0.5f + word * 0.3f, places[i],
               lit ? style.text_focus : style.text);
     cx += cw + gap;
   }
@@ -190,9 +258,9 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float help_base = h - margin;
   const float facts_base = help_base - line * 1.3f;
   list.text(small, word, margin, help_base, fit(small, kHelp, word, inner), style.text_dim);
-  const gv::FolderEntry* sel = browser_.selection();
-  if (!browser_.note().empty()) {  // two lines at most, cut at a word, over the keys
-    const std::string& note = browser_.note();
+  const gv::FolderEntry* sel = selection();
+  if (!note().empty()) {  // two lines at most, cut at a word, over the keys
+    const std::string& note = this->note();
     size_t cut = small.fit(note, word, inner);
     if (cut < note.size()) {
       const size_t space = note.rfind(' ', cut);
@@ -204,9 +272,10 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
       list.text(small, word, margin, facts_base, note, style.accent_hi);
     }
   } else if (sel != nullptr) {
-    const std::string about = sel->name == ".." ? "UP TO " + sel->path
-                              : sel->folder     ? "FOLDER " + sel->path
-                                                : sel->path;
+    const std::string about = in_packs_           ? "IN THE PACKS " + sel->path
+                              : sel->name == ".." ? "UP TO " + sel->path
+                              : sel->folder       ? "FOLDER " + sel->path
+                                                  : sel->path;
     list.text(small, word, margin, facts_base, fit_left(small, about, word, inner), style.text_dim);
   }
 
@@ -216,13 +285,13 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float row_h = std::max(word * 1.9f, 34 * s);
   const int fits = std::max(1, static_cast<int>((bottom - top) / row_h));
   browser_.set_page_rows(fits);
-  const std::vector<gv::FolderEntry>& rows = browser_.entries();
+  const std::vector<gv::FolderEntry>& rows = this->rows();
   const int n = static_cast<int>(rows.size());
-  const int selected = browser_.selected();
+  const int selected = this->selected();
   if (selected < first_) first_ = selected;
   if (selected >= first_ + fits) first_ = selected - fits + 1;
   first_ = std::clamp(first_, 0, std::max(0, n - fits));
-  if (browser_.files() == 0) {  // under the folders, when there is room
+  if (!in_packs_ && browser_.files() == 0) {  // under the folders, when there is room
     const float y = top + static_cast<float>(std::min(n, fits)) * row_h + line * 2;
     if (y + line * 1.4f < bottom + line) {
       list.text(bold, title * 0.6f, w * 0.5f, y, "NO DEMOS HERE", style.text, ui::Align::center,
@@ -252,7 +321,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
       continue;
     }
     list.text(bold, word, margin + 12 * s, base, fit(bold, e.name, word, name_w), tc);
-    if (age_w > 0)
+    if (age_w > 0 && !in_packs_)
       list.text(small, word, cell.right() - 12 * s - size_w, base, gv::age_text(e.age_s), dim,
                 ui::Align::right);
     list.text(small, word, cell.right() - 12 * s, base, gv::size_text(e.bytes), dim,

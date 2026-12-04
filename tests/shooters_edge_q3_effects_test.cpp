@@ -48,9 +48,15 @@ TEST(each_event_leaves_its_own) {
   ask.at = {1, 2, 3}, ask.far = {4, 5, 6};
   // A rail: its line from the muzzle to its end and the burst there; none on a surface that
   // takes no mark.
+  // It wears its shooter's two colours (4 blue, 3 yellow), and so does its burst.
   ask.event = gc::kQ3EvRailTrail, ask.client = 5, ask.parm = 0;
-  q3_effects_start(ask, 0, live);
+  ask.colour = 4, ask.colour2 = 3;
+  q3_effects_start(ask, 250, live);
   CHECK(live.size() == 2 && live[0].shown.kind == Q3EffectKind::rail);
+  const std::array<float, 3> blue = {0, 0, 1}, yellow = {1, 1, 0};
+  CHECK(live[0].shown.colour == blue && live[0].shown.colour2 == yellow);
+  CHECK(live[1].shown.colour == blue && live[1].shown.colour2 == yellow);
+  CHECK(live[1].shown.owner == 5 && live[0].shown.born_ms == 250);
   CHECK(live[0].shown.at.x == 4 && live[0].shown.to.x == 1 && live[0].shown.owner == 5);
   CHECK(live[0].life_ms == 400 && live[1].shown.mark == Q3Mark::energy);
   live.clear();
@@ -59,9 +65,20 @@ TEST(each_event_leaves_its_own) {
   CHECK(live.size() == 1);
   live.clear();
   // A missile in a body: blood, and the burst for a rocket but not for plasma.
-  ask.event = gc::kQ3EvMissileHit, ask.parm = 0, ask.weapon = gc::kQ3PlasmaGun;
+  // The blood is of the one struck: a missile names them as its other entity, a bullet in
+  // its parameter; anything that is no player is nobody's.
+  ask.event = gc::kQ3EvMissileHit, ask.parm = 0, ask.weapon = gc::kQ3PlasmaGun, ask.other = 9;
   q3_effects_start(ask, 0, live);
   CHECK(live.size() == 1 && live[0].shown.kind == Q3EffectKind::blood);
+  CHECK(live[0].shown.owner == 9);
+  ask.event = gc::kQ3EvBulletHitFlesh, ask.parm = 11;
+  q3_effects_start(ask, 0, live);
+  CHECK(live.back().shown.kind == Q3EffectKind::blood && live.back().shown.owner == 11);
+  ask.parm = 500;
+  q3_effects_start(ask, 0, live);
+  CHECK(live.back().shown.owner == -1);
+  live.erase(live.begin() + 1, live.end());
+  ask.event = gc::kQ3EvMissileHit, ask.parm = 0;
   ask.weapon = gc::kQ3RocketLauncher;
   q3_effects_start(ask, 0, live);
   CHECK(live.size() == 3 && live[2].shown.kind == Q3EffectKind::burst);
