@@ -94,7 +94,7 @@ std::vector<uint8_t> module_of(const std::vector<std::pair<uint8_t, std::vector<
 std::vector<uint8_t> one_function(const std::vector<uint8_t>& body) {
   std::vector<uint8_t> code = {1, static_cast<uint8_t>(body.size())};
   code.insert(code.end(), body.begin(), body.end());
-  return module_of({{1, {1, 0x60, 0, 1, 0x7f}}, {3, {1, 0}}, {10, code}});
+  return module_of({{1, {1, 0x60, 0, 1, 0x7f}}, {3, {1, 0}}, {uint8_t{10}, code}});
 }
 
 }  // namespace
