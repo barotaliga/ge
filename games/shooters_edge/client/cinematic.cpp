@@ -7,6 +7,8 @@
 #include "shooters_edge/client/cinematic.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <utility>
 
 #include "assets/pcx.hpp"
 
@@ -75,16 +77,26 @@ bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, d
     c.still = true;
     return true;
   }
-  if (!cc::open_cin(c.bytes, path, &c.cin, &error)) {
+  std::string ending = name.size() > 4 ? name.substr(name.size() - 4) : std::string();
+  for (char& ch : ending) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  c.film = ending == ".roq";
+  if (c.film ? !cc::open_roq(c.bytes, path, &c.roq, &error)
+             : !cc::open_cin(c.bytes, path, &c.cin, &error)) {
     c.said.push_back(error);
     return false;
   }
   c.showing = name;
-  if (c.cin.rate > 0) {
+  c.fps = c.film ? c.roq.fps : cc::kCinFps;
+  c.shape = c.film ? 4.0F / 3.0F : 0;
+  const int rate = c.film ? cc::kRoqSoundRate : c.cin.rate;
+  if (rate > 0) {
     c.left_sound = std::make_unique<ge::audio::Pcm>();
     c.right_sound = std::make_unique<ge::audio::Pcm>();
-    cc::cin_sound(c.cin, &c.left_sound->samples, &c.right_sound->samples);
-    c.left_sound->rate = c.right_sound->rate = c.cin.rate;
+    if (c.film)
+      cc::roq_sound(c.roq, &c.left_sound->samples, &c.right_sound->samples);
+    else
+      cc::cin_sound(c.cin, &c.left_sound->samples, &c.right_sound->samples);
+    c.left_sound->rate = c.right_sound->rate = rate;
     ge::audio::SamplePlay p;
     p.pan = -1;
     c.left_id = synth.sample(*c.left_sound, p);
@@ -111,42 +123,63 @@ bool cinematic_frame(Cinematic& c, const SearchPath& files, ge::audio::Synth& sy
   }
   if (c.still) return true;  // the game's last picture: until the menu starts a game
   if (paused) {
-    c.started = t - double(std::max<int64_t>(c.shown, 0)) / cc::kCinFps;  // the clock held
+    c.started = t - double(std::max<int64_t>(c.shown, 0)) / c.fps;  // the clock held
     return true;
   }
   if (held && t - c.started > kCinematicSkipAfter) {
     close(c, synth);
     return cinematic_frame(c, files, synth, false, false, false, t);
   }
-  const int64_t want = int64_t((t - c.started) * cc::kCinFps);
+  const int64_t want = int64_t((t - c.started) * c.fps);
   while (c.shown < want) {  // one frame a window frame at most behind: slower, never dropped
     std::string error;
-    const cc::CinStep step = cc::next_cin_frame(c.cin, &c.frame, &error);
-    if (step != cc::CinStep::frame) {
-      if (step == cc::CinStep::fault) c.said.push_back(c.showing + ": " + error);
+    bool more = false, damaged = false;
+    if (c.film) {
+      const cc::RoqStep step = cc::next_roq_frame(c.roq, &c.roq_frame, &error);
+      more = step == cc::RoqStep::frame, damaged = step == cc::RoqStep::fault;
+    } else {
+      const cc::CinStep step = cc::next_cin_frame(c.cin, &c.frame, &error);
+      more = step == cc::CinStep::frame, damaged = step == cc::CinStep::fault;
+    }
+    if (!more) {
+      if (damaged) c.said.push_back(c.showing + ": " + error);
       close(c, synth);
       return cinematic_frame(c, files, synth, false, false, false, t);
     }
     c.shown++;
     if (c.shown < want) continue;
-    to_picture(c.picture, c.cin.width, c.cin.height, c.frame.pixels, c.frame.palette);
+    if (c.film) {
+      c.picture.width = c.roq.width, c.picture.height = c.roq.height;
+      c.picture.rgba = c.roq_frame.rgba;
+      c.picture.revision++;
+    } else {
+      to_picture(c.picture, c.cin.width, c.cin.height, c.frame.pixels, c.frame.palette);
+    }
   }
   return true;
 }
 
-void draw_cinematic(ge::ui::DrawList& list, const Cinematic& c, int width, int height) {
-  if (c.showing.empty()) return;
+bool draw_cinematic(ge::ui::DrawList& list, const Cinematic& c, int width, int height) {
+  if (c.showing.empty()) return false;
   list.rect({0, 0, float(width), float(height)}, {0, 0, 0, 1});
-  if (c.picture.empty()) return;
-  const float scale =
-      std::min(float(width) / float(c.picture.width), float(height) / float(c.picture.height));
-  const float w = float(c.picture.width) * scale, h = float(c.picture.height) * scale;
+  if (c.picture.empty()) return true;
+  // Fitted with its shape kept: the picture's own, or the shape its game shows it at.
+  const float wide = c.shape > 0 ? c.shape * float(c.picture.height) : float(c.picture.width);
+  const float scale = std::min(float(width) / wide, float(height) / float(c.picture.height));
+  const float w = wide * scale, h = float(c.picture.height) * scale;
   ge::ui::Box b;
   b.rect = {(float(width) - w) / 2, (float(height) - h) / 2, w, h};
   b.image = &c.picture;
   b.uv = {0, 0, float(c.picture.width), float(c.picture.height)};
   b.feather = 0;
   list.box(b);
+  return true;
+}
+
+bool film_step(Cinematic& c, std::string& ask, const SearchPath& files, ge::audio::Synth& synth,
+               bool held, bool paused, bool map_asked, double t) {
+  if (!ask.empty()) cinematic_start(c, std::exchange(ask, {}));
+  return cinematic_frame(c, files, synth, held, paused, map_asked, t);
 }
 
 }  // namespace shooters_edge::client

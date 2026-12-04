@@ -152,7 +152,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.record | `record [demoname]` | Starts recording; with no name the first free of demo0000..demo9999 | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `games/shooters_edge/client/listen_record.cpp` |
 | cmd.stoprecord | `stoprecord` | Stops recording | done | `games/shooters_edge/q3/client/q3_cvars.cpp` (a synonym of `stop`) |
 | cmd.demo | `demo <demoname>` | Plays a demo | done | `games/shooters_edge/q3/client/q3_cvars.cpp` (a synonym of `playdemo`) |
-| cmd.cinematic | `cinematic <file.roq> [1 or 2]` | Plays a film full screen | missing | rank 2: none: no film player for this game's format, the menu's CINEMATICS row is dimmed |
+| cmd.cinematic | `cinematic <file.roq> [1 or 2]` | Plays a film full screen | done | `games/shooters_edge/client/game_folder.cpp`: `cinematic <file>` plays a film of the game's through the window's player (`games/shooters_edge/client/cinematic.cpp`); the words 1 and 2 after the name are the rows `cin.hold` and `cin.loop` |
 | cmd.connect | `connect <server>` | Joins a server, port 27960 when none is given | done | `games/shooters_edge/q1/net/qw_remote.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cmd.reconnect | `reconnect` | Joins the last server again | done | `games/shooters_edge/q1/net/qw_remote.cpp` |
 | cmd.localservers | `localservers` | Broadcasts for servers on the local network and lists them to the menus | missing | rank 3: no console command; the server browser looks on the LAN itself (`games/shooters_edge/menu/servers_page.cpp`) |
@@ -567,7 +567,7 @@ The states `clientinfo` prints by number and the connect screen names, and each 
 | state.loading | state 6, loading | The game state came; the level is loading | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the loading screen's foot names the map) |
 | state.primed | state 7, primed | Loaded; waiting for the first snapshot | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | state.active | state 8, active | In the game | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| state.cinematic | state 9, cinematic | A film is playing full screen, no server | missing | rank 2: none: no film player |
+| state.cinematic | state 9, cinematic | A film is playing full screen, no server | done | `games/shooters_edge/client/cinematic.cpp`: a film plays full screen over the title, shown 4 by 3, the menu put away while it does |
 | join.port | port 27960 | The server port a `connect` assumes when none is given | done | `games/shooters_edge/q3/net/q3_remote.hpp` |
 | join.authorize | `getKeyAuthorize <anonymous> <key>` | Before a connect to a remote server the CD key is sent to the authorize server | not-taken | our design: no CD key and no authorize server |
 | join.motd-ask | `getmotd "<info>"` | A connect asks the update server for the message of the day | missing | rank 3: none |
@@ -682,15 +682,15 @@ The game's films are `.roq` files in the packs' `video/` folder.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | missing | rank 2: none: no reader of this film format (`games/shooters_edge/client/cinematic.hpp` plays another game's) |
+| cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `games/shooters_edge/classic/content/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
 | cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | missing | rank 3: none |
 | cin.loop | `cinematic <file> 2` | Plays it again and again | missing | rank 3: none |
 | cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | missing | rank 3: none |
-| cin.logo | `cinematic idlogo.RoQ` | Played at every start with no other command given | missing | rank 2: none: the window opens on its menu |
-| cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | missing | rank 2: none |
-| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | missing | rank 3: none |
-| cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | missing | rank 3: none |
+| cin.logo | `cinematic idlogo.RoQ` | Played at every start with no other command given | missing | rank 2: the film plays by `cinematic idlogo.RoQ`, but the window does not start on it |
+| cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | missing | rank 2: the film plays by `cinematic intro.RoQ`; nothing queues it at a first start |
+| cin.skip | (a key during a film) | Ends it and runs `nextdemo` | missing | rank 3: fire, jump or use held a second skips a film in a game; on the title nothing skips it |
+| cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
 | cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | missing | rank 3: none |
-| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: none; the menu's CINEMATICS row is dimmed (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
-| cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | missing | rank 3: none |
+| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: the command and the player are in; the menu's CINEMATICS page is the menus' (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | done | `games/shooters_edge/classic/content/roq.cpp`'s `roq_sound`: mono and stereo at 22,050 a second, played as the film's own recording |
 | cin.slow-card | `HACK: approxmimating cinematic for Rage Pro or Voodoo` | On two old 3D cards the film is drawn at half size | not-taken | our design: no such cards |

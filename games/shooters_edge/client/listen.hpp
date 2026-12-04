@@ -78,6 +78,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/client/campaign_view.hpp"
+#include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/coop_party.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -386,7 +387,8 @@ struct Listen {
   uint8_t taps = 0;                 // buttons down in wall frames that ran no server frame
   int impulse = 0;                  // waiting for a frame
   std::string pending_map;          // the mod or the console asked for this map
-  std::string cinematic;            // Quake II's movies before it (cinematic.hpp), for the window
+  std::string cinematic;            // a film asked for (cinematic.hpp), for the window
+  Cinematic film;                   // the window's film player: what plays, and what waits
   std::vector<std::string> prints;  // what the server printed to the player, in order
   // Each print's level (0 low .. 3 chat) by its index; past the end, or a line of the window's
   // own, 2 (high).

@@ -540,7 +540,7 @@ int run_main(int argc, char** argv) {
       shooters_edge::menu::draw_lobby_in(overlay, game_menu.classic(), game_menu.art(), lv, w, h,
                                          true);
     }
-    game_menu.draw(overlay, w, h, t);
+    if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
     if (!caption.empty())
@@ -792,7 +792,6 @@ int run_main(int argc, char** argv) {
                         for (const std::string& line : read->list_lines()) c.print(line);
                       });
   console.set_command_related("soundlist", "soundinfo");
-  cl::Cinematic cine;                 // Quake II's movies (cinematic.hpp)
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
@@ -1126,7 +1125,8 @@ int run_main(int argc, char** argv) {
     cl::start_apply_speed(console, game_start);
     nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
-    music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
+    music.held =
+        cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
     ge::audio::music_frame(music, synth, console);
     cl::hear_swap(synth, under_ear);                      // s_swapstereo
     cl::hear_ears(synth, under_ear);                      // s_hrtf
@@ -1393,7 +1393,7 @@ int run_main(int argc, char** argv) {
     // the window (client/map_load.hpp): started on the server once read, its world made behind
     // the window, drawn once its pipelines are compiled. A measured run waits for each step.
     if (next_map.empty() && !listen.pending_map.empty() && !cl::busy(loader) &&
-        !cl::cinematic_holds(cine))
+        !cl::cinematic_holds(listen.film))
       next_map = listen.pending_map;
     const bool elsewhere = bench.active || remote.active || bench_map;  // the world is theirs
     if (!elsewhere) told.on = false;   // the player's own cr_ settings again
@@ -1796,6 +1796,7 @@ int run_main(int argc, char** argv) {
                                 cl::console_load_line(loader, load_line, console, con_view, t);
       if (console_load) caption.clear();
       if (!cl::busy(loader)) ge::audio::play_menu_music(music);  // no game: the menu's track
+      cl::film_step(listen.film, listen.cinematic, files, synth, false, con_view.open(), false, t);
       title_frame(t, wall, caption, loader.since_s, false, console_load);
       ++presented;
       continue;
@@ -1842,10 +1843,9 @@ int run_main(int argc, char** argv) {
     if (cmd.impulse != 0) listen.impulse = cmd.impulse;
     // Played alone, the game and what it draws wait under the console or menu (cl_autopause).
     const bool ui_up = con_view.open() || game_menu.open();
-    if (!listen.cinematic.empty()) cl::cinematic_start(cine, std::exchange(listen.cinematic, {}));
-    const bool movie = cl::cinematic_frame(cine, files, synth, cmd.buttons != 0, ui_up,
-                                           !listen.pending_map.empty(), t);
-    for (const std::string& line : std::exchange(cine.said, {})) tell(line, t);
+    const bool movie = cl::film_step(listen.film, listen.cinematic, files, synth, cmd.buttons != 0,
+                                     ui_up, !listen.pending_map.empty(), t);
+    for (const std::string& line : std::exchange(listen.film.said, {})) tell(line, t);
     const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr &&
                                   ui_up && cl::listen_players(listen) <= 1);
     const double moved =
@@ -1961,7 +1961,7 @@ int run_main(int argc, char** argv) {
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
-    cl::draw_cinematic(overlay, cine, w, h);
+    cl::draw_cinematic(overlay, listen.film, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
