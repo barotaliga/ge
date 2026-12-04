@@ -707,14 +707,7 @@ void fill_status(const void* game, ge::net::Status& st) {
 
 // Warm-up until the rules start the match, the scores once they end it: what the core's features
 // act on (sv_autorecord keeps each match from its first frame to its last).
-gs::LobbyPhase phase(const void* game) {
-  const Q3Serve& s = of(game).serve;
-  if (!s.running) return gs::LobbyPhase::warmup;
-  const sv::Q3Level& l = s.game->level;
-  if (l.intermission_time != 0) return gs::LobbyPhase::intermission;
-  if (l.warmup_time < 0) return gs::LobbyPhase::warmup;
-  return l.warmup_time > 0 ? gs::LobbyPhase::countdown : gs::LobbyPhase::match;
-}
+gs::LobbyPhase phase(const void* game) { return q3_serve_phase(of(game).serve); }
 
 // The match's report, once, at the frame its scores come up: everyone who played with their
 // score and deaths, the sides' scores in a team game.

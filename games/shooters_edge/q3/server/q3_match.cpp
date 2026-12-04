@@ -452,6 +452,13 @@ void q3_check_exit_rules(Q3Game& g) {
 
 void q3_begin_intermission(Q3Game& g) { begin_intermission(g); }
 
+ge::server::LobbyPhase q3_match_phase(const Q3Game& g) {
+  const Q3Level& l = g.level;
+  if (l.intermission_time != 0) return ge::server::LobbyPhase::intermission;
+  if (l.warmup_time < 0) return ge::server::LobbyPhase::warmup;
+  return l.warmup_time > 0 ? ge::server::LobbyPhase::countdown : ge::server::LobbyPhase::match;
+}
+
 void q3_check_votes(Q3Game& g) {
   check_vote(g);
   for (const Side& side : kSides) check_team_vote(g, side);

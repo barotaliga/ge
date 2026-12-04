@@ -31,7 +31,7 @@
 //   as they are (the same bytes at the same level), the configstrings to 13630, the player state
 //   written in the 34 form at that level, the fog level's fog read past (the picture is ours).
 // - Every other message is protocol 34's already and is copied as it is (its end found by the
-//   recording's own reader); the game's own messages (ids 117 to 127) too.
+//   recording's own reader); the game's own messages (ids 116 to 127) too.
 //
 // ge:summary Quake II's protocols 35 and 36 rewritten as protocol 34 for the one reader
 // ge:keywords protocol-35 protocol-36 zpacket zdownload gamestate configstring-stream
