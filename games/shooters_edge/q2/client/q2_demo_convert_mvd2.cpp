@@ -30,6 +30,7 @@
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/q2/client/q2_demo_convert.hpp"
@@ -405,6 +406,11 @@ struct Q2ToMvd2 final : ConvertStream {
       case kInventory:
       case kCenterPrint:
       case kStuffText:
+        // The order to load the level is the start of a view, which whoever writes one out of
+        // the multiview recording gives it anew: carried too, a player would load twice.
+        if (id == kStuffText && msg.size() > 9 &&
+            std::string_view(reinterpret_cast<const char*>(msg.data()) + 1, 8) == "precache")
+          return true;
         pending.unicasts.emplace_back(pov, std::vector<uint8_t>(msg.begin(), msg.end()));
         return true;
       case kPlayer:  // inside a frame, read with it

@@ -364,6 +364,16 @@ TEST(a_dm2_converts_to_an_mvd2_of_its_recorders_view) {
   std::vector<uint8_t> again;
   CHECK_MSG(cl::convert_demo(mvd2, cl::DemoFormat::q2, {}, again, notes, error), error);
   CHECK((notes.frames) == (int64_t{kFrames}));
+  // The order to load the level is in each once: carried through the multiview recording as
+  // well, the game's own program would load the level twice.
+  const auto loads = [](const std::vector<uint8_t>& file) {
+    const std::string text(file.begin(), file.end());
+    int n = 0;
+    for (size_t at = 0; (at = text.find("precache\n", at)) != std::string::npos; at++) n++;
+    return n;
+  };
+  CHECK((loads(view)) == (1));
+  CHECK_MSG(loads(again) == 1, std::to_string(loads(again)));
 }
 
 TEST(a_damaged_or_extended_mvd2_is_refused_in_words) {
