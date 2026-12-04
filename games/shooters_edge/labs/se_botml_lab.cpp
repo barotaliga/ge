@@ -11,11 +11,11 @@
 //    the person's (the share it agrees), beside the share the most common pick alone would get.
 // 3. THE NET AT THE CONTROLS (`--net`, `--drives`): on the longest stretches of the recordings
 //    the net drives a body through the move (genres/shooter/pmove.hpp) from where the person
-//    started, steered by goals taken off the person's own path (the place he was 1 s and 4 s past
-//    the nearest point the body has reached), for `--drive-s` seconds of his path. Tabled a drive:
-//    how far along the path it got, in how long against the person, its speed against his, how
-//    far off the path it strayed; drawn from above, the person's path and the body's.
-//    The world is the map alone: doors and lifts are not in it yet.
+//    started, steered by goals taken off the person's own path (the first places past the
+//    nearest point reached that are 192 and 768 units from the body), for `--drive-s` seconds of
+//    his path. Tabled a drive: how far along the path it got, in how long against the person, its
+//    speed against his, how far off the path it strayed; drawn from above, the person's path and
+//    the body's. The world is the map alone: doors and lifts are not in it yet.
 //
 // With no `--demos`: a scripted walk round the fixture halls, written as a client recording.
 // Deterministic: the digest holds the counts.
@@ -55,7 +55,7 @@ namespace cl = shooters_edge::client;
 namespace la = shooters_edge::labs;
 using ge::core::num::to_fixed;
 
-const char* const kHeadName[sb::kNetHeads] = {"forward", "side", "jump", "attack", "yaw", "pitch"};
+const char* const kHeadName[sb::kNetHeads] = {"move", "jump", "attack", "yaw", "pitch"};
 
 struct MapTally {
   int demos = 0;
@@ -81,8 +81,15 @@ struct Drive {
 
 double flat_speed(sh::Vec3f v) { return sh::length(sh::Vec3f{v.x, v.y, 0}); }
 
-Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, double most_s) {
+// `drawn`: each pick drawn by the net's odds (`net_draw`, a fixed seed), else its best. The hands
+// decide every `kDecide` commands (about `kNetTurnS`) and hold between, as a person's do.
+constexpr int kDecide = 8;
+
+Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, double most_s,
+            bool drawn) {
   Drive out;
+  ge::core::Rng rng = ge::core::make_rng(0x5eed);
+  sb::NetAction a;
   const std::vector<cl::RowSample>& v = st.samples;
   size_t last = 0;
   while (last + 1 < v.size() && v[last].t - v[0].t < most_s) ++last;
@@ -105,8 +112,8 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
     for (size_t k = at + 1; k <= last && v[k].t - v[at].t < 0.5; ++k)
       if (sh::length(v[k].origin - body.origin) < sh::length(v[at].origin - body.origin)) at = k;
     size_t near = at, far = at;
-    while (near < last && v[near].t < v[at].t + sb::kNetGoalNearS) ++near;
-    while (far < last && v[far].t < v[at].t + sb::kNetGoalFarS) ++far;
+    while (near < last && sh::length(v[near].origin - body.origin) < sb::kNetGoalNear) ++near;
+    while (far < last && sh::length(v[far].origin - body.origin) < sb::kNetGoalFar) ++far;
     sb::NetSelf self;
     self.origin = body.origin;
     self.velocity = body.velocity;
@@ -116,7 +123,7 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
     self.goal_far = v[far].origin;
     sb::net_view(world, self, view);
     sb::net_run(net, view, scores, scratch);
-    const sb::NetAction a = sb::net_action(scores);
+    if (steps % kDecide == 0) a = drawn ? sb::net_draw(scores, rng) : sb::net_action(scores);
     const float dt = static_cast<float>(msec) * 0.001f;
     yaw += a.yaw_rate * dt;
     while (yaw > 180) yaw -= 360;
@@ -322,7 +329,7 @@ void run(gl::Lab& lab) {
 
   gl::LabTable mt{"training rows a map (a row a command the player sent while playing)",
                   {"map", "recordings", "minutes", "rows", "ahead %", "back %", "left %", "right %",
-                   "jump %", "attack %", "turning %"},
+                   "no key %", "jump %", "attack %", "turning %"},
                   {}};
   int64_t all_rows = 0;
   std::array<std::array<int64_t, 32>, sb::kNetHeads> all_picks{};
@@ -331,11 +338,13 @@ void run(gl::Lab& lab) {
     return to_fixed(of > 0 ? 100.0 * static_cast<double>(n) / static_cast<double>(of) : 0, 1);
   };
   for (const auto& [name, t] : tally) {
+    const std::array<int64_t, 32>& m = t.picks[0];  // the move: 3 x (forward + 1) + (side + 1)
     mt.rows.push_back({name, std::to_string(t.demos), to_fixed(t.seconds / 60, 1),
-                       std::to_string(t.rows), pct(t.picks[0][2], t.rows),
-                       pct(t.picks[0][0], t.rows), pct(t.picks[1][0], t.rows),
-                       pct(t.picks[1][2], t.rows), pct(t.picks[2][1], t.rows),
-                       pct(t.picks[3][1], t.rows), pct(t.rows - t.picks[4][0], t.rows)});
+                       std::to_string(t.rows), pct(m[6] + m[7] + m[8], t.rows),
+                       pct(m[0] + m[1] + m[2], t.rows), pct(m[0] + m[3] + m[6], t.rows),
+                       pct(m[2] + m[5] + m[8], t.rows), pct(m[4], t.rows),
+                       pct(t.picks[1][1], t.rows), pct(t.picks[2][1], t.rows),
+                       pct(t.rows - t.picks[3][0], t.rows)});
     all_rows += t.rows;
     for (size_t h = 0; h < all_picks.size(); ++h) {
       all_agree[h] += t.agree[h];
@@ -374,18 +383,22 @@ void run(gl::Lab& lab) {
       stretches.resize(static_cast<size_t>(drives));
     gl::LabTable dt{
         "the net at the controls along people's paths (" + to_fixed(drive_s, 0) + " s of each)",
-        {"map", "recording", "path reached %", "body s", "person s", "body u/s", "person u/s",
-         "off the path u"},
+        {"map", "recording", "hands", "path reached %", "body s", "person s", "body u/s",
+         "person u/s", "off the path u"},
         {}};
-    double share_sum = 0, speed_ratio = 0;
+    double share_sum = 0, best_share = 0, speed_ratio = 0;
     int pictured = 0;
     for (const Stretch& st : stretches) {
       la::StudyMap* m = maps.by_name[st.map].get();
-      const Drive d = drive(net, *m->world, st, drive_s);
-      dt.rows.push_back({st.map, st.demo, to_fixed(100 * d.share, 0), to_fixed(d.bot_s, 1),
-                         to_fixed(d.person_s, 1), to_fixed(d.bot_speed, 0),
-                         to_fixed(d.person_speed, 0), to_fixed(d.off, 0)});
+      const Drive best = drive(net, *m->world, st, drive_s, false);
+      const Drive d = drive(net, *m->world, st, drive_s, true);
+      for (const Drive* r : {&best, &d})
+        dt.rows.push_back({st.map, st.demo, r == &d ? "drawn" : "best", to_fixed(100 * r->share, 0),
+                           to_fixed(r->bot_s, 1), to_fixed(r->person_s, 1),
+                           to_fixed(r->bot_speed, 0), to_fixed(r->person_speed, 0),
+                           to_fixed(r->off, 0)});
       share_sum += d.share;
+      best_share += best.share;
       speed_ratio += d.person_speed > 0 ? d.bot_speed / d.person_speed : 0;
       if (pictured++ >= 4) continue;
       const std::vector<la::WireEdge> edges = la::wire_edges(m->map);
@@ -408,15 +421,19 @@ void run(gl::Lab& lab) {
         person.push_back(s.origin);
       }
       line(person, {37, 125, 224, 255});
+      line(best.path, {160, 160, 160, 255});
       line(d.path, {244, 114, 48, 255});
-      gl::draw_text(p, 10, 9, "blue: the person's path; orange: the net at the controls",
+      gl::draw_text(p, 10, 9,
+                    "blue: the person's path; orange: the net's picks drawn by their odds; grey: "
+                    "its best picks alone",
                     {40, 40, 40, 255});
       lab.shot({"drive-" + std::to_string(pictured) + "-" + st.map,
                 "THE NET DRIVES A BODY ALONG A PERSON'S PATH ON " + st.map,
                 "The map as a wireframe from above. Blue: where the person went in " +
                     to_fixed(drive_s, 0) + " s of " + st.demo +
                     ". Orange: the body the net steered through the move from the same start, "
-                    "its goals the person's place 1 s and 4 s past the nearest point reached.",
+                    "each pick drawn by the net's odds; grey: the same with its best picks alone. "
+                    "Goals: the path's first places 192 and 768 units ahead of the body.",
                 "the body reached " + to_fixed(100 * d.share, 0) + "% of the path at " +
                     to_fixed(d.bot_speed, 0) + " u/s against the person's " +
                     to_fixed(d.person_speed, 0),
@@ -427,6 +444,7 @@ void run(gl::Lab& lab) {
     const double n = static_cast<double>(stretches.size());
     lab.metric("drive.count", n, "count");
     lab.metric("drive.path-share", share_sum / n, "share");
+    lab.metric("drive.best-path-share", best_share / n, "share");
     lab.metric("drive.speed-ratio", speed_ratio / n, "ratio");
   }
 }

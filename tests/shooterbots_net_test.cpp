@@ -102,7 +102,7 @@ TEST(the_turn_bins_double_away_from_zero_both_ways) {
   CHECK(sb::net_pitch_bin(7) == 120 && sb::net_pitch_bin(8) == -120);
 }
 
-TEST(a_command_becomes_six_picks) {
+TEST(a_command_becomes_five_picks) {
   sb::NetAction a;
   a.forward = 1;
   a.side = -1;
@@ -110,33 +110,57 @@ TEST(a_command_becomes_six_picks) {
   a.yaw_rate = 100;    // nearest 120: bin 9
   a.pitch_rate = -20;  // nearest -15: bin 2
   const sb::NetLabels l = sb::net_labels(a);
-  CHECK(l.pick[0] == 2 && l.pick[1] == 0 && l.pick[2] == 1 && l.pick[3] == 0);
-  CHECK(l.pick[4] == 9 && sb::net_yaw_bin(9) == 120);
-  CHECK(l.pick[5] == 2);
+  CHECK(l.pick[0] == 6 && l.pick[1] == 1 && l.pick[2] == 0);  // ahead and left: 3 x 2 + 0
+  CHECK(l.pick[3] == 9 && sb::net_yaw_bin(9) == 120);
+  CHECK(l.pick[4] == 2);
 }
 
 TEST(scores_become_a_command_with_a_smooth_turn) {
   std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
-  s[2] = 5;        // forward: ahead
-  s[3] = 5;        // side: left
-  s[7] = 5;        // jump: yes
-  s[8] = 5;        // attack: no
-  s[10 + 9] = 30;  // yaw: 120 a second, far above its neighbours
+  s[6] = 5;        // move: ahead and left
+  s[10] = 5;       // jump: yes
+  s[11] = 5;       // attack: no
+  s[13 + 9] = 30;  // yaw: 120 a second, far above its neighbours
   sb::NetAction a = sb::net_action(s);
   CHECK(a.forward == 1 && a.side == -1 && a.jump && !a.attack);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
   CHECK(a.pitch_rate == 0);
   // Two bins beside each other equally sure: the turn is between them, never across zero.
-  s[10 + 9] = 30;
-  s[10 + 11] = 30;  // 240
+  s[13 + 9] = 30;
+  s[13 + 11] = 30;  // 240
   a = sb::net_action(s);
   CHECK(a.yaw_rate > 120 && a.yaw_rate < 240);
   // A left and a right equally sure: one of them, not their mean.
-  std::fill(s.begin() + 10, s.begin() + 10 + sb::kNetYawBins, 0.0f);
-  s[10 + 9] = 30;
-  s[10 + 10] = 30;  // -120
+  std::fill(s.begin() + 13, s.begin() + 13 + sb::kNetYawBins, 0.0f);
+  s[13 + 9] = 30;
+  s[13 + 10] = 30;  // -120
   a = sb::net_action(s);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
+}
+
+TEST(drawn_picks_follow_the_odds) {
+  std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
+  s[6] = 40;   // move: ahead and left, all but certain
+  s[10] = 40;  // jump: yes
+  ge::core::Rng rng = ge::core::make_rng(7);
+  for (int i = 0; i < 50; ++i) {
+    const sb::NetAction a = sb::net_draw(s, rng);
+    CHECK(a.forward == 1 && a.side == -1 && a.jump);
+  }
+  // Two moves equally sure: each is drawn about half the time, and nothing else.
+  s[6] = 0;
+  s[0] = 40;  // back and left
+  s[8] = 40;  // ahead and right
+  int back = 0, ahead = 0;
+  for (int i = 0; i < 400; ++i) {
+    const sb::NetAction a = sb::net_draw(s, rng);
+    if (a.forward == -1 && a.side == -1) ++back;
+    if (a.forward == 1 && a.side == 1) ++ahead;
+  }
+  CHECK(back + ahead == 400 && back > 150 && ahead > 150);
+  // The same seed draws the same picks.
+  ge::core::Rng r1 = ge::core::make_rng(3), r2 = ge::core::make_rng(3);
+  for (int i = 0; i < 20; ++i) CHECK(sb::net_draw(s, r1).forward == sb::net_draw(s, r2).forward);
 }
 
 TEST(the_view_on_an_open_floor) {

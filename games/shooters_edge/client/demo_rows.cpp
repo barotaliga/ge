@@ -118,10 +118,18 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
     size_t end = begin;
     while (end < v.size() && v[end].segment == v[begin].segment) ++end;
     if (v[end - 1].t - v[begin].t >= kRowLeastS) {
-      size_t near = begin, far = begin;
+      size_t near = begin, far = begin, soon = begin;  // each only ever moves on
       for (size_t i = begin; i < end; ++i) {
-        while (near + 1 < end && v[near].t < v[i].t + sb::kNetGoalNearS) ++near;
-        while (far + 1 < end && v[far].t < v[i].t + sb::kNetGoalFarS) ++far;
+        while (soon + 1 < end && v[soon].t < v[i].t + sb::kNetTurnS) ++soon;
+        const sb::NetAction& held = v[i].action;
+        const sh::Vec3f flat{v[i].velocity.x, v[i].velocity.y, 0};
+        if (held.forward == 0 && held.side == 0 && !held.jump && sh::length(flat) < kRowIdleSpeed)
+          continue;
+        near = std::max(near, i);
+        far = std::max(far, i);
+        while (near + 1 < end && sh::length(v[near].origin - v[i].origin) < sb::kNetGoalNear)
+          ++near;
+        while (far + 1 < end && sh::length(v[far].origin - v[i].origin) < sb::kNetGoalFar) ++far;
         sb::NetSelf self;
         self.origin = v[i].origin;
         self.velocity = v[i].velocity;
@@ -132,7 +140,15 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         const size_t at = out.views.size();
         out.views.resize(at + static_cast<size_t>(sb::kNetInputs));
         sb::net_view(world, self, std::span<float>(out.views).subspan(at));
-        const sb::NetLabels l = sb::net_labels(v[i].action);
+        // The turn is read over the next `kNetTurnS`, not one command: a mouse moves in bursts,
+        // and a single command's turn is mostly none.
+        sb::NetAction action = v[i].action;
+        if (soon > i && v[soon].t > v[i].t) {
+          const float span = static_cast<float>(v[soon].t - v[i].t);
+          action.yaw_rate = turn(v[i].yaw, v[soon].yaw) / span;
+          action.pitch_rate = turn(v[i].pitch, v[soon].pitch) / span;
+        }
+        const sb::NetLabels l = sb::net_labels(action);
         for (int pick : l.pick) out.picks.push_back(static_cast<uint8_t>(pick));
       }
     }

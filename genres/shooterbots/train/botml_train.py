@@ -135,7 +135,7 @@ def main():
         net.train()
         return (right / len(x_held)).tolist()
 
-    names = ["forward", "side", "jump", "attack", "yaw", "pitch"]
+    names = ["move", "jump", "attack", "yaw", "pitch"]
     began = time.time()
     for epoch in range(args.epochs):
         order = torch.randperm(len(x_train))

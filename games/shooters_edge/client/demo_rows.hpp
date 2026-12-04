@@ -12,9 +12,12 @@
 //   cut into SEGMENTS wherever the player is not simply playing on: dead, watching, the level's
 //   end, a pause, no velocity sent, a teleport (a step of `kRowTeleport` units or more between
 //   frames), a clock gap over `kRowGapS`.
-// - `rows_of_track`: each sample's goals are where the player really was `kNetGoalNearS` and
-//   `kNetGoalFarS` seconds later in the same segment (its end when it ends sooner), then the
-//   net's view at the sample in the map's world. A segment shorter than `kRowLeastS` gives none.
+// - `rows_of_track`: each sample's goals are where the player first was `kNetGoalNear` and
+//   `kNetGoalFar` units away later in the same segment (its end when it ends sooner); a sample
+//   where he stands still with no key down makes no row (waiting teaches no way of moving), then
+//   the net's view at the sample in the map's world. The row's turn rates are the view's turn over
+//   the next `kNetTurnS` of the segment (a mouse moves in bursts: one command's turn is mostly
+//   none, which teaches a net never to turn). A segment shorter than `kRowLeastS` gives none.
 //
 // THE ROWS FILE (`.gerows`, little-endian; the trainer reads it):
 //   8 bytes  the magic "GEROWS1\0"
@@ -43,6 +46,8 @@ namespace shooters_edge::client {
 inline constexpr float kRowTeleport = 96;  // a step this long between frames cuts the track
 inline constexpr double kRowGapS = 0.25;   // so does a clock gap longer than this, s
 inline constexpr double kRowLeastS = 1.0;  // a segment shorter than this gives no rows, s
+inline constexpr float kRowIdleSpeed =
+    40;  // standing this still with no key down gives no row, units/s
 
 struct RowSample {
   double t = 0;

@@ -125,10 +125,7 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
 
 NetLabels net_labels(const NetAction& a) {
   NetLabels l;
-  l.pick = {a.forward + 1,
-            a.side + 1,
-            a.jump ? 1 : 0,
-            a.attack ? 1 : 0,
+  l.pick = {3 * (a.forward + 1) + (a.side + 1), a.jump ? 1 : 0, a.attack ? 1 : 0,
             nearest_bin(a.yaw_rate, kNetYawBins, 7.5f),
             nearest_bin(a.pitch_rate, kNetPitchBins, 15.0f)};
   return l;
@@ -136,12 +133,45 @@ NetLabels net_labels(const NetAction& a) {
 
 NetAction net_action(std::span<const float> s) {
   NetAction a;
-  a.forward = best_of(s.subspan(0, 3)) - 1;
-  a.side = best_of(s.subspan(3, 3)) - 1;
-  a.jump = best_of(s.subspan(6, 2)) == 1;
-  a.attack = best_of(s.subspan(8, 2)) == 1;
-  a.yaw_rate = smooth_rate(s.subspan(10, kNetYawBins), 7.5f);
-  a.pitch_rate = smooth_rate(s.subspan(10 + kNetYawBins, kNetPitchBins), 15.0f);
+  const int move = best_of(s.subspan(0, 9));
+  a.forward = move / 3 - 1;
+  a.side = move % 3 - 1;
+  a.jump = best_of(s.subspan(9, 2)) == 1;
+  a.attack = best_of(s.subspan(11, 2)) == 1;
+  a.yaw_rate = smooth_rate(s.subspan(13, kNetYawBins), 7.5f);
+  a.pitch_rate = smooth_rate(s.subspan(13 + kNetYawBins, kNetPitchBins), 15.0f);
+  return a;
+}
+
+namespace {
+
+// A bin drawn by the softmax of `s`.
+int drawn_of(std::span<const float> s, core::Rng& rng) {
+  const int best = best_of(s);
+  double sum = 0;
+  for (float v : s)
+    sum += ge::core::libm::exp(static_cast<double>(v) -
+                               static_cast<double>(s[static_cast<size_t>(best)]));
+  double u = core::next(rng) * sum;
+  for (int i = 0; i < static_cast<int>(s.size()); ++i) {
+    u -= ge::core::libm::exp(static_cast<double>(s[static_cast<size_t>(i)]) -
+                             static_cast<double>(s[static_cast<size_t>(best)]));
+    if (u < 0) return i;
+  }
+  return best;
+}
+
+}  // namespace
+
+NetAction net_draw(std::span<const float> s, core::Rng& rng) {
+  NetAction a;
+  const int move = drawn_of(s.subspan(0, 9), rng);
+  a.forward = move / 3 - 1;
+  a.side = move % 3 - 1;
+  a.jump = drawn_of(s.subspan(9, 2), rng) == 1;
+  a.attack = drawn_of(s.subspan(11, 2), rng) == 1;
+  a.yaw_rate = net_yaw_bin(drawn_of(s.subspan(13, kNetYawBins), rng));
+  a.pitch_rate = net_pitch_bin(drawn_of(s.subspan(13 + kNetYawBins, kNetPitchBins), rng));
   return a;
 }
 
