@@ -56,7 +56,7 @@
 // ge:summary A demo drawn between its last two frames: players, entities and the view interpolated
 // ge:keywords demo interpolation lerp smooth smoothing jerky stutter multiview mvd playdemo
 // ge:keywords demovideo between-frames one-frame-behind teleport snap respawn gib setangle
-// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity demo_lerp steady-clock own-clock
+// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity steady-clock own-clock
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
 #pragma once
