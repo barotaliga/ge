@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <numeric>
 #include <utility>
 
 #include "core/prng.hpp"
@@ -97,8 +98,8 @@ bool playlist_parse(std::string_view text, std::vector<PlaylistLine>& out, std::
 }
 
 std::vector<int> playlist_order(int count, bool shuffle, uint32_t seed, int first) {
-  std::vector<int> order;
-  for (int i = 0; i < count; i++) order.push_back(i);
+  std::vector<int> order(static_cast<size_t>(std::max(count, 0)));
+  std::iota(order.begin(), order.end(), 0);
   if (!shuffle || count < 2) return order;
   core::Rng rng = core::make_rng(seed);
   for (int i = count - 1; i > 0; i--)

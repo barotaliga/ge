@@ -104,7 +104,9 @@ struct Rig {
       const cl::ProgramNews news = cl::program_step(
           v->program, v->watch, v->t, v->playback, at,
           [&](std::span<const uint8_t> m) { v->up.emplace_back(m.begin(), m.end()); }, line, error);
-      CHECK_MSG(news != cl::ProgramNews::failed, line + " " + error);
+      line += " ";
+      line += error;
+      CHECK_MSG(news != cl::ProgramNews::failed, line);
       if (news == cl::ProgramNews::opened) v->opened++;
       if (v->program.entry < 0) continue;
       cl::PlaybackInput in;

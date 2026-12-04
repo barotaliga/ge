@@ -192,7 +192,7 @@ std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
     put_u(m, static_cast<uint64_t>(std::max<int64_t>(e.length_ms, 0)));
   }
   const PlaylistAt at = playlist_at(node.playlist, now_ms);
-  put_u(m, static_cast<uint64_t>(at.entry + 1));
+  put_u(m, static_cast<uint64_t>(at.entry) + 1);
   put_u(m, static_cast<uint64_t>(at.offset_ms));
   return m;
 }

@@ -105,7 +105,11 @@ bool playlist_tv_load(const std::string& path, ge::tv::Node& node, std::vector<s
     e.title = l.title;
     std::string why;
     if (!playlist_measure(std::move(bytes), e, why)) {
-      log.push_back(where + e.name + " cannot be played, left out: " + why);
+      std::string line = where;
+      line += e.name;
+      line += " cannot be played, left out: ";
+      line += why;
+      log.push_back(std::move(line));
       continue;
     }
     const bool held =

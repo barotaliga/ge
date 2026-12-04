@@ -178,8 +178,8 @@ void run(gl::Lab& lab) {
     cl::program_ask([&v](std::span<const uint8_t> m) { v.up.emplace_back(m.begin(), m.end()); });
   };
   join(ann, 1, 0);
-  int n = 0;
-  for (double now = 0; now < seconds; now += kDt, n++) {
+  for (int n = 0; n * kDt < seconds; n++) {
+    const double now = n * kDt;
     if (!bo.joined && now >= bo_joins) join(bo, 2, 5000);
     if (!skipped && now >= bo_skips) {
       cl::program_skip(bo.program, 1);
@@ -225,8 +225,13 @@ void run(gl::Lab& lab) {
           v->program, v->watch, v->t, v->playback, at,
           [v](std::span<const uint8_t> m) { v->up.emplace_back(m.begin(), m.end()); }, line, error);
       if (news == cl::ProgramNews::failed) {
-        lab.fail("se-tv-playlist: " + v->name + ": " + line + " " + error,
-                 "next: read client/tv_program.cpp's program_step");
+        std::string what = "se-tv-playlist: ";
+        what += v->name;
+        what += ": ";
+        what += line;
+        what += " ";
+        what += error;
+        lab.fail(what, "next: read client/tv_program.cpp's program_step");
         return;
       }
       if (v->program.entry < 0) continue;
