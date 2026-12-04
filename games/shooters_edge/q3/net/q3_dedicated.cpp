@@ -67,10 +67,13 @@ struct Game {
   std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;       // the five as last resolved
   Q3Beats beats;
-  bool pure = true;               // sv_pure, from the next map
-  bool sends = true;              // sv_allowdownload
-  int32_t max_rate = 0;           // sv_maxrate
-  bool lan_unpaced = true;        // sv_lanforcerate
+  bool pure = true;         // sv_pure, from the next map
+  bool sends = true;        // sv_allowdownload
+  int32_t max_rate = 0;     // sv_maxrate
+  bool lan_unpaced = true;  // sv_lanforcerate
+  // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
+  int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
+  bool flood_protect = true;
   int32_t reserved = 0;           // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   bool pure_said = false;         // the console was told why the packs are not checked
@@ -372,6 +375,12 @@ void pass(Game& g, int64_t now_us) {
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
   told.lan_force_rate = g.lan_unpaced;
+  told.min_ping = g.min_ping;
+  told.max_ping = g.max_ping;
+  told.timeout_ms = g.timeout_s * 1000;
+  told.zombie_ms = g.zombie_s * 1000;
+  told.reconnect_ms = g.reconnect_s * 1000;
+  told.flood_protect = g.flood_protect;
   told.private_clients = std::min(g.reserved, told.max_clients);
   told.private_password = g.reserved_password;
   q3_serve_frame(g.serve, now_us);
@@ -455,6 +464,63 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "1: every frame (the default); 0: paced like any other player",
                  .related = "sv_maxrate sv_fps"},
                 &g->lan_unpaced);
+  g->cvars.bind(
+      {.name = "sv_minping",
+       .fallback = "0",
+       .flags = con::kServer,
+       .help = "The least ping a player may join with, by the time the join's first answer took.",
+       .min = 0,
+       .max = 999,
+       .values = "0: no limit (the default); else milliseconds",
+       .related = "sv_maxping"},
+      &g->min_ping);
+  g->cvars.bind(
+      {.name = "sv_maxping",
+       .fallback = "0",
+       .flags = con::kServer,
+       .help = "The most ping a player may join with, by the time the join's first answer took.",
+       .min = 0,
+       .max = 999,
+       .values = "0: no limit (the default); else milliseconds",
+       .related = "sv_minping"},
+      &g->max_ping);
+  g->cvars.bind({.name = "sv_timeout",
+                 .fallback = "200",
+                 .flags = con::kServer,
+                 .help = "How long a player may send nothing before the server lets go of them.",
+                 .min = 1,
+                 .max = 3600,
+                 .values = "seconds; 200 by default",
+                 .related = "sv_zombietime"},
+                &g->timeout_s);
+  g->cvars.bind(
+      {.name = "sv_zombietime",
+       .fallback = "2",
+       .flags = con::kServer,
+       .help =
+           "How long a slot is kept after its player was dropped, so the last word reaches them.",
+       .min = 1,
+       .max = 60,
+       .values = "seconds; 2 by default",
+       .related = "sv_timeout"},
+      &g->zombie_s);
+  g->cvars.bind({.name = "sv_reconnectlimit",
+                 .fallback = "3",
+                 .flags = con::kServer,
+                 .help = "The least time before the same player may connect again.",
+                 .min = 0,
+                 .max = 60,
+                 .values = "seconds; 3 by default",
+                 .related = "sv_timeout"},
+                &g->reconnect_s);
+  g->cvars.bind({.name = "sv_floodprotect",
+                 .fallback = "1",
+                 .flags = con::kServer,
+                 .help = "Holds a player in the match to one command for the game a second.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: held (the default); 0: every command taken at once",
+                 .related = "sv_maxrate"},
+                &g->flood_protect);
   g->cvars.bind({.name = "sv_privateclients",
                  .fallback = "0",
                  .flags = con::kServer,

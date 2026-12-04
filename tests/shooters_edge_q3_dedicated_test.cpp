@@ -195,6 +195,13 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   t.run(3);
   CHECK(t.told_map() == "yard");
 
+  // The end's limits are the console's to set.
+  CHECK(t.type("sv_timeout 30") && t.type("sv_maxping 250") && t.type("sv_floodprotect 0"));
+  t.run(0.1);
+  CHECK(t.serve().host.end.config.timeout_ms == 30000);
+  CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
+  CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
+
   // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
   t.printed.clear();
   CHECK(t.type("kick Nobody"));

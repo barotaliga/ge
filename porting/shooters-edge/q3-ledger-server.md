@@ -28,9 +28,9 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_hostname` | `sv_hostname noname` (S A) | The server's name in browsers | missing | rank 3: the setting is there (engine/server/server.cpp) and is told, but unset it reads `server`, not `noname` |
 | `cvar.sv_maxclients` | `sv_maxclients 8` (S L) | Client slots, taken at the next map (1 at least, 64 at most) | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/server/q3_server.cpp |
 | `cvar.sv_maxrate` | `sv_maxRate 0` (S A) | A ceiling on every client's rate (raised to 1000 when set lower) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | missing | rank 3: no ping limits on the Quake III end |
-| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | missing | rank 3: no ping limits on the Quake III end |
-| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | missing | rank 3: always on (games/shooters_edge/q3/net/q3_net_server.cpp flood_protect); cannot be set, not in the server info |
+| `cvar.sv_minping` | `sv_minPing 0` (S A) | Clients whose handshake took less are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
+| `cvar.sv_maxping` | `sv_maxPing 0` (S A) | Clients whose handshake took more are refused | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (the handshake's round trip; the own network exempt); not in the server info |
+| `cvar.sv_floodprotect` | `sv_floodProtect 1` (S A) | An active client's game commands held to one a second | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`flood_protect`); not in the server info |
 | `cvar.sv_cheats` | `sv_cheats 1` (Y R) | Whether cheat settings and commands work; `map` sets 0, `devmap` 1 | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`devmap` raises it, `map` lowers it; told in the system info) |
 | `cvar.sv_serverid` | `sv_serverid 0` (Y R) | A number new at every map and restart, by which a client's messages name the level they know | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_pure` | `sv_pure 1` (Y) | Clients must prove they play out of the server's packs | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -41,8 +41,8 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.rconpassword` | `rconPassword ""` (T) | The password of the remote console; empty turns it off | done | games/shooters_edge/q3/net/q3_dedicated.cpp (a synonym of the core's `rcon_password`, read when the server starts) |
 | `cvar.sv_privatepassword` | `sv_privatePassword ""` (T) | The password that opens the reserved slots | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_fps` | `sv_fps 20` (T) | The rules' frames a second (under 1 is put to 10) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_timeout` | `sv_timeout 200` (T) | Seconds of silence that drop a client | missing | rank 3: fixed at 200 s (games/shooters_edge/q3/net/q3_net_server.cpp timeout_ms); the console's sv_timeout does not reach the Quake III end |
-| `cvar.sv_zombietime` | `sv_zombietime 2` (T) | Seconds a dropped client's slot is kept for its last message | missing | rank 3: fixed at 2 s (games/shooters_edge/q3/net/q3_net_server.cpp zombie_ms) |
+| `cvar.sv_timeout` | `sv_timeout 200` (T) | Seconds of silence that drop a client | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`timeout_ms`) |
+| `cvar.sv_zombietime` | `sv_zombietime 2` (T) | Seconds a dropped client's slot is kept for its last message | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`zombie_ms`) |
 | `cvar.nextmap` | `nextmap ""` (T) | The command run when a match ends; set to `map_restart 0` at every map start | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_allowdownload` | `sv_allowDownload 0` (S) | Whether a client may fetch a pack it lacks from the server | missing | rank 3: the setting is there (games/shooters_edge/q3/net/q3_dedicated.cpp) but defaults to 1 and is not in the server info |
 | `cvar.sv_master1` | `sv_master1 master.quake3arena.com` | The first master the server beats to | missing | rank 3: the setting is there (games/shooters_edge/q3/net/q3_dedicated.cpp) but empty by default: no master unless named |
@@ -50,7 +50,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_master3` | `sv_master3 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master4` | `sv_master4 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master5` | `sv_master5 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_reconnectlimit` | `sv_reconnectlimit 3` | Seconds before the same client may connect again | missing | rank 3: fixed at 3 s (games/shooters_edge/q3/net/q3_net_server.cpp reconnect_ms) |
+| `cvar.sv_reconnectlimit` | `sv_reconnectlimit 3` | Seconds before the same client may connect again | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`reconnect_ms`) |
 | `cvar.sv_showloss` | `sv_showloss 0` | Debug: prints loss per client | missing | rank 3: no such setting |
 | `cvar.sv_padpackets` | `sv_padPackets 0` | Debug: empty operations added to every snapshot to test rates | missing | rank 3: no such setting |
 | `cvar.sv_killserver` | `sv_killserver 0` | Set to 1 (by the menu) the server shuts down at its next frame with `Server was killed.` | missing | rank 3: no such setting; `quit` ends the server |

@@ -340,6 +340,19 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
     refuse(end, from, "No or bad challenge for address.");
     return;
   }
+  // A first connect on this challenge is held to the ping limits by the handshake's round trip;
+  // one turned away asks for a new challenge and is measured again.
+  if (!held->connected && !on_own_network(from)) {
+    const int32_t trip = now_ms - held->ms;
+    const bool too_near = end.config.min_ping > 0 && trip < end.config.min_ping;
+    const bool too_far = end.config.max_ping > 0 && trip > end.config.max_ping;
+    if (too_near || too_far) {
+      held->ms = -1;
+      refuse(end, from,
+             too_near ? "This server takes high pings only." : "This server takes low pings only.");
+      return;
+    }
+  }
   q3_info_set(info, "ip", ge::net::to_string(from));
   held->connected = true;
 

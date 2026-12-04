@@ -592,6 +592,38 @@ TEST(a_player_on_the_servers_own_network_is_sent_every_frame_unless_told_not_to)
   }
 }
 
+TEST(the_handshakes_round_trip_is_held_to_the_ping_limits_except_on_the_own_network) {
+  cn::Q3ServerConfig config;
+  config.min_ping = 500;  // the table's handshake takes a step or two of 10 ms
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    Seat& near = t.sit("\\name\\Near");
+    near.address = gn::ipv4(10, 0, 0, 5, 27960);
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes high pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+    CHECK(near.end.stage >= cn::Q3ClientStage::primed);
+  }
+  config.min_ping = 0;
+  config.max_ping = 5;
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes low pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+  }
+  config.min_ping = 5;
+  config.max_ping = 500;
+  Table t(config);
+  Seat& far = t.sit("\\name\\Far");
+  t.run(600);
+  CHECK(first(far, CK::refused) == nullptr && far.end.stage >= cn::Q3ClientStage::primed);
+}
+
 TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
   const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
   {
