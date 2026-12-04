@@ -483,7 +483,7 @@ fx::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entit
 FxSwitches fx_switches(const look::Picture& picture) {
   FxSwitches s;
   s.lerp.frames = picture.lerp_models;
-  s.lerp.moves = picture.lerp_move;
+  s.lerp.moves = picture.lerp_move != 0;
   s.gibs_hidden = picture.gib_filter;  // cl_gibfilter (Quake II's cl_gibs 0)
   s.muzzle_flash = picture.muzzle_flash;
   s.q2 = picture.q2fx;  // Quake II's cl_disable_particles, cl_dlight_hacks ...

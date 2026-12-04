@@ -63,8 +63,12 @@ double engine_pitch(float pitch_deg) { return -static_cast<double>(pitch_deg) * 
 
 hud::Status status_of(const Listen& l, double t) {
   hud::Status s;
+  s.hits = l.hits;
   for (const ClientModule* m : client_modules())  // rules with a player of their own
-    if (m->status != nullptr && m->status(l, t, s)) return s;
+    if (m->status != nullptr && m->status(l, t, s)) {
+      s.hits = l.hits;
+      return s;
+    }
   s.t = t;
   const PlayerState p = player_state(l);
   s.health = static_cast<int>(std::ceil(p.health));

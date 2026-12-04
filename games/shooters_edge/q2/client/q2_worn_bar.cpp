@@ -351,6 +351,7 @@ bool draw_q2_bars(ge::ui::DrawList& dl, Q2Bar& own, Q2Bar& worn, const server::R
   if (crosshair != nullptr) draw_q2_crosshair(dl, own, *crosshair, width, height, st.health);
   add_q2_screen(own, 0, centre, width, height);
   draw_q2_bar(dl, own, q2_bar_scale(own, width, height));
+  draw_q2_hit_marker(dl, own, st.hits, width, height);  // cl_hit_markers, as on a server
   return true;
 }
 

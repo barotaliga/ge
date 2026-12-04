@@ -767,11 +767,11 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
 void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t);
 // The frame's effects' own sounds (the cases landing) moved into `into`, at most `most` there.
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_MAX);
-// The window's own game's hand this frame: its lit flash (`lit`: r_muzzleflash 1), its muzzle fire
-// (`fire_held`, r_muzzleflash_smoke), its spent cases (`held_cases`, r_shells) and their landings
-// heard
-// (`hear_fx` into `heard`, at most `most` there).
+// The player's own hand this frame, in every mode (a map played here, a server joined, a demo):
+// its lit flash (`lit`: r_muzzleflash 1), its muzzle fire (`fire_held`, r_muzzleflash_smoke), its
+// spent cases (`held_cases`, r_shells) and their landings heard (`hear_fx` into `heard`, at most
+// `most` there; null: left in `fx` for the caller's own hearing).
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
-             FxFrame& fx, std::vector<DemoSound>& heard, std::size_t most);
+             FxFrame& fx, std::vector<DemoSound>* heard = nullptr, std::size_t most = SIZE_MAX);
 
 }  // namespace shooters_edge::client

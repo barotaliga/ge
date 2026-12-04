@@ -217,6 +217,12 @@ inline bool remake_asked(DemoPlayback& p, bool& asked) {
 // One frame of playback: the keys and the pointer read (on a `w` x `h` px target), a seek, skip or
 // jump asked carried out, then the demo moved on by `wall_dt_s` at the speed (none while paused).
 // `now_s` is the app's clock. Lines for the console in `say`.
+// A stream watched live (TV): the watched player's choices a played demo makes too (the player
+// asked for by name, cam_autotrack, cam_hightrack), the third person's zoom (`zoom`, as
+// zoom_third_person), the stream moved on by `wall_dt_s` and the watched player's record
+// (demo_status) gathered.
+TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
+                       std::vector<std::string>& say, std::string& error);
 TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
                            std::string& error);
