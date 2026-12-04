@@ -1,4 +1,6 @@
 ---
 type: Fixed
-title: A map is asked for the water's and the sky's sound beds only in the games that have them, so the sound list of another game names none as not found
+title: Only Quake's maps are asked for Quake's water and wind sounds
 ---
+
+The water and wind ambience are Quake's own. Maps of the other games are no longer asked for them, so their sound lists show no missing files.
