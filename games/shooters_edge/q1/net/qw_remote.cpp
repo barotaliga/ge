@@ -21,6 +21,7 @@
 #include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"
 #include "shooter/speedjump_assist.hpp"
+#include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/q1_remote.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -1551,6 +1552,9 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.use_map = [&r](const std::string& map, const std::string& version) {
       if (r.use_map) r.use_map(map, version);
     };
+    cfg.map_begins = [&r](const std::string& map_file) {
+      if (r.map_begins) r.map_begins(map_file);
+    };
     cfg.remembered = [&r](const std::string& map) {
       return r.remembered ? r.remembered(r.server_name, map) : std::optional<uint32_t>();
     };
@@ -1734,77 +1738,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .max = 86400,
                      .values = "0: never; 1..86400: that many seconds (60 the default)",
                      .related = "connect"});
-    // Downloads from a web address (shooters_edge/classic/content/web_downloads.hpp), read at each
-    // `connect`; the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
-    con.cvars().add({.name = "cl_http",
-                     .fallback = "1",
-                     .flags = ge::console::kArchive,
-                     .help = "Whether joining fetches files from the web address a server names.",
-                     .kind = ge::console::CvarKind::boolean,
-                     .values = "1: from the web first (the default); 0: from the server alone"});
-    con.cvars().add(
-        {.name = "cl_http_filelists",
-         .fallback = "1",
-         .flags = ge::console::kArchive,
-         .help = "Whether a server's web lists of further files are fetched and followed.",
-         .kind = ge::console::CvarKind::boolean,
-         .values = "1: followed (the default); 0: not"});
-    con.cvars().add({.name = "cl_http_maxconnections",
-                     .fallback = "2",
-                     .flags = ge::console::kArchive,
-                     .help = "How many files are fetched from the web at once.",
-                     .kind = ge::console::CvarKind::integer,
-                     .min = 1,
-                     .max = 4,
-                     .values = "2: two at once (the default); 1 to 4: that many"});
-    con.cvars().add({.name = "cl_http_proxy",
-                     .fallback = "",
-                     .flags = ge::console::kArchive,
-                     .help = "The web proxy downloads go through.",
-                     .kind = ge::console::CvarKind::text,
-                     .values = "\"\": none (the default); TEXT: host:port"});
-    con.cvars().add(
-        {.name = "cl_http_url",
-         .fallback = "",
-         .flags = ge::console::kArchive,
-         .help = "Your own web address files are fetched from when a server names none.",
-         .kind = ge::console::CvarKind::text,
-         .values = "\"\": none (the default); TEXT: an address such as http://host/q2/"});
-    con.cvars().add({.name = "cl_http_insecure",
-                     .fallback = "0",
-                     .flags = ge::console::kArchive,
-                     .help = "Whether a secure web address's certificate goes unchecked.",
-                     .kind = ge::console::CvarKind::boolean,
-                     .values = "0: checked (the default); 1: not"});
-    con.cvars().add({.name = "cl_http_maxrate",
-                     .fallback = "0",
-                     .flags = ge::console::kArchive,
-                     .help = "The fastest web downloads come, in kilobytes a second, all together.",
-                     .kind = ge::console::CvarKind::integer,
-                     .min = 0,
-                     .max = 10000000,
-                     .values = "0: as fast as the server sends (the default); N: that many kB a "
-                               "second"});
-    con.cvars().add({.name = "cl_http_maxsize",
-                     .fallback = "512",
-                     .flags = ge::console::kArchive,
-                     .help = "The largest file taken from the web, in megabytes.",
-                     .kind = ge::console::CvarKind::integer,
-                     .min = 1,
-                     .max = 100000,
-                     .values = "512: half a gigabyte (the default); N: that many megabytes"});
-    con.cvars().add({.name = "cl_http_debug",
-                     .fallback = "0",
-                     .help = "Whether each web download's address is said as it starts.",
-                     .kind = ge::console::CvarKind::boolean,
-                     .values = "0: not said (the default); 1: said"});
-    con.cvars().add({.name = "cl_http_timeout",
-                     .fallback = "15",
-                     .flags = ge::console::kArchive,
-                     .help = "Seconds of silence before a web list of servers is given up.",
-                     .kind = ge::console::CvarKind::number,
-                     .min = 1,
-                     .values = "15: fifteen seconds (the default); a number: that many"});
+    add_download_cvars(con);  // cl_http and its kin, cl_map_pack (net/download_cvars.hpp)
     con.cvars().add({.name = "qport",
                      .fallback = "0",
                      .help = "The number the server you join knows you by when your router moves "

@@ -32,6 +32,7 @@
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
@@ -432,6 +433,16 @@ bool write_bytes(const fs::path& f, std::span<const uint8_t> bytes) {
 }
 
 std::string kib(size_t bytes) { return std::to_string((bytes + 512) / 1024) + " KiB"; }
+
+// `map pack`: the folders as the window finds them (cli/map_pack.hpp).
+int cmd_map_pack(gc::Ctx& ctx) {
+  if (!gc::need_places(ctx)) return 1;
+  const cl::Args a = folders(ctx);
+  const cl::BaseGame base = base_game(ctx);
+  const ge::classic::content::Profile* content = ge::classic::content::find_profile(base.game);
+  return run_map_pack(ctx, a.basedir, a.game,
+                      content != nullptr ? *content : ge::classic::content::q1_profile());
+}
 
 // `demos pack <name>`: the recording (unpacked first if it is packed) as a replay file version 2
 // beside it, `<name>.ged`, read back to check it gives the same bytes.
@@ -1010,6 +1021,12 @@ gc::Spec make() {
   s.command_flags.push_back(
       {"demos convert",
        {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
+  s.commands.push_back(
+      {"map pack", "<name>|--all",
+       "a map and the files it names (sounds, models, sky, light) packed as maps/<name>.pak "
+       "beside it; --all: every loose map of the game folder",
+       "map pack 2forts5 --dry-run", "shooters_edge", cmd_map_pack});
+  s.command_flags.push_back(map_pack_flags());
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
   s.flags = {{"fs_basegame", "q1|q2", "the game: Quake or Quake II (default: the window's)"},
