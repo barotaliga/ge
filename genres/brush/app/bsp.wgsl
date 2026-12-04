@@ -161,7 +161,7 @@ struct Light {
   colour: vec4f,
   // x: its shadow's first layer (six a light), -1 none; y: its source's size^2, m^2; z: 1 a dynamic
   // light added to the lightmaps (colour its middle's light, pos.w its radius); w: an aimed
-  // light's full-light cosine
+  // light's full-light cosine, or for a dynamic light 1 when it adds a share of the face's own
   info: vec4f,
   // xyz: the way an aimed light points; w: its cone's edge's cosine (-2: lit all round)
   spot: vec4f,
@@ -704,8 +704,10 @@ fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
 // The dynamic lights on the lightmaps' light (the classic's and v2's lightmaps): each falls off
 // in a straight line from its middle to nothing at its radius, whichever way the face faces. One
 // with a cube (`info.x` its first layer, `info.y` the cube's far: a moving caster over the
-// lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see.
-fn dynamic_light(p: vec3f) -> vec3f {
+// lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see. One marked
+// `info.w` adds a share of `own`, the light the face holds already (DynamicLight::of_wall): a
+// dark wall stays dark under it.
+fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
   for (var i = 0u; i < count; i++) {
@@ -724,7 +726,7 @@ fn dynamic_light(p: vec3f) -> vec3f {
       let q = p - l.pos.xyz;
       f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
     }
-    e += l.colour.rgb * f;
+    e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
   return e;
 }
@@ -2145,7 +2147,8 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   var out = f.out;
   let n = f.ng;
   let white = f.k.white;
-  var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
+  let own = lightmap(in.lm, in.styles);
+  var lit = own + dynamic_light(in.world, own);
   if (bsp.detail.w > 0.5 && !second_view()) {
     lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(f.k.dpx, f.k.dpy, n), lit,
                            disc_spin(in.clip.xy));
@@ -2266,7 +2269,8 @@ fn shade_gl(in: Frag) -> FsOut {
     out.colour = vec4f(albedo * white, 1.0);
     return out;
   }
-  var lit = lightmap(in.lm, in.styles) + dynamic_light(in.world);
+  let own = lightmap(in.lm, in.styles);
+  var lit = own + dynamic_light(in.world, own);
   // The classic games' own light: the painted colour times the light, in the display's
   // values (their renderers multiplied the encoded colours), clipped per channel at white;
   // the post pass shows it as worked out (post.hpp's PostSettings::display).
@@ -2362,7 +2366,7 @@ fn shade_soft(in: Frag) -> FsOut {
     out.colour = vec4f(albedo * white, 1.0);
     return out;
   }
-  let dl = dynamic_light(in.world);
+  let dl = dynamic_light(in.world, vec3f(1.0));
   let extra = i32(round(max(max(dl.r, dl.g), dl.b) * 128.0 * 12.0 * bsp.soft.y));
   var mip = soft_mip(soft_scale(in.world, k.dx, k.dy, k.dpx, k.dpy, facing(in, k.eye_dir)));
   if (bsp.soft.w > 0.5) {  // the face's own level, from where it comes nearest the eye

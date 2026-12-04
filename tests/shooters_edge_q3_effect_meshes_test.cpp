@@ -522,9 +522,18 @@ TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
   const size_t fired = stage.frame(scene).meshes.size();
   CHECK(fired >= bare + 2);  // its two shells (and what the shot itself shows)
   CHECK(stage.frame(scene).meshes.size() == fired);  // the same scene again throws no more
-  // Long after the flash they still lie; after four times the player's time they are gone.
+  // The shotgun's smoke hangs ahead of the muzzle for nine tenths of a second, one size,
+  // thinning as it rises.
   scene.figures[0].fired_ms = 400;
   scene.time_ms = 5450;
+  CHECK(stage.frame(scene).meshes.size() == bare + 3);
+  CHECK(sc::q3_muzzle_smoke_look(0.0f).radius == sc::q3_muzzle_smoke_look(0.9f).radius);
+  CHECK(sc::q3_muzzle_smoke_look(0.5f).alpha < sc::q3_muzzle_smoke_look(0.0f).alpha);
+  CHECK(sc::q3_muzzle_smoke_look(1.0f).alpha == 0);
+  CHECK(sc::q3_muzzle_smoke_at({1, 2, 3}, 500).z == 7.0f);
+  // Long after the flash the shells still lie; after four times the player's time they are gone.
+  scene.figures[0].fired_ms = 1000;
+  scene.time_ms = 6050;
   CHECK(stage.frame(scene).meshes.size() == bare + 2);
   scene.time_ms = 5050 + 4 * 2500;
   scene.figures[0].fired_ms = 10000;
@@ -534,8 +543,8 @@ TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
   scene.time_ms += 50;
   scene.figures[0].fired_ms = 0;
   const size_t dry = stage.frame(scene).meshes.size();
-  scene.figures[0].fired_ms = 400;
-  scene.time_ms += 400;
+  scene.figures[0].fired_ms = 1000;
+  scene.time_ms += 1000;
   CHECK(stage.frame(scene).meshes.size() == bare);
   CHECK(dry == fired - 2);
 }
