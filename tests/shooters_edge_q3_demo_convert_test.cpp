@@ -271,7 +271,8 @@ TEST(two_players_recordings_merge_as_views_placed_by_the_servers_clock) {
   std::vector<shooters_edge::client::ViewMarks> lines;
   CHECK_MSG(shooters_edge::client::demo_timelines(all[0].bytes, lines, error), error);
   CHECK(lines.size() == 1 && lines[0].player == all[0].player && lines[0].clock.size() > 20);
-  CHECK(lines.size() == 1 && lines[0].paths.size() == 1);
+  // Its own path and the other player's, where it saw him.
+  CHECK(lines.size() == 1 && lines[0].paths.size() == 2);
   const std::vector<ge::replay::MergeInput> inputs = {{"one", all[0].bytes}, {"two", all[1].bytes}};
   std::vector<uint8_t> series;
   ge::replay::MergedViews merged;
