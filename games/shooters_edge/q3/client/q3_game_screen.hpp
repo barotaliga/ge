@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
+#include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
 
@@ -47,6 +48,7 @@ class Q3GameScreen final : public GameScreen {
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
+  Q3HudFigures figures;           // its figures turned as models, each drawn when it changes
   Q3HudMemory memory;             // the moments remembered
   hud::Q3HudSwitches on;          // what the player turned on
   bool show_fps = false;          // the frame rate is among it, counted from the frames drawn

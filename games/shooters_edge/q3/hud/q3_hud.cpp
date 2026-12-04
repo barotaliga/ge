@@ -190,7 +190,8 @@ void bar(Board& b) {
              in.head_pitch);
   if (in.flag > 0 && in.flag < 4)
     b.figure(in.flag_model[static_cast<size_t>(in.flag)],
-             in.flag_icon[static_cast<size_t>(in.flag)], health_x + after + kIcon, kBarY, kIcon, 0);
+             in.flag_icon[static_cast<size_t>(in.flag)], health_x + after + kIcon, kBarY, kIcon,
+             q3_flag_sway(in.time));
 
   if (in.armour > 0) {
     const float armour_x = 370;
@@ -479,6 +480,10 @@ void q3_hud_letters(const Q3HudOp& text, std::vector<Q3Letter>& out) {
   };
   if (text.shadow) pass(2, 2, {0, 0, 0, text.tint.a}, false);
   pass(0, 0, text.tint, !text.one_colour);
+}
+
+float q3_flag_sway(int time) {
+  return 60 * static_cast<float>(ge::core::libm::sin(static_cast<double>(time) / 2000.0));
 }
 
 Q3Tint q3_health_tint(int health, int armour) {

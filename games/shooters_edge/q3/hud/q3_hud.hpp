@@ -160,6 +160,9 @@ void q3_hud_letters(const Q3HudOp& text, std::vector<Q3Letter>& out);
 // How many letters a line takes on the field (its colour marks left out).
 int q3_hud_text_length(std::string_view text);
 
+// A flag's figure sways: its yaw at `time` ms, 60 degrees each way over some twelve seconds.
+float q3_flag_sway(int time);
+
 // The colour health and armour together give the crosshair: white when well, through yellow to
 // red as they fall, black when dead.
 Q3Tint q3_health_tint(int health, int armour);
