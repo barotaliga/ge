@@ -1,4 +1,4 @@
-// ge:summary Quake III Arena's HUD figures: a model's mesh, painted stages, the eye's view, the cache
+// ge:summary Quake III Arena's HUD figures: the mesh, painted stages, the eye's view, the cache
 // ge:keywords q3 hud figure q3_hud_figure q3_figure_mesh q3_figure_view turned-model cpu-raster
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_figures_test.cpp
