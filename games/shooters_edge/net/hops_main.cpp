@@ -35,7 +35,8 @@
 //   setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]
 //        [--name=<name>]   a list of recordings (any format the game plays, one file a line)
 //        broadcast one after another on a clock every viewer shares; a viewer may step off it
-//        and back (client/tv_playlist_host.hpp)
+//        and back (client/tv_playlist_host.hpp); --playlists=<folder> (with it or alone):
+//        playlist files (title:, description:, then recordings) a viewer browses and watches
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=15] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
@@ -140,7 +141,10 @@ void usage() {
         "  setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]\n"
         "      [--name=<n>]: the recordings the list names (a file a line, then its title;\n"
         "      any format the game plays) broadcast in order, round and round, on a clock\n"
-        "      every viewer shares; listed at --master so the game's hub shows the channel\n"
+        "      every viewer shares; listed at --master so the game's hub shows the channel.\n"
+        "      --playlists=<folder> (with it or alone): every .txt there is a playlist to\n"
+        "      browse (a line title: <words>, a line description: <words>, then recordings\n"
+        "      as in a list), which a viewer picks and watches from its start\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
         "      [--password=<pw>] [--delay=15] [--name=tv]\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
@@ -197,8 +201,9 @@ struct Options {
   std::vector<gn::Address> masters_given;  // as typed: port 0 where none was (a game's TV's own)
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
-  gn::Address watch;     // setv --watch: the server a spectator broadcasts
-  std::string playlist;  // setv --playlist: the list of recordings broadcast on a shared clock
+  gn::Address watch;      // setv --watch: the server a spectator broadcasts
+  std::string playlist;   // setv --playlist: the list of recordings broadcast on a shared clock
+  std::string playlists;  // setv --playlists: a folder of playlist files viewers browse
 };
 
 int fail(const std::string& what, const std::string& next) {
@@ -414,6 +419,8 @@ int run(int argc, char** argv) {
       o.has_watch = true;
     } else if (kHop == Hop::tv && flag(a, "playlist", v)) {
       o.playlist = v;
+    } else if (kHop == Hop::tv && flag(a, "playlists", v)) {
+      o.playlists = v;
     } else if (kHop == Hop::tv && flag(a, "web", v)) {
       o.web = std::atoi(v.c_str());
       if (o.web <= 0 || o.web > 65535)
@@ -572,8 +579,9 @@ int run(int argc, char** argv) {
       std::printf("the link loses %s of its frames each way (a test)\n",
                   ge::core::num::to_fixed(o.link_loss, 2).c_str());
     }
-  } else if (o.kind == "tv" && !o.playlist.empty()) {
+  } else if (o.kind == "tv" && (!o.playlist.empty() || !o.playlists.empty())) {
     shooters_edge::client::PlaylistTvConfig pc;
+    pc.shelf = o.playlists;
     if (!o.name.empty()) pc.name = o.name;
     pc.web_port = static_cast<uint16_t>(o.web);
     pc.masters = o.masters;
@@ -584,10 +592,11 @@ int run(int argc, char** argv) {
                                 .count();
     if (!shooters_edge::client::playlist_tv_open(h.playlist, bind, o.playlist, pc, unix_ms, error))
       return fail("the TV node did not open on " + gn::to_string(bind) + ": " + error,
-                  "pick a free --port (and --web), and a --playlist that names recordings");
+                  "pick a free --port (and --web), and a --playlist or --playlists that names "
+                  "recordings");
     h.has_playlist = true;
-    std::printf("tv on %s, a playlist of %zu%s%s\n", gn::to_string(bind).c_str(),
-                h.playlist.host.tv.playlist.entries.size(),
+    std::printf("tv on %s, a playlist of %zu, %zu to browse%s%s\n", gn::to_string(bind).c_str(),
+                h.playlist.host.tv.playlist.entries.size(), h.playlist.host.tv.shelf.size(),
                 o.web > 0 ? (", browsers on tcp " + std::to_string(o.web)).c_str() : "",
                 o.masters.empty() ? "" : ", listed at the masters");
   } else if (o.kind == "tv" && o.module == nullptr && o.has_watch) {

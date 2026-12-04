@@ -70,6 +70,8 @@ net::Status tv_host_status(const TvHost& h) {
   // A playlist on the air: a hub lists the node as a channel (hub/watch.hpp's `kPlaylistKey`).
   if (!h.tv.playlist.entries.empty())
     s.keys.emplace_back("playlist", std::to_string(h.tv.playlist.entries.size()));
+  // Playlists to browse: the hub's channel line counts them (`kPlaylistsKey`).
+  if (!h.tv.shelf.empty()) s.keys.emplace_back("playlists", std::to_string(h.tv.shelf.size()));
   if (!h.source.empty()) s.keys.emplace_back(std::string(kSourceKey), h.source);
   // The WebSocket port a browser's viewer connects to (the hub's Watch page reads it).
   if (h.web != nullptr && h.web->listener.handle >= 0) {

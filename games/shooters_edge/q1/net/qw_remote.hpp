@@ -298,6 +298,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // A console setting's value by name, for a server's setting bans (Q2ClientConfig::setting);
   // set by add_remote_commands to the window's console.
   std::function<std::string(const std::string& name)> setting;
+  // A setting only the window writes, set by name where the game loaded has it.
+  std::function<void(const std::string& name, const std::string& value)> told;
   // A skin or player figure fetched while joining (ClientConfig::keep_file): the window keeps it in
   // the game's folder, or in a partial of the archive it came out of (`origin`, null when loose).
   // `kept`: one was, so once the game is begun the level is read again (RemoteStep::new_level) and

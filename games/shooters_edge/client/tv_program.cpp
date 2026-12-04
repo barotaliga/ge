@@ -21,7 +21,7 @@ namespace {
 namespace gu = ge::ui;
 
 // The keys by their USB HID scancode (the platform's key numbers).
-constexpr int kKeyB = 5, kKeyS = 22, kKeyEnter = 40, kKeyEscape = 41, kKeyTab = 43;
+constexpr int kKeyA = 4, kKeyB = 5, kKeyS = 22, kKeyEnter = 40, kKeyEscape = 41, kKeyTab = 43;
 constexpr int kKeyComma = 54, kKeyPeriod = 55, kKeyDown = 81, kKeyUp = 82;
 
 constexpr gu::Color kInk = gu::hex(0xffffff);
@@ -31,10 +31,28 @@ constexpr gu::Color kPlate = gu::hex(0x0c1014, 0.78f);
 constexpr gu::Color kButton = gu::hex(0xffffff, 0.16f);
 constexpr gu::Color kOn = gu::hex(0x2f8fdd, 0.85f);
 
-int count_of(const TvProgram& p) { return static_cast<int>(p.list.entries.size()); }
+// The list next and previous walk: the picked playlist's, else the broadcast's.
+const ge::tv::Playlist& walked(const TvProgram& p) {
+  return p.in >= 0 && p.in < static_cast<int>(p.shelf.size())
+             ? p.shelf[static_cast<size_t>(p.in)].list
+             : p.list;
+}
+
+int count_of(const TvProgram& p) { return static_cast<int>(walked(p).entries.size()); }
 
 const ge::tv::PlaylistEntry* entry_of(const TvProgram& p, int i) {
-  return i >= 0 && i < count_of(p) ? &p.list.entries[static_cast<size_t>(i)] : nullptr;
+  return i >= 0 && i < count_of(p) ? &walked(p).entries[static_cast<size_t>(i)] : nullptr;
+}
+
+bool on_air(const TvProgram& p) { return !p.list.entries.empty(); }
+bool nothing(const TvProgram& p) { return !on_air(p) && p.shelf.empty(); }
+// The Playlists page's rows: the broadcast first when there is one, then the shelf.
+int browse_rows(const TvProgram& p) {
+  return static_cast<int>(p.shelf.size()) + (on_air(p) ? 1 : 0);
+}
+
+double length_s(const ge::tv::Playlist& l) {
+  return static_cast<double>(ge::tv::playlist_round_ms(l)) / 1000.0;
 }
 
 std::string clock_of(double s) {
@@ -45,8 +63,16 @@ std::string clock_of(double s) {
 
 // Where everything sits on a `w` x `h` target.
 struct Layout {
-  float s = 1;                                       // the scale: 1 at 720 px high
-  gu::Rect strip, live, prev, next, shuffle, list;   // the strip and its buttons
+  float s = 1;                                      // the scale: 1 at 720 px high
+  gu::Rect strip, live, prev, next, shuffle, list;  // the strip and its buttons
+  gu::Rect lists;                                   // the Playlists button (no width: none)
+  gu::Rect page;                                    // the Playlists page
+  int page_first = 0, page_rows = 0;
+  float page_row_h = 0, page_rows_y = 0;
+  gu::Rect page_row(int i) const {
+    return {page.x, page_rows_y + static_cast<float>(i - page_first) * page_row_h, page.w,
+            page_row_h};
+  }
   float title_x = 0, title_right = 0, baseline = 0;  // the strip's words
   gu::Rect panel;                                    // the playlist
   int first = 0, rows = 0;                           // the rows shown: `first` on
@@ -66,7 +92,7 @@ Layout layout_of(const TvProgram& p, int w, int h) {
   l.strip = {pad, pad, fw - 2 * pad, bh + 2 * 6 * s};
   const float y = l.strip.y + 6 * s;
   l.baseline = y + 21 * s;
-  l.live = {l.strip.x + 6 * s, y, width("BACK TO LIVE"), bh};
+  l.live = {l.strip.x + 6 * s, y, on_air(p) ? width("BACK TO LIVE") : 0.0f, bh};
   float x = l.strip.right() - 6 * s;
   const auto from_right = [&](std::string_view t) {
     const float bw = width(t);
@@ -75,6 +101,7 @@ Layout layout_of(const TvProgram& p, int w, int h) {
     x -= 6 * s;
     return r;
   };
+  if (!p.shelf.empty()) l.lists = from_right("PLAYLISTS");
   l.list = from_right("PLAYLIST");
   l.shuffle = from_right("SHUFFLE");
   l.next = from_right("NEXT >");
@@ -88,6 +115,15 @@ Layout layout_of(const TvProgram& p, int w, int h) {
   const float ph = 48 * s + static_cast<float>(l.rows) * l.row_h + 10 * s;
   l.panel = {(fw - pw) / 2, std::max(l.strip.bottom() + pad, (fh - ph) / 2), pw, ph};
   l.rows_y = l.panel.y + 48 * s;
+  l.page_row_h = 58 * s;
+  const int most =
+      std::max(1, static_cast<int>((fh - l.strip.bottom() - 3 * pad - 48 * s) / l.page_row_h));
+  l.page_rows = std::min({browse_rows(p), 8, most});
+  l.page_first =
+      std::clamp(p.browse_cursor - l.page_rows / 2, 0, std::max(0, browse_rows(p) - l.page_rows));
+  const float qh = 48 * s + static_cast<float>(l.page_rows) * l.page_row_h + 10 * s;
+  l.page = {(fw - pw) / 2, std::max(l.strip.bottom() + pad, (fh - qh) / 2), pw, qh};
+  l.page_rows_y = l.page.y + 48 * s;
   return l;
 }
 
@@ -100,10 +136,20 @@ std::string fitted(const gu::Font& font, float size, std::string text, float roo
 
 }  // namespace
 
-void program_ask(const ProgramSend& send) { send(ge::tv::tv_playlist_ask()); }
+bool program_listed(const TvProgram& p) { return !nothing(p); }
+
+int program_count(const TvProgram& p) { return count_of(p); }
+
+void program_ask(const ProgramSend& send) {
+  send(ge::tv::tv_playlist_ask());
+  send(ge::tv::tv_shelf_ask());
+}
 
 bool program_open_share(TvProgram& p, std::string_view text) {
-  return ge::tv::share_parse(text, p.share_hash, p.share_at_s);
+  p.share_list = ge::tv::share_list(text);
+  p.share_browse = text == "playlists" || text == "#playlists";
+  const bool moment = ge::tv::share_parse(text, p.share_hash, p.share_at_s);
+  return moment || !p.share_list.empty() || p.share_browse;
 }
 
 ge::tv::PlaylistAt program_on_air(const TvProgram& p, double now_s) {
@@ -111,7 +157,7 @@ ge::tv::PlaylistAt program_on_air(const TvProgram& p, double now_s) {
 }
 
 bool program_live(const TvProgram& p, const Timedemo& t, double now_s) {
-  if (p.entry < 0 || p.want >= 0) return false;
+  if (p.entry < 0 || p.want >= 0 || p.in >= 0) return false;
   const ge::tv::PlaylistAt on = program_on_air(p, now_s);
   return on.entry == p.entry &&
          std::fabs(t.timeline.t - static_cast<double>(on.offset_ms) / 1000.0) <= kLiveSlackS;
@@ -122,10 +168,17 @@ void program_play(TvProgram& p, int entry, double at_s) {
   p.want = entry;
   p.want_at_s = std::max(at_s, 0.0);
   p.want_live = false;
+  p.at_end = false;
 }
 
 void program_go_live(TvProgram& p) {
-  if (count_of(p) == 0) return;
+  if (!on_air(p)) return;
+  if (p.in >= 0) {  // out of a picked playlist: the broadcast's list is walked again
+    p.in = -1;
+    p.entry = -1;
+    p.at_end = false;
+    p.order = ge::tv::playlist_order(count_of(p), p.shuffle, p.seed, -1);
+  }
   p.want = std::max(p.entry, 0);  // named anew from the broadcast when it is carried out
   p.want_at_s = 0;
   p.want_live = true;
@@ -142,31 +195,62 @@ void program_shuffle(TvProgram& p, bool on) {
   p.order = ge::tv::playlist_order(count_of(p), on, p.seed, p.entry);
 }
 
+void program_open_list(TvProgram& p, int shelf_index, int entry, double at_s) {
+  if (shelf_index < 0 || shelf_index >= static_cast<int>(p.shelf.size())) return;
+  p.in = shelf_index;
+  p.entry = -1;
+  p.want = -1;
+  p.order = ge::tv::playlist_order(count_of(p), p.shuffle, p.seed, -1);
+  program_play(p, std::max(entry, 0), at_s);
+}
+
 ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPlayback& playback,
                          double now_s, const ProgramSend& send, std::string& line,
                          std::string& error) {
   const int64_t now_ms = static_cast<int64_t>(now_s * 1000);
   if (watch.playlists != p.answers) {  // the node's playlist, and where it stood as it answered
     p.answers = watch.playlists;
-    const bool first = !p.have;
     p.have = true;
     p.list = watch.playlist;
     int64_t before = watch.on_air.offset_ms;
     for (int i = 0; i < watch.on_air.entry && i < count_of(p); i++)
       before += std::max<int64_t>(p.list.entries[static_cast<size_t>(i)].length_ms, 0);
     p.list.epoch_ms = now_ms - (watch.on_air.entry < 0 ? 0 : before);
-    if (p.entry >= count_of(p)) p.entry = -1;
-    p.order = ge::tv::playlist_order(count_of(p), p.shuffle, p.seed, p.entry);
-    if (first && count_of(p) > 0) {
-      const int shared = ge::tv::playlist_find(p.list, p.share_hash);
-      if (shared >= 0) {
-        program_play(p, shared, p.share_at_s);
-      } else {
-        program_go_live(p);
-      }
+    if (p.in < 0) {
+      if (p.entry >= count_of(p)) p.entry = -1;
+      p.order = ge::tv::playlist_order(count_of(p), p.shuffle, p.seed, p.entry);
     }
   }
-  if (count_of(p) == 0) return ProgramNews::none;
+  if (watch.shelves != p.shelf_answers) {  // the node's playlists to browse
+    p.shelf_answers = watch.shelves;
+    p.have_shelf = true;
+    const std::string was = p.in >= 0 ? p.shelf[static_cast<size_t>(p.in)].id : std::string();
+    p.shelf = watch.shelf;
+    if (!was.empty() && (p.in >= static_cast<int>(p.shelf.size()) ||
+                         p.shelf[static_cast<size_t>(p.in)].id != was)) {
+      p.in = ge::tv::shelf_find(p.shelf, was);  // it moved or left: followed, or dropped
+      if (p.in < 0) p.entry = p.want = -1;
+      p.order = ge::tv::playlist_order(count_of(p), p.shuffle, p.seed, p.entry);
+    }
+  }
+  if (!p.started && p.have && p.have_shelf) {  // what opens first: a link's, else the broadcast
+    p.started = true;
+    const int named = ge::tv::shelf_find(p.shelf, p.share_list);
+    if (named >= 0) {
+      const int at = ge::tv::playlist_find(p.shelf[static_cast<size_t>(named)].list, p.share_hash);
+      program_open_list(p, named, std::max(at, 0), at >= 0 ? p.share_at_s : 0);
+    } else if (const int shared = ge::tv::playlist_find(p.list, p.share_hash);
+               shared >= 0 && !p.share_browse) {
+      program_play(p, shared, p.share_at_s);
+    } else if (on_air(p)) {
+      program_go_live(p);
+    } else if (!p.shelf.empty()) {  // nothing on the air: the first playlist, under the page
+      program_open_list(p, 0, 0, 0);
+      p.browse = true;
+    }
+    p.browse = p.browse || (p.share_browse && !p.shelf.empty());
+  }
+  if (nothing(p) || !p.started) return ProgramNews::none;
 
   // A live start's seek read a while; once it is done, the moment is trued up, once.
   if (p.settle && p.want < 0 && playback.seek_ask < 0 && t.timeline.t > 0) {
@@ -194,7 +278,8 @@ ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPl
   }
 
   if (p.fetching >= 0 && watch.fetch_done) {  // the node sent the whole recording
-    const int got = std::exchange(p.fetching, -1);
+    const int got = p.fetching_in == p.in ? std::exchange(p.fetching, -1) : -2;
+    p.fetching = -1;
     std::vector<uint8_t> bytes = std::move(watch.fetched);
     const bool missing = std::exchange(watch.fetch_missing, false);
     watch.fetched.clear();
@@ -232,9 +317,10 @@ ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPl
   }
 
   if (p.want >= 0 && p.fetching < 0) {
-    const ge::tv::PlaylistEntry& e = p.list.entries[static_cast<size_t>(p.want)];
+    const ge::tv::PlaylistEntry& e = walked(p).entries[static_cast<size_t>(p.want)];
     send(ge::tv::tv_get(e.sha256));
     p.fetching = p.want;
+    p.fetching_in = p.in;
     line = "Loading " + ge::tv::playlist_title(e) + "...";
     return ProgramNews::loading;
   }
@@ -243,9 +329,20 @@ ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPl
 
 void program_ended(TvProgram& p, double now_s) {
   if (p.want >= 0 || p.entry < 0) return;
+  if (p.in >= 0) {  // a picked playlist: the next along the order, and the page after the last
+    if (p.at_end) return;
+    if (!p.order.empty() && p.order.back() == p.entry) {
+      p.at_end = true;
+      p.browse = true;
+      p.browse_cursor = p.in + (on_air(p) ? 1 : 0);
+    } else {
+      program_skip(p, 1);
+    }
+    return;
+  }
   // Live to its end: the broadcast is at this entry's last moments or has just begun the next.
   const ge::tv::PlaylistAt on = program_on_air(p, now_s);
-  const ge::tv::PlaylistEntry& e = p.list.entries[static_cast<size_t>(p.entry)];
+  const ge::tv::PlaylistEntry& e = walked(p).entries[static_cast<size_t>(p.entry)];
   const double slack_ms = kLiveEndSlackS * 1000;
   const int after = (p.entry + 1) % count_of(p);
   const bool live =
@@ -262,8 +359,8 @@ void program_ended(TvProgram& p, double now_s) {
 
 bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int w, int h,
                    double now_s) {
-  if (count_of(p) == 0) return false;
-  const bool was_open = p.open;
+  if (nothing(p)) return false;
+  const bool was_open = p.open, was_browse = p.browse;
   const Layout l = layout_of(p, w, h);
   const bool moved = in.x >= 0 && (in.x != p.pointer_x || in.y != p.pointer_y);
   p.pointer_x = in.x;
@@ -275,16 +372,46 @@ bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int
   p.was_button = in.button;
   const auto hit = [&](const gu::Rect& r) { return click && r.contains(in.x, in.y); };
 
-  if (in.tapped(kKeyTab) || hit(l.list)) {
+  if (!p.shelf.empty() && (in.tapped(kKeyA) || hit(l.lists))) {
+    p.browse = !p.browse;
+    p.open = false;
+    if (p.browse) p.browse_cursor = p.in >= 0 ? p.in + (on_air(p) ? 1 : 0) : 0;
+  } else if (p.browse && in.tapped(kKeyEscape)) {
+    p.browse = false;
+  } else if (count_of(p) > 0 && (in.tapped(kKeyTab) || hit(l.list))) {
     p.open = !p.open;
+    p.browse = false;
     if (p.open) p.cursor = std::max(p.entry, 0);
   } else if (p.open && in.tapped(kKeyEscape)) {
     p.open = false;
   }
+  if (p.browse && was_browse) {
+    const int rows = browse_rows(p);
+    if (in.tapped(kKeyDown)) p.browse_cursor = std::min(p.browse_cursor + 1, rows - 1);
+    if (in.tapped(kKeyUp)) p.browse_cursor = std::max(p.browse_cursor - 1, 0);
+    int pick = in.tapped(kKeyEnter) ? p.browse_cursor : -1;
+    for (int i = l.page_first; click && i < l.page_first + l.page_rows; i++)
+      if (l.page_row(i).contains(in.x, in.y)) pick = i;
+    if (pick >= 0 && pick < rows) {
+      p.browse = false;
+      if (on_air(p) && pick == 0) {
+        program_go_live(p);
+      } else {
+        program_open_list(p, pick - (on_air(p) ? 1 : 0), 0, 0);
+      }
+    } else if (click && !l.page.contains(in.x, in.y) && !l.strip.contains(in.x, in.y) &&
+               (p.entry >= 0 || p.want >= 0)) {
+      p.browse = false;
+    }
+    return true;
+  }
+  if (p.browse) return true;
+  if (count_of(p) == 0) return false;
   if (in.tapped(kKeyPeriod) || hit(l.next)) program_skip(p, 1);
   if (in.tapped(kKeyComma) || hit(l.prev)) program_skip(p, -1);
   if (in.tapped(kKeyS) || hit(l.shuffle)) program_shuffle(p, !p.shuffle);
-  if ((in.tapped(kKeyB) || hit(l.live)) && !program_live(p, t, now_s)) program_go_live(p);
+  if (on_air(p) && (in.tapped(kKeyB) || hit(l.live)) && !program_live(p, t, now_s))
+    program_go_live(p);
   if (p.open && was_open) {
     if (in.tapped(kKeyDown)) p.cursor = std::min(p.cursor + 1, count_of(p) - 1);
     if (in.tapped(kKeyUp)) p.cursor = std::max(p.cursor - 1, 0);
@@ -303,7 +430,7 @@ bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int
 
 void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, int w, int h,
                   double now_s) {
-  if (count_of(p) == 0) return;
+  if (nothing(p)) return;
   const Layout l = layout_of(p, w, h);
   const float s = l.s;
   const gu::Font& font = gu::ui_font();
@@ -313,35 +440,81 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
     overlay.rect(r, plate, 5 * s);
     overlay.text(font, 17 * s, r.x + r.w / 2, r.y + 21 * s, text, kInk, gu::Align::center);
   };
-  const bool whole = p.open || now_s <= p.shown_until || p.entry < 0;
+  const bool whole = p.open || p.browse || now_s <= p.shown_until || p.entry < 0;
   if (!whole) {  // the badge alone: live, or not
+    if (!on_air(p)) return;
     const gu::Rect r{l.live.x, l.live.y, font.advance(live ? "LIVE" : "NOT LIVE", 17 * s) + 20 * s,
                      l.live.h};
     button(r, live ? "LIVE" : "NOT LIVE", live ? kLive : kPlate);
     return;
   }
   overlay.rect(l.strip, kPlate, 8 * s);
-  button(l.live, live ? "LIVE" : "BACK TO LIVE", live ? kLive : kButton);
+  if (on_air(p)) button(l.live, live ? "LIVE" : "BACK TO LIVE", live ? kLive : kButton);
   button(l.prev, "< PREV", kButton);
   button(l.next, "NEXT >", kButton);
   button(l.shuffle, "SHUFFLE", p.shuffle ? kOn : kButton);
   button(l.list, "PLAYLIST", p.open ? kOn : kButton);
+  if (l.lists.w > 0) button(l.lists, "PLAYLISTS", p.browse ? kOn : kButton);
   const int shown = p.want >= 0 ? p.want : p.entry;
   if (const ge::tv::PlaylistEntry* e = entry_of(p, shown)) {
     std::string words = std::to_string(shown + 1) + "/" + std::to_string(count_of(p)) + "  " +
                         ge::tv::playlist_title(*e);
+    if (p.in >= 0) words = p.shelf[static_cast<size_t>(p.in)].title + "  " + words;
     if (p.want >= 0) words = "Loading " + words;
     overlay.text(font, 18 * s, l.title_x, l.baseline,
                  fitted(font, 18 * s, std::move(words), l.title_right - l.title_x), kInk);
   }
+  if (p.browse) {  // the Playlists page: the broadcast, then every playlist to browse
+    overlay.rect(l.page, gu::hex(0x0c1014, 0.92f), 10 * s);
+    overlay.text(font, 22 * s, l.page.x + 16 * s, l.page.y + 32 * s, "Playlists", kInk);
+    overlay.text(font, 15 * s, l.page.right() - 16 * s, l.page.y + 31 * s,
+                 "Up/Down  Enter plays  A closes", kDim, gu::Align::right);
+    const int air = on_air(p) ? 1 : 0;
+    for (int i = l.page_first; i < l.page_first + l.page_rows; i++) {
+      const gu::Rect r = l.page_row(i);
+      const bool pointed = r.contains(p.pointer_x, p.pointer_y);
+      if (i == p.browse_cursor || pointed)
+        overlay.rect(gu::inset(r, 2 * s), gu::hex(0xffffff, i == p.browse_cursor ? 0.16f : 0.08f),
+                     5 * s);
+      const bool broadcast = air == 1 && i == 0;
+      const ge::tv::NamedPlaylist* n = broadcast ? nullptr : &p.shelf[static_cast<size_t>(i - air)];
+      const ge::tv::Playlist& list = broadcast ? p.list : n->list;
+      const bool playing = broadcast ? p.in < 0 && p.entry >= 0 : p.in == i - air;
+      float right = r.right() - 16 * s;
+      const std::string size = std::to_string(list.entries.size()) +
+                               (list.entries.size() == 1 ? " recording  " : " recordings  ") +
+                               clock_of(length_s(list));
+      right -=
+          overlay.text(font, 16 * s, right, r.y + 24 * s, size, kDim, gu::Align::right) + 14 * s;
+      float x = r.x + 18 * s;
+      if (broadcast) {
+        const float bw = font.advance("ON AIR", 13 * s) + 12 * s;
+        overlay.rect({x, r.y + 9 * s, bw, 18 * s}, kLive, 4 * s);
+        overlay.text(font, 13 * s, x + bw / 2, r.y + 22.5f * s, "ON AIR", kInk, gu::Align::center);
+        x += bw + 10 * s;
+      }
+      overlay.text(font, 18 * s, x, r.y + 24 * s,
+                   fitted(font, 18 * s, broadcast ? "The broadcast" : n->title, right - x),
+                   playing ? gu::hex(0x6cc4ff) : kInk);
+      const std::string under =
+          broadcast ? "What everyone sees now, round and round" : n->description;
+      overlay.text(font, 15 * s, r.x + 18 * s, r.y + 45 * s,
+                   fitted(font, 15 * s, under, r.w - 36 * s), kDim);
+    }
+    return;
+  }
   if (!p.open) return;
 
   overlay.rect(l.panel, gu::hex(0x0c1014, 0.92f), 10 * s);
-  overlay.text(font, 22 * s, l.panel.x + 16 * s, l.panel.y + 32 * s, "Playlist", kInk);
+  overlay.text(font, 22 * s, l.panel.x + 16 * s, l.panel.y + 32 * s,
+               p.in >= 0 ? fitted(font, 22 * s, p.shelf[static_cast<size_t>(p.in)].title,
+                                  l.panel.w - 290 * s)
+                         : std::string("Playlist"),
+               kInk);
   overlay.text(font, 15 * s, l.panel.right() - 16 * s, l.panel.y + 31 * s,
                "Up/Down  Enter plays  Tab closes", kDim, gu::Align::right);
   for (int i = l.first; i < l.first + l.rows; i++) {
-    const ge::tv::PlaylistEntry& e = p.list.entries[static_cast<size_t>(i)];
+    const ge::tv::PlaylistEntry& e = walked(p).entries[static_cast<size_t>(i)];
     const gu::Rect r = l.row(i);
     const bool pointed = r.contains(p.pointer_x, p.pointer_y);
     if (i == p.cursor || pointed)
@@ -357,7 +530,7 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
     right -= overlay.text(font, 16 * s, right, base, e.game.empty() ? e.map : e.game + " " + e.map,
                           kDim, gu::Align::right) +
              14 * s;
-    if (i == on.entry) {  // what the broadcast shows now
+    if (p.in < 0 && i == on.entry) {  // what the broadcast shows now
       const float bw = font.advance("ON AIR", 13 * s) + 12 * s;
       right -= bw;
       overlay.rect({right, r.y + 8 * s, bw, 18 * s}, kLive, 4 * s);
@@ -373,7 +546,9 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
 
 std::string program_share(const TvProgram& p, const Timedemo& t) {
   const ge::tv::PlaylistEntry* e = entry_of(p, p.entry);
-  return e == nullptr || !t.active ? std::string() : ge::tv::share_text(*e, t.timeline.t);
+  if (e == nullptr || !t.active) return {};
+  const std::string moment = ge::tv::share_text(*e, t.timeline.t);
+  return p.in >= 0 ? "list=" + p.shelf[static_cast<size_t>(p.in)].id + "&" + moment : moment;
 }
 
 }  // namespace shooters_edge::client

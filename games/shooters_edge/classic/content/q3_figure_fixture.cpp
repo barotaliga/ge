@@ -182,6 +182,8 @@ Files q3_things_fixture() {
   thing("models/weaphits/crackle.md3", {-6, -6, -6}, {6, 6, 6}, glow, {});
   thing("models/misc/telep.md3", {-16, -16, 0}, {16, 16, 56}, glow, {});
   // Some of the pieces of a body burst apart: either head, and what is thrown once and twice.
+  thing("models/weapons2/shells/m_shell.md3", {-2, -1, -1}, {2, 1, 1}, metal, {});
+  thing("models/weapons2/shells/s_shell.md3", {-3, -1, -1}, {3, 1, 1}, metal, {});
   thing("models/gibs/skull.md3", {-4, -4, -4}, {4, 4, 4}, metal, {});
   thing("models/gibs/brain.md3", {-3, -3, -3}, {3, 3, 3}, metal, {});
   thing("models/gibs/abdomen.md3", {-6, -5, -4}, {6, 5, 4}, metal, {});

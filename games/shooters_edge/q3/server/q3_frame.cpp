@@ -24,7 +24,10 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
+#include <iterator>
+#include <utility>
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -110,6 +113,50 @@ void run(Q3Game& g, int32_t n) {
   q3_run_think(g, e);
 }
 
+// A number as a console shows it: whole when it is whole.
+std::string shown(float v) {
+  if (v == static_cast<float>(static_cast<int32_t>(v)))
+    return std::to_string(static_cast<int32_t>(v));
+  char text[32];
+  std::snprintf(text, sizeof text, "%g", static_cast<double>(v));
+  return text;
+}
+
+// THE SETTINGS EVERYONE IS TOLD OF: the rules a match is played by. One that differs from what
+// was last told is printed to all, by the name its server types; a level's first frame only
+// takes note, so a new map tells nothing.
+void tell_changes(Q3Game& g) {
+  const Q3Settings& set = g.set;
+  const std::pair<std::string_view, std::string> now[] = {
+      {"dmflags", std::to_string(set.dm_flags)},
+      {"fraglimit", std::to_string(set.frag_limit)},
+      {"timelimit", std::to_string(set.time_limit)},
+      {"capturelimit", std::to_string(set.capture_limit)},
+      {"g_friendlyFire", set.friendly_fire ? "1" : "0"},
+      {"g_warmup", std::to_string(set.warmup)},
+      {"g_doWarmup", set.do_warmup ? "1" : "0"},
+      {"g_speed", shown(set.speed)},
+      {"g_gravity", shown(set.gravity)},
+      {"g_knockback", shown(set.knockback)},
+      {"g_quadfactor", shown(set.quad_factor)},
+      {"g_weaponrespawn", std::to_string(set.weapon_respawn)},
+      {"g_weaponTeamRespawn", std::to_string(set.weapon_team_respawn)},
+      {"g_forcerespawn", std::to_string(set.force_respawn)},
+      {"g_inactivity", std::to_string(set.inactivity)},
+  };
+  std::vector<std::string>& told = g.level.told_settings;
+  const bool first = told.size() != std::size(now);
+  if (first) told.resize(std::size(now));
+  for (size_t i = 0; i < std::size(now); ++i) {
+    if (told[i] == now[i].second) continue;
+    if (!first)
+      q3_send(
+          g, -1,
+          "print \"Server: " + std::string(now[i].first) + " changed to " + now[i].second + "\n\"");
+    told[i] = now[i].second;
+  }
+}
+
 }  // namespace
 
 void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, int32_t time,
@@ -160,10 +207,10 @@ void q3_game_frame(Q3Game& g, int32_t time) {
   ++level.frame;
   level.previous_time = std::exchange(level.time, time);
   if (const std::string told = std::exchange(level.world_gravity, {}); !told.empty()) {
-    const auto gravity = static_cast<float>(std::strtod(told.c_str(), nullptr));
-    if (gravity != std::exchange(g.set.gravity, gravity))
-      q3_send(g, -1, "print \"Server: g_gravity changed to " + told + "\n\"");
+    tell_changes(g);  // noted as the server had it, so a map's own gravity is told as a change
+    g.set.gravity = static_cast<float>(std::strtod(told.c_str(), nullptr));
   }
+  tell_changes(g);
 
   for (int32_t n = 0; n < level.entity_count; ++n)
     if (g.ents[n].in_use) run(g, n);

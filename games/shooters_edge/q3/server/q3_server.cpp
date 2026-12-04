@@ -417,17 +417,33 @@ void make_setting(Q3Server& s, const std::vector<std::string_view>& words) {
   s.cvars.set(words[1], value, con::Source::local, true);
 }
 
+// A RESTART ASKED BY NAME (`map_restart [seconds]`): with seconds to wait (5 when none are
+// named) the count is told on the warm-up's clock and the frame that passes it makes the
+// change; with none, or when matches open with a warm-up of their own, the change is made now.
+// One asked while another waits is dropped. True when the change is made.
+template <typename Words>
+bool ask_restart(Q3Server& s, const Words& words) {
+  constexpr int32_t kUsualWaitS = 5;
+  if (s.restart_at != 0) return false;
+  const int32_t wait_s = words.size() > 1 ? std::max(0, q3_read_int(words[1])) : kUsualWaitS;
+  if (wait_s > 0 && !s.game.set.do_warmup) {
+    s.restart_at = s.time_ms + wait_s * 1000;
+    s.game.config[kQ3CsWarmup] = std::to_string(s.restart_at);
+    s.game.config_changed.push_back(kQ3CsWarmup);
+    return false;
+  }
+  s.pending_map = s.map_name;
+  s.pending_change = MapChange::restart;
+  return true;
+}
+
 // One command the rules asked of the server's console. `closing`: it came of the line a match's
 // end runs, so a map it names follows this one as the next level. True when it changes the map.
 bool run_command(Q3Server& s, std::string_view line, bool closing) {
   const std::vector<std::string_view> words = q3_split_words(line);
   if (words.empty()) return false;
   const bool sets = words[0] == "set" || words[0] == "seta" || words[0] == "sets";
-  if (words[0] == "map_restart") {
-    s.pending_map = s.map_name;
-    s.pending_change = MapChange::restart;
-    return true;
-  }
+  if (words[0] == "map_restart") return ask_restart(s, words);
   if ((words[0] == "map" || words[0] == "devmap") && words.size() > 1) {
     s.pending_map = std::string(words[1]);
     s.pending_change = closing ? MapChange::change_level : MapChange::new_game;
@@ -683,6 +699,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   s.map_name = map.name;
   s.game.set.map_name = map.name;
   s.pending_map.clear();
+  s.restart_at = 0;
   s.stop_reason.clear();
   s.console_read = 0;
   s.game.console.clear();
@@ -759,6 +776,11 @@ void q3_frame(void* r, const sh::Packet* packets, int count) {
   const int32_t step = 1000 / std::clamp(s.fps, 10, 125);
   while (s.host_ms + 1e-6 >= s.time_ms + step && s.pending_map.empty()) {
     q3_game_frame(s.game, s.time_ms += step);
+    if (s.restart_at != 0 && s.time_ms > s.restart_at) {
+      s.restart_at = 0;
+      s.pending_map = s.map_name;
+      s.pending_change = MapChange::restart;
+    }
     drain(s);
   }
   after_call(s);
@@ -801,8 +823,7 @@ bool q3_console(void* r, const std::string& line) {
     return true;
   }
   if (word == "map_restart" || word == "restart") {
-    s.pending_map = s.map_name;
-    s.pending_change = MapChange::restart;
+    ask_restart(s, words);
     return true;
   }
   if (const con::Cvar* setting = s.cvars.find(word); setting != nullptr) {

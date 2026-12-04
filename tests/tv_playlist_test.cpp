@@ -146,3 +146,49 @@ TEST(a_viewer_who_asks_is_sent_the_playlist_and_where_it_stands) {
   CHECK(watch[1].playlists == 1 && watch[1].playlist.entries.empty() &&
         watch[1].on_air.entry == -1);
 }
+
+TEST(a_playlist_file_has_a_head_an_id_and_a_word_in_a_link) {
+  std::string title, description;
+  const std::string rest = tv::playlist_head(
+      "# the final\n  title:  9 vs DR \r\ndescription: The whole game\na.mvd Map one\n", title,
+      description);
+  CHECK(title == "9 vs DR" && description == "The whole game");
+  std::vector<tv::PlaylistLine> lines;
+  std::string error;
+  CHECK(tv::playlist_parse(rest, lines, error));
+  CHECK(lines.size() == 1 && lines[0].file == "a.mvd" && lines[0].line == 4);
+  CHECK(tv::playlist_head("a.mvd\n", title, description) == "a.mvd\n" && title.empty());
+  CHECK(tv::playlist_id("lists/Grand Final (9 vs DR).txt") == "grand-final--9-vs-dr-");
+  CHECK(tv::playlist_id("week_1.txt") == "week_1" && tv::playlist_id("").empty());
+  CHECK(tv::share_list("#list=grand-final&demo=aaaaaaaa&t=3") == "grand-final");
+  CHECK(tv::share_list("demo=aaaaaaaa&t=3").empty() && tv::share_list("list=<b>").empty());
+  std::vector<tv::NamedPlaylist> shelf(2);
+  shelf[0].id = "a";
+  shelf[1].id = "b";
+  CHECK(tv::shelf_find(shelf, "b") == 1 && tv::shelf_find(shelf, "c") == -1 &&
+        tv::shelf_find(shelf, "") == -1);
+}
+
+TEST(a_viewer_who_asks_is_sent_the_playlists_to_browse) {
+  tv::Node n;
+  tv::NamedPlaylist one;
+  one.id = "final";
+  one.title = "9 vs DR";
+  one.description = "The whole game";
+  one.list = three();
+  n.shelf = {one, tv::NamedPlaylist{"empty", "", "", {}}};
+  tv::tv_join(n, 1);
+  CHECK(!tv::tv_receive(n, 1, tv::tv_shelf_ask()));  // no hello yet
+  tv::tv_join(n, 2);
+  CHECK(tv::tv_receive(n, 2, tv::tv_hello("ann", false)));
+  CHECK(tv::tv_receive(n, 2, tv::tv_shelf_ask()));
+  tv::Watch w;
+  tv::tv_update(n, 5, [&](int, std::span<const uint8_t> m) { return tv::watch_receive(w, m); });
+  CHECK_MSG(w.error.empty(), w.error);
+  CHECK(w.shelves == 1 && w.shelf.size() == 2);
+  CHECK(w.shelf[0].id == "final" && w.shelf[0].title == "9 vs DR" &&
+        w.shelf[0].description == "The whole game" && w.shelf[0].list.entries.size() == 3);
+  CHECK(w.shelf[0].list.entries[1].sha256 == "bbbbbbbbbbbbbbbb" &&
+        w.shelf[0].list.entries[1].length_ms == 30000);
+  CHECK(w.shelf[1].id == "empty" && w.shelf[1].list.entries.empty());
+}

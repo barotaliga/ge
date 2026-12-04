@@ -59,6 +59,8 @@ namespace ge::hub {
 inline constexpr std::string_view kWebPortKey = "web";
 // The status key a TV node that broadcasts a playlist carries its entries' count in.
 inline constexpr std::string_view kPlaylistKey = "playlist";
+// The status key a TV node carries the count of its playlists to browse in.
+inline constexpr std::string_view kPlaylistsKey = "playlists";
 // The bots a Play page's match seats beside the player.
 inline constexpr int kPlayBots = 3;
 // The viewer's files are cached this long.

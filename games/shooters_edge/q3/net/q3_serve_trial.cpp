@@ -179,7 +179,7 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
 
     if (restart_ms >= 0 && !restarted && now >= restart_ms) {
       restarted = true;
-      q3_serve_console(*serve, "map_restart");
+      q3_serve_console(*serve, "map_restart 0");
     }
     q3_serve_frame(*serve, now_us);
 

@@ -24,6 +24,12 @@
 // A SHARED MOMENT (`share_text`, `share_parse`): `demo=<the hash's first 12>&t=<seconds>`, which a
 // page keeps after the `#` of its address; `playlist_find` names the entry such a hash starts.
 //
+// PLAYLISTS TO BROWSE (`NamedPlaylist`): beside the one on the air a node may keep playlists a
+// viewer picks from and watches from the start (a whole match, a tournament's final). Such a
+// file is a list's text with a head: a line `title: <words>` and a line `description: <words>`
+// (`playlist_head`); its id is the file's name without the ending, made of `a-z 0-9 - _`
+// (`playlist_id`), which a shared moment names as `list=<id>`.
+//
 // ge:summary A TV node's playlist: recordings on one shared clock, the list's text, a viewer's
 // ge:summary order, a shared moment's words
 // ge:keywords tv playlist broadcast clock epoch round playlist_at playlist_parse shuffle order
@@ -41,6 +47,8 @@ namespace ge::tv {
 
 inline constexpr size_t kMostPlaylist = 4096;  // entries a list or a message may hold
 inline constexpr size_t kShareHash = 12;       // a shared moment's hash, hex digits
+inline constexpr size_t kMostShelf = 256;      // playlists to browse a node keeps
+inline constexpr size_t kMostListId = 48;      // a playlist id's length
 
 struct PlaylistEntry {
   std::string sha256;  // the file's, as the library lists it
@@ -81,6 +89,22 @@ struct PlaylistLine {
 // The list's text read. False with the line and what is wrong with it.
 bool playlist_parse(std::string_view text, std::vector<PlaylistLine>& out, std::string& error);
 
+// A playlist to browse: what a viewer reads before picking it, and its recordings in order.
+struct NamedPlaylist {
+  std::string id;  // `a-z 0-9 - _`, unique on its node
+  std::string title, description;
+  Playlist list;  // no epoch: it plays from its first entry when picked
+};
+// A playlist file's head taken off: `title` and `description` from their lines ("" when there is
+// none), and the text returned with those lines blank, for `playlist_parse` (the line numbers
+// stay).
+std::string playlist_head(std::string_view text, std::string& title, std::string& description);
+// A file's name as an id: its ending dropped, lower case, every other character a `-`, at most
+// `kMostListId` long. "" when nothing is left.
+std::string playlist_id(std::string_view file_name);
+// The shelf's playlist with this id, or -1.
+int shelf_find(const std::vector<NamedPlaylist>& shelf, std::string_view id);
+
 // The order a viewer walks `count` entries in: the list's own, or shuffled off `seed` with
 // `first` leading (when it names an entry).
 std::vector<int> playlist_order(int count, bool shuffle, uint32_t seed, int first);
@@ -91,5 +115,7 @@ int playlist_step(const std::vector<int>& order, int entry, int step);
 // no demo; a missing or unreadable time is 0.
 std::string share_text(const PlaylistEntry& e, double t_s);
 bool share_parse(std::string_view text, std::string& hash, double& t_s);
+// The playlist a shared moment names (`list=<id>` among its words), or "".
+std::string share_list(std::string_view text);
 
 }  // namespace ge::tv
