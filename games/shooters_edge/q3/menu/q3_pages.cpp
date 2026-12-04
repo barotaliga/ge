@@ -459,6 +459,7 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   if (tier == nullptr || map == nullptr) return;
   tier->disabled = map->disabled = false;
   std::vector<std::string> names;
+  names.reserve(tiers.size());
   for (const Tier& t : tiers) names.push_back(t.name);
   offer(tier, std::move(names));
   const Tier* picked = tiers.empty() ? nullptr : &tiers[static_cast<size_t>(tier->choice)];
