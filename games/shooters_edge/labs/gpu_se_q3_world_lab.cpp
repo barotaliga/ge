@@ -241,12 +241,16 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   // The first figure's rail, from its gun to the wall over the eye's right shoulder.
   const Wall railed = wall(-24, 0.12f);
   burst(railed, gc::kQ3Railgun, false, 600, cl::Q3Mark::hole, 24);
+  // In its shooter's colours: a blue core, the hole it leaves in cyan.
+  if (railed.met) scene.effects.back().colour = {0, 0, 1}, scene.effects.back().colour2 = {0, 1, 1};
   if (struck_now) return scene;
   if (railed.met) {
     scene.effects.push_back({.kind = cl::Q3EffectKind::rail,
                              .weapon = gc::kQ3Railgun,
                              .owner = 0,
                              .born_ms = time_ms - 100,
+                             .colour = {0, 0, 1},
+                             .colour2 = {0, 1, 1},
                              .age = 0.25f,
                              .at = {one.origin.x, one.origin.y, one.origin.z + 26},
                              .to = railed.at});

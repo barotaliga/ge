@@ -112,13 +112,18 @@ void night_over(SkyPick& pick, std::string_view map);
 
 // THE MAP'S OWN HOUR: a map whose sky texture is bright (the classic renderer draws it as a day
 // sky: the violet-blue one) is seen by day under `pick`; one whose sky is dark (the red-brown
-// smoke, under kDarkSky of the white) under its classic night.
+// smoke, under kDarkSky of the white) under its classic night. A sky with no air ("void") is
+// neither: it keeps the void's day, black at every hour with the stars out round the sun, since
+// a night's planet and twilight show through a sky face several times brighter than the rooms
+// the map's own light paints.
 inline constexpr double kDarkSky = 0.05;
 bool dark_sky(const SkyPick& pick);
-// The same for a map of `family`. A 46 map under a sky with no air ("void") keeps the void's day,
-// which is black at every hour with the stars out round the sun: the planet of its night shows
-// through a sky face several times brighter than the rooms the map's own light paints.
-bool dark_sky(const SkyPick& pick, brush::Family family);
+// SPACE: a sky more than this much black (`SkyColours::black`) has no air, whatever colour its
+// planets and nebulae give its mean; the pick is the void. `no_air`: the pick is one, so the
+// map's own sky pictures are the truest thing to draw through its sky faces, and its stack of
+// cloud is empty.
+inline constexpr double kSpaceSky = 0.5;
+bool no_air(const SkyPick& pick);
 
 // THE HOUR SET (sv_hour, `at_hour`): the sun where it stands at `hour` (0 .. 24) on a summer's day
 // at the latitude the night's stars turn over (46 N, the sun 15 degrees north of the equator): up

@@ -107,6 +107,44 @@ TEST(the_box_is_the_rt_pictures_smaller_side_and_every_picture_is_rescaled_to_it
   CHECK(scene.sky_box.width == 72u && scene.sky_box.height == 48u);
 }
 
+TEST(a_boxs_colours_count_how_much_of_it_is_black) {
+  // Six pictures of black with one bright disc in a corner of each: the mean is the disc's
+  // colour, dimmed, and nearly all of what is read (the sides' upper halves and the top) is black.
+  std::array<as::Image, 6> set;
+  const int n = 32;
+  for (as::Image& p : set) {
+    p.width = p.height = n;
+    p.rgba.assign(size_t(n) * size_t(n) * 4, 0);
+    for (int y = 0; y < 4; ++y) {
+      for (int x = 0; x < 4; ++x) {
+        uint8_t* t = &p.rgba[(size_t(y) * size_t(n) + size_t(x)) * 4];
+        t[0] = 255, t[1] = 96, t[2] = 64;
+      }
+    }
+    for (size_t i = 3; i < p.rgba.size(); i += 4) p.rgba[i] = 255;
+  }
+  ba::Scene scene;
+  CHECK(ba::build_sky_box(set, &scene));
+  const ba::SkyColours space = ba::sky_box_colours(scene);
+  CHECK(space.found && space.black > 0.9 && space.black < 1);
+  CHECK(space.back[0] > space.back[1] && space.back[1] > space.back[2] && space.back[0] < 0.1);
+  // A box of one mid colour holds no black at all.
+  for (as::Image& p : set) {
+    for (size_t i = 0; i < p.rgba.size(); i += 4) p.rgba[i] = 120, p.rgba[i + 1] = 60;
+  }
+  ba::Scene dusk;
+  CHECK(ba::build_sky_box(set, &dusk));
+  CHECK(ba::sky_box_colours(dusk).black == 0);
+  // Nor does a night's dark smoke, a few thousandths of white: dark, with air in it.
+  for (as::Image& p : set) {
+    for (size_t i = 0; i < p.rgba.size(); i += 4)
+      p.rgba[i] = 15, p.rgba[i + 1] = 11, p.rgba[i + 2] = 7;
+  }
+  ba::Scene smoke;
+  CHECK(ba::build_sky_box(set, &smoke));
+  CHECK(ba::sky_box_colours(smoke).black == 0);
+}
+
 TEST(an_empty_picture_refuses_the_whole_box) {
   std::array<as::Image, 6> set = coded_set(8);
   set[4] = {};

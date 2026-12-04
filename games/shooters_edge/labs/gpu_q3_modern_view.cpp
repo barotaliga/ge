@@ -87,7 +87,7 @@ bool open_modern_view(gpu::Device& device, const content::SearchPath& files,
     if (worn[i] != 0 && pictures[i].rgba.empty() && !pictures[i].hidden)
       v.unpictured.push_back(pictures[i].name + " (" + std::to_string(worn[i]) + " faces)");
   v.sky = ba::pick_sky(v.scene.sky_colours, name);
-  if (ba::dark_sky(v.sky, v.scene.map.family)) ba::night_over(v.sky, name);
+  if (ba::dark_sky(v.sky)) ba::night_over(v.sky, name);
   // The sun where the map's own sky has it (the light its lightmaps were worked out under).
   if (plays && over->sky) {
     if (const brush::Sun* sun = brush::map_sun(v.scene.map, set.book)) {
