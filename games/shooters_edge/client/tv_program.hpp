@@ -63,41 +63,51 @@ enum class ProgramNews : uint8_t {
 };
 
 struct TvProgram {
-  // What the node said.
-  ge::tv::Playlist list;  // its epoch on the viewer's clock (`program_step`'s `now_s`, as ms)
-  bool have = false;      // an answer came (`list` may be empty: the node has no playlist)
-  int64_t answers = 0;    // of the watch's, taken
-  // What plays.
-  int entry = -1;          // the entry playing (-1: none yet)
-  int want = -1;           // the entry asked for (-1: none)
-  double want_at_s = 0;    // where it starts, s
-  bool want_live = false;  // it starts at the broadcast's moment when it comes
-  int fetching = -1;       // the entry the node is sending (one at a time)
-  int fetching_in = -1;    // the playlist it is an entry of (as `in`)
-  // The node's playlists to browse, and which one is walked (-1: the broadcast's).
-  std::vector<ge::tv::NamedPlaylist> shelf;
-  bool have_shelf = false;
+  // The fields lie widest first (the struct is copied for a picture); they read in groups:
+  // WHAT THE NODE SAID. `list` is its playlist, its epoch on the viewer's clock (`program_step`'s
+  // `now_s`, as ms); `have`: an answer came (`list` may be empty: no playlist on the air);
+  // `answers`: of the watch's, taken. `shelf` is its playlists to browse, `have_shelf` and
+  // `shelf_answers` the same for them; `in` the one walked (-1: the broadcast's).
+  // WHAT PLAYS. `entry` plays (-1: none yet); `want` is asked for (-1: none) from `want_at_s`,
+  // or at the broadcast's moment when `want_live`; `fetching` is the entry the node is sending
+  // (one at a time), an entry of the playlist `fetching_in` (as `in`). `at_end`: the picked
+  // playlist's last recording ended, and the page was shown.
+  // THE ORDER next and previous walk: `order`, a shuffle of `seed` when `shuffle`.
+  // A SHARED MOMENT to open in place of the broadcast, until the answers come: `share_hash` from
+  // `share_at_s`, in the playlist `share_list`; `share_browse`: the link asked for the Playlists
+  // page. `started`: what to open first was decided.
+  // THE OVERLAY. `open`: the playlist is up, `cursor` its marked row; `browse`: the Playlists
+  // page is up, `browse_cursor` its marked row; the pointer as last seen, px; `settle`: a live
+  // start's seek is to be trued up once it is done; the strip shows until `shown_until`.
+  int64_t answers = 0;
+  double want_at_s = 0;
   int64_t shelf_answers = 0;
-  int in = -1;
-  bool at_end = false;  // the picked playlist's last recording ended, and the page was shown
-  // The order next and previous walk.
-  bool shuffle = false;
-  std::vector<int> order;
-  uint32_t seed = 1;
-  // A shared moment to open in place of the broadcast, until the playlist comes.
-  std::string share_hash, share_list;
   double share_at_s = 0;
-  bool share_browse = false;  // the link asked for the Playlists page
-  bool started = false;       // what to open first was decided
-  // The overlay.
-  bool open = false;    // the playlist is up
-  int cursor = 0;       // its marked row
-  bool browse = false;  // the Playlists page is up
-  int browse_cursor = 0;
-  bool was_button = false;
-  float pointer_x = -1, pointer_y = -1;  // px, as last seen
-  bool settle = false;                   // a live start's seek is to be trued up once it is done
   double shown_until = 0;
+  std::vector<ge::tv::NamedPlaylist> shelf;
+  std::vector<int> order;
+  ge::tv::Playlist list;
+  std::string share_hash, share_list;
+  int entry = -1;
+  int want = -1;
+  int fetching = -1;
+  int fetching_in = -1;
+  int in = -1;
+  uint32_t seed = 1;
+  int cursor = 0;
+  int browse_cursor = 0;
+  float pointer_x = -1, pointer_y = -1;
+  bool have = false;
+  bool want_live = false;
+  bool have_shelf = false;
+  bool at_end = false;
+  bool shuffle = false;
+  bool share_browse = false;
+  bool started = false;
+  bool open = false;
+  bool browse = false;
+  bool was_button = false;
+  bool settle = false;
 };
 
 using ProgramSend = std::function<void(std::span<const uint8_t>)>;
