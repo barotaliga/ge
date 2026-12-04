@@ -158,6 +158,15 @@ its classic look by default**: a newer game's better picture never reaches an ol
 both use the name. So a name means one thing per loaded game, and nothing merges two meanings
 silently.
 
+**One setting, every mode.** A setting acts wherever its subject is shown: a map played here
+(the listen server, single player, bots), a server joined, a demo and TV alike. No setting works
+"only on a QuakeWorld server" or "only in single player": the window's two frame paths (the local
+game's and the watched stream's, `client/main.cpp`) read the same values (`ViewState` and
+`DemoEyes::view` carry the view's; `draw_status_2d` draws the HUD for both; `hand_fx` lights the
+hand in both), and where two modes had two switches for one subject they became one setting with
+the others as its names (`r_lerpmove`, with `cl_lerp` and `demo_lerp`). Only what is about the
+mode itself (prediction, rates, rcon, the demo transport) belongs to one mode.
+
 **The layers.** The window registers every cvar in a layer (`console/cvar.hpp` § LAYERS,
 `games/shooters_edge/client/cvar_layers.hpp`): `engine`, `shooter` (the genre plugin), `classic`
 (the classic layer's picture), `shell` (Shooter's Edge's own) and `game:<id>`, the LOADED game's
