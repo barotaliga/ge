@@ -37,7 +37,7 @@
 // is still there at its size, nothing is read, hashed, copied or decoded
 // (`ImportReport::unchanged`). A source that changed, or a copy that lost a file, is taken in again
 // as above. A taken file written before mission packs were known
-// (its first line other than `taken 2`) never counts: that source is taken in again, its packs
+// (its first line other than `taken 3`) never counts: that source is taken in again, its packs
 // with it.
 //
 // **The music** (`import_game`'s `music`): the disc image's audio tracks (disc track N is track N);
@@ -53,7 +53,7 @@
 // ge:keywords import copy install data-folder iso cue bin disc image mounted volume usb cd steam
 // ge:keywords gog store-install libraryfolders find_game open_tree import_game store_folders
 // ge:keywords resource lha installer soundtrack music kpf localization loc_english mission-pack
-// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video
+// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video mod mods
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_import_test.cpp
 #pragma once
@@ -146,7 +146,10 @@ struct ImportReport {
   std::vector<StoredTrack> tracks;  // the music kept (soundtrack.hpp)
   std::vector<std::string> notes;   // what was found and left (a track that did not decode ...)
   std::vector<const classic::content::MissionPack*> packs;  // the mission packs taken in with it
-  bool base = true;          // the source held the base game itself, not only its packs
+  bool base = true;  // the source held the base game itself, not only its packs
+  // The mods taken in with the base game: each folder beside its base folder that holds archives
+  // or game programs and is none of its packs, under its own name.
+  std::vector<std::string> mods;
   std::string music_folder;  // the tracks' folder under game_dir: "" the game's, else a pack's
   // The source was taken in before and has not changed since (`taken.txt` below): nothing was
   // read, copied or decoded, and `copied`, `same` and `tracks` are empty.

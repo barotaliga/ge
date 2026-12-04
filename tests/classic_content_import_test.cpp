@@ -277,13 +277,14 @@ TEST(import_takes_a_games_mission_packs_in_beside_it) {
   save(src / "Quake/HIPNOTIC/PAK0.PAK", pak("hip1m1"));
   save(src / "Quake/rogue/pak0.pak", pak("r1m1"));
   save(src / "Quake/rogue/progs.dat", {'p'});
-  save(src / "Quake/mymod/pak0.pak", pak("mine"));  // a mod, not a pack: left
+  save(src / "Quake/mymod/pak0.pak", pak("mine"));  // a mod, not a pack: under its own name
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
   CHECK(r.base && r.game->id == "q1" && r.packs.size() == 2);
   CHECK(fs::exists(data / "q1/hipnotic/pak0.pak") && fs::exists(data / "q1/rogue/pak0.pak"));
-  CHECK(!fs::exists(data / "q1/rogue/progs.dat") && !fs::exists(data / "q1/mymod"));
+  CHECK(!fs::exists(data / "q1/rogue/progs.dat") && fs::exists(data / "q1/mymod/pak0.pak"));
+  CHECK(r.mods == std::vector<std::string>{"mymod"});
   content::ImportReport again;
   CHECK(content::import_game(src.string(), data.string(), &again, &error));
   CHECK(again.unchanged && again.packs.size() == 2 && again.packs[0]->name == "Scourge of Armagon");
@@ -481,17 +482,30 @@ TEST(a_game_taken_in_before_packs_were_known_gets_them_offered_and_taken) {
   CHECK(content::find_offers({}, data.string()).empty());
 }
 
-TEST(another_add_on_beside_the_base_folder_is_named_and_left) {
+TEST(a_mod_beside_the_base_folder_is_taken_in_under_its_own_name) {
   const fs::path src = fresh("addon"), data = fresh("addon_data");
   save(src / "Quake 2/baseq2/pak0.pak", pak("base1"));
   save(src / "Quake 2/xatrix/pak0.pak", pak("xswamp"));
-  save(src / "Quake 2/zaero/pak0.pak", pak("zbase1"));
+  save(src / "Quake 2/Zaero/pak0.pak", pak("zbase1"));
+  save(src / "Quake 2/Zaero/maps/zloose.bsp", pak("zloose"));
+  save(src / "Quake 2/Zaero/zaero.cfg", pak("cfg"));
+  save(src / "Quake 2/Zaero/readme.txt", pak("words"));
+  save(src / "Quake 2/docs/readme.txt", pak("words"));  // no archives: no mod
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
-  CHECK(r.packs.size() == 1 && !fs::exists(data / "q2/zaero"));
-  CHECK_MSG(r.notes.size() == 1 && r.notes[0].starts_with("zaero beside baseq2 is not one of"),
-            r.notes.empty() ? "" : r.notes[0]);
+  CHECK(r.packs.size() == 1 && r.notes.empty());
+  CHECK(r.mods == std::vector<std::string>{"Zaero"});
+  CHECK(fs::exists(data / "q2/Zaero/pak0.pak") && fs::exists(data / "q2/Zaero/maps/zloose.bsp"));
+  CHECK(fs::exists(data / "q2/Zaero/zaero.cfg") && !fs::exists(data / "q2/Zaero/readme.txt"));
+  CHECK(!fs::exists(data / "q2/docs"));
+  // A mission pack alone brings no mods.
+  const fs::path alone = fresh("addon_alone");
+  save(alone / "xatrix/pak0.pak", pak("xswamp"));
+  save(alone / "zaero/pak0.pak", pak("zbase1"));
+  content::ImportReport p;
+  content::import_game(alone.string(), fresh("addon_alone_data").string(), &p, &error);
+  CHECK(p.mods.empty());
 }
 
 TEST(a_pack_on_a_disc_image_or_in_a_zip_in_the_store_folders_is_offered_as_itself) {
