@@ -33,13 +33,15 @@ std::pair<std::string, std::string> split_look(std::string_view skin);
 // A GAME'S OWN FIGURES for the player page's MODEL and SKIN rows (`MenuTable::figures`): how its
 // files are read, the setting the rows write as `<model>/<skin>`, and the look that setting means
 // when it names none. `bare_model`: a value with no skin names a model in its first skin, and the
-// first skin is written as the model alone. A table with no book reads `player_figures` into
-// `skin`.
+// first skin is written as the model alone. `picture`: the file (no extension) of the still
+// picture a model in a skin is shown by on the page, for a game whose figures the page does not
+// draw live. A table with no book reads `player_figures` into `skin`.
 struct FigureBook {
   std::vector<Figure> (*read)(const ge::vfs::SearchPath& files) = nullptr;
   std::string_view setting;
   std::string_view model, skin;
   bool bare_model = false;
+  std::string (*picture)(std::string_view model, std::string_view skin) = nullptr;
 };
 const FigureBook& players_folder_book();
 // The model and skin `value` names by `book`'s rules.

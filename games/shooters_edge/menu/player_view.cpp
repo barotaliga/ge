@@ -110,7 +110,8 @@ void PlayerView::set_files(const ge::vfs::SearchPath* files, std::span<const uin
 void PlayerView::set_look(const FigureLook& look) {
   if (look == look_) return;
   const bool models = look.q2 != look_.q2 || look.vweps != look_.vweps ||
-                      look.weapon != look_.weapon || look.skin != look_.skin;
+                      look.weapon != look_.weapon || look.skin != look_.skin ||
+                      look.picture != look_.picture;
   look_ = look;
   dirty_ = true;
   if (models) {
@@ -148,6 +149,20 @@ void PlayerView::load() {
     return !bytes.empty() && ge::morph::read_model(bytes, std::string(path), &out, &err) &&
            !out.frames.empty();
   };
+  if (still()) {  // the figure's own picture, as the files hold it
+    picture_ = {};
+    for (const char* ext : {".tga", ".png"}) {
+      ui::Image pic;
+      pic.rgba =
+          gc::read_skin_picture(read, palette_, look_.picture + ext, &pic.width, &pic.height);
+      if (pic.rgba.empty() || pic.empty()) continue;
+      pic.revision = picture_.revision + 1;
+      picture_ = std::move(pic);
+      have_ = true;
+      break;
+    }
+    return;
+  }
   const size_t w = static_cast<size_t>(std::max(0, look_.weapon));
   if (look_.q2) {
     auto [model, skin] = split_look(look_.skin);
@@ -275,6 +290,7 @@ int PlayerView::pick_frame() const {
 
 const ui::Image* PlayerView::picture(int w, int h) {
   if (!ready() || w <= 0 || h <= 0) return nullptr;
+  if (still()) return &picture_;  // at its own size: the page fits it
   frame_ = pick_frame();
   if (!dirty_ && w == drawn_w_ && h == drawn_h_ && frame_ == drawn_frame_ &&
       std::fabs(yaw_ - drawn_yaw_) < 0.5)

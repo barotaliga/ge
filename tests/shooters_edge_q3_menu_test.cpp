@@ -17,6 +17,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -193,4 +194,40 @@ TEST(the_player_page_picks_a_figure_and_its_skin_from_the_packs_head_pictures) {
   left.left = true;
   for (const MenuEvent& e : m.input(left)) sm::apply_event(e, m, host);
   CHECK(model == "sarge");  // a new figure in its first skin, written as the figure alone
+}
+
+// A 2 x 2 picture, 32 bits a pixel, uncompressed, its first row the top one.
+std::vector<uint8_t> small_tga() {
+  std::vector<uint8_t> t(18, 0);
+  t[2] = 2, t[12] = 2, t[14] = 2, t[16] = 32, t[17] = 0x28;
+  for (int i = 0; i < 4; ++i) t.insert(t.end(), {uint8_t(10 * i), 0, 200, 255});  // b g r a
+  return t;
+}
+
+TEST(the_player_page_shows_the_figures_own_head_picture) {
+  const sm::FigureBook& book = sm::q3_figure_book();
+  CHECK(book.picture != nullptr);
+  if (book.picture == nullptr) return;
+  CHECK(book.picture("visor", "red") == "models/players/visor/icon_red");
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"models/players/visor/icon_red.tga", small_tga()},
+      {"models/players/visor/icon_default.tga", {1}}};  // damaged: no picture
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  const std::vector<uint8_t> palette(768, 0);
+  sm::PlayerView view;
+  view.set_files(&sp, palette);
+  sm::FigureLook look;
+  look.picture = book.picture("visor", "red");
+  view.set_look(look);
+  CHECK(view.still() && view.ready());
+  const ge::ui::Image* pic = view.picture(300, 400);  // at its own size, whatever the place
+  CHECK(pic != nullptr && pic->width == 2 && pic->height == 2);
+  CHECK(pic->rgba[0] == 200 && pic->rgba[3] == 255);  // red first, as the screen takes it
+  look.picture = book.picture("visor", "default");
+  view.set_look(look);
+  CHECK(!view.ready() && view.picture(300, 400) == nullptr);
 }

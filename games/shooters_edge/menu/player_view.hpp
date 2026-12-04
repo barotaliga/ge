@@ -15,6 +15,8 @@
 //   held weapon's attack frames once (Quake's axe, shotgun, nailgun, rocket and lightning frames by
 //   their names; Quake II's attack frames); a drag turns it (half a degree a pixel), and left
 //   alone it turns on by itself, a full turn in 12 seconds.
+// - **A still**: a game whose figures the page does not draw live shows the figure's own picture
+//   (Quake III Arena's head picture of the model in its skin), square and centred.
 // - **The colour picker** (`swatch_hit`): the fourteen colours a shirt or pants can take, drawn as
 //   two rows of swatches under the figure; a click on one sets `topcolor` or `bottomcolor`.
 //
@@ -48,6 +50,9 @@ struct FigureLook {
   int top = -1, bottom = -1;  // Quake's shirt and pants colours (0..13)
   bool vweps = false;         // r_drawvweps: the carried weapon drawn
   int weapon = 0;             // an index into figure_weapons(q2)
+  // A still picture's file without its extension (a .tga or a .png): shown in place of a live
+  // model, for a game whose figures the page does not draw (FigureBook::picture).
+  std::string picture = {};
   bool operator==(const FigureLook&) const = default;
 };
 
@@ -83,7 +88,8 @@ class PlayerView {
   double yaw() const { return yaw_; }
   bool firing() const { return fire_s_ >= 0; }
   bool dragging() const { return dragging_; }
-  int frame() const { return frame_; }  // the body's frame drawn last
+  int frame() const { return frame_; }                   // the body's frame drawn last
+  bool still() const { return !look_.picture.empty(); }  // a picture, not a live model
   const FigureLook& look() const { return look_; }
 
  private:
