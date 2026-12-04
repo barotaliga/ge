@@ -156,6 +156,13 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: its skull or its brain alone; 1: all of them (the default)",
           .related = "com_blood"},
          &on.gibs);
+  v.bind({.name = "cg_drawFriend",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "The mark over the heads of your own team in a team game.",
+          .values = "0: none; 1: drawn (the default)",
+          .related = "cg_draw2D"},
+         &on.friend_marks);
 }
 
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {

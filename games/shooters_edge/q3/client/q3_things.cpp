@@ -47,12 +47,19 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 
 // How many of each kind a frame has room for; what does not fit is left out, later entities first.
 constexpr uint32_t kFigureRoom = 16, kItemRoom = 64, kShotRoom = 32, kPropRoom = 24;
-constexpr size_t kPropNumbers = 256;          // the numbers a frame can name a model with
-constexpr float kWeaponItemScale = 1.5f;      // a weapon lying about is drawn half as large again
-constexpr float kWeaponItemLift = 8;          // and this much higher, units
-constexpr int32_t kItemGrowMs = 1000;         // an item back for taking is this long growing
-constexpr float kRingLift = 12;               // a power-up's ring over the power-up
-constexpr float kPlasmaRadius = 16;           // the plasma ball's picture, half its side
+constexpr size_t kPropNumbers = 256;      // the numbers a frame can name a model with
+constexpr float kWeaponItemScale = 1.5f;  // a weapon lying about is drawn half as large again
+constexpr float kWeaponItemLift = 8;      // and this much higher, units
+constexpr int32_t kItemGrowMs = 1000;     // an item back for taking is this long growing
+constexpr float kRingLift = 12;           // a power-up's ring over the power-up
+constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
+constexpr float kMarkLift = 48, kMarkRadius = 10;  // the mark over a figure's head, units
+constexpr size_t kMarkCount = 9;  // the lost connection, talking, six awards, a friend
+constexpr float kFlagBehind = 16,
+                kFlagLift = 16;     // a carried flag from its carrier's origin, units
+constexpr float kFlashReach = 300;  // the muzzle's light, units
+// Where that light stands from its figure's origin: about the muzzle of a weapon held level.
+constexpr float kMuzzleAhead = 30, kMuzzleLift = 20;
 constexpr float kCarriedReach = 200;          // a rocket's, the quad's and a flag's light, units
 constexpr float kOwnEye = 26;                 // the viewer's eye over its figure's place, units
 constexpr float kOwnMuzzle[3] = {14, 6, -8};  // its weapon's end from there: ahead, right, up
@@ -86,6 +93,25 @@ mo::TagPose place_of(const Vec3f& at, const ge::shooter::ViewAxes& turned, float
 
 // A number 0..31 that changes from frame to frame and from entity to entity: a carried light's
 // flicker.
+// The colour of the light a weapon's muzzle casts while its flash shows.
+std::array<float, 3> flash_colour(int32_t weapon) {
+  switch (weapon) {
+    case gc::kQ3Machinegun:
+    case gc::kQ3Shotgun:
+      return {1, 1, 0};
+    case gc::kQ3GrenadeLauncher:
+      return {1, 0.7f, 0};
+    case gc::kQ3RocketLauncher:
+      return {1, 0.75f, 0};
+    case gc::kQ3Railgun:
+      return {1, 0.5f, 0};
+    case gc::kQ3Bfg:
+      return {1, 0.7f, 1};
+    default:  // the gauntlet, the lightning gun, the plasma gun, the grapple
+      return {0.6f, 0.6f, 1};
+  }
+}
+
 float flicker(int32_t time_ms, int32_t entity) {
   uint32_t h = uint32_t(time_ms) * 2654435761u ^ uint32_t(entity) * 40503u;
   h ^= h >> 15;
@@ -138,10 +164,12 @@ class Q3Things final : public WorldThings {
   void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
   void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
+  void add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig);
+  void add_mark(const ThingsFrame& f, const Q3SceneFigure& fig);
   void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);
   void add_prop(const ThingsFrame& f, const Q3SceneProp& prop);
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
-                   uint8_t shown);
+                   uint8_t shown, uint8_t tint = 0);
 
   std::vector<Figure> figures_;
   std::vector<std::array<Thing, 2>> items_;  // by the item table's row
@@ -151,6 +179,7 @@ class Q3Things final : public WorldThings {
   std::array<bool, gc::kQ3WeaponCount> missile_read_{};
   std::vector<std::unique_ptr<Thing>> props_;  // by the number a frame names a model with
   int32_t plasma_ = -1;
+  std::array<int32_t, kMarkCount> marks_{};
   Shells shells_;
   Size figure_size_, arm_size_, item_size_, shot_size_, prop_size_;
   ba::MeshRoom room_;
@@ -220,6 +249,10 @@ bool Q3Things::read(const ThingsRead& r) {
     }
   }
   plasma_ = q3_material_of(r, "sprites/plasma1");
+  static constexpr const char* kMarks[kMarkCount] = {
+      "disconnected", "sprites/balloon3", "medal_impressive", "medal_excellent", "medal_gauntlet",
+      "medal_defend", "medal_assist",     "medal_capture",    "sprites/foe"};
+  for (size_t m = 0; m < kMarkCount; ++m) marks_[m] = q3_material_of(r, kMarks[m]);
   shot_size_ = shot_size_.larger({1, 4, 6});
   shells_.quad = q3_material_of(r, "powerups/quad");
   shells_.quad_weapon = q3_material_of(r, "powerups/quadWeapon");
@@ -341,6 +374,15 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
       if ((fig.powers & 1 << gc::kQ3PowerRedFlag) != 0) light(fig.origin, reach, 1, 0.2f, 0.2f);
       if ((fig.powers & 1 << gc::kQ3PowerBlueFlag) != 0) light(fig.origin, reach, 0.2f, 0.2f, 1);
       if ((fig.powers & 1 << gc::kQ3PowerNeutralFlag) != 0) light(fig.origin, reach, 1, 1, 1);
+      // The muzzle's light, for as long as the flash shows.
+      if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.fired_ms)) {
+        const std::array<float, 3> c = flash_colour(fig.weapon);
+        const ge::shooter::ViewAxes way =
+            ge::shooter::angle_vectors({fig.pose.view[0], fig.pose.view[1], 0});
+        Vec3f muzzle = fig.origin + way.forward * kMuzzleAhead;
+        muzzle.z += kMuzzleLift;
+        light(muzzle, kFlashReach + flicker(scene.time_ms, fig.entity), c[0], c[1], c[2]);
+      }
     } else if (at < figures + items) {
       carried(scene.items[at - figures].entity);
     } else {
@@ -549,6 +591,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {
     effects_.stands(fig.origin, memory.figure.legs_yaw.angle);
   }
+  add_carried_flags(f, fig);
+  add_mark(f, fig);
 
   ca::Q3FigureOnFrame on;
   static_cast<ca::Q3FrameEyes&>(on) = eyes_;
@@ -583,6 +627,56 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
                                                   look->look, pose, origin, on);
   add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
+}
+
+// A flag carried: its own model behind the carrier's back, upright, side on to the way they
+// look. The viewer's own is there too, behind the eye.
+void Q3Things::add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig) {
+  constexpr int32_t kFlags =
+      1 << gc::kQ3PowerRedFlag | 1 << gc::kQ3PowerBlueFlag | 1 << gc::kQ3PowerNeutralFlag;
+  if ((fig.powers & kFlags) == 0) return;
+  const std::span<const gc::Q3Item> table = gc::q3_items();
+  for (size_t row = 1; row < table.size() && row < items_.size(); ++row) {
+    const gc::Q3Item& kind = table[row];
+    if (kind.kind != gc::kQ3ItemTeam || (fig.powers & 1 << kind.tag) == 0) continue;
+    if (!item_read_[row][0]) continue;
+    const Thing& flag = items_[row][0];
+    if (!fits(q3_size_of(flag.model).times(eyes_.through != nullptr ? 2 : 1))) return;
+    const float yaw = fig.pose.view[1];
+    Vec3f at = fig.origin - ge::shooter::angle_vectors({0, yaw, 0}).forward * kFlagBehind;
+    at.z += kFlagLift;
+    ca::Q3ModelOnFrame on;
+    on.model = &flag.model;
+    on.look = &flag.look;
+    on.place = place_of(at, ge::shooter::angle_vectors({0, yaw + 90, 0}));
+    on.lit_at = on.place.origin;
+    ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+  }
+}
+
+// The one mark over a figure's head: the first that holds of a lost connection, talking, an
+// award just won, and (alive, in a team game) being on the viewer's team. The viewer's own is
+// seen through a mirror or a portal alone.
+void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
+  static constexpr int32_t kBits[kMarkCount - 1] = {
+      gc::kQ3EfConnection,     gc::kQ3EfTalk,          gc::kQ3EfAwardImpressive,
+      gc::kQ3EfAwardExcellent, gc::kQ3EfAwardGauntlet, gc::kQ3EfAwardDefend,
+      gc::kQ3EfAwardAssist,    gc::kQ3EfAwardCapture};
+  size_t which = kMarkCount;
+  for (size_t m = 0; m + 1 < kMarkCount && which == kMarkCount; ++m) {
+    if ((fig.marks & kBits[m]) != 0) which = m;
+  }
+  if (which == kMarkCount) {
+    const bool friendly = fig.friend_of_viewer && (fig.marks & gc::kQ3EfDead) == 0;
+    if (!friendly || (f.picture != nullptr && !f.picture->q3fx.friend_marks)) return;
+    which = kMarkCount - 1;
+  }
+  if (marks_[which] < 0 || !fits(shot_size_.times(2))) return;
+  Vec3f at = fig.origin;
+  at.z += kMarkLift;
+  const bool second = eyes_.through != nullptr;
+  if (!fig.own) add_picture(eyes_.eye, at, kMarkRadius, marks_[which], second ? 1 : 0, 255);
+  if (second) add_picture(*eyes_.through, at, kMarkRadius, marks_[which], 2, 255);
 }
 
 void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item) {
@@ -645,12 +739,12 @@ void Q3Things::add_prop(const ThingsFrame& f, const Q3SceneProp& prop) {
 
 // A picture `radius` to each side, turned to face `eye`, in no colour of its own.
 void Q3Things::add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
-                           uint8_t shown) {
+                           uint8_t shown, uint8_t tint) {
   if (material < 0) return;
   ba::PlacedMesh mesh;
   mesh.material = uint32_t(material);
   mesh.shown = shown;
-  for (uint8_t& c : mesh.colour) c = 0;
+  for (uint8_t& c : mesh.colour) c = tint;
   add_q3_picture(list_, eye, at, radius, 0, mesh);
 }
 

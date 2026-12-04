@@ -84,7 +84,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | missing | rank 2: no overlay is drawn (see `hud.teamoverlay`); not registered (menu row dim) |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | missing | rank 2: never told, so a server sends no team information |
 | cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | missing | rank 3: no setting |
-| cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | missing | rank 2: no mark is drawn (see `fig.sprite.friend`) |
+| cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | missing | rank 3: no setting |
 | cvar.cg_novoicechats | `cg_noVoiceChats 0` | voice chats not played (Team Arena's voices; the base game has none) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cvar.cg_novoicetext | `cg_noVoiceText 0` | voice chats' text not printed (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
@@ -397,8 +397,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | --- | --- | --- | --- | --- |
 | fx.all.model | the weapon in a figure's hands | the weapon's model on the torso's tag, its barrel and flash models beside it | done | T |
 | fx.all.shells | a power's shell on the weapon | the quad's, the battle suit's or the invisibility's material over the weapon and barrel | done | T |
-| fx.all.flash-model | a single shot's muzzle flash | the flash model at the muzzle for a twentieth of a second after a shot, turned at random | missing | rank 2: only weapons that fire without pause (lightning gun, gauntlet, hook) show a flash; a shot's own is not drawn (`docs/goals/M65d1.md`) |
-| fx.all.flash-light | the muzzle's light | a light in the weapon's flash colour at the muzzle while the flash shows | missing | rank 2: no muzzle light |
+| fx.all.flash-model | a single shot's muzzle flash | the flash model at the muzzle for a twentieth of a second after a shot, turned at random | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
+| fx.all.flash-light | the muzzle's light | a light in the weapon's flash colour at the muzzle while the flash shows | done | `games/shooters_edge/q3/client/q3_things.cpp` (cast from about the muzzle of a weapon held level) |
 | fx.all.held | the weapon in the viewer's own hands | on the hands' tags at the eye, swaying with the stride, lowered by a wide field of view, kicking with the torso's clips | done | T, `games/shooters_edge/q3/defs/q3_held.hpp` (its own depth range, the landing dip and a single shot's flash are left, `docs/goals/M65d1.md`) |
 | fx.all.ready-sound | a held weapon's hum | the weapon's ready loop on its holder, its firing loop while the trigger is held | done | S (`q3_weapon_hum`), `q3_demo_play.cpp` |
 | fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | missing | rank 3: no bubbles |
@@ -410,23 +410,23 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.mg.brass | machinegun shells | a shell thrown from the breech, bouncing, lying for `cg_brassTime` | missing | rank 2: no shells |
 | fx.mg.tracer | machinegun tracers | a streak along some bullets' way (four in ten), with a whizz past the listener | missing | rank 3: no tracers |
 | fx.mg.impact | machinegun impact | the bullet's small flash model on the wall, radius 8 mark | done | E, M |
-| fx.mg.flash | machinegun flash | the flash model and a yellow light | missing | rank 2: see `fx.all.flash-model` |
+| fx.mg.flash | machinegun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.sg.sounds | shotgun sounds | the shot sound; no impact sound | done | S |
 | fx.sg.brass | shotgun shells | two shells thrown, with a trail of smoke behind each | missing | rank 2: no shells |
 | fx.sg.smoke | shotgun muzzle smoke | a puff of smoke rising from the muzzle (not under water) | missing | rank 3: no puff |
 | fx.sg.impact | shotgun pellets | eleven pellets by the shot's seed, each a small flash and a radius 4 dent, or blood on a body | done | `q3_scene.cpp`, E, M |
-| fx.sg.flash | shotgun flash | the flash model and a yellow light | missing | rank 2: see `fx.all.flash-model` |
+| fx.sg.flash | shotgun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.gl.sounds | grenade launcher sounds | the launch sound, one of two bounces, the explosion | done | S |
 | fx.gl.missile | the grenade | its model, tumbling in flight, still once at rest | done | T |
 | fx.gl.trail | the grenade's smoke | a puff every twentieth of a second, 32 units, seven tenths of a second; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
 | fx.gl.impact | grenade burst | a ball of fire growing as it thins, an orange-yellow light of 300 units, a radius 64 burn | done | E, M |
-| fx.gl.flash | grenade launcher flash | the flash model and an orange light | missing | rank 2: see `fx.all.flash-model` |
+| fx.gl.flash | grenade launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.rl.sounds | rocket launcher sounds | the launch sound, the rocket's roar in flight, the explosion | done | S |
 | fx.rl.missile | the rocket | its model along its flight, spinning | done | T |
 | fx.rl.light | the rocket's light | an orange light of 200 units carried with it | done | T |
 | fx.rl.trail | the rocket's smoke | a puff every twentieth of a second, 64 units, two seconds; bubbles under water | missing | rank 3: the smoke is drawn (E); no bubbles under water |
 | fx.rl.impact | rocket burst | a ball of fire for a second, an orange light of 300 units, a radius 64 burn | done | E, M |
-| fx.rl.flash | rocket launcher flash | the flash model and an orange light | missing | rank 2: see `fx.all.flash-model` |
+| fx.rl.flash | rocket launcher flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.lg.sounds | lightning gun sounds | the start sound on the first press, the arc's hum while held, the fist's hum at rest, one of three hit sounds | missing | rank 3: all are played (S); the start sound repeats with each event while held, and the three hit sounds are picked evenly where the original favours one |
 | fx.lg.beam | the bolt | a beam from the muzzle to 768 units or the first thing struck, drawn every frame while firing | done | `q3_scene.cpp`, E |
 | fx.lg.impact | the bolt's end | a crackle model at the end, a radius 12 hole on a wall | missing | rank 3: the crackle is drawn (E); the hole in the wall under a bolt was not found (verify) |
@@ -436,16 +436,16 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.rg.rings | the rail's rings | discs wound round the core in the second colour, with `cg_oldRail` 0 | missing | rank 3: not drawn (`docs/goals/M65d1.md`); off by default in the original |
 | fx.rg.impact | the rail's end | a ring model in the first colour, a radius 24 mark in the second | done | E, M |
 | fx.rg.glow | the railgun's glow | the held railgun's own surfaces tinted in the holder's first colour, dimming after a shot and recharging | missing | rank 3: not tinted |
-| fx.rg.flash | railgun flash | the flash model and an orange light | missing | rank 2: see `fx.all.flash-model` |
+| fx.rg.flash | railgun flash | the flash model and an orange light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.pg.sounds | plasma gun sounds | the shot, the ball's fizz in flight, the burst | done | S |
 | fx.pg.missile | the plasma ball | a picture facing the eye, 16 units | done | T |
 | fx.pg.trail | the plasma's sparks | sparks behind the ball, with `cg_oldPlasma` 0 | missing | rank 3: not drawn; off by default in the original |
 | fx.pg.impact | plasma burst | a ring model, a radius 16 mark that fades by growing clear | done | E, M |
-| fx.pg.flash | plasma gun flash | the flash model and a blue-white light | missing | rank 2: see `fx.all.flash-model` |
+| fx.pg.flash | plasma gun flash | the flash model and a blue-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.bfg.sounds | BFG sounds | the shot, the hum while held, a rocket's roar in flight, a rocket's explosion | done | S |
 | fx.bfg.missile | the BFG ball | its model in flight | done | T |
 | fx.bfg.impact | BFG burst | a ball of fire, a radius 32 burn | done | E, M |
-| fx.bfg.flash | BFG flash | the flash model and a pink-white light | missing | rank 2: see `fx.all.flash-model` |
+| fx.bfg.flash | BFG flash | the flash model and a pink-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.hook.missile | the grappling hook | a rocket's model as the hook, an orange light, a bolt of lightning from the holder to it once farther than 64 units | missing | rank 3: the hook and its light are drawn (T); the line to it is left (`docs/goals/M74g.md` § Left) |
 | fx.hook.sounds | grappling hook sounds | the fist's hum, the whirr while firing, a rocket's launch | done | S |
 | fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `genres/brush/mark_cut.hpp` |
@@ -474,8 +474,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.power.regen | regeneration on a figure | a red shell blinking with each tick | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.haste | haste on a figure | puffs of smoke at the feet while running, animations half as fast again | missing | rank 3: the faster animations are played (`games/shooters_edge/q3/defs/q3_figure.hpp`); no puffs |
 | vis.power.flight | flight on a figure | the flight's hum carried by the flyer | missing | rank 3: no hum |
-| vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | missing | rank 2: the light is cast (`q3_things.cpp`); the flag itself is not drawn on the carrier |
-| vis.power.blueflag | the blue flag carried | the same in blue | missing | rank 2: as `vis.power.redflag` |
+| vis.power.redflag | the red flag carried | the flag on the carrier's back, running or standing with them, and a red light | done | `games/shooters_edge/q3/client/q3_things.cpp` (the flag's own model behind the carrier, and its light) |
+| vis.power.blueflag | the blue flag carried | the same in blue | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.neutralflag | the neutral flag carried | the same in white (a one-flag game) | missing | rank 3: as `vis.power.redflag` |
 | vis.power.teamquad | quad in a team game | red team's quad shell is drawn in red | missing | rank 3: verify: the shell is the blue one for both teams |
 | vis.ent.general | a placed model | a level's named model at its place and frame | done | `games/shooters_edge/q3/client/q3_scene.cpp` (props) |
@@ -513,10 +513,10 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.dead | a dead figure | keeps its last turn, plays its death clip and lies; sinks into the floor when the body is cleared | missing | rank 3: the death clips are played; the body's sinking was not found (verify) |
 | fig.shadow | the shadow | a dark blob on the floor up to 128 units below, darker the nearer | done | `games/shooters_edge/q3/client/q3_marks.cpp` |
 | fig.own | the viewer's own figure | drawn only in a mirror or through a portal (and in third person) | done | `games/shooters_edge/q3/client/q3_things.cpp` |
-| fig.sprite.talk | the talk balloon | a balloon over a player who is typing or has the menu up | missing | rank 2: not drawn (and our client never tells a server it is typing) |
+| fig.sprite.talk | the talk balloon | a balloon over a player who is typing or has the menu up | done | `games/shooters_edge/q3/client/q3_things.cpp` (drawn from the entity's flag; our client telling a server it is typing is the client's row) |
 | fig.sprite.connection | the lost-connection mark | a mark over a player whose connection is interrupted | missing | rank 3: not drawn |
-| fig.sprite.awards | award marks over heads | impressive, excellent, gauntlet, defend, assist and capture medals over a player's head while the flag for it is up | missing | rank 2: not drawn |
-| fig.sprite.friend | the friend mark | a mark over team mates in a team game (`cg_drawFriend`) | missing | rank 2: not drawn |
+| fig.sprite.awards | award marks over heads | impressive, excellent, gauntlet, defend, assist and capture medals over a player's head while the flag for it is up | done | `games/shooters_edge/q3/client/q3_things.cpp` |
+| fig.sprite.friend | the friend mark | a mark over team mates in a team game (`cg_drawFriend`) | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | fig.voice.files | a figure's voice | thirteen sounds by fixed names in the figure's own folder: three deaths, jump, four pains, falling, gasp, drown, fall, taunt | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_file`) |
 | fig.voice.standin | a figure with no voice | speaks with the default figure's | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_stand_in`) |
 | fig.steps | a figure's steps | the step sounds of the kind its table names | done | `games/shooters_edge/q3/client/q3_adapter.cpp`, `q3_event_sounds.cpp` |
