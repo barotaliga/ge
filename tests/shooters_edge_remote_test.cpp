@@ -49,6 +49,7 @@
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
 #include "shooter/server.hpp"
+#include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
@@ -930,7 +931,8 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   CHECK(!r.match.running && r.match.waiting);
   CHECK(!fs::exists(dir / "solo" / "window - [arena]_001.qwd"));
   CHECK(!fs::exists(dir / "solo" / "window - [arena]_001.log"));
-  con.run_now("match_save");
+  for (const std::string& said : shooters_edge::client::match_auto_save(r.match))  // match_save
+    con.print(said);
   CHECK(fs::exists(dir / "solo" / "window - [arena]_001.qwd"));
   CHECK(fs::exists(dir / "solo" / "window - [arena]_001.log"));  // with 1, kept for match_save
   // match_auto_sshot: a match of one player (solo) takes no screenshot of its scores.

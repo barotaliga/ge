@@ -316,7 +316,11 @@ void player_info(Demo& d, DemoMsg& m) {
   // real impulse here); a gibbed player carries none.
   if (!p.gib && offers_vweps(d.state)) p.vwep = impulse;
   p.present = true;
-  if (slot >= 0 && slot < 32) d.state.players[static_cast<size_t>(slot)] = p;
+  if (slot >= 0 && slot < 32) {
+    d.state.players[static_cast<size_t>(slot)] = p;
+    d.state.player_velocity[static_cast<size_t>(slot)] = {vel[0], vel[1], vel[2]};
+    d.state.player_velocity_read |= 1u << slot;
+  }
   if (slot == d.state.player) {
     d.state.velocity = {vel[0], vel[1], vel[2]};
     d.state.velocity_read = true;
@@ -407,6 +411,7 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
   d.baselines.clear();
   for (Frame& f : d.ring) f.clear();
   for (DemoEntity& p : s.players) p = DemoEntity{};
+  s.player_velocity_read = 0;
   for (auto& st : d.player_stats) st.fill(0);
   s.frags.fill(0);
   for (std::string& n : s.names) n.clear();

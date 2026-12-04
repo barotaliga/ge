@@ -64,12 +64,14 @@ TEST(a_stage_that_paints_or_adds_is_light) {
   Parts p = parts_of("");
   CHECK(p.count == 1 && is(p.part[0], Factor::one, Factor::zero, OverColour::light));
   p = parts_of("GL_ONE GL_ONE");
-  CHECK(p.count == 1 && is(p.part[0], Factor::one, Factor::one, OverColour::light));
+  CHECK(p.count == 2 && is(p.part[0], Factor::dst_colour, Factor::one, OverColour::lift) &&
+        is(p.part[1], Factor::one, Factor::one, OverColour::light));
   p = parts_of("GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA");
   CHECK(p.count == 1 &&
         is(p.part[0], Factor::src_alpha, Factor::one_minus_src_alpha, OverColour::light));
   p = parts_of("GL_SRC_ALPHA GL_ONE");
-  CHECK(p.count == 1 && is(p.part[0], Factor::src_alpha, Factor::one, OverColour::light));
+  CHECK(p.count == 2 && is(p.part[0], Factor::dst_colour, Factor::one, OverColour::lift_alpha) &&
+        is(p.part[1], Factor::src_alpha, Factor::one, OverColour::light));
 }
 
 TEST(a_stage_that_multiplies_the_frame_is_a_factor) {
@@ -107,11 +109,13 @@ TEST(the_frame_keeps_no_alpha_so_a_factor_reading_it_reads_one) {
   using ba::OverColour;
   using br::Factor;
   Parts p = parts_of("GL_ONE GL_DST_ALPHA");
-  CHECK(p.count == 1 && is(p.part[0], Factor::one, Factor::one, OverColour::light));
+  CHECK(p.count == 2 && is(p.part[0], Factor::dst_colour, Factor::one, OverColour::lift) &&
+        is(p.part[1], Factor::one, Factor::one, OverColour::light));
   p = parts_of("GL_ONE GL_ONE_MINUS_DST_ALPHA");
   CHECK(p.count == 1 && is(p.part[0], Factor::one, Factor::zero, OverColour::light));
   p = parts_of("GL_DST_ALPHA GL_ONE");
-  CHECK(p.count == 1 && is(p.part[0], Factor::one, Factor::one, OverColour::light));
+  CHECK(p.count == 2 && is(p.part[0], Factor::dst_colour, Factor::one, OverColour::lift) &&
+        is(p.part[1], Factor::one, Factor::one, OverColour::light));
   p = parts_of("GL_ONE_MINUS_DST_ALPHA GL_ONE");
   CHECK(p.count == 1 && is(p.part[0], Factor::zero, Factor::one, OverColour::factor));
 }

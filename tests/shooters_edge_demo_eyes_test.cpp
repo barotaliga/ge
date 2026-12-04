@@ -147,18 +147,37 @@ TEST(a_game_joined_moves_by_its_prediction) {
   CHECK(v.roll < 0);
 }
 
-TEST(q2_and_the_intermission_are_drawn_as_read) {
+// Quake II's view goes through the rig as on a map of it played here: its server's bob and kicks
+// as sent (the rig's own zeroed), so with nothing of the rig's asked for it is the view as read.
+TEST(q2_is_drawn_as_read_through_the_rig_and_the_intermission_as_read) {
   cl::DemoEyes e;
   cl::DemoState s = client_state({0, 0, 24}, 0, 1);
   s.format = cl::DemoFormat::q2;
   s.kick = {0, 0, 3};
-  CHECK(!cl::demo_eyes_drawn(s));
+  CHECK(cl::demo_eyes_drawn(s));
   ge::render::FrameView a = cl::demo_eyes_view(s, s, e, classic(), nullptr, {}, kFov, 0, 0);
   ge::render::FrameView b = cl::demo_view(s, kFov, 0);
-  CHECK(a.roll == b.roll && a.eye[1] == b.eye[1]);
+  CHECK(std::fabs(a.roll - b.roll) < 1e-6 && std::fabs(a.eye[1] - b.eye[1]) < 1e-5);
+  CHECK(std::fabs(a.pitch - b.pitch) < 1e-6 && std::fabs(a.heading - b.heading) < 1e-6);
   s = client_state({0, 0, 24}, 0, 1);
   s.intermission = true;
   CHECK(!cl::demo_eyes_drawn(s));
+}
+
+// v_viewheight's lift (and so the rig's sway and dip) reaches Quake II's view on its servers and
+// demos, as they do on a map of it played here.
+TEST(q2_s_view_takes_v_viewheight_s_lift) {
+  cl::DemoState s = client_state({0, 0, 24}, 0, 1);
+  s.format = cl::DemoFormat::q2;
+  cl::DemoEyes plain;
+  const ge::render::FrameView as_read =
+      cl::demo_eyes_view(s, s, plain, classic(), nullptr, {}, kFov, 0, 0);
+  ge::camera::FirstPersonRow lifted = classic();
+  lifted.eye_lift_m = 0.25;
+  cl::DemoEyes raised;
+  const ge::render::FrameView up =
+      cl::demo_eyes_view(s, s, raised, lifted, nullptr, {}, kFov, 0, 0);
+  CHECK(up.eye[1] > as_read.eye[1] + 0.2);
 }
 
 TEST(a_seek_back_starts_the_rig_over) {

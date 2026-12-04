@@ -18,13 +18,15 @@
 // - GAME SERVER (the hosting page) asks the game type in the game's four (free for all,
 //   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
 //   cooperative, teamplay and the monsters' skill.
+// - MULTIPLAYER has SPECIFY beside the browser: the page a server's address and port are typed
+//   on, and FIGHT, which joins it.
 // - Every row whose setting or command the game does not have yet is dimmed by its `needs`, so
 //   it lights up the day that name is registered.
 //
 // ge:summary Quake III Arena's main menu table: root, setup, game options, in-game and team pages
 // ge:keywords q3-menu quake-iii-arena menu pages setup game-options in-game-page team-page
 // ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
-// ge:keywords dynamic-lights fast-sky bots restart
+// ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <string_view>
@@ -70,6 +72,14 @@ constexpr Entry kHostGameType = {.page = "host",
                                  .needs = "g_gametype",
                                  .target = Target::server,
                                  .choices = kGameTypes};
+
+// MULTIPLAYER's door to the page a server's address is typed on.
+constexpr Entry kSpecify = {.page = "multi",
+                            .id = "specify",
+                            .text = "SPECIFY",
+                            .hint = "Join a server by its address.",
+                            .opens = "specify",
+                            .needs = "connect"};
 
 struct Switch {
   std::string_view page, cvar, text, hint;
@@ -279,6 +289,27 @@ constexpr Entry kQ3[] = {
               "Leave the match for the main menu."}),
     row(Door{"game", "quit", "EXIT GAME", "quit", "Leave the game."}),
 
+    // SPECIFY SERVER: a server joined by its address, typed.
+    {.page = "specify",
+     .id = "address",
+     .text = "ADDRESS",
+     .kind = ItemKind::text,
+     .hint = "The server's name or number."},
+    {.page = "specify",
+     .id = "port",
+     .text = "PORT",
+     .kind = ItemKind::text,
+     .hint = "The port it listens on.",
+     .starts = "27960"},
+    {.page = "specify",
+     .id = "fight",
+     .text = "FIGHT",
+     .hint = "Join the server at this address.",
+     .line = "connect {address}:{port}",
+     .needs = "connect",
+     .closes = true},
+    leave("specify"),
+
     // START: the side joined.
     row(Order{"team", "red", "JOIN RED", "team red", "team", "Play for the red team."}),
     row(Order{"team", "blue", "JOIN BLUE", "team blue", "team", "Play for the blue team."}),
@@ -295,6 +326,7 @@ constexpr Entry kQ3[] = {
 constexpr PageTitle kQ3Pages[] = {
     {"main", ""},
     {"multi", "MULTIPLAYER"},
+    {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
@@ -340,6 +372,8 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
+      // MULTIPLAYER: the server named by its address, after the browser's row.
+      if (e.page == "multi" && e.id == "host") out.push_back(kSpecify);
       if (!own_page(e.page) && has_page(e.page) && (e.opens.empty() || has_page(e.opens)))
         out.push_back(e);
     }
