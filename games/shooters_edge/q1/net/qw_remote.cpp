@@ -1588,11 +1588,6 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print("connect: name a server (connect 192.168.1.20)");
           return;
         }
-        if (r.game_coming) {
-          r.held_join = a[1];
-          c.print("connect: your game is still being added. Joining " + a[1] + " once it is in.");
-          return;
-        }
         if (const NetModule* m = window_module(r); a.size() > 2 && m != nullptr)
           c.print(m->connect_second);
         else if (a.size() > 2)
@@ -1600,13 +1595,6 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         join(c, a[1]);
       });
   con.set_command_related("connect", "reconnect disconnect passive");
-  con.add_command("connect_held",
-                  "connect_held: Joins the server a connect named while a game was being added.",
-                  [join, &r](Con& c, const Args&) {
-                    r.game_coming = false;
-                    if (const std::string host = std::exchange(r.held_join, {}); !host.empty())
-                      join(c, host);
-                  });
   con.add_command(
       "watch",
       "watch <host>:<port> [password]: Watches a broadcast: a server's stream port or a TV relay.",

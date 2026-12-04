@@ -338,7 +338,7 @@ int run_main(int argc, char** argv) {
   base.from = placed;
   const auto installs = cl::installs_near({placed});  // `games`
   std::string copy_first = cl::take_in_basedir(&base, data_root, cl::played_live(args));
-  cl::first_copy(&copy_first, installs, base, &remote.game_coming);  // taken in (its bar)
+  if (copy_first.empty()) copy_first = cl::only_game_install(installs, base);  // taken in (bar)
   cl::choose_folder(args, copy_first.empty() ? base : cl::BaseGame{},
                     cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
@@ -994,7 +994,7 @@ int run_main(int argc, char** argv) {
   cl::TakeIn copy_in;
   cl::InstallAsk install_ask = cl::ask_install(*window, args, measured);
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
-                           &game_cvars.session.remap_tracks, &remote.game_coming);
+                           &game_cvars.session.remap_tracks);
   cl::add_home_dir(console, data_root);
   if (!measured) cl::offer_packs(console, data_root);    // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask);  // `games`: the installs found, `games <n>`

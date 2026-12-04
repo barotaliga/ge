@@ -50,7 +50,6 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "shooters_edge/classic/content/import.hpp"
-#include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
 
 namespace shooters_edge::client {
@@ -105,26 +104,12 @@ void offer_packs(ge::console::Console& con, const std::string& data_root);
 // is left to take in.
 std::string take_in_basedir(BaseGame* base, const std::string& root, bool later);
 
-// The game the window takes in first: `*first` (`take_in_basedir`'s) or, with none, the one game
-// install found beside the program (`only_game_install`). `*coming` is set when there is one,
-// before the command line's words run, so a join among them waits for the game
-// (`add_take_in_commands`).
-inline void first_copy(std::string* first, const std::vector<FoundInstall>& installs,
-                       const BaseGame& base, bool* coming) {
-  if (first->empty()) *first = only_game_install(installs, base);
-  *coming = !first->empty();
-}
-
 // The console's `import <folder or disc image>`: sets `*ask`, which the window takes in and opens.
 // With `music`, its tracks read from the game playing's folder (`*basedir`); with `remap` true
 // (Quake II's `ogg_remap_tracks`), the mission pack in `*game` asks the digital release's numbers.
-// `*coming` is set while a game asked for is still to be taken in (one in `*ask` now, or one
-// `import` names): a join typed meanwhile waits for it, and `TakeIn::finished` lets it go
-// (`connect_held`, when the console has it).
 void add_take_in_commands(ge::console::Console& con, std::string* ask, const std::string* basedir,
                           ge::audio::MusicConsole* music = nullptr,
-                          const std::string* game = nullptr, const bool* remap = nullptr,
-                          bool* coming = nullptr);
+                          const std::string* game = nullptr, const bool* remap = nullptr);
 
 // A level started: the track its world's `sounds` names (`entities`, the map's entity text) loops.
 void level_music(ge::audio::MusicConsole& music, std::string_view entities);
