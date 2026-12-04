@@ -15,9 +15,11 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/hit_rules.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -290,4 +292,44 @@ TEST(quakes_hitscan_meets_the_others_where_the_shooter_saw_them) {
   CHECK_MSG(hit_ben(true, 2) == 100, "shotgun, shown aside");
   CHECK_MSG(hit_ben(false, 1) < 100, "axe, shown where he stands");
   CHECK_MSG(hit_ben(true, 1) == 100, "axe, shown aside");
+}
+
+// A line is tested by the hit set its weapon brings (genres/shooter/hit_rules.hpp): past Ben half
+// a unit inside his box's side, Quake II's own rules and Quake's set meet him (a box 32 wide),
+// Quake III Arena's set does not (30 wide); and each set stops the line its own skin short.
+TEST(a_line_meets_a_player_in_the_box_of_the_set_its_weapon_brings) {
+  auto d = stage();
+  put(d->p(1), 0, 24);
+  sv::Q2Server& s = d->s();
+  const sh::Vec3f beside{-200, 15.5f, 30}, past{200, 15.5f, 30};
+  const sh::Vec3f from{-200, 0, 30}, to{200, 0, 30};
+  const uint32_t me = 1u;
+  CHECK(sv::fight_line(s, beside, past, me).player == 1);
+  CHECK(sv::fight_line(s, from, to, me).end.x == -16);  // the game's own: where it enters
+  {
+    const sv::FightHitScope quakes(s, sh::kQ1Hits);
+    CHECK(sv::fight_line(s, beside, past, me).player == 1);
+    CHECK(sv::fight_line(s, from, to, me).end.x == -16.03125f);
+  }
+  {
+    const sv::FightHitScope arenas(s, sh::kQ3Hits);
+    CHECK(sv::fight_line(s, beside, past, me).player == -1);
+    const sv::Line met = sv::fight_line(s, from, to, me);
+    CHECK(met.player == 1 && met.end.x == -15.125f);
+    // Its own set inside another's scope is the game's own again.
+    const sv::FightHitScope own(s, sh::kQ2Hits);
+    CHECK(sv::fight_line(s, from, to, me).end.x == -16);
+  }
+  CHECK(sv::fight_line(s, beside, past, me).player == 1);
+  // Ducked, a line 10 over his place passes over Quake II's own box (4 over) and Quake's set
+  // (the body's own top), and meets Quake III Arena's (16 over).
+  d->p(1).maxs.z = 4;
+  const sh::Vec3f low_from{-200, 0, 34}, low_to{200, 0, 34};
+  CHECK(sv::fight_line(s, low_from, low_to, me).player == -1);
+  {
+    const sv::FightHitScope quakes(s, sh::kQ1Hits);
+    CHECK(sv::fight_line(s, low_from, low_to, me).player == -1);
+  }
+  const sv::FightHitScope arenas(s, sh::kQ3Hits);
+  CHECK(sv::fight_line(s, low_from, low_to, me).player == 1);
 }

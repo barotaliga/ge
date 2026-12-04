@@ -278,6 +278,13 @@ int32_t q3_item_of_power(int32_t power);
 // another side.
 bool q3_counts_as_hit(const Q3Game& g, const Q3Ent& target, int32_t attacker);
 
+// A shot's line from `start` to `end` (not through `pass`) as a hit set tests it
+// (genres/shooter/hit_rules.hpp). The game's own set is its own trace; another game's meets every
+// living player in that set's box about his place and stops that set's skin short of it, and
+// everything else as the game's own trace does.
+gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, sh::Vec3f end,
+                          int32_t pass);
+
 void q3_fire_weapon(Q3Game& g, Q3Ent& e);
 // `weapon`'s missile set off from `start` along the unit vector `aim`, `owner`'s: its entity.
 Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f start, sh::Vec3f aim);

@@ -12,6 +12,7 @@
 
 #include <cstdint>
 
+#include "shooter/hit_rules.hpp"
 #include "shooter/vec.hpp"
 
 namespace shooters_edge::server {
@@ -42,6 +43,17 @@ struct FightLagScope {
   ~FightLagScope();
   FightLagScope(const FightLagScope&) = delete;
   FightLagScope& operator=(const FightLagScope&) = delete;
+};
+// Another game's weapon fires for its scope: every `fight_line` inside meets the players by
+// `hits` (the box that set tests a shot against, its skin short of it). The game's own set
+// changes nothing.
+struct FightHitScope {
+  Q2Server& s;
+  const sh::HitRules* was;
+  FightHitScope(Q2Server& sv, const sh::HitRules& hits);
+  ~FightHitScope();
+  FightHitScope(const FightHitScope&) = delete;
+  FightHitScope& operator=(const FightHitScope&) = delete;
 };
 // A sound on the weapon's channel of entity `ent` at `at`, heard by everyone.
 void fight_sound(Q2Server& s, int ent, sh::Vec3f at, const char* sample, float volume = 1);
