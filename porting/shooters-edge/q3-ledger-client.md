@@ -575,7 +575,7 @@ The states `clientinfo` prints by number and the connect screen names, and each 
 | join.downloads | `download <file>`, `nextdl <block>`, `donedl` | Files the server names and the client lacks are fetched block by block over the game's connection, then the level is asked for again | done | `games/shooters_edge/q3/net/q3_net_client.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | join.pure-proof | `cp <server id> <checksums>` | On a pure server the client sends checksums of the packs it loaded its modules from | done | `games/shooters_edge/q3/net/q3_packs.cpp` |
 | join.restart-proof | `vdr` | After a video restart the client tells a pure server to forget its proof | not-taken | our design: no video restart reloads the packs |
-| join.oob.echo | `echo <text>` out of band | A server's echo is answered with the text | missing | rank 3: not answered (`games/shooters_edge/q3/net/q3_net_client.cpp` reads challenge, connect, print and disconnect only) |
+| join.oob.echo | `echo <text>` out of band | A server's echo is answered with the text | done | games/shooters_edge/q3/net/q3_net_client.cpp (`take_out_of_band`) |
 | join.oob.print | `print <text>` out of band | The text is printed in the console (a refusal's reason, an rcon's answer) and kept for the connect screen | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | join.oob.disconnect | `disconnect` out of band | From the server's own address it ends the connection | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | join.timeout | (silence) | A server silent for `cl_timeout` seconds drops the client, counted over several frames so one hitch does not | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
