@@ -44,6 +44,10 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
 
 ## Rules that cost a round each
 
+- **Put the title's menu away at once.** The window opens on its main page, and a `map`,
+  `playdemo` or `connect` a recipe types starts under it. Follow that command with `menu_press
+  escape` on the next line (the console answers `menu closed`), never after the load's sleep: the
+  page otherwise lies over the game for as long as the load takes, on a person's desk too.
 - **Give the window time.** The first `sleep 3` lets the window open before `connect`; a join takes
   10 s or more on a stock server (the map, the model checks, a match mod's greeting).
 - **Match the server's files.** A stock QuakeWorld server checks the map's checksum and drops a

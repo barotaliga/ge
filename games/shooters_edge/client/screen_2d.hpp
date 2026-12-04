@@ -25,6 +25,10 @@
 #include "hud/layout.hpp"
 #include "ui/draw.hpp"
 
+namespace shooters_edge::server {
+struct BspMap;
+}
+
 namespace shooters_edge::client {
 
 struct Screen2D {
@@ -35,6 +39,9 @@ struct Screen2D {
   bool time_graph = false, debug_graph = false;
   int graph_height = 32;
   double graph_scale = 1, graph_shift = 0;
+  // The world of the frame watched, kept up to date by the window (null: none read): a game's
+  // screen asks it whether a line of sight is clear.
+  const server::BspMap* world = nullptr;
 };
 
 // scr_draw2d, scr_timegraph, scr_debuggraph, scr_debuggraph_height, scr_debuggraph_scale and

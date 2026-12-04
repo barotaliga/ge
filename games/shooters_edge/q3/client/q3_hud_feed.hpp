@@ -11,11 +11,12 @@
 //   five (out: none at all).
 // - **the head** looks about on its own: a new place to look every tenth of a second to two
 //   seconds, eased into, from the memory's own random stream.
+// - **the player under the crosshair**: who the line of sight last met, and when.
 // - **a centred message** the server printed, with when.
 //
 // ge:summary What Quake III Arena's HUD is fed: a player state, item names and remembered moments
 // ge:keywords q3 hud feed q3_hud_see q3_hud_fill q3_hud_names hud-memory pickup weapon-change
-// ge:keywords low-ammo attacker damage-side head-sway centre-print player-state
+// ge:keywords low-ammo attacker damage-side head-sway centre-print player-state q3_hud_aim
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #pragma once
@@ -47,6 +48,7 @@ struct Q3HudMemory {
   int attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
   int low_ammo = 0;
+  int aimed_at = -1, aimed_since = 0;  // the player last under the crosshair, and when
   // Rewards: each kind's count as last seen, the one on show and since when, and those waiting
   // their turn (a kind and the count it had reached).
   std::array<int32_t, kQ3RewardKinds> reward_seen{};
@@ -65,6 +67,8 @@ struct Q3HudMemory {
 // The moments in `ps`, the state at `time`, against the one seen before. True when ammunition
 // just ran low or out (the warning's sound is the caller's).
 bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);
+// The player under the crosshair at `time` (-1: nobody, and the last one's name runs out).
+void q3_hud_aim(Q3HudMemory& m, int client, int time);
 // A message for the middle of the screen, from now.
 void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y = 144, int cell = 16);
 
