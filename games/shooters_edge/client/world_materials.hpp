@@ -101,6 +101,9 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
 void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::app::BspDraw& bsp,
                     uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height);
 
+// The player's picture settings for the game's things (ThingsFrame::picture), which must outlive
+// the draws; null: as made.
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
 // The last classic picture drew a figure with a look that is not its own (WorldThings::stood_in).
 bool materials_stood_in(const WorldMaterials& w);

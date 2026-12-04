@@ -53,7 +53,8 @@ struct WorldMaterials {
   MaterialsReadPtr read;  // the scenes the draws point into
   ba::MaterialDraw draw;  // the classic picture
   ba::MaterialShow show;
-  std::unique_ptr<ba::BspPortal> portal;  // the modern frame's view through a portal
+  const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
+  std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   bool made_over = false;
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
@@ -182,6 +183,10 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDra
   ba::set_over_window(r.over, w.portal->view.colour_view);
 }
 
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture) {
+  w.picture = picture;
+}
+
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
 
 bool materials_stood_in(const WorldMaterials& w) {
@@ -230,6 +235,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.fx = fx;
   frame.map = &map;
   frame.look = &r.look;
+  frame.picture = w.picture;
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
   const ThingsDrawn drawn = r.things->frame(frame);
@@ -303,6 +309,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     frame.fx = fx;
     frame.map = &map;
     frame.look = &r.look;
+    frame.picture = w.picture;
     frame.eye = &eye;
     frame.through = looks ? &through.eye : nullptr;
     const ThingsDrawn drawn = r.things->frame(frame);

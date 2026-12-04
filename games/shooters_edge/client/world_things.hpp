@@ -36,6 +36,10 @@
 #include "brush/material.hpp"
 #include "shooters_edge/client/files.hpp"
 
+namespace ge::classic::look {
+struct Picture;
+}
+
 namespace shooters_edge::client {
 
 struct FxFrame;
@@ -66,6 +70,8 @@ struct ThingsFrame {
   const ge::brush::app::MaterialView* eye = nullptr;
   // The eye of the view through a portal or a mirror the frame draws first; null: none.
   const ge::brush::app::SceneEye* through = nullptr;
+  // The player's picture settings, a game's own effect switches among them; null: as made.
+  const ge::classic::look::Picture* picture = nullptr;
 };
 
 // What a frame came to; good until the things' next frame.

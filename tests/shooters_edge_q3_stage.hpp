@@ -19,6 +19,7 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
@@ -55,6 +56,7 @@ struct Stage {
   std::unique_ptr<sc::WorldThings> things;
   sc::FxFrame fx;
   ba::MaterialView eye;
+  ge::classic::look::Picture picture;  // the player's settings a frame is drawn with
 
   bool open() {
     std::string error;
@@ -116,6 +118,7 @@ struct Stage {
     f.map = walled ? &hall : &map;
     f.look = &look;
     f.eye = &eye;
+    f.picture = &picture;
     return things->frame(f);
   }
 };

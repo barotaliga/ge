@@ -716,6 +716,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
+      materials_picture(*f.materials, f.picture);
     }
   } else if (step == 3) {
     GE_ZONE("load.models");
