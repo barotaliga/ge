@@ -161,11 +161,13 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
-  // The game's own spellings of the recording commands, while it is the game loaded.
-  if (c.has_command("stop")) c.add_command_synonym("stoprecord", "stop");
-  if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");
+  // The game's own spellings of the recording commands, while it is the game loaded. A spelling
+  // finds its command when it is typed, so these stand whichever is registered first: a window
+  // that starts on this game binds its settings before its record commands exist.
+  c.add_command_synonym("stoprecord", "stop");
+  c.add_command_synonym("demo", "playdemo");
   // Its `record` needs no name: the recording is the first free of demo0000 to demo9999.
-  if (c.has_command("record_next")) c.add_command_own("record", "record_next");
+  c.add_command_own("record", "record_next");
 }
 
 }  // namespace shooters_edge::client

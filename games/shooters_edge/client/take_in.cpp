@@ -219,7 +219,8 @@ std::string take_in_basedir(BaseGame* base, const std::string& root, bool later)
 
 void add_take_in_commands(ge::console::Console& con, std::string* ask, const std::string* basedir,
                           ge::audio::MusicConsole* music, const std::string* game,
-                          const bool* remap) {
+                          const bool* remap, bool* coming) {
+  if (coming != nullptr && !ask->empty()) *coming = true;
   if (music != nullptr)  // its cvar and `cd` are the window's own, bound before the game's
     music->track_of = [basedir, game, remap](int track) {
       // A mission pack's own tracks (taken off its disc) first, by the numbers its levels give.
@@ -240,11 +241,13 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
   con.add_command("import",
                   "import <folder or disc image>: Copies your game from a folder or a disc image "
                   "into this game's data folder and loads it.",
-                  [ask](Con& c, const CArgs& a) {
-                    if (a.size() < 2)
+                  [ask, coming](Con& c, const CArgs& a) {
+                    if (a.size() < 2) {
                       c.print("import: give your game's folder, its disc or its disc image");
-                    else
-                      *ask = expand_home(a.size() == 2 ? a[1] : a.rest(0));
+                      return;
+                    }
+                    *ask = expand_home(a.size() == 2 ? a[1] : a.rest(0));
+                    if (coming != nullptr) *coming = true;
                   });
   con.set_command_related("import", "games");
 }
@@ -309,6 +312,8 @@ bool TakeIn::finished(ge::console::Console& con, std::string* folder, std::strin
   thread_.join();
   *folder = folder_;
   *error = error_;
+  // A join that waited for this game: asked again once the window has opened it.
+  if (con.has_command("connect_held")) con.insert("connect_held");
   return true;
 }
 

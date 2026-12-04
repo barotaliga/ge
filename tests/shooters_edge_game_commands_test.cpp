@@ -235,6 +235,27 @@ TEST(help_alone_is_q2_help_computer_and_help_a_name_stays_the_consoles) {
   CHECK(!quake.con.output().empty());
 }
 
+// A join typed while a game is still being added waits for it: the host is kept, nothing is
+// joined by the game loaded now, and `connect_held` (the window's, once the game is in) joins it.
+TEST(a_join_waits_for_a_game_being_added) {
+  sn::Remote r;
+  ge::console::Console con{false};
+  sn::add_remote_commands(con, r);
+  r.game_coming = true;
+  con.run_now("connect 127.0.0.1:27960");
+  CHECK(printed(con, "still being added"));
+  CHECK(r.held_join == "127.0.0.1:27960" && !r.active);
+  con.clear_output();
+  con.run_now("connect_held");
+  CHECK(!r.game_coming && r.held_join.empty());
+  CHECK(!printed(con, "still being added"));
+  CHECK(r.server_name == "127.0.0.1:27960" || printed(con, "connect"));  // asked for now
+  con.clear_output();
+  con.run_now("connect_held");  // nothing waited: nothing said, nothing joined again
+  CHECK(con.output().empty());
+  sn::remote_disconnect(r);
+}
+
 // `disconnect` while hosting ends the window's own game (its server stopped, the title back); with
 // nothing hosted or joined it says so, and joined it stays the server's leave.
 TEST(disconnect_while_hosting_ends_the_window_s_own_game) {

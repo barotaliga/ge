@@ -209,6 +209,12 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   const std::vector<sh::BrushModel>* world = nullptr;  // prediction: the level's models ([0] world)
   std::string server_name;                             // as asked ("host:port")
   std::string why;                                     // why it dropped
+  // A JOIN WAITS FOR A GAME BEING ADDED: `connect` typed while `game_coming` (the window sets it
+  // while a game is copied into its data folder, client/take_in.hpp) joins nothing, since the
+  // game the server plays is not the one loaded yet; its host is kept and joined by `connect_held`,
+  // which the window runs once the game is in.
+  std::string held_join;
+  bool game_coming = false;
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (qw_remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
