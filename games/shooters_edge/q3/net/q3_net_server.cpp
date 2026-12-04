@@ -30,7 +30,38 @@ constexpr int32_t kCommandGapMs = 1000;             // flood protection's pace
 // A client still naming the old level this long after its game state went out is sent it again.
 constexpr int32_t kGameStateAgainMs = 2000;
 
+// An address no router carries past its own network: IPv4's private, link-local and loopback
+// blocks, and IPv6's loopback, link-local and unique local ones.
+struct Block {
+  uint32_t prefix;
+  int bits;
+};
+constexpr Block kOwnBlocks[] = {
+    {0x0a000000u, 8}, {0xac100000u, 12}, {0xc0a80000u, 16}, {0xa9fe0000u, 16}, {0x7f000000u, 8}};
+
+bool on_own_network(const ge::net::Address& a) {
+  if (a.family == ge::net::Family::ipv4) {
+    uint32_t host = 0;
+    for (int i = 0; i < 4; i++) host = host << 8 | a.bytes[i];
+    for (const Block& block : kOwnBlocks)
+      if ((host ^ block.prefix) >> (32 - block.bits) == 0) return true;
+    return false;
+  }
+  if (a.family != ge::net::Family::ipv6) return false;
+  // The first sixteen bits name the block: link-local is their top ten, unique local their top
+  // seven; loopback is all zero up to a last one.
+  const unsigned top = unsigned(a.bytes[0]) << 8 | a.bytes[1];
+  if (top >> 6 == 0x3fa || top >> 9 == 0x7e) return true;
+  const std::span<const uint8_t> all(a.bytes);
+  return all.back() == 1 && std::count(all.begin(), all.end(), 0) == std::ptrdiff_t(all.size() - 1);
+}
+
+bool unpaced(const Q3ServerEnd& end, const Q3ServerSlot& slot) {
+  return end.config.lan_force_rate && on_own_network(slot.address);
+}
+
 int32_t rate_ms(const Q3ServerEnd& end, const Q3ServerSlot& slot, size_t bytes) {
+  if (unpaced(end, slot)) return 0;
   int32_t rate = slot.rate;
   if (end.config.max_rate > 0) rate = std::min(rate, std::max(1000, end.config.max_rate));
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
@@ -90,7 +121,7 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
   }
   int32_t wait = rate_ms(end, slot, message.size());
   slot.rate_delayed = wait >= slot.snapshot_ms;
-  if (!slot.rate_delayed) wait = slot.snapshot_ms;
+  if (!slot.rate_delayed) wait = unpaced(end, slot) ? 0 : slot.snapshot_ms;
   // A loading client's empty snapshots come a second apart, unless a pack rides them.
   if (slot.state != Q3SlotState::active && slot.sending.name.empty())
     wait = std::max(wait, kIdleSnapshotMs);

@@ -41,7 +41,7 @@ TEST(the_remote_consoles_address_is_spelt_the_games_way_only_where_the_window_ha
   shooters_edge::client::add_q3_net_cvars(c);
   CHECK(c.cvars().find("rconaddress") == nullptr);
   con::Console w{false};
-  w.cvars().add({.name = "rcon_address", .fallback = ""});
+  w.cvars().add({.name = "rcon_address", .fallback = "", .kind = con::CvarKind::text});
   shooters_edge::client::add_q3_net_cvars(w);
   w.execute("rconaddress 10.0.0.1");
   CHECK_MSG(value(w, "rcon_address") == "10.0.0.1", value(w, "rcon_address"));

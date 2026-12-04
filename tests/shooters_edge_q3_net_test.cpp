@@ -566,6 +566,32 @@ TEST(the_original_programs_datagrams_are_read_by_both_ends) {
   }
 }
 
+TEST(a_player_on_the_servers_own_network_is_sent_every_frame_unless_told_not_to) {
+  for (const bool forced : {true, false}) {
+    cn::Q3ServerConfig config;
+    config.lan_force_rate = forced;
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far\\rate\\2000\\snaps\\5");
+    Seat& near = t.sit("\\name\\Near\\rate\\2000\\snaps\\5");
+    near.address = gn::ipv4(192, 168, 1, 5, 27960);
+    Seat& link = t.sit("\\name\\Link\\rate\\25000\\snaps\\5");
+    link.address = gn::Address{
+        gn::Family::ipv6, {0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7}, 27960};
+    t.run(1500);
+    CHECK(far.end.stage == cn::Q3ClientStage::active && near.end.stage == far.end.stage);
+    const uint64_t far_before = far.end.snapshots, near_before = near.end.snapshots;
+    t.run(2000);
+    const uint64_t far_got = far.end.snapshots - far_before;
+    const uint64_t near_got = near.end.snapshots - near_before;
+    CHECK_MSG(far_got >= 8 && far_got <= 12, std::to_string(far_got));
+    if (forced) CHECK(link.end.snapshots + 2 >= near.end.snapshots);  // sat a moment later
+    if (forced)
+      CHECK_MSG(near_got >= 38, std::to_string(near_got));  // every 50 ms frame of the table
+    else
+      CHECK_MSG(near_got >= 8 && near_got <= 12, std::to_string(near_got));
+  }
+}
+
 TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
   const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
   {

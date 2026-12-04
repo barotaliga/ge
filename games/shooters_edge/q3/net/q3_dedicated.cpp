@@ -1,5 +1,6 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
+// ge:keywords devmap sv_cheats kick sv_lanforcerate
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -69,6 +70,7 @@ struct Game {
   bool pure = true;               // sv_pure, from the next map
   bool sends = true;              // sv_allowdownload
   int32_t max_rate = 0;           // sv_maxrate
+  bool lan_unpaced = true;        // sv_lanforcerate
   int32_t reserved = 0;           // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   bool pure_said = false;         // the console was told why the packs are not checked
@@ -201,6 +203,13 @@ void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string
     g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
 }
 
+// Words `from` on as one value, a space between.
+std::string rest_of(const std::vector<std::string>& words, size_t from) {
+  std::string value;
+  for (size_t i = from; i < words.size(); i++) value += (i > from ? " " : "") + words[i];
+  return value;
+}
+
 // A line that is the server's own to run, whoever asked (the console or the rules); false when
 // it is none of them.
 bool run_own(Game& g, std::string_view line) {
@@ -211,8 +220,30 @@ bool run_own(Game& g, std::string_view line) {
   if (q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
     if (words.size() < 2)
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
-    else if (!g.closing || !q3_same_word(words[1], g.level->name))  // the same again: no reload
-      change_map(g, words[1]);
+    else if ((!g.closing || !q3_same_word(words[1], g.level->name)) &&  // the same again: no reload
+             change_map(g, words[1]) && g.serve.game != nullptr)
+      g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
+    return true;
+  }
+  if (q3_same_word(word, "kick")) {  // by name, as a vote asks it; `all` empties the server
+    if (words.size() < 2) {
+      g.said.push_back("kick drops a player by name; clientkick drops one by slot number.");
+      return true;
+    }
+    Q3ServerEnd& end = g.serve.host.end;
+    const bool all = q3_same_word(words[1], "all");
+    const std::string wanted = sv::q3_clean_text(rest_of(words, 1));
+    int dropped = 0;
+    for (size_t n = 0; n < end.slots.size(); n++) {
+      const Q3ServerSlot& slot = end.slots[n];
+      if (slot.state < Q3SlotState::connected) continue;
+      if (!all && !q3_same_word(sv::q3_clean_text(slot.name), wanted)) continue;
+      q3_server_drop(end, int(n), "was kicked");
+      dropped++;
+    }
+    // No bots sit on this server, so `allbots` finds none and says nothing.
+    if (dropped == 0 && !all && !q3_same_word(words[1], "allbots"))
+      g.said.push_back("No player here is named " + wanted + ".");
     return true;
   }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
@@ -340,6 +371,7 @@ void run_rcons(Game& g) {
 void pass(Game& g, int64_t now_us) {
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
+  told.lan_force_rate = g.lan_unpaced;
   told.private_clients = std::min(g.reserved, told.max_clients);
   told.private_password = g.reserved_password;
   q3_serve_frame(g.serve, now_us);
@@ -414,6 +446,15 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                            "least",
                  .related = "sv_fps"},
                 &g->max_rate);
+  g->cvars.bind({.name = "sv_lanforcerate",
+                 .fallback = "1",
+                 .flags = con::kServer,
+                 .help = "Sends players on the server's own network every frame, whatever rate "
+                         "and snaps they ask for.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: every frame (the default); 0: paced like any other player",
+                 .related = "sv_maxrate sv_fps"},
+                &g->lan_unpaced);
   g->cvars.bind({.name = "sv_privateclients",
                  .fallback = "0",
                  .flags = con::kServer,
