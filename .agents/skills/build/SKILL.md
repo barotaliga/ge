@@ -25,6 +25,32 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   `build/<preset>/`.
 - `Makefile`: names the everyday calls. The logic lives in CMake.
 
+## One game, and only what a change reaches
+
+- **One classic game alone**: `make quake`, `make quake2`, `make quake3` configure
+  `build/$(RUN_PRESET)-<id>` with `-DSE_GAMES=<id>` (q1, q2, q3), build the `shooters_edge` target
+  alone and open `se`; `make build:<game>` stops after the build. It is the game's own client
+  (`games/shooters_edge/profiles/built_games.hpp`). The folders are separate because `SE_GAMES`
+  changes a definition every Shooter's Edge file is compiled with; the engine's and the plugins'
+  objects are the same in each and come from the compiler cache. On the Mac, with your copy of the
+  game: `make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map q3dm17"`.
+- **`tools/change-scope.mjs`** answers how much a change needs built, from git and the sources'
+  text alone (no build, so it works in a new container and in CI's checkout). It cuts the change
+  into units (a game module with a `LICENSE.md` of its own, less its `defs/`; a game; a plugin; an
+  engine module; one test or test rig) and reaches every file that includes a unit's file through
+  any number of headers. `narrow <units>`: build that (`--targets --build=<dir>` lists the Ninja
+  targets, `--sources` the files). `wide: <why>`: a changed file is not C++ in one of those homes
+  (a CMake file, a shader, a template, a script), so everything is built.
+- **Who uses it**: precheck's build step (`PRECHECK_WIDE=1` turns it off) and the merge queue's
+  `linux-gcc` compile, which also skips the `SE_GAMES=q1` build when the change stays inside game
+  modules, another game or tests (`se_shared=false`). `make build`, every push to main, the daily
+  run and `full-ci` build everything: main's runs are the only ones on Windows and macOS, and a
+  push there may answer for commits whose own runs were replaced, so they are never narrowed.
+- **A new game module or a new include root** needs no change to it: a module is any
+  `games/<game>/<id>/` with a `LICENSE.md`, and an include is matched against every file whose
+  path ends with its name. `node tools/change-scope.mjs selftest` (in `make agents-check`) holds
+  the rules.
+
 ## The session-start build
 
 `tools/session-start.sh` is the cloud session's SessionStart hook (registered in

@@ -29,6 +29,7 @@ RUN_EXE_shooters_edge := se
 RUN_PRESET ?= release
 run:
 	@echo "make run:<game> builds a game and opens its window; the games: $(GAMES)"
+	@echo "make quake, make quake2, make quake3 build one classic game alone and open it (make build:quake only builds)"
 
 run\:%:
 	@[ -d games/$* ] || { echo "make run:$*: no game named $*; the games: $(GAMES)." >&2; exit 1; }
@@ -37,6 +38,29 @@ run\:%:
 	cmake --build --preset $(RUN_PRESET) --target $*
 	@tools/ccache-share.sh save
 	build/$(RUN_PRESET)/$(or $(RUN_EXE_$*),games/$*/$*) $(ARGS)
+
+# One classic game alone, as its own client (Shooter's Edge built with only that game's module,
+# SE_GAMES: the window starts the game at once, with no SELECT GAME): make quake, make quake2,
+# make quake3 build it and open its window; make build:quake only builds it. Each has a build
+# folder of its own (build/$(RUN_PRESET)-<id>), so switching games rebuilds nothing, and its
+# engine objects come from the compiler cache. ARGS goes to the game:
+#   make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map q3dm17"
+ONE_GAMES := quake quake2 quake3
+ONE_GAME_ID_quake := q1
+ONE_GAME_ID_quake2 := q2
+ONE_GAME_ID_quake3 := q3
+ONE_GAME_DIR = build/$(RUN_PRESET)-$(ONE_GAME_ID_$*)
+.PHONY: $(ONE_GAMES)
+$(ONE_GAMES): %: run\:%
+
+$(addprefix build\:,$(ONE_GAMES)): build\:%:
+	@tools/ccache-share.sh restore
+	@[ -f $(ONE_GAME_DIR)/build.ninja ] || cmake --preset $(RUN_PRESET) -B $(ONE_GAME_DIR) -DSE_GAMES=$(ONE_GAME_ID_$*)
+	cmake --build $(ONE_GAME_DIR) --target shooters_edge
+	@tools/ccache-share.sh save
+
+$(addprefix run\:,$(ONE_GAMES)): run\:%: build\:%
+	$(ONE_GAME_DIR)/se $(ARGS)
 
 # A new cloud container first takes the shared build caches (tools/ccache-share.sh: the compiler
 # cache and .cache/deps; a no-op elsewhere and once the local caches have entries), and a good
