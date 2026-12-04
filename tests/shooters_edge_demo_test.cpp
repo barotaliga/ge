@@ -1119,6 +1119,9 @@ TEST(a_title_demo_gives_way_to_a_map_asked_for_before_it_starts) {
   CHECK(menu_gives_way(AskedElsewhere{.demo = true}, false));
   CHECK(!menu_gives_way(AskedElsewhere{.demo = true}, true));
   CHECK(!menu_gives_way(AskedElsewhere{.save = true}, false));
+  // A server joined puts the menu away, but the server browser decides for itself.
+  CHECK(menu_gives_way(AskedElsewhere{.joined = true}, true));
+  CHECK(!menu_gives_way(AskedElsewhere{.joined = true}, false, true));
 }
 
 // A recording's player in a pool, read off the level's point hull (Quake's and QuakeWorld's
