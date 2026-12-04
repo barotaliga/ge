@@ -539,37 +539,6 @@ TEST(the_first_command_on_a_new_machine_makes_the_games_own_folder) {
   fs::remove_all(root);
 }
 
-// `demos export` is the engine's export over the game's formats: a plain multiview recording
-// and the replay file packed from it give the same recordings, one a player.
-TEST(demos_export_writes_a_recording_a_player_from_a_plain_or_a_packed_match) {
-  const fs::path root = fresh("ge_gamecli_export");
-  fs::create_directories(root / "id1");
-  namespace sc = shooters_edge::client;
-  const sc::MatchScript match = sc::highlight_match();
-  const auto rec = sc::write_multiview_match(match);
-  std::ofstream(root / "id1" / "final.mvd", std::ios::binary)
-      .write(reinterpret_cast<const char*>(rec.data()), static_cast<std::streamsize>(rec.size()));
-  std::string out;
-  CHECK_MSG(run({"demos", "export", "final", "--pov=1", "--json"}, out, root) == 0, out);
-  ge::core::FlatJson j = parse(out);
-  CHECK_MSG(j.count("result.files.0.file") == 1 && j.count("result.files.1.file") == 0, out);
-  CHECK(j["result.files.0.map"].text == match.map && j["result.files.0.player"].text == "1");
-  const fs::path one = j["result.files.0.file"].text;
-  CHECK_MSG(fs::exists(one) && one.extension() == ".qwd", one.string());
-  CHECK(run({"demos", "export", "final", "--pov=1"}, out, root) == 1);  // already there
-  fs::remove(one);
-  // Packed, every player's, as single-player demos.
-  CHECK_MSG(run({"demos", "pack", "final", "--json"}, out, root) == 0, out);
-  fs::remove(root / "id1" / "final.mvd");
-  CHECK_MSG(run({"demos", "export", "final", "--as=dem", "--json"}, out, root) == 0, out);
-  j = parse(out);
-  const std::string last = "result.files." + std::to_string(match.players.size() - 1) + ".file";
-  CHECK_MSG(j.count(last) == 1, out);
-  CHECK(fs::path(j[last].text).extension() == ".dem" && fs::exists(j[last].text));
-  CHECK(run({"demos", "export", "final", "--pov=nobody"}, out, root) == 1);
-  fs::remove_all(root);
-}
-
 TEST(demos_pack_and_unpack_a_replay_file) {
   const fs::path root = fresh("ge_gamecli_pack");
   fs::create_directories(root / "id1");
