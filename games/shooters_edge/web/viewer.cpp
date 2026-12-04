@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
       return fail("The broadcast did not answer. Open it in the game below.",
                   "no WebSocket to " + args.tv);
     ge::web::ws_send(broadcast.socket, ge::tv::tv_hello("web viewer", false));
-    ge::web::ws_send(broadcast.socket, ge::tv::tv_playlist_ask());
+    cl::program_ask([&](std::span<const uint8_t> m) { ge::web::ws_send(broadcast.socket, m); });
   } else {
     ge::web::say("Loading the demo...");
     std::vector<uint8_t> demo_bytes;
