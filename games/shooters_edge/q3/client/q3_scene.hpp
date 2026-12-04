@@ -37,9 +37,9 @@
 //
 // BETWEEN TWO SNAPSHOTS (`q3_scene_glide`): a picture drawn while the newest snapshot is still
 // ahead of the clock shows that snapshot's scene moved back towards the one before it, so what
-// moves glides at any frame rate. A figure, an item, a shot and a carried light found in both by
-// its entity stands between its two places (a figure's look turned the shortest way round); one
-// that is new, that was put somewhere at once (`jump_mark` flipped) or that moved farther than
+// moves glides at any frame rate. A figure, an item, a prop, a shot and a carried light found in
+// both by its entity stands between its two places (a figure's look turned the shortest way round);
+// one that is new, that was put somewhere at once (`jump_mark` flipped) or that moved farther than
 // `kQ3GlideMost` is drawn where the newest has it. The clocks (`time_ms`, a figure's `now_ms`, an
 // item's `back_ms`) are the drawn moment's, and the lightning is laid anew from where its
 // figures are drawn. An effect stays where the newest has it and is as old as the drawn moment
@@ -48,10 +48,11 @@
 // An entity marked not to be drawn is in none of the lists. A light is listed for whatever
 // carries one, a door or a lift among them.
 //
-// ge:summary Quake III Arena's frame sorted into figures, items, shots, lights and effects
+// ge:summary Quake III Arena's frame sorted into figures, items, props, shots, lights and effects
 // ge:keywords q3 scene q3_scene_add q3_scene_own figure item missile light pose drawer seam
 // ge:keywords effect burst mark rail blood plum q3_scene_lines pellets lightning-bolt
 // ge:keywords q3_scene_glide between-snapshots interpolation smooth glide
+// ge:keywords prop second-model mover-model placed-model
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #pragma once
@@ -86,6 +87,15 @@ struct Q3SceneItem {
   ge::shooter::Vec3f origin{};
   ge::shooter::Vec3f angles{};
   int32_t back_ms = -1;  // ms since it came back for taking; -1: it was not seen to
+};
+
+// A model of the level's own list standing or riding somewhere: one a map placed, or the second
+// model a door, a lift or a platform carries with it (the jets under one that floats).
+struct Q3SceneProp {
+  int32_t entity = 0;
+  int32_t model = 0;  // its place in the level's named models (`DemoState::models`, below 256)
+  ge::shooter::Vec3f origin{};
+  ge::shooter::Vec3f angles{};
 };
 
 struct Q3SceneShot {
@@ -150,14 +160,16 @@ struct Q3Scene {
   int32_t time_ms = 0;
   std::vector<Q3SceneFigure> figures;
   std::vector<Q3SceneItem> items;
+  std::vector<Q3SceneProp> props;
   std::vector<Q3SceneShot> shots;
   std::vector<Q3SceneLight> lights;
   std::vector<Q3SceneEffect> effects;
   std::vector<Q3SceneLine> lines;
 };
 
-// `e` of a snapshot at `scene.time_ms` put in the list its kind belongs to (none: a mover, a
-// trigger, an event, anything hidden). Movers stay the shared state's (`DemoState::entities`).
+// `e` of a snapshot at `scene.time_ms` put in the list its kind belongs to (none: a trigger, an
+// event, anything hidden). A mover's brushes stay the shared state's (`DemoState::entities`);
+// what it carries of the level's named models is a prop, one a model.
 void q3_scene_add(Q3Scene& scene, const ge::classic::Q3EntityState& e);
 // The viewer's own figure, off the player state (nothing while watching without a body).
 void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
