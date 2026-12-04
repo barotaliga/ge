@@ -8,6 +8,7 @@
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
@@ -638,6 +639,12 @@ bool GameMenu::enhance_game(std::string* error) {
 
 std::optional<RunEnded> GameMenu::take_ended() { return std::nullopt; }
 #endif
+
+bool GameMenu::auto_enhance() const {
+  const ge::classic::content::Profile* game =
+      table_ != nullptr ? ge::classic::content::find_profile(game_table(*table_).game) : nullptr;
+  return auto_ && (game == nullptr || !game->palette.empty());
+}
 
 void GameMenu::press_key(std::string_view key, Host& host) {
   if (waiting_.empty() || waiting_fresh_ || host.console == nullptr) return;

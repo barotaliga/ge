@@ -17,8 +17,8 @@ Three things made a recipe on Quake III Arena's recording show nothing for an ho
   Set `demo_speed 0.02` before `playdemo`, sleep through the load (150 s here), then set
   `demo_speed 1` and take the pictures. `sleep` is wall time, so commands that came due during a
   stall all run on the first frame after it.
-- **The title's menu stays over a recording started from a recipe.** `menu_press escape` on the
-  line after `playdemo` puts it away at once (the skill's rule).
+- **The title's menu no longer stays over a recording started from a recipe**: `playdemo` closes
+  it (the skill's rule), so no `menu_press escape` follows it.
 
 `$recipe_out` is taken whole: `screenshot $recipe_out-start` names the file with the dollar sign
 in it. Give fixed names when a recipe takes more than one picture.
