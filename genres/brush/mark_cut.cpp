@@ -122,13 +122,15 @@ MarkSquare mark_square(const float at[3], const float normal[3], float degrees, 
   float first[3], second[3];
   cross3(out, axis, first);
   make_unit(first);
-  cross3(out, first, second);
-  // And the pair turned in the surface's own plane.
+  cross3(first, out, second);
+  // And the pair turned in the surface's own plane. A picture is not the same both ways up (a
+  // shadow's blob sits off its middle), so the hand of the pair is part of how a mark looks:
+  // seen from in front with `across` to the right, `down` points down (across x down = into).
   const auto c = float(core::libm::cos(double(degrees) * kRadians));
   const auto s = float(core::libm::sin(double(degrees) * kRadians));
   for (int k = 0; k < 3; ++k) {
-    sq.across[k] = c * first[k] + s * second[k];
-    sq.down[k] = c * second[k] - s * first[k];
+    sq.across[k] = c * first[k] - s * second[k];
+    sq.down[k] = c * second[k] + s * first[k];
   }
   return sq;
 }
