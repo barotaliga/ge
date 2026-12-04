@@ -16,7 +16,8 @@
 //                                             and armour V lost, speed A's across the floor, u/s
 //   kill ax ay az  vx vy vz  weapon speed     A killed V
 //   hurt vx vy vz  damage cause               V lost it to no player found (`world`, or a liquid)
-//   death vx vy vz cause                      V died by no player: lava slime water self world
+//   death vx vy vz cause                      V died by no player (lava slime water self world),
+//                                             or `unknown`: the recording did not show by whom
 //   jump fx fy fz  tx ty tz  kind             a blast jump from f that landed at t (`rocket`)
 //   stay x y z  seconds speed                 players stood `seconds` in the cube of `kStayCell`
 //                                             units centred there, at this mean speed, u/s
