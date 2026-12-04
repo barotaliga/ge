@@ -8,6 +8,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
@@ -86,4 +87,28 @@ TEST(a_recordings_team_lines_become_the_viewers_teams_rows) {
   s.time = 20;  // the lines grown old: no row
   cl::overlay_frame(hud, s, places);
   CHECK(hud.team_rows.empty());
+}
+
+TEST(a_watcher_reads_whose_eyes_and_the_score_and_each_line_is_the_players_to_hide) {
+  se::Hud hud = se::make_hud();
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  s.names[0] = "anna", s.names[1] = "bo";
+  s.teams[0] = "red", s.teams[1] = "blue";
+  s.frags[0] = 3, s.frags[1] = 5;
+  s.player = 0;
+  cl::PlaceNames places;
+  cl::overlay_frame(hud, s, places, nullptr);  // a recording: watched
+  CHECK(hud.watching == "watching anna, 3 frags");
+  CHECK(hud.teamscores == "blue 5  red 3");
+  const int watching = hud.layout.find("watching"), scores = hud.layout.find("teamscores");
+  CHECK(watching >= 0 && scores >= 0);
+  if (watching < 0 || scores < 0) return;
+  CHECK(hud.layout[static_cast<size_t>(watching)].place.show);  // on until turned off
+  CHECK(hud.layout[static_cast<size_t>(scores)].place.show);
+  // The corner's caption leaves the two lines to the HUD when asked.
+  CHECK(cl::demo_caption(s, "", 0, false).size() + 2 == cl::demo_caption(s, "", 0).size());
+  s.format = cl::DemoFormat::single;  // nobody is watched in a single-player recording
+  cl::overlay_frame(hud, s, places, nullptr);
+  CHECK(hud.watching.empty() && hud.teamscores.empty());
 }

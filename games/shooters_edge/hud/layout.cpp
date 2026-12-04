@@ -120,6 +120,8 @@ enum Id : uint8_t {
   classic_centre,
   wgroup,
   team,
+  teamscores,
+  watching,
   kIdCount,
 };
 
@@ -580,6 +582,20 @@ std::vector<Row> table() {
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 5);
   e.strip.line_gap = 2, e.strip.align = 2, e.strip.text_size = kOverlayType;
   put(team, e, kAll);
+  // Whose eyes a watcher sees through and the match's score, two lines over the middle of the
+  // status bar (client/hud_overlays.hpp fills them, only while watching). They stack on the
+  // bottom anchor over whatever the look puts there, the score nearest the bar.
+  e = {.id = "teamscores",
+       .kind = Kind::strip,
+       .anchor = Anchor::bottom,
+       .y = -0.09,  // over the inventory bar too
+       .help = "the teams' frags, or the leader's, while watching (hud_teamscores_show 0: off)"};
+  e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
+  e.strip.text_size = kOverlayType, e.strip.align = 1;
+  put(teamscores, e, kAll);
+  e.id = "watching";
+  e.help = "the watched player's name and frags, while watching (hud_watching_show 0: off)";
+  put(watching, e, kAll);
   return t;
 }
 
@@ -1057,7 +1073,7 @@ namespace {
 // The elements viewsize 120 and a free spectator keep: the crosshair and the words.
 bool stays(size_t i) {
   return i == crosshair || i == notify || i == chat || i == centre || i == classic_centre ||
-         i == fragfeed || i == team;
+         i == fragfeed || i == team || i == watching || i == teamscores;
 }
 
 // The weapon words the classic games' death lines name, by the HUD's gun (status.hpp's order).
@@ -1098,6 +1114,19 @@ void overlay_cells(Hud& hud, gh::Content& feed, gh::Content& table, const HudArt
     L[team].spec.strip.align = align_of(L[team]);
   }
   table.on &= !table.cells.empty();
+}
+
+// One line of words as a strip's single cell, in the art's plain type; off when there are none.
+void line_cell(gh::Content& c, const std::string& text, const HudArt& art) {
+  c.cells.clear();
+  c.face = &art.plain_face;
+  c.on &= !text.empty();
+  if (!c.on) return;
+  gh::Cell& cell = c.cells.emplace_back();
+  cell.w = gh::text_width(art.plain_face, kOverlayType, text), cell.h = kOverlayType;
+  cell.text = text;
+  cell.text_color = {1, 1, 1, 1};
+  cell.text_at = static_cast<int>(Anchor::center);
 }
 
 }  // namespace
@@ -1430,6 +1459,8 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(chat).t = s.t;
   at(chat).on &= hud.chat != nullptr && !hud.chat->lines().empty();
   overlay_cells(hud, at(fragfeed), at(team), art, s.t);
+  line_cell(at(watching), hud.watching, art);
+  line_cell(at(teamscores), hud.teamscores, art);
   // viewsize: 110 drops the inventory bar (its pieces hang from it), 120 every status element.
   if (hud.viewsize >= 110)
     for (const Id id : {ibar, ibar_ammo, ibar_guns, ibar_items, ibar_runes, ibar_frags, sbar_column,
@@ -1464,7 +1495,8 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
 void keep_overlays_only(Hud& hud) {
   gh::Layout& L = hud.layout;
   for (size_t i = 0; i < L.size(); ++i)
-    if (i != chat && i != fragfeed && i != team) L[i].content.on = false;
+    if (i != chat && i != fragfeed && i != team && i != watching && i != teamscores)
+      L[i].content.on = false;
 }
 
 void set_roster(Hud& hud, std::span<const std::string> names, std::span<const std::string> teams,

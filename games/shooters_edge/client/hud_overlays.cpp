@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
 
 namespace shooters_edge::client {
@@ -78,9 +79,14 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
                    const net::Remote* joined) {
   overlay_frame(hud, s, places, joined == nullptr || net::remote_team_overlay_allowed(*joined));
+  // A watcher's two lines: a recording's always, a server's only when joined to watch.
+  const bool watch = joined == nullptr || net::remote_watching(*joined);
+  hud.watching = watch ? plain_text(watching_line(s)) : std::string();
+  hud.teamscores = watch ? plain_text(match_line(s)) : std::string();
 }
 
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {
+  hud.watching.clear(), hud.teamscores.clear();
   std::array<std::string, sh::kTeamSlots> names, teams;
   sh::TeamBook book;
   bool teamplay = false;

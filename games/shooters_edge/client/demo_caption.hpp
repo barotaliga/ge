@@ -93,7 +93,13 @@ struct DemoNotices {
 std::string plain_text(std::string_view text);
 
 // The lines for `s` at `t` s on the demo's timeline; `title` the map's title ("": none).
-std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title, double t);
+std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title, double t,
+                                      bool match = true);
+// The two lines of the match alone, "" when there is nothing to say: whose eyes ("watching anna,
+// 3 frags"; none in a single-player recording) and the teams' frags or the leader. `match` false
+// above leaves them out of the corner (the HUD draws them).
+std::string watching_line(const DemoState& s);
+std::string match_line(const DemoState& s);
 
 // `t` s as `m:ss` (`h:mm:ss` from an hour).
 std::string caption_clock(double t);

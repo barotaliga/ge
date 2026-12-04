@@ -54,7 +54,8 @@
 // ge:keywords face portrait weapons keys powerups runes frags crosshair notify centre-message ring
 // ge:keywords arcs fill_hud add_cvars layout elements viewsize wgroup weapon-group hud_wgroup
 // ge:keywords frag-feed fragfeed hud_fragfeed told_frag team-overlay hud_team team_rows set_roster
-// ge:keywords overlay-column sbar_column hud_team_self sbar-opacity keep_overlays_only
+// ge:keywords overlay-column sbar_column hud_team_self sbar-opacity keep_overlays_only watching
+// ge:keywords hud_watching hud_teamscores teamscores
 // ge:skill ui console
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once
@@ -129,6 +130,9 @@ struct Hud {
   bool teamplay = false;
   // The team overlay (above): this frame's rows, the client's to fill.
   std::vector<ge::shooter::TeamRow> team_rows;
+  // While watching (a recording, TV, a server joined to watch): whose eyes and the match's score,
+  // the client's words each frame ("": none). `hud_watching_show`, `hud_teamscores_show`.
+  std::string watching, teamscores;
   int32_t team_self = 1;                          // hud_team_self: the viewer's own row too
   std::vector<ge::shooter::FragIcon> frag_icons;  // the art's guns by weapon word (fill_hud)
   ge::hud::Feed* chat = nullptr;      // the chat lines on screen (scr_chathud), the client's
@@ -177,6 +181,8 @@ void keep_overlays_only(Hud& hud);
 //     the team lines the server sends). `hud_team_self 0` leaves the viewer's own row out.
 // Both are placed, sized, faded and hidden by their `hud_fragfeed_*` and `hud_team_*` settings
 // like every element; their columns follow the side of the screen they are anchored on.
+// `watching` and `teamscores` are a watcher's two lines over the middle of the status bar: whose
+// eyes with their frags, and the teams' frags; each on until `hud_<id>_show 0`.
 
 // The players this frame, as the viewer knows them: each slot's name and team as the server
 // prints them, the viewer's own slot (-1 none) and whether teams play.

@@ -148,7 +148,10 @@ that does not know it skips, when the server allows it (`sv_teaminfo 1`, off by 
 spectator, TV and a recording are told of every player always, and under a competition ruleset
 the table is hidden while the player plays a match. Both are strips, so the
 layout's cvars place and scale them (`hud_fragfeed_anchor`, `hud_team_x`, ...); `hud_sbar`
-between 0 and 1 draws the classic bar's panels see-through over a full-height view.
+between 0 and 1 draws the classic bar's panels see-through over a full-height view. **A watcher's two lines** (`hud_watching_show`,
+`hud_teamscores_show`, both on): whose eyes the view rides with their frags, and the teams' frags
+(or the leader's), centred over the status bar while a recording or TV plays or a server is
+joined to watch; a video export draws them there too and leaves them out of its corner's words.
 
 ### The crosshair
 
