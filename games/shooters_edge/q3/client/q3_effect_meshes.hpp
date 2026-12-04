@@ -24,15 +24,36 @@
 //   missile was then, growing as it thins; none under a liquid, and none drawn round an eye
 //   that stands in it.
 //
+// - **Marks and shadows** (q3_marks.hpp): a burst stamps its mark on the wall on its first
+//   frame, a pellet a bullet's dent where it met a wall, and a shadow lies under every figure
+//   the things' drawer says stands in the frame.
+//
+// - **A body burst apart** (q3_gibs.hpp): ten pieces thrown on the frame the scene lists the
+//   burst as fresh, each a model stepped through the map every frame of its five to eight
+//   seconds; in clear flight it drips blood (a picture every 150 ms that grows from 16 units to
+//   36, sinks 40 and clears over two seconds), and the first surface it strikes takes a stain 16
+//   to 47 units to a side's half.
+// - **The score over a kill** (q3_plum.hpp): kept from the frame the scene lists it as fresh
+//   for its four seconds, a picture a digit; one scored within 20 units of the height of the
+//   one before starts 20 lower, so two at once do not cover each other.
+//
+// AN EFFECT BEGINS ONCE. A scene lists an effect as fresh in every picture drawn from the
+// snapshot that brought it: one picture, several between two snapshots, or the same one again
+// while a demo is held still. What an effect starts here (its mark, the pieces of a body, a
+// score, a pellet's burst) starts in the first picture that lists it fresh and in no later one:
+// a fresh effect the picture before listed too, told by what it is, whose, when it was born
+// and where, has begun already. A burst's material runs on a clock from when the effect was
+// born (never ahead of the picture's own moment). A clock that ran back drops the pieces in
+// flight.
+//
 // A picture and a strip are turned to the eye, so a frame that also draws a view through a
 // portal holds each twice, once a view. Chance (a burst's turn, a puff's) is a number made from
 // the effect's own place, so a frame drawn twice is the same picture.
 //
-// Not here yet: the marks left on walls, a body burst apart, the score that rises over a kill.
-//
 // ge:summary Quake III's bursts, blood, rails, bolts, teleport flashes and smoke as meshes
 // ge:keywords q3 effects q3-effect-meshes burst explosion blood rail-core lightning-bolt crackle
 // ge:keywords teleport-flash smoke-puff trail pellet q3_strip q3_line_cut q3_ball_look sprite
+// ge:keywords gibs blood-drip q3_drip_look score-plum
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #pragma once
@@ -48,6 +69,9 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/app/q3_model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_gibs.hpp"
+#include "shooters_edge/q3/client/q3_marks.hpp"
+#include "shooters_edge/q3/client/q3_plum.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 
@@ -77,6 +101,7 @@ struct Q3PictureLook {
 };
 Q3PictureLook q3_ball_look(float age);              // a burst's ball of fire
 Q3PictureLook q3_puff_look(float age, float full);  // a puff of smoke that ends `full` large
+Q3PictureLook q3_drip_look(float age);              // blood dripped from a piece of a body
 
 // How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
 // and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
@@ -105,42 +130,71 @@ class Q3EffectMeshes {
   // The most a frame's effects come to.
   Q3ThingSize room() const { return room_; }
 
-  // A frame's turn, in this order: `begin`, a `muzzle` for each weapon the things' drawer hung
-  // in a figure's hands, then `add`.
+  // A frame's turn, in this order: `begin`; a `muzzle` for each weapon the things' drawer hung
+  // in a figure's hands and a `stands` for each figure that casts a shadow (`yaw`: the way its
+  // legs face, degrees); then `add`.
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
+  void stands(const ge::shooter::Vec3f& origin, float yaw);
   // The scene's effects and lines and the smoke kept from earlier frames, added to `list`
   // while they fit in `most`.
   void add(const ThingsFrame& f, const Q3Scene& scene, const ge::classic::app::Q3FrameEyes& eyes,
            ge::classic::app::Q3MeshList& list, const ge::brush::app::MeshRoom& most);
 
  private:
-  // What outlives the frame that made it: a pellet's burst or blood, a puff of smoke.
+  // What outlives the frame that made it: a pellet's burst or blood, a puff of smoke, a drip.
   struct Kept {
     Q3SceneEffect shown;  // `age` is worked out each frame
     int32_t born_ms = 0, life_ms = 0;
-    float full = 0;  // a puff's size at its end; 0: not a puff
+    float full = 0;     // a puff's size at its end; 0: not a puff
+    bool drip = false;  // blood from a piece of a body
+  };
+  struct Plum {
+    int32_t score = 0, born_ms = 0;
+    ge::shooter::Vec3f from{};
   };
   struct Draw;
   void keep(const Kept& kept);
   void trails(const Q3Scene& scene);
+  void begins(const Q3Scene& scene);
+  void thrown(const Q3Scene& scene);
+  void fall(const ge::brush::Map& map);
   void effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms);
   void puff(Draw& d, const Kept& kept);
-  void line(Draw& d, const Q3SceneLine& line);
+  void drip(Draw& d, const Kept& kept);
+  void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   Q3Thing bullet_, ring_, teleport_, crackle_;
   bool has_bullet_ = false, has_ring_ = false, has_teleport_ = false, has_crackle_ = false;
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
-    int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1;
+    int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
+    std::array<int32_t, kQ3PlumPictures> digits{};
   } materials_;
-  Q3ThingSize model_size_, room_;
+  std::array<Q3Thing, kQ3GibParts> gib_models_;
+  std::array<bool, kQ3GibParts> has_gib_{};
+  Q3ThingSize model_size_, gib_size_, room_;
   std::unique_ptr<ge::brush::BrushTracer> world_;  // over `traced_`, the frames' own map
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
+  std::vector<Q3Gib> gibs_;
+  std::vector<Plum> plums_;
+  float plum_height_ = -1e30f;                     // where the last score was scored
   std::unordered_map<int32_t, int32_t> trail_ms_;  // a missile's entity: the clock of its last puff
   std::unordered_map<int32_t, std::array<float, 3>> muzzles_;
+  Q3Marks marks_;
+  std::vector<Q3Marks::Stands> standing_;
   int32_t now_ms_ = 0;
+  int32_t stamped_ms_ = INT32_MIN;  // the moment of the last frame added
+  // A fresh effect by what tells it from every other.
+  struct Begun {
+    Q3EffectKind kind = Q3EffectKind::burst;
+    int32_t owner = -1, born_ms = 0;
+    ge::shooter::Vec3f at{};
+    bool operator==(const Begun&) const = default;
+  };
+  std::vector<Begun> begun_, listed_;  // the fresh effects of the frame before, and this one's
+  std::vector<uint8_t> starts_;        // an effect of this frame's scene: 1 when it begins now
 };
 
 }  // namespace shooters_edge::client

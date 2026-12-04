@@ -46,6 +46,7 @@ struct Stage {
   cc::MaterialSet set;
   ba::MaterialLook look;
   ba::MaterialScene scene;
+  ba::PictureSource source;
   std::vector<std::string> figures{"sarge/default"};
   std::vector<std::string> names{"sarge"}, skins{""};
   std::unique_ptr<sc::WorldThings> things;
@@ -64,25 +65,30 @@ struct Stage {
       return false;
     }
     set = cc::open_materials(files);
-    const ba::PictureSource source = [this](std::string_view name, ge::assets::Image* out) {
+    source = [this](std::string_view name, ge::assets::Image* out) {
       std::optional<ge::assets::Image> img = cc::open_picture(files, name);
       if (!img) return false;
       *out = std::move(*img);
       return true;
     };
     if (!ba::build_material_scene(map, set.book, source, look, &scene, &error)) return false;
-    sc::ThingsRead read;
-    read.files = &files;
-    read.scene = &scene;
-    read.book = &set.book;
-    read.pictures = &source;
-    read.map = &map;
     if (walled && !solid_hall(&hall)) return false;
-    read.figures = figures;
-    things = sc::make_q3_things(read);
+    things = sc::make_q3_things(read());
     fx.q3_figures = names;
     fx.q3_skins = skins;
     return things != nullptr;
+  }
+
+  // What the world's read hands a drawer (after `open`).
+  sc::ThingsRead read() {
+    sc::ThingsRead r;
+    r.files = &files;
+    r.scene = &scene;
+    r.book = &set.book;
+    r.pictures = &source;
+    r.map = &map;
+    r.figures = figures;
+    return r;
   }
 
   // The hall's floor (z 0) and south wall (y 0) as brushes in a 46 map.

@@ -1,24 +1,27 @@
-// A GAME'S THINGS IN A MAP DRAWN BY ITS MATERIALS: what a game module stands in a 46 map's
-// classic picture (world_materials.hpp) beyond the map itself: its figures, the items lying
-// about, the shots in flight and the lights they carry. The world's read asks the module of the
-// game loaded for one (ClientModule::make_things, the module whose adapter the world is read
-// with); a game with none draws the map alone.
+// A GAME'S THINGS IN A MAP DRAWN BY ITS MATERIALS: what a game module stands in a 46 map
+// (world_materials.hpp) beyond the map itself: its figures, the items lying about, the shots in
+// flight and the lights they carry. In the classic picture they are part of the picture; in the
+// modern look they are played over the frame with the map's own stages, and their lights join
+// the frame's. The world's read asks the module of the game loaded for one
+// (ClientModule::make_things, the module whose adapter the world is read with); a game with none
+// draws the map alone.
 //
 //   at the read (any thread), after the map's scene is built and before its draw is created:
 //     things = module.make_things(ThingsRead{files, scene, book, pictures, map, figures});
 //     ... create the draw with things->room() ...
 //   each frame:
 //     ThingsDrawn drawn = things->frame(ThingsFrame{fx, map, look, eye, through});
-//     view.meshes = drawn.meshes;  view.lights = drawn.lights;
+//     view.meshes = drawn.meshes;  view.lights = drawn.lights;   (the classic picture)
+//     the modern frame: world_materials.hpp's begin_materials_over
 //
 // Every material a thing is drawn with joins the scene at the read (a draw takes none later),
 // so the read is told the figures the match shows; one that turns up later is drawn with a
 // figure that was read, and `stood_in` says so for the window to make the world again when the
 // moment suits.
 //
-// ge:summary The seam for a game module's things in a 46 map's classic picture: meshes and lights
+// ge:summary The seam for a game module's things in a 46 map, in either look: meshes and lights
 // ge:keywords world-things make_things things-read things-frame things-drawn stood-in figures
-// ge:keywords classic-picture placed-mesh moving-light client-module mesh-room
+// ge:keywords classic-picture modern-look placed-mesh moving-light client-module mesh-room
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
@@ -40,7 +43,8 @@ struct FxFrame;
 // What the read hands a game: where its things' materials join, and what the match shows.
 struct ThingsRead {
   const SearchPath* files = nullptr;
-  ge::brush::app::MaterialScene* scene = nullptr;  // the classic picture's
+  // The look's: the classic picture's, or what is played over the modern frame.
+  ge::brush::app::MaterialScene* scene = nullptr;
   const ge::brush::MaterialBook* book = nullptr;
   const ge::brush::app::PictureSource* pictures = nullptr;
   // Good for the read alone (the read's own copy goes with it): what asks the map later asks the

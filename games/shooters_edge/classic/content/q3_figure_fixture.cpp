@@ -177,6 +177,11 @@ Files q3_things_fixture() {
   thing("models/weaphits/ring02.md3", {0, -8, -8}, {1, 8, 8}, glow, {});
   thing("models/weaphits/crackle.md3", {-6, -6, -6}, {6, 6, 6}, glow, {});
   thing("models/misc/telep.md3", {-16, -16, 0}, {16, 16, 56}, glow, {});
+  // Some of the pieces of a body burst apart: either head, and what is thrown once and twice.
+  thing("models/gibs/skull.md3", {-4, -4, -4}, {4, 4, 4}, metal, {});
+  thing("models/gibs/brain.md3", {-3, -3, -3}, {3, 3, 3}, metal, {});
+  thing("models/gibs/abdomen.md3", {-6, -5, -4}, {6, 5, 4}, metal, {});
+  thing("models/gibs/leg.md3", {-9, -3, -3}, {9, 3, 3}, metal, {});
   files.emplace_back(metal, checks(150, 150, 140));
   files.emplace_back(glow, checks(240, 220, 90));
   return files;

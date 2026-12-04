@@ -44,7 +44,7 @@ struct MaterialsRead {
   bool own_sky = false, own_sun = false, has_portal = false;
   std::vector<ba::PlacedModel> models;  // the map's own, at rest
   std::vector<ba::PortalPlace> portals;
-  std::unique_ptr<WorldThings> things;  // the game's own in the classic picture, or none
+  std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -56,7 +56,12 @@ struct WorldMaterials {
   std::unique_ptr<ba::BspPortal> portal;  // the modern frame's view through a portal
   bool made_over = false;
   bool looks_through = false;
-  uint32_t things_meshes = 0, things_lights = 0;  // the last classic frame's
+  // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
+  bool begun = false;
+  ba::PortalView through;
+  std::span<const ba::PlacedMesh> over_meshes;
+  std::vector<ba::DynamicLight> over_lit;
+  uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
 
 void WorldMaterialsDeleter::operator()(WorldMaterials* w) const { delete w; }
@@ -88,19 +93,21 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   };
   r.models = ge::classic::app::q3_rest_models(map);
   r.portals = ge::classic::app::q3_rest_portals(map);
+  // The game's things join a scene as it is built: a draw takes no material later.
+  const auto join = [&](ba::MaterialScene& scene) {
+    if (make_things == nullptr) return;
+    ThingsRead read;
+    read.files = &files;
+    read.scene = &scene;
+    read.book = &r.set.book;
+    read.pictures = &source;
+    read.map = &map;
+    read.figures = figures;
+    r.things = make_things(read);
+  };
   if (r.classic) {
     if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.scene, &error)) return false;
-    // The game's things join the scene now: a draw takes no material later.
-    if (make_things != nullptr) {
-      ThingsRead read;
-      read.files = &files;
-      read.scene = &r.scene;
-      read.book = &r.set.book;
-      read.pictures = &source;
-      read.map = &map;
-      read.figures = figures;
-      r.things = make_things(read);
-    }
+    join(r.scene);
     return true;
   }
 
@@ -121,10 +128,15 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   }
   const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
                                   [](const br::Surface& s) { return s.fog >= 0; });
-  r.plays =
-      fogged || std::any_of(r.played.begin(), r.played.end(), [](uint32_t b) { return b != 0; });
+  // A game with things of its own plays them over the frame, whatever the map plays.
+  r.plays = fogged || make_things != nullptr ||
+            std::any_of(r.played.begin(), r.played.end(), [](uint32_t b) { return b != 0; });
   if (!r.plays) return true;
-  return ba::build_material_scene(map, r.set.book, source, r.look, &r.over.scene, &error, r.played);
+  if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.over.scene, &error, r.played)) {
+    return false;
+  }
+  join(r.over.scene);
+  return true;
 }
 
 WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
@@ -149,7 +161,8 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
     ba::create_bsp_portal_targets(device, bsp, *w->portal, 1, 1);
   }
   ba::create_over(device, pipelines, r.played, r.over,
-                  w->portal != nullptr ? &w->portal->view.colour_view : nullptr);
+                  w->portal != nullptr ? &w->portal->view.colour_view : nullptr,
+                  r.things ? r.things->room() : ba::MeshRoom{});
   w->made_over = true;
   return w;
 }
@@ -195,20 +208,57 @@ ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint3
   return eye;
 }
 
+std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
+                                                       const ba::MaterialView& eye,
+                                                       const FxFrame* fx) {
+  w.looks_through = false;
+  w.over_meshes = {};
+  w.over_lit.clear();
+  w.begun = w.made_over;
+  if (!w.made_over) return {};
+  MaterialsRead& r = *w.read;
+  ba::MaterialView from = eye;
+  from.sight = &map;
+  from.portals = r.portals;
+  w.looks_through = w.portal != nullptr && ba::over_portal(r.over, from, &w.through);
+  if (r.things == nullptr || fx == nullptr) return {};
+  ThingsFrame frame;
+  frame.fx = fx;
+  frame.map = &map;
+  frame.look = &r.look;
+  frame.eye = &from;
+  frame.through = w.looks_through ? &w.through.eye : nullptr;
+  const ThingsDrawn drawn = r.things->frame(frame);
+  w.over_meshes = drawn.meshes;
+  w.things_meshes = uint32_t(drawn.meshes.size());
+  w.things_lights = uint32_t(drawn.lights.size());
+  // A light of the game's as the frame's own lights are: at its middle the colour it has, which
+  // is what the classic picture adds there, down to nothing at its reach.
+  for (const ba::MovingLight& l : drawn.lights) {
+    if (!(l.radius > 0)) continue;
+    ba::DynamicLight lit;
+    br::to_engine(l.origin, lit.pos);
+    lit.radius = double(l.radius) * br::kUnitM;
+    for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
+    w.over_lit.push_back(lit);
+  }
+  return w.over_lit;
+}
+
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
                             const ba::MaterialView& eye, const gr::FrameUniforms& staged,
                             double white_share) {
-  w.looks_through = false;
+  if (!w.begun) begin_materials_over(w, map, eye, nullptr);
+  w.begun = false;
   if (!w.made_over) return;
   MaterialsRead& r = *w.read;
   ba::MaterialView from = eye;
   from.sight = &map;
   from.portals = r.portals;
-  ba::PortalView through;
-  w.looks_through = w.portal != nullptr && ba::over_portal(r.over, from, &through);
+  from.meshes = w.over_meshes;
   if (w.looks_through) {
     float view_proj[16], inverse[16], at[3], plane[4];
-    ba::portal_frame(staged, from, through, view_proj, inverse, at, plane);
+    ba::portal_frame(staged, from, w.through, view_proj, inverse, at, plane);
     ba::prepare_bsp_portal(device, *w.portal, staged, view_proj, inverse, at, plane);
   } else if (w.portal != nullptr) {
     ba::prepare_bsp_portal(device, *w.portal, staged, nullptr, nullptr, nullptr, nullptr);

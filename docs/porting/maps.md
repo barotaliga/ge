@@ -77,12 +77,16 @@ build, check and survey maps. The player meets it as every level they walk; remi
   there yet: a stage that moves on a pictured face, deforms on one, and a view through a
   portal's view (M65d). The game's window draws both looks (M65d1,
   `client/world_materials.hpp`). What stands in the map (figures, items, shots, the lights they
-  carry) is the game module's own in the classic picture: its row of the effects table makes a
+  carry) is the game module's own in either look: its row of the effects table makes a
   `WorldThings` at the world's read (`client/world_things.hpp`; Quake III's is
   `q3/client/q3_things.hpp`), and each frame it turns the game logic's scene into meshes and
   moving lights; the scene's effects (bursts, blood, rails, bolts, teleport flashes, smoke) are
-  meshes of the same frame (`q3/client/q3_effect_meshes.hpp`). Not there yet: the same in the
-  modern look, marks on walls, a body burst apart.
+  meshes of the same frame (`q3/client/q3_effect_meshes.hpp`), and so are the marks shots leave
+  on walls and the shadows under figures (`q3/client/q3_marks.hpp`), each a square cut out of
+  the map's surfaces (`genres/brush/mark_cut.hpp`, any family); a body burst apart is ten
+  pieces stepped through the map's brushes each frame (`q3/client/q3_gibs.hpp`). In the modern
+  look the same meshes are played over the modern frame and the lights join its moving lights
+  (`begin_materials_over`). Not there yet: the modern frame's shadows of them.
 - A material's video stage: the book says which video; no video is played on a surface yet.
 - Quake's hull rules on a 46 map: the kit builds hulls from brushes alone, so a curved patch is not
   in them yet.

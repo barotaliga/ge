@@ -439,6 +439,10 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   memory.known = true;
   memory.seen_ms = scene.time_ms;
   const gc::Q3FigurePose pose = gc::q3_pose_figure(look->files.table, in, memory.figure);
+  // Whoever can be seen casts a shadow, the viewer's own figure too.
+  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {
+    effects_.stands(fig.origin, memory.figure.legs_yaw.angle);
+  }
 
   ca::Q3FigureOnFrame on;
   static_cast<ca::Q3FrameEyes&>(on) = eyes_;

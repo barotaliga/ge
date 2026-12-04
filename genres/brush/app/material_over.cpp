@@ -80,7 +80,7 @@ bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
 }
 
 void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<const uint32_t> only,
-                 OverDraw& over, const wgpu::TextureView* window) {
+                 OverDraw& over, const wgpu::TextureView* window, const MeshRoom& meshes) {
   over.textures = uint32_t(
       std::count_if(only.begin(), only.end(), [](uint32_t stages) { return stages != 0; }));
   over.runs = uint32_t(over.scene.runs.size());
@@ -90,7 +90,7 @@ void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<con
   made.depth = r::kDepthFormat;
   made.white = over.white.view;
   if (window != nullptr) made.window = *window;
-  create_material_draw(device, pipelines, over.draw, over.scene, 0, 0, {}, &made);
+  create_material_draw(device, pipelines, over.draw, over.scene, 0, 0, meshes, &made);
 }
 
 void set_over_window(OverDraw& over, const wgpu::TextureView& window) {
@@ -160,7 +160,7 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
   frame_clip_rows(frame.view_proj, over.rows);
   MaterialView view = eye;
   view.models = {};
-  view.meshes = {};
+  view.lights = {};
   view.clip = over.rows;
   view.white_share = float(white_share);
   if (portal != nullptr) {

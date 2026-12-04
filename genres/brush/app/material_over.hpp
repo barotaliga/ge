@@ -102,8 +102,12 @@ bool open_over(gpu::Device& device, gpu::PipelineSet& pipelines, const Map& map,
 
 // The same in two steps, for a loader that reads on one thread and uploads on another: with
 // `over.scene` built already (`build_material_scene` with `only`), everything of the GPU's.
+// `meshes`: the most a frame's meshes that are not the map come to (`MaterialView::meshes`: a
+// game's figures and effects, whose materials joined `over.scene` before this); its lights are
+// not taken, the frame's renderer lights the map.
 void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<const uint32_t> only,
-                 OverDraw& over, const wgpu::TextureView* window = nullptr);
+                 OverDraw& over, const wgpu::TextureView* window = nullptr,
+                 const MeshRoom& meshes = {});
 
 // Another picture for the window its portal surfaces show (the view's target made anew at a new
 // size); only for a draw opened with one.
@@ -125,7 +129,9 @@ void portal_frame(const render::FrameUniforms& frame, const MaterialView& eye,
 // A frame's draws for `eye` (the classic picture's eye: map units and degrees, the same eye the
 // frame is drawn from, with its fields of view) over the frame whose block is `frame`.
 // `white_share`: the share of the frame's white a display value of 1 stands for (bsp_draw.hpp's
-// `Options::brightness`). `eye.sight` leaves out what the eye's place cannot see.
+// `Options::brightness`). `eye.sight` leaves out what the eye's place cannot see. `eye.meshes`
+// are drawn (a draw made with room for them); its models and lights are not: the frame's
+// renderer moves the map's own models and lights the map.
 // `portal`: the block of the view through `over_portal`'s portal, when the frame's renderer
 // drew it this frame (null: no view is looked through, and portal surfaces show nothing).
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,

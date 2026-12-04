@@ -1,4 +1,5 @@
-// games/shooters_edge/q3/client/q3_effect_meshes.hpp: a strip's side and corners, a ball of fire's
+// games/shooters_edge/q3/client/q3_effect_meshes.hpp: a strip's side and corners, a picture wound
+// to face its eye, a ball of fire's
 // and a puff's size and fade, a line met by a body's box and cut at a wall; and on the fixture
 // set a frame's effects as meshes: a ball of fire off its wall, a bullet's flash turned to it,
 // blood, a rail's strip, the teleport's flash, a bolt cut at a body with its crackle, a pellet's
@@ -87,6 +88,34 @@ TEST(a_strip_spreads_square_to_the_lines_of_sight_to_its_ends) {
   CHECK(near(corners[0].t, 0) && near(corners[1].t, 1));
 }
 
+TEST(a_picture_is_wound_to_face_its_eye_and_reads_left_to_right) {
+  // A material that draws one side alone (a score's digit, a drop of blood) shows the side whose
+  // corners turn against the clock.
+  ba::SceneEye eye;  // at the middle of the map, looking along +x: +y on its left
+  ge::classic::app::Q3MeshList list;
+  sc::add_q3_picture(list, eye, {100, 0, 0}, 4, 0, ba::PlacedMesh{});
+  const auto placed = list.placed();
+  CHECK(placed.size() == 1);
+  if (placed.size() != 1) return;
+  const ba::PlacedMesh& mesh = placed[0];
+  CHECK(mesh.vertices.size() == 4 && mesh.indices.size() == 6);
+  const auto at = [&](uint32_t i) {
+    const ba::SceneVertex& v = mesh.vertices[i];
+    return Vec3f{v.pos[0], v.pos[1], v.pos[2]};
+  };
+  for (size_t t = 0; t < 2; ++t) {
+    const Vec3f a = at(mesh.indices[3 * t]), b = at(mesh.indices[3 * t + 1]),
+                c = at(mesh.indices[3 * t + 2]);
+    const Vec3f out = ge::shooter::cross(b - a, c - a);
+    CHECK(ge::shooter::dot(out, Vec3f{0, 0, 0} - Vec3f{100, 0, 0}) > 0);
+  }
+  // The picture's left edge (s 0) is on the eye's left, its top (t 0) up.
+  for (const ba::SceneVertex& v : mesh.vertices) {
+    CHECK((v.st[0] < 0.5f) == (v.pos[1] > 0));
+    CHECK((v.st[1] < 0.5f) == (v.pos[2] > 0));
+  }
+}
+
 TEST(a_ball_of_fire_and_a_puff_grow_as_they_thin) {
   CHECK(near(sc::q3_ball_look(0).radius, 30) && sc::q3_ball_look(0).alpha == 84);
   CHECK(near(sc::q3_ball_look(0.5f).radius, 51) && sc::q3_ball_look(0.5f).alpha == 42);
@@ -146,6 +175,7 @@ TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
   scene.effects.push_back({.kind = sc::Q3EffectKind::burst,
                            .ball = true,
                            .weapon = gc::kQ3RocketLauncher,
+                           .born_ms = 4500,
                            .age = 0.5f,
                            .at = {200, 0, 100},
                            .facing = {0, 1, 0}});
@@ -156,7 +186,7 @@ TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
   CHECK(near(middle_of(ball), {200, 16, 100}, 0.01f));
   CHECK(near(half_side_of(ball), 51, 0.01f));
   CHECK(ball.vertices[0].rgba[3] == 42 && ball.vertices[0].rgba[0] == 255);
-  // Its material's clock starts with it or up to 63 ms before: half of a rocket's second ago.
+  // Its material's clock starts when it was born or up to 63 ms before.
   CHECK(ball.clock_from <= 4.5f + 1e-4f && ball.clock_from >= 4.5f - 0.0631f);
   // The same frame drawn again is the same picture.
   const Vec3f first{ball.vertices[0].pos[0], ball.vertices[0].pos[1], ball.vertices[0].pos[2]};
@@ -219,7 +249,8 @@ TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
   CHECK(strip[1].rgba[2] == 95 && strip[0].rgba[2] == 23 && strip[1].rgba[3] == 127);
 
   // The teleport's model stands 24 units under the place and fades with its colour.
-  scene.effects[0] = {.kind = sc::Q3EffectKind::flash, .age = 0.75f, .at = {300, 200, 24}};
+  scene.effects[0] = {
+      .kind = sc::Q3EffectKind::flash, .born_ms = 4625, .age = 0.75f, .at = {300, 200, 24}};
   const sc::ThingsDrawn flash = stage.frame(scene);
   CHECK(flash.meshes.size() == size_t{1});
   CHECK(near(flash.meshes[0].place.origin[2], 0) && near(flash.meshes[0].place.origin[0], 300));
@@ -298,6 +329,16 @@ TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
   stage.walled = true;
   CHECK(stage.open());
   sc::Q3Scene scene = at_time(5000);
+  // The shot the pellets are of, new this frame.
+  const auto shot = [](int32_t born_ms) {
+    return sc::Q3SceneEffect{.kind = sc::Q3EffectKind::spread,
+                             .fresh = true,
+                             .weapon = gc::kQ3Shotgun,
+                             .owner = 5,
+                             .born_ms = born_ms,
+                             .at = {100, 100, 100}};
+  };
+  scene.effects.push_back(shot(5000));
   scene.lines.push_back(
       {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
   // One that ends in the air leaves nothing.
@@ -315,6 +356,7 @@ TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
 
   // On a body it is blood, for half a second.
   sc::Q3Scene bled = at_time(7000);
+  bled.effects.push_back(shot(7000));
   bled.lines.push_back(scene.lines[0]);
   sc::Q3SceneFigure other = standing(2, 0, 100);
   other.origin = {100, 50, 100};
@@ -412,4 +454,152 @@ TEST(an_item_grows_as_it_comes_back_and_a_grenade_keeps_the_way_it_left) {
   scene.shots[0].resting = true;
   const ba::PlacedMesh rest = stage.frame(scene).meshes[0];
   CHECK(near(rest.place.axis[0][2], 1));
+}
+
+TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  const Vec3f from{256, 192, 60};
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
+  // The fixture holds four of the ten pieces' models: a head, the abdomen and both legs.
+  const sc::ThingsDrawn burst = stage.frame(scene);
+  CHECK(burst.meshes.size() == size_t{4});
+  for (const ba::PlacedMesh& piece : burst.meshes) {
+    CHECK(piece.vertices.size() > size_t{4});
+    CHECK(near(Vec3f{piece.place.origin[0], piece.place.origin[1], piece.place.origin[2]}, from));
+  }
+  // Drawn again at the same moment, it is thrown once.
+  CHECK(stage.frame(scene).meshes.size() == size_t{4});
+
+  // A tenth of a second on, the burst listed but new no longer: every piece has gone its own
+  // way, and each of the ten has dripped once (the drips' clock steps at 5100).
+  scene.time_ms = 5100;
+  scene.effects[0].fresh = false;
+  scene.effects[0].age = 0.02f;
+  const sc::ThingsDrawn flown = stage.frame(scene);
+  CHECK(flown.meshes.size() == size_t{4 + 10});
+  size_t pieces = 0, drips = 0;
+  for (const ba::PlacedMesh& mesh : flown.meshes) {
+    if (mesh.vertices.size() == 4) {
+      ++drips;
+      // New: 16 units to a side's half and solid, within a tenth of a second's flight.
+      CHECK(near(half_side_of(mesh), 16, 0.01f) && mesh.vertices[0].rgba[3] == 255);
+      CHECK(ge::shooter::length(middle_of(mesh) - from) <= 60);
+    } else {
+      ++pieces;
+      const Vec3f at{mesh.place.origin[0], mesh.place.origin[1], mesh.place.origin[2]};
+      CHECK(!near(at, from) && ge::shooter::length(at - from) <= 60);
+      // Upright, as it was thrown.
+      CHECK(near(mesh.place.axis[2][2], 1));
+    }
+  }
+  CHECK(pieces == 4 && drips == 10);
+  // A drip half through its two seconds: grown to 26, half clear.
+  const sc::ThingsDrawn later = stage.frame(at_time(6100));
+  bool half_gone = false;
+  for (const ba::PlacedMesh& mesh : later.meshes) {
+    half_gone = half_gone || (mesh.vertices.size() == 4 && near(half_side_of(mesh), 26, 0.01f) &&
+                              mesh.vertices[0].rgba[3] == 127);
+  }
+  CHECK(half_gone);
+
+  // They bounce, lie still or fall off the floor's edge; none lasts past eight seconds, and
+  // the last drip two more.
+  for (int32_t ms = 6200; ms <= 9000; ms += 100) stage.frame(at_time(ms));
+  for (const ba::PlacedMesh& mesh : stage.frame(at_time(13100)).meshes) {
+    CHECK(mesh.vertices.size() == size_t{4});
+  }
+  CHECK(stage.frame(at_time(15200)).meshes.empty());
+
+  // A clock that ran back drops what was in flight.
+  Stage back;
+  back.walled = true;
+  CHECK(back.open());
+  sc::Q3Scene again = at_time(5000);
+  again.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
+  back.frame(again);
+  CHECK(back.frame(at_time(5100)).meshes.size() == size_t{14});
+  CHECK(back.frame(at_time(5050)).meshes.empty());
+}
+
+TEST(a_fresh_effect_listed_in_several_pictures_begins_once) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  // A snapshot at 5000 brought a body burst apart, a score and a shotgun's shot. Pictures are
+  // drawn from it at three moments, the first of them before the snapshot's own time, and each
+  // lists all three as fresh.
+  const auto snapshot = [](int32_t drawn_ms, int32_t born_ms) {
+    sc::Q3Scene scene = at_time(drawn_ms);
+    scene.effects.push_back(
+        {.kind = sc::Q3EffectKind::gibs, .fresh = true, .born_ms = born_ms, .at = {256, 192, 60}});
+    scene.effects.push_back({.kind = sc::Q3EffectKind::plum,
+                             .fresh = true,
+                             .number = 7,
+                             .born_ms = born_ms,
+                             .at = {200, 100, 50}});
+    scene.effects.push_back({.kind = sc::Q3EffectKind::spread,
+                             .fresh = true,
+                             .weapon = gc::kQ3Shotgun,
+                             .owner = 5,
+                             .born_ms = born_ms,
+                             .at = {100, 100, 100}});
+    scene.lines.push_back(
+        {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
+    return scene;
+  };
+  // Four pieces of the body, the score's one digit, the pellet's burst on the wall.
+  const size_t once = stage.frame(snapshot(4990, 5000)).meshes.size();
+  CHECK(once >= size_t{4 + 1 + 1});
+  CHECK(stage.frame(snapshot(5007, 5000)).meshes.size() == once);
+  CHECK(stage.frame(snapshot(5024, 5000)).meshes.size() == once);
+  // The next snapshot's are other effects, though they are of the same kinds at the same
+  // places: they begin beside the first, which are kept.
+  CHECK(stage.frame(snapshot(5040, 5050)).meshes.size() == 2 * once);
+  CHECK(stage.frame(snapshot(5057, 5050)).meshes.size() == 2 * once);
+}
+
+TEST(the_score_over_a_kill_is_kept_for_four_seconds_a_picture_a_digit) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back(
+      {.kind = sc::Q3EffectKind::plum, .fresh = true, .number = 25, .at = {200, 100, 50}});
+  const sc::ThingsDrawn scored = stage.frame(scene);
+  CHECK(scored.meshes.size() == size_t{2});
+  const ba::PlacedMesh& two = scored.meshes[0];
+  const ba::PlacedMesh& five = scored.meshes[1];
+  CHECK(two.vertices.size() == size_t{4} && five.vertices.size() == size_t{4});
+  CHECK(two.material != five.material);
+  CHECK(near(half_side_of(two), 4, 0.01f));
+  // New, it stands 10 units over where it was scored, its digits 8 apart, blue from 20 up.
+  CHECK(near(middle_of(two).z, 60, 0.01f) && near(middle_of(five).z, 60, 0.01f));
+  CHECK(near(ge::shooter::length(middle_of(two) - middle_of(five)), 8, 0.01f));
+  CHECK(two.vertices[0].rgba[0] == 0 && two.vertices[0].rgba[2] == 255);
+  CHECK(two.vertices[0].rgba[3] == 255);
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  // The scene need not list it again: it rises for its four seconds and clears at their end.
+  const sc::ThingsDrawn risen = stage.frame(at_time(7000));
+  CHECK(risen.meshes.size() == size_t{2});
+  CHECK(near(middle_of(risen.meshes[0]).z, 110, 0.01f));
+  const sc::ThingsDrawn clearing = stage.frame(at_time(8500));
+  CHECK(clearing.meshes.size() == size_t{2} && clearing.meshes[0].vertices[0].rgba[3] == 127);
+  CHECK(stage.frame(at_time(9000)).meshes.empty());
+
+  // Two scored at once near the same height: the later starts 20 units lower; one scored well
+  // above does not.
+  sc::Q3Scene both = at_time(10000);
+  both.effects.push_back(
+      {.kind = sc::Q3EffectKind::plum, .fresh = true, .number = 1, .at = {200, 100, 300}});
+  both.effects.push_back(
+      {.kind = sc::Q3EffectKind::plum, .fresh = true, .number = 1, .at = {300, 100, 310}});
+  both.effects.push_back(
+      {.kind = sc::Q3EffectKind::plum, .fresh = true, .number = 1, .at = {400, 100, 400}});
+  const sc::ThingsDrawn three = stage.frame(both);
+  CHECK(three.meshes.size() == size_t{3});
+  CHECK(near(middle_of(three.meshes[0]).z, 310, 0.01f));
+  CHECK(near(middle_of(three.meshes[1]).z, 300, 0.01f));
+  CHECK(near(middle_of(three.meshes[2]).z, 410, 0.01f));
 }

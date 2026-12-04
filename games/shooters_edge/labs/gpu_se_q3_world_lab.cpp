@@ -22,7 +22,11 @@
 // comes in over a quarter of a second (the frames before are drawn first), so its smoke hangs
 // behind it; a ball of fire, bullets' flashes and a plasma's ring on the walls the eye faces, a
 // rail from the first figure with its ring, a bolt from the second's lightning gun to the first's
-// body, blood, the flash of a teleport, and a shotgun's pellets on a wall.
+// body, blood, the flash of a teleport, and a shotgun's pellets on a wall. The shots end on the
+// first of the earlier frames, so each has left its mark on its wall by the frame that is kept;
+// a shadow lies under each figure. A body is burst apart a second and a half before that frame,
+// so its pieces lie or fly with their drips and stains, and the score for it rises over the
+// first figure.
 //
 // ge:summary Lab: a Quake III map through the window's world frame, classic picture and modern look
 // ge:keywords lab se-q3-world q3 v46 world-draw window classic-picture quality-0 modern-look
@@ -100,7 +104,10 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
 // are entities `first` and the two after: a view's own, so no figure is taken for one that
 // stood in the view before. `lead_ms`: the frame is this long before `time_ms`, the rocket that
 // much earlier on its way. `world` (null: none): the frame's effects are staged too, on the
-// walls it answers for.
+// walls it answers for. A body is burst apart `kBurstMs` before the frame that is kept, so its
+// pieces have landed, dripped and stained the floor by then; the shots strike `kStruckMs` before.
+constexpr int32_t kStruckMs = 250, kBurstMs = 1500;
+
 cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms, int32_t first,
                    int32_t lead_ms, ge::brush::BrushTracer* world) {
   namespace gc = ge::classic;
@@ -150,17 +157,41 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
                              (180.0 / std::numbers::pi));
   }
   scene.figures.push_back(two);
-  cl::Q3SceneShot rocket;
-  rocket.entity = first + 2;
-  rocket.weapon = gc::kQ3RocketLauncher;
-  rocket.owner = first;
-  rocket.origin = stood(90, 20 - 0.9f * float(lead_ms));
-  rocket.origin[2] += 12;
-  rocket.velocity = {left[0] * 900, left[1] * 900, 0};
-  rocket.launch = rocket.velocity;
-  rocket.angles = {0, v.eye.yaw + 90, 0};
-  scene.shots.push_back(rocket);
-  if (world == nullptr || lead_ms != 0) return scene;
+  if (lead_ms <= kStruckMs) {
+    cl::Q3SceneShot rocket;
+    rocket.entity = first + 2;
+    rocket.weapon = gc::kQ3RocketLauncher;
+    rocket.owner = first;
+    rocket.origin = stood(90, 20 - 0.9f * float(lead_ms));
+    rocket.origin[2] += 12;
+    rocket.velocity = {left[0] * 900, left[1] * 900, 0};
+    rocket.launch = rocket.velocity;
+    rocket.angles = {0, v.eye.yaw + 90, 0};
+    scene.shots.push_back(rocket);
+  }
+  if (world != nullptr && lead_ms <= kBurstMs) {
+    // Someone burst apart between the eye and the figures; the drawer throws the pieces on the
+    // frame the burst is new and keeps them from there.
+    ge::shooter::Vec3f burst_at = stood(110, 60);
+    burst_at.z += 8;
+    scene.effects.push_back({.kind = cl::Q3EffectKind::gibs,
+                             .fresh = lead_ms == kBurstMs,
+                             .born_ms = time_ms - kBurstMs,
+                             .age = float(kBurstMs - lead_ms) / 5000.0f,
+                             .at = burst_at});
+  }
+  // The shots end `kStruckMs` before the frame that is kept: on that earlier frame their bursts
+  // are new and stamp their marks, on the kept one they are that far through their lives.
+  if (world == nullptr || (lead_ms != 0 && lead_ms != kStruckMs)) return scene;
+  const bool struck_now = lead_ms != 0;
+  // The score for it, over the first figure's head.
+  scene.effects.push_back({.kind = cl::Q3EffectKind::plum,
+                           .fresh = struck_now,
+                           .owner = 0,
+                           .number = 25,
+                           .born_ms = time_ms - kStruckMs,
+                           .age = struck_now ? 0 : float(kStruckMs) / 4000.0f,
+                           .at = {one.origin.x, one.origin.y, one.origin.z + 40}});
 
   // Where a line from the eye, `turn` degrees to its left and `rise` up, first meets a wall.
   struct Wall {
@@ -180,36 +211,45 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
     w.facing = {hit.plane.n[0], hit.plane.n[1], hit.plane.n[2]};
     return w;
   };
-  const auto burst = [&](const Wall& w, int32_t weapon, bool ball, float age) {
+  const auto burst = [&](const Wall& w, int32_t weapon, bool ball, int32_t life_ms, cl::Q3Mark mark,
+                         float mark_radius) {
     if (!w.met) return;
     scene.effects.push_back({.kind = cl::Q3EffectKind::burst,
+                             .mark = mark,
+                             .fresh = struck_now,
                              .ball = ball,
                              .weapon = weapon,
-                             .age = age,
+                             .born_ms = time_ms - kStruckMs,
+                             .mark_radius = mark_radius,
+                             .age = struck_now ? 0 : float(kStruckMs) / float(life_ms),
                              .at = w.at,
                              .facing = w.facing});
   };
   const Wall fire = wall(14, 0.05f);
-  burst(fire, gc::kQ3RocketLauncher, true, 0.3f);
-  if (fire.met) {
+  burst(fire, gc::kQ3RocketLauncher, true, 1000, cl::Q3Mark::burn, 64);
+  if (fire.met && !struck_now) {
     scene.lights.push_back({.entity = first + 3,
                             .origin = ge::shooter::mad(fire.at, 16, fire.facing),
                             .colour = {1, 0.75f, 0},
                             .reach = 300});
   }
-  for (int n = 0; n < 4; ++n)
-    burst(wall(-8 - 2.5f * float(n), 0.02f * float(n % 3)), gc::kQ3Machinegun, false, 0.2f);
-  burst(wall(30, 0.1f), gc::kQ3PlasmaGun, false, 0.3f);
+  for (int n = 0; n < 4; ++n) {
+    burst(wall(-8 - 2.5f * float(n), 0.02f * float(n % 3)), gc::kQ3Machinegun, false, 600,
+          cl::Q3Mark::bullet, 8);
+  }
+  burst(wall(30, 0.1f), gc::kQ3PlasmaGun, false, 600, cl::Q3Mark::energy, 16);
   // The first figure's rail, from its gun to the wall over the eye's right shoulder.
   const Wall railed = wall(-24, 0.12f);
+  burst(railed, gc::kQ3Railgun, false, 600, cl::Q3Mark::hole, 24);
+  if (struck_now) return scene;
   if (railed.met) {
     scene.effects.push_back({.kind = cl::Q3EffectKind::rail,
                              .weapon = gc::kQ3Railgun,
                              .owner = 0,
+                             .born_ms = time_ms - 100,
                              .age = 0.25f,
                              .at = {one.origin.x, one.origin.y, one.origin.z + 26},
                              .to = railed.at});
-    burst(railed, gc::kQ3Railgun, false, 0.25f);
   }
   // The second's bolt, the way it looks: at the first, whose body cuts it short.
   const double looks = double(two.pose.view[1]) * (std::numbers::pi / 180.0);
@@ -222,10 +262,20 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   // Blood on the first figure's chest, the flash of someone arriving beyond them.
   scene.effects.push_back(
       {.kind = cl::Q3EffectKind::blood,
+       .born_ms = time_ms - 150,
        .age = 0.3f,
        .at = {one.origin.x - 18 * ahead[0], one.origin.y - 18 * ahead[1], one.origin.z + 20}});
-  scene.effects.push_back({.kind = cl::Q3EffectKind::flash, .age = 0.3f, .at = stood(240, -110)});
-  // A shotgun's pellets from beside the eye into the wall on its left.
+  scene.effects.push_back({.kind = cl::Q3EffectKind::flash,
+                           .born_ms = time_ms - 150,
+                           .age = 0.3f,
+                           .at = stood(240, -110)});
+  // A shotgun's shot, new this frame: its pellets from beside the eye into the wall on its
+  // left.
+  scene.effects.push_back({.kind = cl::Q3EffectKind::spread,
+                           .fresh = true,
+                           .weapon = gc::kQ3Shotgun,
+                           .born_ms = time_ms,
+                           .at = eye});
   for (int n = 0; n < 6; ++n) {
     const Wall struck = wall(42 + 1.7f * float(n), 0.03f * float(n % 3) - 0.02f);
     if (!struck.met) continue;
@@ -374,9 +424,10 @@ void run(gl::Lab& lab) {
       }
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
-      // The frames before it, a twentieth of a second apart: what a missile leaves behind it is
+      // The frames before it: a tenth of a second apart while only a burst body's pieces fly,
+      // a twentieth from when the shots strike. What a missile or a piece leaves behind it is
       // made as it flies.
-      for (int32_t lead = 250; effects && lead > 0; lead -= 50) {
+      for (int32_t lead = kBurstMs; effects && lead > 0; lead -= lead > 300 ? 100 : 50) {
         const cl::Q3Scene before =
             staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead, tracer.get());
         fx.q3 = &before;
