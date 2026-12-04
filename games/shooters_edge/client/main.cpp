@@ -1534,7 +1534,8 @@ int run_main(int argc, char** argv) {
     if (bench.active || drawn_remote) {
       std::vector<std::string> said;
       const bool paced = bench.paced || drawn_remote;  // every frame shown, nothing timed
-      bench.lerp.strides = picture.lerp_move;          // r_lerpmove: a monster's strides glide
+      // r_lerpmove in every mode: a demo's frames and a monster's strides, a server's movers, TV.
+      bench.smooth = playback.lerp = remote.lerp = bench.lerp.strides = picture.lerp_move;
       const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
       if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
                                          keys_free && !drawn_remote);

@@ -147,12 +147,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       cv,
       {.name = "r_lerpmove",
        .flags = gc::kArchive,
-       .help = "Whether the models' places in your own game are drawn between the server's frames.",
+       .help = "Whether what moves (players, monsters, missiles, doors and lifts, your own eye) is "
+               "drawn between the frames it is sent in, in your own game, on a server joined, in a "
+               "demo and on TV alike.",
        .kind = gc::CvarKind::boolean,
        .values = "0: where each frame puts them; 1: smoothly, a monster's strides over their time "
                  "(the default)",
        .related = "r_lerpmodels"},
       &picture.lerp_move);
+  // One setting in every mode: a joined server's spelling and a demo's are this one.
+  cv.add_synonym("cl_lerp", "r_lerpmove");
+  cv.add_synonym("demo_lerp", "r_lerpmove");
   bind(cv,
        {.name = "r_arrival",
         .flags = gc::kArchive,

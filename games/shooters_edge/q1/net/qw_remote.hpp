@@ -340,9 +340,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool predict = true;                        // cl_predict: 0 draws the server's place
   bool predicted = false;                     // the last step drew a prediction
   bool predict_players = true;                // cl_predict_players: the other players run ahead
-  bool lerp = true;                           // cl_lerp: 0 puts entities at the newest frame's
-  bool solid_players = true;                  // cl_predict_solid: others block the prediction
-  bool voip = true;                           // cl_voip: ask for voice when joining
+  bool lerp = true;           // r_lerpmove (cl_lerp): 0 puts entities at the newest frame's
+  bool solid_players = true;  // cl_predict_solid: others block the prediction
+  bool voip = true;           // cl_voip: ask for voice when joining
   bool kept = false;
   // cl_physfps, cl_physfps_spectator: the moves a second asked for (qw_client.hpp's
   // `client_move_rate`), taken by the client every step; the tick clock's fraction of a

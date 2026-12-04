@@ -142,7 +142,7 @@ that reads every game's demos is the plugin's; one that reads one game's format 
 | Layer | Settings and commands | Home |
 | --- | --- | --- |
 | Engine | The window (`vid_fullscreen`, `vid_display`, `volume`), the demo video (`demovideo_`, video.cfg), a hosting window's lobby words and settings (`ready`, `team`, `sv_lobby`, `sv_port`, `sv_maxclients`, `sv_login`), the dedicated server's `sv_` and `net_` | `engine/platform/window_cvars.hpp`, `engine/capture/video_cfg.hpp`, `engine/server/listen_console.hpp`, `engine/server/server.hpp` |
-| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`), the move and loop | `genres/shooter/controls.hpp`, `genres/shooter/demo_transport.hpp`, `genres/shooter/settings.hpp` |
+| Shooter plugin | The move buttons and mouse look (`+forward` ... `+attack2`, `sensitivity`, `m_invert`, `lookspring`, `cl_run`, `cl_yawspeed`), what a player does with a demo (`demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`; smoothing is the picture's one `r_lerpmove`, `demo_lerp` and `cl_lerp` its other names), the move and loop | `genres/shooter/controls.hpp`, `genres/shooter/demo_transport.hpp`, `genres/shooter/settings.hpp` |
 | Game module | Its default keys, a mod's `impulse`, the quick weapon's and weapon groups' settings (they read its status bar), its demo format and recording's packing, its look settings a video resets, `scr_levelstats` | The game's `client/` files beside each |
 
 A game's struct of settings derives from the shared one and adds its own fields

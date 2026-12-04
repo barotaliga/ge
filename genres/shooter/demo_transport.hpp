@@ -3,7 +3,7 @@
 // it: `demo_speed`, `demo_track`, `demo_pause`, `demo_seek`, `demo_jump` (a time, or `+`/`-` and
 // a time on or back), `demo_jump_end` (two seconds before the end, paused at an intermission met on
 // the way), `demo_skip`, `demo_next`, `demo_prev`, `demo_highlights` and the cvars
-// `demo_skip_forward`, `demo_skip_back`, `demo_bar`, `demo_lerp`, `demo_jump_skip_messages` (the
+// `demo_skip_forward`, `demo_skip_back`, `demo_bar`, `demo_jump_skip_messages` (the
 // lines a jump reads past left unshown, 1, or shown). Quake II spells `demo_jump` as `seek`, and
 // there its time is `S`, `S.F`, `M:S` or `M:S.F` with F a count of tenths (`1.25` is 3.5 s), or a
 // share of the demo with `%` (`seek 50%`, `seek +10%`). A game's demo format, its scan for
@@ -38,7 +38,7 @@ struct DemoTransport {
   double skip_back_s = 5;      // demo_skip_back
   int bar = 1;                 // demo_bar
   int track = -1;              // demo_track
-  int lerp = 1;                // demo_lerp: drawn between frames
+  int lerp = 1;                // drawn between frames: the game's one smoothing setting sets it
   int skip_messages = 1;       // demo_jump_skip_messages: what a jump reads past is not printed
   double snap_every_s = 10;    // demo_snapshots: a seek snapshot every so many seconds (0 none)
   bool paused = false;
