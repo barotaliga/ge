@@ -1,0 +1,35 @@
+// WHEN A MATCH'S FIGURES ARE READ AGAIN (games/shooters_edge/client/demo.hpp, `figures_moment`):
+// a world read with nobody named is made again at once, so a player who has just joined a server
+// meets the others in their own looks; one read with names waits for the viewer to go down or
+// the level to end.
+//
+// ge:summary Tests: the moment a match's figures are read again, at once after a join
+// ge:keywords test figures_moment figures-read-again join stand-in intermission
+// ge:skill shooter testing
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/client/demo.hpp"
+
+namespace cl = shooters_edge::client;
+
+TEST(a_world_read_with_nobody_named_is_made_again_at_once) {
+  cl::DemoState alive;
+  alive.stats[cl::kStatHealth] = 100;
+  const std::vector<std::string> nobody = {"", "", ""};
+  CHECK(cl::figures_moment({}, alive));
+  CHECK(cl::figures_moment(nobody, alive));
+}
+
+TEST(a_world_read_with_names_waits_for_the_viewer_to_go_down_or_the_level_to_end) {
+  cl::DemoState s;
+  s.stats[cl::kStatHealth] = 100;
+  const std::vector<std::string> named = {"", "visor/blue"};
+  CHECK(!cl::figures_moment(named, s));
+  s.stats[cl::kStatHealth] = 0;
+  CHECK(cl::figures_moment(named, s));
+  s.stats[cl::kStatHealth] = 100;
+  s.intermission = true;
+  CHECK(cl::figures_moment(named, s));
+}
