@@ -611,6 +611,7 @@ void match_end(Q2Match& m);
 
 void q2_match_frame(Q2Match& m, const std::string& map, double now) {
   if (m.net == nullptr || m.rules == nullptr || !*m.rules) return;
+  m.net->match_status = q2_match_status(m);  // told to our clients (*ge_ext bit 65536)
   m.map = map;
   gs::timeout_tick(m.timeout, now);
   timeout_turn(m);

@@ -1675,6 +1675,29 @@ TEST(our_client_is_sent_the_hit_report_and_a_stock_one_is_not) {
   CHECK(r->server.clients[0].wire.opt.hit_reports && !r->server.clients[1].wire.opt.hit_reports);
 }
 
+// Our client asks for the match's phase (`*ge_ext` bit 65536) and is told it, in QuakeWorld's
+// `status` words, as it changes, so a match there records itself; a stock client is told nothing.
+TEST(our_client_is_told_the_match_s_phase_and_a_stock_one_is_not) {
+  auto r = rig({});
+  cn::Q2ClientConfig ours, stock;
+  ours.name = "eve";
+  ours.ask_match = true;
+  stock = ours;
+  stock.name = "bob";
+  stock.ask_match = false;
+  cn::Q2ClientEnd& o = join(*r, ours);
+  cn::Q2ClientEnd& k = join(*r, stock);
+  r->server.match_status = "Standby";
+  run(*r, 60);
+  CHECK_MSG(o.stage == cn::ClientStage::active && k.stage == cn::ClientStage::active,
+            o.refused + k.refused);
+  CHECK(cn::q2_demo(o).match_told && cn::q2_demo(o).match_status == "Standby");
+  CHECK(!cn::q2_demo(k).match_told);
+  r->server.match_status = "In progress";
+  run(*r, 20);
+  CHECK(cn::q2_demo(o).match_status == "In progress");
+}
+
 TEST(a_frame_carries_the_count_held_back_before_it) {
   auto r = rig({});
   run(*r, 20);

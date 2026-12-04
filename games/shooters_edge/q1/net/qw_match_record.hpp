@@ -28,7 +28,8 @@
 //   (client/match_name.hpp) in the screenshot folder; "Auto screenshot cancelled." with nobody
 //   else playing.
 // - Quake II's servers the same way, as Quake II's own recording (`.dm2`: each payload a block);
-//   the match on its own is QuakeWorld's only (its servers say no `status`).
+//   the match on its own too where the server tells its phase (ours, `*ge_ext` bit 65536, svc 116:
+//   Demo::match_status); a stock Quake II server says none, so there it never starts.
 //
 // ge:summary Recording a server joined: record, stop, easyrecord, matches on their own
 // ge:keywords record stop easyrecord match_auto_record match_save match_forcestart auto-record

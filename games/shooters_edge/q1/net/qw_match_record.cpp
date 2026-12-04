@@ -32,6 +32,9 @@ std::string lower(std::string s) {
 
 bool joined_qw(const Remote& r) { return r.active && !r.watch && r.joined == nullptr; }
 bool joined_any(const Remote& r) { return r.active && !r.watch; }
+// A game joined whose match can be followed: QuakeWorld's (its `status`), or a module's server
+// that tells its phase (Quake II's, *ge_ext bit 65536).
+bool joined_match(const Remote& r) { return joined_qw(r) || (joined_any(r) && r.demo.match_told); }
 
 void close_file(Remote& r);
 client::MatchFacts facts_of(const Remote& r);
@@ -39,9 +42,11 @@ client::MatchFacts facts_of(const Remote& r);
 // What the joined server tells the match this frame (client/match_auto.hpp).
 client::MatchSignals match_signals(const Remote& r) {
   client::MatchSignals s;
-  s.in_game = joined_qw(r);
+  s.in_game = joined_match(r);
   s.level = static_cast<int>(r.levels);
-  s.standby = lower(info_get(r.end.serverinfo, "status")) == "standby";
+  const std::string status =
+      joined_qw(r) ? info_get(r.end.serverinfo, "status") : r.demo.match_status;
+  s.standby = lower(status) == "standby";
   s.intermission = r.demo.state.intermission;
   s.spectating = r.end.cfg.spectator;
   s.recording_by_hand = !r.file.path.empty() && !r.match.recording;
@@ -51,8 +56,8 @@ client::MatchSignals match_signals(const Remote& r) {
 // The joined server's recording as the match uses it.
 client::MatchCalls match_calls(Remote& r) {
   client::MatchCalls k;
-  k.extension = "qwd";
-  k.taken = client::recording_extensions({"qwd", "qwz", "mvd"});
+  k.extension = r.joined != nullptr ? r.joined->record_ext : "qwd";  // Quake II's .dm2
+  k.taken = client::recording_extensions({"qwd", "qwz", "mvd", "dm2"});
   k.open = [&r](const fs::path& file, std::string& error) {
     return remote_record_open(r, file, error);
   };
@@ -234,7 +239,7 @@ void remote_record_flush(Remote& r) {
 }
 
 void remote_match_frame(Remote& r, con::Console& c, double now_s) {
-  if (!joined_qw(r)) {
+  if (!joined_match(r)) {
     client::match_auto_frame(r.match, c, match_signals(r), match_calls(r), now_s);  // ended
     // Left the server: its recording ends. A Quake II join keeps its own `record` going.
     if (!joined_any(r) && !r.file.path.empty()) close_file(r);
@@ -305,7 +310,7 @@ void add_match_record_commands(con::Console& c, Remote& r) {
   // and a match hosted here alike.
   j.match = &r.match;
   j.match_start = [&r, &c] {
-    if (!joined_qw(r)) return false;
+    if (!joined_match(r)) return false;
     client::match_auto_start(r.match, c, match_signals(r), match_calls(r), wall_s());
     return true;
   };
