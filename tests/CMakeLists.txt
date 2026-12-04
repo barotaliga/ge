@@ -2,8 +2,11 @@
 # New test file = new topic; nothing to register by hand.
 file(GLOB GE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp)
 ge_without_off_modules(GE_TEST_SOURCES)  # a module left out takes its tests with it
-# Every test links the engine (each exported module, cmake/Modules.cmake), every plugin and every game's simulation, so a plugin's tests
-# (tests/<plugin>_*_test.cpp) need no wiring either.
+# A test links the libraries its includes reach (cmake/TestLinks.cmake) among the engine's exported
+# modules (cmake/Modules.cmake), the plugins and the games' libraries, so a test needs no wiring,
+# a test of one game never waits for another game's library, and a change to one library relinks
+# only the tests that use it. A library a test uses through none of its headers is named in the
+# test: `// test-links: <target>`.
 get_property(GE_PLUGIN_TARGETS GLOBAL PROPERTY GE_PLUGIN_TARGETS)
 get_property(GE_GAME_TARGETS GLOBAL PROPERTY GE_GAME_TARGETS)
 # tests/cli_*_test.cpp need GE_CLI and link ge_cli (the ge command line).
@@ -24,6 +27,9 @@ target_compile_definitions(ge_test_main PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_
 # a message naming the version. A test named *mod_* or *rules_package* depends on them (and on the
 # game's rules packages) and finds their packages under GE_MOD_DIR.
 include(${PROJECT_SOURCE_DIR}/cmake/Mods.cmake)
+include(${PROJECT_SOURCE_DIR}/cmake/TestLinks.cmake)
+# What each test was given, one line a test: build/<preset>/test-links.txt.
+file(WRITE ${PROJECT_BINARY_DIR}/test-links.txt "")
 ge_add_mod(ge_test_mod_abi_two NAME abi-two VERSION 1.0.0 GAME shooters_edge GAME_API 1
   SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/mod_abi_two_fixture.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games)
@@ -141,8 +147,10 @@ foreach(src ${GE_TEST_SOURCES})
     continue()
   endif()
   add_executable(${name} ${src} $<TARGET_OBJECTS:ge_test_main>)
-  target_link_libraries(${name} PRIVATE ${GE_MODULE_TARGETS} ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS}
-    ${extra} ${cli})
+  ge_test_links(links ${src} ${GE_MODULE_TARGETS} ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})
+  target_link_libraries(${name} PRIVATE ge_core ${links} ${extra} ${cli})
+  string(REPLACE ";" " " links_text "${links}")
+  file(APPEND ${PROJECT_BINARY_DIR}/test-links.txt "${name} ${links_text}\n")
   target_compile_definitions(${name} PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
   add_test(NAME ${name} COMMAND ${name})
   # `ge shader check` runs the build's Tint: the test of it is given the path where there is one.

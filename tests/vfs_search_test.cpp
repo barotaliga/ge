@@ -13,6 +13,7 @@
 // ge:summary base, case-blind lookup without allocation, a damaged archive, the golden file table
 // ge:keywords test vfs search-path gamedir pak pk3 pk3dir loose override find golden allocation
 // ge:skill vfs testing
+// test-links: ge_prof_alloc
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

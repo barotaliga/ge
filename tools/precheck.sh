@@ -223,7 +223,7 @@ mapfile -t test_targets < <(ninja -C "$build" -t targets all 2>/dev/null |
   sed -n 's/^\(tests\/[a-z0-9_]*_test\): .*EXECUTABLE_LINKER.*/\1/p' |
   grep -xF -f <(printf 'tests/%s\n' "${tests[@]}") || true)
 # A change to a low library (engine/core) reaches every test, and their ASan executables (about
-# 200 MB each now that every test links the whole tree; 169 of them were 34 GB) outgrow a small
+# 200 MB each; 169 of them were 34 GB) outgrow a small
 # cloud disk. When the free space cannot hold them all with half to
 # spare, they are linked, run and deleted a batch at a time (PRECHECK_TEST_BATCH sets the size;
 # the objects stay, so a later build links only what it needs again).

@@ -16,6 +16,13 @@ and prints `ok` or `FAIL` per test.
   file (the `write-code` skill, § Discovery tags); the module it tests names it in `ge:test`. `tests/CMakeLists.txt` globs
   `*_test.cpp`, and each file becomes its own executable and CTest case, so nothing is
   registered by hand.
+- A test links the libraries its includes reach and no others (`cmake/TestLinks.cmake`: the
+  directory of every header it includes, and what those directories' headers include; the list
+  each test got is `build/<preset>/test-links.txt`). So a test of one game does not build another
+  game, and a library's change relinks only its own tests. The list is made when CMake
+  configures (`make build`, `make test` and precheck always do): an `undefined symbol` linking a
+  test right after a new `#include` under a bare `ninja` means configure again. A library the
+  test uses through none of its headers is named on a line of its own, `// test-links: <target>`.
 - `ge::test::root_path("tests/golden/x.txt")` opens files relative to the repo.
 - `tests/golden.hpp`: `golden_rows(path)` returns rows of `uint64_t` hex words, and
   `as_double(u)` reinterprets them. A codec's strings (the tape's base64) go in a text file
