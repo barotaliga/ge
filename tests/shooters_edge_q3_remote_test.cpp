@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <span>
 
 #include "brush/read.hpp"
@@ -645,6 +646,10 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
                             std::string& why) {
     return keep_fetched_pack(s.files, name, bytes, why);
   };
+  std::map<std::string, std::vector<std::string>> told;
+  s.remote.told = [&told](const std::string& name, const std::string& value) {
+    told[name].push_back(value);
+  };
   if (!s.open(there, true)) return;
   Q3Serve& serve = q3_dedicated_serve(s.server.state);
   s.run(8);
@@ -674,6 +679,17 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   CHECK(!s.pack_shares.empty() && std::is_sorted(s.pack_shares.begin(), s.pack_shares.end()));
   for (const double share : s.pack_shares) CHECK(share == -1 || (share >= 0 && share <= 1));
   CHECK_MSG(s.pack_shares.back() > 0, std::to_string(s.pack_shares.back()));
+  // And the window's settings had the fetch while it ran: the pack, its size, bytes that grew.
+  CHECK(told["cl_currentserveraddress"].size() == 1 && !told["cl_currentserveraddress"][0].empty());
+  const std::vector<std::string>& names = told["cl_downloadname"];
+  CHECK(names.size() == 2 && names[0] == "baseq3/yard.pk3" && names[1].empty());
+  const std::vector<std::string>& sizes = told["cl_downloadsize"];
+  CHECK(sizes.size() == 2 && sizes[0] == std::to_string(yard.size()) && sizes[1] == "0");
+  const std::vector<std::string>& counts = told["cl_downloadcount"];
+  CHECK(counts.size() >= 2 && counts.back() == "0");
+  for (size_t i = 0; i + 1 < counts.size(); i++)
+    CHECK(std::atoi(counts[i].c_str()) > 0 && std::atoi(counts[i].c_str()) <= int(yard.size()));
+  CHECK(told["cl_downloadtime"].size() == 2 && told["cl_downloadtime"][1] == "0");
   remote_disconnect(s.remote);
   fs::remove_all(there);
   fs::remove_all(here);
@@ -803,6 +819,36 @@ TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
   CHECK_MSG(told == 1, std::to_string(told));
   CHECK_MSG(s.new_levels == 1 && s.frames > 20,
             std::to_string(s.new_levels) + " levels, " + std::to_string(s.frames) + " frames");
+  CHECK(!fs::exists(here / "baseq3" / "zextra.pk3"));
+  remote_disconnect(s.remote);
+  fs::remove_all(there);
+  fs::remove_all(here);
+}
+
+TEST(with_downloads_off_packs_the_game_lacks_are_named_when_the_level_is_at_hand) {
+  const fs::path there = game_folder("ge_q3_remote_lacked_sv");
+  const fs::path here = game_folder("ge_q3_remote_lacked_cl");
+  write_pack(there / "baseq3" / "yard.pk3", yard_pack());
+  write_pack(here / "baseq3" / "yard.pk3", yard_pack());
+  write_pack(there / "baseq3" / "zextra.pk3", stored_zip({{"scripts/extra.txt", {'x', '\n'}}}));
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_allowdownload" ? std::string("0") : std::string();
+  };
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  s.run(8);
+  CHECK_MSG(s.remote.active, s.remote.why);
+  const auto named = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.find("packs this game does not have: baseq3/zextra.pk3.") != std::string::npos;
+  });
+  CHECK_MSG(named == 1, std::to_string(named));
+  CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
   CHECK(!fs::exists(here / "baseq3" / "zextra.pk3"));
   remote_disconnect(s.remote);
   fs::remove_all(there);
