@@ -31,6 +31,7 @@
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -78,6 +79,7 @@ struct Game {
   bool beat_asked = false;  // `heartbeat`: the masters told at the next pass
   bool kill = false;        // sv_killserver: everyone is let go at the next pass
   bool show_packets = false, show_drop = false;  // showpackets, showdrop
+  int32_t pad_packets = 0;                       // sv_padpackets
   bool pure_said = false;  // the console was told why the packs are not checked
   bool closing = false;    // the line a match's end runs is being run: a map it names is the next
   int32_t reserved = 0;    // sv_privateclients
@@ -116,7 +118,17 @@ std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, s
   }
   auto level = std::make_unique<Q3ServeLevel>();
   if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
+  level->file_checksum = int32_t(shooters_edge::server::md4_word(bytes));
   return level;
+}
+
+// The settings only the server writes: what map file it holds and whether a match runs.
+void told_state(Game& g) {
+  const auto tell = [&g](const char* name, const std::string& value) {
+    g.cvars.set(name, value, con::Source::code);
+  };
+  tell("sv_mapchecksum", g.level ? std::to_string(g.level->file_checksum) : std::string());
+  tell("sv_running", g.serve.running ? "1" : "0");
 }
 
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
@@ -147,6 +159,7 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
   g.level = std::move(fresh);
+  told_state(g);
   g.maps_served++;
   if (started) g.said.push_back("Serving the map " + g.level->name + ".");
   return started;
@@ -210,6 +223,8 @@ void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string
   if (const con::Cvar* now = g.cvars.find(name); now != nullptr && now->has_latched)
     g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
 }
+
+constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
 
 // THE SERVER EMPTIED: every client let go with `told` as the last word. A server of ours always
 // holds a map, so it stays up on this one for whoever comes next.
@@ -445,6 +460,14 @@ void pass(Game& g, int64_t now_us) {
   told.show_packets = g.show_packets;
   told.show_drop = g.show_drop;
   g.serve.config.keywords = g.keywords;
+  g.serve.host.end.config.pad_packets = g.pad_packets;
+  // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
+  // the next map starts it from nothing.
+  if (g.serve.running && g.serve.time > kClockEndMs) {
+    empty_server(g, "Restarting server due to time wrapping");
+    g.serve.time = 0;
+    next_map(g);
+  }
   if (g.kill) {
     empty_server(g, "Server was killed.");
     g.cvars.set("sv_killserver", "0", con::Source::local);
@@ -623,6 +646,37 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "0: nothing (the default); 1: empty the server now",
                  .related = "sv_timeout"},
                 &g->kill);
+  g->cvars.bind({.name = "sv_padpackets",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Adds this many operations that do nothing to every snapshot, to test "
+                         "how players' rates hold.",
+                 .min = 0,
+                 .max = 1000,
+                 .values = "0: none (the default)",
+                 .related = "sv_maxrate showpackets"},
+                &g->pad_packets);
+  g->cvars.add({.name = "sv_mapchecksum",
+                .fallback = "",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "The checksum of the map file being served.",
+                .kind = con::CvarKind::text,
+                .values = "written by the server",
+                .related = "sv_pure"});
+  g->cvars.add({.name = "sv_running",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while a match runs on this server.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_paused"});
+  g->cvars.add({.name = "sv_paused",
+                .fallback = "0",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "1 while the match is paused; a server of its own never pauses.",
+                .kind = con::CvarKind::boolean,
+                .values = "written by the server",
+                .related = "sv_running"});
   g->cvars.bind({.name = "showpackets",
                  .fallback = "0",
                  .flags = con::kServer,

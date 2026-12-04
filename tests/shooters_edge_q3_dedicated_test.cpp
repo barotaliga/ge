@@ -268,6 +268,34 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK_MSG(t.printed.find("No client sits in slot 3.") != std::string::npos, t.printed);
   CHECK(t.join->end.stage != Q3ClientStage::active);
   CHECK(game.seated(t.server.state) == 0);
+  // What only the server writes: the map file's checksum, that a match runs; a hand is refused.
+  t.printed.clear();
+  CHECK(t.type("sv_mapchecksum") && t.type("sv_running 0") && t.type("sv_running"));
+  CHECK(t.type("sv_paused") && t.type("sv_padpackets 12"));
+  t.connect();
+  t.run(3);
+  CHECK_MSG(t.printed.find("sv_mapchecksum is \"\"") == std::string::npos &&
+                t.printed.find("sv_mapchecksum is \"") != std::string::npos,
+            t.printed);
+  CHECK_MSG(t.printed.find("sv_running is \"1\"") != std::string::npos, t.printed);
+  CHECK(t.printed.find("sv_paused is \"0\"") != std::string::npos);
+  // Snapshots padded with operations that do nothing are read all the same.
+  CHECK(t.serve().host.end.config.pad_packets == 12);
+  CHECK(game.seated(t.server.state) == 1 && t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.type("sv_padpackets 0") && t.type("clientkick 0"));
+  t.run(3);
+
+  // The level clock near its end: everyone is let go and the next map starts it from nothing.
+  t.connect();
+  t.run(3);
+  t.serve().time = 0x70000000;
+  t.dropped.clear();
+  t.run(1);
+  CHECK_MSG(t.dropped.find("time wrapping") != std::string::npos, t.dropped);
+  CHECK_MSG(t.serve().time < 60000, std::to_string(t.serve().time));
+  CHECK(t.serve().running && game.seated(t.server.state) == 0);
+  t.run(3);
+
   // The server emptied by a word, then by the setting, which reads 0 again; it stays up.
   for (const char* line : {"killserver", "sv_killserver 1"}) {
     t.connect();

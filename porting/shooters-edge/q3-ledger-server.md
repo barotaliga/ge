@@ -51,14 +51,14 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_master4` | `sv_master4 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master5` | `sv_master5 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_reconnectlimit` | `sv_reconnectlimit 3` | Seconds before the same client may connect again | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`reconnect_ms`) |
-| `cvar.sv_showloss` | `sv_showloss 0` | Debug: prints loss per client | missing | rank 3: no such setting |
-| `cvar.sv_padpackets` | `sv_padPackets 0` | Debug: empty operations added to every snapshot to test rates | missing | rank 3: no such setting |
+| `cvar.sv_showloss` | `sv_showloss 0` | Debug: prints loss per client | not-taken | our design: nothing reads it in the reference either; ours: `showdrop` |
+| `cvar.sv_padpackets` | `sv_padPackets 0` | Debug: empty operations added to every snapshot to test rates | done | games/shooters_edge/q3/net/q3_net_server.cpp (`pad_packets`) |
 | `cvar.sv_killserver` | `sv_killserver 0` | Set to 1 (by the menu) the server shuts down at its next frame with `Server was killed.` | done | games/shooters_edge/q3/net/q3_dedicated.cpp; ours: everyone is let go with `Server was killed.` and the server stays up on its map (a server of ours always holds one) |
-| `cvar.sv_mapchecksum` | `sv_mapChecksum ""` (R) | The loaded map's checksum | missing | rank 3: no such setting |
+| `cvar.sv_mapchecksum` | `sv_mapChecksum ""` (R) | The loaded map's checksum | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`told_state`) |
 | `cvar.sv_lanforcerate` | `sv_lanForceRate 1` (A) | LAN clients get rate 99999 and a snapshot every frame | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `games/shooters_edge/q3/net/q3_net_server.cpp` (`unpaced`) |
 | `cvar.sv_strictauth` | `sv_strictAuth 1` (A) | Passed to the CD key service with each challenge | not-taken | our design: no CD key; accounts by tickets and login codes (docs/accounts.md) |
-| `cvar.sv_running` | `sv_running 0` (R) | 1 while a server runs | missing | rank 3: the window's console has it (games/shooters_edge/client/session.hpp); the dedicated server's has not |
-| `cvar.sv_paused` | `sv_paused 0` (R) | 1 while a local game with one client is paused | missing | rank 3: the window's console has it (games/shooters_edge/client/session.hpp); verify it follows a Quake III local match |
+| `cvar.sv_running` | `sv_running 0` (R) | 1 while a server runs | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`told_state`) |
+| `cvar.sv_paused` | `sv_paused 0` (R) | 1 while a local game with one client is paused | done | games/shooters_edge/q3/net/q3_dedicated.cpp; always 0: a server of its own never pauses |
 | `cvar.dedicated` | `dedicated 0` (L; 1 R in the dedicated program) | 0 a client, 1 a LAN server, 2 a server that beats to masters | not-taken | our design: sesv is the dedicated program and `sv_visibility lan\|invite\|listed` says who finds it (docs/servers.md) |
 | `cvar.fs_game.sv` | `fs_game ""` (I Y) | The mod folder, told to clients so they switch to it | missing | rank 2: the mod folder (`-game`, `sv_mod`) is told in `getinfo` but not in the system info, so a stock client does not switch |
 | `cvar.sv_rankings` | `sv_enableRankings`, `sv_rankingsActive` | The global rankings service's switches (set by its own code, never registered at start) | not-taken | our design: accounts and match reports (docs/accounts.md); that service is no part of the release's server |
@@ -154,7 +154,7 @@ The platform's own network settings (the address, the port, the socks proxy) are
 | `cvar.cm_debugsize` | `cm_debugSize 2` | Debug: the size curved collision is drawn for | missing | rank 3: no such setting |
 | `cvar.showpackets` | `showpackets 0` (T) | Prints every datagram sent and received | done | games/shooters_edge/q3/net/q3_net_server.cpp (`channel_notes`), in our own words |
 | `cvar.showdrop` | `showdrop 0` (T) | Prints datagrams lost or out of order | done | games/shooters_edge/q3/net/q3_net_server.cpp (`channel_notes`), in our own words |
-| `cvar.net_qport` | `net_qport <random>` (I) | The number that names this client's channel behind a router | missing | rank 3: our client end picks one itself (games/shooters_edge/q3/net/q3_net_client.cpp); not a setting |
+| `cvar.net_qport` | `net_qport <random>` (I) | The number that names this client's channel behind a router | done | games/shooters_edge/q3/client/q3_net_cvars.cpp; 0 picks a new one at each join |
 | `cvar.vm_game` | `vm_game 2` (A) | How the game module runs: 0 a native library, 1 interpreted, 2 compiled | not-taken | our design: the rules are a native C++ library of the module (docs/goals/M65g.md) |
 | `cvar.vm_cgame` | `vm_cgame 2` (A) | The same for the client game module | not-taken | our design: the client game is native C++ (docs/goals/M65g.md) |
 | `cvar.vm_ui` | `vm_ui 2` (A) | The same for the menu module | not-taken | our design: the menus are native C++ (docs/goals/M65g.md) |
@@ -201,7 +201,7 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | `cmd.crash` | `crash` (developer) | Writes through a null pointer | missing | rank 3: no such word |
 | `cmd.freeze` | `freeze <seconds>` (developer) | Hangs the program that long | missing | rank 3: no such word |
 | `cmd.quit` | `quit` | Shuts the server down (`Server quit`), then the program | done | engine/server/main.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cmd.changevectors` | `changeVectors` | Debug: prints how often each player-state field was sent | missing | rank 3: no such word |
+| `cmd.changevectors` | `changeVectors` | Debug: prints how often each player-state field was sent | not-taken | our design: the reference counts nothing for it, so it prints nothing |
 | `cmd.writeconfig` | `writeconfig <filename>` | Writes binds and saved settings to a file (`.cfg` added); `Writing <file>.` | done | engine/console/console_more.cpp |
 | `cmd.vmprofile` | `vmprofile` | Prints the game module's time by function | missing | rank 3: no such word; no Quake III module runs |
 | `cmd.vminfo` | `vminfo` | Lists the loaded modules: native, compiled or interpreted, and their sizes | missing | rank 3: no such word; no Quake III module runs |
@@ -305,7 +305,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `delta.usercmd.fields` | a command's fields | Three angles (16 bits), forward, right, up (8), buttons (16), weapon (8), each behind a changed bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.keyed` | keyed commands | A client's moves: one bit for any change, each value XORed with a key that starts from the command's time | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.key` | the key | The level's checksum feed, XOR the server message acknowledged, XOR a hash of the server command acknowledged | done | games/shooters_edge/q3/server/q3_client_message.cpp |
-| `delta.changevectors` | field statistics | The count of sends per player-state field `changeVectors` prints | missing | rank 3: not kept |
+| `delta.changevectors` | field statistics | The count of sends per player-state field `changeVectors` prints | not-taken | our design: the reference counts nothing for it |
 
 ## Info string keys
 
@@ -347,8 +347,8 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.getinfo.sv_maxclients` | `sv_maxclients` | `infoResponse`: The seats without the reserved ones | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.gametype` | `gametype` | `infoResponse`: The mode's number | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.pure` | `pure` | `infoResponse`: Whether files are checked | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.minping` | `minPing` | `infoResponse`: Only when set | missing | rank 3: never told (no ping limits) |
-| `info.getinfo.maxping` | `maxPing` | `infoResponse`: Only when set | missing | rank 3: never told (no ping limits) |
+| `info.getinfo.minping` | `minPing` | `infoResponse`: Only when set | done | games/shooters_edge/q3/net/q3_browse.cpp |
+| `info.getinfo.maxping` | `maxPing` | `infoResponse`: Only when set | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.game` | `game` | `infoResponse`: The mod folder, when there is one | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getstatus.challenge` | `challenge` | `statusResponse`: the asker's word added to the server info | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getstatus.demo` | `sv_keywords` gains `demo` | `statusResponse` on a restricted install | not-taken | our design: no demo product |
@@ -370,8 +370,8 @@ Only the keys the server and the common layer set themselves; the game module ad
 | --- | --- | --- | --- | --- |
 | `msg.refuse.protocol` | `Server uses protocol version 68.` | Connect with another protocol number | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `msg.refuse.challenge` | `No or bad challenge for address.` | Connect without the challenge given to that address | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `msg.refuse.minping` | `Server is for high pings only` | The handshake was faster than sv_minPing | missing | rank 3: never said (no ping limits) |
-| `msg.refuse.maxping` | `Server is for low pings only` | The handshake was slower than sv_maxPing | missing | rank 3: never said (no ping limits) |
+| `msg.refuse.minping` | `Server is for high pings only` | The handshake was faster than sv_minPing | done | games/shooters_edge/q3/net/q3_net_server.cpp; ours says `This server takes high pings only.` |
+| `msg.refuse.maxping` | `Server is for low pings only` | The handshake was slower than sv_maxPing | done | games/shooters_edge/q3/net/q3_net_server.cpp; ours says `This server takes low pings only.` |
 | `msg.refuse.full` | `Server is full.` | No free slot | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `msg.refuse.game` | the game module's own words | The game refused the client (a ban, a wrong password) | done | games/shooters_edge/q3/net/q3_net_server.cpp (admit), games/shooters_edge/q3/net/q3_serve.cpp |
 | `msg.refuse.too-soon` | (no answer) | The same client connecting again inside sv_reconnectlimit seconds | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -398,8 +398,8 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `msg.final.killserver` | `killserver` | At the `killserver` command | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `msg.final.crashed` | `Server crashed: <error>` | An error that drops the level | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the fault's own text) |
 | `msg.final.fatal` | `Server fatal crashed: <error>` | An error that ends the program | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the fault's own text) |
-| `msg.final.timewrap` | `Restarting server due to time wrapping` | The server clock nears 2^31 ms: clients dropped, `vstr nextmap` run | missing | rank 3: no such restart |
-| `msg.final.entitywrap` | `Restarting server due to numSnapshotEntities wrapping` | The count of entities ever sent nears 2^31 | missing | rank 3: no such restart |
+| `msg.final.timewrap` | `Restarting server due to time wrapping` | The server clock nears 2^31 ms: clients dropped, `vstr nextmap` run | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`kClockEndMs`); the next map starts the clock from nothing |
+| `msg.final.entitywrap` | `Restarting server due to numSnapshotEntities wrapping` | The count of entities ever sent nears 2^31 | not-taken | our design: the count of entities sent is 64 bits a client (games/shooters_edge/q3/net/q3_net_server.hpp) and never nears its end |
 | `msg.final.nocd` | `Server didn't have CD` | The bots' data asks for the CD | not-taken | our design: no CD |
 | `msg.dl.idpak` | `Cannot autodownload id pk3 file "<name>"` | A client asks for one of the game's own packs | done | games/shooters_edge/q3/net/q3_net_server.cpp (ours: `"<name>" is part of the game itself and is not sent.`) |
 | `msg.dl.missionpack` | `Cannot autodownload Team Arena file "<name>"` and `The Team Arena mission pack can be found in your local game store.` | A client asks for a mission pack's own pack | done | games/shooters_edge/q3/net/q3_net_server.cpp (the same words as for the base game's) |
