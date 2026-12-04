@@ -19,6 +19,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooter/map_repo.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
 
@@ -106,6 +107,11 @@ constexpr gs::GameRule kEndpointRules[] = {
      "a URL, spaces between, each holding <game>/maps/<map>.bsp or .pak, or "
      "<game>/package/<map>/",
      false, "map"},
+    {"sv_map_repo_folder", "The folder inside each map repository this server's maps lie under.",
+     nullptr,
+     "\"\": the game folder's own name, id1 or the mod's (the default); TEXT: that folder "
+     "instead, as quake/fortress; .: the repository's top",
+     false, "sv_map_repo"},
     {"sv_loadentfiles",
      "Whether a map's entities come from an entity file when the server has one for it.", "1",
      "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
@@ -406,6 +412,15 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     cfg.download_server = it->second;
   if (const auto it = c.rules.find("sv_map_repo"); it != c.rules.end()) cfg.map_repo = it->second;
+  if (const auto it = c.rules.find("sv_map_repo_folder"); it != c.rules.end()) {
+    if (!it->second.empty() && !ge::shooter::map_repo_folder_ok(it->second)) {
+      error = "sv_map_repo_folder \"" + it->second +
+              "\" is not a folder in a repository: plain names with / between, or . for its top "
+              "(--explain=sv_map_repo_folder shows where it was set)";
+      return false;
+    }
+    cfg.map_repo_folder = it->second;
+  }
   if (!gs::web_files_config(c, cfg.web, error)) return false;
   cfg.locked = locked != 0;
   if (const auto it = c.rules.find("lrcon_password"); it != c.rules.end())
