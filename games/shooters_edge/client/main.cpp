@@ -1535,7 +1535,8 @@ int run_main(int argc, char** argv) {
       std::vector<std::string> said;
       const bool paced = bench.paced || drawn_remote;  // every frame shown, nothing timed
       // r_lerpmove in every mode: a demo's frames and a monster's strides, a server's movers, TV.
-      bench.smooth = playback.lerp = remote.lerp = bench.lerp.strides = picture.lerp_move;
+      playback.lerp = picture.lerp_move;
+      bench.smooth = remote.lerp = bench.lerp.strides = picture.lerp_move != 0;
       const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
       const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed
       if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
@@ -1895,7 +1896,7 @@ int run_main(int argc, char** argv) {
       hud.centre_until = hud.centre.empty() ? 0 : t + picture.centre_time;  // scr_centertime
     }
     // The eyes on the player and what the world throws, then the overlay: the HUD, the console.
-    shown.lerp = picture.lerp_move;  // r_lerpmove: the eye between the server's frames too
+    shown.lerp = picture.lerp_move != 0;  // r_lerpmove: the eye between the server's frames too
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
     cl::apply_view_cvars(camera_cvars, shown);
     ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
