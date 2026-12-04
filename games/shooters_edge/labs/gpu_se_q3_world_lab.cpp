@@ -189,7 +189,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
     one.pose.view[1] = v.eye.yaw + 90;
     one.weapon = gc::kQ3Shotgun;
     one.firing = true;
-    one.fired_ms = lead_ms % 1000;
+    one.fired_ms = (lead_ms + 500) % 1000;  // half a second before the kept frame: no flash
   }
   if (flags) {
     // On a map with flags the first carries the red one and is typing; the second has just
