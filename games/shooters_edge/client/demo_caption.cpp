@@ -45,14 +45,21 @@ int caption_size(int height) {
   return 8 * std::max(1, static_cast<int>(std::lround(static_cast<double>(height) / 360.0)));
 }
 
-std::string watching_line(const DemoState& s) {
+namespace {
+// Slot `k`'s name as shown: `shown`'s where it has one.
+const std::string& name_of(const DemoState& s, std::span<const std::string> shown, size_t k) {
+  return k < shown.size() && !shown[k].empty() ? shown[k] : s.names[k];
+}
+}  // namespace
+
+std::string watching_line(const DemoState& s, std::span<const std::string> shown) {
   // The tracked player: the recording's own (client) or the one the view rides (multiview).
   const auto me = static_cast<size_t>(s.player);
   if (s.format == DemoFormat::single || me >= kSlots || s.names[me].empty()) return {};
-  return "watching " + s.names[me] + ", " + frags_text(s.frags[me]);
+  return "watching " + name_of(s, shown, me) + ", " + frags_text(s.frags[me]);
 }
 
-std::string match_line(const DemoState& s) {
+std::string match_line(const DemoState& s, std::span<const std::string> shown) {
   if (s.format == DemoFormat::single) return {};
   // The teams' frags summed when two or more teams play, else the leader.
   const auto me = static_cast<size_t>(s.player);
@@ -60,7 +67,7 @@ std::string match_line(const DemoState& s) {
   size_t named = 0;
   size_t leader = kSlots;
   for (size_t k = 0; k < kSlots; k++) {
-    if (s.names[k].empty()) continue;
+    if (s.names[k].empty() || s.spectator[k]) continue;  // a watcher is in no team's count
     named++;
     if (!s.teams[k].empty()) teams[s.teams[k]] += s.frags[k];
     if (leader == kSlots || s.frags[k] > s.frags[leader]) leader = k;
@@ -73,7 +80,7 @@ std::string match_line(const DemoState& s) {
     for (const auto& [team, frags] : order)
       line += (line.empty() ? "" : "  ") + team + " " + std::to_string(frags);
   } else if (named >= 2 && leader != me) {
-    line = "leader " + s.names[leader] + ", " + frags_text(s.frags[leader]);
+    line = "leader " + name_of(s, shown, leader) + ", " + frags_text(s.frags[leader]);
   }
   return line;
 }

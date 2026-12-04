@@ -128,6 +128,11 @@ struct Hud {
   std::array<std::string, ge::shooter::kTeamSlots> names, teams;
   int me = -1;
   bool teamplay = false;
+  // Short names: each slot's name as the feed, the team's rows and the watching line show it,
+  // the client's to fill by these two settings ("": the name itself; `shown_name`).
+  std::array<std::string, ge::shooter::kTeamSlots> shown;
+  int32_t names_short = 0;     // hud_names_short: a team's own tag cut from its names
+  std::string names_prefixes;  // hud_names_prefixes: tags cut from any name
   // The team overlay (above): this frame's rows, the client's to fill.
   std::vector<ge::shooter::TeamRow> team_rows;
   // While watching (a recording, TV, a server joined to watch): whose eyes and the match's score,
@@ -188,6 +193,9 @@ void keep_overlays_only(Hud& hud);
 // prints them, the viewer's own slot (-1 none) and whether teams play.
 void set_roster(Hud& hud, std::span<const std::string> names, std::span<const std::string> teams,
                 int me, bool teamplay);
+// The name the HUD shows for the roster's `name` (`Hud::shown`), the name itself when the roster
+// has none of that name or no short one.
+std::string_view shown_name(const Hud& hud, std::string_view name);
 // A line the server printed (not chat), at `t` on the HUD's clock: when the loaded game's death
 // lines read it as a death, it goes on the frag feed. True when the feed shows it, so the caller
 // keeps the line out of the notify feed.

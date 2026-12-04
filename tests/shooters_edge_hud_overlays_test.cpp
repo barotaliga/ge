@@ -101,6 +101,10 @@ TEST(a_watcher_reads_whose_eyes_and_the_score_and_each_line_is_the_players_to_hi
   cl::overlay_frame(hud, s, places, nullptr);  // a recording: watched
   CHECK(hud.watching == "watching anna, 3 frags");
   CHECK(hud.teamscores == "blue 5  red 3");
+  // A watcher's team is no team of the match.
+  s.names[5] = "cam", s.teams[5] = "tv", s.spectator[5] = true;
+  cl::overlay_frame(hud, s, places, nullptr);
+  CHECK(hud.teamscores == "blue 5  red 3");
   const int watching = hud.layout.find("watching"), scores = hud.layout.find("teamscores");
   CHECK(watching >= 0 && scores >= 0);
   if (watching < 0 || scores < 0) return;
@@ -111,4 +115,29 @@ TEST(a_watcher_reads_whose_eyes_and_the_score_and_each_line_is_the_players_to_hi
   s.format = cl::DemoFormat::single;  // nobody is watched in a single-player recording
   cl::overlay_frame(hud, s, places, nullptr);
   CHECK(hud.watching.empty() && hud.teamscores.empty());
+}
+
+TEST(short_names_cut_a_teams_tag_on_the_feed_the_rows_and_the_watching_line) {
+  se::Hud hud = se::make_hud();
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  s.names[0] = "[sa]razor", s.names[1] = "[sa]bps", s.names[2] = "koff.milton";
+  s.teams[0] = "sa", s.teams[1] = "sa", s.teams[2] = "koff";
+  s.frags[2] = 9;
+  s.player = 0;
+  cl::PlaceNames places;
+  cl::overlay_frame(hud, s, places, nullptr);
+  CHECK(hud.watching == "watching [sa]razor, 0 frags");  // off until asked for
+  hud.names_short = 1;
+  cl::overlay_frame(hud, s, places, nullptr);
+  CHECK(hud.watching == "watching razor, 0 frags");
+  CHECK(se::shown_name(hud, "[sa]bps") == "bps");
+  CHECK(se::shown_name(hud, "koff.milton") == "koff.milton");  // alone in his team: no tag known
+  CHECK(se::shown_name(hud, "nobody") == "nobody");
+  // The player's own list cuts where no team tells.
+  hud.names_short = 0, hud.names_prefixes = "koff.";
+  s.player = 2;
+  cl::overlay_frame(hud, s, places, nullptr);
+  CHECK(hud.watching == "watching milton, 9 frags");
+  CHECK(se::shown_name(hud, "[sa]bps") == "[sa]bps");
 }

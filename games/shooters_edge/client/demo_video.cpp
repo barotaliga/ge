@@ -463,6 +463,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     hud.guns_all = from->guns_all, hud.ammo_all = from->ammo_all;
     hud.fragfeed_lines = from->fragfeed_lines, hud.fragfeed_time = from->fragfeed_time;
     hud.team_self = from->team_self;
+    hud.names_short = from->names_short, hud.names_prefixes = from->names_prefixes;
   }
   hud.chat = nullptr;  // the window's chat lines are not the recording's
   // The frag feed's death lines, the recording's game's.

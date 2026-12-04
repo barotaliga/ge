@@ -1024,6 +1024,24 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .values = "0: your teammates alone; 1: you too (the default)",
                     .related = "hud_team_show"},
                    &hud.team_self);
+  con.cvars().bind({.name = "hud_names_short",
+                    .fallback = "0",
+                    .help = "Whether a clan's tag is cut from the front of its players' names on "
+                            "the frag feed, the team overlay and the watching line.",
+                    .kind = ge::console::CvarKind::boolean,
+                    .values = "0: every name whole (the default); 1: the front players of a "
+                              "team share, up to its last mark, is left out",
+                    .related = "hud_names_prefixes hud_fragfeed_show hud_team_show"},
+                   &hud.names_short);
+  con.cvars().bind({.name = "hud_names_prefixes",
+                    .fallback = "",
+                    .help = "Tags cut from the front of any player's name on the frag feed, the "
+                            "team overlay and the watching line, with spaces between them.",
+                    .kind = ge::console::CvarKind::text,
+                    .values = "TAGS: a name that starts with one is shown without it, as "
+                              "\"[sa] koff.\"; empty: none (the default)",
+                    .related = "hud_names_short"},
+                   &hud.names_prefixes);
   con.cvars().bind(
       {.name = "hud_swap",
        .fallback = "0",
@@ -1101,6 +1119,10 @@ void overlay_cells(Hud& hud, gh::Content& feed, gh::Content& table, const HudArt
     ge::shooter::FragLook look;
     look.text_size = kOverlayType;
     look.icons = hud.frag_icons;
+    look.shown = [](const void* ctx, std::string_view name) {
+      return shown_name(*static_cast<const Hud*>(ctx), name);
+    };
+    look.ctx = &hud;
     ge::shooter::frag_cells(hud.fragfeed, t, art.plain_face, look, feed.cells);
     L[fragfeed].spec.strip.align = align_of(L[fragfeed]);
   }
@@ -1510,6 +1532,12 @@ void set_roster(Hud& hud, std::span<const std::string> names, std::span<const st
   }
   hud.me = me;
   hud.teamplay = teamplay;
+}
+
+std::string_view shown_name(const Hud& hud, std::string_view name) {
+  for (size_t i = 0; i < hud.names.size(); ++i)
+    if (hud.names[i] == name) return hud.shown[i].empty() ? name : std::string_view(hud.shown[i]);
+  return name;
 }
 
 bool told_frag(Hud& hud, std::string_view line, double t) {
