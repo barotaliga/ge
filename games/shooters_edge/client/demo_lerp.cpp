@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
 #include "shooters_edge/client/demo_lerp.hpp"
 
+#include "shooters_edge/client/client_module.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -94,6 +96,7 @@ void lerp_frame(DemoLerp& l, const DemoState& s, bool cut) {
   p.teleport_bit = s.teleport_bit;
   p.entities.assign(s.entities.begin(), s.entities.end());
   p.players.assign(s.players.begin(), s.players.end());
+  p.view = s.module_view;
   l.between = !cut && s.frames > 1 && l.from.levels == p.levels && p.time > l.from.time;
   // The strides: a thing still through the frame before that moves now steps from where it was
   // drawn when the frame before stood, over the time since its last move.
@@ -152,6 +155,10 @@ const DemoState& lerp_at(DemoLerp& l, const DemoState& s, double time) {
   const float f = static_cast<float>(l.f);
   const DemoPose& a = l.from;
   const DemoPose& b = l.to;
+  if (s.module != nullptr && s.module->view_between != nullptr && a.view && b.view) {
+    s.module->view_between(*a.view, *b.view, f, l.view_drawn);
+    d.module_view = l.view_drawn;
+  }
   const bool teleported = a.teleport_bit != b.teleport_bit;  // the view as `to` has it
   if (a.fov > 0 && b.fov > 0 && !teleported) d.fov = a.fov + (b.fov - a.fov) * f;
   const size_t players = std::min(a.players.size(), b.players.size());

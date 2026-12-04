@@ -568,6 +568,14 @@ DemoRead next_q3(Demo& d, std::string& error) {
   }
 }
 
+void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
+                     std::shared_ptr<DemoModuleView>& drawn) {
+  if (!drawn || drawn.use_count() != 1) drawn = std::make_shared<Q3DemoView>();
+  Q3DemoView& out = static_cast<Q3DemoView&>(*drawn);
+  out = static_cast<const Q3DemoView&>(to);
+  q3_scene_glide(static_cast<const Q3DemoView&>(from).scene, f, out.scene);
+}
+
 const Q3DemoView* q3_demo_view(const DemoState& ds) {
   if (ds.format != DemoFormat::q3 || ds.module != &q3_client_module) return nullptr;
   return static_cast<const Q3DemoView*>(ds.module_view.get());

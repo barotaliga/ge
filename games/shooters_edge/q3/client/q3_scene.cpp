@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #include "shooters_edge/q3/client/q3_scene.hpp"
 
+#include <algorithm>
+
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -111,6 +113,66 @@ void q3_scene_lines(Q3Scene& scene) {
                            .from = from,
                            .to = ge::shooter::mad(from, gc::kQ3LightningReach, aim)});
   }
+}
+
+namespace {
+
+// `to` moved back towards `from`; false (and `to` kept) when they are too far apart.
+bool between(const Vec3f& from, float f, Vec3f& to) {
+  const Vec3f gap = to - from;
+  if (ge::shooter::dot(gap, gap) > kQ3GlideMost * kQ3GlideMost) return false;
+  to = ge::shooter::mad(from, f, gap);
+  return true;
+}
+
+// An angle of the newer drawn `f` of the way from `from`, the shortest way round.
+float turned_between(float from, float to, float f) {
+  float gap = to - from;
+  while (gap > 180) gap -= 360;
+  while (gap < -180) gap += 360;
+  return from + gap * f;
+}
+
+// The one of `list` with `entity`'s number, or null.
+template <typename Row>
+const Row* same(const std::vector<Row>& list, int32_t entity) {
+  const auto at = std::ranges::find(list, entity, &Row::entity);
+  return at == list.end() ? nullptr : &*at;
+}
+
+}  // namespace
+
+void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene) {
+  if (!(f < 1)) return;
+  f = std::max(0.0f, f);
+  const int32_t newest = scene.time_ms;
+  scene.time_ms = from.time_ms + int32_t(float(newest - from.time_ms) * f);
+  const int32_t ahead = newest - scene.time_ms;
+  for (Q3SceneFigure& fig : scene.figures) {
+    fig.pose.now_ms = scene.time_ms;
+    const Q3SceneFigure* was = same(from.figures, fig.entity);
+    if (was == nullptr || was->own != fig.own || was->jump_mark != fig.jump_mark) continue;
+    if (!between(was->origin, f, fig.origin)) continue;
+    for (size_t k = 0; k < fig.pose.view.size(); k++)
+      fig.pose.view[k] = turned_between(was->pose.view[k], fig.pose.view[k], f);
+  }
+  for (Q3SceneItem& item : scene.items) {
+    if (item.back_ms >= 0) item.back_ms = std::max(0, item.back_ms - ahead);
+    if (const Q3SceneItem* was = same(from.items, item.entity); was != nullptr)
+      between(was->origin, f, item.origin);
+  }
+  for (Q3SceneShot& shot : scene.shots)
+    if (const Q3SceneShot* was = same(from.shots, shot.entity);
+        was != nullptr && was->weapon == shot.weapon)
+      between(was->origin, f, shot.origin);
+  for (Q3SceneLight& light : scene.lights) {
+    if (light.entity < 0) continue;  // an effect's own: it is where the effect is
+    if (const Q3SceneLight* was = same(from.lights, light.entity); was != nullptr)
+      between(was->origin, f, light.origin);
+  }
+  // The lines again, from where the figures are drawn.
+  scene.lines.clear();
+  q3_scene_lines(scene);
 }
 
 }  // namespace shooters_edge::client

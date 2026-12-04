@@ -187,3 +187,58 @@ TEST(a_fresh_spread_gives_eleven_lines_and_a_firing_lightning_gun_one_each_frame
   client::q3_scene_lines(later);
   CHECK(later.lines.empty());
 }
+
+TEST(a_scene_glides_between_two_snapshots_and_snaps_what_jumped) {
+  client::Q3Scene before, after;
+  before.time_ms = 1000, after.time_ms = 1100;
+  // A figure walking and turning through north, one teleported, one new; the viewer's own.
+  client::Q3SceneFigure walker;
+  walker.entity = 3, walker.origin = {0, 0, 0}, walker.pose.view = {0, 350, 0};
+  client::Q3SceneFigure jumper;
+  jumper.entity = 4, jumper.origin = {100, 0, 0};
+  before.figures = {walker, jumper};
+  walker.origin = {40, 0, 0}, walker.pose.view = {0, 10, 0};
+  jumper.origin = {120, 0, 0}, jumper.jump_mark = true;
+  client::Q3SceneFigure fresh;
+  fresh.entity = 5, fresh.origin = {7, 7, 7};
+  after.figures = {walker, jumper, fresh};
+  // An item bobbing up that came back 60 ms before the newer snapshot, a rocket, its light, and
+  // a thing gone too far to have glided.
+  before.items = {{.entity = 70, .item = 10, .origin = {0, 0, 0}}};
+  after.items = {{.entity = 70, .item = 10, .origin = {0, 0, 8}, .back_ms = 60}};
+  before.shots = {{.entity = 80, .weapon = cl::kQ3RocketLauncher, .origin = {0, 0, 0}},
+                  {.entity = 81, .weapon = cl::kQ3RocketLauncher, .origin = {0, 0, 0}}};
+  after.shots = {{.entity = 80, .weapon = cl::kQ3RocketLauncher, .origin = {90, 0, 0}},
+                 {.entity = 81, .weapon = cl::kQ3RocketLauncher, .origin = {900, 0, 0}}};
+  before.lights = {{.entity = 80, .origin = {0, 0, 0}}};
+  after.lights = {{.entity = 80, .origin = {90, 0, 0}}, {.entity = -1, .origin = {5, 5, 5}}};
+  client::Q3Scene drawn = after;
+  client::q3_scene_glide(before, 0.5f, drawn);
+  CHECK(drawn.time_ms == 1050);
+  CHECK(drawn.figures[0].origin.x == 20 && drawn.figures[0].pose.view[1] == 360);
+  CHECK(drawn.figures[0].pose.now_ms == 1050);
+  CHECK(drawn.figures[1].origin.x == 120);  // put there at once: never between
+  CHECK(drawn.figures[2].origin.x == 7);
+  CHECK(drawn.items[0].origin.z == 4 && drawn.items[0].back_ms == 10);
+  CHECK(drawn.shots[0].origin.x == 45 && drawn.shots[1].origin.x == 900);
+  CHECK(drawn.lights[0].origin.x == 45 && drawn.lights[1].origin.x == 5);
+  // At the newer snapshot's own moment nothing moves.
+  client::Q3Scene whole = after;
+  client::q3_scene_glide(before, 1.0f, whole);
+  CHECK(whole.time_ms == 1100 && whole.figures[0].origin.x == 40);
+}
+
+TEST(a_gliding_figures_lightning_starts_from_where_it_is_drawn) {
+  client::Q3Scene before, after;
+  before.time_ms = 0, after.time_ms = 100;
+  client::Q3SceneFigure f;
+  f.entity = 1, f.client = 1, f.weapon = cl::kQ3LightningGun, f.firing = true;
+  before.figures = {f};
+  f.origin = {64, 0, 0};
+  after.figures = {f};
+  client::q3_scene_lines(after);
+  client::Q3Scene drawn = after;
+  client::q3_scene_glide(before, 0.25f, drawn);
+  CHECK(drawn.lines.size() == 1 && after.lines.size() == 1);
+  CHECK(drawn.lines[0].from.x == after.lines[0].from.x - 48);
+}

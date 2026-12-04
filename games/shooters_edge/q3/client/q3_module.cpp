@@ -44,6 +44,7 @@ const ClientModule q3_client_module{
     .demo_follow = &q3_demo_follow,
     .adapter = &q3_adapter,
     .frame_things = &frame_things,
+    .view_between = &q3_view_between,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
 };
