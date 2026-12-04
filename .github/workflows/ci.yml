@@ -341,7 +341,9 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      - run: cmake --preset ${{ matrix.preset }}
+      # Linux x64 draws the labs in software: its smoke slices run one at a time, since two at
+      # once ran the runner out of memory (tests/CMakeLists.txt, GE_LABS_SMOKE_SERIAL).
+      - run: cmake --preset ${{ matrix.preset }} ${{ runner.os == 'Linux' && runner.arch == 'X64' && '-DGE_LABS_SMOKE_SERIAL=ON' || '' }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ccache --show-stats
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'

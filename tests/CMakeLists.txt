@@ -204,6 +204,10 @@ add_test(NAME assets_check COMMAND assets check --root=${PROJECT_SOURCE_DIR})
 # The labs are cut into GE_LABS_SHARDS slices (labs_smoke_1 ... labs_smoke_N, every Nth lab
 # each), so a parallel ctest runs them side by side; together they run every lab once.
 set(GE_LABS_SHARDS 8 CACHE STRING "How many CTest cases the labs' smoke pass is split into")
+# GE_LABS_SMOKE_SERIAL: the slices one at a time (other tests still run beside one). The labs
+# drawn in software hold several GB a slice, and two slices at once ran a 16 GB CI runner out of
+# memory (the runner is shut down mid-slice, leaving no log); CI's Linux x64 rows set it.
+option(GE_LABS_SMOKE_SERIAL "Run the labs' smoke slices one at a time" OFF)
 foreach(i RANGE 1 ${GE_LABS_SHARDS})
   set(name labs_smoke_${i})
   add_test(NAME ${name} COMMAND labs --all --smoke --repeat=2 --quiet --shard=${i}/${GE_LABS_SHARDS}
@@ -219,5 +223,8 @@ foreach(i RANGE 1 ${GE_LABS_SHARDS})
     PROCESSORS 2)
   if(GE_GPU)
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+  endif()
+  if(GE_LABS_SMOKE_SERIAL)
+    set_tests_properties(${name} PROPERTIES RESOURCE_LOCK labs_smoke)
   endif()
 endforeach()
