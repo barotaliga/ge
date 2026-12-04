@@ -1,0 +1,490 @@
+// A map fetched from a map repository (map_repo.hpp).
+//
+// ge:summary The map repository fetch: the address forms, the three shapes tried, a package's files
+// ge:keywords map-repo map-repository github tree-listing package lfs-pointer map_repo_step
+// ge:skill shooter net
+// ge:test tests/shooter_map_repo_test.cpp
+#include "shooter/map_repo.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <system_error>
+#include <utility>
+
+#include "core/json_read.hpp"
+
+namespace ge::shooter {
+
+namespace fs = std::filesystem;
+namespace gn = ge::net;
+
+namespace {
+
+constexpr std::string_view kPointer = "version https://git-lfs.github.com/spec/";
+constexpr int kStageList = 3;  // after the two packs and the map: the package folder's listing
+
+std::string folded(std::string_view text) {
+  std::string out(text);
+  for (char& c : out) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  return out;
+}
+
+bool starts(std::string_view text, std::string_view head) {
+  return text.size() >= head.size() && text.substr(0, head.size()) == head;
+}
+
+bool is_pointer(const std::vector<uint8_t>& body) {
+  return body.size() < 1024 && body.size() >= kPointer.size() &&
+         std::equal(kPointer.begin(), kPointer.end(), body.begin());
+}
+
+std::string map_file(const MapRepoFetch& f) { return "maps/" + f.map + f.options.map_ending; }
+
+// The candidate of `stage` as a path from the game folder ("" for the listing).
+std::string candidate(const MapRepoFetch& f, int stage) {
+  switch (stage) {
+    case 0:
+      return "maps/" + f.map + ".pak";
+    case 1:
+      return "maps/" + f.map + ".pk3";
+    case 2:
+      return map_file(f);
+    default:
+      return {};
+  }
+}
+
+// A package file's path may be taken: plain, of a kind a map carries, and not a note in the
+// package's top folder other than the map's own.
+bool package_path_ok(const MapRepoFetch& f, std::string_view path) {
+  if (path.empty() || path.size() > 200 || path.front() == '/' || path.back() == '/') return false;
+  for (size_t at = 0; at <= path.size();) {
+    size_t end = path.find('/', at);
+    if (end == std::string_view::npos) end = path.size();
+    const std::string_view part = path.substr(at, end - at);
+    if (part.empty() || part == "." || part == "..") return false;
+    at = end + 1;
+  }
+  for (const char c : path) {
+    if (static_cast<unsigned char>(c) < 0x20 || c == '\\' || c == ':') return false;
+  }
+  const size_t dot = path.rfind('.');
+  if (dot == std::string_view::npos) return false;
+  const std::string kind = folded(path.substr(dot + 1));
+  if (std::find(kMapRepoKinds.begin(), kMapRepoKinds.end(), kind) == kMapRepoKinds.end()) {
+    return false;
+  }
+  if (path.find('/') == std::string_view::npos) return folded(path) == f.map + ".txt";
+  return true;
+}
+
+void ask(MapRepoFetch& f, gn::HttpFetch& fetch, const std::string& url, double now_s) {
+  gn::HttpOptions o = f.options.http;
+  o.most_bytes = size_t(std::min<uint64_t>(o.most_bytes, f.options.most_bytes));
+  gn::http_start(fetch, url, o, now_s);
+}
+
+void fail(MapRepoFetch& f, std::string why) {
+  f.state = MapRepoState::failed;
+  f.error = std::move(why);
+  gn::http_cancel(f.one);
+  f.slots.clear();
+}
+
+void start_stage(MapRepoFetch& f, double now_s);
+
+// The repository has no more shapes to try: the next one, or the end.
+void next_repo(MapRepoFetch& f, double now_s) {
+  f.listed.clear();
+  f.files.clear();
+  f.slots.clear();
+  f.bytes = 0;
+  ++f.repo;
+  f.stage = 0;
+  if (f.repo >= f.repos.size()) {
+    fail(f, "no map repository holds " + f.map);
+    return;
+  }
+  start_stage(f, now_s);
+}
+
+void start_stage(MapRepoFetch& f, double now_s) {
+  const MapRepo& r = f.repos[f.repo];
+  if (f.stage < kStageList) {
+    ask(f, f.one, r.files + gn::url_escape(f.game + "/" + candidate(f, f.stage)), now_s);
+    return;
+  }
+  if (r.list_head.empty() && r.list_tail.empty()) {
+    next_repo(f, now_s);
+    return;
+  }
+  ask(f, f.one, r.list_head + gn::url_escape(f.game + "/package/" + f.map) + r.list_tail, now_s);
+}
+
+void finish(MapRepoFetch& f, MapRepoShape shape) {
+  f.shape = shape;
+  f.state = MapRepoState::done;
+}
+
+// The listing came: its files queued, or the next repository when it lists no such map.
+void read_listing(MapRepoFetch& f, double now_s) {
+  ge::core::FlatJson json;
+  std::string why;
+  const std::string text(f.one.body.begin(), f.one.body.end());
+  if (!ge::core::read_flat(text, json, why, true)) {
+    f.said.push_back(f.repos[f.repo].named + ": its listing of " + f.map + " does not read");
+    next_repo(f, now_s);
+    return;
+  }
+  if (const auto t = json.find("truncated"); t != json.end() && t->second.boolean) {
+    f.said.push_back(f.repos[f.repo].named + ": its listing of " + f.map + " was cut short");
+  }
+  const std::string want = folded(map_file(f));
+  bool has_map = false;
+  for (size_t i = 0;; ++i) {
+    const std::string key = "tree." + std::to_string(i);
+    const auto path = json.find(key + ".path");
+    if (path == json.end()) break;
+    const auto type = json.find(key + ".type");
+    if (type == json.end() || type->second.text != "blob") continue;
+    if (!package_path_ok(f, path->second.text)) continue;
+    if (f.listed.size() >= f.options.most_files) {
+      f.said.push_back(f.map + ": more files than a map may bring; the rest passed over");
+      break;
+    }
+    has_map = has_map || folded(path->second.text) == want;
+    f.listed.push_back(path->second.text);
+  }
+  if (!has_map) {
+    next_repo(f, now_s);
+    return;
+  }
+  // The map first, so a package without one that reads fails early.
+  std::stable_partition(f.listed.begin(), f.listed.end(),
+                        [&](const std::string& p) { return folded(p) == want; });
+  f.files.assign(f.listed.size(), {});
+  for (size_t i = 0; i < f.listed.size(); ++i) f.files[i].first = f.listed[i];
+  f.next = 0;
+  f.left = f.listed.size();
+  f.slots.clear();
+}
+
+std::string package_url(const MapRepoFetch& f, size_t file, bool media) {
+  const MapRepo& r = f.repos[f.repo];
+  return (media ? r.media : r.files) +
+         gn::url_escape(f.game + "/package/" + f.map + "/" + f.listed[file]);
+}
+
+// A package's fetches moved on; true when every file is in or the package failed.
+bool step_package(MapRepoFetch& f, double now_s) {
+  for (size_t i = 0; i < f.slots.size();) {
+    MapRepoFetch::Slot& s = f.slots[i];
+    if (!gn::http_step(s.fetch, now_s)) {
+      ++i;
+      continue;
+    }
+    const bool ok = s.fetch.state == gn::HttpState::done && s.fetch.status == 200;
+    if (ok && !s.media && !f.repos[f.repo].media.empty() && is_pointer(s.fetch.body)) {
+      s.media = true;
+      ask(f, s.fetch, package_url(f, s.file, true), now_s);
+      continue;
+    }
+    if (ok) {
+      f.bytes += s.fetch.body.size();
+      f.files[s.file].second = std::move(s.fetch.body);
+    } else if (s.file == 0) {
+      f.said.push_back(f.repos[f.repo].named + ": " + f.listed[0] + " did not come");
+      next_repo(f, now_s);
+      return f.state != MapRepoState::running;
+    } else {
+      f.said.push_back(f.map + ": " + f.listed[s.file] + " did not come");
+    }
+    --f.left;
+    f.slots.erase(f.slots.begin() + ptrdiff_t(i));
+    if (f.bytes > f.options.most_bytes) {
+      fail(f, f.map + " is larger than a map may be (" + std::to_string(f.options.most_bytes) +
+                  " bytes)");
+      return true;
+    }
+  }
+  const size_t most = size_t(std::clamp(f.options.connections, 1, 8));
+  while (f.next < f.listed.size() && f.slots.size() < most) {
+    MapRepoFetch::Slot& s = f.slots.emplace_back();
+    s.file = f.next++;
+    ask(f, s.fetch, package_url(f, s.file, false), now_s);
+  }
+  if (f.left != 0) return false;
+  // Files that did not come are left out; the map itself came, or the package failed above.
+  std::erase_if(f.files, [](const auto& file) { return file.second.empty(); });
+  finish(f, MapRepoShape::package);
+  return true;
+}
+
+// One candidate's answer handled; true when the fetch as a whole is over.
+bool step_one(MapRepoFetch& f, double now_s) {
+  if (!gn::http_step(f.one, now_s)) return false;
+  const MapRepo& r = f.repos[f.repo];
+  if (f.one.state != gn::HttpState::done) {  // the address itself failed: no use asking it again
+    f.said.push_back(r.named + ": " + f.one.error);
+    next_repo(f, now_s);
+    return f.state != MapRepoState::running;
+  }
+  const bool ok = f.one.status == 200 && !f.one.body.empty();
+  if (f.stage == kStageList) {
+    if (ok) {
+      read_listing(f, now_s);
+    } else {
+      next_repo(f, now_s);
+    }
+    return f.state != MapRepoState::running;
+  }
+  if (ok && is_pointer(f.one.body) && !r.media.empty() && !starts(f.one.url, r.media)) {
+    ask(f, f.one, r.media + gn::url_escape(f.game + "/" + candidate(f, f.stage)), now_s);
+    return false;
+  }
+  if (ok) {
+    const std::string path = candidate(f, f.stage);
+    if (f.stage < 2) {  // a pack must be this map's
+      ge::vfs::SearchPath pack;
+      std::string why;
+      if (!ge::vfs::open_map_pack(path, f.one.body, map_file(f), &pack, &why)) {
+        f.said.push_back(r.named + ": " + path + " is not this map's pack");
+        ++f.stage;
+        start_stage(f, now_s);
+        return f.state != MapRepoState::running;
+      }
+    }
+    f.bytes = f.one.body.size();
+    f.files.clear();
+    f.files.emplace_back(path, std::move(f.one.body));
+    finish(f, f.stage < 2 ? MapRepoShape::pack : MapRepoShape::map);
+    return true;
+  }
+  ++f.stage;
+  start_stage(f, now_s);
+  return f.state != MapRepoState::running;
+}
+
+bool write_file(const fs::path& at, const std::vector<uint8_t>& bytes, std::string* error) {
+  std::error_code ec;
+  fs::create_directories(at.parent_path(), ec);
+  fs::path part = at;
+  part += ".part";
+  {
+    std::ofstream out(part, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    if (!out) {
+      *error = "map repository: " + part.string() +
+               " could not be written; next: check the folder's rights and the disk's space";
+      return false;
+    }
+  }
+  fs::rename(part, at, ec);
+  if (ec) {
+    *error = "map repository: " + at.string() + " could not be put in place (" + ec.message() +
+             "); next: check the folder's rights";
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+bool map_repo_name_ok(std::string_view name) {
+  if (name.empty() || name.size() > 64 || name.front() == '.' || name.back() == '.') return false;
+  for (const char c : name) {
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                    c == '_' || c == '-' || c == '+' || c == '.';
+    if (!ok) return false;
+  }
+  return name.find("..") == std::string_view::npos;
+}
+
+bool read_map_repo(std::string_view text, MapRepo* out) {
+  *out = MapRepo{};
+  out->named = std::string(text);
+  const std::string low = folded(text.substr(0, 19));
+  std::string rest;
+  if (starts(low, "github:")) {
+    rest = std::string(text.substr(7));
+  } else if (starts(low, "https://github.com/") || starts(low, "http://github.com/")) {
+    rest = std::string(text.substr(text.find("github.com/") + 11));
+  } else if (starts(low, "https://") || starts(low, "http://")) {
+    gn::HttpUrl url;
+    if (!gn::read_http_url(text, url)) return false;
+    out->files = std::string(text);
+    if (out->files.back() != '/') out->files += '/';
+    out->page = out->files;
+    return true;
+  } else {
+    return false;
+  }
+  while (!rest.empty() && rest.back() == '/') rest.pop_back();
+  const size_t a = rest.find('/');
+  if (a == std::string::npos || a == 0) return false;
+  const std::string owner = rest.substr(0, a);
+  const std::string tail = rest.substr(a + 1);
+  const size_t b = tail.find('/');
+  std::string repo = tail.substr(0, b);
+  std::string folder = b == std::string::npos ? std::string() : tail.substr(b + 1);
+  std::string ref = "HEAD";
+  if (const size_t at = repo.find('@'); at != std::string::npos) {
+    ref = repo.substr(at + 1);
+    repo.resize(at);
+  } else if (starts(folder, "tree/")) {
+    folder.erase(0, 5);
+    const size_t c = folder.find('/');
+    ref = folder.substr(0, c);
+    folder = c == std::string::npos ? std::string() : folder.substr(c + 1);
+  }
+  if (repo.size() > 4 && repo.substr(repo.size() - 4) == ".git") repo.resize(repo.size() - 4);
+  if (repo.empty() || ref.empty()) return false;
+  const std::string in =
+      owner + "/" + repo + "/" + ref + "/" + (folder.empty() ? "" : folder + "/");
+  out->files = "https://raw.githubusercontent.com/" + in;
+  out->media = "https://media.githubusercontent.com/media/" + in;
+  out->list_head = "https://api.github.com/repos/" + owner + "/" + repo + "/git/trees/" + ref +
+                   ":" + (folder.empty() ? "" : gn::url_escape(folder) + "/");
+  out->list_tail = "?recursive=1";
+  out->page = "https://github.com/" + owner + "/" + repo + "/tree/" + ref +
+              (folder.empty() ? "" : "/" + folder);
+  return true;
+}
+
+std::vector<MapRepo> read_map_repos(std::string_view list) {
+  std::vector<MapRepo> out;
+  for (size_t at = 0; at < list.size();) {
+    const size_t end = std::min(list.find_first_of(" ,;\t", at), list.size());
+    MapRepo repo;
+    if (end > at && read_map_repo(list.substr(at, end - at), &repo)) out.push_back(std::move(repo));
+    at = end + 1;
+  }
+  return out;
+}
+
+void map_repo_start(MapRepoFetch& f, std::vector<MapRepo> repos, std::string game,
+                    const std::string& map, const MapRepoOptions& options, double now_s) {
+  map_repo_cancel(f);
+  f = MapRepoFetch{};
+  f.repos = std::move(repos);
+  f.game = std::move(game);
+  f.map = folded(map);
+  f.options = options;
+  f.state = MapRepoState::running;
+  if (!map_repo_name_ok(f.map) || f.game.empty()) {
+    fail(f, map + " is not a name a map repository is asked for");
+    return;
+  }
+  if (f.repos.empty()) {
+    fail(f, "no map repository is set");
+    return;
+  }
+  start_stage(f, now_s);
+}
+
+bool map_repo_step(MapRepoFetch& f, double now_s) {
+  if (f.state != MapRepoState::running) return true;
+  // A package's files once its listing is read; else the candidate asked now.
+  if (f.stage == kStageList && !f.listed.empty()) return step_package(f, now_s);
+  return step_one(f, now_s);
+}
+
+void map_repo_cancel(MapRepoFetch& f) {
+  gn::http_cancel(f.one);
+  for (MapRepoFetch::Slot& s : f.slots) gn::http_cancel(s.fetch);
+  f.slots.clear();
+  if (f.state == MapRepoState::running) f.state = MapRepoState::idle;
+}
+
+uint64_t map_repo_received(const MapRepoFetch& f) {
+  uint64_t n = f.bytes;
+  if (f.state == MapRepoState::running && f.stage < kStageList) n += gn::http_received(f.one);
+  for (const MapRepoFetch::Slot& s : f.slots) n += gn::http_received(s.fetch);
+  return n;
+}
+
+std::string map_repo_page(const MapRepoFetch& f) {
+  return f.state == MapRepoState::done && f.repo < f.repos.size() ? f.repos[f.repo].page
+                                                                  : std::string();
+}
+
+bool map_repo_file(const MapRepoFetch& f, std::string* name, std::vector<uint8_t>* bytes,
+                   std::string* error) {
+  if (f.state != MapRepoState::done || f.files.empty()) {
+    *error = "map repository: nothing was fetched to keep; next: fetch the map first";
+    return false;
+  }
+  if (f.shape != MapRepoShape::package) {
+    *name = f.files[0].first;
+    *bytes = f.files[0].second;
+    return true;
+  }
+  bool zip = false;
+  if (!ge::vfs::build_map_pack(f.files, map_file(f), bytes, &zip, error)) return false;
+  *name = ge::vfs::map_pack_name(map_file(f), zip ? ".pk3" : ".pak");
+  return true;
+}
+
+bool map_repo_keep(const MapRepoFetch& f, const std::string& dir, std::string* kept,
+                   std::string* error) {
+  std::vector<uint8_t> bytes;
+  if (!map_repo_file(f, kept, &bytes, error)) return false;
+  if (f.shape == MapRepoShape::package) {  // a pack of the other kind goes: a map has one
+    std::error_code ec;
+    for (const char* other : {".pak", ".pk3"})
+      fs::remove(fs::path(dir) / ge::vfs::map_pack_name(map_file(f), other), ec);
+  }
+  return write_file(fs::path(dir) / *kept, bytes, error);
+}
+
+MapRepoHold map_repo_hold(MapRepoHost& h, const std::string& game, const std::string& map,
+                          const std::string& dir, double now_s,
+                          const std::function<void(const std::string&)>& say, std::string* file) {
+  if (h.map != map || h.fetch.state == MapRepoState::idle) {
+    h.map = map;
+    h.said_s = now_s;
+    map_repo_start(h.fetch, h.repos, game, map, h.options, now_s);
+    say("The server lacks " + map + ": fetching it from a map repository.");
+  }
+  if (!map_repo_step(h.fetch, now_s)) {
+    if (now_s - h.said_s >= 5) {
+      h.said_s = now_s;
+      say(map + ": " + std::to_string(map_repo_received(h.fetch) / 1024) + " kB so far.");
+    }
+    return MapRepoHold::waiting;
+  }
+  h.map.clear();
+  MapRepoFetch done = std::move(h.fetch);
+  h.fetch = MapRepoFetch{};
+  for (const std::string& line : done.said) say(line);
+  if (done.state != MapRepoState::done) {
+    *file = done.error;
+    say("The map stays: " + done.error + ".");
+    return MapRepoHold::failed;
+  }
+  if (!map_repo_keep(done, dir, file, file)) {
+    say("The map stays: " + map + " came but could not be kept.");
+    return MapRepoHold::failed;
+  }
+  say(map + " is here. Get it yourself at " + map_repo_page(done));
+  return MapRepoHold::kept;
+}
+
+std::string map_repo_told(const MapRepoHost& h, const std::string& game) {
+  if (h.repos.empty() || game.empty()) return {};
+  std::string out = game;
+  for (const MapRepo& r : h.repos) out += " " + r.named;
+  return out;
+}
+
+bool read_map_repo_told(std::string_view told, std::string* game, std::vector<MapRepo>* repos) {
+  const size_t space = told.find(' ');
+  if (space == std::string_view::npos || space == 0) return false;
+  *game = std::string(told.substr(0, space));
+  if (!map_repo_name_ok(*game)) return false;
+  *repos = read_map_repos(told.substr(space + 1));
+  return !repos->empty();
+}
+
+}  // namespace ge::shooter

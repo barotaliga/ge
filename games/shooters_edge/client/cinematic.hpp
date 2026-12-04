@@ -12,8 +12,14 @@
 // that is damaged (the reason printed). A picture has no clock and no skip: the game is over, and
 // it stays until the player picks something from the menu.
 //
-// ge:summary Quake II's cinematics in the window: a unit's movie and the game's last picture
+// QUAKE III ARENA'S FILMS (`video/idlogo.RoQ`, a `.roq` by its ending; classic/content/roq.hpp)
+// play through the same chain: at the film's own pictures a second, in full colour, with its
+// sound, shown as the game shows them, stretched over a 4 by 3 screen whatever the film's own
+// shape. The `cinematic <file>` command (client/game_folder.hpp) starts one by name.
+//
+// ge:summary The classic games' films in the window: Quake II's movies and last picture, .roq films
 // ge:keywords cinematic cin movie video eou victory pcx skip unit-end end-of-game full-screen
+// ge:keywords roq film idlogo intro tier q3
 // ge:skill classic ui
 // ge:test tests/shooters_edge_cinematic_test.cpp
 #pragma once
@@ -25,6 +31,7 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "shooters_edge/classic/content/cin.hpp"
+#include "shooters_edge/classic/content/roq.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "ui/draw.hpp"
 
@@ -39,6 +46,11 @@ struct Cinematic {
   std::span<const uint8_t> bytes;
   ge::classic::content::Cin cin;
   ge::classic::content::CinFrame frame;
+  ge::classic::content::Roq roq;  // a .roq film, when `film`
+  ge::classic::content::RoqFrame roq_frame;
+  bool film = false;
+  int fps = ge::classic::content::kCinFps;  // the pictures a second of what plays
+  float shape = 0;        // the width over the height it is shown at (0: the picture's own)
   ge::ui::Image picture;  // what is on the screen
   bool still = false;     // a picture: no clock, stays
   double started = 0;     // the wall clock the movie's frame 0 was at (moved on while it waits)
@@ -54,6 +66,11 @@ struct Cinematic {
 inline bool cinematic_on(const Cinematic& c) { return !c.showing.empty() || !c.left.empty(); }
 inline bool cinematic_holds(const Cinematic& c) { return cinematic_on(c) && !c.still; }
 
+// One window frame of the player: a film asked for in `ask` joins the chain (and `ask` is
+// emptied), then `cinematic_frame` below. What the window calls, with a game or on its title.
+bool film_step(Cinematic& c, std::string& ask, const SearchPath& files, ge::audio::Synth& synth,
+               bool held, bool paused, bool map_asked, double t);
+
 // Start the chain `files` ("eou1_.cin", "end.cin+victory.pcx").
 void cinematic_start(Cinematic& c, const std::string& files);
 
@@ -64,6 +81,6 @@ bool cinematic_frame(Cinematic& c, const SearchPath& files, ge::audio::Synth& sy
                      bool paused, bool map_asked, double t);
 
 // The picture over the whole screen: black, and the frame fitted with its shape kept.
-void draw_cinematic(ge::ui::DrawList& list, const Cinematic& c, int width, int height);
+bool draw_cinematic(ge::ui::DrawList& list, const Cinematic& c, int width, int height);
 
 }  // namespace shooters_edge::client

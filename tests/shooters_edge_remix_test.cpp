@@ -1171,7 +1171,7 @@ TEST(an_arsenal_names_the_hit_set_its_weapons_bring) {
   CHECK(pr::remix_hits("q1", "q2") == &sh::kQ2Hits && pr::remix_hits("q2", "q1") == &sh::kQ1Hits);
   for (const std::string_view game : {"q1", "q2", "q3"})
     CHECK(pr::remix_hits(game, game) == sh::hit_set(game));
-  CHECK(pr::remix_hits("q1", "q3") == &sh::kQ1Hits && pr::remix_hits("q3", "q2") == &sh::kQ3Hits);
+  CHECK(pr::remix_hits("q1", "q3") == &sh::kQ3Hits && pr::remix_hits("q3", "q2") == &sh::kQ3Hits);
   CHECK(pr::remix_hits("doom", "doom") == nullptr);
 }
 

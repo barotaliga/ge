@@ -28,6 +28,7 @@
 #include "server/homemap.hpp"
 #include "server/overtime.hpp"
 #include "server/web_files.hpp"
+#include "shooter/map_repo.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
@@ -102,6 +103,9 @@ struct Game {
   int changes = 0;       // maps changed to
   std::string failed;    // why the last change did not happen ("": it did)
   std::string held_map;  // the next map, while the intermission keeps the scores up
+  // sv_map_repo (genres/shooter/map_repo.hpp): a map the server lacks fetched before the change,
+  // which waits on it; `repo_over` (below): whether that change ends the match.
+  ge::shooter::MapRepoHost repo;
   // The lobby and the bots (sv_lobby, sv_bots; null: neither). Without sv_lobby it stays in its
   // match: the bots play every map as it comes.
   std::unique_ptr<cl::Room> room;
@@ -135,6 +139,7 @@ struct Game {
   // server's clock (`now_s`, which runs on through the pause).
   gs::TimeoutBook timeout;
   bool timeout_held = false;  // the rules paused for it
+  bool repo_over = true;
   QwReferee referee;  // the admin in the game (qw_referee.hpp), on a program of the server's own
   double now_s = 0;
   // The stream port for QuakeWorld relays (qw_qtv.hpp; tv_streamport 0: none).
@@ -661,25 +666,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!gs::parse_flood_rule(c.floodprot, g->cfg.flood, error)) return nullptr;
   if (!endpoint_settings(c, g->cfg, error)) return nullptr;
   if (!qtv_settings(c, g->qtv_port, g->qtv_cfg, error)) return nullptr;
+  g->repo.repos = ge::shooter::read_map_repos(g->cfg.map_repo);
+  g->cfg.map_repo_told = ge::shooter::map_repo_told(g->repo, repo_game(g->files));
   return g.release();
-}
-
-// The map after `current` when a match ends: the next in `sv_maprotation` (round to its first
-// after its last; a map not in it goes to its first), else the one the mod asked for.
-std::string next_map(const gs::ServerConfig& c, const std::string& current,
-                     const std::string& asked) {
-  std::vector<std::string> rotation;
-  size_t at = 0;
-  while (at < c.maprotation.size()) {
-    const size_t space = c.maprotation.find(' ', at);
-    const size_t stop = space == std::string::npos ? c.maprotation.size() : space;
-    if (stop > at) rotation.push_back(c.maprotation.substr(at, stop - at));
-    at = stop + 1;
-  }
-  if (rotation.empty()) return asked;
-  for (size_t i = 0; i < rotation.size(); i++)
-    if (rotation[i] == current) return rotation[(i + 1) % rotation.size()];
-  return rotation.front();
 }
 
 // ---- The players' votes on the settings (engine/server/vote.hpp) ----
@@ -750,7 +739,9 @@ bool act_vote_check(const Game& g, std::string_view name, std::string_view value
   if (name == "map") {
     std::vector<uint8_t> store;
     if (text.empty() || text.find_first_of("/\\.") != std::string::npos ||
-        (text != "arena" && cl::find_file(g.files, "maps/" + text + ".bsp", store).empty())) {
+        (text != "arena" &&
+         g.repo.repos.empty() &&  // a repository may hold it: found on the change
+         cl::find_file(g.files, "maps/" + text + ".bsp", store).empty())) {
       out.error = "There is no map called " + text + " on this server.";
       return false;
     }
@@ -1177,10 +1168,12 @@ void end_match(Game& g) {
 void change_if_asked(Game& g) {
   sv::RulesCommon& now = *g.rules;
   const std::string current = g.map->name;
-  std::string name;
-  bool match_over = true;
+  std::string name = g.repo.map;  // a change waiting on a map repository goes on
+  bool match_over = name.empty() || g.repo_over;
   gs::Lobby* lobby = g.room && g.settings.lobby != 0 ? &g.room->lobby : nullptr;
-  if (lobby != nullptr && lobby->phase == gs::LobbyPhase::intermission) {
+  if (!name.empty()) {
+    now.pending_map.clear();
+  } else if (lobby != nullptr && lobby->phase == gs::LobbyPhase::intermission) {
     // The scores stay up: the map the match's end asked for waits until the intermission is over
     // (what the mod asks meanwhile, its intermission's own, is dropped).
     now.pending_map.clear();
@@ -1209,6 +1202,8 @@ void change_if_asked(Game& g) {
     g.host->asked = name;
     return;
   }
+  g.repo_over = match_over;
+  if (repo_holds(g.repo, g.files, g.qw.get(), name, g.now_s, g.failed)) return;
   std::string error;
   move_to(g, name, match_over, error);
 }
