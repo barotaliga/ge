@@ -33,6 +33,14 @@ constexpr Named kQuake[] = {
     {SqWeapon::q1_grenade_launcher, "GL"}, {SqWeapon::q1_super_nailgun, "SNG"},
     {SqWeapon::q1_super_shotgun, "SSG"},   {SqWeapon::q1_nailgun, "NG"},
     {SqWeapon::q1_shotgun, "SG"}};
+constexpr Named kArena[] = {{SqWeapon::q3_bfg, "BFG"},
+                            {SqWeapon::q3_railgun, "RG"},
+                            {SqWeapon::q3_rocket_launcher, "RL"},
+                            {SqWeapon::q3_lightning, "LG"},
+                            {SqWeapon::q3_plasma, "PG"},
+                            {SqWeapon::q3_grenade_launcher, "GL"},
+                            {SqWeapon::q3_shotgun, "SG"},
+                            {SqWeapon::q3_machinegun, "MG"}};
 
 }  // namespace
 
@@ -62,6 +70,8 @@ ge::shooter::TeamInfo sq_team_info(const Q2Server& s, int slot) {
     first(kQuake);
     if (holds(SqWeapon::q1_rocket_launcher) && holds(SqWeapon::q1_lightning))
       t.gear.weapons = "RLG";
+  } else if (b.worn == SqArsenal::arena) {
+    first(kArena);
   } else {
     first(kOwn);
     if (best != static_cast<int>(SqWeapon::bfg) && holds(SqWeapon::railgun) &&

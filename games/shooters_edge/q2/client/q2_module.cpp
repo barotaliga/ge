@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <span>
+#include <TMP>
 #include <string>
 #include <utility>
 #include <vector>
@@ -118,10 +119,12 @@ bool joined_status(const DemoState& s, double t, hud::Status& out) {
 // each way it lands, by himself or by another, for each of the three genders, the victim written
 // as %1 and the killer as %2. The feed's word for each weapon is its short name.
 void obituaries(ge::shooter::ObituaryBook& book) {
-  static constexpr const char* kWords[server::kSqWeaponCount] = {
-      "bl",      "sg",  "ssg",  "mg",   "cg",        "gl",  "rl",   "hb",   "rg",   "bfg",
-      "grenade", "ion", "phal", "trap", "chainfist", "etf", "prox", "beam", "disr", "tesla",
-      "axe",     "sg",  "ssg",  "ng",   "sng",       "gl",  "rl",   "lg"};
+  static constexpr const char* kWords[] = {
+      "bl",      "sg",  "ssg",  "mg",   "cg",        "gl",  "rl",   "hb",   "rg",       "bfg",
+      "grenade", "ion", "phal", "trap", "chainfist", "etf", "prox", "beam", "disr",     "tesla",
+      "axe",     "sg",  "ssg",  "ng",   "sng",       "gl",  "rl",   "lg",   "gauntlet", "mg",
+      "sg",      "gl",  "rl",   "lg",   "rg",        "pg",  "bfg"};
+  static_assert(std::size(kWords) == server::kSqWeaponCount, "a word for every weapon");
   std::vector<std::string> seen;
   const auto add = [&](int weapon, const char* word, bool self) {
     for (int how = 0; how < 4; ++how)
