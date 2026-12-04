@@ -962,8 +962,7 @@ int run_main(int argc, char** argv) {
   shown.rules_settings = &game_cvars.rules_view;  // the rules' view (Quake II's cl_adjustfov)
   bool mouse_off_said = false;  // the system refused the mouse once: said, never again
   cl::DemoFreeLook free_look;   // SHIFT held over a demo (demo_free_look.hpp)
-  cl::DemoEyes demo_eyes{.gun_kick = &camera_cvars.gunkick,
-                         .view_kick = &game_cvars.rules_view.kick_angles};
+  cl::DemoEyes demo_eyes{.view = &shown, .view_kick = &game_cvars.rules_view.kick_angles};
   ge::ui::Vec2 last_pointer;
   cl::FxState fx_state = cl::fx_state_for(&places);  // loc_draw's markers among the effects
   cl::FxFrame fx;
@@ -1124,6 +1123,7 @@ int run_main(int argc, char** argv) {
     cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
     ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
     cl::start_apply_speed(console, game_start);
+    view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too
     nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
     shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
     music.held = cl::cinematic_on(cine);  // a movie's own sound: `ogg play` refused meanwhile
@@ -1661,7 +1661,7 @@ int run_main(int argc, char** argv) {
       ge::render::FrameView view = cl::demo_eyes_view(
           ds, ds_read, demo_eyes, shown.row, ground, body,
           cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,
-                                 ge::camera::FirstPersonRow{}.fov_y),
+                                 shown.row.fov_y),  // fov, as on a map played here
           drawn_remote      ? t
           : bench.clock < 0 ? ds.time
                             : bench.clock,
@@ -1694,15 +1694,15 @@ int run_main(int argc, char** argv) {
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
           t < hud.centre_until ? std::string_view(hud.centre) : std::string_view());
-      if (own_bar == nullptr) {
-        se::fill_hud(hud, hud_status, cl::hud_art_of(files, classic_art, free_art));
-        playback.bar_bottom_px = cl::hud_inset(
-            hud.layout.draw(overlay, hud.layout.frame(w, h, se::hud_style()), hud_look()), h);
-      } else {
+      if (own_bar == nullptr)  // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+        playback.bar_bottom_px = cl::draw_status_2d(
+            overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art), hud_look(),
+            game_cvars.screen_2d, screen_graph, t, w, h);
+      else
         bar_chat_lines(*own_bar, hud_status);
-      }
       cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
-                               board_view, se::status_bar_unit(hud));
+                               board_view, se::status_bar_unit(hud),
+                               cl::shows_scores(game_cvars.screen_2d));  // scr_draw2d, as here
       if (bench.active && bench.paced && !attract && !game_menu.open())  // none on a game joined
         cl::playback_draw(overlay, playback, bench, w, h, t);
       cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t),
@@ -1745,9 +1745,12 @@ int run_main(int argc, char** argv) {
       // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
       in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
       in_hand.recording = !drawn_remote;  // r_viewmodel_lastfired plays back alone
-      auto hand = cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt);
+      auto hand =
+          cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
       if (drawn_remote) cl::quick_hand(controls.quick, hand);
-      cl::held_cases(bench_fx_state.cases, held_fire, hand, bench_fx_state.on.shells, fx_t);
+      // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
+      cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
+                  bench_fx);
       view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
       auto* gun = (!drawn_remote && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
                       ? nullptr
@@ -1908,7 +1911,6 @@ int run_main(int argc, char** argv) {
     // See-through liquids where the server allows them (its `watervis`).
     fx.see_through = listen.server == nullptr ||
                      shooters_edge::look::watervis_allowed(listen.server->serverinfo);
-    view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too
     // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
     in_hand.show =
         listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
@@ -1916,7 +1918,7 @@ int run_main(int argc, char** argv) {
     if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
     // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
     cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
-                listen.sounds, cl::kMostListenSounds);
+                &listen.sounds, cl::kMostListenSounds);
     overlay.begin(w, h);
     if (listen.campaign.end == cl::LevelEnd::none) {
       se::Status hud_status = cl::status_of(listen, t);
@@ -1933,13 +1935,9 @@ int run_main(int argc, char** argv) {
           worn_art);
       if (own_bar == nullptr) {
         cl::group_status(controls.groups, hud_status, t);  // the weapon group (weapon_groups.hpp)
-        se::fill_hud(
-            hud, hud_status,
-            worn_art != nullptr ? *worn_art : cl::hud_art_of(files, classic_art, free_art));
-        const ge::hud::Frame hf = hud.layout.frame(w, h, se::hud_style());
-        cl::draw_hud_2d(overlay, hud.layout, hf, hud_look(), game_cvars.screen_2d);  // scr_draw2d
-        cl::draw_screen_graph(overlay, screen_graph, &game_cvars.screen_2d, t, w, h,
-                              cl::screen_scale(w, h));
+        cl::draw_status_2d(overlay, hud, hud_status,
+                           worn_art ? *worn_art : cl::hud_art_of(files, classic_art, free_art),
+                           hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
         view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
       } else {
         bar_chat_lines(*own_bar, hud_status);

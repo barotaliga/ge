@@ -67,9 +67,10 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
                          float bar_unit = 0);
 // Both over a watched stream, a demo or a game joined: the level's end (the intermission, the
 // finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up; a spectator
-// following nobody has his strip in the bar's place (menu::draw_spectator_bar).
+// following nobody has his strip in the bar's place (menu::draw_spectator_bar). `scores_on`
+// false (scr_draw2d 0 or 3, as on a map played here): the score keys hold nothing up.
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                           int w, int h, double print_speed, const ControlSettings& keys,
-                          menu::BoardView& board, float bar_unit);
+                          menu::BoardView& board, float bar_unit, bool scores_on = true);
 
 }  // namespace shooters_edge::client

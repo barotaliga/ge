@@ -245,7 +245,8 @@ int pack_held_weapon(std::string_view model, size_t held) {
 
 view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::ViewSettings& settings,
                                std::span<const ge::viewmodel::HeldModel> models,
-                               const ge::render::FrameView& frame, double t, double dt) {
+                               const ge::render::FrameView& frame, double t, double dt,
+                               const DemoEyes* walk) {
   ge::camera::Pose pose;
   pose.eye = {frame.eye[0], frame.eye[1], frame.eye[2]};
   pose.yaw = frame.heading;
@@ -284,6 +285,14 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   in.place.look_yaw = pose.yaw;
   in.place.look_pitch = pose.pitch;
   in.place.grounded = true;
+  if (walk != nullptr) {  // the walk, as on a map played here: the stride's swing and the bob
+    const double vx = walk->velocity.x, vy = walk->velocity.y;
+    in.place.ground_speed = std::sqrt(vx * vx + vy * vy) * ge::brush::kUnitM;
+    in.place.grounded = walk->was_grounded;
+    if (in.place.grounded && in.place.ground_speed > kWalking) h.stride_s += dt;
+    in.place.stride_s = h.stride_s;
+    in.place.bob_m = walk->eyes.bob;
+  }
   // Dead, the recorder's weapon sinks out of view (the recording clears the weapon at once: the
   // one shown goes on being drawn as it sinks).
   in.dead = s.stats[kStatHealth] <= 0;
