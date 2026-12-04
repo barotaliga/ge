@@ -398,6 +398,20 @@ TEST(a_recording_heard_opens_its_sounds_as_its_own_game_does) {
             std::to_string(hearing.sounds()->stats().started));
 }
 
+TEST(what_the_level_stood_with_is_listed_at_its_start_and_the_list_grows_no_more) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(cl::write_q3_demo({}), d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const std::vector<std::string> first = d.state.models;
+  bool item = false;
+  for (const std::string& m : first) item = item || m.find("models/") == 0;
+  CHECK(item);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  CHECK_MSG(d.state.models == first, std::to_string(d.state.models.size()));
+}
+
 TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {
   cl::Demo d;
   std::string error;

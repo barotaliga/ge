@@ -159,6 +159,24 @@ bool any_has(const std::vector<std::string>& v, const std::string& what) {
 
 }  // namespace
 
+TEST(rules_that_keep_no_entities_of_this_wire_are_refused_not_served) {
+  // Another game's rules keep their entities in their own state: the shared part holds none.
+  sv::RulesCommon common;
+  common.models = {"", "maps/other.bsp"};
+  sv::RunnerCalls calls = {};
+  calls.form = "other";
+  const sv::RulesRunner rules(&calls, &common, &common);
+  gn::LinkConditions lan;
+  gn::conditions_preset("lan", lan);
+  auto net = gn::make_sim_network(1, lan);
+  gn::Transport st;
+  gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortServer));
+  cn::QwServer server;
+  std::string error;
+  CHECK(!cn::qw_start(server, rules, st, {}, error));
+  CHECK_MSG(error.find("another game's") != std::string::npos, error);
+}
+
 TEST(users_and_status_list_every_seat_by_user_id) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;
