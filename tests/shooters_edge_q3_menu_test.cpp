@@ -78,7 +78,10 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   for (const sm::Entry& e : t.entries) {
     CHECK_MSG(m.page(e.page) != nullptr, std::string(e.page));
     if (!e.opens.empty()) CHECK_MSG(m.page(e.opens) != nullptr, std::string(e.opens));
-    CHECK_MSG(e.page != "single" && e.page != "newgame" && e.page != "help", std::string(e.id));
+    CHECK_MSG(e.page != "newgame" && e.page != "help", std::string(e.id));
+    // SINGLE PLAYER is the game's own page of arenas: no new game, no saves.
+    if (e.page == "single")
+      CHECK_MSG(e.id != "new" && e.id != "load" && e.id != "save", std::string(e.id));
   }
   // The pages shared with Quake keep its rows: the match hosted, the picture.
   CHECK(item(m, "host", "start") != nullptr && item(m, "video", "vid_fullscreen") != nullptr);
@@ -96,7 +99,13 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   }
   CHECK(item(m, "host", "deathmatch") == nullptr && item(m, "host", "teamplay") == nullptr);
   CHECK(item(m, "host", "skill") == nullptr && item(m, "host", "fraglimit") != nullptr);
-  CHECK(item(m, "main", "single")->opens == "host");
+  // No episodes to pick a level from: the map alone, offered whole while no files say more.
+  CHECK(item(m, "host", "episode") == nullptr && item(m, "host", "level") == nullptr);
+  CHECK(t.host_map != nullptr);
+  const sm::Host none{};
+  if (t.host_map != nullptr) CHECK(t.host_map(none, "q3dm1", *m.page("host")));
+  CHECK(item(m, "main", "single")->opens == "single");
+  CHECK(item(m, "single", "skirmish") != nullptr && item(m, "single", "skirmish")->opens == "host");
 }
 
 TEST(a_game_option_is_its_setting_and_dims_until_it_is_known) {
@@ -273,4 +282,60 @@ TEST(specify_joins_the_server_at_the_address_typed) {
   CHECK(item(m, "specify", "address")->entry == "arena.example");
   CHECK(sm::apply_event(fight, m, host) == sm::Outcome::close);
   CHECK(w.ran.size() == 1 && w.ran[0] == "connect arena.example:27960");
+}
+
+// CHOOSE LEVEL: the single-player arenas by tier, FIGHT starts the one picked to its score.
+TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
+  std::string list = "{ map q3dm0 special training type single fraglimit 5 bots crash }\n";
+  for (int i = 1; i <= 5; i++)
+    list += "{ map q3dm" + std::to_string(i) + " type \"single ffa\" fraglimit " +
+            std::to_string(10 + i) + " bots \"ranger phobos\" }\n";
+  list += "{ map q3ctf1 type ctf }\n{ map q3tourney6 special final type single }\n";
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/arenas.txt", std::vector<uint8_t>(list.begin(), list.end())}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+
+  World w;
+  w.command("map");
+  w.command("sv");
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  g.show(host, "single");
+  Menu& m = g.main();
+  Item* tier = m.page("single")->find("tier");
+  Item* map = m.page("single")->find("map");
+  CHECK(tier != nullptr && map != nullptr);
+  if (tier == nullptr || map == nullptr) return;
+  CHECK(tier->choices == std::vector<std::string>({"TRAINING", "TIER 1", "TIER 2", "FINAL"}));
+  CHECK(map->choices == std::vector<std::string>({"q3dm0"}));
+  CHECK(item(m, "single", "score")->choices[0] == "5");
+  CHECK(item(m, "single", "bots")->choices[0] == "CRASH" && item(m, "single", "bots")->disabled);
+
+  // The next tier: its four arenas, the first picked; then its third.
+  tier->choice = 1;
+  CHECK(sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "tier"}, m, host) ==
+        sm::Outcome::none);
+  CHECK(map->choices == std::vector<std::string>({"q3dm1", "q3dm2", "q3dm3", "q3dm4"}));
+  map->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "map"}, m, host);
+  CHECK(item(m, "single", "score")->choices[0] == "13");
+  CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+                        host) == sm::Outcome::close);
+  CHECK(w.ran == std::vector<std::string>({"sv g_gametype 0", "sv fraglimit 13", "map q3dm3"}));
+
+  // With no arena lists the page offers none and FIGHT waits.
+  sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
+  sm::refresh(m, bare);
+  CHECK(tier->disabled && map->disabled && item(m, "single", "fight")->disabled);
+  w.ran.clear();
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+                        bare) == sm::Outcome::none);
+  CHECK(w.ran.empty());
 }

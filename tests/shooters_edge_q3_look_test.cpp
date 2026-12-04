@@ -348,3 +348,28 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   // A click on nothing does nothing.
   CHECK(click(320, 300) == sm::ServersAction::none);
 }
+
+// GAME SERVER: the rows stand in the left half, clear of the maps' pictures to their right.
+TEST(the_hosting_pages_rows_keep_left_of_the_maps_pictures) {
+  const auto art = sm::load_q3_menu_art(find);
+  if (art == nullptr) return;
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("multi") && menu.open("host"));
+  Page* host = menu.page("host");
+  Item* map = host != nullptr ? host->find("map") : nullptr;
+  CHECK(map != nullptr);
+  if (map == nullptr) return;
+  map->choices = {"q3dm1", "q3dm2", "q3dm3"};
+  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
+  const sm::Q3Layout l = sm::layout_q3(menu, *art, frame);
+  CHECK(l.maps && l.middle < 320);
+  for (const Rect& box : l.items) CHECK(box.w <= 0 || box.x + box.w <= 344 || box.y >= 416);
+  // No picture of q3dm1 in the fixture: the look draws without it.
+  CHECK(art->shot("q3dm1") == nullptr);
+  DrawList list;
+  list.begin(640, 480);
+  sm::draw_q3(list, menu, *art, l, frame);
+  // Another page keeps the middle of the screen.
+  menu.close();
+  CHECK(!sm::layout_q3(menu, *art, frame).maps);
+}
