@@ -175,6 +175,7 @@ TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
   scene.effects.push_back({.kind = sc::Q3EffectKind::burst,
                            .ball = true,
                            .weapon = gc::kQ3RocketLauncher,
+                           .born_ms = 4500,
                            .age = 0.5f,
                            .at = {200, 0, 100},
                            .facing = {0, 1, 0}});
@@ -185,7 +186,7 @@ TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
   CHECK(near(middle_of(ball), {200, 16, 100}, 0.01f));
   CHECK(near(half_side_of(ball), 51, 0.01f));
   CHECK(ball.vertices[0].rgba[3] == 42 && ball.vertices[0].rgba[0] == 255);
-  // Its material's clock starts with it or up to 63 ms before: half of a rocket's second ago.
+  // Its material's clock starts when it was born or up to 63 ms before.
   CHECK(ball.clock_from <= 4.5f + 1e-4f && ball.clock_from >= 4.5f - 0.0631f);
   // The same frame drawn again is the same picture.
   const Vec3f first{ball.vertices[0].pos[0], ball.vertices[0].pos[1], ball.vertices[0].pos[2]};
@@ -248,7 +249,8 @@ TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
   CHECK(strip[1].rgba[2] == 95 && strip[0].rgba[2] == 23 && strip[1].rgba[3] == 127);
 
   // The teleport's model stands 24 units under the place and fades with its colour.
-  scene.effects[0] = {.kind = sc::Q3EffectKind::flash, .age = 0.75f, .at = {300, 200, 24}};
+  scene.effects[0] = {
+      .kind = sc::Q3EffectKind::flash, .born_ms = 4625, .age = 0.75f, .at = {300, 200, 24}};
   const sc::ThingsDrawn flash = stage.frame(scene);
   CHECK(flash.meshes.size() == size_t{1});
   CHECK(near(flash.meshes[0].place.origin[2], 0) && near(flash.meshes[0].place.origin[0], 300));
@@ -327,6 +329,16 @@ TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
   stage.walled = true;
   CHECK(stage.open());
   sc::Q3Scene scene = at_time(5000);
+  // The shot the pellets are of, new this frame.
+  const auto shot = [](int32_t born_ms) {
+    return sc::Q3SceneEffect{.kind = sc::Q3EffectKind::spread,
+                             .fresh = true,
+                             .weapon = gc::kQ3Shotgun,
+                             .owner = 5,
+                             .born_ms = born_ms,
+                             .at = {100, 100, 100}};
+  };
+  scene.effects.push_back(shot(5000));
   scene.lines.push_back(
       {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
   // One that ends in the air leaves nothing.
@@ -344,6 +356,7 @@ TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
 
   // On a body it is blood, for half a second.
   sc::Q3Scene bled = at_time(7000);
+  bled.effects.push_back(shot(7000));
   bled.lines.push_back(scene.lines[0]);
   sc::Q3SceneFigure other = standing(2, 0, 100);
   other.origin = {100, 50, 100};
@@ -509,6 +522,43 @@ TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   back.frame(again);
   CHECK(back.frame(at_time(5100)).meshes.size() == size_t{14});
   CHECK(back.frame(at_time(5050)).meshes.empty());
+}
+
+TEST(a_fresh_effect_listed_in_several_pictures_begins_once) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  // A snapshot at 5000 brought a body burst apart, a score and a shotgun's shot. Pictures are
+  // drawn from it at three moments, the first of them before the snapshot's own time, and each
+  // lists all three as fresh.
+  const auto snapshot = [](int32_t drawn_ms, int32_t born_ms) {
+    sc::Q3Scene scene = at_time(drawn_ms);
+    scene.effects.push_back(
+        {.kind = sc::Q3EffectKind::gibs, .fresh = true, .born_ms = born_ms, .at = {256, 192, 60}});
+    scene.effects.push_back({.kind = sc::Q3EffectKind::plum,
+                             .fresh = true,
+                             .number = 7,
+                             .born_ms = born_ms,
+                             .at = {200, 100, 50}});
+    scene.effects.push_back({.kind = sc::Q3EffectKind::spread,
+                             .fresh = true,
+                             .weapon = gc::kQ3Shotgun,
+                             .owner = 5,
+                             .born_ms = born_ms,
+                             .at = {100, 100, 100}});
+    scene.lines.push_back(
+        {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
+    return scene;
+  };
+  // Four pieces of the body, the score's one digit, the pellet's burst on the wall.
+  const size_t once = stage.frame(snapshot(4990, 5000)).meshes.size();
+  CHECK(once >= size_t{4 + 1 + 1});
+  CHECK(stage.frame(snapshot(5007, 5000)).meshes.size() == once);
+  CHECK(stage.frame(snapshot(5024, 5000)).meshes.size() == once);
+  // The next snapshot's are other effects, though they are of the same kinds at the same
+  // places: they begin beside the first, which are kept.
+  CHECK(stage.frame(snapshot(5040, 5050)).meshes.size() == 2 * once);
+  CHECK(stage.frame(snapshot(5057, 5050)).meshes.size() == 2 * once);
 }
 
 TEST(the_score_over_a_kill_is_kept_for_four_seconds_a_picture_a_digit) {

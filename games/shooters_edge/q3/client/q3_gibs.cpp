@@ -93,7 +93,8 @@ Q3GibStep q3_gib_step(Q3Gib& gib, ge::brush::BrushTracer* world, int32_t now_ms)
     const float point[3] = {0, 0, 0};
     way = world->trace(from, to, point, point, gc::kQ3Solid);
   }
-  if (!(way.fraction < 1)) {
+  // No world, or nothing in the way: it flew the whole leg.
+  if (world == nullptr || !(way.fraction < 1)) {
     gib.seen = next;
     step.flew = true;
     return step;

@@ -31,7 +31,7 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 // How many of each a frame has room for; what does not fit is left out, the newest first.
 constexpr uint32_t kEffectRoom = 48, kKeptRoom = 320, kLineRoom = 16;
 constexpr uint32_t kGibRoom = 6 * kQ3GibPieces, kPlumRoom = 8;
-constexpr int32_t kBurstMs = 600, kRocketBurstMs = 1000, kRailMs = 400, kHalfSecondMs = 500;
+constexpr int32_t kBurstMs = 600, kHalfSecondMs = 500;
 constexpr float kBallOff = 16;                 // a ball of fire stands this far off its wall
 constexpr float kBloodRadius = 24;             // blood's picture, half its side
 constexpr float kRailHalf = 6, kBoltHalf = 8;  // a strip's reach to each side of its line
@@ -73,17 +73,6 @@ uint32_t chance(const Vec3f& at, int32_t salt) {
 }
 
 uint8_t byte_of(float share) { return uint8_t(std::clamp(share, 0.0f, 1.0f) * 255.0f); }
-
-int32_t life_of(const Q3SceneEffect& e) {
-  switch (e.kind) {
-    case Q3EffectKind::burst:
-      return e.weapon == gc::kQ3RocketLauncher ? kRocketBurstMs : kBurstMs;
-    case Q3EffectKind::rail:
-      return kRailMs;
-    default:
-      return kHalfSecondMs;
-  }
-}
 
 }  // namespace
 
@@ -401,11 +390,27 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
   }
 }
 
-// What the scene lists as new this frame and this drawer keeps on its own from here: the
-// pieces of a body burst apart, a score.
-void Q3EffectMeshes::thrown(const Q3Scene& scene) {
-  for (const Q3SceneEffect& e : scene.effects) {
+// Which of the scene's effects begin with this frame: the fresh ones that the frame before did
+// not list as fresh.
+void Q3EffectMeshes::begins(const Q3Scene& scene) {
+  starts_.assign(scene.effects.size(), 0);
+  listed_.clear();
+  for (size_t i = 0; i < scene.effects.size(); ++i) {
+    const Q3SceneEffect& e = scene.effects[i];
     if (!e.fresh) continue;
+    const Begun one{e.kind, e.owner, e.born_ms, e.at};
+    starts_[i] = std::ranges::find(begun_, one) == begun_.end() ? 1 : 0;
+    listed_.push_back(one);
+  }
+  begun_.swap(listed_);
+}
+
+// What begins this frame and this drawer keeps on its own from here: the pieces of a body
+// burst apart, a score.
+void Q3EffectMeshes::thrown(const Q3Scene& scene) {
+  for (size_t i = 0; i < scene.effects.size(); ++i) {
+    const Q3SceneEffect& e = scene.effects[i];
+    if (starts_[i] == 0) continue;
     if (e.kind == Q3EffectKind::gibs) {
       // The oldest body's pieces make way.
       if (gibs_.size() + kQ3GibPieces > kGibRoom) {
@@ -545,11 +550,11 @@ void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
   d.picture(at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
 }
 
-void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool again) {
-  if (line.weapon == gc::kQ3Shotgun && again) return;
+void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
+  if (line.weapon == gc::kQ3Shotgun && !begins) return;
   const Q3LineCut cut = q3_line_cut(world_.get(), d.scene, line);
   if (line.weapon == gc::kQ3Shotgun) {
-    // The scene lists a pellet once: what it leaves is kept here for its life.
+    // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
     if (!cut.wall && !cut.body) return;
     if (cut.wall) {
       marks_.stamp(*d.f.map, Q3Mark::bullet, cut.end, cut.facing, kPelletDent,
@@ -601,23 +606,30 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   std::erase_if(kept_, [&](const Kept& kept) {
     return kept.born_ms > now_ms_ || now_ms_ - kept.born_ms >= kept.life_ms;
   });
-  const bool again = scene.time_ms == stamped_ms_;
+  begins(scene);
   // A clock that ran back: what was in flight belongs to a time not yet come.
   if (scene.time_ms < stamped_ms_) gibs_.clear();
   std::erase_if(plums_, [&](const Plum& plum) {
     return plum.born_ms > now_ms_ || now_ms_ - plum.born_ms >= kQ3PlumMs;
   });
   stamped_ms_ = scene.time_ms;
-  for (const Q3SceneLine& l : scene.lines) line(d, l, again);
-  for (const Q3SceneEffect& e : scene.effects) {
-    if (again || !e.fresh || e.mark == Q3Mark::none) continue;
+  for (const Q3SceneLine& l : scene.lines) {
+    // A shotgun's pellets are of the shot its shooter's spread lists.
+    bool fired = false;
+    for (size_t i = 0; i < scene.effects.size() && !fired; ++i) {
+      const Q3SceneEffect& e = scene.effects[i];
+      fired = starts_[i] != 0 && e.kind == Q3EffectKind::spread && e.owner == l.owner;
+    }
+    line(d, l, fired);
+  }
+  for (size_t i = 0; i < scene.effects.size(); ++i) {
+    const Q3SceneEffect& e = scene.effects[i];
+    if (starts_[i] == 0 || e.mark == Q3Mark::none) continue;
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), kOwnColour, now_ms_);
   }
-  if (!again) {
-    fall(*f.map);
-    thrown(scene);
-  }
+  fall(*f.map);
+  thrown(scene);
   // On the walls and floors first, under whatever bursts in front of them.
   marks_.add(*f.map, world_.get(), now_ms_, standing_, list, most);
   const uint8_t whole[4] = {255, 255, 255, 255};
@@ -643,7 +655,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   uint32_t drawn = 0;
   for (const Q3SceneEffect& e : scene.effects) {
     if (drawn++ >= kEffectRoom) break;
-    effect(d, e, now_ms_ - int32_t(e.age * float(life_of(e))));
+    effect(d, e, std::min(e.born_ms, now_ms_));
   }
   for (const Plum& plum : plums_) {
     d.plum(plum.score, plum.from, float(now_ms_ - plum.born_ms) / float(kQ3PlumMs),

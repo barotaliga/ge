@@ -64,11 +64,13 @@ const ba::PlacedMesh* lying_on(std::span<const ba::PlacedMesh> meshes, int axis,
   return nullptr;
 }
 
-// A bullet's burst on the hall's south wall (y 0, facing north), on its first frame or a later.
-sc::Q3Scene burst_at(int32_t ms, bool fresh) {
+// A bullet's burst on the hall's south wall (y 0, facing north), on its first frame or a later;
+// born at `born_ms` (left out: at the frame's own moment).
+sc::Q3Scene burst_at(int32_t ms, bool fresh, int32_t born_ms = INT32_MIN) {
   sc::Q3Scene scene;
   scene.time_ms = ms;
   sc::Q3SceneEffect e;
+  e.born_ms = born_ms == INT32_MIN ? ms : born_ms;
   e.kind = sc::Q3EffectKind::burst;
   e.weapon = gc::kQ3Machinegun;
   e.mark = sc::Q3Mark::bullet;
@@ -138,6 +140,7 @@ TEST(a_burst_stamps_its_mark_once_and_the_mark_outlives_it) {
   const sc::ThingsDrawn first = stage.frame(burst_at(1000, true));
   const ba::PlacedMesh* mark = lying_on(first.meshes, 1, 0);
   CHECK(mark != nullptr);
+  if (mark == nullptr) return;
   // The whole square, 8 to a side's half, on the wall round the place, its picture across it.
   CHECK(near(area_of(*mark), 16.0f * 16.0f, 0.05f));
   const uint32_t points = uint32_t(mark->vertices.size());
@@ -151,8 +154,13 @@ TEST(a_burst_stamps_its_mark_once_and_the_mark_outlives_it) {
   CHECK(mark->shown == 0);  // in every view of the frame
 
   // The same moment drawn again (a demo held still): not stamped a second time.
-  const ba::PlacedMesh* held = lying_on(stage.frame(burst_at(1000, true)).meshes, 1, 0);
+  const sc::ThingsDrawn same = stage.frame(burst_at(1000, true));
+  const ba::PlacedMesh* held = lying_on(same.meshes, 1, 0);
   CHECK(held != nullptr && held->vertices.size() == points);
+  CHECK(same.meshes.size() == first.meshes.size());
+  // Nor in the pictures that follow from the same snapshot, the burst still listed as fresh.
+  CHECK(stage.frame(burst_at(1016, true, 1000)).meshes.size() == first.meshes.size());
+  CHECK(stage.frame(burst_at(1033, true, 1000)).meshes.size() == first.meshes.size());
   // The burst no longer fresh, then gone: the mark stays, as it was.
   const ba::PlacedMesh* later = lying_on(stage.frame(burst_at(1100, false)).meshes, 1, 0);
   CHECK(later != nullptr && later->vertices.size() == points);
@@ -229,8 +237,9 @@ TEST(marks_are_kept_up_to_their_room_and_shadows_are_made_anew_each_frame) {
   // Burns along the floor of the side room, more than the marks' room holds.
   uint32_t most_kept = 0;
   for (int n = 0; n < 200; ++n) {
+    const int along = n % 40, row = n / 40;
     marks.stamp(stage.map, sc::Q3Mark::burn,
-                {560.0f + float(n % 40) * 7, 80.0f + float(n / 40) * 60, 0}, {0, 0, 1}, 32,
+                {560.0f + float(along) * 7, 80.0f + float(row) * 60, 0}, {0, 0, 1}, 32,
                 float(n * 37 % 360), kWhite, 1000 + n);
     CHECK(marks.kept() <= sc::kQ3MarkPieces);
     most_kept = std::max(most_kept, marks.kept());

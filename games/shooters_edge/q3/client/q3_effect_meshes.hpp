@@ -37,8 +37,14 @@
 //   for its four seconds, a picture a digit; one scored within 20 units of the height of the
 //   one before starts 20 lower, so two at once do not cover each other.
 //
-// A frame drawn again at the same moment of the scene's clock (a demo held still) stamps, throws
-// and keeps nothing a second time; a clock that ran back drops the pieces in flight.
+// AN EFFECT BEGINS ONCE. A scene lists an effect as fresh in every picture drawn from the
+// snapshot that brought it: one picture, several between two snapshots, or the same one again
+// while a demo is held still. What an effect starts here (its mark, the pieces of a body, a
+// score, a pellet's burst) starts in the first picture that lists it fresh and in no later one:
+// a fresh effect the picture before listed too, told by what it is, whose, when it was born
+// and where, has begun already. A burst's material runs on a clock from when the effect was
+// born (never ahead of the picture's own moment). A clock that ran back drops the pieces in
+// flight.
 //
 // A picture and a strip are turned to the eye, so a frame that also draws a view through a
 // portal holds each twice, once a view. Chance (a burst's turn, a puff's) is a number made from
@@ -150,12 +156,13 @@ class Q3EffectMeshes {
   struct Draw;
   void keep(const Kept& kept);
   void trails(const Q3Scene& scene);
+  void begins(const Q3Scene& scene);
   void thrown(const Q3Scene& scene);
   void fall(const ge::brush::Map& map);
   void effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms);
   void puff(Draw& d, const Kept& kept);
   void drip(Draw& d, const Kept& kept);
-  void line(Draw& d, const Q3SceneLine& line, bool again);
+  void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   Q3Thing bullet_, ring_, teleport_, crackle_;
   bool has_bullet_ = false, has_ring_ = false, has_teleport_ = false, has_crackle_ = false;
@@ -179,6 +186,15 @@ class Q3EffectMeshes {
   std::vector<Q3Marks::Stands> standing_;
   int32_t now_ms_ = 0;
   int32_t stamped_ms_ = INT32_MIN;  // the moment of the last frame added
+  // A fresh effect by what tells it from every other.
+  struct Begun {
+    Q3EffectKind kind = Q3EffectKind::burst;
+    int32_t owner = -1, born_ms = 0;
+    ge::shooter::Vec3f at{};
+    bool operator==(const Begun&) const = default;
+  };
+  std::vector<Begun> begun_, listed_;  // the fresh effects of the frame before, and this one's
+  std::vector<uint8_t> starts_;        // an effect of this frame's scene: 1 when it begins now
 };
 
 }  // namespace shooters_edge::client

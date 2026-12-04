@@ -176,6 +176,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
     burst_at.z += 8;
     scene.effects.push_back({.kind = cl::Q3EffectKind::gibs,
                              .fresh = lead_ms == kBurstMs,
+                             .born_ms = time_ms - kBurstMs,
                              .age = float(kBurstMs - lead_ms) / 5000.0f,
                              .at = burst_at});
   }
@@ -188,6 +189,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
                            .fresh = struck_now,
                            .owner = 0,
                            .number = 25,
+                           .born_ms = time_ms - kStruckMs,
                            .age = struck_now ? 0 : float(kStruckMs) / 4000.0f,
                            .at = {one.origin.x, one.origin.y, one.origin.z + 40}});
 
@@ -217,6 +219,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
                              .fresh = struck_now,
                              .ball = ball,
                              .weapon = weapon,
+                             .born_ms = time_ms - kStruckMs,
                              .mark_radius = mark_radius,
                              .age = struck_now ? 0 : float(kStruckMs) / float(life_ms),
                              .at = w.at,
@@ -243,6 +246,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
     scene.effects.push_back({.kind = cl::Q3EffectKind::rail,
                              .weapon = gc::kQ3Railgun,
                              .owner = 0,
+                             .born_ms = time_ms - 100,
                              .age = 0.25f,
                              .at = {one.origin.x, one.origin.y, one.origin.z + 26},
                              .to = railed.at});
@@ -258,10 +262,20 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   // Blood on the first figure's chest, the flash of someone arriving beyond them.
   scene.effects.push_back(
       {.kind = cl::Q3EffectKind::blood,
+       .born_ms = time_ms - 150,
        .age = 0.3f,
        .at = {one.origin.x - 18 * ahead[0], one.origin.y - 18 * ahead[1], one.origin.z + 20}});
-  scene.effects.push_back({.kind = cl::Q3EffectKind::flash, .age = 0.3f, .at = stood(240, -110)});
-  // A shotgun's pellets from beside the eye into the wall on its left.
+  scene.effects.push_back({.kind = cl::Q3EffectKind::flash,
+                           .born_ms = time_ms - 150,
+                           .age = 0.3f,
+                           .at = stood(240, -110)});
+  // A shotgun's shot, new this frame: its pellets from beside the eye into the wall on its
+  // left.
+  scene.effects.push_back({.kind = cl::Q3EffectKind::spread,
+                           .fresh = true,
+                           .weapon = gc::kQ3Shotgun,
+                           .born_ms = time_ms,
+                           .at = eye});
   for (int n = 0; n < 6; ++n) {
     const Wall struck = wall(42 + 1.7f * float(n), 0.03f * float(n % 3) - 0.02f);
     if (!struck.met) continue;
