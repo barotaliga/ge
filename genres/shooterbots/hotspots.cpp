@@ -319,6 +319,7 @@ std::vector<HotSpot> cluster_points(std::span<const HotPoint> points, float merg
     s.kills += p.kill ? 1 : 0;
   }
   std::vector<const Sum*> order;
+  order.reserve(cubes.size());
   for (const auto& [cube, sum] : cubes) order.push_back(&sum);
   std::stable_sort(order.begin(), order.end(),
                    [](const Sum* a, const Sum* b) { return a->w > b->w; });

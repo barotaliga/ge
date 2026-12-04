@@ -77,7 +77,8 @@ bool append_hotspots(const fs::path& recording, const fs::path& dir, HotAppend& 
     std::vector<uint8_t> old;
     if (read_bytes(file, old) &&
         !sb::read_hotspots({reinterpret_cast<const char*>(old.data()), old.size()}, into, error)) {
-      error = file.string() + " does not read: " + error + " (delete it to start it again)";
+      error.insert(0, file.string() + " does not read: ");
+      error += " (delete it to start it again)";
       return false;
     }
     if (!into.game.empty() && into.game != h.game) {

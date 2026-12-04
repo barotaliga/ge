@@ -1059,7 +1059,7 @@ bool game_files(const gc::Ctx& ctx, std::string_view id, ge::classic::content::S
   const ge::classic::content::Profile* profile = ge::classic::content::find_profile(id);
   const cl::BaseGame base = base_game(ctx);
   const std::string dir = profile == nullptr ? std::string() : base.dir(std::string(id));
-  if (dir.empty()) {
+  if (profile == nullptr || dir.empty()) {
     error = "no install is set for the game `" + std::string(id) + "`; next: pass --fs_basedir_" +
             std::string(id) + "=<its folder>";
     return false;

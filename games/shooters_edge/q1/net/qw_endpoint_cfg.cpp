@@ -205,6 +205,10 @@ int endpoint_entities_max(const gs::ServerConfig& c) {
   return n < 512 ? 512 : n > 2048 ? 2048 : n;
 }
 
+std::string qw_recorded(void*, const gs::ServerConfig& c, const std::string& path) {
+  return shooters_edge::client::hot_recorded(c, "id1", path);
+}
+
 bool is_endpoint_rule(const std::string& name) {
   for (const gs::GameRule& r : endpoint_rules())
     if (name == r.name) return true;

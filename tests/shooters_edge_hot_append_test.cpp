@@ -3,7 +3,7 @@
 // match grows it, the same recording handed over again adds nothing, a file that does not read is
 // refused by name, and the server's hook does nothing until `sv_hotspots` is on.
 //
-// ge:summary Tests: sv_hotspots: recordings appended to a map's hot file, once each; the hook's rule
+// ge:summary Tests: sv_hotspots: recordings appended to a map's hot file once each; the rule
 // ge:keywords test hotspots sv_hotspots append_hotspots hot_recorded is_hot_rule append twice
 // ge:skill shooterbots testing
 #include <filesystem>

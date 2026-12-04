@@ -38,7 +38,8 @@
 // ge:summary The server core: ServerGame's table, the frame, the node, session and hosting round it
 // ge:keywords server dedicated-server listen-server server-core servergame server_frame
 // ge:keywords server_open hostname description port listen-address maxclients bots seed
-// ge:keywords recorded match-recording-hook sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_bots sv_seed
+// ge:keywords recorded match-recording-hook
+// ge:keywords sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_bots sv_seed
 // ge:keywords sv_lobby sv_timeout sv_floodprot sv_floodprot_msg client-timeout sv_countdown
 // ge:keywords sv_prewar sv_idlekick sv_teamsize_min sv_lockjoin sv_homemap sv_timelimit_max
 // ge:keywords sv_intermission intermission sv_vote sv_vote_time sv_vote_wait sv_vote_allow

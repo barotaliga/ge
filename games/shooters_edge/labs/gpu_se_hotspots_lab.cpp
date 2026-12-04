@@ -97,7 +97,7 @@ void run(gl::Lab& lab) {
     cl::HotRead got;
     if (!cl::open_demo(written ? made[i] : read_whole(paths[i]), d, error) ||
         !cl::demo_hotspots(d, name, got, error)) {
-      if (broken++ < 5) lab.note("skipped " + name + ": " + error);
+      if (broken++ < 5) lab.note(std::string("skipped ").append(name).append(": ").append(error));
       continue;
     }
     read++;
