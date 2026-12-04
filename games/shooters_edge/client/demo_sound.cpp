@@ -439,9 +439,11 @@ std::vector<std::string> DemoSounds::list_lines() const {
                   pcm->loops() ? " loop" : "     ");
     out.push_back(line + name);
   }
-  char total[96];
-  std::snprintf(total, sizeof total, "%zu sounds, %.1f MB", found,
-                static_cast<double>(bytes) / (1024.0 * 1024.0));
+  char total[160];
+  std::snprintf(total, sizeof total, "%zu sounds, %.1f MB; %lld started, %lld loops", found,
+                static_cast<double>(bytes) / (1024.0 * 1024.0),
+                static_cast<long long>(stats_.started),
+                static_cast<long long>(stats_.loops) + static_cast<long long>(stats_.entity_loops));
   out.emplace_back(total);
   return out;
 }

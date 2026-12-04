@@ -74,6 +74,7 @@ class DemoHearing {
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
   const SearchPath* files_ = nullptr;
+  const GameAdapter* game_ = nullptr;  // whose opener the sounds were made with
   std::unique_ptr<DemoSounds> sounds_;
   RetiredSounds retired_;  // the last folders' and demos' sounds, until their voices fade
   std::unique_ptr<DemoVoices> voices_;

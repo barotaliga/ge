@@ -85,7 +85,8 @@ class DemoSounds {
 
   const DemoSoundStats& stats() const { return stats_; }
   // `soundlist`'s lines: each recording read, by name in order, with its length and rate ("not
-  // found" for one the packs lack), then the count and the memory they hold.
+  // found" for one the packs lack), then the count, the memory they hold and how many sounds and
+  // loops have been started so far.
   std::vector<std::string> list_lines() const;
 
   // The enhanced sounds' switch (look::Picture's `ce.sounds`, read at each load; null: off) and,
