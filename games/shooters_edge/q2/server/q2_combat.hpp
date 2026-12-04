@@ -402,6 +402,41 @@ constexpr ge::classic::Q2Held sq_held_fire(int w) {
                                                 : ge::classic::Q2Held::once;
 }
 
+// The model each shot flies as ("": none), in the server's model list while its shot flies.
+inline constexpr const char* kSqShotModels[kSqShotKinds] = {"models/objects/laser/tris.md2",
+                                                            "",
+                                                            "",
+                                                            "models/objects/grenade/tris.md2",
+                                                            "models/objects/rocket/tris.md2",
+                                                            "",
+                                                            "sprites/s_bfg1.sp2",
+                                                            "models/objects/grenade2/tris.md2",
+                                                            "models/objects/boomrang/tris.md2",
+                                                            "models/objects/blaser/tris.md2",
+                                                            "sprites/s_photon.sp2",
+                                                            "models/objects/rocket/tris.md2",
+                                                            "models/objects/loogy/tris.md2",
+                                                            "models/weapons/z_trap/tris.md2",
+                                                            "models/proj/flechette/tris.md2",
+                                                            "models/weapons/g_prox/tris.md2",
+                                                            "models/weapons/g_tesla/tris.md2",
+                                                            "models/proj/disintegrator/tris.md2",
+                                                            "models/weapons/g_nuke/tris.md2",
+                                                            "",
+                                                            "",
+                                                            "models/proj/laser2/tris.md2",
+                                                            "models/items/defender/tris.md2",
+                                                            "models/items/hunter/tris.md2",
+                                                            "models/items/vengnce/tris.md2",
+                                                            "progs/spike.mdl",
+                                                            "progs/s_spike.mdl",
+                                                            "progs/grenade.mdl",
+                                                            "progs/missile.mdl",
+                                                            "models/ammo/grenade1.md3",
+                                                            "models/ammo/rocket/rocket.md3",
+                                                            "",
+                                                            ""};
+
 // The pack each shot kind belongs to, by `SqShot` (its missile model registered only under it).
 inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {
     gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,

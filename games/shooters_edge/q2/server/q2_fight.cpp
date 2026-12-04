@@ -85,39 +85,6 @@ constexpr Carried kCarried[] = {
     {SqWeapon::chainfist, "#w_chainfist.md2", gc::Q2Pack::ground_zero},
 };
 
-constexpr const char* kMissileModels[kSqShotKinds] = {"models/objects/laser/tris.md2",
-                                                      "",
-                                                      "",
-                                                      "models/objects/grenade/tris.md2",
-                                                      "models/objects/rocket/tris.md2",
-                                                      "",
-                                                      "sprites/s_bfg1.sp2",
-                                                      "models/objects/grenade2/tris.md2",
-                                                      "models/objects/boomrang/tris.md2",
-                                                      "models/objects/blaser/tris.md2",
-                                                      "sprites/s_photon.sp2",
-                                                      "models/objects/rocket/tris.md2",
-                                                      "models/objects/loogy/tris.md2",
-                                                      "models/weapons/z_trap/tris.md2",
-                                                      "models/proj/flechette/tris.md2",
-                                                      "models/weapons/g_prox/tris.md2",
-                                                      "models/weapons/g_tesla/tris.md2",
-                                                      "models/proj/disintegrator/tris.md2",
-                                                      "models/weapons/g_nuke/tris.md2",
-                                                      "",
-                                                      "",
-                                                      "models/proj/laser2/tris.md2",
-                                                      "models/items/defender/tris.md2",
-                                                      "models/items/hunter/tris.md2",
-                                                      "models/items/vengnce/tris.md2",
-                                                      "progs/spike.mdl",
-                                                      "progs/s_spike.mdl",
-                                                      "progs/grenade.mdl",
-                                                      "progs/missile.mdl",
-                                                      "models/ammo/grenade1.md3",
-                                                      "models/ammo/rocket/rocket.md3",
-                                                      "",
-                                                      ""};
 constexpr const char* kClick = gc::kQ2NoAmmo;
 constexpr const char* kBoom = gc::kQ2RocketBoom;
 constexpr const char* kGrenadeBoom = gc::kQ2GrenadeBoom;
@@ -1130,7 +1097,7 @@ void fight_precache(Q2Server& s) {
     if (gc::q2_pack_has(s.opt.pack, c.pack))
       s.carried_models[static_cast<int>(c.weapon)] = model(c.name);
   for (int k = 0; k < kSqShotKinds; k++)
-    if (sq_shot_flies(k, s.opt.pack, s.worn_arms)) s.missile_models[k] = model(kMissileModels[k]);
+    if (sq_shot_flies(k, s.opt.pack, s.worn_arms)) s.missile_models[k] = model(kSqShotModels[k]);
   gibs_precache(s);
   const auto add_sound = [&s](const char* name) {
     if (std::find(s.sounds.begin(), s.sounds.end(), name) == s.sounds.end())
