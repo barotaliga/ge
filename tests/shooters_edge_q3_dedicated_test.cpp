@@ -209,6 +209,55 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
 // A window that makes a large level is silent for many seconds, then plays on: the link under
 // the session waits as long as the game itself would.
+TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.rcon_password = "secret";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  gn::Transport admin;  // someone who never joins
+  gn::open_sim_transport(admin, t.net, gn::sim_address(2, 30000));
+  std::vector<std::string> answers;
+  const auto ask = [&](std::string_view text) {
+    const std::vector<uint8_t> packet = q3_oob_text(text);
+    gn::transport_send(admin, gn::sim_address(0, kPortQ3), packet.data(), packet.size(),
+                       t.server.now_us);
+    t.stall(0.6);
+    uint8_t buffer[2048];
+    gn::Address from;
+    for (int n;
+         (n = gn::transport_receive(admin, buffer, sizeof buffer, from, t.server.now_us)) > 0;)
+      answers.emplace_back(reinterpret_cast<const char*>(buffer) + 4, size_t(n) - 4);
+  };
+  ask("rcon wrong fraglimit 7");
+  CHECK(answers.size() == 1 && answers.back() == "print\nBad rconpassword.\n");
+  CHECK(t.serve().game->set.frag_limit != 7);
+  ask("rcon secret fraglimit 7");
+  CHECK(t.serve().game->set.frag_limit == 7);
+  ask("rcon secret fraglimit");
+  CHECK_MSG(answers.size() == 3 && answers.back().find("fraglimit is \"7\"") != std::string::npos,
+            answers.back());
+  ask("rcon secret map yard");  // answered at once; the level changes on the server's next pass
+  CHECK_MSG(answers.size() == 4 && t.serve().map_name == "yard",
+            std::to_string(answers.size()) + " [" + answers.back() + "] " + t.serve().map_name);
+  // The server's own console saw who ran what, and never the password.
+  std::vector<std::string> lines;
+  q3_dedicated_game().console_lines(t.server.state, lines);
+  std::string seen;
+  for (const std::string& l : lines) seen += l + "\n";
+  CHECK_MSG(seen.find("Rcon from ") != std::string::npos &&
+                seen.find(": map yard") != std::string::npos &&
+                seen.find("Bad rcon from ") != std::string::npos,
+            seen);
+  CHECK(seen.find("secret") == std::string::npos);
+  fs::remove_all(root);
+}
+
 TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_in) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_stall";
   fs::remove_all(root);

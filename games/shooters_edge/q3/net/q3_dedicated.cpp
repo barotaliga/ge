@@ -279,9 +279,29 @@ void beat(Game& g, int64_t now_us, bool force) {
     ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
 }
 
+bool console_line(void* game, const std::string& line);
+
+// The remote console's lines that passed the password: each run as the server's console runs
+// one, what it printed sent back to its sender.
+void run_rcons(Game& g) {
+  Q3ServerEnd& end = g.serve.host.end;
+  for (std::string& note : std::exchange(end.rcon_notes, {})) g.said.push_back(std::move(note));
+  for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
+    const size_t before = g.said.size();
+    std::vector<std::string> words;
+    q3_words(ask.line, words);
+    if (!words.empty() && !console_line(&g, ask.line) && g.said.size() == before)
+      g.said.push_back("Unknown command \"" + words[0] + "\"");
+    std::string answer;
+    for (size_t i = before; i < g.said.size(); i++) answer += g.said[i] + "\n";
+    q3_server_rcon_answer(end, ask.from, answer);
+  }
+}
+
 void pass(Game& g, int64_t now_us) {
   q3_serve_frame(g.serve, now_us);
   drain(g);
+  run_rcons(g);
   beat(g, now_us, false);
 }
 
@@ -359,6 +379,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cvars.apply_latched();
   set.dedicated = true;
   if (!c.password.empty()) set.password = c.password;
+  g->config.host.server.rcon_password = c.rcon_password;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
   g->config.host.server.seed = c.seed * 2654435761u + 5;
   g->config.host.node_seed = uint64_t(c.seed) + 1;
@@ -608,6 +629,9 @@ const gs::ServerGame& make() {
     s.base_dir = "baseq3";
     s.rules = kRules;
     s.rule_count = int(std::size(kRules));
+    static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
+    s.names = kNames;
+    s.name_count = int(std::size(kNames));
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;
