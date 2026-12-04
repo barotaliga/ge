@@ -40,7 +40,7 @@ constexpr float kArenaTop = 88, kArenaPitch = 28, kArenaSize = 0.75f;
 // The rows of small letters: 8 x 16 px a letter.
 constexpr float kSmallW = 8, kSmallH = 16;
 constexpr float kRowsTop = 96, kRowsEase = 144, kRowPitch = 18, kRowsFloor = 410;
-constexpr float kMiddle = 320, kLabelEnd = kMiddle - kSmallW, kValueStart = kMiddle + kSmallW;
+constexpr float kMiddle = 320;
 constexpr float kTrack = 96, kTravel = 72;  // a slider's track and its knob's way along it
 constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
