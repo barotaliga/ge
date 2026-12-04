@@ -249,10 +249,10 @@ bool Q3Things::read(const ThingsRead& r) {
     }
   }
   plasma_ = q3_material_of(r, "sprites/plasma1");
-  static constexpr const char* kMarks[kMarkCount] = {
+  static constexpr const char* kMarkNames[kMarkCount] = {
       "disconnected", "sprites/balloon3", "medal_impressive", "medal_excellent", "medal_gauntlet",
       "medal_defend", "medal_assist",     "medal_capture",    "sprites/foe"};
-  for (size_t m = 0; m < kMarkCount; ++m) marks_[m] = q3_material_of(r, kMarks[m]);
+  for (size_t m = 0; m < kMarkCount; ++m) marks_[m] = q3_material_of(r, kMarkNames[m]);
   shot_size_ = shot_size_.larger({1, 4, 6});
   shells_.quad = q3_material_of(r, "powerups/quad");
   shells_.quad_weapon = q3_material_of(r, "powerups/quadWeapon");
