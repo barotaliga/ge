@@ -64,6 +64,10 @@ struct TvOpen {
   ge::net::Address bind;  // the face's address; port 0: the module's own `tv_port`
   bool has_server = false;
   ge::net::Address server;
+  // A server of the game itself, watched as a spectator on its own protocol (`--watch`): for a
+  // module whose TV can take one.
+  bool has_watch = false;
+  ge::net::Address watch;
   std::string name, password, server_password;
   double delay_s = 7;
   std::vector<ge::net::Address> masters;  // listed there (port 0: the game's own master port)

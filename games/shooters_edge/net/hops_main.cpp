@@ -35,6 +35,9 @@
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=7] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
+//   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
+//        --demo=<file.ged or file.dm_68> [--delay=7] [--password=<pw>] [--name=tv]
+//        (q3_tv_relay.hpp)
 //        a recording played round and round instead   (q2_tv_demo.hpp)
 //
 // voice: agent (a command-line tool's main: its errors are for whoever runs it;
@@ -142,7 +145,14 @@ void usage() {
         "      [--password=<pw>] [--delay=7] [--name=tv]: a watcher on a server of the\n"
         "      Quake II, its match served to Quake II's own clients\n"
         "      or --demo=<file.dm2> in place of --server: a recording, played round and\n"
-        "      round at the game's pace\n");
+        "      round at the game's pace\n"
+        "  setv +set fs_basegame q3 --port=27961 --server=<host:tv port> [--delay=7]\n"
+        "      [--password=<pw>] [--master=<host[:port],...>] [--name=tv]: one of our Quake\n"
+        "      III Arena servers' TV port, its match served to the game's own clients\n"
+        "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
+        "      watched as a spectator riding with a player\n"
+        "      or --demo=<file.ged or file.dm_68>: a recording, a server's or a player's\n"
+        "      own, played round and round\n");
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
@@ -617,6 +627,8 @@ int run(int argc, char** argv) {
     to.bind = at(o.bind, o.port > 0 ? o.port : o.module->tv_port);
     to.has_server = o.has_server;
     to.server = o.server;
+    to.has_watch = o.has_watch;
+    to.watch = o.watch;
     to.name = o.name;
     to.password = o.password;
     to.server_password = o.server_password;

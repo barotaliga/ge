@@ -62,9 +62,11 @@ void tv_close(void* node) {
 
 bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& error,
              std::string& next) {
-  if (o.demo.empty() && !o.has_server) {
+  if (o.demo.empty() && !o.has_server && !o.has_watch) {
     error = "a Quake III Arena TV watches one server or plays one recording";
-    next = "--server=<host:port> (the server's tv_port) or --demo=<file.ged>";
+    next =
+        "--server=<host:port> (our server's tv_port), --watch=<host:port> (any server of the "
+        "game, as a spectator) or --demo=<file.ged or file.dm_68>";
     return false;
   }
   auto n = std::make_unique<Q3TvNode>();
@@ -80,7 +82,9 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
   if (!o.demo.empty()) {
     if (!q3_tv_relay_play(n->relay, n->face, o.demo_bytes, rc, error)) {
       error = o.demo + ": " + error;
-      next = "name a recording a Quake III Arena server of ours made (.ged)";
+      next =
+          "name a recording a Quake III Arena server of ours made (.ged) or a player's own "
+          "(.dm_68)";
       return false;
     }
   }
@@ -99,9 +103,18 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
       next = "check the machine's sockets";
       return false;
     }
-    q3_tv_relay_open(n->relay, n->up, n->face, o.server, rc, 0);
-    said = "Quake III Arena tv on " + gn::to_string(bind) + ", watching " +
-           gn::to_string(o.server) + ", " + std::to_string(int(o.delay_s)) + " s behind";
+    if (o.has_watch) {
+      gn::Address game = o.watch;
+      if (game.port == 0) game.port = kPortQ3;
+      rc.server_password = o.server_password;
+      q3_tv_relay_watch(n->relay, n->up, n->face, game, rc, 0);
+    } else {
+      q3_tv_relay_open(n->relay, n->up, n->face, o.server, rc, 0);
+    }
+    said = "Quake III Arena tv on " + gn::to_string(bind) +
+           (o.has_watch ? ", a spectator on " + gn::to_string(o.watch)
+                        : ", watching " + gn::to_string(o.server)) +
+           ", " + std::to_string(int(o.delay_s)) + " s behind";
   }
   out.node = n.release();
   out.update = &tv_update;
