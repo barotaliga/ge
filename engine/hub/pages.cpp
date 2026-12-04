@@ -290,6 +290,7 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
     h += card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills);
   h += "</section>";
   if (live.empty()) h += "<p class=\"none\">Nobody is playing right now.</p>";
+  h += channels_html(p);
   if (!empty.empty()) {
     h += "<h3>Empty servers</h3><ul class=\"empty\">";
     for (const auto& r : empty) {
