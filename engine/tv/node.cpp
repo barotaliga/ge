@@ -179,8 +179,33 @@ std::vector<uint8_t> files_msg(const Node& node) {
   return m;
 }
 
-// The library's list and the asked file, as far as the link takes them; false when it is full.
-bool send_files(Node& node, Viewer& v, const Send& send) {
+std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
+  auto m = msg_of(Msg::playlist);
+  put_u(m, node.playlist.entries.size());
+  for (const PlaylistEntry& e : node.playlist.entries) {
+    put_text(m, e.sha256);
+    put_text(m, e.name);
+    put_text(m, e.title);
+    put_text(m, e.game);
+    put_text(m, e.map);
+    put_u(m, e.bytes);
+    put_u(m, static_cast<uint64_t>(std::max<int64_t>(e.length_ms, 0)));
+  }
+  const PlaylistAt at = playlist_at(node.playlist, now_ms);
+  put_u(m, static_cast<uint64_t>(at.entry + 1));
+  put_u(m, static_cast<uint64_t>(at.offset_ms));
+  return m;
+}
+
+// The library's list, the playlist and the asked file, as far as the link takes them; false when
+// it is full.
+bool send_files(Node& node, Viewer& v, const Send& send, int64_t now_ms) {
+  if (v.want_playlist) {
+    const auto m = playlist_msg(node, now_ms);
+    if (!send(v.link, m)) return false;
+    node.bytes_out += static_cast<int64_t>(m.size());
+    v.want_playlist = false;
+  }
   if (v.want_list) {
     const auto m = files_msg(node);
     if (!send(v.link, m)) return false;
@@ -269,6 +294,10 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
       if (!v->greeted) return false;
       v->want_list = true;
       return true;
+    case Msg::playlist:
+      if (!v->greeted) return false;
+      v->want_playlist = true;
+      return true;
     case Msg::get: {
       const std::string hash = in.text();
       if (in.bad || !v->greeted || v->fetching) return false;
@@ -328,7 +357,7 @@ void tv_update(Node& node, int64_t now_ms, const Send& send) {
       v.greeted = false;
       continue;
     }
-    if (!send_files(node, v, send)) continue;
+    if (!send_files(node, v, send, now_ms)) continue;
     if (v.files_only) continue;
     if (!v.started) {
       if (!node.have_header) continue;
@@ -383,6 +412,8 @@ std::vector<uint8_t> tv_hello_files(std::string_view name) {
 }
 
 std::vector<uint8_t> tv_list() { return msg_of(Msg::list); }
+
+std::vector<uint8_t> tv_playlist_ask() { return msg_of(Msg::playlist); }
 
 std::vector<uint8_t> tv_get(std::string_view sha256) {
   auto m = msg_of(Msg::get);
@@ -463,6 +494,30 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
       if (in.bad) break;
       w.files = std::move(files);
       w.have_list = true;
+      return true;
+    }
+    case Msg::playlist: {
+      const uint64_t n = in.u();
+      if (in.bad || n > kMostPlaylist || n > (msg.size() - in.at)) break;
+      Playlist list;
+      for (uint64_t i = 0; i < n && !in.bad; i++) {
+        PlaylistEntry e;
+        e.sha256 = in.text();
+        e.name = in.text();
+        e.title = in.text();
+        e.game = in.text();
+        e.map = in.text();
+        e.bytes = in.u();
+        e.length_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
+        list.entries.push_back(std::move(e));
+      }
+      PlaylistAt at;
+      at.entry = static_cast<int>(std::min<uint64_t>(in.u(), n)) - 1;
+      at.offset_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
+      if (in.bad) break;
+      w.playlist = std::move(list);
+      w.on_air = at;
+      w.playlists++;
       return true;
     }
     case Msg::file: {

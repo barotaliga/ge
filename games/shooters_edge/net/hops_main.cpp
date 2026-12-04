@@ -32,6 +32,10 @@
 //        [--server-password=<pw>] [--delay=7] [--name=<name>]   a spectator on any server
 //        broadcast live on our TV wire: game windows (se -tv) and browsers (the hub's Watch)
 //        (qw_watch_tv.hpp)
+//   setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]
+//        [--name=<name>]   a list of recordings (any format the game plays, one file a line)
+//        broadcast one after another on a clock every viewer shares; a viewer may step off it
+//        and back (client/tv_playlist_host.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=7] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
@@ -71,6 +75,7 @@
 #include "net/packet.hpp"
 #include "net/transport.hpp"
 #include "proxy/proxy.hpp"
+#include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/q1_tv_netgame.hpp"
 #include "shooters_edge/q1/net/qw_forward.hpp"
@@ -132,6 +137,10 @@ void usage() {
         "      a spectator on any server, its view broadcast live to game windows\n"
         "      (se -tv <host:port>) and, with --web, to browsers; listed at --master so the\n"
         "      game's hub shows Watch on that server's card\n"
+        "  setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]\n"
+        "      [--name=<n>]: the recordings the list names (a file a line, then its title;\n"
+        "      any format the game plays) broadcast in order, round and round, on a clock\n"
+        "      every viewer shares; listed at --master so the game's hub shows the channel\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
         "      [--password=<pw>] [--delay=7] [--name=tv]\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
@@ -188,7 +197,8 @@ struct Options {
   std::vector<gn::Address> masters_given;  // as typed: port 0 where none was (a game's TV's own)
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
-  gn::Address watch;  // setv --watch: the server a spectator broadcasts
+  gn::Address watch;     // setv --watch: the server a spectator broadcasts
+  std::string playlist;  // setv --playlist: the list of recordings broadcast on a shared clock
 };
 
 int fail(const std::string& what, const std::string& next) {
@@ -235,7 +245,9 @@ struct Hops {
   px::ProxyNear near;
   px::ProxyFar far;
   sn::TvNode tv;
-  sn::WatchTv watch;       // --watch: a spectator's view broadcast live
+  sn::WatchTv watch;                           // --watch: a spectator's view broadcast live
+  shooters_edge::client::PlaylistTv playlist;  // --playlist: recordings on a shared clock
+  bool has_playlist = false;
   sn::ModuleTv module_tv;  // a game module's own TV (fs_basegame <id>), when open
   gn::Transport qw_face;   // tv --demo: the face for QuakeWorld clients fed from a recording
   sn::QwTvUdp cl_demo_face;
@@ -324,6 +336,7 @@ std::string status_line(const Hops& h) {
          std::to_string(sn::udp_tv_viewers(h.cl_demo_face)) + ". ";
   }
   if (h.has_watch) s += sn::watch_tv_status(h.watch) + ". ";
+  if (h.has_playlist) s += shooters_edge::client::playlist_tv_status(h.playlist) + ". ";
   if (h.has_nq)
     s += "netgame tv: frames " + std::to_string(h.nq.frames) + ", rounds " +
          std::to_string(h.nq.rounds) + ", viewers " +
@@ -399,6 +412,8 @@ int run(int argc, char** argv) {
       if (!sn::qw_destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
+    } else if (kHop == Hop::tv && flag(a, "playlist", v)) {
+      o.playlist = v;
     } else if (kHop == Hop::tv && flag(a, "web", v)) {
       o.web = std::atoi(v.c_str());
       if (o.web <= 0 || o.web > 65535)
@@ -557,6 +572,24 @@ int run(int argc, char** argv) {
       std::printf("the link loses %s of its frames each way (a test)\n",
                   ge::core::num::to_fixed(o.link_loss, 2).c_str());
     }
+  } else if (o.kind == "tv" && !o.playlist.empty()) {
+    shooters_edge::client::PlaylistTvConfig pc;
+    if (!o.name.empty()) pc.name = o.name;
+    pc.web_port = static_cast<uint16_t>(o.web);
+    pc.masters = o.masters;
+    pc.seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    const gn::Address bind = at(o.bind, o.port > 0 ? o.port : 27900);
+    const int64_t unix_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::system_clock::now().time_since_epoch())
+                                .count();
+    if (!shooters_edge::client::playlist_tv_open(h.playlist, bind, o.playlist, pc, unix_ms, error))
+      return fail("the TV node did not open on " + gn::to_string(bind) + ": " + error,
+                  "pick a free --port (and --web), and a --playlist that names recordings");
+    h.has_playlist = true;
+    std::printf("tv on %s, a playlist of %zu%s%s\n", gn::to_string(bind).c_str(),
+                h.playlist.host.tv.playlist.entries.size(),
+                o.web > 0 ? (", browsers on tcp " + std::to_string(o.web)).c_str() : "",
+                o.masters.empty() ? "" : ", listed at the masters");
   } else if (o.kind == "tv" && o.module == nullptr && o.has_watch) {
     sn::WatchTvConfig wc;
     if (!o.name.empty()) wc.name = o.name;
@@ -712,6 +745,11 @@ int run(int argc, char** argv) {
       for (; tv_log < h.watch.log.size(); tv_log++)
         std::printf("tv: %s\n", h.watch.log[tv_log].c_str());
     }
+    if (h.has_playlist) {
+      shooters_edge::client::playlist_tv_update(h.playlist, now_us);
+      for (; tv_log < h.playlist.log.size(); tv_log++)
+        std::printf("tv: %s\n", h.playlist.log[tv_log].c_str());
+    }
     if (h.has_nq) sn::udp_tv_netgame_frame(h.nq, now_us);
     if (o.status > 0 && now >= next_status) {
       next_status += o.status;
@@ -737,6 +775,12 @@ int run(int argc, char** argv) {
                                std::chrono::steady_clock::now() - start)
                                .count();
     sn::watch_tv_close(h.watch, end_us);
+  }
+  if (h.has_playlist) {
+    const int64_t end_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                               std::chrono::steady_clock::now() - start)
+                               .count();
+    shooters_edge::client::playlist_tv_close(h.playlist, end_us);
   }
   if (h.module_tv.node != nullptr) h.module_tv.close(h.module_tv.node);
   if (h.has_cl_demo) sn::udp_tv_stop(h.cl_demo_face);

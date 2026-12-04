@@ -1,0 +1,192 @@
+// setv --playlist: a list of recordings broadcast on one shared clock (tv_playlist_host.hpp).
+//
+// ge:summary setv --playlist defined: the list read, each recording measured, the node run
+// ge:keywords setv playlist tv-node measure library clock
+// ge:skill net replay
+// ge:test tests/shooters_edge_tv_program_test.cpp
+#include "shooters_edge/client/tv_playlist_host.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <utility>
+
+#include "mod/sha256.hpp"
+#include "net/packet.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+constexpr uint32_t kListedVersion = 1;
+
+const char* game_of(DemoFormat f) {
+  switch (f) {
+    case DemoFormat::single:
+      return "Quake";
+    case DemoFormat::client:
+    case DemoFormat::multiview:
+      return "QuakeWorld";
+    case DemoFormat::q2:
+    case DemoFormat::q2_multiview:
+      return "Quake II";
+    case DemoFormat::q3:
+      return "Quake III Arena";
+  }
+  return "";
+}
+
+std::string clock_of(int64_t ms) {
+  const int64_t s = ms / 1000;
+  const std::string sec = std::to_string(s % 60);
+  return std::to_string(s / 60) + ":" + (sec.size() < 2 ? "0" + sec : sec);
+}
+
+}  // namespace
+
+bool playlist_measure(std::vector<uint8_t> bytes, ge::tv::PlaylistEntry& out, std::string& error) {
+  Demo demo;
+  if (!open_demo(std::move(bytes), demo, error)) return false;
+  double length_s = 0;
+  for (bool first = true;; first = false) {  // a series: every recording of it in turn
+    DemoScan scan;
+    if (!scan_demo(demo, scan, error)) return false;
+    length_s += scan.length_s;
+    if (first) {
+      out.game = game_of(scan.format);
+      out.map = scan.map;
+    }
+    const int more = demo_series_next(demo, error);
+    if (more < 0) return false;
+    if (more == 0) break;
+  }
+  out.length_ms = static_cast<int64_t>(length_s * 1000);
+  if (out.length_ms <= 0) {
+    error = "the recording holds no frames; record it again or take it off the list";
+    return false;
+  }
+  return true;
+}
+
+bool playlist_tv_load(const std::string& path, ge::tv::Node& node, std::vector<std::string>& log,
+                      std::string& error) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) {
+    error = "the playlist " + path + " did not open; name a text file of recordings, one a line";
+    return false;
+  }
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  std::vector<ge::tv::PlaylistLine> lines;
+  if (!ge::tv::playlist_parse(text, lines, error)) {
+    error = path + ", " + error;
+    return false;
+  }
+  const std::filesystem::path dir = std::filesystem::path(path).parent_path();
+  node.playlist.entries.clear();
+  for (const ge::tv::PlaylistLine& l : lines) {
+    std::filesystem::path file = l.file;
+    if (file.is_relative()) file = dir / file;
+    const std::string where = path + ", line " + std::to_string(l.line) + ": ";
+    std::ifstream f(file, std::ios::binary);
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
+                               std::istreambuf_iterator<char>());
+    if (bytes.empty()) {
+      log.push_back(where + file.string() + " did not open; left out");
+      continue;
+    }
+    ge::tv::PlaylistEntry e;
+    e.bytes = bytes.size();
+    e.sha256 = ge::mod::sha256_hex(bytes.data(), bytes.size());
+    e.name = file.filename().string();
+    e.title = l.title;
+    std::string why;
+    if (!playlist_measure(std::move(bytes), e, why)) {
+      log.push_back(where + e.name + " cannot be played, left out: " + why);
+      continue;
+    }
+    const bool held =
+        std::any_of(node.library.begin(), node.library.end(),
+                    [&](const ge::tv::LibraryFile& lf) { return lf.sha256 == e.sha256; });
+    if (!held) {
+      ge::tv::LibraryFile lf;
+      lf.sha256 = e.sha256;
+      lf.name = e.name;
+      lf.path = file.string();
+      lf.bytes = e.bytes;
+      lf.game = e.game;
+      node.library.push_back(std::move(lf));
+    }
+    log.push_back(std::to_string(node.playlist.entries.size() + 1) + ". " +
+                  ge::tv::playlist_title(e) + " (" + e.game + ", " + e.map + ", " +
+                  clock_of(e.length_ms) + ")");
+    node.playlist.entries.push_back(std::move(e));
+  }
+  if (node.playlist.entries.empty()) {
+    error = "the playlist " + path + " names no recording that plays; list a recording's file";
+    return false;
+  }
+  return true;
+}
+
+bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::string& list,
+                      const PlaylistTvConfig& config, int64_t unix_ms, std::string& error) {
+  if (!ge::net::open_udp_transport(p.down, bind, &error)) return false;
+  if (config.web_port != 0) {
+    ge::net::Address at = bind;
+    at.port = config.web_port;
+    if (!ge::tv::tv_web_listen(p.web, at, error)) return false;
+    p.has_web = true;
+  }
+  if (!playlist_tv_load(list, p.host.tv, p.log, error)) return false;
+  playlist_tv_start(p, config, unix_ms);
+  return true;
+}
+
+void playlist_tv_start(PlaylistTv& p, const PlaylistTvConfig& config, int64_t unix_ms) {
+  p.config = config;
+  ge::tv::Playlist list = std::move(p.host.tv.playlist);
+  std::vector<ge::tv::LibraryFile> library = std::move(p.host.tv.library);
+  ge::tv::tv_host_init(p.host, {}, p.down, config.max_viewers, config.seed);
+  p.host.tv.playlist = std::move(list);
+  p.host.tv.library = std::move(library);
+  p.host.tv.config.name = config.name;
+  p.host.tv.config.max_viewers = config.max_viewers;
+  p.host.public_protocol = ge::net::protocol_id("shooters_edge", 1);
+  p.host.tv.playlist.epoch_ms = ge::tv::playlist_epoch(p.host.tv.playlist, 0, unix_ms);
+  if (p.has_web) p.host.web = &p.web;
+  if (!config.masters.empty())
+    ge::tv::tv_host_list(p.host, config.masters, kListedVersion, config.seed + 1);
+}
+
+void playlist_tv_update(PlaylistTv& p, int64_t now_us) {
+  ge::tv::tv_host_update(p.host, now_us);
+  const ge::tv::PlaylistAt at = ge::tv::playlist_at(p.host.tv.playlist, now_us / 1000);
+  if (at.entry == p.on_air || at.entry < 0) return;
+  p.on_air = at.entry;
+  const ge::tv::PlaylistEntry& e = p.host.tv.playlist.entries[static_cast<size_t>(at.entry)];
+  p.log.push_back("on the air: " + std::to_string(at.entry + 1) + ". " + ge::tv::playlist_title(e) +
+                  ", " + clock_of(at.offset_ms) + " of " + clock_of(e.length_ms));
+}
+
+std::string playlist_tv_status(const PlaylistTv& p) {
+  const ge::tv::Node& n = p.host.tv;
+  std::string s = "tv: a playlist of " + std::to_string(n.playlist.entries.size());
+  if (p.on_air >= 0) {
+    const ge::tv::PlaylistEntry& e = n.playlist.entries[static_cast<size_t>(p.on_air)];
+    s += ", on the air " + std::to_string(p.on_air + 1) + ". " + ge::tv::playlist_title(e);
+  }
+  return s + ", viewers " + std::to_string(ge::tv::tv_viewer_count(n)) + ", sent " +
+         std::to_string(n.bytes_out / 1024) + " KiB";
+}
+
+void playlist_tv_close(PlaylistTv& p, int64_t now_us) {
+  ge::tv::tv_host_unlist(p.host, now_us);
+  if (p.has_web) ge::tv::tv_web_close(p.web);
+  ge::net::close_transport(p.down);
+}
+
+}  // namespace shooters_edge::client
