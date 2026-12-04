@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
 using namespace shooters_edge::net;
@@ -693,6 +694,55 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   CHECK_MSG(r.server_name == "127.0.0.1:27960", r.server_name);
   CHECK(!remote_join_outlived_its_game(r));
   remote_disconnect(r);
+  // Given up before the game opened: asked again all the same. Left by hand: not.
+  r.game = nullptr;
+  con.execute("connect 127.0.0.1");
+  remote_disconnect(r);
+  r.game = [] { return net_module("q3"); };
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q3"));
+  con.execute("disconnect");
+  r.game = nullptr;
+  CHECK(!remote_join_outlived_its_game(r));
+  remote_queue_frame(r, con);
+  CHECK(!r.active);
+}
+
+TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
+  Session s;
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_timenudge" ? std::string("-45") : std::string();
+  };
+  s.remote.c2spps = 60;
+  if (!s.open(game_folder("ge_q3_remote_settings"), true)) return;
+  s.run(3);
+  const Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr && q.join->end.config.max_packets == 60 && q.time_nudge_ms == -30);
+  remote_disconnect(s.remote);
+}
+
+TEST(with_downloads_off_a_level_the_game_lacks_ends_the_join_naming_the_setting) {
+  const fs::path there = game_folder("ge_q3_remote_nodl_sv");
+  const fs::path here = game_folder("ge_q3_remote_nodl_cl");
+  write_pack(there / "baseq3" / "yard.pk3", yard_pack());
+  Session s;
+  s.map = "yard";
+  s.window_base = here;
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_allowdownload" ? std::string("0") : std::string();
+  };
+  s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
+                            std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  s.run(6);
+  CHECK(!s.remote.active && s.new_levels == 0);
+  CHECK_MSG(s.remote.why.find("Set cl_allowdownload to 1") != std::string::npos, s.remote.why);
+  CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
+  CHECK(!fs::exists(here / "baseq3" / "yard.pk3"));
+  fs::remove_all(there);
+  fs::remove_all(here);
 }
 
 TEST(a_server_that_sends_no_files_ends_the_join_in_words) {

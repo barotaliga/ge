@@ -79,6 +79,9 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
+  // Anything held is "any key" to the rules: it brings a dead player back and ends a wait.
+  if (move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0)
+    move.buttons |= gc::kQ3ButtonAny;
   move.weapon = uint8_t(q.hand.wanted > 0 ? q.hand.wanted : snap.player.weapon);
   return move;
 }
@@ -161,6 +164,9 @@ bool q3_remote_user_info(Remote& r) {
   tell("headmodel", figure);
   tell("password", r.setting("password"));
   if (moved) q3_client_set_info(q.join->end, info);
+  // And what the end itself reads: the packets a second and the drawn time's nudge.
+  if (r.c2spps > 0) q.join->end.config.max_packets = r.c2spps;
+  q.time_nudge_ms = std::clamp(std::atoi(r.setting("cl_timenudge").c_str()), -30, 30);
   return moved;
 }
 
@@ -193,6 +199,7 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
       q.join->route_failed = "The route in cl_proxyaddr does not read: " + route_error;
     }
   }
+  (void)q3_remote_user_info(r);   // the game's own settings, before the connect carries the info
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
   q.shared.stage = ClientStage::challenge;
   remote_record_restart(r);  // the level kept for `record`
@@ -338,6 +345,13 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   bool gone = false;
   for (Q3ClientEvent& e : end.events) {
     if (e.kind == Q3ClientEvent::Kind::refused) refused = e.text;
+    if (e.kind == Q3ClientEvent::Kind::printed) {
+      for (size_t at = 0; at < e.text.size();) {
+        const size_t stop = std::min(e.text.find('\n', at), e.text.size());
+        if (stop > at) said.push_back(e.text.substr(at, stop - at));
+        at = stop + 1;
+      }
+    }
     if (e.kind == Q3ClientEvent::Kind::dropped) {
       dropped = e.text;
       gone = true;
@@ -369,6 +383,17 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         std::erase_if(q.fetching, [&](const std::string& name) {
           return std::find(q.unsent.begin(), q.unsent.end(), name) != q.unsent.end();
         });
+        // cl_allowdownload 0 (the game's default) fetches nothing: the level is played out of
+        // the window's own packs when it is in them, and the join ends in words when not.
+        if (!q.fetching.empty() && !gone && r.setting && r.setting("cl_allowdownload") == "0") {
+          const std::string level = "maps/" + q.loading + ".bsp";
+          if (ge::vfs::find(*r.packs_from, level) == nullptr) {
+            dropped = "The server plays " + q.loading + " out of " + q.fetching.front() +
+                      ", which this game does not have. Set cl_allowdownload to 1 to fetch it.";
+            gone = true;
+          }
+          q.fetching.clear();
+        }
         if (!q.fetching.empty() && !gone) {
           q3_client_fetch(end, q.fetching.front());
           said.push_back("Fetching " + q.fetching.front() + " from the server");
@@ -506,7 +531,9 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // Everything between the last two snapshots, one snapshot behind the newest (cl_lerp).
   r.lerped = 0;
   if (r.lerp && r.frame_old_s >= 0 && r.frame_new_s > r.frame_old_s) {
-    const double f = (now_s - r.frame_new_s) / (r.frame_new_s - r.frame_old_s);
+    // cl_timenudge moves the drawn time: below zero draws later than told, nearer the newest.
+    const double f =
+        (now_s - q.time_nudge_ms * 1e-3 - r.frame_new_s) / (r.frame_new_s - r.frame_old_s);
     const auto t = static_cast<float>(std::clamp(f, 0.0, 1.0));
     r.lerped = drawn_between(st.entities, r.ents_old, r.ents_new, t) +
                drawn_between(st.players, r.players_old, r.players_new, t);
