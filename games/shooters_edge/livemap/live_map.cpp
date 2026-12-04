@@ -887,8 +887,8 @@ void add_live_map_cvars(ge::console::Cvars& cvars, LiveMapSettings& s) {
   cvars.bind({.name = "demo_map",
               .fallback = "0",
               .flags = ge::console::kArchive,
-              .help = "The live map of a match watched on TV or in a recording, never on a server "
-                      "joined. M cycles it.",
+              .help = "The live map of a match you watch: on TV, in a recording or spectating a "
+                      "server, never while you play on one. M cycles it.",
               .kind = CvarKind::integer,
               .min = 0,
               .max = 2,

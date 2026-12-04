@@ -1539,8 +1539,9 @@ int run_main(int argc, char** argv) {
       bench.smooth = remote.lerp = bench.lerp.strides = picture.lerp_move != 0;
       const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
       const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed
+      const bool watching = !drawn_remote || remote.end.cfg.spectator;  // TV, demos, spectating
       if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
-                                         keys_free && !drawn_remote);
+                                         keys_free && watching);
           to >= 0)
         bench.demo.track = playback.track = to;  // the live map's Space (livemap/watch.hpp)
       playback.rate = drawn_remote ? 1 : slm::watch_fly_step(live_map, wall);  // the map's fly (M)
@@ -1682,10 +1683,10 @@ int run_main(int argc, char** argv) {
       bench_demo_fx.draw_own = demo_eyes.behind > 0 || own_behind > cl::kOwnFigureUnits;
       bench_demo_fx.own_alpha = demo_eyes.behind > 0 ? 1 : float(cl::own_figure_alpha(own_behind));
       view.frame = static_cast<uint64_t>(presented);
-      cl::from_above(*world, !drawn_remote &&
-                                 slm::watch_fly_view(live_map, view, w, h, playback.bar_bottom_px));
+      cl::from_above(*world,
+                     watching && slm::watch_fly_view(live_map, view, w, h, playback.bar_bottom_px));
       overlay.begin(w, h);
-      if (!drawn_remote && bench_map)  // the live map under the HUD: TV and demos alone
+      if (watching && bench_map)  // the live map under the HUD: watching, never playing
         slm::watch_frame(live_map, bench_folder.path ? *bench_folder.path : files, bench_map->file,
                          ds, overlay, w, h, playback.bar_bottom_px);
       se::Status hud_status = cl::demo_status(ds, t);
@@ -1755,7 +1756,7 @@ int run_main(int argc, char** argv) {
       cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
                   bench_fx);
       view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
-      auto* gun = (!drawn_remote && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
+      auto* gun = (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
                       ? nullptr
                       : &hand;
       cl::apply_view_from(view_from, view, std::string(adapter.game->id) + " " + ds.map);

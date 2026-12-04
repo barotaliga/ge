@@ -91,6 +91,10 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   // Dimmed while no classic game is open (`Host::game_open`): Shooter's Edge has no game of its
   // own, so there is nothing to play until SELECT GAME opens one.
   bool needs_game = false;
+  // A text item: the words it starts with. An action's `line` may name a text item of its page
+  // as `{id}`, written out as that item's words when the line runs; with one of them empty the
+  // line is not run and the page stays.
+  std::string_view starts = {};
 };
 
 // A page of a menu: its id and its title ("" for the root, which shows the game's own picture).

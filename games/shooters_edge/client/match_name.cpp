@@ -309,6 +309,7 @@ std::string free_numbered_file(const std::filesystem::path& folder, const std::s
 }
 
 void add_match_cvars(con::Console& c) {
+  if (c.cvars().find("match_auto_record") != nullptr) return;  // a server joined and a match here
   const con::CvarLayer layer(c.cvars(), "classic");
   const std::pair<const char*, const char*> formats[] = {
       {"solo", "solo/%n - [%M]"},
