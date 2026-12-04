@@ -212,9 +212,15 @@ TEST(a_scene_glides_between_two_snapshots_and_snaps_what_jumped) {
                  {.entity = 81, .weapon = cl::kQ3RocketLauncher, .origin = {900, 0, 0}}};
   before.lights = {{.entity = 80, .origin = {0, 0, 0}}};
   after.lights = {{.entity = 80, .origin = {90, 0, 0}}, {.entity = -1, .origin = {5, 5, 5}}};
+  // A rail a quarter gone that began 200 ms before the newer snapshot, a burst begun between
+  // the two, and one the newer snapshot began.
+  after.effects = {
+      {.born_ms = 900, .age = 0.25f}, {.born_ms = 1080, .age = 0.1f}, {.born_ms = 1100}};
   client::Q3Scene drawn = after;
   client::q3_scene_glide(before, 0.5f, drawn);
   CHECK(drawn.time_ms == 1050);
+  CHECK(drawn.effects[0].age == 0.25f * 0.75f && drawn.effects[0].born_ms == 900);
+  CHECK(drawn.effects[1].age == 0 && drawn.effects[2].age == 0);  // not begun yet: at its start
   CHECK(drawn.figures[0].origin.x == 20 && drawn.figures[0].pose.view[1] == 360);
   CHECK(drawn.figures[0].pose.now_ms == 1050);
   CHECK(drawn.figures[1].origin.x == 120);  // put there at once: never between
