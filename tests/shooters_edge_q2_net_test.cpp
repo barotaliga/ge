@@ -1071,7 +1071,8 @@ TEST(a_download_cut_short_is_resumed_from_what_is_held) {
     return path.starts_with("maps/") ? std::vector<uint8_t>(1, 1) : std::vector<uint8_t>{};
   };
   const std::string folder = dir.string();
-  resumed.held = ge::classic::content::held_in_folder([folder] { return std::string{folder}; });
+  resumed.held =
+      ge::classic::content::held_in_folder([&folder] { return folder; });  // as the window
   cn::Q2ClientConfig fresh = resumed;
   fresh.name = "fresh";
   int adds = 0, fresh_adds = 0;

@@ -57,6 +57,7 @@ TEST(quake_iii_arenas_rules_say_their_match_s_phase) {
   const sv::GameModule* q3 = sv::game_module("q3");
   if (q3 == nullptr) return;
   CHECK(q3->match_phase != nullptr);
+  if (q3->match_phase == nullptr) return;
   const sv::RulesRunner r = q3->make_rules({});
   ge::server::LobbyPhase phase = ge::server::LobbyPhase::intermission;
   CHECK(q3->match_phase(r, phase));
