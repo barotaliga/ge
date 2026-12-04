@@ -39,6 +39,7 @@
 #include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
@@ -1970,6 +1971,9 @@ gs::ServerGame make() {
   g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
   g.listing = listing_protocol("qw");
   g.match_report = match_report;
+  g.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
+    return cl::hot_recorded(c, kGameFolder, path);  // sv_hotspots
+  };
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {
     sheet_rows(*static_cast<const Game*>(game), out);

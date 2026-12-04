@@ -19,6 +19,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
 
 namespace shooters_edge::net {
@@ -180,16 +181,18 @@ std::span<const gs::GameRule> endpoint_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     // One by one: GCC's release build reads a range insert of the one-row table as out of bounds.
     std::vector<gs::GameRule> out;
-    for (std::span<const gs::GameRule> t : {std::span<const gs::GameRule>(gs::kRateRules),
-                                            std::span<const gs::GameRule>(gs::kAdmitRules),
-                                            std::span<const gs::GameRule>(gs::kIdleRules),
-                                            std::span<const gs::GameRule>(gs::kSkewRules),
-                                            std::span<const gs::GameRule>(gs::kNameRules),
-                                            std::span<const gs::GameRule>(gs::kLimitRules),
-                                            std::span<const gs::GameRule>(gs::kStatusRules),
-                                            std::span<const gs::GameRule>(gs::kLrconRules),
-                                            std::span<const gs::GameRule>(gs::kWebFilesRules),
-                                            std::span<const gs::GameRule>(kEndpointRules)})
+    for (std::span<const gs::GameRule> t :
+         {std::span<const gs::GameRule>(gs::kRateRules),
+          std::span<const gs::GameRule>(gs::kAdmitRules),
+          std::span<const gs::GameRule>(gs::kIdleRules),
+          std::span<const gs::GameRule>(gs::kSkewRules),
+          std::span<const gs::GameRule>(gs::kNameRules),
+          std::span<const gs::GameRule>(gs::kLimitRules),
+          std::span<const gs::GameRule>(gs::kStatusRules),
+          std::span<const gs::GameRule>(gs::kLrconRules),
+          std::span<const gs::GameRule>(gs::kWebFilesRules),
+          std::span<const gs::GameRule>(kEndpointRules),
+          std::span<const gs::GameRule>(shooters_edge::client::kHotRules)})
       for (const gs::GameRule& r : t) out.push_back(r);
     return out;
   }();

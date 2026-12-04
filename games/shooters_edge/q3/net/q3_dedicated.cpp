@@ -20,6 +20,7 @@
 #include "net/udp_socket.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -43,6 +44,7 @@ constexpr const char* kFirstMap = "q3dm1";
 // (`Game::cvars`), set through its console.
 constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
+    shooters_edge::client::kHotRules[0],
 };
 
 struct Game {
@@ -642,6 +644,9 @@ const gs::ServerGame& make() {
     };
     s.phase = phase;
     s.match_report = match_report;
+    s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
+      return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
+    };
     q3_watch_hooks(s);
     return s;
   }();
