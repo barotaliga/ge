@@ -103,6 +103,11 @@ foreach(src ${GE_TEST_SOURCES})
   if(missing_app)
     continue()
   endif()
+  # A presentation half deeper in a game ("<game>/<part>/app/...") draws too: built with the GPU.
+  file(STRINGS ${src} deep_app_includes REGEX "^#include \"[a-z0-9_]+/[a-z0-9_/]+/app/")
+  if(deep_app_includes AND NOT GE_GPU)
+    continue()
+  endif()
   # A test that includes a game's presentation half ("<game>/app/...") links it, and is built
   # only when it is (with the GPU).
   file(STRINGS ${src} game_app_includes REGEX "^#include \"[a-z0-9_]+/app/")
