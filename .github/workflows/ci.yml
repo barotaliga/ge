@@ -442,6 +442,12 @@ jobs:
         run: >-
           cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
           shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin
+      # The same with Quake III Arena's module alone (SE_GAMES=q3, docs/goals/M65g.md): its rows
+      # of the module tables link with Quake II's left out, so neither module leans on the other.
+      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=q3
+      - run: >-
+          cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
+          shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin
       - run: ccache --show-stats
 
   # Clang's front end over what a pull request changes (tools/clang-syntax.mjs): -fsyntax-only with
