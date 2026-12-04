@@ -68,6 +68,14 @@ struct ClassicArt {
   // The tag letters cut from the lit tags (`_sel`), each as wide as its plain one.
   std::map<char, ge::ui::Image> letters_lit;
 
+  // A look's own dressing of a list page (classic_pages.hpp): the picture `picture` laid at
+  // classic (x, y) behind the rows of the page `page` (`servers`, `demos`, `games`).
+  struct Decor {
+    std::string page, picture;
+    float x = 0, y = 0;
+  };
+  std::vector<Decor> decor;
+
   // The setup page's figure (`menuplyr`) as the pack's palette indices, to be dressed in a
   // player's colours; empty when the pack has none.
   std::vector<uint8_t> player_indices;
