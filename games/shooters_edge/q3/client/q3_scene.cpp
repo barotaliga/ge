@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -126,6 +127,12 @@ void q3_scene_lines(Q3Scene& scene) {
 
 namespace {
 
+// Whether two places are near enough to be drawn between.
+bool near_enough(const Vec3f& from, const Vec3f& to) {
+  const Vec3f gap = to - from;
+  return ge::shooter::dot(gap, gap) <= kQ3GlideMost * kQ3GlideMost;
+}
+
 // `to` moved back towards `from`; false (and `to` kept) when they are too far apart.
 bool between(const Vec3f& from, float f, Vec3f& to) {
   const Vec3f gap = to - from;
@@ -151,7 +158,8 @@ const Row* same(const std::vector<Row>& list, int32_t entity) {
 
 }  // namespace
 
-void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene) {
+void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene* before,
+                    const Q3Scene* next, const LerpSpans& spans) {
   if (!(f < 1)) return;
   f = std::max(0.0f, f);
   const int32_t newest = scene.time_ms;
@@ -161,9 +169,44 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene) {
     fig.pose.now_ms = scene.time_ms;
     const Q3SceneFigure* was = same(from.figures, fig.entity);
     if (was == nullptr || was->own != fig.own || was->jump_mark != fig.jump_mark) continue;
-    if (!between(was->origin, f, fig.origin)) continue;
-    for (size_t k = 0; k < fig.pose.view.size(); k++)
-      fig.pose.view[k] = turned_between(was->pose.view[k], fig.pose.view[k], f);
+    // The figure in the scenes either side, when it glides out of and into them: the curve.
+    const auto beside = [&](const Q3Scene* other, const Q3SceneFigure& near) {
+      const Q3SceneFigure* it = other != nullptr ? same(other->figures, fig.entity) : nullptr;
+      return it != nullptr && it->own == near.own && it->jump_mark == near.jump_mark &&
+                     near_enough(it->origin, near.origin)
+                 ? it
+                 : nullptr;
+    };
+    const Q3SceneFigure* older = beside(before, *was);
+    const Q3SceneFigure* newer = beside(next, fig);
+    if (older == nullptr && newer == nullptr) {
+      if (!between(was->origin, f, fig.origin)) continue;
+      for (size_t k = 0; k < fig.pose.view.size(); k++)
+        fig.pose.view[k] = turned_between(was->pose.view[k], fig.pose.view[k], f);
+      continue;
+    }
+    if (!near_enough(was->origin, fig.origin)) continue;
+    const auto curved = [&](float a, float move, const float* came, const float* goes) {
+      const float leave = came != nullptr ? lerp_knot(*came, move, spans.before) : move;
+      const float arrive =
+          goes != nullptr ? lerp_knot(move, *goes, spans.after) / spans.after : move;
+      return a + lerp_curve(f, leave, move, arrive);
+    };
+    const auto place = [&](float Vec3f::*m) {
+      const float came = older != nullptr ? was->origin.*m - older->origin.*m : 0;
+      const float goes = newer != nullptr ? newer->origin.*m - fig.origin.*m : 0;
+      return curved(was->origin.*m, fig.origin.*m - was->origin.*m,
+                    older != nullptr ? &came : nullptr, newer != nullptr ? &goes : nullptr);
+    };
+    fig.origin = {place(&Vec3f::x), place(&Vec3f::y), place(&Vec3f::z)};
+    const auto turn = [](float a, float b) { return turned_between(a, b, 1) - a; };
+    for (size_t k = 0; k < fig.pose.view.size(); k++) {
+      const float a = was->pose.view[k], b = fig.pose.view[k];
+      const float came = older != nullptr ? turn(older->pose.view[k], a) : 0;
+      const float goes = newer != nullptr ? turn(b, newer->pose.view[k]) : 0;
+      fig.pose.view[k] = curved(a, turn(a, b), older != nullptr ? &came : nullptr,
+                                newer != nullptr ? &goes : nullptr);
+    }
   }
   for (Q3SceneItem& item : scene.items) {
     if (item.back_ms >= 0) item.back_ms = std::max(0, item.back_ms - ahead);

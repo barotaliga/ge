@@ -62,6 +62,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
@@ -181,6 +182,9 @@ void q3_scene_lines(Q3Scene& scene);
 inline constexpr float kQ3GlideMost = 256;  // units: a thing that moved farther is not between
 // `scene` (a copy of the newer snapshot's) moved back towards `from` (the one before it): drawn
 // `f` of the way from `from` to itself, 0..1.
-void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene);
+// With `before` (the scene before `from`'s) and `next` (the one after `scene`'s) a figure runs on
+// the curve through the ones it glides out of and into (demo_lerp.hpp's THE CURVE).
+void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene* before = nullptr,
+                    const Q3Scene* next = nullptr, const LerpSpans& spans = {});
 
 }  // namespace shooters_edge::client

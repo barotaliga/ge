@@ -74,6 +74,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
@@ -288,6 +289,14 @@ struct DemoModuleView {
   DemoModuleView(const DemoModuleView&) = default;
   DemoModuleView& operator=(const DemoModuleView&) = default;
   virtual ~DemoModuleView() = default;
+};
+
+// The module views round the two a picture is drawn between (demo_lerp.hpp): the frame before
+// `from`'s and the one after `to`'s, either null when it is not to be drawn through.
+struct DemoViewAround {
+  const DemoModuleView* before = nullptr;
+  const DemoModuleView* next = nullptr;
+  LerpSpans spans;
 };
 
 struct DemoState {

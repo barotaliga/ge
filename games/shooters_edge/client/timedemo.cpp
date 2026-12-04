@@ -353,6 +353,18 @@ void snap(Timedemo& t) {
 
 }  // namespace
 
+void demo_peek(Timedemo& t) {
+  // A copy of the reader (the bytes lent to it, not copied) reads the frame after: the reader
+  // itself stands where it stood.
+  std::vector<uint8_t> bytes = std::move(t.demo.bytes);
+  t.ahead = t.demo;
+  t.ahead.bytes = std::move(bytes);
+  std::string error;
+  const DemoRead r = next_frame(t.ahead, error);
+  t.demo.bytes = std::move(t.ahead.bytes);
+  if (r == DemoRead::frame) lerp_ahead(t.lerp, t.ahead.state);
+}
+
 TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
   std::vector<DemoEffect> effects;  // every frame read's, the ones not drawn too
   for (;;) {
@@ -389,9 +401,10 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       effects.swap(s.effects);
       continue;
     }
-    if (t.smooth)
+    if (t.smooth) {
       lerp_frame(t.lerp, s, s.levels != t.levels);
-    else
+      if (t.lerp.curve && !t.seeking) demo_peek(t);
+    } else
       t.lerp.to.levels = -1;  // switched on again later: not drawn from a frame long gone
     if (s.levels != t.levels) {
       t.levels = s.levels;
@@ -435,6 +448,14 @@ TimedemoStep playdemo_step(Timedemo& t, double wall_dt_s, double speed, std::str
       out = s;
       break;
     }
+    // A frame far ahead of the clock is the recording's clock starting somewhere else (a server
+    // hours up, whose first messages carried no time): the run takes it up there, not drawn from
+    // the frame before, rather than standing still until it comes.
+    if (t.demo.state.time > t.clock + kMostPlayAhead) {
+      t.clock = t.demo.state.time;
+      t.lerp.between = false;
+      break;
+    }
   }
   t.demo.state.effects = std::move(effects);
   return out;
@@ -464,16 +485,21 @@ TimedemoStep demo_seek(Timedemo& t, double timeline_s, std::string& error) {
     t.demo.track = track;
   }
   TimedemoStep out = TimedemoStep::frame;
+  t.seeking = true;  // no frame read on the way is drawn: none is read ahead of
   const bool stop_at_intermission = std::exchange(t.seek_stops_at_intermission, false);
   while (t.timeline.t < timeline_s || t.demo.state.map.empty()) {
     if (stop_at_intermission && t.demo.state.intermission && !t.demo.state.map.empty()) break;
     const TimedemoStep s = timedemo_step(t, error);
-    if (s == TimedemoStep::error) return s;
+    if (s == TimedemoStep::error) {
+      t.seeking = false;
+      return s;
+    }
     if (s == TimedemoStep::end) {
       out = TimedemoStep::end;
       break;
     }
   }
+  t.seeking = false;
   t.clock = t.demo.state.time;
   t.skip = 0;
   if (t.smooth) lerp_frame(t.lerp, t.demo.state, true);  // not drawn from before the seek
