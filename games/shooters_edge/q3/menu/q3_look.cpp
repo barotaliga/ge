@@ -433,10 +433,19 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
-  if (!art->lists.glyphs.empty())
+  if (!art->lists.glyphs.empty()) {
     for (const auto& [name, said] : kListTitles)
       if (ui::Image title = word_picture(art->banner, said); !title.empty())
         art->lists.pictures.emplace(name, std::move(title));
+    // The recordings' page stands between the two frames, as the game's own does: each frame at
+    // its place on the 640 x 480 screen, in the list pages' 320 x 200 one (20 px lower).
+    const float density = art->lists.density;
+    for (const auto& [name, at] : {std::pair{"frame2_l", kFrameLeft}, {"frame1_r", kFrameRight}})
+      if (const ui::Image* frame = art->find(name)) {
+        art->lists.pictures.emplace(name, *frame);
+        art->lists.decor.push_back({"demos", name, at.x / density, at.y / density - 20});
+      }
+  }
   return art;
 }
 
