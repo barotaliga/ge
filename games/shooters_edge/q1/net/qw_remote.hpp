@@ -324,6 +324,12 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // The game's mounted files (null: not told), for a module whose servers check a client's
   // packs (Quake III Arena's: q3/net/q3_remote.hpp).
   const ge::vfs::SearchPath* packs_from = nullptr;
+  // A pack a server sent the window, kept in the game's folder and mounted, so the level that
+  // needs it can be read: `name` as the server calls it ("baseq3/arena.pk3"). False with `why`
+  // when it is not kept (a name that is no pack of this game's folder, one already there, a
+  // write that failed). Unset: the window fetches none.
+  std::function<bool(const std::string& name, std::span<const uint8_t> bytes, std::string& why)>
+      keep_pack;
   gn::Address server;
   bool active = false;
   bool left = false;  // a server was left (dropped or let go) since the window last took this
