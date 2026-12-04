@@ -27,7 +27,7 @@ TEST(the_join_settings_start_as_the_game_ships_them) {
   CHECK(value(c, "cl_allowdownload") == "0");
   CHECK(value(c, "cl_packetdup") == "1" && value(c, "cl_nodelta") == "0");
   CHECK(value(c, "cl_timeout") == "200" && value(c, "cl_shownet") == "0");
-  CHECK(value(c, "cl_showsend") == "0");
+  CHECK(value(c, "cl_showsend") == "0" && value(c, "cl_showtimedelta") == "0");
   // What only the window writes: a player's line does not move it.
   c.execute("cl_downloadname pak9.pk3");
   CHECK(value(c, "cl_downloadname").empty() && value(c, "cl_downloadsize") == "0");

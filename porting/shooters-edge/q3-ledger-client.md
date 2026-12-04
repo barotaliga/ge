@@ -70,7 +70,7 @@ file system's have their own tables below).
 | cvar.nextdemo | `nextdemo ""` | A command run when a demo or film ends (the demo loop) | missing | rank 3: none; ours loops by `startdemos` (`games/shooters_edge/client/main.cpp`) |
 | cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`games/shooters_edge/q3/net/q3_net_client.cpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
 | cvar.cl_showsend | `cl_showSend 0` | Prints each packet sent and the moves in it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `games/shooters_edge/q3/net/q3_net_client.cpp` ("out: message N, B bytes, M moves") |
-| cvar.cl_showtimedelta | `cl_showTimeDelta 0` | Prints the drift between the client's clock and the server's | missing | rank 3: none; the lagometer draws it (`games/shooters_edge/q3/hud/q3_lagometer.cpp`) |
+| cvar.cl_showtimedelta | `cl_showTimeDelta 0` | Prints the drift between the client's clock and the server's | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `games/shooters_edge/q3/net/q3_remote.cpp` ("time delta <ms>" as each snapshot comes) |
 | cvar.cl_debugmove | `cl_debugMove 0` | Draws the mouse's moves on the debug graph (1 yaw, 2 pitch) | missing | rank 3: none |
 | cvar.cl_noprint | `cl_noprint 0` | Nothing is printed to the console | missing | rank 3: none |
 | cvar.cl_conxoffset | `cl_conXOffset 0` | Moves the console's and the notify lines' text right | missing | rank 3: none |
@@ -144,8 +144,8 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.bindlist | `bindlist` | Lists every bound key | done | `engine/console/console_binds.cpp` |
 | cmd.cmd | `cmd <line>` | Sends the line to the server as a client command | done | `games/shooters_edge/net/game_commands.cpp`, sent by `games/shooters_edge/q3/net/q3_module.cpp` |
 | cmd.unknown-forward | (a word no command or setting has) | While connected it is sent to the server as a client command (`team red`, `kill`, `follow`); otherwise `Unknown command "<word>"` | done | `engine/console/console.hpp` (`set_unknown`), `games/shooters_edge/q3/net/q3_module.cpp` |
-| cmd.configstrings | `configstrings` | Lists the config strings the server sent, numbered | missing | rank 3: none with this game loaded |
-| cmd.clientinfo | `clientinfo` | Prints the connection state, the server and the user info | missing | rank 3: ours has `userinfo` for the last part (`engine/console/console_more.cpp`); the command itself is unknown |
+| cmd.configstrings | `configstrings` | Lists the config strings the server sent, numbered | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (each set string numbered, then their count) |
+| cmd.clientinfo | `clientinfo` | Prints the connection state, the server and the user info | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (the state, the server, the user info a pair a line) |
 | cmd.snd_restart | `snd_restart` | Starts the sound system again | done | `games/shooters_edge/client/menu_sound.cpp` (says it is not needed: sound settings apply at once) |
 | cmd.vid_restart | `vid_restart` | Starts the renderer again so latched video settings apply | done | `games/shooters_edge/client/window_cvars.cpp` (says it is not needed: video settings apply at once) |
 | cmd.disconnect | `disconnect` | Leaves the server or stops the demo | done | `games/shooters_edge/q1/net/qw_remote.cpp` |
@@ -163,7 +163,7 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.serverstatus | `serverstatus [server]` | Prints a server's settings and its players (number, score, ping, name) | missing | rank 3: the command is there (`games/shooters_edge/q1/net/qw_serverstatus.cpp`); verify: it asks a server of this game in the game's own status packet |
 | cmd.showip | `showip` | Prints this computer's addresses | done | `engine/net/net_commands.cpp` |
 | cmd.fs_openedlist | `fs_openedList` | Prints the names of the packs opened | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `path`, which lists the packs opened |
-| cmd.fs_referencedlist | `fs_referencedList` | Prints the names of the packs the game has read from | missing | rank 3: none |
+| cmd.fs_referencedlist | `fs_referencedList` | Prints the names of the packs the game has read from | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (the packs the level joined is played out of) |
 | cmd.model | `model [name]` | Sets the figure and the head together, or prints "model is set to <name>" | done | the `model` setting (`games/shooters_edge/client/settings.cpp`); the head always follows it (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 
 ## Renderer settings
@@ -342,9 +342,9 @@ The common layer's own settings a player or a config can touch.
 | cvar.com_zonemegs | `com_zoneMegs 16` | Megabytes of the small-allocation zone (latched) | not-taken | our design: no fixed memory pools |
 | cvar.com_hunkmegs | `com_hunkMegs 56` | Megabytes of the level's memory (latched); the famous one a big map needs raised | not-taken | our design: no fixed memory pools |
 | cvar.sv_cheats | `sv_cheats 1` | Read-only switch that lets cheat settings change | done | `engine/console/cvar.cpp` |
-| cvar.showpackets | `showpackets 0` | Prints every packet sent and received | missing | rank 3: the setting is there (`games/shooters_edge/q1/net/qw_remote.cpp`); verify: this game's client end prints through it |
-| cvar.showdrop | `showdrop 0` | Prints every packet dropped or out of order | missing | rank 3: as `showpackets`; verify |
-| cvar.net_qport | `net_qport <a number picked at start>` | The number a server tells apart clients behind one router by | missing | rank 3: ours is `qport` (`games/shooters_edge/q1/net/qw_remote.cpp`); the game's name is not a synonym |
+| cvar.showpackets | `showpackets 0` | Prints every packet sent and received | done | the window's setting (`games/shooters_edge/q1/net/qw_remote.cpp`) read by `games/shooters_edge/q3/net/q3_remote.cpp`: a line a message each way, as `cl_shownet 1` with `cl_showsend` |
+| cvar.showdrop | `showdrop 0` | Prints every packet dropped or out of order | done | the window's setting read by `games/shooters_edge/q3/net/q3_remote.cpp`: a snapshot thrown away is named (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
+| cvar.net_qport | `net_qport <a number picked at start>` | The number a server tells apart clients behind one router by | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` at the join (1..65535; 0 picks one) |
 | cvar.vm_cgame | `vm_cgame 2` | How the client game's module runs: 0 native, 1 interpreted, 2 compiled | not-taken | our design: the client game is our own code (`docs/porting/client.md`) |
 | cvar.vm_game | `vm_game 2` | The same for the server's rules | not-taken | our design: our rules are C++; mods' modules run on our VM (`docs/porting/rules.md`) |
 | cvar.vm_ui | `vm_ui 2` | The same for the menus | not-taken | our design: the menus are our own code (`docs/porting/client.md`) |

@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -724,6 +725,39 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   CHECK(!r.active);
 }
 
+TEST(the_connections_words_say_what_the_join_holds) {
+  Session s;
+  // Before any join each says where the window is not.
+  CHECK(q3_remote_strings(s.remote).size() == 1 &&
+        q3_remote_strings(s.remote)[0] == "Not connected to a Quake III Arena server.");
+  CHECK(q3_remote_client_info(s.remote).size() == 1 && q3_remote_packs_read(s.remote).size() == 1);
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_showtimedelta" ? std::string("1") : std::string();
+  };
+  if (!s.open(game_folder("ge_q3_remote_words"), true)) return;
+  s.run(3);
+  // The server's info is string 0 and names the map; the last line counts them.
+  const std::vector<std::string> strings = q3_remote_strings(s.remote);
+  CHECK(strings.size() > 3 && strings[0].starts_with("0: \\"));
+  CHECK_MSG(strings[0].find("\\mapname\\") != std::string::npos, strings[0]);
+  CHECK(strings.back() == std::to_string(strings.size() - 1) + " config strings set");
+  const std::vector<std::string> info = q3_remote_client_info(s.remote);
+  CHECK(info.size() > 4 && info[0] == "state: active" && info[1].starts_with("server: "));
+  const bool named = std::any_of(info.begin(), info.end(), [](const std::string& line) {
+    return line.starts_with("  name ") && line.size() > 23;
+  });
+  CHECK(named);
+  // The packs the level is played out of: the game folder's, by their names without endings.
+  const std::vector<std::string> packs = q3_remote_packs_read(s.remote);
+  CHECK_MSG(packs.size() == 1 && packs[0].find("baseq3/") != std::string::npos, packs[0]);
+  // cl_showtimedelta: a line a snapshot, a number of milliseconds.
+  const auto deltas = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.starts_with("time delta ") && line.size() > 11;
+  });
+  CHECK_MSG(deltas > 10, std::to_string(deltas));
+  remote_disconnect(s.remote);
+}
+
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   Session s;
   s.remote.setting = [](const std::string& name) {
@@ -732,6 +766,8 @@ TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
            : name == "cl_packetdup" ? std::string("9")
            : name == "cl_nodelta"   ? std::string("1")
            : name == "cl_timeout"   ? std::string("30")
+           : name == "showpackets"  ? std::string("1")
+           : name == "showdrop"     ? std::string("1")
                                     : std::string();
   };
   s.remote.c2spps = 60;
@@ -743,6 +779,7 @@ TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   // Repeats held to what a packet can carry, whole snapshots asked, the silence allowed.
   const shooters_edge::net::Q3ClientConfig& own = q.join->end.config;
   CHECK(own.packet_repeats == 5 && own.no_delta && own.timeout_ms == 30000);
+  CHECK(own.show_net == 1 && own.show_send && own.show_drop);  // showpackets, showdrop
   CHECK(q.join->end.snapshots > 0 && q.join->end.snapshots_delta == 0);
   remote_disconnect(s.remote);
 }
