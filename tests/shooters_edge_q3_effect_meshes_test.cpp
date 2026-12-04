@@ -508,6 +508,38 @@ TEST(blood_and_pieces_are_left_out_by_the_players_switches) {
   CHECK(stage.frame(scene).meshes.empty());
 }
 
+TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  sc::Q3SceneFigure shooter = q3_stage::standing(1, 0, 100);
+  shooter.weapon = gc::kQ3Shotgun;
+  scene.figures.push_back(shooter);
+  const size_t bare = stage.frame(scene).meshes.size();
+  scene.time_ms = 5050;
+  scene.figures[0].fired_ms = 0;  // the shot is new to this scene
+  const size_t fired = stage.frame(scene).meshes.size();
+  CHECK(fired >= bare + 2);  // its two shells (and what the shot itself shows)
+  CHECK(stage.frame(scene).meshes.size() == fired);  // the same scene again throws no more
+  // Long after the flash they still lie; after four times the player's time they are gone.
+  scene.figures[0].fired_ms = 400;
+  scene.time_ms = 5450;
+  CHECK(stage.frame(scene).meshes.size() == bare + 2);
+  scene.time_ms = 5050 + 4 * 2500;
+  scene.figures[0].fired_ms = 10000;
+  CHECK(stage.frame(scene).meshes.size() == bare);
+  // The player's time at 0: none are thrown.
+  stage.picture.q3fx.shells_ms = 0;
+  scene.time_ms += 50;
+  scene.figures[0].fired_ms = 0;
+  const size_t dry = stage.frame(scene).meshes.size();
+  scene.figures[0].fired_ms = 400;
+  scene.time_ms += 400;
+  CHECK(stage.frame(scene).meshes.size() == bare);
+  CHECK(dry == fired - 2);
+}
+
 TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   Stage stage;
   stage.walled = true;

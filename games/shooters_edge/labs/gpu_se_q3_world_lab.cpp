@@ -27,7 +27,8 @@
 // body, blood, the flash of a teleport, and a shotgun's pellets on a wall. The shots end on the
 // first of the earlier frames, so each has left its mark by the frame that is kept; a shadow lies
 // under each figure. A body burst a second and a half before lies or flies in pieces with their
-// drips and stains, and the score for it rises over the first figure.
+// drips and stains, and the score for it rises over the first figure. `--things=3`: the two
+// figures alone near the eye, firing shotgun and machine gun, their shells flying and lying.
 //
 // `--rules=1` (the default) runs the game's own rules to each view's moment, as the game's frame
 // was staged: the map started, a player let in and set where the view stands, the level's clock
@@ -148,7 +149,7 @@ ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double
 constexpr int32_t kStruckMs = 250, kBurstMs = 1500;
 
 cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms, int32_t first,
-                   int32_t lead_ms, ge::brush::BrushTracer* world) {
+                   int32_t lead_ms, ge::brush::BrushTracer* world, bool shells = false) {
   namespace gc = ge::classic;
   cl::Q3Scene scene;
   scene.time_ms = time_ms - lead_ms;
@@ -181,6 +182,15 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   one.pose.view = {0, v.eye.yaw + 180, 0};
   one.pose.now_ms = time_ms;
   one.weapon = gc::kQ3RocketLauncher;
+  if (shells) {
+    // The shells alone: both stand near the eye, the first side on with the shotgun, a round
+    // a second.
+    one.origin = stood(110, -30);
+    one.pose.view[1] = v.eye.yaw + 90;
+    one.weapon = gc::kQ3Shotgun;
+    one.firing = true;
+    one.fired_ms = lead_ms % 1000;
+  }
   if (flags) {
     // On a map with flags the first carries the red one and is typing; the second has just
     // won an award.
@@ -196,6 +206,10 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   two.weapon = gc::kQ3Machinegun;
   two.powers = 1 << gc::kQ3PowerQuad;
   two.firing = true;
+  // A round every tenth of a second, counted back from the kept frame: its shell is thrown on
+  // the frame the round leaves.
+  two.fired_ms = lead_ms % 100;
+  if (shells) two.origin = stood(90, 40), two.powers = 0;
   if (flags) two.marks = gc::kQ3EfAwardImpressive;
   if (world != nullptr) {
     // With the effects it turns the lightning gun on the first figure.
@@ -205,6 +219,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
                              (180.0 / std::numbers::pi));
   }
   scene.figures.push_back(two);
+  if (shells) return scene;
   if (lead_ms <= kStruckMs) {
     cl::Q3SceneShot rocket;
     rocket.entity = first + 2;
@@ -947,7 +962,8 @@ void run(gl::Lab& lab) {
                             v.eye_height, v.dead);
   }
   const bool things = acting.empty() && lab.arg_num("things") != 0;
-  const bool effects = things && lab.arg_num("things") >= 2;
+  const bool shells = things && lab.arg_num("things") >= 3;
+  const bool effects = things && lab.arg_num("things") == 2;
   // The figures the staged scene shows, as a match names them: the second wears the first's
   // look when the files hold none of its own.
   const std::vector<std::string> figures =
@@ -1061,7 +1077,7 @@ void run(gl::Lab& lab) {
       const int32_t first = 1 + 4 * int32_t(&v - views.data());
       const Stood& held = stood[size_t(&v - views.data())];
       const cl::Q3Scene scene = things ? staged(map->bsp.map, v, int32_t(at_s * 1000), first, 0,
-                                                effects ? tracer.get() : nullptr)
+                                                effects ? tracer.get() : nullptr, shells)
                                        : held.scene;
       cl::FxFrame fx;
       if (by_rules) fx.models = held.movers;
@@ -1084,9 +1100,10 @@ void run(gl::Lab& lab) {
       // The frames before it: a tenth of a second apart while only a burst body's pieces fly,
       // a twentieth from when the shots strike. What a missile or a piece leaves behind it is
       // made as it flies.
-      for (int32_t lead = kBurstMs; effects && lead > 0; lead -= lead > 300 ? 100 : 50) {
-        const cl::Q3Scene before =
-            staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead, tracer.get());
+      for (int32_t lead = kBurstMs; (effects || shells) && lead > 0;
+           lead -= lead > 300 ? 100 : 50) {
+        const cl::Q3Scene before = staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead,
+                                          effects ? tracer.get() : nullptr, shells);
         fx.q3 = &before;
         ge::render::FrameView earlier = view;
         earlier.time_s = at_s - double(lead) * 0.001;
@@ -1279,7 +1296,8 @@ const gl::LabSpec kSpec{
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "
-      "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets)"},
+      "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets); 3: the two "
+      "figures alone near the eye, firing the shotgun and the machine gun, their shells thrown"},
      {"rules", "1",
       "1: the game's own rules run to each view's moment with a player stood at it, and the "
       "frame carries what they hold (doors, lifts and platforms where they are then; with "
