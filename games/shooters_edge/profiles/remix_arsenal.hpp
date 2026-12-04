@@ -21,6 +21,7 @@
 // ge:keywords view-model pickup-model fire-sound by-role remix_arsenal held_frames
 // ge:keywords cr_models remix_figure player-figure cr_physics remix_physics sv_physics
 // ge:keywords movement-feel body-physics misc_explobox misc_deadsoldier dead-body set-piece
+// ge:keywords remix_hits hit-set hit-rules
 // ge:skill shooter
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -29,6 +30,7 @@
 #include <span>
 #include <string_view>
 
+#include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
@@ -158,6 +160,12 @@ constexpr const RemixArsenal* remix_arsenal(std::string_view played, std::string
   return nullptr;
 }
 
+// THE HIT SET that goes with the weapons (genres/shooter/hit_rules.hpp): `played`'s rules fire
+// `items`'s weapons by `items`'s own rules for landing a shot and a blast on a body, wherever one
+// game's weapons are fired whole in another's rules; else, and for its own weapons, the played
+// game's own. Null for a game with no set.
+constexpr const ge::shooter::HitRules* remix_hits(std::string_view played, std::string_view items);
+
 // A THING RENAMED (`Look`): a rules engine of our own that names its models and sounds in code
 // (Quake II's) wears another game's by name: each name the rules register is sent to the
 // players as `to`, an entity drawn with that model takes `skin`, and is drawn `offset` units from
@@ -251,6 +259,13 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
   for (const RemixLooks& r : kRemixLooks)
     if (r.played == played && r.items == items) return &r;
   return nullptr;
+}
+
+constexpr const ge::shooter::HitRules* remix_hits(std::string_view played, std::string_view items) {
+  bool whole = false;
+  for (const RemixArsenal& r : kRemixArsenals) whole |= r.played == played && r.items == items;
+  for (const RemixLooks& r : kRemixLooks) whole |= r.played == played && r.items == items;
+  return ge::shooter::hit_set(whole ? items : played);
 }
 
 // The look `name` takes in `looks` (any case), or null when it keeps its own.

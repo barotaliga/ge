@@ -244,6 +244,12 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   threads the most CI rounds (fmt-check, agents-check, libm-check, lint and Clang's warnings on the changed files,
   `cli_diagnostics_test`, the tests the change reaches and the smoke digests of the labs it
   reaches, `ge digest --affected`). A game repo's is `ge precheck`.
+  **It builds only what the change reaches** (`node tools/change-scope.mjs` says which, before any
+  build): a change that stays inside one game module (`games/shooters_edge/q3/`), one game, one
+  plugin, one engine module or tests compiles those files, every file that includes one and the
+  programs they link into, and no other game's tests; a build file, a shader or anything else the
+  build reads builds everything. So keep a change inside its module when it can be, and working on
+  one game, build and play it with `make quake3` rather than `make build`.
   Run it in the background when it is long (a tool's background mode re-invokes you when it
   exits); never poll it in a loop.
 - **OPEN A PR AS A DRAFT; MARK IT READY ONLY WHEN IT CAN LAND.** A draft runs no CI (the runners
@@ -270,7 +276,9 @@ tools/setup-macos.sh  # the same for a Mac, from a fresh install (Homebrew, the 
 powershell -ExecutionPolicy Bypass -File tools\setup-windows.ps1  # the same for Windows (MSVC's Build Tools, every tool by winget); not elevated
 make setup        # once per machine: the setup script above that fits it (sudo on Linux)
 make run:fall_line # a game's window, its executable built first on the release preset (make run lists them; ARGS go to the game)
+make quake3       # one classic game alone, built as its own client and opened (make quake, make quake2 the same; make build:quake3 only builds): the engine, the plugins and that one game module, in build/release-q3
 make build        # cmake --preset debug && cmake --build (PRESET=release for -O2, no sanitizers)
+make build-lean   # everything but the test executables (what a cloud session's start builds: the debug tests' executables overrun its disk)
 make test         # build + ctest;  make test T=cli_ builds and runs only the tests the regex names
 make fmt          # clang-format in place;  make fmt-check is what CI runs
 make precheck     # BEFORE EVERY PUSH: fmt, agents, libm, fragments, build, lint, the tests and the labs' digests the change reaches (~40 s, more when it reaches labs)
@@ -305,7 +313,7 @@ make shaders-check # every embedded WGSL shader compiled by Tint offline, set by
 
 **A cloud session starts the build itself.** `.claude/settings.json`'s SessionStart hook runs
 `tools/session-start.sh`, which runs `tools/setup-ubuntu.sh` (the one list of Linux packages, CI's
-too) and then `make build` (the debug preset, reusing `build/debug/`) in the background while you read. Before you
+too) and then `make build-lean` (the debug preset, reusing `build/debug/`: everything but the test executables, which `make test T=` and precheck link as they run them) in the background while you read. Before you
 rely on the build, `tools/session-start.sh --wait` blocks until it is done and exits with its
 result; the output is `build/session-start.log`, the one-line state `build/session-start.status`.
 `make build`, `make test`, `make shaders-check` and precheck wait for it on their own (`tools/configure.sh`), so
@@ -325,7 +333,8 @@ request runs the gates (fmt-check, agents-check, libm-check, release-check, the 
 cheap, and the queue's combined tree needs them) and `clang-syntax`: Clang's front end over the
 changed files with the tree's warnings and -Werror, no build (`tools/clang-syntax.mjs`), which
 catches what GCC lets through and Apple Clang refuses; the merge queue adds the Linux GCC release
-compile (`linux-gcc`) and the same Clang check after it. THE
+compile (`linux-gcc`: what a narrow change reaches by `tools/change-scope.mjs`, everything
+otherwise) and the same Clang check after it. THE
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple
 Clang on arm64: another compiler and ISA), each building everything and running the whole suite,
 so the goldens and the labs' digests are held on both, plus the Linux GCC release row and
@@ -454,7 +463,7 @@ characters.
 | `games/shooters_edge/web/` | Shooter's Edge's web viewer (`shooters_edge_viewer`, the `web` preset): the packs and a demo fetched from a hub, the match played on the page's canvas | `net` |
 | `tests/` | `<topic>_test.cpp`, one executable each; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |
 | `porting/` | The WORKING AREA (above): the porting guide, the porting map, the golden-table generators. Deleted when porting ends | `port` |
-| `tools/` | The repository's checks and scripts: `check-agents.sh`, `agents-index.mjs` (the `ge:` tags, `docs/index.md`, `make find`), `skill-lessons.mjs`, `precheck.sh`, `lint.sh` | `write-code` |
+| `tools/` | The repository's checks and scripts: `check-agents.sh`, `agents-index.mjs` (the `ge:` tags, `docs/index.md`, `make find`), `skill-lessons.mjs`, `precheck.sh`, `change-scope.mjs`, `lint.sh` | `write-code` |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `Makefile`, `.github/workflows/` | The build and CI | `build` |
 
 ### Finding things

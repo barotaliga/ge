@@ -95,6 +95,8 @@ struct Q3Remote {
   // Packs the level needs that the window lacks, the one being fetched first; and those asked
   // for since the join, so one the server's list still wants after it came is not asked again.
   std::vector<std::string> fetching, fetched;
+  // Packs the server would not send, played without: never asked for again on this server.
+  std::vector<std::string> unsent;
   // The player run ahead of the server over the level the window loaded (null: as sent).
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead

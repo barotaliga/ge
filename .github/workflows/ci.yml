@@ -360,7 +360,8 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
 
   # Linux GCC, compile only, on every queued group that changes more than prose, `skip-ci`
-  # included: the release preset with the tree's -Werror, through main's compiler cache, then
+  # included: the release preset with the tree's -Werror, through main's compiler cache (all of
+  # it, or what a narrow change reaches: the scope step below), then
   # Shooter's Edge's binaries again without Quake II's module. No pull request row builds with
   # GCC, so without this a GCC-only warning (a missing break, a missing field initializer) lands
   # on main and breaks every thread's precheck.
@@ -404,14 +405,46 @@ jobs:
           restore-keys: ccache-ubuntu-24.04-g++-release-
       - run: ccache --zero-stats
       - run: cmake --preset release
-      - run: cmake --build --preset release
+      # HOW MUCH THE QUEUED CHANGE NEEDS BUILT (tools/change-scope.mjs). A NARROW change (C++ in
+      # one game module, game, plugin, engine module or test, and nothing the build itself reads)
+      # compiles its own files and every file that includes one, and links the programs and the
+      # tests those are in: a change to Quake III Arena's module builds no other game's tests.
+      # Anything else is WIDE and builds everything, as every push to main and the daily run do.
+      - name: How much the queued change needs built
+        id: scope
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          node tools/change-scope.mjs --base="$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
+          node tools/change-scope.mjs --base="$BASE" --github-output >> "$GITHUB_OUTPUT"
+      - name: Build everything (a wide change)
+        if: steps.scope.outputs.scope != 'narrow'
+        run: cmake --build --preset release
+      - name: Build what the change reaches (a narrow change)
+        if: steps.scope.outputs.scope == 'narrow'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          node tools/change-scope.mjs --base="$BASE" --targets --build=build/release --link-tests > "$RUNNER_TEMP/targets.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/targets.txt") targets"
+          if [ -s "$RUNNER_TEMP/targets.txt" ]; then xargs ninja -C build/release < "$RUNNER_TEMP/targets.txt"; fi
       # Clang's warnings over what the queued change reaches, every generated header now built
       # (tools/clang-syntax.mjs): GCC has passed these files, the macOS build on main has not.
       - run: make clang-syntax HEADERS=build/release BASE=${{ github.event.merge_group.base_sha }}
       # Shooter's Edge with Quake II's module left out (SE_GAMES=q1, docs/goals/M60.md): every
       # binary of the game still links, so no shared file comes to need a module's code. The
-      # shared sources come from the cache the build above just filled.
-      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=q1
+      # shared sources come from the cache the build above just filled. A change that stays
+      # inside game modules, another game or tests cannot move this build (it holds none of
+      # those files), so it runs only when the game's shared code or anything below it is reached.
+      - if: steps.scope.outputs.se_shared == 'true'
+        run: cmake --preset release -B build/release-q1 -DSE_GAMES=q1
+      - if: steps.scope.outputs.se_shared == 'true'
+        run: >-
+          cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
+          shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin
+      # The same with Quake III Arena's module alone (SE_GAMES=q3, docs/goals/M65g.md): its rows
+      # of the module tables link with Quake II's left out, so neither module leans on the other.
+      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=q3
       - run: >-
           cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
           shooters_edge_setv shooters_edge_bots_cli shooters_edge_hub_bin

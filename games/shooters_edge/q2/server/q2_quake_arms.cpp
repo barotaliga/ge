@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "core/prng.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
@@ -36,6 +37,9 @@ sh::Vec3f unit(sh::Vec3f v) {
   const float n = sh::length(v);
   return n > 0 ? v * (1 / n) : v;
 }
+
+// The hit set Quake's weapons bring here: their lines meet a player by Quake's own rules.
+const sh::HitRules& kQuakeHits = *profiles::remix_hits("q2", "q1");
 
 bool infinite(const Q2Server& s) { return fight_anyflag(s, 8192) || fight_midair(s); }
 
@@ -206,6 +210,7 @@ void quake_arms_spawn(Q2Server& s, int slot) {
 
 void quake_fire(Q2Server& s, int slot, int shots) {
   if (shots <= 0) return;
+  const FightHitScope quakes(s, kQuakeHits);
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
   const gc::Q1ArmId id = arm_of(w);
@@ -319,6 +324,7 @@ void quake_arms_frame(Q2Server& s, int slot, bool attack) {
   if (p.q1_cut_at <= 0 || s.level_time + 0.001 < p.q1_cut_at) return;
   p.q1_cut_at = 0;
   if (!p.alive) return;
+  const FightHitScope quakes(s, kQuakeHits);
   // The axe's cut lands: 64 units along the view as it is now, from 16 over the origin.
   const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
   const sh::Vec3f from = origin_of(p) + sh::Vec3f{0, 0, gc::kQ1EyeLift};
@@ -337,6 +343,7 @@ void quake_arms_frame(Q2Server& s, int slot, bool attack) {
 
 bool quake_missile(Q2Server& s, Q2Missile& m) {
   if (!sq_quake_shot(m.kind)) return false;
+  const FightHitScope quakes(s, kQuakeHits);
   const bool grenade = m.kind == SqShot::q1_grenade;
   if (s.level_time + 0.001 >= m.dies_at) {
     if (grenade)

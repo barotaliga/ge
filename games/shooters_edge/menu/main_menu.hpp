@@ -122,6 +122,8 @@ struct MenuTable {
   // write (figures.hpp); null: the figures under players/, written to `skin`.
   const struct FigureBook* figures = nullptr;
   bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
+  // The game's own menu look (own_look.hpp): its packs' menu pictures, drawn by its module.
+  const struct OwnLook* look = nullptr;
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }

@@ -83,8 +83,16 @@ TEST(a_square_has_unit_axes_square_to_its_normal_and_turns_about_it) {
   // A quarter turn puts one axis where the other was.
   const br::MarkSquare flat = br::mark_square(at, kUp, 0, 8);
   const br::MarkSquare turned = br::mark_square(at, kUp, 90, 8);
-  CHECK(near(dot(turned.across, flat.down), 1.0f, 1e-5f));
-  CHECK(near(dot(turned.down, flat.across), -1.0f, 1e-5f));
+  CHECK(near(dot(turned.across, flat.down), -1.0f, 1e-5f));
+  CHECK(near(dot(turned.down, flat.across), 1.0f, 1e-5f));
+  // The picture's hand: with `across` to the right, `down` runs down and `into` away. On a
+  // floor that is across to +y and down to +x.
+  CHECK(near(flat.across[1], 1.0f, 1e-5f));
+  CHECK(near(flat.down[0], 1.0f, 1e-5f));
+  const float hand[3] = {sq.across[1] * sq.down[2] - sq.across[2] * sq.down[1],
+                         sq.across[2] * sq.down[0] - sq.across[0] * sq.down[2],
+                         sq.across[0] * sq.down[1] - sq.across[1] * sq.down[0]};
+  CHECK(near(dot(hand, sq.into), 1.0f, 1e-5f));
   // No normal, no square.
   const float none[3] = {0, 0, 0};
   br::MarkCut cut;

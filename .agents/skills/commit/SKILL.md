@@ -21,6 +21,12 @@ and the tests it reaches (`cli_diagnostics_test`, each changed test, each change
 `ge:test`). Those are the gates that cost the most CI rounds; run it after the last edit, every
 push.
 
+Its build is as wide as the change: `node tools/change-scope.mjs` prints `narrow <units>` for a
+change that stays inside one game module, game, plugin, engine module or tests (then only those
+files, their includers and the programs they link into are built), and `wide: <why>` otherwise
+(`build` skill § One game, and only what a change reaches). A change kept inside its module is a
+shorter precheck and a shorter merge queue run.
+
 `make test` includes the `labs_smoke_*` slices: every lab, twice, against `tests/digests/`.
 
 All of them must be green. A failure you did not cause is still yours to fix or report.

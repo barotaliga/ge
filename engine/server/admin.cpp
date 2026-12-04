@@ -68,7 +68,7 @@ std::string pad(std::string s, size_t n, bool right = false) {
 // THE STATUS: the header and a row a seat; `addresses` for the console.
 std::string status_text(const Features& f, bool addresses) {
   const Server& s = *f.server;
-  std::string out = s.config.hostname + "  map " + s.config.map;
+  std::string out = s.config.hostname + "  map " + server_map(s);
   if (!has_session(f)) return out + "  (its players are the game's own)\n";
   const gn::SessionHost& h = s.session;
   const int n = gn::session_player_count(h, false);

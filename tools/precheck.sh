@@ -21,8 +21,11 @@
 #                    about four minutes, when the audit or its lists change)
 #      gpl-tree      when the change reaches C or C++: the changed files against our own code on
 #                    the other side of the licence line (`make gpl-tree`, about 15 s; CI runs it whole)
-#   5. build         every object and every program but the test executables, incremental
-#                    (PRECHECK_FULL_BUILD=1: the whole build); a change no build reads (prose,
+#   5. build         a NARROW change (tools/change-scope.mjs: C++ in one game module, game,
+#                    plugin, engine module or test) builds its own files, every file that includes
+#                    one and the programs they are linked into; any other change every object and
+#                    every program but the test executables (PRECHECK_WIDE=1: always that;
+#                    PRECHECK_FULL_BUILD=1: the whole build); a change no build reads (prose,
 #                    the gates' Node and Python tools) stops after step 4; under PRECHECK_MIN_FREE_GB
 #                    (default 10) free it warns first, and a full disk is named as the cause
 #   6. lint          clang-tidy over what the change since BASE (default origin/main) reaches,
@@ -152,12 +155,28 @@ lean_build() {
   tools/ccache-share.sh restore || true
   tools/configure.sh "$preset" >/dev/null
   local targets
-  mapfile -t targets < <(ninja -C "$build" -t targets all 2>/dev/null | awk -F': ' '
-    $2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $1 }
-    $2 ~ /_EXECUTABLE_LINKER/ && $1 !~ /^tests\// { print $1 }' | grep -v '^/')
+  # A NARROW change (tools/change-scope.mjs: C++ in a game module, a game, a plugin, an engine
+  # module or a test, and nothing the build itself reads) builds only its own files, every file
+  # that includes one, the libraries and programs those are in and the programs that link them:
+  # a change to one game module compiles no other game's tests, and what main changed elsewhere
+  # since the last build is not rebuilt for it. PRECHECK_WIDE=1 builds every object as below.
+  if [[ "$build_scope" == narrow* ]]; then
+    mapfile -t targets < <(node tools/change-scope.mjs --base="$base" --targets --build="$build" \
+      --also=ge,labs)
+  else
+    mapfile -t targets < <(ninja -C "$build" -t targets all 2>/dev/null | awk -F': ' '
+      $2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $1 }
+      $2 ~ /_EXECUTABLE_LINKER/ && $1 !~ /^tests\// { print $1 }' | grep -v '^/')
+  fi
   ((${#targets[@]})) || return 1
   printf '%s\n' "${targets[@]}" | xargs ninja -C "$build"
 }
+build_scope="wide: PRECHECK_WIDE=1"
+[[ "${PRECHECK_WIDE:-0}" == 1 ]] || build_scope="$(node tools/change-scope.mjs --base="$base")"
+if [[ "${PRECHECK_FULL_BUILD:-0}" == 1 ]]; then
+  build_scope="wide: PRECHECK_FULL_BUILD=1"
+fi
+echo "precheck: the build is $build_scope"
 if [[ "${PRECHECK_FULL_BUILD:-0}" == 1 ]]; then
   build_step=(make -s build PRESET="$preset")
 else

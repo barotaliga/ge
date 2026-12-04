@@ -7,7 +7,9 @@
 # The worker (this script with --worker) brings the container up to what the tree needs with
 # tools/setup-ubuntu.sh (the one list of Linux packages, CI's too; a no-op in well under a second
 # when nothing is missing), switching the Ubuntu archive to its HTTPS mirrors first because the
-# cloud session's proxy passes HTTPS alone, then runs `make build` into build/debug, reusing it,
+# cloud session's proxy passes HTTPS alone, then runs `make build-lean` into build/debug (every
+# object, library and program but no test executable: those overran the container's disk and
+# failed the build at its end; `make test T=` and precheck link the ones they run), reusing it,
 # so a second session or a resumed one rebuilds only what changed; a new container's first build
 # takes its objects and its deps from the shared build caches (tools/ccache-share.sh), which it
 # then saves. One worker at a time (a lock); a hook fired while one runs does nothing.
@@ -21,7 +23,7 @@
 # (one line: `running <started>`, `ok <finished>` or `failed <exit code> <finished>`). Before
 # relying on the build, an agent waits for it: `tools/session-start.sh --wait` blocks until
 # the worker is done and exits with its result. A failed build is rerun by hand with
-# `make build`; the log names the first error. The package step is cut off after GE_SETUP_TIMEOUT
+# `make build-lean`; the log names the first error. The package step is cut off after GE_SETUP_TIMEOUT
 # seconds (600) and tried twice, a worker stopped by a signal writes `failed killed ... during
 # <step>`, and one killed outright is named by --wait (`failed died`) instead of left `running`.
 #
@@ -70,8 +72,8 @@ worker() {
         echo "session-start: tools/setup-ubuntu.sh failed twice (above); the build continues without those packages"
     fi
     step=build
-    echo "== make build $(stamp)"
-    GE_SESSION_START_WORKER=1 make build
+    echo "== make build-lean $(stamp)"
+    GE_SESSION_START_WORKER=1 make build-lean
   } >>"$LOG" 2>&1 && rc=0 || rc=$?
   if ((rc == 0)); then
     tools/ccache-share.sh save >>"$LOG" 2>&1 || true
@@ -79,7 +81,7 @@ worker() {
     echo "== ok $(stamp)" >>"$LOG"
   else
     echo "failed $rc $(stamp)" >"$STATUS"
-    echo "== failed (exit $rc) $(stamp): rerun \`make build\` for the first error" >>"$LOG"
+    echo "== failed (exit $rc) $(stamp): rerun \`make build-lean\` for the first error" >>"$LOG"
   fi
   exit "$rc"
 }
@@ -100,7 +102,7 @@ wait_for() {
       local last
       last="$(grep '^== ' "$LOG" 2>/dev/null | tail -1)"
       echo "session-start: FAILED: the worker died without finishing (last step: ${last:-none})." >&2
-      echo "  Rerun it: tools/session-start.sh --worker (or tools/setup-ubuntu.sh, then make build)" >&2
+      echo "  Rerun it: tools/session-start.sh --worker (or tools/setup-ubuntu.sh, then make build-lean)" >&2
       echo "failed died $(stamp) after: ${last:-start}" >"$STATUS"
       exit 1
     fi

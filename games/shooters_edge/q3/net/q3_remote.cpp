@@ -341,6 +341,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
             dropped = "The server's " + name + " is not the one it sent";
             gone = true;
           }
+        // One the server would not send is not asked for twice.
+        std::erase_if(q.fetching, [&](const std::string& name) {
+          return std::find(q.unsent.begin(), q.unsent.end(), name) != q.unsent.end();
+        });
         if (!q.fetching.empty() && !gone) {
           q3_client_fetch(end, q.fetching.front());
           said.push_back("Fetching " + q.fetching.front() + " from the server");
@@ -348,8 +352,28 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       }
     }
     if (e.kind == Q3ClientEvent::Kind::unfetched && !q.fetching.empty()) {
-      dropped = "The server will not send " + q.fetching.front() + ": " + e.text;
-      gone = true;
+      // A pack the server keeps to itself ends the join only when the level is in none of the
+      // window's own: a server's extra pack of programs or looks is played without.
+      const std::string name = q.fetching.front();
+      const std::string level = "maps/" + q.loading + ".bsp";
+      if (r.packs_from == nullptr || ge::vfs::find(*r.packs_from, level) == nullptr) {
+        dropped = "The server will not send " + name + ": " + e.text;
+        gone = true;
+        continue;
+      }
+      said.push_back("The server will not send " + name + ", so the match is played without it");
+      q.unsent.push_back(name);
+      q.fetching.erase(q.fetching.begin());
+      if (!q.fetching.empty()) {
+        q3_client_fetch(end, q.fetching.front());
+        said.push_back("Fetching " + q.fetching.front() + " from the server");
+      } else {
+        if (!q.fetched.empty()) {
+          end.config.packs.packs = q3_packs_mounted(*r.packs_from);
+          q3_packs_want(end.config.packs.packs, *r.packs_from, "");
+        }
+        q3_client_command(end, "donedl");
+      }
     }
     if (e.kind == Q3ClientEvent::Kind::fetched && !q.fetching.empty()) {
       const std::string name = q.fetching.front();

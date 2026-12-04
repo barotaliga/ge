@@ -124,6 +124,9 @@ std::string take_in_words(const content::ImportReport& r, const std::string& fro
               std::string(r.packs[i]->folder);
     play += " to play " + std::string(r.packs.size() == 1 ? "it" : "a mission pack") + ".";
   }
+  if (!r.mods.empty())
+    play += " " + std::to_string(r.mods.size()) + (r.mods.size() == 1 ? " mod" : " mods") +
+            " came with it: pick one on the SELECT GAME page.";
   const bool have_game = has_game(r);
   const std::string needs =
       have_game ? ""

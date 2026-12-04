@@ -7,13 +7,18 @@
 // off level with a standing player's place at every distance from 0 to 200 units. Quake's blast
 // names no radius: its is the damage and 40 more.
 //
+// THE SHOT: a line straight past a standing player, from dead on to 20 units beside his place:
+// where each set stops it (the box's half width and the set's skin short of it), or lets it by.
+//
 // What it shows: the points that arrive by the distance under each set, the speed the blow throws
 // the player at, and the tables: the three sets' rules side by side, and the numbers at a few
 // distances. No walls here: which lines must be clear is in the table. Deterministic: the digest
 // holds the numbers.
 //
-// ge:summary Lab: one blast on one player under Quake's, Quake II's and Quake III Arena's hit sets
+// ge:summary Lab: one blast and one shot on one player under Quake's, Quake II's and Quake III
+// ge:summary Arena's hit sets
 // ge:keywords lab se-remix-hits hit-rules hit-set blast points push knockback reach falloff
+// ge:keywords direct-hit hit-box skin shot_meets
 // ge:keywords cr_items classic-remix q1 q2 q3 rocket radius-damage
 // ge:skill shooter labs
 // ge:test tests/shooter_hit_rules_test.cpp
@@ -63,7 +68,66 @@ Landed land(const sh::HitRules& set, float away) {
   return {float(int(points)), speed, way.z * speed};
 }
 
+// How far short of a standing player's place a level line stops that passes `beside` it under a
+// set (0: it goes by).
+float stops_short(const sh::HitRules& set, float beside) {
+  const sh::Vec3f from{-200, beside, 6}, to{200, beside, 6};
+  const sh::ShotMeet met = sh::shot_meets(set, from, to, sh::shot_box(set, {}, false, 32));
+  return met.hit() ? -(from.x + (to.x - from.x) * met.fraction) : 0;
+}
+
+void shots(gl::Lab& lab) {
+  gl::LabTable boxes{"A DIRECT HIT, SET BY SET",
+                     {"set", "a standing player's box (u)", "a ducked player's top (u over)",
+                      "a line stops short by (u)", "a line ending within that of a side"},
+                     {}};
+  for (const Game& g : kGames) {
+    const sh::HitRules& s = *g.set;
+    boxes.rows.push_back({std::string(g.name),
+                          fixed(s.box_half * 2, 0) + " wide, " + fixed(s.box_under, 0) +
+                              " under to " + fixed(s.box_over, 0) + " over",
+                          s.box_ducked > 0 ? fixed(s.box_ducked, 0) : "the body's own",
+                          fixed(s.skin, 5), s.skin_reaches ? "meets it" : "misses"});
+    lab.metric(std::string(s.id) + ".box.half", s.box_half, "u");
+    lab.metric(std::string(s.id) + ".skin", s.skin, "u");
+    lab.metric(std::string(s.id) + ".stops.dead_on", stops_short(s, 0), "u");
+    lab.metric(std::string(s.id) + ".stops.beside15_5", stops_short(s, 15.5f), "u");
+  }
+  lab.table(boxes);
+  if (!lab.wants("shot")) return;
+  gl::LineChart c;
+  c.spikes = false;
+  c.frame = {
+      "WHERE A SHOT'S LINE STOPS, SET BY SET",
+      "a level line past a standing player (Quake's lies under Quake II's); 0: the line goes by",
+      "how far beside the player's place the line passes (units)",
+      "stops this far short of his place (units)",
+      960,
+      420};
+  for (const Game& g : kGames) {
+    gl::Trace trace{std::string(g.name) + "'s set", {}, {}};
+    for (int step = 0; step <= 160; ++step) {
+      const float beside = float(step) * 0.125f;
+      trace.x.push_back(beside);
+      trace.y.push_back(stops_short(*g.set, beside));
+    }
+    c.traces.push_back(trace);
+  }
+  const gl::Chart ch = gl::line_chart(c);
+  lab.shot({"shot",
+            ch.title,
+            "A shot's line past a standing player under each game's hit set. Quake's and Quake "
+            "II's test a box 32 wide and stop the line 1/32 of a unit short of its side; Quake "
+            "III Arena's tests one 30 wide and stops 1/8 short.",
+            "a line passing between 15 and 16 units beside a player meets him by Quake's and "
+            "Quake II's sets and goes by under Quake III Arena's: its weapons need the truer aim "
+            "in any game they are taken to",
+            {{"line", "level, 6 over the place"}}},
+           gl::to_picture(ch.plot));
+}
+
 void run(gl::Lab& lab) {
+  shots(lab);
   gl::LabTable sets{"THE THREE HIT SETS",
                     {"set", "reached when", "points", "seen along", "pushed from",
                      "speed a point (u/s)", "on oneself"},

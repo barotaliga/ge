@@ -893,6 +893,11 @@ bool server_map_loaded(const Server& s, std::string& seen) {
   return true;
 }
 
+std::string server_map(const Server& s) {
+  std::string map = s.state ? server_public_status(s).map : std::string();
+  return map.empty() ? s.config.map : map;
+}
+
 uint64_t server_digest(const Server& s) { return s.state && s.game ? s.game->hash(s.state) : 0; }
 
 double server_time(const Server& s) { return static_cast<double>(s.now_us) / 1e6; }

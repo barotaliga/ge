@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q2_fight_test.cpp
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -322,6 +323,7 @@ void print_all(Q2Server& s, std::string text, int level = 1) {
 
 // A line from `from` to `to` through the walls and the living players (not those in `skip`, a
 // bit per slot).
+constexpr float kStandingTop = 32;  // a standing player's box over his place
 Line shoot_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int skip_entity = -1) {
   Line out;
   const gc::Q2Trace t = map_trace(s, from, {}, {}, to, kShotMask, skip_entity);
@@ -341,7 +343,14 @@ Line shoot_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int sk
         maxs = hi;
       }
     }
-    const float f = sq_enter_box(from, to, at + mins, at + maxs);
+    float f = -1;
+    if (s.line_hits == nullptr) {
+      f = sq_enter_box(from, to, at + mins, at + maxs);
+    } else {  // another game's weapon: its set's box, its skin short
+      const sh::HitBox box = sh::shot_box(*s.line_hits, at, maxs.z < kStandingTop, maxs.z);
+      if (const sh::ShotMeet met = sh::shot_meets(*s.line_hits, from, to, box); met.hit())
+        f = met.fraction;
+    }
     if (f >= 0 && f < out.fraction) {
       out.fraction = f;
       out.player = i;
@@ -379,7 +388,7 @@ bool can_damage(Q2Server& s, sh::Vec3f at, int i, const sh::HitRules& hits = sh:
 // The hit set a weapon brings (genres/shooter/hit_rules.hpp): Quake's weapons hit by Quake's
 // rules, everything else by the game's own. And the speed a blow of `knockback` adds by it.
 const sh::HitRules& hits_of(int weapon) {
-  return sq_quake_weapon(weapon) ? sh::kQ1Hits : sh::kQ2Hits;
+  return *profiles::remix_hits("q2", sq_quake_weapon(weapon) ? "q1" : "q2");
 }
 float push_of(int weapon, int knockback, bool own) {
   return sq_quake_weapon(weapon) ? sh::blow_push(sh::kQ1Hits, float(knockback), own)
@@ -1952,6 +1961,10 @@ void monster_noise(Q2Server& s, int slot, sh::Vec3f at, bool impact) {
 
 FightLagScope::FightLagScope(Q2Server& sv, int slot) : s(sv) { s.lag_shooter = slot; }
 FightLagScope::~FightLagScope() { s.lag_shooter = -1; }
+FightHitScope::FightHitScope(Q2Server& sv, const sh::HitRules& hits) : s(sv), was(sv.line_hits) {
+  s.line_hits = &hits == &sh::kQ2Hits ? nullptr : &hits;
+}
+FightHitScope::~FightHitScope() { s.line_hits = was; }
 Line fight_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int skip_entity) {
   return shoot_line(s, from, to, skip, skip_entity);
 }

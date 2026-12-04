@@ -546,8 +546,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
           return;
         }
         if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
-        const std::filesystem::path named =
-            match_record_name(s.config.map, wall_unix_us() / 1000000);
+        const std::string map = server_map(s);  // the map played now, not the one started on
+        const std::filesystem::path named = match_record_name(map, wall_unix_us() / 1000000);
         match_path = (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
                          .string();
         match_out.open(match_path, std::ios::binary);
@@ -558,7 +558,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
           return;
         }
         match_write();
-        std::printf("autorecord: the match on %s, recording to %s\n", s.config.map.c_str(),
+        std::printf("autorecord: the match on %s, recording to %s\n", map.c_str(),
                     match_path.c_str());
         return;
       }

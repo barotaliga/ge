@@ -1379,6 +1379,7 @@ int run_main(int argc, char** argv) {
         if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
       }
     }
+    render_words.reload_asked |= cl::look_stale(world.get(), cl::busy(loader), cl::busy(demo_load));
     // A map started on the window's own server: its place names read (the same map keeps them).
     if (!remote.active && !bench.active && listen.map) {
       place_seen.on = false;
@@ -1404,7 +1405,8 @@ int run_main(int argc, char** argv) {
     }
     if (!elsewhere) {
       bool fresh = false;
-      const bool was_loading = cl::busy(loader);  // and failed, nothing up: the title again
+      // A load that failed with nothing up: the title again. A joined server's level is up.
+      const bool was_loading = cl::busy(loader) && !remote.active;
       if (const int code = cl::take_load(loader, window_at(t), listen, console, measured, t, world,
                                          world_current, fresh))
         return code;

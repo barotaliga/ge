@@ -4,7 +4,7 @@ PRESET ?= debug
 # Tracked AND new (untracked, not ignored) files, so a file not yet `git add`ed is formatted too.
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
-.PHONY: setup run build test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
+.PHONY: setup run build build-lean test fmt fmt-check lint clang-syntax agents-check clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
@@ -29,6 +29,7 @@ RUN_EXE_shooters_edge := se
 RUN_PRESET ?= release
 run:
 	@echo "make run:<game> builds a game and opens its window; the games: $(GAMES)"
+	@echo "make quake, make quake2, make quake3 build one classic game alone and open it (make build:quake only builds)"
 
 run\:%:
 	@[ -d games/$* ] || { echo "make run:$*: no game named $*; the games: $(GAMES)." >&2; exit 1; }
@@ -38,6 +39,29 @@ run\:%:
 	@tools/ccache-share.sh save
 	build/$(RUN_PRESET)/$(or $(RUN_EXE_$*),games/$*/$*) $(ARGS)
 
+# One classic game alone, as its own client (Shooter's Edge built with only that game's module,
+# SE_GAMES: the window starts the game at once, with no SELECT GAME): make quake, make quake2,
+# make quake3 build it and open its window; make build:quake only builds it. Each has a build
+# folder of its own (build/$(RUN_PRESET)-<id>), so switching games rebuilds nothing, and its
+# engine objects come from the compiler cache. ARGS goes to the game:
+#   make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map q3dm17"
+ONE_GAMES := quake quake2 quake3
+ONE_GAME_ID_quake := q1
+ONE_GAME_ID_quake2 := q2
+ONE_GAME_ID_quake3 := q3
+ONE_GAME_DIR = build/$(RUN_PRESET)-$(ONE_GAME_ID_$*)
+.PHONY: $(ONE_GAMES)
+$(ONE_GAMES): %: run\:%
+
+$(addprefix build\:,$(ONE_GAMES)): build\:%:
+	@tools/ccache-share.sh restore
+	@[ -f $(ONE_GAME_DIR)/build.ninja ] || cmake --preset $(RUN_PRESET) -B $(ONE_GAME_DIR) -DSE_GAMES=$(ONE_GAME_ID_$*)
+	cmake --build $(ONE_GAME_DIR) --target shooters_edge
+	@tools/ccache-share.sh save
+
+$(addprefix run\:,$(ONE_GAMES)): run\:%: build\:%
+	$(ONE_GAME_DIR)/se $(ARGS)
+
 # A new cloud container first takes the shared build caches (tools/ccache-share.sh: the compiler
 # cache and .cache/deps; a no-op elsewhere and once the local caches have entries), and a good
 # build puts them back for the next container (in the background, at most every half hour).
@@ -45,6 +69,18 @@ build:
 	@tools/ccache-share.sh restore
 	tools/configure.sh $(PRESET)
 	cmake --build --preset $(PRESET)
+	@tools/ccache-share.sh save
+
+# Everything but the test executables: every object, every library and every program, as
+# precheck's wide build has it. The debug preset's test executables are about 200 MB each under
+# ASan, more than a cloud container's disk holds at once; `make test T=<regex>` and precheck link
+# the ones they run. The session's start (tools/session-start.sh) builds this.
+build-lean:
+	@tools/ccache-share.sh restore
+	tools/configure.sh $(PRESET)
+	ninja -C build/$(PRESET) -t targets all | awk -F': ' \
+	  '$$2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $$1 } $$2 ~ /_EXECUTABLE_LINKER/ && $$1 !~ /^tests\// { print $$1 }' | \
+	  grep -v '^/' | xargs ninja -C build/$(PRESET)
 	@tools/ccache-share.sh save
 
 # Every test case in parallel, one per core (CTEST_PARALLEL_LEVEL overrides). T=<regex> runs only
