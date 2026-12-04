@@ -42,6 +42,17 @@ void silence(Cinematic& c, ge::audio::Synth& synth) {
                 [&](const std::unique_ptr<ge::audio::Pcm>& p) { return !synth.reads(*p); });
 }
 
+// The frame last read put on the screen.
+void show(Cinematic& c) {
+  if (c.film) {
+    c.picture.width = c.roq.width, c.picture.height = c.roq.height;
+    c.picture.rgba = c.roq_frame.rgba;
+    c.picture.revision++;
+  } else {
+    to_picture(c.picture, c.cin.width, c.cin.height, c.frame.pixels, c.frame.palette);
+  }
+}
+
 // The file shown now put away.
 void close(Cinematic& c, ge::audio::Synth& synth) {
   silence(c, synth);
@@ -49,6 +60,7 @@ void close(Cinematic& c, ge::audio::Synth& synth) {
   c.store.clear();
   c.bytes = {};
   c.still = false;
+  c.at_end = false;
   c.shown = -1;
   c.picture = {};
 }
@@ -56,8 +68,14 @@ void close(Cinematic& c, ge::audio::Synth& synth) {
 // The chain's next file opened; false when it cannot be (said why) and is passed over.
 bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, double t) {
   const size_t plus = c.left.find('+');
-  const std::string name = c.left.substr(0, plus);
+  c.entry = c.left.substr(0, plus);
   c.left = plus == std::string::npos ? std::string() : c.left.substr(plus + 1);
+  // The file's name, then its own word: 1 holds its last picture, 2 plays it again and again.
+  const size_t word = c.entry.find(' ');
+  const std::string name = c.entry.substr(0, word);
+  const std::string how = word == std::string::npos ? std::string() : c.entry.substr(word + 1);
+  c.hold = how == "1", c.loop = how == "2";
+  c.at_end = false;
   const bool still = name.size() > 4 && name.ends_with(".pcx");
   const std::string path = (still ? "pics/" : "video/") + name;
   c.bytes = find_file(files, path, c.store);
@@ -130,6 +148,7 @@ bool cinematic_frame(Cinematic& c, const SearchPath& files, ge::audio::Synth& sy
     close(c, synth);
     return cinematic_frame(c, files, synth, false, false, false, t);
   }
+  if (c.at_end) return true;
   const int64_t want = int64_t((t - c.started) * c.fps);
   while (c.shown < want) {  // one frame a window frame at most behind: slower, never dropped
     std::string error;
@@ -143,18 +162,21 @@ bool cinematic_frame(Cinematic& c, const SearchPath& files, ge::audio::Synth& sy
     }
     if (!more) {
       if (damaged) c.said.push_back(c.showing + ": " + error);
+      if (!damaged && c.hold && c.shown >= 0) {  // its last picture stays until a key
+        show(c);
+        c.at_end = true;
+        silence(c, synth);
+        return true;
+      }
+      // Round again: the same file goes back to the chain's front.
+      if (!damaged && c.loop && c.shown >= 0)
+        c.left = c.left.empty() ? c.entry : c.entry + "+" + c.left;
       close(c, synth);
       return cinematic_frame(c, files, synth, false, false, false, t);
     }
     c.shown++;
     if (c.shown < want) continue;
-    if (c.film) {
-      c.picture.width = c.roq.width, c.picture.height = c.roq.height;
-      c.picture.rgba = c.roq_frame.rgba;
-      c.picture.revision++;
-    } else {
-      to_picture(c.picture, c.cin.width, c.cin.height, c.frame.pixels, c.frame.palette);
-    }
+    show(c);
   }
   return true;
 }
@@ -176,9 +198,19 @@ bool draw_cinematic(ge::ui::DrawList& list, const Cinematic& c, int width, int h
   return true;
 }
 
+bool film_keys(const ge::console::Console& console) {
+  for (const char* key : {"space", "enter", "escape", "mouse1"})
+    if (console.key_down(key)) return true;
+  return false;
+}
+
 bool film_step(Cinematic& c, std::string& ask, const SearchPath& files, ge::audio::Synth& synth,
                bool held, bool paused, bool map_asked, double t) {
-  if (!ask.empty()) cinematic_start(c, std::exchange(ask, {}));
+  if (!ask.empty()) {  // what plays gives way
+    c.left.clear();
+    if (!c.showing.empty()) close(c, synth);
+    cinematic_start(c, std::exchange(ask, {}));
+  }
   return cinematic_frame(c, files, synth, held, paused, map_asked, t);
 }
 
