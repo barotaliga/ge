@@ -55,6 +55,7 @@ constexpr uint8_t kSvcGeFeel = 122;        // the game's own: the move's feel
 constexpr uint8_t kSvcGeBack = 119;        // the game's own: an item taken and when it comes back
 constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, the ammunition
 constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
+constexpr uint8_t kSvcGeMatch = 116;       // the game's own: the match's phase (net/ge_ext.hpp)
 constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
 constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)
 constexpr size_t kLogKept = 512;
@@ -1316,6 +1317,12 @@ void send_frames(Q2NetServer& s) {
         rel.push_back(static_cast<uint8_t>(milli >> 8));
         c.share_sent = milli;
       }
+    }
+    if (c.told_match && c.match_sent != s.match_status) {  // the match's phase, when it changed
+      rel.push_back(kSvcGeMatch);
+      rel.insert(rel.end(), s.match_status.begin(), s.match_status.end());
+      rel.push_back(0);
+      c.match_sent = s.match_status;
     }
     if (c.told_back) write_items_back(s, c, rel);
     if (c.told_arsenal && s.game != nullptr) {  // the weapons held and the ammunition, when changed

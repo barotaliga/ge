@@ -566,6 +566,64 @@ TEST(the_original_programs_datagrams_are_read_by_both_ends) {
   }
 }
 
+TEST(a_player_on_the_servers_own_network_is_sent_every_frame_unless_told_not_to) {
+  for (const bool forced : {true, false}) {
+    cn::Q3ServerConfig config;
+    config.lan_force_rate = forced;
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far\\rate\\2000\\snaps\\5");
+    Seat& near = t.sit("\\name\\Near\\rate\\2000\\snaps\\5");
+    near.address = gn::ipv4(192, 168, 1, 5, 27960);
+    Seat& link = t.sit("\\name\\Link\\rate\\25000\\snaps\\5");
+    link.address = gn::Address{
+        gn::Family::ipv6, {0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7}, 27960};
+    t.run(1500);
+    CHECK(far.end.stage == cn::Q3ClientStage::active && near.end.stage == far.end.stage);
+    const uint64_t far_before = far.end.snapshots, near_before = near.end.snapshots;
+    t.run(2000);
+    const uint64_t far_got = far.end.snapshots - far_before;
+    const uint64_t near_got = near.end.snapshots - near_before;
+    CHECK_MSG(far_got >= 8 && far_got <= 12, std::to_string(far_got));
+    if (forced) CHECK(link.end.snapshots + 2 >= near.end.snapshots);  // sat a moment later
+    if (forced)
+      CHECK_MSG(near_got >= 38, std::to_string(near_got));  // every 50 ms frame of the table
+    else
+      CHECK_MSG(near_got >= 8 && near_got <= 12, std::to_string(near_got));
+  }
+}
+
+TEST(the_handshakes_round_trip_is_held_to_the_ping_limits_except_on_the_own_network) {
+  cn::Q3ServerConfig config;
+  config.min_ping = 500;  // the table's handshake takes a step or two of 10 ms
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    Seat& near = t.sit("\\name\\Near");
+    near.address = gn::ipv4(10, 0, 0, 5, 27960);
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes high pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+    CHECK(near.end.stage >= cn::Q3ClientStage::primed);
+  }
+  config.min_ping = 0;
+  config.max_ping = 5;
+  {
+    Table t(config);
+    Seat& far = t.sit("\\name\\Far");
+    t.run(600);
+    const cn::Q3ClientEvent* refused = first(far, CK::refused);
+    CHECK(refused && refused->text == "This server takes low pings only.\n");
+    CHECK(far.end.stage < cn::Q3ClientStage::connected);
+  }
+  config.min_ping = 5;
+  config.max_ping = 500;
+  Table t(config);
+  Seat& far = t.sit("\\name\\Far");
+  t.run(600);
+  CHECK(first(far, CK::refused) == nullptr && far.end.stage >= cn::Q3ClientStage::primed);
+}
+
 TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
   const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
   {
@@ -636,6 +694,12 @@ TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_res
   t.run(300);
   CHECK(t.server.slots[0].name == "Dee" && dee.end.stage >= cn::Q3ClientStage::primed);
   CHECK(ann.end.stage >= cn::Q3ClientStage::primed && bob.end.stage >= cn::Q3ClientStage::primed);
+  // A remote console's answer reaches a player in the game as words to say.
+  cn::q3_server_rcon_answer(t.server, t.server.slots[0].address, "map: yard\n");
+  t.run(100);
+  const cn::Q3ClientEvent* printed = first(dee, CK::printed);
+  CHECK(printed && printed->text == "map: yard\n");
+  CHECK(first(ann, CK::printed) == nullptr);
 }
 
 TEST(a_connect_is_refused_in_words) {

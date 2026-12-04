@@ -195,6 +195,35 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   t.run(3);
   CHECK(t.told_map() == "yard");
 
+  // The end's limits are the console's to set.
+  CHECK(t.type("sv_timeout 30") && t.type("sv_maxping 250") && t.type("sv_floodprotect 0"));
+  t.run(0.1);
+  CHECK(t.serve().host.end.config.timeout_ms == 30000);
+  CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
+  CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
+
+  // What the level tells every client, and what one player told the server, a key a line.
+  t.printed.clear();
+  CHECK(t.type("systeminfo") && t.type("dumpuser WALKER") && t.type("heartbeat"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("System info settings:\nsv_serverid ") != std::string::npos, t.printed);
+  CHECK(t.printed.find("userinfo\n--------\n") != std::string::npos);
+  CHECK_MSG(t.printed.find("\nname                Walker\n") != std::string::npos, t.printed);
+  CHECK(t.printed.find("\nrate                25000\n") != std::string::npos);
+
+  // A kick by a name no one has says so; by his own, colours and case aside, he is dropped.
+  t.printed.clear();
+  CHECK(t.type("kick Nobody"));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("No player here is named Nobody.") != std::string::npos, t.printed);
+  CHECK(game.seated(t.server.state) == 1);
+  CHECK(t.type("kick walker"));
+  t.run(1);
+  CHECK(game.seated(t.server.state) == 0);
+  t.connect();
+  t.run(3);
+  CHECK(game.seated(t.server.state) == 1);
+
   // A line neither the server nor the rules know is not taken; a kick drops him.
   t.printed.clear();
   CHECK(t.type("clientkick 3"));
@@ -209,6 +238,30 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
 
 // A window that makes a large level is silent for many seconds, then plays on: the link under
 // the session waits as long as the game itself would.
+TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_devmap";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "yard";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.type("devmap hall"));
+  t.run(3);
+  CHECK(t.told_map() == "hall" && t.serve().game->set.cheats);
+  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo], "sv_cheats") == "1");
+  CHECK(t.type("map yard"));
+  t.run(3);
+  CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
+  fs::remove_all(root);
+}
+
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
   fs::remove_all(root);

@@ -102,6 +102,7 @@ struct Q3Remote {
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
   Q3Predict predict;
+  int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
 };
 
 // Quake III Arena's state on `r`, made on the first ask.

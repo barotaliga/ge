@@ -42,6 +42,7 @@
 #include <string_view>
 #include <vector>
 
+#include "server/match.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
@@ -91,7 +92,8 @@ struct Q3Serve {
   // them last cleared them (the broadcast, q3_serve_tv.hpp).
   bool keep_told = false;
   std::vector<server::Q3ClientText> told;
-  std::string fault;  // the rules could not go on: the match is stopped
+  std::string fault;    // the rules could not go on: the match is stopped
+  int phase_told = -1;  // the match's phase last put in the server info (`status`)
   uint64_t frames = 0, snapshots = 0, entities_sent = 0, entities_kept_back = 0, restarts = 0;
 };
 
@@ -106,6 +108,11 @@ bool q3_serve_open(Q3Serve& serve, ge::net::Transport& socket, const Q3ServeConf
 bool q3_serve_level(Q3Serve& serve, std::string_view map_name, std::string_view entities,
                     const server::Q3Collide& collide, const ge::brush::Map* map);
 void q3_serve_restart(Q3Serve& serve);
+// The match's phase as the rules hold it: warm-up until they start the match, the countdown, the
+// match, the scores once they end it. The server info carries it as `status` in the words every
+// game's server says it (server/match_rules.hpp's phase_status), so a client records the match on
+// its own (client/match_auto.hpp); the server core reads it too (sv_autorecord).
+ge::server::LobbyPhase q3_serve_phase(const Q3Serve& serve);
 // One pass at the caller's clock.
 void q3_serve_frame(Q3Serve& serve, int64_t now_us);
 // What `slot`'s client sees now; false for a slot with no player in the match.

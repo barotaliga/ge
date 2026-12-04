@@ -81,7 +81,13 @@ struct Q3ServerConfig {
   int32_t zombie_ms = 2000;     // how long a dropped client's slot is kept
   int32_t timeout_ms = 200000;  // silence that drops a client
   int32_t max_rate = 0;         // bytes a second at most, whatever a client asks (0: its own)
-  bool flood_protect = true;    // an active client's commands for the game: one a second
+  // The handshake's round trip (challenge out, connect in) a client must be within to be let
+  // in, in milliseconds; 0: no limit. One on the server's own network is never held to them.
+  int32_t min_ping = 0, max_ping = 0;
+  bool flood_protect = true;  // an active client's commands for the game: one a second
+  // A client on the server's own network (a private or loopback address) is sent a snapshot
+  // every frame, whatever rate and pace it asks for.
+  bool lan_force_rate = true;
   // RESERVED SLOTS: the first `private_clients` slots are for clients whose info carries
   // `private_password` as its password; everyone else is seated after them, and a browser is told
   // the seats without them.
