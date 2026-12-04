@@ -1,0 +1,415 @@
+// games/shooters_edge/q3/client/q3_effect_meshes.hpp: a strip's side and corners, a ball of fire's
+// and a puff's size and fade, a line met by a body's box and cut at a wall; and on the fixture
+// set a frame's effects as meshes: a ball of fire off its wall, a bullet's flash turned to it,
+// blood, a rail's strip, the teleport's flash, a bolt cut at a body with its crackle, a pellet's
+// burst kept for its life, smoke behind a rocket, an item growing as it comes back, a grenade
+// along the way it left and lying still.
+//
+// ge:summary Tests for Quake III's effects in the classic picture: shapes, cuts, a frame's meshes
+// ge:keywords test q3 q3-effect-meshes strip burst blood rail bolt crackle pellet smoke item-grow
+// ge:skill render shooter testing
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <span>
+
+#include "brush/app/material_draw.hpp"
+#include "brush/trace.hpp"
+#include "check.hpp"
+#include "shooter/vec.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge_q3_stage.hpp"
+
+namespace {
+
+namespace gc = ge::classic;
+namespace ba = ge::brush::app;
+namespace sc = shooters_edge::client;
+using ge::shooter::Vec3f;
+using q3_stage::Stage;
+using q3_stage::standing;
+
+bool near(float a, float b, float within = 1e-3f) { return std::fabs(a - b) <= within; }
+bool near(const Vec3f& a, const Vec3f& b, float within = 1e-3f) {
+  return near(a.x, b.x, within) && near(a.y, b.y, within) && near(a.z, b.z, within);
+}
+
+// The middle of a mesh's vertices where it stands in the world.
+Vec3f middle_of(const ba::PlacedMesh& mesh) {
+  Vec3f sum{};
+  for (const ba::SceneVertex& v : mesh.vertices) {
+    for (int k = 0; k < 3; ++k) {
+      const float in_world = mesh.place.origin[size_t(k)] + v.pos[0] * mesh.place.axis[0][k] +
+                             v.pos[1] * mesh.place.axis[1][k] + v.pos[2] * mesh.place.axis[2][k];
+      (k == 0 ? sum.x : k == 1 ? sum.y : sum.z) += in_world;
+    }
+  }
+  return sum * (1.0f / float(mesh.vertices.size()));
+}
+
+// How far a picture's first corner lies from its middle, over the square root of two: half its
+// side.
+float half_side_of(const ba::PlacedMesh& mesh) {
+  const Vec3f mid = middle_of(mesh);
+  const ba::SceneVertex& v = mesh.vertices[0];
+  return ge::shooter::length(Vec3f{v.pos[0], v.pos[1], v.pos[2]} - mid) / std::sqrt(2.0f);
+}
+
+sc::Q3Scene at_time(int32_t ms) {
+  sc::Q3Scene scene;
+  scene.time_ms = ms;
+  return scene;
+}
+
+}  // namespace
+
+TEST(a_strip_spreads_square_to_the_lines_of_sight_to_its_ends) {
+  const Vec3f from{0, 0, 0}, to{100, 0, 0};
+  const Vec3f side = sc::q3_strip_side(from, to, {50, -100, 0});
+  CHECK(near(std::fabs(side.z), 1) && near(side.x, 0) && near(side.y, 0));
+  // An eye on the strip's own line sees no side of it.
+  CHECK(sc::q3_strip_side(from, to, {-40, 0, 0}) == Vec3f{});
+  // Turned about its length: a quarter turn lays it flat, a half turn over; what lies along the
+  // length stays there.
+  const Vec3f up{0, 0, 1};
+  CHECK(near(sc::q3_side_turned(up, from, to, 90), {0, -1, 0}));
+  CHECK(near(sc::q3_side_turned(up, from, to, 180), {0, 0, -1}));
+  CHECK(near(sc::q3_side_turned({1, 0, 1}, from, to, 180), {1, 0, -1}));
+  // Its corners: the start's two, then the end's; its picture once every 256 units.
+  const std::array<sc::Q3StripCorner, 4> corners = sc::q3_strip(from, {512, 0, 0}, up, 6);
+  CHECK(near(corners[0].at, {0, 0, 6}) && near(corners[1].at, {0, 0, -6}));
+  CHECK(near(corners[2].at, {512, 0, 6}) && near(corners[3].at, {512, 0, -6}));
+  CHECK(near(corners[0].s, 0) && near(corners[3].s, 2));
+  CHECK(near(corners[0].t, 0) && near(corners[1].t, 1));
+}
+
+TEST(a_ball_of_fire_and_a_puff_grow_as_they_thin) {
+  CHECK(near(sc::q3_ball_look(0).radius, 30) && sc::q3_ball_look(0).alpha == 84);
+  CHECK(near(sc::q3_ball_look(0.5f).radius, 51) && sc::q3_ball_look(0.5f).alpha == 42);
+  CHECK(near(sc::q3_ball_look(1).radius, 72) && sc::q3_ball_look(1).alpha == 0);
+  CHECK(near(sc::q3_ball_look(3).radius, 72));
+  CHECK(near(sc::q3_puff_look(0, 64).radius, 8) && sc::q3_puff_look(0, 64).alpha == 84);
+  CHECK(near(sc::q3_puff_look(1, 64).radius, 72) && sc::q3_puff_look(1, 64).alpha == 0);
+  CHECK(near(sc::q3_puff_look(0.5f, 32).radius, 24));
+}
+
+TEST(a_line_meets_a_bodys_box_where_it_enters_it) {
+  const float mins[3] = {-15, -15, -24}, maxs[3] = {15, 15, 32};
+  CHECK(near(sc::q3_line_meets_box({-100, 0, 0}, {100, 0, 0}, {}, mins, maxs), 0.425f));
+  // Past it, short of it, and beside it along an axis it does not move on.
+  CHECK(near(sc::q3_line_meets_box({-100, 40, 0}, {100, 40, 0}, {}, mins, maxs), 1));
+  CHECK(near(sc::q3_line_meets_box({-100, 0, 0}, {-50, 0, 0}, {}, mins, maxs), 1));
+  CHECK(near(sc::q3_line_meets_box({0, 0, 50}, {0, 0, 90}, {}, mins, maxs), 1));
+  // From inside it is met at once; a box stood elsewhere is met there.
+  CHECK(near(sc::q3_line_meets_box({0, 0, 0}, {100, 0, 0}, {}, mins, maxs), 0));
+  CHECK(near(sc::q3_line_meets_box({0, 0, 0}, {200, 0, 0}, {115, 0, 0}, mins, maxs), 0.5f));
+}
+
+TEST(a_line_is_cut_at_the_first_wall_or_the_first_body_not_its_shooters) {
+  ge::brush::Map hall;
+  CHECK(Stage::solid_hall(&hall));
+  ge::brush::BrushTracer world(hall);
+  sc::Q3Scene scene = at_time(5000);
+  const sc::Q3SceneLine line{
+      .weapon = gc::kQ3LightningGun, .owner = 0, .from = {100, 100, 100}, .to = {100, -300, 100}};
+  // The hall's south wall stands at y 0 and faces north.
+  const sc::Q3LineCut wall = sc::q3_line_cut(&world, scene, line);
+  CHECK(wall.wall && !wall.body);
+  CHECK(near(wall.end, {100, 0, 100}, 0.5f) && near(wall.facing, {0, 1, 0}));
+  // No world asked: it runs its length.
+  const sc::Q3LineCut free = sc::q3_line_cut(nullptr, scene, line);
+  CHECK(!free.wall && !free.body && near(free.end, line.to));
+  // The shooter's own body and a dead one let it by; a living other stops it short of the wall.
+  sc::Q3SceneFigure own = standing(0, 0, 100);
+  own.origin = {100, 100, 100};
+  sc::Q3SceneFigure dead = standing(1, 1, 100);
+  dead.origin = {100, 70, 100};
+  dead.pose.dead = true;
+  scene.figures = {own, dead};
+  CHECK(sc::q3_line_cut(&world, scene, line).wall);
+  sc::Q3SceneFigure other = standing(2, 2, 100);
+  other.origin = {100, 50, 100};
+  scene.figures.push_back(other);
+  const sc::Q3LineCut body = sc::q3_line_cut(&world, scene, line);
+  CHECK(body.body && !body.wall);
+  CHECK(near(body.end, {100, 65, 100}, 0.01f) && body.facing == Vec3f{});
+}
+
+TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back({.kind = sc::Q3EffectKind::burst,
+                           .ball = true,
+                           .weapon = gc::kQ3RocketLauncher,
+                           .age = 0.5f,
+                           .at = {200, 0, 100},
+                           .facing = {0, 1, 0}});
+  const sc::ThingsDrawn fire = stage.frame(scene);
+  CHECK(fire.meshes.size() == size_t{1});
+  const ba::PlacedMesh& ball = fire.meshes[0];
+  CHECK(ball.vertices.size() == size_t{4} && ball.indices.size() == size_t{6});
+  CHECK(near(middle_of(ball), {200, 16, 100}, 0.01f));
+  CHECK(near(half_side_of(ball), 51, 0.01f));
+  CHECK(ball.vertices[0].rgba[3] == 42 && ball.vertices[0].rgba[0] == 255);
+  // Its material's clock starts with it or up to 63 ms before: half of a rocket's second ago.
+  CHECK(ball.clock_from <= 4.5f + 1e-4f && ball.clock_from >= 4.5f - 0.0631f);
+  // The same frame drawn again is the same picture.
+  const Vec3f first{ball.vertices[0].pos[0], ball.vertices[0].pos[1], ball.vertices[0].pos[2]};
+  const sc::ThingsDrawn again = stage.frame(scene);
+  const ba::SceneVertex& v = again.meshes[0].vertices[0];
+  CHECK(near(first, {v.pos[0], v.pos[1], v.pos[2]}));
+
+  // A bullet's flash is a model at the place, its forward the wall's own way.
+  scene.effects[0] = {.kind = sc::Q3EffectKind::burst,
+                      .weapon = gc::kQ3Machinegun,
+                      .age = 0.25f,
+                      .at = {200, 0, 100},
+                      .facing = {0, 1, 0}};
+  const sc::ThingsDrawn flash = stage.frame(scene);
+  CHECK(flash.meshes.size() == size_t{1});
+  CHECK(flash.meshes[0].vertices.size() > size_t{4});
+  CHECK(near(flash.meshes[0].place.origin[1], 0) && near(flash.meshes[0].place.axis[0][1], 1));
+  const uint32_t bullet = flash.meshes[0].material;
+  // The rail's and the plasma's are the ring, each by its own material; the lightning gun's
+  // burst is its light alone.
+  scene.effects[0].weapon = gc::kQ3Railgun;
+  const uint32_t rail = stage.frame(scene).meshes[0].material;
+  scene.effects[0].weapon = gc::kQ3PlasmaGun;
+  const uint32_t plasma = stage.frame(scene).meshes[0].material;
+  CHECK(rail != plasma && rail != bullet);
+  scene.effects[0].weapon = gc::kQ3LightningGun;
+  CHECK(stage.frame(scene).meshes.empty());
+}
+
+TEST(blood_a_rail_and_a_teleport_flash_are_drawn_where_the_scene_has_them) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back({.kind = sc::Q3EffectKind::blood, .age = 0.2f, .at = {200, 100, 60}});
+  const sc::ThingsDrawn blood = stage.frame(scene);
+  CHECK(blood.meshes.size() == size_t{1});
+  CHECK(near(middle_of(blood.meshes[0]), {200, 100, 60}, 0.01f));
+  CHECK(near(half_side_of(blood.meshes[0]), 24, 0.01f));
+
+  // A rail's strip runs from where it ended back to the muzzle, lower than the shot went, in a
+  // colour that falls with its life; the first corner is drawn at a quarter of it.
+  scene.effects[0] = {.kind = sc::Q3EffectKind::rail,
+                      .weapon = gc::kQ3Railgun,
+                      .owner = 0,
+                      .age = 0.5f,
+                      .at = {100, 100, 100},
+                      .to = {100, 356, 100}};
+  const sc::ThingsDrawn rail = stage.frame(scene);
+  CHECK(rail.meshes.size() == size_t{1});
+  const std::span<const ba::SceneVertex> strip = rail.meshes[0].vertices;
+  CHECK(strip.size() == size_t{4});
+  CHECK(near((strip[0].pos[1] + strip[1].pos[1]) * 0.5f, 356, 0.01f));
+  CHECK(near((strip[2].pos[1] + strip[3].pos[1]) * 0.5f, 100, 0.01f));
+  CHECK(near((strip[0].pos[2] + strip[1].pos[2]) * 0.5f, 92, 0.01f));
+  CHECK(near((strip[2].pos[2] + strip[3].pos[2]) * 0.5f, 88, 0.01f));
+  const Vec3f across = Vec3f{strip[0].pos[0], strip[0].pos[1], strip[0].pos[2]} -
+                       Vec3f{strip[1].pos[0], strip[1].pos[1], strip[1].pos[2]};
+  CHECK(near(ge::shooter::length(across), 12, 0.01f));
+  CHECK(near(strip[2].st[0], 1) && near(strip[1].st[1], 1));
+  CHECK(strip[1].rgba[2] == 95 && strip[0].rgba[2] == 23 && strip[1].rgba[3] == 127);
+
+  // The teleport's model stands 24 units under the place and fades with its colour.
+  scene.effects[0] = {.kind = sc::Q3EffectKind::flash, .age = 0.75f, .at = {300, 200, 24}};
+  const sc::ThingsDrawn flash = stage.frame(scene);
+  CHECK(flash.meshes.size() == size_t{1});
+  CHECK(near(flash.meshes[0].place.origin[2], 0) && near(flash.meshes[0].place.origin[0], 300));
+  CHECK(flash.meshes[0].colour[0] == 63 && flash.meshes[0].colour[3] == 63);
+  CHECK(near(flash.meshes[0].clock_from, 5.0f - 0.375f));
+}
+
+TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  // Fired by someone the frame does not show, down the hall into its south wall.
+  scene.lines.push_back(
+      {.weapon = gc::kQ3LightningGun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
+  const sc::ThingsDrawn struck = stage.frame(scene);
+  // Four strips as one mesh, and the crackle sixteen units short of the wall.
+  CHECK(struck.meshes.size() == size_t{2});
+  const ba::PlacedMesh& bolt = struck.meshes[0];
+  CHECK(bolt.vertices.size() == size_t{16} && bolt.indices.size() == size_t{24});
+  CHECK(near(bolt.vertices[0].pos[1], 100) && near(bolt.vertices[2].pos[1], 0, 0.5f));
+  for (size_t n = 0; n < 4; ++n) {
+    const ba::SceneVertex& a = bolt.vertices[4 * n];
+    const ba::SceneVertex& b = bolt.vertices[4 * n + 1];
+    CHECK(near(ge::shooter::length(Vec3f{a.pos[0], a.pos[1], a.pos[2]} -
+                                   Vec3f{b.pos[0], b.pos[1], b.pos[2]}),
+               16, 0.01f));
+  }
+  // An eighth of a turn from one strip to the next.
+  const auto side_of = [&](size_t n) {
+    const ba::SceneVertex& a = bolt.vertices[4 * n];
+    const ba::SceneVertex& b = bolt.vertices[4 * n + 1];
+    return (Vec3f{a.pos[0], a.pos[1], a.pos[2]} - Vec3f{b.pos[0], b.pos[1], b.pos[2]}) *
+           (1 / 16.0f);
+  };
+  CHECK(near(ge::shooter::dot(side_of(0), side_of(1)), std::sqrt(0.5f), 0.01f));
+  CHECK(near(ge::shooter::dot(side_of(0), side_of(2)), 0, 0.01f));
+  CHECK(near(struck.meshes[1].place.origin[1], 16, 0.5f));
+
+  // Into the open hall it strikes nothing: no crackle.
+  scene.lines[0].to = {100, 300, 100};
+  CHECK(stage.frame(scene).meshes.size() == size_t{1});
+
+  // With the shooter in the frame holding the gun, the bolt leaves the gun's muzzle, not the
+  // line's own start, and passes its shooter's body by.
+  sc::Q3SceneFigure shooter = standing(5, 0, 100);
+  shooter.client = 5;
+  shooter.origin = {100, 100, 76};
+  shooter.weapon = gc::kQ3LightningGun;
+  shooter.firing = true;
+  stage.names = {"sarge", "", "", "", "", "sarge"};
+  stage.skins = {"", "", "", "", "", ""};
+  stage.fx.q3_figures = stage.names;
+  stage.fx.q3_skins = stage.skins;
+  scene.figures.push_back(shooter);
+  const sc::ThingsDrawn held = stage.frame(scene);
+  const ba::PlacedMesh* from_gun = nullptr;
+  for (const ba::PlacedMesh& mesh : held.meshes) {
+    if (mesh.vertices.size() == size_t{16}) from_gun = &mesh;
+  }
+  CHECK(from_gun != nullptr);
+  if (from_gun != nullptr) {
+    const Vec3f start = (Vec3f{from_gun->vertices[0].pos[0], from_gun->vertices[0].pos[1],
+                               from_gun->vertices[0].pos[2]} +
+                         Vec3f{from_gun->vertices[1].pos[0], from_gun->vertices[1].pos[1],
+                               from_gun->vertices[1].pos[2]}) *
+                        0.5f;
+    CHECK(!near(start, {100, 100, 100}, 1.0f));
+    CHECK(ge::shooter::length(start - Vec3f{100, 100, 100}) < 48);
+    CHECK(near(from_gun->vertices[2].pos[1], 300, 12.0f));
+  }
+}
+
+TEST(a_pellets_burst_is_kept_for_its_life_though_the_scene_lists_it_once) {
+  Stage stage;
+  stage.walled = true;
+  CHECK(stage.open());
+  sc::Q3Scene scene = at_time(5000);
+  scene.lines.push_back(
+      {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {100, -300, 100}});
+  // One that ends in the air leaves nothing.
+  scene.lines.push_back(
+      {.weapon = gc::kQ3Shotgun, .owner = 5, .from = {100, 100, 100}, .to = {160, 100, 100}});
+  const sc::ThingsDrawn fired = stage.frame(scene);
+  CHECK(fired.meshes.size() == size_t{1});
+  CHECK(near(fired.meshes[0].place.origin[1], 0, 0.5f));
+  CHECK(near(fired.meshes[0].place.axis[0][1], 1));
+  const uint32_t burst = fired.meshes[0].material;
+  // The frames after, with no line listed: there until its six tenths of a second are up.
+  CHECK(stage.frame(at_time(5300)).meshes.size() == size_t{1});
+  CHECK(stage.frame(at_time(5599)).meshes.size() == size_t{1});
+  CHECK(stage.frame(at_time(5600)).meshes.empty());
+
+  // On a body it is blood, for half a second.
+  sc::Q3Scene bled = at_time(7000);
+  bled.lines.push_back(scene.lines[0]);
+  sc::Q3SceneFigure other = standing(2, 0, 100);
+  other.origin = {100, 50, 100};
+  bled.figures.push_back(other);
+  const size_t figure_alone = 3;
+  const sc::ThingsDrawn hit = stage.frame(bled);
+  CHECK(hit.meshes.size() == figure_alone + 1);
+  const ba::PlacedMesh& blood = hit.meshes.back();
+  CHECK(blood.vertices.size() == size_t{4} && blood.material != burst);
+  CHECK(near(middle_of(blood), {100, 65, 100}, 0.01f));
+  CHECK(stage.frame(at_time(7499)).meshes.size() == size_t{1});
+  CHECK(stage.frame(at_time(7500)).meshes.empty());
+}
+
+TEST(a_rocket_and_a_grenade_in_flight_leave_smoke_behind_them) {
+  Stage stage;
+  CHECK(stage.open());
+  const auto flying = [](int32_t ms, int32_t weapon, float x) {
+    sc::Q3Scene scene = at_time(ms);
+    scene.shots.push_back({.entity = 60,
+                           .weapon = weapon,
+                           .origin = {x, 200, 120},
+                           .velocity = {900, 0, 0},
+                           .launch = {900, 0, 0}});
+    return scene;
+  };
+  // First seen: the rocket alone. A tenth of a second on: a puff for each twentieth, where the
+  // rocket was then.
+  CHECK(stage.frame(flying(5000, gc::kQ3RocketLauncher, 100)).meshes.size() == size_t{1});
+  const sc::ThingsDrawn trailed = stage.frame(flying(5100, gc::kQ3RocketLauncher, 190));
+  CHECK(trailed.meshes.size() == size_t{3});
+  const ba::PlacedMesh& older = trailed.meshes[1];
+  const ba::PlacedMesh& newer = trailed.meshes[2];
+  CHECK(older.vertices.size() == size_t{4});
+  CHECK(near(middle_of(older), {145, 200, 120}, 0.01f));
+  CHECK(near(middle_of(newer), {190, 200, 120}, 0.01f));
+  // Each grows from 8 units to 72 over two seconds as it thins from a third solid.
+  CHECK(near(half_side_of(newer), 8, 0.01f) && newer.vertices[0].rgba[3] == 84);
+  CHECK(near(half_side_of(older), 8 + 64 * 0.025f, 0.01f) && older.vertices[0].rgba[3] == 82);
+  CHECK(near(older.clock_from, 5.05f));
+  // The rocket gone, its smoke stays out its life.
+  CHECK(stage.frame(at_time(6000)).meshes.size() == size_t{2});
+  CHECK(stage.frame(at_time(7075)).meshes.size() == size_t{1});
+  CHECK(stage.frame(at_time(7100)).meshes.empty());
+
+  // A grenade's puffs end half as large in seven tenths of a second; lying still it leaves none.
+  Stage lobbed;
+  CHECK(lobbed.open());
+  lobbed.frame(flying(5000, gc::kQ3GrenadeLauncher, 100));
+  const sc::ThingsDrawn arc = lobbed.frame(flying(5050, gc::kQ3GrenadeLauncher, 145));
+  CHECK(arc.meshes.size() == size_t{2});
+  sc::Q3Scene still = flying(5400, gc::kQ3GrenadeLauncher, 300);
+  still.shots[0].resting = true;
+  still.shots[0].velocity = {};
+  const sc::ThingsDrawn rest = lobbed.frame(still);
+  CHECK(rest.meshes.size() == size_t{2});
+  CHECK(near(half_side_of(rest.meshes[1]), 8 + 32 * 0.5f, 0.01f));
+  CHECK(lobbed.frame(at_time(5750)).meshes.empty());
+
+  // An eye that stands in a puff does not see it.
+  Stage inside;
+  CHECK(inside.open());
+  inside.eye.eye[0] = 190, inside.eye.eye[1] = 200, inside.eye.eye[2] = 120;
+  inside.frame(flying(5050, gc::kQ3RocketLauncher, 190));
+  // The rocket alone: its one puff is 45 units off, and a rocket's is not seen within 64.
+  CHECK(inside.frame(flying(5100, gc::kQ3RocketLauncher, 235)).meshes.size() == size_t{1});
+}
+
+TEST(an_item_grows_as_it_comes_back_and_a_grenade_keeps_the_way_it_left) {
+  Stage stage;
+  CHECK(stage.open());
+  const int32_t rocket_gun = gc::q3_find_item(gc::kQ3ItemWeapon, gc::kQ3RocketLauncher);
+  const auto forward_of = [&](int32_t back_ms) {
+    sc::Q3Scene scene = at_time(5000);
+    scene.items.push_back(
+        {.entity = 41, .item = rocket_gun, .origin = {200, 64, 16}, .back_ms = back_ms});
+    const sc::ThingsDrawn drawn = stage.frame(scene);
+    const float* a = drawn.meshes[0].place.axis[0];
+    return std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  };
+  // A weapon lying about is half as large again; back for half a second, it is half grown.
+  CHECK(near(forward_of(-1), 1.5f));
+  CHECK(near(forward_of(500), 0.75f));
+  CHECK(near(forward_of(1000), 1.5f) && near(forward_of(60000), 1.5f));
+
+  // A shot's nose keeps the way it left while its flight bends; at rest it stands on end.
+  sc::Q3Scene scene = at_time(5000);
+  scene.shots.push_back({.entity = 60,
+                         .weapon = gc::kQ3RocketLauncher,
+                         .origin = {96, 96, 40},
+                         .velocity = {0, 0, -400},
+                         .launch = {0, 700, 0}});
+  const ba::PlacedMesh along = stage.frame(scene).meshes[0];
+  CHECK(near(along.place.axis[0][1], 1) && near(along.place.axis[0][2], 0));
+  scene.shots[0].resting = true;
+  const ba::PlacedMesh rest = stage.frame(scene).meshes[0];
+  CHECK(near(rest.place.axis[0][2], 1));
+}

@@ -43,6 +43,8 @@ struct ThingsRead {
   ge::brush::app::MaterialScene* scene = nullptr;  // the classic picture's
   const ge::brush::MaterialBook* book = nullptr;
   const ge::brush::app::PictureSource* pictures = nullptr;
+  // Good for the read alone (the read's own copy goes with it): what asks the map later asks the
+  // frame's.
   const ge::brush::Map* map = nullptr;
   // The figures the match shows as the world is read, "model/skin" each ("": a slot no one
   // is in).
