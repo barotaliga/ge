@@ -16,6 +16,7 @@ git clone https://github.com/barotaliga/ge.git && cd ge
 make setup                  # once per machine: the compiler, CMake, Ninja and the other tools
 make run:fall_line          # build Fall Line if needed, then open its window
 make run:shooters_edge      # the same for Shooter's Edge
+make quake3                 # one classic game alone (also: make quake, make quake2)
 ```
 
 - **`make setup`** runs the platform's setup script (below, § Build and test). It installs only
@@ -31,6 +32,13 @@ make run:shooters_edge      # the same for Shooter's Edge
   folder holding your own copy of Quake's packs: `make run:shooters_edge ARGS="+set fs_basegame
   q1 +set fs_basedir_q1 ~/Games/classic +map dm6"` ([docs/shooters-edge.md](docs/shooters-edge.md)
   § Playing it has the keys, the console and the flags).
+- **One classic game alone**: `make quake`, `make quake2` and `make quake3` build Shooter's Edge
+  with only that game's module, as the game's own client, and open it; the window starts the game
+  at once. Each builds the engine, the plugins and that one game, in a folder of its own
+  (`build/release-q3`), so it is faster than the whole tree and switching games rebuilds nothing.
+  Point it at your copy of the game: `make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map
+  q3dm17"` (macOS and Linux; on Windows the path as Git Bash spells it). `make build:quake3` only
+  builds.
 - **Fall Line** starts at its menu over a generated mountain; the keys are A and D (or the
   arrows) to steer, W to tuck, S to brake, SPACE to jump and C for the camera.
 
