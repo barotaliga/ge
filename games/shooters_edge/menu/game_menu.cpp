@@ -394,6 +394,18 @@ bool GameMenu::classic() const {
   return look_ == "classic" || look_ == "auto";
 }
 
+const ClassicArt* GameMenu::list_art() const {
+  if (classic()) return &art_;
+  if (!own()) return nullptr;
+  const OwnLook* look = game_table(*table_).look;
+  return look != nullptr && look->lists != nullptr ? look->lists(own_art_.get()) : nullptr;
+}
+
+void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const {
+  if (classic() || in_level_) return;
+  list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ge::ui::hex(0x000000));
+}
+
 void GameMenu::show(Host& host, std::string_view page) {
   in_gallery_ = false;
   in_servers_ = false;
@@ -930,25 +942,28 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_servers_) {
-    if (classic())
-      servers_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      servers_.draw_classic(list, *art, width, height, t);
+    } else
       servers_.draw(list, width, height, style_);
     problems_ = servers_.problems();
     return;
   }
   if (in_demos_) {
-    if (classic())
-      demos_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      demos_.draw_classic(list, *art, width, height, t);
+    } else
       demos_.draw(list, width, height, style_);
     problems_ = demos_.problems();
     return;
   }
   if (in_games_) {
-    if (classic())
-      games_.draw_classic(list, art_, width, height, t);
-    else
+    if (const ClassicArt* art = list_art(); art != nullptr) {
+      own_backdrop(list, width, height);
+      games_.draw_classic(list, *art, width, height, t);
+    } else
       games_.draw(list, width, height, style_);
     problems_ = games_.problems();
     return;
