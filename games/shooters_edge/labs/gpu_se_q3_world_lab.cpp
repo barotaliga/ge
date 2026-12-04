@@ -10,11 +10,13 @@
 // taken from, porting/parity/q3-look/shots.sh) each view's classic picture against the game's
 // frame, the share of pixels within 4 levels; without, the map's first player starts in both
 // looks side by side. For each look: how long the world took to make, what the materials drew
-// (runs, the sky's faces, fog passes, a portal's view) and the frame's mean level.
+// (runs, the sky's faces, fog passes, a portal's view) and the frame's mean level. Each look's
+// first view is drawn again with the other look asked for (`look-crossed`: the world keeps its
+// own and is asked for again) and, a map with its own sky, with `r_skies` off (`skies-off`: the
+// same sky). `--cvars="r_quality 5"` sets the modern look's picture as the console would.
 //
-// Without `--basedir` it runs on a set built in memory
-// (shooters_edge/classic/content/q3_set_fixture.hpp): a map of the sample halls with a scripted
-// flame and a mirror, so it runs anywhere.
+// Without `--basedir` it runs on a set built in memory (classic/content/q3_set_fixture.hpp): a
+// map of the sample halls with a scripted flame and a mirror, so it runs anywhere.
 //
 // `--things=1` stages a frame's scene in each view of the classic picture: the map's own items
 // where its entities put them, two figures ahead of the eye (one carrying the quad), and a rocket
@@ -23,10 +25,9 @@
 // behind it; a ball of fire, bullets' flashes and a plasma's ring on the walls the eye faces, a
 // rail from the first figure with its ring, a bolt from the second's lightning gun to the first's
 // body, blood, the flash of a teleport, and a shotgun's pellets on a wall. The shots end on the
-// first of the earlier frames, so each has left its mark on its wall by the frame that is kept;
-// a shadow lies under each figure. A body is burst apart a second and a half before that frame,
-// so its pieces lie or fly with their drips and stains, and the score for it rises over the
-// first figure.
+// first of the earlier frames, so each has left its mark by the frame that is kept; a shadow lies
+// under each figure. A body burst a second and a half before lies or flies in pieces with their
+// drips and stains, and the score for it rises over the first figure.
 //
 // `--rules=1` (the default) runs the game's own rules to each view's moment, as the game's frame
 // was staged: the map started, a player let in and set where the view stands, the level's clock
@@ -74,6 +75,7 @@
 #include "brush/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
+#include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -92,6 +94,7 @@
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/labs/gpu_q3_views.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
@@ -999,6 +1002,14 @@ void run(gl::Lab& lab) {
     const std::string pre = std::string(l->id) + ".";
     shooters_edge::look::Picture picture;
     picture.look = l->word;
+    // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
+    ge::console::Console con;
+    if (l == &kLooks[1]) {
+      shooters_edge::look::add_picture_cvars(con, picture);
+      shooters_edge::menu::add_quality(con);
+      con.execute(lab.arg("cvars"));
+      con.execute(lab.cvars());
+    }
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
@@ -1067,6 +1078,64 @@ void run(gl::Lab& lab) {
       const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
       level += lm::brightness(ours);
       ++drawn;
+      // The look crossed under the world (`r_quality` typed across 0 in the console): the window
+      // is asked to make the world again, and the frame stays in the look the world was read
+      // for until it has.
+      if (drawn == 1) {
+        picture.look = kLooks[l == &kLooks[0] ? 1 : 0].word;
+        const bool asked = cl::look_stale(world.get(), false) && !cl::look_stale(world.get(), true);
+        cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+        ge::gpu::Image again = ge::gpu::read_now(d, out);
+        picture.look = l->word;
+        const gl::Picture crossed{int(again.width), int(again.height), std::move(again.rgba)};
+        double kept = 0, loose = 0, off = 0;
+        lm::parted(ours, crossed, &kept, &loose, &off);
+        lab.metric(pre + "look-crossed.asked", asked ? 1 : 0, "0 or 1", Det::measured);
+        lab.metric(pre + "look-crossed.within-4", kept, "%", Det::measured);
+        if (kept < 99) {  // what it fell to, beside the frame it should have stayed
+          gl::Picture pair =
+              gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
+          gl::draw_text(pair, 10, 8, "THE WORLD'S OWN LOOK", {236, 236, 236});
+          gl::draw_text(pair, 20 + ours.width, 8, "THE LOOK CHANGED UNDER IT", {236, 236, 236});
+          ls::paste(pair, ours, 10, 22);
+          ls::paste(pair, crossed, 20 + ours.width, 22);
+          lab.shot({id + "-crossed",
+                    v.id + ": THE LOOK CHANGED UNDER THE WORLD",
+                    "Left the frame in the look the world was read for, right the next frame "
+                    "with the other look asked for.",
+                    "The two the same: the world keeps its look until it is made again.",
+                    {}},
+                   pair, Det::measured);
+        }
+        if (!asked || kept < 99)
+          lab.fail("se-q3-world: with the look changed under a world read for the " +
+                       std::string(l->word) + " look, " + ls::fixed(kept, 2) +
+                       "% of the frame stayed as it was and the world was " +
+                       (asked ? "" : "not ") + "asked for again",
+                   "A Quake III map is read for one look: draw_world keeps that look and "
+                   "look_stale asks the window for the other (client/world_draw.cpp). Skill: "
+                   "render.");
+      }
+      // `r_skies` off under a map with its own sky: the sky is the map's materials' either way,
+      // so the frame is the same (the sky's bare picture is never drawn under its layers).
+      if (drawn == 1 && l == &kLooks[1] && cl::world_materials_stats(*world).own_sky) {
+        const bool was = std::exchange(picture.ce.skies, !picture.ce.skies);
+        for (int pass = 0; pass < 2; ++pass)
+          cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+        ge::gpu::Image again = ge::gpu::read_now(d, out);
+        picture.ce.skies = was;
+        const gl::Picture other{int(again.width), int(again.height), std::move(again.rgba)};
+        double kept = 0, loose = 0, off = 0;
+        lm::parted(ours, other, &kept, &loose, &off);
+        lab.metric(pre + "skies-off.within-4", kept, "%", Det::measured);
+        if (kept < 99)
+          lab.fail("se-q3-world: with r_skies turned " + std::string(was ? "off" : "on") +
+                       " only " + ls::fixed(kept, 2) + "% of the frame of " + map_name +
+                       " stayed as it was, though its sky is the map's own",
+                   "draw_world keeps Options::pack_sky off for a 46 map with its own sky "
+                   "(client/world_draw.cpp); the over pass plays it (brush/app/material_over.hpp). "
+                   "Skill: render.");
+      }
       const std::vector<std::pair<std::string, std::string>> inputs = {
           {"map", v.map},
           {"look", l->word},
@@ -1169,6 +1238,7 @@ const gl::LabSpec kSpec{
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},
+     {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "

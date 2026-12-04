@@ -872,6 +872,11 @@ bool world_stale(const WorldDraw& f) {
           materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
 }
 
+bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
+  if (w == nullptr || loading || loading_too || !w->materials) return false;
+  return materials_classic(*w->materials) != (look::look_of(*w->picture) == look::Look::classic);
+}
+
 namespace {
 
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), dressed on `view`;
@@ -956,7 +961,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
   GE_ZONE("world");
-  const look::Look lk = look::look_of(*f.picture);
+  // A 46 map is read for one look. One read for the modern look has no classic picture to show
+  // (its materials' stages were never made): it stays in the modern look until the window has
+  // made it again (`look_stale`), as one read for the classic picture stays in that below.
+  const look::Look lk = f.materials && !materials_classic(*f.materials) ? look::Look::modern
+                                                                        : look::look_of(*f.picture);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
   f.on = f.picture->ce;
@@ -995,6 +1004,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // A 46 map's sky is its materials' in either look.
   if (f.has_map && !f.own_sky && ba::no_air(f.sky) && f.scene.map.family != ge::brush::Family::v46)
     o.pack_sky = true;
+  // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
+  // clear: its sky faces are left clear for it whatever r_skies says, never drawn as the sky's
+  // bare picture with the layers played over that.
+  if (f.materials && materials_own_sky(*f.materials) && !f.own_sky) o.pack_sky = false;
   // The software look's light, as the map's game's renderer worked it out (a 46 map has no
   // software look: its classic picture is its materials').
   if (f.has_map && f.scene.map.family != ge::brush::Family::v46) {
