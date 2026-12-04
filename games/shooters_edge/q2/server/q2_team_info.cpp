@@ -58,7 +58,7 @@ ge::shooter::TeamInfo sq_team_info(const Q2Server& s, int slot) {
         return;
       }
   };
-  if (b.quake) {
+  if (b.worn == SqArsenal::quake) {
     first(kQuake);
     if (holds(SqWeapon::q1_rocket_launcher) && holds(SqWeapon::q1_lightning))
       t.gear.weapons = "RLG";
