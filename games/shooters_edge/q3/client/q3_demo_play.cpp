@@ -384,7 +384,9 @@ void read_snapshot(Demo& d, Play& p) {
   const net::Q3Snapshot& snap = stream.newest;
   const net::Q3PlayerState& me = snap.player;
   s.time = double(snap.server_time) / 1000.0;
-  s.areas.assign(snap.areas, snap.areas + snap.area_bytes);
+  // The snapshot's bits mark the areas hidden; the state keeps the areas shown.
+  s.areas.resize(size_t(snap.area_bytes));
+  for (size_t i = 0; i < s.areas.size(); ++i) s.areas[i] = uint8_t(~snap.areas[i]);
   s.view_height = float(me.view_height);
   s.eye = {me.origin[0], me.origin[1], me.origin[2] + float(me.view_height)};
   s.angles = {me.view_angles[0], me.view_angles[1], me.view_angles[2]};

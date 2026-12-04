@@ -207,6 +207,24 @@ TEST(a_share_seek_with_no_known_length_says_so) {
   CHECK(t.timeline.t < 1);  // not moved
 }
 
+TEST(a_recording_waits_for_its_world) {
+  cl::DemoPlayback p;
+  cl::Timedemo t = opened();
+  std::string error;
+  CHECK(cl::playback_begin(p, t, error));
+  std::vector<std::string> said;
+  const auto step = [&](bool world_coming) {
+    return cl::playback_step(p, t, {{}, -1, -1, false}, 1280, 720,
+                             cl::playback_wall(world_coming, 0.05), 0, said, error);
+  };
+  step(false);  // the level's start read
+  const double here = t.timeline.t;
+  for (int i = 0; i < 40; ++i) step(true);  // two seconds of frames while the world is made
+  CHECK(t.timeline.t == here);
+  for (int i = 0; i < 10; ++i) step(false);
+  CHECK(t.timeline.t > here + 0.1);  // drawn: it plays from where it stood
+}
+
 TEST(the_playback_keys_skip_jump_speed_and_pause) {
   cl::DemoPlayback p;
   cl::Timedemo t = opened();
