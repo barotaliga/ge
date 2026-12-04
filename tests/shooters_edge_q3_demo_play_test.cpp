@@ -11,9 +11,12 @@
 #include <string_view>
 #include <vector>
 
+#include "audio/synth.hpp"
+#include "audio/wav.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_heard.hpp"
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -23,6 +26,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "vfs/pak.hpp"
 
 namespace {
 
@@ -358,6 +362,34 @@ TEST(the_games_events_are_heard_once_each_in_the_voice_of_whoever_they_happen_to
   CHECK(heard("player/visor/pain50_1.wav") != nullptr);
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.started.empty());  // a second cry inside half a second is not given
+}
+
+TEST(a_recording_heard_opens_its_sounds_as_its_own_game_does) {
+  // The packs hold the first figure's cry alone: the game gives it to a figure with none.
+  std::vector<float> tone(2205);
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(ge::vfs::write_pak(
+      {{"sound/player/sarge/pain50_1.wav", ge::audio::wav_bytes(tone, 1, 22050)}}, &pak, &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  cl::Demo d;
+  CHECK(cl::open_demo(fought(), d, error));
+  ge::audio::Synth synth;
+  cl::DemoHearing hearing(synth);
+  std::vector<std::string> lines;
+  std::string centre;
+  for (int i = 0; i < 4; ++i) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    if (i == 0) hearing.level(d.state, files, nullptr);
+    cl::DemoHeard h;
+    h.started = d.state.started;
+    hearing.frame(d.state, h, 0.05f, lines, centre);
+  }
+  CHECK(hearing.sounds() != nullptr);
+  if (hearing.sounds() == nullptr) return;
+  CHECK_MSG(hearing.sounds()->stats().started == 1,
+            std::to_string(hearing.sounds()->stats().started));
 }
 
 TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {

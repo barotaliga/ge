@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/client/client_module.hpp"
+
 namespace shooters_edge::client {
 
 namespace {
@@ -89,9 +91,13 @@ DemoHearing::DemoHearing(ge::audio::Synth& synth, const bool* enhanced,
 
 void DemoHearing::level(const DemoState& s, const SearchPath& files, const ge::brush::Map* map,
                         std::string_view heard, size_t theirs) {
-  if (!sounds_ || files_ != &files) {
+  // The recording's own game opens its sounds (a step by its figure's kind, a voice's stand-in).
+  const GameAdapter& game =
+      s.module != nullptr && s.module->adapter != nullptr ? s.module->adapter() : qw_adapter();
+  if (!sounds_ || files_ != &files || game_ != &game) {
     retired_.retire(std::move(sounds_));  // kept until its voices have faded
-    sounds_ = std::make_unique<DemoSounds>(synth_, files);
+    sounds_ = std::make_unique<DemoSounds>(synth_, files, kDemoVolume, 0, game);
+    game_ = &game;
     sounds_->enhance_from(enhanced_);
     sounds_->switches_from(q2_);
     files_ = &files;
