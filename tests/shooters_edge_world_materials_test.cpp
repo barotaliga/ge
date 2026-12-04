@@ -1,10 +1,12 @@
 // games/shooters_edge/client/world_materials.hpp: a map of another family asks nothing of its
 // materials; a 46 map read for either look gives a picture for each of its textures and its
 // scene reads; the loaded game's things are made with the scene of either look; a frame's eye is
-// turned into a map's (units, degrees, both fields of view).
+// turned into a map's (units, degrees, both fields of view); a frame's doors and lifts stand
+// where its entities have them, in their order, and one no entity holds is left out.
 //
 // ge:summary Tests for the window's 46 maps: the read for each look, the eye's conversion
 // ge:keywords test shooters-edge world-materials read_materials materials_view v46 classic-picture
+// ge:keywords place_brush_models doors lifts placed-model
 // ge:skill render brush testing
 #include <cmath>
 #include <memory>
@@ -19,6 +21,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "vfs/zip.hpp"
 
@@ -125,4 +128,36 @@ TEST(a_frames_eye_is_a_maps_in_units_and_degrees) {
   CHECK(std::fabs(eye.pitch + 0.1f * 57.29578f) < 1e-3f);
   CHECK(std::fabs(eye.fov_y - 73.7398f) < 1e-2f && std::fabs(eye.fov_x - 90) < 1e-2f);
   CHECK(eye.seconds == 3.5f && std::fabs(eye.near_units - 4) < 1e-4f);
+}
+
+TEST(a_frames_doors_and_lifts_stand_where_its_entities_have_them) {
+  sc::WorldModels models;
+  // The list: nothing, the map, a figure's model, then inline models 1, 2 and 3 of the map's 5.
+  models.brush_of = {0, 0, 0, 1, 2, 3};
+  models.brushes = 6;
+  std::vector<sc::Placed> frame(4);
+  frame[0].modelindex = 5;  // a lift, risen and turned
+  frame[0].origin = {8, -16, 96};
+  frame[0].angles = {10, 90, -5};
+  frame[1].modelindex = 2;  // no brush model: a figure
+  frame[2].modelindex = 3;  // a door where the map built it
+  frame[3].modelindex = 9;  // past the list
+  // Where the map built each: 4 and 5 are in no entry of the list yet.
+  std::vector<ge::brush::app::PlacedModel> rest(5);
+  for (uint32_t n = 0; n < 5; ++n) rest[n].model = n + 1, rest[n].origin[2] = float(n + 1);
+  std::vector<ge::brush::app::PlacedModel> out(7);  // what the frame before left is dropped
+  sc::place_brush_models(models, frame, rest, out);
+  // Inline model 2 is listed and in no entity: not drawn. 4 and 5 are not listed: at rest.
+  CHECK(out.size() == 4);
+  if (out.size() != 4) return;
+  CHECK(out[0].model == 3 && out[1].model == 1);  // the entities' order, not the models'
+  CHECK(out[0].origin[0] == 8 && out[0].origin[1] == -16 && out[0].origin[2] == 96);
+  CHECK(out[0].pitch == 10 && out[0].yaw == 90 && out[0].roll == -5);
+  CHECK(out[1].origin[0] == 0 && out[1].origin[2] == 0 && out[1].yaw == 0);
+  CHECK(out[2].model == 4 && out[2].origin[2] == 4 && out[3].model == 5);
+  // A frame that holds none of them draws none the list names.
+  sc::place_brush_models(models, {}, rest, out);
+  CHECK(out.size() == 2 && out[0].model == 4);
+  sc::place_brush_models(models, {}, {}, out);
+  CHECK(out.empty());
 }

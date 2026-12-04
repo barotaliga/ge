@@ -31,7 +31,7 @@
 // ge:keywords world-models create_models read_models place_models prepare_models encode_models
 // ge:keywords placed-model effect-models s_explod bolt effect_model
 // ge:keywords items armour health weapons flames torches players statics entity-models morph
-// ge:keywords sprites bare-flames topcolor bottomcolor place_brushes doors plats
+// ge:keywords sprites bare-flames topcolor bottomcolor place_brushes place_brush_models doors plats
 // ge:keywords rotating-brush-models func_rotating rotate_object
 // ge:keywords r_models_upscale enhanced-skins cached_skins replacement-skin skin-stand-in
 // ge:keywords body_triangles shapes warp-ash dynamic-lights model-lighting filtered_models
@@ -51,6 +51,7 @@
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
+#include "brush/app/material_draw.hpp"
 #include "brush/map.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
@@ -418,6 +419,14 @@ void create_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, Wor
 // no server's list.
 void place_brushes(const WorldModels& m, std::span<const Placed> placed, double t,
                    std::vector<ge::brush::app::Mover>& out);
+// The same for a map drawn by its materials (brush/app/material_draw.hpp): each of the map's brush
+// models an entity of `placed` holds, where it stands and as it is turned, in the entities' order.
+// One the list names and no entity holds is left out: the game shows what it sends. One the list
+// does not name yet (a recording's list grows as its doors come into sight) stands as `rest` has
+// it, after the others.
+void place_brush_models(const WorldModels& m, std::span<const Placed> placed,
+                        std::span<const ge::brush::app::PlacedModel> rest,
+                        std::vector<ge::brush::app::PlacedModel>& out);
 // This frame's draws of `placed` at `view` (its time the animations' clock), lit `brightness`
 // times the lightmap under each and never under `minlight` (the world's own: ba::Options's
 // brightness and minlight), `smooth` texels; with `in_place` the pack's effects the engine draws
