@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
 
@@ -198,7 +199,9 @@ TEST(a_servers_kick_ramps_out_and_back_and_is_drawn_only_with_v_gunkick) {
   // On a view: off by default, the kick tracked but not drawn; on, the eye back and pitched up.
   for (const bool on : {false, true}) {
     cl::DemoEyes v_e;
-    v_e.gun_kick = &on;
+    cl::ViewState settings;
+    settings.gun_kick = on;
+    v_e.view = &settings;
     cl::DemoState f = client_state({0, 0, 24}, 0, 1);
     const ge::render::FrameView still =
         cl::demo_eyes_view(f, f, v_e, classic(), nullptr, {}, kFov, 0, 0);
@@ -313,4 +316,36 @@ TEST(cam_lockpos_stays_put_and_turns_to_the_player_and_the_keys_zoom) {
   CHECK(p.behind > 0);
   CHECK(cl::zoom_of({.forward = true}) == 1 && cl::zoom_of({.back = true}) == -1 &&
         cl::zoom_of({.forward = true, .back = true}) == 0);
+}
+
+// v_eyeheight sets the eye over the feet in a recording and on a server joined as it does on a map
+// played here; 0 keeps the recorded height.
+TEST(v_eyeheight_sets_a_recording_s_eye_as_on_a_map_played_here) {
+  const cl::DemoState f = client_state({0, 0, 24}, 0, 1);
+  cl::ViewState settings;
+  cl::DemoEyes own;
+  own.view = &settings;
+  const ge::render::FrameView recorded =
+      cl::demo_eyes_view(f, f, own, classic(), nullptr, {}, kFov, 0, 0);
+  settings.viewheight_m = 2.0;
+  cl::DemoEyes raised;
+  raised.view = &settings;
+  const ge::render::FrameView set =
+      cl::demo_eyes_view(f, f, raised, classic(), nullptr, {}, kFov, 0, 0);
+  CHECK(set.eye[1] > recorded.eye[1] + 0.5);  // y is up
+}
+
+// A recording's intermission sways idly as a map played here does (v_ipitch_*, v_iyaw_*...).
+TEST(a_recording_s_intermission_sways_as_on_a_map_played_here) {
+  cl::DemoState f = client_state({0, 0, 24}, 1.0, 1);
+  f.intermission = true;
+  cl::DemoEyes still;
+  const ge::render::FrameView plain =
+      cl::demo_eyes_view(f, f, still, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  cl::ViewState settings;  // the classic sway: 0.3 degrees of pitch at 1 radian a second
+  cl::DemoEyes swaying;
+  swaying.view = &settings;
+  const ge::render::FrameView swayed =
+      cl::demo_eyes_view(f, f, swaying, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  CHECK(std::fabs(swayed.pitch - plain.pitch) > 1e-4);
 }

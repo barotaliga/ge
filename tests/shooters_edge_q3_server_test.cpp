@@ -324,6 +324,13 @@ TEST(the_consoles_settings_are_the_rules_and_its_map_lines_the_hosts) {
   CHECK(s.game.set.game_type == 0);
   CHECK(r.console("map q3dm6"));
   CHECK(r->pending_map == "q3dm6" && r->pending_change == sv::MapChange::new_game);
+  // A config's own rotation: each map's line is kept in a setting the config made and names the
+  // next one's for the match's end.
+  CHECK(r.console("set d1 \"map q3dm1 ; set nextmap vstr d2\""));
+  CHECK(r.console("set d2 \"map q3dm2 ; set nextmap vstr d1\""));
+  CHECK(r.console("vstr d1"));
+  CHECK(r->pending_map == "q3dm1" && r->pending_change == sv::MapChange::new_game);
+  CHECK(s.game.set.next_map == "vstr d2");
   std::string error;
   CHECK_MSG(r.start(hall_spec(), error), error);
   CHECK(s.game.set.game_type == 3);

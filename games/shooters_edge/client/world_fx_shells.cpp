@@ -208,12 +208,12 @@ void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most) {
 }
 
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
-             FxFrame& fx, std::vector<DemoSound>& heard, std::size_t most) {
+             FxFrame& fx, std::vector<DemoSound>* heard, std::size_t most) {
   if (hand.flashing && lit)
     fx.lights.push_back(shooters_edge::effects::muzzle_light(hand.flash.position));
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   held_cases(s.cases, f, hand, s.on.shells, t);
-  hear_fx(fx, heard, most);
+  if (heard != nullptr) hear_fx(fx, *heard, most);
 }
 
 }  // namespace shooters_edge::client

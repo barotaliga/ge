@@ -95,12 +95,14 @@ class GameScreen {
     return false;
   }
   // A recording's or a joined server's own bar (`lag` its packets, null: none joined; `unanswered`
-  // the moves not answered), the centre print in its letters; false: drawn nothing.
+  // the moves not answered), the centre print in its letters and the crosshair as set (null:
+  // none), as on a map played here; false: drawn nothing.
   virtual bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                              const ge::hud::NetHistory* lag, int unanswered, double t, int width,
-                             int height, std::string_view centre) {
+                             int height, std::string_view centre,
+                             const ge::hud::CrosshairSettings* crosshair = nullptr) {
     (void)dl, (void)ds, (void)lag, (void)unanswered, (void)t, (void)width, (void)height,
-        (void)centre;
+        (void)centre, (void)crosshair;
     return false;
   }
   // The listen server's own bar under `rules` (or its bar over the classic status `st` while the
@@ -142,7 +144,8 @@ double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, doubl
 // The first screen that draws a recording's own bar (draw_recorded), or null.
 GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
                               const ge::hud::NetHistory* lag, int unanswered, double t, int width,
-                              int height, std::string_view centre);
+                              int height, std::string_view centre,
+                              const ge::hud::CrosshairSettings* crosshair = nullptr);
 // The first screen that draws the listen server's own bar (draw_listen), or null; `worn_art` the
 // first screen's classic pictures for its own rules wearing the classic things (null: none).
 GameScreen* draw_listen_bar(const GameScreens& screens, ge::ui::DrawList& dl,

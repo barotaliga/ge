@@ -295,6 +295,8 @@ void take_events(Listen& l, const sv::RulesCommon& s, bool prints = true) {
       else
         l.stuffed.push_back(ev.text);
     }
+    if (ev.text == "te_damage_dealt" && (ev.to & 1u) != 0 && ev.values[0] > 0)
+      ++l.hits;  // a blow he dealt: the hit marker (cl_hit_markers), as a server reports it
     if (ev.kind == sv::EventKind::aim_bend && (ev.to & 1u) != 0)
       sh::aim_turn_bent(l.aim_turn, ev.ent);
     // The baseline mod's explosion: its temporary-entity message's first two bytes.

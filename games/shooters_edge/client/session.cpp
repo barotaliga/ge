@@ -87,6 +87,8 @@ void add_shared_session_cvars(con::Cvars& v, Session& s) {
   // demo is seen from too (demo_playback.cpp registers it first, in this layer).
   s.dist = v.find("cam_dist");
   s.up = v.find("cam_up");
+  s.watched_behind = v.find("cam_thirdperson");
+  s.cvars = &v;
   v.add({.name = "net_clientport",
          .fallback = "-1",
          .help = "The network port your client sends from; a change applies at once.",
@@ -165,7 +167,9 @@ double third_person_view(const Session& s, ge::render::FrameView& view,
                          std::span<const BehindMover> movers) {
   const double range = s.dist != nullptr ? s.dist->number : s.third_range;  // cam_dist
   const double up = s.up != nullptr ? s.up->number : 0;                     // cam_up
-  return s.third_person ? view_behind(view, range, s.third_angle, world, movers, up) : 0;
+  const bool watched = s.watched_behind != nullptr && s.watched_behind->number != 0 &&
+                       s.cvars != nullptr && s.cvars->cheats();
+  return s.third_person || watched ? view_behind(view, range, s.third_angle, world, movers, up) : 0;
 }
 
 }  // namespace shooters_edge::client

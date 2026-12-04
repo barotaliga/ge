@@ -157,6 +157,21 @@ TEST(cl_thirdperson_is_a_cheat_and_moves_the_view_back) {
   CHECK(std::abs(high.eye[1] - 16 * ge::brush::kUnitM) < 1e-9);
 }
 
+// cam_thirdperson, the view from behind the player watched, is your own view from behind too, a
+// cheat there as cam_chase is: one setting wherever the view rides a player.
+TEST(cam_thirdperson_sits_behind_you_too_while_cheats_are_allowed) {
+  con::Console c;
+  cl::Session s;
+  c.cvars().add({.name = "cam_thirdperson", .fallback = "0", .kind = con::CvarKind::boolean});
+  c.cvars().add({.name = "cam_dist", .fallback = "100"});
+  cl::add_shared_session_cvars(c.cvars(), s);
+  c.execute("cam_thirdperson 1");
+  ge::render::FrameView view;
+  CHECK(cl::third_person_view(s, view, nullptr) == 0);  // sv_cheats 0: your own eyes
+  c.execute("sv_cheats 1");
+  CHECK(cl::third_person_view(s, view, nullptr) == 100);
+}
+
 TEST(cl_thirdperson_stops_short_of_a_wall) {
   // A wall 30 units behind the eye: the camera stops 4 units off it.
   const ge::shooter::ModelData data =

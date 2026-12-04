@@ -18,9 +18,10 @@
 //   command comes back looking where the rules turned him, the delta is counted as spent and his
 //   commands' views are the views he gets.
 // - **The weapon a command names** is the player's hand's (`Q3Hand`), kept here as the game's
-//   client keeps it: the one he spawned with, the one an impulse 1..10 picks when he owns it, a
-//   weapon just picked up (the machinegun apart), and the best one with rounds left once the one
-//   in hand runs dry.
+//   client keeps it (q3/defs/q3_hand.hpp): the one he spawned with, the one an impulse 1..9 picks
+//   when he carries it, the next and the one before (impulse 10 and 12, as in the series' other
+//   games), a weapon just picked up (the machinegun apart; never when his info's `cg_autoswitch`
+//   is 0), and the best one with rounds left once he pulls the trigger on an empty one.
 // - **What the rules send** is read after every call: a print, a centre print and chat become
 //   the sink's events for every kind of client; every command is also kept as sent (`sent`) for
 //   the game's own wire, which a host drains. A line the rules ask of the server's console is
@@ -39,6 +40,7 @@
 #include <memory>
 #include <vector>
 
+#include "shooters_edge/q3/defs/q3_hand.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -62,11 +64,10 @@ struct Q3ServerOptions {
 // What the game's client keeps of a player between commands, kept here for every client that
 // sends the shared command.
 struct Q3Hand {
-  uint8_t weapon = 0;          // the weapon his commands name
-  int32_t owned = 0;           // the weapons he owned at his last command, a bit each
-  int32_t spawn_count = -1;    // his spawn count when `weapon` was last taken from his state
-  int32_t command_time = 0;    // ms: his own clock
-  uint32_t last_sequence = 0;  // the newest packet run
+  ge::classic::Q3WeaponHand choice;  // the weapon his commands name (q3/defs/q3_hand.hpp)
+  bool autoswitch = true;            // his `cg_autoswitch`: a weapon picked up is taken in hand
+  int32_t command_time = 0;          // ms: his own clock
+  uint32_t last_sequence = 0;        // the newest packet run
   // His view, in 65536ths of a turn: the rules' delta angles as last looked at, the part of them
   // his client has made its own view (`clients_take_view`), and the view the rules turned him
   // to while his client has not sent it back.

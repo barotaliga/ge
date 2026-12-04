@@ -80,6 +80,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     e.clock = -1;  // the next one drawn starts over
     ge::render::FrameView v =
         demo_view(drawn, fov_y, time_s, e.view_kick == nullptr || *e.view_kick);
+    if (drawn.intermission && e.view != nullptr)  // its idle sway, as on a map played here
+      intermission_sway(*e.view, drawn.time, v.pitch, v.heading, v.roll);
     demo_view_behind(drawn, e.behind, world, v, e.side, e.up);
     demo_view_locked(drawn, e, v);
     return v;
@@ -88,12 +90,12 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   const bool cut = e.clock < 0 || clock_s < e.clock || drawn.levels != e.levels ||
                    drawn.player != e.player || read.frames < e.frames_seen;
   if (cut) {
-    const bool* gun_kick = e.gun_kick;
+    const ViewState* view = e.view;
     const bool* view_kick = e.view_kick;
     const float behind = e.behind, side = e.side, up = e.up;
     const bool lock_pos = e.lock_pos;
     e = DemoEyes{};
-    e.gun_kick = gun_kick;
+    e.view = view;
     e.view_kick = view_kick;
     e.behind = behind;
     e.side = side;
@@ -148,6 +150,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   const bool dead = me != nullptr ? me->dead && !gib : drawn.stats[kStatHealth] <= 0;
   const double over = gib ? kGibEyeUnits : dead ? kDeadEyeUnits : drawn.view_height;
   row.eye_stand_m = row.eye_crouch_m = (over - ge::shooter::kPlayerMins.z) * ge::brush::kUnitM;
+  if (e.view != nullptr && e.view->viewheight_m > 0 && !gib && !dead)  // v_eyeheight, as at home
+    row.eye_stand_m = e.view->viewheight_m;
 
   if (read.blows_taken < e.blows_seen) e.blows_seen = read.blows_taken;  // the demo opened again
   const int64_t unseen =
@@ -169,9 +173,10 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   e.was_grounded = s.grounded;
   e.fall_speed = velocity.z;
 
-  ge::camera::Pose pose = ge::camera::frame_first_person(row, s, e.eyes, dt, 1.0);
+  ge::camera::Pose pose =
+      ge::camera::frame_first_person(row, s, e.eyes, dt, e.view != nullptr ? e.view->motion : 1.0);
   demo_eyes_kick(read, e, dt);
-  if (e.gun_kick != nullptr && *e.gun_kick &&
+  if (e.view != nullptr && e.view->gun_kick &&
       e.kick != 0) {  // along the view by the kick, pitched up by half of it
     const ge::camera::Vec3 f = ge::camera::look_forward(pose.yaw, pose.pitch);
     const double k = e.kick * ge::brush::kUnitM;

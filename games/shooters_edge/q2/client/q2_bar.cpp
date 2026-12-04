@@ -265,10 +265,13 @@ void add_q2_turtle(Q2Bar& bar, uint8_t trouble, int width, int height) {
 }
 
 bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds, int width,
-                          int height, std::string_view centre) {
+                          int height, std::string_view centre,
+                          const ge::hud::CrosshairSettings* crosshair) {
   if (!bar.recorded) bar.recorded = std::make_shared<server::RulesWorld>();
   if (!q2_world_of(ds, *bar.recorded)) return false;
   run_q2_bar(bar, *bar.recorded, ds.player, ds.frames, width, height);
+  if (crosshair != nullptr)
+    draw_q2_crosshair(dl, bar, *crosshair, width, height, ds.stats[kStatHealth]);
   add_q2_turtle(bar, ds.q2_trouble, width, height);
   add_q2_screen(bar, 0, centre, width, height);
   draw_q2_bar(dl, bar, q2_bar_scale(bar, width, height));

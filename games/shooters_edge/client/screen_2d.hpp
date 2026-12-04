@@ -23,6 +23,7 @@
 #include "console/cvar.hpp"
 #include "hud/bottom_graph.hpp"
 #include "hud/layout.hpp"
+#include "shooters_edge/hud/layout.hpp"
 #include "ui/draw.hpp"
 
 namespace shooters_edge::server {
@@ -66,6 +67,17 @@ bool draw_screen_graph(ge::ui::DrawList& dl, ScreenGraph& g, const Screen2D* s, 
 std::vector<ge::hud::Placed> draw_hud_2d(ge::ui::DrawList& dl, ge::hud::Layout& layout,
                                          const ge::hud::Frame& f, const ge::hud::Style& st,
                                          const Screen2D& s);
+// THE HUD IN EVERY MODE (a map played here, a server joined, a demo or TV): ours filled from
+// `status` in `art` and drawn as scr_draw2d asks in the look `look`, then the frame-time graph
+// (scr_timegraph). Returns how far up from the bottom it reaches, px (demo_playback.hpp's
+// hud_inset).
+float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
+                     const shooters_edge::hud::Status& status,
+                     const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
+                     const Screen2D& s, ScreenGraph& graph, double now, int width, int height);
+// The crosshair as set while the HUD's layout shows it, for a game's own bar to draw in every mode;
+// null: hidden.
+const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud);
 // Whether the scoreboard may be drawn: scr_draw2d 1 and 2.
 inline bool shows_scores(const Screen2D& s) { return s.draw2d == 1 || s.draw2d == 2; }
 
