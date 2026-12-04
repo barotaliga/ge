@@ -28,7 +28,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
 | cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | missing | rank 3: our `viewsize` means HUD parts (100 to 120); the view is never shrunk |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
-| cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | missing | rank 3: the blob is always drawn (`games/shooters_edge/q3/client/q3_marks.cpp`); no setting |
+| cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
 | cvar.cg_gibs | `cg_gibs 1` | every piece of a body that bursts (0: the skull or brain alone) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_draw2d | `cg_draw2D 1` | whether anything is drawn over the view | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawstatus | `cg_drawStatus 1` | whether the status bar is drawn | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -48,7 +48,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
-| cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | missing | rank 3: marks are always left (`games/shooters_edge/q3/client/q3_marks.cpp`); not registered (menu row dim) |
+| cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | missing | rank 3: fixed at 400 (`games/shooters_edge/q3/client/q3_effects.cpp`) |
 | cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | missing | rank 3: no offset setting (`docs/goals/M65d1.md` § the held weapon's rest) |
@@ -97,13 +97,13 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
 | cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | missing | rank 3: no setting |
 | cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | missing | rank 3: verify: the fade is not played; `timescale` itself is the engine reader's |
-| cvar.cg_scoreplums | `cg_scorePlums 1` | the score that rises over a kill; told to the server | missing | rank 3: the score is always drawn (`games/shooters_edge/q3/client/q3_plum.cpp`); no setting |
+| cvar.cg_scoreplums | `cg_scorePlums 1` | the score that rises over a kill; told to the server | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`; sent in the user info |
 | cvar.cg_smoothclients | `cg_smoothClients 0` | other players drawn ahead along their speed between snapshots; told to the server | missing | rank 3: no setting; others are drawn between two snapshots (`q3_scene_glide`) |
 | cvar.com_cameramode | `com_cameraMode 0` | a scripted camera's switch (cheat; unused by the base game) | not-taken | our design: no meaning in our program (the scripted camera was never shipped) |
 | cvar.pmove_fixed | `pmove_fixed 0` | read from the server: moves run in fixed steps | done | `games/shooters_edge/q3/net/q3_remote.cpp`, `q3_predict.hpp` (`fixed_msec`) |
 | cvar.pmove_msec | `pmove_msec 8` | the fixed step's length, held between 8 and 33 | done | `games/shooters_edge/q3/net/q3_remote.cpp`, `q3_predict.hpp` |
 | cvar.cg_notaunt | `cg_noTaunt 0` | taunting voice chats dropped (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
-| cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | missing | rank 3: the smoke is always drawn; no setting |
+| cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.ui_smallfont | `ui_smallFont 0.25` | Team Arena's HUD letter size | not-taken | our design: no meaning in our program: read only by Team Arena's HUD, inert in the base game |
 | cvar.ui_bigfont | `ui_bigFont 0.4` | Team Arena's HUD letter size | not-taken | our design: as `ui_smallFont` |
 | cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | missing | rank 3: the core alone is drawn (`docs/goals/M65d1.md`); no setting for the rings |
@@ -814,7 +814,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.page | `GAME OPTIONS` | what the game draws, and how | done | P |
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
 | menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | missing | rank 3: dim: the setting is not registered |
-| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: dim: the setting is not registered |
+| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
 | menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
 | menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |

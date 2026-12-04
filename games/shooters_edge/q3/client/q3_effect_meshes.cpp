@@ -376,6 +376,7 @@ void Q3EffectMeshes::keep(const Kept& kept) {
 // A puff for every step of the clock since each missile's last, where the missile was then.
 void Q3EffectMeshes::trails(const Q3Scene& scene) {
   for (const Q3SceneShot& shot : scene.shots) {
+    if (on_.no_trails) break;
     const Trail* trail = nullptr;
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
@@ -500,7 +501,7 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
       gib.ends_ms = now_ms_;
       continue;
     }
-    if (step.first) {
+    if (step.first && on_.marks) {
       const uint32_t roll = chance(step.at, now_ms_);
       marks_.stain(map, step.at, step.facing, float(16u + (roll & 31u)), float((roll >> 8) % 360u),
                    now_ms_);
@@ -625,7 +626,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
   if (line.weapon == gc::kQ3Shotgun) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
     if (!cut.wall && !cut.body) return;
-    if (cut.wall) {
+    if (cut.wall && on_.marks) {
       marks_.stamp(*d.f.map, Q3Mark::bullet, cut.end, cut.facing, kPelletDent,
                    float(chance(cut.end, now_ms_) % 360u), kOwnColour, now_ms_);
     }
@@ -702,7 +703,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   }
   for (size_t i = 0; i < scene.effects.size(); ++i) {
     const Q3SceneEffect& e = scene.effects[i];
-    if (starts_[i] == 0 || e.mark == Q3Mark::none) continue;
+    if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).
     marks_.stamp(*f.map, e.mark, e.at, e.facing, e.mark_radius,
                  float(chance(e.at, int32_t(e.mark)) % 360u), e.colour2, now_ms_);
@@ -710,7 +711,9 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   fall(*f.map);
   thrown(scene);
   // On the walls and floors first, under whatever bursts in front of them.
-  marks_.add(*f.map, world_.get(), now_ms_, standing_, list, most);
+  // Marks switched off hide what was made too; the blob under a figure is one of them.
+  if (!on_.marks || on_.shadows != 1) standing_.clear();
+  if (on_.marks) marks_.add(*f.map, world_.get(), now_ms_, standing_, list, most);
   const uint8_t whole[4] = {255, 255, 255, 255};
   const float upright[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   for (const Q3Gib& gib : gibs_) {
@@ -746,6 +749,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     effect(d, e, std::min(e.born_ms, now_ms_));
   }
   for (const Plum& plum : plums_) {
+    if (!on_.plums) break;
     d.plum(plum.score, plum.from, float(now_ms_ - plum.born_ms) / float(kQ3PlumMs),
            materials_.digits);
   }
