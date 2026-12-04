@@ -66,6 +66,7 @@ struct Q3Remote {
   // and the one drawn between them.
   std::shared_ptr<const client::DemoModuleView> view_old, view_new;
   std::shared_ptr<client::DemoModuleView> view_drawn;
+  int64_t heard_ahead = 0;  // the player's own events started before a snapshot told them
   int32_t snapshot_ms = 0;  // the join's clock when the newest snapshot came
   int32_t move_ms = 0;      // and when the last move was made
   int32_t move_time = 0;    // the last move's server time: the next is later

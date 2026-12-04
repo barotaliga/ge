@@ -65,6 +65,10 @@ struct Q3Predict {
   int64_t misses = 0;    // of those, how many differed
   float miss_units = 0;  // the last miss's size
   float worst_miss = 0;
+  // The server put the player somewhere at once (a teleporter, a fresh start): its state's mark
+  // flipped. Such an answer is no miss and nothing is glided: the view is there at once.
+  int32_t put_mark = -1;  // the mark in the last snapshot (-1: none seen)
+  int64_t puts = 0;       // how many times it flipped
 };
 
 // One drawn frame, `dt` seconds after the last: `p.state` is the player to draw and `drawn` its

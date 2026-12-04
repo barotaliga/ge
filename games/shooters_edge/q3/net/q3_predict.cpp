@@ -44,8 +44,19 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
   const bool had = p.base_message >= 0;
   const bool fresh = snap.message != p.base_message;
 
+  // The server put the player somewhere at once: the guesses made before it are of the old
+  // place, and what was being glided away went with it.
+  const int32_t mark = snap.player.entity_flags & gc::kQ3EfTeleportBit;
+  const bool put = fresh && p.put_mark >= 0 && mark != p.put_mark;
+  if (fresh) p.put_mark = mark;
+  if (put) {
+    p.puts++;
+    p.smooth.correction = {};
+    for (Q3Predict::Guess& g : p.guesses) g = {};
+  }
+
   // A new snapshot answers one of the moves already guessed.
-  if (fresh && had) {
+  if (fresh && had && !put) {
     for (const Q3Predict::Guess& g : p.guesses) {
       if (g.server_time != snap.player.command_time || g.server_time == 0) continue;
       p.answers++;

@@ -61,6 +61,7 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
   }
   const int32_t end_ms = int32_t(options.seconds * 1000);
   const int32_t shove_ms = options.shove_s < 0 ? -1 : int32_t(options.shove_s * 1000);
+  const int32_t put_ms = options.put_s < 0 ? -1 : int32_t(options.put_s * 1000);
 
   gn::SimNetwork net = gn::make_sim_network(options.seed * 0x9E3779B9u + 53, conditions);
   const gn::Address server_address = gn::sim_address(0, kPort);
@@ -82,7 +83,9 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
   report.ok = true;
 
   gc::Q3PlayerState player = gc::q3_spawn_state({0, 0, kRest});
-  bool in_game = false, shoved = false;
+  bool in_game = false, shoved = false, put = false;
+  ge::shooter::Vec3f drawn_last;
+  bool drew = false;
   // Where the server put the player after the move made at each time.
   std::map<int32_t, std::pair<float, float>> truth;
 
@@ -121,6 +124,11 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
             shoved = true;
             player.velocity[0] += options.shove_speed;
             player.velocity[2] += options.shove_speed * 0.5f;
+          }
+          if (put_ms >= 0 && !put && e.move.server_time >= put_ms) {
+            put = true;
+            player.origin[0] += options.put_units;
+            player.entity_flags ^= gc::kQ3EfTeleportBit;
           }
           const int32_t events_before = player.event_sequence;
           gc::Q3Move move;
@@ -202,7 +210,16 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
     report.behind.push_back(behind);
     report.correction.push_back(std::sqrt(double(cx * cx + cy * cy + cz * cz)));
     const bool near_shove = shove_ms >= 0 && now >= shove_ms && now < shove_ms + 500;
-    if (now >= 1000 && !near_shove) {
+    const bool near_put = put_ms >= 0 && now >= put_ms && now < put_ms + 500;
+    if (near_put) {
+      report.put_glide = std::max(report.put_glide, report.correction.back());
+      if (drew)
+        report.put_stride = std::max(report.put_stride, std::hypot(double(drawn.x - drawn_last.x),
+                                                                   double(drawn.y - drawn_last.y)));
+    }
+    drawn_last = drawn;
+    drew = true;
+    if (now >= 1000 && !near_shove && !near_put) {
       measured++;
       behind_sum += behind;
       report.behind_most = std::max(report.behind_most, behind);
@@ -211,6 +228,7 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
 
   report.answers = predict.answers;
   report.misses = predict.misses;
+  report.puts = predict.puts;
   report.worst_miss = predict.worst_miss;
   report.replayed_mean_x100 = frames > 0 ? int(replayed * 100 / frames) : 0;
   report.behind_mean = measured > 0 ? behind_sum / double(measured) : 0;

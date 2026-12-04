@@ -434,6 +434,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     const float* at = q.predict.state.origin;
     r.prediction = {at[0], at[1], at[2]};
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
+    // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
+    q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
   }
   return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }

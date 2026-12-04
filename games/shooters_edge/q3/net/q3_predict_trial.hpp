@@ -28,6 +28,8 @@ struct Q3PredictTrialOptions {
   double shove_s = 6;       // when the server shoves the player (below 0: never)
   float shove_speed = 300;  // units a second, sideways
   bool smooth = true;       // a miss drawn away over a few frames (false: at once)
+  double put_s = -1;        // when the server puts the player elsewhere at once (below 0: never)
+  float put_units = 400;    // how far, along x
 };
 
 struct Q3PredictTrialReport {
@@ -44,6 +46,9 @@ struct Q3PredictTrialReport {
   int32_t events_server = 0;  // the events the server's move raised on the player
   int32_t events_heard = 0;   // those the client's prediction handed out
   int32_t jumps_server = 0, jumps_heard = 0;
+  int64_t puts = 0;       // the times the client saw the player put somewhere at once
+  double put_glide = 0;   // the most correction drawn in the half second after it, units
+  double put_stride = 0;  // the drawn player's longest step in that half second, units
   // A sample a drawn frame.
   std::vector<double> s, drawn_x, drawn_y, server_x, truth_x, truth_y, behind, correction;
   uint64_t digest = 0;

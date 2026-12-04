@@ -98,7 +98,21 @@ std::vector<uint8_t> stored_zip(
 std::vector<uint8_t> text(std::string_view s) { return {s.begin(), s.end()}; }
 
 // A game folder with one pack: the two programs' stand-ins and a small level.
-fs::path game_folder(const char* name) {
+// A floor to stand on (the halls are drawn and hold no solids: a player there falls).
+std::vector<uint8_t> floor_bsp() {
+  br::BrushWorld world;
+  const float lo[3] = {-1024, -1024, -64}, hi[3] = {1024, 1024, 0};
+  world.models.push_back({br::box_brush(lo, hi)});
+  br::Entity spot;
+  spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "0 0 32"}};
+  world.entities.push_back(spot);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &error, br::Family::v46), error);
+  return bytes;
+}
+
+fs::path game_folder(const char* name, bool floor = false) {
   const fs::path base = fs::temp_directory_path() / name;
   fs::remove_all(base);
   br::Fixture halls = br::sample_fixture();
@@ -108,6 +122,7 @@ fs::path game_folder(const char* name) {
   std::vector<uint8_t> map;
   std::string error;
   CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
+  if (floor) map = floor_bsp();
   fs::create_directories(base / "baseq3");
   const std::vector<uint8_t> pak = stored_zip({{"vm/cgame.qvm", text("the client's game")},
                                                {"vm/ui.qvm", text("the menus")},
@@ -125,6 +140,7 @@ struct Session {
   gc::content::SearchPath files;
   std::vector<std::string> said, printed;
   int new_levels = 0, frames = 0;
+  int jumps_heard = 0;  // the jump's cry among the sounds started, over every step
   RemoteStep last = RemoteStep::waiting;
   // Two hops between the window and the server when `hops` is set: the first lets through to
   // the second only, the second to `second_allows`.
@@ -196,6 +212,9 @@ struct Session {
       if (last == RemoteStep::new_level) new_levels++;
       if (last == RemoteStep::frame || last == RemoteStep::new_level) frames++;
       for (const auto& p : remote.demo.state.prints) printed.push_back(p.text);
+      for (const auto& sound : remote.demo.state.started)
+        if (sound.name != nullptr && std::string_view(sound.name).ends_with("jump1.wav"))
+          jumps_heard++;
     }
   }
 };
@@ -379,6 +398,42 @@ TEST(with_the_level_loaded_the_players_own_moves_run_ahead_of_the_server) {
   net_module("q3")->remote_world(s.remote, nullptr);
   s.run(0.2);
   CHECK(!s.remote.predicted && q.tracer == nullptr);
+}
+
+// Three jumps by the hands: the jump's cry is heard once each, and with the player run ahead it
+// starts before the snapshot that tells of it.
+int three_jumps(Session& s) {
+  const int before = s.jumps_heard;
+  for (int i = 0; i < 3; i++) {
+    s.remote.hands.up = 320;
+    s.run(0.1);
+    s.remote.hands.up = 0;
+    s.run(1.2);
+  }
+  return s.jumps_heard - before;
+}
+
+TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
+  Session told;
+  if (!told.open(game_folder("ge_q3_remote_heard_told", true), true)) return;
+  told.run(4);  // spawned and standing
+  CHECK(three_jumps(told) == 3);
+  CHECK(q3_remote(told.remote).heard_ahead == 0);
+
+  Session ahead;
+  if (!ahead.open(game_folder("ge_q3_remote_heard_ahead", true), true)) return;
+  ahead.run(2);
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(ahead.remote, &map);
+  ahead.run(2);
+  CHECK(ahead.remote.predicted);
+  const int heard = three_jumps(ahead);
+  CHECK_MSG(heard == 3, std::to_string(heard));
+  CHECK_MSG(q3_remote(ahead.remote).heard_ahead >= 3,
+            std::to_string(q3_remote(ahead.remote).heard_ahead));
+  CHECK(q3_remote(ahead.remote).predict.misses == 0);
 }
 
 // `record` typed mid-match writes the level from its game state on, so the file plays whole.
