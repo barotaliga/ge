@@ -636,6 +636,12 @@ TEST(reserved_slots_seat_only_the_private_password_and_browsers_are_told_the_res
   t.run(300);
   CHECK(t.server.slots[0].name == "Dee" && dee.end.stage >= cn::Q3ClientStage::primed);
   CHECK(ann.end.stage >= cn::Q3ClientStage::primed && bob.end.stage >= cn::Q3ClientStage::primed);
+  // A remote console's answer reaches a player in the game as words to say.
+  cn::q3_server_rcon_answer(t.server, t.server.slots[0].address, "map: yard\n");
+  t.run(100);
+  const cn::Q3ClientEvent* printed = first(dee, CK::printed);
+  CHECK(printed && printed->text == "map: yard\n");
+  CHECK(first(ann, CK::printed) == nullptr);
 }
 
 TEST(a_connect_is_refused_in_words) {

@@ -1,0 +1,50 @@
+// Quake III Arena's join settings as the console holds them: the game's names, defaults and
+// ranges, its spelling of the shared packet rate, and its two buttons.
+//
+// ge:summary Tests: Quake III Arena's join settings' defaults, synonyms and buttons
+// ge:keywords test q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload snaps
+// ge:skill console testing
+// ge:test tests/shooters_edge_q3_net_cvars_test.cpp
+#include <string>
+
+#include "check.hpp"
+#include "console/console.hpp"
+#include "shooters_edge/q3/client/q3_net_cvars.hpp"
+
+namespace {
+
+namespace con = ge::console;
+
+std::string value(const con::Console& c, const char* name) {
+  const con::Cvar* v = c.cvars().find(name);
+  return v != nullptr ? v->value : std::string("(none)");
+}
+
+TEST(the_join_settings_start_as_the_game_ships_them) {
+  con::Console c{false};
+  shooters_edge::client::add_q3_net_cvars(c);
+  CHECK(value(c, "cl_c2spps") == "30" && value(c, "cl_timenudge") == "0");
+  CHECK(value(c, "cl_allowdownload") == "0");
+}
+
+TEST(the_games_packet_setting_is_the_shared_one_and_the_nudge_is_held_to_its_range) {
+  con::Console c{false};
+  shooters_edge::client::add_q3_net_cvars(c);
+  c.execute("cl_maxpackets 60");
+  CHECK_MSG(value(c, "cl_c2spps") == "60", value(c, "cl_c2spps"));
+  c.execute("cl_timenudge -80");
+  CHECK_MSG(value(c, "cl_timenudge") == "-30", value(c, "cl_timenudge"));
+}
+
+TEST(the_remote_consoles_address_is_spelt_the_games_way_only_where_the_window_has_it) {
+  con::Console c{false};
+  shooters_edge::client::add_q3_net_cvars(c);
+  CHECK(c.cvars().find("rconaddress") == nullptr);
+  con::Console w{false};
+  w.cvars().add({.name = "rcon_address", .fallback = ""});
+  shooters_edge::client::add_q3_net_cvars(w);
+  w.execute("rconaddress 10.0.0.1");
+  CHECK_MSG(value(w, "rcon_address") == "10.0.0.1", value(w, "rcon_address"));
+}
+
+}  // namespace

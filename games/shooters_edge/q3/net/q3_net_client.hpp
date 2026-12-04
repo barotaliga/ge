@@ -78,6 +78,7 @@ struct Q3ClientEvent {
     dropped,     // the connection is over; `text` says why
     fetched,     // the file asked for with `q3_client_fetch` is whole in `fetch.bytes`
     unfetched,   // the server will not send it; `text` says why
+    printed,     // words from the server past the handshake (`text`): a remote console's answer
   };
   Kind kind = Kind::command;
   std::string text;
