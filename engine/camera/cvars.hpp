@@ -54,6 +54,10 @@ struct CameraDefaults {
   double landdip = 1;
   double chasedist = 0, chaseheight = 0;
   double fovspeed = 1, camblend = 1, motion = 1, shake = 1;
+  // The following camera's rows (cam_chase_dist, cam_chase_up, fov_speed, cam_blend, v_shake);
+  // false: a game whose views are first-person eyes and its own third person registers none, so no
+  // setting is offered that nothing reads.
+  bool follow_rows = true;
   // The rung `cl_camera` starts on; empty: no `cl_camera` (the game names its view its own way).
   std::string_view camera = {};
   std::string_view ladder_names = {};  // the rungs, for cl_camera's help

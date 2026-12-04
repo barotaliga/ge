@@ -1704,7 +1704,7 @@ int run_main(int argc, char** argv) {
         bar_chat_lines(*own_bar, hud_status);
       cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                                board_view, se::status_bar_unit(hud),
-                               cl::shows_scores(game_cvars.screen_2d));  // scr_draw2d, as here
+                               cl::shows_scores(game_cvars.screen_2d), win.level_stats);
       if (bench.active && bench.paced && !attract && !game_menu.open())  // none on a game joined
         cl::playback_draw(overlay, playback, bench, w, h, t);
       cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t),
@@ -1757,8 +1757,10 @@ int run_main(int argc, char** argv) {
       auto* gun = (!drawn_remote && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
                       ? nullptr
                       : &hand;
+      cl::apply_view_from(view_from, view, std::string(adapter.game->id) + " " + ds.map);
       cl::draw_world(*device, *world, view, bench_fx, gun, fx_dt, overlay, target);
-      ge::render::gpu_watch_frame(gpu_debug.watch, cl::world_stats(*world), wall, console);
+      frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
+                                           console, w, h);  // as on a map played here
       if (!paced && bench.skip == 0) cl::record_span(*world, bench.passes);
       if (bench_shown_ns == frame_ns) {
         shot_copy.frame(*device, surface.frame_target(), shots, console);
@@ -1969,10 +1971,8 @@ int run_main(int argc, char** argv) {
                         std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
     cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
                    target);
-    const ge::render::FrameStats& drawn = cl::world_stats(*world);
-    ge::render::gpu_watch_frame(gpu_debug.watch, drawn, wall, console);
-    frame_gpu_ms = cl::gpu_busy_ms(drawn.passes, drawn.count);  // the drawable wait left out
-    shooters_edge::menu::quality_auto_frame(console, game_menu.quality_auto(), frame_gpu_ms, w, h);
+    frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
+                                         console, w, h);  // gpustats, r_quality auto
     shot_copy.frame(*device, surface.frame_target(), shots, console);
     present_frame();
     ++presented;

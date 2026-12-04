@@ -163,7 +163,7 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   s.q2_frame = frame;
   s.q2_weapon = w;
   if (in.fired) ++s.shots;
-  view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt);
+  view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   const auto held = static_cast<size_t>(f.weapon);
   if (held < models.size() && static_cast<int>(held) == w) {
     const int count = static_cast<int>(models[held].frames.size());
@@ -230,7 +230,7 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   if (p.on_ground && in.place.ground_speed > kWalking) s.stride_s += dt;
   in.place.stride_s = s.stride_s;
   in.place.bob_m = v.eyes.bob;  // the stride's bob, the weapon pushed forward by its share
-  view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt);
+  view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   if (hidden) f.drawn = false;
   return f;
 }
@@ -324,7 +324,8 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     sway_between(h.sway, angles, offset, t, settings.lerp);
     q2_gun_sway(angles, offset, s.angles, in);
   }
-  view::HandFrame f = view::step_hand(h.hand, in, settings, models, pose, dt);
+  const double motion = walk != nullptr && walk->view != nullptr ? walk->view->motion : 1.0;
+  view::HandFrame f = view::step_hand(h.hand, in, settings, models, pose, dt, motion);  // v_motion
   // A classic set's frame as the server sent it: its fire animations played as recorded.
   const auto w = static_cast<size_t>(f.weapon);
   if (h.hand.at_eye && w < models.size() && f.weapon == game && h.frames_live) {

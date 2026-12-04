@@ -35,7 +35,8 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.kickpitch = d.kickroll = 0.6;
   d.idlescale = 0;
   d.landdip = 0;
-  d.fov = 90;  // the classic games' lens, 90 degrees across, shown as such
+  d.fov = 90;             // the classic games' lens, 90 degrees across, shown as such
+  d.follow_rows = false;  // first-person eyes and cam_chase / cam_thirdperson (cam_dist, cam_up)
   ge::camera::add_camera_cvars(c, out, d);
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
@@ -110,6 +111,7 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
     v.idle_level[k] = c.idle_level[k];
   }
   v.gun_kick = c.gunkick;
+  v.motion = c.motion;  // v_motion: the share of the motion you did not command, in every mode
   auto period = [](double cycle) { return cycle > 0 ? kTau / cycle : 0.0; };
   v.row.idle_pitch_share = -c.idle_level[0];
   v.row.idle_yaw_share = -c.idle_level[1];
@@ -123,6 +125,12 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   v.row.eye_lift_m = c.viewlift * c.unit_m;
   v.row.bob_eye = (c.viewlift != 0 ? 0 : 1) + (c.bobhead ? 1 : 0);
   if (c.fov > 0) v.row.fov_y = v.row.zoom_fov_y = ge::camera::fov_y_of(c.fov * kDeg, 4.0 / 3.0);
+}
+
+void intermission_sway(const ViewState& v, double clock, double& pitch, double& yaw, double& roll) {
+  pitch -= v.idle_level[0] * std::sin(clock * v.idle_cycle[0]) * kDeg;
+  yaw -= v.idle_level[1] * std::sin(clock * v.idle_cycle[1]) * kDeg;
+  roll += v.idle_level[2] * std::sin(clock * v.idle_cycle[2]) * kDeg;
 }
 
 ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, double t, double dt) {
@@ -248,7 +256,7 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   v.fall_speed = me.velocity.z;
   ge::render::FrameView view;
   view.time_s = t;
-  v.pose = ge::camera::frame_first_person(row, s, v.eyes, dt, 1.0);
+  v.pose = ge::camera::frame_first_person(row, s, v.eyes, dt, v.motion);
   if (me.rules_view) {  // the rules' kick angles, and the eye moved across by their offset
     const ge::camera::Vec3 o = engine_point({0, 0, 0}),
                            d = engine_point({v.offset.x, v.offset.y, 0});
@@ -288,12 +296,9 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   } else if (me.dead) {
     v.pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
   }
-  if (intermission) {
-    const double clock = l.server != nullptr ? l.server->sv.time : t;
-    v.pose.pitch -= v.idle_level[0] * std::sin(clock * v.idle_cycle[0]) * kDeg;
-    v.pose.yaw -= v.idle_level[1] * std::sin(clock * v.idle_cycle[1]) * kDeg;
-    v.pose.roll += v.idle_level[2] * std::sin(clock * v.idle_cycle[2]) * kDeg;
-  }
+  if (intermission)
+    intermission_sway(v, l.server != nullptr ? l.server->sv.time : t, v.pose.pitch, v.pose.yaw,
+                      v.pose.roll);
   {  // the eye off the map's planes (PlayerState::eye_nudge)
     const ge::camera::Vec3 o = engine_point({0, 0, 0}),
                            d = engine_point({me.eye_nudge, me.eye_nudge, me.eye_nudge});

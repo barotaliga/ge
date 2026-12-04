@@ -80,6 +80,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     e.clock = -1;  // the next one drawn starts over
     ge::render::FrameView v =
         demo_view(drawn, fov_y, time_s, e.view_kick == nullptr || *e.view_kick);
+    if (drawn.intermission && e.view != nullptr)  // its idle sway, as on a map played here
+      intermission_sway(*e.view, drawn.time, v.pitch, v.heading, v.roll);
     demo_view_behind(drawn, e.behind, world, v, e.side, e.up);
     demo_view_locked(drawn, e, v);
     return v;
@@ -171,7 +173,8 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   e.was_grounded = s.grounded;
   e.fall_speed = velocity.z;
 
-  ge::camera::Pose pose = ge::camera::frame_first_person(row, s, e.eyes, dt, 1.0);
+  ge::camera::Pose pose =
+      ge::camera::frame_first_person(row, s, e.eyes, dt, e.view != nullptr ? e.view->motion : 1.0);
   demo_eyes_kick(read, e, dt);
   if (e.view != nullptr && e.view->gun_kick &&
       e.kick != 0) {  // along the view by the kick, pitched up by half of it

@@ -193,7 +193,7 @@ menu::Scoreboard scores_of(const DemoState& ds) {
 
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
-                         float bar_unit) {
+                         float bar_unit, bool level_stats) {
   if ((!held && !teams_held) || ds.intermission || ds.protocol == 34 || ds.map.empty()) return;
   if (ds.module_view != nullptr) return;  // a game with a screen of its own draws its own board
   if (!watched_match(ds)) {
@@ -203,7 +203,10 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
     st.total_kills = ds.stats[kStatTotalMonsters];
     st.secrets = ds.stats[kStatSecrets];
     st.kills = ds.stats[kStatMonsters];
-    menu::draw_solo_scorebar(dl, art, w, h, ds.title.empty() ? ds.map : ds.title, st, bar_unit);
+    const std::string& title = ds.title.empty() ? ds.map : ds.title;
+    if (level_stats) menu::draw_level_stats(dl, art, w, h, title, st);  // as on a map played here
+    if (!level_stats || !art.glyphs.empty())
+      menu::draw_solo_scorebar(dl, art, w, h, title, st, bar_unit);
     return;
   }
   const menu::Scoreboard b = scores_of(ds);
@@ -216,10 +219,11 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
 
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                           int w, int h, double print_speed, const ControlSettings& keys,
-                          menu::BoardView& board, float bar_unit, bool scores_on) {
+                          menu::BoardView& board, float bar_unit, bool scores_on,
+                          bool level_stats) {
   if (draw_joined_level_end(dl, ds, art, w, h, print_speed)) return;
   draw_watched_scores(dl, ds, art, w, h, scores_on && scores_held(keys),
-                      scores_on && team_scores_held(keys), board, bar_unit);
+                      scores_on && team_scores_held(keys), board, bar_unit, level_stats);
   // A spectator following nobody: his strip in the bar's place, over the scores' strip too.
   const size_t me = static_cast<size_t>(std::clamp(ds.player, 0, 31));
   if (ds.protocol != 34 && !ds.map.empty() && ds.spectator[me] && !ds.following)

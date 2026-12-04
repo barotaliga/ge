@@ -334,3 +334,18 @@ TEST(v_eyeheight_sets_a_recording_s_eye_as_on_a_map_played_here) {
       cl::demo_eyes_view(f, f, raised, classic(), nullptr, {}, kFov, 0, 0);
   CHECK(set.eye[1] > recorded.eye[1] + 0.5);  // y is up
 }
+
+// A recording's intermission sways idly as a map played here does (v_ipitch_*, v_iyaw_*...).
+TEST(a_recording_s_intermission_sways_as_on_a_map_played_here) {
+  cl::DemoState f = client_state({0, 0, 24}, 1.0, 1);
+  f.intermission = true;
+  cl::DemoEyes still;
+  const ge::render::FrameView plain =
+      cl::demo_eyes_view(f, f, still, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  cl::ViewState settings;  // the classic sway: 0.3 degrees of pitch at 1 radian a second
+  cl::DemoEyes swaying;
+  swaying.view = &settings;
+  const ge::render::FrameView swayed =
+      cl::demo_eyes_view(f, f, swaying, classic(), nullptr, {}, kFov, 1.0, 1.0);
+  CHECK(std::fabs(swayed.pitch - plain.pitch) > 1e-4);
+}

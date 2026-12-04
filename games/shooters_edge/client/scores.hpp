@@ -61,16 +61,19 @@ bool watched_match(const DemoState& ds);
 menu::Scoreboard scores_of(const DemoState& ds);
 // While `held` (or `teams_held`): a single-player game's solo strip (its kills and secrets, the
 // level's clock and title); a match's players' board, or the teams' board, with its strip.
-// Nothing at the level's end or for Quake II's recordings, whose layouts are their own.
+// Nothing at the level's end or for Quake II's recordings, whose layouts are their own;
+// `level_stats` (scr_levelstats) adds the solo level card, as on a map played here.
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
-                         float bar_unit = 0);
+                         float bar_unit = 0, bool level_stats = false);
 // Both over a watched stream, a demo or a game joined: the level's end (the intermission, the
 // finale), else what the score keys (`keys`: +showscores, +showteamscores) hold up; a spectator
 // following nobody has his strip in the bar's place (menu::draw_spectator_bar). `scores_on`
 // false (scr_draw2d 0 or 3, as on a map played here): the score keys hold nothing up.
+// `level_stats` (scr_levelstats): a single-player stream's level card, as on a map played here.
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                           int w, int h, double print_speed, const ControlSettings& keys,
-                          menu::BoardView& board, float bar_unit, bool scores_on = true);
+                          menu::BoardView& board, float bar_unit, bool scores_on = true,
+                          bool level_stats = false);
 
 }  // namespace shooters_edge::client
