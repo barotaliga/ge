@@ -20,7 +20,7 @@
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
 //   setv --port=27900 --server=<host:stream port> [--server-password=<pw>] [--password=<pw>]
-//        [--delay=7] [--name=tv]
+//        [--delay=15] [--name=tv]
 //   setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]
 //        a client recording played round and round to any QuakeWorld client, the oldest too,
 //        over plain protocol 28; a single-player one (.dem) converted for them; a multiview
@@ -29,7 +29,7 @@
 //        (qw_tv_udp.hpp, qw_tv_recording.hpp); the same recording as a netgame to
 //        single-player clients on [--netgame-port=26000] (0: none; q1_tv_netgame.hpp)
 //   setv --port=27900 --watch=<server host:port> [--web=<tcp port>] [--master=<host[:port],...>]
-//        [--server-password=<pw>] [--delay=7] [--name=<name>]   a spectator on any server
+//        [--server-password=<pw>] [--delay=15] [--name=<name>]   a spectator on any server
 //        broadcast live on our TV wire: game windows (se -tv) and browsers (the hub's Watch)
 //        (qw_watch_tv.hpp)
 //   setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]
@@ -37,10 +37,10 @@
 //        broadcast one after another on a clock every viewer shares; a viewer may step off it
 //        and back (client/tv_playlist_host.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
-//        [--password=<pw>] [--delay=7] [--name=tv]   (q2_tv_relay.hpp)
+//        [--password=<pw>] [--delay=15] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
-//        --demo=<file.ged or file.dm_68> [--delay=7] [--password=<pw>] [--name=tv]
+//        --demo=<file.ged or file.dm_68> [--delay=15] [--password=<pw>] [--name=tv]
 //        (q3_tv_relay.hpp)
 //        a recording played round and round instead   (q2_tv_demo.hpp)
 //
@@ -133,7 +133,7 @@ void usage() {
     std::printf(
         "setv [+set fs_basegame q1|q2] [flags]: our TV node (fs_basegame q2: Quake II's)\n"
         "  setv --port=27900 --watch=<server host:port> [--web=<tcp port>]\n"
-        "      [--master=<host[:port],...>] [--server-password=<pw>] [--delay=7] [--name=<n>]:\n"
+        "      [--master=<host[:port],...>] [--server-password=<pw>] [--delay=15] [--name=<n>]:\n"
         "      a spectator on any server, its view broadcast live to game windows\n"
         "      (se -tv <host:port>) and, with --web, to browsers; listed at --master so the\n"
         "      game's hub shows Watch on that server's card\n"
@@ -142,7 +142,7 @@ void usage() {
         "      any format the game plays) broadcast in order, round and round, on a clock\n"
         "      every viewer shares; listed at --master so the game's hub shows the channel\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
-        "      [--password=<pw>] [--delay=7] [--name=tv]\n"
+        "      [--password=<pw>] [--delay=15] [--name=tv]\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
         "      client recording played round and round to any QuakeWorld client, the oldest\n"
         "      too, over plain protocol 28; a single-player one (.dem) converted for\n"
@@ -151,11 +151,11 @@ void usage() {
         "      followed until then (--autotrack=0: the lowest slot's); the same recording\n"
         "      to single-player clients as a netgame on --netgame-port=26000 (0: none)\n"
         "  setv +set fs_basegame q2 --port=27911 --server=<host:port> [--server-password=<pw>]\n"
-        "      [--password=<pw>] [--delay=7] [--name=tv]: a watcher on a server of the\n"
+        "      [--password=<pw>] [--delay=15] [--name=tv]: a watcher on a server of the\n"
         "      Quake II, its match served to Quake II's own clients\n"
         "      or --demo=<file.dm2> in place of --server: a recording, played round and\n"
         "      round at the game's pace\n"
-        "  setv +set fs_basegame q3 --port=27961 --server=<host:tv port> [--delay=7]\n"
+        "  setv +set fs_basegame q3 --port=27961 --server=<host:tv port> [--delay=15]\n"
         "      [--password=<pw>] [--master=<host[:port],...>] [--name=tv]: one of our Quake\n"
         "      III Arena servers' TV port, its match served to the game's own clients\n"
         "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
@@ -190,7 +190,7 @@ struct Options {
   const sn::NetModule* module = nullptr;  // tv: a game module's own (fs_basegame <id>)
   int port = 0, copies = 3, webtransport = 0, websocket = 0, web = 0;
   int netgame_port = 26000;  // tv --demo: the netgame face for single-player clients (0: none)
-  double link_loss = 0, delay = 7, seconds = 0, status = 10;
+  double link_loss = 0, delay = 15, seconds = 0, status = 10;
   bool autotrack = true;  // a multiview recording's followed view rides the hottest player
   bool open = false;
   std::vector<gn::Address> allow, masters;

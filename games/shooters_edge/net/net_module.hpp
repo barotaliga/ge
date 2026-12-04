@@ -69,7 +69,7 @@ struct TvOpen {
   bool has_watch = false;
   ge::net::Address watch;
   std::string name, password, server_password;
-  double delay_s = 7;
+  double delay_s = 15;
   std::vector<ge::net::Address> masters;  // listed there (port 0: the game's own master port)
   std::string demo;  // a recording's name, played instead of a server ("" none)
   std::vector<uint8_t> demo_bytes;

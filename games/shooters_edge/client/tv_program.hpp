@@ -43,7 +43,8 @@
 
 namespace shooters_edge::client {
 
-inline constexpr double kLiveSlackS = 3;  // this near the broadcast's moment is live, s
+inline constexpr double kLiveSlackS = 3;       // this near the broadcast's moment is live, s
+inline constexpr double kLiveEndSlackS = 1.5;  // an end this near the broadcast's is live, s
 inline constexpr double kStripShowS = 4;  // the strip stays this long after the pointer or a key
 inline constexpr int kProgramRows = 12;   // playlist rows on the screen at once
 
@@ -104,8 +105,9 @@ void program_shuffle(TvProgram& p, bool on);
 ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPlayback& playback,
                          double now_s, const ProgramSend& send, std::string& line,
                          std::string& error);
-// The recording ended: the broadcast's next when live, else the next along the order.
-void program_ended(TvProgram& p, const Timedemo& t, double now_s);
+// The recording ended: the broadcast's next when it ended within `kLiveEndSlackS` of the
+// broadcast's own end of it (the viewer was live), else the next along the order.
+void program_ended(TvProgram& p, double now_s);
 // The keys and the pointer on a `w` x `h` px target. True while the playlist is up: the keys are
 // its own, and the demo player gets none this frame.
 bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int w, int h,

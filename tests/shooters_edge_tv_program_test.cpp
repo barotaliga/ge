@@ -115,7 +115,7 @@ struct Rig {
       const cl::TimedemoStep st =
           cl::playback_step(v->playback, v->t, in, 1280, 720, kDt, at, say, error);
       CHECK_MSG(st != cl::TimedemoStep::error, error);
-      if (st == cl::TimedemoStep::end) cl::program_ended(v->program, v->t, at);
+      if (st == cl::TimedemoStep::end) cl::program_ended(v->program, at);
     }
   }
   void run(double seconds) {
@@ -133,7 +133,9 @@ struct Rig {
   // How far `v` is from the broadcast's moment, s (a large number on another entry).
   double off_air(const Viewer& v) const {
     const tv::PlaylistAt on = on_air();
-    return on.entry != v.program.entry ? 1e9 : std::fabs(v.t.timeline.t - on.offset_ms / 1000.0);
+    return on.entry != v.program.entry
+               ? 1e9
+               : std::fabs(v.t.timeline.t - static_cast<double>(on.offset_ms) / 1000.0);
   }
 };
 
@@ -210,12 +212,13 @@ TEST(viewers_who_join_at_different_times_see_the_same_moment_and_follow_it_on) {
 TEST(a_viewer_who_steps_off_the_broadcast_moves_no_one_else_and_comes_back) {
   Rig r;
   if (!load(r)) return;
-  r.now = 1.0;
+  r.now = 0.2;
   Viewer a, b;
   r.join(a, 1, 0);
   r.join(b, 2, 0);
   r.run(0.5);
   CHECK(r.live(a) && r.live(b));
+  b.playback.paused = true;        // a pause: off the broadcast once it is past the slack
   cl::program_skip(a.program, 1);  // the next recording, from its start
   r.run(0.5);
   CHECK(a.program.entry == 1 && !r.live(a));
@@ -226,8 +229,7 @@ TEST(a_viewer_who_steps_off_the_broadcast_moves_no_one_else_and_comes_back) {
   r.run(0.5);
   CHECK(a.program.entry == 2 && !r.live(a));
   // A pause in the recording on the air is off the broadcast too.
-  b.playback.paused = true;
-  r.run(cl::kLiveSlackS + 1.0);
+  r.run(2.0);
   CHECK(!r.live(b) && b.program.entry == r.on_air().entry);
   // Back to live: the entry on the air at its moment, playing again.
   cl::program_go_live(a.program);

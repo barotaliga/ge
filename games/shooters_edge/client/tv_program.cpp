@@ -241,16 +241,15 @@ ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPl
   return ProgramNews::none;
 }
 
-void program_ended(TvProgram& p, const Timedemo& t, double now_s) {
+void program_ended(TvProgram& p, double now_s) {
   if (p.want >= 0 || p.entry < 0) return;
   // Live to its end: the broadcast is at this entry's last moments or has just begun the next.
   const ge::tv::PlaylistAt on = program_on_air(p, now_s);
   const ge::tv::PlaylistEntry& e = p.list.entries[static_cast<size_t>(p.entry)];
-  const double slack_ms = (kLiveSlackS + 1) * 1000;
+  const double slack_ms = kLiveEndSlackS * 1000;
   const int after = (p.entry + 1) % count_of(p);
   const bool live =
-      (on.entry == p.entry && static_cast<double>(e.length_ms - on.offset_ms) < slack_ms &&
-       t.timeline.t * 1000 > static_cast<double>(e.length_ms) - slack_ms) ||
+      (on.entry == p.entry && static_cast<double>(e.length_ms - on.offset_ms) < slack_ms) ||
       (on.entry == after && static_cast<double>(on.offset_ms) < slack_ms);
   if (live) {
     p.want = after;  // held to the broadcast's own entry when it is carried out
@@ -351,9 +350,10 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
     const gu::Color ink = i == p.entry ? gu::hex(0x6cc4ff) : kInk;
     overlay.text(font, 17 * s, r.x + 44 * s, base, std::to_string(i + 1), kDim, gu::Align::right);
     float right = r.right() - 16 * s;
-    right -= overlay.text(font, 16 * s, right, base, clock_of(e.length_ms / 1000.0), kDim,
-                          gu::Align::right) +
-             14 * s;
+    right -=
+        overlay.text(font, 16 * s, right, base, clock_of(static_cast<double>(e.length_ms) / 1000.0),
+                     kDim, gu::Align::right) +
+        14 * s;
     right -= overlay.text(font, 16 * s, right, base, e.game.empty() ? e.map : e.game + " " + e.map,
                           kDim, gu::Align::right) +
              14 * s;

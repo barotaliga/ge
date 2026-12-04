@@ -146,7 +146,7 @@ void run(gl::Lab& lab) {
   bool skipped = false, back = false;
   std::string link;
   double link_t = 0, cy_started = -1, pair_worst = 0;
-  int link_entry = -1;
+  int link_entry = -1, cy_entry = -1;
   gl::Trace air{"the broadcast", {}, {}};
   double shot_at = -1;
 
@@ -219,9 +219,11 @@ void run(gl::Lab& lab) {
                  "next: read client/timedemo.cpp");
         return;
       }
-      if (st == cl::TimedemoStep::end) cl::program_ended(v->program, v->t, at);
-      if (v == &cy && cy_started < 0 && news == cl::ProgramNews::none && v->playback.seek_ask < 0)
+      if (st == cl::TimedemoStep::end) cl::program_ended(v->program, at);
+      if (v == &cy && cy_started < 0 && news == cl::ProgramNews::none && v->playback.seek_ask < 0) {
         cy_started = v->t.timeline.t;
+        cy_entry = v->program.entry;
+      }
       v->frames++;
       if (cl::program_live(v->program, v->t, at)) {
         v->live_frames++;
@@ -302,7 +304,7 @@ void run(gl::Lab& lab) {
   if (!cl::program_live(bo.program, bo.t, seconds + bo.clock_off))
     lab.fail("se-tv-playlist: bo did not come back to live",
              "next: read client/tv_program.cpp's program_go_live");
-  if (cy.program.entry != link_entry || cy_started < 0 || std::fabs(cy_started - link_t) > 1.5)
+  if (cy_entry != link_entry || cy_started < 0 || std::fabs(cy_started - link_t) > 1.5)
     lab.fail("se-tv-playlist: cy's link did not open ann's moment",
              "next: read client/tv_program.cpp's program_open_share");
 
@@ -317,7 +319,7 @@ void run(gl::Lab& lab) {
                720};
     c.traces.push_back(air);
     for (Viewer* v : viewers) {
-      v->place.name = v->name;
+      v->place.label = v->name;
       c.traces.push_back(v->place);
     }
     lab.shot({"round",

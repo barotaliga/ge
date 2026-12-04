@@ -311,7 +311,7 @@ int main(int argc, char** argv) {
       // A recording that stops part way is left as one that ended: the next one follows.
       if (st == cl::TimedemoStep::error)
         std::fprintf(stderr, "shooters_edge_viewer: %s\n", error.c_str());
-      cl::program_ended(program, t, now_ms / 1000.0);
+      cl::program_ended(program, now_ms / 1000.0);
       st = cl::TimedemoStep::frame;  // its last frame held until the next one is in
     }
     if (listed) {

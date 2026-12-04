@@ -320,7 +320,7 @@ cut into records under 8000 bytes, which is what a relay takes.
 
 Our TV node's classic face (`games/shooters_edge/q1/net/qw_tv.hpp`) is a relay of its own: it
 dials a stream port (ours or any server's), answers its challenge, reads the records after `BEGIN`
-and holds each for the delay (7 s by default) before it goes to the viewers, who ask the node as a
+and holds each for the delay (15 s by default) before it goes to the viewers, who ask the node as a
 relay asks a server, with the node's own password. A connection that falls is dialled again after
 2 s, doubling to an hour. A viewer who joins mid-match is caught up from the match as the node keeps
 it (`qw_mv_state.hpp`): the level's signon as it came, the state messages since (light styles,
@@ -593,7 +593,7 @@ lost packet is sent again, rather than leaving the viewer with a frame it cannot
 data is marked as a recording played (attract loop 1), so the viewer's client does not predict.
 Stuffed lines are taken out, because they were the server's to the watcher.
 
-`setv +set fs_basegame q2 --server=<host:port> --port=27911 --delay=7` runs the relay. An
+`setv +set fs_basegame q2 --server=<host:port> --port=27911 --delay=15` runs the relay. An
 unmodified client of Quake II was measured black-box on the full game's q2dm1:
 
 | Source | What the viewer saw |
