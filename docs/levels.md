@@ -731,3 +731,81 @@ alone, swept at its offset. A hit on a mover reports its solid number and veloci
 is carried (`move::carry`). Secret doors, walls that appear or vanish, teleporters, counters,
 relays, `killtarget`, delays and messages are still to come. The `rooms` lab's `vault-door`
 shot shows the vault's trigger opening its door as a walker comes up to it.
+
+## Map packs
+
+A MAP PACK is one archive beside a map that holds the map and everything it needs, so a map is one
+file to hand on (`engine/vfs/map_pack.hpp`, M76). `maps/2forts5.pak` stands beside where
+`maps/2forts5.bsp` would be, and its entries are pathed from the game folder, not from the pack:
+
+```
+maps/2forts5.pak
+  maps/2forts5.bsp
+  maps/2forts5.lit
+  sound/ambience/wind.wav
+  progs/flag.mdl
+```
+
+- **Any archive the engine reads.** The pack's kind is told from its first bytes, never its name:
+  a pack archive or a zip (`.pak`, `.pk3`, `.pkz`, `.zip`) is mounted as it is; a 7z, RAR or LHA
+  archive or a tar is unpacked whole into memory; gzip, zstd, xz or bzip2 around one is peeled
+  first (`.tar.gz`), and around a bare map it is the map alone, packed (`maps/2forts5.gz`).
+  `kMapPackEndings` lists the endings looked for, the first first.
+- **Opened with its map, in every game.** A game folder mounts no map pack; the classic search
+  path (`games/shooters_edge/classic/content/files.hpp`) opens one when a map's file is asked for
+  and nothing mounted holds it, and keeps one open at a time. While it is open, a name nothing
+  mounted holds is read from it, so the calls that already look for a map's sounds, models, sky
+  and light find them. `peek_file` reads a map out of its pack without opening it (a list of
+  titles), and `map_names` lists a pack's map.
+- **Under the game, never over it.** A pack fills in what the game lacks and replaces nothing a
+  player has: a pack's own copy of a file the game mounts is never read. An archive in the maps
+  folder that does not hold `maps/<its name>.bsp` is not a map pack and is left alone.
+- **Whole on its own.** Two maps that share a sound each carry a copy. That costs disk and buys a
+  map that is one file.
+
+**What a map needs** (`genres/brush/map_needs.hpp`) is read off the map alone: its entities' sound
+keys, the world's music, any other key whose value ends like a sound, a model or a picture (a
+mod's entities name files under keys of their own), the sky box's six sides, a 38 map's wall
+textures and the pictures standing in for pixels a 29 map does not carry, and the files beside the
+map (its coloured light, entity file, place names, notes). What a game's logic loads by itself is
+not in the map and is not followed; a 46 map's materials are named by scripts and not followed
+yet.
+
+**Building one** (`classic/content/map_pack_build.hpp`, `secli map pack`): each need is PACKED
+when it is a loose file in a game folder (or comes out of the map's own pack, packed again),
+INSTALLED when an archive the game mounted holds it (the game's own packs and a mod's are every
+player's already, and not ours to hand on), and MISSING when no place holds it. The pack is a
+pack archive while every path fits its 55 bytes, a zip of stored entries (`.pk3`) past that,
+written whole and renamed in; the same files give the same bytes on every platform.
+
+```sh
+secli map pack 2forts5 --dry-run     # the plan: packed, installed, missing
+secli map pack 2forts5               # maps/2forts5.pak written beside the map
+secli map pack --all --remove-loose  # every loose map packed, the loose files the packs took deleted
+```
+
+`--remove-loose` with one map deletes only the map's own loose files (itself and the files beside
+it): a sound it shares may be another loose map's too. With `--all` every loose map is packed, so
+every file a pack took goes, and nothing is deleted when any map failed to pack.
+
+**Over the network.** A server reads a map out of its pack as it reads any file, so a client that
+knows nothing of packs is sent the map, then each sound and model it lacks, one by one: nothing
+changes for it. Only our own client is told the pack's name, and fetches that one file in place of
+them all, from the server's web address first, then the channel:
+
+| Game | How the pack is named | Who reads it |
+| --- | --- | --- |
+| QuakeWorld | the server info key `*mappack` (`maps/2forts5.pak`) | our client; any other client ignores a key it does not know |
+| Quake II | the stuffed line `mappack <path>` before `precache` | sent only to a client that agreed bit 32768 of the ge set (`net/ge_ext.hpp`) |
+
+The client takes a pack only for a map it lacks and only when the pack is named after that map;
+its files count as fetched, so none is asked for again, and the pack is kept as it came in
+`maps/`. A pack that does not come, or does not read, costs nothing: the files are asked for one
+by one. A server's download switches for maps gate the pack as they gate the map.
+
+**Kept as a pack** (`cl_map_pack 1`, off by default; `classic/content/downloads.hpp`'s
+`MapPackKeeper`): a map fetched file by file from a server with no pack is kept as
+`maps/<name>.pak` in the player's folder: the map starts the pack and every file fetched after it
+for that level joins it, the pack written whole again each time and opened at once. Players'
+skins and figures are no map's and stay where they always went; so does a file the server said
+comes out of an archive.

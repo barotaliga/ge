@@ -238,6 +238,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   c.told_feel = (ext & kGeMoveFeel) != 0;
   c.told_back = (ext & kGeItemBack) != 0;
   c.told_arsenal = (ext & kGeArsenal) != 0;
+  c.told_map_pack = (ext & kGeMapPack) != 0;
   c.told_voice = s.cfg.voice && (ext & kGeVoice) != 0;
   c.told_frames = (ext & kGeEveryFrame) != 0;
   c.told_hits = (ext & kGeHitReports) != 0;

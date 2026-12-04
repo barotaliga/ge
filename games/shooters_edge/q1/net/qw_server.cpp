@@ -925,6 +925,10 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   if (const std::string told = ge::classic::content::web_base(web);
       ge::server::web_files_told(told) && told.rfind("http", 0) == 0)
     info_set(s.serverinfo, "sv_dlURL", told, kServerInfoBytes);
+  if (const std::string pack =
+          s.cfg.map_pack ? s.cfg.map_pack("maps/" + qc.map_name + ".bsp") : std::string();
+      !pack.empty())
+    info_set(s.serverinfo, "*mappack", pack, kServerInfoBytes);
   if (s.cfg.cheats) {  // the rules' sv_cheats with it: god, give, noclip and fly
     info_set(s.serverinfo, "*cheats", "ON", kServerInfoBytes);
     qc.cvars.set("sv_cheats", "1", ge::console::Source::local, true);
