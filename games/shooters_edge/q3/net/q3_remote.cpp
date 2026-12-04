@@ -174,6 +174,18 @@ bool q3_remote_user_info(Remote& r) {
   // And what the end itself reads: the packets a second and the drawn time's nudge.
   if (r.c2spps > 0) q.join->end.config.max_packets = r.c2spps;
   q.time_nudge_ms = std::clamp(std::atoi(r.setting("cl_timenudge").c_str()), -30, 30);
+  // An unset setting reads empty and leaves the end's own value.
+  Q3ClientConfig& own = q.join->end.config;
+  const auto number = [&r](const char* name, int unset) {
+    const std::string value = r.setting(name);
+    return value.empty() ? unset : std::atoi(value.c_str());
+  };
+  own.packet_repeats = std::clamp(number("cl_packetdup", own.packet_repeats), 0, 5);
+  own.no_delta = number("cl_nodelta", own.no_delta ? 1 : 0) != 0;
+  own.show_net = number("cl_shownet", 0);
+  own.show_send = number("cl_showsend", 0) != 0;
+  if (const int seconds = number("cl_timeout", -1); seconds >= 0)
+    own.timeout_ms = seconds == 0 ? 0x7fffffff : int32_t(std::min(seconds, 86400)) * 1000;
   return moved;
 }
 
@@ -186,6 +198,9 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
   Q3ClientConfig cc;
   cc.qport = uint16_t(clock ^ (clock >> 16));
+  if (const int asked = r.setting ? std::atoi(r.setting("net_qport").c_str()) : 0;
+      asked > 0 && asked < 65536)
+    cc.qport = uint16_t(asked);  // net_qport: the player's own number
   cc.info = q3_user_info(cfg);
   // The game's own settings of the player, where the window holds them.
   if (r.setting)
@@ -353,6 +368,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   q3_join_flush(*q.join, r.now_us);
 
+  for (std::string& line : std::exchange(end.notes, {})) said.push_back(std::move(line));
   std::string refused, dropped;
   bool gone = false;
   for (Q3ClientEvent& e : end.events) {

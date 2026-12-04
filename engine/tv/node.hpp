@@ -75,6 +75,8 @@ enum class Msg : uint8_t {
   playlist = 12,  // up: the playlist and where it stands, please; down: how many entries, each
                   // one's hash, name, title, game, map, bytes and length in ms, then the entry
                   // on the air (-1 as 0, else its number plus 1) and how far into it, ms
+  shelf = 13,     // up: the playlists to browse, please; down: how many, each one's id, title,
+                  // description and entries (how many, each as in `playlist`)
 };
 
 // What a viewer's hello says it is.
@@ -115,6 +117,7 @@ struct Viewer {
   bool fetching = false;
   bool fetch_missing = false;  // the asked file is not here: say so
   bool want_playlist = false;  // a `playlist` came
+  bool want_shelf = false;     // a `shelf` came
 };
 
 struct ChatLine {
@@ -145,6 +148,8 @@ struct Node {
   // The recordings on the air in order (playlist.hpp), its epoch on `tv_update`'s clock; each
   // entry's file is in `library`. Empty: the node broadcasts its source alone.
   Playlist playlist;
+  // Playlists a viewer browses and plays from the start (playlist.hpp); their files in `library`.
+  std::vector<NamedPlaylist> shelf;
   // Counters.
   int64_t bytes_in = 0, bytes_out = 0, blocks_in = 0;
 };
@@ -194,6 +199,9 @@ struct Watch {
   Playlist playlist;
   PlaylistAt on_air;
   int64_t playlists = 0;
+  // The node's playlists to browse as it last sent them, and how many such answers came.
+  std::vector<NamedPlaylist> shelf;
+  int64_t shelves = 0;
 };
 
 std::vector<uint8_t> tv_hello(std::string_view name, bool relay);
@@ -201,6 +209,7 @@ std::vector<uint8_t> tv_hello_files(std::string_view name);  // files only: no s
 std::vector<uint8_t> tv_list();
 std::vector<uint8_t> tv_get(std::string_view sha256);
 std::vector<uint8_t> tv_playlist_ask();
+std::vector<uint8_t> tv_shelf_ask();
 std::vector<uint8_t> tv_chat(std::string_view who, std::string_view text);
 std::vector<uint8_t> tv_count(int64_t viewers);
 // A node's message taken in; `fresh` (may be null) gets the stream bytes it added (the header or

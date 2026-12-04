@@ -246,6 +246,10 @@ add_executable(shooters_edge_bots_cli net/bots_main.cpp)
 target_link_libraries(shooters_edge_bots_cli PRIVATE shooters_edge_classic ge_flags)
 set_target_properties(shooters_edge_bots_cli PROPERTIES OUTPUT_NAME sebots
                       RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
+  set_target_properties(shooters_edge_bots_cli shooters_edge_dedicated shooters_edge_hub_bin
+                        PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
 
 # The hops, headless (net/hops_main.cpp, one source built three times), at the build's root: our
 # forward (`sefwd`), proxies (`seproxy`) or TV node (`setv`) as a process of its own, for any
@@ -260,6 +264,9 @@ foreach(hop sefwd:1 seproxy:2 setv:3)
   target_compile_definitions(shooters_edge_${hop_name} PRIVATE SE_HOP=${hop_id})
   set_target_properties(shooters_edge_${hop_name} PROPERTIES OUTPUT_NAME ${hop_name}
                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+  if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
+    set_target_properties(shooters_edge_${hop_name} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
 endforeach()
 
 # Its HUD (hud/): the player's status snapshot, the HUD's pictures (the free set painted in code),

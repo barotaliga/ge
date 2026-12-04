@@ -711,13 +711,23 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   Session s;
   s.remote.setting = [](const std::string& name) {
-    return name == "cl_timenudge" ? std::string("-45") : std::string();
+    return name == "cl_timenudge"   ? std::string("-45")
+           : name == "net_qport"    ? std::string("4321")
+           : name == "cl_packetdup" ? std::string("9")
+           : name == "cl_nodelta"   ? std::string("1")
+           : name == "cl_timeout"   ? std::string("30")
+                                    : std::string();
   };
   s.remote.c2spps = 60;
   if (!s.open(game_folder("ge_q3_remote_settings"), true)) return;
   s.run(3);
   const Q3Remote& q = q3_remote(s.remote);
   CHECK(q.join != nullptr && q.join->end.config.max_packets == 60 && q.time_nudge_ms == -30);
+  CHECK(q.join != nullptr && q.join->end.config.qport == 4321);  // net_qport: the player's own
+  // Repeats held to what a packet can carry, whole snapshots asked, the silence allowed.
+  const shooters_edge::net::Q3ClientConfig& own = q.join->end.config;
+  CHECK(own.packet_repeats == 5 && own.no_delta && own.timeout_ms == 30000);
+  CHECK(q.join->end.snapshots > 0 && q.join->end.snapshots_delta == 0);
   remote_disconnect(s.remote);
 }
 

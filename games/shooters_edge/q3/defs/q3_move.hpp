@@ -130,6 +130,15 @@ struct Q3Feel {
   bool operator==(const Q3Feel&) const = default;
 };
 
+// The weapons' clocks when a match wears another game's weapons (classic remix): by the weapon's
+// number, the time a shot adds (0: the weapon's own) and the rounds it takes (a shot with fewer
+// left takes what is left). `swings`: the first weapon fires on the press, touching or not.
+struct Q3WornClock {
+  int32_t refire_ms[kQ3MaxWeapons] = {};
+  int32_t cost[kQ3MaxWeapons] = {};
+  bool swings = false;
+};
+
 struct Q3Move {
   // In. The move may rewrite `cmd` (a talking player's wishes, a held jump's up wish) and
   // `trace_mask` (a dead player's).
@@ -141,6 +150,7 @@ struct Q3Move {
   // The collision set the body runs over (shooter/collision.hpp); null: the game's own.
   const ge::shooter::CollisionSet* collision = nullptr;
   Q3Feel feel{};
+  const Q3WornClock* worn = nullptr;  // another game's weapons in the slots; null: the game's own
   // Out, of the last step run.
   int32_t touch_count = 0;
   int32_t touch[kQ3MaxTouch] = {};  // the entities touched, each once; never the world

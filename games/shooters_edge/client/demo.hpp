@@ -445,6 +445,9 @@ struct DemoState {
   // Client, multiview: when each slot's gun last flashed (the protocol's muzzle-flash message, the
   // demo's clock; kNeverFlashed: not yet), so its light lasts past the frame that sent it.
   std::array<double, 32> flashed = never_flashed();
+  // Quake III Arena: when each slot last fired (the game's fire event, the demo's clock;
+  // kNeverFlashed: not yet). Nothing is drawn from it: who shot is read from it.
+  std::array<double, 32> fired = never_flashed();
   std::string game;  // client, multiview: the game folder the server ran ("fortress"; "" unnamed)
   // Client, multiview: the server's info keys in the order first seen (the signon's
   // `fullserverinfo`, then each `serverinfo` change): `hostname`, `teamplay`, `maxclients` ...

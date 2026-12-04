@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
       return fail("The broadcast did not answer. Open it in the game below.",
                   "no WebSocket to " + args.tv);
     ge::web::ws_send(broadcast.socket, ge::tv::tv_hello("web viewer", false));
-    ge::web::ws_send(broadcast.socket, ge::tv::tv_playlist_ask());
+    cl::program_ask([&](std::span<const uint8_t> m) { ge::web::ws_send(broadcast.socket, m); });
   } else {
     ge::web::say("Loading the demo...");
     std::vector<uint8_t> demo_bytes;
@@ -265,12 +265,12 @@ int main(int argc, char** argv) {
                                                     now_ms / 1000.0, to_node, line, error);
       if (news == cl::ProgramNews::loading) ge::web::say(line);
       if (news == cl::ProgramNews::failed) {
-        if (program.list.entries.size() < 2) return fail(line, error);
+        if (cl::program_count(program) < 2) return fail(line, error);
         std::fprintf(stderr, "shooters_edge_viewer: %s\n", error.c_str());
         ge::web::say(line);
         cl::program_skip(program, 1);
       }
-      if (!program.list.entries.empty()) {
+      if (cl::program_listed(program)) {
         if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
           return fail("The connection to the TV was lost. Load the page again.");
         if (program.entry < 0) continue;  // the first recording is still on its way
@@ -290,7 +290,7 @@ int main(int argc, char** argv) {
       if (k >= 0 && k < static_cast<int>(keys.size())) keys[static_cast<size_t>(k)] = true;
     std::vector<std::string> lines;
     // A node's stream runs on the node's clock; a playlist's recording is a demo played.
-    const bool listed = !program.list.entries.empty();
+    const bool listed = cl::program_listed(program);
     const bool stream = live && !listed;
     const bool list_keys =
         listed && cl::program_input(program, t, {keys, page.x, page.y, page.button},

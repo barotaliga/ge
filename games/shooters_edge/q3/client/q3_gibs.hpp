@@ -18,10 +18,18 @@
 //   drips (`q3_gib_drips`: a moment every 150 ms of the clock, and where it was then).
 // - **Shown** (`q3_gib_shown`): where it was last seen; a resting piece sinks 16 units into the
 //   floor over its last second.
+// - **Shells** (`q3_shells_thrown`) fall the same way and bleed nothing: one from the
+//   machinegun's breech for each shot (8 units ahead of the shooter's place, 4 to the right
+//   and 24 up; thrown 10 to 90 units a second to the right and 50 to 150 up, keeping four
+//   tenths of its speed off a surface), two from the shotgun's (8 ahead and 24 up; each 0 to
+//   120 ahead, 30 to 50 to one side, 50 to 150 up, keeping three tenths). A shell lies as long
+//   as the player's setting says and up to a quarter more (the shotgun's three to four times
+//   it), turned by up to 31 degrees on each axis and turning slowly on while it flies; thrown
+//   under water it has a tenth of its speed (and the machinegun's a tenth of its bounce).
 //
 // ge:summary Quake III's gibs: ten pieces thrown from a burst body, each one's bouncing fall
 // ge:keywords q3 gibs q3-gibs q3_gibs_thrown q3_gib_step q3_gib_shown q3_gib_drips bounce
-// ge:keywords body-burst free-fall blood-drip rest sink
+// ge:keywords body-burst free-fall blood-drip rest sink shells brass q3_shells_thrown q3_gib_turned
 // ge:skill shooter render classic
 // ge:test tests/shooters_edge_q3_gibs_test.cpp
 #pragma once
@@ -45,8 +53,10 @@ enum class Q3GibPart : uint8_t {
   forearm,
   intestine,
   leg,
+  machinegun_shell,
+  shotgun_shell,
 };
-inline constexpr uint32_t kQ3GibParts = 10;   // the kinds of piece
+inline constexpr uint32_t kQ3GibParts = 12;   // the kinds of piece, the two shells among them
 inline constexpr uint32_t kQ3GibPieces = 10;  // the pieces of one body
 inline constexpr int32_t kQ3GibDripMs = 150;
 // The model's file of a part.
@@ -63,6 +73,11 @@ struct Q3Gib {
   int32_t ends_ms = 0;  // it is gone from here on
   bool resting = false;
   bool stained = false;  // it has left its stain
+  float kept = 0.6f;     // the share of its speed it keeps off whatever it strikes
+  // A shell: how it lay when thrown and how fast it turns in flight (degrees, and degrees a
+  // second, as pitch, yaw and roll), and how long it has flown so far.
+  ge::shooter::Vec3f lay{}, turning{};
+  int32_t flown_ms = 0;
 };
 
 // The pieces of a body burst at `at` at `now_ms`; `seed` picks their ways.
@@ -95,5 +110,18 @@ Q3GibDrips q3_gib_drips(int32_t from_ms, int32_t to_ms);
 
 // Where `gib` is drawn at `now_ms`.
 ge::shooter::Vec3f q3_gib_shown(const Q3Gib& gib, int32_t now_ms);
+
+// The shells `weapon` throws for one shot by a shooter standing at `at` and looking along
+// `view` (pitch, yaw, roll in degrees): none for a weapon that throws none, or when `lie_ms`
+// (the player's setting) is not above 0. `wet`: the breech is under water.
+struct Q3Shells {
+  std::array<Q3Gib, 2> shells;
+  uint32_t count = 0;
+};
+Q3Shells q3_shells_thrown(int32_t weapon, const ge::shooter::Vec3f& at,
+                          const ge::shooter::Vec3f& view, int32_t now_ms, int32_t lie_ms, bool wet,
+                          uint32_t seed);
+// How a shell is turned where it is drawn: pitch, yaw and roll in degrees.
+ge::shooter::Vec3f q3_gib_turned(const Q3Gib& gib);
 
 }  // namespace shooters_edge::client
