@@ -260,11 +260,19 @@ function main() {
     const exe = /^(\S+): \S*_(EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)_LINKER__/.exec(line);
     if (exe) programs.add(exe[1]);
   }
-  const consumers = (lib) => {
-    const text = ninja("-t", "query", lib);
-    const outs = lines(text.slice(text.indexOf("  outputs:") + 1)).slice(1).map((l) => l.trim());
-    return outs.filter((o) => programs.has(o) && !/^tests\/[a-z0-9_]+_test(\.exe)?$/.test(o));
-  };
+  // One `ninja -t query` for every library (each call loads the whole build file): per node,
+  // "<node>:" then indented "input: ..." and "outputs:" sections.
+  const users = new Map();
+  if (libs.size) {
+    let node = "", inOutputs = false;
+    for (const line of ninja("-t", "query", ...libs.values()).split("\n")) {
+      if (/^\S.*:$/.test(line)) (node = line.slice(0, -1)), (inOutputs = false), users.set(node, []);
+      else if (/^  \S/.test(line)) inOutputs = line.trim() === "outputs:";
+      else if (inOutputs && line.trim()) users.get(node)?.push(line.trim());
+    }
+  }
+  const consumers = (lib) =>
+    (users.get(lib) ?? []).filter((o) => programs.has(o) && !/^tests\/[a-z0-9_]+_test(\.exe)?$/.test(o));
   const targets = targetsOf(reached, JSON.parse(readFileSync(db, "utf8")), build, {
     linkTests: flag("link-tests"),
     consumers,
