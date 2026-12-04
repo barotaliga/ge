@@ -89,7 +89,6 @@
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
-#include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
