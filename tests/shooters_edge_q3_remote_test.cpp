@@ -678,6 +678,23 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   fs::remove_all(here);
 }
 
+TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
+  ge::console::Console con{false};
+  Remote r;
+  add_remote_commands(con, r);
+  con.execute("connect 127.0.0.1");  // no game of its own yet: the first game's protocol and port
+  CHECK(r.active && r.joined == nullptr && r.server_name == "127.0.0.1:27500");
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == nullptr);  // the same game still: the join goes on
+  r.game = [] { return net_module("q3"); };
+  CHECK(remote_join_outlived_its_game(r));
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q3"));
+  CHECK_MSG(r.server_name == "127.0.0.1:27960", r.server_name);
+  CHECK(!remote_join_outlived_its_game(r));
+  remote_disconnect(r);
+}
+
 TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
   const fs::path there = game_folder("ge_q3_remote_nofetch_sv");
   const fs::path here = game_folder("ge_q3_remote_nofetch_cl");
