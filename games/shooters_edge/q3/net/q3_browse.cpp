@@ -47,6 +47,8 @@ std::string q3_info_answer(const Q3BrowseFacts& facts, std::string_view challeng
   pair(info, "sv_maxclients", std::to_string(facts.max_clients));
   pair(info, "gametype", std::to_string(facts.game_type));
   pair(info, "pure", facts.pure ? "1" : "0");
+  if (facts.min_ping > 0) pair(info, "minPing", std::to_string(facts.min_ping));
+  if (facts.max_ping > 0) pair(info, "maxPing", std::to_string(facts.max_ping));
   if (!facts.game_folder.empty()) pair(info, "game", facts.game_folder);
   return "infoResponse\n" + info;
 }

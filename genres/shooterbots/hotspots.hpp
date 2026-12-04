@@ -15,7 +15,8 @@
 //   hit  ax ay az  vx vy vz  damage weapon speed   A hurt V and both lived: damage is the health
 //                                             and armour V lost, speed A's across the floor, u/s
 //   kill ax ay az  vx vy vz  weapon speed     A killed V
-//   hurt vx vy vz  damage cause               V lost it to no player found (`world`, or a liquid)
+//   hurt vx vy vz  damage cause               V lost it to no player found (`world`, a liquid;
+//                                             `unknown`: the recording could not show who)
 //   death vx vy vz cause                      V died by no player (lava slime water self world),
 //                                             `player` (one the recording could not place),
 //                                             or `unknown`: the recording did not show by whom

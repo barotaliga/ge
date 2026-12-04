@@ -56,6 +56,9 @@ struct Q3ServeConfig {
   int32_t frame_ms = 50;     // the rules' step
   uint32_t seed = 1;         // the rules' random numbers, moved on at each start
   std::string host_name = "Shooter's Edge";
+  // Told in the server info when not empty: free words a browser may filter on, and the
+  // program's name and version.
+  std::string keywords, version;
 };
 
 // What one client sees now.

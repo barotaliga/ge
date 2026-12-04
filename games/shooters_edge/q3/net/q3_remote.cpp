@@ -79,6 +79,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
+  if (q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
   // Anything held is "any key" to the rules: it brings a dead player back and ends a wait.
   if (move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0)
     move.buttons |= gc::kQ3ButtonAny;
@@ -129,6 +130,11 @@ Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, 
 
 const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
 
+bool& q3_gesture_held() {
+  static bool held = false;
+  return held;
+}
+
 std::string q3_user_info(const ClientConfig& cfg) {
   std::string info;
   const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
@@ -163,10 +169,23 @@ bool q3_remote_user_info(Remote& r) {
   tell("model", figure);
   tell("headmodel", figure);
   tell("password", r.setting("password"));
+  for (const char* key : {"snaps", "handicap", "color1", "color2"}) tell(key, r.setting(key));
   if (moved) q3_client_set_info(q.join->end, info);
   // And what the end itself reads: the packets a second and the drawn time's nudge.
   if (r.c2spps > 0) q.join->end.config.max_packets = r.c2spps;
   q.time_nudge_ms = std::clamp(std::atoi(r.setting("cl_timenudge").c_str()), -30, 30);
+  // An unset setting reads empty and leaves the end's own value.
+  Q3ClientConfig& own = q.join->end.config;
+  const auto number = [&r](const char* name, int unset) {
+    const std::string value = r.setting(name);
+    return value.empty() ? unset : std::atoi(value.c_str());
+  };
+  own.packet_repeats = std::clamp(number("cl_packetdup", own.packet_repeats), 0, 5);
+  own.no_delta = number("cl_nodelta", own.no_delta ? 1 : 0) != 0;
+  own.show_net = number("cl_shownet", 0);
+  own.show_send = number("cl_showsend", 0) != 0;
+  if (const int seconds = number("cl_timeout", -1); seconds >= 0)
+    own.timeout_ms = seconds == 0 ? 0x7fffffff : int32_t(std::min(seconds, 86400)) * 1000;
   return moved;
 }
 
@@ -179,7 +198,15 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
   Q3ClientConfig cc;
   cc.qport = uint16_t(clock ^ (clock >> 16));
+  if (const int asked = r.setting ? std::atoi(r.setting("net_qport").c_str()) : 0;
+      asked > 0 && asked < 65536)
+    cc.qport = uint16_t(asked);  // net_qport: the player's own number
   cc.info = q3_user_info(cfg);
+  // The game's own settings of the player, where the window holds them.
+  if (r.setting)
+    for (const char* key : {"snaps", "handicap", "color1", "color2"})
+      if (const std::string value = r.setting(key); !value.empty())
+        q3_info_set(cc.info, key, value);
   if (r.packs_from != nullptr) {
     cc.packs.packs = q3_packs_mounted(*r.packs_from);
     q3_packs_want(cc.packs.packs, *r.packs_from, "");
@@ -341,6 +368,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   q3_join_flush(*q.join, r.now_us);
 
+  for (std::string& line : std::exchange(end.notes, {})) said.push_back(std::move(line));
   std::string refused, dropped;
   bool gone = false;
   for (Q3ClientEvent& e : end.events) {

@@ -706,6 +706,7 @@ void quake_weapon_frame(A& q) {
 void weapon_frame(A& q) {
   const int32_t me = q.self();
   if (q2_weapon_frame(q)) return;  // a Quake II weapon steps its own hand
+  if (q3_weapon_frame(q)) return;  // a Quake III Arena weapon runs its own clock
   if (quake_rules(q)) {
     quake_weapon_frame(q);
     return;
@@ -766,6 +767,7 @@ void weapon_precache(A& q) {
     }
   }
   q2_weapon_precache(q);
+  q3_weapon_precache(q);
 }
 
 }  // namespace shooters_edge::server::rules::SE_RULES_NS

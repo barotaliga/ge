@@ -65,6 +65,17 @@ std::string_view map_pack_stem(std::string_view file) {
   return {};
 }
 
+bool open_appended_map_pack(const std::string& name, std::span<const uint8_t> bytes,
+                            SearchPath* out) {
+  *out = SearchPath{};
+  const size_t at = appended_zip_at(bytes);
+  if (at == 0) return false;
+  std::vector<uint8_t> zip(bytes.begin() + ptrdiff_t(at), bytes.end());
+  if (add_archive(out, name, std::move(zip), "", nullptr)) return true;
+  *out = SearchPath{};
+  return false;
+}
+
 bool open_map_pack(const std::string& name, std::vector<uint8_t> bytes, std::string_view map_file,
                    SearchPath* out, std::string* error) {
   *out = SearchPath{};

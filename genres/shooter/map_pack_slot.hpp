@@ -11,6 +11,9 @@
 //    (a download kept, a pack just built).
 // A candidate that does not read as an archive holding the map is passed over for the next.
 //
+// A MAP WITH ITS FILES APPENDED (a zip on the end of the map's own file) is its own pack: reading
+// such a map from the mounted files opens the appended files in the slot (`note_map_read`).
+//
 // THE SLOT holds the one pack open now. Opening a map's pack replaces it; while it is open, a name
 // nothing mounted holds is read from it, so the map's own sounds, models and pictures are found
 // by the calls that already look for them. A `peek` reads a map out of its pack and leaves the
@@ -20,6 +23,7 @@
 //
 // ge:summary A map's pack found (beside the map, inside mounted archives, on disk) and held open
 // ge:keywords map-pack map-pak slot open-pack maps-folder pak-in-pak nested-archive archive-root
+// ge:keywords appended-zip note_map_read
 // ge:keywords read_through_map_pack find_map_pack refresh peek one-open-at-a-time every-game
 // ge:skill shooter
 // ge:test tests/shooter_map_pack_slot_test.cpp
@@ -71,6 +75,12 @@ bool find_map_pack(const MapPackPlaces& places, const std::string& map, FoundMap
 std::span<const uint8_t> read_through_map_pack(MapPackSlot& slot, const MapPackPlaces& places,
                                                std::string_view name, std::vector<uint8_t>& store,
                                                bool peek);
+
+// A map's file was just read from the mounted files (`bytes`): when its own files are appended to
+// it as a zip (engine/vfs/map_pack.hpp), they become the pack open now, named as the map's file
+// itself. Any other read leaves the slot alone.
+void note_map_read(MapPackSlot& slot, const MapPackPlaces& places, std::string_view name,
+                   std::span<const uint8_t> bytes);
 
 // The pack open now: its map's file, its own path in the game and how many files it holds; all
 // empty when none is.

@@ -24,12 +24,14 @@
 // ge:keywords map-pack map-pak map_pack level-pack maps-folder self-contained open_map_pack
 // ge:keywords build_map_pack write_map_pack map_pack_name map_pack_stem pak pk3 pkz distribute
 // ge:keywords zip 7z gz tar-gz tgz rar lha lzh zst xz bz2
+// ge:keywords appended-zip map-with-zip open_appended_map_pack
 // ge:skill vfs
 // ge:test tests/vfs_map_pack_test.cpp
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -56,6 +58,12 @@ std::string_view map_pack_stem(std::string_view file);
 // (then it is some other archive: `*error` says so).
 bool open_map_pack(const std::string& name, std::vector<uint8_t> bytes, std::string_view map_file,
                    SearchPath* out, std::string* error);
+
+// A MAP WITH ITS FILES APPENDED: the map's own file with a zip of what it needs on its end (each
+// entry pathed from the game folder), which some servers hand out in place of a pack. Mounts that
+// zip into `*out` (emptied first); false when `bytes` carry none.
+bool open_appended_map_pack(const std::string& name, std::span<const uint8_t> bytes,
+                            SearchPath* out);
 
 using NamedFiles = std::vector<std::pair<std::string, std::vector<uint8_t>>>;
 

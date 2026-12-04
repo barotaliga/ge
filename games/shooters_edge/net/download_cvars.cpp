@@ -76,6 +76,14 @@ void add_download_cvars(ge::console::Console& con) {
                    .kind = ge::console::CvarKind::boolean,
                    .values = "0: each file kept on its own (the default); 1: maps/<name>.pak "
                              "holds the map and what was fetched with it"});
+  con.cvars().add({.name = "cl_map_repo",
+                   .fallback = "1",
+                   .flags = ge::console::kArchive,
+                   .help = "A map the game lacks is fetched from the map repositories its "
+                           "server names, before the server itself is asked.",
+                   .kind = ge::console::CvarKind::boolean,
+                   .values = "1: from the repositories first (the default); 0: from the server "
+                             "only"});
   con.cvars().add({.name = "cl_http_debug",
                    .fallback = "0",
                    .help = "Whether each web download's address is said as it starts.",

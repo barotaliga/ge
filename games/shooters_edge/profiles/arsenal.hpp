@@ -42,8 +42,9 @@ namespace shooters_edge::profiles {
 
 // How a weapon fires: the program's own code for each, the row's numbers in it; or one of Quake
 // II's weapons whole (`q2_*`: classic remix's `cr_items q2`), which the program fires by Quake II's
-// own hand and shots (games/shooters_edge/q2/defs/q2_arms.hpp), the row giving only the ammunition
-// it takes and its models and sounds.
+// own hand and shots (games/shooters_edge/q2/defs/q2_arms.hpp), or one of Quake III Arena's
+// (`q3_*`: `cr_items q3`, games/shooters_edge/q3/defs/q3_arms.hpp), the row giving only the
+// ammunition it takes and its models and sounds.
 enum class Fire : uint8_t {
   melee,
   pellets,
@@ -61,10 +62,22 @@ enum class Fire : uint8_t {
   q2_hyperblaster,
   q2_railgun,
   q2_bfg,
+  q3_gauntlet,
+  q3_machinegun,
+  q3_shotgun,
+  q3_grenade_launcher,
+  q3_rocket_launcher,
+  q3_lightning,
+  q3_railgun,
+  q3_plasma,
+  q3_bfg,
 };
-// The first of Quake II's (their order shooters_edge/q2/defs/q2_arms.hpp's `Q2ArmId`'s).
+// The first of Quake II's (their order shooters_edge/q2/defs/q2_arms.hpp's `Q2ArmId`'s) and of
+// Quake III Arena's (its weapons' numbers from the gauntlet's, shooters_edge/q3/defs/q3_defs.hpp).
 inline constexpr Fire kFireQ2First = Fire::q2_blaster;
-constexpr bool fire_is_q2(Fire f) { return f >= kFireQ2First; }
+inline constexpr Fire kFireQ3First = Fire::q3_gauntlet;
+constexpr bool fire_is_q2(Fire f) { return f >= kFireQ2First && f < kFireQ3First; }
+constexpr bool fire_is_q3(Fire f) { return f >= kFireQ3First; }
 // The ammunition a weapon spends.
 enum class Ammo : uint8_t { none, shells, nails, rockets, cells };
 
@@ -175,7 +188,16 @@ inline constexpr std::string_view kFireWords[] = {"melee",
                                                   "q2_rocket_launcher",
                                                   "q2_hyperblaster",
                                                   "q2_railgun",
-                                                  "q2_bfg"};
+                                                  "q2_bfg",
+                                                  "q3_gauntlet",
+                                                  "q3_machinegun",
+                                                  "q3_shotgun",
+                                                  "q3_grenade_launcher",
+                                                  "q3_rocket_launcher",
+                                                  "q3_lightning",
+                                                  "q3_railgun",
+                                                  "q3_plasma",
+                                                  "q3_bfg"};
 inline constexpr std::string_view kAmmoWords[] = {"none", "shells", "nails", "rockets", "cells"};
 
 // A number as the shortest text that reads back as the same float ("0.04", "2.5", "120").

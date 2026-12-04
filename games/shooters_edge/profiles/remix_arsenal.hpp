@@ -35,6 +35,8 @@
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 
 namespace shooters_edge::profiles {
@@ -141,6 +143,70 @@ inline constexpr std::string_view kQ1AsQ2Held[] = {
     "models/weapons/v_chain/tris.md2",  "models/weapons/v_launch/tris.md2",
     "models/weapons/v_rocket/tris.md2", "models/weapons/v_rail/tris.md2"};
 
+// A slot of the classic rules holding Quake III Arena's weapon `weapon` whole: the rules fire it
+// by its own clock, shot and missile (shooters_edge/q3/defs/q3_arms.hpp) and land it by Quake III
+// Arena's hit set, spending one of `ammo` (Quake's kind that stands for its own) a shot. The
+// row's refire is the weapon's clock; its damage, spread, reach, life and splash are the weapon's
+// own numbers, so the row leaves them 0. It carries up to Quake III Arena's 200.
+inline constexpr int32_t kQ3MostAmmo = 200;
+constexpr WeaponRow q3_worn(int32_t slot, int32_t weapon, Ammo ammo, std::string_view model,
+                            std::string_view missile, int32_t pickup_ammo) {
+  const ge::classic::Q3Arm& a = ge::classic::q3_arm(weapon);
+  const std::string_view none = "-";
+  const bool thrown = weapon == ge::classic::kQ3GrenadeLauncher;
+  const bool blasts = a.shot == ge::classic::Q3Shot::missile;
+  return {slot,
+          static_cast<Fire>(static_cast<int>(kFireQ3First) + weapon - ge::classic::kQ3Gauntlet),
+          ammo,
+          ammo == Ammo::none ? 0 : 1,
+          static_cast<float>(a.refire_ms) / 1000.0f,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          model,
+          ge::classic::kQ3ArmFireSounds[weapon],
+          missile,
+          thrown ? std::string_view(ge::classic::kQ3GrenadeBounce) : none,
+          blasts ? std::string_view(ge::classic::kQ3BlastSound) : none,
+          pickup_ammo > 0 ? model : none,
+          pickup_ammo,
+          ammo == Ammo::none ? 0 : kQ3MostAmmo,
+          0};
+}
+
+// Quake's eight slots as Quake III Arena's weapons, whole: the axe's slot the gauntlet, the
+// shotgun's the machinegun (a spawn's weapon in both, on shells standing for bullets), the super
+// shotgun's the shotgun, the nailgun's the plasma gun (on nails), the super nailgun's the railgun
+// and the lightning gun's the lightning gun (both on cells); the BFG has no slot. Each lying on
+// a map comes with Quake III Arena's own amount.
+inline constexpr WeaponRow kQ1AsQ3Weapons[] = {
+    q3_worn(1, ge::classic::kQ3Gauntlet, Ammo::none, "models/weapons2/gauntlet/gauntlet.md3", "-",
+            0),
+    q3_worn(2, ge::classic::kQ3Machinegun, Ammo::shells,
+            "models/weapons2/machinegun/machinegun.md3", "-", 0),
+    q3_worn(3, ge::classic::kQ3Shotgun, Ammo::shells, "models/weapons2/shotgun/shotgun.md3", "-",
+            10),
+    q3_worn(4, ge::classic::kQ3PlasmaGun, Ammo::nails, "models/weapons2/plasma/plasma.md3", "-",
+            50),
+    q3_worn(5, ge::classic::kQ3Railgun, Ammo::cells, "models/weapons2/railgun/railgun.md3", "-",
+            10),
+    q3_worn(6, ge::classic::kQ3GrenadeLauncher, Ammo::rockets,
+            "models/weapons2/grenadel/grenadel.md3", "models/ammo/grenade1.md3", 10),
+    q3_worn(7, ge::classic::kQ3RocketLauncher, Ammo::rockets, "models/weapons2/rocketl/rocketl.md3",
+            "models/ammo/rocket/rocket.md3", 10),
+    q3_worn(8, ge::classic::kQ3LightningGun, Ammo::cells, "models/weapons2/lightning/lightning.md3",
+            "-", 100),
+};
+// The view models by slot, 1..8.
+inline constexpr std::string_view kQ1AsQ3Held[] = {
+    "models/weapons2/gauntlet/gauntlet.md3", "models/weapons2/machinegun/machinegun.md3",
+    "models/weapons2/shotgun/shotgun.md3",   "models/weapons2/plasma/plasma.md3",
+    "models/weapons2/railgun/railgun.md3",   "models/weapons2/grenadel/grenadel.md3",
+    "models/weapons2/rocketl/rocketl.md3",   "models/weapons2/lightning/lightning.md3"};
+
 struct RemixArsenal {
   std::string_view played;  // the content profile id whose rules play
   std::string_view items;   // the content profile id whose things they wear
@@ -150,6 +216,8 @@ struct RemixArsenal {
 
 inline constexpr RemixArsenal kRemixArsenals[] = {
     {"q1", "q2", {kQ1AsQ2Weapons, kQ1AsQ2Armour, kQ1AsQ2Looks, "misc/w_pkup.wav"}, kQ1AsQ2Held},
+    // Quake III Arena's weapons alone: the armour and every other item stay Quake's own.
+    {"q1", "q3", {kQ1AsQ3Weapons, kQ1Armour}, kQ1AsQ3Held},
 };
 
 // The arsenal `played`'s rules wear with `items`'s things, or null (the same game, or no row).
@@ -263,12 +331,13 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
 
 // THE WEAPONS ALONE: the played game's own rules fire `items`'s weapons whole (its `sv_wear`),
 // and rename nothing else they draw: Quake II's rules with Quake III Arena's nine
-// (q2/server/q2_arena_arms.hpp), on Quake II's own items, armour and status bar.
+// (q2/server/q2_arena_arms.hpp), on Quake II's own items, armour and status bar; Quake III
+// Arena's rules with Quake's eight in its own slots (q3/server/q3_worn_arms.hpp).
 struct RemixArms {
   std::string_view played;  // the content profile id whose rules play
   std::string_view items;   // the content profile id whose weapons they fire
 };
-inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}};
+inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}, {"q3", "q1"}};
 
 // The weapons `played`'s rules fire as `items`'s with no renames, or null.
 constexpr const RemixArms* remix_arms(std::string_view played, std::string_view items) {

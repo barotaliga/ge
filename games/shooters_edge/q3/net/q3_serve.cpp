@@ -62,6 +62,12 @@ std::string own_server_info(const Q3Serve& s) {
   pair("sv_maxPing", std::to_string(limits.max_ping));
   pair("sv_floodProtect", limits.flood_protect ? "1" : "0");
   pair("sv_allowDownload", s.host.end.packs.sends ? "1" : "0");
+  // An info string's own marks cannot sit in a value: they are left out of the words.
+  std::string words;
+  for (const char c : s.config.keywords)
+    if (c != '\\' && c != '"' && c != ';') words += c;
+  if (!words.empty()) pair("sv_keywords", words);
+  if (!s.config.version.empty()) pair("version", s.config.version);
   return browser;
 }
 
@@ -72,6 +78,7 @@ void write_own_strings(Q3Serve& s, bool tell) {
   std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
   q3_packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
+  if (!s.host.end.game_folder.empty()) system += "\\fs_game\\" + s.host.end.game_folder;
   system += "\\g_synchronousClients\\";
   system += set.synchronous_clients ? "1" : "0";
   // Steps of one length for every player: a client predicts its own move by the same.

@@ -231,6 +231,34 @@ void take_map_pack(QwClientEnd& c, const std::vector<uint8_t>& bytes) {
     c.map_sum = version_sum(world, map->second);
 }
 
+// The map come from a map repository (or not): its one file kept, a pack's files held as fetched
+// this join, a map's own and what is appended to it likewise. With nothing come, the server's turn.
+void take_map_repo(QwClientEnd& c) {
+  const ge::shooter::MapRepoFetch done = std::exchange(c.repo, {});
+  for (const std::string& line : done.said) c.repo_said.push_back(line);
+  std::string name, why;
+  std::vector<uint8_t> bytes;
+  if (c.models.size() < 2 || !ge::shooter::map_repo_file(done, &name, &bytes, &why)) return;
+  const std::string& world = c.models[1];
+  c.repo_said.push_back(world + " came from " + ge::shooter::map_repo_page(done));
+  if (c.cfg.keep_file) c.cfg.keep_file(c.gamedir, name, bytes, nullptr);
+  if (done.shape != ge::shooter::MapRepoShape::map) {
+    c.map_pack = name;
+    take_map_pack(c, bytes);
+    c.downloaded[name] = std::move(bytes);
+    return;
+  }
+  c.map_sum = version_sum(world, bytes);
+  ge::vfs::SearchPath with;
+  if (ge::vfs::open_appended_map_pack(name, bytes, &with))
+    for (const ge::vfs::Listed& l : ge::vfs::list(with)) {
+      std::vector<uint8_t> file;
+      if (ge::vfs::read(with, l.ref, &file, &why))
+        c.downloaded[std::string(l.name)] = std::move(file);
+    }
+  c.downloaded[world] = std::move(bytes);
+}
+
 void step_web(QwClientEnd& c) {
   wd::WebDone done;
   wd::web_step(
@@ -535,6 +563,7 @@ void send_prespawn(QwClientEnd& c) {
 void next_content_or_prespawn(QwClientEnd& c) {
   // The map's pack before anything else: from the web address, then the channel; once it is
   // held (or neither gave it) the rest, which a pack held leaves nothing of.
+  if (c.repo.state == ge::shooter::MapRepoState::running) return;  // the repository's turn first
   if (!c.map_pack.empty() && !c.dl.active) {
     if (c.downloaded.count(c.map_pack) == 0) {
       if (c.web.on && !c.web.asked.contains(c.map_pack))
@@ -650,6 +679,21 @@ void start_content(QwClientEnd& c) {
     const std::string_view stem = ge::vfs::map_pack_stem(pack);
     if (plain_name(pack, true) && !stem.empty() && std::string(stem) + ".bsp" == c.models[1])
       c.map_pack = pack;
+  }
+  // A map the game lacks whose server names its map repositories: asked of them before the server.
+  ge::shooter::map_repo_cancel(c.repo);
+  c.repo = {};
+  if (c.cfg.fetch_map_repo && c.cfg.fetch_content && c.cfg.read_file && c.models.size() >= 2 &&
+      !c.fetch_version && !has_file(c, c.models[1]) && c.models[1].starts_with("maps/") &&
+      c.models[1].ends_with(".bsp")) {
+    std::string game;
+    std::vector<ge::shooter::MapRepo> repos;
+    if (ge::shooter::read_map_repo_told(info_get(c.serverinfo, "*maprepo"), &game, &repos)) {
+      ge::shooter::MapRepoOptions o;
+      o.http.user_agent = c.cfg.web.user_agent;
+      ge::shooter::map_repo_start(c.repo, std::move(repos), std::move(game),
+                                  c.models[1].substr(5, c.models[1].size() - 9), o, c.now);
+    }
   }
   if (c.cfg.fetch_content && c.cfg.read_file) {  // a client with no files cannot tell
     const auto want = [&c](const std::string& path) {
@@ -1387,6 +1431,11 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     return;
   }
   if (wd::web_busy(c.web)) step_web(c);
+  if (c.repo.state == ge::shooter::MapRepoState::running &&
+      ge::shooter::map_repo_step(c.repo, c.now)) {
+    take_map_repo(c);
+    next_content_or_prespawn(c);
+  }
   // A match behind a router the rendezvous could not get us through: its listed address answers
   // no stranger, so asking it again would only wait forever. Said, so the player can pick another.
   if (c.cfg.reach_session != 0 && c.tunnel && c.tunnel->failed && c.tunnel->reach &&
