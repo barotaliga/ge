@@ -85,6 +85,11 @@ void classic_list_frame(const ClassicPen& pen, std::string_view page, std::strin
   // Quake II's plates: its banner, or the page's words on a banner, above the 200 px screen.
   const bool plates = pen.art.plates();
   const float top = plates ? -16.0f : 4.0f;
+  // A look with a title picture made for this page (`list_<page>`): that, centred.
+  if (const ui::Image* own = pen.art.find("list_" + std::string(page))) {
+    pen.picture(own, std::floor((kScreenW - pen.art.width_of(*own)) / 2), top);
+    return;
+  }
   if (plates) title = banner_of(page);
   if (const ui::Image* pic = title.empty() ? nullptr : pen.art.find(title)) {
     pen.picture(pic, std::floor((kScreenW - pen.art.width_of(*pic)) / 2), top);
