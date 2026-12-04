@@ -78,6 +78,8 @@ TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   CHECK(s.angles.y == 90.0f && s.velocity.y == 300.0f);
   CHECK(s.stats[cl::kStatHealth] == 100 && s.stats[cl::kStatActiveWeapon] == 2);
   CHECK(s.stats[cl::kStatAmmo] == 50);
+  // The areas shown, a set bit each: the snapshot's own bits name the hidden ones.
+  CHECK(s.areas.size() == 2 && s.areas[0] == 0x03 && s.areas[1] == 0x00);
   // The level's named model keeps its index; an item's is its table row's world model.
   CHECK(s.models[0].empty());
   CHECK(cl::q3_demo_stream(d) != nullptr);

@@ -1553,7 +1553,7 @@ int run_main(int argc, char** argv) {
                                             (input.pointer_buttons & 1u) != 0,
                                             cl::zoom_of(cl::button_moves(controls))}
                         : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false},
-                    w, h, wall, t, said, error)
+                    w, h, cl::playback_wall(cl::busy(demo_load) && !world, wall), t, said, error)
               : cl::timedemo_step(bench, error);
       for (const std::string& line : said) console.print(line);
       if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does

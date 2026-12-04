@@ -192,6 +192,11 @@ void add_demo_commands(ge::console::Console& console, std::string& ask, bool& pa
 // plays, with no markers).
 bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error);
 
+// The wall time a frame of playback moves by: none while the level's world is still being made
+// and nothing of it is drawn yet (`world_coming`), so a recording never plays unseen behind a
+// load; else `dt`.
+inline double playback_wall(bool world_coming, double dt) { return world_coming ? 0 : dt; }
+
 // One frame of playback: the keys and the pointer read (on a `w` x `h` px target), a seek, skip or
 // jump asked carried out, then the demo moved on by `wall_dt_s` at the speed (none while paused).
 // `now_s` is the app's clock. Lines for the console in `say`.
