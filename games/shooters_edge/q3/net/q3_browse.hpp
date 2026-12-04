@@ -48,7 +48,8 @@ struct Q3BrowseFacts {
   int32_t max_clients = 0;
   int32_t game_type = 0;
   bool pure = false;
-  std::string game_folder;  // a mod's folder; "" for the base game
+  std::string game_folder;             // a mod's folder; "" for the base game
+  int32_t min_ping = 0, max_ping = 0;  // the join's ping limits, told when set (ms)
   std::vector<Q3BrowsePlayer> players;
 };
 

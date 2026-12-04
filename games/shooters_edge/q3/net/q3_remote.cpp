@@ -186,6 +186,9 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
   Q3ClientConfig cc;
   cc.qport = uint16_t(clock ^ (clock >> 16));
+  if (const int asked = r.setting ? std::atoi(r.setting("net_qport").c_str()) : 0;
+      asked > 0 && asked < 65536)
+    cc.qport = uint16_t(asked);  // net_qport: the player's own number
   cc.info = q3_user_info(cfg);
   // The game's own settings of the player, where the window holds them.
   if (r.setting)

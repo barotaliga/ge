@@ -711,13 +711,16 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   Session s;
   s.remote.setting = [](const std::string& name) {
-    return name == "cl_timenudge" ? std::string("-45") : std::string();
+    return name == "cl_timenudge" ? std::string("-45")
+           : name == "net_qport"  ? std::string("4321")
+                                  : std::string();
   };
   s.remote.c2spps = 60;
   if (!s.open(game_folder("ge_q3_remote_settings"), true)) return;
   s.run(3);
   const Q3Remote& q = q3_remote(s.remote);
   CHECK(q.join != nullptr && q.join->end.config.max_packets == 60 && q.time_nudge_ms == -30);
+  CHECK(q.join != nullptr && q.join->end.config.qport == 4321);  // net_qport: the player's own
   remote_disconnect(s.remote);
 }
 
