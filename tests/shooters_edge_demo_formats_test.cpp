@@ -6,6 +6,7 @@
 // ge:summary Tests the game's demo writers and view readers through the engine's export and merge
 // ge:keywords test demo-format view-reader replay-export replay-merge round-trip multiview
 // ge:skill agent-interface replay
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,27 @@ TEST(two_players_recordings_of_one_match_are_read_and_placed_by_the_engines_merg
   // The whole match's recording is no single view: no reader takes it.
   const std::vector<rp::MergeInput> whole = {{"all", mvd}};
   CHECK(!rp::merge_views(whole, readers, {}, "", series, merged, error));
+}
+
+TEST(a_demo_kept_through_a_map_change_is_read_as_a_view_a_level) {
+  std::vector<uint8_t> two =
+      cl::write_single_demo(cl::loop_script("halls", {128, 192, 24}, 64, 90));
+  const std::vector<uint8_t> next =
+      cl::write_single_demo(cl::loop_script("yard", {128, 192, 24}, 32, 60));
+  two.resize(two.size() - 17);  // the first's disconnect
+  const size_t head =
+      static_cast<size_t>(std::find(next.begin(), next.end(), uint8_t{'\n'}) - next.begin()) + 1;
+  two.insert(two.end(), next.begin() + static_cast<long>(head), next.end());
+  const std::vector<rp::ViewReader> readers = shooters_edge::cli::se_view_readers();
+  CHECK(readers.size() == 1 && readers[0].mine(two));
+  std::vector<rp::ReadView> views;
+  std::string error;
+  CHECK_MSG(readers[0].read(two, views, error), error);
+  CHECK(views.size() == 2);
+  if (views.size() != 2) return;
+  CHECK(views[0].level == "halls" && views[1].level == "yard");
+  CHECK(!views[0].ged.empty() && !views[1].ged.empty() && views[0].ged != views[1].ged);
+  CHECK(views[1].timeline.start_ms == 0 && views[1].timeline.end_ms > 0);
 }
 
 }  // namespace

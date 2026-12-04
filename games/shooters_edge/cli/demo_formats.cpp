@@ -270,34 +270,45 @@ bool view_read(Bytes file, std::vector<rp::ReadView>& out, std::string& error) {
     error = views.error;
     return false;
   }
-  if (views.timelines.size() != 1) {
-    error = "the recording runs through " + std::to_string(views.timelines.size()) +
-            " levels; a view to merge holds one level";
-    return false;
-  }
-  const client::DemoTimeline& t = views.timelines.front();
-  rp::ReadView& view = out.emplace_back();
-  if (rp::is_stream(views.plain)) {
-    view.ged = views.plain;
-  } else if (!client::pack_demo(views.plain, view.ged, error)) {
-    out.pop_back();
-    return false;
-  }
-  view.level = t.map;
-  view.timeline.player = t.player;
-  view.timeline.start_ms = t.start_ms;
-  view.timeline.end_ms = t.end_ms;
-  for (const client::TimelineClock& c : t.clock)
-    view.timeline.clock.push_back({c.local_ms, c.server_ms});
-  for (const client::TimelineEvent& e : t.events)
-    view.timeline.events.push_back({e.local_ms, e.key});
-  for (const client::TimelinePath& p : t.paths) {
-    rp::SyncPath& path = view.timeline.paths.emplace_back();
-    path.player = p.player;
-    path.step = t.step;
-    path.points.reserve(p.points.size());
-    for (const client::TimelinePoint& at : p.points)
-      path.points.push_back({at.local_ms, at.x, at.y, at.z});
+  for (const client::DemoTimeline& t : views.timelines) {
+    // A file through several levels gives a view a level: the level's own bytes, which must read
+    // as that level and no more before they are packed.
+    const bool whole = views.timelines.size() == 1;
+    if (!whole) {
+      std::vector<client::DemoTimeline> again;
+      std::string why;
+      if (t.alone.empty() || !client::demo_timelines(t.alone, again, why) || again.size() != 1 ||
+          again.front().map != t.map) {
+        error = "the recording runs through " + std::to_string(views.timelines.size()) +
+                " levels, and its level on " + t.map + " does not stand alone";
+        out.clear();
+        return false;
+      }
+    }
+    const std::vector<uint8_t>& bytes = whole ? views.plain : t.alone;
+    rp::ReadView& view = out.emplace_back();
+    if (rp::is_stream(bytes)) {
+      view.ged = bytes;
+    } else if (!client::pack_demo(bytes, view.ged, error)) {
+      out.clear();
+      return false;
+    }
+    view.level = t.map;
+    view.timeline.player = t.player;
+    view.timeline.start_ms = t.start_ms;
+    view.timeline.end_ms = t.end_ms;
+    for (const client::TimelineClock& c : t.clock)
+      view.timeline.clock.push_back({c.local_ms, c.server_ms});
+    for (const client::TimelineEvent& e : t.events)
+      view.timeline.events.push_back({e.local_ms, e.key});
+    for (const client::TimelinePath& p : t.paths) {
+      rp::SyncPath& path = view.timeline.paths.emplace_back();
+      path.player = p.player;
+      path.step = t.step;
+      path.points.reserve(p.points.size());
+      for (const client::TimelinePoint& at : p.points)
+        path.points.push_back({at.local_ms, at.x, at.y, at.z});
+    }
   }
   return true;
 }
