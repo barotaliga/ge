@@ -25,6 +25,7 @@
 // ge:keywords installs select-game fs_basegame fs_basedir base-game bind_base_game read_base_game
 // ge:keywords game-played edition shareware fs_artifacts_basedir own_files player-files
 // ge:keywords registered full-game game_rows mission-pack packs_of pack-row
+// ge:keywords mods mods_of mod-folder mods-list folder_over
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_game_folder_test.cpp
 #pragma once
@@ -123,10 +124,17 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
                                                     std::string_view remixed = {},
                                                     std::string_view playing_folder = {});
 
-// The game folder to play over the install at `basedir`: the mission pack `*pack` names when it is
-// one of `content`'s, else the game's own (`game_of`); `*pack` is cleared either way.
+// The game folder to play over the install at `basedir`: the folder `*pack` names when it is one
+// of `content`'s mission packs or one of the install's mods (`mods_of`), else the game's own
+// (`game_of`); `*pack` is cleared either way.
 std::string folder_over(const std::string& basedir, const ge::classic::content::Profile& content,
                         std::string* pack);
+
+// The mods the install at `basedir` holds: each folder beside the game's with packs or programs
+// of its own that is neither the game's folder nor one of its mission packs, by name. SELECT
+// GAME lists them under the game's packs, the folder's name the row's words.
+std::vector<std::string> mods_of(const std::string& basedir,
+                                 const ge::classic::content::Profile& content);
 
 // The mission packs of `content` the install at `basedir` holds, in the profile's order.
 std::vector<const ge::classic::content::MissionPack*> packs_of(

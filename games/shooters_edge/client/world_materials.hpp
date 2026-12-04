@@ -134,12 +134,18 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            wgpu::CommandEncoder& encoder, const ge::render::FrameTargets& targets,
                            const ge::render::FrameGroup& frame);
 
-// THE CLASSIC PICTURE. A frame from `eye` (its models and portals empty: the map's own at rest
-// are stood), brightened by the display's `gamma`, then drawn and shown in `target`. With `fx`
-// the game's things of that frame stand in it (null: the map alone).
+// The map's own brush models where its entities built them: where each stands until a game's
+// frame names it.
+std::span<const ge::brush::app::PlacedModel> materials_rest(const WorldMaterials& w);
+
+// THE CLASSIC PICTURE. A frame from `eye` (its portals empty: the map's own at rest are stood),
+// brightened by the display's `gamma`, then drawn and shown in `target`. With `fx` the game's
+// things of that frame stand in it (null: the map alone). `placed`: the eye's brush models are
+// the game's own of this frame, so none it does not list is drawn; false, with none listed, the
+// map's own stand at rest.
 void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
                                const ge::brush::Map& map, ge::brush::app::MaterialView eye,
-                               double gamma, const FxFrame* fx = nullptr);
+                               double gamma, const FxFrame* fx = nullptr, bool placed = false);
 void encode_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
                               const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                               wgpu::CommandEncoder& encoder, const wgpu::TextureView& target);

@@ -166,6 +166,14 @@ void new_level(Demo& d, Play& p) {
   p.scores.clear();
   p.team_scores[0] = p.team_scores[1] = 0;
   p.killer = -1, p.killed_at = 0;
+  // What the level stood with is listed now, so the list grows no more when a door or an item
+  // first comes into sight (a longer list has the window read its world again).
+  const std::span<const gc::Q3Item> items = gc::q3_items();
+  for (const net::Q3EntityState& b : g.baselines) {
+    if (b.solid == kQ3SolidBrush && b.model > 0) model_index(s, "*" + std::to_string(b.model));
+    if (b.type != gc::kQ3KindItem || b.model <= 0 || size_t(b.model) >= items.size()) continue;
+    for (const auto& model : items[size_t(b.model)].models) model_index(s, model);
+  }
 }
 
 // The scores a server sends when asked: a count, the two teams' scores, then fourteen numbers a

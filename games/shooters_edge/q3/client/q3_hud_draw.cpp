@@ -7,17 +7,20 @@
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
 constexpr std::string_view kLetterSheet = "gfx/2d/bigchars";
+constexpr int kFigureMost = 512;  // pixels: the tallest a turned figure is drawn
 
 Q3HudPicture read(const Q3HudArt& art, std::string_view name) {
   Q3HudPicture out;
@@ -49,8 +52,15 @@ const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   return it->second.image.empty() ? nullptr : &it->second;
 }
 
+std::string_view q3_figure_picture(Q3HudArt& art, std::string_view name) {
+  constexpr std::string_view kHeads = "models/players/";
+  constexpr std::string_view kAnyone = "models/players/sarge/icon_default";
+  const bool head = name.starts_with(kHeads) && name.find("/icon_") != std::string_view::npos;
+  return head && q3_hud_picture(art, name) == nullptr ? kAnyone : name;
+}
+
 void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
-                 int height) {
+                 int height, Q3HudFigures* figures) {
   const float sx = static_cast<float>(width) / hud::kQ3FieldWidth;
   const float sy = static_cast<float>(height) / hud::kQ3FieldHeight;
   const auto on_screen = [&](float x, float y, float w, float h) {
@@ -72,14 +82,29 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
     dl.box(b);
   };
   std::vector<hud::Q3Letter> letters;
+  int place = 0;  // figures drawn so far: each keeps its own picture
   for (const hud::Q3HudOp& op : ops) {
     switch (op.kind) {
       case hud::Q3HudOp::Kind::picture:
         whole(op.name, op);
         break;
-      case hud::Q3HudOp::Kind::figure:
-        whole(op.fallback, op);
+      case hud::Q3HudOp::Kind::figure: {
+        const int tall = std::clamp(static_cast<int>(std::lround(op.h * sy)), 1, kFigureMost);
+        const ge::ui::Image* turned =
+            figures != nullptr ? q3_hud_figure(*figures, art, op, place++, tall) : nullptr;
+        if (turned == nullptr) {
+          whole(q3_figure_picture(art, op.fallback), op);
+          break;
+        }
+        ge::ui::Box b;
+        b.rect = on_screen(op.x, op.y, op.w, op.h);
+        b.fill = ge::ui::solid(colour_of(op.tint));
+        b.image = turned;
+        b.uv = {0, 0, static_cast<float>(turned->width), static_cast<float>(turned->height)};
+        b.feather = 0;
+        dl.box(b);
         break;
+      }
       case hud::Q3HudOp::Kind::fill:
         dl.rect(on_screen(op.x, op.y, op.w, op.h), colour_of(op.tint));
         break;

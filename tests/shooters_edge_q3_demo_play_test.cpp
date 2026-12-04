@@ -13,6 +13,7 @@
 
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
+#include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -375,21 +376,40 @@ TEST(a_recording_heard_opens_its_sounds_as_its_own_game_does) {
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   cl::Demo d;
   CHECK(cl::open_demo(fought(), d, error));
+  ge::brush::Map map;
+  map.family = ge::brush::Family::v46;
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
   std::vector<std::string> lines;
   std::string centre;
   for (int i = 0; i < 4; ++i) {
     CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
-    if (i == 0) hearing.level(d.state, files, nullptr);
+    if (i == 0) hearing.level(d.state, files, &map);
     cl::DemoHeard h;
     h.started = d.state.started;
     hearing.frame(d.state, h, 0.05f, lines, centre);
   }
   CHECK(hearing.sounds() != nullptr);
   if (hearing.sounds() == nullptr) return;
+  // Its map is asked for no other game's beds: the sound list names none as not found.
+  for (const std::string& l : hearing.sounds()->list_lines())
+    CHECK_MSG(l.find("ambience/") == std::string::npos, l);
   CHECK_MSG(hearing.sounds()->stats().started == 1,
             std::to_string(hearing.sounds()->stats().started));
+}
+
+TEST(what_the_level_stood_with_is_listed_at_its_start_and_the_list_grows_no_more) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(cl::write_q3_demo({}), d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const std::vector<std::string> first = d.state.models;
+  bool item = false;
+  for (const std::string& m : first) item = item || m.find("models/") == 0;
+  CHECK(item);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  CHECK_MSG(d.state.models == first, std::to_string(d.state.models.size()));
 }
 
 TEST(a_weapon_held_hums_on_whoever_holds_it_and_the_watched_player_too) {

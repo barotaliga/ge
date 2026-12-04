@@ -15,7 +15,9 @@
 // A SERVER OF THE GAME ITSELF as the source (`q3_tv_relay_watch`) has no TV port: the relay joins
 // it as a spectator on the game's own protocol and asks to follow a player, again every two
 // seconds while it rides with nobody. Each snapshot it is sent is one eye, shown as a match of
-// the player it is of (q3_demo_convert.hpp), so every viewer rides where the relay rides. A
+// the player it is of (q3_demo_convert.hpp), so every viewer rides where the relay rides; a
+// viewer's fire, which asks the face for the next player, moves the relay's own ride on (once a
+// second at most). A
 // connection dropped or silent for `quiet_s` is joined again after `retry_s`.
 //
 // A RECORDING as the source is read whole; when its last step is shown it starts over as a new
@@ -78,6 +80,7 @@ struct Q3TvRelay {
   std::vector<Q3TvLine> eye_lines;
   int64_t follow_asked_us = 0, moved_us = 0;
   int64_t eye_snapshots = 0, follow_asks = 0;
+  uint64_t switches_seen = 0;  // the face's count of viewers' asks for another player, as acted on
 
   // The stream so far and how much of it is read into steps.
   std::vector<uint8_t> stream;

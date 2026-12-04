@@ -333,9 +333,53 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
       q.move_time = 0;
+      // Packs the level needs and the window lacks: fetched before anything of it is read.
+      if (r.keep_pack && r.packs_from != nullptr) {
+        q.fetching = q3_packs_missing(system, q3_packs_mounted(*r.packs_from));
+        for (const std::string& name : q.fetching)
+          if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
+            dropped = "The server's " + name + " is not the one it sent";
+            gone = true;
+          }
+        if (!q.fetching.empty() && !gone) {
+          q3_client_fetch(end, q.fetching.front());
+          said.push_back("Fetching " + q.fetching.front() + " from the server");
+        }
+      }
+    }
+    if (e.kind == Q3ClientEvent::Kind::unfetched && !q.fetching.empty()) {
+      dropped = "The server will not send " + q.fetching.front() + ": " + e.text;
+      gone = true;
+    }
+    if (e.kind == Q3ClientEvent::Kind::fetched && !q.fetching.empty()) {
+      const std::string name = q.fetching.front();
+      std::string why;
+      if (!r.keep_pack(name, end.fetch.bytes, why)) {
+        dropped = name;
+        dropped += " came but was not kept: ";
+        dropped += why;
+        gone = true;
+        continue;
+      }
+      said.push_back("Fetched " + name + " (" + std::to_string(end.fetch.bytes.size() / 1024) +
+                     " KiB)");
+      q.fetched.push_back(name);
+      q.fetching.erase(q.fetching.begin());
+      if (!q.fetching.empty()) {
+        q3_client_fetch(end, q.fetching.front());
+        said.push_back("Fetching " + q.fetching.front() + " from the server");
+      } else {  // all in: the level again, told the packs now held
+        end.config.packs.packs = q3_packs_mounted(*r.packs_from);
+        q3_packs_want(end.config.packs.packs, *r.packs_from, "");
+        q3_client_command(end, "donedl");
+      }
     }
   }
   end.events.clear();
+  if (gone && end.stage != Q3ClientStage::idle) {
+    q3_client_disconnect(end, now_ms);
+    q3_join_flush(*q.join, r.now_us);
+  }
   if (!q.join->route_failed.empty()) {
     dropped = q.join->route_failed;
     gone = true;
@@ -371,6 +415,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   st.effects.clear();
   st.started.clear();
   st.stopped.clear();
+  if (!q.fetching.empty()) {  // the level waits for its packs: nothing of it is read yet
+    end.recording.bytes.clear();
+    end.recording.state_at = -1;
+    return RemoteStep::waiting;
+  }
   const bool fresh = read_kept(r, q, said);
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
   if (fresh) {  // a snapshot came: the last two kept, as read, for drawing between them
@@ -442,6 +491,24 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
+    // And seen: the weapon in hand, its clock and its rounds are the run ahead's, so the
+    // round a shot takes leaves the count when the button goes down.
+    if (r.weapon.predict && st.module_view) {
+      if (!q.view_ahead || q.view_ahead.use_count() != 1)
+        q.view_ahead = std::make_shared<client::Q3DemoView>();
+      *q.view_ahead = static_cast<const client::Q3DemoView&>(*st.module_view);
+      gc::Q3PlayerState& shown = q.view_ahead->player;
+      const gc::Q3PlayerState& ahead = q.predict.state;
+      shown.weapon = ahead.weapon;
+      shown.weapon_state = ahead.weapon_state;
+      shown.weapon_time = ahead.weapon_time;
+      std::copy(std::begin(ahead.ammo), std::end(ahead.ammo), std::begin(shown.ammo));
+      st.module_view = q.view_ahead;
+      st.stats[client::kStatActiveWeapon] = ahead.weapon;
+      st.stats[client::kStatAmmo] = ahead.weapon >= 0 && ahead.weapon < gc::kQ3MaxWeapons
+                                        ? ahead.ammo[size_t(ahead.weapon)]
+                                        : 0;
+    }
   }
   return fresh || r.predicted ? RemoteStep::frame : RemoteStep::waiting;
 }

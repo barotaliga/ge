@@ -832,6 +832,13 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
     error = "the server has no map running";
     return false;
   }
+  // Rules that keep their entities elsewhere (another game's) have none for this wire to send.
+  if (rules.common == nullptr || rules->sv.edicts.empty()) {
+    error =
+        "this server sends Quake's and QuakeWorld's games only: the map's rules are another "
+        "game's";
+    return false;
+  }
   s.rules = &rules;
   s.game = rules.common;
   sv::RulesCommon& qc = *rules.common;

@@ -124,8 +124,9 @@ struct WorldDraw {
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
   gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> kept_models;  // this frame's models less those the player hides
-  std::vector<float> casters;       // this frame's models as world triangles, for their shadows
+  std::vector<Placed> kept_models;              // this frame's models less those the player hides
+  std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
+  std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
   std::vector<effects::Light> kept;         // this frame's lights less the kinds put out
   std::vector<effects::Light> lit;          // and with the lights the game's own things light
@@ -928,8 +929,15 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   GE_ZONE("world.classic_picture");
   f.rec.begin_frame(d);
   const double gamma = f.picture->gamma > 0 ? 1.0 / f.picture->gamma : 1.0;
-  prepare_materials_classic(d, *f.materials, f.scene.map, materials_view(view, f.out_w, f.out_h),
-                            gamma, &fx);
+  // A frame of the game's own stands the map's doors and lifts where it has them; before the
+  // first one (the map just loaded, a picture of the map alone) they rest where the map has them.
+  ba::MaterialView eye = materials_view(view, f.out_w, f.out_h);
+  const bool placed = fx.q3 != nullptr;
+  if (placed) {
+    place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
+    eye.models = f.placed_brushes;
+  }
+  prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
   if (overlay.size() > 0) {

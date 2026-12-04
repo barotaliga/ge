@@ -156,11 +156,7 @@ constexpr Entry kQ3[] = {
      .needs = "playdemo"},
     row(Order{"main", "cinematics", "CINEMATICS", "cinematic intro.roq", "cinematic",
               "The game's films."}),
-    {.page = "main",
-     .id = "mods",
-     .text = "MODS",
-     .hint = "The mods beside the game.",
-     .needs = "fs_game"},
+    {.page = "main", .id = "mods", .text = "MODS", .hint = "The mods beside the game."},
     row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
 
     // Setup.

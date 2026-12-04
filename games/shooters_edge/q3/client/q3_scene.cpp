@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -76,8 +77,15 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
                              .resting = e.pos.kind == gc::kQ3TrStationary});
       break;
     case gc::kQ3KindGeneral:
-    case gc::kQ3KindMover:
+    case gc::kQ3KindMover: {
+      // Its own model is a prop unless it is the map's brushes; the second one always is.
+      const bool brushes = e.type == gc::kQ3KindMover && e.solid == kQ3SolidBrush;
+      for (const int32_t model : {brushes ? 0 : e.model, e.model2})
+        if (model > 0 && model < kQ3NamedModels)
+          scene.props.push_back(
+              {.entity = e.number, .model = model, .origin = at, .angles = turned});
       break;
+    }
     default:  // a beam, a portal, a speaker, a trigger: nothing lit either
       return;
   }
@@ -93,6 +101,7 @@ void q3_scene_own(Q3Scene& scene, const gc::Q3PlayerState& own) {
   const Vec3f turned = {own.view_angles[0], own.view_angles[1], own.view_angles[2]};
   Q3SceneFigure f = figure_of(e, at, turned, scene.time_ms);
   f.own = true;
+  f.bob_cycle = own.bob_cycle;
   scene.figures.push_back(f);
 }
 
@@ -160,6 +169,15 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene) {
     if (item.back_ms >= 0) item.back_ms = std::max(0, item.back_ms - ahead);
     if (const Q3SceneItem* was = same(from.items, item.entity); was != nullptr)
       between(was->origin, f, item.origin);
+  }
+  for (Q3SceneProp& prop : scene.props) {  // a mover's two props ride together
+    const auto was = std::ranges::find_if(from.props, [&](const Q3SceneProp& w) {
+      return w.entity == prop.entity && w.model == prop.model;
+    });
+    if (was == from.props.end() || !between(was->origin, f, prop.origin)) continue;
+    prop.angles = {turned_between(was->angles.x, prop.angles.x, f),
+                   turned_between(was->angles.y, prop.angles.y, f),
+                   turned_between(was->angles.z, prop.angles.z, f)};
   }
   for (Q3SceneShot& shot : scene.shots)
     if (const Q3SceneShot* was = same(from.shots, shot.entity);

@@ -1249,6 +1249,7 @@ int run_main(int argc, char** argv) {
     const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),
                                            !folder_ask.empty(), remote.active && !joined_before,
                                            bench_ask != demo_before};
+    if (cl::menu_gives_way(elsewhere_ask, attract_asked)) game_menu.hide();  // asked by hand too
     if (watched && cl::demo_gives_way(elsewhere_ask)) {
       bench.quit_after = false;  // `-playdemo`'s window stays for what was asked
       if (!end_bench("the player asked for something else", t, true)) return 1;
@@ -1455,8 +1456,7 @@ int run_main(int argc, char** argv) {
       }
       args.timedemo.clear();
       args.playdemo.clear();
-      bench_ask.clear();
-      play_ask = false;
+      bench_ask.clear(), play_ask = false;
       sn::remote_disconnect(remote);  // a demo is not played over a game joined
     }
     // A game started: its console let go once its recording is seen or its map is in.
@@ -1561,7 +1561,7 @@ int run_main(int argc, char** argv) {
       const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
       cl::demo_music(music, ds);     // the track its server names
       cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
-      place_seen.map = bench_map ? &bench_map->bsp : nullptr;
+      place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
       // The place names the recording kept (or the server stuffed) are the ones it played with:
       // they stand in for any file while its level lasts.
       if (!ds.places.points.empty() && (place_seen.kept_level != ds.levels ||

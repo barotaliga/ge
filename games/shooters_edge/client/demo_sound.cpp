@@ -195,9 +195,15 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
           [this](const std::string& name) { return load(name) != nullptr; });
       if (steps_->any_material) step_tracer_ = std::make_unique<ge::brush::BrushTracer>(*map);
     }
-    const au::Pcm* water = load("ambience/water1.wav");
-    const au::Pcm* sky = load("ambience/wind2.wav");
-    if (map && water && sky) ambience_.emplace(*water, *sky, bus_);
+    // The water's and the sky's beds are Quake's: only a map of its families is asked for them, so
+    // another game's sound list names nothing it never had.
+    const bool beds = map != nullptr && (map->family == ge::brush::Family::v29 ||
+                                         map->family == ge::brush::Family::bsp2);
+    if (beds) {
+      const au::Pcm* water = load("ambience/water1.wav");
+      const au::Pcm* sky = load("ambience/wind2.wav");
+      if (water && sky) ambience_.emplace(*water, *sky, bus_);
+    }
   }
 }
 

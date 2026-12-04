@@ -224,6 +224,15 @@ void from_game(Q3TvRelay& r, int64_t now_us) {
     }
   }
   end.events.clear();
+  // A viewer who asked the face for the next player asks for the node's own ride to change: it
+  // is the one eye there is. Once a second at most, whatever the viewers press.
+  if (r.face.switches != r.switches_seen && now_us - r.follow_asked_us >= 1'000'000 &&
+      end.stage >= Q3ClientStage::primed) {
+    r.switches_seen = r.face.switches;
+    q3_client_command(end, "follownext");
+    r.follow_asked_us = now_us;
+    r.follow_asks++;
+  }
   // A seat that sends no moves is taken for a lost one: an idle move twenty times a second.
   if (end.stage >= Q3ClientStage::primed && now_us - r.moved_us >= 50'000) {
     Q3Command move = {};

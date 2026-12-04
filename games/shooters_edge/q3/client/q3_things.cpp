@@ -28,6 +28,7 @@
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
+#include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace shooters_edge::client {
@@ -100,7 +101,8 @@ struct Figure {
 struct Arm {
   int32_t item = 0;  // the item table's row whose first model is the weapon; 0: not read
   Thing barrel, flash;
-  bool has_barrel = false, has_flash = false;
+  Thing hands;  // the tags the viewer's own weapon hangs on
+  bool has_barrel = false, has_flash = false, has_hands = false;
   std::array<float, 3> middle{};  // of the weapon's model, what it turns about lying on the floor
   Size size;
 };
@@ -131,6 +133,8 @@ class Q3Things final : public WorldThings {
   void add_held(const ThingsFrame& f, const Q3SceneFigure& fig, const ca::Q3FigureOnFrame& on,
                 const mo::TagPose& torso, const cc::Q3Model& torso_model, int torso_before,
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
+  void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                      const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
   void add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item);
   void add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot);
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
@@ -189,6 +193,7 @@ bool Q3Things::read(const ThingsRead& r) {
     const std::string model(table[size_t(row)].models[0]);
     arm.has_barrel = q3_read_thing(r, beside(model, "_barrel"), arm.barrel);
     arm.has_flash = q3_read_thing(r, beside(model, "_flash"), arm.flash);
+    arm.has_hands = q3_read_thing(r, beside(model, "_hand"), arm.hands);
     const cc::Q3Model& weapon = items_[size_t(row)][0].model;
     if (!weapon.levels.empty() && !weapon.levels[0].frames.empty()) {
       const mo::Frame& first = weapon.levels[0].frames[0];
@@ -253,6 +258,7 @@ bool Q3Things::read(const ThingsRead& r) {
   Size all = figure_size_;
   all += arm_size_;
   all = all.times(2 * kFigureRoom);
+  all += arm_size_.times(3);  // the viewer's own weapon and its shells
   all += item_size_.times(kItemRoom);
   all += shot_size_.times(kShotRoom);
   all += effects_.room();
@@ -417,9 +423,95 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   }
 }
 
+// The weapon the eye looks along: its hands' tag at the eye, turned as the view is and swayed
+// by the stride, the weapon on it with its barrel and, firing without pause, its flash. Seen
+// by the frame's own view alone, and not drawn in a frame that looks through a portal first.
+void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                              const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose,
+                              float roll) {
+  if (fig.pose.dead || fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3WeaponCount) {
+    return;
+  }
+  const Arm& arm = arms_[size_t(fig.weapon)];
+  if (arm.item == 0 || !arm.has_hands || arm.hands.model.levels.empty()) return;
+  Size need = arm.size;
+  if (!fits(need.times(3))) return;  // itself and two shells at most
+  const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
+                                      fig.pose.velocity[1] * fig.pose.velocity[1]);
+  const std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  const Vec3f eye =
+      Vec3f{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]} + view.up * gc::q3_held_drop(f.eye->fov_x);
+  const mo::TagPose held =
+      place_of(eye, ge::shooter::angle_vectors(
+                        {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]}));
+  mo::TagPose grip;
+  // The hands follow the torso's clips; with no figure read they rest.
+  const int before = table != nullptr ? gc::q3_hands_frame(*table, pose.torso_before) : 0;
+  const int now = table != nullptr ? gc::q3_hands_frame(*table, pose.torso_frame) : 0;
+  if (!mo::tag_between(arm.hands.model.levels[0], "tag_weapon", before, now, 1 - pose.torso_back,
+                       &grip)) {
+    return;
+  }
+  const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
+  const int32_t over[2] = {
+      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+  };
+  const auto add = [&](ca::Q3ModelOnFrame part) {
+    part.shown = 1;
+    part.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
+    if (unseen) part.material = shells_.unseen;
+    ca::add_q3_model(list_, f.map->light_grid, *f.look, part);
+    for (const int32_t shell : over) {
+      if (unseen || shell < 0) continue;
+      part.material = shell;
+      ca::add_q3_model(list_, f.map->light_grid, *f.look, part);
+    }
+  };
+  const Thing& weapon = items_[size_t(arm.item)][0];
+  ca::Q3ModelOnFrame gun;
+  gun.model = &weapon.model;
+  gun.look = &weapon.look;
+  gun.place = mo::hung_on(held, grip);
+  add(gun);
+  mo::TagPose tag;
+  if (arm.has_barrel && mo::tag_between(weapon.model.levels[0], "tag_barrel", 0, 0, 1, &tag)) {
+    ca::Q3ModelOnFrame barrel;
+    barrel.model = &arm.barrel.model;
+    barrel.look = &arm.barrel.look;
+    barrel.place =
+        mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
+    add(barrel);
+  }
+  const bool steady = fig.weapon == gc::kQ3LightningGun || fig.weapon == gc::kQ3Gauntlet ||
+                      fig.weapon == gc::kQ3GrapplingHook;
+  if (steady && fig.firing && arm.has_flash &&
+      mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
+    const float turn = (flicker(scene.time_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
+    ca::Q3ModelOnFrame flash;
+    flash.model = &arm.flash.model;
+    flash.look = &arm.flash.look;
+    flash.place =
+        mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, turn})));
+    flash.shown = 1;
+    flash.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
+    ca::add_q3_model(list_, f.map->light_grid, *f.look, flash);
+  }
+}
+
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
   const Figure* look = figure_of(*f.fx, fig.client);
-  if (look == nullptr) return;
+  if (look == nullptr) {
+    // No figure was read for the viewer: the weapon in their hands is drawn all the same, at
+    // rest.
+    if (fig.own && eyes_.through == nullptr) {
+      const float roll = q3_barrel_angle(memory_[fig.entity].barrel, scene.time_ms, fig.firing);
+      add_own_weapon(f, scene, fig, nullptr, {}, roll);
+    }
+    return;
+  }
   Remembered& memory = memory_[fig.entity];
   gc::Q3FigureInput in = fig.pose;
   in.now_ms = scene.time_ms;
@@ -467,7 +559,9 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
   if ((fig.own && eyes_.through == nullptr) || !fits(need.times(copies))) {
     // Not drawn, yet its barrel's clock runs on.
-    q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
+    const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
+    if (fig.own && eyes_.through == nullptr)
+      add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
     return;
   }
   const std::array<float, 3> origin{fig.origin.x, fig.origin.y, fig.origin.z};

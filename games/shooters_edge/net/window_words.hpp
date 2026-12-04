@@ -17,6 +17,7 @@
 
 #include <functional>
 
+#include <span>
 #include <string>
 
 #include "shooters_edge/classic/content/files.hpp"
@@ -46,11 +47,21 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
 // sending, whether a teammate is in the game, and the scene its %-codes read.
 void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remote);
 
+// A PACK A SERVER SENT, KEPT: `name` as the server calls it ("baseq3/arena.pk3") written into
+// the game's folder of `files` and mounted over what is there, so the level that needs it reads.
+// Kept only when the name is a plain pack file of that very folder (letters, digits, `-`, `_`
+// and `.`, ending in .pk3, not one a leading `_` turns off) that is not there yet and whose
+// bytes mount as an archive. False with `why` in a player's words otherwise; nothing is left
+// behind then.
+bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::string& name,
+                       std::span<const uint8_t> bytes, std::string& why);
+
 // THE FILES OF A SERVER JOINED: `remote`'s reads (a server's game folder: the window's own search
 // path `files` when it is the same game or the base, else that folder under `basedir`, mounted
 // once) and its downloads (back into the archive they came from, else at their place in the game's
 // folder; games/shooters_edge/classic/content/downloads.hpp), `locs_fetched` set when a map's place
-// names come. `basedir`, `game` and `profile` (the window's, as they change) must outlive `remote`.
+// names come, and a pack it sends is kept (`keep_fetched_pack`). `basedir`, `game` and `profile`
+// (the window's, as they change) must outlive `remote`.
 void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                        const std::string& basedir, const std::string& game,
                        const std::string& profile, bool& locs_fetched);

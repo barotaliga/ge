@@ -184,6 +184,43 @@ TEST(the_viewers_own_figure_stands_in_no_view_of_its_own_eyes) {
   CHECK(stage.frame(scene).meshes.empty());
 }
 
+TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
+  Stage stage;
+  CHECK(stage.open());
+  stage.eye.eye[0] = 0, stage.eye.eye[1] = 64, stage.eye.eye[2] = 50;
+  sc::Q3Scene scene;
+  scene.time_ms = 0;
+  sc::Q3SceneFigure own = standing(0, 0, 0);
+  own.own = true;
+  own.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(own);
+  // The weapon and its barrel, on the hands' grip: 10 ahead, 6 right and 8 under the eye. The
+  // clock at 0 and a player at rest: no sway.
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{2});
+  for (const ba::PlacedMesh& mesh : drawn.meshes) CHECK(mesh.shown == 1);
+  const ba::PlacedMesh& gun = drawn.meshes[0];
+  CHECK(near(gun.place.origin[0], 10) && near(gun.place.origin[1], 64 - 6) &&
+        near(gun.place.origin[2], 50 - 8));
+  CHECK(near(gun.place.axis[0][0], 1));
+  CHECK(near(drawn.meshes[1].place.origin[0], 10 + 22));
+  // It turns with the view.
+  stage.eye.yaw = 90;
+  const sc::ThingsDrawn turned = stage.frame(scene);
+  CHECK(near(turned.meshes[0].place.origin[0], 6) && near(turned.meshes[0].place.origin[1], 74));
+  stage.eye.yaw = 0;
+  // A quad is a shell over each part; a weapon whose hands were not read is not drawn, nor is
+  // a dead player's.
+  scene.figures[0].powers = 1 << gc::kQ3PowerQuad;
+  CHECK(stage.frame(scene).meshes.size() == size_t{4});
+  scene.figures[0].powers = 0;
+  scene.figures[0].weapon = gc::kQ3Shotgun;
+  CHECK(stage.frame(scene).meshes.empty());
+  scene.figures[0].weapon = gc::kQ3Machinegun;
+  scene.figures[0].pose.dead = true;
+  CHECK(stage.frame(scene).meshes.empty());
+}
+
 TEST(a_figure_back_in_the_frame_stands_whole_and_faces_the_way_it_looks) {
   // The legs' forward axis in the frame at `time_ms`, the figure looking along `yaw`.
   const auto legs_ahead = [](Stage& stage, int32_t time_ms, float yaw, bool there) {
