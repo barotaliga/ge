@@ -28,11 +28,14 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 
 namespace shooters_edge::client {
 
 // The HUD's death lines set to `game`'s (the feed cleared: its lines were another game's).
 void game_obituaries(hud::Hud& hud, const profiles::GameProfile& game);
+// `hud` with `game`'s death lines, set when the game loaded is another than the last asked for.
+hud::Hud& game_hud(hud::Hud& hud, const profiles::GameProfile& game);
 
 // Quake's item bits as a player's gear (q1/defs/q1_team_gear.hpp), for a team line that carries
 // no words of the server's own.
@@ -43,6 +46,10 @@ ge::shooter::TeamGear classic_gear(uint32_t items);
 // competition ruleset while the player plays a match).
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
                    bool team_allowed = true);
+// The same for the frame drawn in the window: `joined` the server joined when the frame is its
+// own (the rows only where its ruleset allows them), null for a recording.
+void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
+                   const net::Remote* joined);
 // The same for the game the window hosts, at `t` (the HUD's clock).
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t);
 

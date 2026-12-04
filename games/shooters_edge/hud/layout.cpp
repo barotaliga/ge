@@ -987,6 +987,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .kind = ge::console::CvarKind::integer,
                     .min = 1,
                     .max = 16,
+                    .values = "4: four lines kept, the oldest dropped first (the default); 1 to 16",
                     .related = "hud_fragfeed_show hud_fragfeed_time"},
                    &hud.fragfeed_lines);
   con.cvars().bind({.name = "hud_fragfeed_time",
@@ -995,6 +996,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .kind = ge::console::CvarKind::number,
                     .min = 0.5,
                     .max = 60,
+                    .values = "4: a line stays four seconds, then fades (the default); 0.5 to 60",
                     .related = "hud_fragfeed_show hud_fragfeed_lines"},
                    &hud.fragfeed_time);
   con.cvars().bind({.name = "hud_team_self",

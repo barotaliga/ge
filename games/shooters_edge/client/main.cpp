@@ -165,7 +165,6 @@
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
-#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -300,8 +299,7 @@ int run_main(int argc, char** argv) {
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
     console.print(line);
     const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
-    // A death the frag feed shows (hud_fragfeed_show) is not said twice.
-    if (!chat && se::told_frag(hud, line, at)) return;
+    if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
     if (!line.starts_with('\n'))  // not a banner: the feeds (cl_chat_notify, scr_chathud)
       cl::tell_feeds(remote.ignore.chat, hud.notify, line, chat, se::hud_style().ink, at, &ns);
   };
@@ -561,7 +559,6 @@ int run_main(int argc, char** argv) {
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_quake(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
-  cl::game_obituaries(hud, *adapter.game);  // the frag feed reads this game's death lines
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,
@@ -789,14 +786,9 @@ int run_main(int argc, char** argv) {
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
   cl::ListenHearing heard_here(synth, &picture.ce.sounds, &picture.q2fx);
-  console.add_command("soundlist", "soundlist: Lists each sound read, its length and rate.",
-                      [&](Con& c, const CArgs&) {
-                        const cl::DemoSounds* read =
-                            bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
-                        if (read == nullptr) return c.print("No sounds loaded.");
-                        for (const std::string& line : read->list_lines()) c.print(line);
-                      });
-  console.set_command_related("soundlist", "soundinfo");
+  cl::add_sound_list_command(console, [&] {
+    return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
+  });
   cl::Cinematic cine;                 // Quake II's movies (cinematic.hpp)
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
@@ -1049,7 +1041,6 @@ int run_main(int argc, char** argv) {
     places.game_dir = std::filesystem::path(basedir) / args.game;
     const sp::GameProfile& was_game = *adapter.game;
     adapter = cl::adapter_of(sp::game_or_quake(args.profile));
-    cl::game_obituaries(hud, *adapter.game);
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
@@ -1696,9 +1687,8 @@ int run_main(int argc, char** argv) {
       if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
-      // The frag feed's sides and the team overlay's rows (none in a ruleset's match).
-      cl::overlay_frame(hud, ds_read, places,
-                        !drawn_remote || sn::remote_team_overlay_allowed(remote));
+      cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
+                        drawn_remote ? &remote : nullptr);
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,
@@ -1930,7 +1920,7 @@ int run_main(int argc, char** argv) {
     if (listen.campaign.end == cl::LevelEnd::none) {
       se::Status hud_status = cl::status_of(listen, t);
       cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
-      cl::overlay_frame(hud, listen, places, t);  // the frag feed's sides, the team's rows
+      cl::overlay_frame(cl::game_hud(hud, *adapter.game), listen, places, t);  // feed, team
       // A game's own bar (its own, or over the classic status while wearing its things) or ours.
       const int cross = hud.layout.find("crosshair");
       const se::HudArt* worn_art = nullptr;

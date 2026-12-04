@@ -57,6 +57,14 @@ void game_obituaries(hud::Hud& hud, const profiles::GameProfile& game) {
   if (m != nullptr && m->obituaries != nullptr) m->obituaries(hud.obituaries);
 }
 
+hud::Hud& game_hud(hud::Hud& hud, const profiles::GameProfile& game) {
+  if (hud.obituaries_of != game.id) {
+    game_obituaries(hud, game);
+    hud.obituaries_of = std::string(game.id);
+  }
+  return hud;
+}
+
 sh::TeamGear classic_gear(uint32_t items) { return ge::classic::q1_team_gear(items); }
 
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed) {
@@ -65,6 +73,11 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
     rows_of(hud, s.team, places, s.time);
   else
     hud.team_rows.clear();
+}
+
+void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
+                   const net::Remote* joined) {
+  overlay_frame(hud, s, places, joined == nullptr || net::remote_team_overlay_allowed(*joined));
 }
 
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {

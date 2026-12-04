@@ -33,6 +33,7 @@ std::string place(void*, const sh::Vec3f& at) { return at.x > 1000 ? "quad" : "r
 TEST(the_classic_line_reads_its_eight_fields) {
   const auto t = sh::parse_team_info("//tinfo 13 2723 -1699 120 100 150 5247 \"\"\n");
   CHECK(t.has_value());
+  if (!t) return;
   CHECK(t->slot == 13 && t->origin.x == 2723 && t->origin.y == -1699 && t->origin.z == 120);
   CHECK(t->health == 100 && t->armour == 150 && t->items == 5247 && t->nick.empty());
   CHECK(!t->geared && t->ammo == -1);
@@ -48,6 +49,7 @@ TEST(our_line_round_trips_its_gear) {
   CHECK(line == "//tinfo 3 10 -21 30 108 79 96 \"\" RLG 9 2 Q\n");
   const auto back = sh::parse_team_info(line);
   CHECK(back.has_value() && back->geared && back->gear.weapons == "RLG" && back->ammo == 9);
+  if (!back) return;
   CHECK(back->gear.armour_class == 2 && back->gear.powers == "Q");
   t.gear = {"", 0, ""}, t.ammo = -1;
   const auto bare = sh::parse_team_info(sh::team_info_line(t));

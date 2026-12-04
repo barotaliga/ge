@@ -34,6 +34,7 @@ TEST(a_key_says_the_kind_the_weapon_and_the_marks) {
   const sh::ObituaryBook b = book();
   const auto o = b.read("anna was gibbed by bo's rocket\n");
   CHECK(o.has_value());
+  if (!o) return;
   CHECK(o->kind == sh::FragKind::frag && o->weapon == "rl" && o->gib && !o->quad);
   CHECK(o->victim == "anna" && o->killer == "bo");
   const auto q = b.read("bo rips anna a new one");
@@ -62,11 +63,13 @@ TEST(deaths_with_no_killer_and_kills_with_no_victim) {
   const sh::ObituaryBook b = book();
   const auto s = b.read("anna tries to put the pin back in\n");
   CHECK(s.has_value() && s->kind == sh::FragKind::self && s->weapon == "gl");
+  if (!s) return;
   CHECK(s->victim == "anna" && s->killer.empty());
   const auto w = b.read("anna fell to her death\n");
   CHECK(w.has_value() && w->kind == sh::FragKind::world && w->weapon == "fall");
   const auto t = b.read("bo checks his glasses\n");
   CHECK(t.has_value() && t->kind == sh::FragKind::teamkill && t->weapon.empty());
+  if (!t) return;
   CHECK(t->killer == "bo" && t->victim.empty());
   // A template's stray blank after its newline is not asked of the line.
   CHECK(b.read("anna electrocutes himself.\n").has_value());

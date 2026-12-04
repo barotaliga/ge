@@ -22,6 +22,7 @@
 // ge:test tests/shooters_edge_menu_sound_test.cpp
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -90,5 +91,10 @@ void add_local_sound_commands(ge::console::Console& con, MenuSounds& sounds,
 // needed: sound settings apply as they change).
 void add_sound_status_commands(ge::console::Console& con, const char* driver,
                                const ge::audio::Synth& synth);
+
+// `soundlist`: each sound read by the hearing `sounds` names now (null: none loaded), its length
+// and rate.
+class DemoSounds;
+void add_sound_list_command(ge::console::Console& con, std::function<const DemoSounds*()> sounds);
 
 }  // namespace shooters_edge::client

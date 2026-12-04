@@ -67,8 +67,9 @@ TEST(a_recordings_team_lines_become_the_viewers_teams_rows) {
   s.player = 0;
   s.serverinfo = {{"teamplay", "2"}};
   s.time = 10;
-  s.team.take(*sh::parse_team_info("//tinfo 1 10 20 30 80 150 32864 \"\""), 9.8);
-  s.team.take(*sh::parse_team_info("//tinfo 2 10 20 30 100 0 1 \"\""), 9.8);
+  for (const char* line :
+       {"//tinfo 1 10 20 30 80 150 32864 \"\"", "//tinfo 2 10 20 30 100 0 1 \"\""})
+    if (const auto told = sh::parse_team_info(line)) s.team.take(*told, 9.8);
   cl::PlaceNames places;
   cl::overlay_frame(hud, s, places);
   CHECK(hud.me == 0 && hud.teamplay);

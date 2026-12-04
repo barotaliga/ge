@@ -139,76 +139,82 @@ void team_rows(const TeamBook& book, const Roster& roster, const TeamRead& read,
   for (auto& [slot, row] : rows) out.push_back(std::move(row));
 }
 
+namespace {
+
+// One column of the table: what a row writes in it and in which colour, and where the words sit
+// in the column's width.
+struct TeamColumn {
+  hud::Anchor at;
+  std::string (*word)(const TeamRow&, const TeamLook&);
+  ui::Color (*color)(const TeamRow&, const TeamLook&);
+  bool (*used)(const TeamRow&) = nullptr;  // null: always; else the column shows if any row says so
+};
+
+const std::array<TeamColumn, 7> kTeamColumns{{
+    {hud::Anchor::right,
+     [](const TeamRow& r, const TeamLook& l) { return cut(r.name, l.name_width); },
+     [](const TeamRow& r, const TeamLook& l) { return r.me ? l.own : l.name; }},
+    {hud::Anchor::left,
+     [](const TeamRow& r, const TeamLook& l) { return "[" + cut(r.place, l.place_width) + "]"; },
+     [](const TeamRow&, const TeamLook& l) { return l.place; },
+     [](const TeamRow& r) { return !r.place.empty(); }},
+    {hud::Anchor::right,
+     [](const TeamRow& r, const TeamLook&) {
+       return r.dead ? std::string("dead") : std::to_string(r.health) + "/";
+     },
+     [](const TeamRow& r, const TeamLook& l) {
+       return r.health <= l.low_health ? l.low : l.health;
+     }},
+    {hud::Anchor::left,
+     [](const TeamRow& r, const TeamLook&) {
+       return r.dead ? std::string() : std::to_string(r.armour);
+     },
+     [](const TeamRow& r, const TeamLook& l) {
+       return l.armour[static_cast<size_t>(std::clamp(r.armour_class, 0, 3))];
+     }},
+    {hud::Anchor::left, [](const TeamRow& r, const TeamLook&) { return r.weapons; },
+     [](const TeamRow&, const TeamLook& l) { return l.weapons; }},
+    {hud::Anchor::left, [](const TeamRow& r, const TeamLook&) { return r.powers; },
+     [](const TeamRow&, const TeamLook& l) { return l.powers; },
+     [](const TeamRow& r) { return !r.powers.empty(); }},
+    {hud::Anchor::right,
+     [](const TeamRow& r, const TeamLook&) {
+       return r.ammo >= 0 ? std::to_string(r.ammo) : std::string();
+     },
+     [](const TeamRow&, const TeamLook& l) { return l.ammo; },
+     [](const TeamRow& r) { return r.ammo >= 0; }},
+}};
+
+}  // namespace
+
 void team_cells(std::span<const TeamRow> rows, const hud::Face& face, const TeamLook& look,
                 std::vector<hud::Cell>& out) {
   out.clear();
-  if (rows.empty()) return;
-  // Each row's words by column: the name, the place, health, armour, weapons, powers, the rounds.
-  constexpr int kCols = 7;
-  struct Words {
-    std::array<std::string, kCols> w;
+  // The columns that show, each as wide as its widest word.
+  struct Shown {
+    const TeamColumn* column;
+    float width;
   };
-  std::vector<Words> all(rows.size());
-  std::array<float, kCols> width{};
-  bool any_place = false, any_power = false, any_ammo = false;
-  for (const TeamRow& r : rows)
-    any_place |= !r.place.empty(), any_power |= !r.powers.empty(), any_ammo |= r.ammo >= 0;
-  for (size_t i = 0; i < rows.size(); ++i) {
-    const TeamRow& r = rows[i];
-    std::array<std::string, kCols>& w = all[i].w;
-    w[0] = cut(r.name, look.name_width);
-    if (any_place) w[1] = "[" + cut(r.place, look.place_width) + "]";
-    w[2] = r.dead ? std::string("dead") : std::to_string(r.health) + "/";
-    w[3] = r.dead ? std::string() : std::to_string(r.armour);
-    w[4] = r.weapons;
-    if (any_power) w[5] = r.powers;
-    if (any_ammo) w[6] = r.ammo >= 0 ? std::to_string(r.ammo) : std::string();
-    for (size_t c = 0; c < kCols; ++c)
-      width[c] = std::max(width[c], hud::text_width(face, look.text_size, w[c]));
+  std::vector<Shown> shown;
+  for (const TeamColumn& c : kTeamColumns) {
+    if (c.used != nullptr && std::none_of(rows.begin(), rows.end(), c.used)) continue;
+    float widest = 0;
+    for (const TeamRow& r : rows)
+      widest = std::max(widest, hud::text_width(face, look.text_size, c.word(r, look)));
+    if (widest > 0) shown.push_back({&c, widest});
   }
-  using hud::Anchor;
-  constexpr std::array<Anchor, kCols> kAt{Anchor::right, Anchor::left, Anchor::right, Anchor::left,
-                                          Anchor::left,  Anchor::left, Anchor::right};
-  for (size_t i = 0; i < rows.size(); ++i) {
-    const TeamRow& r = rows[i];
-    const size_t first = out.size();
-    for (size_t c = 0; c < kCols; ++c) {
-      if (width[c] <= 0) continue;  // a column no row fills
-      hud::Cell cell;
-      cell.w = width[c], cell.h = look.text_size;
-      cell.text = all[i].w[c];
-      cell.text_at = static_cast<int>(kAt[c]);
+  for (const TeamRow& r : rows) {
+    bool first = true;
+    for (const Shown& s : shown) {
+      hud::Cell& cell = out.emplace_back();
+      cell.w = s.width, cell.h = look.text_size;
+      cell.text = s.column->word(r, look);
+      cell.text_at = static_cast<int>(s.column->at);
+      cell.text_color = r.dead ? look.dead : s.column->color(r, look);
       cell.plate = cell.plate_low = look.backing;
-      const auto armour_class = static_cast<size_t>(std::clamp(r.armour_class, 0, 3));
-      switch (c) {
-        case 0:
-          cell.text_color = r.me ? look.own : look.name;
-          break;
-        case 1:
-          cell.text_color = look.place;
-          break;
-        case 2:
-          cell.text_color = r.dead                        ? look.dead
-                            : r.health <= look.low_health ? look.low
-                                                          : look.health;
-          break;
-        case 3:
-          cell.text_color = look.armour[armour_class];
-          break;
-        case 4:
-          cell.text_color = look.weapons;
-          break;
-        case 5:
-          cell.text_color = look.powers;
-          break;
-        default:
-          cell.text_color = look.ammo;
-          break;
-      }
-      if (r.dead && c != 2) cell.text_color = look.dead;
-      out.push_back(std::move(cell));
+      cell.breaks = first && &r != rows.data();
+      first = false;
     }
-    if (out.size() > first) out[first].breaks = first != 0;
   }
 }
 
