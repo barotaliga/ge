@@ -1561,7 +1561,7 @@ int run_main(int argc, char** argv) {
       const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
       cl::demo_music(music, ds);     // the track its server names
       cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
-      place_seen.map = bench_map ? &bench_map->bsp : nullptr;
+      place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
       // The place names the recording kept (or the server stuffed) are the ones it played with:
       // they stand in for any file while its level lasts.
       if (!ds.places.points.empty() && (place_seen.kept_level != ds.levels ||

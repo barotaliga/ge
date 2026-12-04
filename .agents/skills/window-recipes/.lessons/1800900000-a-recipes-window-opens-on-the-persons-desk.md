@@ -1,0 +1,23 @@
+---
+title: On a person's own machine a recipe's window opens on their desk, with the title's menu over whatever it plays
+date: 2026-12-04
+scope: .agents/skills/window-recipes/, games/shooters_edge/client/main.cpp
+concepts: [recipe, macos, metal, window, main-menu, playdemo, screenshot, quake3, clang-format]
+---
+
+Run on the maintainer's Mac (Metal, a release build), not in the container:
+
+- **The person sees the window.** It opens over their work, on the title's menu, and a `playdemo`
+  or `map` typed by the recipe starts under that menu until `menu_press escape`: press it on the
+  line after the command (it answers `menu closed` while the world is still being made), not
+  after the load's sleep. Say in the thread that a recipe is about to run and what it will show,
+  or the first report of it is theirs.
+- **A release build needs short sleeps**: the packs' recording is drawn 20 s after `playdemo`, a
+  joined match 45 s after `map`, where the container's debug build wants minutes.
+- **Freeze before a pair of pictures.** `demo_speed 0.001` holds one moment, so `r_quality 0` and
+  `r_quality 10` (five seconds apart, the look's world is remade) are the same frame in two looks.
+- **Many pictures on one sheet**: `ffmpeg -pattern_type glob -i 'name-*.jpg' -vf
+  "scale=426:240,tile=6x4" sheet.jpg` (no ImageMagick or Pillow on the machine).
+- **`make fmt-check` is red there on a file main holds** when Homebrew's clang-format is a later
+  patch of CI's major (18.1.8 against CI's): judge the format gate by your own files only
+  (`clang-format --dry-run --Werror <files>`), and do not reformat the file it names.

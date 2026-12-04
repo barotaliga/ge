@@ -1,6 +1,7 @@
 // Tests: Quake III Arena's HUD drawn (games/shooters_edge/q3/client/q3_hud_draw.cpp): the field
 // stretched over the screen each way by its own factor, a picture tinted, a fill, a figure drawn
-// as its flat picture, a line cut letter by letter from the sheet, and names the files lack.
+// as its flat picture, a head the files lack, a line cut letter by letter from the
+// sheet, and names the files lack.
 //
 // ge:summary Tests: Quake III Arena's HUD list drawn: stretch, tint, fills, letters off the sheet
 // ge:keywords test q3 hud draw_q3_hud q3_hud_picture letters stretch fallback
@@ -69,6 +70,32 @@ TEST(a_fill_is_a_plain_box_a_figure_its_flat_picture_and_a_name_not_there_nothin
   CHECK(dl.cmds()[0].box.image == nullptr && dl.cmds()[0].box.rect.w == 40);
   CHECK(dl.cmds()[1].box.image != nullptr && dl.cmds()[1].box.rect.x == 470);
   CHECK(client::q3_hud_picture(art, "gfx/2d/nowhere") == nullptr);
+}
+
+TEST(a_head_the_files_lack_is_the_default_figure_s) {
+  auto art = art_with({{"models/players/visor/icon_red", 64},
+                       {"models/players/sarge/icon_default", 64},
+                       {"icons/iconr_yellow", 32}});
+  using client::q3_figure_picture;
+  CHECK(q3_figure_picture(art, "models/players/visor/icon_red") == "models/players/visor/icon_red");
+  CHECK(q3_figure_picture(art, "models/players/visor/icon_gorre") ==
+        "models/players/sarge/icon_default");
+  CHECK(q3_figure_picture(art, "models/players/nobody/icon_default") ==
+        "models/players/sarge/icon_default");
+  // Only a player's head falls back: another figure's picture is its own name, there or not.
+  CHECK(q3_figure_picture(art, "icons/iconr_yellow") == "icons/iconr_yellow");
+  CHECK(q3_figure_picture(art, "icons/nowhere") == "icons/nowhere");
+  CHECK(q3_figure_picture(art, "models/players/visor/head.md3") == "models/players/visor/head.md3");
+  // Drawn: the head of a skin not there is the default figure's picture.
+  std::vector<hud::Q3HudOp> ops{op(Kind::figure, 296, 432, 48, 48)};
+  ops[0].name = "models/players/visor/head.md3";
+  ops[0].fallback = "models/players/visor/icon_gorre";
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  client::draw_q3_hud(dl, art, ops, 640, 480);
+  CHECK(dl.size() == 1);
+  CHECK(dl.cmds()[0].box.image ==
+        &client::q3_hud_picture(art, "models/players/sarge/icon_default")->image);
 }
 
 TEST(a_line_is_cut_from_the_sheet_a_letter_a_cell_sixteen_a_row) {

@@ -118,12 +118,14 @@ std::vector<Scene> scenes(bool flat) {
     client::q3_hud_see(m, ps, 1000);
     ps.powerups[cl::kQ3PowerQuad] = 1356 + 28400;
     ps.stats[cl::kQ3StatHoldable] = cl::q3_find_item(cl::kQ3ItemHoldable, cl::kQ3HoldMedkit);
+    client::q3_hud_aim(m, 1, 1356);  // the eye on another player
     hud::Q3HudInput& in =
         stage("full", "A FULL BAR",
-              "Armour worn, a power running, an item held for use, and the weapon bar up after a "
-              "change of weapon.",
+              "Armour worn, a power running, an item held for use, the weapon bar up after a "
+              "change of weapon, and another player under the crosshair.",
               "amber 200 with the armour's picture, a red 28 beside the power's icon above the "
-              "scores, the held item at the right edge, the chosen weapon framed and named",
+              "scores, the held item at the right edge, the chosen weapon framed and named, the "
+              "other player's name at half strength above the crosshair",
               ps, m, 1356);
     in.select_since = 1000, in.selected = cl::kQ3RocketLauncher;
     in.leader = 0, in.frag_limit = 20;

@@ -17,7 +17,8 @@
 //   the limit, then the powers running, the soonest to end lowest, each with its seconds left.
 // - **The lower left**: the item just picked up, its icon fading over three seconds.
 // - **The middle**: the crosshair (tinted by health when asked, swelling for a fifth of a second
-//   on a pickup), the weapon bar for 1.4 s after a change, the item held for use, the words low
+//   on a pickup) with the name of the player it is on under it, held a second after the eye
+//   leaves them, the weapon bar for 1.4 s after a change, the item held for use, the words low
 //   ammunition calls, a vote under way, the warm-up's countdown, and the centred message. A
 //   reward's medal shows for three seconds above the middle: one a medal the player has of that
 //   kind, or one with the number under it from the tenth on.
@@ -28,7 +29,7 @@
 // ge:summary Quake III Arena's HUD as pictures, text, fills and figures on a 640x480 field
 // ge:keywords q3 hud status-bar number-field weapon-bar crosshair centre-print scores powerups
 // ge:keywords pickup warm-up vote ammo-warning attacker figure icons-3d field-640 q3_hud_layout
-// ge:keywords rewards medals
+// ge:keywords rewards medals crosshair-name aimed-at
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #pragma once
@@ -48,6 +49,7 @@ inline constexpr int kQ3SelectShownMs = 1400;  // the weapon bar after a change
 inline constexpr int kQ3PickupShownMs = 3000;
 inline constexpr int kQ3AttackerShownMs = 10000;
 inline constexpr int kQ3RewardShownMs = 3000;
+inline constexpr int kQ3AimedShownMs = 1000;  // a name under the crosshair after the eye left
 
 struct Q3Tint {
   float r = 1, g = 1, b = 1, a = 1;
@@ -88,6 +90,7 @@ struct Q3HudSwitches {
   float crosshair_size = 24;
   int crosshair_x = 0, crosshair_y = 0;
   bool crosshair_health = true;
+  bool crosshair_names = true;
   float centre_seconds = 3;
 };
 
@@ -132,7 +135,8 @@ struct Q3HudInput {
   float head_yaw = 180, head_pitch = 0;  // where the head looks now
   int attacker = -1, attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
-  int low_ammo = 0;  // 1 low, 2 out
+  int aimed_at = -1, aimed_since = 0;  // the player last under the crosshair, and when
+  int low_ammo = 0;                    // 1 low, 2 out
   // The reward on show: its medal's picture, how many of it the player now has, since when.
   std::string_view reward_icon;
   int reward_count = 0, reward_since = 0;
