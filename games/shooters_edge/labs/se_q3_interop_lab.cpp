@@ -151,6 +151,12 @@ void join(gl::Lab& lab, const std::string& server) {
   float last_origin[3] = {};
   bool have_origin = false;
   uint64_t bytes_before = 0;
+  // A pack asked of the server once in the game (`--fetch`), as a window lacking it would.
+  const std::string fetch = lab.arg("fetch");
+  bool fetch_asked = false;
+  double fetch_asked_at = 0, fetched_at = -1;
+  std::vector<uint8_t> fetched_bytes;
+  std::string unfetched;
   uint8_t buffer[sn::kQ3MaxPacket + 64];
   int64_t now_us = 0;
   while (now_us < int64_t(seconds * 1e6) && dropped.empty()) {
@@ -167,7 +173,12 @@ void join(gl::Lab& lab, const std::string& server) {
             refusals.push_back(shown(e.text));
             break;
           case sn::Q3ClientEvent::Kind::fetched:
+            fetched_at = double(now_us) / 1e6;
+            fetched_bytes = c.fetch.bytes;
+            break;
           case sn::Q3ClientEvent::Kind::unfetched:
+            unfetched = shown(e.text);
+            break;
           case sn::Q3ClientEvent::Kind::dropped:
             dropped = e.text;
             break;
@@ -227,6 +238,12 @@ void join(gl::Lab& lab, const std::string& server) {
       say_at_ms = now_ms;
       sn::q3_client_command(c, "say interop line " + std::to_string(++says_sent));
     }
+    if (!fetch.empty() && !fetch_asked && c.stage == sn::Q3ClientStage::active &&
+        now_us >= 3'000'000) {
+      fetch_asked = true;
+      fetch_asked_at = double(now_us) / 1e6;
+      sn::q3_client_fetch(c, fetch);
+    }
     if (c.stage != said) {
       said = c.stage;
       stages.rows.push_back({sn::q3_client_stage_name(said), to_fixed(double(now_us) / 1e6, 3)});
@@ -244,6 +261,20 @@ void join(gl::Lab& lab, const std::string& server) {
   facts.rows.push_back({"server", text});
   facts.rows.push_back({"refused", refusals.empty() ? "-" : refusals.front()});
   facts.rows.push_back({"dropped", dropped.empty() ? "-" : dropped});
+  if (!fetch.empty()) {
+    std::string got = "not answered";
+    if (!unfetched.empty()) got = "refused: " + unfetched;
+    if (fetched_at >= 0)
+      got = std::to_string(fetched_bytes.size()) + " bytes in " +
+            to_fixed(fetched_at - fetch_asked_at, 2) + " s";
+    facts.rows.push_back({"pack asked of the server: " + fetch, got});
+    lab.metric("interop.fetched_bytes", double(fetched_bytes.size()), "bytes");
+    if (const std::string to_file = lab.arg("fetch-to"); !to_file.empty() && fetched_at >= 0) {
+      std::ofstream out(to_file, std::ios::binary);
+      out.write(reinterpret_cast<const char*>(fetched_bytes.data()),
+                std::streamsize(fetched_bytes.size()));
+    }
+  }
   facts.rows.push_back({"level", sn::q3_info_value(g.strings[sn::kQ3CsServerInfo], "mapname") +
                                      ", id " + std::to_string(c.server_id) + ", our number " +
                                      std::to_string(g.client)});
@@ -626,7 +657,9 @@ const gl::LabSpec kSpec{
      {"seconds", "12", "wall seconds to play, or to wait for clients"},
      {"name", "geInterop", "with --server: our player's name"},
      {"record", "", "with --server: write the session as a recording to this path"},
-     {"record-at", "0", "with --record: seconds in at which the recording starts (0: the join)"}},
+     {"record-at", "0", "with --record: seconds in at which the recording starts (0: the join)"},
+     {"fetch", "", "with --server: a pack asked of the server once in the game (baseq3/x.pk3)"},
+     {"fetch-to", "", "with --fetch: the file the fetched pack is written to"}},
     "",
     run,
 };

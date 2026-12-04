@@ -51,7 +51,7 @@ void camera_aim(const brush::Map& map, const brush::Entity& camera, const float 
   constexpr double kDeg = 3.14159265358979323846 / 180.0;
   look[0] = upright ? 0 : float(core::libm::cos(angle * kDeg));
   look[1] = upright ? 0 : float(core::libm::sin(angle * kDeg));
-  look[2] = angle == -1 ? 1 : angle == -2 ? -1 : 0;
+  look[2] = angle == -1 ? 1.0f : angle == -2 ? -1.0f : 0.0f;
 }
 
 }  // namespace

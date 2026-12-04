@@ -179,6 +179,36 @@ TEST(the_crosshair_sits_on_the_middle_takes_health_s_tint_and_swells_on_a_pickup
         (hud::Q3Tint{1, 28.0F / 30.0F, 0, 1}));  // 20 + 38 of armour
 }
 
+TEST(the_name_of_the_player_under_the_crosshair_shows_at_half_and_fades_a_second_after) {
+  auto in = plain();
+  in.on.crosshair = 4;
+  in.faces.push_back({"Visor", "", "", true});
+  in.aimed_at = 1, in.aimed_since = in.time;
+  auto ops = lay(in);
+  const Op* name = find(ops, Kind::text, "Visor");
+  CHECK(name->x == 280 && name->y == 170 && name->w == 16 && name->h == 16);
+  CHECK(name->tint == (hud::Q3Tint{1, 1, 1, 0.5F}) && name->shadow);
+  in.aimed_since = in.time - 900;  // the last tenth of its second: half way through the fade
+  ops = lay(in);
+  CHECK(find(ops, Kind::text, "Visor")->tint.a == 0.25F);
+  in.aimed_since = in.time - 1000;
+  CHECK(!has(lay(in), Kind::text, "Visor"));
+  // Not without the crosshair, with the switch off, or for a slot nobody is in.
+  in.aimed_since = in.time;
+  in.on.crosshair = 0;
+  CHECK(!has(lay(in), Kind::text, "Visor"));
+  in.on.crosshair = 4, in.on.crosshair_names = false;
+  CHECK(!has(lay(in), Kind::text, "Visor"));
+  in.on.crosshair_names = true, in.aimed_at = 9;
+  CHECK(lay(in).size() == [&] {
+    in.aimed_at = -1;
+    return lay(in).size();
+  }());
+  // A watcher sees it too.
+  in.aimed_at = 1, in.watching = true;
+  CHECK(has(lay(in), Kind::text, "Visor"));
+}
+
 TEST(the_upper_right_stacks_the_frame_rate_the_clock_and_the_attacker) {
   auto in = plain();
   in.on.fps = 125;

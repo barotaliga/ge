@@ -49,6 +49,13 @@ const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   return it->second.image.empty() ? nullptr : &it->second;
 }
 
+std::string_view q3_figure_picture(Q3HudArt& art, std::string_view name) {
+  constexpr std::string_view kHeads = "models/players/";
+  constexpr std::string_view kAnyone = "models/players/sarge/icon_default";
+  const bool head = name.starts_with(kHeads) && name.find("/icon_") != std::string_view::npos;
+  return head && q3_hud_picture(art, name) == nullptr ? kAnyone : name;
+}
+
 void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3HudOp> ops, int width,
                  int height) {
   const float sx = static_cast<float>(width) / hud::kQ3FieldWidth;
@@ -78,7 +85,7 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
         whole(op.name, op);
         break;
       case hud::Q3HudOp::Kind::figure:
-        whole(op.fallback, op);
+        whole(q3_figure_picture(art, op.fallback), op);
         break;
       case hud::Q3HudOp::Kind::fill:
         dl.rect(on_screen(op.x, op.y, op.w, op.h), colour_of(op.tint));

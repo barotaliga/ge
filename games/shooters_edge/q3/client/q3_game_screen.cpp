@@ -13,11 +13,15 @@
 #include <iterator>
 
 #include "console/console.hpp"
+#include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 
 namespace shooters_edge::client {
+
+namespace sh = ge::shooter;
 
 extern const ClientModule q3_client_module;
 
@@ -148,6 +152,15 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   last_time_ = time;
   last_client_ = view->player.client;
   q3_hud_see(memory, view->player, time);
+  // Who the crosshair is on: the scene's figures, with the frame's world between when it is read.
+  if (on.crosshair > 0 && on.crosshair_names) {
+    const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
+    const Q3ClearLine clear = world == nullptr ? Q3ClearLine{} : [world](sh::Vec3f a, sh::Vec3f b) {
+      const sh::Vec3f end = line_end(*world, a, b);
+      return end.x == b.x && end.y == b.y && end.z == b.z;
+    };
+    q3_hud_aim(memory, q3_under_crosshair(view->scene, ds.eye, ds.angles, clear), time);
+  }
   if (centre != last_centre_) {
     last_centre_ = centre;
     if (!centre.empty()) q3_hud_centre(memory, centre, time);
