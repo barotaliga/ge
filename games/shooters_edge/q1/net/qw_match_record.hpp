@@ -6,7 +6,8 @@
 //   to the newest level every frame. `record <name>` writes the level so far to
 //   `<game folder>/<name>.qwd` and then each frame's new bytes, across later levels too, until
 //   `stop`, a disconnect or another recording.
-// - **The match on its own** (`match_auto_record`): a match starts when the server info's
+// - **The match on its own** (`match_auto_record`; the lifecycle is client/match_auto.hpp's, shared
+//   with a match hosted here): a match starts when the server info's
 //   `status` leaves `standby` (in any case) outside an intermission, or at `match_forcestart`; the
 //   match's name is taken then (client/match_name.hpp). Watching (`spectator 1`) records nothing
 //   unless `match_auto_spectating` is 1, and a recording begun by hand is left alone. It goes to
@@ -45,6 +46,7 @@
 #include "console/console.hpp"
 #include "core/deflate.hpp"
 #include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/match_name.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
@@ -53,7 +55,8 @@ namespace shooters_edge::net {
 
 struct Remote;
 
-inline constexpr double kMatchEndHoldS = 4;  // the recording's end after the intermission begins
+using client::kMatchEndHoldS;
+using client::MatchAuto;
 
 struct JoinedFile {
   ClientRecorder level;  // the level so far (plain)
@@ -65,25 +68,6 @@ struct JoinedFile {
   // A file named `.gz`: written through gzip, `bytes` counting what went in (not the file's size).
   bool gzip = false;
   ge::core::DeflateStream zip;
-};
-
-struct MatchAuto {
-  bool standby = false;      // the server's `status` was standby at the last frame
-  bool running = false;      // a match followed now (recorded, logged or both)
-  bool recording = false;    // its recording is being written
-  bool waiting = false;      // a finished recording waits in the temporary file for match_save
-  int mode = 0;              // match_auto_record when it began
-  int log_mode = 0;          // match_auto_logconsole when it began
-  bool logging = false;      // the console's lines are being kept
-  bool log_waiting = false;  // a finished log waits in `log` for match_save
-  std::string log;           // the lines kept, each ended by a newline
-  int level = -1;            // the level it watches (Remote::levels)
-  double began_s = 0, end_at_s = -1;
-  std::string name;           // the match's name, taken at its start
-  std::filesystem::path dir;  // the game folder it began in
-  bool intermission = false;  // at the last frame
-  int shot_frames = 0;        // frames left before the scores' screenshot (match_auto_sshot)
-  std::string shot_name;
 };
 
 // The joined server's facts for the match's name, the local time now.

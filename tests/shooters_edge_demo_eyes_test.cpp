@@ -164,8 +164,8 @@ TEST(q2_is_drawn_as_read_through_the_rig_and_the_intermission_as_read) {
   CHECK(!cl::demo_eyes_drawn(s));
 }
 
-// v_viewheight's lift (and so the rig's sway and dip) reaches Quake II's view on its servers and demos,
-// as they do on a map of it played here.
+// v_viewheight's lift (and so the rig's sway and dip) reaches Quake II's view on its servers and
+// demos, as they do on a map of it played here.
 TEST(q2_s_view_takes_v_viewheight_s_lift) {
   cl::DemoState s = client_state({0, 0, 24}, 0, 1);
   s.format = cl::DemoFormat::q2;
