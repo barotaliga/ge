@@ -87,8 +87,7 @@ struct Game {
   std::string progs_crc;  // the program file's CRC-16 as a decimal (`*progs`; "": the baseline)
   const ge::progs::Progs* program = &progs;  // the one played: `progs`, or a listen's own
   std::vector<uint8_t> module;               // the mod's compiled module (a .qvm); empty: `program`
-  // The mod's game library (a game module's interface, `GameModule::library_rules`), which plays
-  // in place of both on any map, classic remix's too; empty: none.
+  // The mod's game library (`GameModule::library_rules`): plays in place of both on any map.
   std::string native_library;
   std::shared_ptr<cl::LoadedMap> map;  // the spec's models point into it: outlives `rules`
   sv::RulesRunner rules;               // reads `progs`
@@ -120,8 +119,7 @@ struct Game {
   // With a QuakeWorld game's packs in the folder: its item names and server words as local info
   // (profiles/items.hpp, profiles/words.hpp), set on every map before the rules start.
   std::vector<std::string> info_lines;
-  // The masters it reports to (`setmaster`, `heartbeat`;
-  // shooters_edge/classic/protocol/masters.hpp), and what they said for the console.
+  // The masters it reports to (`setmaster`, `heartbeat`) and what they said for the console.
   ge::classic::protocol::Masters masters;
   std::vector<std::string> masters_said;
   // A listen server (ServerConfig::host): the window's content and its view of the game; slot 0
