@@ -6,14 +6,19 @@
 // ge:test tests/shooters_edge_remote_test.cpp
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <iterator>
 #include <system_error>
+#include <vector>
 
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 
@@ -21,6 +26,7 @@ namespace shooters_edge::net {
 
 namespace fs = std::filesystem;
 namespace con = ge::console;
+namespace sh = ge::shooter;
 
 namespace {
 
@@ -215,11 +221,19 @@ std::string remote_record_close(Remote& r, con::Console& c, double now_s) {
   if (r.file.path.empty()) return "";
   const std::string path = r.file.path.string();
   const NetModule* module = r.file.module;
+  const bool plain = !r.file.gzip;
   close_file(r);
   if (module != nullptr) return module->record_stopped(path, r.file.bytes);
   const long kib = std::lround(static_cast<double>(r.file.bytes) / 1024);
-  return "Recorded " + path + " (" + std::to_string(kib) + " KiB). Play it with playdemo " + path +
-         ".";
+  std::string line = "Recorded " + path + " (" + std::to_string(kib) +
+                     " KiB). Play it with playdemo " + path + ".";
+  fs::path ged;
+  std::string error;
+  if (plain && remote_write_inputs(r, path, ged, error))
+    line += " Your input is in " + ged.string() + ".";
+  else if (plain)
+    line += " Your input could not be kept: " + error;
+  return line;
 }
 
 void remote_record_restart(Remote& r) {
@@ -228,6 +242,8 @@ void remote_record_restart(Remote& r) {
     r.file.out.close();
     r.file.path.clear();
   }
+  r.sent.clear();
+  r.mouse_x = r.mouse_y = 0;
   r.file.level = ClientRecorder{};
   record_start(r.file.level, false);
   r.file.written = 0;
@@ -333,6 +349,60 @@ void add_match_record_commands(con::Console& c, Remote& r) {
     client::match_auto_start(r.match, c, match_signals(r), match_calls(r), wall_s());
     return true;
   };
+}
+
+void remote_keep_sent(Remote& r, const sh::MoveCmd& m) {
+  SentCommand c;
+  c.cmd = m;
+  c.mouse[0] = static_cast<int32_t>(std::lround(r.mouse_x));
+  c.mouse[1] = static_cast<int32_t>(std::lround(r.mouse_y));
+  r.mouse_x = r.mouse_y = 0;
+  if (r.sent.size() >= kSentKept)
+    r.sent.erase(r.sent.begin(), r.sent.begin() + static_cast<std::ptrdiff_t>(kSentKept / 2));
+  r.sent.push_back(c);
+}
+
+bool remote_write_inputs(const Remote& r, const fs::path& qwd, fs::path& ged, std::string& error) {
+  std::ifstream in(qwd, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
+                                   std::istreambuf_iterator<char>());
+  ge::replay::CommandLayout layout;
+  std::vector<client::CommandFrame> frames;
+  if (!client::demo_commands(bytes, layout, frames)) {
+    error = "the recording holds none of your commands.";
+    return false;
+  }
+  // Each of the recording's commands matched to one sent, in order, by what it asked for.
+  client::DemoPackOptions options;
+  size_t at = 0;
+  constexpr size_t kLookAhead = 64;
+  for (const client::CommandFrame& f : frames)
+    for (const ge::replay::PlayerCommand& c : f.commands) {
+      std::array<int32_t, 2> counts = {0, 0};
+      for (size_t k = at; k < r.sent.size() && k < at + kLookAhead; k++) {
+        const sh::MoveCmd& s = r.sent[k].cmd;
+        if (s.angles.x == c.view[0] && s.angles.y == c.view[1] && s.angles.z == c.view[2] &&
+            float(s.forward) == c.move[0] && float(s.side) == c.move[1] &&
+            float(s.up) == c.move[2] && uint32_t(s.buttons) == c.buttons) {
+          counts = {r.sent[k].mouse[0], r.sent[k].mouse[1]};
+          at = k + 1;
+          break;
+        }
+      }
+      options.mouse.push_back(counts);
+    }
+  std::vector<uint8_t> packed;
+  if (!client::pack_demo(bytes, packed, error, options)) return false;
+  ged = qwd;
+  ged.replace_extension(".ged");
+  std::ofstream out(ged, std::ios::binary | std::ios::trunc);
+  out.write(reinterpret_cast<const char*>(packed.data()),
+            static_cast<std::streamsize>(packed.size()));
+  if (!out) {
+    error = "couldn't write " + ged.string() + ".";
+    return false;
+  }
+  return true;
 }
 
 }  // namespace shooters_edge::net

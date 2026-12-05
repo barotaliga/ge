@@ -580,6 +580,11 @@ door, since the header says how the track is read and no game's code is needed:
   commands its player sent, `commands` `client`, read off the recording itself
   (`games/shooters_edge/client/demo_commands.hpp`), so the thousands of old client recordings are
   input a program reads.
+- **Your own recording keeps your hands.** A QuakeWorld recording made in the window on someone
+  else's server is packed at `stop` into `<name>.ged` beside it: the recorder's commands on the
+  track, each with the pointer's raw counts right and down while it ran (a server never sees the
+  pointer, so only the recorder's own file has them; `remote_write_inputs` in
+  `games/shooters_edge/q1/net/qw_match_record.hpp`).
 - **Run again through the move.** A trainer that wants the moves, not only the keys, runs a
   player's commands off the track through the game's own move from a keyframe. A Quake III Arena
   server's keyframes hold every player's whole state (place, speed, timers), so the commands, run

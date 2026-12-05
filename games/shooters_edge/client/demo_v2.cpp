@@ -1524,6 +1524,13 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
   if (!multiview && !face) {
     gr::CommandLayout layout;
     if (demo_commands(recording, layout, commands)) {
+      size_t n = 0;  // the pointer's counts, command by command, where the recording was made here
+      for (CommandFrame& f : commands)
+        for (ge::replay::PlayerCommand& c : f.commands) {
+          if (n >= options.mouse.size()) break;
+          c.mouse[0] = options.mouse[n][0];
+          c.mouse[1] = options.mouse[n++][1];
+        }
       gr::commands_meta(layout, h.meta);
       h.tracks.push_back(
           {kCommandsTrack, gr::TrackKind::commands, gr::TrackCodec::zstd, "commands"});
