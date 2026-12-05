@@ -325,6 +325,7 @@ struct RulesRunner {
   }
   void drop(int slot) const { calls->drop(rules, slot); }
   void frame(const sh::Packet* packets, int count) const {
+    common->sv.ran.clear();  // the commands this frame runs, for a recording (shooter/server.hpp)
     calls->frame(rules, packets, count);
     if (!common->mods.hosts.empty()) log_mods(*common);
   }

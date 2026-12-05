@@ -1974,6 +1974,10 @@ gs::ServerGame make() {
   };
   g.tv_frame = tv_frame;
   g.tv_keyframe = tv_keyframe;
+  g.tv_commands = [](const void* p, std::vector<ge::replay::PlayerCommand>& o) {
+    if (const auto& m = *static_cast<const Game*>(p); m.qw && !m.coop) qw_tv_commands(*m.qw, o);
+  };
+  g.command_buttons = sv::kLoopButtons;
   g.player_view = player_view;
   qw_watch_hooks(g);
   return g;
