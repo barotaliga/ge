@@ -205,7 +205,32 @@ void make_fighter(BotSeats& b, const sv::RulesCommon& s, int slot) {
   }
 }
 
+// A bot connected in `slot` under `call`'s name, its player info given through its game's row.
+void seat(const sv::RulesRunner& rules, int slot, const BotCall& call) {
+  const BotModule* mod = bot_module_of(rules);
+  if (mod != nullptr && mod->seat != nullptr && !call.info.empty())
+    return mod->seat(rules, slot, call);
+  rules.connect(slot, call.name, false, true);
+}
+
 }  // namespace
+
+bool bot_seats_call(const sv::RulesRunner& rules, std::string_view words, BotCall& out,
+                    std::string& error) {
+  out = BotCall{};
+  if (const BotModule* mod = bot_module_of(rules); mod != nullptr && mod->call != nullptr)
+    return mod->call(rules, words, out, error);
+  while (!words.empty() && words.front() == ' ') words.remove_prefix(1);
+  while (!words.empty() && words.back() == ' ') words.remove_suffix(1);
+  if (words.empty()) return true;
+  for (const AimSkill k : {AimSkill::novice, AimSkill::average, AimSkill::expert})
+    if (words == ge::shooterbots::aim_skill_name(k)) {
+      out.skill = k;
+      return true;
+    }
+  error = "unknown skill \"" + std::string(words) + "\" (use novice, average or expert)";
+  return false;
+}
 
 int bot_seats_count(const BotSeats& b) {
   int n = 0;
@@ -215,6 +240,13 @@ int bot_seats_count(const BotSeats& b) {
 
 int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& map, AimSkill skill,
                   uint32_t taken, std::string& error) {
+  BotCall call;
+  call.skill = skill;
+  return bot_seats_add(b, rules, map, call, taken, error);
+}
+
+int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& map,
+                  const BotCall& call, uint32_t taken, std::string& error) {
   const sv::RulesCommon& s = *rules;
   int slot = -1;
   for (int i = 1; i < sh::kMaxClients && i < s.sv.set.maxclients; i++)
@@ -229,9 +261,11 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
   }
   if (!ensure_nav(b, rules, map, error)) return -1;
   auto m = std::make_unique<SeatBot>();
-  m->skill = skill;
-  m->name = "bot" + std::to_string(++b.named);
-  rules.connect(slot, m->name, false, true);
+  m->skill = call.skill;
+  m->name = call.name.empty() ? "bot" + std::to_string(++b.named) : call.name;
+  m->call = call;
+  m->call.name = m->name;
+  seat(rules, slot, m->call);
   b.bots[static_cast<size_t>(slot)] = std::move(m);
   make_fighter(b, s, slot);
   return slot;
@@ -261,8 +295,7 @@ bool bot_seats_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec&
 
 void bot_seats_connect(BotSeats& b, const sv::RulesRunner& rules) {
   for (int i = 1; i < sh::kMaxClients; i++)
-    if (b.bots[static_cast<size_t>(i)])
-      rules.connect(i, b.bots[static_cast<size_t>(i)]->name, false, true);
+    if (b.bots[static_cast<size_t>(i)]) seat(rules, i, b.bots[static_cast<size_t>(i)]->call);
 }
 
 void bot_seats_remake(BotSeats& b, const sv::RulesRunner& rules) {
@@ -276,6 +309,15 @@ void bot_seats_enter(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpe
   if (!bot_seats_nav(b, rules, map, gone, error)) return;
   if (reconnect) bot_seats_connect(b, rules);
   bot_seats_remake(b, rules);
+}
+
+bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map) {
+  return map.brushes == nullptr || bot_module_of(rules) != nullptr;
+}
+
+bool bot_seats_match(const sv::RulesRunner& rules) {
+  const ge::console::Cvar* dm = rules->cvars.find("deathmatch");
+  return dm != nullptr ? dm->number != 0 : bot_module_of(rules) != nullptr;
 }
 
 bool bot_seats_nav_ready(const BotSeats& b) { return !b.job && (b.graph || b.nav); }

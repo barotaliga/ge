@@ -54,6 +54,9 @@ struct Room {
 // no way to walk on the map).
 int room_add_bot(Room& r, const sv::RulesRunner& s, const sv::MapSpec& map, sb::AimSkill skill,
                  std::string& error);
+// The same for a bot `addbot` asked for by `call` (its name and player info, bots/bot_module.hpp).
+int room_add_bot(Room& r, const sv::RulesRunner& s, const sv::MapSpec& map,
+                 const bots::BotCall& call, std::string& error);
 // The highest bot seat freed; false when there is none.
 bool room_remove_bot(Room& r, const sv::RulesRunner& s);
 // The seats put on a new server `s` for `map` (slot 0, the player, already connected): every bot

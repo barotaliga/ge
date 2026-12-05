@@ -769,9 +769,8 @@ bool q3_mod_take(Q3Game& g, std::span<const uint8_t> file, Q3ModHost host, std::
   m->g = &g;
   m->vm.syscall = &answer;
   m->vm.user = m.get();
-  // The bots' library is not here: a module starts none.
-  if (m->host.cvars->find("bot_enable") == nullptr)
-    m->host.cvars->set("bot_enable", "0", con::Source::code, true);
+  // The bots' library is not here: a module starts none (the game's own rules seat ours).
+  m->host.cvars->set("bot_enable", "0", con::Source::code, true);
   g.module = std::move(m);
   return true;
 }

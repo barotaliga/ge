@@ -2,11 +2,12 @@
 // reads the game's weapons and items, its rules' entities reach the loop's pool the bots read, and
 // bots seated on its rules walk, pick up and fight on the recorded matches' hall.
 //
-// ge:summary Tests Quake III Arena's bots: module row, arsenal, the pool, a match on the hall
+// ge:summary Tests Quake III Arena's bots: module row, arsenal, pool, roster, addbot, a match
 // ge:keywords q3 q3-bots bot-module q3_arsenal bot-seats pool mirror_pool jump-pad pad_launch
 // ge:skill bots shooter
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
@@ -15,8 +16,10 @@
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -27,6 +30,7 @@ namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
+namespace cl = shooters_edge::client;
 
 struct Hall {
   std::shared_ptr<sv::Q3ScenarioHall> hall;
@@ -34,7 +38,25 @@ struct Hall {
   sv::RulesRunner rules;
 };
 
-std::unique_ptr<Hall> started() {
+// A roster of our own, as a pack's bots.txt is written.
+constexpr const char* kRoster = R"(// two bots
+{
+name  Rook
+funname  "Rook the Bold"
+model  "keel/default"
+aifile  bots/rook_c.c
+color1  2
+}
+{
+name  Gull
+aifile  bots/gull_c.c
+}
+{
+name  Husk
+}
+)";
+
+std::unique_ptr<Hall> started(bool take_view = true) {
   auto h = std::make_unique<Hall>();
   std::string error;
   h->hall = sv::q3_scenario_hall(&error);
@@ -43,7 +65,12 @@ std::unique_ptr<Hall> started() {
   h->spec.entities = std::string(sv::q3_scenario_entities());
   h->spec.brushes = std::shared_ptr<const ge::brush::Map>(h->hall, &h->hall->map);
   sv::Q3ServerOptions opt;
-  opt.clients_take_view = true;
+  opt.clients_take_view = take_view;
+  opt.read = [](std::string_view path, std::string& bytes) {
+    if (path != "scripts/bots.txt") return false;
+    bytes = kRoster;
+    return true;
+  };
   h->rules = sv::q3_runner(sv::make_q3_server(opt));
   CHECK_MSG(h->rules.start(h->spec, error), error);
   return h;
@@ -156,6 +183,81 @@ TEST(bots_seated_on_quake_iii_arenas_rules_walk_pick_up_and_fight) {
   CHECK(pickups > 0);
   CHECK(shots > 0);
   CHECK(score != 0);
+}
+
+// The window's own server: the rules as it makes them (its clients keep their view), a map of
+// brushes the bots walk, `addbot` taken as a match, and two bots seated through its room fight.
+TEST(the_windows_room_seats_bots_on_quake_iii_arenas_rules) {
+  const std::unique_ptr<Hall> h = started(false);
+  CHECK(bt::bot_seats_walk(h->rules, h->spec));
+  CHECK(bt::bot_seats_match(h->rules));
+  cl::Room room;
+  room.lobby.phase = sv::LobbyPhase::match;
+  std::string error;
+  for (int i = 0; i < 2; i++)
+    CHECK_MSG(cl::room_add_bot(room, h->rules, h->spec, sb::AimSkill::expert, error) > 0, error);
+  const sv::Q3Server& s = *sv::q3_of(h->rules);
+  const sh::Vec3f start = gc::q3_vec(s.game.clients[1].ps.origin);
+  float moved = 0;
+  for (int f = 0; f < 20 * 1000 / bt::kPilotMsec; f++) {
+    std::vector<sh::Packet> packets;
+    cl::room_packets(room, h->rules, bt::kPilotMsec, packets);
+    h->rules.frame(packets.data(), static_cast<int>(packets.size()));
+    moved = std::max(moved, sh::length(gc::q3_vec(s.game.clients[1].ps.origin) - start));
+  }
+  CHECK(moved > 200);
+  CHECK(room.seats.bots[1]->fighter.stats.shots + room.seats.bots[2]->fighter.stats.shots > 0);
+}
+
+// `addbot` on the game's own rules: a roster name and a skill of 1 to 5, the player info the bot
+// joins with (its fun name, the skill, the handicap below 4: 90 at 3, its model on both sides), a
+// team and a name to play under; unknown names, a bot with no character file, `bot_enable 0` and no
+// name at all are refused; `botlist` prints the roster.
+TEST(addbot_seats_a_quake_iii_arena_bot_by_name_and_skill) {
+  const std::unique_ptr<Hall> h = started(false);
+  sv::Q3Server& s = *sv::q3_of(h->rules);
+  CHECK(sv::q3_roster_of(s).size() == size_t{3});
+  bt::BotCall call;
+  std::string error;
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook 3", call, error), error);
+  CHECK(call.name == "Rook the Bold");
+  CHECK(call.skill == sb::AimSkill::average);
+  cl::Room room;
+  room.lobby.phase = sv::LobbyPhase::match;
+  const int slot = cl::room_add_bot(room, h->rules, h->spec, call, error);
+  CHECK_MSG(slot > 0, error);
+  const std::string& info = s.game.user_info[slot];
+  CHECK_MSG(info.find("\\name\\Rook the Bold") != std::string::npos, info);
+  CHECK_MSG(info.find("\\skill\\3.00") != std::string::npos, info);
+  CHECK_MSG(info.find("\\handicap\\90") != std::string::npos, info);
+  CHECK_MSG(info.find("\\model\\keel/default") != std::string::npos, info);
+  CHECK_MSG(info.find("\\color1\\2") != std::string::npos, info);
+  CHECK(s.game.clients[slot].pers.max_health == 90);
+  CHECK(room.seats.bots[static_cast<size_t>(slot)]->name == "Rook the Bold");
+  // No skill: 4, an expert with no handicap; a team and a name to play under.
+  CHECK_MSG(bt::bot_seats_call(h->rules, "GULL \"\" blue 0 Pip", call, error), error);
+  CHECK(call.skill == sb::AimSkill::expert);
+  CHECK(call.name == "Pip");
+  bool team = false, handicap = false;
+  for (const auto& [key, value] : call.info) {
+    team = team || (key == "team" && value == "blue");
+    handicap = handicap || key == "handicap";
+  }
+  CHECK(team && !handicap);
+  CHECK(!bt::bot_seats_call(h->rules, "nobody", call, error));
+  CHECK(error.find("nobody") != std::string::npos);
+  CHECK(!bt::bot_seats_call(h->rules, "husk", call, error));
+  CHECK(!bt::bot_seats_call(h->rules, "", call, error));
+  h->rules.console("bot_enable 0");  // a setting of the server's start: the next map takes it
+  CHECK(bt::bot_seats_call(h->rules, "rook", call, error));
+  CHECK_MSG(h->rules.start(h->spec, error), error);
+  CHECK(!bt::bot_seats_call(h->rules, "rook", call, error));
+  CHECK(error.find("bot_enable") != std::string::npos);
+  const std::vector<std::string> list = sv::q3_bot_list(sv::q3_roster_of(s));
+  CHECK(list.size() == size_t{4});
+  CHECK_MSG(
+      list[1].starts_with("Rook             keel/default     bots/rook_c.c        Rook the Bold"),
+      list[1]);
 }
 
 }  // namespace
