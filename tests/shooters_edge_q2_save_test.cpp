@@ -110,8 +110,8 @@ std::unique_ptr<Game> open_game(const sv::MapSpec& map, const char* deathmatch =
 sh::MoveCmd scripted(int k) {
   sh::MoveCmd c;
   c.msec = 13;
-  c.forward = (k / 40) % 2 == 0 ? 200.0f : -100.0f;
-  c.side = (k / 25) % 3 == 1 ? 150.0f : 0.0f;
+  c.forward = (k / 40) % 2 == 0 ? int16_t{200} : int16_t{-100};
+  c.side = (k / 25) % 3 == 1 ? int16_t{150} : int16_t{0};
   c.angles.y = static_cast<float>((k * 3) % 360) * 0.25f;
   if (k % 30 < 4) c.buttons |= sh::kButtonAttack;
   if (k % 90 == 50) c.buttons |= sh::kButtonJump;

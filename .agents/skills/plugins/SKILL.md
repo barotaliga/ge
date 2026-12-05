@@ -48,8 +48,8 @@ mechanism's (vehicle, checkpoint, track).
 4. The skill: `.agents/skills/<name>/SKILL.md` and `.lessons/.gitkeep`, routed from AGENTS.md's
    Skills table and listed in `.agents/skills/README.md` under Plugins. Every file in the plugin
    names `<name>` first in its `ge:skill` line.
-5. Tests: `tests/<name>_<topic>_test.cpp`, goldens `tests/golden/<name>_<topic>.txt`. Every test
-   links every plugin; nothing to wire.
+5. Tests: `tests/<name>_<topic>_test.cpp`, goldens `tests/golden/<name>_<topic>.txt`. A test links
+   the plugins its includes reach (`cmake/TestLinks.cmake`); nothing to wire.
 6. Labs: `genres/<name>/labs/` (not compiled into `ge_<name>`), registered through the lab
    contract (`docs/labs.md`, the `labs` skill), with `owner = "plugin:<name>"`.
 7. A presentation half (draw passes, sound beds) goes in `genres/<name>/app/`, built as its own

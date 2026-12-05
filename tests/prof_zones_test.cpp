@@ -7,6 +7,7 @@
 // ge:keywords test prof zones ge_zone spans totals exclusive inclusive dropped allocations
 // ge:skill perf testing
 // ge:test tests/prof_zones_test.cpp
+// test-links: ge_prof_alloc
 #include <memory>
 #include <string>
 #include <vector>

@@ -1621,7 +1621,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.outdoor = 0;
     // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin.
-    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 ? 0 : 1;
+    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 ? 0.0f : 1.0f;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
       g.glow = 0;
       for (int c = 0; c < 3; c++) g.ambient[c] = kBoltLevel * p.colormod[c], g.shade[c] = 0;

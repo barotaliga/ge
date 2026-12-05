@@ -251,8 +251,8 @@ first line is written (the `plugins` skill has the questions):
   `engine/` or `games/` directory. Headers are included as `"<name>/<file>.hpp"` or, when the plugin
   has more than one module, `"<name>/<module>/<file>.hpp"`.
 - **Build.** `cmake/Genres.cmake` defines `ge_add_genre`; the root `CMakeLists.txt` adds every
-  `genres/*/CMakeLists.txt` it finds, so there is no list to register in. Tests link every
-  plugin. The plugin's targets carry the same FP flags as the core, through `ge_core`.
+  `genres/*/CMakeLists.txt` it finds, so there is no list to register in. A test links the
+  plugins its includes reach (`cmake/TestLinks.cmake`). The plugin's targets carry the same FP flags as the core, through `ge_core`.
 - **Dependencies.** A plugin's `ENGINE` and `PLUGINS` lists are its whole dependency contract,
   and its `APP` list names the engine targets only its `app/` half (and its labs) may reach
   (`audio`, `render`): `ge_<name>_app` links `ge_<name>` plus those, and the simulation target

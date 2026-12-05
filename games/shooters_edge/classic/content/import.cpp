@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <span>
 #include <string>
@@ -584,6 +585,8 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   out->game = game;
   for (const FoundPack& f : packs)
     if (f.game == game) out->packs.push_back(f.pack);
+  // In the game's own order, whatever order the source's folders were listed in.
+  std::sort(out->packs.begin(), out->packs.end(), std::less<>());
   const fs::path dir = fs::path(data_root) / std::string(game->id);
   out->game_dir = dir.string();
   {  // a take-in that stops half way leaves no claim behind

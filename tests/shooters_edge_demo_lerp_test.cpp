@@ -262,9 +262,9 @@ TEST(a_flipped_teleport_bit_snaps_the_view_for_one_frame) {
     cl::lerp_frame(l, s);
     const cl::DemoState& d = cl::lerp_at(l, s, 1.05);
     CHECK(near(d.players[0].origin.x, 8));  // the body between either way
-    CHECK(near(d.fov, flip ? 110 : 100));
-    CHECK(near(d.angles.y, flip ? 30 : 20));
-    CHECK(near(d.eye.x, flip ? 16 : 8));
+    CHECK(near(d.fov, flip ? 110.0f : 100.0f));
+    CHECK(near(d.angles.y, flip ? 30.0f : 20.0f));
+    CHECK(near(d.eye.x, flip ? 16.0f : 8.0f));
   }
 }
 

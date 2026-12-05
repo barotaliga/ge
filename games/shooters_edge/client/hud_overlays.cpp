@@ -82,21 +82,16 @@ hud::Hud& game_hud(hud::Hud& hud, const profiles::GameProfile& game) {
 
 sh::TeamGear classic_gear(uint32_t items) { return ge::classic::q1_team_gear(items); }
 
-void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed) {
+void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed,
+                   bool watching) {
   roster_of(hud, s.names, s.teams, s.player, teams_play(s));
   if (team_allowed)
     rows_of(hud, s.team, places, s.time);
   else
     hud.team_rows.clear();
-}
-
-void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
-                   const net::Remote* joined) {
-  overlay_frame(hud, s, places, joined == nullptr || net::remote_team_overlay_allowed(*joined));
   // A watcher's two lines: a recording's always, a server's only when joined to watch.
-  const bool watch = joined == nullptr || net::remote_watching(*joined);
-  hud.watching = watch ? plain_text(watching_line(s, hud.shown)) : std::string();
-  hud.teamscores = watch ? plain_text(match_line(s, hud.shown)) : std::string();
+  hud.watching = watching ? plain_text(watching_line(s, hud.shown)) : std::string();
+  hud.teamscores = watching ? plain_text(match_line(s, hud.shown)) : std::string();
 }
 
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {

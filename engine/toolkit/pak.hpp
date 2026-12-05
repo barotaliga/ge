@@ -40,8 +40,8 @@
 #include <utility>
 #include <vector>
 
-#include "cli/commands.hpp"
-#include "cli/finding.hpp"
+#include "toolkit/call.hpp"
+#include "toolkit/outcome.hpp"
 
 namespace ge::toolkit {
 

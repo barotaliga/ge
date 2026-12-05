@@ -5,7 +5,7 @@
 #   ge_module(ge_snow EXPORT snow SIMULATION)
 #
 # Everything that used to list the engine's targets by hand reads that registration instead: the
-# tests and the labs link every exported module, the package exports each under ge::<name>
+# labs link every exported module and a test those its includes reach (cmake/TestLinks.cmake), the package exports each under ge::<name>
 # (cmake/Packaging.cmake) and installs the headers of exported modules only,
 # tools/check-plugins.mjs knows which directory builds into which target, and
 # tools/check-libm.sh which directories are simulation code. So a new module is a new directory
@@ -14,7 +14,7 @@
 #
 #   ge_module(<target> [EXPORT <name>] [DIRS <dir>...] [SIMULATION] [OPT_IN])
 #
-#   EXPORT      published as ge::<name>, and linked by every test and the labs; a module without
+#   EXPORT      published as ge::<name>, and linked by the labs and by the tests that include it; a module without
 #               it (gpu, render, platform, cli) is neither, and its headers are not installed
 #   DIRS        the engine/ directories built into it (the module.cmake's own by default; core
 #               also holds loop/)

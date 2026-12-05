@@ -63,7 +63,7 @@ std::string last_lines(const std::string& text, int n) {
 std::string rel(const fs::path& repo, const fs::path& p) {
   std::error_code ec;
   const fs::path r = fs::relative(p, repo, ec);
-  return (ec || r.empty() || r.native().starts_with("..") ? p : r).generic_string();
+  return (ec || r.empty() || r.generic_string().starts_with("..") ? p : r).generic_string();
 }
 
 // The binary named or the repo's one; "" with a finding in `out` when that cannot be told.
