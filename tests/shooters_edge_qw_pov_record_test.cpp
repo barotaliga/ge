@@ -166,9 +166,9 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
     CHECK_MSG(mine.packets.size() > 200, "client packets: " + std::to_string(mine.packets.size()));
     // With the client's clock: the whole file, times included, is the client's own.
     CHECK(f->clocked);
-    CHECK_MSG(f->bytes == s->own[i].bytes,
-              "files differ: " + std::to_string(f->bytes.size()) + " bytes against the client's " +
-                  std::to_string(s->own[i].bytes.size()));
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
     CHECK(f->lost == 0 && f->late == 0);
     CHECK(its.packets.size() == mine.packets.size());
     size_t same = 0;
@@ -211,9 +211,9 @@ TEST(over_a_lossy_link_the_client_s_clock_leaves_out_what_never_came) {
     CHECK(f != nullptr);
     if (f == nullptr) continue;
     CHECK_MSG(f->lost > 10, "lost: " + std::to_string(f->lost));
-    CHECK_MSG(f->bytes == s->own[i].bytes,
-              "files differ: " + std::to_string(f->bytes.size()) + " bytes against the client's " +
-                  std::to_string(s->own[i].bytes.size()));
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
   }
 }
 

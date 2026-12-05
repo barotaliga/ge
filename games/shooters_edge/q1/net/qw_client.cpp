@@ -1379,7 +1379,7 @@ void write_clock(QwClientEnd& c, gn::Writer& w) {
     ClockNote note = c.clock_notes[i];
     note.has_cmd = !note.packet && c.clock_seq[i] < oldest_carried;
     const size_t bytes = note.has_cmd ? 6 + 20 : 6;  // a command against an empty one, at most
-    if (used + bytes > room) break;  // the rest wait for the next move
+    if (used + bytes > room) break;                  // the rest wait for the next move
     used += bytes;
     m.clock.push_back(note);
   }

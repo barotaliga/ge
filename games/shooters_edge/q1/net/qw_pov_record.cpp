@@ -171,8 +171,9 @@ void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet
   }
   if (seat->clocked) {  // held until the client names it
     PovHeld h;
-    h.seq = (header[0] | header[1] << 8 | header[2] << 16 | static_cast<uint32_t>(header[3]) << 24) &
-            0x7fffffffu;
+    h.seq =
+        (header[0] | header[1] << 8 | header[2] << 16 | static_cast<uint32_t>(header[3]) << 24) &
+        0x7fffffffu;
     std::copy(header, header + 8, h.header);
     h.payload = std::move(payload);
     h.messages = std::move(messages);
@@ -227,8 +228,8 @@ void pov_clock(PovRecorder& r, const QwServer& s, int slot, uint16_t first,
     const ClockNote& n = notes[i];
     const double time = n.time;
     if (n.packet) {
-      const uint32_t ref = seat->held.empty() ? s.clients[slot].ch.outgoing_sequence
-                                              : seat->held.front().seq;
+      const uint32_t ref =
+          seat->held.empty() ? s.clients[slot].ch.outgoing_sequence : seat->held.front().seq;
       const uint32_t seq = widen(ref, n.seq, 0x3fff);
       while (!seat->held.empty() && seat->held.front().seq < seq) {  // never came
         seat->held.pop_front();

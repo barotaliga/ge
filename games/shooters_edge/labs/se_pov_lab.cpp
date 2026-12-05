@@ -95,9 +95,9 @@ struct Held {
   int64_t client_packets = 0, server_packets = 0, alike = 0, not_alike = 0, missing = 0;
   int64_t client_commands = 0, server_commands = 0, commands_alike = 0;
   int64_t client_bytes = 0, server_bytes = 0, frames_played = 0;
-  bool identical = false;  // the whole file, byte for byte
-  std::string first_diff;  // the first record that differs, described
-  bool tail_only = false;  // alike but for his last records (his last word to the server lost)
+  bool identical = false;     // the whole file, byte for byte
+  std::string first_diff;     // the first record that differs, described
+  bool tail_only = false;     // alike but for his last records (his last word to the server lost)
   std::vector<double> share;  // packets alike a window
   std::vector<double> lost;   // of the server's packets a window, the share he never got
   std::vector<double> t, dt;  // a matched packet's client time, and the server's minus it (ms)
@@ -177,8 +177,8 @@ Held hold(const cn::TeamMatchReport::PovPair& p, double window_s) {
         mine[k].time == its[k].time && mine[k].bytes == its[k].bytes)
       continue;
     h.tail_only = k >= its.size();
-    h.first_diff = "record " + std::to_string(k) + ": his " + say(mine, k) + ", the server's " +
-                   say(its, k);
+    h.first_diff =
+        "record " + std::to_string(k) + ": his " + say(mine, k) + ", the server's " + say(its, k);
     break;
   }
   h.client_commands = static_cast<int64_t>(my_cmds.size());
@@ -272,7 +272,9 @@ void run(gl::Lab& lab) {
          std::to_string(h.client_commands), std::to_string(h.server_commands),
          pct(h.commands_alike, h.client_commands), std::to_string(h.client_bytes / 1024),
          std::to_string(h.server_bytes / 1024),
-         h.identical ? "yes" : h.tail_only ? "all but its end" : "no",
+         h.identical   ? "yes"
+         : h.tail_only ? "all but its end"
+                       : "no",
          std::to_string(h.frames_played)});
   }
   lab.table(table);
@@ -354,9 +356,9 @@ void run(gl::Lab& lab) {
   if (!held.empty()) {
     gl::LineChart ch;
     ch.frame.title = "A packet's time in the server's file minus its time in the client's";
-    ch.frame.subtitle = name + (lab.arg_num("clock") != 0
-                                    ? ": the client's clock, sent with its moves"
-                                    : ": the server's clock plus half the round trip");
+    ch.frame.subtitle =
+        name + (lab.arg_num("clock") != 0 ? ": the client's clock, sent with its moves"
+                                          : ": the server's clock plus half the round trip");
     ch.frame.x_label = "match time (s)";
     ch.frame.y_label = "difference (ms)";
     for (size_t k = 0; k < held.size() && k < 4; k++)
@@ -375,17 +377,19 @@ void run(gl::Lab& lab) {
   // server's, which is otherwise the same.
   const int64_t short_ok = lab.arg_num("loss") > 0 ? tails : 0;
   if (lab.arg_num("clock") != 0 && identical + short_ok != static_cast<int64_t>(held.size()))
-    lab.fail("se-pov: " + std::to_string(static_cast<int64_t>(held.size()) - identical) + " of " +
-                 std::to_string(held.size()) +
-                 " files differ from the client's own with the client's clock sent (" +
-                 [&] {
-                   for (const Held& h : held)
-                     if (!h.identical && !(short_ok > 0 && h.tail_only))
-                       return h.name + ", " + h.first_diff;
-                   return std::string();
-                 }() + ")",
-             "next: run make test T=shooters_edge_qw_pov_record and find the first record that "
-             "differs (qw_pov_record.cpp's pov_clock against qw_client.cpp's clock_note)");
+    lab.fail(
+        "se-pov: " + std::to_string(static_cast<int64_t>(held.size()) - identical) + " of " +
+            std::to_string(held.size()) +
+            " files differ from the client's own with the client's clock sent (" +
+            [&] {
+              for (const Held& h : held)
+                if (!h.identical && !(short_ok > 0 && h.tail_only))
+                  return h.name + ", " + h.first_diff;
+              return std::string();
+            }() +
+            ")",
+        "next: run make test T=shooters_edge_qw_pov_record and find the first record that "
+        "differs (qw_pov_record.cpp's pov_clock against qw_client.cpp's clock_note)");
   else if (lab.arg_num("loss") <= 0 &&
            (alike != packets || cmds_alike + int64_t(held.size()) < cmds))
     lab.fail("se-pov: " + std::to_string(packets - alike) + " of " + std::to_string(packets) +
