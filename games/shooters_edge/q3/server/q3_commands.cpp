@@ -22,8 +22,8 @@
 // - **The scoreboard** (`q3_send_scores`): a row a connected client in rank order, as many as
 //   fit 1024 bytes.
 // - **The console's**: `forceteam`, the address filters (`addip`, `removeip`, `listip`; kept as
-//   the server's ban list text, at most what 255 bytes hold) and `entitylist`; a dedicated
-//   server says whatever else is typed to everyone.
+//   the server's ban list text, at most what 255 bytes hold), `entitylist` and `abort_podium`
+//   (q3_podium.cpp); a dedicated server says whatever else is typed to everyone.
 //
 // ge:summary Quake III Arena's rules: typed commands, chat, seats, votes, cheats, scores, bans
 // ge:keywords q3 q3-commands client-command console-command say say-team tell voice-chat
@@ -886,6 +886,8 @@ bool q3_console_typed(Q3Game& g, Words words) {
       remove_filter(g, word(1));
   } else if (is("listip")) {
     q3_print(g, "Filters: " + g.set.ban_ips + "\n");
+  } else if (is("abort_podium")) {
+    q3_podium_abort(g);
   } else if (g.set.dedicated) {
     // A dedicated server's console says whatever else is typed.
     q3_send(g, -1, "print \"server: " + joined(words, is("say") ? 1 : 0) + "\"");
