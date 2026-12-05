@@ -367,8 +367,8 @@ TEST(host_and_join_as_dry_runs) {
   const std::string listen = parse(out)["result.command"].text;
   CHECK_MSG(listen.find("+sv deathmatch 1 +sv maxclients 4 +map e1m2") != std::string::npos,
             listen);
-  // The window's program first, its words after it (they once took its place).
-  #ifdef _WIN32
+// The window's program first, its words after it (they once took its place).
+#ifdef _WIN32
   const std::string program = (root / "bin" / "se.exe").string();
 #else
   const std::string program = (root / "bin" / "se").string();
