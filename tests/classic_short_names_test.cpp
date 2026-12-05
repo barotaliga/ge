@@ -65,3 +65,12 @@ TEST(players_of_no_team_and_other_teams_do_not_share) {
   CHECK(out[0] == "[sa]razor" && out[1] == "[sa]bps");
   CHECK(out[2] == "one" && out[3] == "two");  // the list needs no team
 }
+
+TEST(a_names_colour_marks_are_left_out) {
+  const std::array<std::string, 2> names = {"^2F^7red^2o", "a^^b"};
+  const std::array<std::string, 2> teams = {};
+  std::array<std::string, 2> out;
+  gc::short_names(names, teams, {}, out);
+  CHECK(out[0] == "Fredo");
+  CHECK(out[1] == "a^b");
+}

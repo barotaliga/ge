@@ -15,6 +15,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_obituary.hpp"
 
 namespace shooters_edge::client {
 
@@ -47,6 +48,7 @@ const ClientModule q3_client_module{
     .view_between = &q3_view_between,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
+    .obituaries = &q3_obituaries,
 };
 
 }  // namespace shooters_edge::client

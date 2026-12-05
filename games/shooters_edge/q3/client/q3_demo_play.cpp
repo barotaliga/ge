@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
@@ -254,6 +255,30 @@ static_assert(gc::kQ3MeansSuicide + 1 == std::size(kMeansWord) && gc::kQ3MeansSh
 
 const char* means_word(int32_t means) {
   return means >= 0 && size_t(means) < std::size(kMeansWord) ? kMeansWord[means] : "world";
+}
+
+// A death told: its line for the console (and so the frag feed), and "You fragged ..." centred
+// for the watched player when they did it to another.
+void tell_death(DemoState& s, const Play& p, const gc::Q3PlayerState& me,
+                const net::Q3EntityState& e) {
+  const int32_t victim = e.other_entity, killer = e.other_entity2;
+  if (victim < 0 || size_t(victim) >= kSlots) return;
+  const bool by_player = killer >= 0 && size_t(killer) < kSlots;
+  const std::string& name = s.names[size_t(victim)];
+  // The figure's voice words a death by one's own weapon; until the figure's table is read here,
+  // every figure is worded as the male voice.
+  s.prints.push_back({1, q3_death_line(e.event_parm, name.empty() ? "noname" : name,
+                                       by_player ? std::string_view(s.names[size_t(killer)]) : "",
+                                       killer == victim, gc::Q3Voice::male) +
+                             "\n"});
+  if (!by_player || killer != me.client || killer == victim) return;
+  const std::vector<std::string>& told = p.reader.stream.game.strings;
+  const bool teams =
+      net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >= gc::kQ3GameTeam;
+  constexpr int kTied = 0x4000;  // the place's bit that says it is shared
+  s.centre = q3_fragged_line(name, teams, me.persistant[gc::kQ3PersRank] & ~kTied,
+                             (me.persistant[gc::kQ3PersRank] & kTied) != 0,
+                             me.persistant[gc::kQ3PersScore]);
 }
 
 // What happened to an entity, or to the watched player, this frame.
@@ -499,6 +524,7 @@ void read_snapshot(Demo& d, Play& p) {
         told.at = at;
         take_notice(s, told);
       }
+      if (event == gc::kQ3EvObituary) tell_death(s, p, me, e);
       // The player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
         const bool by_player = e.other_entity2 >= 0 && e.other_entity2 < 64;

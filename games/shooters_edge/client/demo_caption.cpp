@@ -173,7 +173,12 @@ bool caption_glyphs_from_png(const std::filesystem::path& path, ge::ui::Image* o
 std::string plain_text(std::string_view text) {
   std::string out;
   out.reserve(text.size());
-  for (const char raw : text) {
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char raw = text[i];
+    if (raw == '^' && i + 1 < text.size()) {  // a colour mark (two carets: one shown)
+      if (text[++i] == '^') out += '^';
+      continue;
+    }
     const auto c = static_cast<unsigned char>(static_cast<unsigned char>(raw) & 0x7f);
     if (c >= 32 && c < 127)
       out += static_cast<char>(c);
@@ -207,13 +212,15 @@ std::vector<DemoPrint> PrintJoin::feed(const DemoPrint& p) {
   return out;
 }
 
-void DemoNotices::take(const DemoState& s, double t) {
-  for (const DemoPrint& p : s.prints)
+void DemoNotices::take(const DemoState& s, double t) { take(s.prints, s.centre, t); }
+
+void DemoNotices::take(std::span<const DemoPrint> prints, const std::string& centre_now, double t) {
+  for (const DemoPrint& p : prints)
     for (DemoPrint& line : join.feed(p))
       lines.push_back({std::move(line.text), line.level >= 3, t});
   while (lines.size() > kNoticeLines) lines.erase(lines.begin());
-  if (!s.centre.empty()) {
-    centre = s.centre;
+  if (!centre_now.empty()) {
+    centre = centre_now;
     // Long enough to read: two seconds, or a twentieth of a second a character.
     centre_until = t + std::max(kCentreSeconds, static_cast<double>(centre.size()) / 20.0);
   }
