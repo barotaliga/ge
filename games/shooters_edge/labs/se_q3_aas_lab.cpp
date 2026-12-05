@@ -1,12 +1,15 @@
 // LAB `se-q3-aas`: QUAKE III ARENA'S BOT MAP READ (q3/server/q3_aas.hpp), the map its own bots plan
 // and move by. With `--pack` and `--map`, the map's `maps/<map>.aas` from the player's pack: its
 // lumps counted, its checksum against the map file's, every way between areas by what it asks of a
-// bot, the area of every spawn point (where a player is put, 9 units above it), and the ways drawn from above over the map's floors, one
-// colour per kind of way. Without a pack, a small bot map of two rooms is written, read back and
-// asked the same, so the smoke run needs no game data.
+// bot, the area of every spawn point (where a player is put, 9 units above it), and the ways drawn
+// from above over the map's floors, one colour per kind of way, with the longest route between two
+// spawn points walked way by way over them. Every route between two spawn points is timed as a bot
+// times it (q3/server/q3_aas_route.hpp). Without a pack, a small bot map of two rooms is written,
+// read back and asked the same, so the smoke run needs no game data.
 //
 // ge:summary Lab: Quake III Arena's bot map (.aas) read from a pack, its ways drawn from above
 // ge:keywords lab q3 aas bot-map se-q3-aas reachability travel-type spawn-areas plan-view
+// ge:keywords routes travel-time
 // ge:skill bots shooter labs
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #include <array>
@@ -21,6 +24,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace {
@@ -64,7 +68,6 @@ const Kind* kind_of(sv::Q3Travel t) {
   return nullptr;
 }
 
-
 // Two rooms side by side, a walk each way: what the smoke run reads.
 sv::Q3Aas two_rooms() {
   sv::Q3Aas a;
@@ -78,10 +81,12 @@ sv::Q3Aas two_rooms() {
   a.areas = {{},
              {1, 1, 0, {-128, -64, 0}, {0, 64, 64}, {-64, 0, 0}},
              {2, 1, 1, {0, -64, 0}, {128, 64, 64}, {64, 0, 0}}};
-  a.settings = {{}, {0, sv::kQ3AasGrounded, sv::kQ3AasPresenceStand, 1, 1, 1, 0},
-                {0, sv::kQ3AasGrounded, sv::kQ3AasPresenceStand, 1, 2, 1, 1}};
+  a.settings = {{},
+                {0, sv::kQ3AasGrounded, sv::kQ3AasPresenceStand, 1, 0, 1, 1},
+                {0, sv::kQ3AasGrounded, sv::kQ3AasPresenceStand, 1, 1, 1, 2}};
   const auto walk = static_cast<int32_t>(sv::Q3Travel::walk);
-  a.ways = {{2, 1, 1, {-1, 0, 0}, {1, 0, 0}, walk, 10}, {1, -1, 1, {1, 0, 0}, {-1, 0, 0}, walk, 10}};
+  a.ways = {
+      {}, {2, 1, 1, {-1, 0, 0}, {1, 0, 0}, walk, 10}, {1, -1, 1, {1, 0, 0}, {-1, 0, 0}, walk, 10}};
   a.nodes = {{}, {0, {-2, -1}}};
   a.clusters = {{}, {2, 2, 0, 0}};
   return a;
@@ -190,6 +195,61 @@ void run(gl::Lab& lab) {
                  std::to_string(spawns.size()) + " spawn points lie in no area of the bot map",
              "next: read q3_aas_area_at (q3/server/q3_aas.cpp). Skill: bots.");
 
+  // Routes between every two spawn points, as a bot with the default kinds of way times them, and
+  // the longest of them walked way by way.
+  sv::Q3AasRoutes routes = sv::q3_aas_routes(aas);
+  int found = 0, asked = 0, longest = 0;
+  size_t from_at = 0, to_at = 0;
+  double total = 0;
+  for (size_t i = 0; i < spawns.size(); ++i) {
+    for (size_t j = 0; j < spawns.size(); ++j) {
+      if (i == j) continue;
+      ++asked;
+      int32_t time = 0, way = 0;
+      const int32_t from = sv::q3_aas_area_at(aas, spawns[i]),
+                    to = sv::q3_aas_area_at(aas, spawns[j]);
+      if (!sv::q3_aas_route(routes, from, &spawns[i], to, sv::q3tfl::kDefault, time, way)) continue;
+      ++found;
+      total += time;
+      if (time > longest) {
+        longest = time;
+        from_at = i;
+        to_at = j;
+      }
+    }
+  }
+  lab.metric("routes.asked", asked, "routes");
+  lab.metric("routes.found", found, "routes");
+  lab.metric("routes.mean-time", found > 0 ? total / found / 100 : 0, "s");
+  lab.metric("routes.longest-time", longest / 100.0, "s");
+  lab.metric("routes.tables", static_cast<double>(routes.area_tables.size()), "tables");
+  if (found != asked)
+    lab.fail(std::to_string(asked - found) + " of " + std::to_string(asked) +
+                 " routes between spawn points were not found",
+             "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
+  // The longest route, way by way: the place a bot heads for after each.
+  std::vector<sh::Vec3f> walked;
+  if (found > 0) {
+    int32_t area = sv::q3_aas_area_at(aas, spawns[from_at]);
+    const int32_t goal = sv::q3_aas_area_at(aas, spawns[to_at]);
+    sh::Vec3f at = spawns[from_at];
+    walked.push_back(at);
+    for (int step = 0; step < 512 && area != goal; ++step) {
+      int32_t time = 0, way = 0;
+      if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way)) break;
+      const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
+      walked.push_back(w.start);
+      walked.push_back(w.end);
+      at = w.end;
+      area = w.area;
+    }
+    walked.push_back(spawns[to_at]);
+    lab.metric("routes.longest-ways", static_cast<double>(walked.size() / 2), "ways");
+    if (area != goal)
+      lab.fail("the longest route did not reach its goal when walked way by way",
+               "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
+  }
+
   if (map == nullptr) return;
   // The ways from above: each from its start to its end, in its kind's colour.
   lb::Plan plan = lb::plan_of(*map);
@@ -209,15 +269,19 @@ void run(gl::Lab& lab) {
     gl::draw_text(plan.picture, x, 6, k.name, k.colour, 1);
     x += 8 * static_cast<int>(std::string(k.name).size()) + 14;
   }
-  lab.shot({"ways",
-            "THE BOT MAP OF " + name + ", FROM ABOVE",
-            "Every way a bot can take from one area of the bot map into the next, drawn from its "
-            "start to its end over the map's floors, one colour per kind. White rings are the "
-            "spawn points.",
-            "walks covering every floor, jumps and drops at the ledges, jump pads and teleporters "
-            "where the map has them",
-            {{"areas", std::to_string(aas.areas.size())}, {"ways", std::to_string(aas.ways.size())}}},
-           plan.picture);
+  for (size_t k = 1; k < walked.size(); ++k)
+    gl::draw_line(plan.picture, plan.px(walked[k - 1].x) + 1, plan.py(walked[k - 1].y),
+                  plan.px(walked[k].x) + 1, plan.py(walked[k].y), {255, 255, 255, 255});
+  lab.shot(
+      {"ways",
+       "THE BOT MAP OF " + name + ", FROM ABOVE",
+       "Every way a bot can take from one area of the bot map into the next, drawn from its "
+       "start to its end over the map's floors, one colour per kind. White rings are the "
+       "spawn points, the white line the longest route between two of them, way by way.",
+       "walks covering every floor, jumps and drops at the ledges, jump pads and teleporters "
+       "where the map has them",
+       {{"areas", std::to_string(aas.areas.size())}, {"ways", std::to_string(aas.ways.size())}}},
+      plan.picture);
 }
 
 const gl::LabSpec kSpec{
