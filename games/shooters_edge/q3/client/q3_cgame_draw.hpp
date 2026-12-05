@@ -4,8 +4,15 @@
 // first picture, plain-white materials lit `white_gain` times and left untinted). `white` is the
 // renderer's own plain white, a tinted fill; any other material the files lack draws nothing.
 //
+// A view it asked for with no world (a figure on the HUD: the player's head, the ammunition's
+// box, the armour) has its models turned on the CPU as the HUD's own figures are
+// (q3_hud_figures.hpp): each model stands where the view's eye sees it, turned as its axes say,
+// drawn over the view's square in its place among the pictures. A view of the world is the 3D
+// drawer's and is left out here.
+//
 // ge:summary A hosted Quake III Arena client game's 2D pictures drawn on the 2D layer
 // ge:keywords q3 cgame draw_q3_cgame_2d stretch-pic 2d-layer mod-hud material-part
+// ge:keywords draw_q3_cgame_frame hud-figure figure-scene no-world-view
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once
@@ -14,11 +21,22 @@
 
 #include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
+#include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 namespace shooters_edge::client {
 
 // `pictures` (the module's, in screen pixels) drawn into `dl`; how many had no picture to draw.
 int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3Cgame& cg,
                      std::span<const Q3CgamePicture> pictures);
+
+// The models of a view with no world drawn into `dl` over the view's square; `place` counts the
+// figures drawn this frame (the picture each keeps in `figures`). How many models were not drawn.
+int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
+                          const Q3Cgame& cg, const Q3CgameScene& scene, int& place);
+
+// A whole frame: its pictures, and each figure view in its place among them. How many pictures
+// and models had nothing to draw.
+int draw_q3_cgame_frame(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
+                        const Q3Cgame& cg, const Q3CgameFrame& frame);
 
 }  // namespace shooters_edge::client

@@ -23,6 +23,8 @@
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -53,28 +55,23 @@ std::vector<int> times_of(const std::string& list) {
   return out;
 }
 
-// The frame's picture: a dark field, the views outlined, the 2D layer over them.
-gl::Picture draw(client::Q3HudArt& art, const client::Q3Cgame& cg,
+// The frame's picture: a dark field, the 2D layer and the HUD's figures, the views outlined.
+gl::Picture draw(client::Q3HudArt& art, client::Q3HudFigures& figures, const client::Q3Cgame& cg,
                  const client::Q3CgameFrame& frame, int w, int h, int& missing) {
   ui::Image target = ui::make_image(w, h, ui::Color{0.09F, 0.1F, 0.12F, 1});
   ui::DrawList dl;
   dl.begin(w, h);
-  size_t drawn = 0;
+  missing += client::draw_q3_cgame_frame(dl, figures, art, cg, frame);
   for (const client::Q3CgameScene& s : frame.scenes) {
-    missing += client::draw_q3_cgame_2d(
-        dl, art, cg, std::span(frame.pictures).subspan(drawn, s.pictures_before - drawn));
-    drawn = s.pictures_before;
     ui::Box b;
     b.rect = {static_cast<float>(s.x), static_cast<float>(s.y), static_cast<float>(s.w),
               static_cast<float>(s.h)};
-    const bool figure = (s.flags & 1) != 0;
-    b.fill = ui::solid({0.2F, 0.3F, 0.45F, figure ? 0.35F : 0.15F});
+    b.fill = ui::solid({0, 0, 0, 0});
     b.border = 1;
-    b.border_color = {0.4F, 0.6F, 0.9F, 0.8F};
+    b.border_color = {0.4F, 0.6F, 0.9F, (s.flags & 1) != 0 ? 0.35F : 0.8F};
     b.feather = 0;
     dl.box(b);
   }
-  missing += client::draw_q3_cgame_2d(dl, art, cg, std::span(frame.pictures).subspan(drawn));
   ui::render(dl, target);
   gl::Picture pic;
   pic.width = target.width, pic.height = target.height, pic.rgba = std::move(target.rgba);
@@ -135,6 +132,7 @@ void run(gl::Lab& lab) {
   }
   cl::content::MaterialSet materials = cl::content::open_materials(files);
   client::Q3HudArt art;
+  client::Q3HudFigures figures;
   art.files = &files;
   art.materials = &materials.book;
 
@@ -148,15 +146,10 @@ void run(gl::Lab& lab) {
     std::vector<uint8_t> scratch;
     return !cl::content::peek_file(files, name, scratch).empty();
   };
-  client::Q3Cgame cg;
-  std::string error;
-  if (!client::q3_cgame_load(cg, module_bytes, host, error)) {
-    lab.fail("se-q3-cgame: the module does not load: " + error, "next: pass a cgame.qvm");
-    return;
-  }
   client::Q3DemoReader reader;
   reader.file = demo;
   // Up to the first whole snapshot: the module starts from the game state it follows.
+  std::string error;
   client::Q3DemoRead read = client::Q3DemoRead::message;
   while ((read = client::q3_demo_next(reader, error)) == client::Q3DemoRead::message &&
          !reader.news.snapshot_valid) {
@@ -167,6 +160,22 @@ void run(gl::Lab& lab) {
     return;
   }
   const net::Q3ServerStream& st = reader.stream;
+  // The map the module traces through (the names over the crosshair, its own marks).
+  const std::string map_name = net::q3_info_value(st.game.strings[0], "mapname");
+  net::Q3ServeLevel level;
+  std::vector<uint8_t> map_store;
+  const std::span<const uint8_t> map_bytes =
+      cl::content::find_file(files, "maps/" + map_name + ".bsp", map_store);
+  if (!map_bytes.empty() && net::q3_serve_read_level(map_bytes, map_name, level, error)) {
+    host.map = &level.collide;
+    host.inline_models = static_cast<int32_t>(level.map.models.size());
+  }
+  lab.note("The map traced through: " + (host.map != nullptr ? map_name : "none (traces clear)"));
+  client::Q3Cgame cg;
+  if (!client::q3_cgame_load(cg, module_bytes, host, error)) {
+    lab.fail("se-q3-cgame: the module does not load: " + error, "next: pass a cgame.qvm");
+    return;
+  }
   client::Q3CgameFrame frame;
   const bool started = client::q3_cgame_start(cg, st, reader.sequence, st.game.command_sequence,
                                               st.game.client, frame);
@@ -196,7 +205,7 @@ void run(gl::Lab& lab) {
       return;
     }
     int missing = 0;
-    const gl::Picture pic = draw(art, cg, frame, host.width, host.height, missing);
+    const gl::Picture pic = draw(art, figures, cg, frame, host.width, host.height, missing);
     size_t things = 0;
     for (const client::Q3CgameScene& s : frame.scenes) things += s.things.size();
     const std::string id = "frame-" + std::to_string(++shot);
@@ -204,8 +213,11 @@ void run(gl::Lab& lab) {
               "The client game module's own 2D layer at " + std::to_string(offset) + " ms into " +
                   demo_name +
                   ", drawn with the packs' pictures; the views it "
-                  "asked for are outlined (a darker box is a figure on the HUD).",
-              "The game's own status bar, crosshair, scores and clock where the game draws them.",
+                  "asked for are outlined (a faint box is a figure on the HUD, its models turned "
+                  "in it).",
+              "The game's own status bar, crosshair, scores and clock where the game draws them; "
+              "the head, "
+              "the ammunition's box and the armour turned beside the numbers.",
               inputs},
              pic, gl::Det::measured);
     table.rows.push_back({id, std::to_string(st.newest.server_time),

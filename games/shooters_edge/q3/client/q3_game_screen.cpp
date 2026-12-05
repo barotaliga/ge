@@ -17,6 +17,7 @@
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 
@@ -158,6 +159,20 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     host.core.cvars = console_ != nullptr ? &console_->cvars() : &hosted_cvars_;
     host.core.read = ge::classic::content::file_reader(*art.files);
     host.width = width, host.height = height;
+    const std::string map = net::q3_info_value(stream.game.strings[0], "mapname");
+    if (!hosted_level_ || hosted_level_->name != map) {
+      hosted_level_ = std::make_unique<net::Q3ServeLevel>();
+      std::vector<uint8_t> store;
+      const std::span<const uint8_t> bytes =
+          ge::classic::content::find_file(*art.files, "maps/" + map + ".bsp", store);
+      std::string why;
+      if (bytes.empty() || !net::q3_serve_read_level(bytes, map, *hosted_level_, why))
+        hosted_level_->name = map;  // none: its traces are clear
+    }
+    if (hosted_level_->tracer) {
+      host.map = &hosted_level_->collide;
+      host.inline_models = static_cast<int32_t>(hosted_level_->map.models.size());
+    }
     const ge::classic::content::SearchPath* files = art.files;
     host.has = [files](std::string_view name) {
       std::vector<uint8_t> scratch;
@@ -185,7 +200,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     say("The mod's own HUD stopped: " + hosted_->fault);
     return false;
   }
-  draw_q3_cgame_2d(dl, art, *hosted_, hosted_frame_.pictures);
+  draw_q3_cgame_frame(dl, hosted_figures_, art, *hosted_, hosted_frame_);
   return true;
 }
 
