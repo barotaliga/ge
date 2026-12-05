@@ -1,18 +1,22 @@
 // LAB `se-q3-aas`: QUAKE III ARENA'S BOT MAP READ (q3/server/q3_aas.hpp), the map its own bots plan
 // and move by. With `--pack` and `--map`, the map's `maps/<map>.aas` from the player's pack: its
 // lumps counted, its checksum against the map file's, every way between areas by what it asks of a
-// bot, the area of every spawn point (where a player is put, 9 units above it), and the ways drawn
+// bot, the area of every spawn point (on the floor below where a player is put), and the ways drawn
 // from above over the map's floors, one colour per kind of way, with the longest route between two
 // spawn points walked way by way over them. Every route between two spawn points is timed as a bot
-// times it (q3/server/q3_aas_route.hpp). Without a pack, a small bot map of two rooms is written,
-// read back and asked the same, so the smoke run needs no game data.
+// times it (q3/server/q3_aas_route.hpp), foreseen walks are run (q3_aas_move.hpp), and a bot is
+// sent from every spawn point to every other on foot by the bots' own moving (q3_bot_move.hpp), its
+// hands run through the game's player move over the map's brushes, its track drawn. Without a pack,
+// a small bot map of two rooms is written, read back and asked the same, so the smoke run needs no
+// game data.
 //
-// ge:summary Lab: Quake III Arena's bot map (.aas) read from a pack, its ways drawn from above
+// ge:summary Lab: Quake III Arena's bot map read from a pack, its ways drawn, bots moved across it
 // ge:keywords lab q3 aas bot-map se-q3-aas reachability travel-type spawn-areas plan-view
-// ge:keywords routes travel-time
+// ge:keywords routes travel-time bot-move bots-moving q3_bot_move_to_goal
 // ge:skill bots shooter labs
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -20,13 +24,20 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace {
@@ -34,6 +45,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
+namespace gc = ge::classic;
 namespace lb = shooters_edge::labs;
 
 // Each kind of way: its name and its colour on the plan.
@@ -93,6 +105,88 @@ sv::Q3Aas two_rooms() {
   a.clusters = {{}, {2, 2, 0, 0}};
   return a;
 }
+
+// The bot map's questions of the world answered by the map's brushes: a box's line and a point's
+// contents, the world's entity when the line meets a brush.
+sv::Q3AasWorld bot_world(sv::Q3Collide& collide) {
+  sv::Q3AasWorld w;
+  w.context = &collide;
+  w.contents = [](void* ctx, sh::Vec3f p) {
+    const auto& c = *static_cast<sv::Q3Collide*>(ctx);
+    return c.contents(c.ctx, p, 0, {}, {});
+  };
+  w.trace = [](void* ctx, sh::Vec3f from, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f to, int32_t,
+               int32_t mask, sv::Q3AasWorldHit& hit) {
+    const auto& c = *static_cast<sv::Q3Collide*>(ctx);
+    const gc::Q3Trace t = c.sweep(c.ctx, from, to, mins, maxs, 0, {}, {}, mask);
+    hit.start_solid = t.start_solid;
+    hit.all_solid = t.all_solid;
+    hit.fraction = t.fraction;
+    hit.end = t.end;
+    hit.entity = t.fraction < 1 || t.start_solid ? sv::kQ3AasWorldEntity : sv::kQ3AasNoEntity;
+  };
+  return w;
+}
+
+// A bot's body: the game's player move over the map's brushes.
+class Body {
+ public:
+  Body(sv::Q3Collide& collide, sh::Vec3f at) : ps_(gc::q3_spawn_state(at)) {
+    world_.ctx = &collide;
+    world_.trace = [](void* ctx, sh::Vec3f a, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f b, int32_t,
+                      int32_t mask) {
+      const auto& c = *static_cast<sv::Q3Collide*>(ctx);
+      gc::Q3Trace t = c.sweep(c.ctx, a, b, mins, maxs, 0, {}, {}, mask);
+      if (t.fraction < 1 || t.start_solid) t.entity = gc::kQ3EntityWorld;  // the map's own
+      return t;
+    };
+    world_.contents = [](void* ctx, sh::Vec3f p, int32_t) {
+      const auto& c = *static_cast<sv::Q3Collide*>(ctx);
+      return c.contents(c.ctx, p, 0, {}, {});
+    };
+  }
+  sh::Vec3f origin() const { return vec(ps_.origin); }
+  sh::Vec3f velocity() const { return vec(ps_.velocity); }
+  bool grounded() const { return ps_.ground_entity != gc::kQ3EntityNone; }
+  // One think's hands: two server frames.
+  void play(const sv::Q3BotHands& hands) {
+    const bool jump = hands.actions & (sv::q3act::kJump | sv::q3act::kDelayedJump);
+    const bool crouch = hands.actions & sv::q3act::kCrouch && !jump;
+    // The move relative to the view's yaw (and its pitch when the hands move up or down), the
+    // bots' top speed of 400 a full key press.
+    sh::Vec3f facing = hands.view;
+    if (hands.dir.z == 0) facing.x = 0;
+    facing.z = 0;
+    const float turn[3] = {facing.x, facing.y, facing.z};
+    const sh::ViewAxes axes = gc::q3_view_axes(turn);
+    const sh::Vec3f forward = axes.forward, right = axes.right;
+    const float press = hands.speed * 127 / 400;
+    gc::Q3Command c{};
+    for (int k = 0; k < 3; ++k)
+      c.angles[k] = (gc::q3_angle_to_short(hands.view[k]) - ps_.delta_angles[k]) & 65535;
+    c.forward_move = clamp_press(sh::dot(forward, hands.dir) * press);
+    c.right_move = clamp_press(sh::dot(right, hands.dir) * press);
+    float rise = std::abs(forward.z) * hands.dir.z * press;
+    if (jump) rise += 127;
+    if (crouch) rise -= 127;
+    c.up_move = clamp_press(rise);
+    c.weapon = static_cast<uint8_t>(gc::kQ3Machinegun);
+    for (int frame = 0; frame < 2; ++frame) {
+      c.server_time = ps_.command_time + 50;
+      gc::Q3Move m{};
+      m.cmd = c;
+      gc::q3_move(ps_, m, world_);
+    }
+  }
+
+ private:
+  static sh::Vec3f vec(const float v[3]) { return {v[0], v[1], v[2]}; }
+  static int8_t clamp_press(float v) {
+    return static_cast<int8_t>(v > 127 ? 127 : v < -127 ? -127 : static_cast<int>(v));
+  }
+  gc::Q3PlayerState ps_{};
+  gc::Q3World world_{};
+};
 
 void run(gl::Lab& lab) {
   const std::string pack = lab.arg("pack"), name = lab.arg("map");
@@ -172,7 +266,8 @@ void run(gl::Lab& lab) {
     lab.fail(std::to_string(unknown) + " ways are of a kind the bots do not know",
              "next: read the kinds in q3/server/q3_aas.hpp (Q3Travel). Skill: bots.");
 
-  // The spawn points' areas: a bot map that misses one cannot route a bot from it.
+  // The spawn points' areas, on the floor below each: a bot map that misses one cannot route a
+  // bot from it.
   std::vector<sh::Vec3f> spawns;
   if (map != nullptr) {
     for (const ge::brush::Entity& e : map->entities) {
@@ -182,7 +277,12 @@ void run(gl::Lab& lab) {
       const float x = std::strtof(at.c_str(), &end);
       const float y = std::strtof(end, &end);
       const float z = std::strtof(end, &end);
-      spawns.push_back({x, y, z + 9});  // a player is put 9 units above his spawn point
+      // A player is put 9 units above the spawn point and falls to the floor below: where the
+      // bot map's standing body comes down is where a bot starts.
+      const sh::Vec3f put{x, y, z + 9};
+      const sv::Q3AasHit fall =
+          sv::q3_aas_trace(aas, put, {x, y, z - 256}, sv::kQ3AasPresenceStand, nullptr, -1);
+      spawns.push_back(fall.start_solid || fall.fraction >= 1 ? put : fall.end);
     }
   } else {
     spawns = {{-64, 0, 24}, {64, 0, 24}};
@@ -281,6 +381,78 @@ void run(gl::Lab& lab) {
   lab.metric("foresight.walks", walks, "ways");
   lab.metric("foresight.walks-reached", reached, "ways");
 
+  // Bots moving over a map: from every spawn point to every other, a bot thinks ten times a second
+  // and its hands become two 50 ms commands of the game's own player move over the map's brushes.
+  // The kinds of way that need the rest of the game (teleporters, jump pads, movers, weapon jumps)
+  // are left out.
+  constexpr int32_t kOnFoot = sv::q3tfl::kWalk | sv::q3tfl::kCrouch | sv::q3tfl::kBarrierJump |
+                              sv::q3tfl::kJump | sv::q3tfl::kWalkOffLedge | sv::q3tfl::kAir;
+  constexpr int kMostThinks = 400;  // 40 seconds
+  const sv::Q3BotSettings settings = sv::q3_bot_settings();
+  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  sv::Q3Collide collide;
+  if (map != nullptr) {
+    tracer = std::make_unique<ge::brush::BrushTracer>(*map);
+    collide = sv::q3_brush_collide(*tracer);
+  }
+  struct Track {
+    std::vector<sh::Vec3f> at;
+    bool reached = false;
+  };
+  std::vector<Track> tracks;
+  int moved = 0, arrived = 0, thinks = 0;
+  for (size_t i = 0; i < spawns.size(); ++i) {
+    for (size_t j = 0; j < spawns.size(); ++j) {
+      const int32_t goal_area = sv::q3_aas_area_at(aas, spawns[j]);
+      int32_t time = 0, way = 0;
+      if (map == nullptr || i == j ||
+          !sv::q3_aas_route(routes, sv::q3_aas_area_at(aas, spawns[i]), &spawns[i], goal_area,
+                            kOnFoot, time, way))
+        continue;
+      ++moved;
+      sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings);
+      bots.world = bot_world(collide);
+      sv::Q3BotMoveState ms;
+      sv::Q3BotGoal goal;
+      goal.origin = spawns[j];
+      goal.area = goal_area;
+      Track track;
+      Body body(collide, spawns[i]);
+      for (int n = 0; n < kMostThinks && !track.reached; ++n) {
+        track.at.push_back(body.origin());
+        sv::Q3BotMoveInit init;
+        init.origin = body.origin();
+        init.velocity = body.velocity();
+        init.think_time = 0.1f;
+        init.flags = body.grounded() ? sv::q3mfl::kOnGround : 0;
+        sv::q3_bot_move_begin(ms, init);
+        const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(bots, ms, &goal, kOnFoot);
+        sv::Q3BotHands& hands = bots.hands[0];
+        if (r.flags & sv::q3mr::kMovementView)
+          hands.view = r.view;
+        else if (hands.speed > 0)
+          hands.view = gc::q3_to_angles(hands.dir);
+        body.play(hands);
+        sv::q3_bot_hands_reset(hands);
+        bots.time += 0.1f;
+        ++thinks;
+        track.reached = sv::q3_aas_area_at(aas, body.origin()) == goal_area;
+      }
+      track.at.push_back(body.origin());
+      arrived += track.reached;
+      tracks.push_back(std::move(track));
+    }
+  }
+  lab.metric("moving.routes", moved, "routes");
+  lab.metric("moving.arrived", arrived, "routes");
+  lab.metric("moving.mean-time", moved > 0 ? thinks / 10.0 / moved : 0, "s");
+  if (arrived < moved)
+    lab.fail(std::to_string(moved - arrived) + " of " + std::to_string(moved) +
+                 " bots moving on foot did not reach the spawn point they were sent to",
+             "next: run the lab with --map=" + shown +
+                 " and read the moves picture's red ends; the moving is q3_bot_move_to_goal "
+                 "(q3/server/q3_bot_move.cpp). Skill: bots.");
+
   if (map == nullptr) return;
   // The ways from above: each from its start to its end, in its kind's colour.
   lb::Plan plan = lb::plan_of(*map);
@@ -313,6 +485,29 @@ void run(gl::Lab& lab) {
        "where the map has them",
        {{"areas", std::to_string(aas.areas.size())}, {"ways", std::to_string(aas.ways.size())}}},
       plan.picture);
+
+  // The bots' tracks over the same floors: green where a bot reached its goal, red where not.
+  lb::Plan moves = lb::plan_of(*map);
+  for (const Track& t : tracks) {
+    const gl::Rgba colour = t.reached ? gl::Rgba{90, 230, 120, 255} : gl::Rgba{255, 70, 60, 255};
+    for (size_t k = 1; k < t.at.size(); ++k)
+      gl::draw_line(moves.picture, moves.px(t.at[k - 1].x), moves.py(t.at[k - 1].y),
+                    moves.px(t.at[k].x), moves.py(t.at[k].y), colour);
+    if (!t.reached)
+      gl::draw_ring(moves.picture, moves.px(t.at.back().x), moves.py(t.at.back().y), 4, colour);
+  }
+  for (const sh::Vec3f p : spawns)
+    gl::draw_ring(moves.picture, moves.px(p.x), moves.py(p.y), 5, {255, 255, 255, 255});
+  lab.shot({"moves",
+            "BOTS MOVING ON FOOT ACROSS " + name,
+            "A bot sent from every spawn point (white rings) to every other by the bots' own "
+            "moving, its hands turned into the game's commands and run through the game's own "
+            "player move over the map's brushes, walking, jumping, crouching and dropping only. "
+            "Green tracks reached their goal; "
+            "red ones end in a ring where the bot stood when it gave up or the time ran out.",
+            "green tracks following the routes over every floor, few or no red rings",
+            {{"routes", std::to_string(moved)}, {"arrived", std::to_string(arrived)}}},
+           moves.picture);
 }
 
 const gl::LabSpec kSpec{
@@ -322,7 +517,8 @@ const gl::LabSpec kSpec{
     "Quake III Arena's bot map read from a pack: its lumps, its ways, its spawn points' areas",
     "bots",
     "Does the bot map read whole and checked, made for this map, with every spawn point in an "
-    "area and the ways of every kind the map needs?",
+    "area and the ways of every kind the map needs, and do bots moved by it reach every spawn "
+    "point on foot?",
     {{"pack", "", "a pack of the game's (pak0.pk3) to read the map and its bot map from"},
      {"map", "q3dm17", "the map read with --pack"}},
     "",
