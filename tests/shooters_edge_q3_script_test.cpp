@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_bot_character.hpp"
+#include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_bot_weapons.hpp"
 #include "shooters_edge/q3/server/q3_bot_weights.hpp"
 #include "shooters_edge/q3/server/q3_script_reader.hpp"
@@ -320,4 +321,93 @@ TEST(the_weapon_list_reads_and_the_heaviest_weapon_for_what_is_held_is_chosen) {
   CHECK(sv::q3_bot_best_weapon(ws, list, inv) == 3);
   inv[1] = 1;
   CHECK(sv::q3_bot_best_weapon(ws, list, inv) == 2);
+}
+
+TEST(a_bot_chats_from_its_files_answers_by_keys_and_matches_lines) {
+  const std::map<std::string, std::string> files{
+      {"syn.c",
+       "#define CTX_ITEM 1\n#define CTX_REPLY 2\n"
+       "CTX_ITEM { [(\"Rocket Launcher\", 1), (\"rl\", 0)] }\n"
+       "CTX_REPLY { [(\"you\", 1), (\"u\", 0)] }\n"},
+      {"rnd.c", "ENEMY = { \"punk\"; } GREET = { \"hi \", ENEMY; }\n"},
+      {"match.c",
+       "1 { 0, \" entered the game\" = (5, 0); \"go to \", 1, \" now\"|\"\" = (6, 2); }\n"},
+      {"rchat.c",
+       "[\"weird\", !\"not\"] = 5 { \"Weird? \", 0, \"!\"; }\n"
+       "[name, \"suck\"] = 7 { \"Not as much as \", 0, \".\"; }\n"
+       "[(\"where is \", 1)] = 6 { \"Find \", 1, \" yourself.\"; }\n"
+       "[&female, \"hello\"] = 9 { \"Hello sister.\"; }\n"},
+      {"bots/sarge_t.c",
+       "chat \"other\" { type \"x\" { \"never\"; } }\n"
+       "chat \"sarge\" { type \"game_enter\" { GREET, \", \", 0, \"~!\"; }\n"
+       "  type \"item\" { \"get the rl\"; } }\n"},
+      {"bad_t.c", "chat \"sarge\" { type \"x\" { \"a\", 2.5; } }\n"}};
+  const sv::Q3ScriptOpen open = [files](const std::string& p, std::string& t) {
+    const auto f = files.find(p);
+    if (f == files.end()) return false;
+    t = f->second;
+    return true;
+  };
+  sv::Q3BotChatBook book;
+  book.open = open;
+  CHECK_MSG(sv::q3_bot_setup_chat(book), book.notes.empty() ? "" : book.notes.back());
+  CHECK(book.synonyms.size() == 2 && book.randoms.size() == 2 && book.templates.size() == 2 &&
+        book.replies.size() == 4);
+  sv::Q3BotChatState bot;
+  bot.name = "Sarge";
+  bot.gender = sv::kQ3ChatMale;
+  CHECK(sv::q3_bot_load_chat(book, bot, "bots/sarge_t.c", "sarge"));
+  CHECK(sv::q3_bot_initial_chat_count(bot, "GAME_ENTER") == 1 &&
+        sv::q3_bot_initial_chat_count(bot, "x") == 0);
+  auto rng = ge::core::make_rng(1);
+  const std::string_view vars[] = {"Visor"};
+  // Random lines inside random lines, a variable, a tilde left out as the line goes out.
+  sv::q3_bot_initial_chat(book, bot, "game_enter", 0, vars, 1, rng);
+  CHECK_MSG(sv::q3_bot_enter_chat(bot, 3, sv::kQ3SayTeam) == "say_team hi punk, Visor!", bot.said);
+  CHECK(sv::q3_bot_enter_chat(bot, 3, sv::kQ3SayAll).empty());
+  // The message's context swaps each synonym list's words for one drawn by weight: the weightless
+  // short form never wins.
+  sv::q3_bot_initial_chat(book, bot, "item", 1, {}, 1, rng);
+  CHECK_MSG(sv::q3_bot_take_chat(bot) == "get the Rocket Launcher", bot.said);
+  // A second bot with the same file and name shares the kept chat; a bad line refuses a file.
+  sv::Q3BotChatState other;
+  CHECK(sv::q3_bot_load_chat(book, other, "bots/sarge_t.c", "sarge") && other.chat == bot.chat);
+  CHECK(!sv::q3_bot_load_chat(book, other, "bad_t.c", "sarge") && !other.chat);
+  CHECK(!sv::q3_bot_load_chat(book, other, "bots/sarge_t.c", "nobody"));
+  // Replies: the highest priority whose keys hold; an absent key that is there rules one out.
+  CHECK(sv::q3_bot_reply_chat(book, bot, "you are weird", 0, 0, vars, 2, rng));
+  CHECK_MSG(sv::q3_bot_take_chat(bot) == "Weird? Visor!", bot.said);
+  CHECK(!sv::q3_bot_reply_chat(book, bot, "you are not weird", 0, 0, vars, 2, rng));
+  CHECK(sv::q3_bot_reply_chat(book, bot, "sarge you suck", 0, 0, vars, 2, rng));
+  CHECK(sv::q3_bot_take_chat(bot) == "Not as much as Visor.");
+  CHECK(!sv::q3_bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
+  bot.gender = sv::kQ3ChatFemale;
+  CHECK(sv::q3_bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
+  // A template key's variable, its synonyms put back in the variable's context.
+  CHECK(sv::q3_bot_reply_chat(book, bot, "where is u", 0, 2, vars, 2, rng));
+  const std::string found = sv::q3_bot_take_chat(bot);
+  CHECK_MSG(found == "Find you yourself.", found);
+  // Matching a console line: a variable runs up to the next text, or to the end.
+  sv::Q3ChatMatch m;
+  CHECK(sv::q3_bot_find_match(book, "Sarge entered the game\n", 1, m) && m.type == 5);
+  CHECK(sv::q3_bot_match_variable(m, 0) == "Sarge");
+  CHECK(sv::q3_bot_find_match(book, "go to the quad", 1, m) && m.subtype == 2);
+  CHECK(sv::q3_bot_match_variable(m, 1) == "the quad");
+  CHECK(!sv::q3_bot_find_match(book, "Sarge entered the game", 2, m));
+  std::string text = "  a!!  rl, \tthe end  ";
+  sv::q3_bot_unify_spaces(text);
+  CHECK_MSG(text == "a rl, the end", text);
+  sv::q3_bot_replace_synonyms(book, text, 1);
+  CHECK_MSG(text == "a Rocket Launcher, the end", text);
+  CHECK(sv::q3_bot_text_contains("Rocket", "CK", false) == 2 &&
+        sv::q3_bot_text_contains("Rocket", "CK", true) == -1);
+  // The console: handles count up, lines held for all bots together up to the book's limit.
+  book.most_console = 2;
+  sv::q3_bot_queue_console(book, bot, 1, "one", 1);
+  sv::q3_bot_queue_console(book, other, 1, "two", 1);
+  sv::q3_bot_queue_console(book, bot, 1, "three", 1);
+  CHECK(bot.console.size() == 1 && book.console_held == 2 && bot.console.front().handle == 1);
+  sv::q3_bot_remove_console(book, bot, 1);
+  sv::q3_bot_clear_console(book, other);
+  CHECK(book.console_held == 0 && bot.console.empty());
 }
