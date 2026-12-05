@@ -21,25 +21,33 @@
 
 #include <cstdint>
 
+#include "shooters_edge/q3/defs/q3_state.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_bot_settings.hpp"
 
 namespace shooters_edge::server {
 
-// The bots' own movement numbers (each a setting of the bot library's, defaults as shipped).
+// The bots' own movement numbers, each one of the bot library's settings
+// (`q3_aas_physics_from`).
 struct Q3AasPhysics {
-  float friction = 6, stop_speed = 100, gravity = 800, water_friction = 1, water_gravity = 400;
-  float max_velocity = 320, max_walk = 320, max_crouch = 100, max_swim = 150;
-  float walk_accel = 10, air_accel = 1, swim_accel = 4;
-  float max_step = 19, max_steepness = 0.7f, max_water_jump = 18, max_barrier = 33;
-  float jump_speed = 270;
+  float friction = 0, stop_speed = 0, gravity = 0, water_friction = 0, water_gravity = 0;
+  float max_velocity = 0, max_walk = 0, max_crouch = 0, max_swim = 0;
+  float walk_accel = 0, air_accel = 0, swim_accel = 0;
+  float max_step = 0, max_steepness = 0, max_water_jump = 0, max_barrier = 0;
+  float jump_speed = 0;
 };
+// The movement numbers the settings hold (`phys_` names).
+Q3AasPhysics q3_aas_physics_from(const Q3BotSettings& settings);
 
+// The entity number of the world itself, and of no entity at all.
+inline constexpr int32_t kQ3AasWorldEntity = ge::classic::kQ3EntityWorld,
+                         kQ3AasNoEntity = ge::classic::kQ3EntityNone;
 // What the world answers the bots: a point's contents, and a box's line through its solids.
 struct Q3AasWorldHit {
-  bool start_solid = false;
+  bool start_solid = false, all_solid = false;
   float fraction = 1;
   sh::Vec3f end;
-  int32_t entity = 0;
+  int32_t entity = kQ3AasNoEntity;  // the entity hit, the world, or none
 };
 struct Q3AasWorld {
   void* context = nullptr;

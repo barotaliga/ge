@@ -35,8 +35,7 @@ namespace shooters_edge::server {
 namespace sh = ge::shooter;
 
 // How a bot is present in a place: as nothing (solid), standing, crouching (bits).
-inline constexpr int32_t kQ3AasPresenceNone = 1, kQ3AasPresenceStand = 2,
-                         kQ3AasPresenceCrouch = 4;
+inline constexpr int32_t kQ3AasPresenceNone = 1, kQ3AasPresenceStand = 2, kQ3AasPresenceCrouch = 4;
 
 // The ways from one area into another, by what a bot must do (the low 24 bits of a way's kind;
 // the high bits bar a team from it).
@@ -69,14 +68,14 @@ inline constexpr int32_t kQ3AasFaceSolid = 1, kQ3AasFaceLadder = 2, kQ3AasFaceGr
                          kQ3AasFaceGap = 8, kQ3AasFaceLiquid = 16, kQ3AasFaceLiquidTop = 32,
                          kQ3AasFaceBridge = 64;
 // What an area holds (bits); a mover's model number in the top byte.
-inline constexpr int32_t kQ3AasWater = 1, kQ3AasLava = 2, kQ3AasSlime = 4,
-                         kQ3AasClusterPortal = 8, kQ3AasTelePortal = 16, kQ3AasRoutePortal = 32,
-                         kQ3AasTeleporter = 64, kQ3AasJumpPad = 128, kQ3AasDoNotEnter = 256,
-                         kQ3AasViewPortal = 512, kQ3AasMover = 1024, kQ3AasNotRed = 2048,
-                         kQ3AasNotBlue = 4096, kQ3AasModelShift = 24;
+inline constexpr int32_t kQ3AasWater = 1, kQ3AasLava = 2, kQ3AasSlime = 4, kQ3AasClusterPortal = 8,
+                         kQ3AasTelePortal = 16, kQ3AasRoutePortal = 32, kQ3AasTeleporter = 64,
+                         kQ3AasJumpPad = 128, kQ3AasDoNotEnter = 256, kQ3AasViewPortal = 512,
+                         kQ3AasMover = 1024, kQ3AasNotRed = 2048, kQ3AasNotBlue = 4096,
+                         kQ3AasModelShift = 24;
 // An area's kind (bits).
-inline constexpr int32_t kQ3AasGrounded = 1, kQ3AasLadder = 2, kQ3AasLiquid = 4,
-                         kQ3AasDisabled = 8, kQ3AasBridge = 16;
+inline constexpr int32_t kQ3AasGrounded = 1, kQ3AasLadder = 2, kQ3AasLiquid = 4, kQ3AasDisabled = 8,
+                         kQ3AasBridge = 16;
 
 struct Q3AasBox {
   int32_t presence = 0, flags = 0;

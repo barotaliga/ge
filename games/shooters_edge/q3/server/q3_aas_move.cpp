@@ -10,6 +10,8 @@
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 
+#include <algorithm>
+
 #include <cmath>
 #include <cstdlib>
 
@@ -85,41 +87,85 @@ void finish(Q3AasMove& out, const Body& b, sh::Vec3f end, int32_t area, int32_t 
   if (hit) out.hit = *hit;
 }
 
-// Whether a line of a body from `from` to `to` meets the box (grown by the body's box): the
-// first face of the box it crosses, as the original tests it axis by axis.
-bool meets_box(Q3AasHit& hit, sh::Vec3f from, sh::Vec3f to, int32_t presence, sh::Vec3f mins,
-               sh::Vec3f maxs) {
+// The box a body of `presence` touches when its origin is inside it: `mins`..`maxs` grown by the
+// body's own box.
+struct GrownBox {
   sh::Vec3f lo, hi;
-  q3_aas_presence_box(presence, lo, hi);
-  const sh::Vec3f box_lo = mins - hi, box_hi = maxs - lo;
-  hit.end = to;
-  hit.fraction = 1;
-  for (int i = 0; i < 3; ++i) {
-    if (from[i] < box_lo[i] && to[i] < box_lo[i]) return false;
-    if (from[i] > box_hi[i] && to[i] > box_hi[i]) return false;
+};
+GrownBox grown(int32_t presence, sh::Vec3f mins, sh::Vec3f maxs) {
+  sh::Vec3f body_lo, body_hi;
+  q3_aas_presence_box(presence, body_lo, body_hi);
+  return {mins - body_hi, maxs - body_lo};
+}
+
+// Whether the line's span along every axis overlaps the box's: if not, it cannot meet the box.
+bool spans_overlap(const GrownBox& g, sh::Vec3f from, sh::Vec3f to) {
+  int overlapping = 0;
+  for (int k = 0; k < 3; ++k)
+    overlapping += std::max(from[k], to[k]) >= g.lo[k] && std::min(from[k], to[k]) <= g.hi[k];
+  return overlapping == 3;
+}
+
+// Where along the line it crosses the face of the box across axis `k` that faces the start
+// (the low face when moving up the axis); not a number when the line runs along the face.
+float crossing(const GrownBox& g, sh::Vec3f from, sh::Vec3f to, int k) {
+  const float face = to[k] > from[k] ? g.lo[k] : g.hi[k];
+  const float near = from[k] - face;
+  return near / (near - (to[k] - face));
+}
+
+// Whether the point at `t` along the line lies strictly within the face across axis `k`.
+bool within_face(const GrownBox& g, sh::Vec3f from, sh::Vec3f to, int k, float t) {
+  for (int other : {(k + 1) % 3, (k + 2) % 3}) {
+    const float at = from[other] + (to[other] - from[other]) * t;
+    if (!(at > g.lo[other] && at < g.hi[other])) return false;
   }
-  const sh::Vec3f dir = to - from;
-  float t = 1;
-  int axis = 0;
-  for (; axis < 3; ++axis) {
-    const float wall = dir[axis] > 0 ? box_lo[axis] : box_hi[axis];
-    const float a = from[axis] - wall, b = to[axis] - wall;
-    t = a / (a - b);
-    const int second = (axis + 1) % 3, third = (axis + 2) % 3;
-    const float s = from[second] + dir[second] * t;
-    if (!(s > box_lo[second] && s < box_hi[second])) continue;
-    const float u = from[third] + dir[third] * t;
-    if (u > box_lo[third] && u < box_hi[third]) break;
-  }
-  if (axis == 3) return false;
-  hit.start_solid = false;
-  hit.fraction = t;
-  hit.entity = hit.plane = hit.area = hit.last_area = 0;
-  for (int j = 0; j < 3; ++j) hit.end[j] = from[j] + dir[j] * t;
   return true;
 }
 
+// Whether a body's line from `from` to `to` meets the box `mins`..`maxs`: the first of the faces,
+// taken x, y, z, that the line crosses inside its edges is where it stops.
+bool meets_box(Q3AasHit& hit, sh::Vec3f from, sh::Vec3f to, int32_t presence, sh::Vec3f mins,
+               sh::Vec3f maxs) {
+  const GrownBox g = grown(presence, mins, maxs);
+  hit.end = to;
+  hit.fraction = 1;
+  if (!spans_overlap(g, from, to)) return false;
+  for (int k = 0; k < 3; ++k) {
+    const float t = crossing(g, from, to, k);
+    if (!within_face(g, from, to, k, t)) continue;
+    hit = Q3AasHit{};
+    hit.fraction = t;
+    hit.end = from + (to - from) * t;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
+
+Q3AasPhysics q3_aas_physics_from(const Q3BotSettings& settings) {
+  const auto n = [&](std::string_view name) { return q3_bot_setting_number(settings, name); };
+  Q3AasPhysics p;
+  p.friction = n("phys_friction");
+  p.stop_speed = n("phys_stopspeed");
+  p.gravity = n("phys_gravity");
+  p.water_friction = n("phys_waterfriction");
+  p.water_gravity = n("phys_watergravity");
+  p.max_velocity = n("phys_maxvelocity");
+  p.max_walk = n("phys_maxwalkvelocity");
+  p.max_crouch = n("phys_maxcrouchvelocity");
+  p.max_swim = n("phys_maxswimvelocity");
+  p.walk_accel = n("phys_walkaccelerate");
+  p.air_accel = n("phys_airaccelerate");
+  p.swim_accel = n("phys_swimaccelerate");
+  p.max_step = n("phys_maxstep");
+  p.max_steepness = n("phys_maxsteepness");
+  p.max_water_jump = n("phys_maxwaterjump");
+  p.max_barrier = n("phys_maxbarrier");
+  p.jump_speed = n("phys_jumpvel");
+  return p;
+}
 
 bool q3_aas_swimming(const Q3AasWorld& world, sh::Vec3f origin) {
   origin.z -= 2;

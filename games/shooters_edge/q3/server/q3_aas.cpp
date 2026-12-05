@@ -18,8 +18,8 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr uint32_t kMark = (uint32_t{'S'} << 24) | (uint32_t{'A'} << 16) |
-                           (uint32_t{'A'} << 8) | uint32_t{'E'};
+constexpr uint32_t kMark =
+    (uint32_t{'S'} << 24) | (uint32_t{'A'} << 16) | (uint32_t{'A'} << 8) | uint32_t{'E'};
 constexpr int32_t kOldVersion = 4, kVersion = 5;
 constexpr int kLumps = 14;
 constexpr size_t kTableAt = 12, kHeaderSize = kTableAt + kLumps * 8;
@@ -69,10 +69,12 @@ struct Lump {
 
 template <typename T>
 Lump lump(const char* name, size_t size, std::vector<T> Q3Aas::*list,
-          std::function<T(const uint8_t*)> from, std::function<void(const T&, std::vector<uint8_t>&)> to) {
-  return {name, size, [list, from](Q3Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
-          [list](const Q3Aas& a) { return (a.*list).size(); },
-          [list, to](const Q3Aas& a, size_t i, std::vector<uint8_t>& out) { to((a.*list)[i], out); }};
+          std::function<T(const uint8_t*)> from,
+          std::function<void(const T&, std::vector<uint8_t>&)> to) {
+  return {
+      name, size, [list, from](Q3Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
+      [list](const Q3Aas& a) { return (a.*list).size(); },
+      [list, to](const Q3Aas& a, size_t i, std::vector<uint8_t>& out) { to((a.*list)[i], out); }};
 }
 
 const std::array<Lump, kLumps>& lumps() {
@@ -146,8 +148,12 @@ const std::array<Lump, kLumps>& lumps() {
       lump<Q3AasWay>(
           "way", 44, &Q3Aas::ways,
           [](const uint8_t* p) {
-            return Q3AasWay{i32(p),      i32(p + 4),  i32(p + 8),
-                            v3(p + 12),  v3(p + 24),  i32(p + 36),
+            return Q3AasWay{i32(p),
+                            i32(p + 4),
+                            i32(p + 8),
+                            v3(p + 12),
+                            v3(p + 24),
+                            i32(p + 36),
                             static_cast<uint16_t>(p[40] | p[41] << 8)};
           },
           [](const Q3AasWay& w, std::vector<uint8_t>& o) {
@@ -280,8 +286,8 @@ bool checked(const Q3Aas& a, std::string& error) {
   for (size_t i = 0; i < a.portal_index.size(); ++i)
     c.within(a.portal_index[i], 0, portals, "portal index entry", i, "portal");
   for (size_t i = 0; i < a.clusters.size(); ++i)
-    c.run(a.clusters[i].first_portal, a.clusters[i].portal_count, a.portal_index.size(),
-          "cluster", i, "portals");
+    c.run(a.clusters[i].first_portal, a.clusters[i].portal_count, a.portal_index.size(), "cluster",
+          i, "portals");
   return c.ok;
 }
 

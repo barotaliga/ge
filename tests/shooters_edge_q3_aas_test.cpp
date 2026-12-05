@@ -2,7 +2,8 @@
 // of two areas side by side, one way from each into the other, written and read back the same; a
 // point's area by the side of the wall it is on; a damaged file refused with the lump and the
 // record named; the route across, timed from an area or from a bot's place, and refused when the
-// way's kind or the goal's contents are not allowed or the goal is shut.
+// way's kind or the goal's contents are not allowed or the goal is shut; a bot's hands jumping
+// once until let go, and a bot on the floor walked across to a goal in the other room.
 //
 // ge:summary Tests Quake III Arena's bot map: written and read back, a point's area, damage refused
 // ge:keywords q3 aas bot-map test q3_aas_read q3_aas_bytes q3_aas_area_at refusal q3_aas_route
@@ -16,6 +17,9 @@
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/q3/server/q3_bot_move.hpp"
+#include "shooters_edge/q3/server/q3_bot_settings.hpp"
 
 namespace {
 
@@ -166,18 +170,78 @@ TEST(a_bots_move_is_foreseen_until_it_enters_the_area_asked) {
   ask.stop = sv::q3se::kEnterArea;
   ask.stop_area = 2;
   sv::Q3AasMove move;
-  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::Q3AasPhysics{}, ask, move));
+  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()), ask,
+                           move));
   CHECK_MSG(move.stopped_by == sv::q3se::kEnterArea && move.end_area == 2,
             std::to_string(move.stopped_by) + " " + std::to_string(move.frames));
   CHECK(move.end.x == 0.0f && move.frames > 0);
   // Asked nothing to stop on, it runs every frame.
   ask.stop = 0;
-  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::Q3AasPhysics{}, ask, move));
+  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()), ask,
+                           move));
   CHECK(move.stopped_by == 0 && move.frames == 10 && move.end.x > 0);
   // The run a jump needs: up at 270, 100 units on at the same height.
   float speed = 0;
-  CHECK(sv::q3_aas_jump_run_speed(sv::Q3AasPhysics{}, 270, {0, 0, 0}, {100, 0, 0}, speed));
+  CHECK(sv::q3_aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
+                                  {100, 0, 0}, speed));
   CHECK_MSG(speed > 148.1f && speed < 148.2f, std::to_string(speed));
-  CHECK(!sv::q3_aas_jump_run_speed(sv::Q3AasPhysics{}, 270, {0, 0, 0}, {0, 0, 100}, speed));
+  CHECK(!sv::q3_aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
+                                   {0, 0, 100}, speed));
   CHECK(!sv::q3_aas_against_ladder(a, {-40, 0, 16}));
+}
+
+TEST(a_bots_hands_jump_once_until_they_are_let_go) {
+  sv::Q3BotHands h;
+  sv::q3_bot_move(h, {1, 0, 0}, 900);
+  CHECK(h.speed == sv::kQ3BotMostSpeed);
+  sv::q3_bot_act(h, sv::q3act::kJump);
+  CHECK(h.actions & sv::q3act::kJump);
+  sv::q3_bot_hands_reset(h);
+  // The jump is remembered for one frame: a second jump straight after is dropped.
+  CHECK(h.speed == 0 && (h.actions & sv::q3act::kJumpedBefore));
+  sv::q3_bot_act(h, sv::q3act::kJump);
+  CHECK(!(h.actions & sv::q3act::kJump));
+  sv::q3_bot_hands_reset(h);
+  sv::q3_bot_act(h, sv::q3act::kJump);
+  CHECK(h.actions & sv::q3act::kJump);
+}
+
+TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
+  const sv::Q3Aas a = two_rooms();
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  sv::Q3BotMoveState ms;
+  sv::Q3BotMoveInit init;
+  init.origin = {-64, 0, 24};
+  init.think_time = 0.1f;
+  init.flags = sv::q3mfl::kOnGround;
+  sv::q3_bot_move_begin(ms, init);
+  sv::Q3BotGoal goal;
+  goal.origin = {64, 0, 24};
+  goal.area = 2;
+  const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(lib, ms, &goal, sv::q3tfl::kDefault);
+  CHECK_MSG(!r.failure && !r.blocked, std::to_string(r.why));
+  CHECK(ms.area == 1 && ms.last_way == 1);
+  CHECK_MSG((r.travel & sv::kQ3TravelKindMask) == static_cast<int32_t>(sv::Q3Travel::walk),
+            std::to_string(r.travel));
+  const sv::Q3BotHands& h = lib.hands[0];
+  CHECK_MSG(h.dir.x > 0.99f && h.speed > 0,
+            std::to_string(h.dir.x) + " " + std::to_string(h.speed));
+  // Without a goal there is nowhere to go.
+  CHECK(sv::q3_bot_move_to_goal(lib, ms, nullptr, sv::q3tfl::kDefault).failure);
+}
+
+TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
+  sv::Q3BotSettings s = sv::q3_bot_settings();
+  CHECK(sv::q3_bot_setting_number(s, "phys_jumpvel") == 270.0f);
+  CHECK(sv::q3_bot_setting(s, "weaponconfig") == "weapons.c");
+  CHECK(!sv::q3_bot_setting_changed(s, "maxclients"));
+  sv::q3_bot_setting_set(s, "maxclients", "8");
+  sv::q3_bot_setting_set(s, "bot_reloadcharacters", "1");
+  CHECK(sv::q3_bot_setting_changed(s, "bot_reloadcharacters"));
+  CHECK(!sv::q3_bot_setting_changed(s, "bot_reloadcharacters"));
+  CHECK(sv::q3_bot_setting_number(s, "maxclients") == 8.0f);
+  CHECK(sv::q3_bot_setting(s, "never_set").empty() &&
+        sv::q3_bot_setting_number(s, "never_set") == 0.0f);
+  const sv::Q3AasPhysics p = sv::q3_aas_physics_from(s);
+  CHECK(p.max_steepness == 0.7f && p.max_step == 19.0f && p.friction == 6.0f);
 }

@@ -26,6 +26,7 @@
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace {
@@ -253,7 +254,7 @@ void run(gl::Lab& lab) {
 
   // The bots' foresight on the bot map: every spawn point stood on, and every walking way run
   // from its start towards its end until the body enters the way's area.
-  const sv::Q3AasPhysics physics;
+  const sv::Q3AasPhysics physics = sv::q3_aas_physics_from(sv::q3_bot_settings());
   int grounded = 0;
   for (const sh::Vec3f p : spawns)
     grounded += sv::q3_aas_on_ground(aas, nullptr, physics, p, sv::kQ3AasPresenceStand, -1);
