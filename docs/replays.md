@@ -557,7 +557,7 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   back by `read_views`. It lives in the meta and not in a track so a split still gives back the
   very files that went in.
 
-## A recording's inputs (M81)
+## A recording's inputs (M84)
 
 A replay file may hold what every player pressed, on its `commands` track (`docs/tv.md` § Players'
 input; `engine/replay/commands.hpp`). `replay inputs` reads it, the same command at every front
@@ -623,7 +623,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `screenshot` | How small is a screenshot in each format at a quality, how much does it lose, and how long does it take to pack? | M23k |
 | `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
 | `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
-| `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M81a |
+| `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M84a |
 | `spectate` | Do spectators through a relay over every network preset step to the player's digest, how late, and at how many bytes a second? | M23f |
 | `se-highlights` | Which moments of a demo are worth watching again, does the finder find each one, and does the play bar show them where they happened? | M23i |
 | `discord` | Against a stand-in Discord client in the lab: the handshake, the activity set and cleared, a join request answered? | M23g |
