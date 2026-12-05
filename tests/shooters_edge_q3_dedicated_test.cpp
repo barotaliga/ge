@@ -467,6 +467,43 @@ TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back)
   fs::remove_all(root);
 }
 
+TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_for) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_notes";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.rules["sv_protocol"] = "classic";
+  c.created["sv_master1"] = "10.0.0.9:27950";
+  c.created["sv_pure"] = "0";
+  c.created["sv_allowdownload"] = "0";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(2);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  // The master looked up, where it is, and a beat to it.
+  CHECK_MSG(
+      t.printed.find("Looking up the master 10.0.0.9:27950.") != std::string::npos &&
+          t.printed.find("The master 10.0.0.9:27950 is at 10.0.0.9:27950.") != std::string::npos &&
+          t.printed.find("Telling the master 10.0.0.9:27950 this server is up.") !=
+              std::string::npos,
+      t.printed);
+  // The connect, with the handshake's round trip.
+  CHECK_MSG(t.printed.find("Client 0 connecting, its challenge answered in ") != std::string::npos,
+            t.printed);
+  // A pack asked for that the server will not send: the console hears why, and the client is
+  // told it may play without it on a server that checks nothing.
+  q3_client_command(t.join->end, "download baseq3/extra.pk3");
+  t.run(1);
+  CHECK_MSG(t.printed.find("Client 0 asked for \"baseq3/extra.pk3\": This server does not send "
+                           "files.") != std::string::npos &&
+                t.printed.find("cl_allowDownload 0") != std::string::npos,
+            t.printed);
+  fs::remove_all(root);
+}
+
 TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_in) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_stall";
   fs::remove_all(root);
