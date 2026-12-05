@@ -942,8 +942,11 @@ TEST(the_server_words_say_what_they_need) {
   // Each says what it does as it starts.
   con.cvars().add({.name = "sb_masters", .fallback = "127.0.0.1:27950"});
   con.execute("globalservers 0 68");
-  CHECK(std::find(con.output().begin(), con.output().end(),
-                  "Requesting servers from the master...") != con.output().end());
+  std::string said;
+  for (const std::string& l : con.output()) said += "\n    " + l;
+  CHECK_MSG(std::find(con.output().begin(), con.output().end(),
+                      "Requesting servers from the master...") != con.output().end(),
+            "globalservers with a master did not say it asks; the console said:" + said);
   con.execute("localservers");
   CHECK(std::find(con.output().begin(), con.output().end(),
                   "Scanning for servers on the local network...") != con.output().end());

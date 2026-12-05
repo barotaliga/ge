@@ -245,7 +245,12 @@ void fighter_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
   {
     size_t kept = 0;
     for (size_t i = 0; i < f.items.size(); i++)
-      if (f.items[i].ent >= 0) f.items[kept++] = std::move(f.items[i]);
+      if (f.items[i].ent >= 0) {
+        // Never an item moved onto itself: a string moved into itself is left empty by some
+        // standard libraries, which lost every kept item's label.
+        if (kept != i) f.items[kept] = std::move(f.items[i]);
+        kept++;
+      }
     f.items.resize(kept);
   }
   // The map's item rules (the game's book, shooterbots/map_book.hpp): an item no goal while
