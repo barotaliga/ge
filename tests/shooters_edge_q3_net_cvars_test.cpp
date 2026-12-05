@@ -31,6 +31,10 @@ TEST(the_join_settings_start_as_the_game_ships_them) {
   CHECK(value(c, "cl_maxping") == "800");
   CHECK(value(c, "activeAction").empty() && value(c, "cl_anonymous") == "0");
   CHECK(value(c, "cl_serverStatusResendTime") == "750");  // the game's spellings found
+  // The player's info as the game sends it.
+  CHECK(value(c, "name") == "UnnamedPlayer" && value(c, "rate") == "3000");
+  CHECK(value(c, "headmodel").empty() && value(c, "cg_predictItems") == "1");
+  CHECK(value(c, "team_model") == "james" && value(c, "team_headmodel") == "*james");
   // The window's state: running, nothing paused or hosted, and a player's line moves none.
   c.execute("cl_paused 1");
   CHECK(value(c, "cl_running") == "1" && value(c, "cl_paused") == "0");

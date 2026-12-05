@@ -270,6 +270,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   c.map = "hall";
   c.maxclients = 4;
   c.rules["sv_protocol"] = "classic";
+  c.created["sv_allowdownload"] = "1";  // the game's default sends nothing
   gs::Server server;
   CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
   if (server.state == nullptr) return;
