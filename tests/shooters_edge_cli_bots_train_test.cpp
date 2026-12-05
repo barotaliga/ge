@@ -6,7 +6,8 @@
 // view (`--init`) unless `--fresh`.
 //
 // ge:summary Tests secli bots train: the rows, read once, the old share, going on, refusals
-// ge:keywords test secli bots-train training-store trained-tsv nets-tsv old-share going-on init fresh refused
+// ge:keywords test secli bots-train training-store trained-tsv nets-tsv old-share
+// ge:keywords going-on init fresh refused
 // ge:skill agent-interface shooterbots testing
 #include <cstdlib>
 #include <filesystem>

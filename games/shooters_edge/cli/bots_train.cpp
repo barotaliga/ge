@@ -228,7 +228,7 @@ std::string last_net(const fs::path& store) {
     if (!line.empty() && line[0] != '#') last = line;
   const size_t a = last.find('\t'), b = a == std::string::npos ? a : last.find('\t', a + 1);
   if (b == std::string::npos) return {};
-  const std::string file = last.substr(a + 1, b - a - 1);
+  std::string file = last.substr(a + 1, b - a - 1);
   std::vector<uint8_t> bytes;
   sb::Net net;
   std::string error;
