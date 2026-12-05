@@ -1198,6 +1198,18 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
     jp.shot_ready =
         jp.shot_pitch == 0 || (std::fabs(dx) < kShotReadyYaw && std::fabs(dy) < kShotReadyPitch);
   }
+  // A trained net at its hands (net_pilot.hpp): the route's goals, the net's keys and view.
+  if (b.net.net && b.pilot.world != nullptr) {
+    const bool turn = !b.aiming && !swim3d && net_pilot_mode(b.pilot.pilot.mode);
+    std::vector<Vec3f> path;
+    if (turn) path = pilot_path(b.pilot.pilot, self.origin);
+    if (net_pilot_step(b.net, *b.pilot.world, self.origin, self.velocity, path, b.yaw, b.pitch,
+                       turn, msec, cmd)) {
+      b.yaw += wrap(cmd.angles.y - b.yaw);
+      b.pitch = cmd.angles.x;
+      b.view_by = "net";
+    }
+  }
   return cmd;
 }
 

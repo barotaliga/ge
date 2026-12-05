@@ -20,6 +20,7 @@
 #include "server/status.hpp"
 #include "server/web_files.hpp"
 #include "shooter/map_repo.hpp"
+#include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
 
@@ -208,7 +209,8 @@ std::span<const gs::GameRule> endpoint_rules() {
           std::span<const gs::GameRule>(gs::kLrconRules),
           std::span<const gs::GameRule>(gs::kWebFilesRules),
           std::span<const gs::GameRule>(kEndpointRules),
-          std::span<const gs::GameRule>(shooters_edge::client::kHotRules)})
+          std::span<const gs::GameRule>(shooters_edge::client::kHotRules),
+          std::span<const gs::GameRule>(shooters_edge::bots::kBotNetRules)})
       for (const gs::GameRule& r : t) out.push_back(r);
     return out;
   }();
