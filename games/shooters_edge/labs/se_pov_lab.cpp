@@ -227,6 +227,7 @@ void run(gl::Lab& lab) {
   }
   const double window_s = 5;
   std::vector<Held> held;
+  held.reserve(r.pov.size());
   for (const cn::TeamMatchReport::PovPair& p : r.pov) held.push_back(hold(p, window_s));
 
   gl::LabTable table{"each player's recording: his client's own against the server's",
