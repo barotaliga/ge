@@ -273,7 +273,10 @@ void q3_use_targets(Q3Game& g, Q3Ent& e, int32_t activator) {
     } else if (g.ents[at].use != Q3Use::none) {
       q3_use(g, g.ents[at], activator);
     }
-    if (!e.in_use) return;
+    if (!e.in_use) {
+      q3_print(g, "An entity was removed while it used its targets.\n");
+      return;
+    }
   }
 }
 

@@ -94,7 +94,10 @@ void ground_missed(Q3Step& s) {
     Vec3f point = org;
     point.z -= 64;
     const Q3Trace tr = s.trace(org, point);
-    if (tr.fraction == 1.0f) q3_jump_animation(s);
+    if (tr.fraction == 1.0f) {
+      q3_jump_animation(s);
+      s.m.met |= kQ3MetLeft;
+    }
   }
   s.ps.ground_entity = kQ3EntityNone;
 }
@@ -119,6 +122,7 @@ void q3_carry(Q3Step& s, sh::CollideMedium medium, bool falling) {
   q3_put(ps.velocity, b.velocity);
   s.impact_speed = b.impact_speed;
   if (!b.stepped) return;
+  s.m.met |= kQ3MetClimbed;
 
   // The view smooths a step by its height.
   const float delta = ps.origin[2] - from_z;
@@ -146,6 +150,7 @@ void q3_find_ground(Q3Step& s) {
 
   switch (b.found) {
     case CollideFound::stuck:
+      s.m.met |= kQ3MetStuck;
       ps.ground_entity = kQ3EntityNone;
       return;
     case CollideFound::open:
@@ -153,10 +158,12 @@ void q3_find_ground(Q3Step& s) {
       ground_missed(s);
       return;
     case CollideFound::thrown:
+      s.m.met |= kQ3MetThrown;
       q3_jump_animation(s);
       ps.ground_entity = kQ3EntityNone;
       return;
     case CollideFound::steep:
+      s.m.met |= kQ3MetSteep;
       ps.ground_entity = kQ3EntityNone;
       return;
     case CollideFound::walk:
@@ -170,6 +177,7 @@ void q3_find_ground(Q3Step& s) {
   }
 
   if (ps.ground_entity == kQ3EntityNone) {  // just landed
+    s.m.met |= kQ3MetLanded;
     q3_crash_land(s);
     // After a real fall (not a walk down a slope) the next jump waits a moment.
     if (s.previous_velocity.z < -200) {

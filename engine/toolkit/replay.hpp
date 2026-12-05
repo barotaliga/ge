@@ -10,6 +10,11 @@
 //       views: each read by its game, a level's views placed on one timeline (the server's
 //       clock, events they share, players seen in two), and a line a view saying how it was
 //       placed and how much of it an eye may switch into
+//   replay inputs <file.ged|file.geds> [--player=<slot>] [--out=<file.tsv>]
+//       what every player pressed (replay/commands.hpp's track): a line a player with its
+//       commands, their rate, how far the view turned and how often each button was held; --out
+//       writes every command as a line of tab-separated text. Needs no game: every front door
+//       lists it
 //
 // The cut and the names are the engine's (replay/export.hpp); the demos' bytes are each game's
 // own writer, which a front door hands the call as `Call::demo_formats`. A game's CLI lists the
@@ -20,6 +25,7 @@
 //
 // ge:summary The replay command group: a .ged or .geds exported as a game's single-view demos
 // ge:keywords toolkit replay export demo single-view pov player level series geds ged
+// ge:keywords inputs commands player-input keys buttons tsv
 // ge:keywords replay_rows demo_formats demo-export merge views sync view_readers demo-merge
 // ge:skill agent-interface replay
 // ge:test tests/toolkit_replay_test.cpp

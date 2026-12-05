@@ -8,9 +8,16 @@
 // - `cg_drawFriend` 0: no mark over the heads of the viewer's team in a team game.
 // - `cg_brassTime`: how long a shell thrown by the machinegun lies, in milliseconds (the
 //   shotgun's three times as long); 0 or less throws none.
+// - `cg_marks` 0: no marks at all, the ones already made unseen too: no bullet holes, scorches
+//   or blood on the walls, no stains under a body's pieces, no blob under a figure.
+// - `cg_shadows`: 1 the blob under a figure; 0 none; 2 and 3 none either (they ask the renderer
+//   for shadows of its own, which the classic picture does not cast).
+// - `cg_scorePlums` 0: no score rises over a kill.
+// - `cg_noProjectileTrail` 1: no smoke behind a rocket or a grenade.
 //
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
-// ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces
+// ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces cg_marks
+// ge:keywords cg_shadows cg_scoreplums cg_noprojectiletrail shadow-blob plum smoke-trail
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #pragma once
@@ -24,6 +31,10 @@ struct Q3FxSwitches {
   bool gibs = true;          // cg_gibs
   bool friend_marks = true;  // cg_drawFriend
   int32_t shells_ms = 2500;  // cg_brassTime
+  bool marks = true;         // cg_marks
+  int32_t shadows = 1;       // cg_shadows: the blob at 1 alone
+  bool plums = true;         // cg_scorePlums
+  bool no_trails = false;    // cg_noProjectileTrail
 };
 
 }  // namespace ge::classic

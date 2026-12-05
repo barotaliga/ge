@@ -192,10 +192,12 @@ Spectated spectate(const ge::net::LinkConditions& link, int bots, int seconds, i
       if (i < sp.held_ms.size())
         out.lags.push_back(static_cast<double>(sp.held_ms[i] - b.index * 1000));
       i++;
-      for (const ge::replay::Chunk& ch : b.chunks)
+      for (const ge::replay::Chunk& ch : b.chunks) {
+        if (ch.track == sv::kRecordCommandsTrack) continue;
         read = (ch.track == sv::kRecordKeyframeTrack ? sv::sample_watch_keyframe(w, ch.bytes)
                                                      : sv::sample_watch_frame(w, ch.bytes)) &&
                read;
+      }
     }
     out.digested += read && e.empty() && sv::sample_watch_hash(w) == digest ? 1 : 0;
   }

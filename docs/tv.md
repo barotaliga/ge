@@ -60,6 +60,7 @@ a demo.
 | `events` | Marks and highlights (`engine/replay/highlights`) | Every game |
 | `chat`, `voice` | Text lines; Opus frames | Every game |
 | `radar` | Low-rate positions and headings for an overhead map (`engine/replay/radar.hpp`: rosters, positions, an outline) | Optional; Shooter's Edge's `demos pack` |
+| `commands` | What every player pressed: the buttons held, the view's angles and the move, command by command (`engine/replay/commands.hpp`, § Players' input) | A game's server (`ServerGame::tv_commands`); a player's own client for its own hands |
 
 - **Trailer.** An index of blocks by time and the final meta (duration, scores). Optional: a live
   stream has none until it ends. The file's SHA-256, which a TV node and the hub list files by, is
@@ -89,6 +90,43 @@ entry is a whole `.ged`, unchanged, so splitting a series gives back the very fi
 - **Splitting and merging.** `secli demos split <series> [<n>...]` writes the entries beside it as
   `<series>-<n>-<entry>.ged`; `secli demos merge <series> <recording>...` makes one from replay
   files, series (flattened) and classic recordings (packed as replay files first), in order.
+
+## Players' input
+
+`engine/replay/commands.hpp`. A recording that holds where every player was says what happened; the
+`commands` track says what each player pressed to make it happen: for every command the game ran,
+the player's slot, how long the command lasted, the buttons held (a bit each), the view's three
+angles, the move asked for (forward, right, up) and what it chose (a weapon, an impulse). A
+player's own machine adds the pointer's raw counts during the command, which no server sees. A keys
+overlay, a referee and anyone who studies how a player moves read it, and so does a bot that
+learns from people: a recording made by a server holds every player's exact hands, not one's.
+
+- **A chunk** is one frame's commands in the order run. Each is written against that player's
+  command before: a mask says which fields changed and only those follow, so a player who holds
+  still costs two bytes a command. Angles and moves are 32-bit floats kept bit for bit (written
+  as their bits XORed with the bits before, a short number for a small turn): they are the
+  game's own numbers, in its own degrees and units.
+- **A block reads on its own.** The writer and the reader both forget every player's last command
+  where a block ends, so a seek, a late viewer and a cut file lose nothing.
+- **The header says how to read it** in four meta words: `commands` (`server`: every player as
+  the server ran them; `client`: the recorder's own), `command_buttons` (the bits' names from
+  bit 0 up), `command_view` and `command_move` (the units, in words). No game code is needed.
+- **A server records it** when its game hands its commands over (`ServerGame::tv_commands`: the
+  commands it ran in the last frame) and `sv_demo_inputs` is 1, the default. A track the header
+  does not list is not in the file, so a reader takes chunks by their track and passes by one it
+  does not know.
+- **Reading one**: `<game>_cli replay inputs <file.ged|file.geds>` lists each player's commands,
+  their rate, how far the view turned and how often each button was held; `--out=<file.tsv>`
+  writes every command as a line (`docs/replays.md` § A recording's inputs).
+
+**Who may see it.** A player's exact input is more than a spectator sees, so the server's owner
+decides: `sv_demo_inputs 0` keeps it out of the server's recordings and its TV broadcast alike
+(they are the same bytes). It defaults to 1 because the track adds nothing a recording does not
+already give away in coarser form (where each player stood and looked, many times a second), a
+broadcast is already held back by `sv_tvdelay`, and a referee wants it most on the servers that
+never thought to turn it on. A player's own client can record only its own hands. The cost
+(`replay-commands` lab): between 6 and 7 bytes a command in the file against 44 as a plain record,
+230 kB a minute for eight players at 77 commands a second each, most of it the view's angles.
 
 ## The TV node
 
@@ -222,6 +260,49 @@ final_e1m2.mvd   The decider, e1m2
 `tests/shooters_edge_tv_program_test.cpp` reads a folder, browses, picks, watches one to its end
 and opens a link into one; the `se-tv-playlists` lab does it with the player's own folder and
 draws the page.
+
+### Demo sources
+
+`setv --source=<address>` points a node at recordings kept somewhere on the web and offers them
+as playlists to browse, each recording fetched only when a viewer first picks it
+(`games/shooters_edge/client/tv_demo_source.hpp`, M57m). It goes with `--playlist` and
+`--playlists` or stands alone, and may be given more than once (or as a list with commas).
+
+- **The address.** `archive:<item>[/<path>]` or an Internet Archive item's page
+  (`https://archive.org/details/<item>` or `.../download/<item>`), kept to a file or a folder of
+  it when a path is given; `github:<owner>/<repo>[@<ref>][/<folder>]` or the repository's page,
+  the forms a server's map repositories take.
+- **The listing**, once as the node starts: an item's files from its metadata, a repository's
+  from its tree. A file with a recording's ending (`.dem`, `.qwd`, `.mvd`, `.dm2`, `.mvd2`,
+  `.dm_66` to `.dm_68`, `.ged`, `.geds`, `.dz`) is a recording. A Dzip or a zip archive is opened
+  by its directory alone, fetched as ranges of the file (a Dzip's head and then its directory, a
+  zip's last 64 KB and then its directory), so an item of one archive of nine thousand
+  recordings is listed for a few hundred KB in about two seconds; every entry of it that is a
+  recording is one of the source's. An item of more than 64 archives takes the small ones
+  (under 4 MB) whole, a packed recording each.
+- **The playlists**: one a folder (an archive's folders are folders too), titled by the folder's
+  last part, described by the source's title and the folder's path; a folder too long for one is
+  cut into parts. A playlist of more than 64 recordings goes to viewers as its title, its count
+  and a key: its entries are a file on the node (in the cache), fetched by that key when a viewer
+  picks it or opens a link into it.
+- **A recording's key** is the SHA-256 of the source's address and the recording's path, the same
+  every run, so a link (`#list=<id>&demo=<key>&t=<s>`) keeps working after a restart.
+- **The fetch.** A viewer's `get` for a key the node has not fetched waits while the node fetches
+  it (four at once): the whole file, or its range of the archive with a little slack, unpacked
+  (a Dzip entry written back, a zip entry inflated) and checked against the archive's checksum.
+  It is written to the cache folder (`--cache=<folder>`, by default `setv-cache` in the system's
+  temporary folder) and put in the node's library, so the next viewer and the next run are served
+  from the disk. A fetch that fails is told to the waiting viewers as missing and said in the log.
+- **What a viewer sees**: the source's playlists on the Playlists page with their counts; a
+  recording's length is not known until it is fetched, so the rows of a source's playlist show
+  none.
+
+`tests/shooters_edge_tv_demo_source_test.cpp` reads every form of the address, an item's metadata
+and a repository's tree, and lists an item of a loose recording, a Dzip and a zip from a web
+server on the loopback by ranges, fetches each recording and the cache;
+`tests/shooters_edge_tv_program_test.cpp` fetches a long playlist's entries on a pick and on a
+link; the `se-tv-sources` lab does the whole of it against an item written in code, or a real one
+with `--source=<address>`, and draws the page.
 
 ## The server as a source
 

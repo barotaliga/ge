@@ -171,6 +171,35 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: no shells are thrown; 2500 (the default)",
           .related = "cg_gibs"},
          &on.shells_ms);
+  v.bind({.name = "cg_marks",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether shots, blasts and blood leave marks on walls and floors, and a "
+                  "figure its shadow under it.",
+          .values = "0: none, the ones made already hidden too; 1: marks left (the default)",
+          .related = "cg_shadows"},
+         &on.marks);
+  v.bind({.name = "cg_shadows",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "The shadow under a figure.",
+          .values = "0: none; 1: a soft dark blob (the default); 2, 3: none in this picture",
+          .related = "cg_marks"},
+         &on.shadows);
+  v.bind({.name = "cg_scorePlums",
+          .fallback = "1",
+          .flags = con::kArchive | con::kUserInfo,
+          .help = "Whether the points of a kill rise over it.",
+          .values = "0: no; 1: yes (the default)",
+          .related = "cg_draw2D"},
+         &on.plums);
+  v.bind({.name = "cg_noProjectileTrail",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether rockets and grenades fly without the smoke behind them.",
+          .values = "0: smoke behind them (the default); 1: none",
+          .related = "cg_marks"},
+         &on.no_trails);
 }
 
 bool& q3_gesture_held() {

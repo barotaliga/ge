@@ -42,11 +42,14 @@ const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 // What no build, test or package reads (ci.yml's gates job counts prose the same way).
 const PROSE = /^(docs\/|\.agents\/|\.changes\/|porting\/.*\.md$|[^/]*\.md$|LICENSE$|\.gitignore$)/;
 const CXX = /\.(cpp|hpp|h)$/;
+// Offline programs no build, test or package reads: the bots' net trainer (PyTorch, run by hand).
+const OFFLINE = /^genres\/shooterbots\/train\//;
 
 // The unit a changed file belongs to: {unit, kind} or {wide: why}. `isModule(dir)` says whether a
 // directory holds a LICENSE.md of its own.
 export function unitOf(path, isModule) {
   if (PROSE.test(path)) return { kind: "prose" };
+  if (OFFLINE.test(path)) return { kind: "prose" };
   if (/^tests\/(golden|digests)\//.test(path)) return { kind: "data", unit: path };
   if (!CXX.test(path)) return { wide: `${path} is not C++ source, so the build itself may change` };
   const parts = path.split("/");
@@ -180,6 +183,7 @@ function selftest() {
   eq(unit("tests/main.cpp"), "wide", "the tests' runner");
   eq(unit("tests/golden/core_num.txt"), "tests/golden/core_num.txt", "test data");
   eq(unit("docs/goals/M65.md"), "none", "prose");
+  eq(unit("genres/shooterbots/train/botml_train.py"), "none", "the offline trainer");
   eq(unit("cmake/Fp.cmake"), "wide", "a build file");
   eq(unit("engine/render/sky.wgsl"), "wide", "a shader");
   eq(

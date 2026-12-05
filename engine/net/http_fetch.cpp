@@ -251,7 +251,11 @@ bool open(HttpFetch& f, double now_s) {
   if (!f.options.referer.empty()) request += "Referer: " + f.options.referer + "\r\n";
   if (!f.options.accept_encoding.empty())
     request += "Accept-Encoding: " + f.options.accept_encoding + "\r\n";
-  if (f.options.from > 0) request += "Range: bytes=" + std::to_string(f.options.from) + "-\r\n";
+  if (f.options.from > 0 || f.options.to >= 0) {
+    request += "Range: bytes=" + std::to_string(std::max<int64_t>(f.options.from, 0)) + "-";
+    if (f.options.to >= 0) request += std::to_string(f.options.to);
+    request += "\r\n";
+  }
   request += "Accept: */*\r\nConnection: close\r\n\r\n";
   if (!u.https) {
     send(f, request);
@@ -533,12 +537,13 @@ bool http_step(HttpFetch& f, double now_s) {
       open(f, now_s);
       return f.state == HttpState::failed;
     }
-    if (h.status == 416 && f.options.from > 0) {
+    const bool ranged = f.options.from > 0 || f.options.to >= 0;
+    if (h.status == 416 && ranged) {
       fail(f, "Range not satisfiable");
       return true;
     }
     if (h.status == 206) {  // the rest of the file from where the resume asked
-      if (f.options.from <= 0 || h.range_start != f.options.from) {
+      if (!ranged || h.range_start != std::max<int64_t>(f.options.from, 0)) {
         fail(f, "Transferred a partial file");
         return true;
       }
@@ -546,7 +551,8 @@ bool http_step(HttpFetch& f, double now_s) {
       f.offset = h.range_start;
       f.total = h.range_total;
     }
-    const int64_t whole_size = f.total >= 0 ? f.total : h.length;
+    // A range's piece is held to the cap, not the file it is cut from.
+    const int64_t whole_size = f.total >= 0 && f.options.to < 0 ? f.total : h.length;
     if (whole_size >= 0 && static_cast<uint64_t>(whole_size) > f.options.most_bytes) {
       fail(f, "Maximum file size exceeded");
       return true;
@@ -557,7 +563,7 @@ bool http_step(HttpFetch& f, double now_s) {
     f.sha256 = std::move(h.sha256);
   }
   const size_t have = f.raw.size() - f.head_end;
-  const auto offset = static_cast<size_t>(f.offset);
+  const auto offset = f.options.to >= 0 ? size_t{0} : static_cast<size_t>(f.offset);
   const size_t most = offset < f.options.most_bytes ? f.options.most_bytes - offset : 0;
   bool whole = false;
   if (f.status == 204 || f.status == 304 || (f.status >= 100 && f.status < 200)) {

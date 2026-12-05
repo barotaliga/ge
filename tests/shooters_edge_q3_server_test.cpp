@@ -20,6 +20,7 @@
 #include "brush/trace.hpp"
 #include "check.hpp"
 #include "shooter/collision_sets.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -412,6 +413,49 @@ TEST(a_configs_own_names_reach_the_rules) {
   CHECK(r.console("set disable_weapon_rocketlauncher 0"));
   CHECK_MSG(r.start(hall_spec(), error), error);
   CHECK(items_of("weapon_rocketlauncher") == rockets);
+}
+
+// What the rules print for a server to read: the lines a map starts and ends with, and the three
+// looks a host turns on (each move's meetings, each hit, the entity table once).
+TEST(the_rules_print_what_a_server_looks_at) {
+  sv::RulesRunner r = made();
+  sv::Q3Server& s = *sv::q3_of(r);
+  const auto has = [&](std::string_view want, size_t from = 0) {
+    for (size_t i = from; i < r->console.size(); ++i)
+      if (r->console[i].find(want) != std::string::npos) return true;
+    return false;
+  };
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(has("------- Game Initialization -------") && has("gamename: baseq3"));
+  CHECK(has("gamedate: ShootersEdge"));
+  CHECK(has(" items registered") && has("Not logging to disk."));
+  r.console("gamedate 1999");  // only the program sets it
+  CHECK(s.game.set.game_date.starts_with("ShootersEdge"));
+  CHECK(r.console("g_debugmove 1"));
+  CHECK(r.console("g_debugdamage 1"));
+  r.connect(0, "one", false, false);
+  Hands hands;
+  hands.sends[0] = true;
+  run(r, hands, 40);
+  CHECK(s.game.level.moves > 0);
+  CHECK(has(":Land"));  // the spawn drops the body onto the floor
+  sv::q3_damage(s.game, s.game.ents[0], {.damage = 30, .means = 0});
+  run(r, hands, 1);  // the frame's lines reach the console
+  CHECK(has("client:0 health:"));
+  CHECK(has(" damage:30 armor:0"));
+  const size_t before = r->console.size();
+  CHECK(r.console("g_listentity 1"));
+  run(r, hands, 2);
+  CHECK(has("   0: player", before) && has("   1: ", before));
+  CHECK(!s.game.set.list_entities && s.cvars.find("g_listentity")->value == "0");
+  const size_t listed = r->console.size();
+  run(r, hands, 2);
+  CHECK(!has("   0: player", listed));  // once
+  CHECK(r.console("entitylist"));
+  CHECK(has(": general bodyque", listed));  // the kind in words
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(has("==== ShutdownGame ====", listed));
 }
 
 // A restart typed with no seconds counts five down on the warm-up's clock before the host is

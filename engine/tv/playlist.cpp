@@ -148,6 +148,14 @@ int shelf_find(const std::vector<NamedPlaylist>& shelf, std::string_view id) {
   return -1;
 }
 
+size_t named_count(const NamedPlaylist& p) {
+  return p.list.entries.empty() && !p.entries_key.empty() ? p.count : p.list.entries.size();
+}
+
+int64_t named_length_ms(const NamedPlaylist& p) {
+  return p.list.entries.empty() && !p.entries_key.empty() ? p.length_ms : playlist_round_ms(p.list);
+}
+
 std::vector<int> playlist_order(int count, bool shuffle, uint32_t seed, int first) {
   std::vector<int> order(static_cast<size_t>(std::max(count, 0)));
   std::iota(order.begin(), order.end(), 0);

@@ -173,6 +173,7 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
+  g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
@@ -197,6 +198,7 @@ bool change_map(Game& g, const std::string& name) {
 void same_map(Game& g) {
   g.cvars.apply_latched();
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
+  g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
   tell_packs(g, g.level->name);
   if (q3_serve_start(g.serve, *g.level)) g.said.push_back("Serving the map " + g.level->name + ".");
   g.maps_served++;
@@ -531,6 +533,7 @@ void pass(Game& g, int64_t now_us) {
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
   q3_serve_frame(g.serve, now_us);
+  if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
   keep_log(g);
   drain(g);
   run_rcons(g);

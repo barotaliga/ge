@@ -190,8 +190,13 @@ void q3_clear_registered_items(Q3Game& g) {
 void q3_save_registered_items(Q3Game& g) {
   const size_t count = gc::q3_items().size();
   std::string text(count, '0');
+  int32_t kinds = 0;
   for (size_t i = 0; i < count; ++i)
-    if (g.level.items_registered[i]) text[i] = '1';
+    if (g.level.items_registered[i]) {
+      text[i] = '1';
+      ++kinds;
+    }
+  q3_print(g, std::to_string(kinds) + " items registered\n");
   q3_set_config(g, kQ3CsItems, std::move(text));
 }
 

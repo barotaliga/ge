@@ -385,6 +385,14 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "folder, a match with the last one's line-up joining it in one series (.geds); 2: every "
        "match a file of its own",
        &c.autorecord);
+  const std::string demo_inputs = std::to_string(c.demo_inputs);
+  bind("sv_demo_inputs", demo_inputs, cn::kServer,
+       "Whether the server's recordings and its TV broadcast keep what every player pressed: the "
+       "buttons held, the view's angles and the moves, command by command.",
+       CvarKind::integer, 0, 1,
+       "0: none, a recording holds where players were and no more; 1: every player's input (the "
+       "default), read by a keys overlay, a referee and anyone who studies how a player moves",
+       &c.demo_inputs);
   const std::string demo_max = std::to_string(c.demo_max_kib);
   const std::string demo_dir_max = std::to_string(c.demo_max_dir_kib);
   const std::string demo_clear = std::to_string(c.demo_clear_old);
