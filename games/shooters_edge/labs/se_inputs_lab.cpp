@@ -691,7 +691,7 @@ void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
       own.insert(own.end(), d.state.commands.begin(), d.state.commands.end());
   }
   // The counts a mouse at 0.022 degrees a count, sensitivity 3, gave for each turn of the view (a
-  // turn left is a move left): what the window keeps beside each command it sends (M81c).
+  // turn left is a move left): what the window keeps beside each command it sends (M84c).
   cl::DemoPackOptions options;
   for (size_t i = 0; i < own.size(); i++) {
     double turn = i == 0 ? 0.0 : double(own[i].angles.y) - double(own[i - 1].angles.y);
