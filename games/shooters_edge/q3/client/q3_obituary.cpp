@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_obituary_test.cpp
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -64,26 +65,36 @@ const Told* told_of(int32_t means) {
   return means == gc::kQ3MeansTelefrag ? &kTelefrag : nullptr;
 }
 
-// The words for one's own weapon, by the voice: her, its, his.
+// One's own weapon: its words, `@` the voice's reflexive word ("herself") and `~` its possessive
+// ("her"). Any weapon not listed is the last row's.
+struct OwnWords {
+  int32_t means;
+  std::string_view words;
+};
+constexpr std::array<OwnWords, 5> kOwnWords = {{
+    {gc::kQ3MeansGrenadeSplash, "tripped on ~ own grenade"},
+    {gc::kQ3MeansRocketSplash, "blew @ up"},
+    {gc::kQ3MeansPlasmaSplash, "melted @"},
+    {gc::kQ3MeansBfgSplash, "should have used a smaller gun"},
+    {-1, "killed @"},
+}};
+
 std::string own_words(int32_t means, gc::Q3Voice voice) {
-  const char* self = voice == gc::Q3Voice::female   ? "herself"
-                     : voice == gc::Q3Voice::neuter ? "itself"
-                                                    : "himself";
-  const char* whose = voice == gc::Q3Voice::female   ? "her"
-                      : voice == gc::Q3Voice::neuter ? "its"
-                                                     : "his";
-  switch (means) {
-    case gc::kQ3MeansGrenadeSplash:
-      return std::string("tripped on ") + whose + " own grenade";
-    case gc::kQ3MeansRocketSplash:
-      return std::string("blew ") + self + " up";
-    case gc::kQ3MeansPlasmaSplash:
-      return std::string("melted ") + self;
-    case gc::kQ3MeansBfgSplash:
-      return "should have used a smaller gun";
-    default:
-      return std::string("killed ") + self;
+  constexpr std::array<std::array<std::string_view, 2>, 3> kVoice = {
+      {{"himself", "his"}, {"herself", "her"}, {"itself", "its"}}};
+  const auto& [self, whose] = kVoice[static_cast<size_t>(voice)];
+  const auto row = std::find_if(kOwnWords.begin(), kOwnWords.end() - 1,
+                                [&](const OwnWords& w) { return w.means == means; });
+  std::string out;
+  for (const char c : row->words) {
+    if (c == '@')
+      out += self;
+    else if (c == '~')
+      out += whose;
+    else
+      out += c;
   }
+  return out;
 }
 
 }  // namespace
