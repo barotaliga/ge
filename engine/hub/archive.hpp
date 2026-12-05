@@ -45,6 +45,7 @@
 namespace ge::hub {
 
 constexpr int kDemosPerPage = 15;
+constexpr int kMostPerPage = 500;  // `?per=` a program reading the whole archive asks (a TV node)
 
 struct DemoPlayer {
   std::string name, team;
@@ -136,6 +137,7 @@ struct DemoQuery {
   std::string mode, map, player, team, tag, server;
   int days = 0;  // 0: any age
   int page = 1;
+  int per = kDemosPerPage;  // rows a page: the Demos page's 15, up to kMostPerPage for a reader
 };
 
 struct DemoPage {
