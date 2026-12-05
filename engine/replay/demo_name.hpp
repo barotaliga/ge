@@ -24,7 +24,7 @@
 //   stem, {".ged"});  // stem, else stem_2, stem_3...
 //
 // ge:summary A recording's file name from a template of {words} filled from the match
-// ge:keywords demo-name recording-name fill_demo_name free_demo_name DemoNameFacts versus pov
+// ge:keywords demo-name recording-name fill_demo_name free_demo_name demo-name-facts versus pov
 // ge:keywords multiview demo_name_pov demo_name_multiview template placeholders unique-suffix
 // ge:keywords local_utc_offset add_demo_name_cvars demo_clock date-time file-name-cleaning
 // ge:keywords mode-word nonn
