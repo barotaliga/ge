@@ -538,7 +538,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
       - run: ccache --zero-stats
       - run: cmake --preset release
-      - run: cmake --build --preset release
+      # Past a file that fails (-k 0): one round names every MSVC warning, not the first alone.
+      - run: cmake --build --preset release -- -k 0
       - run: ccache --show-stats
       # Saved after a failed build too: what did compile is the next run's head start.
       - if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
