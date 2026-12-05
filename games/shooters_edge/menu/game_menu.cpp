@@ -368,6 +368,11 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
       if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
       return std::span<const uint8_t>(store);
     });
+  // A mod's own menus, when the game has the hook and the mod carries them.
+  hosted_.reset();
+  if (const HostedMenus* hook = game_table(*table_).hosted;
+      hook != nullptr && game_files_ != nullptr && con_ != nullptr)
+    hosted_ = hook->start({.files = game_files_, .console = con_});
   return *table_;
 }
 
@@ -407,6 +412,11 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
+  if (hosted_) {  // every page is the mod's own: the one over a level, or its main one
+    game_table(*table_).hosted->open(hosted_.get(), host.in_level);
+    open_ = true;
+    return;
+  }
   in_gallery_ = false;
   in_servers_ = false;
   in_demos_ = false;
@@ -771,6 +781,10 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     }
     return;
   }
+  if (hosted_) {
+    if (!game_table(*table_).hosted->update(hosted_.get(), in, dt)) hide();
+    return;
+  }
   if (in_gallery_) {
     update_gallery(in, host);
     return;
@@ -936,6 +950,10 @@ void GameMenu::draw_figure(ui::DrawList& list) {
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   problems_.clear();
   if (!open_) return;
+  if (hosted_) {
+    game_table(*table_).hosted->draw(hosted_.get(), list, width, height, t);
+    return;
+  }
   if (in_gallery_) {
     gallery_page_.draw(list, gallery_, width, height, style_);
     problems_ = gallery_page_.problems();

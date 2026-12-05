@@ -168,6 +168,13 @@ const ge::ui::Image* material_picture(Q3HudFigures& figures, Q3HudArt& art,
   };
   const ge::brush::Material* m = art.materials != nullptr ? art.materials->find(material) : nullptr;
   if (m == nullptr || m->file.empty() || !m->fault.empty()) return file(material);
+  // A glow (every stage added to what is under it) only lights what is behind it: the drawer
+  // has no blending, so it is left out rather than drawn as a solid sheet.
+  const bool glow = !m->stages.empty() &&
+                    std::all_of(m->stages.begin(), m->stages.end(), [](const ge::brush::Stage& st) {
+                      return st.src == ge::brush::Factor::one && st.dst == ge::brush::Factor::one;
+                    });
+  if (glow) return nullptr;
   auto it = figures.painted.find(material);
   if (it == figures.painted.end())
     it = figures.painted.emplace(std::string(material), q3_paint_material(*m, file)).first;
@@ -289,16 +296,38 @@ double q3_figure_view(const ge::overview::Mesh& mesh, const Q3FigureBox& box,
   return static_cast<double>(size) / (2.0 * static_cast<double>(ahead * kQ3FigureHalfTan));
 }
 
+const Q3HudFigures::Built* q3_figure_built(Q3HudFigures& figures, Q3HudArt& art,
+                                           std::string_view model, std::string_view flat) {
+  std::string key(model);
+  if (is_head(model)) key += '|', key += flat;
+  auto it = figures.built.find(key);
+  if (it == figures.built.end())
+    it = figures.built.emplace(key, build(figures, art, model, flat)).first;
+  return it->second.mesh.idx.empty() ? nullptr : &it->second;
+}
+
+bool q3_figure_bounds(Q3HudFigures& figures, Q3HudArt& art, std::string_view model,
+                      ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
+  // A head has pictures only with a skin: its box is the same in every one.
+  std::string flat;
+  if (is_head(model))
+    flat = std::string(model.substr(0, model.size() - std::string_view("head.md3").size())) +
+           "icon_default";
+  const Q3HudFigures::Built* built = q3_figure_built(figures, art, model, flat);
+  if (built == nullptr) return false;
+  lo = {built->box.lo[0], built->box.lo[1], built->box.lo[2]};
+  hi = {built->box.hi[0], built->box.hi[1], built->box.hi[2]};
+  return true;
+}
+
 const ge::ui::Image* q3_hud_figure(Q3HudFigures& figures, Q3HudArt& art, const hud::Q3HudOp& op,
                                    int place, int size) {
   if (op.name.empty() || place < 0 || size <= 0) return nullptr;
   std::string key(op.name);
   if (is_head(op.name)) key += '|', key += op.fallback;
-  auto it = figures.built.find(key);
-  if (it == figures.built.end())
-    it = figures.built.emplace(key, build(figures, art, op.name, op.fallback)).first;
-  const Q3HudFigures::Built& built = it->second;
-  if (built.mesh.idx.empty()) return nullptr;
+  const Q3HudFigures::Built* found = q3_figure_built(figures, art, op.name, op.fallback);
+  if (found == nullptr) return nullptr;
+  const Q3HudFigures::Built& built = *found;
   while (figures.shown.size() <= static_cast<size_t>(place)) figures.shown.emplace_back();
   Q3HudFigures::Shown& shown = figures.shown[static_cast<size_t>(place)];
   if (shown.key == key && shown.size == size && shown.yaw == op.yaw && shown.pitch == op.pitch &&

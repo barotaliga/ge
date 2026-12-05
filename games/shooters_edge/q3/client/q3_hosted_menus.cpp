@@ -1,0 +1,202 @@
+// A mod's own Quake III Arena menus in the window (q3_hosted_menus.hpp): the module started at
+// the window's size, the frame's input turned into the game's keys and pointer, its pages drawn.
+//
+// ge:summary A mod's own Quake III Arena menus in the window: input mapped, pages drawn
+// ge:keywords q3 ui hosted-menus mod-menu window key-mapping pointer console-lines
+// ge:skill ui progs shooter
+// ge:test tests/shooters_edge_q3_ui_host_test.cpp
+#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
+
+#include <cctype>
+#include <cmath>
+#include <ctime>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "console/binds.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/q3/client/q3_cgame_draw.hpp"
+#include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/q3/client/q3_ui_host.hpp"
+#include "shooters_edge/q3/defs/q3_keys.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace content = ge::classic::content;
+
+struct Menus {
+  const content::SearchPath* files = nullptr;
+  ge::console::Console* console = nullptr;
+  std::vector<uint8_t> module;
+  content::MaterialSet materials;
+  Q3HudArt art;
+  Q3HudFigures figures;
+  Q3Ui ui;
+  Q3CgameFrame frame;
+  int width = 0, height = 0;  // the size it was started at
+  bool in_level = false;      // the page asked for last is the one over a level
+  float pointer_x = -1, pointer_y = -1;
+  float carry_x = 0, carry_y = 0;  // the pointer's motion not yet handed over (under one unit)
+  int32_t clock_ms = 0;
+};
+
+void say(Menus& m, const std::string& line) { m.console->print(line); }
+
+// What the module printed and the console lines it ran, handed to the player's console (the lines
+// queued, so a line that changes the game runs after the module's call is over).
+void hand_over(Menus& m) {
+  size_t from = 0;
+  for (size_t end; (end = m.frame.printed.find('\n', from)) != std::string::npos; from = end + 1)
+    if (end > from) m.console->print(m.frame.printed.substr(from, end - from));
+  for (const std::string& line : m.frame.console) m.console->append(line + "\n");
+  m.frame.clear();
+}
+
+// The player's bind of the game's key number `key` (its name as the console spells it).
+std::string console_key(int32_t key) {
+  std::string name = ge::classic::q3_key_name(key), spelled;
+  if (ge::console::normalize_key(name, spelled)) return spelled;
+  for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return name;
+}
+
+// The module loaded and started at `width` by `height`, then the page asked for opened.
+bool begin(Menus& m, int width, int height) {
+  Q3UiHost host;
+  host.core.cvars = &m.console->cvars();
+  host.core.read = content::file_reader(*m.files);
+  host.core.folder = m.files->own.empty() ? m.files->folder : m.files->own;
+  const content::SearchPath* files = m.files;
+  host.core.list = [files](std::string_view dir, std::string_view ext) {
+    std::string folder(dir);
+    while (!folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.pop_back();
+    if (ext == "/") return content::folders_in(*files, folder + "/");
+    std::vector<std::string> names = content::files_in(*files, folder + "/", ext);
+    for (std::string& name : names) name.erase(0, folder.size() + 1);
+    return names;
+  };
+  host.core.date_seconds = static_cast<int32_t>(std::time(nullptr));
+  host.width = width, host.height = height;
+  host.has = [files](std::string_view name) {
+    std::vector<uint8_t> scratch;
+    return !content::peek_file(*files, name, scratch).empty();
+  };
+  host.bounds = [&m](std::string_view model, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
+    return q3_figure_bounds(m.figures, m.art, model, lo, hi);
+  };
+  ge::console::Console* con = m.console;
+  host.binding = [con](int32_t key) {
+    return con->binds().get(ge::console::BindMode::game, console_key(key));
+  };
+  host.bind = [con](int32_t key, std::string_view command) {
+    if (command.empty())
+      con->binds().remove(ge::console::BindMode::game, console_key(key));
+    else
+      con->binds().set(ge::console::BindMode::game, console_key(key), command);
+  };
+  m.ui = Q3Ui{};
+  m.frame.clear();
+  std::string error;
+  if (!q3_ui_load(m.ui, m.module, std::move(host), error)) {
+    say(m, "The mod's own menus do not load: " + error);
+    return false;
+  }
+  if (!q3_ui_start(m.ui, m.clock_ms, m.frame) ||
+      !q3_ui_open(m.ui, m.in_level ? Q3UiMenu::in_game : Q3UiMenu::main, m.frame)) {
+    say(m, "The mod's own menus stopped: " + m.ui.fault);
+    return false;
+  }
+  m.width = width, m.height = height;
+  hand_over(m);
+  return true;
+}
+
+std::shared_ptr<void> start(const menu::HostedMenusStart& s) {
+  if (s.files == nullptr || s.console == nullptr) return nullptr;
+  auto m = std::make_shared<Menus>();
+  if (!content::mod_file(*s.files, "vm/ui.qvm", "baseq3", m->module)) return nullptr;
+  m->files = s.files;
+  m->console = s.console;
+  m->materials = content::open_materials(*s.files);
+  m->art.files = s.files;
+  m->art.materials = &m->materials.book;
+  if (!begin(*m, 640, 480)) return nullptr;  // the reason told: our own pages show
+  say(*m, "The mod's own menus are shown.");
+  return m;
+}
+
+void open(void* menus, bool in_level) {
+  Menus& m = *static_cast<Menus*>(menus);
+  m.in_level = in_level;
+  m.pointer_x = m.pointer_y = -1;
+  if (!m.ui.fault.empty()) return;
+  q3_ui_open(m.ui, in_level ? Q3UiMenu::in_game : Q3UiMenu::main, m.frame);
+  hand_over(m);
+}
+
+void press(Menus& m, int32_t key) {
+  q3_ui_key(m.ui, key, true, m.frame);
+  q3_ui_key(m.ui, key, false, m.frame);
+}
+
+bool update(void* menus, const ge::ui::MenuInput& in, double dt) {
+  Menus& m = *static_cast<Menus*>(menus);
+  m.clock_ms += static_cast<int32_t>(std::lround(dt * 1000));
+  if (!m.ui.fault.empty()) return false;
+  namespace k = ge::classic;
+  if (in.pointer_moved && m.height > 0) {
+    // Its cursor is kept on a 480-line screen: the window's motion scaled to it.
+    if (m.pointer_x >= 0) {
+      const float scale = 480.0F / static_cast<float>(m.height);
+      m.carry_x += (in.pointer_x - m.pointer_x) * scale;
+      m.carry_y += (in.pointer_y - m.pointer_y) * scale;
+      const auto dx = static_cast<int32_t>(m.carry_x), dy = static_cast<int32_t>(m.carry_y);
+      m.carry_x -= static_cast<float>(dx), m.carry_y -= static_cast<float>(dy);
+      if (dx != 0 || dy != 0) q3_ui_mouse(m.ui, dx, dy, m.frame);
+    }
+    m.pointer_x = in.pointer_x, m.pointer_y = in.pointer_y;
+  }
+  if (in.up) press(m, k::kQ3KeyUp);
+  if (in.down) press(m, k::kQ3KeyDown);
+  if (in.left) press(m, k::kQ3KeyLeft);
+  if (in.right) press(m, k::kQ3KeyRight);
+  if (in.erase) press(m, k::kQ3KeyBackspace);
+  if (in.del) press(m, k::q3_key_number("DEL"));
+  for (const char c : in.typed)
+    if (static_cast<unsigned char>(c) >= 32 && static_cast<unsigned char>(c) < 127)
+      q3_ui_char(m.ui, c, m.frame);
+  if (in.click) press(m, k::kQ3KeyMouse1);
+  if (in.accept) press(m, k::kQ3KeyEnter);
+  if (in.back) press(m, k::kQ3KeyEscape);
+  hand_over(m);
+  return m.ui.fault.empty() && (m.ui.catcher & 2) != 0;
+}
+
+void draw(void* menus, ge::ui::DrawList& list, int width, int height, double t) {
+  Menus& m = *static_cast<Menus*>(menus);
+  if (!m.ui.fault.empty() || width <= 0 || height <= 0) return;
+  // Started again at the window's own size, so its pages are laid out for it (its own margins on
+  // a wide window); the page asked for opened again.
+  if ((width != m.width || height != m.height) && !begin(m, width, height)) return;
+  (void)t;
+  m.frame.clear();
+  if (!q3_ui_refresh(m.ui, m.clock_ms, m.frame)) {
+    say(m, "The mod's own menus stopped: " + m.ui.fault);
+    return;
+  }
+  draw_q3_cgame_frame(list, m.figures, m.art, q3_ui_module(m.ui), m.frame);
+  hand_over(m);
+}
+
+}  // namespace
+
+const menu::HostedMenus& q3_hosted_menus() {
+  static const menu::HostedMenus hooks{start, open, update, draw};
+  return hooks;
+}
+
+}  // namespace shooters_edge::client
