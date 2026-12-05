@@ -7,6 +7,7 @@
 // ge:test tests/net_node_test.cpp
 #include "net/node.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace ge::net {
@@ -437,6 +438,18 @@ void node_init(Node& node, const NodeConfig& config, Transport& transport) {
   node.seen.assign(node.config.security.on && node.config.accept ? kSeenTokens : 0, SeenToken{});
   node.addresses.assign(node.config.guards.address_per_s > 0 ? kAddressBuckets : 0, Bucket{});
   node.handshakes = Bucket{};
+}
+
+bool node_set_max_peers(Node& node, int max_peers) {
+  max_peers = std::clamp(max_peers, 1, kMaxPeers);
+  for (size_t i = static_cast<size_t>(max_peers); i < node.peers.size(); i++)
+    if (node.peers[i].state != PeerState::free) return false;
+  const size_t had = node.peers.size();
+  node.peers.resize(static_cast<size_t>(max_peers));
+  for (size_t i = had; i < node.peers.size(); i++)
+    connection_init(node.peers[i].conn, node.config.channels, 0, 0);
+  node.config.max_peers = max_peers;
+  return true;
 }
 
 NodeGuards default_guards() {
