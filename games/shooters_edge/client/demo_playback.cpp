@@ -92,6 +92,19 @@ void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) 
     if (slot >= 0) t.demo.track = slot;
   }
   follow(p, t, say);
+  if (p.keys != 0 && p.keys_state == 0) {  // the keys read off the recording, once
+    std::shared_ptr<const DemoKeys> keys = t.start.keys;
+    if (keys == nullptr && t.start.state.format == DemoFormat::client) {
+      auto own = std::make_shared<DemoKeys>();
+      if (recording_keys(t.start.bytes, *own)) keys = own;
+    }
+    p.keys_read = keys;
+    p.keys_state = keys != nullptr ? 1 : -1;
+    if (keys == nullptr)
+      say.push_back(
+          "This recording keeps no player's keys: only a player's own recording and a "
+          "server's recording with sv_demo_inputs 1 have them.");
+  }
 }
 
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
@@ -166,6 +179,17 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   add_video_cvars(console, &p.video);  // the engine's demo video (video.cfg)
   {
     ge::console::CvarLayer classic(console.cvars(), kLayerClassic);
+    console.cvars().bind({.name = "demo_keys",
+                          .fallback = "0",
+                          .flags = ge::console::kArchive,
+                          .help = "The watched player's keys over a demo you watch: the move "
+                                  "keys, jump and fire lit while held, and the mouse's path.",
+                          .kind = ge::console::CvarKind::integer,
+                          .min = 0,
+                          .max = 1,
+                          .values = "0: hidden (the default); 1: shown when the recording keeps "
+                                    "its players' keys"},
+                         &p.keys);
     console.cvars().bind({.name = "demo_clock",
                           .fallback = "0",
                           .flags = ge::console::kArchive,
@@ -435,6 +459,8 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.track_name_done = false;
   p.match_starts = 0;
   p.watched = DemoStatus{};
+  p.keys_state = 0;
+  p.keys_read = nullptr;
   const bool ok = scan_demo(t.start, p.scan, error);
   if (!ok) p.scan = DemoScan{};
   return ok;
@@ -456,6 +482,8 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
   p.plan_state = 0;
   p.match_starts = 0;
   p.watched = DemoStatus{};
+  p.keys_state = 0;
+  p.keys_read = nullptr;
   std::string error;
   if (!scan_demo(t.start, p.scan, error)) p.scan = DemoScan{};
 }
@@ -627,6 +655,17 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
                            style.shadow, frame.px(style.shadow_drop) * 0.5f,
                            p.clock_x >= 0 ? gu::Align::left : gu::Align::right, 1);
+  }
+  if (p.keys != 0 && p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
+    const ge::hud::Style style = hud::hud_style();
+    const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
+    const KeysNow now = keys_now(
+        *p.keys_read, static_cast<uint32_t>(std::max(0, t.demo.state.player)), t.demo.state.time);
+    if (now.any) {
+      const float size = frame.px(style.caption_size) * 1.6f;
+      const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
+      draw_demo_keys(overlay, now, *p.keys_read, frame.safe.x, hud_top - 5.6f * size, size, style);
+    }
   }
   if (p.info != 0 && p.console != nullptr) {  // the players' table (demo_info.hpp)
     const ge::hud::Style style = hud::hud_style();
