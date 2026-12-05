@@ -41,7 +41,11 @@ std::string seat_name(const QwServer& s, const QwClient& c) {
   if (const int64_t t = qw_unix_time(s); t > 0) {
     const std::time_t tt = static_cast<std::time_t>(t);
     std::tm tm{};
+#if defined(_WIN32)
+    gmtime_s(&tm, &tt);
+#else
     gmtime_r(&tt, &tm);
+#endif
     char when[32];
     std::strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
     out += '_';
