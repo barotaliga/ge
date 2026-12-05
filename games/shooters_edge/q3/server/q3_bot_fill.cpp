@@ -37,7 +37,7 @@ std::string bare(std::string_view name) {
 }
 
 int setting(const Q3Server& s, const char* name) {
-  const con::Cvar* c = s.cvars.find(name);
+  const con::Cvar* c = q3_settings_of(s).find(name);
   return c != nullptr ? static_cast<int>(c->number) : 0;
 }
 
@@ -46,8 +46,8 @@ std::vector<int> playing(const Q3Server& s, int side, bool bots) {
   std::vector<int> out;
   for (int i = 0; i < sh::kMaxClients && i < s.game.set.max_clients; ++i) {
     const Q3Client& c = s.game.clients[i];
-    if (!s.clients[i].active || s.clients[i].bot != bots || c.pers.connected != Q3Connected::yes)
-      continue;
+    // The match's own flag, so a server whose clients the rules never seat counts them too.
+    if (c.pers.connected != Q3Connected::yes || q3_is_bot(s.game.ents[i]) != bots) continue;
     if (side == kAnySide || c.sess.team == side) out.push_back(i);
   }
   return out;
@@ -69,7 +69,7 @@ std::string pick(Q3Server& s, int side) {
   if (free.empty()) return {};
   const auto at = std::min(
       free.size() - 1, static_cast<size_t>(q3_random(s.game) * static_cast<float>(free.size())));
-  const con::Cvar* skill = s.cvars.find("g_spSkill");
+  const con::Cvar* skill = q3_settings_of(s).find("g_spSkill");
   std::string words = free[at] + " " + (skill != nullptr ? skill->value : std::string("2"));
   if (side == gc::kQ3TeamRed) words += " red";
   if (side == gc::kQ3TeamBlue) words += " blue";
