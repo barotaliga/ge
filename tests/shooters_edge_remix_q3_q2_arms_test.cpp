@@ -111,6 +111,12 @@ struct Stage {
   }
   // Anna brings `weapon` up and lets its clock run out.
   void take(int weapon) { tick(0, weapon, 120); }
+  // The BFG's ball in flight, or null.
+  const sv::Q3Ent* ball() const {
+    for (const sv::Q3Ent& e : g().ents)
+      if (e.s.type == gc::kQ3KindMissile && e.s.weapon == gc::kQ3Bfg) return &e;
+    return nullptr;
+  }
   // Attack held for `ms`: the rounds of `weapon` spent.
   int hold(int weapon, int ms) {
     const int32_t had = g().clients[0].ps.ammo[weapon];
@@ -141,14 +147,14 @@ TEST(the_wear_holds_quake_twos_weapons_by_the_slot) {
                       {gc::kQ3RocketLauncher, gc::Q2ArmId::rocket_launcher, 900, 1},
                       {gc::kQ3LightningGun, gc::Q2ArmId::chaingun, 100, 1},
                       {gc::kQ3Railgun, gc::Q2ArmId::railgun, 1600, 1},
-                      {gc::kQ3PlasmaGun, gc::Q2ArmId::hyperblaster, 100, 1}};
+                      {gc::kQ3PlasmaGun, gc::Q2ArmId::hyperblaster, 100, 1},
+                      {gc::kQ3Bfg, gc::Q2ArmId::bfg, 2500, sv::kQ3WornBfgCost}};
   for (const Row& row : rows) {
     const pf::WeaponRow* arm = wear->arm[row.weapon];
     CHECK_MSG(arm != nullptr && sv::q3_worn_q2_id(*arm) == row.arm, std::to_string(row.weapon));
     CHECK_MSG(wear->clock.refire_ms[row.weapon] == row.refire_ms, std::to_string(row.weapon));
     CHECK_MSG(wear->clock.cost[row.weapon] == row.cost, std::to_string(row.weapon));
   }
-  CHECK(wear->arm[gc::kQ3Bfg] == nullptr && wear->clock.refire_ms[gc::kQ3Bfg] == 0);
 }
 
 // Held for three seconds each slot fires at Quake II's clock and takes its rounds a shot.
@@ -228,4 +234,72 @@ TEST(quake_twos_super_shotgun_on_its_last_shell_fires_one_half) {
   d.tick(sh::kButtonAttack, gc::kQ3Shotgun, 2);
   CHECK_MSG(d.lost() > 0 && d.lost() <= 60, std::to_string(d.lost()));
   CHECK(d.g().clients[0].ps.ammo[gc::kQ3Shotgun] == 0);
+}
+
+// The BFG's ball leaves 0.8 s after the press, a box of its rounds spent on the press; it hits
+// Bo 200 ahead for 200, its lasers strike him on the way and its burst hurts him again.
+TEST(quake_twos_bfg_ball_leaves_after_its_charge_and_bursts) {
+  Stage d("q2");
+  d.take(gc::kQ3Bfg);
+  d.heal();
+  const int32_t pressed = d.now();
+  d.tick(sh::kButtonAttack, gc::kQ3Bfg, 1);
+  CHECK(d.g().clients[0].ps.ammo[gc::kQ3Bfg] == 150 - sv::kQ3WornBfgCost);
+  int32_t left = -1;
+  while (d.now() - pressed < 1500 && left < 0) {
+    d.tick(0, 0);
+    if (d.ball() != nullptr) left = d.now() - pressed;
+  }
+  CHECK_MSG(left >= 750 && left <= 900, std::to_string(left));
+  CHECK(d.lost() == 0);  // nothing reached him while it charged
+  d.tick(0, 0, 60);
+  CHECK(d.ball() == nullptr);
+  const float took = d.lost();
+  CHECK_MSG(took > 350 && took < 420, std::to_string(took));
+  CHECK(d.g().ents[0].health > 90);  // its owner is spared
+}
+
+// Its lasers strike a player beside its line 5 a tenth of a second while the ball flies past.
+TEST(quake_twos_bfg_lasers_strike_beside_its_line) {
+  Stage d("q2");
+  d.at[1] = {-100, -100, 24};
+  d.take(gc::kQ3Bfg);
+  d.heal();
+  d.tick(sh::kButtonAttack, gc::kQ3Bfg, 1);
+  while (d.ball() == nullptr) d.tick(0, 0);
+  float flying = 0;
+  while (d.ball() != nullptr) {
+    flying = d.lost();
+    d.tick(0, 0);
+  }
+  CHECK_MSG(flying >= 10 && static_cast<int>(flying) % gc::kQ2BfgLaserDm == 0,
+            std::to_string(flying));
+}
+
+// A tap fires the chaingun's burst on: a bullet a step for its first five steps and two for the
+// next four, 13 in all, the clock running on after attack is let go.
+TEST(quake_twos_chaingun_tapped_fires_its_burst_on) {
+  Stage d("q2");
+  d.at[1] = {-250, 300, 24};  // Bo out of the line
+  d.take(gc::kQ3LightningGun);
+  const int32_t had = d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
+  d.tick(sh::kButtonAttack, gc::kQ3LightningGun, 1);
+  d.tick(0, 0, 120);
+  const int spent = had - d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
+  CHECK_MSG(spent == 13, std::to_string(spent));
+}
+
+// Held into its round of three bullets and let go, it fires to the end of the round and spins
+// down for a second before it fires again.
+TEST(quake_twos_chaingun_spins_down_before_it_fires_again) {
+  Stage d("q2");
+  d.at[1] = {-250, 300, 24};
+  d.take(gc::kQ3LightningGun);
+  d.hold(gc::kQ3LightningGun, 1600);
+  const sv::Q3Client& c = d.g().clients[0];
+  int frames = 0;
+  while (c.worn_run != 0 && frames++ < 200) d.tick(0, 0);
+  CHECK_MSG(c.worn_run == 0 && c.ps.weapon_time > 800, std::to_string(c.ps.weapon_time));
+  CHECK(d.hold(gc::kQ3LightningGun, 700) == 0);
+  CHECK(d.hold(gc::kQ3LightningGun, 800) > 0);
 }

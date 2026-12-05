@@ -12,6 +12,7 @@
 #include "shooterbots/features.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 
@@ -196,6 +197,7 @@ void make_fighter(BotSeats& b, const sv::RulesCommon& s, int slot) {
   fighter_init(f, graph, s, slot, b.entities.c_str(), m.skill, traits_of(m.skill, Temper::balanced),
                kBotHz, b.seed + 31u * static_cast<uint32_t>(slot), *b.arsenal);
   f.bot.yaw = s.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
+  ge::shooterbots::net_pilot_init(f.bot.net, b.net, b.seed + 977u * static_cast<uint32_t>(slot));
   if (b.nav) {
     f.bot.pilot.world = &b.nav->world;
     if (b.nav->swim.leading > 0) f.swim = &b.nav->swim;
@@ -230,6 +232,14 @@ bool bot_seats_call(const sv::RulesRunner& rules, std::string_view words, BotCal
     }
   error = "unknown skill \"" + std::string(words) + "\" (use novice, average or expert)";
   return false;
+}
+
+void bot_seats_open(BotSeats& b, const ge::server::ServerConfig& config, std::string_view folder,
+                    std::vector<std::string>& console) {
+  b.seed = config.seed;
+  std::string said;
+  b.net = bot_net_open(config, folder, said);
+  if (!said.empty()) console.push_back(said);
 }
 
 int bot_seats_count(const BotSeats& b) {

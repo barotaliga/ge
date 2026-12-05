@@ -9,12 +9,13 @@
 // nailgun in the railgun's, and its grenade launcher, rocket launcher and lightning gun in their
 // namesakes'. The BFG keeps its own.
 //
-// Eight of Quake II's: the blaster in the gauntlet's slot (it fires on the press, and takes no
+// Nine of Quake II's: the blaster in the gauntlet's slot (it fires on the press, and takes no
 // rounds), the machinegun, the super shotgun in the shotgun's, the chaingun in the lightning
 // gun's (one bullet a shot, then two, then three as it is held), the hyperblaster in the plasma
-// gun's, the railgun, and its grenade launcher and rocket launcher. Each is ready again after
-// its own fire run (q2/defs/q2_arms.hpp), and a hit pushes by the weapon's own knockback. The
-// BFG keeps its own; Quake II's shotgun and hand grenade have no slot.
+// gun's, the railgun, its grenade launcher and rocket launcher, and the BFG (its ball leaves 0.8 s
+// after the press, strikes with lasers in flight and bursts on all it and its owner see). Each is
+// ready again after its own fire run (q2/defs/q2_arms.hpp), and a hit pushes by the weapon's own
+// knockback. Quake II's shotgun and hand grenade have no slot.
 //
 // What stays Quake III Arena's: the items and the rounds they give, the weapons' looks and
 // sounds on the wire (a nail flies as a plasma ball), the muzzle a shot starts from and the
@@ -90,6 +91,14 @@ inline constexpr Q3Wear kQ3WearsQuake = q3_wear_bouncing(
 constexpr profiles::WeaponRow q3_worn_q2(int32_t slot, ge::classic::Q2ArmId id) {
   return profiles::q2_worn(slot, id, profiles::Ammo::none, "-", "-", "-", "-", "-", "-", 0);
 }
+// The BFG takes one of the arena's boxes of its ammunition a shot (15), as Quake II's takes one
+// pack of cells (50): its shots in a box as Quake II's in a pack.
+inline constexpr int32_t kQ3WornBfgCost = 15;
+constexpr profiles::WeaponRow q3_worn_q2_bfg() {
+  profiles::WeaponRow row = q3_worn_q2(9, ge::classic::Q2ArmId::bfg);
+  row.cost = kQ3WornBfgCost;
+  return row;
+}
 inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
     q3_worn_q2(1, ge::classic::Q2ArmId::blaster),
     q3_worn_q2(2, ge::classic::Q2ArmId::machinegun),
@@ -99,9 +108,10 @@ inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
     q3_worn_q2(6, ge::classic::Q2ArmId::chaingun),
     q3_worn_q2(7, ge::classic::Q2ArmId::railgun),
     q3_worn_q2(8, ge::classic::Q2ArmId::hyperblaster),
+    q3_worn_q2_bfg(),
 };
 inline constexpr int8_t kQ3SlotsAsQuake2[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 4, 5,
-                                                                         6, 7, 8, 0, 0};
+                                                                         6, 7, 8, 9, 0};
 inline constexpr Q3Wear kQ3WearsQuake2 = q3_wear_bouncing(
     q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true), {});
 

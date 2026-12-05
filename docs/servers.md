@@ -87,8 +87,9 @@ player's score and ping, under a flood limit) and beats to the masters `sv_maste
 With `sv_pure 1` (the default, from the next map) every client proves it plays out of the
 server's own pk3 files before it is let in, and one whose files differ is told so and dropped; a
 server whose packs do not hold the game's two programs says on its console that it checks
-nothing. A pk3 the level needs that a client lacks is sent down the connection unless
-`sv_allowdownload 0`; the game's own packs are never sent (`q3/net/q3_packs.hpp`).
+nothing. A pk3 the level needs that a client lacks is sent down the connection under
+`sv_allowdownload 1` (0, the game's default, sends none); the game's own packs are never sent
+(`q3/net/q3_packs.hpp`).
 
 Classic remix plays on a dedicated server too (`games/shooters_edge/client/remix_dedicated.hpp`):
 the window's `cr_` settings are the server's rules, and the other full game's install is its own
@@ -155,6 +156,10 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   seat of a game's own endpoint, as Shooter's Edge's is, or on a loopback link,
   `net/local_pipe`); a dedicated server is the same `Server` stepped by
   `engine/server/main` on the run clock. Nothing in a game branches on which one it is in.
+- **A late frame warns, and a long stall is not replayed.** The dedicated server's clock is the
+  wall clock: a frame that begins more than 0.5 s after the one before it prints "Hitch warning:
+  <n> msec frame time", and a server more than 5 s behind catches up only 5 s of frames and skips
+  the rest, for every game (`engine/server/pace.hpp`).
 - **The game plugs in through `ServerGame`.** A plain table of function pointers and a context
   pointer (the frame calls it once a tick, so the indirection costs nothing that matters): make
   the world for a map, take a player in and out, take a player's input, step, write what each

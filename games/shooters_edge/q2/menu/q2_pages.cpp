@@ -71,6 +71,8 @@ constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2
 // Whose the movement is: a body needs none of its game's content, so every game's is offered.
 constexpr Choice kRemixMoves[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Quake III Arena", "q3"}};
+// The announcer and the awards: Quake III Arena's alone, or the played game's own.
+constexpr Choice kRemixVoice[] = {{"own", ""}, {"Quake III Arena", "q3"}};
 constexpr Choice kRemixOnOff[] = {{"no", "0"}, {"yes", "1"}};
 
 // A toggle of client cvar `id`.
@@ -469,6 +471,8 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_models", "player figures", kRemixWhose),
     spin("remix", "cr_physics", "movement", kRemixMoves),
     spin("remix", "cr_sounds", "sounds", kRemixWhose),
+    spin("remix", "cr_announcer", "announcer", kRemixVoice),
+    spin("remix", "cr_awards", "awards", kRemixVoice),
     spin("remix", "cr_menu", "menu", kRemixWhose),
     spin("remix", "cr_over_mods", "over mods", kRemixOnOff),
     slide("remix", "cr_items_strong_min", "strong at least", 0, 8, 1),

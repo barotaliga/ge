@@ -843,7 +843,7 @@ void q3_server_command(Q3ServerEnd& end, int slot, std::string_view text) {
     if (end.slots[i].state >= Q3SlotState::primed) add_command(end, int(i), text);
 }
 
-void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value) {
+void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value, uint64_t not_to) {
   if (index < 0 || index >= kQ3ConfigStrings) return;
   std::string& held = end.game.strings[size_t(index)];
   if (held == value) return;
@@ -856,7 +856,13 @@ void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value) {
     text += " \"";
     text += part;
     text += "\"\n";
-    q3_server_command(end, -1, text);
+    if (not_to == 0) {
+      q3_server_command(end, -1, text);
+      return;
+    }
+    for (size_t i = 0; i < end.slots.size(); i++)
+      if (end.slots[i].state >= Q3SlotState::primed && (i >= 64 || !((not_to >> i) & 1)))
+        q3_server_command(end, int(i), text);
   };
   if (value.size() < kStringPiece) {
     tell("cs", value);

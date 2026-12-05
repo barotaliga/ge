@@ -82,6 +82,8 @@
 
 namespace shooters_edge::client {
 
+struct DemoKeys;  // demo_keys.hpp
+
 namespace sh = ge::shooter;
 
 // `q3` is Quake III Arena's client recording (`.dm_68`): blocks of a sequence, a length and one
@@ -570,6 +572,9 @@ struct Demo {
   // joined client sets it, q2/net/q2_proto_in.hpp): what the prediction runs when no feel is told.
   bool strafe_hack = false;
   bool replay_v2 = false;  // it came out of a replay file version 2 (.ged)
+  // The players' input its replay file's commands track holds (demo_keys.hpp; null: none), read
+  // when it was opened, for the keys over the demo (`demo_keys`).
+  std::shared_ptr<const DemoKeys> keys;
   size_t pos = 0;
   // Where the record that began the newest level starts, when the format's reader tells (a
   // multiview recording's, whose frames end a record into the next level); else 0.

@@ -466,7 +466,7 @@ bool open_room(Game& g, std::string& error, bool asked = false) {
   g.room = std::make_unique<cl::Room>();
   cl::Room& r = *g.room;
   r.map = &g.map->spec;
-  r.seats.seed = c.seed;
+  bots::bot_seats_open(r.seats, c, "id1", g.rules->console);  // the seed, sv_botnet's net
   // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
   // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
   // run stays the same frame by frame.

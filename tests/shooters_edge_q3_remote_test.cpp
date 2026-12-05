@@ -164,6 +164,7 @@ struct Session {
   std::string map = "hall";
   fs::path window_base;  // the window's own install when it is not the server's
 
+  bool sends_files = false;  // the server's sv_allowdownload
   bool open(const fs::path& base, bool with_packs) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(mine, net, gn::sim_address(1, kPortQ3));
@@ -171,6 +172,7 @@ struct Session {
     c.root = base.string();
     c.map = map;
     c.maxclients = 4;
+    if (sends_files) c.created["sv_allowdownload"] = "1";  // the game's default sends none
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     if (server.state == nullptr) return false;
@@ -294,7 +296,29 @@ TEST(the_window_joins_plays_talks_and_leaves) {
             serve.game->user_info[0]);
   CHECK(shooters_edge::server::q3_info_get(serve.game->user_info[0], "snaps") ==
         "40");  // the rest as it was
+  // A head of its own, the team figure and the pickups left to the server reach it too; the
+  // server stops leaving the player's own pickups to the window.
+  std::map<std::string, std::string> mine = {{"model", "visor"},       {"headmodel", "keel"},
+                                             {"team_model", "sarge"},  {"team_headmodel", "*sarge"},
+                                             {"cg_predictItems", "0"}, {"teamtask", "2"},
+                                             {"sex", "female"}};
+  s.remote.setting = [&mine](const std::string& key) {
+    const auto at = mine.find(key);
+    return at == mine.end() ? std::string() : at->second;
+  };
+  // A key the player made with `setu` goes too, as a mod's rules would read it.
+  s.remote.made_user_info = [] {
+    return std::vector<std::pair<std::string, std::string>>{{"cg_mymod", "7"}};
+  };
+  CHECK(q3_remote_user_info(s.remote));
+  s.run(1);
+  const std::string& told = serve.game->user_info[0];
+  for (const auto& [key, value] : mine)
+    CHECK_MSG(shooters_edge::server::q3_info_get(told, key) == value, key);
+  CHECK_MSG(shooters_edge::server::q3_info_get(told, "cg_mymod") == "7", told);
+  CHECK(!serve.game->clients[0].pers.predict_item_pickup);
   s.remote.setting = nullptr;
+  s.remote.made_user_info = nullptr;
 
   // The lagometer's feed: a packet a snapshot with the server's ping, none lost on this
   // network, and the frame's distance from the newest snapshot under a snapshot's gap.
@@ -676,6 +700,7 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   write_pack(there / "baseq3" / "yard.pk3", yard);
   Session s;
   s.map = "yard";
+  s.sends_files = true;
   s.window_base = here;
   s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
                             std::string& why) {
@@ -728,6 +753,16 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   remote_disconnect(s.remote);
   fs::remove_all(there);
   fs::remove_all(here);
+}
+
+TEST(the_user_info_settings_a_player_makes_are_listed_for_the_join) {
+  ge::console::Console con{false};
+  Remote r;
+  add_remote_commands(con, r);
+  con.execute("setu cg_mymod 7");
+  con.execute("set plain 1");  // made, but not user info
+  const auto made = r.made_user_info();
+  CHECK(made.size() == 1 && made[0].first == "cg_mymod" && made[0].second == "7");
 }
 
 TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
@@ -833,6 +868,38 @@ TEST(a_server_looked_for_from_the_console_is_a_line_and_the_count) {
   remote_disconnect(s.remote);
 }
 
+// A master's list is counted as it comes in: how many it named and how many are known.
+TEST(a_masters_list_is_counted_as_it_comes_in) {
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport asker, master;
+  gn::open_sim_transport(asker, net, gn::sim_address(2, 40000));
+  gn::open_sim_transport(master, net, gn::sim_address(3, 27950));
+  Q3Sweep sweep;
+  sweep.link = &asker;
+  std::string why;
+  CHECK(q3_sweep_start(sweep, false, {gn::sim_address(3, 27950)}, {}, 0, why));
+  std::vector<std::string> lines;
+  bool answered = false;
+  for (int64_t now = 0; now < 4'000'000 && sweep.on; now += 10'000) {
+    gn::sim_advance(net, now);
+    uint8_t buf[1500];
+    gn::Address from;
+    while (gn::transport_receive(master, buf, sizeof buf, from, now) > 0 && !answered) {
+      // Two servers, each a backslash and its six bytes, then the list's end.
+      const std::string list = std::string("\xff\xff\xff\xffgetserversResponse") +
+                               std::string("\\\x0a\x00\x00\x01\x6d\x38", 7) +
+                               std::string("\\\x0a\x00\x00\x02\x6d\x38", 7) + "\\EOT";
+      gn::transport_send(master, from, reinterpret_cast<const uint8_t*>(list.data()), list.size(),
+                         now);
+      answered = true;
+    }
+    q3_sweep_step(sweep, now, lines);
+  }
+  CHECK(answered);
+  CHECK_MSG(!lines.empty() && lines[0] == "2 servers parsed (total 2)",
+            lines.empty() ? "" : lines[0]);
+}
+
 TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   Session s;
   std::string action = "set cl_seen_level 1";
@@ -848,6 +915,10 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   s.remote.ignore.con = &con;
   if (!s.open(game_folder("ge_q3_remote_buttons"), true)) return;
   s.run(3);
+  // The connect says where the server's name led.
+  CHECK(std::any_of(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.find(" resolved to ") != std::string::npos;
+  }));
   // A server without cheats holds the window's cheats while joined.
   CHECK(con.cvars().cheats_held() && !con.cvars().cheats());
   Q3Serve& serve = q3_dedicated_serve(s.server.state);
@@ -902,6 +973,14 @@ TEST(the_server_words_say_what_they_need) {
   CHECK(con.output().back() == "Usage: globalservers <master# 0-1> <protocol> [keywords]");
   con.execute("globalservers 0 68");  // no sb_masters here
   CHECK(con.output().back() == "No master server address given.");
+  // Each says what it does as it starts.
+  con.cvars().add({.name = "sb_masters", .fallback = "127.0.0.1:27950"});
+  con.execute("globalservers 0 68");
+  CHECK(std::find(con.output().begin(), con.output().end(),
+                  "Requesting servers from the master...") != con.output().end());
+  con.execute("localservers");
+  CHECK(std::find(con.output().begin(), con.output().end(),
+                  "Scanning for servers on the local network...") != con.output().end());
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

@@ -333,6 +333,7 @@ void run(Turn& t) {
   e.r.mins = m.mins;
   e.r.origin = gc::q3_vec(e.s.pos.base);
   act_on_events(t, events_before);
+  q3_fire_charged(g, e);
   q3_link(g.space, e);
   if (!c.noclip) q3_touch_triggers(g, e);
   e.r.origin = gc::q3_vec(ps.origin);

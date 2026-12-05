@@ -79,7 +79,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | missing | rank 2: no team chat box (see `hud.teamchat`) |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | missing | rank 3: as `cg_teamChatTime`; off by default in the original too |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | missing | rank 2: not registered (menu row dim); every figure wears its own |
-| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: sent to a server as 1 (`games/shooters_edge/q3/net/q3_remote.cpp`) but no setting, and pickups are not run ahead |
+| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | missing | rank 2: no overlay is drawn (see `hud.teamoverlay`); not registered (menu row dim) |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | missing | rank 2: never told, so a server sends no team information |
@@ -111,9 +111,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | missing | rank 3: no setting; the default's ball is drawn |
 | cvar.cg_truelightning | `cg_trueLightning 0.0` | how far the player's own lightning bolt follows the crosshair, 0 the server's aim to 1 the view's | missing | rank 3: no setting; the bolt is laid along the view (`games/shooters_edge/q3/client/q3_scene.cpp`) |
 | cvar.model | `model sarge` | the player's figure and skin, told to the server | done | `games/shooters_edge/client/settings.cpp`, `games/shooters_edge/q3/menu/q3_figures.cpp` |
-| cvar.headmodel | `headmodel sarge` | the head worn, told to the server | missing | rank 3: no setting; sent as the figure's own (`games/shooters_edge/q3/net/q3_remote.cpp`) |
-| cvar.team_model | `team_model james` | the figure worn in a team game | missing | rank 3: no setting |
-| cvar.team_headmodel | `team_headmodel *james` | the head worn in a team game | missing | rank 3: no setting |
+| cvar.headmodel | `headmodel sarge` | the head worn, told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server; the figure's own head when empty |
+| cvar.team_model | `team_model james` | the figure worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server |
+| cvar.team_headmodel | `team_headmodel *james` | the head worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server |
 
 ## The menus' own settings
 

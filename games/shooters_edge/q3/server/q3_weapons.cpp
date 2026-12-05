@@ -264,6 +264,38 @@ void credit_owner(Q3Game& g, const Q3Ent& m) {
 // The hit set a missile lands and bursts by: its weapon's, the game's own unless it was brought.
 const sh::HitRules* set_of(const Q3Ent& m) { return m.hits != nullptr ? m.hits : &sh::kQ3Hits; }
 
+// The BFG ball's burst at `at`: every player within its reach that it and its owner can both
+// see, the owner spared, takes its strength less by the root of the distance's share of the
+// reach, pushed by none of it. True when it hurt someone the owner's hits count on.
+constexpr float kQ2BallReach = 1000;
+bool ball_burst(Q3Game& g, const Q3Ent& m, sh::Vec3f at) {
+  const sh::HitRules& hits = *set_of(m);
+  const Q3Ent* owner = m.parent >= 0 ? &g.ents[m.parent] : nullptr;
+  bool counted = false;
+  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
+    Q3Ent& t = g.ents[n];
+    if (n == m.parent || !t.take_damage || !t.is_client || t.health <= 0) continue;
+    sh::Vec3f away = t.r.origin - at;
+    const float d = sh::length(away);
+    if (d > kQ2BallReach || !q3_can_damage(g, t, at, hits)) continue;
+    if (owner != nullptr && !q3_can_damage(g, t, owner->r.origin, hits)) continue;
+    const auto points =
+        static_cast<int32_t>(static_cast<float>(m.damage) * (1 - sh::root_of(d / kQ2BallReach)));
+    if (points <= 0) continue;
+    counted |= q3_counts_as_hit(g, t, m.parent);
+    q3_damage(g, t,
+              {.damage = points,
+               .means = m.means,
+               .inflictor = m.s.number,
+               .attacker = m.parent,
+               .dir = &away,
+               .point = &t.r.origin,
+               .hits = &hits,
+               .knock = 0});
+  }
+  return counted;
+}
+
 // A missile becomes its explosion at `at`, to go once clients were told, and its blast hurts
 // all in reach but `spared`. True when the blast hurt someone the owner's hits count on.
 bool burst(Q3Game& g, Q3Ent& m, sh::Vec3f at, int32_t spared) {
@@ -278,8 +310,35 @@ bool burst(Q3Game& g, Q3Ent& m, sh::Vec3f at, int32_t spared) {
                                               .ignore = spared,
                                               .means = m.splash_means,
                                               .hits = set_of(m)});
+  const bool burst_counted = m.lasers_at != 0 && ball_burst(g, m, at);
   q3_link(g.space, m);
-  return counted;
+  return counted || burst_counted;
+}
+
+// The BFG ball's lasers, a blow every tenth of a second: each player within their reach whom
+// the line from the ball meets first, the owner spared, takes a light blow that pushes not.
+constexpr int32_t kQ2LaserMs = 100;
+constexpr int32_t kQ2BallLifeMs = 20000;  // it flies 20 s before it goes off
+void ball_lasers(Q3Game& g, Q3Ent& m) {
+  m.lasers_at += kQ2LaserMs;
+  const sh::HitRules& hits = *set_of(m);
+  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
+    Q3Ent& t = g.ents[n];
+    if (n == m.parent || !t.take_damage || !t.is_client || t.health <= 0) continue;
+    sh::Vec3f c = middle_of(t);
+    sh::Vec3f way = c - m.r.origin;
+    if (sh::length(way) > gc::kQ2BfgLaserReach) continue;
+    if (q3_shot_trace(g, hits, m.r.origin, c, m.r.owner).entity != n) continue;
+    q3_damage(g, t,
+              {.damage = gc::kQ2BfgLaserDm,
+               .means = m.means,
+               .inflictor = m.s.number,
+               .attacker = m.parent,
+               .dir = &way,
+               .point = &c,
+               .hits = &hits,
+               .knock = 0});
+  }
 }
 
 // Its time is up in the air: it goes off where it is, facing up.
@@ -482,25 +541,30 @@ constexpr float kQ2Across = gc::kQ2BulletSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2Up = gc::kQ2BulletSpreadV / gc::kQ2ShotRange;
 constexpr float kQ2SuperAcross = gc::kQ2SuperSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2SuperUp = gc::kQ2SuperSpreadV / gc::kQ2ShotRange;
-// The chaingun's shots in a row: a bullet each for the first five, two for the next five, then
-// three; a gap this long between two shots starts the run over.
-constexpr int kQ2SpinSteps = 5;
-constexpr int32_t kQ2SpinGapMs = 150;
-
-// How many bullets the chaingun's shot is, the rounds past the first taken here.
-int chain_bullets(Shot& shot, int32_t weapon) {
+// THE CHAINGUN'S HAND, a step each tenth of a second by Quake II's own fire frames
+// (`q2_fire_frame`): a bullet a step, two from its sixth step, three from its eleventh, round its
+// last seven steps while attack is held. Let go before its eleventh step, it fires on to it; let
+// go later, it fires to the end of its round and spins down for a second before it fires again.
+// `attack`: the step is the player's own shot (its first round already taken by his clock); else
+// a step his burst still owes, all its rounds taken here. The bullets it fires, 0 for none.
+constexpr int32_t kQ2StepMs = 100;
+int chain_step(Shot& shot, int32_t weapon, bool attack) {
   Q3Client& c = shot.c;
-  const int32_t now = c.ps.command_time;
-  if (now - c.worn_run_time > kQ2SpinGapMs) c.worn_run = 0;
-  c.worn_run_time = now;
-  const int run = c.worn_run++;
-  int more = run < kQ2SpinSteps ? 0 : run < 2 * kQ2SpinSteps ? 1 : 2;
+  const gc::Q2ArmFrames& a = gc::q2_arm(gc::Q2ArmId::chaingun).frames;
+  if (c.worn_run < a.fire_from || c.worn_run > a.fire_to) c.worn_run = a.fire_from;  // a new run
+  c.worn_run_time = c.ps.command_time;
   int32_t& rounds = c.ps.ammo[weapon];
-  if (rounds >= 0) {
-    more = std::min(more, rounds);
-    rounds -= more;
+  const int taken = attack ? 1 : 0;
+  const int have = rounds < 0 ? 3 : rounds + taken;
+  int held_shots = 0;
+  const int shots =
+      gc::q2_fire_frame(a, gc::Q2Held::chaingun, c.worn_run, held_shots, attack, have);
+  if (rounds >= 0) rounds -= std::max(shots - taken, 0);
+  if (c.worn_run == a.fire_to + 1) {  // its spin down: frames to the end of its fire run
+    c.ps.weapon_time = std::max(c.ps.weapon_time, (a.last_fire - a.fire_to) * kQ2StepMs);
+    c.worn_run = 0;
   }
-  return 1 + more;
+  return shots;
 }
 
 void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bool whole) {
@@ -538,9 +602,11 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
       return;
     }
     case gc::Q2ArmId::machinegun:
-    case gc::Q2ArmId::chaingun:
+    case gc::Q2ArmId::chaingun: {
+      const int count = id == gc::Q2ArmId::chaingun ? chain_step(shot, weapon, true) : 1;
+      if (count == 0) return;
       return worn_pellets(shot, shot.aim,
-                          {.count = id == gc::Q2ArmId::chaingun ? chain_bullets(shot, weapon) : 1,
+                          {.count = count,
                            .across = kQ2Across,
                            .up = kQ2Up,
                            .reach = gc::kQ2ShotRange,
@@ -548,6 +614,7 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
                            .knock = arm.kick,
                            .one_blow = false},
                           means);
+    }
     case gc::Q2ArmId::grenade_launcher: {
       const float over = g.rand.spread() * gc::kQ2GrenadeScatter;
       const float aside = g.rand.spread() * gc::kQ2GrenadeScatter;
@@ -575,6 +642,10 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
           .knock = arm.kick;
       return;
     }
+    case gc::Q2ArmId::bfg:  // the ball leaves its charge after the hand's frames up to its fire
+      shot.c.worn_ball_at =
+          shot.c.ps.command_time + (arm.frames.fire_from - arm.frames.last_activate - 1) * 100;
+      return;
     case gc::Q2ArmId::railgun: {
       gc::Q3Arm rail = gc::q3_arm(weapon);
       rail.damage = arm.damage_dm;
@@ -773,6 +844,64 @@ void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook) {
   q3_free(g, hook);
 }
 
+// The chaingun's burst a let-go attack still owes: a step each tenth of a second its clock
+// passes without a shot of his own.
+void chain_burst(Q3Game& g, Q3Ent& e) {
+  Q3Client& c = g.client_of(e);
+  const gc::Q2ArmFrames& a = gc::q2_arm(gc::Q2ArmId::chaingun).frames;
+  if (c.worn_run < a.fire_from || c.worn_run > a.fire_to || e.health <= 0) return;
+  const int32_t weapon = c.ps.weapon;
+  const Q3Wear* wear = g.set.wear;
+  const profiles::WeaponRow* row =
+      wear != nullptr && weapon >= 0 && weapon < gc::kQ3WeaponCount ? wear->arm[weapon] : nullptr;
+  if (row == nullptr || !profiles::fire_is_q2(row->fire) ||
+      q3_worn_q2_id(*row) != gc::Q2ArmId::chaingun) {
+    c.worn_run = 0;  // put away: the burst ends with it
+    return;
+  }
+  while (c.worn_run >= a.fire_from && c.worn_run <= a.fire_to &&
+         c.ps.command_time - c.worn_run_time >= kQ2StepMs) {
+    const int32_t at = c.worn_run_time + kQ2StepMs;
+    Shot shot = take_aim(g, e);
+    shot.hits = wear->hits;
+    const int count = chain_step(shot, weapon, false);
+    c.worn_run_time = at;
+    if (count == 0) continue;
+    ++c.accuracy_shots;
+    q3_add_event(g, e, gc::kQ3EvFireWeapon, 0);
+    const gc::Q2Arm& arm = gc::q2_arm(gc::Q2ArmId::chaingun);
+    worn_pellets(shot, shot.aim,
+                 {.count = count,
+                  .across = kQ2Across,
+                  .up = kQ2Up,
+                  .reach = gc::kQ2ShotRange,
+                  .each = shot.hurts(arm.damage_dm),
+                  .knock = arm.kick,
+                  .one_blow = false},
+                 gc::q3_arm(weapon).means);
+  }
+}
+
+void q3_fire_charged(Q3Game& g, Q3Ent& e) {
+  chain_burst(g, e);
+  Q3Client& c = g.client_of(e);
+  if (c.worn_ball_at == 0 || c.ps.command_time < c.worn_ball_at) return;
+  c.worn_ball_at = 0;
+  if (e.health <= 0 || g.set.wear == nullptr) return;  // dead while it charged: it never leaves
+  Shot shot = take_aim(g, e);
+  shot.hits = g.set.wear->hits;
+  const gc::Q2Arm& arm = gc::q2_arm(gc::Q2ArmId::bfg);
+  gc::Q3Missile ball{};
+  ball.damage = arm.damage_dm;
+  ball.blast = gc::kQ2BfgSplash;
+  ball.radius = static_cast<int32_t>(gc::kQ2BfgRadius);
+  ball.life_ms = kQ2BallLifeMs;
+  Q3Ent& m = launch_worn(
+      shot, gc::kQ3Bfg, flight(shot, shot.muzzle, shot.aim.forward * gc::kQ2BfgSpeed, false), ball);
+  m.knock = 0;
+  m.lasers_at = g.level.time + kQ2LaserMs;
+}
+
 void q3_run_missile(Q3Game& g, Q3Ent& m) {
   // Another game's missile meets a player in its own set's box.
   const auto sweep_to = [&](sh::Vec3f end) {
@@ -797,6 +926,7 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
     strike(g, m, hit);
     if (m.s.type != gc::kQ3KindMissile) return;
   }
+  if (m.lasers_at != 0 && g.level.time >= m.lasers_at) ball_lasers(g, m);
   q3_run_think(g, m);
 }
 

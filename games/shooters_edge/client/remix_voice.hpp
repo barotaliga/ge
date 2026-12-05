@@ -1,0 +1,111 @@
+// CLASSIC REMIX'S VOICE (`cr_announcer q3`): Quake III Arena's announcer speaking in a game that
+// has none, at every moment it speaks in its own game, by its own rules (q3/defs/q3_voice.hpp):
+//
+// - the match's count down: "prepare to fight", "three", "two", "one", "fight";
+// - the lead taken, tied or lost in a game of no teams;
+// - the time left (five minutes, one, sudden death) and the frags left (three, two, one);
+// - the awards (`cr_awards q3`): a word for each medal the player is given. With `cr_awards` off
+//   the awards are not given, so no word is said of them; with `cr_announcer` off the awards are
+//   still given (their medals shown) and nothing is said.
+//
+// Every mode tells the voice the same few numbers each frame (`VoiceStanding`): the match hosted
+// here (`listen_voice_standing`), a server joined and a demo played. `remix_voice_frame` holds them
+// against the frame before and gives the words to say now, one at a time on the announcer's line.
+// The words are Quake III Arena's own recordings, read from its install (`open_voice_files`) and
+// played at the listener's head.
+//
+// ge:summary Classic remix's voice: Quake III Arena's announcer in every game
+// ge:summary from any mode's scores
+// ge:keywords cr_announcer cr_awards remix-voice announcer voice lead-change frag-limit time-limit
+// ge:keywords count-down prepare fight award medal voice_standing listen_voice_standing
+// ge:keywords open_voice_files remix_voice_frame
+// ge:skill shooter audio
+// ge:test tests/shooters_edge_remix_voice_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "audio/synth.hpp"
+#include "console/console.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/q3/defs/q3_voice.hpp"
+
+namespace shooters_edge::client {
+
+struct Listen;
+struct RemixFiles;
+
+// What a mode tells the voice of the player it follows, each frame.
+struct VoiceStanding {
+  bool in_game = false;    // a match the voice follows
+  int level = 0;           // the level now: a new one starts the voice afresh
+  int32_t time_ms = 0;     // the match's clock (the server's time)
+  int32_t played_ms = 0;   // since the level began
+  int32_t starts_ms = 0;   // a count down: the clock's time the match starts at; 0 none
+  bool warm_up = false;    // the match has not begun
+  bool ending = false;     // the match is over (the intermission)
+  bool teams = false;      // a team game
+  bool flags = false;      // a game of flags (no frag limit speaks)
+  int32_t time_limit = 0;  // minutes, 0 none
+  int32_t frag_limit = 0;  // 0 none
+  int32_t score = 0;       // the player's own
+  int32_t best_other = 0;  // the best of the others' (`others` false: none)
+  bool others = false;
+  ge::classic::Q3AwardCounts awards = {};  // the player's medals (`cr_awards`)
+};
+
+// The voice as it last heard.
+struct RemixVoice {
+  VoiceStanding before;
+  bool heard = false;  // `before` holds a frame of this level
+  ge::classic::Q3VoiceSaid said;
+  ge::classic::Q3CountDown count_down;
+  ge::classic::Q3Line<ge::classic::Q3Word> line;
+};
+
+// The words to say this frame for `now`, added to `out`; `awards` whether the awards speak
+// (`cr_awards` names Quake III Arena's). A frame out of a match, a new level or the first frame
+// heard says nothing and starts the voice afresh.
+void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
+                       std::vector<ge::classic::Q3Word>& out);
+
+// What the match the window hosts tells the voice of its own player (slot 0): the frags off the
+// rules' world, the limits off the server's settings, the lobby's count down or the phase the
+// rules keep. `in_game` false when no match is hosted.
+VoiceStanding listen_voice_standing(const Listen& l);
+
+// Quake III Arena's install opened into `out` for its recordings (the games the window knows in
+// `base`, `played` at `basedir`). False with the reason in the game's words when it is not there.
+bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view played,
+                      const std::string& basedir, std::string& why);
+
+// The voice the window hears: each frame's words played from Quake III Arena's install, opened the
+// first time it speaks for the played game's install. `base`, `played` and `basedir` are the
+// window's own, read each frame (another game may be loaded); why the install does not open is
+// printed on `console`, once an install.
+class VoiceSpeaker {
+ public:
+  VoiceSpeaker(ge::audio::Synth& synth, const BaseGame& base, const std::string& played,
+               const std::string& basedir, ge::console::Console& console)
+      : out_(synth), base_(base), played_(played), basedir_(basedir), console_(console) {}
+  // `now` told to the voice while `r` names one (`RemixFiles::voice`), its words played; else the
+  // voice forgotten.
+  void frame(const RemixFiles& r, const VoiceStanding& now);
+
+ private:
+  MenuSounds out_;
+  const BaseGame& base_;
+  const std::string& played_;
+  const std::string& basedir_;
+  ge::console::Console& console_;
+  RemixVoice voice_;
+  SearchPath files_;
+  std::string opened_for_;  // the played game's install the files were opened for
+};
+
+}  // namespace shooters_edge::client
