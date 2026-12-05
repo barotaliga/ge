@@ -19,13 +19,13 @@ namespace con = ge::console;
 namespace {
 
 constexpr std::array<gc::ClassicMode, 3> kTable = {
-    {{320, 240, ""}, {640, 480, ""}, {856, 480, "wide"}}};
+    {{300, 200, ""}, {600, 400, ""}, {900, 500, "wide"}}};
 
 }  // namespace
 
 TEST(a_modes_size_is_its_row_or_the_custom_one) {
   int w = 0, h = 0;
-  CHECK(gc::classic_mode_size(kTable, 1, 0, 0, w, h) && w == 640 && h == 480);
+  CHECK(gc::classic_mode_size(kTable, 1, 0, 0, w, h) && w == 600 && h == 400);
   CHECK(gc::classic_mode_size(kTable, -1, 1600, 1024, w, h) && w == 1600 && h == 1024);
   CHECK(!gc::classic_mode_size(kTable, 3, 0, 0, w, h));
   CHECK(!gc::classic_mode_size(kTable, -2, 0, 0, w, h));
@@ -47,7 +47,7 @@ TEST(the_modes_settings_resize_the_window_and_list_the_table) {
   con::Cvars& v = c.cvars();
   v.add({.name = "vid_fullscreen", .fallback = "0"});
   v.add({.name = "vid_modelist",
-         .fallback = "desktop 640x480@60 856x480@60 856x480@75",
+         .fallback = "desktop 600x400@60 900x500@60 900x500@75",
          .kind = con::CvarKind::text});
   v.add({.name = "vid_geometry", .fallback = "1024x768+10+10", .kind = con::CvarKind::text});
   std::vector<std::string> said;
@@ -56,7 +56,7 @@ TEST(the_modes_settings_resize_the_window_and_list_the_table) {
   CHECK(v.find("r_mode")->value == "1");  // registering moves no window
   CHECK(v.find("vid_geometry")->value == "1024x768+10+10");
   c.execute("r_mode 0\n");
-  CHECK(v.find("vid_geometry")->value == "320x240+10+10");
+  CHECK(v.find("vid_geometry")->value == "300x200+10+10");
   c.execute("r_customwidth 700; r_customheight 500; r_mode -1\n");
   CHECK(v.find("vid_geometry")->value == "700x500+10+10");
   // In full screen the display's own mode of that size is chosen, at the rate asked for.
@@ -66,5 +66,5 @@ TEST(the_modes_settings_resize_the_window_and_list_the_table) {
   CHECK(v.find("vid_fullscreen")->value == "2");
   said.clear();
   c.execute("modelist\n");
-  CHECK(said.size() == 3 && said[0] == "Mode  0: 320x240" && said[2] == "Mode  2: 856x480 (wide)");
+  CHECK(said.size() == 3 && said[0] == "Mode  0: 300x200" && said[2] == "Mode  2: 900x500 (wide)");
 }
