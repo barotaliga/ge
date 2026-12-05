@@ -2,7 +2,7 @@
 title: Read a demo's input from its commands track when it opens, a client recording's own later
 date: 2026-12-05
 scope: games/shooters_edge/client/demo_keys.cpp, games/shooters_edge/client/demo.cpp
-concepts: [demo_keys, commands-track, open_demo, keys-overlay, demo-clock]
+concepts: [demo-keys, commands-track, open-demo, keys-overlay, demo-clock]
 ---
 
 The keys over a demo come from two places: a replay file's commands track, read in `open_demo`

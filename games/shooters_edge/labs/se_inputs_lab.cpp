@@ -292,7 +292,7 @@ gl::Picture keys_strip(const cl::DemoKeys& keys, uint32_t player, const std::str
     if (t.command.player == player) times.push_back(t.time_ms);
   std::vector<double> at;
   for (int k = 0; k < kMoments && !times.empty(); k++) {
-    const size_t i = times.size() * size_t(2 * k + 1) / (2 * kMoments);
+    const size_t i = times.size() * size_t(2 * k + 1) / size_t(2 * kMoments);
     at.push_back(double(times[i]) / 1000.0);
     const float x0 = float(k * kPanelW);
     dl.rect({x0 + 6, 30, kPanelW - 12, kPanelH - 6}, ge::ui::hex(0x2a2f3a), 6);

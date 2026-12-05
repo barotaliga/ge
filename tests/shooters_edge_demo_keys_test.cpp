@@ -35,7 +35,8 @@ TEST(a_client_recording_gives_its_players_keys) {
   CHECK_MSG(cl::demo_keys_of(bytes, keys, why), why);
   CHECK(keys.commands.size() >= 600);
   CHECK(keys.layout.by == "client");
-  const double mid = static_cast<double>(keys.commands[keys.commands.size() / 2].time_ms) / 1000;
+  const size_t half = keys.commands.size() / 2;
+  const double mid = static_cast<double>(keys.commands[half].time_ms) / 1000.0;
   const cl::KeysNow now = cl::keys_now(keys, keys.commands.front().command.player, mid);
   CHECK(now.any);
   CHECK(now.move[0] > 0);  // the loop walks forward throughout
@@ -61,7 +62,8 @@ TEST(a_packed_recording_with_counts_gives_the_pointers_path) {
   cl::DemoKeys keys;
   CHECK(cl::track_keys(packed, keys));
   CHECK(keys.commands.size() == own.commands.size());
-  const double mid = static_cast<double>(keys.commands[keys.commands.size() / 2].time_ms) / 1000;
+  const size_t half = keys.commands.size() / 2;
+  const double mid = static_cast<double>(keys.commands[half].time_ms) / 1000.0;
   const cl::KeysNow now = cl::keys_now(keys, keys.commands.front().command.player, mid);
   CHECK(now.path_counts);
   CHECK(now.path.size() >= 3);

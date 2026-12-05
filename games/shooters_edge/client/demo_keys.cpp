@@ -1,6 +1,7 @@
 // The keys shown over a demo (demo_keys.hpp).
 //
-// ge:summary The keys shown over a demo: the input read off a recording, a player's at a time, drawn
+// ge:summary The keys shown over a demo: the input read off a recording, a player's at a time,
+// ge:summary drawn
 // ge:keywords demo_keys keys-overlay keycaps mouse-path
 // ge:skill replay ui shooter
 // ge:test tests/shooters_edge_demo_keys_test.cpp
@@ -207,6 +208,7 @@ float draw_demo_keys(gu::DrawList& dl, const KeysNow& now, const DemoKeys& keys,
     const gu::Vec2 centre{box.x + box.w * 0.5f, box.y + box.h * 0.5f};
     const gu::Vec2 last = now.path.back();
     std::vector<gu::Vec2> pts;
+    pts.reserve(now.path.size());
     for (const gu::Vec2& p : now.path)  // the newest point at the centre
       pts.push_back({centre.x + (p.x - last.x) * scale, centre.y + (p.y - last.y) * scale});
     dl.polyline(pts, std::max(1.5f, size * 0.08f), style.caption);
