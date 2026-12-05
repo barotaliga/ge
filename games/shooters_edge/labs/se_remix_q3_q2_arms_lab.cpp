@@ -141,8 +141,8 @@ void clocks(gl::Lab& lab) {
   Stage d("q2");
   if (!d.ok) return lab.note("the hall did not start");
   d.at[1] = {-250, 300, 24};                           // Bo out of the line
-  constexpr int kRow = 44, kLeft = 330, kScale = 240;  // pixels for 1 s between shots
-  constexpr int kWidth = kLeft + 2 * kScale + 100;
+  constexpr int kRow = 44, kLeft = 330, kScale = 200;  // pixels for 1 s between shots
+  constexpr int kWidth = kLeft + 3 * kScale + 60;
   int listed = 0;
   for (int w = gc::kQ3Gauntlet; w <= gc::kQ3Bfg; ++w) listed += wear.arm[w] != nullptr;
   gl::Picture pic = gl::create_picture(kWidth, (listed + 1) * kRow + 30, kPaper);
@@ -198,7 +198,7 @@ void clocks(gl::Lab& lab) {
   }
   lab.shot({"q3-q2-arms-periods",
             "QUAKE II'S WEAPONS IN QUAKE III ARENA'S SLOTS",
-            "Eight of Quake II's weapons in the slot each takes on Quake III Arena's server, held "
+            "Nine of Quake II's weapons in the slot each takes on Quake III Arena's server, held "
             "for three seconds: the time between its shots by Quake II's own clock (the length "
             "of its fire run), and as the server fires it (from the first shot to the last, over "
             "the gaps between them).",

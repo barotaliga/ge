@@ -24,7 +24,7 @@
 //
 // ge:summary The bots in a game's seats: fighters seated, their nav per map, their packets a frame
 // ge:keywords bot-seats sv_bots bot_seats_add bot_seats_enter bot_seats_packets fighters seats
-// ge:keywords dedicated-bots q2-bots addbot nav-per-map
+// ge:keywords dedicated-bots q2-bots addbot nav-per-map bot_seats_call bot-call
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp
 #pragma once
@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooterbots/aim.hpp"
@@ -40,6 +41,7 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {
@@ -52,6 +54,7 @@ struct SeatBot {
   bool made = false;  // its fighter made on the map's nav (false while a background nav builds)
   AimSkill skill = AimSkill::average;
   std::string name;     // its player's name on the rules
+  BotCall call;         // how `addbot` asked for it (its player info seats it again a map)
   sh::MoveCmd cmds[3];  // the three newest, oldest first
   uint32_t sequence = 0;
   int16_t delta_seen[3] = {};  // Quake II's own view model: the turn the rules last gave it
@@ -89,6 +92,14 @@ int bot_seats_count(const BotSeats& b);
 // still be building: it is seated and stands still until the nav lands.
 int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& map, AimSkill skill,
                   uint32_t taken, std::string& error);
+// The same for a bot `addbot` asked for by `call`: its name and player info, seated through its
+// game's module row when it has one.
+int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& map,
+                  const BotCall& call, uint32_t taken, std::string& error);
+// The words after `addbot` read for `rules`: the game module's own call when its row reads one,
+// else an empty one or novice, average or expert. False with `error` when they ask for no bot.
+bool bot_seats_call(const sv::RulesRunner& rules, std::string_view words, BotCall& out,
+                    std::string& error);
 // The highest bot's slot, or -1 when none is seated.
 int bot_seats_last(const BotSeats& b);
 // Bot `slot` forgotten (the caller drops its player).
@@ -108,6 +119,13 @@ void bot_seats_enter(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpe
                      bool reconnect, std::vector<int>& gone, std::string& error);
 // Whether the nav the bots play on is built (false while a background nav builds).
 bool bot_seats_nav_ready(const BotSeats& b);
+// Whether bots can be seated on `map` under `rules`: a map of clip hulls always; a map of brushes
+// when the rules are a game module's own (its row in the bots' module table walks its maps).
+bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map);
+// Whether `rules` play a match bots may be added to: their `deathmatch` setting not 0, or, rules
+// with no such setting (Quake III Arena's, a match of players in every game type), a game
+// module's own.
+bool bot_seats_match(const sv::RulesRunner& rules);
 // A background nav landed when it is done: every seated bot's fighter made on it, or, when it
 // found no floor, every bot emptied into `gone`. True when it landed this call.
 bool bot_seats_land(BotSeats& b, const sv::RulesRunner& rules);

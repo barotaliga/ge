@@ -1,11 +1,20 @@
 // Quake III Arena's row of the bots' module table (bots/bot_module.hpp): its own rules' bots read
 // its arsenal, walk its maps' nav with its move (top speed 320, friction 6, the air barely
-// steered, its swim and water jump) and turn with the view its rules hold.
+// steered, its swim and water jump) and turn with the view its rules hold. `addbot` names a bot of
+// the roster its rules read (bots.txt, or the list `g_botsFile` names) with a skill of 1 to 5 (4
+// when none is given; 1 and 2 aim as novices, 3 as an average player, 4 and 5 as experts), then a
+// team and a name to play under; it joins with the player info the roster makes for it, and none
+// joins while `bot_enable` is 0.
 //
-// ge:summary Quake III Arena's row of the bots' module table: its arsenal, nav move and seat view
-// ge:keywords bot-module q3 module-row q3_bot_module seat_view nav_move q3_nav_move
+// ge:summary Quake III Arena's row of the bots' module table: arsenal, nav move, view, addbot
+// ge:keywords bot-module q3 module-row q3_bot_module seat_view nav_move q3_nav_move addbot
+// ge:keywords bot-skill bot_enable
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_bots_test.cpp
+#include <cstdlib>
+#include <string>
+#include <vector>
+
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
@@ -41,10 +50,74 @@ SeatView seat_view(const server::RulesRunner& rules, int slot) {
   return v;
 }
 
+// The words split at spaces, a quoted run kept whole without its quotes.
+std::vector<std::string> words_of(std::string_view line) {
+  std::vector<std::string> out;
+  size_t at = 0;
+  while (at < line.size()) {
+    if (line[at] == ' ' || line[at] == '\t') {
+      at++;
+      continue;
+    }
+    const bool quoted = line[at] == '"';
+    const size_t from = at + (quoted ? 1 : 0);
+    size_t end = line.find_first_of(quoted ? "\"" : " \t", from);
+    if (end == std::string_view::npos) end = line.size();
+    out.emplace_back(line.substr(from, end - from));
+    at = end + (quoted ? 1 : 0);
+  }
+  return out;
+}
+
+ge::shooterbots::AimSkill aim_of(float skill) {
+  if (skill < 2.5f) return ge::shooterbots::AimSkill::novice;
+  return skill < 3.5f ? ge::shooterbots::AimSkill::average : ge::shooterbots::AimSkill::expert;
+}
+
+bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
+          std::string& error) {
+  const server::Q3Server& q = *server::q3_of(rules);
+  const std::vector<std::string> w = words_of(line);
+  if (w.empty()) {
+    error = "Usage: addbot <botname> [skill 1-5] [team] [msec delay] [altname]";
+    return false;
+  }
+  if (!server::q3_bots_enabled(q)) {
+    error = "Bots are turned off on this server (bot_enable is 0).";
+    return false;
+  }
+  const std::vector<server::Q3BotInfo> roster = server::q3_roster_of(q);
+  const server::Q3BotInfo* bot = server::q3_bot_named(roster, w[0]);
+  if (bot == nullptr) {
+    error = "There is no bot called " + w[0] + " (botlist lists them).";
+    return false;
+  }
+  if (bot->aifile.empty()) {
+    error = "The bot " + bot->name + " has no character file.";
+    return false;
+  }
+  float skill = w.size() > 1 ? std::strtof(w[1].c_str(), nullptr) : 0.0f;
+  if (skill == 0.0f) skill = 4.0f;
+  out.skill = aim_of(skill);
+  out.info = server::q3_bot_info(*bot, skill, w.size() > 4 ? std::string_view(w[4]) : "");
+  if (w.size() > 2) out.info.emplace_back("team", w[2]);
+  out.name = out.info.front().second;  // the name it plays under
+  return true;
+}
+
+void seat(const server::RulesRunner& rules, int slot, const BotCall& c) {
+  server::q3_seat_bot(*server::q3_of(rules), slot, c.name, c.info);
+}
+
 }  // namespace
 
 extern const BotModule q3_bot_module;
-const BotModule q3_bot_module{
-    .id = "q3", .runs = &runs, .arsenal = &arsenal, .nav_move = &nav_move, .seat_view = &seat_view};
+const BotModule q3_bot_module{.id = "q3",
+                              .runs = &runs,
+                              .arsenal = &arsenal,
+                              .nav_move = &nav_move,
+                              .seat_view = &seat_view,
+                              .call = &call,
+                              .seat = &seat};
 
 }  // namespace shooters_edge::bots

@@ -91,7 +91,11 @@ void write_own_strings(Q3Serve& s, bool tell) {
   // Another game's weapons in the slots: a client runs their clocks in its own prediction.
   if (set.wear != nullptr) system += "\\sv_wear\\" + std::string(set.wear->id);
   if (tell) {
-    q3_server_set_string(s.host.end, kQ3CsServerInfo, browser);
+    // A player whose entity is flagged against it is not told the server info's changes.
+    uint64_t not_to = 0;
+    for (int n = 0; n < s.game->level.max_clients && n < 64; n++)
+      if (s.game->ents[n].r.sv_flags & sv::kQ3SvNoServerInfo) not_to |= uint64_t{1} << n;
+    q3_server_set_string(s.host.end, kQ3CsServerInfo, browser, not_to);
     q3_server_set_string(s.host.end, kQ3CsSystemInfo, system);
   } else {
     s.host.end.game.strings[kQ3CsServerInfo] = std::move(browser);
@@ -434,6 +438,9 @@ bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view) {
       if (flags & sv::kQ3SvNoClient) continue;
       if ((flags & sv::kQ3SvSingleClient) && e.r.single_client != self) continue;
       if ((flags & sv::kQ3SvNotSingleClient) && e.r.single_client == self) continue;
+      if ((flags & sv::kQ3SvClientMask) &&
+          (self >= 32 || (uint32_t(e.r.single_client) & (1u << uint32_t(self))) == 0))
+        continue;
       if (!(flags & sv::kQ3SvBroadcast)) {
         if (!q3_sight_sees(serve.sight, eye, reach_of(serve, n))) continue;
       }

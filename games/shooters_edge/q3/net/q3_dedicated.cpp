@@ -1,6 +1,6 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
-// ge:keywords devmap sv_cheats kick sv_lanforcerate
+// ge:keywords devmap sv_cheats kick sv_lanforcerate say path fdir whereis
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -282,6 +282,24 @@ bool run_own(Game& g, std::string_view line) {
   }
   if (q3_same_word(word, "heartbeat")) {
     g.beat_asked = true;
+    return true;
+  }
+  if (q3_same_word(word,
+                   "say")) {  // a chat line to everyone from the console; none said, none sent
+    if (words.size() > 1)
+      q3_server_command(g.serve.host.end, -1, "chat \"console: " + rest_of(words, 1) + "\n\"");
+    return true;
+  }
+  if (q3_same_word(word, "path")) {  // the search path, the source searched first at the top
+    say_lines(g, gc::content::search_path_text(g.files));
+    return true;
+  }
+  if (q3_same_word(word, "dir") || q3_same_word(word, "fdir") || q3_same_word(word, "whereis")) {
+    std::vector<std::string> asked = words;  // the words answer in any case
+    for (char& c : asked[0]) c = char(c | 0x20);
+    std::string out;
+    gc::content::fs_command(g.files, asked, out);
+    say_lines(g, out);
     return true;
   }
   if (q3_same_word(word, "killserver")) {
@@ -603,6 +621,13 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     sv::Q3ModHost host;
     host.cvars = &g->cvars;
     host.read = gc::content::file_reader(g->files);
+    host.list = [files = &g->files](std::string_view dir, std::string_view ext) {
+      std::string folder = std::string(dir);
+      while (!folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.pop_back();
+      std::vector<std::string> names = gc::content::files_in(*files, folder + "/", ext);
+      for (std::string& name : names) name.erase(0, folder.size() + 1);
+      return names;
+    };
     host.folder = c.root + "/" + mod;
     if (!sv::q3_mod_take(*g->serve.game, rules, std::move(host), error)) {
       error = "the mod's own rules vm/qagame.qvm do not load: " + error;

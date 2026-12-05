@@ -56,6 +56,7 @@ struct Table {
   std::unique_ptr<Q3Join> join = std::make_unique<Q3Join>();
   int32_t next_move = 0, snapshot_ms = 0;
   std::string printed, dropped;  // the console's lines; why the client was last let go
+  std::string commands;          // the server's commands the client was sent, a line each
 
   bool open(const gs::ServerConfig& c) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
@@ -90,6 +91,8 @@ struct Table {
           snapshot_ms = now;
         } else if (e.kind == Q3ClientEvent::Kind::dropped) {
           dropped = e.text;
+        } else if (e.kind == Q3ClientEvent::Kind::command) {
+          commands += e.text + "\n";
         }
       join->end.events.clear();
       if (join->end.stage >= Q3ClientStage::primed && now >= next_move) {
@@ -501,6 +504,42 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
                            "files.") != std::string::npos &&
                 t.printed.find("cl_allowDownload 0") != std::string::npos,
             t.printed);
+  fs::remove_all(root);
+}
+
+// The dedicated server's console speaks to the players as `console:`, and lists the files the
+// game reads: the search path, a folder, a filter, and where one file is.
+TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_files";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(2);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK(t.type("say the next map is yard"));
+  CHECK(t.type("say"));  // nothing said, nothing sent
+  t.run(1);
+  CHECK_MSG(t.commands.find("chat \"console: the next map is yard\n\"") != std::string::npos,
+            t.commands);
+  CHECK_MSG(t.commands.find("console: \n") == std::string::npos, t.commands);
+  CHECK_MSG(t.printed.find("server: ") == std::string::npos, t.printed);
+  t.printed.clear();
+  CHECK(t.type("path"));
+  CHECK(t.type("DIR maps bsp"));
+  CHECK(t.type("fdir *ya*"));
+  CHECK(t.type("whereis maps/hall.bsp"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("Current search path:") != std::string::npos, t.printed);
+  CHECK_MSG(t.printed.find("hall.bsp") != std::string::npos &&
+                t.printed.find("2 files listed") != std::string::npos,
+            t.printed);
+  CHECK_MSG(t.printed.find("\nmaps/yard.bsp\n") != std::string::npos, t.printed);
+  CHECK_MSG(t.printed.find("maps/hall.bsp (") != std::string::npos, t.printed);
   fs::remove_all(root);
 }
 

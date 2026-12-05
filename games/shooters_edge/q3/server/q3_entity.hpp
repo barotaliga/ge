@@ -40,13 +40,14 @@ namespace sh = ge::shooter;
 
 // Who an entity is sent to, and how the server treats it (`Q3Shared::sv_flags`).
 inline constexpr int32_t kQ3SvNoClient = 0x1,  // sent to no client, whatever its effects
-    kQ3SvBot = 0x8,                            // a bot's player
-    kQ3SvBroadcast = 0x20,                     // sent to every client
-    kQ3SvPortal = 0x40,                        // a second view from `origin2` joins a snapshot
-    kQ3SvUseCurrentOrigin = 0x80,              // culled by `r.origin`, not `s.origin`
-    kQ3SvSingleClient = 0x100,                 // sent to `single_client` alone
-    kQ3SvNoServerInfo = 0x200,
-                         kQ3SvNotSingleClient = 0x800;  // sent to all but `single_client`
+    kQ3SvClientMask = 0x2,         // sent to the clients below 32 whose bits `single_client` holds
+    kQ3SvBot = 0x8,                // a bot's player
+    kQ3SvBroadcast = 0x20,         // sent to every client
+    kQ3SvPortal = 0x40,            // a second view from `origin2` joins a snapshot
+    kQ3SvUseCurrentOrigin = 0x80,  // culled by `r.origin`, not `s.origin`
+    kQ3SvSingleClient = 0x100,     // sent to `single_client` alone
+    kQ3SvNoServerInfo = 0x200,     // a player told no change of the server info
+    kQ3SvNotSingleClient = 0x800;  // sent to all but `single_client`
 
 // `s.solid` of an entity whose box is a brush model's.
 inline constexpr int32_t kQ3SolidBrushModel = 0xffffff;
@@ -192,6 +193,9 @@ struct Q3Ent {
   // Another game's grenade: how it comes off a wall (null: the game's own, by its flags).
   const ge::classic::Q3OtherBounce* other_bounce = nullptr;
   int32_t knock = -1;  // a missile's own hit pushes by these points (below 0: its damage)
+  // Quake II's BFG ball: its lasers next strike at this level time (0: not a ball), and it
+  // bursts on all its owner and it can both see.
+  int32_t lasers_at = 0;
   int32_t means = 0,
           splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;

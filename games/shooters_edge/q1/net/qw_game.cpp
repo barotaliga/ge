@@ -480,9 +480,9 @@ bool open_room(Game& g, std::string& error, bool asked = false) {
     gs::lobby_join(r.lobby, 0, g.host->player, false, g.rules->sv.time);
   }
   if (c.lobby == 0) r.lobby.phase = gs::LobbyPhase::match;
-  // The bots find their way on clip hulls; on a map of brushes they wait for their lift
-  // (docs/goals/M18v.md, M18v8), and the match plays without them.
-  const int bots = g.map->spec.brushes != nullptr ? 0 : c.bots;  // a remix's map of brushes too
+  // The bots walk clip hulls, and a map of brushes only under its own game module's rules (Quake
+  // II's, Quake III Arena's); a remix's map of brushes plays without them.
+  const int bots = bots::bot_seats_walk(g.rules, g.map->spec) ? c.bots : 0;
   if (bots < c.bots)
     g.rules->console.push_back("The bots do not play this kind of map yet, so the match has none.");
   for (int i = 0; i < bots; i++)
@@ -1426,7 +1426,7 @@ bool room_words(void* ctx, int slot, const std::string& line) {
   }
   // A deathmatch with no lobby and no `sv_bots` has no room until its first bot is asked for.
   if (!g.room && (line == "addbot" || line.starts_with("addbot ")) &&
-      rule_number(g, "deathmatch") != 0 && g.qw) {
+      bots::bot_seats_match(g.rules) && g.qw) {
     std::string error;
     if (!open_room(g, error, true)) {
       g.room.reset();
@@ -1477,17 +1477,16 @@ bool room_words(void* ctx, int slot, const std::string& line) {
       sync_seats(g);
       return true;
     }
-    sb::AimSkill skill = sb::AimSkill::average;
+    bots::BotCall call;
     const std::string named = space == std::string::npos ? "" : line.substr(space + 1);
-    if (!named.empty() && !cl::skill_named(named, skill)) {
-      client_print(cs, slot, 2,
-                   "addbot: unknown skill \"" + named + "\" (use novice, average or expert)\n");
+    if (!bots::bot_seats_call(g.rules, named, call, error)) {
+      client_print(cs, slot, 2, "addbot: " + error + "\n");
       return true;
     }
     r.seats.held = 0;
     for (int i = 0; i < sh::kMaxClients; i++)
       if (cs.clients[i].state != ConnState::free) r.seats.held |= 1u << i;
-    if (cl::room_add_bot(r, g.rules, g.map->spec, skill, error) < 0)
+    if (cl::room_add_bot(r, g.rules, g.map->spec, call, error) < 0)
       client_print(cs, slot, 2, "addbot: " + error + "\n");
     sync_seats(g);
     return true;

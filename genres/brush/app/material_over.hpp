@@ -77,6 +77,16 @@ void encode_frame_white(const FrameWhite& white, const gpu::PipelineSet& pipelin
                         render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                         const render::FrameGroup& frame);
 
+// The frame's colour copied into the draw's `under` picture before the first stage that reads
+// it (OverColour's `under_*`), so such a stage blends as the classic picture does.
+struct FrameUnder {
+  wgpu::BindGroupLayout layout;
+  uint32_t pipeline = 0;
+  wgpu::BindGroup group;   // over `read`
+  WGPUTextureView read{};  // the colour the group reads, compared, never used
+};
+void create_frame_under(gpu::Device& device, gpu::PipelineSet& pipelines, FrameUnder& under);
+
 // The rows that take a point in map units, measured from the eye, to the clip space of a frame
 // whose block holds `view_proj` (the engine's: metres from the eye, y up, column by column).
 void frame_clip_rows(const float view_proj[16], float rows[4][4]);
@@ -85,6 +95,7 @@ struct OverDraw {
   MaterialScene scene;
   MaterialDraw draw;
   FrameWhite white;
+  FrameUnder under;
   float rows[4][4] = {};         // of the frame last prepared
   float portal_rows[4][4] = {};  // and of the view through a portal, when it looked through one
   bool white_written = false;    // this frame's, by `encode_over_portal`
