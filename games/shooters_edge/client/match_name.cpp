@@ -270,7 +270,7 @@ ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords&
   const int64_t mp = f.month > 2 ? f.month - 3 : f.month + 9;
   const int64_t doy = (153 * mp + 2) / 5 + f.day - 1;
   const int64_t days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-  d.unix_s = days * 86400 + f.hour * 3600 + f.minute * 60 + f.second;
+  d.unix_s = days * 86400 + int64_t{f.hour} * 3600 + int64_t{f.minute} * 60 + f.second;
   d.map = f.map;
   d.game = f.gamedir;
   d.mode = match_type(f);
