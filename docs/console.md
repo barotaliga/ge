@@ -302,6 +302,9 @@ yet starts from the defaults and is made by the first save.
     nothing, so its bind is refused like any unknown key.
 - **Modifiers** come before the key: `ctrl+s`, `alt+shift+f1` (kept in the order ctrl, alt,
   shift). A key held with modifiers runs its modified bind if it has one, else its own.
+  A press no bind takes (in the mode it was pressed in) is told to the game through
+  `Console::on_unbound_key`, once per press and by the key's name, so it can say so in its own
+  words.
 - **Modes**: `game` (the default), `console`, `menu` and `demo` each keep their own table.
 - **Buttons.** A bind that starts with `+` runs that command when the key goes down and the same
   command with `-` when it comes up: `bind space +jump`, or `bind v +voice_prox` to talk to the

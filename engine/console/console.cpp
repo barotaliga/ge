@@ -821,8 +821,9 @@ void Console::quiet_error(std::string_view what, std::string_view next) {
 void Console::key(std::string_view name, bool down, BindMode mode) {
   std::string k;
   if (!normalize_key(name, k)) return;
+  bool first = false;  // a press, not a repeat of a key held
   if (down)
-    keys_down_.insert(k);
+    first = keys_down_.insert(k).second;
   else
     keys_down_.erase(k);
   if (!down) {
@@ -840,7 +841,10 @@ void Console::key(std::string_view name, bool down, BindMode mode) {
     if (plus != std::string::npos && plus + 1 < k.size())
       cmd = binds_.get(mode, k.substr(plus + 1));
   }
-  if (cmd.empty()) return;
+  if (cmd.empty()) {
+    if (first && unbound_key_) unbound_key_(k, mode);
+    return;
+  }
   // A bind that is an `if` (`bindif`) takes its branch now, so a `+` branch is released as the
   // press took it, whatever the condition says by then.
   if (const std::vector<std::string> head = tokenize(cmd);
