@@ -9,52 +9,17 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+
 namespace shooters_edge::menu {
 
 namespace {
 
+namespace gc = ge::classic;
 namespace vfs = ge::vfs;
 
 // The words a list names each game by, by the game's number.
 constexpr std::string_view kGameWords[] = {"ffa", "tourney", "single", "team", "ctf"};
-
-std::string small(std::string_view said) {
-  std::string out(said);
-  for (char& c : out)
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  return out;
-}
-
-// The next word of `text` from `at` on: a quoted run without its quotes, a brace alone, or a
-// run of letters; false at the end. Remarks and blanks are passed over.
-bool next_word(std::string_view text, size_t& at, std::string& word) {
-  for (;;) {
-    while (at < text.size() && static_cast<unsigned char>(text[at]) <= ' ') ++at;
-    if (at + 1 < text.size() && text[at] == '/' && text[at + 1] == '/') {
-      at = std::min(text.find('\n', at), text.size());
-      continue;
-    }
-    break;
-  }
-  if (at >= text.size()) return false;
-  word.clear();
-  if (text[at] == '"') {
-    const size_t shut = std::min(text.find('"', at + 1), text.size());
-    word = text.substr(at + 1, shut - at - 1);
-    at = std::min(shut + 1, text.size());
-    return true;
-  }
-  if (text[at] == '{' || text[at] == '}') {
-    word = text[at++];
-    return true;
-  }
-  const size_t from = at;
-  while (at < text.size() && static_cast<unsigned char>(text[at]) > ' ' && text[at] != '{' &&
-         text[at] != '}' && text[at] != '"')
-    ++at;
-  word = text.substr(from, at - from);
-  return true;
-}
 
 bool has_word(std::string_view words, std::string_view word) {
   for (size_t at = 0; at < words.size();) {
@@ -69,21 +34,17 @@ bool has_word(std::string_view words, std::string_view word) {
 
 std::vector<Q3Arena> parse_q3_arenas(std::string_view text) {
   std::vector<Q3Arena> out;
-  std::string word, value;
-  for (size_t at = 0; next_word(text, at, word);) {
-    if (word != "{") continue;  // nothing outside a block counts
+  for (const gc::Q3InfoBlock& block : gc::q3_info_lists(text)) {
     Q3Arena arena;
-    while (next_word(text, at, word) && word != "}") {
-      if (word == "{" || !next_word(text, at, value) || value == "}") break;
-      const std::string key = small(word);
-      if (key == "map") arena.map = small(value);
+    for (const auto& [key, value] : block.pairs) {
+      if (key == "map") arena.map = gc::q3_small(value);
       if (key == "longname") arena.longname = value;
-      if (key == "bots") arena.bots = small(value);
-      if (key == "type") arena.made_for = small(value);
+      if (key == "bots") arena.bots = gc::q3_small(value);
+      if (key == "type") arena.made_for = gc::q3_small(value);
       if (key == "fraglimit") arena.fraglimit = std::atoi(value.c_str());
       if (key == "special") {
         arena.special = true;
-        arena.kind = small(value);
+        arena.kind = gc::q3_small(value);
       }
     }
     if (!arena.map.empty()) out.push_back(std::move(arena));

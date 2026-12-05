@@ -37,10 +37,14 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_hand.hpp"
+#include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -59,6 +63,8 @@ struct Q3ServerOptions {
   // The clients take the server's view as their own when it turns them (the header). False: the
   // game's own model, where a client keeps its angles and the rules' delta angles stay added.
   bool clients_take_view = false;
+  // The game's files (false: no such file): the bots' list is read through it.
+  std::function<bool(std::string_view path, std::string& bytes)> read = {};
 };
 
 // What the game's client keeps of a player between commands, kept here for every client that
@@ -122,6 +128,13 @@ std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
 RulesRunner q3_runner(std::unique_ptr<Q3Server> s);
 // The rules behind a runner, or null when the runner runs another game's.
 Q3Server* q3_of(const RulesRunner& r);
+
+// The bots the server's files list (`g_botsFile`'s list, else the game's own), and whether bots
+// may be added (`bot_enable`).
+std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s);
+bool q3_bots_enabled(const Q3Server& s);
+// A bot seated in `slot` under `name`, joining with `info`'s pairs (its skill, handicap, model).
+void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info);
 
 // The shared command as the game's own, for player `slot` (see the header).
 gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd);

@@ -621,6 +621,13 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     sv::Q3ModHost host;
     host.cvars = &g->cvars;
     host.read = gc::content::file_reader(g->files);
+    host.list = [files = &g->files](std::string_view dir, std::string_view ext) {
+      std::string folder = std::string(dir);
+      while (!folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.pop_back();
+      std::vector<std::string> names = gc::content::files_in(*files, folder + "/", ext);
+      for (std::string& name : names) name.erase(0, folder.size() + 1);
+      return names;
+    };
     host.folder = c.root + "/" + mod;
     if (!sv::q3_mod_take(*g->serve.game, rules, std::move(host), error)) {
       error = "the mod's own rules vm/qagame.qvm do not load: " + error;

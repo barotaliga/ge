@@ -3,13 +3,15 @@
 // shaded by height, for paths and deaths to be drawn over; a seat's colour on it.
 //
 // ge:summary Quake III Arena labs' maps: the hall or a pack's map, the plan view, seat colours
-// ge:keywords lab q3 plan-view match-map pk3 real-map seat-colours floors-from-above
+// ge:keywords lab q3 plan-view match-map pk3 real-map seat-colours floors-from-above pack_reader
 // ge:skill labs shooter
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -24,6 +26,10 @@ namespace sv = shooters_edge::server;
 
 // A whole file's bytes appended to `out`; false when it does not open.
 bool read_whole(const std::string& path, std::vector<uint8_t>& out);
+
+// The files of the pack at `path` as the rules read theirs (the bots' list): false for a file it
+// does not hold, or a pack that does not read. The pack is read once, at the first file asked for.
+std::function<bool(std::string_view, std::string&)> pack_reader(const std::string& path);
 
 // The map the lab's match is played on: `--pack` (a pack of the game's) and `--map` (a map in it),
 // or the recorded matches' hall without `--pack`. False with the lab failed when it does not read.

@@ -283,8 +283,8 @@ void q3_server_snapshot(Q3ServerEnd& end, int slot, const Q3SnapshotOut& snap, i
 // next message and repeated until acknowledged.
 void q3_server_command(Q3ServerEnd& end, int slot, std::string_view text);
 // A config string changed: kept for game states to come, and told to every client primed or
-// active (in pieces when long).
-void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value);
+// active (in pieces when long) but the slots whose bits `not_to` holds.
+void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value, uint64_t not_to = 0);
 // `slot` dropped with `reason`: everyone is told, it is told, and it stays a zombie a while.
 void q3_server_drop(Q3ServerEnd& end, int slot, std::string_view reason);
 

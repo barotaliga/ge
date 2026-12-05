@@ -8,22 +8,39 @@
 // - **Its arsenal**: the weapons, items and words its bots read (`arsenal`), and the move its maps'
 //   nav is walked with (`nav_move`).
 // - **Its view**: how its rules hold a seat's view (`seat_view`), so a bot's command turns with it.
+// - **Its bots by name** (both optional): the words after `addbot` read as the game's own call
+//   (`call`: Quake III Arena's roster name and skill 1 to 5), and a bot seated with the player info
+//   that call made (`seat`). Without them a bot is asked for by novice, average or expert and joins
+//   by its seats' name alone.
 //
 // ge:summary The bots' module table: each built game's arsenal, nav move and seat view
 // ge:keywords bot-module module-table se_games modular-build bot_module bot_modules seat_view
-// ge:keywords nav_move arsenal
+// ge:keywords nav_move arsenal bot-call addbot-words
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "shooter/pmove.hpp"
+#include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {
+
+// A bot as `addbot` asked for it: the skill its aim plays at, the name it plays under (empty: the
+// seats' own, `bot1`...) and the player info it joins with (empty: its name alone).
+struct BotCall {
+  ge::shooterbots::AimSkill skill = ge::shooterbots::AimSkill::average;
+  std::string name;
+  std::vector<std::pair<std::string, std::string>> info;
+};
 
 // How a module's rules hold a seat's view this frame.
 struct SeatView {
@@ -42,6 +59,12 @@ struct BotModule {
   ge::shooter::MoveSettings (*nav_move)(const server::RulesRunner& rules);
   // How its rules hold `slot`'s view now.
   SeatView (*seat_view)(const server::RulesRunner& rules, int slot);
+  // The words after `addbot` read as a bot of its own (null: novice, average or expert); false
+  // with `error` when they name none or its rules take no bots now.
+  bool (*call)(const server::RulesRunner& rules, std::string_view words, BotCall& out,
+               std::string& error) = nullptr;
+  // A bot seated in `slot` with `call`'s player info (null: connected by its name alone).
+  void (*seat)(const server::RulesRunner& rules, int slot, const BotCall& call) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

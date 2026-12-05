@@ -264,6 +264,7 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
       q.join->route_failed = "The route in cl_proxyaddr does not read: " + route_error;
     }
   }
+  q.join->end.notes.push_back(r.server_name + " resolved to " + gn::to_string(r.server));
   (void)q3_remote_user_info(r);   // the game's own settings, before the connect carries the info
   q3_client_record(q.join->end);  // from the first game state on: what the window draws
   q.shared.stage = ClientStage::challenge;
