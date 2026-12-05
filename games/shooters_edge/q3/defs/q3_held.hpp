@@ -13,9 +13,9 @@
 //   sine of the clock in seconds, on all three angles).
 // - **A wide view** lowers the weapon: a fifth of a unit for each degree of the field of view
 //   past 90 (`q3_held_drop`).
-// - **A hard landing** dips the view, and the weapon a quarter as far again (`q3_land_dip`,
-//   `kQ3HeldLandShare`): the fall's dip (8, 16 or 24 units down by how far it fell) is reached
-//   evenly over 150 ms, then given back evenly over the next 300.
+// - **A hard landing** dips the view, and the weapon a quarter as far again: the classic
+//   module's shape (shooters_edge/classic/land_dip.hpp) set to 150 ms down and 300 back
+//   (`kQ3LandDip`), the fall's depth 8, 16 or 24 units by how far it fell (`q3_fall_dip`).
 // - **The flash at the muzzle** (`q3_flash_shown`, for any figure's weapon, not the viewer's
 //   alone): the lightning gun, the gauntlet and the grapple show it for as long as they fire;
 //   every other weapon for the fiftieth of a second after a shot left it.
@@ -25,7 +25,7 @@
 // ge:summary Quake III Arena's first-person weapon as numbers: the hands' frame, the sway, the drop
 // ge:keywords q3 held-weapon first-person view-weapon hands hand-frame sway bob drift fov-drop
 // ge:keywords q3_hands_frame q3_held_sway q3_held_drop q3_flash_shown muzzle-flash
-// ge:keywords q3_land_dip landing-dip land-change fall-dip
+// ge:keywords q3_fall_dip landing-dip land-change fall-dip
 // ge:skill classic shooter
 // ge:test tests/classic_q3_held_test.cpp
 #pragma once
@@ -34,6 +34,7 @@
 #include <cstdint>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/land_dip.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 
@@ -77,15 +78,8 @@ inline std::array<float, 3> q3_held_sway(float floor_speed, int32_t bob_cycle, i
 // less).
 inline float q3_held_drop(float fov) { return fov > 90.0f ? -0.2f * (fov - 90.0f) : 0.0f; }
 
-// How far a landing `since_ms` ago moves the eye up (units: `dip` is the fall's, below 0),
-// and how much of that the weapon adds on its own.
-inline constexpr int32_t kQ3LandSinkMs = 150, kQ3LandRiseMs = 300;
-inline constexpr float kQ3HeldLandShare = 0.25f;
-inline float q3_land_dip(float dip, int32_t since_ms) {
-  if (since_ms <= 0 || since_ms >= kQ3LandSinkMs + kQ3LandRiseMs) return 0.0f;
-  if (since_ms < kQ3LandSinkMs) return dip * float(since_ms) / float(kQ3LandSinkMs);
-  return dip * (1.0f - float(since_ms - kQ3LandSinkMs) / float(kQ3LandRiseMs));
-}
+// A hard landing's dip: down over 150 ms, back over 300, the weapon a quarter further.
+inline constexpr LandDip kQ3LandDip{150, 300, 0.25f};
 // The dip of each fall event (`kQ3EvFallShort`, medium, far), units; 0 for any other event.
 inline float q3_fall_dip(int32_t event) {
   if (event == kQ3EvFallShort) return -8.0f;

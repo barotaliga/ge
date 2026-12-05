@@ -86,7 +86,8 @@ struct Q3SceneFigure {
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the
-  // view (units, below 0; 0 none), for `q3_land_dip` (q3/defs/q3_held.hpp).
+  // view (units, below 0; 0 none), for the classic module's `land_dip`
+  // (shooters_edge/classic/land_dip.hpp) in Quake III Arena's shape, `kQ3LandDip`.
   int32_t landed_ms = 0;
   float land_dip = 0;
   // Flips each time the figure is put somewhere at once (a teleporter, a fresh start): a drawer

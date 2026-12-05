@@ -46,6 +46,7 @@ are each game's [`rules.md`](rules.md).
 | The weapon lit by the room it is in | ours | `engine/viewmodel/light.hpp` |
 | Bob, sway, kick, landing dip and put-away as one model | the engine's camera and view model | `place.hpp`, `v_landdip` (off in Quake) |
 | Quick weapon and weapon groups over any game's weapons | Quake's later clients | `features.md` |
+| A classic game's own landing dip: the eye's sink and the held weapon's share, in the game's shape | the classic module | `games/shooters_edge/classic/land_dip.hpp` (Quake III Arena's `kQ3LandDip`) |
 
 | Drawback left behind | How |
 | --- | --- |

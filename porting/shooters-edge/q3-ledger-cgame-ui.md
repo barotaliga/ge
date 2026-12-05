@@ -399,7 +399,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.all.shells | a power's shell on the weapon | the quad's, the battle suit's or the invisibility's material over the weapon and barrel | done | T |
 | fx.all.flash-model | a single shot's muzzle flash | the flash model at the muzzle for a twentieth of a second after a shot, turned at random | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.all.flash-light | the muzzle's light | a light in the weapon's flash colour at the muzzle while the flash shows | done | `games/shooters_edge/q3/client/q3_things.cpp` (cast from about the muzzle of a weapon held level) |
-| fx.all.held | the weapon in the viewer's own hands | on the hands' tags at the eye, swaying with the stride, lowered by a wide field of view, kicking with the torso's clips | done | T, `games/shooters_edge/q3/defs/q3_held.hpp` (its own depth range; a hard landing lowers it a quarter of the fall's dip, `q3_land_dip`; its own flash lights it) |
+| fx.all.held | the weapon in the viewer's own hands | on the hands' tags at the eye, swaying with the stride, lowered by a wide field of view, kicking with the torso's clips | done | T, `games/shooters_edge/q3/defs/q3_held.hpp` (its own depth range; a hard landing lowers it a quarter of the fall's dip, `held_land_dip` (classic/land_dip.hpp); its own flash lights it) |
 | fx.all.ready-sound | a held weapon's hum | the weapon's ready loop on its holder, its firing loop while the trigger is held | done | S (`q3_weapon_hum`), `q3_demo_play.cpp` |
 | fx.all.impact-water | a shot crossing water | bubbles along a bullet's or pellet's way under water | missing | rank 3: no bubbles |
 | fx.gauntlet.sounds | gauntlet sounds | the blade's whirr while firing, the strike sound on a hit | done | S |
@@ -528,7 +528,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | missing | rank 3: verify: not run ahead |
 | view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | missing | rank 2: not played for this game |
 | view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | missing | rank 2: not played |
-| view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
+| view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `land_dip` (`shooters_edge/classic/land_dip.hpp`, `kQ3LandDip`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
 | view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | missing | rank 2: verify: the dead view's roll and turn were not found |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | missing | rank 2: see `cmd.+zoom` |

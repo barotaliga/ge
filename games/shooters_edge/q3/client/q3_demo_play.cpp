@@ -485,7 +485,8 @@ void read_snapshot(Demo& d, Play& p) {
 
   take_own_events(s, p, me, snap.server_time);
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
-  if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
+  if (p.landed != 0)
+    s.eye.z += gc::land_dip(gc::kQ3LandDip, p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
 
   for (DemoEntity& e : s.entities) e.present = false;
@@ -684,7 +685,7 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
 float q3_land_eye(const Demo& d, int32_t time_ms) {
   if (d.state.format != DemoFormat::q3 || !d.module_state.state) return 0;
   const auto& p = *static_cast<const Play*>(d.module_state.state.get());
-  return p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
+  return p.landed != 0 ? gc::land_dip(gc::kQ3LandDip, p.land_dip, time_ms - p.landed) : 0;
 }
 
 const net::Q3ServerStream* q3_demo_stream(const Demo& d) {
