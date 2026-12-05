@@ -1631,8 +1631,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   Game& game = *static_cast<Game*>(g);
   if (game.coop) return coop_serve(*game.coop, port, error);
   game.qw = std::make_unique<QwServer>();
-  // The game folder's files offered to a client that lacks one (a skin, a player figure), and
-  // listed for `listskins`; the maps' folder, read as the maps are.
+  // Game files offered to a client lacking one (a skin, a figure), listed for `listskins`.
   game.cfg.read_file = [&game](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> got = cl::find_file(game.files, path, store);
@@ -1674,6 +1673,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
                 game.cfg.web.rate_kb > 0 ? std::to_string(game.cfg.web.rate_kb).c_str() : "no cap");
   }
   if (!qw_start(*game.qw, game.rules, port, game.cfg, error)) return false;
+  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir);  // sv_demo_pov
   load_bans(*game.qw);
   game.qw->game_command = game_words;
   game.qw->game_command_after = stats_after;

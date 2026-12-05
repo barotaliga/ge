@@ -17,7 +17,7 @@
 //
 // ge:summary The main menu's clicks: move, enter, change and back from the game's recordings
 // ge:keywords menu-sound menu-cue menu1 menu2 menu3 click navigate enter back close main-menu
-// ge:keywords menu-sounds local-sound centred play playvol stopsound
+// ge:keywords menu-sounds local-sound centred play playvol stopsound play_menu_frame hosted-sounds
 // ge:skill audio ui shooter
 // ge:test tests/shooters_edge_menu_sound_test.cpp
 #pragma once
@@ -34,6 +34,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
 #include "ui/menu.hpp"
 
 namespace shooters_edge::client {
@@ -45,6 +46,13 @@ struct MenuSoundStats {
   int played = 0;   // clicks started
   int missing = 0;  // recordings the packs lack (counted once each)
 };
+
+class MenuSounds;
+
+// A frame of the menu heard: its click (`take_cue`), then each sound a mod's own menus started
+// (`take_hosted_sounds`), at `volume`.
+void play_menu_frame(MenuSounds& sounds, menu::GameMenu& game_menu, const GameAdapter& game,
+                     const SearchPath& files, float volume);
 
 class MenuSounds {
  public:

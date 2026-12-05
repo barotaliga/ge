@@ -393,6 +393,8 @@ DemoQuery demo_query(std::string_view target) {
   q.server = query_param(target, "server");
   q.days = static_cast<int>(std::clamp<int64_t>(to_i64(query_param(target, "days"), 0), 0, 36500));
   q.page = static_cast<int>(std::clamp<int64_t>(to_i64(query_param(target, "page"), 1), 1, 100000));
+  q.per = static_cast<int>(
+      std::clamp<int64_t>(to_i64(query_param(target, "per"), kDemosPerPage), 1, kMostPerPage));
   return q;
 }
 
@@ -419,10 +421,11 @@ DemoPage archive_search(const Archive& a, const DemoQuery& q, int64_t now_s) {
   }
   DemoPage page;
   page.total = static_cast<int>(hits.size());
-  page.pages = std::max(1, (page.total + kDemosPerPage - 1) / kDemosPerPage);
+  const int per = std::clamp(q.per, 1, kMostPerPage);
+  page.pages = std::max(1, (page.total + per - 1) / per);
   page.page = std::min(q.page, page.pages);
-  const size_t from = static_cast<size_t>(page.page - 1) * kDemosPerPage;
-  const size_t to = std::min(hits.size(), from + kDemosPerPage);
+  const size_t from = static_cast<size_t>(page.page - 1) * static_cast<size_t>(per);
+  const size_t to = std::min(hits.size(), from + static_cast<size_t>(per));
   if (from < to)
     page.rows.assign(hits.begin() + static_cast<std::ptrdiff_t>(from),
                      hits.begin() + static_cast<std::ptrdiff_t>(to));

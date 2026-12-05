@@ -193,11 +193,11 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_stencilbits | `r_stencilbits 8` | Stencil buffer depth, needed by stencil shadows (latched; 0 on Linux) | not-taken | our design: the frame's targets are fixed (`docs/rendering.md`) |
 | cvar.r_depthbits | `r_depthbits 0` | Depth buffer depth (latched) | not-taken | our design: the frame's targets are fixed (`docs/rendering.md`) |
 | cvar.r_overbrightbits | `r_overBrightBits 1` | How far the picture is brightened past full by the gamma ramp (latched) | missing | rank 3: none; verify: the map's light is as bright as the game's at its defaults |
-| cvar.r_ignorehwgamma | `r_ignorehwgamma 0` | Never touch the display's gamma ramp (latched) | missing | lift to the classic layer: row M87; rank 3: ours is `vid_hwgamma` (`engine/platform/window_cvars.cpp`), the other way round |
-| cvar.r_mode | `r_mode 3` | The video mode by number, 3 is 640x480, -1 the custom size (latched) | missing | lift to the classic layer: row M87; rank 2: none by this name; ours is `vid_fullscreen` with `vid_modelist`, and `vid_geometry` in a window (`engine/platform/window_cvars.cpp`) |
+| cvar.r_ignorehwgamma | `r_ignorehwgamma 0` | Never touch the display's gamma ramp (latched) | done | `vid_hwgamma` the other way round, by this name while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| cvar.r_mode | `r_mode 3` | The video mode by number, 3 is 640x480, -1 the custom size (latched) | done | the game's table onto `vid_geometry` in a window and the display's mode of that size in full screen (`games/shooters_edge/q3/defs/q3_video_modes.hpp`, games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_fullscreen | `r_fullscreen 1` | Full screen or a window (latched) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_fullscreen` |
-| cvar.r_customwidth | `r_customwidth 1600` | Width when `r_mode` is -1 (latched) | missing | lift to the classic layer: row M87; rank 3: ours is `vid_geometry` (`engine/platform/window_cvars.cpp`) |
-| cvar.r_customheight | `r_customheight 1024` | Height when `r_mode` is -1 (latched) | missing | lift to the classic layer: row M87; rank 3: ours is `vid_geometry` (`engine/platform/window_cvars.cpp`) |
+| cvar.r_customwidth | `r_customwidth 1600` | Width when `r_mode` is -1 (latched) | done | the size `r_mode -1` takes (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
+| cvar.r_customheight | `r_customheight 1024` | Height when `r_mode` is -1 (latched) | done | the size `r_mode -1` takes (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_customaspect | `r_customaspect 1` | The pixels' shape when `r_mode` is -1 (latched) | not-taken | our design: pixels are square |
 | cvar.r_simplemipmaps | `r_simpleMipMaps 1` | Mip levels made by a plain box filter (latched) | not-taken | our design: the GPU layer makes the mip levels |
 | cvar.r_vertexlight | `r_vertexLight 0` | Walls lit by their corners only, no lightmaps (latched) | missing | rank 3: none |
@@ -205,10 +205,10 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_subdivisions | `r_subdivisions 4` | How finely curved surfaces are cut (latched) | missing | rank 3: none; the curves' steps are fixed (`genres/brush/`) |
 | cvar.r_smp | `r_smp 0` | The renderer's back end on a second processor (latched) | not-taken | our design: the frame's threads are the engine's own |
 | cvar.r_ignorefastpath | `r_ignoreFastPath 1` | Skips the single-pass fast path (latched) | not-taken | our design: no such path |
-| cvar.r_displayrefresh | `r_displayRefresh 0` | The display's refresh rate asked for, 0 the system's (0..200, latched) | missing | lift to the classic layer: row M87; rank 3: none by this name; the mode list carries the rate (`engine/platform/window_cvars.cpp`) |
+| cvar.r_displayrefresh | `r_displayRefresh 0` | The display's refresh rate asked for, 0 the system's (0..200, latched) | done | picks the display's mode at that rate in full screen (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cvar.r_fullbright | `r_fullbright 0` | Everything at full light (cheat, latched) | done | `games/shooters_edge/classic/app/look.cpp` |
 | cvar.r_mapoverbrightbits | `r_mapOverBrightBits 2` | How far the map's light is brightened when loaded (latched) | missing | rank 3: none |
-| cvar.r_intensity | `r_intensity 1` | Brightens every texture as it loads (latched) | missing | lift to the classic layer: row M87; rank 3: none |
+| cvar.r_intensity | `r_intensity 1` | Brightens every texture as it loads (latched) | done | the maps' light times two of it, the same brightening of the walls (`r_intensity 1` our 2; games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_singleshader | `r_singleShader 0` | Every wall drawn with the default shader (cheat, latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_lodcurveerror | `r_lodCurveError 250` | How far away a curve loses detail (cheat) | missing | rank 3: none |
 | cvar.r_lodbias | `r_lodbias 0` | Shifts which detail level of a model is drawn (the menus' geometric detail) | missing | rank 3: none |
@@ -223,7 +223,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_finish | `r_finish 0` | Wait for the card to finish each frame (the menus' sync every frame) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_texturemode | `r_textureMode GL_LINEAR_MIPMAP_NEAREST` | How textures are filtered, by the OpenGL name | done | `games/shooters_edge/classic/app/look.cpp` (takes the same names) |
 | cvar.r_swapinterval | `r_swapInterval 0` | Wait for the display's refresh (vsync) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `vid_vsync` |
-| cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | missing | lift to the classic layer: row M87; rank 2: ours is `gamma`, lower brighter (`games/shooters_edge/classic/app/look.cpp`); the game's name is not there |
+| cvar.r_gamma | `r_gamma 1` | Brightness, higher brighter (held to 0.5..3) | done | `gamma` one over it while the game is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.r_faceplanecull | `r_facePlaneCull 1` | Faces turned away are skipped | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_railwidth | `r_railWidth 16` | The rail trail's spiral width | missing | rank 3: none |
 | cvar.r_railcorewidth | `r_railCoreWidth 6` | The rail trail's core width | missing | rank 3: none |
@@ -280,7 +280,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cmd.shaderlist | `shaderlist` | Lists every shader loaded | missing | lift to the engine: row M85 (clean room); rank 3: none |
 | cmd.skinlist | `skinlist` | Lists every skin loaded and its surfaces | missing | lift to the engine: row M85 (clean room); rank 3: none |
 | cmd.modellist | `modellist` | Lists every model loaded with its size | missing | lift to the engine: row M85 (clean room); rank 3: none with this game loaded |
-| cmd.modelist | `modelist` | Lists the video modes | missing | lift to the classic layer: row M87; rank 3: none by this name; ours is `vid_displays` and the `vid_modelist` setting (`engine/platform/window_cvars.cpp`) |
+| cmd.modelist | `modelist` | Lists the video modes | done | prints the game's table, `Mode  N: WxH` (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
 | cmd.screenshot | `screenshot` | Writes the frame as `screenshots/shotNNNN.tga`, the first free number, and says `Wrote <file>` | done | `engine/capture/screenshot.cpp` (our own names and format, `scr_format`; the file is said when written) |
 | cmd.screenshot.name | `screenshot <name>` | Writes `screenshots/<name>.tga` | done | `engine/capture/screenshot.cpp` |
 | cmd.screenshot.silent | `screenshot silent` | The numbered file, nothing printed (used by the frame-by-frame capture) | missing | lift to the engine: row M85 (clean room); rank 3: ours writes a file named `silent` |
@@ -417,7 +417,7 @@ The common layer's own settings a player or a config can touch.
 | con.full | (no game running) | With no level and no menu the console covers the whole screen | missing | rank 3: verify: what the window shows with the menu closed and nothing loaded |
 | key.escape | `ESCAPE` | Always special: closes the chat line, opens the game's menu in a match, the main menu otherwise (dropping the connection or demo) | done | `games/shooters_edge/menu/game_menu.cpp` |
 | key.alt-enter | `ALT-ENTER` | Switches between full screen and a window, saying `Switching to fullscreen rendering` or `Switching to windowed rendering` | done | `engine/platform/window_cvars.cpp` |
-| key.unbound | `<key> is unbound, use controls menu to set.` | Said when an unbound key from F1 up is pressed in the game | missing | lift to the classic layer: row M87; rank 3: none |
+| key.unbound | `<key> is unbound, use controls menu to set.` | Said when an unbound key from F1 up is pressed in the game | missing | open (M87d): needs a press with no bind told to the game in engine/console |
 | key.button-args | (a `+command` bound to a key) | The key's number and the press's time are passed along, so two keys on one button release right and a short tap counts for its true length | missing | rank 3: verify: a button held by two keys stays down until both are up, and a tap shorter than a frame moves by its length |
 | key.demo-any | (any key while a demo or film plays) | Ends it and opens the menu | missing | rank 3: verify: which keys end a playing demo (`games/shooters_edge/client/demo_playback.cpp`) |
 
@@ -480,8 +480,8 @@ spellings (`engine/console/binds.cpp`).
 | key.mouse1-5 | `MOUSE1` .. `MOUSE5` | The mouse's buttons | done | `engine/console/binds.cpp` (`mouse1`..`mouse8`) |
 | key.mwheelup | `MWHEELUP` | The wheel turned up | done | `engine/console/binds.cpp` |
 | key.mwheeldown | `MWHEELDOWN` | The wheel turned down | done | `engine/console/binds.cpp` |
-| key.joy1-32 | `JOY1` .. `JOY32` | A joystick's buttons | missing | lift to the classic layer: row M87; rank 3: no such names; a gamepad's buttons are `pad_a`, `pad_lb` and so on (`engine/console/binds.cpp`) |
-| key.aux1-16 | `AUX1` .. `AUX16` | More controller buttons | missing | lift to the classic layer: row M87; rank 3: no such names |
+| key.joy1-32 | `JOY1` .. `JOY32` | A joystick's buttons | done | JOY1..JOY12 the pad's buttons (a b x y, bumpers, back, start, sticks, triggers); a pad has no more (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| key.aux1-16 | `AUX1` .. `AUX16` | More controller buttons | done | AUX1..AUX4 the pad's hat, clockwise from up; a pad has no more (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | key.kp_home | `KP_HOME` | Keypad 7 | done | `engine/console/binds.cpp` (`kp_7`, the old spelling taken) |
 | key.kp_uparrow | `KP_UPARROW` | Keypad 8 | done | `engine/console/binds.cpp` |
 | key.kp_pgup | `KP_PGUP` | Keypad 9 | done | `engine/console/binds.cpp` |
@@ -503,7 +503,7 @@ spellings (`engine/console/binds.cpp`).
 | key.pause | `PAUSE` | Pause | done | `engine/console/binds.cpp` |
 | key.semicolon | `SEMICOLON` | The `;` key, named because a `;` splits commands | done | `engine/console/binds.cpp` |
 | key.char | `<one printable character>` | Any other key by the character on it (`a`, `1`, `[`, `=`) | done | `engine/console/binds.cpp` |
-| key.hex | `0x<two hex digits>` | A key by its number | missing | lift to the classic layer: row M87; rank 3: not read |
+| key.hex | `0x<two hex digits>` | A key by its number | done | read as the key with that number (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 
 ## Default binds
 
