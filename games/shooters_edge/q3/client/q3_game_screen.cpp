@@ -197,12 +197,12 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     host.width = width, host.height = height;
     const std::string map = net::q3_info_value(stream.game.strings[0], "mapname");
     if (!hosted_level_ || hosted_level_->name != map) {
-      hosted_level_ = std::make_unique<net::Q3ServeLevel>();
+      hosted_level_ = std::make_unique<server::Q3MapLevel>();
       std::vector<uint8_t> store;
       const std::span<const uint8_t> bytes =
           ge::classic::content::find_file(*art.files, "maps/" + map + ".bsp", store);
       std::string why;
-      if (bytes.empty() || !net::q3_serve_read_level(bytes, map, *hosted_level_, why))
+      if (bytes.empty() || !server::q3_read_map_level(bytes, map, *hosted_level_, why))
         hosted_level_->name = map;  // none: its traces are clear
     }
     if (hosted_level_->tracer) {

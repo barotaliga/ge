@@ -37,7 +37,7 @@ file system's have their own tables below).
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.cl_yawspeed | `cl_yawspeed 140` | Degrees a second the turn keys turn | done | `genres/shooter/controls.cpp` |
-| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 150 with this game loaded |
+| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | done | 140 with this game loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.cl_anglespeedkey | `cl_anglespeedkey 1.5` | How much faster the turn keys turn while the speed key is held | done | `genres/shooter/controls.cpp` |
 | cvar.cl_run | `cl_run 1` | Always run; the speed key then walks | done | `genres/shooter/controls.cpp` |
 | cvar.sensitivity | `sensitivity 5` | Mouse speed | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting's default is 5 while this game is loaded |
@@ -46,8 +46,8 @@ file system's have their own tables below).
 | cvar.cl_showmouserate | `cl_showmouserate 0` | Prints the mouse's rate and the accelerated sensitivity each frame | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.m_pitch | `m_pitch 0.022` | Degrees of pitch a mouse count at sensitivity 1; negative inverts | done | `genres/shooter/controls.cpp` |
 | cvar.m_yaw | `m_yaw 0.022` | Degrees of yaw a mouse count at sensitivity 1 | done | `genres/shooter/controls.cpp` |
-| cvar.m_forward | `m_forward 0.25` | How far the mouse's up and down moves you when it does not look | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 1 |
-| cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 0.8 |
+| cvar.m_forward | `m_forward 0.25` | How far the mouse's up and down moves you when it does not look | missing | blocked: the game's mouse move is in its command's units (127 a full key), ours in move units, so the same name needs a scaled synonym in this game's layer, not a default; rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 1 |
+| cvar.m_side | `m_side 0.25` | How far the mouse's sideways move sidesteps while the strafe key is held | missing | blocked: as m_forward, a scaled synonym in the game's command units; rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 0.8 |
 | cvar.m_filter | `m_filter 0` | Each frame's mouse move averaged with the last | done | `genres/shooter/mouse_feel.cpp` |
 | cvar.cl_maxpackets | `cl_maxpackets 30` | The most packets a second sent to the server (held to 15..125) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `cl_c2spps`), read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_packetdup | `cl_packetdup 1` | How many earlier moves each packet repeats against loss (0..5) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` (held to 0..5) |
@@ -362,7 +362,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.exec | `exec <filename>` | Runs a config file (`.cfg` added); says `execing <file>` or `couldn't exec <file>` | done | `engine/console/console_builtins.cpp` |
 | cmd.vstr | `vstr <variablename>` | Runs a setting's text as a command line; the way the game's configs cycle and toggle | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `vstr` runs our `setting_run`, the setting's value put at the front of the buffer; held by `tests/shooters_edge_q3_game_screen_test.cpp` |
 | cmd.echo | `echo <text>` | Prints the text | done | `engine/console/console_builtins.cpp` |
-| cmd.wait | `wait [frames]` | Holds the rest of the line for one frame, or the number given | missing | lift to the engine: row M85 (clean room); rank 3: the command is there (`engine/console/console_builtins.cpp`) for one frame only: a count is not read |
+| cmd.wait | `wait [frames]` | Holds the rest of the line for one frame, or the number given | done | `engine/console/console_builtins.cpp` (`wait [frames]`, M85) |
 | cmd.toggle | `toggle <variable>` | Flips a setting between 0 and 1 | done | `engine/console/script.cpp` |
 | cmd.set | `set <variable> <value>` | Sets a setting, making it when it is new | done | `engine/console/console_builtins.cpp` |
 | cmd.seta | `seta <variable> <value>` | Sets it and marks it saved in the config | done | `engine/console/console_builtins.cpp` |
@@ -402,15 +402,15 @@ The common layer's own settings a player or a config can touch.
 | con.line.slash | `\<command>` or `/<command>` | A line starting with a slash is always a command | done | `engine/console/view.hpp` |
 | con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: while this game is loaded a bare line is a command when its first word is a command, an alias or a setting, else said to everyone (the console's own third way, `engine/console/view.hpp`); the game itself says every bare line in a match |
 | con.key.tab | `TAB` | Completes a command's or a setting's name; lists the matches when there are several | done | `engine/console/view.hpp` |
-| con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | missing | lift to the engine: row M85 (clean room); rank 3: the arrows do (`engine/console/view.hpp`); verify: Ctrl-P, Ctrl-N and the shifted wheel |
+| con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | done | `engine/console/view.cpp`: the arrows; Ctrl-P, Ctrl-N and Shift-wheel in `engine/ui/console_keys.cpp` (M85) |
 | con.key.page | `PGUP`, `PGDN` | Scroll the console's text | done | `engine/console/view.hpp` |
-| con.key.wheel | `MWHEELUP`, `MWHEELDOWN` (with `CTRL` faster) | Scroll the console's text | missing | lift to the engine: row M85 (clean room); rank 3: verify: the wheel scrolls, and Ctrl scrolls faster |
-| con.key.top | `CTRL-HOME`, `CTRL-END` | Jump to the oldest and the newest line | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.clear | `CTRL-L` | Clears the console | missing | lift to the engine: row M85 (clean room); rank 3: verify |
+| con.key.wheel | `MWHEELUP`, `MWHEELDOWN` (with `CTRL` faster) | Scroll the console's text | done | `engine/ui/console_keys.cpp`: three lines a notch, a page with Ctrl (M85) |
+| con.key.top | `CTRL-HOME`, `CTRL-END` | Jump to the oldest and the newest line | done | `engine/ui/console_keys.cpp`: Ctrl-Home, Ctrl-End (M85) |
+| con.key.clear | `CTRL-L` | Clears the console | done | `engine/ui/console_keys.cpp`: Ctrl-L (M85) |
 | con.key.edit | `LEFTARROW`, `RIGHTARROW`, `HOME`, `END`, `CTRL-A`, `CTRL-E`, `DEL`, `BACKSPACE`, `CTRL-H` | Move and delete in the line | done | `engine/console/view.hpp` (left, right, home, end, backspace, delete); verify: the Ctrl spellings |
-| con.key.paste | `CTRL-V`, `SHIFT-INS` | Pastes the clipboard | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.clearline | `CTRL-C` | Empties the line | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.overstrike | `INS` | Switches between inserting and typing over | missing | lift to the engine: row M85 (clean room); rank 3: verify |
+| con.key.paste | `CTRL-V`, `SHIFT-INS` | Pastes the clipboard | done | `engine/ui/console_keys.cpp`: Ctrl-V, Command-V, Shift-Insert (M85) |
+| con.key.clearline | `CTRL-C` | Empties the line | done | `engine/ui/console_keys.cpp`: Ctrl-C with nothing selected (M85) |
+| con.key.overstrike | `INS` | Switches between inserting and typing over | done | `engine/console/view.cpp`: Insert (M85) |
 | con.notify | (notify lines) | The newest lines show at the top of the screen for `con_notifytime` seconds; a line starting `[skipnotify]` goes to the console only | missing | rank 3: the notify lines are there (`engine/console/view.cpp`); the `[skipnotify]` mark is not read |
 | con.chat.prompt | `say:` / `say_team:` | The chat line's prompt, drawn big at the top left | done | `engine/console/view.hpp` (the chat line, our own prompt) |
 | con.chat.send | `ENTER` / `ESCAPE` on the chat line | Enter sends `say`, `say_team` or `tell <number>`; Escape closes it unsent | done | `engine/console/view.hpp` |
@@ -446,7 +446,7 @@ The common layer's own settings a player or a config can touch.
 | fs.no-default | `Couldn't load default.cfg` | Fatal at start when the packs hold no `default.cfg`: the game is not installed | done | `games/shooters_edge/client/install_ask.cpp` (the game's folder is asked for when it is not found) |
 | fs.bad-game | `Invalid game folder` | A server's mod folder the client cannot use ends the join | missing | rank 3: verify: what a join to a server running a mod the window lacks says |
 | fs.relative | `WARNING: refusing to create relative path "<path>"` | A write outside the game's folders is refused | missing | lift to the engine: row M85 (clean room); rank 3: verify: a config or a download naming a path outside the game's folders is refused |
-| fs.download-tmp | (`<name>.tmp`) | A file being fetched is written under a temporary name and renamed when whole | missing | rank 3: the fetched pack is kept whole once it has come (`games/shooters_edge/net/window_words.cpp`); verify: no half file is left when a fetch breaks |
+| fs.download-tmp | (`<name>.tmp`) | A file being fetched is written under a temporary name and renamed when whole | done | a fetched pack is written as `<name>.part` beside the game's packs and renamed when whole; a write cut short removes the part (`games/shooters_edge/net/window_words.cpp`, tests/shooters_edge_q3_remote_test.cpp: no `yard.pk3.part` is left). Ours holds the pack in memory until it has all come, so a broken fetch leaves nothing on disk at all |
 
 ## Key names
 
@@ -468,7 +468,7 @@ spellings (`engine/console/binds.cpp`).
 | key.alt | `ALT` | Either Alt | done | `engine/console/binds.cpp` |
 | key.ctrl | `CTRL` | Either Ctrl | done | `engine/console/binds.cpp` |
 | key.shift | `SHIFT` | Either Shift | done | `engine/console/binds.cpp` |
-| key.command | `COMMAND` | The Mac's command key | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.command | `COMMAND` | The Mac's command key | done | `engine/console/binds.cpp`: `command` (M85) |
 | key.capslock | `CAPSLOCK` | Caps Lock | done | `engine/console/binds.cpp` |
 | key.f1-f12 | `F1` .. `F12` | The function keys | done | `engine/console/binds.cpp` |
 | key.ins | `INS` | Insert | done | `engine/console/binds.cpp` |
@@ -497,9 +497,9 @@ spellings (`engine/console/binds.cpp`).
 | key.kp_slash | `KP_SLASH` | Keypad slash | done | `engine/console/binds.cpp` |
 | key.kp_minus | `KP_MINUS` | Keypad minus | done | `engine/console/binds.cpp` |
 | key.kp_plus | `KP_PLUS` | Keypad plus | done | `engine/console/binds.cpp` |
-| key.kp_numlock | `KP_NUMLOCK` | Num Lock | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.kp_numlock | `KP_NUMLOCK` | Num Lock | done | `engine/console/binds.cpp`: `kp_numlock` (M85) |
 | key.kp_star | `KP_STAR` | Keypad star | done | `engine/console/binds.cpp` |
-| key.kp_equals | `KP_EQUALS` | Keypad equals (a Mac's keypad) | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.kp_equals | `KP_EQUALS` | Keypad equals (a Mac's keypad) | done | `engine/console/binds.cpp`: `kp_equals` (M85) |
 | key.pause | `PAUSE` | Pause | done | `engine/console/binds.cpp` |
 | key.semicolon | `SEMICOLON` | The `;` key, named because a `;` splits commands | done | `engine/console/binds.cpp` |
 | key.char | `<one printable character>` | Any other key by the character on it (`a`, `1`, `[`, `=`) | done | `engine/console/binds.cpp` |
@@ -548,8 +548,8 @@ the connect and again whenever one changes.
 | info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.resend | `userinfo "<info>"` | Sent again as a command whenever a user info setting changes while connected | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the name, the rate, the figure and the password) |
 | info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | done | every user info setting the player made (`setu`, or `set` on a name flagged so) is told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`, listed by `games/shooters_edge/q1/net/qw_remote.cpp`) |
-| info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | missing | rank 3: none on the client |
-| info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | missing | rank 3: none on the client |
+| info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | not-taken | the client game registers these two only in the team game's build (Team Arena); the base game's client never makes them |
+| info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | not-taken | the client game registers these two only in the team game's build (Team Arena); the base game's client never makes them |
 
 ## Connection states and the way in
 
@@ -604,7 +604,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.drop.reason | `Server Disconnected - <reason>` | The server dropped the client and said why (kicked, the server quit, ...) | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (the reason itself), shown by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | msg.drop.plain | `Server disconnected` | The server dropped the client with no reason | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.drop.disconnected | `Disconnected from server` | The player's own `disconnect` | done | `games/shooters_edge/q1/net/qw_remote.cpp` ("disconnected from <server>") |
-| msg.drop.banner | `********************` / `ERROR: <text>` / `********************` | Every drop's reason, printed between two rows of stars | missing | rank 3: ours prints one line ("couldn't join <server>: <reason>" or the reason), no banner (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| msg.drop.banner | `********************` / `ERROR: <text>` / `********************` | Every drop's reason, printed between two rows of stars | missing | blocked: only the game's dropping errors are bannered (a server's own disconnect is not), so our drops must first be sorted by kind; rank 3: ours prints one line ("couldn't join <server>: <reason>" or the reason), no banner (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | msg.drop.overflow | `Client command overflow` | Too many commands to the server went unanswered | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.drop.illegible | `CL_ParseServerMessage: Illegible server message` | A server message that does not read | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("The server's message could not be read: ...") |
 | msg.drop.read-past | `CL_ParseServerMessage: read past end of server message` | A server message cut short | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the same line, with the reason) |
@@ -623,15 +623,15 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.record.usage | `record <demoname>` | `record` with too many words | done | `games/shooters_edge/client/listen_record.cpp` |
 | msg.record.already | `Already recording.` | `record` while recording | done | `games/shooters_edge/client/listen_record.cpp` ("Recording to <file>.") |
 | msg.record.not-in-level | `You must be in a level to record.` | `record` outside a game | done | `games/shooters_edge/client/listen_record.cpp` (its own reason) |
-| msg.record.sync | `WARNING: You should set 'g_synchronousClients 1' for smoother demo recording` | `record` while the server does not run clients in step | missing | rank 3: not said |
+| msg.record.sync | `WARNING: You should set 'g_synchronousClients 1' for smoother demo recording` | `record` while the server does not run clients in step | missing | blocked: the window has no copy of the joined server's g_synchronousClients (the listen server owns that name); the join must keep it apart first; rank 3: not said |
 | msg.record.to | `recording to demos/<name>.dm_68.` | The recording began | done | `games/shooters_edge/client/listen_record.cpp` ("Recording to <path>.") |
 | msg.record.open | `ERROR: couldn't open.` | The file cannot be written | done | `games/shooters_edge/client/listen_record.cpp` (the reason) |
 | msg.record.not | `Not recording a demo.` | `stoprecord` while not recording | done | `games/shooters_edge/client/listen_record.cpp` (the same words) |
 | msg.record.stopped | `Stopped demo.` | The recording ended | done | `games/shooters_edge/client/listen_record.cpp` |
-| msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | missing | rank 2: nothing is drawn while recording with this game loaded; verify in the window |
+| msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | missing | blocked: the drawing hook goes in client/main.cpp, which is at its line cap; split it first; rank 2: nothing is drawn while recording with this game loaded; verify in the window |
 | msg.demo.usage | `playdemo <demoname>` | `demo` with no name | done | `games/shooters_edge/client/demo_playback.cpp` |
 | msg.demo.found | `Demo file: demos/<name>.dm_<n>` / `Not found: demos/<name>.dm_<n>` | Each protocol's extension tried in turn | missing | rank 3: the file is found the same way (docs/goals/M74g.md); the tries are not printed |
-| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | done | `games/shooters_edge/q3/client/q3_adapter.cpp`: a name ending `.dm_<n>` of a protocol other than 66, 67 or 68 is refused in the same words before any file is looked for |
+| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | done | `games/shooters_edge/q3/client/q3_adapter.cpp`: a name ending `.dm_<n>` of a protocol other than 66, 67 or 68 is looked for under the game's own extensions instead (the game's own walk, after it says the protocol is not supported); only when none is there are these words the reason, so the line is not said when the walk finds one |
 | msg.demo.open | `couldn't open demos/<name>.dm_68` | No such demo: a drop error | done | `games/shooters_edge/client/demo_playback.cpp` (its own line) |
 | msg.demo.truncated | `Demo file was truncated.` | The file ends mid-message; the demo ends there | done | `games/shooters_edge/q3/client/q3_demo_dm68.cpp` (refused or ended with the reason) |
 | msg.demo.timed | `<n> frames, <s> seconds: <f> fps` | A timed demo's result | done | `games/shooters_edge/client/timedemo.cpp` (its own report) |

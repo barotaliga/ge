@@ -39,6 +39,8 @@ TEST(bind_names_by_usage) {
   CHECK(console::usage_key(75) == "pgup" && console::usage_key(99) == "kp_del");
   CHECK(console::usage_key(229) == "shift" && console::usage_key(224) == "ctrl");
   CHECK(console::usage_key(100) == "nonus");
+  CHECK(console::usage_key(83) == "kp_numlock" && console::usage_key(103) == "kp_equals");
+  CHECK(console::usage_key(227) == "command" && console::usage_key(231) == "command");
   CHECK(console::usage_key(50).empty() && console::usage_key(0).empty());
   // Every name it gives is one a bind takes.
   for (uint16_t u = 0; u < 256; ++u) {
@@ -228,4 +230,95 @@ TEST(a_menu_up_lets_only_the_function_keys_press_their_binds) {
   key(q, kF1, false);
   ui::feed_console(c, v, q, keys);
   CHECK(!help.down());
+}
+
+TEST(ctrl_keys_clear_walk_the_history_and_jump_and_insert_types_over) {
+  console::Console c;
+  console::ConsoleView v(c);
+  ui::ConsoleKeys keys;
+  keys.paste = [] { return std::string("pasted"); };
+  input::Queue q;
+  constexpr uint16_t kL = 15, kC = 6, kP = 19, kN = 17, kInsert = 73, kHome = 74, kShift = 225;
+  key(q, kGrave, true);
+  key(q, kGrave, false);
+  text(q, "/echo one");
+  key(q, kEnter, true);
+  text(q, "/echo two");
+  key(q, kEnter, true);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.history().size() == 2 && !v.lines().empty());
+
+  q.clear();  // Ctrl-P twice: the first line typed; Ctrl-N: the second
+  key(q, kCtrl, true);
+  key(q, kP, true);
+  key(q, kP, true);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.input() == "/echo one");
+  q.clear();
+  key(q, kN, true);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.input() == "/echo two");
+
+  q.clear();  // Ctrl-C empties the line (nothing is selected); Ctrl-L the scrollback
+  key(q, kC, true);
+  key(q, kL, true);
+  key(q, kCtrl, false);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.input().empty() && v.lines().empty());
+
+  q.clear();  // Insert: typing over; Home then "x" replaces the first letter
+  text(q, "abc");
+  key(q, kInsert, true);
+  key(q, kHome, true);
+  text(q, "x");
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.overstrike() && v.input() == "xbc");
+
+  q.clear();              // Shift-Insert pastes, at the cursor, typing over
+  key(q, kInsert, true);  // back to inserting
+  key(q, kShift, true);
+  key(q, kInsert, true);
+  key(q, kShift, false);
+  ui::feed_console(c, v, q, keys);
+  CHECK(!v.overstrike() && v.input() == "xpastedbc");
+}
+
+TEST(the_wheel_scrolls_the_open_console_and_ctrl_home_and_end_jump) {
+  console::Console c;
+  console::ConsoleView v(c);
+  for (int i = 0; i < 40; ++i) c.print("line " + std::to_string(i));
+  ui::ConsoleKeys keys;
+  input::Queue q;
+  const auto wheel = [&](float y) {
+    q.push({0, 1, input::EventType::mouse_wheel, 0, 0, {0.0f, y}});
+  };
+  wheel(1);  // closed: nothing scrolls
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == 0);
+  q.clear();
+  key(q, kGrave, true);
+  key(q, kGrave, false);
+  wheel(1);
+  wheel(0.5f);  // half a notch: held until the other half
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == 3);
+  q.clear();
+  wheel(0.5f);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == 6);
+  q.clear();
+  constexpr uint16_t kHome = 74, kEnd = 77;
+  key(q, kCtrl, true);
+  wheel(1);  // with Ctrl: a page
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == 14);
+  q.clear();
+  key(q, kHome, true);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == static_cast<int>(v.lines().size()) - 1);
+  q.clear();
+  key(q, kEnd, true);
+  key(q, kCtrl, false);
+  ui::feed_console(c, v, q, keys);
+  CHECK(v.scroll() == 0);
 }

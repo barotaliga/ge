@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -392,7 +393,7 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
                        q3_info_value(info, "password") == end.config.private_password;
   const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
   for (size_t i = first; i < end.slots.size() && index < 0; i++)
-    if (end.slots[i].state == Q3SlotState::free) index = int(i);
+    if (end.slots[i].state == Q3SlotState::free && ((end.bots >> i) & 1u) == 0) index = int(i);
   if (index < 0) {
     refuse(end, from, "Server is full.");
     return;
@@ -733,17 +734,23 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
   if (q3_is_out_of_band(datagram)) {
     Q3OobPacket packet;
     if (!q3_read_oob(datagram, packet)) return;
+    // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join.
+    const bool single =
+        server::q3_read_int(q3_info_value(end.game.strings[kQ3CsServerInfo], "g_gametype")) ==
+        ge::classic::kQ3GameSinglePlayer;
+    const bool hidden = single || end.config.single_player_active;
     if (q3_same_word(packet.command(), "getchallenge")) {
+      if (hidden) return;
       std::string asked(packet.word(1));
       if (!packet.word(2).empty()) asked += " " + std::string(packet.word(2));
       answer_challenge(end, from, asked, now_ms);
     } else if (q3_same_word(packet.command(), "connect")) {
       answer_connect(end, from, packet.word(1), now_ms);
     } else if (q3_same_word(packet.command(), "getinfo")) {
-      if (q3_browse_draw(end.browse, now_ms))
+      if (!hidden && q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_info_answer(q3_server_browse_facts(end), packet.word(1)));
     } else if (q3_same_word(packet.command(), "getstatus")) {
-      if (q3_browse_draw(end.browse, now_ms))
+      if (!single && q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
     } else if (q3_same_word(packet.command(), "rcon")) {
       take_rcon(end, from, packet, now_ms);
