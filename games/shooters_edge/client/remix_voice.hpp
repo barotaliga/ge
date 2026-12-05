@@ -33,6 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/q3/defs/q3_awards.hpp"
 #include "shooters_edge/q3/defs/q3_voice.hpp"
 
 namespace shooters_edge::client {
@@ -57,7 +58,28 @@ struct VoiceStanding {
   int32_t best_other = 0;  // the best of the others' (`others` false: none)
   bool others = false;
   ge::classic::Q3AwardCounts awards = {};  // the player's medals (`cr_awards`)
+  // What the awards are judged by (`remix_awards_frame`): the weapon in hand a close-combat one
+  // (Quake's axe) or the precise one (Quake II's railgun), the precise weapon's rounds (-1 not
+  // known) and the hits the player has dealt (the rules' hit reports).
+  bool melee = false, precise = false;
+  int32_t precise_rounds = -1;
+  int64_t hits = 0;
 };
+
+// The awards as the player earns them, judged from their own numbers frame by frame by Quake III
+// Arena's rules (q3/defs/q3_awards.hpp): a frag is a kill (excellent within three seconds of the
+// last, humiliation with a close-combat weapon in hand); a round of the precise weapon spent is a
+// shot, a hit when the hits rose in the same frame (impressive at two in a row).
+struct RemixAwards {
+  ge::classic::Q3AwardJudge judge;
+  ge::classic::Q3AwardCounts counts = {};
+  VoiceStanding before;
+  bool heard = false;
+};
+
+// `now.awards` set to the awards earned up to `now`; a new level, or a frame out of a match,
+// starts afresh.
+void remix_awards_frame(RemixAwards& a, VoiceStanding& now);
 
 // The voice as it last heard.
 struct RemixVoice {
@@ -104,6 +126,7 @@ class VoiceSpeaker {
   const std::string& basedir_;
   ge::console::Console& console_;
   RemixVoice voice_;
+  RemixAwards awards_;
   SearchPath files_;
   std::string opened_for_;  // the played game's install the files were opened for
 };
