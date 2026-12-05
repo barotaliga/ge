@@ -44,7 +44,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_timeout` | `sv_timeout 200` (T) | Seconds of silence that drop a client | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`timeout_ms`) |
 | `cvar.sv_zombietime` | `sv_zombietime 2` (T) | Seconds a dropped client's slot is kept for its last message | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`zombie_ms`) |
 | `cvar.nextmap` | `nextmap ""` (T) | The command run when a match ends; set to `map_restart 0` at every map start | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_allowdownload` | `sv_allowDownload 0` (S) | Whether a client may fetch a pack it lacks from the server | missing | rank 3: the setting is there (games/shooters_edge/q3/net/q3_dedicated.cpp) but defaults to 1 and is not in the server info |
+| `cvar.sv_allowdownload` | `sv_allowDownload 0` (S) | Whether a client may fetch a pack it lacks from the server | done | games/shooters_edge/q3/net/q3_dedicated.cpp: 0 by default as the game ships it; told in the server info (games/shooters_edge/q3/net/q3_serve.cpp) |
 | `cvar.sv_master1` | `sv_master1 master.quake3arena.com` | The first master the server beats to | missing | decided 2026-12-05: default to our own master, not the original's; rank 3: the setting is there (games/shooters_edge/q3/net/q3_dedicated.cpp) but empty by default: no master unless named |
 | `cvar.sv_master2` | `sv_master2 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master3` | `sv_master3 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
