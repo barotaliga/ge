@@ -1222,9 +1222,9 @@ int run_main(int argc, char** argv) {
         playback.paused = true;
       }
       cl::keys_to_menu(game_menu, menu_host, queue, held);  // CUSTOMIZE CONTROLS' key
-      // The click the presses made, from the game's own recordings, at the player's volume.
+      // The clicks (and a mod's own menus' sounds), from the game's recordings, at its volume.
       synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
-      menu_sounds.play(game_menu.take_cue(), adapter, files, cl::kDemoVolume);
+      cl::play_menu_frame(menu_sounds, game_menu, adapter, files, cl::kDemoVolume);
       if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
         bench_ask = std::move(demo);
         play_ask = true;
