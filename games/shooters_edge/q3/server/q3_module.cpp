@@ -1,9 +1,11 @@
 // Quake III Arena's row of the game module table (server/game_module.hpp): its rules run the
 // maps of its own family (46), ahead of any other game's rules that could run them, made with
-// the server's numbers.
+// the server's numbers; a mod folder's own compiled rules, when the server hands them over, play
+// in place of ours (q3_mod_host.hpp).
 //
 // ge:summary Quake III Arena's row of the game module table: its rules for a map of family 46
 // ge:keywords game-module q3 module-row make_rules takes_map own_map family-46 q3_game_module
+// ge:keywords mod-module qagame-from-mod-folder
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include <memory>
@@ -11,6 +13,7 @@
 #include <utility>
 
 #include "brush/map.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -33,6 +36,16 @@ RulesRunner make_rules(const ModuleRules& opt) {
     s->cvars.apply_latched();
     s->sv.set.maxclients = s->game.set.max_clients;
   }
+  if (!opt.module.empty()) {  // a mod's own rules play in place of ours
+    Q3ModHost host;
+    host.cvars = &s->cvars;
+    host.read = opt.read;
+    host.folder = opt.folder;
+    std::string error;
+    if (!q3_mod_take(s->game, opt.module, std::move(host), error))
+      s->console.push_back("The mod's own rules could not be loaded (" + error +
+                           "), so the game's own rules play.");
+  }
   return q3_runner(std::move(s));
 }
 
@@ -54,6 +67,7 @@ const GameModule q3_game_module{.id = "q3",
                                 .make_rules = &make_rules,
                                 .runs = &runs,
                                 .own_map = &own_map,
-                                .match_phase = &match_phase};
+                                .match_phase = &match_phase,
+                                .mod_rules = "vm/qagame.qvm"};
 
 }  // namespace shooters_edge::server

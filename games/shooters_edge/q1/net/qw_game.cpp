@@ -364,6 +364,8 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     mo.max_clients = qw_slots(c);
     mo.speedjump = speedjump;
     mo.folder = g.files.folder;  // a mission pack's folder plays its rules
+    mo.module = g.module;        // a mod folder's own compiled rules, when its game hosts them
+    mo.read = cl::file_reader(g.files);
     rules = module->make_rules(mo);
   } else if (!g.module.empty()) {
     sv::QvmServerOptions so;
