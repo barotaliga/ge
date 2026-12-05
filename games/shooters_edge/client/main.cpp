@@ -595,8 +595,8 @@ int run_main(int argc, char** argv) {
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
   });
-  menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);  // the game's pages
-  menu_host.game_open = opened && !cl::archive_paths(files).empty();  // packs: a game to play
+  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
+  menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
   // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
   // is on a thread, behind the title; the menu opens once they are in.
@@ -1042,7 +1042,7 @@ int run_main(int argc, char** argv) {
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
+    menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
     cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
@@ -1812,9 +1812,8 @@ int run_main(int argc, char** argv) {
     }
     cl::send_user_info(listen, console, user_info);    // the name and colours, as they change
     listen.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
-    // The lobby's screen (hud/lobby_page.hpp, or the classic look's): the player is not on the
-    // map, so it is drawn over the main menu's backdrop while the server runs on (the bots and the
-    // warmup fight on without him), until he joins the warmup or the match starts.
+    // The lobby's screen (hud/lobby_page.hpp, or the classic look's) over the main menu's backdrop
+    // while the server runs on, until the player joins the warmup or the match starts.
     if (cl::on_lobby_screen(listen)) {
       const int frames = cl::listen_advance(listen, wall, ge::shooter::MoveCmd{});
       cl::record_tick(recorder, listen, frames, console);
@@ -1963,6 +1962,7 @@ int run_main(int argc, char** argv) {
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
+    voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
     cl::draw_cinematic(overlay, listen.film, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);

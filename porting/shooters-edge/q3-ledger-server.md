@@ -101,8 +101,8 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | --- | --- | --- | --- | --- |
 | `cmd.map` | `map <name>` | Starts a level with cheats off, bots kept; `Can't find map maps/<name>.bsp` when no pack has it | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.devmap` | `devmap <name>` | The same with cheats on and bots dropped | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (cheats on for that map, off again at the next `map`); no bots to drop |
-| `cmd.spmap` | `spmap <name>` | Starts a level in single-player mode: g_gametype 2, no warm-up, 8 slots, bots dropped | missing | rank 3: not a word of the dedicated server; the window's single player is the client half's |
-| `cmd.spdevmap` | `spdevmap <name>` | `spmap` (cheats stay off) | missing | rank 3: not a word of the dedicated server |
+| `cmd.spmap` | `spmap <name>` | Starts a level in single-player mode: g_gametype 2, no warm-up, 8 slots, bots dropped | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`: g_gametype 2 and no warm-up from the map, cheats off; the seats stay the ones the server opened with (the core's `sv_maxclients`); `map` and `devmap` then go back to free for all |
+| `cmd.spdevmap` | `spdevmap <name>` | `spmap` (cheats stay off) | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`: as `spmap`, cheats off |
 | `cmd.map_restart` | `map_restart [seconds]` | Restarts the match in place; with a delay (5 by default, unless warm-up is on) clients see the countdown first; a changed sv_maxclients or g_gametype reloads the level instead (`variable change -- restarting.`) | done | the wait and its count on the warm-up's clock: games/shooters_edge/q3/net/q3_serve.cpp and games/shooters_edge/q3/server/q3_server.cpp (`ask_restart`); a waiting `sv_maxclients` or `g_gametype` starts the map again from its file: games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.kick` | `kick <player name>` | Drops a player by name (`was kicked`); `kick all`, `kick allbots`; usage text; `Player <name> is not on the server`; `Cannot kick host player` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (by name for a vote, the remote console and the rules; `all`); the terminal's own `kick` is still the core's, by seat |
 | `cmd.clientkick` | `clientkick <client number>` | Drops a client by slot; `Bad slot number`, `Bad client slot`, `Client <n> is not active` | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -128,7 +128,7 @@ The platform's own network settings (the address, the port, the socks proxy) are
 | `cvar.com_zonemegs` | `com_zoneMegs 16` (L A) | Megabytes of the small-block memory zone | not-taken | our design: the C++ allocator; no fixed zones |
 | `cvar.com_hunkmegs` | `com_hunkMegs 56` (L A) | Megabytes of the level's memory | not-taken | our design: the C++ allocator; no fixed hunk |
 | `cvar.journal` | `journal 0` (I) | 1 records every event to a file, 2 plays the file back | not-taken | our design: the server's input log (`--log`, `--replay`, docs/servers.md) |
-| `cvar.com_maxfps` | `com_maxfps 85` (A) | The client's frames a second at most | missing | rank 2: the window's cap is `cl_maxfps` (games/shooters_edge/client/session.cpp); this name is not a synonym, so a config's line does nothing |
+| `cvar.com_maxfps` | `com_maxfps 85` (A) | The client's frames a second at most | done | games/shooters_edge/q3/client/q3_cvars.cpp: the game's name for the window's `cl_maxfps`, a config's line sets it |
 | `cvar.com_blood` | `com_blood 1` (A) | Whether blood and gibs show | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | `cvar.developer` | `developer 0` (T) | Developer prints; also adds `error`, `crash`, `freeze` | done | games/shooters_edge/client/session.cpp (the window); the server's log channels (docs/debugging.md) |
 | `cvar.logfile` | `logfile 0` (T) | 1 writes the console to qconsole.log, 2 flushed at every line | done | games/shooters_edge/client/console_log.cpp; the server: `con_logfile` (engine/server/main.cpp) |
@@ -617,7 +617,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `trap.g.trap_strncpy` | `TRAP_STRNCPY` | Copy a string | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_sin` | `TRAP_SIN` | Sine | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_cos` | `TRAP_COS` | Cosine | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
-| `trap.g.trap_atan2` | `TRAP_ATAN2` | Arc tangent of two | missing | rank 2: not answered: no host for the game's game module |
+| `trap.g.trap_atan2` | `TRAP_ATAN2` | Arc tangent of two | done | games/shooters_edge/q3/server/q3_mod_host.cpp: answered by the engine's own arc tangent |
 | `trap.g.trap_sqrt` | `TRAP_SQRT` | Square root | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_matrixmultiply` | `TRAP_MATRIXMULTIPLY` | Multiply two 3 by 3 matrices | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_anglevectors` | `TRAP_ANGLEVECTORS` | Angles to forward, right and up | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
@@ -644,8 +644,8 @@ The call names as the module's public list gives them, in the server's order. A 
 | `vm.restart` | module restart at `map_restart` | The module's memory is loaded afresh and started with the restart flag | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `vm.badtrap` | `Bad game system trap: <n>` | An unknown call number stops the level | done | games/shooters_edge/q3/server/q3_mod_host.cpp: stops the match, the call's number named |
 | `vm.shared-traps` | calls 100 to 111 | Memory, string and maths helpers every module kind shares | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
-| `trap.cg` | the client game module's system calls | What `cgame.qvm` may ask of the client | missing | rank 2: wanted (triage 2026-12-05): row M86 hosts the module on the compiled-module VM; rank 2: not answered: no host for a client game module (porting/shooters-edge/quake3.md § Checked against the engine). NOT ENUMERATED: the list lives in folders this half was told not to read; the client reader's half must list them |
-| `trap.ui` | the menu module's system calls | What `ui.qvm` may ask of the client | missing | rank 2: wanted (triage 2026-12-05): row M86 hosts the module on the compiled-module VM; rank 2: not answered: no host for a menu module. NOT ENUMERATED: as `trap.cg` |
+| `trap.cg` | the client game module's system calls | What `cgame.qvm` may ask of the client | done | row M86a: a mod folder's module hosted on the compiled-module VM, every call answered (games/shooters_edge/q3/client/q3_cgame_host.cpp, q3_screen_module.cpp); sounds it starts not played yet (M86c) |
+| `trap.ui` | the menu module's system calls | What `ui.qvm` may ask of the client | done | row M86b: a mod folder's module hosted in place of our pages (games/shooters_edge/q3/client/q3_ui_host.cpp, q3_hosted_menus.cpp); server lists, cinematics and the CD key answer as with none |
 
 ## Rules: the channel, the server, downloads, pure servers, files, start-up
 

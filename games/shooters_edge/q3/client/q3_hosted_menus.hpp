@@ -1,0 +1,21 @@
+// A MOD'S OWN MENUS IN THE WINDOW: the hooks Quake III Arena's menu table hands the window's menu
+// (menu/hosted_menus.hpp) when the loaded mod folder carries its own `vm/ui.qvm`. The module is
+// hosted (q3_ui_host.hpp) at the window's size, told the frame's keys, typed text and pointer, and
+// its pages are drawn with the game's pictures and figures (q3_cgame_draw.hpp); the console lines
+// it runs go to the player's console as typed, and the keys it binds are the player's binds. The
+// packs' own module (in the base folder) is never hosted: without a mod our own pages show.
+//
+// ge:summary A mod's own Quake III Arena menus in the window, behind the menu's hosted hook
+// ge:keywords q3 ui hosted-menus mod-menu window menu-hook ui-host key-mapping pointer
+// ge:skill ui progs shooter
+// ge:test tests/shooters_edge_q3_ui_host_test.cpp
+#pragma once
+
+#include "shooters_edge/menu/hosted_menus.hpp"
+
+namespace shooters_edge::client {
+
+// The hooks; `start` gives null when the mod has no menus of its own.
+const menu::HostedMenus& q3_hosted_menus();
+
+}  // namespace shooters_edge::client

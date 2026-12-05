@@ -69,6 +69,26 @@ void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
   gc::q3_line_speak(v.line, std::move(fresh), now.time_ms, out);
 }
 
+void remix_awards_frame(RemixAwards& a, VoiceStanding& now) {
+  if (!now.in_game || !a.heard || now.level != a.before.level ||
+      now.played_ms < a.before.played_ms) {
+    a = {};
+    a.heard = now.in_game;
+  } else {
+    // The awards are the match's: nothing is given while the warm-up runs.
+    for (int32_t k = a.before.score; !now.warm_up && k < now.score; k++)
+      gc::q3_judge_kill(a.judge, now.played_ms, now.melee && a.before.melee, a.counts);
+    const int32_t spent = a.before.precise_rounds - now.precise_rounds;
+    if (!now.warm_up && now.precise && a.before.precise && now.precise_rounds >= 0 &&
+        a.before.precise_rounds >= 0 && spent > 0)
+      for (int32_t k = 0; k < spent; k++)
+        gc::q3_judge_precise(a.judge, k == 0 ? static_cast<int>(now.hits - a.before.hits) : 0,
+                             a.counts);
+  }
+  a.before = now;
+  now.awards = a.counts;
+}
+
 VoiceStanding listen_voice_standing(const Listen& l) {
   VoiceStanding s;
   if (l.server == nullptr || l.rules == nullptr || !l.match) return s;
@@ -96,6 +116,15 @@ VoiceStanding listen_voice_standing(const Listen& l) {
   s.teams = setting("teamplay") != 0;
   s.time_limit = setting("timelimit");
   s.frag_limit = setting("fraglimit");
+  const shooters_edge::server::GameModule* module = shooters_edge::server::rules_module(*l.rules);
+  const bool quake2 = module != nullptr && std::string_view(module->id) == "q2";
+  const sh::PlayerNumbers& mine = c.world.clients[0].numbers;
+  constexpr float kQ1Axe = 4096;               // Quake's axe, as its weapon bit
+  constexpr int kQ2Railgun = 8, kQ2Slugs = 5;  // Quake II's railgun, its slugs' row in the stock
+  s.melee = !quake2 && mine.weapon == kQ1Axe;
+  s.precise = quake2 && mine.held == int32_t(1) << kQ2Railgun;
+  s.precise_rounds = quake2 ? static_cast<int32_t>(mine.stock[kQ2Slugs]) : -1;
+  s.hits = l.hits;
   for (int i = 0; i < sh::kMaxClients; i++) {
     const sh::WorldClient& w = c.world.clients[size_t(i)];
     if (!w.active || w.spectator) continue;
@@ -126,17 +155,24 @@ bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view pl
 }
 
 void VoiceSpeaker::frame(const RemixFiles& r, const VoiceStanding& now) {
-  if (r.voice.empty()) {
-    voice_ = {};
-    return;
-  }
+  if (r.voice.empty()) voice_ = {};
+  if (r.awards.empty()) awards_ = {}, medals_.show = {};
+  if (r.voice.empty() && r.awards.empty()) return;
   if (opened_for_ != basedir_) {
     opened_for_ = basedir_;
     if (std::string why; !open_voice_files(files_, base_, played_, basedir_, why))
       console_.print(why);
+    read_medal_pictures(medals_, files_);
   }
+  VoiceStanding judged = now;
+  if (!r.awards.empty()) {
+    const gc::Q3AwardCounts before = awards_.counts;
+    remix_awards_frame(awards_, judged);
+    remix_medals_frame(medals_, before, judged.awards, judged.time_ms);
+  }
+  if (r.voice.empty()) return;
   std::vector<gc::Q3Word> words;
-  remix_voice_frame(voice_, now, !r.awards.empty(), words);
+  remix_voice_frame(voice_, judged, !r.awards.empty(), words);
   for (const gc::Q3Word& word : words) out_.play_named(word.file, adapter_of(r.voice), files_);
 }
 

@@ -291,6 +291,18 @@ TEST(the_huds_switches_are_settings_under_the_games_own_names) {
   CHECK(says(q3.ops, "60fps"));
 }
 
+TEST(the_views_share_of_the_screen_is_the_games_own_setting) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ge::console::Cvars v;
+  client::add_q3_hud_cvars(v, q3);
+  CHECK(screen->view_size() == 100);
+  v.set("cg_viewsize", "80", ge::console::Source::local);
+  CHECK(screen->view_size() == 80);
+  v.set("cg_viewsize", "10", ge::console::Source::local);  // held to the game's least
+  CHECK(screen->view_size() == 30);
+}
+
 TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
   ge::console::Console c;
   const auto nothing = [](ge::console::Console&, const ge::console::Args&) {};
@@ -335,6 +347,13 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   v.bind({.name = "volume", .fallback = "0.5", .min = 0, .max = 1}, &volume);
   v.bind({.name = "vid_vsync", .fallback = "1", .kind = ge::console::CvarKind::boolean}, &vsync);
   v.bind({.name = "sensitivity", .fallback = "3", .min = 0.001, .max = 100}, &speed);
+  int picmip = 0;
+  v.bind({.name = "r_picmip",
+          .fallback = "0",
+          .kind = ge::console::CvarKind::integer,
+          .min = 0,
+          .max = 4},
+         &picmip);
   // A config read before the game was loaded left one of the game's names as a loose setting:
   // its value is carried to ours, and a setting of the game's own takes the value it finds.
   c.execute("seta com_maxfps 85; seta snaps 20\n");
@@ -344,8 +363,9 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   client::add_q3_config_names(c);
   CHECK(cap == 85 && v.find("snaps")->value == "20");
   c.execute("snaps 40\n");
-  // The mouse at the game's default; the game's names write ours, whatever their case.
-  CHECK(speed == 5);
+  // The mouse and the walls' detail at the game's defaults; the game's names write ours, whatever
+  // their case.
+  CHECK(speed == 5 && picmip == 1);
   c.execute("seta s_volume 0.8; seta r_swapInterval 0\n");
   CHECK(volume == 0.8 && !vsync);
   // A name whose setting the program lacks is no synonym, and a config's line for it fails alone.

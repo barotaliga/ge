@@ -4,9 +4,10 @@
 // best of the others', the limits, the clock) is told to a voice of its own, as the window tells
 // its player's, and every word the voice starts is kept with its time. Then a lobby's count down
 // of six seconds is told to one more voice. Tables: every word each bot heard, why, and when;
-// the count down's words. Picture: the frags against the clock, the words of the bot that ended
-// with the most frags marked on it. The lab fails when no bot heard the lead change or the count
-// down said no "fight".
+// the count down's words. Each bot's frags are judged as Quake III Arena's awards too (`cr_awards
+// q3`): a frag within three seconds of the last says "excellent". Picture: the frags against the
+// clock, the words of the bot that ended with the most frags marked on it. The lab fails when no
+// bot heard the lead change or the count down said no "fight".
 //
 // ge:summary Lab: Quake III Arena's announcer over a Quake deathmatch: lead, frags and time left
 // ge:keywords lab se-remix-voice cr_announcer remix-voice announcer lead-change frag-limit
@@ -23,10 +24,15 @@
 
 #include "arena_chart.hpp"
 #include "core/num_text.hpp"
+#include "lab/png.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix_medals.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
+#include "ui/raster.hpp"
 
 namespace {
 
@@ -64,6 +70,7 @@ std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag
                              int32_t time_limit) {
   std::vector<Heard> out;
   cl::RemixVoice voice;
+  cl::RemixAwards awards;  // cr_awards q3: the bot's frags judged as Quake III Arena's medals
   const sv::PlayerPath& me = r.players[k];
   for (size_t i = 0; i < me.frags_at.size(); i++) {
     cl::VoiceStanding s;
@@ -79,6 +86,7 @@ std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag
       const int32_t f = static_cast<int32_t>(r.players[o].frags_at[i]);
       if (!s.others || f > s.best_other) s.best_other = f, s.others = true;
     }
+    cl::remix_awards_frame(awards, s);
     std::vector<gc::Q3Word> words;
     cl::remix_voice_frame(voice, s, true, words);
     for (const gc::Q3Word& w : words)
@@ -92,6 +100,7 @@ std::string why_of(const Heard& h) {
   if (h.word == "takenlead") return "ahead of every other bot";
   if (h.word == "tiedlead") return "level with the best of the others";
   if (h.word == "lostlead") return "someone else ahead";
+  if (h.word == "excellent") return "a frag within three seconds of the last";
   if (h.word.find("frag") != std::string::npos) return "the leader that near the frag limit";
   if (h.word.find("minute") != std::string::npos || h.word == "sudden_death")
     return "the time limit that near";
@@ -154,11 +163,71 @@ void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vect
             "frags: the lead taken when it "
             "went ahead of every other bot, tied when it drew level with the best of them, lost "
             "when one passed it; the frags left as the leader came within three, two and one of "
-            "the limit; the time left by the limit.",
+            "the limit; the time left by the limit; excellent for a frag within three seconds of "
+            "the last (cr_awards q3).",
             "a takenlead mark where the marked bot's line rises above every other, a lostlead mark "
             "where another line passes it; a frags-left mark where the top line reaches the limit "
             "less three, two and one",
             in);
+}
+
+// The medals as a player sees them (`cr_awards q3`): an excellent, a third impressive and a twelfth
+// humiliation, each at the moment it shows, over `backdrop` (a view of a Quake map, else a plain
+// field). The pictures are Quake III Arena's from `q3` (its baseq3 folder); without it a plain
+// stand-in of each, so the run needs no install.
+void shoot_medals(gl::Lab& lab, const Inputs& in) {
+  constexpr int kW = 960, kH = 540;
+  cl::RemixMedals m;
+  if (const std::string q3 = lab.arg("q3"); !q3.empty()) {
+    const size_t cut = q3.find_last_of('/');
+    cl::SearchPath files;
+    std::string why;
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile("q3");
+    if (p != nullptr && cl::open_game_dir(q3.substr(0, cut), q3.substr(cut + 1), files, why, *p))
+      cl::read_medal_pictures(m, files);
+    else
+      lab.note("se-remix-voice: Quake III Arena's files did not open (" + why + "): stand-ins");
+  }
+  for (size_t a = 0; a < m.pictures.size(); a++)
+    if (m.pictures[a].empty())
+      m.pictures[a] = ge::ui::make_image(32, 32, {0.9F, 0.7F - 0.1F * float(a), 0.2F, 1});
+  ge::ui::Image back = ge::ui::make_image(kW, kH, {0.18F, 0.16F, 0.13F, 1});
+  if (const std::string b = lab.arg("backdrop"); !b.empty())
+    if (std::optional<gl::Picture> pic = gl::read_png(b);
+        pic && pic->width == kW && pic->height >= kH) {
+      pic->rgba.resize(size_t(kW) * kH * 4);
+      back.rgba = std::move(pic->rgba);
+    }
+  const struct {
+    gc::Q3Award award;
+    int32_t count;
+    const char* name;
+  } shown[] = {{gc::Q3Award::excellent, 1, "excellent"},
+               {gc::Q3Award::impressive, 3, "impressive"},
+               {gc::Q3Award::humiliation, 12, "humiliation"}};
+  for (const auto& s : shown) {
+    m.show = {};
+    gc::Q3AwardCounts before = {}, now = {};
+    before[size_t(s.award)] = s.count - 1;
+    now[size_t(s.award)] = s.count;
+    cl::remix_medals_frame(m, before, now, 1000);
+    cl::remix_medals_frame(m, now, now, 1500);  // half a second on
+    ge::ui::DrawList dl;
+    dl.begin(kW, kH);
+    cl::draw_remix_medal(dl, kW, kH, m);
+    ge::ui::Image img = back;
+    ge::ui::render(dl, img);
+    gl::Picture pic;
+    pic.width = img.width, pic.height = img.height, pic.rgba = std::move(img.rgba);
+    lab.shot({std::string("medal-") + s.name, std::string("A MEDAL IN QUAKE: ") + s.name,
+              "Quake III Arena's " + std::string(s.name) +
+                  " medal (cr_awards q3) as it shows in "
+                  "a Quake match half a second after the player earns it, the player's " +
+                  std::to_string(s.count) +
+                  (s.count >= 10 ? ": one medal and the count under it" : ": that many in a row"),
+              "the medal above the middle of the view, the Quake view and status bar under it", in},
+             pic);
+  }
 }
 
 void run(gl::Lab& lab) {
@@ -177,7 +246,7 @@ void run(gl::Lab& lab) {
   gl::LabTable words{"every word each bot heard",
                      {"bot", "time (s)", "word", "its frags", "best other's", "why"},
                      {}};
-  int leads = 0, total = 0;
+  int leads = 0, total = 0, medals = 0;
   std::vector<Heard> first;
   size_t top = 0;  // the bot charted: the one with the most frags at the end
   for (size_t k = 1; k < r.players.size(); k++)
@@ -188,6 +257,7 @@ void run(gl::Lab& lab) {
     for (const Heard& h : heard) {
       total++;
       if (h.word.find("lead") != std::string::npos) leads++;
+      if (h.word == "excellent") medals++;
       words.rows.push_back({r.players[k].name, to_fixed(h.at, 2), h.word, std::to_string(h.score),
                             std::to_string(h.best_other), why_of(h)});
     }
@@ -203,6 +273,7 @@ void run(gl::Lab& lab) {
   lab.table(cd);
   lab.metric("voice.words", total, "count");
   lab.metric("voice.lead-words", leads, "count");
+  lab.metric("voice.excellent-words", medals, "count");
   lab.metric("voice.count-down-words", static_cast<double>(counted.size()), "count");
   lab.metric("match.end-s", r.end_time, "s");
   if (leads == 0)
@@ -212,6 +283,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-remix-voice: the count down never said fight",
              "next: run tests/shooters_edge_remix_voice_test.cpp's count down case");
   draw(lab, r, top, first, in);
+  shoot_medals(lab, in);
 }
 
 const gl::LabSpec kSpec{
@@ -229,6 +301,8 @@ const gl::LabSpec kSpec{
         {"timelimit", "2", "the match's time limit, whole minutes"},
         {"frames", "9500", "server frames of 13 ms at most"},
         {"seed", "1", "the server's generator; the bots' is seed + 1"},
+        {"q3", "", "Quake III Arena's baseq3 folder, for its medals' pictures (else stand-ins)"},
+        {"backdrop", "", "a 960 by 540 PNG (or taller, cut) of a Quake view the medals show over"},
     },
     "--fraglimit=5 --timelimit=1 --frames=2400",
     run,

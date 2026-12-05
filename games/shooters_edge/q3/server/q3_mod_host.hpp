@@ -42,24 +42,9 @@
 #include <vector>
 
 #include "shooters_edge/q3/server/q3_game.hpp"
-
-namespace ge::console {
-class Cvars;
-}
+#include "shooters_edge/q3/server/q3_module_core.hpp"
 
 namespace shooters_edge::server {
-
-// What the host lends a module: its console settings, a reader of the game's files (false when
-// there is no such file) and the folder the module may write under (empty: it writes nothing).
-struct Q3ModHost {
-  ge::console::Cvars* cvars = nullptr;
-  std::function<bool(std::string_view path, std::string& bytes)> read;
-  std::string folder;
-  // The files right in a folder of the game whose names end `ext` (any case), each by its name in
-  // the folder, in name order; none when not set.
-  std::function<std::vector<std::string>(std::string_view dir, std::string_view ext)> list;
-  int32_t date_seconds = 0;  // the wall clock the module is told, in seconds since 1970
-};
 
 // Loads `file` as `g`'s rules from the next map start; false with the reason when the file is
 // not a module the VM runs.

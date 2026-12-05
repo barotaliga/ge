@@ -99,6 +99,7 @@
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
+#include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -1048,10 +1049,16 @@ void run(gl::Lab& lab) {
                       {}};
   double worst = 100;
   double lit_classic = 0, lit_modern = 0;  // each look's mean level, with the things staged
+  cl::Q3HudArt border_art;                 // the view's border, when --viewsize shrinks it
+  border_art.files = &files;
   for (const LookRun* l : runs) {
     const std::string pre = std::string(l->id) + ".";
     shooters_edge::look::Picture picture;
     picture.look = l->word;
+    // `--viewsize=80`: Quake III Arena's cg_viewsize, the view drawn smaller with its border.
+    const int share = std::clamp(
+        lab.arg("viewsize").empty() ? 100 : std::atoi(lab.arg("viewsize").c_str()), 30, 100);
+    picture.view_size = share;
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
     if (l == &kLooks[1]) {
@@ -1104,6 +1111,7 @@ void run(gl::Lab& lab) {
       }
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
+      cl::draw_q3_view_border(overlay, border_art, share, int(w), int(h));
       // A figure acting: every frame the rules played before the kept one, so the window's own
       // clock has run its clips from where the rules started them.
       for (const Stood& before : played[size_t(&v - views.data())]) {
@@ -1310,6 +1318,7 @@ const gl::LabSpec kSpec{
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
+     {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
      {"fx", "", "the player's effect settings in either look (cg_marks 0; cg_scorePlums 0)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
      {"things", "0",
