@@ -6,27 +6,22 @@
 // ge:test tests/net_demo_upload_test.cpp
 #include "net/demo_upload.hpp"
 
+#include <algorithm>
 #include <charconv>
 
 namespace ge::net {
 
 namespace {
 
-int hex_value(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
+// A signature is two key-sized halves, so it is written and read as two keys' hex side by side.
+Key signature_half(const Signature& s, size_t half) {
+  Key k{};
+  std::copy_n(s.begin() + static_cast<std::ptrdiff_t>(half * k.size()), k.size(), k.begin());
+  return k;
 }
 
 std::string signature_hex(const Signature& s) {
-  static const char kDigits[] = "0123456789abcdef";
-  std::string out(s.size() * 2, '0');
-  for (size_t i = 0; i < s.size(); i++) {
-    out[2 * i] = kDigits[s[i] >> 4];
-    out[2 * i + 1] = kDigits[s[i] & 15];
-  }
-  return out;
+  return key_to_hex(signature_half(s, 0)) + key_to_hex(signature_half(s, 1));
 }
 
 bool read_int(std::string_view text, int64_t& out) {
@@ -89,15 +84,16 @@ bool upload_read(std::string_view server_hex, std::string_view claim_text, std::
     error = "X-Ge-Signature is 128 hex digits";
     return false;
   }
-  for (size_t i = 0; i < signature.size(); i++) {
-    const int hi = hex_value(sig_hex[2 * i]);
-    const int lo = hex_value(sig_hex[2 * i + 1]);
-    if (hi < 0 || lo < 0) {
-      error = "X-Ge-Signature is 128 hex digits";
-      return false;
-    }
-    signature[i] = static_cast<uint8_t>(hi * 16 + lo);
+  Key first{};
+  Key second{};
+  std::string unread;
+  if (!key_from_hex(sig_hex.substr(0, 64), first, unread) ||
+      !key_from_hex(sig_hex.substr(64), second, unread)) {
+    error = "X-Ge-Signature is 128 hex digits";
+    return false;
   }
+  std::copy(first.begin(), first.end(), signature.begin());
+  std::copy(second.begin(), second.end(), signature.begin() + 32);
   return true;
 }
 
