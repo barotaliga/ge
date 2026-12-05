@@ -5,7 +5,8 @@
 //   HUD gets none, and says so.
 // - HELD WEAPONS: none through the shared hand yet; the window draws no weapon and is silent
 //   about it.
-// - RECORDINGS: only the game's own open; another game's is refused in words a player reads.
+// - RECORDINGS: only the game's own open; another game's is refused in words a player reads, and
+//   a name ending in another protocol's extension (`.dm_48`) before any file is looked for.
 //
 // ge:summary Quake III Arena's game adapter: shared parts, no shared HUD art, its own recordings
 // ge:keywords q3 q3_adapter game-adapter pictures held-weapons open-demo recording
@@ -78,6 +79,22 @@ bool open_q3_sound(const GameAdapter& self, const SearchPath& files, const std::
   return !stand_in.empty() && parts::open_sound(self, files, stand_in, out, error);
 }
 
+// A name that ends in a protocol's own extension names that protocol: one this game cannot play
+// is refused in its words before any file is looked for.
+bool find_own_demo(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                   std::vector<uint8_t>& out, std::string& found, std::string& error) {
+  if (const size_t dot = name.rfind(".dm_"); dot != std::string::npos) {
+    const std::string number = name.substr(dot + 4);
+    const bool digits = !number.empty() && number.size() < 6 &&
+                        number.find_first_not_of("0123456789") == std::string::npos;
+    if (digits && number != "66" && number != "67" && number != "68") {
+      error = "Protocol " + std::to_string(std::stoi(number)) + " not supported for demos";
+      return false;
+    }
+  }
+  return parts::find_demo(self, files, name, out, found, error);
+}
+
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -94,7 +111,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .menu = own_menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
-                           .find_demo = parts::find_demo,
+                           .find_demo = find_own_demo,
                            .open_demo = own_recording};
 
 }  // namespace
