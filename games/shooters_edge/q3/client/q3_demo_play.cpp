@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -44,7 +45,10 @@ constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
 constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that are remembered
 
 struct Play final : DemoModuleState {
-  Q3DemoReader reader;      // `reader.file` is set from the demo's bytes at each read
+  Q3DemoReader reader;  // `reader.file` is set from the demo's bytes at each read
+  // A mod's own client game draws this stream: its sounds are heard, ours for events and the
+  // announcer are not (q3_hosted_sounds.hpp).
+  bool hosted = false;
   std::string long_string;  // a long config string's pieces so far
   // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
   // event is acted on once.
@@ -304,6 +308,7 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
+  if (p.hosted) return;                 // the mod's client game starts its own
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -368,6 +373,7 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   std::vector<Q3SoundCue> fresh = std::move(cues);
   cues.clear();
   q3_speak(p.line, std::move(fresh), time, cues);
+  if (p.hosted) return;  // the mod's client game speaks for itself
   DemoSound sound;
   sound.entity = me.client;
   sound.origin = {me.origin[0], me.origin[1], me.origin[2]};
@@ -462,6 +468,7 @@ void read_snapshot(Demo& d, Play& p) {
   const net::Q3ServerStream& stream = p.reader.stream;
   const net::Q3Snapshot& snap = stream.newest;
   const net::Q3PlayerState& me = snap.player;
+  p.hosted = q3_hosted_sounds_on(&stream);
   s.time = double(snap.server_time) / 1000.0;
   // The snapshot's bits mark the areas hidden; the state keeps the areas shown.
   s.areas.resize(size_t(snap.area_bytes));
@@ -488,6 +495,18 @@ void read_snapshot(Demo& d, Play& p) {
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
   if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
+  // What the mod's own client game started since the last snapshot, as it named them.
+  for (Q3HostedSound& h : q3_hosted_sounds_take(&stream)) {
+    DemoSound sound;
+    std::string_view name = h.name;
+    if (name.starts_with("sound/")) name.remove_prefix(6);
+    sound.name = kept_name(std::string(name));
+    sound.channel = h.channel;
+    sound.entity = h.local ? me.client : h.entity;
+    sound.origin = h.placed ? h.origin : s.eye;
+    sound.attenuation = h.local ? 0.0f : 1.0f;
+    s.started.push_back(sound);
+  }
 
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
