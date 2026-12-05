@@ -56,6 +56,10 @@ void watch_view(const void* w, int player, std::vector<uint8_t>& out) {
 
 }  // namespace
 
+void qw_tv_commands(const QwServer& s, std::vector<ge::replay::PlayerCommand>& out) {
+  if (s.game != nullptr) shooters_edge::server::ran_commands(s.game->sv, out);
+}
+
 void qw_tv_frame(QwTv& tv, QwServer& s, std::vector<uint8_t>& out) {
   (void)s;
   if (!tv.on || tv.rec.bytes.empty()) return;

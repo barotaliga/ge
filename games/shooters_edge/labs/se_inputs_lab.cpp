@@ -10,7 +10,7 @@
 // The pictures: each player's input over the match, a strip per player (the view's yaw, every
 // button held, the moves forward, right and up), as a keys overlay or a trainer reads it.
 //
-// ge:summary Lab: every player's commands in each classic server's recording, read back and pictured
+// ge:summary Lab: every player's commands in each classic server's recording, read back, pictured
 // ge:keywords lab se-inputs commands-track player-input keys buttons usercmd demo-inputs recording
 // ge:keywords tv_commands keys-timeline
 // ge:skill replay labs
