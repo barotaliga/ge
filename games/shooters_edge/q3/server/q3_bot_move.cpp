@@ -644,7 +644,7 @@ struct Mover {
     if (!(ms.flags & q3mfl::kSwimming)) dir.z = 0;
     const float d = sh::normalize(dir);
     check_blocked(dir, true, r);
-    move(dir, d < 30 ? 200 : 400);
+    move(dir, d < 30 ? 200.0f : 400.0f);
     if (ms.flags & q3mfl::kSwimming) r.flags |= q3mr::kSwimView;
     r.dir = dir;
     return r;
