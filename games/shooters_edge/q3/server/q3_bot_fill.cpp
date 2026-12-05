@@ -108,7 +108,10 @@ Q3BotWish q3_bot_wish(Q3Server& s) {
   } else if (g.set.game_type == gc::kQ3GameTournament) {
     const std::vector<int> watching = playing(s, gc::kQ3TeamSpectator, true);
     step(s, kAnySide, std::min(most, seats - 1), wish);
-    if (!wish.remove.empty() && !watching.empty()) wish.remove = {watching.front()};
+    if (!wish.remove.empty() && !watching.empty()) {
+      wish.remove.resize(1);
+      wish.remove[0] = watching.front();
+    }
   } else if (g.set.game_type == gc::kQ3GameFreeForAll) {
     step(s, gc::kQ3TeamFree, std::min(most, seats - 1), wish);
   }
