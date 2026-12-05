@@ -28,10 +28,11 @@ std::string padded(std::string_view text, size_t width) {
 
 }  // namespace
 
-std::vector<Q3BotInfo> q3_bot_roster(const Q3FileRead& read, std::string_view bots_file) {
-  std::vector<Q3BotInfo> out;
+namespace {
+
+void read_list(const Q3FileRead& read, std::string_view path, std::vector<Q3BotInfo>& out) {
   std::string text;
-  if (!read || !read(bots_file.empty() ? "scripts/bots.txt" : bots_file, text)) return out;
+  if (!read(path, text)) return;
   for (const gc::Q3InfoBlock& b : gc::q3_info_lists(text)) {
     Q3BotInfo bot;
     bot.name = gc::q3_info_value(b, "name");
@@ -44,6 +45,17 @@ std::vector<Q3BotInfo> q3_bot_roster(const Q3FileRead& read, std::string_view bo
     bot.aifile = gc::q3_info_value(b, "aifile");
     out.push_back(std::move(bot));
   }
+}
+
+}  // namespace
+
+std::vector<Q3BotInfo> q3_bot_roster(const Q3FileRead& read, std::string_view bots_file,
+                                     const Q3FileList& list) {
+  std::vector<Q3BotInfo> out;
+  if (!read) return out;
+  read_list(read, bots_file.empty() ? "scripts/bots.txt" : bots_file, out);
+  if (list)
+    for (const std::string& path : list("scripts/", ".bot")) read_list(read, path, out);
   return out;
 }
 

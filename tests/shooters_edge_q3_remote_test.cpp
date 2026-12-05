@@ -975,7 +975,11 @@ TEST(the_server_words_say_what_they_need) {
   con.execute("globalservers 0 68");  // no sb_masters here
   CHECK(con.output().back() == "No master server address given.");
   // Each says what it does as it starts.
-  con.cvars().add({.name = "sb_masters", .fallback = "127.0.0.1:27950"});
+  // A list of addresses is text: as a number it would read 127, which only some systems'
+  // resolvers take for an address.
+  con.cvars().add(
+      {.name = "sb_masters", .fallback = "127.0.0.1:27950", .kind = ge::console::CvarKind::text});
+  CHECK(con.cvars().find("sb_masters")->value == "127.0.0.1:27950");
   con.execute("globalservers 0 68");
   std::string said;
   for (const std::string& l : con.output()) said += "\n    " + l;

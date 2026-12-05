@@ -13,15 +13,19 @@
 //
 // ge:summary Quake III Arena's flaming menu banner: the packs' model drawn on the CPU as light
 // ge:keywords q3-menu quake-iii-arena banner model flames additive layers scroll sway raster cpu
-// ge:keywords material stages environment mirror turbulence wave depth
+// ge:keywords material stages environment mirror turbulence wave depth q3_banner_of glow-figure
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "brush/material.hpp"
+#include "morph/model.hpp"
 #include "ui/image.hpp"
 
 namespace shooters_edge::menu {
@@ -56,8 +60,32 @@ struct Q3Banner {
   }
 };
 
+// Where a model stands before the eye and how wide the eye sees, in the eye's own axes: ahead,
+// left, up.
+struct Q3BannerPose {
+  double origin[3] = {0, 0, 0};                           // the model's origin
+  double axis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};  // the model's x, y and z
+  double reach_w = 1, reach_h = 1;  // the tangent of half the view's width and of half its height
+};
+
+// The menu's own pose at `t` seconds: 300 units ahead, 32 below, swaying (above).
+Q3BannerPose q3_banner_menu_pose(double t);
+
 // The banner at `t` seconds as a `width` x `height` picture: its light, see-through where none
 // falls. Empty when the banner is not ready.
 ge::ui::Image draw_q3_banner(const Q3Banner& banner, int width, int height, double t);
+ge::ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int width,
+                             int height, double t);
+
+// A material by its name (lower case, no ending), or null; a picture file by its path (a .tga
+// name may be a .jpg), or nothing.
+using Q3BannerMaterial = std::function<const ge::brush::Material*(std::string_view name)>;
+using Q3BannerPicture = std::function<std::optional<ge::ui::Image>(std::string_view path)>;
+
+// `model`'s first frame with each surface's material worked into its stages; a surface with no
+// script is its picture alone, covering. `light_only`: only the surfaces whose every stage adds
+// light are kept.
+Q3Banner q3_banner_of(const ge::morph::Model& model, const Q3BannerMaterial& material,
+                      const Q3BannerPicture& picture, bool light_only);
 
 }  // namespace shooters_edge::menu

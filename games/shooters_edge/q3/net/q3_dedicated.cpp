@@ -28,6 +28,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
@@ -110,6 +111,10 @@ struct Game {
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
   MatchLog log;
+  // The server's own bots (q3_serve_bots.hpp), on the server's own rules only: a mod's compiled
+  // rules seat theirs themselves.
+  Q3ServeBots bots;
+  bool own_bots = false;
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -372,9 +377,30 @@ bool run_own(Game& g, std::string_view line) {
       q3_server_drop(end, int(n), "was kicked");
       dropped++;
     }
-    // No bots sit on this server, so `allbots` finds none and says nothing.
-    if (dropped == 0 && !all && !q3_same_word(words[1], "allbots"))
+    const bool all_bots = q3_same_word(words[1], "allbots");
+    for (int n = 1; g.own_bots && n < int(g.bots.seats.bots.size()); n++) {
+      if (!g.bots.seats.bots[size_t(n)]) continue;
+      const std::string held = sv::q3_info_get(g.serve.game->user_info[n], "name");
+      if (!all && !all_bots && !q3_same_word(sv::q3_clean_text(held), wanted)) continue;
+      q3_serve_bots_drop(g.bots, g.serve, n);
+      dropped++;
+    }
+    if (dropped == 0 && !all && !all_bots)
       g.said.push_back("No player here is named " + wanted + ".");
+    return true;
+  }
+  if (g.own_bots && q3_same_word(word, "addbot")) {
+    std::string why;
+    if (words.size() < 2)
+      g.said.push_back(
+          "addbot seats a bot by its name in the bots' list: addbot <name> [skill 1-5] "
+          "[team] [delay] [altname].");
+    else if (!q3_serve_bots_add(g.bots, g.serve, rest_of(words, 1), why))
+      g.said.push_back(why);
+    return true;
+  }
+  if (g.own_bots && q3_same_word(word, "botlist")) {
+    for (std::string& row : q3_serve_bots_list(g.bots)) g.said.push_back(std::move(row));
     return true;
   }
   if (q3_same_word(word, "map_restart")) {
@@ -391,10 +417,11 @@ bool run_own(Game& g, std::string_view line) {
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
     const int n = int(sv::q3_read_int(words[1]));
     Q3ServerEnd& end = g.serve.host.end;
-    if (n >= 0 && size_t(n) < end.slots.size() &&
-        end.slots[size_t(n)].state >= Q3SlotState::connected)
+    const bool client = n >= 0 && size_t(n) < end.slots.size() &&
+                        end.slots[size_t(n)].state >= Q3SlotState::connected;
+    if (client)
       q3_server_drop(end, n, "was kicked");
-    else
+    else if (!g.own_bots || !q3_serve_bots_drop(g.bots, g.serve, n))  // else a bot of its own
       g.said.push_back("No client sits in slot " + words[1] + ".");
     return true;
   }
@@ -575,7 +602,12 @@ void pass(Game& g, int64_t now_us) {
     empty_server(g, "Server was killed.");
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
+  if (g.own_bots) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
+  if (g.own_bots) {
+    q3_serve_bots_after(g.bots, g.serve);
+    for (std::string& line : std::exchange(g.bots.said, {})) g.said.push_back(std::move(line));
+  }
   if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
   keep_log(g);
   drain(g);
@@ -647,6 +679,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       return nullptr;
     }
     g->said.push_back("The mod's own rules play.");
+  } else {
+    q3_serve_bots_open(g->bots, g->serve, g->cvars, gc::content::file_reader(g->files),
+                       [files = &g->files](std::string_view dir, std::string_view ext) {
+                         return gc::content::files_as_listed(*files, dir, ext);
+                       });
+    g->own_bots = true;
   }
   g->cvars.bind({.name = "sv_fps",
                  .fallback = "20",
@@ -1045,6 +1083,20 @@ void say_status(Game& g) {
     cell(row, ge::net::to_string(slot.address), 21, false);
     cell(row, std::to_string(slot.channel.qport), 5, true);
     cell(row, std::to_string(slot.rate), 5, true);
+    row.pop_back();
+    g.said.push_back(std::move(row));
+  }
+  for (int n = 1; g.own_bots && n < int(g.bots.seats.bots.size()); n++) {
+    if (!g.bots.seats.bots[size_t(n)]) continue;  // a bot of the server's own: no address
+    std::string row;
+    cell(row, std::to_string(n), 3, true);
+    cell(row, std::to_string(s.game->clients[n].ps.persistant[gc::kQ3PersScore]), 5, true);
+    cell(row, "0", 4, true);
+    cell(row, sv::q3_info_get(s.game->user_info[n], "name"), 15, false);
+    cell(row, "0", 7, true);
+    cell(row, "bot", 21, false);
+    cell(row, "0", 5, true);
+    cell(row, "0", 5, true);
     row.pop_back();
     g.said.push_back(std::move(row));
   }

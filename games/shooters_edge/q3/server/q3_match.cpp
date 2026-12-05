@@ -274,6 +274,7 @@ void begin_intermission(Q3Game& g) {
   if (g.set.game_type == gc::kQ3GameTournament) book_tournament(g);
   g.level.intermission_time = g.level.time;
   q3_find_intermission_point(g);
+  q3_podium_begin(g);  // single player's ending, before anyone moves there
   for (int32_t n = 0; n < g.level.max_clients; ++n) {
     Q3Ent& e = g.ents[n];
     if (!e.in_use) continue;

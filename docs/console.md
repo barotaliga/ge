@@ -62,7 +62,13 @@ game's words and lists the map; a value the map lacks is refused with the values
 config's line sets it silently. `add_scaled_synonym(name, target, scale, cheat)` names a game's
 spelling in another unit (Quake II's `fixedtime` in milliseconds is `host_framerate` in seconds
 times 1000): it prints and reads the same way, and with `cheat` it is refused by that name while
-cheats are off, and what it reaches goes back to its default when they go off. the setting it is part of. A synonym is refused when its name is a cvar of its own, the target
+cheats are off, and what it reaches goes back to its default when they go off.
+`add_inverse_synonym(name, target, scale)` names one that runs the other way: its value is
+`scale` over ours (a game's brightness where higher is brighter is 1 over our `gamma`, where
+lower is); 0 is refused. A game's setting that must write others when it moves (a video mode's
+number writing the window's size) puts `Cvars::on_change(name, fn)` on it: `fn` runs after each
+change of the value, whoever set it, and is the game's to clear when it goes if the cvar is not
+its own. the setting it is part of. A synonym is refused when its name is a cvar of its own, the target
 does not exist, or the name already stands for another setting. A server game lists its names
 in `ServerGame::names` (`docs/servers.md`).
 
@@ -277,7 +283,8 @@ yet starts from the defaults and is made by the first save.
   - `shift`, `ctrl`, `alt`;
   - `ins`, `del`, `home`, `end`, `pgup`, `pgdn`;
   - the keypad: `kp_0`…`kp_9`, `kp_enter`, `kp_plus`, `kp_minus`, `kp_star`, `kp_slash`,
-    `kp_del`;
+    `kp_del`, `kp_numlock`, `kp_equals` (a Mac keyboard's);
+  - `command`: a Mac's Command key, a PC's Windows key;
   - the punctuation keys by their character (`[` `]` `,` `.` `/` `\` `'` `-` `=` `` ` ``), and
     `semicolon`;
   - the mouse: `mouse1`…`mouse8`, `mwheelup`, `mwheeldown`;
@@ -289,6 +296,10 @@ yet starts from the defaults and is made by the first save.
     in quotes (`semicolon`); a character typed with shift (`+`, `_`, `{`, `?`, `!`…, as in the
     classic games' own configs) is shift and its key on the US layout: `+` is `shift+=`, `_` is
     `shift+-`.
+  - a game's own spellings, while that game is loaded: the game hands `set_game_key_names` a
+    function that answers our name for each of its names (a numbered joystick button as a
+    `pad_` key, say), and clears it when it goes; a name it answers with no key of ours names
+    nothing, so its bind is refused like any unknown key.
 - **Modifiers** come before the key: `ctrl+s`, `alt+shift+f1` (kept in the order ctrl, alt,
   shift). A key held with modifiers runs its modified bind if it has one, else its own.
 - **Modes**: `game` (the default), `console`, `menu` and `demo` each keep their own table.
@@ -354,7 +365,7 @@ start and again when another game is loaded.
 | `complete <name>` | A command the game knows (sent to the server when typed, completed with Tab); refused for a cvar's name. Typed with no server, "Can't "<name>", not connected". |
 | `writemanual <file>` | Every setting, command and launch flag of the program written for the reference manual (§ The reference manual). |
 | `lasterror` | The last refusal printed again. |
-| `wait` | Leaves the rest of the buffer for the next frame. |
+| `wait [frames]` | Leaves the rest of the buffer for the next frame, or for that many frames on (`wait 10`: ten frames). |
 
 ### Scripting
 
@@ -545,7 +556,12 @@ classic games start); let go, it slides up at `con_speed` to where it was.
 The input line edits in place (left, right, home, end, backspace, delete). Page Up and Page
 Down scroll the lines. Up and Down walk the history while no list of suggestions is showing
 (and Up while the list shows with no row selected); a line recalled from the history lists
-nothing until it is edited.
+nothing until it is edited. Ctrl-P and Ctrl-N, and the wheel with Shift held, walk the history
+whatever is listed. The wheel scrolls the lines three at a time (a page with Ctrl held);
+Ctrl-Home and Ctrl-End go to the oldest and the newest line. Ctrl-L empties the scrollback, and
+Ctrl-C the typed line when no text is selected (with a selection it copies). Insert switches
+between typing into the line and typing over it. Ctrl-V (Command-V on a Mac) and Shift-Insert
+paste the clipboard, each line break a `;`.
 
 **Autocomplete.** While the first word is typed (after a `/` or `\`, or bare while `con_chat` is not 1),
 every command, alias and cvar it starts is listed under the input line: the one submitted most

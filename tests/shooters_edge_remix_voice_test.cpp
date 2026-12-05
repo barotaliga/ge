@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 
@@ -62,6 +63,39 @@ TEST(a_medal_shows_its_time_and_the_next_waits) {
   CHECK(three.medals == 3 && !three.count_shown && three.x == (640 - 3 * 48) / 2.0F);
   const gc::Q3MedalLayout twelve = gc::q3_medal_layout(12, 2);
   CHECK(twelve.medals == 1 && twelve.count_shown && twelve.count_x == (640 - 16) / 2.0F);
+}
+
+// A demo watched or a server joined tells the voice its player's frags against the best of the
+// others', the limits off the server's info and the time since its level began.
+TEST(a_demo_or_a_joined_server_tells_the_voice_its_player_s_standing) {
+  cl::DemoState ds;
+  ds.protocol = 28;
+  ds.map = "dm2";
+  ds.levels = 1;
+  ds.time = 40;
+  ds.player = 1;
+  ds.names[0] = "a", ds.names[1] = "me", ds.names[2] = "b";
+  ds.frags[0] = 3, ds.frags[1] = 5, ds.frags[2] = 7;
+  ds.serverinfo = {{"timelimit", "10"}, {"fraglimit", "20"}};
+  ds.stats[cl::kStatActiveWeapon] = 4096;
+  cl::DemoVoiceClock clock;
+  cl::VoiceStanding s = cl::demo_voice_standing(ds, clock);
+  CHECK(s.in_game && s.score == 5 && s.others && s.best_other == 7);
+  CHECK(s.time_limit == 10 && s.frag_limit == 20 && s.melee);
+  CHECK(s.played_ms == 0);
+  ds.time = 42.5;
+  s = cl::demo_voice_standing(ds, clock);
+  CHECK(s.played_ms == 2500 && s.time_ms == 42500);
+  ds.levels = 2, ds.time = 50;  // a new level starts its clock again
+  CHECK(cl::demo_voice_standing(ds, clock).played_ms == 0);
+
+  cl::DemoState q2;  // Quake II: the player's own frags stat
+  q2.protocol = 34;
+  q2.map = "q2dm1";
+  q2.q2_stats[14] = 9;
+  const cl::VoiceStanding t = cl::demo_voice_standing(q2, clock);
+  CHECK(t.score == 9 && !t.others);
+  CHECK(!cl::demo_voice_standing(cl::DemoState{}, clock).in_game);
 }
 
 }  // namespace

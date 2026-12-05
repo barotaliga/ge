@@ -214,10 +214,29 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   for (int i = 0; i < 40; i++) ask("getstatus flood");
   run(0.05, true);
   CHECK_MSG(answers.size() >= 10 && answers.size() <= 11, std::to_string(answers.size()));
+  // The single-player game is nobody else's: no info, status or challenge is answered.
+  run(1.5, true);
+  answers.clear();
+  CHECK(q3_dedicated_game().console(server.state, "spmap hall"));
+  run(1, true);
+  for (const char* asked : {"getinfo sp", "getstatus sp", "getchallenge"}) ask(asked);
+  run(0.2, true);
+  CHECK_MSG(answers.empty(), answers.empty() ? "" : answers[0]);
+  // A plain map is found again.
+  CHECK(q3_dedicated_game().console(server.state, "map hall"));
+  run(1, true);
+  ask("getinfo back");
+  run(0.2, true);
+  CHECK(answers.size() == 1);
+  if (answers.size() == 1) {
+    CHECK(q3_read_info_answer(answers[0], info));
+    CHECK(q3_info_value(info, "challenge") == "back" && q3_info_value(info, "gametype") == "0");
+  }
   // Going down, the masters hear once more.
+  const size_t beaten = beats.size();
   q3_dedicated_game().quit(server.state, "", false);
   run(0.05, false);
-  CHECK(beats.size() == 3);
+  CHECK(beats.size() == beaten + 1);
   gs::server_close(server);
   ge::test::clear_dir(root);
 }

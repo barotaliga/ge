@@ -18,9 +18,13 @@
 
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 
+namespace shooters_edge::server {
+struct Q3MapLevel;
+}
+
 namespace shooters_edge::net {
 
-struct Q3ServeLevel;
+using Q3ServeLevel = server::Q3MapLevel;  // q3_serve_level.hpp
 
 struct Q3ServeTrialOptions {
   std::string preset = "lan";

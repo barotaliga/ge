@@ -1,7 +1,7 @@
 // Binds: key names, modifiers in canonical order, the tables by mode.
 //
 // ge:summary Tests binds: key names, modifier order, modes, press and release of + commands
-// ge:keywords test bind key-name normalize_key modifier mode
+// ge:keywords test bind key-name normalize_key modifier mode game-key-names set_game_key_names
 // ge:skill console testing
 #include "check.hpp"
 #include "console/binds.hpp"
@@ -56,6 +56,27 @@ TEST(older_key_names_are_read_as_the_key_they_name) {
   CHECK(normalize_key("KP_DOWNARROW", k) && k == "kp_2");
   CHECK(normalize_key("~", k) && k == "`");
   CHECK(normalize_key("rshift+leftarrow", k) && k == "shift+left");
+}
+
+// A game's own spellings: its numbered joystick buttons as our pad keys, a button past the pad's
+// as nothing, and the spellings gone again once the game clears them.
+static std::string joystick_names(std::string_view part) {
+  if (part == "joy1") return "pad_a";
+  if (part == "joy2") return "pad_b";
+  if (part == "joy32") return "joy32";  // no key of ours: the name names nothing
+  return {};
+}
+
+TEST(a_game_s_own_key_names_bind_the_key_they_name) {
+  std::string k;
+  CHECK(!normalize_key("joy1", k));
+  set_game_key_names(joystick_names);
+  CHECK(normalize_key("JOY1", k) && k == "pad_a");
+  CHECK(normalize_key("ctrl+joy2", k) && k == "ctrl+pad_b");
+  CHECK(!normalize_key("joy32", k) && k.empty());
+  CHECK(normalize_key("uparrow", k) && k == "up");  // the older spellings still read
+  set_game_key_names(nullptr);
+  CHECK(!normalize_key("joy1", k));
 }
 
 TEST(modes_keep_their_own_tables) {

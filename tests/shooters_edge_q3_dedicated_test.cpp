@@ -413,6 +413,7 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
+  gs::server_close(t.server);
   ge::test::clear_dir(root);
 }
 
@@ -442,6 +443,7 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     t.run(3);
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
   }
+  gs::server_close(t.server);  // its files let go first: a system may refuse to remove open ones
   ge::test::clear_dir(root);
 }
 

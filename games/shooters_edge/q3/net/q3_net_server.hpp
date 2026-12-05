@@ -99,6 +99,9 @@ struct Q3ServerConfig {
   int32_t pad_packets = 0;    // operations that do nothing added to every snapshot, to test rates
   std::string rcon_password;  // the remote console's; empty: none is offered
   int32_t rcon_gap_ms = 500;  // the least time between two remote console lines, whoever asks
+  // The menu's single-player ladder is on: no challenge and no info ask is answered, as while
+  // the server info's `g_gametype` is the single-player game (`getstatus` is held by that alone).
+  bool single_player_active = false;
 };
 
 // A remote console line that passed the password, for the host to run and answer
@@ -204,6 +207,7 @@ struct Q3ServerEnd {
   uint8_t snapshot_bit = 0;  // kQ3SnapServerCount or 0
 
   std::vector<Q3ServerSlot> slots;
+  uint64_t bots = 0;  // a bit a slot a bot of the server's own holds: never given to a client
   struct Challenge {
     ge::net::Address address;
     int32_t challenge = 0;

@@ -354,6 +354,8 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
           .min = 0,
           .max = 4},
          &picmip);
+  double pitch_speed = 150;
+  v.bind({.name = "cl_pitchspeed", .fallback = "150", .min = 0, .max = 1000}, &pitch_speed);
   // A config read before the game was loaded left one of the game's names as a loose setting:
   // its value is carried to ours, and a setting of the game's own takes the value it finds.
   c.execute("seta com_maxfps 85; seta snaps 20\n");
@@ -363,9 +365,9 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   client::add_q3_config_names(c);
   CHECK(cap == 85 && v.find("snaps")->value == "20");
   c.execute("snaps 40\n");
-  // The mouse and the walls' detail at the game's defaults; the game's names write ours, whatever
-  // their case.
-  CHECK(speed == 5 && picmip == 1);
+  // The mouse, the look keys and the walls' detail at the game's defaults; the game's names write
+  // ours, whatever their case.
+  CHECK(speed == 5 && pitch_speed == 140 && picmip == 1);
   c.execute("seta s_volume 0.8; seta r_swapInterval 0\n");
   CHECK(volume == 0.8 && !vsync);
   // A name whose setting the program lacks is no synonym, and a config's line for it fails alone.

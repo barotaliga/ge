@@ -374,6 +374,16 @@ void q3_touch_item(Q3Game& g, Q3Ent& e, Q3Ent& other);
 void q3_think_item_finish(Q3Game& g, Q3Ent& e);
 void q3_think_item_respawn(Q3Game& g, Q3Ent& e);
 
+// THE SINGLE-PLAYER ENDING (q3_podium.cpp).
+
+// A single-player match's intermission begins: the person's report asked of the server's console
+// (`postgame`) and the winners' stand put up with the first three on it (nothing in another game).
+void q3_podium_begin(Q3Game& g);
+// The stand put before the view again, the winner's gesture and its end.
+void q3_podium_think(Q3Game& g, Q3Ent& e);
+// `abort_podium`: the winner's gesture cut short.
+void q3_podium_abort(Q3Game& g);
+
 // THE MATCH'S RULES (q3_match.cpp).
 
 void q3_calculate_ranks(Q3Game& g);

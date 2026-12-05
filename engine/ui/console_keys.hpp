@@ -4,9 +4,10 @@
 // modifiers spelled before it (`ctrl+s`), in the `console` table while the view is down and the
 // `game` table while it is up; the key under the tilde is bound to `toggleconsole` in both, so
 // it opens and closes the view. While the view is down the input line also takes the edit keys
-// (Enter, Backspace, Delete, the arrows, Home, End, Tab, Page Up and Down, Escape; a held key's
-// repeats too) and the text typed (the code points the platform's text input sends, as UTF-8;
-// the tilde's own character is dropped on the frame it toggled).
+// (Enter, Backspace, Delete, the arrows, Home, End, Tab, Page Up and Down, Escape, Insert; with
+// Ctrl: L, C, P, N, Home and End; a held key's repeats too), the wheel over the scrollback (Ctrl a
+// page, Shift the history) and the text typed (the code points the platform's text input sends, as
+// UTF-8; the tilde's own character is dropped on the frame it toggled).
 //
 // THE CHAT LINE (a `messagemode`, console/talk.hpp) takes the typed text and the edit keys the
 // same way while it is open, the binds then read from the `console` table; the letter of the key
@@ -23,6 +24,7 @@
 // ge:summary The console at the keyboard: keys to binds, edit keys and typed text to the view
 // ge:keywords ui console keyboard keys text typing edit-key toggleconsole tilde bind modifier
 // ge:keywords feed_console console-keys repeat utf-8 chat-line messagemode menu-keys function-keys
+// ge:keywords wheel scroll overstrike ctrl-l ctrl-c ctrl-p ctrl-n shift-insert paste
 // ge:skill ui console
 // ge:test tests/ui_console_keys_test.cpp
 #pragma once
@@ -42,6 +44,7 @@ namespace ge::ui {
 struct ConsoleKeys {
   bool ctrl = false, alt = false, shift = false;
   bool cmd = false;  // the Command (GUI) key: a Mac's paste is Command-V
+  float wheel = 0;   // the wheel's motion not yet a whole notch (a touchpad sends parts of one)
   // The clipboard's text for a paste (Command-V or Ctrl-V while typing); null: no paste. The
   // platform's `clipboard_text` in a window, a fixed string in a test.
   std::function<std::string()> paste = {};
