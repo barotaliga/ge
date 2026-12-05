@@ -37,7 +37,8 @@
 //        broadcast one after another on a clock every viewer shares; a viewer may step off it
 //        and back (client/tv_playlist_host.hpp); --playlists=<folder> (with it or alone):
 //        playlist files (title:, description:, then recordings) a viewer browses and watches;
-//        --source=<archive:<item> or github:<owner>/<repo>> (with them or alone, again for more):
+//        --source=<archive:<item>, github:<owner>/<repo> or hub:<address>> (with them or alone,
+//        again for more):
 //        the recordings there as playlists to browse, each fetched when first picked and kept in
 //        --cache=<folder> (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
@@ -152,8 +153,10 @@ void usage() {
         "      as in a list), which a viewer picks and watches from its start.\n"
         "      --source=<address> (with them or alone; again for another): the recordings of an\n"
         "      Internet Archive item (archive:<item>, its page or its download address) or a\n"
-        "      GitHub repository (github:<owner>/<repo>[@<ref>][/<folder>], its page) as\n"
-        "      playlists to browse, one a folder, a large Dzip or zip there read by its directory\n"
+        "      GitHub repository (github:<owner>/<repo>[@<ref>][/<folder>], its page) or a hub's\n"
+        "      demo archive (hub:<its web address>: every server's demos it was sent) as\n"
+        "      playlists to browse, one a folder (a server), a large Dzip or zip there read by its "
+        "directory\n"
         "      alone; each recording is fetched when a viewer first picks it and kept in\n"
         "      --cache=<folder> (the system's temporary folder by default)\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"

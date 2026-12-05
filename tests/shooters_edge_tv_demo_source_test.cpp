@@ -138,6 +138,32 @@ TEST(a_source_is_read_from_every_form_of_its_address) {
         !cl::is_recording_name("readme.txt") && !cl::is_recording_name("dem"));
 }
 
+TEST(a_hubs_demo_list_reads_into_one_folder_per_server) {
+  cl::SourceListing l;
+  CHECK(cl::read_demo_source("hub:hub.example.org:28500", &l.source));
+  CHECK(l.source.kind == cl::DemoSource::Kind::hub);
+  const std::string a(64, 'a');
+  const std::string b(64, 'b');
+  int pages = 0;
+  CHECK(cl::source_read_hub(
+      l,
+      R"({"page":1,"pages":3,"demos":[{"sha256":")" + a +
+          R"(","map":"dm2","mode":"4on4","server":"night/arena","start":1796500000,)"
+          R"("size":1234,"file":"/d/aa/x.ged","kind":"demo"},)"
+          R"({"sha256":")" +
+          b + R"(","file":"/r/bb/y.inputs","kind":"run"}]})",
+      pages));
+  CHECK(pages == 3 && l.recordings.size() == 1);
+  CHECK_MSG(l.recordings[0].path.starts_with("night-arena/2026-") &&
+                l.recordings[0].path.ends_with(" 4on4 dm2.ged"),
+            l.recordings[0].path);
+  CHECK(l.recordings[0].key == a && l.recordings[0].check_sha && l.recordings[0].bytes == 1234);
+  CHECK_MSG(l.recordings[0].url.ends_with("/d/aa/x.ged"), l.recordings[0].url);
+  cl::SourceListing none;
+  none.source = l.source;
+  CHECK(!cl::source_read_hub(none, R"({"error":"no archive"})", pages) && !none.error.empty());
+}
+
 TEST(an_items_metadata_and_a_repositorys_tree_read_into_recordings_and_archives) {
   cl::SourceListing l;
   CHECK(cl::read_demo_source("archive:item/finals", &l.source));

@@ -45,6 +45,7 @@
 #include "server/autorecord.hpp"
 #include "server/console_log.hpp"
 #include "server/demo_folder.hpp"
+#include "server/demo_master.hpp"
 #include "server/hand_record.hpp"
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
@@ -492,6 +493,21 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     }
     rec_write();
   }
+  // SENT TO A DEMO MASTER (demo_master.hpp): with sv_demo_master, each finished recording goes to
+  // that hub's archive, signed with this server's key.
+  DemoMaster demo_master;
+  std::vector<std::string> master_lines;
+  const std::filesystem::path game_dir = std::filesystem::path(c.root) / game.base_dir;
+  const auto master_say = [&] {
+    for (const std::string& line : master_lines) std::printf("%s\n", line.c_str());
+    if (!master_lines.empty()) std::fflush(stdout);
+    master_lines.clear();
+  };
+  const auto master_keep = [&](const std::string& path) {
+    demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
+    demo_master_add(demo_master, path, master_lines);
+    master_say();
+  };
   // EVERY MATCH KEPT (autorecord.hpp): with sv_autorecord, each match to its own file under the
   // game folder's demos/, written as it goes; with 1, a match with the last one's line-up joins it
   // in one demo series.
@@ -517,6 +533,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (match_out && game.recorded != nullptr && s.state != nullptr)
       if (const std::string line = game.recorded(s.state, c, match_path); !line.empty())
         std::printf("%s\n", line.c_str());
+    if (match_out) master_keep(match_path);
     if (!match_out || c.autorecord != 1) return;
     // A clan fight kept together: the same line-up as the last match joins its series.
     const net::MatchReport* r = matches.rec.summarised ? &s.reports.back() : nullptr;
@@ -617,6 +634,13 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   con.set_command_related("mod", "mods fs_restart");
   // `serverrecord <name>` and `serverstop` (hand_record.hpp): the operator's own recording.
   HandRecording hand;
+  // The operator's recording ended; a kept one goes to the demo master too.
+  const auto hand_end = [&](std::string& said) {
+    const std::string path = hand.path;
+    const bool ended = hand_record_stop(hand, s, said);
+    if (ended && said.find(" kept (") != std::string::npos) master_keep(path);
+    return ended;
+  };
   con.add_command(
       "serverrecord",
       "serverrecord NAME: Records the match from now, every player's part, to a file in the "
@@ -646,7 +670,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   con.add_command("serverstop", "serverstop: Ends the recording serverrecord began.",
                   [&](console::Console& cn, const console::Args&) {
                     std::string said;
-                    hand_record_stop(hand, s, said);
+                    hand_end(said);
                     cn.print(said);
                   });
   con.set_command_related("serverstop", "serverrecord");
@@ -753,7 +777,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   con.set_command_related("recycle", "quit");
   const auto hand_stop = [&] {
     std::string said;
-    if (hand_record_stop(hand, s, said)) std::printf("%s\n", said.c_str());
+    if (hand_end(said)) std::printf("%s\n", said.c_str());
   };
   if (!c.manual.empty()) {  // every command and setting registered: the manual's source
     const bool wrote = console::write_manual(c.manual, console::manual_of(con), error);
@@ -985,11 +1009,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     hand_record_frame(hand, s);
     if (!hand.path.empty() && demo_full(demo_folder(s.config), hand.rec.bytes.size())) {
       std::string said;  // sv_demo_maxsize: the operator's recording ends there too
-      hand_record_stop(hand, s, said);
+      hand_end(said);
       std::printf("serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
     }
     if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
     match_frame();
+    demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
+    demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
+                       wall_unix_us() / 1000000, master_lines);
+    master_say();
     if (quit_asked) {
       if (game.quit != nullptr && s.state != nullptr) game.quit(s.state, quit_reason, quit_restart);
       print_lines();  // what the game said as it ended

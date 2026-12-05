@@ -105,7 +105,8 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
     return true;
   }
   if (path == "/v1/demos") {
-    const DemoPage page = archive_search(*a, demo_query(target), now_s);
+    const DemoQuery q = demo_query(target);
+    const DemoPage page = archive_search(*a, q, now_s);
     std::vector<std::string> rows;
     rows.reserve(page.rows.size());
     // Scores are left out of the list, so a reader is not told the result before watching.
@@ -114,7 +115,7 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
                       json_obj({{"total", json_num(page.total)},
                                 {"page", json_num(page.page)},
                                 {"pages", json_num(page.pages)},
-                                {"per_page", json_num(kDemosPerPage)},
+                                {"per_page", json_num(q.per)},
                                 {"demos", json_arr(rows)}}),
                       30);
     return true;

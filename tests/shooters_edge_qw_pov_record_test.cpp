@@ -1,0 +1,228 @@
+// Tests: every player's own client recording written by the server (sv_demo_pov,
+// games/shooters_edge/q1/net/qw_pov_record.hpp) over engine/net's simulated network: two scripted
+// clients record their own games from before they connect while the server writes one file for
+// each; with nothing lost, every packet's bytes in the server's file are the bytes in the client's
+// own, in the same order, and so are the commands; each file plays to its end in the demo reader.
+// Over a link that loses packets the server's file holds more packets than the client's (what was
+// lost on the way) and still as many commands as were sent, the lost ones taken from the next
+// packet.
+//
+// ge:summary Tests: the server's per-player recordings against the clients' own, byte for byte
+// ge:keywords test sv_demo_pov pov client-recording byte-identical commands packets lost
+// ge:skill net shooter testing
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "net/conditions.hpp"
+#include "net/sim_network.hpp"
+#include "progs/file.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_pov_record.hpp"
+#include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/server/test_mod.hpp"
+
+namespace cn = shooters_edge::net;
+namespace cl = shooters_edge::client;
+namespace gn = ge::net;
+namespace sv = shooters_edge::server;
+
+namespace {
+
+constexpr int kClients = 2;
+constexpr int kTicks = 900;  // 13 ms each: about 12 s
+
+// A client recording's records: each packet's bytes (header and messages) and each command's.
+struct Records {
+  std::vector<std::vector<uint8_t>> packets, commands;
+  bool whole = true;
+};
+
+Records records_of(const std::vector<uint8_t>& f) {
+  Records r;
+  size_t at = 0;
+  while (at < f.size()) {
+    if (at + 5 > f.size()) return r.whole = false, r;
+    const uint8_t kind = f[at + 4];
+    at += 5;
+    if (kind == 0) {
+      if (at + 36 > f.size()) return r.whole = false, r;
+      r.commands.emplace_back(f.begin() + static_cast<std::ptrdiff_t>(at),
+                              f.begin() + static_cast<std::ptrdiff_t>(at + 36));
+      at += 36;
+    } else if (kind == 1) {
+      if (at + 4 > f.size()) return r.whole = false, r;
+      uint32_t n = 0;
+      std::memcpy(&n, f.data() + at, 4);
+      at += 4;
+      if (at + n > f.size()) return r.whole = false, r;
+      r.packets.emplace_back(f.begin() + static_cast<std::ptrdiff_t>(at),
+                             f.begin() + static_cast<std::ptrdiff_t>(at + n));
+      at += n;
+    } else if (kind == 2) {
+      at += 8;
+    } else {
+      return r.whole = false, r;
+    }
+  }
+  return r;
+}
+
+struct Session {
+  ge::progs::Progs progs;
+  std::unique_ptr<sv::QcServer> qc;
+  sv::RulesRunner rules;
+  gn::SimNetwork net;
+  gn::Transport st, ct[kClients];
+  cn::QwServer server;
+  cn::QwClientEnd c[kClients];
+  cn::ClientRecorder own[kClients];
+  cn::PovRecorder pov;
+  int64_t now = 0;
+
+  bool run(const gn::LinkConditions& link) {
+    std::string error;
+    if (!sv::build_test_mod(progs, error)) return false;
+    sv::QcServerOptions so;
+    so.loop.max_edicts = 1024;
+    qc = sv::make_qc_server(progs, so, error);
+    if (!qc) return false;
+    sv::MapSpec map;
+    map.name = "arena";
+    map.models = sv::arena_models();
+    map.entities = sv::kArenaEntities;
+    if (!sv::load_map(*qc, map, error)) return false;
+    net = gn::make_sim_network(7, link);
+    gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortServer));
+    cn::ServerConfig cfg;
+    rules = sv::qc_runner_over(*qc);
+    if (!cn::qw_start(server, rules, st, cfg, error)) return false;
+    server.pov = &pov;
+    for (int i = 0; i < kClients; i++) {
+      gn::open_sim_transport(ct[i], net,
+                             gn::sim_address(static_cast<uint32_t>(i + 1), cn::kPortClient));
+      cn::ClientConfig cc;
+      cc.name = "p" + std::to_string(i);
+      cc.qport = static_cast<uint16_t>(100 + i);
+      cc.seed = i + 1;
+      cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
+      cn::record_start(own[i], false);  // before anything in band has come
+      c[i].record = &own[i];
+    }
+    for (int f = 0; f < kTicks; f++) {
+      now += 13000;
+      gn::sim_advance(net, now);
+      cn::qw_frame(server, now);
+      for (cn::QwClientEnd& k : c) cn::client_tick(k, now);
+    }
+    for (int i = 0; i < kClients; i++) cn::record_stop(own[i]);
+    cn::qw_shutdown(server, "server shutdown\n");
+    return pov.finished.size() == kClients;
+  }
+
+  const cn::PovFile* file_of(int slot) const {
+    for (const cn::PovFile& f : pov.finished)
+      if (f.slot == slot) return &f;
+    return nullptr;
+  }
+};
+
+int slot_of(const cn::QwServer& s, const std::string& name) {
+  for (int k = 0; k < 32; k++)
+    if (s.clients[k].name == name) return k;
+  return -1;
+}
+
+}  // namespace
+
+TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_commands) {
+  auto s = std::make_unique<Session>();
+  CHECK(s->run(gn::LinkConditions{}));
+  for (int i = 0; i < kClients; i++) {
+    // The client's slot, from the files' names: the server named each after its player.
+    const cn::PovFile* f = nullptr;
+    for (const cn::PovFile& p : s->pov.finished)
+      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+    CHECK_MSG(f != nullptr, "no file for p" + std::to_string(i));
+    if (f == nullptr) continue;
+    const Records mine = records_of(s->own[i].bytes);
+    const Records its = records_of(f->bytes);
+    CHECK(mine.whole && its.whole);
+    CHECK_MSG(mine.packets.size() > 200, "client packets: " + std::to_string(mine.packets.size()));
+    // The server's file goes on to the goodbye, after the client stopped recording.
+    CHECK(its.packets.size() >= mine.packets.size());
+    size_t same = 0;
+    for (size_t k = 0; k < mine.packets.size() && k < its.packets.size(); k++)
+      same += mine.packets[k] == its.packets[k] ? 1 : 0;
+    CHECK_MSG(same == mine.packets.size(), "packets alike: " + std::to_string(same) + " of " +
+                                               std::to_string(mine.packets.size()));
+    size_t cmds = 0;
+    for (size_t k = 0; k < mine.commands.size() && k < its.commands.size(); k++)
+      cmds += mine.commands[k] == its.commands[k] ? 1 : 0;
+    CHECK_MSG(mine.commands.size() > 200,
+              "client commands: " + std::to_string(mine.commands.size()));
+    CHECK_MSG(cmds + 1 >= mine.commands.size(), "commands alike: " + std::to_string(cmds) + " of " +
+                                                    std::to_string(mine.commands.size()));
+    // It plays to its end.
+    cl::Demo d;
+    std::string error;
+    CHECK_MSG(cl::open_demo(f->bytes, d, error), error);
+    int64_t frames = 0;
+    for (;;) {
+      const cl::DemoRead st = cl::next_frame(d, error);
+      CHECK_MSG(st != cl::DemoRead::error, error);
+      if (st != cl::DemoRead::frame) break;
+      frames++;
+    }
+    CHECK_MSG(frames > 200, "frames: " + std::to_string(frames));
+  }
+  (void)slot_of;
+}
+
+TEST(over_a_lossy_link_the_server_s_file_keeps_every_command_sent) {
+  gn::LinkConditions bad;
+  bad.loss = 0.05;
+  auto s = std::make_unique<Session>();
+  CHECK(s->run(bad));
+  for (int i = 0; i < kClients; i++) {
+    const cn::PovFile* f = nullptr;
+    for (const cn::PovFile& p : s->pov.finished)
+      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+    if (f == nullptr) continue;
+    const Records mine = records_of(s->own[i].bytes);
+    const Records its = records_of(f->bytes);
+    CHECK(its.packets.size() > mine.packets.size());  // what never reached him is in it
+    // Each command he sent is there (the file starts with his first move the server read).
+    CHECK(its.commands.size() + 2 >= mine.commands.size());
+    CHECK(f->commands_unknown < 10);
+  }
+}
+
+TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
+  cn::QwServer s;
+  s.cfg.demo_pov = 0;
+  cn::qw_pov_open(s, "/tmp", "demos");
+  CHECK(s.pov == nullptr);  // off: nothing
+  const std::filesystem::path root = std::filesystem::temp_directory_path() / "ge_pov_test_folder";
+  std::filesystem::remove_all(root);
+  s.cfg.demo_pov = 1;
+  cn::qw_pov_open(s, root.string(), "demos");
+  CHECK(s.pov != nullptr && s.pov->dir == (root / "demos" / "pov").string());
+  if (s.pov == nullptr) return;
+  // A connection's file, ended: on disk under its name.
+  s.clients[3].state = cn::ConnState::connected;
+  s.clients[3].name = "Mr. Fixit";
+  s.clients[3].userid = 9;
+  const uint8_t packet[10] = {1, 0, 0, 0, 0, 0, 0, 0, cn::svc::nop, cn::svc::nop};
+  cn::pov_sent(*s.pov, s, 3, packet, sizeof packet);
+  cn::pov_end(*s.pov, 3);
+  CHECK(s.pov->files == 1 && s.pov->errors.empty());
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "map_Mr_Fixit.qwd"));
+  std::filesystem::remove_all(root);
+}

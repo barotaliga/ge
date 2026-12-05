@@ -30,6 +30,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_admin.hpp"
 #include "shooters_edge/q1/net/qw_fraglog.hpp"
+#include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_talk.hpp"
 #include "shooters_edge/server/commands.hpp"
@@ -521,6 +522,7 @@ void take_native_move(QwServer& s, int slot, const NativeMove& m) {
   c.moved_before[1] = m.cmd;
   c.moved = m.sequence;
   c.moves++;
+  if (s.pov != nullptr) pov_move(*s.pov, s, slot, cmds, m.sequence);
   c.heard = true;  // answered with a frame, as a classic packet is: his classic ones go quieter
   // The frame he had, widened from its low 16 bits by the frames sent him since.
   const uint32_t sent = c.ch.outgoing_sequence;
@@ -538,6 +540,7 @@ void read_move(QwServer& s, int slot, const ClcMsg& m, const uint8_t* payload, b
     c.classic_moves_ignored++;
     return;
   }
+  if (s.pov != nullptr) pov_move(*s.pov, s, slot, m.cmds, c.ch.incoming_sequence);
   c.moves++;
   if (s.cfg.verify_move_checksum) {
     const uint8_t want =
@@ -1033,6 +1036,7 @@ void qw_drop(QwServer& s, int slot, const std::string& why) {
   const uint8_t bye = svc::disconnect;
   for (int i = 0; i < (c.local ? 0 : 2); i++) {
     const size_t n = channel_transmit(c.ch, &bye, 1, s.now, buf);
+    if (i == 0 && s.pov != nullptr) pov_sent(*s.pov, s, slot, buf, n);  // the goodbye he reads
     gn::transport_send(*s.transport, c.address, buf, n, static_cast<int64_t>(s.now * 1e6));
     s.counts.datagrams_out++;
     s.counts.bytes_out += static_cast<int64_t>(n);
@@ -1049,6 +1053,7 @@ void qw_drop(QwServer& s, int slot, const std::string& why) {
   line += why;
   s.log.push_back(line);
   s.counts.drops++;
+  if (s.pov != nullptr) pov_end(*s.pov, slot);
   if (!c.local && why != "timed out" && s.cfg.zombie_s > 0)
     s.zombies.push_back({c.address, c.ch, slot, c.userid, s.now + s.cfg.zombie_s});
   c = QwClient{};
@@ -1123,6 +1128,8 @@ void qw_shutdown(QwServer& s, const std::string& text) {
     client_print(s, j, 2, text);  // goes with the disconnect's first datagram
     qw_drop(s, j, "server shutdown");
   }
+  if (s.pov != nullptr)  // the players still joining: their files end here too
+    for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, j);
 }
 
 int qw_count(const QwServer& s, ConnState at_least) {

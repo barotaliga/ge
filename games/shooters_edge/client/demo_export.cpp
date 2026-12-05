@@ -6,7 +6,9 @@
 // ge:test tests/shooters_edge_demo_export_test.cpp
 #include "shooters_edge/client/demo_export.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstring>
 #include <utility>
 
 #include "shooters_edge/client/demo_convert.hpp"
@@ -96,7 +98,90 @@ void level_views(const std::vector<uint8_t>& recording, int level, int pov, Demo
   }
 }
 
+void put_u32(std::vector<uint8_t>& b, uint32_t v) {
+  for (int i = 0; i < 4; i++) b.push_back(static_cast<uint8_t>(v >> (8 * i)));
+}
+void put_f32(std::vector<uint8_t>& b, float f) {
+  uint32_t u = 0;
+  std::memcpy(&u, &f, 4);
+  put_u32(b, u);
+}
+void put_i16(std::vector<uint8_t>& b, int v) {
+  b.push_back(static_cast<uint8_t>(v & 0xFF));
+  b.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+}
+
+// One command record as a client writes it: the time, kind 0, the command (msec, three bytes of
+// padding, the angles, the moves, buttons, impulse) and the view's angles.
+void put_command(std::vector<uint8_t>& b, float time, const ge::replay::PlayerCommand& c) {
+  put_f32(b, time);
+  b.push_back(0);
+  b.push_back(static_cast<uint8_t>(std::min<uint32_t>(c.msec, 255)));
+  b.insert(b.end(), 3, 0);
+  for (int i = 0; i < 3; i++) put_f32(b, c.view[i]);
+  for (int i = 0; i < 3; i++) put_i16(b, static_cast<int>(c.move[i]));
+  b.push_back(static_cast<uint8_t>(c.buttons));
+  b.push_back(static_cast<uint8_t>(c.select));
+  for (int i = 0; i < 3; i++) put_f32(b, c.view[i]);
+}
+
 }  // namespace
+
+int64_t with_commands(std::vector<uint8_t>& qwd, std::span<const ge::replay::TimedCommand> track,
+                      int player) {
+  // The records' starts and times; the commands the conversion made up (moves off the velocity,
+  // no buttons) are left out, the player's own go in their place. Refused when one does not read.
+  const auto has = [&] {
+    for (const ge::replay::TimedCommand& c : track)
+      if (static_cast<int>(c.command.player) == player) return true;
+    return false;
+  };
+  if (!has()) return 0;
+  struct At {
+    size_t from, to;
+    float time;
+  };
+  std::vector<At> records;
+  for (size_t at = 0; at < qwd.size();) {
+    if (at + 5 > qwd.size()) return 0;
+    float t = 0;
+    std::memcpy(&t, qwd.data() + at, 4);
+    const uint8_t kind = qwd[at + 4];
+    size_t end = at + 5;
+    if (kind == 1) {
+      if (end + 4 > qwd.size()) return 0;
+      uint32_t n = 0;
+      std::memcpy(&n, qwd.data() + end, 4);
+      end += 4 + n;
+    } else if (kind == 2) {
+      end += 8;
+    } else if (kind == 0) {
+      end += 36;
+    } else {
+      return 0;  // no record at all
+    }
+    if (end > qwd.size()) return 0;
+    if (kind != 0) records.push_back({at, end, t});
+    at = end;
+  }
+  std::vector<uint8_t> out;
+  out.reserve(qwd.size() + track.size() * 41);
+  int64_t put = 0;
+  size_t next = 0;
+  const auto mine = [&](size_t k) { return static_cast<int>(track[k].command.player) == player; };
+  for (const At& r : records) {
+    for (; next < track.size() && double(track[next].time_ms) / 1000.0 <= double(r.time); next++)
+      if (mine(next))
+        put_command(out, float(double(track[next].time_ms) / 1000.0), track[next].command), put++;
+    out.insert(out.end(), qwd.begin() + static_cast<std::ptrdiff_t>(r.from),
+               qwd.begin() + static_cast<std::ptrdiff_t>(r.to));
+  }
+  for (; next < track.size(); next++)
+    if (mine(next))
+      put_command(out, float(double(track[next].time_ms) / 1000.0), track[next].command), put++;
+  if (put > 0) qwd = std::move(out);
+  return put;
+}
 
 bool export_target(DemoFormat from, DemoFormat& to) {
   if (from == DemoFormat::multiview) {
@@ -159,6 +244,13 @@ bool export_views(const std::vector<uint8_t>& recording, int pov, DemoFormat to,
         pov >= 0 ? "player " + std::to_string(pov) + " plays in none of it" : "nobody plays in it";
     return false;
   }
+  // The players' own commands off the commands track, where the file has one (the first level's).
+  ge::replay::CommandLayout layout;
+  std::vector<ge::replay::TimedCommand> track;
+  std::string none;
+  if (to == DemoFormat::client && ge::replay::stream_commands(recording, layout, track, none))
+    for (ExportedView& v : out)
+      if (v.level == 0) v.commands = with_commands(v.bytes, track, v.player);
   return true;
 }
 

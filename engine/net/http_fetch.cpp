@@ -52,6 +52,7 @@ struct Head {
   int64_t range_start = -1;  // a 206's `Content-Range` first byte
   int64_t range_total = -1;  // ... and the whole file's size (-1 `*`)
   std::vector<uint8_t> sha256;
+  int64_t retry_after = -1;  // `Retry-After` in seconds (-1 none)
 };
 
 // A run of decimal digits as a number; false when it is not one (or too large).
@@ -137,6 +138,9 @@ bool read_head(const std::vector<uint8_t>& raw, Head& h, bool& bad) {
       h.location = std::string(value);
     } else if (same_words(name, "content-encoding")) {
       for (const char c : value) h.encoding += lower(c);
+    } else if (same_words(name, "retry-after")) {
+      int64_t n = 0;
+      if (read_number(value, n)) h.retry_after = n;
     }
   }
   return true;
@@ -178,6 +182,27 @@ void send(HttpFetch& f, const std::string& text) {
   tcp_send_bytes(f.stream, reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
+// The held-back body queued as far as the stream's backlog has room, a piece at a time; over TLS
+// the session's wire for it leaves in the same step.
+void push_body(HttpFetch& f) {
+  constexpr size_t kPiece = size_t{32} * 1024;
+  const std::vector<uint8_t>& b = f.options.body;
+  while (f.body_going && f.body_at < b.size()) {
+    if (f.stream.out.size() - f.stream.out_head + kPiece + 1024 > kStreamBacklog) break;
+    const size_t n = std::min(kPiece, b.size() - f.body_at);
+    if (f.tls) {
+      tls_write(*f.tls, b.data() + f.body_at, n);
+      std::vector<uint8_t> wire;
+      tls_take_wire(*f.tls, wire);
+      if (!wire.empty() && !tcp_send_bytes(f.stream, wire.data(), wire.size())) break;
+    } else if (!tcp_send_bytes(f.stream, b.data() + f.body_at, n)) {
+      break;
+    }
+    f.body_at += n;
+  }
+  if (f.body_at >= b.size()) f.body_going = false;
+}
+
 // The TLS session for `host` over the stream, `request` its first plain bytes.
 void start_tls(HttpFetch& f, const std::string& host, const std::string& request) {
   TlsOptions o;
@@ -214,10 +239,13 @@ bool open(HttpFetch& f, double now_s) {
   f.encoding.clear();
   f.offset = 0;
   f.sha256.clear();
+  f.retry_after_s = -1;
   f.head_end = 0;
   f.chunked = false;
   f.length = -1;
   f.seen = 0;
+  f.body_at = 0;
+  f.body_going = false;
   f.tokens = 0;
   f.rate_at_s = now_s;
   HttpUrl u;
@@ -245,7 +273,7 @@ bool open(HttpFetch& f, double now_s) {
   }
   std::string host = u.host;
   if (u.port != (u.https ? 443 : 80)) host += ":" + std::to_string(u.port);
-  std::string request = "GET ";
+  std::string request = f.options.method + " ";
   request += f.options.proxy.empty() || u.https ? u.path : "http://" + host + u.path;
   request += " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: " + f.options.user_agent + "\r\n";
   if (!f.options.referer.empty()) request += "Referer: " + f.options.referer + "\r\n";
@@ -256,7 +284,14 @@ bool open(HttpFetch& f, double now_s) {
     if (f.options.to >= 0) request += std::to_string(f.options.to);
     request += "\r\n";
   }
+  request += f.options.headers;
+  if (f.options.method == "POST" || !f.options.body.empty())
+    request += "Content-Type: application/octet-stream\r\nContent-Length: " +
+               std::to_string(f.options.body.size()) + "\r\n";
+  if (f.options.expect_continue) request += "Expect: 100-continue\r\n";
   request += "Accept: */*\r\nConnection: close\r\n\r\n";
+  if (!f.options.expect_continue)
+    request.append(reinterpret_cast<const char*>(f.options.body.data()), f.options.body.size());
   if (!u.https) {
     send(f, request);
   } else if (!f.options.proxy.empty()) {
@@ -463,6 +498,10 @@ bool http_step(HttpFetch& f, double now_s) {
     f.state = HttpState::waiting;
   }
   bool closed = f.stream.closed;
+  if (f.body_going) {
+    push_body(f);
+    f.last_byte_s = now_s;  // the stall clock waits for the answer once the body is out
+  }
   if (f.tunnel || f.tls) {
     std::vector<uint8_t> wire;
     if (tcp_take_bytes(f.stream, wire) > 0) f.last_byte_s = now_s;
@@ -521,12 +560,21 @@ bool http_step(HttpFetch& f, double now_s) {
       fail(f, "Transferred a partial file");
       return true;
     }
+    if (h.status == 100) {  // the server takes the body: it goes now, the answer after it
+      f.raw.erase(f.raw.begin(), f.raw.begin() + static_cast<ptrdiff_t>(h.end));
+      f.body_going = true;
+      f.last_byte_s = now_s;
+      push_body(f);
+      tcp_pump(f.stream);
+      return false;
+    }
     f.status = h.status;
     f.total = h.length;
+    f.retry_after_s = h.retry_after;
     f.encoding = h.encoding == "identity" ? std::string() : h.encoding;
     const bool redirect = (h.status == 301 || h.status == 302 || h.status == 303 ||
                            h.status == 307 || h.status == 308) &&
-                          !h.location.empty() && f.options.redirects > 0;
+                          !h.location.empty() && f.options.redirects > 0 && f.options.body.empty();
     if (redirect) {
       if (f.redirected >= f.options.redirects) {
         fail(f, "Number of redirects hit maximum amount");
