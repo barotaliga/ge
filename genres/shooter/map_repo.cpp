@@ -39,6 +39,9 @@ bool is_pointer(const std::vector<uint8_t>& body) {
          std::equal(kPointer.begin(), kPointer.end(), body.begin());
 }
 
+// The folder a fetch's maps lie under in a repository, a `/` at its end; "" for its top (`.`).
+std::string under(const MapRepoFetch& f) { return f.game == "." ? std::string() : f.game + "/"; }
+
 std::string map_file(const MapRepoFetch& f) { return "maps/" + f.map + f.options.map_ending; }
 
 // The candidate of `stage` as a path from the game folder ("" for the listing).
@@ -112,14 +115,14 @@ void next_repo(MapRepoFetch& f, double now_s) {
 void start_stage(MapRepoFetch& f, double now_s) {
   const MapRepo& r = f.repos[f.repo];
   if (f.stage < kStageList) {
-    ask(f, f.one, r.files + gn::url_escape(f.game + "/" + candidate(f, f.stage)), now_s);
+    ask(f, f.one, r.files + gn::url_escape(under(f) + candidate(f, f.stage)), now_s);
     return;
   }
   if (r.list_head.empty() && r.list_tail.empty()) {
     next_repo(f, now_s);
     return;
   }
-  ask(f, f.one, r.list_head + gn::url_escape(f.game + "/package/" + f.map) + r.list_tail, now_s);
+  ask(f, f.one, r.list_head + gn::url_escape(under(f) + "package/" + f.map) + r.list_tail, now_s);
 }
 
 void finish(MapRepoFetch& f, MapRepoShape shape) {
@@ -173,7 +176,7 @@ void read_listing(MapRepoFetch& f, double now_s) {
 std::string package_url(const MapRepoFetch& f, size_t file, bool media) {
   const MapRepo& r = f.repos[f.repo];
   return (media ? r.media : r.files) +
-         gn::url_escape(f.game + "/package/" + f.map + "/" + f.listed[file]);
+         gn::url_escape(under(f) + "package/" + f.map + "/" + f.listed[file]);
 }
 
 // A package's fetches moved on; true when every file is in or the package failed.
@@ -240,7 +243,7 @@ bool step_one(MapRepoFetch& f, double now_s) {
     return f.state != MapRepoState::running;
   }
   if (ok && is_pointer(f.one.body) && !r.media.empty() && !starts(f.one.url, r.media)) {
-    ask(f, f.one, r.media + gn::url_escape(f.game + "/" + candidate(f, f.stage)), now_s);
+    ask(f, f.one, r.media + gn::url_escape(under(f) + candidate(f, f.stage)), now_s);
     return false;
   }
   if (ok) {
@@ -301,15 +304,34 @@ bool map_repo_name_ok(std::string_view name) {
   return name.find("..") == std::string_view::npos;
 }
 
+bool map_repo_folder_ok(std::string_view folder) {
+  if (folder == ".") return true;
+  for (size_t at = 0; at <= folder.size();) {
+    const size_t end = std::min(folder.find('/', at), folder.size());
+    if (!map_repo_name_ok(folder.substr(at, end - at))) return false;
+    at = end + 1;
+  }
+  return true;
+}
+
 bool read_map_repo(std::string_view text, MapRepo* out) {
   *out = MapRepo{};
   out->named = std::string(text);
-  const std::string low = folded(text.substr(0, 19));
+  const std::string low = folded(text.substr(0, 28));
   std::string rest;
   if (starts(low, "github:")) {
     rest = std::string(text.substr(7));
   } else if (starts(low, "https://github.com/") || starts(low, "http://github.com/")) {
     rest = std::string(text.substr(text.find("github.com/") + 11));
+  } else if (starts(low, "archive:") || starts(low, "https://archive.org/details/")) {
+    // An Internet Archive item: its files lie under its download address.
+    std::string item(text.substr(starts(low, "archive:") ? 8 : 28));
+    while (!item.empty() && item.back() == '/') item.pop_back();
+    const size_t slash = item.find('/');
+    if (item.empty() || slash == 0 || !map_repo_name_ok(item.substr(0, slash))) return false;
+    out->files = "https://archive.org/download/" + item + "/";
+    out->page = "https://archive.org/details/" + item.substr(0, slash);
+    return true;
   } else if (starts(low, "https://") || starts(low, "http://")) {
     gn::HttpUrl url;
     if (!gn::read_http_url(text, url)) return false;
@@ -372,7 +394,7 @@ void map_repo_start(MapRepoFetch& f, std::vector<MapRepo> repos, std::string gam
   f.map = folded(map);
   f.options = options;
   f.state = MapRepoState::running;
-  if (!map_repo_name_ok(f.map) || f.game.empty()) {
+  if (!map_repo_name_ok(f.map) || !map_repo_folder_ok(f.game)) {
     fail(f, map + " is not a name a map repository is asked for");
     return;
   }
@@ -482,7 +504,7 @@ bool read_map_repo_told(std::string_view told, std::string* game, std::vector<Ma
   const size_t space = told.find(' ');
   if (space == std::string_view::npos || space == 0) return false;
   *game = std::string(told.substr(0, space));
-  if (!map_repo_name_ok(*game)) return false;
+  if (!map_repo_folder_ok(*game)) return false;
   *repos = read_map_repos(told.substr(space + 1));
   return !repos->empty();
 }

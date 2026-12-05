@@ -501,7 +501,9 @@ bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
   }
   if (!ba::load_scene(pack, pack.files[0].name, palette, &scene, error, source)) return false;
   const ov::Frame fr = ba::overview_frame(scene, max_px);
-  ov::picture_from_floors(ba::overview_floors(scene, fr, 2), fr, out);
+  // A map of the 46 family is crossed by beams overhead: the floor under them is what is shown.
+  const bool under_beams = scene.map.family == br::Family::v46;
+  ov::picture_from_floors(ba::overview_floors(scene, fr, 2, under_beams), fr, out);
   // The items, and the teleporters to where they lead.
   std::map<std::string, std::pair<double, double>> dests;
   std::vector<std::pair<Link, std::string>> teles;

@@ -640,6 +640,31 @@ TEST(a_match_ends_at_its_limit_and_asks_for_the_next) {
   CHECK(!m.g.console.empty() && m.g.console.back() == "vstr nextmap");
 }
 
+// A rule changed while a match is on is told to everyone by its name; a level's start tells
+// nothing of the rules it started by.
+TEST(a_rule_changed_in_a_match_is_told_to_everyone) {
+  Match m;
+  m.g.set.frag_limit = 30;
+  m.start();
+  m.join(0, "Anna");
+  m.frame(4);
+  CHECK(!m.sent(-1, "print \"Server: "));
+  size_t from = m.g.out.size();
+  m.g.set.frag_limit = 15;
+  m.g.set.gravity = 400.5f;
+  m.g.set.friendly_fire = true;
+  m.frame();
+  CHECK(m.sent(-1, "print \"Server: fraglimit changed to 15\n\"", from));
+  CHECK(m.sent(-1, "print \"Server: g_gravity changed to 400.5\n\"", from));
+  CHECK(m.sent(-1, "print \"Server: g_friendlyFire changed to 1\n\"", from));
+  from = m.g.out.size();
+  m.frame(3);  // told once
+  CHECK(!m.sent(-1, "print \"Server: ", from));
+  m.g.set.speed = 400;
+  m.frame();
+  CHECK(m.sent(-1, "print \"Server: g_speed changed to 400\n\"", from));
+}
+
 TEST(the_same_calls_give_the_same_match) {
   auto play = [](uint32_t seed) {
     auto m = std::make_unique<Match>();
