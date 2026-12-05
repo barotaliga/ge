@@ -253,8 +253,9 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_meshes = drawn.meshes;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
-  // A light of the game's as the frame's own lights are: at its middle the colour it has, which
-  // is what the classic picture adds there, down to nothing at its reach.
+  // A light of the game's as the frame's own lights are: at its middle as much again of the
+  // wall's own light in the colour it has, which is what the classic picture adds there, down
+  // to nothing at its reach.
   for (const ba::MovingLight& l : drawn.lights) {
     if (!(l.radius > 0)) continue;
     ba::DynamicLight lit;
@@ -262,6 +263,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
     lit.radius = double(l.radius) * br::kUnitM * kThingsLightReach;
     for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
     lit.boost = kThingsLightBoost;
+    lit.of_wall = true;
     w.over_lit.push_back(lit);
   }
   return w.over_lit;

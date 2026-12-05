@@ -9,15 +9,23 @@
 // nailgun in the railgun's, and its grenade launcher, rocket launcher and lightning gun in their
 // namesakes'. The BFG keeps its own.
 //
+// Eight of Quake II's: the blaster in the gauntlet's slot (it fires on the press, and takes no
+// rounds), the machinegun, the super shotgun in the shotgun's, the chaingun in the lightning
+// gun's (one bullet a shot, then two, then three as it is held), the hyperblaster in the plasma
+// gun's, the railgun, and its grenade launcher and rocket launcher. Each is ready again after
+// its own fire run (q2/defs/q2_arms.hpp), and a hit pushes by the weapon's own knockback. The
+// BFG keeps its own; Quake II's shotgun and hand grenade have no slot.
+//
 // What stays Quake III Arena's: the items and the rounds they give, the weapons' looks and
 // sounds on the wire (a nail flies as a plasma ball), the muzzle a shot starts from and the
 // damage power.
 //
 // ge:summary Another game's weapons by Quake III Arena's weapon number: rows, hit set, clocks
 // ge:keywords q3 remix cr_items sv_wear worn-arms wear quake-weapons weapon-rows hit-set
-// ge:keywords worn-clock axe nailgun super-shotgun
+// ge:keywords worn-clock axe nailgun super-shotgun quake2-weapons blaster chaingun hyperblaster
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_remix_q3_q1_arms_test.cpp
+// ge:test tests/shooters_edge_remix_q3_q2_arms_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -26,6 +34,8 @@
 
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 
@@ -68,9 +78,37 @@ inline constexpr int8_t kQ3SlotsAsQuake[ge::classic::kQ3WeaponCount] = {0, 1, 2,
 inline constexpr Q3Wear kQ3WearsQuake =
     q3_wear_of("q1", ge::shooter::kQ1Hits, profiles::kQ1Weapons, kQ3SlotsAsQuake, true);
 
+// Quake II's eight, numbered here by the slot each takes: its rounds a shot and its time between
+// shots from its own row.
+constexpr profiles::WeaponRow q3_worn_q2(int32_t slot, ge::classic::Q2ArmId id) {
+  return profiles::q2_worn(slot, id, profiles::Ammo::none, "-", "-", "-", "-", "-", "-", 0);
+}
+inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
+    q3_worn_q2(1, ge::classic::Q2ArmId::blaster),
+    q3_worn_q2(2, ge::classic::Q2ArmId::machinegun),
+    q3_worn_q2(3, ge::classic::Q2ArmId::super_shotgun),
+    q3_worn_q2(4, ge::classic::Q2ArmId::grenade_launcher),
+    q3_worn_q2(5, ge::classic::Q2ArmId::rocket_launcher),
+    q3_worn_q2(6, ge::classic::Q2ArmId::chaingun),
+    q3_worn_q2(7, ge::classic::Q2ArmId::railgun),
+    q3_worn_q2(8, ge::classic::Q2ArmId::hyperblaster),
+};
+inline constexpr int8_t kQ3SlotsAsQuake2[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 4, 5,
+                                                                         6, 7, 8, 0, 0};
+inline constexpr Q3Wear kQ3WearsQuake2 =
+    q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true);
+
+// The Quake II weapon a worn row fires, when it is one.
+constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
+  return static_cast<ge::classic::Q2ArmId>(static_cast<int>(row.fire) -
+                                           static_cast<int>(profiles::kFireQ2First));
+}
+
 // The wear `sv_wear` names, or null (the game's own weapons).
 constexpr const Q3Wear* q3_wear(std::string_view id) {
-  return id == kQ3WearsQuake.id ? &kQ3WearsQuake : nullptr;
+  for (const Q3Wear* wear : {&kQ3WearsQuake, &kQ3WearsQuake2})
+    if (id == wear->id) return wear;
+  return nullptr;
 }
 
 }  // namespace shooters_edge::server

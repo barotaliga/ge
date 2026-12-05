@@ -213,7 +213,9 @@ struct ServerConfig {
   // sv_map_repo: the map repositories (genres/shooter/map_repo.hpp) a map the server lacks is
   // fetched from before a change to it; `map_repo_told` is what clients read as `*maprepo` (the
   // game folder, then each repository), so ours fetch a map they lack from there themselves.
-  std::string map_repo, map_repo_told;
+  // sv_map_repo_folder: the folder inside each repository the maps lie under, in place of the
+  // game folder's name ("": that name).
+  std::string map_repo, map_repo_folder, map_repo_told;
   // The server's own web files (engine/server/web_files.hpp, sv_http_*): their settings, and once
   // they are served the address told (`*dlserver` when sv_download_server is not set; `{server}`
   // for the host the client joined) and their certificate's digest (`*dlpin`, "": none).

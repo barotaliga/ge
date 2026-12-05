@@ -43,9 +43,10 @@ ge::shooter::TeamGear classic_gear(uint32_t items);
 // This frame's roster and, with the overlay on, the team's rows, for a server joined or a
 // recording watched (`s`), each player placed by `places`. `team_allowed` false: no rows (a
 // competition ruleset while the player plays a match; the window asks the server joined,
-// `net::remote_team_overlay_allowed`).
+// `net::remote_team_overlay_allowed`). `watching` false: no watcher's lines (a server joined to
+// play, not to watch: `net::remote_watching`).
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
-                   bool team_allowed = true);
+                   bool team_allowed = true, bool watching = true);
 // The same for the game the window hosts, at `t` (the HUD's clock).
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t);
 

@@ -198,6 +198,16 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
   CHECK(se::told_frag(hud, "cy cratered\n", 2));
   se::fill_hud(hud, s, art());
   CHECK(content(hud, "fragfeed").on);
+  // A watcher's two lines: off with no words, on with them, each hidden by its own setting.
+  CHECK(!content(hud, "watching").on && !content(hud, "teamscores").on);
+  hud.watching = "watching anna, 3 frags", hud.teamscores = "red 3  blue 1";
+  se::fill_hud(hud, s, art());
+  CHECK(content(hud, "watching").on && content(hud, "teamscores").on);
+  CHECK(content(hud, "watching").cells.size() == 1);
+  con.execute("hud_watching_show 0");
+  const gh::Element& w = hud.layout[static_cast<size_t>(hud.layout.find("watching"))];
+  CHECK(!w.place.show && content(hud, "teamscores").on);
+  hud.watching.clear(), hud.teamscores.clear();
   const std::vector<gh::Cell>& cells = content(hud, "fragfeed").cells;
   CHECK(cells.size() == 5);
   CHECK(cells[0].text == "anna" && cells[1].image == &art().gun[5] && cells[2].text == "bo");

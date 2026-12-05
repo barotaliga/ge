@@ -12,9 +12,11 @@
 //
 // THE ADDRESS (`read_map_repo`): `github:<owner>/<repo>[@<ref>][/<folder>]`, the repository's page
 // `https://github.com/<owner>/<repo>[/tree/<ref>[/<folder>]]`, or any `http://` or `https://`
-// address files lie under. A GitHub repository is read through its raw files, its tree listing
-// and, for a file kept in large file storage (a pointer where the file would be), its media
-// address; the default branch when no ref is named.
+// address files lie under; `archive:<item>[/<folder>]` or an Internet Archive item's page
+// (`https://archive.org/details/<item>`) is read as that item's download address. A GitHub
+// repository is read through its raw files, its tree listing and, for a file kept in large file
+// storage (a pointer where the file would be), its media address; the default branch when no ref is
+// named.
 //
 // WHAT IS TAKEN: a map's name of letters, digits and `_-+.` only; from a package, files of the
 // kinds a map carries (`kMapRepoKinds`) at plain paths, at most `most_files` and `most_bytes` in
@@ -60,6 +62,9 @@ bool read_map_repo(std::string_view text, MapRepo* out);
 std::vector<MapRepo> read_map_repos(std::string_view list);
 // Whether `name` may be asked of a repository (above).
 bool map_repo_name_ok(std::string_view name);
+// Whether `folder` may be the folder maps are asked under: such names with `/` between
+// (`quake/fortress`), or `.` for the repository's top.
+bool map_repo_folder_ok(std::string_view folder);
 
 // The kinds of file taken from a package folder, lower case, no dot.
 inline constexpr std::array<std::string_view, 22> kMapRepoKinds = {
@@ -131,6 +136,9 @@ bool map_repo_keep(const MapRepoFetch& f, const std::string& dir, std::string* k
 // and when it is ready, with the repository's address for a person to get the map himself.
 struct MapRepoHost {
   std::vector<MapRepo> repos;  // the setting, read
+  // The folder a repository files this game's maps under: the game folder's own name, or the
+  // operator's (`quake/fortress`; `.`: the repository's top).
+  std::string folder;
   MapRepoOptions options;
   MapRepoFetch fetch;
   std::string map;  // the map being fetched ("": none)

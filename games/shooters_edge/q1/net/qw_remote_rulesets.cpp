@@ -32,6 +32,8 @@ bool watching(const Remote& r) {
 
 }  // namespace
 
+bool remote_watching(const Remote& r) { return watching(r); }
+
 bool remote_playing(const Remote& r) {
   if (!r.active || watching(r)) return false;
   for (const auto& [key, value] : r.demo.state.serverinfo)

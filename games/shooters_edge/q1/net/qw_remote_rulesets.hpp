@@ -32,6 +32,8 @@ void add_remote_rulesets(ge::console::Console& con, Remote& r);
 void remote_rulesets_frame(Remote& r, ge::console::Console& con);
 // Whether the player is playing a match now (the strict rulesets' match-only refusals).
 bool remote_playing(const Remote& r);
+// Whether the player joined to watch (a spectator), not to play.
+bool remote_watching(const Remote& r);
 // Whether the HUD may show the team overlay now: not while the player plays a match under a
 // ruleset other than default (a competition's rules give no player his teammates' figures);
 // always while watching, on TV and in a recording.

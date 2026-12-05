@@ -11,7 +11,9 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/classic/short_names.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
 
 namespace shooters_edge::client {
@@ -32,6 +34,15 @@ bool teams_play(const DemoState& s) {
   return false;
 }
 
+// The roster, and each name as the player's short-name settings show it.
+void roster_of(hud::Hud& hud, std::span<const std::string> names,
+               std::span<const std::string> teams, int me, bool teamplay) {
+  hud::set_roster(hud, names, teams, me, teamplay);
+  ge::classic::short_names(hud.names, hud.teams,
+                           {.prefixes = hud.names_prefixes, .team_tags = hud.names_short != 0},
+                           hud.shown);
+}
+
 void rows_of(hud::Hud& hud, const sh::TeamBook& book, const PlaceNames& places, double now) {
   hud.team_rows.clear();
   if (!hud::team_overlay_on(hud)) return;
@@ -44,6 +55,10 @@ void rows_of(hud::Hud& hud, const sh::TeamBook& book, const PlaceNames& places, 
   read.fresh_s = 5;
   read.show_me = hud.team_self != 0;
   sh::team_rows(book, roster, read, now, hud.team_rows);
+  for (sh::TeamRow& row : hud.team_rows) {
+    const std::string_view shown = hud::shown_name(hud, row.name);
+    if (shown.size() != row.name.size()) row.name = std::string(shown);
+  }
 }
 
 }  // namespace
@@ -67,15 +82,20 @@ hud::Hud& game_hud(hud::Hud& hud, const profiles::GameProfile& game) {
 
 sh::TeamGear classic_gear(uint32_t items) { return ge::classic::q1_team_gear(items); }
 
-void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed) {
-  hud::set_roster(hud, s.names, s.teams, s.player, teams_play(s));
+void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, bool team_allowed,
+                   bool watching) {
+  roster_of(hud, s.names, s.teams, s.player, teams_play(s));
   if (team_allowed)
     rows_of(hud, s.team, places, s.time);
   else
     hud.team_rows.clear();
+  // A watcher's two lines: a recording's always, a server's only when joined to watch.
+  hud.watching = watching ? plain_text(watching_line(s, hud.shown)) : std::string();
+  hud.teamscores = watching ? plain_text(match_line(s, hud.shown)) : std::string();
 }
 
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t) {
+  hud.watching.clear(), hud.teamscores.clear();
   std::array<std::string, sh::kTeamSlots> names, teams;
   sh::TeamBook book;
   bool teamplay = false;
@@ -101,7 +121,7 @@ void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, dou
       book.take(info, t);
     }
   }
-  hud::set_roster(hud, names, teams, l.server != nullptr ? 0 : -1, teamplay);
+  roster_of(hud, names, teams, l.server != nullptr ? 0 : -1, teamplay);
   rows_of(hud, book, places, t);
 }
 

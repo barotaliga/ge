@@ -148,7 +148,15 @@ that does not know it skips, when the server allows it (`sv_teaminfo 1`, off by 
 spectator, TV and a recording are told of every player always, and under a competition ruleset
 the table is hidden while the player plays a match. Both are strips, so the
 layout's cvars place and scale them (`hud_fragfeed_anchor`, `hud_team_x`, ...); `hud_sbar`
-between 0 and 1 draws the classic bar's panels see-through over a full-height view.
+between 0 and 1 draws the classic bar's panels see-through over a full-height view. **A watcher's two lines** (`hud_watching_show`,
+`hud_teamscores_show`, both on): whose eyes the view rides with their frags, and the teams' frags
+(or the leader's), centred over the status bar while a recording or TV plays or a server is
+joined to watch; a video export draws them there too and leaves them out of its corner's words.
+**Short names** (`games/shooters_edge/classic/short_names.hpp`): the feed, the table and the
+watching line show a name without its clan's tag when asked. `hud_names_short 1` cuts the front two
+or more of a team's players share, back to its last mark (`[sa]razor` and `[sa]bps` read `razor` and `bps`;
+`razor` and `raven` keep their names); `hud_names_prefixes` is the player's own list of tags, cut
+from any name. Both are off until set, and neither leaves a name empty.
 
 ### The crosshair
 

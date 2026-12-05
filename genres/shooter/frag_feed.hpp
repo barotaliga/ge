@@ -93,6 +93,9 @@ struct FragLook {
   ui::Color teamkill = ui::hex(0xffd36a);  // a team kill's mark
   ui::Color backing{0, 0, 0, 0};           // a plate behind every cell; clear: none
   bool newest_first = false;               // the newest line on top
+  // A name as the caller shows it (a short one); null: as the line has it.
+  std::string_view (*shown)(const void* ctx, std::string_view name) = nullptr;
+  const void* ctx = nullptr;
 };
 
 // The feed's lines at `t` as a strip's cells, a line each (its first cell `breaks`), measured in

@@ -8,6 +8,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
@@ -86,4 +87,57 @@ TEST(a_recordings_team_lines_become_the_viewers_teams_rows) {
   s.time = 20;  // the lines grown old: no row
   cl::overlay_frame(hud, s, places);
   CHECK(hud.team_rows.empty());
+}
+
+TEST(a_watcher_reads_whose_eyes_and_the_score_and_each_line_is_the_players_to_hide) {
+  se::Hud hud = se::make_hud();
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  s.names[0] = "anna", s.names[1] = "bo";
+  s.teams[0] = "red", s.teams[1] = "blue";
+  s.frags[0] = 3, s.frags[1] = 5;
+  s.player = 0;
+  cl::PlaceNames places;
+  cl::overlay_frame(hud, s, places);  // a recording: watched
+  CHECK(hud.watching == "watching anna, 3 frags");
+  CHECK(hud.teamscores == "blue 5  red 3");
+  // A watcher's team is no team of the match.
+  s.names[5] = "cam", s.teams[5] = "tv", s.spectator[5] = true;
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.teamscores == "blue 5  red 3");
+  const int watching = hud.layout.find("watching"), scores = hud.layout.find("teamscores");
+  CHECK(watching >= 0 && scores >= 0);
+  if (watching < 0 || scores < 0) return;
+  CHECK(hud.layout[static_cast<size_t>(watching)].place.show);  // on until turned off
+  CHECK(hud.layout[static_cast<size_t>(scores)].place.show);
+  // The corner's caption leaves the two lines to the HUD when asked.
+  CHECK(cl::demo_caption(s, "", 0, false).size() + 2 == cl::demo_caption(s, "", 0).size());
+  s.format = cl::DemoFormat::single;  // nobody is watched in a single-player recording
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.watching.empty() && hud.teamscores.empty());
+}
+
+TEST(short_names_cut_a_teams_tag_on_the_feed_the_rows_and_the_watching_line) {
+  se::Hud hud = se::make_hud();
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  s.names[0] = "[sa]razor", s.names[1] = "[sa]bps", s.names[2] = "koff.milton";
+  s.teams[0] = "sa", s.teams[1] = "sa", s.teams[2] = "koff";
+  s.frags[2] = 9;
+  s.player = 0;
+  cl::PlaceNames places;
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.watching == "watching [sa]razor, 0 frags");  // off until asked for
+  hud.names_short = 1;
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.watching == "watching razor, 0 frags");
+  CHECK(se::shown_name(hud, "[sa]bps") == "bps");
+  CHECK(se::shown_name(hud, "koff.milton") == "koff.milton");  // alone in his team: no tag known
+  CHECK(se::shown_name(hud, "nobody") == "nobody");
+  // The player's own list cuts where no team tells.
+  hud.names_short = 0, hud.names_prefixes = "koff.";
+  s.player = 2;
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.watching == "watching milton, 9 frags");
+  CHECK(se::shown_name(hud, "[sa]bps") == "[sa]bps");
 }

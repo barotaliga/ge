@@ -212,9 +212,11 @@ struct Q3Client {
   int32_t last_kill_time = 0;
   bool fire_held = false;
   int32_t hook = -1;
-  // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, and the nailgun's barrel.
+  // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, the nailgun's barrel, and
+  // the chaingun's shots in a row with the time of the last.
   int32_t worn_spent = 0;
   bool worn_left_barrel = false;
+  int32_t worn_run = 0, worn_run_time = 0;
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
 };
@@ -234,9 +236,12 @@ struct Q3Level {
   int32_t flag_called_time[gc::kQ3TeamSpectator] = {};
   bool new_session = false;
   bool restarted = false;  // waiting for the restart it asked for
-  // The gravity the map's world names: the server's setting from the next frame on, and told
-  // to everyone when that changes it. Empty once taken.
+  // The gravity the map's world names: the server's setting from the next frame on. Empty once
+  // taken.
   std::string world_gravity;
+  // The watched settings as last told to everyone (q3_frame.cpp): empty until a level's first
+  // frame notes them.
+  std::vector<std::string> told_settings;
   int32_t connected_clients = 0, non_spectator_clients = 0, playing_clients = 0;
   int32_t sorted_clients[gc::kQ3MaxClients] = {};
   int32_t follow1 = -1, follow2 = -1;

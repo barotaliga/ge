@@ -199,6 +199,32 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .values = "0: they may not; 1: they may (the default)",
           .related = "g_gametype"},
          &set.allow_vote);
+  c.bind({.name = "g_maxgameclients",
+          .fallback = "0",
+          .flags = con::kServer | con::kLatch,
+          .help = "The most players a match takes; whoever joins after may only watch. From the "
+                  "next map on.",
+          .min = 0,
+          .max = 64,
+          .values = "0: as many as there are seats (the default)",
+          .related = "sv_maxclients"},
+         &set.max_game_clients);
+  c.bind({.name = "g_synchronousclients",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether every player's move is run in the server's own frame instead of as "
+                  "the player's commands arrive: for recording a match on the server.",
+          .values = "0: as commands arrive (the default); 1: in the server's frame",
+          .related = "g_smoothclients pmove_fixed"},
+         &set.synchronous_clients);
+  c.bind({.name = "g_smoothclients",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Whether other players are told a place carried on from a player's last "
+                  "command, so a player with a slow link moves evenly for them.",
+          .values = "0: where the last command left the player; 1: carried on (the default)",
+          .related = "g_synchronousclients"},
+         &set.smooth_clients);
   c.bind({.name = "g_blood",
           .fallback = "1",
           .flags = con::kServer,
@@ -206,6 +232,7 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .values = "0: never; 1: it does (the default)",
           .related = "g_knockback"},
          &set.blood);
+  c.add_synonym("com_blood", "g_blood");  // the name the game's own configs set it by
   c.bind({.name = "g_password",
           .fallback = "",
           .flags = con::kServer,
@@ -284,7 +311,7 @@ void add_settings(Q3Server& s) {
          .help = "Whose weapons the players fire in the game's own slots, with the rules for "
                  "hitting players those weapons bring, from the next map (classic remix).",
          .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's"});
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
 }
 
 // The physics the players take from this map on (`sv_physics`), and the trace's rules that go
@@ -417,24 +444,62 @@ void make_setting(Q3Server& s, const std::vector<std::string_view>& words) {
   s.cvars.set(words[1], value, con::Source::local, true);
 }
 
+// A RESTART ASKED BY NAME (`map_restart [seconds]`): with seconds to wait (5 when none are
+// named) the count is told on the warm-up's clock and the frame that passes it makes the
+// change; with none, or when matches open with a warm-up of their own, the change is made now.
+// One asked while another waits is dropped. True when the change is made.
+template <typename Words>
+bool ask_restart(Q3Server& s, const Words& words) {
+  constexpr int32_t kUsualWaitS = 5;
+  if (s.restart_at != 0) return false;
+  const int32_t wait_s = words.size() > 1 ? std::max(0, q3_read_int(words[1])) : kUsualWaitS;
+  if (wait_s > 0 && !s.game.set.do_warmup) {
+    s.restart_at = s.time_ms + wait_s * 1000;
+    s.game.config[kQ3CsWarmup] = std::to_string(s.restart_at);
+    s.game.config_changed.push_back(kQ3CsWarmup);
+    return false;
+  }
+  s.pending_map = s.map_name;
+  s.pending_change = MapChange::restart;
+  return true;
+}
+
+// A map asked by name: `devmap` is the map with the cheats on, `map` with them off.
+void ask_map(Q3Server& s, std::string_view word, std::string_view name, MapChange change) {
+  s.cvars.set("sv_cheats", word == "devmap" ? "1" : "0", con::Source::local);
+  s.pending_map = std::string(name);
+  s.pending_change = change;
+}
+
+// `kick <name>`: whoever plays under that name is dropped (letters' case and colours aside),
+// `all` everyone. False when nobody was.
+bool kick_named(Q3Server& s, std::string_view name) {
+  const std::string wanted = q3_clean_text(name);
+  bool any = false;
+  for (int n = 0; n < sh::kMaxClients; ++n) {
+    if (!seated(s, n)) continue;
+    if (wanted != "all" && !q3_same_text(q3_clean_text(s.game.clients[n].pers.name), wanted))
+      continue;
+    s.clients[n].drop = any = true;
+  }
+  return any;
+}
+
 // One command the rules asked of the server's console. `closing`: it came of the line a match's
 // end runs, so a map it names follows this one as the next level. True when it changes the map.
 bool run_command(Q3Server& s, std::string_view line, bool closing) {
   const std::vector<std::string_view> words = q3_split_words(line);
   if (words.empty()) return false;
   const bool sets = words[0] == "set" || words[0] == "seta" || words[0] == "sets";
-  if (words[0] == "map_restart") {
-    s.pending_map = s.map_name;
-    s.pending_change = MapChange::restart;
-    return true;
-  }
+  if (words[0] == "map_restart") return ask_restart(s, words);
   if ((words[0] == "map" || words[0] == "devmap") && words.size() > 1) {
-    s.pending_map = std::string(words[1]);
-    s.pending_change = closing ? MapChange::change_level : MapChange::new_game;
+    ask_map(s, words[0], words[1], closing ? MapChange::change_level : MapChange::new_game);
     return true;
   }
   if (words[0] == "clientkick" && words.size() > 1) {
     if (const int32_t n = q3_read_int(words[1]); seated(s, n)) s.clients[n].drop = true;
+  } else if (words[0] == "kick" && words.size() > 1) {
+    kick_named(s, words[1]);
   } else if (sets && words.size() > 2) {
     make_setting(s, words);
   } else if (words.size() > 1 && s.cvars.find(words[0]) != nullptr) {
@@ -676,6 +741,8 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   const bool restart = s.map != nullptr && map.name == s.map_name;
   if (s.map != nullptr) q3_game_end(s.game);  // each player's session put by for this start
   s.cvars.apply_latched();
+  s.game.set.cheats = s.cvars.cheats();  // the console's sv_cheats, as it stands at a map's start
+  q3_read_item_settings(s.cvars, s.game.set);
   s.sv.set.maxclients = s.game.set.max_clients;
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
@@ -683,6 +750,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   s.map_name = map.name;
   s.game.set.map_name = map.name;
   s.pending_map.clear();
+  s.restart_at = 0;
   s.stop_reason.clear();
   s.console_read = 0;
   s.game.console.clear();
@@ -759,6 +827,11 @@ void q3_frame(void* r, const sh::Packet* packets, int count) {
   const int32_t step = 1000 / std::clamp(s.fps, 10, 125);
   while (s.host_ms + 1e-6 >= s.time_ms + step && s.pending_map.empty()) {
     q3_game_frame(s.game, s.time_ms += step);
+    if (s.restart_at != 0 && s.time_ms > s.restart_at) {
+      s.restart_at = 0;
+      s.pending_map = s.map_name;
+      s.pending_change = MapChange::restart;
+    }
     drain(s);
   }
   after_call(s);
@@ -796,13 +869,16 @@ bool q3_console(void* r, const std::string& line) {
   if (words[0] == "set" && words.size() >= 3) words.erase(words.begin());
   const std::string_view word = words[0];
   if ((word == "map" || word == "devmap") && words.size() >= 2) {
-    s.pending_map = std::string(words[1]);
-    s.pending_change = MapChange::new_game;
+    ask_map(s, word, words[1], MapChange::new_game);
+    return true;
+  }
+  if (word == "kick" && words.size() >= 2) {
+    if (!kick_named(s, words[1]))
+      s.console.push_back("No player here is named " + q3_clean_text(words[1]) + ".");
     return true;
   }
   if (word == "map_restart" || word == "restart") {
-    s.pending_map = s.map_name;
-    s.pending_change = MapChange::restart;
+    ask_restart(s, words);
     return true;
   }
   if (const con::Cvar* setting = s.cvars.find(word); setting != nullptr) {
@@ -865,6 +941,16 @@ Q3Server::Q3Server() = default;
 Q3Server::~Q3Server() = default;
 
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) { bind_rules(cvars, set); }
+
+void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
+  constexpr std::string_view kWord = "disable_";
+  set.disabled_items.clear();
+  for (const con::Cvar* held : cvars.sorted()) {
+    const std::string_view name = held->name;
+    if (name.size() > kWord.size() && name.starts_with(kWord) && q3_read_int(held->value) != 0)
+      set.disabled_items.emplace_back(name.substr(kWord.size()));
+  }
+}
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt) {
   auto s = std::make_unique<Q3Server>();

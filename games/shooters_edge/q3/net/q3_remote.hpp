@@ -102,6 +102,11 @@ struct Q3Remote {
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
   Q3Predict predict;
+  // The fetch as the window's settings last had it (`cl_downloadname` and its three beside).
+  struct ToldFetch {
+    std::string name;
+    int32_t size = 0, count = 0;
+  } told_fetch;
   int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
 };
 

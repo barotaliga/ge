@@ -185,12 +185,35 @@ bool q3_remote_user_info(Remote& r) {
   return moved;
 }
 
+namespace {
+
+// The pack coming down, its size and the bytes held, written into the window's settings when
+// they moved, for a connect screen that reads them.
+void tell_fetch(Remote& r, Q3Remote& q) {
+  if (!r.told) return;
+  const Q3ClientEnd::Fetch& f = q.join->end.fetch;
+  const std::string name = q.fetching.empty() || f.name.empty() ? std::string() : f.name;
+  const int32_t size = name.empty() ? 0 : std::max(f.size, 0);
+  const int32_t count = name.empty() ? 0 : int32_t(f.bytes.size());
+  Q3Remote::ToldFetch& was = q.told_fetch;
+  if (name != was.name) {
+    r.told("cl_downloadname", name);
+    r.told("cl_downloadtime", name.empty() ? "0" : std::to_string(r.now_us / 1000));
+  }
+  if (size != was.size) r.told("cl_downloadsize", std::to_string(size));
+  if (count != was.count) r.told("cl_downloadcount", std::to_string(count));
+  was = {name, size, count};
+}
+
+}  // namespace
+
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   Q3Remote& q = q3_remote(r);
   q = Q3Remote{};
   q.join = std::make_unique<Q3Join>();
   r.demo = client::Demo{};  // the last join's level left behind
   client::q3_play_begin(r.demo);
+  if (r.told) r.told("cl_currentserveraddress", gn::to_string(r.server));
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
   Q3ClientConfig cc;
   cc.qport = uint16_t(clock ^ (clock >> 16));
@@ -416,6 +439,13 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
             dropped = "The server plays " + q.loading + " out of " + q.fetching.front() +
                       ", which this game does not have. Set cl_allowdownload to 1 to fetch it.";
             gone = true;
+          } else {
+            std::string lacked;
+            for (const std::string& name : q.fetching)
+              lacked += (lacked.empty() ? "" : ", ") + name;
+            said.push_back("The server reads packs this game does not have: " + lacked +
+                           ". The match may differ from the server's.");
+            said.push_back("Set cl_allowdownload to 1 to fetch them, or get them elsewhere.");
           }
           q.fetching.clear();
         }
@@ -474,6 +504,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
   }
   end.events.clear();
+  tell_fetch(r, q);
   if (gone && end.stage != Q3ClientStage::idle) {
     q3_client_disconnect(end, now_ms);
     q3_join_flush(*q.join, r.now_us);
