@@ -196,6 +196,7 @@ void make_fighter(BotSeats& b, const sv::RulesCommon& s, int slot) {
   fighter_init(f, graph, s, slot, b.entities.c_str(), m.skill, traits_of(m.skill, Temper::balanced),
                kBotHz, b.seed + 31u * static_cast<uint32_t>(slot), *b.arsenal);
   f.bot.yaw = s.sv.edicts[static_cast<size_t>(slot) + 1].v_angle.y;
+  ge::shooterbots::net_pilot_init(f.bot.net, b.net, b.seed + 977u * static_cast<uint32_t>(slot));
   if (b.nav) {
     f.bot.pilot.world = &b.nav->world;
     if (b.nav->swim.leading > 0) f.swim = &b.nav->swim;

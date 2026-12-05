@@ -82,6 +82,8 @@ struct BotSeats {
   // their players and clears this) and why.
   std::vector<int> gone;
   std::string gone_why;
+  // A trained net every bot moves with (`sv_botnet`, bot_net.hpp); null: their own pilot.
+  std::shared_ptr<const ge::shooterbots::Net> net;
 };
 
 // How many bots are seated.
