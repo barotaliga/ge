@@ -155,6 +155,10 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   seat of a game's own endpoint, as Shooter's Edge's is, or on a loopback link,
   `net/local_pipe`); a dedicated server is the same `Server` stepped by
   `engine/server/main` on the run clock. Nothing in a game branches on which one it is in.
+- **A late frame warns, and a long stall is not replayed.** The dedicated server's clock is the
+  wall clock: a frame that begins more than 0.5 s after the one before it prints "Hitch warning:
+  <n> msec frame time", and a server more than 5 s behind catches up only 5 s of frames and skips
+  the rest, for every game (`engine/server/pace.hpp`).
 - **The game plugs in through `ServerGame`.** A plain table of function pointers and a context
   pointer (the frame calls it once a tick, so the indirection costs nothing that matters): make
   the world for a map, take a player in and out, take a player's input, step, write what each

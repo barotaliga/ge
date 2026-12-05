@@ -48,6 +48,7 @@
 #include "server/hand_record.hpp"
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
+#include "server/pace.hpp"
 #include "server/record.hpp"
 #include "server/router.hpp"
 #include "server/spectators.hpp"
@@ -848,9 +849,10 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   const double step = s.frame_s;
   const auto frames = static_cast<int64_t>(core::num::round(c.seconds / step));
   const auto status_frames = static_cast<int64_t>(core::num::round(c.status_every / step));
-  const auto start = std::chrono::steady_clock::now();
-  std::vector<std::string> printed;  // the game's console lines of one frame
-  std::string map_seen;              // the map sv_mapcmd last ran after
+  auto start = std::chrono::steady_clock::now();  // moved forward by the catch-up clamp (pace.hpp)
+  auto last_began = start;                        // when the previous frame began, for a hitch
+  std::vector<std::string> printed;               // the game's console lines of one frame
+  std::string map_seen;                           // the map sv_mapcmd last ran after
   // The game's console lines since the last call, printed and logged.
   const auto print_lines = [&] {
     if (game.console_lines == nullptr || s.state == nullptr) return;
@@ -889,6 +891,18 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (c.realtime) {
       const auto due = start + std::chrono::duration<double>(static_cast<double>(n) * step);
       std::this_thread::sleep_until(due);
+      // Late: a long gap since the last frame warns, and more than the catch-up's worth of
+      // missed frames is skipped rather than run back to back (pace.hpp).
+      const auto began = std::chrono::steady_clock::now();
+      const PaceCheck pace =
+          pace_check(n == 0 ? 0.0 : std::chrono::duration<double>(began - last_began).count(),
+                     std::chrono::duration<double>(began - due).count());
+      last_began = began;
+      if (pace.hitch_ms > 0) con.print(hitch_line(pace.hitch_ms));
+      if (pace.skip_s > 0) {
+        start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double>(pace.skip_s));
+      }
     }
     // A created setting the console moved since the last frame, told to the game (sync_created).
     if (cfg.sets != created_seen) {
