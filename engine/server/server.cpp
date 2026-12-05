@@ -21,6 +21,7 @@
 #include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"
 #include "prof/zones.hpp"
+#include "replay/demo_name.hpp"
 #include "server/feature.hpp"
 #include "server/guards.hpp"
 

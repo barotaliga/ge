@@ -69,7 +69,7 @@
 #include "net/session.hpp"
 #include "net/transport.hpp"
 #include "replay/commands.hpp"
-#include "replay/demo_name.hpp"
+#include "replay/demo_name_defaults.hpp"
 #include "server/login.hpp"
 #include "server/match.hpp"
 #include "server/sheet.hpp"

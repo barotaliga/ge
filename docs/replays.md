@@ -631,14 +631,15 @@ player, `demo_name_multiview` one of every player at once.
 
 | Setting | Default | Example |
 | --- | --- | --- |
-| `demo_name_pov` | `{date}_{versus}_{map}_pov-{player}` | `1998-08-07_clan9_vs_deathrow_e1m2_pov-nikodemus` |
-| `demo_name_multiview` | `{date}_{versus}_{map}_multiview` | `1998-08-07_clan9_vs_deathrow_e1m2_multiview` |
+| `demo_name_pov` | `{date}_{versus}_{map}_{mode}_pov-{player}` | `1998-08-07_clan9_vs_deathrow_e1m2_4on4_pov-nikodemus` |
+| `demo_name_multiview` | `{date}_{versus}_{map}_{mode}_multiview` | `1998-08-07_clan9_vs_deathrow_e1m2_4on4_multiview` |
 
 | Word | What it is |
 | --- | --- |
 | `{date}`, `{time}` | `YYYY-MM-DD` and `HH-MM-SS` in the local time the recording began |
 | `{year}` `{month}` `{day}` `{hour}` `{minute}` `{second}` | each part alone, two digits but the year |
-| `{map}`, `{game}`, `{mode}`, `{server}` | the map, the game's short name, the mode word (duel, 4on4, ffa...), the server's name |
+| `{map}`, `{game}`, `{server}` | the map, the game's short name, the server's name |
+| `{mode}` | the game's mode word, else read off the sides: `4on4`, `2on2` (each team's size), `1on1` (two players without teams), `ffa` (three or more); empty, and so left out, when nothing says it |
 | `{player}`, `{pov}` | the player it is seen by; `pov-<player>`, or `multiview` for every player |
 | `{team}`, `{enemy}`, `{teams}` | the player's side, the first other side, every side joined by `_vs_` |
 | `{versus}` | a team game: the sides, the player's first; two players: `me_vs_them`; three or more without teams: `ffa`; one: `solo` |

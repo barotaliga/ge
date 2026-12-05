@@ -130,6 +130,12 @@ bool value_of(std::string_view word, const DemoNameFacts& f, std::string& out) {
     out = demo_name_part(f.game);
   } else if (word == "mode") {
     out = demo_name_part(f.mode);
+    if (out.empty() && f.teams && sides.size() >= 2) {  // the sides' sizes: 4on4, 3on2
+      for (const DemoSide& s : sides)
+        out += (out.empty() ? "" : "on") + std::to_string(s.players.size());
+    } else if (out.empty() && !f.teams) {
+      out = sides.size() == 2 ? "1on1" : sides.size() >= 3 ? "ffa" : "";
+    }
   } else if (word == "server") {
     out = demo_name_part(f.server);
   } else if (word == "player") {

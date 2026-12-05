@@ -39,12 +39,12 @@ rp::DemoNameFacts clan_fight() {
 
 TEST(the_defaults_name_a_clan_fight_as_asked) {
   rp::DemoNameFacts f = clan_fight();
-  CHECK_MSG(
-      rp::fill_demo_name(rp::kDemoNamePov, f) == "1998-08-07_clan9_vs_deathrow_e1m2_pov-nikodemus",
-      rp::fill_demo_name(rp::kDemoNamePov, f));
+  CHECK_MSG(rp::fill_demo_name(rp::kDemoNamePov, f) ==
+                "1998-08-07_clan9_vs_deathrow_e1m2_4on4_pov-nikodemus",
+            rp::fill_demo_name(rp::kDemoNamePov, f));
   f.pov.clear();  // every player: the sides as given
   CHECK_MSG(rp::fill_demo_name(rp::kDemoNameMultiview, f) ==
-                "1998-08-07_deathrow_vs_clan9_e1m2_multiview",
+                "1998-08-07_deathrow_vs_clan9_e1m2_4on4_multiview",
             rp::fill_demo_name(rp::kDemoNameMultiview, f));
 }
 
@@ -82,9 +82,29 @@ TEST(a_bracketed_part_goes_when_a_word_in_it_is_empty) {
   CHECK(rp::fill_demo_name("{map}[_{mode}][_on-{server}]", f) == "e1m2_4on4_on-Pub_1");
   f.mode.clear();
   f.server.clear();
-  CHECK(rp::fill_demo_name("{map}[_{mode}][_on-{server}]", f) == "e1m2");
+  CHECK(rp::fill_demo_name("{map}[_{mode}][_on-{server}]", f) == "e1m2_2on2");  // by the sides
   f.pov = "nobody";  // a player on no side: no team, no enemy
   CHECK(rp::fill_demo_name("{map}[_{team}_vs_{enemy}]", f) == "e1m2");
+}
+
+// With no mode word from the game, the sides' sizes say it; with no sides it drops out whole.
+TEST(the_mode_is_read_off_the_sides_when_the_game_gives_none) {
+  rp::DemoNameFacts f;
+  f.unix_s = kWhen;
+  f.map = "dm2";
+  f.teams = true;
+  f.sides = {{"red", {"a", "b", "c", "d"}}, {"blue", {"e", "f", "g", "h"}}};
+  CHECK(rp::fill_demo_name(rp::kDemoNameMultiview, f) ==
+        "1998-08-07_red_vs_blue_dm2_4on4_multiview");
+  f.sides[1].players.pop_back();
+  CHECK(rp::fill_demo_name("{mode}", f) == "4on3");
+  f.teams = false;
+  f.sides = {{"ann", {"ann"}}, {"bob", {"bob"}}};
+  CHECK(rp::fill_demo_name("{mode}", f) == "1on1");
+  f.sides.push_back({"cid", {"cid"}});
+  CHECK(rp::fill_demo_name("{mode}", f) == "ffa");
+  f.sides.clear();
+  CHECK(rp::fill_demo_name(rp::kDemoNameMultiview, f) == "1998-08-07_dm2_multiview");
 }
 
 TEST(names_are_cleaned_and_capped) {

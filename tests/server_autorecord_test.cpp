@@ -191,7 +191,7 @@ TEST(a_finished_match_is_named_by_its_sides) {
   f.utc_offset_s = 0;
   CHECK(f.teams && f.sides.size() == 2 && f.sides[0].name == "blue" && f.map == "dm2");
   CHECK(ge::replay::fill_demo_name(ge::replay::kDemoNameMultiview, f) ==
-        "1998-08-07_blue_vs_red_dm2_multiview");
+        "1998-08-07_blue_vs_red_dm2_2on2_multiview");
   const fs::path dir = fs::temp_directory_path() / "ge_autorecord_name_test";
   fs::remove_all(dir);
   fs::create_directories(dir);

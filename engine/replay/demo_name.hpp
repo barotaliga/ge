@@ -2,13 +2,14 @@
 // (when, the map, the sides and who it is seen by) filled into the player's or the server's own
 // pattern, so a folder of demos sorts and reads at a glance:
 //
-//   demo_name_pov        {date}_{versus}_{map}_pov-{player}
-//                        1998-08-07_clan9_vs_deathrow_e1m2_pov-niko
-//   demo_name_multiview  {date}_{versus}_{map}_multiview
-//                        1998-08-07_clan9_vs_deathrow_e1m2_multiview
+//   demo_name_pov        {date}_{versus}_{map}_{mode}_pov-{player}
+//                        1998-08-07_clan9_vs_deathrow_e1m2_4on4_pov-niko
+//   demo_name_multiview  {date}_{versus}_{map}_{mode}_multiview
+//                        1998-08-07_clan9_vs_deathrow_e1m2_4on4_multiview
 //
 // The words: {date} YYYY-MM-DD, {time} HH-MM-SS, {year} {month} {day} {hour} {minute} {second}
-// (local time: the facts' own offset from UTC), {map} {game} {mode} {server}, {player} the one
+// (local time: the facts' own offset from UTC), {map} {game} {server}, {mode} (the game's word,
+// else the sides' sizes: 4on4, 1on1, or ffa for three or more without teams), {player} the one
 // the demo is seen by, {team} that player's side, {enemy} the first other side, {teams} every
 // side joined by _vs_, {versus} (a team game: the sides, the player's first; two players without
 // teams: me_vs_them; three or more: ffa; one: solo), {pov} pov-<player> or multiview. A part in
@@ -33,11 +34,10 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "replay/demo_name_defaults.hpp"
 
 namespace ge::replay {
 
-inline constexpr std::string_view kDemoNamePov = "{date}_{versus}_{map}_pov-{player}";
-inline constexpr std::string_view kDemoNameMultiview = "{date}_{versus}_{map}_multiview";
 inline constexpr size_t kDemoNameMost = 120;  // a name's most characters, before its extension
 
 // One side of a match: a team and its players, or (a game without teams) one player.
@@ -50,7 +50,8 @@ struct DemoSide {
 struct DemoNameFacts {
   int64_t unix_s = 0;        // when it began
   int32_t utc_offset_s = 0;  // the local clock's offset from UTC then (local_utc_offset)
-  std::string map, game, mode, server;
+  std::string map, game, server;
+  std::string mode;             // the game's mode word ("": read off the sides, 4on4, 1on1, ffa)
   std::string pov;              // the player it is seen by ("": every player, a multiview demo)
   bool teams = false;           // the sides are teams (else one side per player)
   std::vector<DemoSide> sides;  // in any order: the pov's side goes first by itself

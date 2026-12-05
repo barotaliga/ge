@@ -455,7 +455,7 @@ second recording while one runs.
 
 **A match's name.** While it is recorded the file is `<map>-<YYYYMMDD>-<HHMMSS>.ged`; when the match
 ends it takes its name from `demo_name_multiview` (`docs/replays.md` § A demo's name), the sides and
-players read from the game's match report (`1998-08-07_clan9_vs_deathrow_e1m2_multiview`), with
+players read from the game's match report (`1998-08-07_clan9_vs_deathrow_e1m2_4on4_multiview`), with
 `sv_demo_prefix` and `sv_demo_suffix` round it and `_2`, `_3`... when the name is taken. A game that
 reports no matches gets the date and the map alone. A series takes its first match's name.
 
