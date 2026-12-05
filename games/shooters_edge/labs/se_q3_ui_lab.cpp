@@ -81,7 +81,7 @@ void run(gl::Lab& lab) {
   }
   gl::LabTable table{
       "What each page of the hosted menus asked for",
-      {"step", "key", "pictures", "no picture", "views", "things", "sounds", "lines run"},
+      {"step", "key", "pictures", "no picture", "views", "things", "sounds heard", "lines run"},
       {}};
   if (!have_pack) {
     lab.note("No packs given (--pack): there is no menu module to host.");
@@ -181,6 +181,16 @@ void run(gl::Lab& lab) {
     const gl::Picture pic = draw(art, figures, u, frame, 640, 480, missing);
     size_t things = 0;
     for (const client::Q3CgameScene& s : frame.scenes) things += s.things.size();
+    // The sounds it started, by name: what the window plays (hosted_menus.hpp's take_sounds).
+    std::string heard;
+    for (const client::Q3CgameSound& s : frame.sounds) {
+      const client::Q3ScreenModule* module = client::q3_ui_module(u);
+      const std::string_view name =
+          module != nullptr
+              ? client::q3screen::name_of(*module, client::Q3CgameName::sound, s.sound)
+              : std::string_view();
+      heard += (heard.empty() ? "" : " ") + std::string(name.empty() ? "?" : name);
+    }
     const std::string id = "page-" + std::to_string(++shot);
     const std::string after = key.empty() ? "opened" : "after " + key;
     lab.shot({id,
@@ -192,7 +202,7 @@ void run(gl::Lab& lab) {
              pic, gl::Det::measured);
     table.rows.push_back({id, key.empty() ? "(opened)" : key, std::to_string(frame.pictures.size()),
                           std::to_string(missing), std::to_string(frame.scenes.size()),
-                          std::to_string(things), std::to_string(frame.sounds.size()),
+                          std::to_string(things), heard.empty() ? "-" : heard,
                           std::to_string(frame.console.size())});
     for (const std::string& line : frame.console) ran.push_back(line);
   }
