@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/search.hpp"
@@ -35,7 +36,7 @@ const Files kFiles = {{"skins/red.pcx", std::vector<uint8_t>(300, 1)},
 
 fs::path fresh(const char* name) {
   const fs::path d = fs::temp_directory_path() / name;
-  fs::remove_all(d);
+  ge::test::clear_dir(d);
   fs::create_directories(d);
   return d;
 }
@@ -94,7 +95,7 @@ TEST(a_pack_fetched_file_by_file_is_put_together_byte_for_byte) {
   CHECK(!vfs::keep_in_partial(dir.string(), origin_of(sp, "skins/red.pcx"), "skins/red.pcx",
                               kFiles[0].second, &kept, &error));
   CHECK(error.find("already") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_zip_fetched_file_by_file_holds_the_same_files) {
@@ -119,7 +120,7 @@ TEST(a_zip_fetched_file_by_file_holds_the_same_files) {
     CHECK(zip.entries[i].name == kFiles[i].first);
     CHECK(vfs::zip_unpack(whole, zip.entries[i], &got, &error) && got == kFiles[i].second);
   }
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_partial_of_another_archive_by_the_same_name_starts_again) {
@@ -138,7 +139,7 @@ TEST(a_partial_of_another_archive_by_the_same_name_starts_again) {
   o.dir_offset = 4096 - 5 * 64;
   CHECK(vfs::keep_in_partial(dir.string(), o, "b.txt", std::vector<uint8_t>(10, 2), &kept, &error));
   CHECK(kept.held == 1 && kept.count == 5);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(an_origin_that_does_not_hold_together_is_refused) {
@@ -164,7 +165,7 @@ TEST(an_origin_that_does_not_hold_together_is_refused) {
   vfs::ArchiveOrigin o;
   const vfs::FileRef* f = vfs::find(sp, "loose.txt");
   CHECK(f != nullptr && !vfs::archive_origin(sp, *f, &o));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(an_origin_reads_back_off_the_wire_as_written) {

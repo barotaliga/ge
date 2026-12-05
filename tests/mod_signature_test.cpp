@@ -18,6 +18,7 @@
 #include "mod/signature.hpp"
 #include "net/crypto.hpp"
 #include "shooters_edge/sim/mod_api.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gm = ge::mod;
@@ -46,7 +47,7 @@ gn::SignKeys keys_of(uint8_t fill) {
 fs::path signed_copy(const std::string& tag, const gn::SignKeys& keys) {
   const fs::path src = fs::path(GE_MOD_DIR) / "rocket-bounce";
   const fs::path dst = fs::temp_directory_path() / ("ge_mod_signature_test_" + tag);
-  fs::remove_all(dst);
+  ge::test::clear_dir(dst);
   fs::create_directories(dst);
   for (const auto& e : fs::directory_iterator(src))
     if (e.path().filename() != gm::kSignatureName)

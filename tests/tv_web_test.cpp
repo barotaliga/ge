@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "net/tcp_socket.hpp"
 #include "replay/stream.hpp"
+#include "temp_dir.hpp"
 #include "tv/library.hpp"
 #include "tv/node.hpp"
 #include "tv/websocket.hpp"
@@ -189,7 +190,7 @@ TEST(a_websocket_viewer_on_loopback_gets_the_whole_stream) {
 TEST(a_nodes_library_is_listed_and_a_file_fetched_by_its_sha256) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_tv_web_test_library";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   const std::vector<uint8_t> a = make_stream(40, 5, "hall");  // over two pieces
   const std::vector<uint8_t> b = make_stream(3, 1, "yard");
@@ -232,5 +233,5 @@ TEST(a_nodes_library_is_listed_and_a_file_fetched_by_its_sha256) {
   CHECK(tv::tv_receive(node, 1, tv::tv_get(std::string(64, '0'))));
   tv::tv_update(node, 1, send);
   CHECK(w[1].fetch_done && w[1].fetch_missing);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

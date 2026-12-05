@@ -31,6 +31,7 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -42,7 +43,7 @@ namespace br = ge::brush;
 
 fs::path install(const char* name) {
   const fs::path base = fs::temp_directory_path() / name;
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -94,7 +95,7 @@ struct Match {
   }
   ~Match() {
     gs::server_close(server);
-    fs::remove_all(base);
+    ge::test::clear_dir(base);
   }
   Q3Serve& serve() { return q3_dedicated_serve(server.state); }
   // One pass of the server and its players; `others` runs whoever else is on the network.

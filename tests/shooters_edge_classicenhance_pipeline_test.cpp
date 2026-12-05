@@ -38,6 +38,7 @@
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 
@@ -103,7 +104,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK_MSG(ce::verify_pack(&src, &error, known), error);
 
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_pipeline";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   ce::RunOptions opts;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;  // keep the fixture quick
@@ -212,7 +213,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK(!report.stages[0].ran && !report.stages[1].ran && report.stages[2].ran &&
         !report.stages[3].ran && !report.stages[4].ran && !report.stages[5].ran);
   CHECK(ge::classic::read_records(dir).size() == 6);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(pipeline_refuses_an_unopened_source) {
@@ -221,7 +222,7 @@ TEST(pipeline_refuses_an_unopened_source) {
   ce::RunReport report;
   std::string error;
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_unverified";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   CHECK(!ce::run_pipeline(src, root, {}, &report, &error));
   CHECK(!fs::exists(root));
   CHECK(ge::classic::safe_name("*Water0") == "liq_water0" &&
@@ -238,7 +239,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   std::string error;
   CHECK_MSG(ce::verify_pack(&src, &error, known), error);
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_reports";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 
   // Every stage starts and finishes in order, the textures with a picture before and after.
   std::vector<ce::Progress> seen;
@@ -274,7 +275,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
 
   // Cancelled on the first texture of a fresh cache: the stage fails as cancelled and nothing
   // after it runs.
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::atomic<bool> stop{false};
   opts.cancel = &stop;
   seen.clear();
@@ -309,7 +310,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   opts.force = false;
 
   // The job runs it on its own thread and its board ends ready.
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   ce::EnhanceJob job;
   ce::RunOptions quick;
   quick.textures.scale = 2;
@@ -319,7 +320,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   const ce::BoardView v = job.view();
   CHECK_MSG(v.finished && !v.failed, v.error);
   CHECK(job.report().stages.size() == 6);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_job_upscales_by_the_cache_s_weights_when_they_are_there) {
@@ -329,7 +330,7 @@ TEST(the_job_upscales_by_the_cache_s_weights_when_they_are_there) {
   std::string error;
   CHECK_MSG(ce::verify_pack(&src, &error, {}), error);
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached_network";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   // The job's run: the textures alone (one of them), at 4x.
   const auto textures_note = [&](const std::string& sha) {
     ce::EnhanceJob job;
@@ -360,7 +361,7 @@ TEST(the_job_upscales_by_the_cache_s_weights_when_they_are_there) {
   // Other weights than the ones asked for: the kernel again.
   note = textures_note(std::string(ce::kUpscalerWeights.sha256));
   CHECK_MSG(note.find("by the kernel") != std::string::npos, note);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_rest) {
@@ -374,7 +375,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   const ce::KnownSet remade{"fixture-remade", "the fixture's remade release", {}, true};
   src.set = &remade;
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_remade";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   ce::RunOptions opts;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;
@@ -405,7 +406,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   // A rerun skips every stage, the left one too.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   for (const ce::StageResult& r : report.stages) CHECK(!r.ran && r.note == "up to date");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_and_marks) {

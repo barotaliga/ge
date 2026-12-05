@@ -16,6 +16,7 @@
 #include "cli/doctor.hpp"
 #include "cli/scaffold.hpp"
 #include "cli/skills.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::cli;
 
@@ -29,7 +30,7 @@ std::string say(const std::vector<Finding>& findings) {
 
 bool symlinks_work() {
   const fs::path dir = fs::temp_directory_path() / "ge_cli_add_test_probe";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   std::error_code ec;
   fs::create_symlink("target", dir / "link", ec);
@@ -38,7 +39,7 @@ bool symlinks_work() {
 
 fs::path new_repo(const std::string& name) {
   const fs::path dir = fs::temp_directory_path() / ("ge_cli_add_test_" + name);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   const fs::path repo = dir / "snow-racer";
   new_game({repo, "", ""});
   return repo;

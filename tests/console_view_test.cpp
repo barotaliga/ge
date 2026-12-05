@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "console/talk.hpp"
 #include "console/view.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::console;
 
@@ -160,7 +161,7 @@ TEST(condump_writes_the_lines_to_a_text_file) {
   c.run();
   CHECK(v.lines().back().text == "The console can't be written to a file here.");
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_condump_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   v.set_dump_folder(dir.string());
   c.print("first line");
   c.execute("condump ../away");
@@ -176,7 +177,7 @@ TEST(condump_writes_the_lines_to_a_text_file) {
   c.execute("con_clock 1");
   c.run();
   CHECK(v.clock_shown());
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // remotemode sends typed lines to the game's rcon, the prompt `#`, a slash still running a command
@@ -638,7 +639,7 @@ TEST(stamps_keep_the_time_beside_each_line) {
   v.add(LineKind::output, "bare");
   CHECK(v.lines().back().stamp.empty());
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_stamp_dump_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   v.set_dump_folder(dir.string());
   c.execute("condump stamped");
   c.run();
@@ -646,7 +647,7 @@ TEST(stamps_keep_the_time_beside_each_line) {
   std::string all((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   CHECK(all.find(v.lines()[2].stamp + "lines\n") != std::string::npos);
   CHECK(all.find("before\n") != std::string::npos);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // A game's own Tab: the word completed to what the matches share, the matches listed in its form,
@@ -728,7 +729,7 @@ TEST(a_command_synonym_completes_as_its_command) {
 // repeated; con_history 0 keeps none.
 TEST(the_typed_lines_are_kept_across_runs) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_conhistory_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   {
     Console c;
@@ -763,7 +764,7 @@ TEST(the_typed_lines_are_kept_across_runs) {
     v.load_history();
     CHECK(v.history().empty());
   }
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(con_describe_says_how_much_a_name_typed_alone_answers) {

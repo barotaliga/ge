@@ -17,6 +17,7 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 
@@ -33,7 +34,7 @@ void picture(const fs::path& path, int w, int h, uint8_t v) {
 
 TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::vector<uint8_t> pack = {1, 2, 3, 4};
   CHECK(ge::classic::find_cache(pack, root).empty());
   const fs::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pack));
@@ -81,13 +82,13 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   CHECK(skins.size() == 2 && skins[1].width == 64 && skins[1].rgba[0] == 20);
   CHECK(!ge::classic::cached_skins(dir, "soldier", 15, 8, &skins));
   CHECK(!ge::classic::cached_skins(dir, "dog", 16, 8, &skins));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A map's rebake comes back only whole and made for a map of the same vertices.
 TEST(a_rebake_comes_back_for_its_own_map_only) {
   const fs::path dir = fs::temp_directory_path() / "shooters_edge_classicenhance_rebake";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   ge::brush::Rebaked r;
   r.width = 2;
   r.height = 1;
@@ -106,5 +107,5 @@ TEST(a_rebake_comes_back_for_its_own_map_only) {
   cut.pop_back();
   CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m2.gerb", cut));
   CHECK(!ge::classic::cached_rebake(dir, "e1m2", 3, &back));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

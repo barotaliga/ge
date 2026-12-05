@@ -21,6 +21,7 @@
 #include "net/tap.hpp"
 #include "net/traffic.hpp"
 #include "net/udp_socket.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -29,7 +30,7 @@ namespace {
 
 fs::path scratch() {
   const fs::path dir = fs::temp_directory_path() / "ge_cli_net_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   return dir;
 }

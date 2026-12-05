@@ -34,6 +34,7 @@
 #include "shooters_edge/q2/net/q2_mvd_server.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -209,7 +210,7 @@ cn::Q2MvdConfig streaming() {
 TEST(mvdrecord_writes_a_recording_our_reader_follows) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_q2_mvd_server_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   cn::Q2MvdConfig cfg;
   cfg.enable = 1;
   cfg.demos = dir.string();
@@ -243,7 +244,7 @@ TEST(mvdrecord_writes_a_recording_our_reader_follows) {
   const std::vector<uint8_t> packed((std::istreambuf_iterator<char>(g)), {});
   const auto plain = ge::core::inflate_gzip(packed);
   CHECK(plain.has_value() && sv::is_mvd2(*plain));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_disabled_recorder_refuses_to_record) {
@@ -259,7 +260,7 @@ TEST(a_disabled_recorder_refuses_to_record) {
 // left out" flag, and a view of no one follows the player, not it. Off, it leaves.
 TEST(the_recorders_spectator_holds_the_scoreboard_and_takes_mvdstuff) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_q2_mvd_dummy_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   cn::Q2MvdConfig cfg;
   cfg.enable = 1;
   cfg.demos = dir.string();
@@ -299,7 +300,7 @@ TEST(the_recorders_spectator_holds_the_scoreboard_and_takes_mvdstuff) {
   CHECK(r->server.mvd.dummy < 0);
   CHECK(r->server.clients[d].stage == cn::Q2Slot::free);
   CHECK(!(*r->rules).clients[d].active);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_relay_gets_the_game_state_and_a_block_a_frame) {
@@ -466,7 +467,7 @@ TEST(the_wrong_password_a_ban_and_a_stranger_are_refused) {
 TEST(a_recording_stops_at_its_size_and_at_its_length) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_q2_mvd_server_limits_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   for (const bool by_size : {true, false}) {
     cn::Q2MvdConfig cfg;
     cfg.enable = 1;
@@ -484,5 +485,5 @@ TEST(a_recording_stops_at_its_size_and_at_its_length) {
     CHECK_MSG(std::find(r->log.begin(), r->log.end(), why) != r->log.end(), why);
     CHECK(admin(*r, "mvdstop") == "Not recording a local MVD.\n");
   }
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

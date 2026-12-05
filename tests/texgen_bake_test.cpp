@@ -18,6 +18,7 @@
 #include <string>
 
 #include "golden.hpp"
+#include "temp_dir.hpp"
 #include "texgen/library.hpp"
 #include "texgen/preview.hpp"
 
@@ -102,7 +103,7 @@ TEST(every_library_recipe_tiles) {
 
 TEST(the_disk_cache_writes_once_then_reuses) {
   const std::string dir = (std::filesystem::temp_directory_path() / "ge_texgen_test").string();
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   const tg::Recipe r = library("lava_rock", 32);
   const tg::DiskResult first = tg::bake_to_disk(r, {"lava_rock", 3, {}}, dir);
   CHECK_MSG(first.ok(), tg::format_diagnostics(first.errors));
@@ -116,7 +117,7 @@ TEST(the_disk_cache_writes_once_then_reuses) {
   // A texture that does not glow writes no glow map.
   const tg::DiskResult plain = tg::bake_to_disk(library("concrete", 32), {}, dir);
   CHECK(plain.ok() && plain.files.size() == 5);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_preview_draws_tiles) {

@@ -13,13 +13,14 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_versions.hpp"
+#include "temp_dir.hpp"
 
 namespace cc = ge::classic::content;
 namespace fs = std::filesystem;
 
 TEST(a_version_is_kept_beside_the_players_copy_and_read_in_its_place_while_chosen) {
   const fs::path root = fs::temp_directory_path() / "ge_map_versions";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / "id1" / "maps");
   {
     std::ofstream own(root / "id1" / "maps" / "dm3.bsp", std::ios::binary);
@@ -55,5 +56,5 @@ TEST(a_version_is_kept_beside_the_players_copy_and_read_in_its_place_while_chose
   cc::keep_choice(root / "id1", "a:27500", "maps/dm3.bsp", 0xdefu);
   CHECK(cc::remembered_key(root / "id1", "a:27500", "maps/dm3.bsp") == 0xdefu);
   CHECK(cc::remembered_key(root / "id1", "b:27500", "maps/dm3.bsp") == 0xdefu);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

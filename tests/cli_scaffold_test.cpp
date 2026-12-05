@@ -17,6 +17,7 @@
 #include "cli/embedded.hpp"
 #include "cli/scaffold.hpp"
 #include "cli/upgrade.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -31,7 +32,7 @@ std::string say(const std::vector<Finding>& findings) {
 
 fs::path scratch(const std::string& name) {
   const fs::path dir = fs::temp_directory_path() / ("ge_cli_scaffold_test_" + name);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   return dir;
 }
 

@@ -19,6 +19,7 @@
 #include "lab/png.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -115,7 +116,7 @@ TEST(an_enhanced_picture_is_drawn_at_the_packs_size_filtered_from_the_cache) {
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   const std::filesystem::path cache =
       std::filesystem::temp_directory_path() / "ge_se_q2_bar_enhanced";
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
   std::filesystem::create_directories(cache / "pictures" / "enhanced" / "pics");
   ge::lab::Picture big{32, 32, std::vector<uint8_t>(size_t{32} * 32 * 4, 200)};
   CHECK(ge::lab::write_png((cache / "pictures" / "enhanced" / "pics" / "ch1.png").string(), big));
@@ -137,7 +138,7 @@ TEST(an_enhanced_picture_is_drawn_at_the_packs_size_filtered_from_the_cache) {
     const ge::ui::Box& hp = dl.cmds()[1].box;
     CHECK(hp.rect.w == 48 && hp.image->width == 24 && hp.nearest);
   }
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
 }
 
 TEST(a_reported_hit_shows_the_red_marker_fading_by_the_square_of_its_age) {

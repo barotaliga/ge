@@ -14,6 +14,7 @@
 #include "console/console.hpp"
 #include "console/manual.hpp"
 #include "console/manual_page.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::console;
 
@@ -346,5 +347,5 @@ TEST(writemanual_writes_the_consoles_pass) {
   CHECK(find(back.entries, ManualKind::flag, "-game") != nullptr);
   r.con.run_now("writemanual");
   CHECK(!r.con.problems().empty());
-  std::filesystem::remove_all(path.parent_path());
+  ge::test::clear_dir(path.parent_path());
 }

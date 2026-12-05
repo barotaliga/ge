@@ -22,6 +22,7 @@
 #include "mod/host.hpp"
 #include "mod/loader.hpp"
 #include "shooters_edge/sim/mod_api.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gm = ge::mod;
@@ -51,7 +52,7 @@ std::string read(const fs::path& p) {
 fs::path edited_copy(const std::string& tag, std::string (*edit)(const std::string&)) {
   const fs::path src = mod_dir("rocket-bounce");
   const fs::path dst = fs::temp_directory_path() / ("ge_mod_loader_test_" + tag);
-  fs::remove_all(dst);
+  ge::test::clear_dir(dst);
   fs::create_directories(dst);
   for (const auto& e : fs::directory_iterator(src))
     fs::copy_file(e.path(), dst / e.path().filename(), fs::copy_options::overwrite_existing);

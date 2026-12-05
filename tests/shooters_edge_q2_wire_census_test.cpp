@@ -34,6 +34,7 @@
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -324,7 +325,7 @@ TEST(dumpents_writes_the_maps_entity_text) {
   CHECK_MSG(sv::server_open(s, g, c, &port, nullptr, error), error);
   if (!s.state) return;
   const std::filesystem::path out = std::filesystem::path(c.root) / "baseq2" / "entdumps";
-  std::filesystem::remove_all(out);
+  ge::test::clear_dir(out);
   CHECK(g.console(s.state, "dumpents"));
   CHECK(g.console(s.state, "dumpents hall"));
   std::vector<std::string> lines;

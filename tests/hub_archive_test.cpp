@@ -19,6 +19,7 @@
 #include "hub/pages.hpp"
 #include "net/report.hpp"
 #include "replay/stream.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::hub;
 namespace gr = ge::replay;
@@ -78,7 +79,7 @@ std::vector<uint8_t> demo(const DemoSpec& d) {
 
 fs::path fresh_dir(const std::string& name) {
   const fs::path p = fs::temp_directory_path() / ("ge-hub-archive-" + name);
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   return p;
 }
 
@@ -130,7 +131,7 @@ TEST(kept_by_hash_once_and_reopened_with_tags) {
   CHECK(again.rows.size() == 1 && again.rows[0].sha == row.sha);
   CHECK(again.rows[0].tags == std::vector<std::string>{"league"} && again.rows[0].added_s == 100);
   CHECK(again.bytes == static_cast<int64_t>(bytes.size()));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(inbox_takes_demos_and_sets_aside_the_rest) {
@@ -151,7 +152,7 @@ TEST(inbox_takes_demos_and_sets_aside_the_rest) {
   CHECK(!fs::exists(dir / "inbox" / "match.ged") &&
         fs::exists(dir / "inbox" / "refused" / "broken.ged"));
   CHECK(fs::exists(dir / "inbox" / "notes.txt"));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(search_filters_and_pages) {
@@ -241,7 +242,7 @@ TEST(paths_answer_json_and_the_file) {
   CHECK(!archive_answer(&a, "/v1/servers", 0, out));
   CHECK(archive_answer(nullptr, "/v1/demos", 0, out) && out.code == 404 &&
         has(out.body, "--archive"));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(demos_page_lists_and_folds_the_scores) {
@@ -315,5 +316,5 @@ TEST(runs_are_kept_beside_demos_when_the_game_reads_them) {
   std::ofstream(dir / "inbox" / "mine.inputs") << other;
   std::vector<std::string> errors;
   CHECK(archive_ingest(b, 1794450002, errors) == 1 && errors.empty() && b.rows.size() == 3);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

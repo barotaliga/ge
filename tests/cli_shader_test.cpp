@@ -12,6 +12,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -37,7 +38,7 @@ constexpr const char* kShader =
 
 fs::path fresh_repo(const char* name) {
   const fs::path repo = fs::temp_directory_path() / name;
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo / "gen");
   return repo;
 }
@@ -68,7 +69,7 @@ TEST(sizes_lists_every_set_and_entry_and_holds_the_budget) {
   CHECK(exit_of(over) == 1);
   CHECK(over.findings.size() == 1 && has(over.findings[0].what, "of the set tinted reaches"));
   CHECK(exit_of(run_shader_sizes(repo, {}, "nowhere", 30)) == 1);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 TEST(cut_prints_a_sets_text_pruned_to_entries) {
@@ -86,7 +87,7 @@ TEST(cut_prints_a_sets_text_pruned_to_entries) {
   CHECK(exit_of(run_shader_cut(repo, {"demo.wgsl", "missing", "", "", ""})) == 1);
   CHECK(exit_of(run_shader_cut(repo, {"demo.wgsl", "", "tnit", "", ""})) == 1);
   CHECK(exit_of(run_shader_cut(repo, {"demo.wgsl", "", "", "fs_missing", ""})) == 1);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 #ifdef GE_TINT_PATH
@@ -105,6 +106,6 @@ TEST(check_compiles_every_set_and_names_the_set_that_fails) {
   CHECK(exit_of(o) == 1);
   CHECK(!o.findings.empty() && has(o.findings[0].what, "in the set 'tinted' does not compile"));
   for (const Finding& f : o.findings) CHECK(!has(f.what, "'plain'"));
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 #endif

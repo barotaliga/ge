@@ -37,6 +37,7 @@
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pr = shooters_edge::profiles;
@@ -934,7 +935,7 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
 
 TEST(q2s_logfile_keeps_what_the_console_prints) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "se_layers_logfile";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   con::Console c;
   std::vector<std::string> shown;
   c.set_sink([&shown](std::string_view l) { shown.emplace_back(l); });
@@ -956,7 +957,7 @@ TEST(q2s_logfile_keeps_what_the_console_prints) {
   std::ifstream in(dir / "logs" / "console.log");
   std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   CHECK_MSG(text == opened + "\nkept\nClosing console log.\n", text);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(quake_twos_m_side_is_quakes_sidestep_a_whole_unit_a_count) {

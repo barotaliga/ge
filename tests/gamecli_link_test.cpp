@@ -20,6 +20,7 @@
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -65,7 +66,7 @@ TEST(join_and_spectate_links_start_the_window) {
             out, root) == 0);
   const std::string spec = command_of(out);
   CHECK_MSG(has(spec, "+set spectator 1 +connect arena.example.org"), spec);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_watch_link_starts_the_window_on_the_broadcast) {
@@ -74,7 +75,7 @@ TEST(a_watch_link_starts_the_window_on_the_broadcast) {
   CHECK(run({"link", "open", "shooters_edge://tv/tv.example.org:28000/1", "--dry-run", "--json"},
             out, root) == 0);
   CHECK_MSG(has(command_of(out), "-tv tv.example.org:28000"), out);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(other_links_are_refused) {
@@ -83,7 +84,7 @@ TEST(other_links_are_refused) {
   CHECK(run({"link", "open", "other_game://join/10.0.0.5", "--json"}, out, root) == 2);
   CHECK(run({"link", "open", "shooters_edge://join/10.0.0.5;quit", "--json"}, out, root) == 2);
   CHECK(run({"link", "open", "--json"}, out, root) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_kept_demo_is_unpacked_and_played) {
@@ -128,7 +129,7 @@ TEST(a_kept_demo_is_unpacked_and_played) {
                                     std::istreambuf_iterator<char>());
     CHECK(back == recording);
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(register_shows_its_plan) {
@@ -140,5 +141,5 @@ TEST(register_shows_its_plan) {
   CHECK(ge::core::read_flat(out, j, error, true));
   CHECK(j["result.scheme"].text == "shooters_edge");
   CHECK(!j["result.handler"].text.empty() && j.count("result.commands.0") == 1);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

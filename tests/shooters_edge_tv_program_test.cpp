@@ -23,6 +23,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/client/tv_program.hpp"
+#include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 
@@ -42,7 +43,7 @@ void write(const std::filesystem::path& path, std::span<const uint8_t> bytes) {
 // A folder with three recordings of three lengths, a file that is no recording, and their list.
 std::string make_list() {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_tv_program_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   write(dir / "one.qwd", cl::write_client_demo(cl::loop_script("halls", {0, 0, 24}, 64, 72 * 6)));
   write(dir / "two.qwd", cl::write_client_demo(cl::loop_script("yard", {0, 0, 24}, 96, 72 * 4)));
