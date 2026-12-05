@@ -82,6 +82,9 @@ struct Record {
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
 @group(0) @binding(2) var frame_white: texture_2d<f32>;
+// The frame under a draw over it, as it stood before the first stage that reads it (1 x 1: none
+// read, so such a stage gives its colour as light).
+@group(0) @binding(3) var frame_under: texture_2d<f32>;
 
 @group(1) @binding(0) var first_picture: texture_2d<f32>;
 @group(1) @binding(1) var first_sampler: sampler;
@@ -329,6 +332,12 @@ fn as_light(c: vec3f) -> vec3f {
   return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
 }
 
+// Light as the display value it shows (the sRGB curve's other way), 0..1.
+fn as_display(l: vec3f) -> vec3f {
+  let c = clamp(l, vec3f(0.0), vec3f(1.0));
+  return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let first = textureSample(first_picture, first_sampler, in.uv0);
@@ -368,6 +377,29 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     // more light than the two lights do.
     let added = min(c.rgb * frame.over.y, vec3f(1.0)) * select(1.0, c.a, over == 7u);
     return vec4f(added * frame.over.w, 1.0);
+  } else if (over >= 8u && over <= 10u) {
+    // Over what is there, as the classic picture makes it in display values: what was there
+    // read under it (as far as white: past it, the rest stays as it is), the display blend
+    // worked out, and the light that comes to it given.
+    let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
+    let own = min(c.rgb * frame.over.y, vec3f(1.0));
+    if (textureDimensions(frame_under).x < 2u) {
+      return vec4f(as_light(own) * white * select(1.0, c.a, over == 10u), c.a);
+    }
+    let there = min(textureLoad(frame_under, vec2i(in.clip.xy), 0).rgb / white, vec3f(1.0));
+    let shown = as_display(there);
+    if (over == 8u) {
+      // Laid over by its alpha: the light to blend by that alpha that comes to the display's.
+      let a = clamp(c.a, 0.0, 1.0);
+      if (a < 1.0 / 512.0) {
+        return vec4f(0.0);
+      }
+      let want = as_light(shown * (1.0 - a) + own * a);
+      return vec4f((want - there * (1.0 - a)) / a * white, a);
+    }
+    // Added: the light added that comes to the display's sum.
+    let added = own * select(1.0, clamp(c.a, 0.0, 1.0), over == 10u);
+    return vec4f(max(as_light(min(shown + added, vec3f(1.0))) - there, vec3f(0.0)) * white, 1.0);
   }
   return c;
 }
