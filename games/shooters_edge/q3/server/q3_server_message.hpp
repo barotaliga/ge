@@ -129,9 +129,11 @@ struct Q3ServerStream {
 
 // What one message brought.
 struct Q3MessageNews {
-  bool game_state = false;                       // a game state: everything held before it is gone
-  bool snapshot = false;                         // a snapshot was read...
-  bool snapshot_valid = false;                   // ...and is `stream.newest` now
+  bool game_state = false;      // a game state: everything held before it is gone
+  bool snapshot = false;        // a snapshot was read...
+  bool snapshot_valid = false;  // ...and is `stream.newest` now
+  // When it is not: why its base is no good ("" for a valid one).
+  std::string_view thrown_why;
   int32_t first_command = 0, last_command = -1;  // new server commands, by sequence (none: empty)
   int32_t first_sent = 0, last_sent = -1;        // every command it carried, the repeats too
   std::vector<Q3DownloadBlock> downloads;
