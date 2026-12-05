@@ -696,3 +696,28 @@ TEST(the_score_over_a_kill_is_kept_for_four_seconds_a_picture_a_digit) {
   CHECK(near(middle_of(three.meshes[1]).z, 300, 0.01f));
   CHECK(near(middle_of(three.meshes[2]).z, 410, 0.01f));
 }
+
+TEST(the_players_switches_leave_out_scores_and_smoke) {
+  // No score rises over a kill.
+  Stage scored;
+  CHECK(scored.open());
+  scored.picture.q3fx.plums = false;
+  sc::Q3Scene kill = at_time(5000);
+  kill.effects.push_back(
+      {.kind = sc::Q3EffectKind::plum, .fresh = true, .number = 25, .at = {200, 100, 50}});
+  CHECK(scored.frame(kill).meshes.empty());
+
+  // A rocket flies without its smoke.
+  Stage clean;
+  CHECK(clean.open());
+  clean.picture.q3fx.no_trails = true;
+  for (const int32_t ms : {5000, 5100}) {
+    sc::Q3Scene scene2 = at_time(ms);
+    scene2.shots.push_back({.entity = 60,
+                            .weapon = gc::kQ3RocketLauncher,
+                            .origin = {100.0f + 0.9f * float(ms - 5000), 200, 120},
+                            .velocity = {900, 0, 0},
+                            .launch = {900, 0, 0}});
+    CHECK(clean.frame(scene2).meshes.size() == size_t{1});
+  }
+}
