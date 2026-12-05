@@ -104,6 +104,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
+  std::string demo_master;         // sv_demo_master: the hub each finished recording is sent to
   std::string password;            // sv_password: joining takes it (the advert says locked)
   std::string visibility = "lan";  // sv_visibility: lan, invite or listed (net/hosting.hpp)
   std::string motd;                // sv_motd: the message a player sees on joining

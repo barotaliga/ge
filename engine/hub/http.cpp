@@ -13,6 +13,7 @@
 #include "hub/account_page.hpp"
 #include "hub/pages.hpp"
 #include "hub/stats_page.hpp"
+#include "net/demo_upload.hpp"
 
 namespace ge::hub {
 
@@ -77,6 +78,60 @@ bool loopback(const gn::Address& a) {
   return a.bytes[15] == 1;
 }
 
+// The sender's address without its port: the operator's proxy's word for it when the hub sits
+// behind one on this machine.
+std::string sender(const HttpConn& c, const HttpRequest& req) {
+  if (loopback(c.stream.peer) && !req.forwarded_for.empty()) return req.forwarded_for;
+  std::string a = gn::to_string(c.stream.peer);
+  const size_t colon = a.rfind(':');
+  const size_t bracket = a.rfind(']');
+  if (colon != std::string::npos && (bracket == std::string::npos || colon > bracket))
+    a.resize(colon);
+  return a;
+}
+
+// A demo master's upload (upload.hpp): the head judged once, then the body read as it comes, then
+// judged and kept. True while it is still coming.
+bool upload_step(HttpServer& s, HttpConn& c, const HttpRequest& req, int64_t now_us) {
+  if (!c.uploading) {
+    c.from = sender(c, req);
+    if (s.uploads == nullptr) {
+      UploadVerdict v;
+      v.code = 503;
+      v.what = "this hub takes no demos";
+      v.next = "ask its operator for --archive and --demo-servers, or send elsewhere";
+      send(c, upload_response(v));
+      return false;
+    }
+    UploadVerdict v = upload_head(*s.uploads, s.store, req.upload_server, req.upload_claim,
+                                  req.upload_signature, c.from, s.unix_s);
+    if (v.code == 0 && static_cast<int64_t>(req.content_length) != v.claim.size) {
+      upload_release(*s.uploads, v, c.from);
+      v.code = 400;
+      v.what = "Content-Length is not the claim's size";
+      v.next = "send the whole file the claim names";
+    }
+    if (v.code != 0) {
+      send(c, upload_response(v));
+      return false;
+    }
+    c.uploading = true;
+    c.upload = std::move(v);
+    c.last_byte_us = now_us;
+    if (req.expect_continue) send(c, "HTTP/1.1 100 Continue\r\n\r\n");
+  }
+  const size_t want = req.head_size + static_cast<size_t>(c.upload.claim.size);
+  if (c.in.size() < want) return true;
+  const std::span<const uint8_t> body(reinterpret_cast<const uint8_t*>(c.in.data()) + req.head_size,
+                                      static_cast<size_t>(c.upload.claim.size));
+  const UploadVerdict v = upload_body(*s.uploads, *s.store, c.upload, body, c.from, s.unix_s);
+  c.uploading = false;
+  c.in.clear();
+  c.in.shrink_to_fit();
+  send(c, upload_response(v));
+  return false;
+}
+
 bool drained(const HttpConn& c) {
   return c.out_at >= c.out.size() && c.stream.out_head >= c.stream.out.size();
 }
@@ -105,6 +160,10 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.forwarded_https = false;
   out.forwarded_for.clear();
   out.gzip = false;
+  out.upload_server.clear();
+  out.upload_claim.clear();
+  out.upload_signature.clear();
+  out.expect_continue = false;
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
     const size_t from = at + 2;
@@ -127,10 +186,18 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
       if (name == "content-length") {
         size_t n = 0;
         for (const char ch : v) {
-          if (ch < '0' || ch > '9' || n > kMaxRequest * 1024) return HttpParse::bad;
+          if (ch < '0' || ch > '9' || n > (size_t{1} << 40)) return HttpParse::bad;
           n = n * 10 + static_cast<size_t>(ch - '0');
         }
         out.content_length = n;
+      } else if (name == "expect") {
+        out.expect_continue = lower_ascii(v) == "100-continue";
+      } else if (name == "x-ge-server") {
+        out.upload_server = std::string(v);
+      } else if (name == "x-ge-claim") {
+        out.upload_claim = std::string(v);
+      } else if (name == "x-ge-signature") {
+        out.upload_signature = std::string(v);
       } else if (name == "x-forwarded-proto") {
         out.forwarded_https = v == "https" || v == "HTTPS";
       } else if (name == "x-forwarded-for") {
@@ -227,6 +294,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
     std::vector<uint8_t> bytes;
     if (gn::tcp_take_bytes(c.stream, bytes) > 0 && !c.answered && !c.events) {
       c.in.append(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+      c.last_byte_us = now_us;
     }
     if (!c.answered && !c.events) {
       HttpRequest req;
@@ -236,6 +304,16 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         continue;
       }
       const bool post = r == HttpParse::ok && req.method == "POST";
+      if (post && target_path(req.target) == gn::kUploadPath) {
+        if (upload_step(s, c, req, now_us)) {
+          if (now_us - c.last_byte_us > kUploadStallUs) c.stream.closed = true;
+          continue;  // the body is still coming
+        }
+        c.answered = true;
+        s.stats.answered++;
+        gn::tcp_pump(c.stream);
+        continue;
+      }
       if (post && req.content_length <= kMaxForm &&
           c.in.size() < req.head_size + req.content_length) {
         if (now_us - c.opened_us > kRequestTimeoutUs) c.stream.closed = true;
@@ -273,7 +351,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         send(c, http_error(413, "a form is at most 2 KB", "send a shorter form"));
       } else if (req.method != "GET" && req.method != "HEAD") {
         s.stats.errors++;
-        send(c, http_error(405, "the hub answers GET and HEAD, and POST to /account only",
+        send(c, http_error(405, "the hub answers GET and HEAD, and POST to /account and /v1/upload",
                            "send a GET"));
       } else if (Answer rs; results_answer(spec, s.results, req.target, s.unix_s, rs)) {
         s.stats.answered++;
@@ -323,6 +401,12 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
     }
   }
 
+  for (HttpConn& c : s.conns) {  // an upload whose sender went away frees its place
+    if (c.uploading && c.stream.closed && s.uploads != nullptr) {
+      upload_release(*s.uploads, c.upload, c.from);
+      c.uploading = false;
+    }
+  }
   s.conns.erase(std::remove_if(s.conns.begin(), s.conns.end(),
                                [](HttpConn& c) {
                                  const bool done = c.stream.closed || (c.answered && drained(c));
