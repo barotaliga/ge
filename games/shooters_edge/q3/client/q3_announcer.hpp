@@ -3,7 +3,8 @@
 // hit": the count of hits rose. No event says "impressive": the count of that award changed.
 //
 // `q3_announce` holds the frame before against this one and adds the cues, every one at the
-// listener's own head:
+// listener's own head; the words and when each is said are the game's rules for its announcer
+// (q3/defs/q3_voice.hpp), which classic remix's voice says in every other game too:
 //
 // - a hit landed (the count rose), or landed on a team mate (it fell);
 // - an award: each count that changed says its word;
@@ -36,6 +37,7 @@
 #include <vector>
 
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/defs/q3_voice.hpp"
 
 namespace shooters_edge::client {
 
@@ -49,10 +51,7 @@ struct Q3Standing {
 };
 
 // What has been said this level, so it is said once.
-struct Q3Announced {
-  uint8_t time = 0;   // how many of the time's warnings: five minutes, one, sudden death
-  uint8_t frags = 0;  // how many of the frags': three, two, one
-};
+using Q3Announced = ge::classic::Q3VoiceSaid;
 
 struct Q3AnnounceAsk {
   Q3Standing before, now;
@@ -68,12 +67,11 @@ struct Q3AnnounceAsk {
 
 void q3_announce(const Q3AnnounceAsk& ask, Q3Announced& said, std::vector<Q3SoundCue>& out);
 
-// The announcer's line: the words waiting their turn, and the game time it is free from.
-struct Q3AnnouncerLine {
-  std::vector<Q3SoundCue> waiting;
-  int32_t free_at = 0;
-};
-inline constexpr int kQ3AwardHoldMs = 3000, kQ3WordHoldMs = 750, kQ3LineLength = 10;
+// The announcer's line (q3/defs/q3_voice.hpp's, over these cues).
+using Q3AnnouncerLine = ge::classic::Q3Line<Q3SoundCue>;
+using ge::classic::kQ3AwardHoldMs;
+using ge::classic::kQ3LineLength;
+using ge::classic::kQ3WordHoldMs;
 
 // `fresh` joins the line (a word past its length is dropped); what starts at `time_ms` is added
 // to `out`. A clock that ran back empties the line.
@@ -81,10 +79,7 @@ void q3_speak(Q3AnnouncerLine& line, std::vector<Q3SoundCue> fresh, int32_t time
               std::vector<Q3SoundCue>& out);
 
 // The count down as last heard.
-struct Q3CountDown {
-  int32_t starts = 0;   // the server's word a frame ago: when the match starts; 0 none, <0 waiting
-  int32_t second = -1;  // the second last spoken
-};
+using ge::classic::Q3CountDown;
 
 // `starts` is the server's word now, `time_ms` the frame's time on the same clock.
 void q3_count_down(int32_t starts, int32_t time_ms, Q3CountDown& kept,

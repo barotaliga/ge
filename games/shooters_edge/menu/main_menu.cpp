@@ -75,6 +75,8 @@ constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2
 // Whose the movement is: a body needs none of its game's content, so every game's is offered.
 constexpr Choice kRemixMoves[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
+// The announcer and the awards: Quake III Arena's alone, or the played game's own.
+constexpr Choice kRemixVoice[] = {{"OWN", ""}, {"QUAKE III ARENA", "q3"}};
 
 // The menu, page by page. A row's `needs` dims it while the console knows no such name.
 constexpr Entry kEntries[] = {
@@ -551,6 +553,22 @@ constexpr Entry kEntries[] = {
      .needs = "cr_sounds",
      .target = Target::client,
      .choices = kRemixWhose},
+    {.page = "remix",
+     .id = "cr_announcer",
+     .text = "ANNOUNCER",
+     .kind = ItemKind::choice,
+     .hint = "Whose voice counts the match down and tells the lead, the time and frags left.",
+     .needs = "cr_announcer",
+     .target = Target::client,
+     .choices = kRemixVoice},
+    {.page = "remix",
+     .id = "cr_awards",
+     .text = "AWARDS",
+     .kind = ItemKind::choice,
+     .hint = "Whose medals a match gives: excellent, impressive, humiliation.",
+     .needs = "cr_awards",
+     .target = Target::client,
+     .choices = kRemixVoice},
     {.page = "remix",
      .id = "cr_menu",
      .text = "MENU",
