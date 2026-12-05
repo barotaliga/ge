@@ -128,7 +128,7 @@ The platform's own network settings (the address, the port, the socks proxy) are
 | `cvar.com_zonemegs` | `com_zoneMegs 16` (L A) | Megabytes of the small-block memory zone | not-taken | our design: the C++ allocator; no fixed zones |
 | `cvar.com_hunkmegs` | `com_hunkMegs 56` (L A) | Megabytes of the level's memory | not-taken | our design: the C++ allocator; no fixed hunk |
 | `cvar.journal` | `journal 0` (I) | 1 records every event to a file, 2 plays the file back | not-taken | our design: the server's input log (`--log`, `--replay`, docs/servers.md) |
-| `cvar.com_maxfps` | `com_maxfps 85` (A) | The client's frames a second at most | missing | rank 2: the window's cap is `cl_maxfps` (games/shooters_edge/client/session.cpp); this name is not a synonym, so a config's line does nothing |
+| `cvar.com_maxfps` | `com_maxfps 85` (A) | The client's frames a second at most | done | games/shooters_edge/q3/client/q3_cvars.cpp: the game's name for the window's `cl_maxfps`, a config's line sets it |
 | `cvar.com_blood` | `com_blood 1` (A) | Whether blood and gibs show | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | `cvar.developer` | `developer 0` (T) | Developer prints; also adds `error`, `crash`, `freeze` | done | games/shooters_edge/client/session.cpp (the window); the server's log channels (docs/debugging.md) |
 | `cvar.logfile` | `logfile 0` (T) | 1 writes the console to qconsole.log, 2 flushed at every line | done | games/shooters_edge/client/console_log.cpp; the server: `con_logfile` (engine/server/main.cpp) |
@@ -617,7 +617,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `trap.g.trap_strncpy` | `TRAP_STRNCPY` | Copy a string | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_sin` | `TRAP_SIN` | Sine | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_cos` | `TRAP_COS` | Cosine | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
-| `trap.g.trap_atan2` | `TRAP_ATAN2` | Arc tangent of two | missing | rank 2: not answered: no host for the game's game module |
+| `trap.g.trap_atan2` | `TRAP_ATAN2` | Arc tangent of two | done | games/shooters_edge/q3/server/q3_mod_host.cpp: answered by the engine's own arc tangent |
 | `trap.g.trap_sqrt` | `TRAP_SQRT` | Square root | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_matrixmultiply` | `TRAP_MATRIXMULTIPLY` | Multiply two 3 by 3 matrices | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.trap_anglevectors` | `TRAP_ANGLEVECTORS` | Angles to forward, right and up | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
