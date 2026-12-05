@@ -89,6 +89,9 @@ void frag_cells(const FragFeed& feed, double t, const hud::Face& face, const Fra
                 std::vector<hud::Cell>& out) {
   out.clear();
   const std::vector<FragLine>& lines = feed.lines();
+  const auto shown = [&](std::string_view name) {
+    return std::string(look.shown != nullptr ? look.shown(look.ctx, name) : name);
+  };
   for (size_t n = 0; n < lines.size(); ++n) {
     const FragLine& l = lines[look.newest_first ? lines.size() - 1 - n : n];
     const auto alpha = static_cast<float>(feed.strength(l.born, t));
@@ -115,13 +118,13 @@ void frag_cells(const FragFeed& feed, double t, const hud::Face& face, const Fra
       out.push_back(text_cell(face, look, std::move(word), tk ? look.teamkill : look.cause, alpha));
     };
     if (!o.killer.empty())
-      out.push_back(text_cell(face, look, o.killer, side_color(look, l.killer_side), alpha));
+      out.push_back(text_cell(face, look, shown(o.killer), side_color(look, l.killer_side), alpha));
     // A death with no killer reads victim first, then what took him.
     if (o.killer.empty() && !o.victim.empty())
-      out.push_back(text_cell(face, look, o.victim, side_color(look, l.victim_side), alpha));
+      out.push_back(text_cell(face, look, shown(o.victim), side_color(look, l.victim_side), alpha));
     middle();
     if (!o.killer.empty() && !o.victim.empty())
-      out.push_back(text_cell(face, look, o.victim, side_color(look, l.victim_side), alpha));
+      out.push_back(text_cell(face, look, shown(o.victim), side_color(look, l.victim_side), alpha));
     out[first].breaks = first != 0;
   }
 }

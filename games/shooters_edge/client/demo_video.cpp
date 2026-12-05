@@ -463,6 +463,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     hud.guns_all = from->guns_all, hud.ammo_all = from->ammo_all;
     hud.fragfeed_lines = from->fragfeed_lines, hud.fragfeed_time = from->fragfeed_time;
     hud.team_self = from->team_self;
+    hud.names_short = from->names_short, hud.names_prefixes = from->names_prefixes;
   }
   hud.chat = nullptr;  // the window's chat lines are not the recording's
   // The frag feed's death lines, the recording's game's.
@@ -623,10 +624,11 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     view.frame = static_cast<uint64_t>(k);
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);
-    if (o.hud && !s.intermission &&
-        draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {}) ==
-            nullptr) {
-      overlay_frame(hud, read, no_places);
+    const bool hud_drawn =
+        o.hud && !s.intermission &&
+        draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {}) == nullptr;
+    if (hud_drawn) {
+      overlay_frame(hud, read, no_places, nullptr);
       se::fill_hud(hud, demo_status(s, at), art);
       hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),
                       se::hud_style(art));
@@ -635,7 +637,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
       const std::string title =
           map->bsp.map.entities.empty() ? "" : map->bsp.map.entities[0].get("message");
       draw_caption(overlay, glyphs, o.width, o.height,
-                   o.text ? demo_caption(s, title, at) : std::vector<CaptionLine>{},
+                   o.text ? demo_caption(s, title, at, !hud_drawn) : std::vector<CaptionLine>{},
                    o.messages ? notices.at(at) : std::vector<CaptionLine>{});
       if (o.messages && at < notices.centre_until)
         draw_centre(overlay, glyphs, o.width, o.height, notices.centre);
