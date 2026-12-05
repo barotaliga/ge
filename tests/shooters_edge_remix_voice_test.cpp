@@ -167,3 +167,49 @@ TEST(the_settings_name_the_voice_and_the_server_tells_them) {
   CHECK(told.announcer == "q3" && told.awards == "q3");
   CHECK(cl::remix_parts(told) != cl::remix_parts(cl::RemixSettings{}));
 }
+
+// The awards judged from the player's own numbers: two frags within three seconds are excellent,
+// a frag with the axe in hand a humiliation, two railgun hits in a row impressive; none while the
+// warm-up runs.
+TEST(the_awards_are_judged_from_the_player_s_numbers) {
+  cl::RemixAwards a;
+  cl::VoiceStanding s = match_at(10000);
+  const auto at = [&](int32_t ms) {
+    s.time_ms = s.played_ms = ms;
+    cl::remix_awards_frame(a, s);
+    return s.awards;
+  };
+  const auto n = [](const gc::Q3AwardCounts& c, gc::Q3Award w) { return c[size_t(w)]; };
+  at(10000);
+  s.score = 1;
+  CHECK(n(at(11000), gc::Q3Award::excellent) == 0);  // the first kill, ten seconds in
+  s.score = 2;
+  CHECK(n(at(13500), gc::Q3Award::excellent) == 1);  // 2.5 s after it
+  s.score = 3;
+  CHECK(n(at(17000), gc::Q3Award::excellent) == 1);  // 3.5 s after: none
+  s.melee = true;
+  at(17100);
+  s.score = 4;
+  CHECK(n(at(30000), gc::Q3Award::humiliation) == 1);
+
+  s.melee = false, s.precise = true, s.precise_rounds = 10, s.hits = 0;
+  at(31000);
+  s.precise_rounds = 9, s.hits = 1;
+  CHECK(n(at(32000), gc::Q3Award::impressive) == 0);
+  s.precise_rounds = 8, s.hits = 2;
+  CHECK(n(at(33500), gc::Q3Award::impressive) == 1);
+  s.precise_rounds = 7, s.hits = 3;
+  at(35000);
+  s.precise_rounds = 6;  // a miss starts over
+  at(36500);
+  s.precise_rounds = 5, s.hits = 4;
+  CHECK(n(at(38000), gc::Q3Award::impressive) == 1);
+
+  cl::RemixAwards warm;
+  s = match_at(1000);
+  s.warm_up = true;
+  cl::remix_awards_frame(warm, s);
+  s.time_ms = s.played_ms = 2000, s.score = 2;
+  cl::remix_awards_frame(warm, s);
+  CHECK(n(s.awards, gc::Q3Award::excellent) == 0);
+}

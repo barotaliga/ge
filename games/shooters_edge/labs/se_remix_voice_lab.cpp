@@ -4,9 +4,10 @@
 // best of the others', the limits, the clock) is told to a voice of its own, as the window tells
 // its player's, and every word the voice starts is kept with its time. Then a lobby's count down
 // of six seconds is told to one more voice. Tables: every word each bot heard, why, and when;
-// the count down's words. Picture: the frags against the clock, the words of the bot that ended
-// with the most frags marked on it. The lab fails when no bot heard the lead change or the count
-// down said no "fight".
+// the count down's words. Each bot's frags are judged as Quake III Arena's awards too (`cr_awards
+// q3`): a frag within three seconds of the last says "excellent". Picture: the frags against the
+// clock, the words of the bot that ended with the most frags marked on it. The lab fails when no
+// bot heard the lead change or the count down said no "fight".
 //
 // ge:summary Lab: Quake III Arena's announcer over a Quake deathmatch: lead, frags and time left
 // ge:keywords lab se-remix-voice cr_announcer remix-voice announcer lead-change frag-limit
@@ -64,6 +65,7 @@ std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag
                              int32_t time_limit) {
   std::vector<Heard> out;
   cl::RemixVoice voice;
+  cl::RemixAwards awards;  // cr_awards q3: the bot's frags judged as Quake III Arena's medals
   const sv::PlayerPath& me = r.players[k];
   for (size_t i = 0; i < me.frags_at.size(); i++) {
     cl::VoiceStanding s;
@@ -79,6 +81,7 @@ std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag
       const int32_t f = static_cast<int32_t>(r.players[o].frags_at[i]);
       if (!s.others || f > s.best_other) s.best_other = f, s.others = true;
     }
+    cl::remix_awards_frame(awards, s);
     std::vector<gc::Q3Word> words;
     cl::remix_voice_frame(voice, s, true, words);
     for (const gc::Q3Word& w : words)
@@ -92,6 +95,7 @@ std::string why_of(const Heard& h) {
   if (h.word == "takenlead") return "ahead of every other bot";
   if (h.word == "tiedlead") return "level with the best of the others";
   if (h.word == "lostlead") return "someone else ahead";
+  if (h.word == "excellent") return "a frag within three seconds of the last";
   if (h.word.find("frag") != std::string::npos) return "the leader that near the frag limit";
   if (h.word.find("minute") != std::string::npos || h.word == "sudden_death")
     return "the time limit that near";
@@ -154,7 +158,8 @@ void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vect
             "frags: the lead taken when it "
             "went ahead of every other bot, tied when it drew level with the best of them, lost "
             "when one passed it; the frags left as the leader came within three, two and one of "
-            "the limit; the time left by the limit.",
+            "the limit; the time left by the limit; excellent for a frag within three seconds of "
+            "the last (cr_awards q3).",
             "a takenlead mark where the marked bot's line rises above every other, a lostlead mark "
             "where another line passes it; a frags-left mark where the top line reaches the limit "
             "less three, two and one",
@@ -177,7 +182,7 @@ void run(gl::Lab& lab) {
   gl::LabTable words{"every word each bot heard",
                      {"bot", "time (s)", "word", "its frags", "best other's", "why"},
                      {}};
-  int leads = 0, total = 0;
+  int leads = 0, total = 0, medals = 0;
   std::vector<Heard> first;
   size_t top = 0;  // the bot charted: the one with the most frags at the end
   for (size_t k = 1; k < r.players.size(); k++)
@@ -188,6 +193,7 @@ void run(gl::Lab& lab) {
     for (const Heard& h : heard) {
       total++;
       if (h.word.find("lead") != std::string::npos) leads++;
+      if (h.word == "excellent") medals++;
       words.rows.push_back({r.players[k].name, to_fixed(h.at, 2), h.word, std::to_string(h.score),
                             std::to_string(h.best_other), why_of(h)});
     }
@@ -203,6 +209,7 @@ void run(gl::Lab& lab) {
   lab.table(cd);
   lab.metric("voice.words", total, "count");
   lab.metric("voice.lead-words", leads, "count");
+  lab.metric("voice.excellent-words", medals, "count");
   lab.metric("voice.count-down-words", static_cast<double>(counted.size()), "count");
   lab.metric("match.end-s", r.end_time, "s");
   if (leads == 0)
