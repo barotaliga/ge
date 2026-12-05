@@ -41,6 +41,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
@@ -200,8 +204,11 @@ gl::Picture timeline(const rp::CommandLayout& layout, const std::vector<rp::Time
   std::vector<int> bits;
   for (int b = 0; b < 32; b++)
     if ((held_any >> b) & 1U) bits.push_back(b);
-  const int left = 150, width = 860, row = 11, yaw_h = 40;
-  const int strip = yaw_h + row * (static_cast<int>(bits.size()) + 3) + 14;
+  int32_t mouse_max = 0;  // a client's own recording: the pointer's counts get a row
+  for (const rp::TimedCommand& t : all)
+    mouse_max = std::max(mouse_max, std::abs(t.command.mouse[0]));
+  const int left = 150, width = 860, row = 11, yaw_h = 40, mouse_h = mouse_max > 0 ? 30 : 0;
+  const int strip = yaw_h + row * (static_cast<int>(bits.size()) + 3) + mouse_h + 14;
   const int top = 28;
   gl::Picture pic =
       gl::create_picture(left + width + 20, top + strip * int(by.size()) + 26, {18, 20, 26});
@@ -247,6 +254,17 @@ gl::Picture timeline(const rp::CommandLayout& layout, const std::vector<rp::Time
                       m > 0 ? gl::Rgba{110, 200, 120} : gl::Rgba{230, 90, 70});
       }
       ry += row;
+    }
+    if (mouse_h > 0) {
+      gl::draw_text(pic, 10, ry + 1, "mouse right", {150, 155, 170});
+      const double mid_y = ry + mouse_h / 2.0;
+      for (const rp::TimedCommand* t : list) {
+        const int32_t m = t->command.mouse[0];
+        if (m == 0) continue;
+        const double h = double(std::abs(m)) / mouse_max * (mouse_h / 2.0 - 2);
+        gl::fill_rect(pic, px(t->time_ms), m > 0 ? mid_y - h : mid_y, 2, std::max(1.0, h),
+                      m > 0 ? gl::Rgba{110, 200, 120} : gl::Rgba{230, 90, 70});
+      }
     }
     y += strip;
   }
@@ -658,14 +676,84 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
              "next: compare the hand-over's fields with the client's command; skill: replay.");
 }
 
+// A CLIENT RECORDING PACKED (client/demo_commands.hpp): a QuakeWorld client recording of a player
+// walking a loop through the halls, packed into a replay file as `secli demos pack` packs it; its
+// commands track read back is held to the recording's own commands, one for one.
+void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
+  namespace cl = shooters_edge::client;
+  const std::vector<uint8_t> bytes =
+      cl::write_client_demo(cl::loop_script("halls", {256, 192, 24}, 120, 600));
+  std::vector<cl::DemoCmd> own;
+  cl::Demo d;
+  std::string error;
+  if (cl::open_demo(bytes, d, error)) {
+    own.insert(own.end(), d.state.commands.begin(), d.state.commands.end());
+    while (cl::next_frame(d, error) == cl::DemoRead::frame)
+      own.insert(own.end(), d.state.commands.begin(), d.state.commands.end());
+  }
+  // The counts a mouse at 0.022 degrees a count, sensitivity 3, gave for each turn of the view (a
+  // turn left is a move left): what the window keeps beside each command it sends (M84c).
+  cl::DemoPackOptions options;
+  for (size_t i = 0; i < own.size(); i++) {
+    double turn = i == 0 ? 0.0 : double(own[i].angles.y) - double(own[i - 1].angles.y);
+    turn -= 360.0 * std::round(turn / 360.0);
+    options.mouse.push_back(
+        {static_cast<int32_t>(std::lround(-turn / 0.066)), static_cast<int32_t>(i % 3) - 1});
+  }
+  std::vector<uint8_t> packed;
+  rp::CommandLayout layout;
+  std::vector<rp::TimedCommand> got;
+  if (!cl::pack_demo(bytes, packed, error, options) ||
+      !rp::stream_commands(packed, layout, got, error)) {
+    lab.fail("qwd: the packed client recording's commands did not read back: " + error,
+             "next: run make test T=shooters_edge_demo_commands; skill: replay.");
+    return;
+  }
+  int same = 0;
+  for (size_t i = 0; i < std::min(got.size(), own.size()); i++) {
+    const rp::PlayerCommand& p = got[i].command;
+    const cl::DemoCmd& c = own[i];
+    same += p.msec == uint32_t(c.msec) && p.buttons == uint32_t(c.buttons) &&
+                    p.view[1] == c.angles.y && p.move[0] == float(c.forward) &&
+                    p.move[1] == float(c.side) && p.mouse[0] == options.mouse[i][0] &&
+                    p.mouse[1] == options.mouse[i][1]
+                ? 1
+                : 0;
+  }
+  lab.metric("qwd.commands.recorded", double(own.size()), "count");
+  lab.metric("qwd.commands.read-back", double(got.size()), "count");
+  lab.metric("qwd.commands.same", same, "count");
+  lab.metric("qwd.packed.bytes", double(packed.size()), "bytes");
+  table.rows.push_back({"qwd (" + layout.by + ")", layout.buttons, "1", std::to_string(got.size()),
+                        "-", std::to_string(same), "-"});
+  lab.shot({"keys-qwd",
+            "A QUAKEWORLD CLIENT RECORDING'S OWN COMMANDS, PACKED WITH THE MOUSE",
+            "A client recording keeps every command its player sent; packed into a replay file "
+            "they go onto the commands track too, each with the pointer's raw counts the window "
+            "kept beside it, read back here as the game's CLI reads them.",
+            "the loop's steady turn of the view, the mouse moving left with it, and forward held "
+            "throughout",
+            {}},
+           timeline(layout, got, "QWD PACKED: " + layout.buttons));
+  if (got.empty() || got.size() != own.size() || same != int(own.size()))
+    lab.fail("qwd: " + std::to_string(got.size()) + " commands read back of " +
+                 std::to_string(own.size()) + " recorded, " + std::to_string(same) + " the same",
+             "next: compare demo_commands.cpp's fields with the demo reader's DemoCmd; skill: "
+             "replay.");
+}
+
 void run(gl::Lab& lab) {
   gl::LabTable table{"each game's recording: the commands track read back",
                      {"game", "buttons named", "players", "commands", "per player a second",
                       "as the clients sent", "frames played back"},
                      {}};
   for (const std::string& game : split(lab.arg("games"))) {
+    if (game == "qwd") {
+      run_client_pack(lab, table);
+      continue;
+    }
     if (game != "q1" && game != "q2" && game != "q3") {
-      lab.fail("unknown game '" + game + "'", "next: pass --games=q1,q2,q3.");
+      lab.fail("unknown game '" + game + "'", "next: pass --games=q1,q2,q3,qwd.");
       return;
     }
     run_game(lab, game, table);
@@ -683,9 +771,9 @@ const gl::LabSpec kSpec{
     "Does each classic server's recording hold every player's commands as the server ran them, at "
     "the rate the clients sent them, as they sent them, and does it still play back?",
     {
-        {"games", "q1,q2,q3",
+        {"games", "q1,q2,q3,qwd",
          "the games served: q1 (bots on the arena), q2 (two clients in a hall), q3 (four "
-         "clients in a hall)"},
+         "clients in a hall); qwd: a QuakeWorld client recording packed"},
         {"bots", "4", "Quake's bots"},
         {"seconds", "8", "the recording's length"},
         {"seed", "5", "the match's and the network's stream"},
