@@ -1491,7 +1491,7 @@ int run_main(int argc, char** argv) {
     if (remote.active || (bench_map && !bench.active)) {
       const bool hands = playing && !game_menu.open();
       remote.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
-      cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{};
+      cl::Moves moves = hands ? cl::button_moves(controls) : cl::Moves{.caught = true};
       if (remote.active) {  // the weapon groups and the quick weapon off what the server last
                             // said (weapon_groups.hpp, quick_fire.hpp)
         se::Status said = cl::demo_status(remote.demo.state, t);

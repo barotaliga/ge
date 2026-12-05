@@ -6,6 +6,10 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
+#include <array>
+#include <string>
+#include <string_view>
+
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -19,6 +23,19 @@ using hud::kQ3FieldWidth;
 extern const ClientModule q3_client_module;
 
 namespace {
+
+// `+<name>` and `-<name>`: the game's numbered button `bit` held in every join's moves.
+void add_q3_held_button(con::Console& c, const std::string& name, int bit, std::string_view does) {
+  if (c.has_command("+" + name)) return;
+  c.add_command("+" + name, "+" + name + ": " + std::string(does) + " while held.",
+                [bit](con::Console&, const con::Args&) {
+                  Q3HeldButtons& b = q3_held_buttons();
+                  b.held |= 1 << bit;
+                  b.pressed |= 1 << bit;
+                });
+  c.add_command("-" + name, "-" + name + ": Lets the button go.",
+                [bit](con::Console&, const con::Args&) { q3_held_buttons().held &= ~(1 << bit); });
+}
 
 // A switch: its name, default, what it asks and what its values mean.
 struct Switch {
@@ -215,8 +232,8 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
 }
 
-bool& q3_gesture_held() {
-  static bool held = false;
+Q3HeldButtons& q3_held_buttons() {
+  static Q3HeldButtons held;
   return held;
 }
 
@@ -326,15 +343,21 @@ void add_q3_config_names(con::Console& c) {
   // Its key for the scoreboard.
   c.add_command_synonym("+scores", "+showscores");
   c.add_command_synonym("-scores", "-showscores");
-  // The third is the gesture: a join's moves carry it while it is held.
-  if (!c.has_command("+gesture")) {
-    c.add_command("+gesture", "+gesture: Your figure makes its gesture while held.",
-                  [](con::Console&, const con::Args&) { q3_gesture_held() = true; });
-    c.add_command("-gesture", "-gesture: Lets the gesture's button go.",
-                  [](con::Console&, const con::Args&) { q3_gesture_held() = false; });
-  }
+  // The rest a join's moves carry while held: the third is the gesture, the others by number.
+  add_q3_held_button(c, "gesture", 3, "Your figure makes its gesture");
   c.add_command_synonym("+button3", "+gesture");
   c.add_command_synonym("-button3", "-gesture");
+  add_q3_held_button(c, "button1", 1, "Shows the chat balloon over your figure");
+  add_q3_held_button(c, "button4", 4, "Walks: quiet steps, the legs at a walk");
+  constexpr std::array<std::string_view, 6> kOrders = {"Says yes to the team",
+                                                       "Says no to the team",
+                                                       "Tells the team you go for the flag",
+                                                       "Tells the team you guard the base",
+                                                       "Tells the team you patrol",
+                                                       "Asks the team to follow you"};
+  for (int n = 5; n <= 14; ++n)
+    add_q3_held_button(c, "button" + std::to_string(n), n,
+                       n <= 10 ? kOrders[size_t(n - 5)] : "A button a mod may read");
 }
 
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
