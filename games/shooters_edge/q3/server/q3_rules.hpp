@@ -290,7 +290,8 @@ gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, 
                           int32_t pass);
 
 void q3_fire_weapon(Q3Game& g, Q3Ent& e);
-// A worn shot fired after its charge (Quake II's BFG ball), once the player's clock reaches it.
+// The worn shots the player's clock still owes: the BFG's ball after its charge, the chaingun's
+// burst after attack is let go (Quake II's).
 void q3_fire_charged(Q3Game& g, Q3Ent& e);
 // `weapon`'s missile set off from `start` along the unit vector `aim`, `owner`'s: its entity.
 Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f start, sh::Vec3f aim);
