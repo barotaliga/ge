@@ -114,7 +114,7 @@ TEST(values_and_text_become_a_safe_file_name_capped) {
 
 TEST(the_date_is_told_in_the_zone_given) {
   gr::DemoNameFacts f = clan_match();
-  f.utc_offset_s = 16 * 3600;  // past midnight there
+  f.utc_offset_s = int64_t{16} * 3600;  // past midnight there
   NAMED("{date}_{time}", f, std::string("2026-11-16_00-50-12"));
   f.unix_s = 0;
   f.utc_offset_s = -3600;

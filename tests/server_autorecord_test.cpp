@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "console/cvar.hpp"
+#include "console/words.hpp"
 #include "net/report.hpp"
 #include "net/status.hpp"
 #include "replay/demo_name.hpp"
@@ -331,4 +333,20 @@ TEST(a_clan_fights_matches_join_one_series_and_another_line_up_starts_afresh) {
                         error));
   CHECK(said.empty() && fs::exists(f4) && fs::exists(f5));
   fs::remove_all(dir, ec);
+}
+
+TEST(the_name_templates_are_server_settings_with_sound_words) {
+  sv::ServerConfig c;
+  ge::console::Cvars cv(true);
+  sv::add_server_cvars(cv, c, sv::sample_game());
+  for (const char* name : {"demo_name_pov", "demo_name_multiview"}) {
+    const ge::console::Cvar* v = cv.find(name);
+    CHECK_MSG(v != nullptr, name);
+    if (v == nullptr) continue;
+    CHECK_MSG(ge::console::words_fault(*v).empty(),
+              std::string(name) + ": " + ge::console::words_fault(*v));
+  }
+  CHECK(cv.find("demo_name_multiview")->value == ge::replay::kDemoNameMultiview);
+  cv.set("demo_name_multiview", "{map}_{date}", ge::console::Source::code);
+  CHECK(c.demo_name_multiview == "{map}_{date}");
 }

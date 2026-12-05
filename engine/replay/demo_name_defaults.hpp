@@ -29,7 +29,7 @@ inline constexpr std::string_view kDemoNameMultiviewHelp =
 // The values' line both share: what each word becomes.
 inline constexpr std::string_view kDemoNameValues =
     "TEXT: {date} {time} {year} {month} {day} {hour} {minute} {second} {map} {game} {mode} "
-    "{server} {player} {team} {enemy} {teams} {versus} {pov}; a part in [brackets] is left out "
-    "when a word in it is empty";
+    "{server} {player} {team} {enemy} {teams} {versus} {pov} (a part in [brackets] is left out "
+    "when a word in it is empty)";
 
 }  // namespace ge::replay

@@ -98,6 +98,7 @@ bool same_word(std::string_view a, std::string_view b) {
 // The sides with the recording's player's first, when the player is found on one.
 std::vector<const DemoSide*> ordered_sides(const DemoNameFacts& f) {
   std::vector<const DemoSide*> out;
+  out.reserve(f.sides.size());
   for (const DemoSide& s : f.sides) out.push_back(&s);
   if (f.pov.empty()) return out;
   const auto mine = std::find_if(out.begin(), out.end(), [&](const DemoSide* s) {
