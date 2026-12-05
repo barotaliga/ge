@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -160,15 +161,13 @@ struct Mover {
   static int32_t model_of(const Q3AasWay& w) { return w.face & 0xFFFF; }
   const Q3BotModel& model(int32_t n) const {
     static const Q3BotModel none{};
-    return n >= 0 && static_cast<size_t>(n) < lib.models.size() ? lib.models[static_cast<size_t>(n)]
-                                                                : none;
+    const std::vector<Q3BotModel>& all = lib.entities.models;
+    return n >= 0 && static_cast<size_t>(n) < all.size() ? all[static_cast<size_t>(n)] : none;
   }
   bool mover_origin(int32_t n, sh::Vec3f& at) const {
-    return lib.mover_origin && lib.mover_origin(lib.world.context, n, at);
+    return q3_bot_mover_origin(lib.entities, n, at);
   }
-  int32_t entity_model(int32_t e) const {
-    return lib.entity_model ? lib.entity_model(lib.world.context, e) : 0;
-  }
+  int32_t entity_model(int32_t e) const { return q3_bot_entity_model(lib.entities, e); }
 
   // Whether the bot stands on the way's mover.
   bool on_mover(const Q3AasWay& w) const {
@@ -1068,7 +1067,8 @@ struct Mover {
 
 }  // namespace
 
-Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings) {
+Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
+                    std::vector<Q3BotModel> models) {
   Q3BotLib lib;
   lib.aas = &aas;
   lib.routes = q3_aas_routes(aas);
@@ -1082,7 +1082,13 @@ Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings) {
   lib.bfg_weapon = static_cast<int32_t>(n("weapindex_bfg10k"));
   const int32_t clients = static_cast<int32_t>(n("maxclients"));
   lib.hands.resize(static_cast<size_t>(clients > 0 ? clients : 0));
+  lib.entities = q3_bot_entities(std::move(models), static_cast<int32_t>(n("maxentities")));
   return lib;
+}
+
+void q3_bot_start_frame(Q3BotLib& lib, float time) {
+  lib.time = time;
+  q3_bot_world_frame(lib.entities, lib.links);
 }
 
 void q3_bot_move_begin(Q3BotMoveState& ms, const Q3BotMoveInit& init) {

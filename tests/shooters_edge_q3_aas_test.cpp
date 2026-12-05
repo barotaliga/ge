@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_bot_world.hpp"
 
 namespace {
 
@@ -244,4 +245,59 @@ TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
         sv::q3_bot_setting_number(s, "never_set") == 0.0f);
   const sv::Q3AasPhysics p = sv::q3_aas_physics_from(s);
   CHECK(p.max_steepness == 0.7f && p.max_step == 19.0f && p.friction == 6.0f);
+}
+
+TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
+  const sv::Q3Aas a = two_rooms();
+  // A map of the world and one plat, model 1.
+  ge::brush::Map map;
+  map.models.resize(2);
+  map.models[1].mins[0] = -32;
+  map.models[1].maxs[0] = 32;
+  map.models[1].maxs[2] = 8;
+  ge::brush::Entity world, plat_entity;
+  world.pairs = {{"classname", "worldspawn"}};
+  plat_entity.pairs = {{"classname", "func_plat"}, {"model", "*1"}};
+  map.entities = {world, plat_entity};
+  const std::vector<sv::Q3BotModel> models = sv::q3_bot_models(map);
+  CHECK(models.size() == size_t{2} && models[1].kind == sv::Q3BotModelKind::plat &&
+        models[0].kind == sv::Q3BotModelKind::other);
+  sh::Vec3f lo, hi;
+  sv::q3_bot_model_box(models, 1, {0, 90, 0}, lo, hi);
+  CHECK(lo.x == -hi.x && hi.x > 32.0f && hi.y == hi.x);
+
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings(), models);
+  CHECK(lib.entities.entities.size() == size_t{1024});
+  sv::q3_bot_start_frame(lib, 1.0f);
+  sv::Q3BotEntityState plat;
+  plat.kind = sv::kQ3BotMoverKind;
+  plat.solid = sv::q3bsolid::kModel;
+  plat.model = 1;
+  plat.origin = {-64, 0, 0};
+  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.0f));
+  sv::Q3BotEntityState item;
+  item.solid = sv::q3bsolid::kTrigger;
+  item.origin = {60, 10, 0};
+  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 9, &item, 1.0f));
+  CHECK(!sv::q3_bot_world_update(lib.entities, a, lib.links, 5000, &item, 1.0f));
+  // The plat takes its model's box and stands in the first room; the item is in the second.
+  CHECK(lib.entities.entities[7].state.maxs.x == 32.0f);
+  CHECK(sv::q3_bot_entity_area(a, lib.links, 7) == 1);
+  CHECK(sv::q3_bot_entity_area(a, lib.links, 9) == 2);
+  sh::Vec3f at;
+  CHECK(sv::q3_bot_mover_origin(lib.entities, 1, at) && at.x == -64.0f);
+  CHECK(!sv::q3_bot_mover_origin(lib.entities, 2, at));
+  CHECK(sv::q3_bot_entity_model(lib.entities, 7) == 1);
+  CHECK(sv::q3_bot_nearest_entity(lib.entities, {-40, 20, 50}, 1) == 7);
+  CHECK(sv::q3_bot_nearest_entity(lib.entities, {0, 0, 0}, 1) == 0);
+  CHECK(sv::q3_bot_next_entity(lib.entities, -1) == 7 && sv::q3_bot_next_entity(lib.entities, 7) == 9);
+  // A frame later only the plat is handed over: the item leaves the areas.
+  sv::q3_bot_start_frame(lib, 1.1f);
+  plat.origin.z = 16;
+  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.1f));
+  sv::q3_bot_start_frame(lib, 1.2f);
+  CHECK(sv::q3_bot_entity_area(a, lib.links, 9) == 0);
+  CHECK(sv::q3_bot_entity_area(a, lib.links, 7) == 1);
+  const sv::Q3BotEntity& e = lib.entities.entities[7];
+  CHECK(e.before.z == 0.0f && e.state.origin.z == 16.0f && e.since > 0.09f && e.since < 0.11f);
 }

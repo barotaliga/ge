@@ -35,10 +35,11 @@ int hex_digit(char c) {
   const char low = static_cast<char>(c | 0x20);
   return low >= 'a' && low <= 'f' ? low - 'a' + 10 : -1;
 }
+char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c | 0x20) : c; }
 bool same_name(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); ++i)
-    if ((a[i] | 0x20) != (b[i] | 0x20)) return false;
+    if (lower(a[i]) != lower(b[i])) return false;
   return true;
 }
 std::string written(const Token& t) { return t.kind == Kind::text ? '"' + t.text + '"' : t.text; }
@@ -398,16 +399,16 @@ bool Q3ScriptReader::raw(Token& t) {
 }
 
 bool Q3ScriptReader::on_line(Token& t) {
-  int32_t allowed = 0;
-  do {
-    if (!raw(t)) return false;
-    if (t.lines_before > allowed) {
+  // A token on the line, or on the next one just after a \ that carries the line on.
+  for (bool carried = false; raw(t);) {
+    if (t.lines_before > (carried ? 1 : 0)) {
       waiting_.push_back(t);
       return false;
     }
-    allowed = 1;
-  } while (is_mark(t, "\\"));
-  return true;
+    carried = is_mark(t, "\\");
+    if (!carried) return true;
+  }
+  return false;
 }
 
 bool Q3ScriptReader::processed(Token& t) {

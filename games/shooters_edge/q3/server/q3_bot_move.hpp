@@ -34,16 +34,11 @@
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_bot_world.hpp"
 
 namespace shooters_edge::server {
 
 // What an inline model of the map is to the bots, from its entity's class.
-enum class Q3BotModelKind : uint8_t { other = 0, plat = 1, bob = 2, door = 3, still = 4 };
-struct Q3BotModel {
-  sh::Vec3f mins, maxs;  // the model's own bounds
-  Q3BotModelKind kind = Q3BotModelKind::other;
-};
-
 // The bot library's state over one map, shared by every bot on it.
 struct Q3BotLib {
   const Q3Aas* aas = nullptr;
@@ -51,11 +46,7 @@ struct Q3BotLib {
   Q3AasLinks links;
   Q3AasWorld world;
   Q3AasPhysics physics;
-  std::vector<Q3BotModel> models;  // by inline model number
-  // Where the mover of inline model `model` stands now; false when there is none.
-  bool (*mover_origin)(void* context, int32_t model, sh::Vec3f& origin) = nullptr;
-  // The inline model an entity is drawn with (0 or less: none).
-  int32_t (*entity_model)(void* context, int32_t entity) = nullptr;
+  Q3BotEntities entities;  // the brush models and the entities the game hands over
   float time = 0;  // the bot library's clock, seconds
   // The server's step, barrier and gravity, and the weapons of a weapon jump (from the settings).
   float step = 0, barrier = 0, gravity = 0;
@@ -64,9 +55,12 @@ struct Q3BotLib {
   std::vector<Q3BotHands> hands;  // per client
 };
 
-// The bot library over `aas` (which must outlive it), with as many bots as the settings'
-// `maxclients`.
-Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings);
+// The bot library over `aas` (which must outlive it) and the map's brush models, with as many
+// bots as the settings' `maxclients` and entities as their `maxentities`.
+Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
+                    std::vector<Q3BotModel> models = {});
+// Begins a frame at clock `time` (seconds): the world's entities are handed over after it.
+void q3_bot_start_frame(Q3BotLib& lib, float time);
 
 // Move flags (bits): set by the game each frame (on the ground, teleported, water jump, walk,
 // grapple pull) or by the moving itself.

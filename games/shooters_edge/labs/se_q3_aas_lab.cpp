@@ -411,7 +411,7 @@ void run(gl::Lab& lab) {
                             kOnFoot, time, way))
         continue;
       ++moved;
-      sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings);
+      sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings, sv::q3_bot_models(*map));
       bots.world = bot_world(collide);
       sv::Q3BotMoveState ms;
       sv::Q3BotGoal goal;
