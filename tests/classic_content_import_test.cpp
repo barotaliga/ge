@@ -252,7 +252,7 @@ TEST(a_levels_track_and_its_kept_file) {
   CHECK(content::level_track("") == 0);
   const fs::path dir = fresh("kept");
   save(dir / "music/track04.flac", {'f', 'L', 'a', 'C'});
-  CHECK(content::track_path(dir.string(), 4) == (dir / "music/track04.flac").string());
+  CHECK(fs::path(content::track_path(dir.string(), 4)) == dir / "music" / "track04.flac");
   CHECK(content::track_path(dir.string(), 5).empty() && content::track_path("", 4).empty());
 }
 

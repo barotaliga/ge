@@ -368,7 +368,12 @@ TEST(host_and_join_as_dry_runs) {
   CHECK_MSG(listen.find("+sv deathmatch 1 +sv maxclients 4 +map e1m2") != std::string::npos,
             listen);
   // The window's program first, its words after it (they once took its place).
-  CHECK_MSG(listen.rfind((root / "bin" / "se").string() + " -game ", 0) == 0, listen);
+  #ifdef _WIN32
+  const std::string program = (root / "bin" / "se.exe").string();
+#else
+  const std::string program = (root / "bin" / "se").string();
+#endif
+  CHECK_MSG(listen.rfind(program + " -game ", 0) == 0, listen);
   // The window's own server takes the name, the password and the bots as its hosting settings.
   CHECK(run({"host", "--map=dm6", "--name=Friday night", "--password=moon", "--bots=3", "--dry-run",
              "--json"},

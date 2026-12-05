@@ -231,7 +231,8 @@ TEST(a_recording_plays_on_a_channel_and_a_stock_client_watches_it) {
   auto r = rig({}, dir);
   CHECK(word(*r, "mvdplay -l 0 duel").empty());
   CHECK(r->relay.spawned);
-  CHECK(logged(*r, "[dem0] -=- Reading from " + (dir / "duel.mvd2").string()));
+  // The relay joins its demos folder and the name with '/', as the game's own paths are.
+  CHECK(logged(*r, "[dem0] -=- Reading from " + dir.string() + "/duel.mvd2"));
   cn::Q2ClientEnd& v = watch(*r, "watcher");
   run(*r, 400, false);
   CHECK_MSG(v.stage == cn::ClientStage::active, v.refused + " " + v.error);
