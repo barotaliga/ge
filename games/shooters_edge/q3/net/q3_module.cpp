@@ -25,6 +25,7 @@
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
 
 namespace shooters_edge::net {
@@ -268,7 +269,7 @@ const NetModule q3_net_module{
     .remote_spectator = [](const Remote&) { return false; },
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
-    .remote_commands = [](ge::console::Console&, Remote&) {},
+    .remote_commands = &add_q3_remote_words,
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},
     .remote_frame = &on_frame,
     .remote_status = &on_status,

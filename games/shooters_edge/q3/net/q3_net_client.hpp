@@ -67,7 +67,8 @@ struct Q3ClientConfig {
   // carried; 3: its entities too), each message sent.
   int show_net = 0;
   bool show_send = false;
-  std::string ask;  // a word after the challenge request's own ("": a plain request)
+  bool show_drop = false;  // a snapshot thrown away is named there too
+  std::string ask;         // a word after the challenge request's own ("": a plain request)
   // The packs this client plays out of (q3_packs.hpp), for a server that checks them; each
   // one `wanted` is named in the proof as read from.
   Q3PackList packs;

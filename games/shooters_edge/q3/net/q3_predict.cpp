@@ -103,6 +103,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         move.cmd = end.moves[size_t(number & (kQ3MovesHeld - 1))];
         move.fixed_msec = p.fixed_msec;
         move.no_footsteps = p.no_footsteps;
+        move.worn = p.worn;
         gc::q3_move(ps, move, p.world);
         lifted = carried(move.cmd.server_time);
         p.guesses[size_t(number & (kQ3MovesHeld - 1))] = {move.cmd.server_time, place(ps) + lifted};

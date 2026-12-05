@@ -70,6 +70,12 @@ void add_q3_net_cvars(con::Console& c) {
          .kind = con::CvarKind::boolean,
          .values = "0: quiet (the default); 1: a line a packet",
          .related = "cl_shownet"});
+  v.add({.name = "cl_showtimedelta",
+         .fallback = "0",
+         .help = "Prints the server's clock against yours as each snapshot comes, in milliseconds.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: quiet (the default); 1: a line a snapshot",
+         .related = "cl_shownet cl_timenudge"});
   v.add({.name = "cl_timeout",
          .fallback = "200",
          .flags = con::kArchive,
