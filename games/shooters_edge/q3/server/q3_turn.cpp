@@ -43,6 +43,20 @@ namespace shooters_edge::server {
 
 namespace {
 
+// What a move met, a console line each, numbered by the moves the map has run: for a server
+// looking at how its players' bodies meet the map.
+void tell_met(Q3Game& g, uint8_t met) {
+  static constexpr struct {
+    uint8_t bit;
+    const char* word;
+  } kWords[] = {
+      {gc::kQ3MetStuck, "allsolid"}, {gc::kQ3MetLeft, "lift"},   {gc::kQ3MetThrown, "kickoff"},
+      {gc::kQ3MetSteep, "steep"},    {gc::kQ3MetLanded, "Land"}, {gc::kQ3MetClimbed, "stepped"},
+  };
+  for (const auto& w : kWords)
+    if (met & w.bit) q3_print(g, std::to_string(g.level.moves) + ":" + w.word + "\n");
+}
+
 // How far a command's time may run ahead of and behind the level's clock, and the most one
 // covers.
 constexpr int32_t kAheadMs = 200, kBehindMs = 1000, kLongestMs = 200;
@@ -302,6 +316,8 @@ void run(Turn& t) {
                                                  : gc::kQ3MaskPlayerSolid;
   c.old_origin = gc::q3_vec(ps.origin);
   gc::q3_move(ps, m, world_of(g));
+  ++g.level.moves;
+  if (g.set.debug_move) tell_met(g, m.met);
   c.worn_spent = counted && ps.weapon == held_weapon ? rounds - ps.ammo[held_weapon] : 0;
   note_events();
   show(g, e, c);

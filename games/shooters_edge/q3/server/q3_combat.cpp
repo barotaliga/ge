@@ -236,6 +236,12 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
   if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
   if (hurt.suit) q3_add_event(g, target, gc::kQ3EvPowerupBattleSuit, 0);
   if (!hurt.landed) return 0;
+  if (g.set.debug_damage) {
+    // The time, whom it struck, the health before, what it takes and what the armour kept.
+    q3_print(g, std::to_string(g.level.time) + ": client:" + std::to_string(target.s.number) +
+                    " health:" + std::to_string(target.health) + " damage:" +
+                    std::to_string(hurt.take) + " armor:" + std::to_string(hurt.armour) + "\n");
+  }
 
   // The dealer's hit count (down for a team mate), and what his client shows of the victim:
   // the health and the armour before this hit.

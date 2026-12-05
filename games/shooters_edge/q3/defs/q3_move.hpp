@@ -139,6 +139,17 @@ struct Q3WornClock {
   bool swings = false;
 };
 
+// What the body met on its way through a command, for a server's look at its moves: each a bit of
+// `Q3Move::met`.
+enum Q3MoveMet : uint8_t {
+  kQ3MetStuck = 1,     // it began inside something solid and found no way out
+  kQ3MetLeft = 2,      // it walked off a drop deeper than a step
+  kQ3MetThrown = 4,    // it was thrown up off the ground
+  kQ3MetSteep = 8,     // it stood on ground too steep to stand on
+  kQ3MetLanded = 16,   // it came down onto ground
+  kQ3MetClimbed = 32,  // it climbed a step
+};
+
 struct Q3Move {
   // In. The move may rewrite `cmd` (a talking player's wishes, a held jump's up wish) and
   // `trace_mask` (a dead player's).
@@ -158,6 +169,7 @@ struct Q3Move {
   int32_t water_type = 0;           // the contents at the feet when in a liquid
   int32_t water_level = 0;          // 0 dry, 1 feet, 2 waist, 3 eyes
   float xy_speed = 0;
+  uint8_t met = 0;  // `Q3MoveMet` bits, over every slice of the command
 };
 
 // Runs `m.cmd` on `ps`.
