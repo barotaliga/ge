@@ -48,6 +48,20 @@ size_t shared_front(std::string_view a, std::string_view b) {
   return i;
 }
 
+// `text` less the colour marks a name may carry (a caret and the character after it; two carets
+// are one shown), into `out`.
+void without_colours(std::string_view text, std::string& out) {
+  out.clear();
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '^' && i + 1 < text.size()) {
+      if (text[i + 1] == '^') out += '^';  // two carets: one shown
+      ++i;
+      continue;
+    }
+    out += text[i];
+  }
+}
+
 }  // namespace
 
 std::string_view short_name(std::string_view name, std::string_view prefixes) {
@@ -83,7 +97,14 @@ void short_names(std::span<const std::string> names, std::span<const std::string
       }
       if (tag > 0) shown = rest_of(shown, tag);
     }
-    if (out[i] != shown) out[i].assign(shown);
+    // The HUD draws a name in its side's colour: the name's own colour marks are left out.
+    if (shown.find('^') != std::string_view::npos) {
+      thread_local std::string plain;
+      without_colours(shown, plain);
+      if (out[i] != plain) out[i] = plain;
+    } else if (out[i] != shown) {
+      out[i].assign(shown);
+    }
   }
 }
 

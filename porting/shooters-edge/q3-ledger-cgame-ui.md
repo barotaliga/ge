@@ -28,7 +28,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
 | cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | missing | rank 3: our `viewsize` means HUD parts (100 to 120); the view is never shrunk |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
-| cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | missing | rank 3: the blob is always drawn (`games/shooters_edge/q3/client/q3_marks.cpp`); no setting |
+| cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
 | cvar.cg_gibs | `cg_gibs 1` | every piece of a body that bursts (0: the skull or brain alone) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_draw2d | `cg_draw2D 1` | whether anything is drawn over the view | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawstatus | `cg_drawStatus 1` | whether the status bar is drawn | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -48,7 +48,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
-| cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | missing | rank 3: marks are always left (`games/shooters_edge/q3/client/q3_marks.cpp`); not registered (menu row dim) |
+| cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | missing | rank 3: fixed at 400 (`games/shooters_edge/q3/client/q3_effects.cpp`) |
 | cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | missing | rank 3: no offset setting (`docs/goals/M65d1.md` § the held weapon's rest) |
@@ -97,13 +97,13 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_timescalefadeend | `cg_timescaleFadeEnd 1` | the game speed a fade ends at | missing | rank 3: no setting |
 | cvar.cg_timescalefadespeed | `cg_timescaleFadeSpeed 0` | how fast the game speed fades to its end | missing | rank 3: no setting |
 | cvar.timescale | `timescale 1` | the game's speed (the client game moves it during a fade) | missing | rank 3: verify: the fade is not played; `timescale` itself is the engine reader's |
-| cvar.cg_scoreplums | `cg_scorePlums 1` | the score that rises over a kill; told to the server | missing | rank 3: the score is always drawn (`games/shooters_edge/q3/client/q3_plum.cpp`); no setting |
+| cvar.cg_scoreplums | `cg_scorePlums 1` | the score that rises over a kill; told to the server | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`; sent in the user info |
 | cvar.cg_smoothclients | `cg_smoothClients 0` | other players drawn ahead along their speed between snapshots; told to the server | missing | rank 3: no setting; others are drawn between two snapshots (`q3_scene_glide`) |
 | cvar.com_cameramode | `com_cameraMode 0` | a scripted camera's switch (cheat; unused by the base game) | not-taken | our design: no meaning in our program (the scripted camera was never shipped) |
 | cvar.pmove_fixed | `pmove_fixed 0` | read from the server: moves run in fixed steps | done | `games/shooters_edge/q3/net/q3_remote.cpp`, `q3_predict.hpp` (`fixed_msec`) |
 | cvar.pmove_msec | `pmove_msec 8` | the fixed step's length, held between 8 and 33 | done | `games/shooters_edge/q3/net/q3_remote.cpp`, `q3_predict.hpp` |
 | cvar.cg_notaunt | `cg_noTaunt 0` | taunting voice chats dropped (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
-| cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | missing | rank 3: the smoke is always drawn; no setting |
+| cvar.cg_noprojectiletrail | `cg_noProjectileTrail 0` | no smoke behind rockets and grenades | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.ui_smallfont | `ui_smallFont 0.25` | Team Arena's HUD letter size | not-taken | our design: no meaning in our program: read only by Team Arena's HUD, inert in the base game |
 | cvar.ui_bigfont | `ui_bigFont 0.4` | Team Arena's HUD letter size | not-taken | our design: as `ui_smallFont` |
 | cvar.cg_oldrail | `cg_oldRail 1` | 1: a rail is its core alone; 0: rings wound round it in the second colour | missing | rank 3: the core alone is drawn (`docs/goals/M65d1.md`); no setting for the rings |
@@ -304,7 +304,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.death1 | death, first cry | the figure's first death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.death2 | death, second cry | the figure's second death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.death3 | death, third cry | the figure's third death cry | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.obituary | a death is told | the death's line in the console (the `msg.obit.*` rows), "You fragged ..." centred for the killer, the killer's name kept for the board | missing | rank 1: only the killer's name is kept for the board (`q3_demo_play.cpp`); no line is printed and nothing is centred |
+| ev.obituary | a death is told | the death's line in the console (the `msg.obit.*` rows), "You fragged ..." centred for the killer, the killer's name kept for the board | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`tell_death`), the words in `q3_obituary.cpp`; the frag feed reads the line back |
 | ev.powerup-quad | quad damage starts | the quad's sound on the item channel | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.powerup-battlesuit | battle suit starts | the suit's sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.powerup-regen | regeneration ticks | the regeneration sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
@@ -589,41 +589,41 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 
 ## Printed messages, quoted exactly
 
-A death line is the victim's name, a space, the words below, and for a kill the killer's name and the tail. No death line is printed by our client today, so every `msg.obit.*` row is missing for the same reason, said once on the first.
+A death line is the victim's name, a space, the words below, and for a kill the killer's name and the tail. Our client prints them from the death event (`games/shooters_edge/q3/client/q3_obituary.cpp`, held by `tests/shooters_edge_q3_obituary_test.cpp`).
 
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| msg.obit.suicide | `<victim> suicides.` | the `kill` command | missing | rank 1: the client prints no death line at all (`games/shooters_edge/q3/client/q3_demo_play.cpp` keeps only the killer for the board) |
-| msg.obit.falling | `<victim> cratered.` | a fall | missing | rank 1: as above |
-| msg.obit.crush | `<victim> was squished.` | crushed by a mover | missing | rank 1: as above |
-| msg.obit.water | `<victim> sank like a rock.` | drowned | missing | rank 1: as above |
-| msg.obit.slime | `<victim> melted.` | slime | missing | rank 1: as above |
-| msg.obit.lava | `<victim> does a back flip into the lava.` | lava | missing | rank 1: as above |
-| msg.obit.laser | `<victim> saw the light.` | a level's laser | missing | rank 1: as above |
-| msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | missing | rank 1: as above |
-| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 1: as above |
-| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 1: as above |
-| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 1: as above |
-| msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | missing | rank 1: as above |
-| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 1: as above |
-| msg.obit.grapple | `<victim> was caught by <killer>` | the hook | missing | rank 1: as above |
-| msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | missing | rank 1: as above |
-| msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | missing | rank 1: as above |
-| msg.obit.shotgun | `<victim> was gunned down by <killer>` | the shotgun | missing | rank 1: as above |
-| msg.obit.grenade | `<victim> ate <killer>'s grenade` | a grenade's direct hit | missing | rank 1: as above |
-| msg.obit.grenade-splash | `<victim> was shredded by <killer>'s shrapnel` | a grenade's blast | missing | rank 1: as above |
-| msg.obit.rocket | `<victim> ate <killer>'s rocket` | a rocket's direct hit | missing | rank 1: as above |
-| msg.obit.rocket-splash | `<victim> almost dodged <killer>'s rocket` | a rocket's blast | missing | rank 1: as above |
-| msg.obit.plasma | `<victim> was melted by <killer>'s plasmagun` | plasma, direct or blast | missing | rank 1: as above |
-| msg.obit.railgun | `<victim> was railed by <killer>` | the railgun | missing | rank 1: as above |
-| msg.obit.lightning | `<victim> was electrocuted by <killer>` | the lightning gun | missing | rank 1: as above |
-| msg.obit.bfg | `<victim> was blasted by <killer>'s BFG` | the BFG, direct or blast | missing | rank 1: as above |
-| msg.obit.telefrag | `<victim> tried to invade <killer>'s personal space` | a telefrag | missing | rank 1: as above |
-| msg.obit.other | `<victim> was killed by <killer>` | any other kill | missing | rank 1: as above |
-| msg.obit.unknown | `<victim> died.` | a death with no killer and no known cause | missing | rank 1: as above |
-| msg.frag.ffa | `You fragged <victim>` then `<place> place with <score>` | centred for the killer in a free for all | missing | rank 1: not centred |
-| msg.frag.team | `You fragged <victim>` | centred for the killer in a team game | missing | rank 1: not centred |
+| msg.obit.suicide | `<victim> suicides.` | the `kill` command | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.falling | `<victim> cratered.` | a fall | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.crush | `<victim> was squished.` | crushed by a mover | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.water | `<victim> sank like a rock.` | drowned | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.slime | `<victim> melted.` | slime | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.lava | `<victim> does a back flip into the lava.` | lava | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.laser | `<victim> saw the light.` | a level's laser | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.grapple | `<victim> was caught by <killer>` | the hook | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.shotgun | `<victim> was gunned down by <killer>` | the shotgun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.grenade | `<victim> ate <killer>'s grenade` | a grenade's direct hit | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.grenade-splash | `<victim> was shredded by <killer>'s shrapnel` | a grenade's blast | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.rocket | `<victim> ate <killer>'s rocket` | a rocket's direct hit | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.rocket-splash | `<victim> almost dodged <killer>'s rocket` | a rocket's blast | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.plasma | `<victim> was melted by <killer>'s plasmagun` | plasma, direct or blast | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.railgun | `<victim> was railed by <killer>` | the railgun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.lightning | `<victim> was electrocuted by <killer>` | the lightning gun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.bfg | `<victim> was blasted by <killer>'s BFG` | the BFG, direct or blast | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.telefrag | `<victim> tried to invade <killer>'s personal space` | a telefrag | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.other | `<victim> was killed by <killer>` | any other kill | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.obit.unknown | `<victim> died.` | a death with no killer and no known cause | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
+| msg.frag.ffa | `You fragged <victim>` then `<place> place with <score>` | centred for the killer in a free for all | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
+| msg.frag.team | `You fragged <victim>` | centred for the killer in a team game | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_fragged_line`) |
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
 | msg.use.none | `No item to use` | centred when use is pressed with nothing held | missing | rank 3: not centred |
 | msg.use.item | `Use <item>` | centred when a held item is used | missing | rank 3: not centred |
@@ -814,7 +814,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.page | `GAME OPTIONS` | what the game draws, and how | done | P |
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
 | menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | missing | rank 3: dim: the setting is not registered |
-| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: dim: the setting is not registered |
+| menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
 | menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
 | menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |

@@ -202,6 +202,23 @@ DemoRead next_client(Demo& d, std::string& error) {
       if (d.cmd_size == 0) d.cmd_size = chain_ok(b, rec, 24, 16) ? 24 : 28;
       const size_t n = static_cast<size_t>(d.cmd_size) + 12;
       if (at + n > b.size()) return DemoRead::end;
+      {
+        // The command struct: the msec byte, three bytes of padding, the angles as three f32, the
+        // three axes as i16, the buttons and the impulse; a padded one ends in four bytes more.
+        DemoCmd c;
+        c.time = t;
+        c.msec = b[at];
+        c.angles = {f32_at(b, at + 4), f32_at(b, at + 8), f32_at(b, at + 12)};
+        const auto i16 = [&](size_t o) {
+          return static_cast<int>(static_cast<int16_t>(b[o] | b[o + 1] << 8));
+        };
+        c.forward = i16(at + 16);
+        c.side = i16(at + 18);
+        c.up = i16(at + 20);
+        c.buttons = b[at + 22];
+        c.impulse = b[at + 23];
+        d.state.commands.push_back(c);
+      }
       at += static_cast<size_t>(d.cmd_size);
       // The command's angles are the view's, but in the intermission its message's stand.
       if (!d.state.intermission)
@@ -569,6 +586,7 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.prints.clear();
   d.state.frags_set.clear();
   d.state.effects.clear();
+  d.state.commands.clear();
   d.state.centre.clear();
   d.state.set_angles = 0;
   d.state.aim_bend = -1;

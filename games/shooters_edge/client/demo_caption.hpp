@@ -83,13 +83,16 @@ struct DemoNotices {
   double centre_until = 0;
   // This frame's prints and centre print from `s`, at `t` s.
   void take(const DemoState& s, double t);
+  // The same from `prints` and `centre` alone (a caller that keeps some lines out: the frag
+  // feed's).
+  void take(std::span<const DemoPrint> prints, const std::string& centre, double t);
   // The lines still on screen at `t` (the old ones dropped), as caption lines.
   std::vector<CaptionLine> at(double t);
 };
 
 // The font's bytes as plain ASCII: the gold half folded onto the white, the gold figures as their
 // digits, the brackets and rules as `[`, `]` and `-`, the dots as `.`, every other control byte
-// dropped.
+// dropped, and a colour mark (a caret and the character after it) left out.
 std::string plain_text(std::string_view text);
 
 // The lines for `s` at `t` s on the demo's timeline; `title` the map's title ("": none).

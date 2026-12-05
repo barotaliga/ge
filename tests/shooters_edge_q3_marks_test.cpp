@@ -301,3 +301,18 @@ TEST(marks_are_kept_up_to_their_room_and_shadows_are_made_anew_each_frame) {
   shadows.add(stage.map, nullptr, 1000, standing, none, most);
   CHECK(none.placed().empty());
 }
+
+TEST(marks_switched_off_leave_none_and_hide_those_made) {
+  Stage stage;
+  CHECK(stage.open());
+  CHECK(lying_on(stage.frame(burst_at(1000, true)).meshes, 1, 0) != nullptr);
+  // Switched off: the mark made is not drawn, and a new burst stamps none.
+  stage.picture.q3fx.marks = false;
+  CHECK(lying_on(stage.frame(empty_at(1100)).meshes, 1, 0) == nullptr);
+  CHECK(lying_on(stage.frame(burst_at(1200, true)).meshes, 1, 0) == nullptr);
+  // Back on: the first is there again, the second never was.
+  stage.picture.q3fx.marks = true;
+  const ba::PlacedMesh* mark = lying_on(stage.frame(empty_at(1300)).meshes, 1, 0);
+  CHECK(mark != nullptr);
+  if (mark != nullptr) CHECK(near(area_of(*mark), 16.0f * 16.0f, 0.05f));
+}
