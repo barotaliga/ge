@@ -115,7 +115,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cmd.heartbeat` | `heartbeat` | Beats to the masters now | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
 | `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`empty_server`); ours: the server stays up on its map, empty |
 | `cmd.sectorlist` | `sectorlist` | Debug: counts the entities in each sector of the world | missing | rank 3: no such word |
-| `cmd.say` | `say <text>` (dedicated only) | A chat line to everyone from `console:` | missing | rank 3: the rules' `say` prints `server: <text>` as a print, not a chat line from `console:` (games/shooters_edge/q3/server/q3_commands.cpp) |
+| `cmd.say` | `say <text>` (dedicated only) | A chat line to everyone from `console:` | done | the dedicated console sends `chat "console: <text>"` to everyone; nothing said, nothing sent (games/shooters_edge/q3/net/q3_dedicated.cpp) |
 | `cmd.game-console` | any other word | Offered to the game module first; taken there it never reaches the console's own commands | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' words: entitylist, forceteam, addip, removeip, listip, say) |
 
 ## Common settings
@@ -189,9 +189,9 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | `cmd.cvar_restart` | `cvar_restart` | Puts every setting back to its default and forgets those a user made | missing | rank 3: ours: `resetall` (engine/console/console_more.cpp); this name is not a synonym |
 | `cmd.cvar-print` | `<variable>` alone | Prints `"name" is:"value" default:"value"` and a latched value | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.cvar-set` | `<variable> <value>` | Sets it; refusals: `is read only.`, `is write protected.`, `is cheat protected.`, `will be changed upon restarting.` | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (our words) |
-| `cmd.path` | `path` | Prints the search path: each pack with its file count and whether it is on the pure list, each folder, the open handles | missing | rank 3: the window has it (engine/vfs/search_commands.hpp, games/shooters_edge/client/game_folder.cpp); the Quake III dedicated server's console has not |
-| `cmd.dir` | `dir <directory> [extension]` | Lists a folder of the game | missing | rank 3: the window has it (engine/vfs/search_commands.hpp); the Quake III dedicated server's console has not |
-| `cmd.fdir` | `fdir <filter>` | Lists the files matching a filter, then `<n> files listed` | missing | rank 3: the window has it (engine/vfs/search_commands.hpp); the Quake III dedicated server's console has not |
+| `cmd.path` | `path` | Prints the search path: each pack with its file count and whether it is on the pure list, each folder, the open handles | done | the dedicated server's console lists the search path, the source searched first at the top (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| `cmd.dir` | `dir <directory> [extension]` | Lists a folder of the game | done | the dedicated server's console answers it over the classic file words (games/shooters_edge/classic/content/fs_words.hpp) |
+| `cmd.fdir` | `fdir <filter>` | Lists the files matching a filter, then `<n> files listed` | done | the dedicated server's console answers it over the classic file words; the count line is `<n> files listed` |
 | `cmd.touchfile` | `touchFile <file>` | Opens a file and closes it, so its pack counts as used | missing | rank 3: no such word |
 | `cmd.meminfo` | `meminfo` | Prints the memory zones' totals and marks | missing | rank 3: no such word; ours: the profiler's counts (engine/prof) |
 | `cmd.zonelog` | `zonelog` (debug builds) | Writes the zone's blocks to a log | not-taken | our design: no memory zones |
@@ -256,7 +256,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `svcmd.cs` | `cs <index> "<text>"` | A config string that changed mid-level | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `svcmd.bcs` | `bcs0`, `bcs1`, `bcs2 <index> "<piece>"` | A config string of 1000 characters or more, in pieces: first, middle, last | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `svcmd.map_restart` | `map_restart` | Tells each client the match starts again in place | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `svcmd.chat` | `chat "console: <text>"` | The console's `say` | missing | rank 3: the rules send `print "server: <text>"` (games/shooters_edge/q3/server/q3_commands.cpp) |
+| `svcmd.chat` | `chat "console: <text>"` | The console's `say` | done | the console's `say` is the dedicated server's own word, ahead of the rules (games/shooters_edge/q3/net/q3_dedicated.cpp) |
 
 ## Client-to-server message kinds and the commands the server itself takes
 
@@ -411,7 +411,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `msg.con.rcon` | `Rcon from <address>:` / `Bad rcon from <address>:` and the line | Printed on the server's console for every remote line | done | games/shooters_edge/q3/net/q3_net_server.cpp (one line each, the sender and the line) |
 | `msg.con.nomap` | `Can't find map maps/<name>.bsp` | `map` with a name no pack has; the match goes on | done | games/shooters_edge/q3/net/q3_dedicated.cpp (ours: `There is no map "<name>" in the game's packs.`) |
 | `msg.con.notrunning` | `Server is not running.` | An operator command before any map | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the server never runs without a map) |
-| `msg.con.noplayer` | `No player specified.` / `Player <name> is not on the server` | `kick`, `banUser`, `dumpuser` with no or an unknown name | missing | rank 3: by-name words are absent on the Quake III server |
+| `msg.con.noplayer` | `No player specified.` / `Player <name> is not on the server` | `kick`, `banUser`, `dumpuser` with no or an unknown name | done | `kick` and `dumpuser` by name say "No player here is named <name>." and `kick` with no name says which word takes a slot (games/shooters_edge/q3/net/q3_dedicated.cpp); `banUser` is not a word |
 | `msg.con.badslot` | `Bad slot number: <text>` / `Bad client slot: <n>` / `Client <n> is not active` | `clientkick`, `banClient` with a bad slot | done | games/shooters_edge/q3/net/q3_dedicated.cpp (ours: `No client sits in slot <n>.`) |
 | `msg.con.hostkick` | `Cannot kick host player` (told to everyone) | `kick` on the local client | missing | rank 3: no local client on the dedicated server; verify the window's |
 | `msg.con.hitch` | `Hitch warning: <n> msec frame time` | A dedicated server's frame took over 500 ms | missing | rank 3: not printed |
