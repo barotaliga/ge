@@ -5,12 +5,12 @@
 //   a bobbing platform, a door or a static model (anything else, other). A turned model's box is
 //   the cube its farthest corner sweeps.
 // - **Entities**: each frame the game hands over every entity the bots should know (its kind,
-//   place, box, model, ground, frame, event, powerups, weapon, animations); an entity handed nothing
-//   is shut out of the areas. A frame begins by shutting out every entity not handed over in the
-//   frame before, then marking all as not yet seen. An entity of a box keeps the box handed over;
-//   one of a brush model takes the model's box. Its box is linked into the bot map's areas (grown
-//   by a standing body) when it moves, its box changes or a brush model turns, and on the first
-//   frame; the world itself is never linked.
+//   place, box, model, ground, frame, event, powerups, weapon, animations); an entity handed
+//   nothing is shut out of the areas. A frame begins by shutting out every entity not handed over
+//   in the frame before, then marking all as not yet seen. An entity of a box keeps the box handed
+//   over; one of a brush model takes the model's box. Its box is linked into the bot map's areas
+//   (grown by a standing body) when it moves, its box changes or a brush model turns, and on the
+//   first frame; the world itself is never linked.
 // - **Asked**: the next entity seen this frame, where the mover of a model stands, the entity of a
 //   model nearest a point (within 40 units across), and the area an entity is best reached in (the
 //   first of its areas that is grounded or swum in, else its first area).
@@ -62,10 +62,10 @@ struct Q3BotEntityState {
 // What the library keeps of it.
 struct Q3BotEntity {
   Q3BotEntityState state;
-  bool seen = false;               // handed over this frame
-  int32_t number = 0;              // its entity number
-  float since = 0, at = 0;         // seconds between its last two hand-overs; the clock at the last
-  sh::Vec3f before;                // where it stood before the last hand-over
+  bool seen = false;        // handed over this frame
+  int32_t number = 0;       // its entity number
+  float since = 0, at = 0;  // seconds between its last two hand-overs; the clock at the last
+  sh::Vec3f before;         // where it stood before the last hand-over
 };
 
 struct Q3BotEntities {

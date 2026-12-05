@@ -136,13 +136,19 @@ bool q3_bot_read_weapons(const Q3ScriptOpen& open, const std::string& file, Q3Bo
     if (!w.valid) continue;
     const std::string what = w.name.empty() ? "weapon " + std::to_string(w.number) : w.name;
     if (w.name.empty() || w.projectile.empty()) {
-      notes.push_back(file + ": " + what + " has no " + (w.name.empty() ? "name" : "projectile"));
+      std::string why = file;
+      why += ": " + what + " has no ";
+      why += w.name.empty() ? "name" : "projectile";
+      notes.push_back(why);
       return false;
     }
     const auto p = std::find_if(fired.begin(), fired.end(),
                                 [&](const Q3BotProjectile& x) { return x.name == w.projectile; });
     if (p == fired.end()) {
-      notes.push_back(file + ": " + what + " fires " + w.projectile + ", which no record names");
+      std::string why = file;
+      why += ": " + what + " fires " + w.projectile;
+      why += ", which no record names";
+      notes.push_back(why);
       return false;
     }
     w.fired = *p;

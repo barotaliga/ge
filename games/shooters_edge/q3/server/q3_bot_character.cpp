@@ -103,6 +103,13 @@ int32_t kept(const Q3BotCharacters& c, const std::string& file, float skill) {
   return 0;
 }
 
+// A slot known to hold a character (one just loaded into it).
+Q3BotCharacter& held(Q3BotCharacters& c, int32_t n) {
+  std::optional<Q3BotCharacter>& slot = c.slots[static_cast<size_t>(n)];
+  if (!slot.has_value()) slot.emplace();
+  return *slot;
+}
+
 int32_t free_slot(const Q3BotCharacters& c) {
   for (size_t n = 1; n < c.slots.size(); ++n)
     if (!c.slots[n]) return static_cast<int32_t>(n);
@@ -115,17 +122,15 @@ int32_t free_slot(const Q3BotCharacters& c) {
 int32_t load_block(Q3BotCharacters& c, const std::string& file, float skill, bool again) {
   const int32_t slot = free_slot(c);
   if (slot == 0) return 0;
-  const auto rounded = static_cast<int32_t>(skill + 0.5f);
+  const auto rounded = static_cast<int32_t>(std::lround(skill));
   struct Try {
     const std::string* file;
     int32_t block;
     float kept_skill;
   };
   const std::string fallback = kQ3BotDefaultCharacter;
-  const Try tries[] = {{&file, rounded, skill},
-                       {&fallback, rounded, skill},
-                       {&file, -1, -1},
-                       {&fallback, -1, -1}};
+  const Try tries[] = {
+      {&file, rounded, skill}, {&fallback, rounded, skill}, {&file, -1, -1}, {&fallback, -1, -1}};
   for (const Try& t : tries) {
     if (!again) {
       if (const int32_t n = kept(c, *t.file, t.kept_skill); n != 0) return n;
@@ -146,8 +151,8 @@ int32_t load_filled(Q3BotCharacters& c, const std::string& file, float skill) {
   const int32_t fallback = load_block(c, kQ3BotDefaultCharacter, skill, false);
   const int32_t own = load_block(c, file, skill, c.read_again);
   if (fallback == 0 || own == 0) return own;
-  Q3BotCharacter& ch = *c.slots[static_cast<size_t>(own)];
-  const Q3BotCharacter& base = *c.slots[static_cast<size_t>(fallback)];
+  Q3BotCharacter& ch = held(c, own);
+  const Q3BotCharacter& base = held(c, fallback);
   for (size_t i = 0; i < ch.traits.size(); ++i)
     if (ch.traits[i].kind == Kind::none) ch.traits[i] = base.traits[i];
   return own;
@@ -157,8 +162,8 @@ int32_t load_filled(Q3BotCharacters& c, const std::string& file, float skill) {
 int32_t blend(Q3BotCharacters& c, int32_t low, int32_t high, float skill) {
   const int32_t slot = free_slot(c);
   if (slot == 0) return 0;
-  const Q3BotCharacter& a = *c.slots[static_cast<size_t>(low)];
-  const Q3BotCharacter& b = *c.slots[static_cast<size_t>(high)];
+  const Q3BotCharacter& a = held(c, low);
+  const Q3BotCharacter& b = held(c, high);
   Q3BotCharacter out;
   out.file = a.file;
   out.skill = skill;
@@ -222,11 +227,12 @@ const Q3BotCharacter* q3_bot_character(Q3BotCharacters& c, int32_t n) {
     note(c, "there is no character slot " + std::to_string(n));
     return nullptr;
   }
-  if (!c.slots[static_cast<size_t>(n)]) {
+  std::optional<Q3BotCharacter>& slot = c.slots[static_cast<size_t>(n)];
+  if (!slot.has_value()) {
     note(c, "character slot " + std::to_string(n) + " is empty");
     return nullptr;
   }
-  return &*c.slots[static_cast<size_t>(n)];
+  return &*slot;
 }
 
 float q3_bot_trait_fraction(Q3BotCharacters& c, int32_t n, int32_t index) {
@@ -239,8 +245,7 @@ float q3_bot_trait_fraction(Q3BotCharacters& c, int32_t n, int32_t index) {
   return t->kind == Kind::whole ? static_cast<float>(t->whole) : t->fraction;
 }
 
-float q3_bot_trait_fraction(Q3BotCharacters& c, int32_t n, int32_t index, float least,
-                            float most) {
+float q3_bot_trait_fraction(Q3BotCharacters& c, int32_t n, int32_t index, float least, float most) {
   if (q3_bot_character(c, n) == nullptr) return 0;
   if (least > most) {
     note(c, "trait " + std::to_string(index) + " can't be held between bounds the wrong way");

@@ -50,11 +50,25 @@ int binding(const Token& t) {
     std::string_view op;
     int bind;
   };
-  static constexpr std::array<Row, 19> kRows{{{"*", 15},  {"/", 15},  {"%", 15}, {"+", 14},
-                                              {"-", 14},  {"<<", 13}, {">>", 13}, {"<", 12},
-                                              {"<=", 12}, {">", 12},  {">=", 12}, {"==", 11},
-                                              {"!=", 11}, {"&", 10},  {"^", 9},   {"|", 8},
-                                              {"&&", 7},  {"||", 6},  {"?", 5}}};
+  static constexpr std::array<Row, 19> kRows{{{"*", 15},
+                                              {"/", 15},
+                                              {"%", 15},
+                                              {"+", 14},
+                                              {"-", 14},
+                                              {"<<", 13},
+                                              {">>", 13},
+                                              {"<", 12},
+                                              {"<=", 12},
+                                              {">", 12},
+                                              {">=", 12},
+                                              {"==", 11},
+                                              {"!=", 11},
+                                              {"&", 10},
+                                              {"^", 9},
+                                              {"|", 8},
+                                              {"&&", 7},
+                                              {"||", 6},
+                                              {"?", 5}}};
   if (t.kind != Kind::mark) return 0;
   for (const Row& r : kRows)
     if (r.op == t.text) return r.bind;
@@ -120,8 +134,8 @@ class Sum {
     if (t->kind == Kind::name && t->text == "defined") return defined(v);
     if (is_mark(*t, "(")) {
       const Token* close = nullptr;
-      if (!climb(1, v) || (close = peek()) == nullptr || !is_mark(*close, ")"))
-        return refuse("a ( without its )");
+      if (climb(1, v)) close = peek();
+      if (close == nullptr || !is_mark(*close, ")")) return refuse("a ( without its )");
       ++at_;
       return true;
     }
@@ -159,8 +173,7 @@ class Sum {
     const auto s = [](uint64_t x) { return static_cast<int64_t>(x); };
     if (!whole_ && (op == "%" || op == "<<" || op == ">>" || op == "&" || op == "^" || op == "|"))
       return refuse(op + " can't be used on fractions");
-    if ((op == "/" || op == "%") && (whole_ ? b.i == 0 : b.f == 0))
-      return refuse("divide by zero");
+    if ((op == "/" || op == "%") && (whole_ ? b.i == 0 : b.f == 0)) return refuse("divide by zero");
     const auto both = [&](bool i, bool f) { a = {i ? 1 : 0, f ? 1.0 : 0.0}; };
     if (op == "*") a = {s(u(a.i) * u(b.i)), a.f * b.f};
     if (op == "/") a = {b.i == -1 ? s(0 - u(a.i)) : (whole_ ? a.i / b.i : 0), a.f / b.f};
@@ -250,8 +263,7 @@ bool Q3ScriptReader::scan(File& f, Token& t) {
       if (s[f.at] == '\n') ++f.line;
       ++f.at;
     }
-    if (f.at + 1 >= s.size() || s[f.at] != '/' || (s[f.at + 1] != '/' && s[f.at + 1] != '*'))
-      break;
+    if (f.at + 1 >= s.size() || s[f.at] != '/' || (s[f.at + 1] != '/' && s[f.at + 1] != '*')) break;
     const bool to_line_end = s[f.at + 1] == '/';
     const size_t end = to_line_end ? s.find('\n', f.at) : s.find("*/", f.at + 2);
     const size_t stop = end == std::string::npos ? s.size() : end + (to_line_end ? 0 : 2);
@@ -308,7 +320,8 @@ bool Q3ScriptReader::scan_text(File& f, Token& t, char quote) {
     const bool hex = e == 'x';
     if (!hex && !digit(e)) return fail(std::string("an unknown escape \\") + e);
     int code = hex ? 0 : e - '0';
-    for (int d = 0; f.at < s.size() && (d = hex ? hex_digit(s[f.at]) : (digit(s[f.at]) ? s[f.at] - '0' : -1)) >= 0;
+    for (int d = 0; f.at < s.size() &&
+                    (d = hex ? hex_digit(s[f.at]) : (digit(s[f.at]) ? s[f.at] - '0' : -1)) >= 0;
          ++f.at)
       code = code < 256 ? code * (hex ? 16 : 10) + d : code;
     if (code > 255) {
@@ -484,8 +497,7 @@ bool Q3ScriptReader::signed_number(Token& out) {
 
 // ---- defines ----
 
-bool Q3ScriptReader::arguments(const Define& d,
-                               std::vector<std::vector<Token>>& args) {
+bool Q3ScriptReader::arguments(const Define& d, std::vector<std::vector<Token>>& args) {
   Token t;
   if (!raw(t) || !is_mark(t, "(")) return fail("a define with parameters used without them");
   args.assign(1, {});
@@ -497,7 +509,7 @@ bool Q3ScriptReader::arguments(const Define& d,
       args.emplace_back();
       continue;
     }
-    args.back().push_back(std::move(t));
+    args.back().push_back(t);
   }
   if (args.size() > d.params.size()) return fail("a define given more parameters than it takes");
   if (args.size() < d.params.size()) {
@@ -528,7 +540,8 @@ bool Q3ScriptReader::expand(const Token& at, const Define& d) {
   for (size_t i = 0; i < d.body.size(); ++i) {
     const Token& b = d.body[i];
     if (const int p = param(b); p >= 0) {
-      out.insert(out.end(), args[static_cast<size_t>(p)].begin(), args[static_cast<size_t>(p)].end());
+      out.insert(out.end(), args[static_cast<size_t>(p)].begin(),
+                 args[static_cast<size_t>(p)].end());
       continue;
     }
     if (!is_mark(b, "#")) {
@@ -621,10 +634,10 @@ bool Q3ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
       t.kind = Kind::number;
       t.whole = known ? 1 : 0;
       t.value = known ? 1 : 0;
-      sum.push_back(std::move(t));
+      sum.push_back(t);
     } else if (t.kind == Kind::name && t.text == "defined") {
       after_defined = true;
-      sum.push_back(std::move(t));
+      sum.push_back(t);
     } else if (t.kind == Kind::name) {
       const auto d = defines_.find(t.text);
       if (d == defines_.end()) return fail("can't work out " + t.text + ", it is not defined");
@@ -632,7 +645,7 @@ bool Q3ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
     } else if (t.kind == Kind::number || t.kind == Kind::mark) {
       if (!to_line_end && is_mark(t, "(")) ++depth;
       if (!to_line_end && is_mark(t, ")") && --depth <= 0) break;
-      sum.push_back(std::move(t));
+      sum.push_back(t);
     } else {
       return fail("can't work out " + written(t));
     }
@@ -640,8 +653,7 @@ bool Q3ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
   return fault_.empty();
 }
 
-bool Q3ScriptReader::sum_value(const std::vector<Token>& sum, bool whole, int64_t& i,
-                               double& f) {
+bool Q3ScriptReader::sum_value(const std::vector<Token>& sum, bool whole, int64_t& i, double& f) {
   std::string why;
   Sum::Value v;
   if (!Sum(sum, whole, why).all(v)) return fail(why);

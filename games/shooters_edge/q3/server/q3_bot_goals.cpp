@@ -97,7 +97,7 @@ std::vector<int32_t> crouch_areas(const Q3Aas& aas, sh::Vec3f mins, sh::Vec3f ma
 
 float face_area(const Q3Aas& aas, const Q3AasFace& f) {
   auto corner = [&](int32_t i, bool other) {
-    const int32_t e = aas.edge_index[static_cast<size_t>(f.first_edge + i)];
+    const int32_t e = aas.edge_index[static_cast<size_t>(f.first_edge) + static_cast<size_t>(i)];
     const Q3AasEdge& edge = aas.edges[static_cast<size_t>(std::abs(e))];
     return aas.corners[static_cast<size_t>(edge.v[(e < 0) != other ? 1 : 0])];
   };
@@ -120,7 +120,7 @@ float area_volume(const Q3Aas& aas, int32_t n) {
   float volume = 0;
   for (int32_t i = 0; i < a.face_count; ++i) {
     const Q3AasFace& f = aas.faces[static_cast<size_t>(
-        std::abs(aas.face_index[static_cast<size_t>(a.first_face + i)]))];
+        std::abs(aas.face_index[static_cast<size_t>(a.first_face) + static_cast<size_t>(i)]))];
     const Q3AasPlane& p = aas.planes[static_cast<size_t>(f.plane ^ (f.back != n ? 1 : 0))];
     volume += (p.dist - sh::dot(apex, p.normal)) * face_area(aas, f);
   }

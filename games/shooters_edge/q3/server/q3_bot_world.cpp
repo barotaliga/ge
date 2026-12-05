@@ -42,7 +42,7 @@ Q3BotModelKind kind_named(const std::string& classname) {
 
 Q3BotEntity* entity_at(Q3BotEntities& w, int32_t n) {
   return n >= 0 && static_cast<size_t>(n) < w.entities.size() ? &w.entities[static_cast<size_t>(n)]
-                                                               : nullptr;
+                                                              : nullptr;
 }
 
 }  // namespace

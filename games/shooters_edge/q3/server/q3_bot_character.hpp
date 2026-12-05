@@ -51,10 +51,10 @@ struct Q3BotCharacter {
 };
 
 struct Q3BotCharacters {
-  Q3ScriptOpen open;                                    // reads a bot file
-  bool read_again = false;                              // a fresh read each time, freeing allowed
-  std::vector<std::optional<Q3BotCharacter>> slots;     // [0] unused
-  std::vector<std::string> notes;                       // what reading said, in order
+  Q3ScriptOpen open;                                 // reads a bot file
+  bool read_again = false;                           // a fresh read each time, freeing allowed
+  std::vector<std::optional<Q3BotCharacter>> slots;  // [0] unused
+  std::vector<std::string> notes;                    // what reading said, in order
 };
 
 // The characters read through `open`, none yet.
