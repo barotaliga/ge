@@ -30,6 +30,7 @@
 
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
@@ -396,6 +397,7 @@ int32_t q3_pick_team(const Q3Game& g, int32_t ignore) {
 }
 
 void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
+  if (g.module) return q3_mod_user_info(g, n);
   Q3Ent& e = g.ents[n];
   Q3Client& c = g.clients[n];
   std::string info = g.user_info[n];
@@ -453,6 +455,7 @@ void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
 }
 
 std::string q3_client_connect(Q3Game& g, int32_t n, bool first_time, bool is_bot) {
+  if (g.module) return q3_mod_connect(g, n, first_time, is_bot);
   Q3Ent& e = g.ents[n];
   const std::string& info = g.user_info[n];
   const std::string ip = q3_info_get(info, "ip");
@@ -484,6 +487,7 @@ std::string q3_client_connect(Q3Game& g, int32_t n, bool first_time, bool is_bot
 }
 
 void q3_client_begin(Q3Game& g, int32_t n) {
+  if (g.module) return q3_mod_begin(g, n);
   Q3Ent& e = g.ents[n];
   Q3Client& c = g.clients[n];
   if (e.r.linked) q3_unlink(g.space, e);
@@ -568,6 +572,7 @@ void q3_client_spawn(Q3Game& g, Q3Ent& e) {
 }
 
 void q3_client_disconnect(Q3Game& g, int32_t n) {
+  if (g.module) return q3_mod_disconnect(g, n);
   Q3Ent& e = g.ents[n];
   if (!e.is_client) return;
   Q3Client& c = g.clients[n];
