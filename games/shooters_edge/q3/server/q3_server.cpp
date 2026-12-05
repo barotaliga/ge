@@ -57,6 +57,19 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "hitting players those weapons bring, from the next map (classic remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+  c.add({.name = "bot_enable",
+         .fallback = "1",
+         .flags = con::kServer | con::kLatch,
+         .help = "Whether bots may be added to the game, from the next map on.",
+         .values = "0: no bots; 1: bots may be added (the default)",
+         .related = "g_botsFile"});
+  c.add({.name = "g_botsFile",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "The list of bots addbot and botlist read in place of the game's own.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": scripts/bots.txt (the default); a file of the game's",
+         .related = "bot_enable"});
   c.bind({.name = "g_gametype",
           .fallback = "0",
           .flags = con::kServer | con::kLatch,
@@ -851,12 +864,13 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   return true;
 }
 
-void q3_connect(void* r, int slot, const std::string& name, bool spectator, bool bot,
-                const float* /*parms: a session is the rules' own*/) {
-  Q3Server& s = of(r);
+// A player seated in `slot` under `name` with `info`'s pairs, let in when a map plays.
+void seat(Q3Server& s, int slot, const std::string& name, bool spectator, bool bot,
+          const Q3InfoPairs& info) {
   if (slot < 0 || slot >= sh::kMaxClients) return;
   ClientInfo& c = s.clients[slot];
   if (c.active && c.bot == bot) {  // seated again after a map change: the slot is his
+    for (const auto& [key, value] : info) set_pair(c, key, value);
     set_pair(c, "name", name);
     if (playing(s, slot)) {
       s.game.user_info[slot] = info_text(c);
@@ -872,10 +886,16 @@ void q3_connect(void* r, int slot, const std::string& name, bool spectator, bool
   c.bot = bot;
   c.userid = s.next_userid++;
   c.entered_at = s.time_ms * 0.001;
+  for (const auto& [key, value] : info) set_pair(c, key, value);
   set_pair(c, "name", name);
   if (s.map == nullptr) return;  // let in when the map starts
   let_in(s, slot, true);
   after_call(s);
+}
+
+void q3_connect(void* r, int slot, const std::string& name, bool spectator, bool bot,
+                const float* /*parms: a session is the rules' own*/) {
+  seat(of(r), slot, name, spectator, bot, {});
 }
 
 void q3_drop(void* r, int slot) {
@@ -958,6 +978,10 @@ bool q3_console(void* r, const std::string& line) {
   if (word == "kick" && words.size() >= 2) {
     if (!kick_named(s, words[1]))
       s.console.push_back("No player here is named " + q3_clean_text(words[1]) + ".");
+    return true;
+  }
+  if (word == "botlist") {
+    for (std::string& out : q3_bot_list(q3_roster_of(s))) s.console.push_back(std::move(out));
     return true;
   }
   if (word == "map_restart" || word == "restart") {
@@ -1058,6 +1082,20 @@ RulesRunner q3_runner(std::unique_ptr<Q3Server> s) {
 
 Q3Server* q3_of(const RulesRunner& r) {
   return r.calls == &kQ3Calls ? static_cast<Q3Server*>(r.rules) : nullptr;
+}
+
+std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s) {
+  const con::Cvar* file = s.cvars.find("g_botsFile");
+  return q3_bot_roster(s.opt.read, file != nullptr ? std::string_view(file->value) : "");
+}
+
+bool q3_bots_enabled(const Q3Server& s) {
+  const con::Cvar* on = s.cvars.find("bot_enable");
+  return on == nullptr || on->number != 0;
+}
+
+void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info) {
+  seat(s, slot, name, false, true, info);
 }
 
 gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
