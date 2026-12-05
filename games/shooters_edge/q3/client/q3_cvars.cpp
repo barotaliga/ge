@@ -10,9 +10,12 @@
 #include <string>
 #include <string_view>
 
+#include "console/binds.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
+#include "shooters_edge/q3/defs/q3_keys.hpp"
+#include "shooters_edge/q3/defs/q3_video_modes.hpp"
 
 namespace shooters_edge::client {
 
@@ -252,23 +255,35 @@ void add_q3_config_names(con::Console& c) {
   con::Cvars& v = c.cvars();
   // The game's spellings of settings ours has under another name: a config written for the game
   // sets ours, and the game's menu rows find them.
+  // A config read before the game was loaded left the game's name as a loose setting: its value
+  // is carried to ours through the synonym `add` makes. (The console keeps a loose name it once
+  // made, so that name stays a setting of its own until the config is saved without it.)
+  // A plain spelling's value is set by our name, a mapped one's by the game's (it means another
+  // value of ours).
+  const auto spelled = [&v](std::string_view theirs, std::string_view ours, const auto& add,
+                            bool mapped = false) {
+    if (v.find(ours) == nullptr) return;
+    std::string kept;
+    const con::Cvar* loose = v.find(theirs);
+    const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
+    if (was_loose) kept = loose->value;
+    if (was_loose) v.remove_created(theirs);
+    add();
+    if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
+  };
   for (const auto& [theirs, ours] :
        {std::pair{"cl_freelook", "freelook"}, std::pair{"rconpassword", "rcon_password"},
         std::pair{"r_fullscreen", "vid_fullscreen"}, std::pair{"r_swapinterval", "vid_vsync"},
         std::pair{"r_dynamiclight", "r_dynamic"}, std::pair{"s_volume", "volume"},
         std::pair{"s_musicvolume", "bgmvolume"}, std::pair{"com_maxfps", "cl_maxfps"}})
-    if (v.find(ours) != nullptr) {
-      // A config read before the game was loaded left the game's name as a loose setting: its
-      // value is carried to ours. (The console keeps a loose name it once made, so that name
-      // stays a setting of its own until the config is saved without it.)
-      std::string kept;
-      const con::Cvar* loose = v.find(theirs);
-      const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
-      if (was_loose) kept = loose->value;
-      if (was_loose) v.remove_created(theirs);
-      v.add_synonym(theirs, ours);
-      if (was_loose) v.set(ours, kept, con::Source::local);
-    }
+    spelled(theirs, ours, [&] { v.add_synonym(theirs, ours); });
+  // The game's brightness runs the other way to ours: higher is brighter, 1 over our gamma.
+  spelled("r_gamma", "gamma", [&] { v.add_inverse_synonym("r_gamma", "gamma"); }, true);
+  // Its switch away from the display's gamma ramp: 1 is ours at 0.
+  spelled(
+      "r_ignorehwgamma", "vid_hwgamma",
+      [&] { v.add_mapped_synonym("r_ignorehwgamma", "vid_hwgamma", {{"0", "1"}, {"1", "0"}}); },
+      true);
   // The mouse starts at the game's own speed.
   if (v.find("sensitivity") != nullptr)
     v.add({.name = "sensitivity",
@@ -393,12 +408,63 @@ void add_q3_config_names(con::Console& c) {
                        n <= 10 ? kOrders[size_t(n - 5)] : "A button a mod may read");
 }
 
+std::string q3_key_spelling(std::string_view part) {
+  // The pad's buttons by the game's joystick numbers, the face buttons first; its hat as the first
+  // four auxiliary buttons, clockwise from up.
+  static constexpr std::string_view kJoy[] = {"pad_a",  "pad_b",  "pad_x",    "pad_y",
+                                              "pad_lb", "pad_rb", "pad_back", "pad_start",
+                                              "pad_ls", "pad_rs", "pad_lt",   "pad_rt"};
+  static constexpr std::string_view kAux[] = {"pad_up", "pad_right", "pad_down", "pad_left"};
+  const auto numbered = [part](std::string_view prefix, int& n) {
+    if (!part.starts_with(prefix) || part.size() == prefix.size()) return false;
+    n = 0;
+    for (const char ch : part.substr(prefix.size())) {
+      if (ch < '0' || ch > '9' || n > 1000) return false;
+      n = n * 10 + (ch - '0');
+    }
+    return true;
+  };
+  int n = 0;
+  if (numbered("joy", n))
+    return n >= 1 && n <= static_cast<int>(std::size(kJoy)) ? std::string(kJoy[n - 1]) : "";
+  if (numbered("aux", n))
+    return n >= 1 && n <= static_cast<int>(std::size(kAux)) ? std::string(kAux[n - 1]) : "";
+  // A key by its number in hex, as the game writes a key that has no name.
+  if (part.size() != 4 || !part.starts_with("0x")) return {};
+  const int key = ge::classic::q3_key_number(part);
+  if (key < 0) return {};
+  std::string name = ge::classic::q3_key_name(key);
+  if (name.empty() || name.starts_with("0x")) return {};
+  for (char& ch : name)
+    if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+  if (name.starts_with("joy") || name.starts_with("aux")) return q3_key_spelling(name);
+  std::string ours;
+  return con::normalize_key(name, ours) ? ours : std::string();
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
   // or a setting), else said to everyone, as the game says a bare line in a match.
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
+  // A config's keys by the game's own names (cleared again by the next game's cvars).
+  con::set_game_key_names(&q3_key_spelling);
+  // The window's size by the game's own mode numbers (r_mode, r_customwidth, modelist).
+  ge::classic::add_classic_mode_settings(c, {.table = ge::classic::kQ3VideoModes});
+  // The textures' brightness: the game multiplies their colours, ours the light they are lit by,
+  // which shows the same; the game's 1 is the light as the maps were lit (our 2).
+  if (b.light_intensity != nullptr) {
+    c.cvars().add({.name = "r_intensity",
+                   .fallback = "1",
+                   .help = "How bright the walls' textures are: their colours times this.",
+                   .min = 1,
+                   .max = 2.5,
+                   .values = "1..2.5: 1 the default, as the textures were painted",
+                   .related = "r_gamma"});
+    c.cvars().on_change("r_intensity",
+                        [p = b.light_intensity](const con::Cvar& cv) { *p = 2 * cv.number; });
+  }
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
   add_q3_net_cvars(c);
