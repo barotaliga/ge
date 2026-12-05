@@ -211,9 +211,13 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (menu_script.hpp) and what it could not use told in the console. The host's `table` must
   // name the table returned.
   const MenuTable& set_table(const MenuTable& table, const ge::vfs::SearchPath* files = nullptr);
-  // The game's files as the content layer reads them, for a mod's own menus (hosted_menus.hpp),
-  // started by the next `set_table` whose table has the hook.
-  void set_game_files(const ge::classic::content::SearchPath* files) { game_files_ = files; }
+  // The same over the game's files as the content layer reads them (kept): a mod's own menus
+  // (hosted_menus.hpp) start too when the table has the hook.
+  const MenuTable& set_table(const MenuTable& table,
+                             const ge::classic::content::SearchPath& files) {
+    game_files_ = &files;
+    return set_table(table, &files.vfs);
+  }
   // A mod's own menus run in place of the pages.
   bool hosted() const { return hosted_ != nullptr; }
   // SELECT GAME on the root, or not (one game's own build has none: profiles/built_games.hpp).
@@ -277,7 +281,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const MenuTable* table_ = &classic_menu();        // the pages built (set_table)
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::unique_ptr<ScriptMenu> script_;              // the game's menu script read over it
-  const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_game_files
+  const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
   std::shared_ptr<void> hosted_;  // a mod's own menus started (hosted_menus.hpp), or null
   bool use_script_ = true;        // menu_script
   std::string waiting_page_;      // the page of the key row waiting

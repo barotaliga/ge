@@ -68,8 +68,9 @@ int32_t give_client(Q3UiVm& m, int32_t to) {
   vm3::put<int32_t>(p + ClientRecord::kState, m.lent.game != nullptr ? kPlaying : kNotConnected);
   vm3::put<int32_t>(p + ClientRecord::kClient, m.lent.client);
   const std::string& name = m.lent.server;
-  std::memcpy(p + ClientRecord::kServer, name.data(),
-              std::min<size_t>(name.size(), ClientRecord::kText - 1));
+  const size_t n = std::min<size_t>(name.size(), ClientRecord::kText - 1);
+  std::copy_n(name.begin(), n, p + ClientRecord::kServer);
+  p[ClientRecord::kServer + n] = 0;
   return 0;
 }
 

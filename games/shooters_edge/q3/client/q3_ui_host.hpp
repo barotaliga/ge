@@ -55,7 +55,7 @@ struct Q3UiHost {
 };
 
 // The menus it can be asked to open, in the module's own order.
-enum class Q3UiMenu : int32_t { none, main, in_game, need_cd, bad_cd_key, team, after_game };
+enum class Q3UiMenu : uint8_t { none, main, in_game, need_cd, bad_cd_key, team, after_game };
 
 struct Q3UiVm;
 
