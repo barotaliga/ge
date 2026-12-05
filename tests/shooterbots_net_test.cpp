@@ -1,0 +1,192 @@
+// The bots' small net (genres/shooterbots/net.hpp) and what it sees and answers (net_view.hpp):
+// the weights file written and read back, a run's bits, a damaged file refused with what is
+// wrong, the turn bins, a command as picks and scores as a command, and the view on an open floor.
+//
+// ge:summary Tests: the .genet file's round trip and refusals, net_run's bits, bins, picks, view
+// ge:keywords test net neural-net genet read_net net_run net_view net_labels net_action bins
+// ge:skill shooterbots bots testing
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooter/brush_hull.hpp"
+#include "shooterbots/net.hpp"
+#include "shooterbots/net_view.hpp"
+
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
+
+namespace {
+
+// 3 inputs -> 2 (relu) -> 2.
+sb::Net small() {
+  sb::Net n;
+  n.view_version = 7;
+  n.inputs = 3;
+  n.layers.push_back({3, 2, true, {1, 2, 3, -1, -1, -1}, {0.5f, 0.25f}});
+  n.layers.push_back({2, 2, false, {2, 1, -3, 0.5f}, {1, -1}});
+  return n;
+}
+
+struct OpenFloor {
+  sh::HullData point, clip;
+  sh::MoveWorld world;
+  OpenFloor() {
+    sh::Brush b;
+    b.planes = {{{1, 0, 0}, 4096},  {{-1, 0, 0}, 4096}, {{0, 1, 0}, 4096},
+                {{0, -1, 0}, 4096}, {{0, 0, 1}, 0},     {{0, 0, -1}, 64}};
+    const std::vector<sh::Brush> brushes = {b};
+    point = sh::build_point_hull(brushes);
+    clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+    world.solids[0].point_hull = point.hull();
+    world.solids[0].clip_hull = clip.hull();
+    world.solids[0].mins = {-4096, -4096, -64};
+    world.solids[0].maxs = {4096, 4096, 0};
+    world.count = 1;
+  }
+};
+
+}  // namespace
+
+TEST(a_net_is_written_and_read_back_the_same) {
+  const sb::Net n = small();
+  const std::vector<uint8_t> bytes = sb::write_net(n);
+  sb::Net back;
+  std::string error;
+  CHECK_MSG(sb::read_net(bytes, back, error), error.c_str());
+  CHECK(back.view_version == 7 && back.inputs == 3 && back.layers.size() == 2);
+  CHECK(back.layers[0].relu && !back.layers[1].relu);
+  CHECK(back.layers[0].weights == n.layers[0].weights);
+  CHECK(back.layers[1].biases == n.layers[1].biases);
+  CHECK(back.outputs() == 2 && back.widest() == 3 && back.weights() == 14);
+}
+
+TEST(a_run_adds_in_order_and_cuts_at_the_relu) {
+  const sb::Net n = small();
+  sb::NetScratch s;
+  sb::net_prepare(n, s);
+  const float in[3] = {1, 2, 3};
+  float out[2] = {};
+  sb::net_run(n, in, out, s);
+  // Layer 0: 0.5 + 1 + 4 + 9 = 14.5; 0.25 - 6 = -5.75 cut to 0. Layer 1: 1 + 29 = 30; -1 - 43.5.
+  CHECK_BITS(static_cast<double>(out[0]), 30.0);
+  CHECK_BITS(static_cast<double>(out[1]), -44.5);
+}
+
+TEST(a_damaged_net_file_is_refused_with_what_is_wrong) {
+  const std::vector<uint8_t> good = sb::write_net(small());
+  sb::Net n;
+  std::string error;
+  std::vector<uint8_t> bad = good;
+  bad[0] = 'X';
+  CHECK(!sb::read_net(bad, n, error) && error.find("GENET1") != std::string::npos);
+  bad = good;
+  bad.resize(bad.size() - 3);
+  CHECK(!sb::read_net(bad, n, error) && error.find("ends inside") != std::string::npos);
+  bad = good;
+  bad.push_back(0);
+  CHECK(!sb::read_net(bad, n, error) && error.find("after its last layer") != std::string::npos);
+  bad = good;
+  bad[28 + 3] = 0x7F;  // the first weight's top byte: with 0x80 below it, not finite
+  bad[28 + 2] = 0x80;
+  CHECK(!sb::read_net(bad, n, error) && error.find("not finite") != std::string::npos);
+  bad = good;
+  bad[16] = 99;  // layers
+  CHECK(!sb::read_net(bad, n, error) && error.find("out of range") != std::string::npos);
+}
+
+TEST(the_turn_bins_double_away_from_zero_both_ways) {
+  CHECK(sb::net_yaw_bin(0) == 0 && sb::net_yaw_bin(1) == 7.5f && sb::net_yaw_bin(2) == -7.5f);
+  CHECK(sb::net_yaw_bin(19) == 3840 && sb::net_yaw_bin(20) == -3840);
+  CHECK(sb::net_pitch_bin(7) == 120 && sb::net_pitch_bin(8) == -120);
+}
+
+TEST(a_command_becomes_five_picks) {
+  sb::NetAction a;
+  a.forward = 1;
+  a.side = -1;
+  a.jump = true;
+  a.yaw_rate = 100;    // nearest 120: bin 9
+  a.pitch_rate = -20;  // nearest -15: bin 2
+  const sb::NetLabels l = sb::net_labels(a);
+  CHECK(l.pick[0] == 6 && l.pick[1] == 1 && l.pick[2] == 0);  // ahead and left: 3 x 2 + 0
+  CHECK(l.pick[3] == 9 && sb::net_yaw_bin(9) == 120);
+  CHECK(l.pick[4] == 2);
+}
+
+TEST(scores_become_a_command_with_a_smooth_turn) {
+  std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
+  s[6] = 5;        // move: ahead and left
+  s[10] = 5;       // jump: yes
+  s[11] = 5;       // attack: no
+  s[13 + 9] = 30;  // yaw: 120 a second, far above its neighbours
+  sb::NetAction a = sb::net_action(s);
+  CHECK(a.forward == 1 && a.side == -1 && a.jump && !a.attack);
+  CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
+  CHECK(a.pitch_rate == 0);
+  // Two bins beside each other equally sure: the turn is between them, never across zero.
+  s[13 + 9] = 30;
+  s[13 + 11] = 30;  // 240
+  a = sb::net_action(s);
+  CHECK(a.yaw_rate > 120 && a.yaw_rate < 240);
+  // A left and a right equally sure: one of them, not their mean.
+  std::fill(s.begin() + 13, s.begin() + 13 + sb::kNetYawBins, 0.0f);
+  s[13 + 9] = 30;
+  s[13 + 10] = 30;  // -120
+  a = sb::net_action(s);
+  CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
+}
+
+TEST(drawn_picks_follow_the_odds) {
+  std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
+  s[6] = 40;   // move: ahead and left, all but certain
+  s[10] = 40;  // jump: yes
+  ge::core::Rng rng = ge::core::make_rng(7);
+  for (int i = 0; i < 50; ++i) {
+    const sb::NetAction a = sb::net_draw(s, rng);
+    CHECK(a.forward == 1 && a.side == -1 && a.jump);
+  }
+  // Two moves equally sure: each is drawn about half the time, and nothing else.
+  s[6] = 0;
+  s[0] = 40;  // back and left
+  s[8] = 40;  // ahead and right
+  int back = 0, ahead = 0;
+  for (int i = 0; i < 400; ++i) {
+    const sb::NetAction a = sb::net_draw(s, rng);
+    if (a.forward == -1 && a.side == -1) ++back;
+    if (a.forward == 1 && a.side == 1) ++ahead;
+  }
+  CHECK(back + ahead == 400 && back > 150 && ahead > 150);
+  // The same seed draws the same picks.
+  ge::core::Rng r1 = ge::core::make_rng(3), r2 = ge::core::make_rng(3);
+  for (int i = 0; i < 20; ++i) CHECK(sb::net_draw(s, r1).forward == sb::net_draw(s, r2).forward);
+}
+
+TEST(the_view_on_an_open_floor) {
+  const OpenFloor f;
+  sb::NetSelf self;
+  self.origin = {0, 0, 24};
+  self.velocity = {0, 300, 0};
+  self.yaw = 90;  // looking along +y
+  self.pitch = 9;
+  self.goal_near = {0, 256, 24};
+  self.goal_far = {-512, 2000, 24};
+  std::vector<float> v(static_cast<size_t>(sb::kNetInputs), -9.0f);
+  sb::net_view(f.world, self, v);
+  CHECK(std::fabs(v[0] - 0.75f) < 1e-4f && std::fabs(v[1]) < 1e-4f && v[2] == 0);
+  CHECK(std::fabs(v[3] - 0.75f) < 1e-4f);
+  CHECK(v[4] == 1);
+  CHECK(std::fabs(v[5] - 0.1f) < 1e-6f);
+  for (int k = 0; k < sb::kNetRays; ++k) CHECK(v[static_cast<size_t>(6 + k)] == 1);
+  for (int k = 0; k < 2 * sb::kNetDrops; ++k)
+    CHECK(v[static_cast<size_t>(6 + sb::kNetRays + k)] < 0.01f);
+  const size_t g = size_t{6} + sb::kNetRays + 2 * size_t{sb::kNetDrops};
+  CHECK(std::fabs(v[g] - 0.5f) < 1e-4f && std::fabs(v[g + 1]) < 1e-4f && v[g + 2] == 0);
+  CHECK(v[g + 3] == 2);                       // 2000 ahead, held to 2
+  CHECK(std::fabs(v[g + 4] - 1.0f) < 1e-4f);  // 512 to his left
+  // In the air nothing is under him.
+  self.origin = {0, 0, 200};
+  sb::net_view(f.world, self, v);
+  CHECK(v[4] == 0);
+}

@@ -98,7 +98,10 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   is committed and loaded by the engine in C++; they never run in a game, CI never needs
   Blender. The map SDK (`tools/mapsdk`, `docs/levels.md` § The map SDK) is the other Python:
   maps written as scripts by agents, standard library only, saved as `.map` text that `ge map
-  export` builds in C++; it never runs in a game. No other scripting enters the tree. The one
+  export` builds in C++; it never runs in a game. The bots' net trainer (`genres/shooterbots/train`,
+  `docs/goals/M82.md`) is the third: PyTorch run offline over rows read off recordings, its output a
+  weights file the game runs in C++; it never runs in a game and CI never runs it. No other
+  scripting enters the tree. The one
   runtime exception is Shooter's Edge's QC VM and compiled-module VM (`genres/progs`,
   `docs/shooters-edge.md`), which execute existing mods' bytecode (a `.dat` or a `.qvm`) for
   compatibility ONLY: **no QC of our own.** Our own game rules are C++ (`engine/mod` packages,

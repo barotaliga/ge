@@ -264,6 +264,16 @@ struct DemoItemBack {
   double at = 0;
 };
 
+// A command the recording player sent, as a client recording keeps it (its command records): what
+// his hands did, at his own frame rate. `time` is the record's clock, s.
+struct DemoCmd {
+  double time = 0;
+  int msec = 0;                       // the command's length, ms
+  sh::Vec3f angles;                   // the view it was sent with, degrees
+  int forward = 0, side = 0, up = 0;  // the movement axes, units/s
+  int buttons = 0, impulse = 0;       // the move's button bits (1 attack, 2 jump); the impulse
+};
+
 struct DemoEffect {
   DemoEffectKind kind = DemoEffectKind::gunshot;
   int code = 0;       // the message's kind byte
@@ -452,6 +462,8 @@ struct DemoState {
   // Single: each slot's frags as the server set them this frame (slot, count), in order.
   std::vector<std::pair<int, int>> frags_set;
   std::vector<DemoEffect> effects;  // temporary entities, in order
+  // Client: the commands the recording player sent since the frame before, in order.
+  std::vector<DemoCmd> commands;
   std::string centre;  // a centre message or the finale's text (the last); empty when none
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
