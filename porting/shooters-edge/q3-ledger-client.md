@@ -37,7 +37,7 @@ file system's have their own tables below).
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.cl_yawspeed | `cl_yawspeed 140` | Degrees a second the turn keys turn | done | `genres/shooter/controls.cpp` |
-| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 150 with this game loaded |
+| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | done | 140 with this game loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.cl_anglespeedkey | `cl_anglespeedkey 1.5` | How much faster the turn keys turn while the speed key is held | done | `genres/shooter/controls.cpp` |
 | cvar.cl_run | `cl_run 1` | Always run; the speed key then walks | done | `genres/shooter/controls.cpp` |
 | cvar.sensitivity | `sensitivity 5` | Mouse speed | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting's default is 5 while this game is loaded |
