@@ -86,6 +86,11 @@ constexpr std::string_view kWhoseValues =
 constexpr std::string_view kPhysicsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
 
+// The announcer and the awards are Quake III Arena's alone: the other games have neither.
+constexpr std::string_view kVoiceValues =
+    "\"\": the played game's own (the default: none in Quake or Quake II); q3: Quake III "
+    "Arena's";
+
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   // The server's settings (M18u13c): the window's own match plays them and tells them to everyone
   // who joins (`remix_info_lines`); kept in the player's config for the next match hosted.
@@ -138,6 +143,26 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kWhoseValues,
               .related = "cr_items cr_models"},
              &out->sounds);
+  cvars.bind({.name = "cr_announcer",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose announcer speaks under classic remix: Quake III Arena's voice "
+                      "counting the match down, telling the lead taken, tied or lost, the time and "
+                      "the frags left, and the awards while cr_awards gives them.",
+              .kind = ge::console::CvarKind::text,
+              .values = kVoiceValues,
+              .related = "cr_awards cr_sounds"},
+             &out->announcer);
+  cvars.bind({.name = "cr_awards",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose awards a match gives under classic remix: Quake III Arena's medals "
+                      "for two kills close together, two precise hits in a row and a kill in "
+                      "close combat, said by the announcer while cr_announcer names it.",
+              .kind = ge::console::CvarKind::text,
+              .values = kVoiceValues,
+              .related = "cr_announcer"},
+             &out->awards);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",
               .flags = kServerSetting,
@@ -325,6 +350,12 @@ std::string_view heard_game(const RemixSettings& s, const RemixState& state,
   return items_game(of_sounds, played);
 }
 
+std::string_view voice_game(std::string_view asked, const RemixState& state,
+                            std::string_view played) {
+  constexpr std::string_view kVoice = "q3";  // the one game with an announcer and awards
+  return state.on && asked == kVoice && played != kVoice ? kVoice : std::string_view();
+}
+
 bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next) {
   if (!content.module.empty() || !content.native_library.empty()) return true;
   const bool campaign = !listen_rules_set(next) || wants_campaign(next);  // start_map's rule
@@ -347,10 +378,14 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   of_menu.sounds = s.menu;
   const std::string_view menu = heard_game(of_menu, r.state, played);
   const std::string_view charset = menu;  // the menu's game writes its letters too
+  const std::string_view voice = voice_game(s.announcer, r.state, played);
+  const std::string_view awards = voice_game(s.awards, r.state, played);
   if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
       physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
-      charset == r.charset)
+      charset == r.charset && voice == r.voice && awards == r.awards)
     return false;
+  r.voice = voice;
+  r.awards = awards;
   r.heard = heard;
   r.monsters = monsters;
   r.menu = menu;
@@ -392,6 +427,8 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
   tell("cr_sounds", r.heard);
   tell("cr_monsters", r.monsters);
+  tell("cr_announcer", r.voice);
+  tell("cr_awards", r.awards);
   return out;
 }
 
@@ -404,6 +441,8 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
     if (k == "cr_physics") s.physics = v;
     if (k == "cr_sounds") s.sounds = v;
     if (k == "cr_monsters") s.monsters = v;
+    if (k == "cr_announcer") s.announcer = v;
+    if (k == "cr_awards") s.awards = v;
   }
   return s;
 }
