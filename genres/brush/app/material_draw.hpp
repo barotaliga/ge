@@ -205,7 +205,13 @@ struct MaterialDraw {
   std::vector<MovingLight> lights;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
-  wgpu::BindGroup frame_groups[2];                                 // in step with `frames`
+  wgpu::BindGroup frame_groups[2];  // in step with `frames`
+  // Over another frame, a copy of it as it stood before the first call that reads it, its
+  // size (0 none yet: the frame's group binds the 1 x 1 white there, read as nothing).
+  wgpu::Texture under;
+  wgpu::TextureView under_view;
+  uint32_t under_width = 0, under_height = 0;
+  uint32_t under_pipeline = ~0u;
   std::map<std::pair<uint32_t, uint32_t>, wgpu::BindGroup> pairs;  // by the two pictures bound
   // A state's pipeline: source factor, destination factor, depth written, depth test (0 off,
   // 1 not behind, 2 equal), cull (Cull's number), decal offset.
@@ -222,6 +228,8 @@ struct MaterialDraw {
     // What the eye itself holds (a mesh `shown` 1): drawn in the nearest part of the depth
     // alone (kHeldDepth), so it never reaches into a wall the eye stands against.
     bool held = false;
+    // It reads the frame under it (`under`): the frame is read before the first such call.
+    bool under = false;
   };
   std::vector<Call> calls;
   // The first of them are the view through a portal or a mirror, drawn before the frame's own
@@ -277,6 +285,14 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
 void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
                            const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
                            uint32_t width, uint32_t height);
+// The same for the calls [from, to) of the frame's own (`portal_calls` and up).
+void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
+                           const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
+                           uint32_t width, uint32_t height, size_t from, size_t to);
+// The copy of the frame under a draw over it made `width` by `height` (the frame's), and bound.
+void size_material_under(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
+// The first of the frame's own calls that reads the frame under it, or `calls.size()`.
+size_t first_under_call(const MaterialDraw& draw);
 // The draws of the view through a portal (none when the frame looks through none) into a pass
 // the caller opened over that view's own colour and depth.
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,

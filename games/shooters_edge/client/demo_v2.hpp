@@ -57,6 +57,9 @@ inline constexpr std::string_view kQ2InfoMeta = "serverinfo";
 struct DemoPackOptions {
   int keyframe_seconds = 30;  // a keyframe block every this many one-second blocks
   ge::replay::Meta meta;      // added to the header's after the game's (`start`, `title`, `tag`)
+  // A client recording made here: the pointer's raw counts right and down during each of the
+  // recording's own commands, in order, for its commands track (demo_commands.hpp); empty: none.
+  std::vector<std::array<int32_t, 2>> mouse;
 };
 
 // The hub's words for `recording` (above): `header` and `final` appended to. Nothing when the

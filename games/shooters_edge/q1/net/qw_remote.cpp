@@ -102,6 +102,7 @@ void start(Remote& r, const ClientConfig& cfg) {
       const float share = said.empty() ? kStockShare : static_cast<float>(std::atof(said.c_str()));
       m = sh::assisted_command(m, r.ahead, share, r.speedjump_view, r.jump_aid);
     }
+    remote_keep_sent(r, m);
     return m;
   };
   client_start(r.end, *r.transport, r.server, c, 0);
@@ -1412,6 +1413,8 @@ std::string remote_status(const Remote& r) {
 void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState& in,
                   const client::ControlSettings& c, double dt) {
   client::turn_view(in, m, c, dt, r.view);
+  r.mouse_x += in.mouse.dx;
+  r.mouse_y += in.mouse.dy;
   sh::MoveCmd cmd = client::read_controls(m, in, c);
   // The aim help's turn: toward the player the server last bent a shot onto, while firing.
   const client::DemoState& st = r.demo.state;

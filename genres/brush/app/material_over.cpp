@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "brush/app/material_under.wgsl.hpp"
 #include "brush/app/material_white.wgsl.hpp"
 #include "render/sky.hpp"
 
@@ -59,6 +60,28 @@ void encode_frame_white(const FrameWhite& white, const gpu::PipelineSet& pipelin
   pass.End();
 }
 
+void create_frame_under(gpu::Device& device, gpu::PipelineSet& pipelines, FrameUnder& under) {
+  under.layout =
+      r::make_layout(device, "material.under", {r::Slot::texture}, wgpu::ShaderStage::Fragment);
+  const wgpu::ShaderModule module =
+      gpu::create_shader(device, wgsl::material_under, "material.under");
+  wgpu::ColorTargetState target{};
+  target.format = r::kHdrFormat;
+  wgpu::FragmentState fragment{};
+  fragment.module = module;
+  fragment.entryPoint = "fs_main";
+  fragment.targetCount = 1;
+  fragment.targets = &target;
+  wgpu::RenderPipelineDescriptor desc{};
+  desc.label = "material.under";
+  desc.layout = r::make_pipeline_layout(device, "material.under", {under.layout});
+  desc.vertex.module = module;
+  desc.vertex.entryPoint = "vs_main";
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.fragment = &fragment;
+  under.pipeline = pipelines.add_render(device, desc);
+}
+
 void frame_clip_rows(const float view_proj[16], float rows[4][4]) {
   // The map's x, y and z are the frame's x, z and y, a unit kUnitM of its metres.
   const auto unit = float(kUnitM);
@@ -85,6 +108,7 @@ void create_over(gpu::Device& device, gpu::PipelineSet& pipelines, std::span<con
       std::count_if(only.begin(), only.end(), [](uint32_t stages) { return stages != 0; }));
   over.runs = uint32_t(over.scene.runs.size());
   create_frame_white(device, pipelines, over.white);
+  create_frame_under(device, pipelines, over.under);
   MaterialOver made;
   made.colour = r::kHdrFormat;
   made.depth = r::kDepthFormat;
@@ -215,10 +239,39 @@ void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pi
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.over");
-  encode_material_calls(device, over.draw, pipelines, pass, targets.width, targets.height);
-  rec.current().draws += uint32_t(over.draw.calls.size()) - over.draw.portal_calls;
+  MaterialDraw& d = over.draw;
+  // Up to the first stage that reads what is there, then the frame read, then the rest.
+  const size_t split = first_under_call(d);
+  const int parts = split == d.calls.size() ? 1 : 3;  // timed and counted as one pass
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "material.over", 0, parts);
+  encode_material_calls(device, d, pipelines, pass, targets.width, targets.height, 0, split);
+  rec.current().draws += uint32_t(split - std::min(split, size_t(d.portal_calls)));
   pass.End();
+  if (split == d.calls.size()) return;
+  size_material_under(device, d, targets.width, targets.height);
+  if (over.under.read != targets.hdr_view.Get()) {
+    over.under.read = targets.hdr_view.Get();
+    over.under.group =
+        r::make_group(device, "material.under", over.under.layout, {targets.hdr_view});
+  }
+  wgpu::RenderPassColorAttachment copy{};
+  copy.view = d.under_view;
+  copy.loadOp = wgpu::LoadOp::Clear;
+  copy.storeOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor read{};
+  read.colorAttachmentCount = 1;
+  read.colorAttachments = &copy;
+  wgpu::RenderPassEncoder under = rec.render_part(encoder, read, "material.over", 1, parts);
+  under.SetPipeline(pipelines.render(over.under.pipeline));
+  under.SetBindGroup(0, over.under.group);
+  under.Draw(3);
+  ++rec.current().draws;
+  under.End();
+  wgpu::RenderPassEncoder rest = rec.render_part(encoder, desc, "material.over", 2, parts);
+  encode_material_calls(device, d, pipelines, rest, targets.width, targets.height, split,
+                        d.calls.size());
+  rec.current().draws += uint32_t(d.calls.size() - split);
+  rest.End();
 }
 
 }  // namespace ge::brush::app
