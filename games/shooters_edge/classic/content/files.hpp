@@ -29,7 +29,8 @@
 // ge:keywords on_disk_any_case any-case letter-case
 // ge:keywords open_game_dir loose-files palette maps map_names content_packs archive_paths
 // ge:keywords map_lit lit coloured-light lits sky_box_files sky-box skybox env content-layer
-// ge:keywords client_folder search_path_text path-command files_in folder-listing scripts folders_in
+// ge:keywords client_folder search_path_text path-command files_in folder-listing scripts
+// ge:keywords folders_in
 // ge:keywords files_as_listed listing-order map-pack map-pak peek_file open_map_pack_of
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_files_test.cpp

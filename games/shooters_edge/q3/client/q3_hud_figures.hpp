@@ -23,7 +23,8 @@
 //
 // ge:summary Quake III Arena's HUD figures as models turned on the CPU into 2D pictures
 // ge:keywords q3 hud figure turned-model head ammo-box armour flag q3_hud_figure q3_figure_mesh
-// ge:keywords q3_figure_view icons-3d cpu-raster skin-file perspective overview-mesh q3_figure_built
+// ge:keywords q3_figure_view icons-3d cpu-raster skin-file perspective overview-mesh
+// ge:keywords q3_figure_built
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_figures_test.cpp
 #pragma once
