@@ -18,6 +18,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "shooter/collision_sets.hpp"
+#include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -233,6 +234,36 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .related = "g_knockback"},
          &set.blood);
   c.add_synonym("com_blood", "g_blood");  // the name the game's own configs set it by
+  c.bind({.name = "g_debugmove",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Prints what each player's move met: a wall it was stuck in, a drop walked "
+                  "off, a throw off the ground, ground too steep, a landing, a step climbed.",
+          .values = "0: nothing (the default); 1: a line for each, numbered by the move",
+          .related = "g_debugdamage"},
+         &set.debug_move);
+  c.bind({.name = "g_debugdamage",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Prints every hit on a player: the time, the player, the health before, the "
+                  "damage taken and what the armour kept.",
+          .values = "0: nothing (the default); 1: a line a hit",
+          .related = "g_debugmove"},
+         &set.debug_damage);
+  c.bind({.name = "g_listentity",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Prints the whole entity table once, a slot a line, then turns itself off.",
+          .values = "0: nothing (the default); 1: the table at the next frame",
+          .related = "g_debugmove"},
+         &set.list_entities);
+  c.bind({.name = "gamedate",
+          .fallback = shooters_edge::net::kProgramVersion,
+          .flags = con::kReadOnly,
+          .help = "The build of the rules the server runs, told as each map starts.",
+          .kind = con::CvarKind::text,
+          .values = "set by the program"},
+         &set.game_date);
   c.bind({.name = "g_password",
           .fallback = "",
           .flags = con::kServer,
@@ -834,6 +865,7 @@ void q3_frame(void* r, const sh::Packet* packets, int count) {
     }
     drain(s);
   }
+  q3_settle_settings(s.cvars, s.game.set);
   after_call(s);
 }
 
@@ -950,6 +982,12 @@ void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
     if (name.size() > kWord.size() && name.starts_with(kWord) && q3_read_int(held->value) != 0)
       set.disabled_items.emplace_back(name.substr(kWord.size()));
   }
+}
+
+void q3_settle_settings(ge::console::Cvars& cvars, const Q3Settings& set) {
+  if (set.list_entities) return;
+  if (con::Cvar* asked = cvars.find("g_listentity"); asked != nullptr && asked->number != 0)
+    cvars.set(*asked, "0", con::Source::code);
 }
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt) {

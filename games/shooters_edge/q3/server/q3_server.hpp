@@ -110,6 +110,9 @@ void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
 // The items a server keeps out of its maps, read as a map starts: every setting of the config's
 // own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`).
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set);
+// After the rules' frames: a setting the rules turned off once it did its work (the entity
+// table's one listing) is set back to 0 where the console shows it.
+void q3_settle_settings(ge::console::Cvars& cvars, const Q3Settings& set);
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
 // The rules as a runner, owning them.

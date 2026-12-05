@@ -16,7 +16,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 |---|---|---|---|---|
 | cvar.sv_cheats | `sv_cheats ""` | read only: whether the cheat commands (give, god, notarget, noclip, setviewpos) are allowed | done | held as `Q3Settings::cheats`: the dedicated server's `devmap` turns it on and `map` off (games/shooters_edge/q3/net/q3_dedicated.cpp); the window's own server takes its console's `sv_cheats` at each map's start, set by `devmap` and `map` the same way (games/shooters_edge/q3/server/q3_server.cpp) |
 | cvar.gamename | `gamename baseq3` (server info, read-only) | the game's name a browser reads | done | a pair of the server info: games/shooters_edge/q3/net/q3_serve.cpp (`own_server_info`) |
-| cvar.gamedate | `gamedate <build date>` (read-only) | the day the rules were built | missing | rank 3: no such setting |
+| cvar.gamedate | `gamedate <build date>` (read-only) | the day the rules were built | done | read-only, set by the program: the program's version, not a build day, so a build repeats bit for bit; told at each map's start: games/shooters_edge/q3/server/q3_server.cpp, q3_frame.cpp |
 | cvar.g_restarted | `g_restarted 0` (read-only) | set by the rules when a warm-up ends so the restarted match has no second warm-up | done | a field the rules set and the next start clears, no console name: games/shooters_edge/q3/server/q3_game.hpp (`restarted`), games/shooters_edge/q3/server/q3_match.cpp |
 | cvar.sv_mapname | `sv_mapname ""` (server info, read-only) | the map's name in the server info | done | told as `mapname`: games/shooters_edge/q3/net/q3_serve.cpp |
 | cvar.g_gametype | `g_gametype 0` (server info, user info, latched) | which game is played from the next map: 0 free for all, 1 tournament, 2 single player, 3 team deathmatch, 4 capture the flag | done | games/shooters_edge/q3/server/q3_server.cpp |
@@ -49,15 +49,15 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | cvar.g_weaponTeamRespawn | `g_weaponTeamRespawn 30` | the same in a team game | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/server/q3_pickups.cpp |
 | cvar.g_forcerespawn | `g_forcerespawn 20` | seconds after which a dead player is put back without pressing (0: never) | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/server/q3_turn.cpp |
 | cvar.g_inactivity | `g_inactivity 0` | seconds a player may stand idle before he is dropped (0: for ever) | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/server/q3_turn.cpp |
-| cvar.g_debugMove | `g_debugMove 0` | prints the move's inner steps | missing | rank 3: no such setting |
-| cvar.g_debugDamage | `g_debugDamage 0` | prints each hit's client, health, damage and armour | missing | rank 3: no such setting |
+| cvar.g_debugMove | `g_debugMove 0` | prints the move's inner steps | done | `g_debugmove`: a line for each thing a move met (stuck, a drop walked off, thrown, steep, landed, a step climbed), numbered by the map's moves; the move notes them in `Q3Move::met` (games/shooters_edge/q3/defs/q3_move_carry.cpp), the rules print them (q3_turn.cpp `tell_met`) |
+| cvar.g_debugDamage | `g_debugDamage 0` | prints each hit's client, health, damage and armour | done | `g_debugdamage`: a line a hit on a player, the time, the client, the health before, the damage and the armour's share: games/shooters_edge/q3/server/q3_combat.cpp |
 | cvar.g_debugAlloc | `g_debugAlloc 0` | prints each allocation from the rules' pool | not-taken | our design: no fixed pool, the rules allocate from the program's heap |
 | cvar.g_motd | `g_motd ""` | a line every player reads on joining | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/server/q3_spawn.cpp |
 | cvar.com_blood | `com_blood 1` | read by the rules: 0 and nobody is gibbed | done | another name for `g_blood` on the server: games/shooters_edge/q3/server/q3_server.cpp |
 | cvar.g_podiumDist | `g_podiumDist 80` | how far in front of the intermission view the winners' stand is put | missing | rank 3: the winners' stand is not built (`rule.sp.podium`) |
 | cvar.g_podiumDrop | `g_podiumDrop 70` | how far below the view it is put | missing | rank 3: as above |
 | cvar.g_allowVote | `g_allowVote 1` (kept) | whether players may call votes | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/server/q3_commands.cpp |
-| cvar.g_listEntity | `g_listEntity 0` | set to 1: the rules print every entity's number and class once and set it back | missing | rank 3: no such setting (`entitylist` prints the same) |
+| cvar.g_listEntity | `g_listEntity 0` | set to 1: the rules print every entity's number and class once and set it back | done | `g_listentity`: the whole table at the next frame, then the host sets it back to 0 (`q3_settle_settings`): q3_frame.cpp, q3_server.cpp |
 | cvar.g_smoothClients | `g_smoothClients 1` | other players are told a predicted place between their commands | done | `g_smoothclients`: games/shooters_edge/q3/server/q3_server.cpp |
 | cvar.pmove_fixed | `pmove_fixed 0` (system info) | every player's move runs in steps of one length | done | games/shooters_edge/q3/server/q3_turn.cpp; told in the system info: games/shooters_edge/q3/net/q3_serve.cpp |
 | cvar.pmove_msec | `pmove_msec 8` (system info; held to 8..33) | the length of a fixed step, ms | done | games/shooters_edge/q3/server/q3_turn.cpp; told in the system info: games/shooters_edge/q3/net/q3_serve.cpp |
@@ -65,7 +65,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | cvar.disable_item | `disable_<classname> 0` | a server setting per item class that keeps that item out of every map | done | every `disable_<class>` setting that is not 0 is read as a map starts, on both hosts: games/shooters_edge/q3/server/q3_server.cpp (`q3_read_item_settings`) |
 | cvar.session | `session`, `session<n>` | where each player's team, queue place, followed player, wins, losses and leader flag are kept across a map restart | done | kept in memory beside the match, dropped when the game type changes: games/shooters_edge/q3/server/q3_frame.cpp, games/shooters_edge/q3/server/q3_game.hpp |
 | cvar.nextmap | `nextmap` (read) | the console line run when a match ends | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
-| cvar.showevents | `showevents` (read) | prints each predictable event as it is added | missing | rank 3: no such setting |
+| cvar.showevents | `showevents` (read) | prints each predictable event as it is added | not-taken | our design: only the original's debug build printed it; the events a player state carries are read in the prediction labs |
 | cvar.com_buildScript | `com_buildScript` (read) | registers every item's pictures and sounds for a pack build | not-taken | our design: nothing is built into packs from a run |
 | cvar.g_arenasFile | `g_arenasFile ""` (start-up only) | another file of arena descriptions | missing | rank 3: the rules read no arena descriptions (`rule.sp.arena-limits`) |
 | cvar.bot_ | `g_botsFile`, `bot_minplayers 0` (server info), `bot_enable`, `g_spSkill` | the bots' settings the rules register or read | missing | rank 1: no bots (`bots.all`) |
@@ -137,7 +137,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 
 | id | thing | what it is / does | status | ours / note |
 |---|---|---|---|---|
-| svcmd.entitylist | `entitylist` | prints every entity in use: its number, its kind's name (ET_GENERAL, ET_PLAYER, ET_ITEM, ET_MISSILE, ET_MOVER, ET_BEAM, ET_PORTAL, ET_SPEAKER, ET_PUSH_TRIGGER, ET_TELEPORT_TRIGGER, ET_INVISIBLE, ET_GRAPPLE, else the number) and its class | missing | rank 3: ours prints `<n>: kind <number> <class>`; the kind is a number, not its name: games/shooters_edge/q3/server/q3_commands.cpp |
+| svcmd.entitylist | `entitylist` | prints every entity in use: its number, its kind's name (ET_GENERAL, ET_PLAYER, ET_ITEM, ET_MISSILE, ET_MOVER, ET_BEAM, ET_PORTAL, ET_SPEAKER, ET_PUSH_TRIGGER, ET_TELEPORT_TRIGGER, ET_INVISIBLE, ET_GRAPPLE, else the number) and its class | done | each kind in words (general, player, item, missile, mover, beam, portal, speaker, push trigger, teleport trigger, invisible, grapple), past them its number: games/shooters_edge/q3/server/q3_commands.cpp |
 | svcmd.forceteam | `forceteam <player> <team>` | puts a player (by name or slot) on a team | done | games/shooters_edge/q3/server/q3_commands.cpp |
 | svcmd.game_memory | `game_memory` | prints how much of the rules' memory pool is used | not-taken | our design: no fixed pool to report |
 | svcmd.addbot | `addbot <botname> [skill 1-5] [team] [msec delay] [altname]` | adds a bot | missing | rank 1: no bots (`bots.all`) |
@@ -607,14 +607,14 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | msg.console.not-connected | console: `Client <n> is not connected` | as quoted | done | games/shooters_edge/q3/server/q3_commands.cpp |
 | msg.console.not-here | console: `User <name> is not on the server` | as quoted | done | games/shooters_edge/q3/server/q3_commands.cpp |
 | msg.console.teams | console: `<n> teams with <m> entities` | at a map's start | done | games/shooters_edge/q3/server/q3_frame.cpp |
-| msg.console.items | console: `<n> items registered` | at a map's start | missing | rank 3: not printed |
-| msg.console.init | console: `------- Game Initialization -------`, `gamename: baseq3`, `gamedate: <date>`, a closing rule | at a map's start | missing | rank 3: not printed |
-| msg.console.shutdown | console: `==== ShutdownGame ====` | at a map's end | missing | rank 3: not printed |
-| msg.console.no-log | console: `Not logging to disk.` / `WARNING: Couldn't open logfile: <file>` | as quoted | missing | rank 3: no log file (`cvar.g_log`) |
+| msg.console.items | console: `<n> items registered` | at a map's start | done | printed as the registered items are saved: games/shooters_edge/q3/server/q3_pickups.cpp |
+| msg.console.init | console: `------- Game Initialization -------`, `gamename: baseq3`, `gamedate: <date>`, a closing rule | at a map's start | done | printed first at a map's start: games/shooters_edge/q3/server/q3_frame.cpp |
+| msg.console.shutdown | console: `==== ShutdownGame ====` | at a map's end | done | printed by `q3_game_end`: games/shooters_edge/q3/server/q3_frame.cpp |
+| msg.console.no-log | console: `Not logging to disk.` / `WARNING: Couldn't open logfile: <file>` | as quoted | done | `Not logging to disk.` when the host keeps no file (the window's own server, an empty `g_log`, single player): q3_frame.cpp, `Q3Settings::keeps_log`; the dedicated server says when the file cannot be opened (q3/net/q3_dedicated.cpp `keep_log`) |
 | msg.console.session | console: `Gametype changed, clearing session data.` | as quoted | done | games/shooters_edge/q3/server/q3_frame.cpp |
 | msg.console.gametype | console: `g_gametype <n> is out of range, defaulting to 0` | as quoted | done | games/shooters_edge/q3/server/q3_frame.cpp |
 | msg.console.memory | console: `Game memory status: <n> out of <m> bytes allocated` | as quoted | not-taken | our design: `svcmd.game_memory` |
-| msg.console.damage | console: `<time>: client:<n> health:<h> damage:<d> armor:<a>` | under `g_debugDamage` | missing | rank 3: `cvar.g_debugDamage` |
+| msg.console.damage | console: `<time>: client:<n> health:<h> damage:<d> armor:<a>` | under `g_debugDamage` | done | `cvar.g_debugDamage` |
 | msg.map.no-class | console: `G_CallSpawn: NULL classname` | an entity with no class | done | "A map entity names no class.": games/shooters_edge/q3/server/q3_spawn.cpp |
 | msg.map.no-spawn | console: `<class> doesn't have a spawn function` | as quoted | done | "No rule makes anything of a map entity of class <class>.": games/shooters_edge/q3/server/q3_spawn.cpp |
 | msg.map.item-solid | console: `FinishSpawningItem: <class> startsolid at <place>` | as quoted | done | "The map's <class> starts inside a wall.": games/shooters_edge/q3/server/q3_pickups.cpp |
@@ -625,7 +625,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | msg.map.laser | console: `<class> at <place>: <target> is a bad target` | as quoted | done | "A laser points at <target>, which nothing is named.": games/shooters_edge/q3/server/q3_triggers.cpp |
 | msg.map.portal | console: `Couldn't find target for misc_partal_surface` | as quoted | done | "A portal's camera is missing.": games/shooters_edge/q3/server/q3_triggers.cpp |
 | msg.map.target | console: `G_PickTarget called with NULL targetname`, `G_PickTarget: target <name> not found`, `WARNING: Entity used itself.` | as quoted | done | in our words: games/shooters_edge/q3/server/q3_pool.cpp |
-| msg.map.removed | console: `entity was removed while using targets` | an entity freed by its own targets | missing | rank 3: verify: no line found in games/shooters_edge/q3/server/q3_pool.cpp |
+| msg.map.removed | console: `entity was removed while using targets` | an entity freed by its own targets | done | in our words, when a use frees the user: games/shooters_edge/q3/server/q3_pool.cpp (`q3_use_targets`) |
 | msg.map.errors | fatal: the entity text's faults, no spawn point, no free entities, a speaker without a noise, a bad item team, a broken mover | the match stops with a reason | done | each a fault in our words (what, where, what to do): games/shooters_edge/q3/server/q3_spawn.cpp, games/shooters_edge/q3/server/q3_players.cpp, games/shooters_edge/q3/server/q3_pool.cpp, games/shooters_edge/q3/server/q3_triggers.cpp, games/shooters_edge/q3/server/q3_pickups.cpp, games/shooters_edge/q3/server/q3_movers.cpp |
 | msg.log.rule | log: a line of 60 dashes | round a match's start and end | done | games/shooters_edge/q3/server/q3_frame.cpp (kept in memory: `cvar.g_log`) |
 | msg.log.init | log: `InitGame: <server info>` | as quoted | done | games/shooters_edge/q3/server/q3_frame.cpp |
