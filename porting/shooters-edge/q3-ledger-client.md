@@ -538,8 +538,8 @@ the connect and again whenever one changes.
 | info.color1 | `color1 4` | The rail trail's colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color1`, told at the join and when it moves |
 | info.color2 | `color2 5` | The rail trail's second colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color2`, told at the join and when it moves |
 | info.handicap | `handicap 100` | The share of health and harm the player plays with | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `handicap` (5 to 100), told at the join and when it moves; the menu's HANDICAP row is live |
-| info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | missing | rank 3: not sent |
-| info.sex | `sex male` | Which voice lines and words the player gets | missing | rank 3: not sent, no setting; the figure's own file decides (`games/shooters_edge/q3/defs/q3_figure.cpp`) |
+| info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `teamtask` (0, not saved); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.sex | `sex male` | Which voice lines and words the player gets | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `sex` (male); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the figure's own file still decides its voice |
 | info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | done | sent from the setting `cl_anonymous` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.password | `password ""` | The password a closed server asks for | done | `games/shooters_edge/q3/net/q3_remote.cpp` |
 | info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `cg_predictItems` (1); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the server reads it (`games/shooters_edge/q3/server/q3_players.cpp`) |
@@ -547,7 +547,7 @@ the connect and again whenever one changes.
 | info.qport | `qport <number>` | Added to the connect: tells apart clients behind one router | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.resend | `userinfo "<info>"` | Sent again as a command whenever a user info setting changes while connected | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the name, the rate, the figure and the password) |
-| info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | missing | rank 3: only the fixed keys above are sent |
+| info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | done | every user info setting the player made (`setu`, or `set` on a name flagged so) is told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`, listed by `games/shooters_edge/q1/net/qw_remote.cpp`) |
 | info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | missing | rank 3: none on the client |
 | info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | missing | rank 3: none on the client |
 
