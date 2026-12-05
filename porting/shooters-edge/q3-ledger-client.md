@@ -528,13 +528,13 @@ the connect and again whenever one changes.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| info.name | `name UnnamedPlayer` | The player's name | missing | rank 3: sent (`games/shooters_edge/q3/net/q3_remote.cpp`); the default name is "player" |
-| info.rate | `rate 3000` | Bytes a second the server may send | missing | rank 3: sent, never under 1000; the default is 2500 (`games/shooters_edge/client/settings.cpp`) |
+| info.name | `name UnnamedPlayer` | The player's name | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: this game's `name` starts as UnnamedPlayer; told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.rate | `rate 3000` | Bytes a second the server may send | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: this game's `rate` starts at 3000, never under 1000 to the server; told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.snaps | `snaps 20` | Snapshots a second asked of the server | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `snaps` (ours starts at 40), told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.model | `model sarge` | The figure and skin | done | `games/shooters_edge/q3/net/q3_remote.cpp` (sarge when unset) |
-| info.headmodel | `headmodel sarge` | The head and its skin | missing | rank 3: always the same as `model`; no setting |
-| info.team_model | `team_model james` | The figure worn in a team game | missing | rank 3: not sent, no setting |
-| info.team_headmodel | `team_headmodel *james` | The head worn in a team game | missing | rank 3: not sent, no setting |
+| info.headmodel | `headmodel sarge` | The head and its skin | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `headmodel`, the figure's own head when empty; told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.team_model | `team_model james` | The figure worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `team_model` (james); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.team_headmodel | `team_headmodel *james` | The head worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `team_headmodel` (*james); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.color1 | `color1 4` | The rail trail's colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color1`, told at the join and when it moves |
 | info.color2 | `color2 5` | The rail trail's second colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color2`, told at the join and when it moves |
 | info.handicap | `handicap 100` | The share of health and harm the player plays with | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `handicap` (5 to 100), told at the join and when it moves; the menu's HANDICAP row is live |
@@ -542,7 +542,7 @@ the connect and again whenever one changes.
 | info.sex | `sex male` | Which voice lines and words the player gets | missing | rank 3: not sent, no setting; the figure's own file decides (`games/shooters_edge/q3/defs/q3_figure.cpp`) |
 | info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | done | sent from the setting `cl_anonymous` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.password | `password ""` | The password a closed server asks for | done | `games/shooters_edge/q3/net/q3_remote.cpp` |
-| info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | missing | rank 3: always sent as 1; no setting |
+| info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `cg_predictItems` (1); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the server reads it (`games/shooters_edge/q3/server/q3_players.cpp`) |
 | info.protocol | `protocol 68` | Added to the connect: the network protocol's number | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.qport | `qport <number>` | Added to the connect: tells apart clients behind one router | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |

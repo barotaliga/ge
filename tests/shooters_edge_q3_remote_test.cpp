@@ -164,6 +164,7 @@ struct Session {
   std::string map = "hall";
   fs::path window_base;  // the window's own install when it is not the server's
 
+  bool sends_files = false;  // the server's sv_allowdownload
   bool open(const fs::path& base, bool with_packs) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(mine, net, gn::sim_address(1, kPortQ3));
@@ -171,6 +172,7 @@ struct Session {
     c.root = base.string();
     c.map = map;
     c.maxclients = 4;
+    if (sends_files) c.created["sv_allowdownload"] = "1";  // the game's default sends none
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     if (server.state == nullptr) return false;
@@ -294,6 +296,23 @@ TEST(the_window_joins_plays_talks_and_leaves) {
             serve.game->user_info[0]);
   CHECK(shooters_edge::server::q3_info_get(serve.game->user_info[0], "snaps") ==
         "40");  // the rest as it was
+  // A head of its own, the team figure and the pickups left to the server reach it too; the
+  // server stops leaving the player's own pickups to the window.
+  std::map<std::string, std::string> mine = {{"model", "visor"},
+                                             {"headmodel", "keel"},
+                                             {"team_model", "sarge"},
+                                             {"team_headmodel", "*sarge"},
+                                             {"cg_predictItems", "0"}};
+  s.remote.setting = [&mine](const std::string& key) {
+    const auto at = mine.find(key);
+    return at == mine.end() ? std::string() : at->second;
+  };
+  CHECK(q3_remote_user_info(s.remote));
+  s.run(1);
+  const std::string& told = serve.game->user_info[0];
+  for (const auto& [key, value] : mine)
+    CHECK_MSG(shooters_edge::server::q3_info_get(told, key) == value, key);
+  CHECK(!serve.game->clients[0].pers.predict_item_pickup);
   s.remote.setting = nullptr;
 
   // The lagometer's feed: a packet a snapshot with the server's ping, none lost on this
@@ -676,6 +695,7 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
   write_pack(there / "baseq3" / "yard.pk3", yard);
   Session s;
   s.map = "yard";
+  s.sends_files = true;
   s.window_base = here;
   s.remote.keep_pack = [&s](const std::string& name, std::span<const uint8_t> bytes,
                             std::string& why) {
