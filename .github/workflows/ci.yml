@@ -308,6 +308,15 @@ jobs:
       # main saved and hit 20%.
       CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || '800M' }}
     steps:
+      # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
+      # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
+      # which no step uses, give back about 25 GB.
+      - name: Room on the disk for the debug row's tests
+        if: runner.os == 'Linux' && matrix.preset == 'debug'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v5
       - name: Install Ninja and ccache (macOS)
         if: runner.os == 'macOS'
