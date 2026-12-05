@@ -7,6 +7,8 @@
 // ge:test tests/shooter_client_test.cpp
 #include "shooter/client.hpp"
 
+#include <algorithm>
+
 #include "core/num.hpp"
 #include "shooter/framemove.hpp"
 #include "shooter/physics.hpp"
@@ -287,6 +289,9 @@ void frame_players_think(Server& sv, double dt) {
     const ClientSlot& c = sv.clients[static_cast<size_t>(slot)];
     if (!c.active || c.spectator || !c.any_latest) continue;
     const int e = slot + 1;
+    RanCommand ran{slot, c.latest};
+    ran.cmd.msec = static_cast<uint8_t>(std::min(255.0, core::num::round(dt * 1000)));
+    sv.ran.push_back(ran);
     take_buttons(ent(sv, e), c.latest);
     frame_think(sv, e, frame_command(clamp_pitch(sv, c.latest)), set, dt);
   }
@@ -372,6 +377,7 @@ void run_player_command(Server& sv, int slot, const MoveCmd& cmd, bool checked) 
     }
     run.msec = static_cast<uint8_t>(allowed < 0 ? 0 : allowed > 255 ? 255 : allowed);
   }
+  sv.ran.push_back({slot, run});
   run_split(sv, slot, run);
 }
 

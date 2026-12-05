@@ -42,6 +42,7 @@
 #include <string_view>
 #include <vector>
 
+#include "replay/commands.hpp"
 #include "server/match.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
@@ -95,8 +96,14 @@ struct Q3Serve {
   // them last cleared them (the broadcast, q3_serve_tv.hpp).
   bool keep_told = false;
   std::vector<server::Q3ClientText> told;
-  std::string fault;    // the rules could not go on: the match is stopped
-  int phase_told = -1;  // the match's phase last put in the server info (`status`)
+  // Every player's command the rules were handed in the last `q3_serve_frame`, in order, for a
+  // recording's commands track (`ServerGame::tv_commands`): its length the time since that
+  // player's command before (0 for a player's first), the angles in degrees as the client sent
+  // them, the moves as sent (127 full), the weapon wanted as the choice. Started over each frame.
+  std::vector<ge::replay::PlayerCommand> commands;
+  std::vector<int32_t> command_time;  // each slot's last command's server time (-1: none yet)
+  std::string fault;                  // the rules could not go on: the match is stopped
+  int phase_told = -1;                // the match's phase last put in the server info (`status`)
   uint64_t frames = 0, snapshots = 0, entities_sent = 0, entities_kept_back = 0, restarts = 0;
 };
 

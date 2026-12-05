@@ -746,8 +746,10 @@ void take_packet(Q3Server& s, const sh::Packet& packet) {
   if (hand.last_sequence != 0 && packet.sequence <= hand.last_sequence) return;
   const uint32_t gap = hand.last_sequence == 0 ? 0 : packet.sequence - hand.last_sequence - 1;
   const int lost = gap > 2 ? 2 : static_cast<int>(gap);
-  for (int i = 2 - lost; i <= 2; ++i)
+  for (int i = 2 - lost; i <= 2; ++i) {
+    s.sv.ran.push_back({slot, packet.cmds[i]});  // for a recording's commands track
     q3_client_command_arrived(s.game, slot, q3_command_of(s, slot, packet.cmds[i]));
+  }
   hand.last_sequence = packet.sequence;
 }
 

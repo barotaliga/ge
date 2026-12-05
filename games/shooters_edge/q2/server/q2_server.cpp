@@ -814,6 +814,7 @@ void take_packet(Q2Server& s, const sh::Packet& pk) {
       s.moves_held++;
       continue;
     }
+    s.sv.ran.push_back({pk.client, pk.cmds[i]});  // for a recording's commands track
     run_command(s, pk.client, pk.cmds[i]);
     spectate_follow(s, pk.client);  // the chase cameras on him, behind his new view
   }

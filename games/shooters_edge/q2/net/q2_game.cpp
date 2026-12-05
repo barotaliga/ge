@@ -64,6 +64,7 @@
 #include "shooters_edge/q2/server/q2_save.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/server/commands_ran.hpp"
 
 namespace shooters_edge::net {
 
@@ -1607,6 +1608,13 @@ void player_view(const void* g, int player, std::vector<uint8_t>& out) {
   q2_player_view(*static_cast<const Game*>(g)->rules, player, out);
 }
 
+// The players' commands the rules ran in the last frame, for the recording's commands track:
+// Quake II's own button bits (a jump is an up move).
+void tv_commands(const void* g, std::vector<ge::replay::PlayerCommand>& out) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.rules) sv::ran_commands((*game.rules).sv, out);
+}
+
 // The match's phase (sv_lobby), else the match: what the core's features act on (sv_autorecord
 // records each match from its first frame to its last).
 gs::LobbyPhase phase(const void* g) {
@@ -1649,6 +1657,9 @@ const gs::ServerGame& make() {
     s.reopened = reopened;
     s.tv_frame = tv_state;
     s.tv_keyframe = tv_state;
+    s.tv_commands = tv_commands;
+    s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
+    s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;
     s.phase = phase;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {

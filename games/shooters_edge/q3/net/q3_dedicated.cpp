@@ -1028,6 +1028,15 @@ const gs::ServerGame& make() {
     s.player_view = [](const void* state, int player, std::vector<uint8_t>& out) {
       q3_serve_player_view(of(state).serve, player, out);
     };
+    // The players' commands the last frame handed the rules, for the recording's commands track.
+    s.tv_commands = [](const void* state, std::vector<ge::replay::PlayerCommand>& out) {
+      const Q3Serve& serve = of(state).serve;
+      out.insert(out.end(), serve.commands.begin(), serve.commands.end());
+    };
+    s.command_buttons =
+        "attack talk use_holdable gesture walking affirmative negative get_flag guard_base "
+        "patrol follow_me any";
+    s.command_move = "a 127th of full speed: forward, right, up (up jumps, down crouches)";
     s.phase = phase;
     s.match_report = match_report;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
