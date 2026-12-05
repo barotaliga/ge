@@ -87,7 +87,7 @@ struct Game {
   Q3Beats beats;
   int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
-  bool sends = true;        // sv_allowdownload
+  bool sends = false;       // sv_allowdownload
   bool lan_unpaced = true;  // sv_lanforcerate
   bool flood_protect = true;
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
@@ -670,11 +670,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .related = "sv_allowdownload"},
                 &g->pure);
   g->cvars.bind({.name = "sv_allowdownload",
-                 .fallback = "1",
+                 .fallback = "0",
                  .flags = con::kServer,
                  .help = "Whether a client is sent a pk3 the level needs and it lacks. The "
                          "game's own pk3 files are never sent.",
-                 .values = "1: sent (the default); 0: not sent",
+                 .values = "0: not sent (the default); 1: sent",
                  .related = "sv_pure"},
                 &g->sends);
   g->cvars.bind({.name = "sv_maxrate",

@@ -152,6 +152,8 @@ std::string q3_user_info(const ClientConfig& cfg) {
   q3_info_set(info, "snaps", "40");
   q3_info_set(info, "model", figure);
   q3_info_set(info, "headmodel", figure);
+  q3_info_set(info, "team_model", "james");
+  q3_info_set(info, "team_headmodel", "*james");
   q3_info_set(info, "handicap", "100");
   q3_info_set(info, "color1", "4");
   q3_info_set(info, "color2", "5");
@@ -176,9 +178,12 @@ bool q3_remote_user_info(Remote& r) {
     tell("rate", std::to_string(std::max(rate, 1000)));
   const std::string figure = r.setting("model");
   tell("model", figure);
-  tell("headmodel", figure);
+  // A head of its own, else the figure's.
+  const std::string head = r.setting("headmodel");
+  tell("headmodel", head.empty() ? figure : head);
   tell("password", r.setting("password"));
-  for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous"})
+  for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous", "team_model",
+                          "team_headmodel", "cg_predictItems"})
     tell(key, r.setting(key));
   if (moved) q3_client_set_info(q.join->end, info);
   // And what the end itself reads: the packets a second and the drawn time's nudge.
