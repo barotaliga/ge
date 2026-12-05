@@ -173,6 +173,9 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
       host.map = &hosted_level_->collide;
       host.inline_models = static_cast<int32_t>(hosted_level_->map.models.size());
     }
+    host.bounds = [this](std::string_view model, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
+      return q3_figure_bounds(hosted_figures_, art, model, lo, hi);
+    };
     const ge::classic::content::SearchPath* files = art.files;
     host.has = [files](std::string_view name) {
       std::vector<uint8_t> scratch;
@@ -200,7 +203,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     say("The mod's own HUD stopped: " + hosted_->fault);
     return false;
   }
-  draw_q3_cgame_frame(dl, hosted_figures_, art, *hosted_, hosted_frame_);
+  draw_q3_cgame_frame(dl, hosted_figures_, art, q3_cgame_module(*hosted_), hosted_frame_);
   return true;
 }
 

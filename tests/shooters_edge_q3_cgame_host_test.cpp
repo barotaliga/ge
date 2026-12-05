@@ -179,14 +179,14 @@ TEST(the_client_game_starts_reads_its_records_and_draws_what_it_was_told) {
   client::Q3HudArt art;
   ge::ui::DrawList dl;
   dl.begin(640, 480);
-  CHECK(client::draw_q3_cgame_2d(dl, art, cg, frame.pictures) == 1);
+  CHECK(client::draw_q3_cgame_2d(dl, art, client::q3_cgame_module(cg), frame.pictures) == 1);
   // A view with no world whose model the files lack draws nothing and is counted.
   client::Q3HudFigures figures;
   client::Q3CgameScene figure;
   figure.flags = 1, figure.w = 48, figure.h = 48;
   figure.things.emplace_back();
   frame.scenes.push_back(figure);
-  CHECK(client::draw_q3_cgame_frame(dl, figures, art, cg, frame) == 2);
+  CHECK(client::draw_q3_cgame_frame(dl, figures, art, client::q3_cgame_module(cg), frame) == 2);
 }
 
 TEST(a_snapshot_the_stream_no_longer_holds_is_not_handed_over) {

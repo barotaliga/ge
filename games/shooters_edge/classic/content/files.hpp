@@ -29,7 +29,7 @@
 // ge:keywords on_disk_any_case any-case letter-case
 // ge:keywords open_game_dir loose-files palette maps map_names content_packs archive_paths
 // ge:keywords map_lit lit coloured-light lits sky_box_files sky-box skybox env content-layer
-// ge:keywords client_folder search_path_text path-command files_in folder-listing scripts
+// ge:keywords client_folder search_path_text path-command files_in folder-listing scripts folders_in
 // ge:keywords files_as_listed listing-order map-pack map-pak peek_file open_map_pack_of
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_files_test.cpp
@@ -188,6 +188,9 @@ std::vector<std::string> map_names(
 // by path in lower case and in name order: a game's scripts, read one by one with `find_file`.
 std::vector<std::string> files_in(const SearchPath& path, std::string_view dir,
                                   std::string_view ext);
+// The folders right in `dir` ("models/players/", its '/' given) that hold any file, loose or in
+// an archive, each once by its name alone in lower case, in name order.
+std::vector<std::string> folders_in(const SearchPath& path, std::string_view dir);
 
 // THE SAME FOLDER AS THE GAME ITSELF LISTS IT, where the order decides something (which of two
 // scripts' definitions of one material is found): the source searched first first, an

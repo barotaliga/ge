@@ -61,7 +61,7 @@ gl::Picture draw(client::Q3HudArt& art, client::Q3HudFigures& figures, const cli
   ui::Image target = ui::make_image(w, h, ui::Color{0.09F, 0.1F, 0.12F, 1});
   ui::DrawList dl;
   dl.begin(w, h);
-  missing += client::draw_q3_cgame_frame(dl, figures, art, cg, frame);
+  missing += client::draw_q3_cgame_frame(dl, figures, art, client::q3_cgame_module(cg), frame);
   for (const client::Q3CgameScene& s : frame.scenes) {
     ui::Box b;
     b.rect = {static_cast<float>(s.x), static_cast<float>(s.y), static_cast<float>(s.w),
@@ -142,6 +142,10 @@ void run(gl::Lab& lab) {
   host.core.read = cl::content::file_reader(files);
   host.core.date_seconds = 1733400000;
   host.width = 640, host.height = 480;
+  host.bounds = [&figures, &art](std::string_view model, ge::shooter::Vec3f& lo,
+                                 ge::shooter::Vec3f& hi) {
+    return client::q3_figure_bounds(figures, art, model, lo, hi);
+  };
   host.has = [&files](std::string_view name) {
     std::vector<uint8_t> scratch;
     return !cl::content::peek_file(files, name, scratch).empty();

@@ -23,6 +23,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace shooters_edge::client {
@@ -44,7 +45,15 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
   return false;
 }
 
-const menu::MenuTable& own_menu(const GameAdapter&) { return menu::q3_menu(); }
+// The game's pages, with the hook a mod's own menus take them over by (q3_hosted_menus.hpp).
+const menu::MenuTable& own_menu(const GameAdapter&) {
+  static const menu::MenuTable table = [] {
+    menu::MenuTable t = menu::q3_menu();
+    t.hosted = &q3_hosted_menus();
+    return t;
+  }();
+  return table;
+}
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   if (!open_demo(std::move(bytes), out, error)) return false;

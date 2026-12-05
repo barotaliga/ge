@@ -42,33 +42,10 @@ struct StateRecord {
   static constexpr int32_t kStarts = 0, kTexts = 4096, kRoom = 16000, kUsed = kTexts + kRoom,
                            kSize = kUsed + 4;
 };
-// The screen: four texts the module reads for the renderer's name and powers, then numbers; the
-// size, its shape and whether it fills the display are the ones it uses.
-struct ScreenRecord {
-  static constexpr int32_t kTextures = 11264, kWidth = 11304, kHeight = 11308, kAspect = 11312,
-                           kRate = 11316, kFull = 11320, kSize = 11332;
-};
-// A view asked for: its rectangle, its fields of view, the eye and its axes, the time, flags.
-struct ViewRecord {
-  static constexpr int32_t kRect = 0, kFov = 16, kEye = 24, kAxis = 36, kTime = 72, kFlags = 76,
-                           kSize = 368;
-};
-// A thing laid down: kind, flags, model, lighting origin, (shadow), axes, (scaled), origin, frame,
-// old origin, old frame, back lerp, skin number, skin, material, colour, (texture offset),
-// material time, radius, rotation.
-struct ThingRecord {
-  static constexpr int32_t kKind = 0, kFlags = 4, kModel = 8, kLight = 12, kAxis = 28, kOrigin = 68,
-                           kFrame = 80, kOldOrigin = 84, kOldFrame = 96, kBackLerp = 100,
-                           kSkin = 108, kMaterial = 112, kRgba = 116, kMaterialTime = 128,
-                           kRadius = 132, kRotation = 136, kSize = 140;
-};
 struct TraceRecord {
   static constexpr int32_t kAllSolid = 0, kStartSolid = 4, kFraction = 8, kEnd = 12, kNormal = 24,
                            kSurface = 44, kContents = 48, kEntity = 52, kSize = 56;
 };
-// A tag's place: its origin and three axes.
-constexpr int32_t kTagSize = 48;
-
 // What the host answers for a handle the module made with a box.
 constexpr int32_t kBoxModel = 0x7ff0;
 
@@ -87,30 +64,15 @@ enum Entry : uint8_t {
 
 }  // namespace
 
-struct Q3CgameVm : server::Q3ModuleCore {
+struct Q3CgameVm : Q3ScreenModule {
   Q3CgameHost lent;
   net::Q3GameState game;  // the module's copy of the game state
   std::string long_text;  // a long server command, piece by piece
   const net::Q3ServerStream* stream = nullptr;
-  Q3CgameFrame* out = nullptr;  // the frame being collected
   Q3Cgame* cg = nullptr;
   int32_t real_ms = 0;
-  // Names by handle (0 none), one list each kind.
-  std::array<std::vector<std::string>, 4> names;
-  hud::Q3Tint colour;
-  Q3CgameScene pending;  // the scene being laid down
   Vec3 box_mins, box_maxs;
 };
-
-void Q3CgameFrame::clear() {
-  pictures.clear();
-  scenes.clear();
-  sounds.clear();
-  looping.clear();
-  printed.clear();
-  console.clear();
-  to_server.clear();
-}
 
 namespace {
 
@@ -122,18 +84,6 @@ using vm3::vec_at;
 
 float f_at(const int32_t* a, int i) { return vm3::as_float(a[i]); }
 std::string text_of(Q3CgameVm& m, const int32_t* a, int i) { return text_at(m.vm, a[i]); }
-
-// NAMES: a handle is a name's place in its kind's list, from 1.
-int32_t name_handle(Q3CgameVm& m, Q3CgameName kind, std::string name) {
-  if (name.empty()) return 0;
-  std::vector<std::string>& list = m.names[static_cast<size_t>(kind)];
-  if (kind == Q3CgameName::model || kind == Q3CgameName::skin)
-    if (m.lent.has && !m.lent.has(name)) return 0;
-  for (size_t i = 0; i < list.size(); ++i)
-    if (server::q3_same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
-  list.push_back(std::move(name));
-  return static_cast<int32_t>(list.size());
-}
 
 // THE GAME STATE, packed as the module reads it: an empty text first, every other after it.
 int32_t give_game_state(Q3CgameVm& m, int32_t to) {
@@ -155,22 +105,6 @@ int32_t give_game_state(Q3CgameVm& m, int32_t to) {
     used += n + 1;
   }
   put<int32_t>(p + StateRecord::kUsed, used);
-  return 0;
-}
-
-int32_t give_screen(Q3CgameVm& m, int32_t to) {
-  uint8_t* p = gp::qvm_ptr(m.vm, to, ScreenRecord::kSize, "the screen's record");
-  if (p == nullptr) return 0;
-  std::memset(p, 0, ScreenRecord::kSize);
-  static constexpr std::string_view kName = "Shooter's Edge";
-  std::memcpy(p, kName.data(), kName.size());
-  put<int32_t>(p + ScreenRecord::kTextures, 2048);
-  put<int32_t>(p + ScreenRecord::kWidth, m.lent.width);
-  put<int32_t>(p + ScreenRecord::kHeight, m.lent.height);
-  put<float>(p + ScreenRecord::kAspect,
-             static_cast<float>(m.lent.width) / static_cast<float>(std::max(m.lent.height, 1)));
-  put<int32_t>(p + ScreenRecord::kRate, 60);
-  put<int32_t>(p + ScreenRecord::kFull, 1);
   return 0;
 }
 
@@ -274,90 +208,6 @@ int32_t contents_at(Q3CgameVm& m, Vec3 point, int32_t model, Vec3 origin, Vec3 a
                ? map->box_contents(map->ctx, point, m.box_mins, m.box_maxs, origin)
                : 0;
   return map->contents != nullptr ? map->contents(map->ctx, point, model, origin, angles) : 0;
-}
-
-// THE SCENE being laid down, and the view that draws it.
-int32_t lay_thing(Q3CgameVm& m, int32_t from) {
-  const uint8_t* p = gp::qvm_ptr(m.vm, from, ThingRecord::kSize, "a thing for the scene");
-  if (p == nullptr) return 0;
-  Q3CgameThing t;
-  t.kind = take<int32_t>(p + ThingRecord::kKind);
-  t.flags = take<int32_t>(p + ThingRecord::kFlags);
-  t.model = take<int32_t>(p + ThingRecord::kModel);
-  t.lighting_origin = vec_at(m.vm, from + ThingRecord::kLight);
-  for (int i = 0; i < 3; ++i)
-    t.axis[static_cast<size_t>(i)] = vec_at(m.vm, from + ThingRecord::kAxis + 12 * i);
-  t.origin = vec_at(m.vm, from + ThingRecord::kOrigin);
-  t.frame = take<int32_t>(p + ThingRecord::kFrame);
-  t.old_origin = vec_at(m.vm, from + ThingRecord::kOldOrigin);
-  t.old_frame = take<int32_t>(p + ThingRecord::kOldFrame);
-  t.back_lerp = take<float>(p + ThingRecord::kBackLerp);
-  t.skin = take<int32_t>(p + ThingRecord::kSkin);
-  t.material = take<int32_t>(p + ThingRecord::kMaterial);
-  std::memcpy(t.rgba.data(), p + ThingRecord::kRgba, 4);
-  t.material_time = take<float>(p + ThingRecord::kMaterialTime);
-  t.radius = take<float>(p + ThingRecord::kRadius);
-  t.rotation = take<float>(p + ThingRecord::kRotation);
-  m.pending.things.push_back(t);
-  return 0;
-}
-
-int32_t draw_view(Q3CgameVm& m, int32_t from) {
-  const uint8_t* p = gp::qvm_ptr(m.vm, from, ViewRecord::kSize, "a view");
-  if (p == nullptr) return 0;
-  Q3CgameScene s = std::move(m.pending);
-  m.pending = Q3CgameScene{};
-  s.x = take<int32_t>(p + ViewRecord::kRect);
-  s.y = take<int32_t>(p + ViewRecord::kRect + 4);
-  s.w = take<int32_t>(p + ViewRecord::kRect + 8);
-  s.h = take<int32_t>(p + ViewRecord::kRect + 12);
-  s.fov_x = take<float>(p + ViewRecord::kFov);
-  s.fov_y = take<float>(p + ViewRecord::kFov + 4);
-  s.origin = vec_at(m.vm, from + ViewRecord::kEye);
-  for (int i = 0; i < 3; ++i)
-    s.axis[static_cast<size_t>(i)] = vec_at(m.vm, from + ViewRecord::kAxis + 12 * i);
-  s.time = take<int32_t>(p + ViewRecord::kTime);
-  s.flags = take<int32_t>(p + ViewRecord::kFlags);
-  s.pictures_before = m.out->pictures.size();
-  m.out->scenes.push_back(std::move(s));
-  return 0;
-}
-
-int32_t draw_picture(Q3CgameVm& m, const int32_t* a) {
-  Q3CgamePicture pic;
-  pic.x = f_at(a, 1);
-  pic.y = f_at(a, 2);
-  pic.w = f_at(a, 3);
-  pic.h = f_at(a, 4);
-  pic.s1 = f_at(a, 5);
-  pic.t1 = f_at(a, 6);
-  pic.s2 = f_at(a, 7);
-  pic.t2 = f_at(a, 8);
-  pic.material = a[9];
-  pic.tint = m.colour;
-  m.out->pictures.push_back(pic);
-  return 0;
-}
-
-int32_t set_colour(Q3CgameVm& m, int32_t from) {
-  m.colour = hud::Q3Tint{};
-  if (from == 0) return 0;
-  if (const uint8_t* p = gp::qvm_ptr(m.vm, from, 16, "a colour")) {
-    m.colour.r = take<float>(p);
-    m.colour.g = take<float>(p + 4);
-    m.colour.b = take<float>(p + 8);
-    m.colour.a = take<float>(p + 12);
-  }
-  return 0;
-}
-
-int32_t place_tag(Q3CgameVm& m, int32_t to) {
-  uint8_t* p = gp::qvm_ptr(m.vm, to, kTagSize, "a tag's place");
-  if (p == nullptr) return 0;
-  std::memset(p, 0, kTagSize);
-  for (int i = 0; i < 3; ++i)
-    put<float>(p + 12 + 16 * static_cast<ptrdiff_t>(i), 1.0f);  // the axes unturned
-  return 0;
 }
 
 int32_t start_sound(Q3CgameVm& m, const int32_t* a, bool local) {
@@ -504,7 +354,7 @@ std::array<Answer, kOwnCount> own_calls() {
   };
   t[32] = t[33] = t[81] = &nothing;
   t[34] = [](Q3CgameVm& m, const int32_t* a) {
-    return name_handle(m, Q3CgameName::sound, text_of(m, a, 1));
+    return q3screen::name_handle(m, Q3CgameName::sound, text_of(m, a, 1));
   };
   t[35] = [](Q3CgameVm& m, const int32_t* a) {
     m.cg->music = text_of(m, a, 1);
@@ -517,19 +367,19 @@ std::array<Answer, kOwnCount> own_calls() {
   // Pictures, models and the scene.
   t[36] = &nothing;  // the world drawn is the host's
   t[37] = [](Q3CgameVm& m, const int32_t* a) {
-    return name_handle(m, Q3CgameName::model, text_of(m, a, 1));
+    return q3screen::name_handle(m, Q3CgameName::model, text_of(m, a, 1));
   };
   t[38] = [](Q3CgameVm& m, const int32_t* a) {
-    return name_handle(m, Q3CgameName::skin, text_of(m, a, 1));
+    return q3screen::name_handle(m, Q3CgameName::skin, text_of(m, a, 1));
   };
   t[39] = t[57] = [](Q3CgameVm& m, const int32_t* a) {
-    return name_handle(m, Q3CgameName::picture, text_of(m, a, 1));
+    return q3screen::name_handle(m, Q3CgameName::picture, text_of(m, a, 1));
   };
   t[40] = [](Q3CgameVm& m, const int32_t*) {
     m.pending = Q3CgameScene{};
     return 0;
   };
-  t[41] = [](Q3CgameVm& m, const int32_t* a) { return lay_thing(m, a[1]); };
+  t[41] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::lay_thing(m, a[1]); };
   t[42] = [](Q3CgameVm& m, const int32_t*) {
     ++m.pending.polys;
     return 0;
@@ -542,20 +392,16 @@ std::array<Answer, kOwnCount> own_calls() {
     ++m.pending.lights;
     return 0;
   };
-  t[44] = [](Q3CgameVm& m, const int32_t* a) { return draw_view(m, a[1]); };
-  t[45] = [](Q3CgameVm& m, const int32_t* a) { return set_colour(m, a[1]); };
-  t[46] = &draw_picture;
-  t[47] = [](Q3CgameVm& m, const int32_t* a) {
-    for (int i = 2; i <= 3; ++i)
-      if (uint8_t* p = gp::qvm_ptr(m.vm, a[i], 12, "a model's bounds")) std::memset(p, 0, 12);
-    return 0;
-  };
-  t[48] = [](Q3CgameVm& m, const int32_t* a) { return place_tag(m, a[1]); };
+  t[44] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::draw_view(m, a[1]); };
+  t[45] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::set_colour(m, a[1]); };
+  t[46] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::draw_picture(m, a); };
+  t[47] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::model_bounds(m, a); };
+  t[48] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::place_tag(m, a[1]); };
   t[73] = &nothing;  // no light sampled
   t[79] = &nothing;  // a material swapped: the host draws its own
   t[59] = &nothing;  // fonts: none
   // The screen, the stream and the player's commands.
-  t[49] = [](Q3CgameVm& m, const int32_t* a) { return give_screen(m, a[1]); };
+  t[49] = [](Q3CgameVm& m, const int32_t* a) { return q3screen::give_screen(m, a[1]); };
   t[50] = [](Q3CgameVm& m, const int32_t* a) { return give_game_state(m, a[1]); };
   t[51] = [](Q3CgameVm& m, const int32_t* a) {
     gp::qvm_set_word(m.vm, a[1], m.stream->newest.message);
@@ -641,6 +487,9 @@ bool q3_cgame_load(Q3Cgame& cg, std::span<const uint8_t> file, Q3CgameHost host,
   m->image.assign(file.begin(), file.end());
   m->host = host.core;
   m->entities = host.entities;
+  m->width = host.width, m->height = host.height;
+  m->has = host.has;
+  m->bounds = host.bounds;
   m->lent = std::move(host);
   m->vm.syscall = &answer;
   m->vm.user = m.get();
@@ -679,11 +528,9 @@ bool q3_cgame_console(Q3Cgame& cg, std::span<const std::string_view> words, Q3Cg
 }
 
 std::string_view q3_cgame_name(const Q3Cgame& cg, Q3CgameName kind, int32_t handle) {
-  if (!cg.vm || handle <= 0) return {};
-  const std::vector<std::string>& list = cg.vm->names[static_cast<size_t>(kind)];
-  return handle <= static_cast<int32_t>(list.size())
-             ? std::string_view(list[static_cast<size_t>(handle) - 1])
-             : std::string_view();
+  return cg.vm ? q3screen::name_of(*cg.vm, kind, handle) : std::string_view();
 }
+
+const Q3ScreenModule* q3_cgame_module(const Q3Cgame& cg) { return cg.vm.get(); }
 
 }  // namespace shooters_edge::client

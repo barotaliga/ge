@@ -41,7 +41,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q3/hud/q3_hud.hpp"
+#include "shooters_edge/q3/client/q3_screen_module.hpp"
 #include "shooters_edge/q3/server/q3_module_core.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 #include "shooters_edge/q3/server/q3_space.hpp"
@@ -57,59 +57,10 @@ struct Q3CgameHost {
   std::string entities;                    // the map's entity text
   // Whether a model or a skin by this name is in the files; every name is when not set.
   std::function<bool(std::string_view path)> has;
+  // A model's box (its first frame's least and greatest corner); every one unknown when not set.
+  std::function<bool(std::string_view model, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi)>
+      bounds;
 };
-
-// One picture on the 2D layer, in screen pixels: the part (s, t from 0 to 1) of a material.
-struct Q3CgamePicture {
-  float x = 0, y = 0, w = 0, h = 0;
-  float s1 = 0, t1 = 0, s2 = 1, t2 = 1;
-  hud::Q3Tint tint;
-  int32_t material = 0;  // a handle of `q3_cgame_name`'s pictures
-};
-
-// A model or a sprite in a scene, as the module laid it down (the renderer's record).
-struct Q3CgameThing {
-  int32_t kind = 0;  // 0 a model, 2 a sprite, 3 a beam, 4 a rail's core, 5 its rings, 6 lightning
-  int32_t flags = 0;
-  int32_t model = 0, skin = 0, material = 0;
-  ge::shooter::Vec3f origin, old_origin, lighting_origin;
-  std::array<ge::shooter::Vec3f, 3> axis;
-  int32_t frame = 0, old_frame = 0;
-  float back_lerp = 0, radius = 0, rotation = 0, material_time = 0;
-  std::array<uint8_t, 4> rgba{};
-};
-
-// One 3D view it asked for, after the pictures drawn before it.
-struct Q3CgameScene {
-  int32_t x = 0, y = 0, w = 0, h = 0;
-  float fov_x = 90, fov_y = 73.74f;
-  ge::shooter::Vec3f origin;
-  std::array<ge::shooter::Vec3f, 3> axis;
-  int32_t time = 0, flags = 0;  // 1: no world, only its things (a figure on the HUD)
-  size_t pictures_before = 0;
-  std::vector<Q3CgameThing> things;
-  int32_t polys = 0, lights = 0;
-};
-
-struct Q3CgameSound {
-  int32_t sound = 0;  // a handle of `q3_cgame_name`'s sounds
-  int32_t entity = 0, channel = 0;
-  bool local = false, placed = false;  // placed: at `origin`, else at the entity
-  ge::shooter::Vec3f origin;
-};
-
-// What one call into the module drew, played and sent.
-struct Q3CgameFrame {
-  std::vector<Q3CgamePicture> pictures;
-  std::vector<Q3CgameScene> scenes;
-  std::vector<Q3CgameSound> sounds;
-  std::vector<int32_t> looping;  // the sounds looping now
-  std::string printed;           // its console text
-  std::vector<std::string> console, to_server;
-  void clear();
-};
-
-enum class Q3CgameName : uint8_t { picture, model, skin, sound };
 
 struct Q3CgameVm;
 
@@ -137,5 +88,7 @@ bool q3_cgame_frame(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t serv
 bool q3_cgame_console(Q3Cgame& cg, std::span<const std::string_view> words, Q3CgameFrame& out);
 // The name a handle stands for, "" for none.
 std::string_view q3_cgame_name(const Q3Cgame& cg, Q3CgameName kind, int32_t handle);
+// The module's names and screen (what its frames are drawn by), null before it loads.
+const Q3ScreenModule* q3_cgame_module(const Q3Cgame& cg);
 
 }  // namespace shooters_edge::client

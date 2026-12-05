@@ -1,8 +1,9 @@
-// A HOSTED CLIENT GAME'S 2D LAYER DRAWN (q3_cgame_host.hpp): each picture the module asked for is
-// the part of its material's picture it named, stretched over its rectangle in screen pixels and
-// tinted by the colour it set, through the same art the HUD reads (q3_hud_draw.hpp: a material's
-// first picture, plain-white materials lit `white_gain` times and left untinted). `white` is the
-// renderer's own plain white, a tinted fill; any other material the files lack draws nothing.
+// A HOSTED MODULE'S 2D LAYER DRAWN (a client game, q3_cgame_host.hpp, or menus, q3_ui_host.hpp):
+// each picture the module asked for is the part of its material's picture it named, stretched over
+// its rectangle in screen pixels and tinted by the colour it set, through the same art the HUD
+// reads (q3_hud_draw.hpp: a material's first picture, plain-white materials lit `white_gain` times
+// and left untinted). `white` is the renderer's own plain white, a tinted fill; any other material
+// the files lack draws nothing.
 //
 // A view it asked for with no world (a figure on the HUD: the player's head, the ammunition's
 // box, the armour) has its models turned on the CPU as the HUD's own figures are
@@ -19,24 +20,25 @@
 
 #include <span>
 
-#include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/q3/client/q3_screen_module.hpp"
 
 namespace shooters_edge::client {
 
-// `pictures` (the module's, in screen pixels) drawn into `dl`; how many had no picture to draw.
-int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3Cgame& cg,
+// `module` names the handles (null: none). `pictures` (the module's, in screen pixels) drawn into
+// `dl`; how many had no picture to draw.
+int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* module,
                      std::span<const Q3CgamePicture> pictures);
 
 // The models of a view with no world drawn into `dl` over the view's square; `place` counts the
 // figures drawn this frame (the picture each keeps in `figures`). How many models were not drawn.
 int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
-                          const Q3Cgame& cg, const Q3CgameScene& scene, int& place);
+                          const Q3ScreenModule* module, const Q3CgameScene& scene, int& place);
 
 // A whole frame: its pictures, and each figure view in its place among them. How many pictures
 // and models had nothing to draw.
 int draw_q3_cgame_frame(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt& art,
-                        const Q3Cgame& cg, const Q3CgameFrame& frame);
+                        const Q3ScreenModule* module, const Q3CgameFrame& frame);
 
 }  // namespace shooters_edge::client
