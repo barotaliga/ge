@@ -11,6 +11,7 @@
 #include "net/address.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/match_rules.hpp"
 
 namespace shooters_edge::net {
@@ -86,6 +87,8 @@ void write_own_strings(Q3Serve& s, bool tell) {
   // Steps of one length for every player: a client predicts its own move by the same.
   system += set.pmove_fixed ? "\\pmove_fixed\\1" : "\\pmove_fixed\\0";
   system += "\\pmove_msec\\" + std::to_string(set.pmove_msec);
+  // Another game's weapons in the slots: a client runs their clocks in its own prediction.
+  if (set.wear != nullptr) system += "\\sv_wear\\" + std::string(set.wear->id);
   if (tell) {
     q3_server_set_string(s.host.end, kQ3CsServerInfo, browser);
     q3_server_set_string(s.host.end, kQ3CsSystemInfo, system);

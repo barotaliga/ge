@@ -108,7 +108,8 @@ struct Q3Server : RulesCommon {
 // and its frame rate and seats).
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
 // The items a server keeps out of its maps, read as a map starts: every setting of the config's
-// own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`).
+// own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`); and whose weapons
+// the slots fire (`sv_wear`, q3_worn_arms.hpp).
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set);
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
