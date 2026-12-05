@@ -34,6 +34,13 @@ std::string_view menu_sound_name(MenuCue cue) {
   return {};
 }
 
+void play_menu_frame(MenuSounds& sounds, menu::GameMenu& game_menu, const GameAdapter& game,
+                     const SearchPath& files, float volume) {
+  sounds.play(game_menu.take_cue(), game, files, volume);
+  for (const std::string& name : game_menu.take_hosted_sounds())
+    sounds.play_named(name, game, files, volume, false);
+}
+
 MenuSounds::MenuSounds(au::Synth& synth, int bus) : synth_(synth), bus_(bus) {}
 
 bool MenuSounds::play(MenuCue cue, const GameAdapter& game, const SearchPath& files, float volume) {

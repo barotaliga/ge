@@ -939,9 +939,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         std::fflush(stdout);
       }
     }
-    // sv_mapcmd once after each map loads, the change seen within a quarter of a second.
-    if (n % poll_frames == 0 && server_map_loaded(s, map_seen) && !c.mapcmd.empty()) {
-      con.execute(c.mapcmd);
+    // At each map change, seen within a quarter of a second: the seats an `sv_maxclients` waiting
+    // asks for, then sv_mapcmd.
+    if (n % poll_frames == 0 && server_map_loaded(s, map_seen)) {
+      if (const std::string seats = server_seats_at_map(s, con.cvars()); !seats.empty())
+        con.print(seats);
+      if (!c.mapcmd.empty()) con.execute(c.mapcmd);
       std::fflush(stdout);
     }
     if (edit_on) {  // every key as it comes, each finished line run
