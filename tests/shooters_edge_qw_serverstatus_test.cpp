@@ -6,11 +6,13 @@
 // ge:skill net testing
 #include "shooters_edge/q1/net/qw_serverstatus.hpp"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
@@ -75,6 +77,33 @@ TEST(command_needs_an_address_and_reads_it) {
   CHECK(con.output().back() == "Usage: serverstatus [address]");
   con.execute("serverstatus not..an..address..");
   CHECK(con.output().back() == "Bad address: not..an..address..");
+}
+
+TEST(an_unanswered_ask_is_sent_again_at_the_games_resend_time) {
+  namespace gn = ge::net;
+  gn::Transport quiet;  // a server that hears and never answers
+  std::string why;
+  if (!gn::open_udp_transport(quiet, gn::ipv4(127, 0, 0, 1, 0), &why)) return;  // no sockets here
+  ge::console::Console con{false};
+  cn::Remote r;
+  cn::add_remote_commands(con, r);
+  r.setting = [](const std::string& name) {  // in place of the console's
+    return name == "cl_serverstatusresendtime" ? std::string("20") : std::string();
+  };
+  con.execute("serverstatus " + gn::to_string(quiet.local));
+  CHECK(r.status_ask != nullptr && r.status_ask->resend_s == 0.02);
+  int heard = 0;
+  std::vector<std::string> said;
+  const auto start = std::chrono::steady_clock::now();
+  while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(150)) {
+    cn::serverstatus_step(r, 0, said);
+    uint8_t buf[256];
+    gn::Address from;
+    while (gn::transport_receive(quiet, buf, sizeof buf, from, 0) >= 0) heard++;
+  }
+  CHECK_MSG(heard >= 3, std::to_string(heard));  // the first, then again every 20 ms
+  CHECK(said.empty());
+  gn::close_transport(quiet);
 }
 
 TEST(download_checks_the_path_and_queues_it) {

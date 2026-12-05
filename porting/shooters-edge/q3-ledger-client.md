@@ -56,13 +56,13 @@ file system's have their own tables below).
 | cvar.cl_nodelta | `cl_nodelta 0` | Asks the server for whole snapshots, never deltas | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cvar.cl_allowdownload | `cl_allowDownload 0` | Whether files the server names and the client lacks are fetched from it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; off, a level lacked ends the join naming the setting (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.cl_maxping | `cl_maxPing 800` | The highest ping a server may have to be listed by the browser | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; servers slower are left out of the console's lists (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
-| cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | missing | rank 3: none |
+| cvar.cl_serverstatusresendtime | `cl_serverStatusResendTime 750` | Milliseconds before a server's status is asked again | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `serverstatus` asks again at that gap while no answer has come (`games/shooters_edge/q1/net/qw_serverstatus.cpp`) |
 | cvar.cl_motd | `cl_motd 1` | Whether the message of the day is asked of the update server on a connect | missing | rank 3: none; nothing asks an update server |
 | cvar.cl_motdstring | `cl_motdString ""` | The message of the day received, read-only | missing | rank 3: none |
-| cvar.cl_anonymous | `cl_anonymous 0` | Sent with the key check and in user info | missing | rank 3: none |
+| cvar.cl_anonymous | `cl_anonymous 0` | Sent with the key check and in user info | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; sent in the join's user info (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.rconpassword | `rconPassword ""` | The password `rcon` sends | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `rcon_password` |
 | cvar.rconaddress | `rconAddress ""` | The server `rcon` goes to while not connected | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (the game's spelling of `rcon_address`) |
-| cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | missing | rank 3: none by this name; ours has `cl_beginmapcmd`, run at every map (`games/shooters_edge/client/session.hpp`) |
+| cvar.activeaction | `activeAction ""` | A command line run once, on the first frame the game is active | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; run as the player's own once the player is in the level, then emptied (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cvar.timedemo | `timedemo 0` | With 1, a demo plays every frame as fast as it can and reports frames a second at its end | missing | rank 3: ours is a command, `timedemo <demo>` (`games/shooters_edge/client/demo_playback.cpp`); `timedemo 1` then `demo x` does not time it |
 | cvar.cl_avidemo | `cl_avidemo 0` | Frames a second a demo is stepped at while every frame is written as a screenshot | missing | rank 3: none; ours exports a demo as video from the command line (`games/shooters_edge/client/demo_video.cpp`) |
 | cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | missing | rank 3: none |
@@ -112,23 +112,23 @@ Each held button is one row: `+name` starts it and `-name` ends it.
 | cmd.strafe | `+strafe` / `-strafe` | While held the turn keys and the mouse sidestep | done | `genres/shooter/controls.cpp` |
 | cmd.moveleft | `+moveleft` / `-moveleft` | Sidestep left | done | `genres/shooter/controls.cpp` |
 | cmd.moveright | `+moveright` / `-moveright` | Sidestep right | done | `genres/shooter/controls.cpp` |
-| cmd.speed | `+speed` / `-speed` | Walk while held (run when `cl_run` is 0) | missing | rank 3: the button and the halved move are there (`genres/shooter/controls.cpp`), but the game's walking bit is never set in the move sent (`games/shooters_edge/q3/net/q3_remote.cpp`), so a walking player's steps are heard |
+| cmd.speed | `+speed` / `-speed` | Walk while held (run when `cl_run` is 0) | done | `games/shooters_edge/q3/net/q3_remote.cpp`: a move at a walk carries the walking bit and asks for half the run at most; the walk read off `cl_run` and `+speed` (`games/shooters_edge/q1/net/qw_remote.cpp`) |
 | cmd.attack | `+attack` / `-attack` | Fire | done | `genres/shooter/controls.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | cmd.button0 | `+button0` / `-button0` | Fire, by its button number | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `+attack` |
-| cmd.button1 | `+button1` / `-button1` | The talk button: the chat balloon over the player | missing | rank 3: none; the balloon is not sent while the console, the menu or a chat line is up either |
+| cmd.button1 | `+button1` / `-button1` | The talk button: the chat balloon over the player | done | `games/shooters_edge/q3/client/q3_cvars.cpp` registers `+button1`; and the move sent while the console, a menu or a chat line has the keys carries the talk bit, with no any-key bit (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cmd.button2 | `+button2` / `-button2` | Use the held item (the medkit, the teleporter) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button2` runs our `+use` |
 | cmd.button3 | `+button3` / `-button3` | Gesture (taunt) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+button3` runs our `+gesture`; a join's moves carry the bit (`games/shooters_edge/q3/net/q3_remote.cpp`) |
-| cmd.button4 | `+button4` / `-button4` | The walking bit, by its number | missing | rank 3: none |
-| cmd.button5 | `+button5` / `-button5` | Button bit 5 (the mission pack's "affirmative") | missing | rank 3: none |
-| cmd.button6 | `+button6` / `-button6` | Button bit 6 ("negative") | missing | rank 3: none |
-| cmd.button7 | `+button7` / `-button7` | Button bit 7 ("get the flag") | missing | rank 3: none |
-| cmd.button8 | `+button8` / `-button8` | Button bit 8 ("guard the base") | missing | rank 3: none |
-| cmd.button9 | `+button9` / `-button9` | Button bit 9 ("patrol") | missing | rank 3: none |
-| cmd.button10 | `+button10` / `-button10` | Button bit 10 ("follow me") | missing | rank 3: none |
-| cmd.button11 | `+button11` / `-button11` | Button bit 11, free for a mod | missing | rank 3: none |
-| cmd.button12 | `+button12` / `-button12` | Button bit 12, free for a mod | missing | rank 3: none |
-| cmd.button13 | `+button13` / `-button13` | Button bit 13, free for a mod | missing | rank 3: none |
-| cmd.button14 | `+button14` / `-button14` | Button bit 14, free for a mod | missing | rank 3: none |
+| cmd.button4 | `+button4` / `-button4` | The walking bit, by its number | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button5 | `+button5` / `-button5` | Button bit 5 (the mission pack's "affirmative") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button6 | `+button6` / `-button6` | Button bit 6 ("negative") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button7 | `+button7` / `-button7` | Button bit 7 ("get the flag") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button8 | `+button8` / `-button8` | Button bit 8 ("guard the base") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button9 | `+button9` / `-button9` | Button bit 9 ("patrol") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button10 | `+button10` / `-button10` | Button bit 10 ("follow me") | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button11 | `+button11` / `-button11` | Button bit 11, free for a mod | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button12 | `+button12` / `-button12` | Button bit 12, free for a mod | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button13 | `+button13` / `-button13` | Button bit 13, free for a mod | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cmd.button14 | `+button14` / `-button14` | Button bit 14, free for a mod | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the numbered button held in every join's moves; one pressed and let go between two moves still reaches the next (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | cmd.mlook | `+mlook` / `-mlook` | Mouse look while held (when free look is off) | done | `genres/shooter/controls.cpp` |
 | cmd.any-key-bit | (any key down) | A key held with no menu up sets the "any key" bit in the move, which respawns a dead player and leaves an intermission | done | `games/shooters_edge/q3/net/q3_remote.cpp` (a button or a movement key held) |
 | cmd.toggleconsole | `toggleconsole` | Opens or closes the console | done | `engine/console/view.cpp` |
@@ -571,6 +571,7 @@ The states `clientinfo` prints by number and the connect screen names, and each 
 | join.port | port 27960 | The server port a `connect` assumes when none is given | done | `games/shooters_edge/q3/net/q3_remote.hpp` |
 | join.authorize | `getKeyAuthorize <anonymous> <key>` | Before a connect to a remote server the CD key is sent to the authorize server | not-taken | our design: no CD key and no authorize server |
 | join.motd-ask | `getmotd "<info>"` | A connect asks the update server for the message of the day | missing | rank 3: none |
+| join.system-cheats | `sv_cheats` in the system info | The server's cheat switch becomes the client's: off holds every cheat setting at its default | done | `games/shooters_edge/q3/net/q3_remote.cpp`: held while joined, let go with the join; on lets them move |
 | join.keepalive | (while loading) | Empty moves keep the connection alive while the level loads | done | `games/shooters_edge/q3/net/q3_remote.cpp` (a move every 50 ms while loading, docs/goals/M74h.md) |
 | join.downloads | `download <file>`, `nextdl <block>`, `donedl` | Files the server names and the client lacks are fetched block by block over the game's connection, then the level is asked for again | done | `games/shooters_edge/q3/net/q3_net_client.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | join.pure-proof | `cp <server id> <checksums>` | On a pure server the client sends checksums of the packs it loaded its modules from | done | `games/shooters_edge/q3/net/q3_packs.cpp` |

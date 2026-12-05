@@ -155,10 +155,14 @@ void add_serverstatus_command(ge::console::Console& con, Remote& r) {
                       s.opened = true;
                     }
                     s.to = to;
-                    s.until_s = steady_s() + kStatusWaitS;
-                    const std::string ask = status_ask_packet(module != nullptr ? module->id : "");
-                    gn::transport_send(s.own, to, reinterpret_cast<const uint8_t*>(ask.data()),
-                                       ask.size(), r.now_us);
+                    s.sent_s = steady_s();
+                    s.until_s = s.sent_s + kStatusWaitS;
+                    s.ask = status_ask_packet(module != nullptr ? module->id : "");
+                    const int resend_ms =
+                        r.setting ? std::atoi(r.setting("cl_serverstatusresendtime").c_str()) : 0;
+                    s.resend_s = resend_ms > 0 ? resend_ms / 1000.0 : 0;
+                    gn::transport_send(s.own, to, reinterpret_cast<const uint8_t*>(s.ask.data()),
+                                       s.ask.size(), r.now_us);
                   });
   con.set_command_related("serverstatus", "serverinfo pingservers");
 }
@@ -175,7 +179,15 @@ void serverstatus_step(Remote& r, double, std::vector<std::string>& said) {
       continue;
     if (format_status(gn::to_string(from), text, said)) s.until_s = 0;  // answered: stop
   }
-  if (steady_s() < s.until_s) return;
+  const double now_s = steady_s();
+  if (now_s < s.until_s) {
+    if (s.until_s > 0 && s.resend_s > 0 && now_s - s.sent_s >= s.resend_s) {
+      s.sent_s = now_s;
+      gn::transport_send(s.own, s.to, reinterpret_cast<const uint8_t*>(s.ask.data()), s.ask.size(),
+                         r.now_us);
+    }
+    return;
+  }
   s.until_s = -1;
   gn::close_transport(s.own);
   s.opened = false;

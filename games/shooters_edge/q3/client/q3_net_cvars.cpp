@@ -2,7 +2,7 @@
 //
 // ge:summary Quake III Arena's join settings registered: their defaults, ranges and words
 // ge:keywords q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload rconaddress
-// ge:keywords net_qport
+// ge:keywords net_qport activeaction cl_anonymous cl_serverstatusresendtime
 // ge:skill console net
 // ge:test tests/shooters_edge_q3_net_cvars_test.cpp
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -145,6 +145,28 @@ void add_q3_net_cvars(con::Console& c) {
          .max = 65535,
          .values = "0: a new one picked at each join (the default); else that number",
          .related = "connect"});
+  v.add({.name = "activeaction",
+         .fallback = "",
+         .help = "Commands run once, when you are next in a level; then emptied.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": none (the default); TEXT: the commands, ; between them",
+         .related = "cl_beginmapcmd"});
+  v.add({.name = "cl_anonymous",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Tells the servers you join that you would rather not be named outside the game.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: no (the default); 1: yes",
+         .related = "name"});
+  v.add({.name = "cl_serverstatusresendtime",
+         .fallback = "750",
+         .help = "How often serverstatus asks a server again while no answer has come, in "
+                 "milliseconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 60000,
+         .values = "0: once; 1..60000 milliseconds (750 the default)",
+         .related = "serverstatus"});
   if (v.find("rcon_address") != nullptr) v.add_synonym("rconaddress", "rcon_address");
 }
 
