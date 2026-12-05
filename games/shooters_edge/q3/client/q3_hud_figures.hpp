@@ -15,8 +15,9 @@
 // - **The pictures** (`q3_hud_figure`): one a figure of a frame, by its place in the list, drawn
 //   again only when its model, its turn or its size changed, so a still head costs nothing.
 //
-// A surface whose material only adds light (every stage added to what is under it) is left out:
-// the drawer has no blending.
+// A surface whose material only adds light (every stage added to what is under it) is left out of
+// the mesh: the drawer has no blending. A hosted module's view draws those surfaces apart, as
+// light, by `q3_figure_glow`.
 //
 // A model the files lack, or one with no surface that has a picture, answers null: the caller
 // draws the op's flat picture, as it did before.
@@ -24,7 +25,7 @@
 // ge:summary Quake III Arena's HUD figures as models turned on the CPU into 2D pictures
 // ge:keywords q3 hud figure turned-model head ammo-box armour flag q3_hud_figure q3_figure_mesh
 // ge:keywords q3_figure_view icons-3d cpu-raster skin-file perspective overview-mesh
-// ge:keywords q3_figure_built
+// ge:keywords q3_figure_built q3_figure_glow additive-glow
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_figures_test.cpp
 #pragma once
@@ -44,6 +45,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
+#include "shooters_edge/q3/menu/q3_banner.hpp"
 #include "ui/image.hpp"
 
 namespace shooters_edge::client {
@@ -91,6 +93,7 @@ struct Q3HudFigures {
   };
   std::map<std::string, Built, std::less<>> built;  // by model and skin; an empty mesh: none
   std::map<std::string, ge::ui::Image, std::less<>> painted;  // a material's stages as one
+  std::map<std::string, menu::Q3Banner, std::less<>> glows;   // by model: its light-only parts
   std::deque<Shown> shown;  // by a figure's place in the frame's list
   int drawn = 0;            // pictures drawn anew so far (a test's count)
 };
@@ -104,6 +107,10 @@ const Q3HudFigures::Built* q3_figure_built(Q3HudFigures& figures, Q3HudArt& art,
 // false when it cannot be turned.
 bool q3_figure_bounds(Q3HudFigures& figures, Q3HudArt& art, std::string_view model,
                       ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi);
+
+// `model`'s surfaces that only add light (left out of its mesh, above), read once and kept, for
+// the banner's drawer (q3_banner.hpp); null when it has none.
+const menu::Q3Banner* q3_figure_glow(Q3HudFigures& figures, Q3HudArt& art, std::string_view model);
 
 // The picture of `op` (a figure) `size` pixels tall, the `place`th figure of its list, turned as
 // the op says; null when its model cannot be turned (above). The picture stays where it is
