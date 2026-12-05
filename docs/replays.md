@@ -576,6 +576,15 @@ door, since the header says how the track is read and no game's code is needed:
   are written with nine digits, so they read back to the bits the game ran.
 - **A recording without the track** (an older one, another format packed, a server with
   `sv_demo_inputs 0`) is named with the reason; the command fails only when no entry has it.
+- **Run again through the move.** A trainer that wants the moves, not only the keys, runs a
+  player's commands off the track through the game's own move from a keyframe. A Quake III Arena
+  server's keyframes hold every player's whole state (place, speed, timers), so the commands, run
+  in the track's order with the others' bodies in the way, land the player where each later frame
+  has him, to the bit; a frame where the rules moved him (a hit's push, a teleporter, a death, a
+  fresh start) is where his state is taken off the recording again
+  (`games/shooters_edge/q3/net/q3_command_replay.hpp`, held by the `se-inputs` lab). Quake's,
+  QuakeWorld's and Quake II's recordings keep a player's place but not his speed, so there a run
+  starts where his speed is known: a fresh start.
 
 ## Spectating by inputs (M23f)
 
