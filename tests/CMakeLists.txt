@@ -214,7 +214,7 @@ add_test(NAME assets_check COMMAND assets check --root=${PROJECT_SOURCE_DIR})
 # must reproduce on every compiler row (docs/labs.md § Digests; `make labs-digests` rewrites it).
 # The labs are cut into GE_LABS_SHARDS slices (labs_smoke_1 ... labs_smoke_N, every Nth lab
 # each), so a parallel ctest runs them side by side; together they run every lab once.
-set(GE_LABS_SHARDS 8 CACHE STRING "How many CTest cases the labs' smoke pass is split into")
+set(GE_LABS_SHARDS 12 CACHE STRING "How many CTest cases the labs' smoke pass is split into")
 foreach(i RANGE 1 ${GE_LABS_SHARDS})
   set(name labs_smoke_${i})
   add_test(NAME ${name} COMMAND labs --all --smoke --repeat=2 --quiet --shard=${i}/${GE_LABS_SHARDS}
@@ -232,7 +232,8 @@ foreach(i RANGE 1 ${GE_LABS_SHARDS})
   # a slice measured past 5.9 GB resident, and two of them ran a 16 GB CI runner out of memory
   # (the runner is shut down mid-slice, leaving no log). Two arenas, big blocks mapped on their
   # own and the heap's top trimmed give the memory back between labs: the same slice peaks at
-  # 2.5 GB. The variables mean nothing to another C library.
+  # 2.5 GB. Twelve slices rather than eight keep each one's growth smaller still. The variables
+  # mean nothing to another C library.
   set(smoke_env "MALLOC_ARENA_MAX=2" "MALLOC_MMAP_THRESHOLD_=1048576"
       "MALLOC_TRIM_THRESHOLD_=67108864")
   if(GE_GPU)

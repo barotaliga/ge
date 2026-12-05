@@ -291,8 +291,9 @@ jobs:
     if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
     runs-on: ${{ matrix.os }}
     # The debug+ASan row takes about an hour; the release rows a quarter of one through a warm
-    # compiler cache, and 75 minutes through a cold one (a row main has not finished lately).
-    timeout-minutes: ${{ matrix.preset == 'debug' && 150 || 120 }}
+    # compiler cache, and 75 minutes through a cold one (a row main has not finished lately); a
+    # GPU row's labs on the software driver add most of an hour, so every row gets 150.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
