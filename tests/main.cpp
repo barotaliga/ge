@@ -6,6 +6,7 @@
 // ge:summary Runs every TEST registered in a test executable
 // ge:keywords test runner main ctest exception
 // ge:skill testing
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -39,10 +40,31 @@ void on_bad_argument(const wchar_t*, const wchar_t*, const wchar_t*, unsigned, u
   std::_Exit(3);
 }
 
+#if defined(_WIN32)
+// On Windows a crash (a bad pointer, an abort) names the test it happened in; elsewhere the
+// sanitizers' own handlers report it with a stack. Only plain stdio: the process is broken.
+extern "C" void on_crash(int sig) {
+  const char* what = sig == SIGSEGV   ? "a memory access the process may not make"
+                     : sig == SIGABRT ? "an abort"
+                                      : "a fatal signal";
+  std::fputs("FAIL ", stderr);
+  std::fputs(*g_running != '\0' ? g_running : "(before the first test)", stderr);
+  std::fputs(": the process crashed: ", stderr);
+  std::fputs(what, stderr);
+  std::fputs("\n", stderr);
+  std::fflush(stderr);
+  std::_Exit(3);
+}
+#endif
+
 }  // namespace
 
 int main() {
   std::set_terminate(on_terminate);
+#if defined(_WIN32)
+  std::signal(SIGSEGV, on_crash);
+  std::signal(SIGABRT, on_crash);
+#endif
 #if defined(_MSC_VER)
   _set_invalid_parameter_handler(on_bad_argument);
 #endif

@@ -571,6 +571,24 @@ jobs:
           path: .cache/ccache
           key: ccache-windows-2025-msvc-release-${{ github.sha }}
       - run: ctest --preset release
+      # What a red Windows round leaves to read from a Linux container, kept a week: the sample
+      # server's logs and the pictures of the CPU-drawn labs that differ only here.
+      - name: Keep what failed (Windows)
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/failures | Out-Null
+          Copy-Item "$env:TEMP/ge_server_spawn_run" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          foreach ($lab in 'se-bots', 'se-team') {
+            Copy-Item "build/release/previews/$lab" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-failures
+          path: build/failures
+          retention-days: 7
+          if-no-files-found: ignore
 
   # clang-tidy's bug-finding checks (.clang-tidy), in parallel, over the files the change can
   # reach: each changed .cpp and each .cpp that includes a changed header (tools/lint.sh); a

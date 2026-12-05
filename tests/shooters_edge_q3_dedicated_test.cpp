@@ -473,7 +473,7 @@ TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back)
 
 TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_for) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_notes";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -505,14 +505,14 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
                            "files.") != std::string::npos &&
                 t.printed.find("cl_allowDownload 0") != std::string::npos,
             t.printed);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The dedicated server's console speaks to the players as `console:`, and lists the files the
 // game reads: the search path, a folder, a filter, and where one file is.
 TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_files";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -541,7 +541,7 @@ TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
             t.printed);
   CHECK_MSG(t.printed.find("\nmaps/yard.bsp\n") != std::string::npos, t.printed);
   CHECK_MSG(t.printed.find("maps/hall.bsp (") != std::string::npos, t.printed);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_in) {

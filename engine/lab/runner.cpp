@@ -16,6 +16,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -257,6 +258,18 @@ Args lab_args(const LabSpec& spec, bool smoke, const Args& typed, std::string& e
     }
   }
   return args;
+}
+
+// A GPU lab (its file is gpu_*_lab.cpp) run under GE_GPU_OFF=1 drew nothing, so its digest
+// says nothing about the code: it is not held to the baseline, as a GPU test skips where there
+// is no adapter. GE_GPU_REQUIRE=1 rows still fail such a lab for its missing device.
+bool gpu_lab_without_device(std::string_view id) {
+  const char* off = std::getenv("GE_GPU_OFF");
+  if (off == nullptr || std::string_view(off) != "1") return false;
+  const std::string_view source = lab_source(id);
+  const size_t slash = source.find_last_of("/\\");
+  const std::string_view file = slash == std::string_view::npos ? source : source.substr(slash + 1);
+  return file.substr(0, 4) == "gpu_";
 }
 
 // On a CI machine (CI set, or GE_DIGEST_LEDGER=1), a moved digest prints what it hashed
@@ -534,6 +547,11 @@ int run_labs(int argc, const char* const* argv) {
                      "`ge digest %s --write` and commit the file.\n",
                      s->id, check.c_str(), s->id);
         ok = false;
+      } else if (it->second != hex64(first) && gpu_lab_without_device(s->id)) {
+        std::fprintf(stderr,
+                     "labs: %s's digest is not checked: GE_GPU_OFF=1 left this GPU lab nothing "
+                     "to draw, as on a machine with no adapter.\n",
+                     s->id);
       } else if (it->second != hex64(first)) {
         std::fprintf(stderr,
                      "FAIL %s: digest %s, the baseline %s says %s.\n"
