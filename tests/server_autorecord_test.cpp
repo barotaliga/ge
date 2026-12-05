@@ -5,10 +5,11 @@
 // back to every player's view as the live game gave it; a game with no phases records from its
 // first frame to the server's stop. A match's file is named by its map and its start. A clan
 // fight's matches (the same line-up, one after another) join one demo series; another line-up
-// or a long break starts afresh.
+// or a long break starts afresh. A match's recording is named by demo_name_multiview filled from
+// its sides, its map and its mode at its start.
 //
 // ge:summary Tests: the match's phases in the server core and every match recorded by itself
-// ge:keywords test phase-events autorecord sv_autorecord match-record playback status-phase
+// ge:keywords test phase-events autorecord match_record_stem demo-name sv_autorecord match-record playback status-phase
 // ge:skill replay net testing
 #include <filesystem>
 #include <fstream>
@@ -20,6 +21,7 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "net/status.hpp"
+#include "replay/demo_name.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/autorecord.hpp"
@@ -164,6 +166,61 @@ TEST(a_game_with_no_phases_is_recorded_from_its_first_frame_to_the_stop) {
   sv::Playback pb;
   CHECK_MSG(sv::playback_open(pb, sv::sample_game(), m.rec.bytes, error), error);
   CHECK(pb.frames.size() == 120);
+  sv::server_close(s);
+}
+
+namespace {
+
+// The sample game's status with two teams of two and a spectator on the side.
+void clan_status(const void*, gn::Status& st) {
+  st.mode = "";
+  st.teams = {{"deathrow", 3, 0}, {"clan9", 5, 0}, {"empty", 0, 0}};
+  const auto add = [&](const char* name, const char* team, uint8_t flags) {
+    gn::StatusPlayer p;
+    p.name = name;
+    p.team = team;
+    p.flags = flags;
+    st.players.push_back(p);
+  };
+  add("ranger", "deathrow", 0);
+  add("niko demus", "clan9", 0);
+  add("bj", "deathrow", 0);
+  add("sid", "clan9", 0);
+  add("watcher", "", gn::kPlayerSpectator);
+}
+
+}  // namespace
+
+TEST(a_matchs_recording_is_named_by_demo_name_multiview_at_its_start) {
+  sv::Server s;
+  std::string error;
+  sv::ServerConfig c = ring();
+  c.hostname = "Clan Arena";
+  CHECK_MSG(sv::server_open(s, sv::sample_game(), c, nullptr, nullptr, error), error);
+  // Eight walkers, no teams: a free-for-all, said once; the game's mode word after the map.
+  std::string stem = sv::match_record_stem(s, 1794732612, 0);
+  CHECK_MSG(stem == "2026-11-15_ffa_ring_walk_multiview", stem);
+  s.config.demo_name_multiview = "{server}_{teams}_{date}";
+  stem = sv::match_record_stem(s, 1794732612, 3600);
+  CHECK_MSG(stem.rfind("Clan_Arena_walker1_vs_walker2_vs_", 0) == 0, stem);
+  sv::server_close(s);
+
+  static const sv::ServerGame clans = [] {
+    sv::ServerGame g = sv::sample_game();
+    g.fill_status = clan_status;
+    return g;
+  }();
+  CHECK_MSG(sv::server_open(s, clans, ring(), nullptr, nullptr, error), error);
+  const ge::replay::DemoNameFacts f = sv::match_name_facts(s, 1794732612, 0);
+  CHECK(f.teams && f.sides.size() == 2 &&
+        f.map == "ring");  // the empty team and the spectator left out
+  CHECK(f.sides[0].players == std::vector<std::string>({"ranger", "bj"}));
+  stem = sv::match_record_stem(s, 1794732612, 0);
+  CHECK_MSG(stem == "2026-11-15_deathrow_vs_clan9_ring_2on2_multiview", stem);
+  ge::replay::DemoNameFacts pov = f;
+  pov.pov = "niko demus";
+  stem = ge::replay::fill_demo_name(s.config.demo_name_pov, pov);
+  CHECK_MSG(stem == "2026-11-15_clan9_vs_deathrow_ring_2on2_pov-niko_demus", stem);
   sv::server_close(s);
 }
 
