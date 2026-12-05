@@ -42,7 +42,8 @@ struct Q3Sweep {
   bool on = false;
   int max_ping_ms = 800;
   ge::net::ServerList list;
-  std::vector<bool> told;  // per entry: its line said
+  std::vector<bool> told;              // per entry: its line said
+  uint64_t master_addresses_told = 0;  // the masters' servers already counted aloud
 };
 
 // Start looking: `lan` broadcast to the game's ports, `masters` asked for their lists, `servers`
