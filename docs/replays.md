@@ -585,6 +585,10 @@ door, since the header says how the track is read and no game's code is needed:
   track, each with the pointer's raw counts right and down while it ran (a server never sees the
   pointer, so only the recorder's own file has them; `remote_write_inputs` in
   `games/shooters_edge/q1/net/qw_match_record.hpp`).
+- **The keys over a demo** (`demo_keys 1` in the window): the watched player's move keys, jump,
+  fire and the other buttons held, lit command by command, and the pointer's path over the last
+  half second (the raw counts in a player's own recording, the view's turn in a server's)
+  (`games/shooters_edge/client/demo_keys.hpp`). A recording without input says so once.
 - **Run again through the move.** A trainer that wants the moves, not only the keys, runs a
   player's commands off the track through the game's own move from a keyframe. A Quake III Arena
   server's keyframes hold every player's whole state (place, speed, timers), so the commands, run
