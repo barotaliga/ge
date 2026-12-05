@@ -879,7 +879,7 @@ sh::Vec3f origin_of(const char* org) {
 }
 
 // A teleporter's destination: the first block named `target` of a destination's class, lifted as
-// its rules lift it (Quake's 27 units, Quake II's pad 10).
+// its rules lift it (Quake's 27 units, Quake II's pad 10, Quake III Arena's marked spot 1).
 bool teleport_dest(const std::vector<sb::EntityBlock>& blocks, const char* target,
                    sh::Vec3f& dest) {
   for (const sb::EntityBlock& d : blocks) {
@@ -889,9 +889,10 @@ bool teleport_dest(const std::vector<sb::EntityBlock>& blocks, const char* targe
     if (!dn || !dc || !org || std::strcmp(dn, target) != 0) continue;
     const bool first = std::strcmp(dc, "info_teleport_destination") == 0;
     const bool pad = std::strcmp(dc, "misc_teleporter_dest") == 0;
-    if (!first && !pad) continue;
+    const bool spot = std::strcmp(dc, "target_position") == 0;  // Quake III Arena's own mark
+    if (!first && !pad && !spot) continue;
     dest = origin_of(org);
-    dest.z += first ? 27.f : 10.f;
+    dest.z += first ? 27.f : pad ? 10.f : 1.f;
     return true;
   }
   return false;
@@ -1028,6 +1029,27 @@ std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, 
   return out;
 }
 
+// A jump pad's throw (a `trigger_push` with a `target`, Quake III Arena's): from its box's middle,
+// the launch that lands on the target's origin at the top of its arc under `gravity`. False when
+// the target is missing or no higher than the pad.
+bool pad_launch(const std::vector<sb::EntityBlock>& blocks, const char* target, const ModelBox& box,
+                float gravity, sh::Vec3f& v) {
+  for (const sb::EntityBlock& d : blocks) {
+    const char* dn = sb::block_value(d, "targetname");
+    const char* org = sb::block_value(d, "origin");
+    if (!dn || !org || std::strcmp(dn, target) != 0) continue;
+    const sh::Vec3f top = origin_of(org);
+    const sh::Vec3f from = (box.mins + box.maxs) * 0.5f;
+    if (top.z <= from.z || gravity <= 0) return false;
+    const float rise_s = std::sqrt(2 * (top.z - from.z) / gravity);
+    const sh::Vec3f flat{top.x - from.x, top.y - from.y, 0};
+    v = flat * (1 / rise_s);
+    v.z = rise_s * gravity;
+    return true;
+  }
+  return false;
+}
+
 // A push's ways (`trigger_push`): from each node in its brush (walked into, as a teleporter's) to
 // the node where it throws him: up (angle -1), the nearest node standing over its top within
 // kPushLand across; across (a heading), the nearest beyond its far face. e3m5 starts under one
@@ -1056,6 +1078,12 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
     if (!box.ok) continue;
+    const char* target = sb::block_value(b, "target");
+    sh::Vec3f thrown;
+    if (target && pad_launch(blocks, target, box, move.gravity, thrown)) {
+      all.push_back({box, thrown});
+      continue;
+    }
     const char* av = sb::block_value(b, "angle");
     const char* sv = sb::block_value(b, "speed");
     const double angle = av ? std::atof(av) : 0;
@@ -1119,11 +1147,21 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
     if (!box.ok) continue;
     const char* av = sb::block_value(b, "angle");
     const double angle = av ? std::atof(av) : 0;
-    if (angle == -2) continue;  // down: no way anywhere new
-    const bool up = angle == -1;
+    const char* target = sb::block_value(b, "target");
+    sh::Vec3f thrown;
+    const bool pad = target && pad_launch(blocks, target, box, move.gravity, thrown);
+    if (!pad && angle == -2) continue;  // down: no way anywhere new
+    const bool up = !pad && angle == -1;
     const double a = angle * ge::core::kPi / 180;
-    const float dx = up ? 0.0f : static_cast<float>(ge::core::libm::cos(a));
-    const float dy = up ? 0.0f : static_cast<float>(ge::core::libm::sin(a));
+    float dx = up ? 0.0f : static_cast<float>(ge::core::libm::cos(a));
+    float dy = up ? 0.0f : static_cast<float>(ge::core::libm::sin(a));
+    if (pad) {  // across toward where it throws him
+      sh::Vec3f flat{thrown.x, thrown.y, 0};
+      if (sh::normalize(flat) > 0) {
+        dx = flat.x;
+        dy = flat.y;
+      }
+    }
     const sh::Vec3f mid = (box.mins + box.maxs) * 0.5f;
     // Where he leaves it.
     const sh::Vec3f exit = up ? sh::Vec3f{mid.x, mid.y, box.maxs.z}

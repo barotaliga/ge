@@ -47,6 +47,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/collision_sets.hpp"
+#include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
@@ -63,6 +64,11 @@ namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace libm = ge::core::libm;
+using shooters_edge::labs::kSeatColours;
+using shooters_edge::labs::match_map;
+using shooters_edge::labs::Plan;
+using shooters_edge::labs::plan_of;
+using shooters_edge::labs::read_whole;
 
 constexpr int32_t kLasting = 1000000;  // the target's health: never killed, so every blow counts
 constexpr double kTick = 0.013;        // the host's step, s
@@ -275,16 +281,6 @@ void rocket_jump(gl::Lab& lab, const std::shared_ptr<const br::Map>& map) {
 
 // THE MATCH.
 
-bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
-  std::FILE* f = std::fopen(path.c_str(), "rb");
-  if (f == nullptr) return false;
-  uint8_t chunk[65536];
-  for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
-    out.insert(out.end(), chunk, chunk + n);
-  std::fclose(f);
-  return true;
-}
-
 // A mod's own compiled rules for a second match (`--module`): a .qvm file, or the vm/qagame.qvm
 // a pack holds. Empty when none is asked; false when the one asked does not read.
 bool module_of(gl::Lab& lab, std::vector<uint8_t>& out) {
@@ -312,49 +308,6 @@ bool module_of(gl::Lab& lab, std::vector<uint8_t>& out) {
 }
 
 // The map the match is played on: one of the game's own from the player's pack, or the hall.
-bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
-  std::string error;
-  const std::string pack_path = lab.arg("pack"), name = lab.arg("map");
-  if (pack_path.empty()) {
-    const std::shared_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
-    if (hall == nullptr) {
-      lab.fail("the hall did not build: " + error, "next: read the reason above. Skill: brush.");
-      return false;
-    }
-    spec.name = "hall";
-    spec.entities = std::string(sv::q3_scenario_entities());
-    spec.brushes = std::shared_ptr<const br::Map>(hall, &hall->map);
-    return true;
-  }
-  std::vector<uint8_t> pack, bytes;
-  ge::vfs::Zip zip;
-  if (!read_whole(pack_path, pack) || !ge::vfs::read_zip(pack, &zip, &error)) {
-    lab.fail(
-        "the pack " + pack_path + " does not read" + (error.empty() ? std::string() : ": " + error),
-        "next: pass --pack=<the game's pak0.pk3>");
-    return false;
-  }
-  const std::string entry_name = "maps/" + name + ".bsp";
-  for (const ge::vfs::ZipEntry& entry : zip.entries) {
-    if (entry.name != entry_name) continue;
-    auto map = std::make_shared<br::Map>();
-    if (!ge::vfs::zip_unpack(pack, entry, &bytes, &error) ||
-        !br::read_bsp(bytes, map.get(), &error)) {
-      std::string what = entry_name;
-      what += " does not read: ";
-      what += error;
-      lab.fail(what, "next: check the pack against its checksum. Skill: brush.");
-      return false;
-    }
-    spec.name = name;
-    spec.brushes = map;
-    return true;
-  }
-  lab.fail("the pack holds no " + entry_name,
-           "next: pass --map=<a map of that pack, such as q3dm17>");
-  return false;
-}
-
 // THE WORLD'S CURVED WALLS, probed as a move meets them: a small box swept 40 units through the
 // middle of each curved surface along its normal, from either side, by the rules the match is
 // played on. A surface whose material is solid to a player must stop the box (stopped); one that
@@ -532,91 +485,6 @@ bool start_match(gl::Lab& lab, Match& m) {
 
 // The map from above: every face that looks up, lighter the higher it lies, a dark line where
 // the height drops; then each player's path and deaths.
-struct Plan {
-  gl::Picture picture;
-  double lo[2] = {}, hi[2] = {}, scale = 1;
-  int pad = 24;
-  double px(double x) const { return pad + (x - lo[0]) * scale; }
-  double py(double y) const { return pad + (hi[1] - y) * scale; }
-};
-
-Plan plan_of(const br::Map& map) {
-  Plan p;
-  const br::Model& world = map.models[0];
-  for (int k = 0; k < 2; ++k) {
-    p.lo[k] = world.mins[k];
-    p.hi[k] = world.maxs[k];
-  }
-  const double wide = std::max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1]);
-  p.scale = wide > 0 ? 900.0 / wide : 1;
-  const int w = static_cast<int>((p.hi[0] - p.lo[0]) * p.scale) + 2 * p.pad;
-  const int h = static_cast<int>((p.hi[1] - p.lo[1]) * p.scale) + 2 * p.pad;
-  const float none = -1e9f;
-  std::vector<float> top(static_cast<size_t>(w) * static_cast<size_t>(h), none);
-  for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; ++s) {
-    const br::Surface& surface = map.surfaces[s];
-    if (surface.kind == br::SurfaceKind::sky) continue;
-    for (uint32_t t = surface.first; t + 2 < surface.first + surface.count; t += 3) {
-      const float* a = map.vertices[map.indices[t]].pos;
-      const float* b = map.vertices[map.indices[t + 1]].pos;
-      const float* c = map.vertices[map.indices[t + 2]].pos;
-      const double ax = p.px(a[0]), ay = p.py(a[1]), bx = p.px(b[0]), by = p.py(b[1]),
-                   cx = p.px(c[0]), cy = p.py(c[1]);
-      const double area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-      if (std::fabs(area) < 1e-6) continue;  // edge on from above
-      // Only faces that look up: a floor's normal, not a ceiling's.
-      const double nz = double(b[0] - a[0]) * (c[1] - a[1]) - double(c[0] - a[0]) * (b[1] - a[1]);
-      const double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-      const double vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-      const double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
-      const double len = std::sqrt(nx * nx + ny * ny + nz * nz);
-      if (len <= 0 || std::fabs(nz) / len < 0.5) continue;
-      const int x0 = std::max(0, static_cast<int>(std::floor(std::min({ax, bx, cx}))));
-      const int x1 = std::min(w - 1, static_cast<int>(std::ceil(std::max({ax, bx, cx}))));
-      const int y0 = std::max(0, static_cast<int>(std::floor(std::min({ay, by, cy}))));
-      const int y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max({ay, by, cy}))));
-      for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-          const double qx = x + 0.5, qy = y + 0.5;
-          const double wa = ((bx - qx) * (cy - qy) - (cx - qx) * (by - qy)) / area;
-          const double wb = ((cx - qx) * (ay - qy) - (ax - qx) * (cy - qy)) / area;
-          const double wc = 1 - wa - wb;
-          if (wa < 0 || wb < 0 || wc < 0) continue;
-          const auto z = static_cast<float>(wa * a[2] + wb * b[2] + wc * c[2]);
-          float& kept =
-              top[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
-          kept = std::max(kept, z);
-        }
-    }
-  }
-  float low = 1e9f, high = -1e9f;
-  for (const float z : top)
-    if (z > none) {
-      low = std::min(low, z);
-      high = std::max(high, z);
-    }
-  p.picture = gl::create_picture(w, h, gl::Rgba{14, 20, 30, 255});
-  for (int y = 0; y < h; ++y)
-    for (int x = 0; x < w; ++x) {
-      const size_t at = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
-      if (top[at] <= none) continue;
-      const float share = high > low ? (top[at] - low) / (high - low) : 0.5f;
-      float shade = 70 + 120 * share;
-      const float beside = x + 1 < w ? top[at + 1] : none;
-      const float below = y + 1 < h ? top[at + static_cast<size_t>(w)] : none;
-      if (beside <= none || below <= none || std::fabs(beside - top[at]) > 12 ||
-          std::fabs(below - top[at]) > 12)
-        shade *= 0.45f;  // a drop or a wall's foot
-      const auto v = static_cast<uint8_t>(shade);
-      gl::set_pixel(p.picture, x, y, gl::Rgba{v, v, static_cast<uint8_t>(shade * 0.92f), 255});
-    }
-  return p;
-}
-
-constexpr gl::Rgba kSeatColours[8] = {
-    {240, 96, 80, 255},   {80, 160, 250, 255}, {250, 200, 60, 255}, {120, 220, 130, 255},
-    {220, 120, 240, 255}, {90, 220, 220, 255}, {250, 150, 60, 255}, {200, 200, 200, 255}};
-
 // The match on our rules, or, given a mod's compiled rules `module`, on those: every metric and
 // picture of the second named with `tag`. What the match ended with, player by player (score,
 // deaths, where he stood); empty when it could not be played.
