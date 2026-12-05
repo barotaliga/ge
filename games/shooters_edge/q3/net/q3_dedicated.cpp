@@ -79,10 +79,11 @@ struct Game {
   std::vector<std::string> rotation;  // sv_maprotation's maps, after the first
   size_t rotation_at = 0;
   std::string first_map;
-  std::vector<std::string> said;  // the console's lines the core has not printed yet
-  std::string fault_told;         // the rules' fault the core was told of
-  std::string masters[5];         // sv_master1..5: "host[:port]" each, "" none
-  std::string masters_read;       // the five as last resolved
+  std::vector<std::string> said;          // the console's lines the core has not printed yet
+  std::string fault_told;                 // the rules' fault the core was told of
+  std::string masters[5];                 // sv_master1..5: "host[:port]" each, "" none
+  std::string masters_read;               // the five as last resolved
+  std::vector<std::string> master_names;  // each resolved one's name, beside `beats.masters`
   Q3Beats beats;
   int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
@@ -440,32 +441,42 @@ void beat(Game& g, int64_t now_us, bool force) {
   if (named != g.masters_read) {
     g.masters_read = named;
     g.beats.masters.clear();
+    g.master_names.clear();
     g.beats.next_ms = 0;
     for (const std::string& m : g.masters) {
       if (m.empty()) continue;
       ge::net::Address to;
       std::string why;
-      if (ge::net::parse_address(m, to) || ge::net::resolve_ipv4(m, kQ3MasterPort, to, &why))
+      g.said.push_back("Looking up the master " + m + ".");
+      if (ge::net::parse_address(m, to) || ge::net::resolve_ipv4(m, kQ3MasterPort, to, &why)) {
         g.beats.masters.push_back(to);
-      else
+        g.master_names.push_back(m);
+        g.said.push_back("The master " + m + " is at " + ge::net::to_string(to) + ".");
+      } else {
         g.said.push_back("The master " + m + " was not found.");
+      }
     }
   }
   if (g.serve.host.socket == &g.idle) return;
   const std::string_view text = q3_heartbeat_text();
   const std::vector<uint8_t> packet = q3_oob_text(text);
   for (const ge::net::Address& to : q3_beats_due(g.beats, now_us / 1000, seats_taken(g),
-                                                 g.config.host.server.max_clients, force))
+                                                 g.config.host.server.max_clients, force)) {
+    for (size_t i = 0; i < g.beats.masters.size(); i++)
+      if (g.beats.masters[i] == to)
+        g.said.push_back("Telling the master " + g.master_names[i] + " this server is up.");
     ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
+  }
 }
 
 bool console_line(void* game, const std::string& line);
 
-// The remote console's lines that passed the password: each run as the server's console runs
-// one, what it printed sent back to its sender.
+// The server end's lines for this console; then the remote console's lines that passed the
+// password: each run as the server's console runs one, what it printed sent back to its sender.
 void run_rcons(Game& g) {
   Q3ServerEnd& end = g.serve.host.end;
   for (std::string& note : std::exchange(end.rcon_notes, {})) g.said.push_back(std::move(note));
+  for (std::string& note : std::exchange(end.notes, {})) g.said.push_back(std::move(note));
   for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
     const size_t before = g.said.size();
     std::vector<std::string> words;

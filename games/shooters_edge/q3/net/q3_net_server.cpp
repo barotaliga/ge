@@ -74,6 +74,13 @@ void note(Q3ServerEnd& end, const Q3ServerSlot& slot, const std::string& what) {
     end.channel_notes.push_back(ge::net::to_string(slot.address) + " " + what);
 }
 
+// A line for the server's own console; an owner that never reads them keeps the newest few.
+void tell_console(Q3ServerEnd& end, std::string line) {
+  constexpr size_t kMostNotes = 256;
+  if (end.notes.size() >= kMostNotes) end.notes.erase(end.notes.begin());
+  end.notes.push_back(std::move(line));
+}
+
 void put(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> datagram) {
   slot.bytes_out += datagram.size();
   if (end.config.show_packets)
@@ -392,8 +399,10 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
   }
   Q3ServerSlot& slot = end.slots[size_t(index)];
   // A client that connects again starts over; the game hears the old one leave first.
-  if (slot.state >= Q3SlotState::connected)
+  if (slot.state >= Q3SlotState::connected) {
+    tell_console(end, ge::net::to_string(from) + " connects again.");
     event(end, Q3ServerEvent::Kind::dropped, index, "connected again");
+  }
   slot = Q3ServerSlot{};
   slot.address = from;
   slot.challenge = challenge;
@@ -411,6 +420,8 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
   slot.state = Q3SlotState::connected;
   slot.next_snapshot_ms = slot.last_packet_ms = slot.connected_ms = now_ms;
   end.connects++;
+  tell_console(end, "Client " + std::to_string(index) + " connecting, its challenge answered in " +
+                        std::to_string(now_ms - held->ms) + " ms.");
   put_text(end, from, "connectResponse");
   event(end, Q3ServerEvent::Kind::connected, index, slot.info);
 }
@@ -443,11 +454,20 @@ void start_sending(Q3ServerEnd& end, Q3ServerSlot& slot, const std::string& name
   } else if (!end.packs.sends || !end.pack_bytes) {
     slot.sending.refusal = "This server does not send files. Get \"" + name +
                            "\" elsewhere and put it in the game folder.";
+    // A server that checks no files lets a client play without the pack.
+    if (!end.packs.pure)
+      slot.sending.refusal +=
+          " It does not check files either: turn your downloads off "
+          "(cl_allowDownload 0) and you may join without it.";
   } else {
     slot.sending.file = end.pack_bytes(name);
     if (slot.sending.file.empty())
       slot.sending.refusal = "The server does not hold \"" + name + "\".";
   }
+  const std::string who = "Client " + std::to_string(&slot - end.slots.data());
+  tell_console(end, slot.sending.refusal.empty()
+                        ? who + " is sent \"" + name + "\"."
+                        : who + " asked for \"" + name + "\": " + slot.sending.refusal);
 }
 
 bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
@@ -485,7 +505,10 @@ bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
   } else if (word == "nextdl") {
     const Q3SendAck ack =
         q3_send_ack(slot.sending, words.size() > 1 ? server::q3_read_int(words[1]) : -1, now_ms);
-    if (ack == Q3SendAck::done) end.packs_sent++;
+    if (ack == Q3SendAck::done) {
+      end.packs_sent++;
+      tell_console(end, "Client " + std::to_string(index) + " has \"" + slot.sending.name + "\".");
+    }
     if (ack == Q3SendAck::broken) q3_server_drop(end, index, "The download lost its place");
   } else if (word == "stopdl") {
     slot.sending = Q3Sending{};
