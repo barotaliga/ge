@@ -114,10 +114,6 @@ struct Q3Remote {
 Q3Remote& q3_remote(Remote& r);
 const Q3Remote& q3_remote(const Remote& r);
 
-// The game's third button (its gesture), held or not: the window's `+button3` sets it and every
-// join's moves carry it. One for the program, as the keyboard is.
-bool& q3_gesture_held();
-
 // The line at the console's foot while a server is joined: the pack coming down the connection
 // with the share of it that has come (`progress` 0..1; -1 while its size is unknown), else the
 // level being loaded; "" once the match plays.

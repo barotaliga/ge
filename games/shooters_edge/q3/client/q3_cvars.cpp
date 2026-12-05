@@ -6,8 +6,6 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
-#include "shooters_edge/q3/net/q3_remote.hpp"
-
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -217,6 +215,11 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
 }
 
+bool& q3_gesture_held() {
+  static bool held = false;
+  return held;
+}
+
 void add_q3_config_names(con::Console& c) {
   con::Cvars& v = c.cvars();
   // The game's spellings of settings ours has under another name: a config written for the game
@@ -326,9 +329,9 @@ void add_q3_config_names(con::Console& c) {
   // The third is the gesture: a join's moves carry it while it is held.
   if (!c.has_command("+gesture")) {
     c.add_command("+gesture", "+gesture: Your figure makes its gesture while held.",
-                  [](con::Console&, const con::Args&) { net::q3_gesture_held() = true; });
+                  [](con::Console&, const con::Args&) { q3_gesture_held() = true; });
     c.add_command("-gesture", "-gesture: Lets the gesture's button go.",
-                  [](con::Console&, const con::Args&) { net::q3_gesture_held() = false; });
+                  [](con::Console&, const con::Args&) { q3_gesture_held() = false; });
   }
   c.add_command_synonym("+button3", "+gesture");
   c.add_command_synonym("-button3", "-gesture");

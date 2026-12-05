@@ -370,9 +370,9 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   // The numbered button is the held item's use, where the window has one.
   // The third button is the gesture, held while its key is.
   c.execute("+button3\n");
-  CHECK(shooters_edge::net::q3_gesture_held());
+  CHECK(client::q3_gesture_held());
   c.execute("-button3\n");
-  CHECK(!shooters_edge::net::q3_gesture_held());
+  CHECK(!client::q3_gesture_held());
 }
 
 }  // namespace

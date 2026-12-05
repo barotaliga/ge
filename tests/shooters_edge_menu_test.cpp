@@ -979,9 +979,9 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
     return std::pair{img.rgba[at], img.rgba[at + 3]};
   };
   const Image& ink = pack.letters.at('I');
-  CHECK((px(ink, 4 + 3 + 3, 14) == std::pair<uint8_t, uint8_t>{0xc0, 255}));  // the bar
+  CHECK((px(ink, 4 + 3 + 3, 14) == std::pair{uint8_t{0xc0}, uint8_t{255}}));  // the bar
   CHECK(px(pack.letters_lit.at('I'), 4 + 3 + 3, 14).first == 0xe0);
-  CHECK((px(ink, 4 + 3 - 1, 14) == std::pair<uint8_t, uint8_t>{0x2c, 255}));  // the rim, whole
+  CHECK((px(ink, 4 + 3 - 1, 14) == std::pair{uint8_t{0x2c}, uint8_t{255}}));  // the rim, whole
   CHECK(px(ink, 4 + 3 - 3, 14).second == 63);                                 // fading
   CHECK(px(ink, 4 + 3 - 4, 14).second == 0 && px(ink, 10, 2).second == 0);    // see-through
   const Image& t = pack.letters.at('T');

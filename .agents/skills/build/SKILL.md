@@ -41,6 +41,10 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   any number of headers. `narrow <units>`: build that (`--targets --build=<dir>` lists the Ninja
   targets, `--sources` the files). `wide: <why>`: a changed file is not C++ in one of those homes
   (a CMake file, a shader, a template, a script), so everything is built.
+- **A test links what its includes reach** (`cmake/TestLinks.cmake`, read at configure time by
+  directory; `build/<preset>/test-links.txt` lists each test's libraries): a `core_` test builds
+  from an empty tree in 18 steps where it took 2,345, and no test links both games. A library
+  reached through no header is named in the test, `// test-links: <target>` (`testing` skill).
 - **Who uses it**: precheck's build step (`PRECHECK_WIDE=1` turns it off) and the merge queue's
   `linux-gcc` compile, which also skips the `SE_GAMES=q1` build when the change stays inside game
   modules, another game or tests (`se_shared=false`). `make build`, every push to main, the daily
