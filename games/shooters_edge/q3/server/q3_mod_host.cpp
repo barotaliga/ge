@@ -315,6 +315,26 @@ int32_t open_file(Q3ModVm& m, std::string_view path, int32_t handle_at, int32_t 
   return mode == 0 ? length : 0;
 }
 
+// A folder's files ending `ext`, the folder left off each name, packed one after another each
+// with its zero into the module's `to` (`size` bytes) while they fit; how many were packed.
+int32_t list_files(Q3ModVm& m, std::string_view dir, std::string_view ext, int32_t to,
+                   int32_t size) {
+  if (!m.host.list || size <= 0) return 0;
+  std::string packed;
+  int32_t count = 0;
+  for (const std::string& name : m.host.list(dir, ext)) {
+    if (packed.size() + name.size() + 1 >= static_cast<size_t>(size)) break;
+    packed += name;
+    packed += '\0';
+    ++count;
+  }
+  if (packed.empty()) return 0;
+  uint8_t* p = gp::qvm_ptr(m.vm, to, static_cast<uint32_t>(packed.size()), "a folder's list");
+  if (p == nullptr) return 0;
+  std::copy_n(packed.data(), packed.size(), p);
+  return count;
+}
+
 OpenFile* file_of(Q3ModVm& m, int32_t handle) {
   if (handle < 1 || handle > static_cast<int32_t>(m.files.size())) return nullptr;
   OpenFile& f = m.files[static_cast<size_t>(handle) - 1];
@@ -644,7 +664,7 @@ std::array<Answer, kOwnCount> own_calls() {
     queue_console(m, text_of(m, a, 2));
     return 0;
   };
-  // Files: read through the host, written under its folder; no folder is listed to a mod.
+  // Files: read through the host, written under its folder, a folder listed by the host.
   t[10] = [](Q3ModVm& m, const int32_t* a) { return open_file(m, text_of(m, a, 1), a[2], a[3]); };
   t[11] = [](Q3ModVm& m, const int32_t* a) { return read_file(m, a[1], a[2], a[3]); };
   t[12] = [](Q3ModVm& m, const int32_t* a) { return write_file(m, a[1], a[2], a[3]); };
@@ -652,7 +672,9 @@ std::array<Answer, kOwnCount> own_calls() {
     if (OpenFile* f = file_of(m, a[1])) *f = OpenFile{};
     return 0;
   };
-  t[38] = &nothing;
+  t[38] = [](Q3ModVm& m, const int32_t* a) {
+    return list_files(m, text_of(m, a, 1), text_of(m, a, 2), a[3], a[4]);
+  };
   t[45] = [](Q3ModVm& m, const int32_t* a) { return seek_file(m, a[1], a[2], a[3]); };
   // Where the module keeps its world, its clients, their texts and commands.
   t[15] = [](Q3ModVm& m, const int32_t* a) {
