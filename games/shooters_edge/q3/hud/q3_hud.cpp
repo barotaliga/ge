@@ -12,8 +12,11 @@
 #include <cstdio>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/q3/defs/q3_awards.hpp"
 
 namespace shooters_edge::hud {
+
+namespace gc = ge::classic;
 
 namespace {
 
@@ -497,23 +500,18 @@ Q3Tint q3_health_tint(int health, int armour) {
   return {1, sum > 60 ? 1.0F : ramp(30, 30), sum >= 100 ? 1.0F : ramp(66, 33), 1};
 }
 
-// A reward's medals in a row with its middle on the field's; from ten on, one medal and the count.
+// A reward's medals in a row with its middle on the field's; from ten on, one medal and the count
+// (the shared layout, q3/defs/q3_awards.hpp).
 void reward(Board& b) {
   const Q3HudInput& in = b.in;
   const float seen = fade(in.time, in.reward_since, kQ3RewardShownMs);
   if (!in.on.rewards || seen <= 0 || in.reward_icon.empty() || in.reward_count <= 0) return;
-  constexpr float kTop = 56, kMedal = kIcon - 4;
   const Q3Tint tint = with_alpha(kWhite, seen);
-  if (in.reward_count >= 10) {
-    b.picture(in.reward_icon, (kQ3FieldWidth - kIcon) / 2, kTop, kMedal, kMedal, tint);
-    const std::string count = std::to_string(in.reward_count);
-    b.say(count, (kQ3FieldWidth - 8 * static_cast<float>(count.size())) / 2, kTop + kIcon, 8, kBig,
-          tint);
-    return;
-  }
-  float x = (kQ3FieldWidth - kIcon * static_cast<float>(in.reward_count)) / 2;
-  for (int i = 0; i < in.reward_count; ++i, x += kIcon)
-    b.picture(in.reward_icon, x, kTop, kMedal, kMedal, tint);
+  const std::string count = std::to_string(in.reward_count);
+  const gc::Q3MedalLayout l = gc::q3_medal_layout(in.reward_count, int(count.size()));
+  for (int i = 0; i < l.medals; ++i)
+    b.picture(in.reward_icon, l.x + l.step * float(i), l.top, l.size, l.size, tint);
+  if (l.count_shown) b.say(count, l.count_x, l.count_y, l.letter_w, l.letter_h, tint);
 }
 
 void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {

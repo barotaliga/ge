@@ -24,10 +24,15 @@
 
 #include "arena_chart.hpp"
 #include "core/num_text.hpp"
+#include "lab/png.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix_medals.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
+#include "ui/raster.hpp"
 
 namespace {
 
@@ -166,6 +171,65 @@ void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vect
             in);
 }
 
+// The medals as a player sees them (`cr_awards q3`): an excellent, a third impressive and a twelfth
+// humiliation, each at the moment it shows, over `backdrop` (a view of a Quake map, else a plain
+// field). The pictures are Quake III Arena's from `q3` (its baseq3 folder); without it a plain
+// stand-in of each, so the run needs no install.
+void shoot_medals(gl::Lab& lab, const Inputs& in) {
+  constexpr int kW = 960, kH = 540;
+  cl::RemixMedals m;
+  if (const std::string q3 = lab.arg("q3"); !q3.empty()) {
+    const size_t cut = q3.find_last_of('/');
+    cl::SearchPath files;
+    std::string why;
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile("q3");
+    if (p != nullptr && cl::open_game_dir(q3.substr(0, cut), q3.substr(cut + 1), files, why, *p))
+      cl::read_medal_pictures(m, files);
+    else
+      lab.note("se-remix-voice: Quake III Arena's files did not open (" + why + "): stand-ins");
+  }
+  for (size_t a = 0; a < m.pictures.size(); a++)
+    if (m.pictures[a].empty())
+      m.pictures[a] = ge::ui::make_image(32, 32, {0.9F, 0.7F - 0.1F * float(a), 0.2F, 1});
+  ge::ui::Image back = ge::ui::make_image(kW, kH, {0.18F, 0.16F, 0.13F, 1});
+  if (const std::string b = lab.arg("backdrop"); !b.empty())
+    if (std::optional<gl::Picture> pic = gl::read_png(b);
+        pic && pic->width == kW && pic->height >= kH) {
+      pic->rgba.resize(size_t(kW) * kH * 4);
+      back.rgba = std::move(pic->rgba);
+    }
+  const struct {
+    gc::Q3Award award;
+    int32_t count;
+    const char* name;
+  } shown[] = {{gc::Q3Award::excellent, 1, "excellent"},
+               {gc::Q3Award::impressive, 3, "impressive"},
+               {gc::Q3Award::humiliation, 12, "humiliation"}};
+  for (const auto& s : shown) {
+    m.show = {};
+    gc::Q3AwardCounts before = {}, now = {};
+    before[size_t(s.award)] = s.count - 1;
+    now[size_t(s.award)] = s.count;
+    cl::remix_medals_frame(m, before, now, 1000);
+    cl::remix_medals_frame(m, now, now, 1500);  // half a second on
+    ge::ui::DrawList dl;
+    dl.begin(kW, kH);
+    cl::draw_remix_medal(dl, kW, kH, m);
+    ge::ui::Image img = back;
+    ge::ui::render(dl, img);
+    gl::Picture pic;
+    pic.width = img.width, pic.height = img.height, pic.rgba = std::move(img.rgba);
+    lab.shot({std::string("medal-") + s.name, std::string("A MEDAL IN QUAKE: ") + s.name,
+              "Quake III Arena's " + std::string(s.name) +
+                  " medal (cr_awards q3) as it shows in "
+                  "a Quake match half a second after the player earns it, the player's " +
+                  std::to_string(s.count) +
+                  (s.count >= 10 ? ": one medal and the count under it" : ": that many in a row"),
+              "the medal above the middle of the view, the Quake view and status bar under it", in},
+             pic);
+  }
+}
+
 void run(gl::Lab& lab) {
   const int32_t frag_limit = static_cast<int32_t>(lab.arg_num("fraglimit"));
   const int32_t time_limit = static_cast<int32_t>(lab.arg_num("timelimit"));
@@ -219,6 +283,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-remix-voice: the count down never said fight",
              "next: run tests/shooters_edge_remix_voice_test.cpp's count down case");
   draw(lab, r, top, first, in);
+  shoot_medals(lab, in);
 }
 
 const gl::LabSpec kSpec{
@@ -236,6 +301,8 @@ const gl::LabSpec kSpec{
         {"timelimit", "2", "the match's time limit, whole minutes"},
         {"frames", "9500", "server frames of 13 ms at most"},
         {"seed", "1", "the server's generator; the bots' is seed + 1"},
+        {"q3", "", "Quake III Arena's baseq3 folder, for its medals' pictures (else stand-ins)"},
+        {"backdrop", "", "a 960 by 540 PNG (or taller, cut) of a Quake view the medals show over"},
     },
     "--fraglimit=5 --timelimit=1 --frames=2400",
     run,
