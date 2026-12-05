@@ -62,7 +62,13 @@ game's words and lists the map; a value the map lacks is refused with the values
 config's line sets it silently. `add_scaled_synonym(name, target, scale, cheat)` names a game's
 spelling in another unit (Quake II's `fixedtime` in milliseconds is `host_framerate` in seconds
 times 1000): it prints and reads the same way, and with `cheat` it is refused by that name while
-cheats are off, and what it reaches goes back to its default when they go off. the setting it is part of. A synonym is refused when its name is a cvar of its own, the target
+cheats are off, and what it reaches goes back to its default when they go off.
+`add_inverse_synonym(name, target, scale)` names one that runs the other way: its value is
+`scale` over ours (a game's brightness where higher is brighter is 1 over our `gamma`, where
+lower is); 0 is refused. A game's setting that must write others when it moves (a video mode's
+number writing the window's size) puts `Cvars::on_change(name, fn)` on it: `fn` runs after each
+change of the value, whoever set it, and is the game's to clear when it goes if the cvar is not
+its own. the setting it is part of. A synonym is refused when its name is a cvar of its own, the target
 does not exist, or the name already stands for another setting. A server game lists its names
 in `ServerGame::names` (`docs/servers.md`).
 

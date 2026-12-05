@@ -193,6 +193,12 @@ bool Cvars::add_scaled_synonym(std::string_view name, std::string_view target, d
   return true;
 }
 
+bool Cvars::add_inverse_synonym(std::string_view name, std::string_view target, double scale) {
+  if (!add_scaled_synonym(name, target, scale)) return false;
+  synonyms_.back().inverse = true;
+  return true;
+}
+
 bool Cvars::add_split_synonym(std::string_view name,
                               const std::vector<std::pair<std::string_view, double>>& targets) {
   if (targets.size() < 2) return false;
@@ -212,7 +218,8 @@ bool Cvars::add_split_synonym(std::string_view name,
 std::string Cvars::mapped_value(const Synonym& s, std::string_view theirs) const {
   if (s.scale != 0) {
     double x = 0;
-    return parse_number(theirs, x) ? core::num::to_string(x / s.scale) : std::string();
+    if (!parse_number(theirs, x) || (s.inverse && x == 0)) return {};
+    return core::num::to_string(s.inverse ? s.scale / x : x / s.scale);
   }
   for (const SynonymValue& v : s.values)
     if (same_value(v.theirs, theirs)) return v.ours;
@@ -228,6 +235,9 @@ std::string Cvars::mapped_words(const Synonym& s) {
     }
     return out;
   }
+  if (s.scale != 0 && s.inverse)
+    return "a number (" + core::num::to_string(s.scale) + " over " +
+           (s.target != nullptr ? s.target->name : std::string()) + ")";
   if (s.scale != 0)
     return "a number (" + (s.target != nullptr ? s.target->name : std::string()) + "'s times " +
            core::num::to_string(s.scale) + ")";
@@ -274,7 +284,8 @@ std::string Cvars::synonym_value(const Synonym& s) const {
   }
   if (s.scale != 0) {
     double x = 0;
-    return parse_number(s.target->value, x) ? core::num::to_string(x * s.scale) : s.target->value;
+    if (!parse_number(s.target->value, x) || (s.inverse && x == 0)) return s.target->value;
+    return core::num::to_string(s.inverse ? s.scale / x : x * s.scale);
   }
   for (const SynonymValue& v : s.values)  // mapped: the first of its values naming the target's
     if (same_value(v.ours, s.target->value)) return v.theirs;
@@ -440,6 +451,19 @@ void Cvars::store(Cvar& c, std::string_view text) {
   // A meta-cvar's new level reaches its members (bounded: a level never sets a meta).
   if (moved && !metas_.empty() && meta_depth_ < 4)
     if (const Meta* m = meta(c.name)) apply_meta(*m);
+  if (moved && c.on_change && change_depth_ < 4) {
+    ++change_depth_;
+    const auto fn = c.on_change;  // a copy: the call may replace or remove it
+    fn(c);
+    --change_depth_;
+  }
+}
+
+bool Cvars::on_change(std::string_view name, std::function<void(const Cvar&)> fn) {
+  Cvar* c = find(name);
+  if (c == nullptr) return false;
+  c->on_change = std::move(fn);
+  return true;
 }
 
 bool Cvars::lock(std::string_view name, CvarLock lock) {
