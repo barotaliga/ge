@@ -132,3 +132,31 @@ TEST(a_floor_traps_call_reads_back_as_a_trap) {
   CHECK(bt::parse_say("TRAP!").kind == bt::SayKind::trap ||
         bt::parse_say("trap").kind == bt::SayKind::trap);
 }
+
+// The wordings of recorded matches' team lines (the most common ones the reader once missed).
+TEST(recorded_matches_wordings_read_as_meant) {
+  const auto kind = [](const char* t) { return bt::parse_say(t).kind; };
+  CHECK(kind("affirmative") == bt::SayKind::ack);
+  CHECK(kind("roger that") == bt::SayKind::ack);
+  CHECK(kind("ON MY WAY!") == bt::SayKind::coming);
+  const bt::Said at = bt::parse_say("at RED ARMOR");
+  CHECK(at.kind == bt::SayKind::report && at.loc == "ra");
+  const bt::Said im = bt::parse_say("I'm @YA");
+  CHECK(im.kind == bt::SayKind::report && im.loc == "ya");
+  const bt::Said nmy = bt::parse_say("kan:  NMY quad ");
+  CHECK(nmy.kind == bt::SayKind::enemy_power && nmy.item == "quad");
+  CHECK(bt::parse_say(" QUAD nmy").kind == bt::SayKind::enemy_power);
+  const bt::Said fr = bt::parse_say("friendly QUAD!");
+  CHECK(fr.kind == bt::SayKind::have && fr.item == "quad");
+  CHECK(kind("spc  Quad Now!") == bt::SayKind::have);
+  const bt::Said need = bt::parse_say("I NEED A RL, SAVE PACKS!");
+  CHECK(need.kind == bt::SayKind::help && need.item == "rl");
+  const bt::Said to = bt::parse_say("QUAD-->RED ARMOR");
+  CHECK(to.kind == bt::SayKind::coming && to.item == "quad");
+  const bt::Said pent = bt::parse_say("PENT-->1 min");
+  CHECK(pent.kind == bt::SayKind::timer && pent.item == "pent" && pent.secs == 60);
+  CHECK(kind("x peki: get quad") == bt::SayKind::get);
+  CHECK(kind(" QUAD killed") == bt::SayKind::over);
+  CHECK(kind("in WATER") == bt::SayKind::report);
+  CHECK(kind("RL") == bt::SayKind::have);
+}
