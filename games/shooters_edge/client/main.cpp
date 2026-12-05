@@ -790,6 +790,7 @@ int run_main(int argc, char** argv) {
     return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
   });
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
+  cl::VoiceSpeaker voice(synth, base, args.profile, args.basedir, console);  // cr_announcer
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
   const std::unique_ptr<ge::platform::AudioOut> speaker =
@@ -1089,8 +1090,7 @@ int run_main(int argc, char** argv) {
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {
     synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
-    heard_here.frame(listen, remix.heard_from(files), static_cast<float>(dt), remix.heard,
-                     remix.heard_theirs());
+    heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   // THE BOT CLIENT (`--bots=N --server=<host:port> --team=<name>`): client/bot_client.hpp.
   if (args.bots > 0) {
