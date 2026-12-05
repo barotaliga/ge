@@ -7,6 +7,7 @@
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_lagometer_test.cpp
 #include <algorithm>
+#include <iterator>
 #include <vector>
 
 #include "check.hpp"

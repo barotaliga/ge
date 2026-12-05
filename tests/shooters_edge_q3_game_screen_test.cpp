@@ -369,10 +369,21 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   CHECK(volume == 1);
   // The numbered button is the held item's use, where the window has one.
   // The third button is the gesture, held while its key is.
+  client::Q3HeldButtons& held = client::q3_held_buttons();
+  held = {};
   c.execute("+button3\n");
-  CHECK(shooters_edge::net::q3_gesture_held());
+  CHECK(held.held == 1 << 3 && held.pressed == 1 << 3);
   c.execute("-button3\n");
-  CHECK(!shooters_edge::net::q3_gesture_held());
+  CHECK(held.held == 0);
+  // The rest by number: the talk balloon, the walk, the team's orders and a mod's own.
+  for (const int n : {1, 4, 5, 10, 14}) {
+    held = {};
+    c.execute("+button" + std::to_string(n) + "\n");
+    CHECK_MSG(held.held == 1 << n, std::to_string(n));
+    c.execute("-button" + std::to_string(n) + "\n");
+    CHECK(held.held == 0);
+  }
+  held = {};
 }
 
 }  // namespace

@@ -353,8 +353,14 @@ std::vector<uint8_t> write_roq(int width, int height, int fps, std::span<const R
   std::vector<uint8_t> out;
   const uint8_t none[4] = {0xff, 0xff, 0xff, 0xff};
   // The mark's size reads as all ones.
-  out = {uint8_t(kRoqMark), uint8_t(kRoqMark >> 8), none[0],          none[1], none[2],
-         none[3],           uint8_t(fps),           uint8_t(fps >> 8)};
+  out = {uint8_t(kRoqMark & 0xff),
+         uint8_t(kRoqMark >> 8),
+         none[0],
+         none[1],
+         none[2],
+         none[3],
+         uint8_t(fps),
+         uint8_t(fps >> 8)};
   const uint8_t size[8] = {
       uint8_t(width), uint8_t(width >> 8), uint8_t(height), uint8_t(height >> 8), 8, 0, 4, 0};
   roq_chunk(out, kRoqSize, 0, size);

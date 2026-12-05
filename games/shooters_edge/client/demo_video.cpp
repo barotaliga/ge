@@ -645,7 +645,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     if (hud_drawn) {
       const bool own_bar = draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width,
                                              o.height, {}) != nullptr;
-      overlay_frame(hud, read, no_places, nullptr);
+      overlay_frame(hud, read, no_places);
       se::fill_hud(hud, demo_status(s, at), art);
       if (own_bar) se::keep_overlays_only(hud);
       hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),

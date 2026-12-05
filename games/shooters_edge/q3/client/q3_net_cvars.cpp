@@ -2,10 +2,12 @@
 //
 // ge:summary Quake III Arena's join settings registered: their defaults, ranges and words
 // ge:keywords q3 cvars add_q3_net_cvars cl_maxpackets cl_timenudge cl_allowdownload rconaddress
-// ge:keywords net_qport
+// ge:keywords net_qport activeaction cl_anonymous cl_serverstatusresendtime
 // ge:skill console net
 // ge:test tests/shooters_edge_q3_net_cvars_test.cpp
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
+
+#include "shooters_edge/client/session.hpp"
 
 namespace shooters_edge::client {
 
@@ -76,6 +78,28 @@ void add_q3_net_cvars(con::Console& c) {
          .kind = con::CvarKind::boolean,
          .values = "0: quiet (the default); 1: a line a snapshot",
          .related = "cl_shownet cl_timenudge"});
+  v.add({.name = "cl_maxping",
+         .fallback = "800",
+         .flags = con::kArchive,
+         .help = "Servers slower than this, in milliseconds, are left out of the lists the "
+                 "console's localservers, globalservers and ping print.",
+         .kind = con::CvarKind::integer,
+         .min = 1,
+         .max = 9999,
+         .values = "1..9999 milliseconds (800 the default)",
+         .related = "localservers globalservers ping"});
+  // The window's state, written by the session each frame (client/session.cpp).
+  const char* const helps[4] = {
+      "Whether the game is running: always 1.", "Whether the game you play is paused.",
+      "Whether this window runs a server.", "Whether the server this window runs is paused."};
+  for (int k = 0; k < 4; ++k)
+    v.add({.name = kSessionStateNames[k],
+           .fallback = k == 0 ? "1" : "0",
+           .flags = con::kReadOnly,
+           .help = helps[k],
+           .kind = con::CvarKind::boolean,
+           .values = "0: no; 1: yes (set by the game alone)",
+           .related = k == 0 ? "cl_paused" : "cl_running"});
   v.add({.name = "cl_timeout",
          .fallback = "200",
          .flags = con::kArchive,
@@ -121,6 +145,28 @@ void add_q3_net_cvars(con::Console& c) {
          .max = 65535,
          .values = "0: a new one picked at each join (the default); else that number",
          .related = "connect"});
+  v.add({.name = "activeaction",
+         .fallback = "",
+         .help = "Commands run once, when you are next in a level; then emptied.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": none (the default); TEXT: the commands, ; between them",
+         .related = "cl_beginmapcmd"});
+  v.add({.name = "cl_anonymous",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Tells the servers you join that you would rather not be named outside the game.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: no (the default); 1: yes",
+         .related = "name"});
+  v.add({.name = "cl_serverstatusresendtime",
+         .fallback = "750",
+         .help = "How often serverstatus asks a server again while no answer has come, in "
+                 "milliseconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 60000,
+         .values = "0: once; 1..60000 milliseconds (750 the default)",
+         .related = "serverstatus"});
   if (v.find("rcon_address") != nullptr) v.add_synonym("rconaddress", "rcon_address");
 }
 

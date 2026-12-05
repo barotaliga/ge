@@ -78,7 +78,8 @@ inline double cap_hz(const PaceSettings& s, double refresh_hz) {
 
 // The frame interval of a rate, ns (0 for no rate).
 inline int64_t interval_ns(double hz) {
-  return hz > 0 ? static_cast<int64_t>(core::num::round(1e9 / hz)) : 0;
+  const double rate = hz > 0 ? hz : 1.0;  // never a zero divisor, on any path a compiler follows
+  return hz > 0 ? static_cast<int64_t>(core::num::round(1e9 / rate)) : 0;
 }
 
 // The game's time a frame at vsync (see THE STEADY CLOCK above).

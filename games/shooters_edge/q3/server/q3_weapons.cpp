@@ -292,7 +292,10 @@ void rebound(Q3Game& g, Q3Ent& m, const gc::Q3Trace& hit) {
   const Q3Level& level = g.level;
   const bool keeps_part = m.s.flags & gc::kQ3EfBounceHalf;
   const int32_t touched = gc::q3_hit_ms(level.previous_time, level.time, hit.fraction);
-  m.s.pos = gc::q3_bounce(m.s.pos, touched, level.time, m.r.origin, hit.normal, keeps_part);
+  m.s.pos = m.other_bounce != nullptr
+                ? gc::q3_other_bounce(m.s.pos, touched, level.time, m.r.origin, hit.normal,
+                                      *m.other_bounce)
+                : gc::q3_bounce(m.s.pos, touched, level.time, m.r.origin, hit.normal, keeps_part);
   m.r.origin = gc::q3_vec(m.s.pos.base);
   q3_add_event(g, m, gc::kQ3EvGrenadeBounce, 0);
 }
@@ -556,7 +559,8 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
       grenade.radius = static_cast<int32_t>(gc::kQ2GrenadeRadius);
       grenade.life_ms = static_cast<int32_t>(gc::kQ2GrenadeFuse * 1000);
       grenade.bounces = true;
-      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade);
+      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade).other_bounce =
+          &shot.g.set.wear->bounce;
       return;
     }
     case gc::Q2ArmId::rocket_launcher: {
@@ -580,6 +584,20 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
     default:
       return;
   }
+}
+
+// A beam fired with the firer's head under water lets every cell go at once round him: the row's
+// discharge a cell, reaching and falling off by the worn set, the firer in it too.
+void worn_discharge(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
+  int32_t& cells = shot.c.ps.ammo[weapon];
+  const int32_t let_go = cells + shot.c.worn_spent;
+  cells = 0;
+  q3_radius_damage(shot.g, {.origin = gc::q3_vec(shot.by.s.pos.base),
+                            .damage = static_cast<float>(shot.hurts(
+                                static_cast<int32_t>(row.splash * static_cast<float>(let_go)))),
+                            .attacker = shot.me(),
+                            .means = gc::q3_arm(weapon).means,
+                            .hits = shot.hits});
 }
 
 void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
@@ -632,7 +650,8 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       grenade.radius = grenade.blast + 40;
       grenade.life_ms = static_cast<int32_t>(gc::kQ1GrenadeFuse * 1000);
       grenade.bounces = true;
-      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade);
+      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade).other_bounce =
+          &shot.g.set.wear->bounce;
       return;
     }
     case Fire::rocket: {
@@ -647,6 +666,7 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       return;
     }
     case Fire::beam:
+      if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
       return worn_beam(shot, row, means);
     default:
       if (profiles::fire_is_q2(row.fire)) fire_worn_q2(shot, row, weapon, whole);

@@ -16,6 +16,8 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #pragma once
 
+#include <cstdint>
+
 #include "console/console.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_fx_switches.hpp"
@@ -39,6 +41,16 @@ void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 // `vstr` (a setting's value run as commands), `+scores` (the scoreboard's key), `+button2` (the
 // held item's use) and `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
+
+// The game's numbered buttons the window holds, bit n for `+button<n>` (3 the gesture, 4 the
+// walk, 5..10 the team's orders, 11..14 free for a mod): every join's moves carry them, and one
+// pressed and let go between two moves still reaches the next. One for the program, as the
+// keyboard is.
+struct Q3HeldButtons {
+  int32_t held = 0;     // down now
+  int32_t pressed = 0;  // went down since the last move was made
+};
+Q3HeldButtons& q3_held_buttons();
 
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);
 
