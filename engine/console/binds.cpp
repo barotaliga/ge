@@ -17,14 +17,15 @@ namespace ge::console {
 namespace {
 
 constexpr std::string_view kNamed[] = {
-    "space",    "enter",     "tab",       "escape",   "backspace", "up",       "down",
-    "left",     "right",     "shift",     "ctrl",     "alt",       "ins",      "del",
-    "home",     "end",       "pgup",      "pgdn",     "pause",     "capslock", "kp_enter",
-    "kp_plus",  "kp_minus",  "kp_star",   "kp_slash", "kp_del",    "mwheelup", "mwheeldown",
-    "pad_a",    "pad_b",     "pad_x",     "pad_y",    "pad_lb",    "pad_rb",   "pad_lt",
-    "pad_rt",   "pad_back",  "pad_start", "pad_ls",   "pad_rs",    "pad_up",   "pad_down",
-    "pad_left", "pad_right", "semicolon", "[",        "]",         ",",        ".",
-    "/",        "\\",        "'",         "-",        "=",         "`",        "nonus",
+    "space",    "enter",      "tab",       "escape",   "backspace", "up",       "down",
+    "left",     "right",      "shift",     "ctrl",     "alt",       "ins",      "del",
+    "home",     "end",        "pgup",      "pgdn",     "pause",     "capslock", "kp_enter",
+    "kp_plus",  "kp_minus",   "kp_star",   "kp_slash", "kp_del",    "mwheelup", "mwheeldown",
+    "pad_a",    "pad_b",      "pad_x",     "pad_y",    "pad_lb",    "pad_rb",   "pad_lt",
+    "pad_rt",   "pad_back",   "pad_start", "pad_ls",   "pad_rs",    "pad_up",   "pad_down",
+    "pad_left", "pad_right",  "semicolon", "[",        "]",         ",",        ".",
+    "/",        "\\",         "'",         "-",        "=",         "`",        "nonus",
+    "command",  "kp_numlock", "kp_equals",
 };
 
 bool numbered(std::string_view key, std::string_view prefix, int lo, int hi) {
@@ -64,7 +65,7 @@ constexpr std::string_view kUsageNames[] = {
     "f11",      "f12",      "",          "",
     "pause",    "ins",      "home",      "pgup",  // 68
     "del",      "end",      "pgdn",      "right",
-    "left",     "down",     "up",        "",  // 76
+    "left",     "down",     "up",        "kp_numlock",  // 76
     "kp_slash", "kp_star",  "kp_minus",  "kp_plus",
     "kp_enter", "kp_1",     "kp_2",      "kp_3",  // 84
     "kp_4",     "kp_5",     "kp_6",      "kp_7",
@@ -81,6 +82,8 @@ std::string_view usage_key(uint16_t usage) {
     case 100:  // the ISO key beside the left shift; on a Mac whose ISO keyboard is not
                // recognised as one, the key under Escape (§ on a Nordic layout)
       return "nonus";
+    case 103:  // a Mac keyboard's keypad =
+      return "kp_equals";
     case 224:
     case 228:
       return "ctrl";
@@ -90,6 +93,9 @@ std::string_view usage_key(uint16_t usage) {
     case 226:
     case 230:
       return "alt";
+    case 227:  // the left and right GUI keys: a Mac's Command, a PC's Windows key
+    case 231:
+      return "command";
     default:
       return {};
   }
@@ -157,14 +163,21 @@ constexpr std::pair<char, std::string_view> kShifted[] = {
     {'%', "5"}, {'^', "6"}, {'&', "7"}, {'*', "8"}, {'(', "9"},  {')', "0"},
 };
 
+GameKeyNames g_game_names = nullptr;
+
 std::string new_name(const std::string& key) {
   if (key == ";") return "semicolon";  // a config can name it only in quotes
   for (const auto& [old, now] : kOldNames)
     if (key == old) return std::string(now);
+  if (g_game_names != nullptr) {
+    if (std::string ours = g_game_names(key); !ours.empty()) return ours;
+  }
   return key;
 }
 
 }  // namespace
+
+void set_game_key_names(GameKeyNames names) { g_game_names = names; }
 
 bool normalize_key(std::string_view name, std::string& out) {
   out.clear();

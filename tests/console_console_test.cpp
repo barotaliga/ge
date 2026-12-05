@@ -51,6 +51,22 @@ TEST(wait_splits_frames) {
   CHECK(c.output().size() == 2 && c.output()[1] == "b" && !c.pending());
 }
 
+TEST(wait_with_a_count_holds_the_rest_that_many_frames) {
+  Console c;
+  c.append("echo a; wait 3; echo b");
+  CHECK(c.run() == 2);  // echo a, wait
+  CHECK(c.output().size() == 1);
+  CHECK(c.run() == 0);  // frame 2 of 3
+  CHECK(c.run() == 0);  // frame 3 of 3
+  CHECK(c.run() == 1);  // echo b
+  CHECK(c.output().size() == 2 && c.output()[1] == "b");
+  // `wait 1` and a word that is no number are a plain wait.
+  c.append("wait 1; echo c");
+  CHECK(c.run() == 1 && c.run() == 1);
+  c.append("wait x; echo d");
+  CHECK(c.run() == 1 && c.run() == 1);
+}
+
 TEST(sleep_holds_the_buffer_until_the_hosts_time_passes) {
   Console plain;  // a player's console: no recipe commands at all
   plain.execute("sleep 1");

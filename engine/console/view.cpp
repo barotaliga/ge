@@ -478,7 +478,10 @@ void ConsoleView::type(std::string_view text) {
   if ((scroll_back_ & 2) != 0 && !text.empty()) scroll_ = 0;  // con_scroll 2: a key typed
   for (char ch : text) {
     if (ch == '\n' || ch == '\r' || ch == '`') continue;  // the toggle key types nothing
-    input_.insert(cursor_++, 1, ch);
+    if (overstrike_ && cursor_ < input_.size())
+      input_[cursor_++] = ch;
+    else
+      input_.insert(cursor_++, 1, ch);
   }
   selected_ = -1;
   history_at_ = -1;  // a recalled line edited is the line typed: its list shows again
@@ -489,7 +492,9 @@ void ConsoleView::key(EditKey k) {
     chat_key(k);
     return;
   }
-  if ((scroll_back_ & 2) != 0 && k != EditKey::page_up && k != EditKey::page_down) scroll_ = 0;
+  if ((scroll_back_ & 2) != 0 && k != EditKey::page_up && k != EditKey::page_down &&
+      k != EditKey::top)
+    scroll_ = 0;
   switch (k) {
     case EditKey::enter: {
       // Enter on a selected cvar fills it in for its value; on anything else it runs it.
@@ -532,11 +537,14 @@ void ConsoleView::key(EditKey k) {
         tab();
       break;
     case EditKey::up:
-    case EditKey::down: {
+    case EditKey::down:
+    case EditKey::history_back:
+    case EditKey::history_forward: {
       // Over a list of suggestions Down steps into it and down it (stopping at its last row), Up
       // back up it and, from its first row, out to the typed line to go on typing. With no row
-      // selected, Up walks the history as it does with no list.
-      const int n = static_cast<int>(suggestions().size());
+      // selected, Up walks the history as it does with no list; the history keys always do.
+      const bool walk = k == EditKey::history_back || k == EditKey::history_forward;
+      const int n = walk ? 0 : static_cast<int>(suggestions().size());
       if (n > 0 && (k == EditKey::down || selected_ >= 0)) {
         if (k == EditKey::down)
           selected_ = std::min(selected_ + 1, n - 1);
@@ -548,7 +556,7 @@ void ConsoleView::key(EditKey k) {
       if (history_.empty()) break;
       if (history_at_ < 0) typed_ = input_;
       const int last = static_cast<int>(history_.size()) - 1;
-      if (k == EditKey::up) {
+      if (k == EditKey::up || k == EditKey::history_back) {
         history_at_ = history_at_ < 0 ? last : std::max(0, history_at_ - 1);
       } else if (history_at_ >= 0) {
         history_at_ = history_at_ >= last ? -1 : history_at_ + 1;
@@ -562,6 +570,25 @@ void ConsoleView::key(EditKey k) {
       break;
     case EditKey::page_down:
       scroll_ = std::max(0, scroll_ - 8);
+      break;
+    case EditKey::top:
+      scroll_ = std::max(0, static_cast<int>(lines_.size()) - 1);
+      break;
+    case EditKey::bottom:
+      scroll_ = 0;
+      break;
+    case EditKey::clear_screen:
+      lines_.clear();
+      scroll_ = 0;
+      break;
+    case EditKey::clear_line:
+      input_.clear();
+      cursor_ = 0;
+      history_at_ = -1;
+      selected_ = -1;
+      break;
+    case EditKey::insert:
+      overstrike_ = !overstrike_;
       break;
     case EditKey::escape:
       // Text typed: Escape clears it first, and closes the console the next time (the console's
@@ -931,9 +958,18 @@ void ConsoleView::chat_key(EditKey k) {
     case EditKey::end:
       chat_cursor_ = chat_input_.size();
       break;
+    case EditKey::clear_line:
+      chat_input_.clear();
+      chat_cursor_ = 0;
+      break;
     default:  // Tab, the arrows up and down, the pages: nothing on one line
       break;
   }
+}
+
+void ConsoleView::wheel(int notches) {
+  const int last = std::max(0, static_cast<int>(lines_.size()) - 1);
+  scroll_ = std::clamp(scroll_ + 3 * notches, 0, last);
 }
 
 void ConsoleView::remember(const std::string& line) {

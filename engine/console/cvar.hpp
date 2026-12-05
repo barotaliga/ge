@@ -32,8 +32,8 @@
 // reads and writes all reach it. A PART synonym is one word of a target that holds several ("N S
 // T"): `set` by its name replaces that word and `synonym_value` reads it. A MAPPED synonym is a
 // game's spelling with its own values (`add_mapped_synonym`), a SCALED one in its own unit
-// (`add_scaled_synonym`: `fixedtime` ms), a SPLIT one several as one value of words
-// (`add_split_synonym`). Synonyms are not listed by `sorted`.
+// (`add_scaled_synonym`: `fixedtime` ms; `add_inverse_synonym`: one over ours), a SPLIT one
+// several as one value of words (`add_split_synonym`). Synonyms are not listed by `sorted`.
 //
 // META-CVARS (`add_meta`, docs/servers.md § Meta-cvars): a cvar whose value names a LEVEL that
 // sets a group of others, declared as data beside the feature that owns it (`sv_modern 1`: the
@@ -50,6 +50,7 @@
 // ge:summary Console variables: named, typed, flagged settings, owned or bound to a struct field
 // ge:keywords cvar cvars console-variable setting config cfg flag archive server-info user-info
 // ge:keywords cheat latch read-only bind tier sv_ cl_ r_ info-string apply_info revision sv_cheats
+// ge:keywords on_change change-callback add_inverse_synonym inverse-synonym
 // ge:keywords set_watch watch synonym add_synonym other-name setting-alias add_mapped_synonym
 // ge:keywords mapped-synonym value-map add_split_synonym split-synonym meta-cvar meta add_meta
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
@@ -194,6 +195,8 @@ struct Cvar {
   std::string common;
   // LOCKS (above): the lock holding it, or null.
   std::shared_ptr<CvarLock> lock;
+  // Run after each change of its value, whoever set it (`Cvars::on_change`); empty: none.
+  std::function<void(const Cvar&)> on_change;
 
   bool on() const { return number != 0; }
   int32_t integer() const;
@@ -219,8 +222,9 @@ struct Synonym {
   int part = -1;      // -1: the whole value; else the index of the word it names
   std::string layer;  // the layer that named it: `drop_layer` takes it away (LAYERS above)
   std::vector<SynonymValue> values;  // a mapped synonym's values (SYNONYMS above); empty: none
-  double scale = 0;    // a scaled synonym: its value is the target's times this; 0: not scaled
-  bool cheat = false;  // set by this name only while cheats are on; the target reset with them
+  double scale = 0;      // a scaled synonym: its value is the target's times this; 0: not scaled
+  bool inverse = false;  // a scaled synonym whose value is `scale` over the target's instead
+  bool cheat = false;    // set by this name only while cheats are on; the target reset with them
   std::vector<SynonymPart> parts;  // a split synonym's words, one cvar each; empty: not split
   // Its values differ from the target's (mapped, scaled or split): `set` and the console translate.
   bool mapped() const { return !values.empty() || scale != 0 || !parts.empty(); }
@@ -340,6 +344,13 @@ class Cvars {
   // (engine/server/config.hpp). One watch; null removes it.
   using Watch = std::function<void(const Cvar&, std::string_view value, Source source)>;
   void set_watch(Watch watch) { watch_ = std::move(watch); }
+  // `fn` run after each change of `name`'s value, from any source (a set, a meta's level, a reset,
+  // a lock), with the cvar as it now stands: a game's setting that writes others when it moves (a
+  // video mode's number writing the window's size). One per cvar; null removes it. It lives on the
+  // cvar, so a game's own cvar takes it away with the game's layer; one put on a lower layer's cvar
+  // is the game's to remove when it goes. Settings it sets that change run their own in turn, 4
+  // deep at most. False when no cvar has the name.
+  bool on_change(std::string_view name, std::function<void(const Cvar&)> fn);
 
   bool is_server() const { return is_server_; }
   bool cheats() const;  // sv_cheats is on, and no game holds cheats off (`hold_cheats`)
@@ -366,6 +377,11 @@ class Cvars {
   // for a scale that is 0 or not finite.
   bool add_scaled_synonym(std::string_view name, std::string_view target, double scale,
                           bool cheat = false);
+  // A game's spelling that runs the other way: its value is `scale` over the target's (a game's
+  // brightness where higher is brighter, read as 1 over ours where lower is). `set` refuses a
+  // value that is not a number or is 0 (`SetResult::unmapped`), and the synonym reads a target of
+  // 0 as the target's own value. False as add_scaled_synonym.
+  bool add_inverse_synonym(std::string_view name, std::string_view target, double scale = 1);
   // A game's spelling of several settings as one value of words ("N N N"): word k sets
   // `targets[k]` to the word times its scale (missing words 0, extra ones ignored), and the
   // synonym reads back as the targets' values over their scales. `target` is the first. `set`
@@ -454,6 +470,7 @@ class Cvars {
   std::vector<std::unique_ptr<Cvar>> all_;
   std::vector<Meta> metas_;
   int meta_depth_ = 0;
+  int change_depth_ = 0;  // on_change calls running inside each other (bounded)
   std::vector<Synonym> synonyms_;
   bool is_server_;
   Cvar* sv_cheats_ = nullptr;

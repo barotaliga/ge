@@ -293,6 +293,11 @@ void Console::sleep(double seconds) {
 int Console::run() {
   int n = 0;
   if (sleeping()) return 0;  // a recipe's `sleep`: nothing runs until the host's time passes it
+  if (held_runs_ > 0 && !buffer_.empty()) {  // `wait n`: this frame is one of the n
+    --held_runs_;
+    return 0;
+  }
+  held_runs_ = 0;
   waiting_ = false;
   for (Entry& e : buffer_) e.depth = 0;  // a loop across frames waits, so it is not runaway
   while (!buffer_.empty() && !waiting_) {
