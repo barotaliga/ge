@@ -256,6 +256,9 @@ struct SessionClient {
 // HOST. The node must accept (NodeConfig::accept) and carry `config.channel` as reliable; with
 // `host_plays` the host's own player is seated at once as seat 0 and leads.
 void session_host_init(SessionHost& host, const SessionConfig& config, Node& node, int64_t now_us);
+// The seats changed to `max_players` (1..kMaxPlayers) while the session runs: false, nothing
+// changed, when a seat past the new count is taken. The teams' count is kept within it.
+bool session_host_set_max_players(SessionHost& host, int max_players);
 void session_host_update(SessionHost& host, int64_t now_us);
 // The leader's acts and the host's own player's, from the host's process (a dedicated server's
 // console, a listen server's own lobby). `by` is the seat acting: the checks are a client's.

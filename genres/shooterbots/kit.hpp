@@ -9,7 +9,7 @@
 #pragma once
 
 namespace ge::shooter {
-struct Server;
+struct Server;  // NOLINT(bugprone-forward-declaration-namespace): the shooter's, not the core's
 }  // namespace ge::shooter
 
 namespace ge::shooterbots {

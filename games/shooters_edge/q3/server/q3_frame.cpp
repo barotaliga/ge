@@ -279,6 +279,10 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
       return q3_movers_think(g, e);
     case Q3Think::team_return_flag:
       return q3_team_flag_home(g, e);
+    case Q3Think::podium_place:
+    case Q3Think::podium_celebrate:
+    case Q3Think::podium_rest:
+      return q3_podium_think(g, e);
     default:
       return q3_triggers_think(g, e);
   }

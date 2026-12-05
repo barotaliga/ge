@@ -202,6 +202,10 @@ struct Node {
 
 // Size the node for `config` (every connection's buffers now) on an open transport.
 void node_init(Node& node, const NodeConfig& config, Transport& transport);
+// Grow or shrink the slots to `max_peers` (1..32) while the node runs (a server's seats changed at
+// a map change): new slots start free; false, nothing changed, when a slot past the new count is
+// in use.
+bool node_set_max_peers(Node& node, int max_peers);
 // Start connecting to `to`: the peer's slot, or -1 when every slot is taken.
 int node_connect(Node& node, const Address& to, int64_t now_us);
 // The same with the matchmaker's token: every packet to and from the peer is sealed with its keys.

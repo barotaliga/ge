@@ -220,6 +220,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   }
   // A mod's own menus run in place of the pages.
   bool hosted() const { return hosted_ != nullptr; }
+  // The sounds a mod's own menus started since the last call (hosted_menus.hpp); none after.
+  std::vector<std::string> take_hosted_sounds();
   // SELECT GAME on the root, or not (one game's own build has none: profiles/built_games.hpp).
   void set_select_game(bool on);
   // The setup page's live figure (player_view.hpp) and where it was drawn last (screen px).
