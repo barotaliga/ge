@@ -193,6 +193,9 @@ struct Q3Ent {
   // Another game's grenade: how it comes off a wall (null: the game's own, by its flags).
   const ge::classic::Q3OtherBounce* other_bounce = nullptr;
   int32_t knock = -1;  // a missile's own hit pushes by these points (below 0: its damage)
+  // Quake II's BFG ball: its lasers next strike at this level time (0: not a ball), and it
+  // bursts on all its owner and it can both see.
+  int32_t lasers_at = 0;
   int32_t means = 0,
           splash_means = 0;  // how a kill by it is told (shooters_edge/q3/defs/q3_arms.hpp)
   int32_t count = 0;
