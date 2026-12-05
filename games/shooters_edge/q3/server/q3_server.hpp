@@ -44,6 +44,7 @@
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_hand.hpp"
+#include "shooters_edge/q3/server/q3_arenas.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -65,6 +66,9 @@ struct Q3ServerOptions {
   bool clients_take_view = false;
   // The game's files (false: no such file): the bots' list is read through it.
   std::function<bool(std::string_view path, std::string& bytes)> read = {};
+  // The game's files in a folder by their ending (empty: none listed): the `.bot` and `.arena`
+  // files beside the bots' and the arenas' lists.
+  Q3FileList list = {};
 };
 
 // What the game's client keeps of a player between commands, kept here for every client that
@@ -113,6 +117,11 @@ struct Q3Server : RulesCommon {
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   sh::Solid world_solid;        // the map's world model as the pool traces it (`sv.brushes`)
   int32_t bots_counted_at = 0;  // the level time `bot_minplayers` last counted the players
+  // The single-player arena's bots still to join, each at its level time (q3_arenas.hpp).
+  std::vector<Q3ArenaBot> arena_bots;
+  // The last single-player report the rules asked the console to show (`postgame ...`), for the
+  // menu that shows it; empty until a single-player match ends.
+  std::string postgame;
   // Where the bots' settings are read (bot_enable, bot_minplayers, g_spSkill, g_botsFile): the
   // owner's console over a borrowed match, else null for the rules' own `cvars`.
   const ge::console::Cvars* settings = nullptr;
@@ -130,10 +139,11 @@ inline const ge::console::Cvars& q3_settings_of(const Q3Server& s) {
 // mirrored into the seats the pool shows, so the bots see them and seat themselves around them.
 std::unique_ptr<Q3Server> q3_borrowed_server(Q3Game& game, const Q3ServerOptions& opt,
                                              const ge::console::Cvars& settings);
-// A level the owner started on `map` (`name`): the lists the pool reads made again, every seated
-// bot let in again, the pool filled.
+// A level the owner started on `map` (`name`; `restart`: the same level again): the lists the
+// pool reads made again, every seated bot let in again, the pool filled, a single-player arena's
+// limits and bots asked for (q3_ladder_start).
 void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
-                       const std::string& name);
+                       const std::string& name, bool restart);
 // The seated players' commands handed to the match at the owner's clock `time_ms`, before the
 // owner runs its frames.
 void q3_borrowed_hand_in(Q3Server& s, int32_t time_ms, const sh::Packet* packets, int count);

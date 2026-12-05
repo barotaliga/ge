@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace ge::console {
@@ -50,7 +51,8 @@ struct Q3ServeBots {
 // The bots made ready on `serve` (opened, its match made): their settings read from `settings`
 // (the server's console, bound to the match's settings), the roster from `read`.
 void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars& settings,
-                        std::function<bool(std::string_view path, std::string& bytes)> read);
+                        std::function<bool(std::string_view path, std::string& bytes)> read,
+                        server::Q3FileList list = {});
 // `addbot`'s words after the word: the bot seated in the served match, or false with why in a
 // player's words.
 bool q3_serve_bots_add(Q3ServeBots& b, Q3Serve& serve, std::string_view words, std::string& why);
