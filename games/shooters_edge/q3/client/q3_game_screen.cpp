@@ -14,6 +14,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -132,6 +133,41 @@ void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_
   }
   const double since_ms = std::clamp((t - snapshot_at_) * 1000.0, 0.0, 10000.0);
   hud::q3_lag_frame(lag_memory, static_cast<int>(std::lround(since_ms)) - snapshot_gap_ms_);
+}
+
+void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
+  if (share >= 100 || width <= 0 || height <= 0) return;
+  const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
+  if (tile == nullptr || tile->image.width <= 0 || tile->image.height <= 0) return;
+  const ViewRect r = view_rect(width, height, share);
+  constexpr float kTile = 64;
+  const float sx = static_cast<float>(tile->image.width) / kTile;
+  const float sy = static_cast<float>(tile->image.height) / kTile;
+  const auto fill = [&](float x0, float y0, float x1, float y1) {
+    const auto rows = static_cast<int>(std::ceil(y1 / kTile)),
+               cols = static_cast<int>(std::ceil(x1 / kTile));
+    for (auto j = static_cast<int>(std::floor(y0 / kTile)); j < rows; ++j)
+      for (auto i = static_cast<int>(std::floor(x0 / kTile)); i < cols; ++i) {
+        const float tx = static_cast<float>(i) * kTile, ty = static_cast<float>(j) * kTile;
+        const float ax = std::max(tx, x0), ay = std::max(ty, y0);
+        const float bx = std::min(tx + kTile, x1), by = std::min(ty + kTile, y1);
+        if (bx <= ax || by <= ay) continue;
+        ge::ui::Box b;
+        b.fill = ge::ui::solid({1, 1, 1, 1});
+        b.rect = {ax, ay, bx - ax, by - ay};
+        b.image = &tile->image;
+        b.uv = {(ax - tx) * sx, (ay - ty) * sy, (bx - ax) * sx, (by - ay) * sy};
+        b.feather = 0;
+        dl.box(b);
+      }
+  };
+  const auto w = static_cast<float>(width), h = static_cast<float>(height);
+  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
+  const auto rw = static_cast<float>(r.w), rh = static_cast<float>(r.h);
+  fill(0, 0, w, y);            // above
+  fill(0, y + rh, w, h);       // below
+  fill(0, y, x, y + rh);       // left
+  fill(x + rw, y, w, y + rh);  // right
 }
 
 // A MOD'S OWN CLIENT GAME: a mod folder's `vm/cgame.qvm`, hosted the first time a frame asks
@@ -253,6 +289,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     materials_read_ = true;
   }
   if (draw_hosted(dl, *view, width, height)) return true;
+  draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
   ++fps_frames_;
   if (t < fps_from_ || t - fps_from_ >= 0.5) {

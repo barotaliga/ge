@@ -78,7 +78,7 @@ file system's have their own tables below).
 | cvar.scr_conspeed | `scr_conspeed 3` | How fast the console slides | done | `games/shooters_edge/client/game_start.cpp` (each game's own default) |
 | cvar.r_ingamevideo.client | `r_inGameVideo 1` | Whether films play on surfaces inside a level | missing | rank 3: none: no film player |
 | cvar.cg_autoswitch | `cg_autoswitch 1` | Registered early for the menus: switch to a weapon picked up | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `cg_autoswitch` (1), read by the join's own hand and told to the server in the player's info |
-| cvar.cg_viewsize | `cg_viewsize 100` | Registered early for the menus: the view's share of the screen | missing | lift to the classic layer: row M87; rank 3: none by this name |
+| cvar.cg_viewsize | `cg_viewsize 100` | Registered early for the menus: the view's share of the screen | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp, the view drawn smaller by the shared view_rect |
 | cvar.timegraph | `timegraph 0` | Draws the frame time on the debug graph (cheat) | missing | rank 3: ours is `scr_timegraph` (`games/shooters_edge/client/screen_2d.cpp`); no synonym in this game's layer |
 | cvar.debuggraph | `debuggraph 0` | Draws the debug graph (cheat) | missing | rank 3: ours is `scr_debuggraph` (`games/shooters_edge/client/screen_2d.cpp`); no synonym |
 | cvar.graphheight | `graphheight 32` | The debug graph's height (cheat) | missing | rank 3: ours is `scr_debuggraph_height`; no synonym |
@@ -183,7 +183,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_ext_multitexture | `r_ext_multitexture 1` | Two textures a pass (latched) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
 | cvar.r_ext_compiled_vertex_array | `r_ext_compiled_vertex_array 1` | Locked vertex arrays (latched) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
 | cvar.r_ext_texture_env_add | `r_ext_texture_env_add 1` | Additive texture blending in one pass (latched; 0 on Linux) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
-| cvar.r_picmip | `r_picmip 1` | How many times the textures are halved (0..16, latched) | missing | lift to the classic layer: row M87; rank 3: the setting is there (`games/shooters_edge/classic/app/look.cpp`) but defaults to 0 and stops at 4 |
+| cvar.r_picmip | `r_picmip 1` | How many times the textures are halved (0..16, latched) | done | row M87: the classic look's r_picmip at the game's default 1 (games/shooters_edge/q3/client/q3_cvars.cpp); past 4 it draws as 4 |
 | cvar.r_roundimagesdown | `r_roundImagesDown 1` | Odd-sized textures rounded down to a power of two, not up (latched) | not-taken | our design: textures keep their own size |
 | cvar.r_colormiplevels | `r_colorMipLevels 0` | Tints each mip level a colour, to see them (latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_detailtextures | `r_detailtextures 1` | Whether shader stages marked as detail are drawn (latched) | missing | rank 3: none; verify: detail stages are drawn |
