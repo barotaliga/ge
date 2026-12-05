@@ -349,6 +349,40 @@ inline Q3Trajectory q3_bounce(const Q3Trajectory& tr, int32_t hit_ms, int32_t no
   return out;
 }
 
+// ANOTHER GAME'S BOUNCE, for its grenade fired in these slots (classic remix): the part along the
+// plane's normal comes back `rebound` times over less once (1.5: half of it back out), and on a
+// floor (a normal's z above `floor`) it rests once slower than `rest`: its speed up the floor's
+// normal (`rest_up`) or its whole speed.
+struct Q3OtherBounce {
+  float rebound = 1.5f;
+  float floor = 0.7f;
+  float rest = 60;
+  bool rest_up = false;
+};
+inline Q3Trajectory q3_other_bounce(const Q3Trajectory& tr, int32_t hit_ms, int32_t now_ms,
+                                    ge::shooter::Vec3f place, ge::shooter::Vec3f normal,
+                                    const Q3OtherBounce& rule) {
+  using ge::shooter::dot;
+  const ge::shooter::Vec3f velocity = q3_rate_at(tr, hit_ms);
+  const ge::shooter::Vec3f rate =
+      ge::shooter::mad(velocity, -rule.rebound * dot(velocity, normal), normal);
+  Q3Trajectory out = tr;
+  const float left = rule.rest_up ? rate.z : ge::shooter::length(rate);
+  if (normal.z > rule.floor && left < rule.rest) {
+    out.kind = kQ3TrStationary;
+    out.time = 0;
+    out.duration = 0;
+    out.base[0] = place.x, out.base[1] = place.y, out.base[2] = place.z;
+    out.delta[0] = out.delta[1] = out.delta[2] = 0;
+    return out;
+  }
+  place = place + normal;
+  out.base[0] = place.x, out.base[1] = place.y, out.base[2] = place.z;
+  out.delta[0] = rate.x, out.delta[1] = rate.y, out.delta[2] = rate.z;
+  out.time = now_ms;
+  return out;
+}
+
 // The moment within a frame a missile touched: the frame ran from `before_ms` to `now_ms` and its
 // trace stopped at `fraction`.
 inline constexpr int32_t q3_hit_ms(int32_t before_ms, int32_t now_ms, float fraction) {
