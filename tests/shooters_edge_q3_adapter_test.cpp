@@ -107,13 +107,23 @@ TEST(the_shared_hud_gets_no_pictures_and_says_why) {
   CHECK(held.empty() && why.empty());
 }
 
-TEST(a_name_of_another_protocols_recording_is_refused_before_any_file_is_looked_for) {
+TEST(a_name_of_another_protocols_recording_is_looked_for_under_the_games_own) {
   const cl::GameAdapter& a = cl::q3_adapter();
   const cl::SearchPath none;
   std::vector<uint8_t> bytes;
   std::string found, error;
   CHECK(!a.find_demo(a, none, "four.dm_48", bytes, found, error));
-  CHECK_MSG(error == "Protocol 48 not supported for demos", error);
+  CHECK_MSG(error.starts_with("Protocol 48 not supported for demos"), error);
+  // The same name under a protocol the game plays is the one played.
+  cl::SearchPath packs;
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"demos/four.dm_66", {1, 2, 3}}};
+  CHECK_MSG(
+      ge::classic::content::add_archive(packs, "pak6.pk3", ge::vfs::write_stored_zip(files), error),
+      error);
+  error.clear();
+  CHECK_MSG(a.find_demo(a, packs, "four.dm_48", bytes, found, error), error);
+  CHECK(bytes.size() == 3 && found.find("four.dm_66") != std::string::npos);
   // The game's own protocols are looked for, and an absent one says so in other words.
   error.clear();
   CHECK(!a.find_demo(a, none, "four.dm_68", bytes, found, error));

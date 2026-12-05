@@ -548,8 +548,8 @@ the connect and again whenever one changes.
 | info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.resend | `userinfo "<info>"` | Sent again as a command whenever a user info setting changes while connected | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the name, the rate, the figure and the password) |
 | info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | done | every user info setting the player made (`setu`, or `set` on a name flagged so) is told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`, listed by `games/shooters_edge/q1/net/qw_remote.cpp`) |
-| info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | missing | rank 3: none on the client |
-| info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | missing | rank 3: none on the client |
+| info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | not-taken | the client game registers these two only in the team game's build (Team Arena); the base game's client never makes them |
+| info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | not-taken | the client game registers these two only in the team game's build (Team Arena); the base game's client never makes them |
 
 ## Connection states and the way in
 
@@ -631,7 +631,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | missing | rank 2: nothing is drawn while recording with this game loaded; verify in the window |
 | msg.demo.usage | `playdemo <demoname>` | `demo` with no name | done | `games/shooters_edge/client/demo_playback.cpp` |
 | msg.demo.found | `Demo file: demos/<name>.dm_<n>` / `Not found: demos/<name>.dm_<n>` | Each protocol's extension tried in turn | missing | rank 3: the file is found the same way (docs/goals/M74g.md); the tries are not printed |
-| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | done | `games/shooters_edge/q3/client/q3_adapter.cpp`: a name ending `.dm_<n>` of a protocol other than 66, 67 or 68 is refused in the same words before any file is looked for |
+| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | done | `games/shooters_edge/q3/client/q3_adapter.cpp`: a name ending `.dm_<n>` of a protocol other than 66, 67 or 68 is looked for under the game's own extensions instead (the game's own walk, after it says the protocol is not supported); only when none is there are these words the reason, so the line is not said when the walk finds one |
 | msg.demo.open | `couldn't open demos/<name>.dm_68` | No such demo: a drop error | done | `games/shooters_edge/client/demo_playback.cpp` (its own line) |
 | msg.demo.truncated | `Demo file was truncated.` | The file ends mid-message; the demo ends there | done | `games/shooters_edge/q3/client/q3_demo_dm68.cpp` (refused or ended with the reason) |
 | msg.demo.timed | `<n> frames, <s> seconds: <f> fps` | A timed demo's result | done | `games/shooters_edge/client/timedemo.cpp` (its own report) |
