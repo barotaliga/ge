@@ -2,13 +2,15 @@
 // frame the recording's own view (the player's state and the match's settings, q3_demo_play.hpp)
 // is shown to the HUD's memory, laid out on the 640 by 480 field (q3/hud/q3_hud.hpp) and drawn
 // from the game's files (q3_hud_draw.hpp). A frame of another format is not its own: it draws
-// nothing and the shared HUD is drawn.
+// nothing and the shared HUD is drawn. A mod folder with its own client game (`vm/cgame.qvm`) has
+// that module hosted (q3_cgame_host.hpp) and its own 2D layer drawn in place of ours while it runs.
 //
 // The memory starts over when the recording does (its clock runs back) and when the view moves to
 // another player, so a seek never shows a moment that did not happen at that time.
 //
 // ge:summary Quake III Arena's own screen: its HUD over a recording or a joined server's frames
 // ge:keywords q3 game-screen hud draw_recorded make_q3_screen q3_hud_input_of faces head-icon
+// ge:keywords mod-hud hosted-cgame
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #pragma once
@@ -19,6 +21,7 @@
 
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
@@ -69,6 +72,15 @@ class Q3GameScreen final : public GameScreen {
   int snapshot_time_ = 0, snapshot_gap_ms_ = 0;
   double snapshot_at_ = 0;
   void feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t);
+  // A mod folder's own client game (q3_cgame_host.hpp), drawn in our HUD's place while it runs.
+  bool draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width, int height);
+  bool hosted_looked_ = false;
+  std::vector<uint8_t> hosted_bytes_;
+  std::unique_ptr<Q3Cgame> hosted_;
+  ge::console::Cvars hosted_cvars_{false};  // its settings where no console lends them
+  Q3CgameFrame hosted_frame_;
+  const net::Q3ServerStream* hosted_stream_ = nullptr;
+  int hosted_time_ = 0, hosted_width_ = 0, hosted_height_ = 0;
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;

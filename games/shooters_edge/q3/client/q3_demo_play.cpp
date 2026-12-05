@@ -423,6 +423,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const std::vector<std::string>& words = stream.game.strings;
   const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
+  view->stream = &stream;
   view->player = stream.newest.player;
   view->server_time = stream.newest.server_time;
   view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;

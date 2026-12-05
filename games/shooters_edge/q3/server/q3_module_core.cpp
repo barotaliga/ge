@@ -1,0 +1,339 @@
+// What every hosted Quake III Arena module shares (q3_module_core.hpp): its settings, files, the
+// words it was handed, the map's entity text, the date, memory and arithmetic.
+//
+// ge:summary The answers every hosted Quake III Arena module's calls share, by subject
+// ge:keywords q3 module-core module-settings module-files entity-token tell-date shared-calls
+// ge:skill progs shooter
+// ge:test tests/shooters_edge_q3_cgame_host_test.cpp
+
+#include "shooters_edge/q3/server/q3_module_core.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <utility>
+
+#include "console/cvar.hpp"
+#include "core/libm/libm.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
+
+namespace shooters_edge::server::q3vm {
+
+namespace con = ge::console;
+namespace gp = ge::progs;
+
+namespace {
+
+// A setting's record in the module: its handle, how often it changed, its value as a float, as a
+// whole number, and as text.
+struct SettingLayout {
+  static constexpr int32_t kHandle = 0, kChanges = 4, kFloat = 8, kWhole = 12, kText = 16,
+                           kTextSize = 256, kSize = 272;
+};
+
+con::Cvars& cvars_of(Q3ModuleCore& m) { return *m.host.cvars; }
+
+void write_setting(Q3ModuleCore& m, int32_t addr, int32_t handle) {
+  Setting& s = m.settings[static_cast<size_t>(handle)];
+  s.seen = setting_value(m, s.name);
+  uint8_t* p = gp::qvm_ptr(m.vm, addr, SettingLayout::kSize, "a setting's record");
+  if (p == nullptr) return;
+  put<int32_t>(p + SettingLayout::kHandle, handle);
+  put<int32_t>(p + SettingLayout::kChanges, s.changes);
+  put<float>(p + SettingLayout::kFloat, static_cast<float>(std::strtod(s.seen.c_str(), nullptr)));
+  put<int32_t>(p + SettingLayout::kWhole, std::atoi(s.seen.c_str()));
+  std::memset(p + SettingLayout::kText, 0, SettingLayout::kTextSize);
+  std::copy_n(s.seen.data(), std::min<size_t>(s.seen.size(), SettingLayout::kTextSize - 1),
+              p + SettingLayout::kText);
+}
+
+bool safe_path(std::string_view path) {
+  return !path.empty() && path.front() != '/' && path.front() != '\\' &&
+         path.find("..") == std::string_view::npos && path.find(':') == std::string_view::npos;
+}
+
+OpenFile* file_of(Q3ModuleCore& m, int32_t handle) {
+  if (handle < 1 || handle > static_cast<int32_t>(m.files.size())) return nullptr;
+  OpenFile& f = m.files[static_cast<size_t>(handle) - 1];
+  return f.used ? &f : nullptr;
+}
+
+float arg(const int32_t* a, int i) { return as_float(a[i]); }
+
+}  // namespace
+
+sh::Vec3f vec_at(gp::Qvm& vm, int32_t addr) {
+  float v[3] = {};
+  if (addr != 0)
+    if (const uint8_t* p = gp::qvm_ptr(vm, addr, sizeof v, "a vector")) std::memcpy(v, p, sizeof v);
+  return {v[0], v[1], v[2]};
+}
+
+void put_vec(uint8_t* p, sh::Vec3f v) {
+  const float f[3] = {v.x, v.y, v.z};
+  std::memcpy(p, f, sizeof f);
+}
+
+std::string text_at(gp::Qvm& vm, int32_t addr) {
+  return std::string(gp::qvm_string(vm, addr, "a text"));
+}
+
+int32_t hand_text(Q3ModuleCore& m, int32_t to, int32_t size, std::string_view what) {
+  gp::qvm_put_string(m.vm, to, size, what, "a text");
+  return 0;
+}
+
+float as_float(int32_t bits) { return gp::qvm_float(bits); }
+
+// SETTINGS.
+
+std::string setting_value(Q3ModuleCore& m, std::string_view name) {
+  const con::Cvar* c = cvars_of(m).find(name);
+  return c != nullptr ? c->value : std::string();
+}
+
+int32_t register_setting(Q3ModuleCore& m, int32_t record, std::string name,
+                         const std::string& fallback) {
+  if (cvars_of(m).find(name) == nullptr) cvars_of(m).set(name, fallback, con::Source::code, true);
+  int32_t handle = 0;
+  while (handle < static_cast<int32_t>(m.settings.size()) &&
+         !q3_same_text(m.settings[static_cast<size_t>(handle)].name, name))
+    ++handle;
+  if (handle == static_cast<int32_t>(m.settings.size()))
+    m.settings.push_back(Setting{std::move(name), {}, 1});
+  if (record != 0) write_setting(m, record, handle);
+  return 0;
+}
+
+int32_t refresh_setting(Q3ModuleCore& m, int32_t record) {
+  const uint8_t* p = gp::qvm_ptr(m.vm, record, 8, "a setting's record");
+  if (p == nullptr) return 0;
+  const int32_t handle = take<int32_t>(p);
+  if (handle < 0 || handle >= static_cast<int32_t>(m.settings.size())) return 0;
+  Setting& s = m.settings[static_cast<size_t>(handle)];
+  if (setting_value(m, s.name) == s.seen) return 0;
+  ++s.changes;
+  write_setting(m, record, handle);
+  return 0;
+}
+
+void set_setting(Q3ModuleCore& m, std::string_view name, std::string_view value) {
+  cvars_of(m).set(name, value, con::Source::code, true);
+}
+
+// FILES.
+
+int32_t open_file(Q3ModuleCore& m, std::string_view path, int32_t handle_at, int32_t mode) {
+  const auto give = [&](int32_t handle) {
+    if (handle_at != 0) gp::qvm_set_word(m.vm, handle_at, handle);
+  };
+  give(0);
+  if (!safe_path(path)) return -1;
+  OpenFile f;
+  f.used = true;
+  if (mode == 0) {  // read
+    if (!m.host.read || !m.host.read(path, f.data)) return -1;
+  } else {  // write, append, append and sync
+    if (m.host.folder.empty()) return -1;
+    f.writes = true;
+    f.keep_syncing = mode == 3;
+    f.path = std::filesystem::path(m.host.folder) / std::string(path);
+    std::error_code ec;
+    std::filesystem::create_directories(f.path.parent_path(), ec);
+    std::ofstream out(
+        f.path, mode == 1 ? std::ios::binary | std::ios::trunc : std::ios::binary | std::ios::app);
+    if (!out) return -1;
+  }
+  size_t slot = 0;
+  while (slot < m.files.size() && m.files[slot].used) ++slot;
+  if (slot == m.files.size()) m.files.emplace_back();
+  const auto length = static_cast<int32_t>(f.data.size());
+  m.files[slot] = std::move(f);
+  give(static_cast<int32_t>(slot) + 1);
+  return mode == 0 ? length : 0;
+}
+
+int32_t list_files(Q3ModuleCore& m, std::string_view dir, std::string_view ext, int32_t to,
+                   int32_t size) {
+  if (!m.host.list || size <= 0) return 0;
+  std::string packed;
+  int32_t count = 0;
+  for (const std::string& name : m.host.list(dir, ext)) {
+    if (packed.size() + name.size() + 1 >= static_cast<size_t>(size)) break;
+    packed += name;
+    packed += '\0';
+    ++count;
+  }
+  if (packed.empty()) return 0;
+  uint8_t* p = gp::qvm_ptr(m.vm, to, static_cast<uint32_t>(packed.size()), "a folder's list");
+  if (p == nullptr) return 0;
+  std::copy_n(packed.data(), packed.size(), p);
+  return count;
+}
+
+int32_t read_file(Q3ModuleCore& m, int32_t to, int32_t length, int32_t handle) {
+  OpenFile* f = file_of(m, handle);
+  if (f == nullptr || f->writes || length <= 0) return 0;
+  const size_t n = std::min<size_t>(static_cast<size_t>(length), f->data.size() - f->at);
+  if (uint8_t* p = gp::qvm_ptr(m.vm, to, static_cast<uint32_t>(n), "a file's bytes")) {
+    std::copy_n(f->data.data() + f->at, n, p);
+    f->at += n;
+  }
+  return static_cast<int32_t>(n);
+}
+
+int32_t write_file(Q3ModuleCore& m, int32_t from, int32_t length, int32_t handle) {
+  OpenFile* f = file_of(m, handle);
+  if (f == nullptr || !f->writes || length <= 0) return 0;
+  const uint8_t* p = gp::qvm_ptr(m.vm, from, static_cast<uint32_t>(length), "a file's bytes");
+  if (p == nullptr) return 0;
+  std::ofstream out(f->path, std::ios::binary | std::ios::app);
+  out.write(reinterpret_cast<const char*>(p), length);
+  if (f->keep_syncing) out.flush();
+  return length;
+}
+
+int32_t seek_file(Q3ModuleCore& m, int32_t handle, int32_t offset, int32_t from) {
+  OpenFile* f = file_of(m, handle);
+  if (f == nullptr || f->writes) return -1;
+  // From where it is, from the end, from the start.
+  const int64_t base = from == 0   ? static_cast<int64_t>(f->at)
+                       : from == 1 ? static_cast<int64_t>(f->data.size())
+                                   : 0;
+  const int64_t to = base + offset;
+  if (to < 0 || to > static_cast<int64_t>(f->data.size())) return -1;
+  f->at = static_cast<size_t>(to);
+  return 0;
+}
+
+void close_file(Q3ModuleCore& m, int32_t handle) {
+  if (OpenFile* f = file_of(m, handle)) *f = OpenFile{};
+}
+
+// WORDS.
+
+std::string word(const Q3ModuleCore& m, int32_t i) {
+  return i >= 0 && i < static_cast<int32_t>(m.words.size()) ? m.words[static_cast<size_t>(i)]
+                                                            : std::string();
+}
+
+std::string words_after_first(const Q3ModuleCore& m) {
+  std::string out;
+  for (size_t i = 1; i < m.words.size(); ++i) {
+    if (i > 1) out += ' ';
+    out += m.words[i];
+  }
+  return out;
+}
+
+// THE MAP'S ENTITY TEXT, a token at a time: blanks and comments passed over, a quoted run one
+// token.
+bool next_token(Q3ModuleCore& m, std::string& token) {
+  token.clear();
+  const std::string& t = m.entities;
+  size_t& at = m.entity_at;
+  for (;;) {
+    while (at < t.size() && static_cast<unsigned char>(t[at]) <= ' ') ++at;
+    if (at >= t.size()) return false;
+    if (t.compare(at, 2, "//") == 0) {
+      at = std::min(t.find('\n', at), t.size());
+      continue;
+    }
+    if (t.compare(at, 2, "/*") == 0) {
+      const size_t shut = t.find("*/", at + 2);
+      at = shut == std::string::npos ? t.size() : shut + 2;
+      continue;
+    }
+    break;
+  }
+  if (t[at] == '"') {
+    const size_t shut = std::min(t.find('"', at + 1), t.size());
+    token.assign(t, at + 1, shut - at - 1);
+    at = std::min(shut + 1, t.size());
+  } else {
+    const size_t from = at;
+    while (at < t.size() && static_cast<unsigned char>(t[at]) > ' ') ++at;
+    token.assign(t, from, at - from);
+  }
+  return true;
+}
+
+// THE CLOCK: the host's date, broken into the module's record (seconds, minutes, hours, the
+// day of the month, the month from 0, the years since 1900, the weekday from Sunday, the day of
+// the year, daylight saving 0).
+int32_t tell_date(Q3ModuleCore& m, int32_t record) {
+  const int64_t secs = m.host.date_seconds;
+  int64_t days = secs / 86400;
+  const int64_t rest = secs % 86400;
+  const int32_t weekday = static_cast<int32_t>((days + 4) % 7);  // 1970-01-01 was a Thursday
+  int32_t year = 1970;
+  const auto leap = [](int32_t y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; };
+  while (days >= (leap(year) ? 366 : 365)) days -= leap(year++) ? 366 : 365;
+  const int32_t yday = static_cast<int32_t>(days);
+  static constexpr int32_t kMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  int32_t month = 0;
+  for (;;) {
+    const int32_t length = kMonth[month] + (month == 1 && leap(year) ? 1 : 0);
+    if (days < length) break;
+    days -= length;
+    ++month;
+  }
+  const int32_t fields[9] = {static_cast<int32_t>(rest % 60),
+                             static_cast<int32_t>(rest / 60 % 60),
+                             static_cast<int32_t>(rest / 3600),
+                             static_cast<int32_t>(days) + 1,
+                             month,
+                             year - 1900,
+                             weekday,
+                             yday,
+                             0};
+  if (record != 0)
+    if (uint8_t* p = gp::qvm_ptr(m.vm, record, sizeof fields, "a date"))
+      std::memcpy(p, fields, sizeof fields);
+  return m.host.date_seconds;
+}
+
+// MEMORY AND ARITHMETIC.
+
+int32_t fill_bytes(Q3ModuleCore& m, const int32_t* a) {
+  const auto n = static_cast<uint32_t>(a[3]);
+  if (uint8_t* p = gp::qvm_ptr(m.vm, a[1], n, "bytes to fill")) std::memset(p, a[2], n);
+  return a[1];
+}
+
+int32_t copy_bytes(Q3ModuleCore& m, const int32_t* a) {  // the two may overlap
+  const auto n = static_cast<uint32_t>(a[3]);
+  const uint8_t* from = gp::qvm_ptr(m.vm, a[2], n, "bytes to copy");
+  if (uint8_t* to = gp::qvm_ptr(m.vm, a[1], n, "bytes to copy into"); to && from)
+    std::memmove(to, from, n);
+  return a[1];
+}
+
+int32_t copy_text(Q3ModuleCore& m, const int32_t* a) {  // zeros past the text's end
+  const auto n = static_cast<uint32_t>(a[3]);
+  if (uint8_t* to = gp::qvm_ptr(m.vm, a[1], n, "a text to copy into")) {
+    const std::string from = text_at(m.vm, a[2]);
+    std::memset(to, 0, n);
+    std::copy_n(from.data(), std::min<size_t>(from.size(), n), to);
+  }
+  return a[1];
+}
+
+int32_t sine(Q3ModuleCore&, const int32_t* a) {
+  return gp::qvm_bits(static_cast<float>(ge::core::libm::sin(arg(a, 1))));
+}
+int32_t cosine(Q3ModuleCore&, const int32_t* a) {
+  return gp::qvm_bits(static_cast<float>(ge::core::libm::cos(arg(a, 1))));
+}
+int32_t arc_tangent2(Q3ModuleCore&, const int32_t* a) {
+  return gp::qvm_bits(static_cast<float>(ge::core::libm::atan2(arg(a, 1), arg(a, 2))));
+}
+int32_t arc_cosine(Q3ModuleCore&, const int32_t* a) {
+  return gp::qvm_bits(static_cast<float>(ge::core::libm::acos(std::clamp(arg(a, 1), -1.0f, 1.0f))));
+}
+int32_t square_root(Q3ModuleCore&, const int32_t* a) { return gp::qvm_bits(std::sqrt(arg(a, 1))); }
+int32_t round_down(Q3ModuleCore&, const int32_t* a) { return gp::qvm_bits(std::floor(arg(a, 1))); }
+int32_t round_up(Q3ModuleCore&, const int32_t* a) { return gp::qvm_bits(std::ceil(arg(a, 1))); }
+
+}  // namespace shooters_edge::server::q3vm
