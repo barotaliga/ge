@@ -228,7 +228,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 
 | Cvar | What | Flags |
 | --- | --- | --- |
-| `sv_hostname` | the server's name in the browser and the lobby | server info |
+| `sv_hostname` | the server's name in the browser and the lobby (unset: the game's `ServerGame::default_hostname`, else "server") | server info |
 | `sv_description` | a line or two under the name in the browser | server info |
 | `sv_motd` | the message a player sees on joining | server |
 | `net_ip` | the address to listen on (empty: every interface) | server, latched |

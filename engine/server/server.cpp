@@ -217,6 +217,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   const uint32_t latched = cn::kServer | cn::kLatch;
   const int most = game.max_clients < kMaxClients ? game.max_clients : kMaxClients;
   if (c.map.empty()) c.map = game.default_map;
+  if (game.default_hostname != nullptr && c.hostname == ServerConfig{}.hostname)
+    c.hostname = game.default_hostname;
   if (c.port == 0) c.port = game.default_port;
   // The fallbacks copied first: binding writes each into the field it is read from.
   const std::string port = std::to_string(c.port), clients = std::to_string(c.maxclients);

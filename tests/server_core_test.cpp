@@ -238,6 +238,25 @@ void map_status(const void*, ge::net::Status& st) { st.map = g_map; }
 
 // The port is one setting under both names: a dedicated server's net_port and a hosting window's
 // sv_port, so one cfg line serves both.
+// A game's own name for a server nobody named, and a name given kept over it.
+TEST(a_game_names_a_server_nobody_named) {
+  ServerGame game = sample_game();
+  game.default_hostname = "Arena";
+  ServerConfig c;
+  ge::console::Cvars cv(true);
+  add_server_cvars(cv, c, game);
+  CHECK(c.hostname == "Arena" && cv.find("sv_hostname")->value == "Arena");
+  ServerConfig named;
+  named.hostname = "Friday duels";
+  ge::console::Cvars cv2(true);
+  add_server_cvars(cv2, named, game);
+  CHECK(named.hostname == "Friday duels");
+  ServerConfig plain;
+  ge::console::Cvars cv3(true);
+  add_server_cvars(cv3, plain, sample_game());
+  CHECK(plain.hostname == "server");
+}
+
 TEST(the_port_answers_to_both_names) {
   ServerConfig c;
   ge::console::Cvars dedicated(true);
