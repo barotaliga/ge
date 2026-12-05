@@ -146,8 +146,11 @@ static void tile_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int widt
   const float sx = static_cast<float>(tile->image.width) / kTile;
   const float sy = static_cast<float>(tile->image.height) / kTile;
   const auto fill = [&](float x0, float y0, float x1, float y1) {
-    for (float ty = std::floor(y0 / kTile) * kTile; ty < y1; ty += kTile)
-      for (float tx = std::floor(x0 / kTile) * kTile; tx < x1; tx += kTile) {
+    const auto rows = static_cast<int>(std::ceil(y1 / kTile)),
+               cols = static_cast<int>(std::ceil(x1 / kTile));
+    for (auto j = static_cast<int>(std::floor(y0 / kTile)); j < rows; ++j)
+      for (auto i = static_cast<int>(std::floor(x0 / kTile)); i < cols; ++i) {
+        const float tx = static_cast<float>(i) * kTile, ty = static_cast<float>(j) * kTile;
         const float ax = std::max(tx, x0), ay = std::max(ty, y0);
         const float bx = std::min(tx + kTile, x1), by = std::min(ty + kTile, y1);
         if (bx <= ax || by <= ay) continue;
