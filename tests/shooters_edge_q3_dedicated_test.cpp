@@ -416,6 +416,35 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   ge::test::clear_dir(root);
 }
 
+TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_spmap";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "yard";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  for (const char* word : {"spmap", "spdevmap"}) {
+    CHECK(t.type("g_dowarmup 1"));  // the single-player game turns it off
+    CHECK(t.type(std::string(word) + " hall"));
+    t.run(3);
+    const auto& set = t.serve().game->set;
+    CHECK_MSG(t.serve().map_name == "hall", word);
+    CHECK_MSG(set.game_type == ge::classic::kQ3GameSinglePlayer && !set.cheats, word);
+    CHECK_MSG(!set.do_warmup, word);
+    CHECK(q3_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo], "g_gametype") == "2");
+    CHECK(t.type("map yard"));  // back to free for all
+    t.run(3);
+    CHECK_MSG(t.serve().game->set.game_type == 0, word);
+  }
+  fs::remove_all(root);
+}
+
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
   ge::test::clear_dir(root);

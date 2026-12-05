@@ -55,7 +55,9 @@ std::vector<std::string_view> words(const sm::MenuTable& t, std::string_view pag
 
 TEST(the_adapter_hands_out_the_games_own_table) {
   const auto& a = shooters_edge::client::q3_adapter();
-  CHECK(&a.menu(a) == &sm::q3_menu());
+  // The game's pages, with the hook a mod's own menus take them over by.
+  CHECK(a.menu(a).entries.data() == sm::q3_menu().entries.data());
+  CHECK(a.menu(a).hosted != nullptr && sm::q3_menu().hosted == nullptr);
   CHECK(sm::q3_menu().game == "q3" && sm::q3_menu().in_level == "game");
 }
 

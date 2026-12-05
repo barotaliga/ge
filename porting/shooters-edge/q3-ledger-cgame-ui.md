@@ -26,7 +26,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
 | cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | missing | rank 2: our `+zoom` narrows to a fixed 35 degrees (`genres/shooter/controls.hpp`); no setting by this name |
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
-| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | missing | rank 3: our `viewsize` means HUD parts (100 to 120); the view is never shrunk |
+| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp; our `viewsize` stays the HUD parts |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
 | cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
 | cvar.cg_gibs | `cg_gibs 1` | every piece of a body that bursts (0: the skull or brain alone) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -79,7 +79,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | missing | rank 2: no team chat box (see `hud.teamchat`) |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | missing | rank 3: as `cg_teamChatTime`; off by default in the original too |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | missing | rank 2: not registered (menu row dim); every figure wears its own |
-| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: sent to a server as 1 (`games/shooters_edge/q3/net/q3_remote.cpp`) but no setting, and pickups are not run ahead |
+| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | missing | rank 2: no overlay is drawn (see `hud.teamoverlay`); not registered (menu row dim) |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | missing | rank 2: never told, so a server sends no team information |
@@ -111,9 +111,9 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_oldplasma | `cg_oldPlasma 1` | 0 adds sparks behind a plasma ball | missing | rank 3: no setting; the default's ball is drawn |
 | cvar.cg_truelightning | `cg_trueLightning 0.0` | how far the player's own lightning bolt follows the crosshair, 0 the server's aim to 1 the view's | missing | rank 3: no setting; the bolt is laid along the view (`games/shooters_edge/q3/client/q3_scene.cpp`) |
 | cvar.model | `model sarge` | the player's figure and skin, told to the server | done | `games/shooters_edge/client/settings.cpp`, `games/shooters_edge/q3/menu/q3_figures.cpp` |
-| cvar.headmodel | `headmodel sarge` | the head worn, told to the server | missing | rank 3: no setting; sent as the figure's own (`games/shooters_edge/q3/net/q3_remote.cpp`) |
-| cvar.team_model | `team_model james` | the figure worn in a team game | missing | rank 3: no setting |
-| cvar.team_headmodel | `team_headmodel *james` | the head worn in a team game | missing | rank 3: no setting |
+| cvar.headmodel | `headmodel sarge` | the head worn, told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server; the figure's own head when empty |
+| cvar.team_model | `team_model james` | the figure worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server |
+| cvar.team_headmodel | `team_headmodel *james` | the head worn in a team game | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, told to the server |
 
 ## The menus' own settings
 
@@ -357,7 +357,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
 | hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | missing | rank 2: not drawn |
-| hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | missing | rank 3: the view is never shrunk |
+| hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | missing | rank 2: the shared loading screen is shown; the level's picture is not |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
 | hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | missing | rank 3: not drawn |

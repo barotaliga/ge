@@ -2,13 +2,15 @@
 // frame the recording's own view (the player's state and the match's settings, q3_demo_play.hpp)
 // is shown to the HUD's memory, laid out on the 640 by 480 field (q3/hud/q3_hud.hpp) and drawn
 // from the game's files (q3_hud_draw.hpp). A frame of another format is not its own: it draws
-// nothing and the shared HUD is drawn.
+// nothing and the shared HUD is drawn. A mod folder with its own client game (`vm/cgame.qvm`) has
+// that module hosted (q3_cgame_host.hpp) and its own 2D layer drawn in place of ours while it runs.
 //
 // The memory starts over when the recording does (its clock runs back) and when the view moves to
 // another player, so a seek never shows a moment that did not happen at that time.
 //
 // ge:summary Quake III Arena's own screen: its HUD over a recording or a joined server's frames
 // ge:keywords q3 game-screen hud draw_recorded make_q3_screen q3_hud_input_of faces head-icon
+// ge:keywords mod-hud hosted-cgame
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #pragma once
@@ -19,12 +21,14 @@
 
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
+#include "shooters_edge/q3/net/q3_serve_level.hpp"
 
 namespace shooters_edge::client {
 
@@ -37,6 +41,10 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 // clock's zero, the warm-up, the flags, the vote, and every player's name, head and picture.
 void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in);
 
+// cg_viewsize under 100 (`share`): the border round the smaller view (screen_2d.hpp's view_rect)
+// tiled with the game's gfx/2d/backtile, a tile 64 pixels square from the window's top left.
+void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height);
+
 class Q3GameScreen final : public GameScreen {
  public:
   Q3GameScreen(const ClientModule& m, const ScreenSetup& setup);
@@ -45,6 +53,7 @@ class Q3GameScreen final : public GameScreen {
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
+  int view_size() const override { return view_share; }
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
@@ -56,6 +65,7 @@ class Q3GameScreen final : public GameScreen {
   hud::Q3LagMemory lag_memory;    // what it has seen of the frames and the snapshots
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
   int scores_asked = 0;           // times a joined server was asked for its scores
+  int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
 
  private:
   static constexpr int kScoresEveryMs = 2000;
@@ -69,6 +79,18 @@ class Q3GameScreen final : public GameScreen {
   int snapshot_time_ = 0, snapshot_gap_ms_ = 0;
   double snapshot_at_ = 0;
   void feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t);
+  // A mod folder's own client game (q3_cgame_host.hpp), drawn in our HUD's place while it runs.
+  bool draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width, int height);
+  bool hosted_looked_ = false;
+  std::vector<uint8_t> hosted_bytes_;
+  std::unique_ptr<Q3Cgame> hosted_;
+  ge::console::Cvars hosted_cvars_{false};  // its settings where no console lends them
+  Q3CgameFrame hosted_frame_;
+  Q3HudFigures hosted_figures_;  // its HUD's models turned, each drawn when it changes
+  const net::Q3ServerStream* hosted_stream_ = nullptr;
+  int hosted_time_ = 0, hosted_width_ = 0, hosted_height_ = 0;
+  // The map the module traces through, read again when the stream names another.
+  std::unique_ptr<net::Q3ServeLevel> hosted_level_;
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;

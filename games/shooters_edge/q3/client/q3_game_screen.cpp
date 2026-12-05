@@ -14,8 +14,11 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/server/q3_oob.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 
@@ -132,6 +135,114 @@ void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_
   hud::q3_lag_frame(lag_memory, static_cast<int>(std::lround(since_ms)) - snapshot_gap_ms_);
 }
 
+void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
+  if (share >= 100 || width <= 0 || height <= 0) return;
+  const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
+  if (tile == nullptr || tile->image.width <= 0 || tile->image.height <= 0) return;
+  const ViewRect r = view_rect(width, height, share);
+  constexpr float kTile = 64;
+  const float sx = static_cast<float>(tile->image.width) / kTile;
+  const float sy = static_cast<float>(tile->image.height) / kTile;
+  const auto fill = [&](float x0, float y0, float x1, float y1) {
+    const auto rows = static_cast<int>(std::ceil(y1 / kTile)),
+               cols = static_cast<int>(std::ceil(x1 / kTile));
+    for (auto j = static_cast<int>(std::floor(y0 / kTile)); j < rows; ++j)
+      for (auto i = static_cast<int>(std::floor(x0 / kTile)); i < cols; ++i) {
+        const float tx = static_cast<float>(i) * kTile, ty = static_cast<float>(j) * kTile;
+        const float ax = std::max(tx, x0), ay = std::max(ty, y0);
+        const float bx = std::min(tx + kTile, x1), by = std::min(ty + kTile, y1);
+        if (bx <= ax || by <= ay) continue;
+        ge::ui::Box b;
+        b.fill = ge::ui::solid({1, 1, 1, 1});
+        b.rect = {ax, ay, bx - ax, by - ay};
+        b.image = &tile->image;
+        b.uv = {(ax - tx) * sx, (ay - ty) * sy, (bx - ax) * sx, (by - ay) * sy};
+        b.feather = 0;
+        dl.box(b);
+      }
+  };
+  const auto w = static_cast<float>(width), h = static_cast<float>(height);
+  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
+  const auto rw = static_cast<float>(r.w), rh = static_cast<float>(r.h);
+  fill(0, 0, w, y);            // above
+  fill(0, y + rh, w, h);       // below
+  fill(0, y, x, y + rh);       // left
+  fill(x + rw, y, w, y + rh);  // right
+}
+
+// A MOD'S OWN CLIENT GAME: a mod folder's `vm/cgame.qvm`, hosted the first time a frame asks
+// (q3_cgame_host.hpp). It starts again on a new stream, a clock run back (a seek) or another
+// screen size; once it stops, or with none, our own HUD draws.
+bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width,
+                               int height) {
+  const auto say = [this](const std::string& line) {
+    if (console_ != nullptr) console_->print(line);
+  };
+  if (!hosted_looked_) {
+    hosted_looked_ = true;
+    if (art.files != nullptr &&
+        ge::classic::content::mod_file(*art.files, "vm/cgame.qvm", "baseq3", hosted_bytes_))
+      hosted_ = std::make_unique<Q3Cgame>();
+  }
+  if (!hosted_ || view.stream == nullptr) return false;
+  const net::Q3ServerStream& stream = *view.stream;
+  if (!hosted_->fault.empty()) return false;
+  const bool again = !hosted_->vm || view.stream != hosted_stream_ ||
+                     view.server_time < hosted_time_ || width != hosted_width_ ||
+                     height != hosted_height_;
+  if (again) {
+    Q3CgameHost host;
+    host.core.cvars = console_ != nullptr ? &console_->cvars() : &hosted_cvars_;
+    host.core.read = ge::classic::content::file_reader(*art.files);
+    host.width = width, host.height = height;
+    const std::string map = net::q3_info_value(stream.game.strings[0], "mapname");
+    if (!hosted_level_ || hosted_level_->name != map) {
+      hosted_level_ = std::make_unique<net::Q3ServeLevel>();
+      std::vector<uint8_t> store;
+      const std::span<const uint8_t> bytes =
+          ge::classic::content::find_file(*art.files, "maps/" + map + ".bsp", store);
+      std::string why;
+      if (bytes.empty() || !net::q3_serve_read_level(bytes, map, *hosted_level_, why))
+        hosted_level_->name = map;  // none: its traces are clear
+    }
+    if (hosted_level_->tracer) {
+      host.map = &hosted_level_->collide;
+      host.inline_models = static_cast<int32_t>(hosted_level_->map.models.size());
+    }
+    host.bounds = [this](std::string_view model, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
+      return q3_figure_bounds(hosted_figures_, art, model, lo, hi);
+    };
+    const ge::classic::content::SearchPath* files = art.files;
+    host.has = [files](std::string_view name) {
+      std::vector<uint8_t> scratch;
+      return !ge::classic::content::peek_file(*files, name, scratch).empty();
+    };
+    std::string error;
+    if (!q3_cgame_load(*hosted_, hosted_bytes_, std::move(host), error)) {
+      hosted_->fault = error;
+      say("The mod's own HUD does not load: " + error);
+      return false;
+    }
+    hosted_frame_.clear();
+    if (!q3_cgame_start(*hosted_, stream, stream.newest.message, stream.command_sequence,
+                        stream.game.client, hosted_frame_)) {
+      say("The mod's own HUD stopped: " + hosted_->fault);
+      return false;
+    }
+    if (hosted_stream_ == nullptr) say("The mod's own HUD is drawn.");
+    hosted_stream_ = view.stream;
+    hosted_width_ = width, hosted_height_ = height;
+  }
+  hosted_time_ = view.server_time;
+  hosted_frame_.clear();
+  if (!q3_cgame_frame(*hosted_, stream, view.server_time, view.server_time, true, hosted_frame_)) {
+    say("The mod's own HUD stopped: " + hosted_->fault);
+    return false;
+  }
+  draw_q3_cgame_frame(dl, hosted_figures_, art, q3_cgame_module(*hosted_), hosted_frame_);
+  return true;
+}
+
 bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
                                  int width, int height, std::string_view centre,
@@ -177,6 +288,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     art.materials = &materials_.book;
     materials_read_ = true;
   }
+  if (draw_hosted(dl, *view, width, height)) return true;
+  draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
   ++fps_frames_;
   if (t < fps_from_ || t - fps_from_ >= 0.5) {

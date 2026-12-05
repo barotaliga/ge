@@ -5,7 +5,9 @@
 //
 // - **A map by name**: `sv_map` (q3dm1 unset) is read out of the packs under the base folder at
 //   `--root`, and served. The console's `map <name>` (and `devmap`) reads another and serves it
-//   to whoever is in; a name no pack holds is said and the match goes on.
+//   to whoever is in; a name no pack holds is said and the match goes on. `spmap` and
+//   `spdevmap` serve it as the single-player game (no warm-up, cheats off); the
+//   other words then go back to free for all.
 // - **The rules' settings** are the game's own names (`fraglimit`, `g_gametype`, `g_speed`: the
 //   rules runner's, q3_server.hpp), set by `set` in a config or on the command line before the
 //   first map and by name on the console after; a latched one (`g_gametype`) waits for the next

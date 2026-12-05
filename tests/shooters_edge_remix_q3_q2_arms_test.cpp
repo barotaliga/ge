@@ -275,3 +275,31 @@ TEST(quake_twos_bfg_lasers_strike_beside_its_line) {
   CHECK_MSG(flying >= 10 && static_cast<int>(flying) % gc::kQ2BfgLaserDm == 0,
             std::to_string(flying));
 }
+
+// A tap fires the chaingun's burst on: a bullet a step for its first five steps and two for the
+// next four, 13 in all, the clock running on after attack is let go.
+TEST(quake_twos_chaingun_tapped_fires_its_burst_on) {
+  Stage d("q2");
+  d.at[1] = {-250, 300, 24};  // Bo out of the line
+  d.take(gc::kQ3LightningGun);
+  const int32_t had = d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
+  d.tick(sh::kButtonAttack, gc::kQ3LightningGun, 1);
+  d.tick(0, 0, 120);
+  const int spent = had - d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
+  CHECK_MSG(spent == 13, std::to_string(spent));
+}
+
+// Held into its round of three bullets and let go, it fires to the end of the round and spins
+// down for a second before it fires again.
+TEST(quake_twos_chaingun_spins_down_before_it_fires_again) {
+  Stage d("q2");
+  d.at[1] = {-250, 300, 24};
+  d.take(gc::kQ3LightningGun);
+  d.hold(gc::kQ3LightningGun, 1600);
+  const sv::Q3Client& c = d.g().clients[0];
+  int frames = 0;
+  while (c.worn_run != 0 && frames++ < 200) d.tick(0, 0);
+  CHECK_MSG(c.worn_run == 0 && c.ps.weapon_time > 800, std::to_string(c.ps.weapon_time));
+  CHECK(d.hold(gc::kQ3LightningGun, 700) == 0);
+  CHECK(d.hold(gc::kQ3LightningGun, 800) > 0);
+}

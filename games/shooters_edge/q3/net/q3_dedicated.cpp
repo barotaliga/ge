@@ -1,6 +1,6 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
-// ge:keywords devmap sv_cheats kick sv_lanforcerate say path fdir whereis
+// ge:keywords devmap spmap spdevmap sv_cheats kick sv_lanforcerate say path fdir whereis
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -87,7 +87,7 @@ struct Game {
   Q3Beats beats;
   int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
-  bool sends = true;        // sv_allowdownload
+  bool sends = false;       // sv_allowdownload
   bool lan_unpaced = true;  // sv_lanforcerate
   bool flood_protect = true;
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
@@ -272,11 +272,24 @@ bool run_own(Game& g, std::string_view line) {
   q3_words(line, words);
   if (words.empty()) return true;
   const std::string& word = words[0];
-  if (q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
-    if (words.size() < 2)
+  const bool single = q3_same_word(word, "spmap") || q3_same_word(word, "spdevmap");
+  if (single || q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
+    if (words.size() < 2) {
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
-    else if ((!g.closing || !q3_same_word(words[1], g.level->name)) &&  // the same again: no reload
-             change_map(g, words[1]) && g.serve.game != nullptr)
+      return true;
+    }
+    if (g.closing && q3_same_word(words[1], g.level->name)) return true;  // the same: no reload
+    // The single-player words play the ladder's game: no warm-up, cheats off (the seats stay the
+    // server's, which the core opened). The other words leave it for free for all; each takes
+    // effect with the map.
+    if (single) {
+      g.cvars.set("g_gametype", std::to_string(gc::kQ3GameSinglePlayer), con::Source::code);
+      g.cvars.set("g_dowarmup", "0", con::Source::code);
+    } else if (const con::Cvar* type = g.cvars.find("g_gametype");
+               type != nullptr && type->integer() == gc::kQ3GameSinglePlayer) {
+      g.cvars.set("g_gametype", "0", con::Source::code);
+    }
+    if (change_map(g, words[1]) && g.serve.game != nullptr)
       g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
     return true;
   }
@@ -670,11 +683,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .related = "sv_allowdownload"},
                 &g->pure);
   g->cvars.bind({.name = "sv_allowdownload",
-                 .fallback = "1",
+                 .fallback = "0",
                  .flags = con::kServer,
                  .help = "Whether a client is sent a pk3 the level needs and it lacks. The "
                          "game's own pk3 files are never sent.",
-                 .values = "1: sent (the default); 0: not sent",
+                 .values = "0: not sent (the default); 1: sent",
                  .related = "sv_pure"},
                 &g->sends);
   g->cvars.bind({.name = "sv_maxrate",

@@ -152,10 +152,14 @@ std::string q3_user_info(const ClientConfig& cfg) {
   q3_info_set(info, "snaps", "40");
   q3_info_set(info, "model", figure);
   q3_info_set(info, "headmodel", figure);
+  q3_info_set(info, "team_model", "james");
+  q3_info_set(info, "team_headmodel", "*james");
   q3_info_set(info, "handicap", "100");
   q3_info_set(info, "color1", "4");
   q3_info_set(info, "color2", "5");
   q3_info_set(info, "cg_predictItems", "1");
+  q3_info_set(info, "teamtask", "0");
+  q3_info_set(info, "sex", "male");
   if (!cfg.team.empty()) q3_info_set(info, "team", cfg.team);
   if (cfg.spectator) q3_info_set(info, "team", "spectator");
   if (!cfg.password.empty()) q3_info_set(info, "password", cfg.password);
@@ -176,10 +180,16 @@ bool q3_remote_user_info(Remote& r) {
     tell("rate", std::to_string(std::max(rate, 1000)));
   const std::string figure = r.setting("model");
   tell("model", figure);
-  tell("headmodel", figure);
+  // A head of its own, else the figure's.
+  const std::string head = r.setting("headmodel");
+  tell("headmodel", head.empty() ? figure : head);
   tell("password", r.setting("password"));
-  for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous"})
+  for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous", "team_model",
+                          "team_headmodel", "cg_predictItems", "teamtask", "sex"})
     tell(key, r.setting(key));
+  // And every user info setting the player made, a mod's own keys among them.
+  if (r.made_user_info)
+    for (const auto& [key, value] : r.made_user_info()) tell(key.c_str(), value);
   if (moved) q3_client_set_info(q.join->end, info);
   // And what the end itself reads: the packets a second and the drawn time's nudge.
   if (r.c2spps > 0) q.join->end.config.max_packets = r.c2spps;

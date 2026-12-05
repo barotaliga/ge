@@ -68,7 +68,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | cvar.showevents | `showevents` (read) | prints each predictable event as it is added | not-taken | our design: only the original's debug build printed it; the events a player state carries are read in the prediction labs |
 | cvar.com_buildScript | `com_buildScript` (read) | registers every item's pictures and sounds for a pack build | not-taken | our design: nothing is built into packs from a run |
 | cvar.g_arenasFile | `g_arenasFile ""` (start-up only) | another file of arena descriptions | missing | rank 3: the rules read no arena descriptions (`rule.sp.arena-limits`) |
-| cvar.bot_ | `g_botsFile`, `bot_minplayers 0` (server info), `bot_enable`, `g_spSkill` | the bots' settings the rules register or read | missing | rank 1: `bot_enable` and `g_botsFile` are the rules' (games/shooters_edge/q3/server/q3_server.cpp); `bot_minplayers` and `g_spSkill` are not |
+| cvar.bot_ | `g_botsFile`, `bot_minplayers 0` (server info), `bot_enable`, `g_spSkill` | the bots' settings the rules register or read | missing | rank 1: `bot_enable`, `g_botsFile`, `bot_minplayers` and `g_spSkill` are the rules' (games/shooters_edge/q3/server/q3_server.cpp, q3_bot_fill.cpp) on the window's server; the dedicated server and single player's use of `g_spSkill` wait |
 
 ## Client commands the rules answer (`cmd.*`)
 
@@ -745,6 +745,6 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 
 | id | thing | what it is / does | status | ours / note |
 |---|---|---|---|---|
-| bots.all | the bots (their decisions, their library's interface, their chat, their commands, the arena and bot description files, `bot_minplayers` filling the server) | out of this ledger's scope: not read | missing | rank 1: the shared bots play the rules (games/shooters_edge/q3/bots/, the `se-q3-bots` lab, `docs/goals/M83.md`), and the window's server seats them by name (`addbot`, `botlist`, the packs' bots.txt); `bot_minplayers`, the dedicated server's bots and the arenas are M83's next steps |
+| bots.all | the bots (their decisions, their library's interface, their chat, their commands, the arena and bot description files, `bot_minplayers` filling the server) | out of this ledger's scope: not read | missing | rank 1: the shared bots play the rules (games/shooters_edge/q3/bots/, the `se-q3-bots` lab, `docs/goals/M83.md`), and the window's server seats them by name (`addbot`, `botlist`, the packs' bots.txt); and `bot_minplayers` fills it; the dedicated server's bots and the arenas are M83's next steps |
 | ta.all | Team Arena (everything compiled only for it: one-flag capture, overload, harvester, the obelisks, the kamikaze, portal and invulnerability holdables, the nailgun, prox launcher and chaingun and their ammo, scout, guard, doubler, ammo regen, the team names, dust and breath) | not read | not-taken | no doc of ours takes it: `porting/shooters-edge/quake3.md` ("Not done here: the mission pack's row") |
 | rank.all | the global ranking service's reports | not compiled into the game | not-taken | our design: the service no longer exists; stats are `docs/accounts.md` |

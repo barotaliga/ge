@@ -36,6 +36,7 @@
 #include <string_view>
 #include <vector>
 
+#include "server/server.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/map_nav.hpp"
@@ -82,7 +83,14 @@ struct BotSeats {
   // their players and clears this) and why.
   std::vector<int> gone;
   std::string gone_why;
+  // A trained net every bot moves with (`sv_botnet`, bot_net.hpp); null: their own pilot.
+  std::shared_ptr<const ge::shooterbots::Net> net;
 };
+
+// A room's seats readied from the server's settings: the seed, and the net `sv_botnet` names under
+// the game's `folder` (bot_net.hpp), what it said about the net added to `console`.
+void bot_seats_open(BotSeats& b, const ge::server::ServerConfig& config, std::string_view folder,
+                    std::vector<std::string>& console);
 
 // How many bots are seated.
 int bot_seats_count(const BotSeats& b);
@@ -126,6 +134,10 @@ bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map);
 // with no such setting (Quake III Arena's, a match of players in every game type), a game
 // module's own.
 bool bot_seats_match(const sv::RulesRunner& rules);
+// Whether `rules` want bots seated on their own (a game module's count of players), and what they
+// ask this frame (bot_module.hpp's `BotWish`; empty for rules that keep no count).
+bool bot_seats_wanted(const sv::RulesRunner& rules);
+void bot_seats_wish(const sv::RulesRunner& rules, BotWish& out);
 // A background nav landed when it is done: every seated bot's fighter made on it, or, when it
 // found no floor, every bot emptied into `gone`. True when it landed this call.
 bool bot_seats_land(BotSeats& b, const sv::RulesRunner& rules);

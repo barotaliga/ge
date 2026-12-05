@@ -74,6 +74,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/gallery_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
+#include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/menu/own_look.hpp"
@@ -210,6 +211,15 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (menu_script.hpp) and what it could not use told in the console. The host's `table` must
   // name the table returned.
   const MenuTable& set_table(const MenuTable& table, const ge::vfs::SearchPath* files = nullptr);
+  // The same over the game's files as the content layer reads them (kept): a mod's own menus
+  // (hosted_menus.hpp) start too when the table has the hook.
+  const MenuTable& set_table(const MenuTable& table,
+                             const ge::classic::content::SearchPath& files) {
+    game_files_ = &files;
+    return set_table(table, &files.vfs);
+  }
+  // A mod's own menus run in place of the pages.
+  bool hosted() const { return hosted_ != nullptr; }
   // SELECT GAME on the root, or not (one game's own build has none: profiles/built_games.hpp).
   void set_select_game(bool on);
   // The setup page's live figure (player_view.hpp) and where it was drawn last (screen px).
@@ -271,10 +281,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const MenuTable* table_ = &classic_menu();        // the pages built (set_table)
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::unique_ptr<ScriptMenu> script_;              // the game's menu script read over it
-  bool use_script_ = true;                          // menu_script
-  std::string waiting_page_;                        // the page of the key row waiting
-  std::string waiting_;         // the CUSTOMIZE CONTROLS row waiting for a key, or ""
-  bool waiting_fresh_ = false;  // it started this frame
+  const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
+  std::shared_ptr<void> hosted_;  // a mod's own menus started (hosted_menus.hpp), or null
+  bool use_script_ = true;        // menu_script
+  std::string waiting_page_;      // the page of the key row waiting
+  std::string waiting_;           // the CUSTOMIZE CONTROLS row waiting for a key, or ""
+  bool waiting_fresh_ = false;    // it started this frame
   std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
   ge::classic::Switches switches_;

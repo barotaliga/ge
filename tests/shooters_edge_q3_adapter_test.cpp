@@ -107,6 +107,19 @@ TEST(the_shared_hud_gets_no_pictures_and_says_why) {
   CHECK(held.empty() && why.empty());
 }
 
+TEST(a_name_of_another_protocols_recording_is_refused_before_any_file_is_looked_for) {
+  const cl::GameAdapter& a = cl::q3_adapter();
+  const cl::SearchPath none;
+  std::vector<uint8_t> bytes;
+  std::string found, error;
+  CHECK(!a.find_demo(a, none, "four.dm_48", bytes, found, error));
+  CHECK_MSG(error == "Protocol 48 not supported for demos", error);
+  // The game's own protocols are looked for, and an absent one says so in other words.
+  error.clear();
+  CHECK(!a.find_demo(a, none, "four.dm_68", bytes, found, error));
+  CHECK_MSG(error.find("Protocol") == std::string::npos, error);
+}
+
 TEST(bytes_that_are_no_recording_are_refused_in_words) {
   const cl::GameAdapter& a = cl::q3_adapter();
   cl::Demo d;

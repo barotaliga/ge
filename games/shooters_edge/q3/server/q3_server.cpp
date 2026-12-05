@@ -63,6 +63,19 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .help = "Whether bots may be added to the game, from the next map on.",
          .values = "0: no bots; 1: bots may be added (the default)",
          .related = "g_botsFile"});
+  c.add({.name = "bot_minplayers",
+         .fallback = "0",
+         .flags = con::kServer | con::kServerInfo,
+         .help = "Bots join or leave every ten seconds until the game, or each team, has this many "
+                 "players.",
+         .values = "0: no filling (the default); a count of players",
+         .related = "g_spSkill"});
+  c.add({.name = "g_spSkill",
+         .fallback = "2",
+         .flags = con::kServer | con::kLatch,
+         .help = "The skill of the bots that fill the server and of the single player ladder.",
+         .values = "1 to 5 (2 the default)",
+         .related = "bot_minplayers"});
   c.add({.name = "g_botsFile",
          .fallback = "",
          .flags = con::kServer,

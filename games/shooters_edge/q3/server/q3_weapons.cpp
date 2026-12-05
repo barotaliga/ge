@@ -541,25 +541,30 @@ constexpr float kQ2Across = gc::kQ2BulletSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2Up = gc::kQ2BulletSpreadV / gc::kQ2ShotRange;
 constexpr float kQ2SuperAcross = gc::kQ2SuperSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2SuperUp = gc::kQ2SuperSpreadV / gc::kQ2ShotRange;
-// The chaingun's shots in a row: a bullet each for the first five, two for the next five, then
-// three; a gap this long between two shots starts the run over.
-constexpr int kQ2SpinSteps = 5;
-constexpr int32_t kQ2SpinGapMs = 150;
-
-// How many bullets the chaingun's shot is, the rounds past the first taken here.
-int chain_bullets(Shot& shot, int32_t weapon) {
+// THE CHAINGUN'S HAND, a step each tenth of a second by Quake II's own fire frames
+// (`q2_fire_frame`): a bullet a step, two from its sixth step, three from its eleventh, round its
+// last seven steps while attack is held. Let go before its eleventh step, it fires on to it; let
+// go later, it fires to the end of its round and spins down for a second before it fires again.
+// `attack`: the step is the player's own shot (its first round already taken by his clock); else
+// a step his burst still owes, all its rounds taken here. The bullets it fires, 0 for none.
+constexpr int32_t kQ2StepMs = 100;
+int chain_step(Shot& shot, int32_t weapon, bool attack) {
   Q3Client& c = shot.c;
-  const int32_t now = c.ps.command_time;
-  if (now - c.worn_run_time > kQ2SpinGapMs) c.worn_run = 0;
-  c.worn_run_time = now;
-  const int run = c.worn_run++;
-  int more = run < kQ2SpinSteps ? 0 : run < 2 * kQ2SpinSteps ? 1 : 2;
+  const gc::Q2ArmFrames& a = gc::q2_arm(gc::Q2ArmId::chaingun).frames;
+  if (c.worn_run < a.fire_from || c.worn_run > a.fire_to) c.worn_run = a.fire_from;  // a new run
+  c.worn_run_time = c.ps.command_time;
   int32_t& rounds = c.ps.ammo[weapon];
-  if (rounds >= 0) {
-    more = std::min(more, rounds);
-    rounds -= more;
+  const int taken = attack ? 1 : 0;
+  const int have = rounds < 0 ? 3 : rounds + taken;
+  int held_shots = 0;
+  const int shots =
+      gc::q2_fire_frame(a, gc::Q2Held::chaingun, c.worn_run, held_shots, attack, have);
+  if (rounds >= 0) rounds -= std::max(shots - taken, 0);
+  if (c.worn_run == a.fire_to + 1) {  // its spin down: frames to the end of its fire run
+    c.ps.weapon_time = std::max(c.ps.weapon_time, (a.last_fire - a.fire_to) * kQ2StepMs);
+    c.worn_run = 0;
   }
-  return 1 + more;
+  return shots;
 }
 
 void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bool whole) {
@@ -597,9 +602,11 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
       return;
     }
     case gc::Q2ArmId::machinegun:
-    case gc::Q2ArmId::chaingun:
+    case gc::Q2ArmId::chaingun: {
+      const int count = id == gc::Q2ArmId::chaingun ? chain_step(shot, weapon, true) : 1;
+      if (count == 0) return;
       return worn_pellets(shot, shot.aim,
-                          {.count = id == gc::Q2ArmId::chaingun ? chain_bullets(shot, weapon) : 1,
+                          {.count = count,
                            .across = kQ2Across,
                            .up = kQ2Up,
                            .reach = gc::kQ2ShotRange,
@@ -607,6 +614,7 @@ void fire_worn_q2(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bo
                            .knock = arm.kick,
                            .one_blow = false},
                           means);
+    }
     case gc::Q2ArmId::grenade_launcher: {
       const float over = g.rand.spread() * gc::kQ2GrenadeScatter;
       const float aside = g.rand.spread() * gc::kQ2GrenadeScatter;
@@ -836,7 +844,46 @@ void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook) {
   q3_free(g, hook);
 }
 
+// The chaingun's burst a let-go attack still owes: a step each tenth of a second its clock
+// passes without a shot of his own.
+void chain_burst(Q3Game& g, Q3Ent& e) {
+  Q3Client& c = g.client_of(e);
+  const gc::Q2ArmFrames& a = gc::q2_arm(gc::Q2ArmId::chaingun).frames;
+  if (c.worn_run < a.fire_from || c.worn_run > a.fire_to || e.health <= 0) return;
+  const int32_t weapon = c.ps.weapon;
+  const Q3Wear* wear = g.set.wear;
+  const profiles::WeaponRow* row =
+      wear != nullptr && weapon >= 0 && weapon < gc::kQ3WeaponCount ? wear->arm[weapon] : nullptr;
+  if (row == nullptr || !profiles::fire_is_q2(row->fire) ||
+      q3_worn_q2_id(*row) != gc::Q2ArmId::chaingun) {
+    c.worn_run = 0;  // put away: the burst ends with it
+    return;
+  }
+  while (c.worn_run >= a.fire_from && c.worn_run <= a.fire_to &&
+         c.ps.command_time - c.worn_run_time >= kQ2StepMs) {
+    const int32_t at = c.worn_run_time + kQ2StepMs;
+    Shot shot = take_aim(g, e);
+    shot.hits = wear->hits;
+    const int count = chain_step(shot, weapon, false);
+    c.worn_run_time = at;
+    if (count == 0) continue;
+    ++c.accuracy_shots;
+    q3_add_event(g, e, gc::kQ3EvFireWeapon, 0);
+    const gc::Q2Arm& arm = gc::q2_arm(gc::Q2ArmId::chaingun);
+    worn_pellets(shot, shot.aim,
+                 {.count = count,
+                  .across = kQ2Across,
+                  .up = kQ2Up,
+                  .reach = gc::kQ2ShotRange,
+                  .each = shot.hurts(arm.damage_dm),
+                  .knock = arm.kick,
+                  .one_blow = false},
+                 gc::q3_arm(weapon).means);
+  }
+}
+
 void q3_fire_charged(Q3Game& g, Q3Ent& e) {
+  chain_burst(g, e);
   Q3Client& c = g.client_of(e);
   if (c.worn_ball_at == 0 || c.ps.command_time < c.worn_ball_at) return;
   c.worn_ball_at = 0;

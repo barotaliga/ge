@@ -108,7 +108,8 @@ struct Q3Server : RulesCommon {
   // first, of a player and of a rocket and a grenade in flight.
   std::vector<int> item_models;
   int player_model = 0, rocket_model = 0, grenade_model = 0;
-  sh::Solid world_solid;  // the map's world model as the pool traces it (`sv.brushes`)
+  sh::Solid world_solid;        // the map's world model as the pool traces it (`sv.brushes`)
+  int32_t bots_counted_at = 0;  // the level time `bot_minplayers` last counted the players
 };
 
 // The rules' settings, each one of the game's own names with its help, bound in `cvars` to the

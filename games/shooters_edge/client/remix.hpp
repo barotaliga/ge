@@ -80,16 +80,19 @@ struct RemixSettings {
   bool over_mods = false;  // cr_over_mods: the swaps above set over a mod's own too
   std::string monsters;    // cr_monsters: the same for a campaign map's monsters
   std::string menu;        // cr_menu: the same for the menu's pictures and its letters
+  std::string announcer;   // cr_announcer: "" the played game's, q3 Quake III Arena's voice
+  std::string awards;      // cr_awards: "" the played game's, q3 Quake III Arena's awards
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
 };
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_models, cr_physics,
-// cr_sounds, cr_over_mods, cr_monsters, cr_menu.
-using RemixParts = std::array<std::string, 7>;
+// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_announcer, cr_awards.
+using RemixParts = std::array<std::string, 9>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items, s.models, s.physics, s.sounds, s.over_mods ? "1" : "0", s.monsters, s.menu};
+  return {s.items,    s.models, s.physics,   s.sounds, s.over_mods ? "1" : "0",
+          s.monsters, s.menu,   s.announcer, s.awards};
 }
 
 // A remix setting changed while a map is played waits for the next map: the HUD and the held
@@ -97,8 +100,8 @@ inline RemixParts remix_parts(const RemixSettings& s) {
 // asked for this frame, the change is taken at once.
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
-// `cr_enabled`, `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_over_mods`, `cr_monsters`,
-// `cr_menu`, `cr_expansions` and the balance's, writing `out`.
+// `cr_enabled`, `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_announcer`, `cr_awards`,
+// `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_expansions` and the balance's, writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -196,6 +199,9 @@ struct RemixFiles {
   // The games whose menu pictures and glyph sheet (both `cr_menu`'s) the window draws
   // (client/remix_pictures.hpp, `heard_game`'s rule): "" while off.
   std::string_view menu, charset;
+  // The game whose announcer speaks (`cr_announcer`, `voice_game`) and whose awards a match gives
+  // (`cr_awards`): "" while off or the played game's own.
+  std::string_view voice, awards;
   // A mod's own module plays the rules (its qwprogs.qvm), or a mission pack's own program plays
   // its campaign (`rules_keep_own`): it sets the weapons, the HUD's numbers and the physics, so
   // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
@@ -220,7 +226,7 @@ struct RemixFiles {
   }
   void undress() {
     worn = nullptr, looks = nullptr, figure = nullptr, physics = nullptr, heard = {};
-    menu = {}, charset = {};
+    menu = {}, charset = {}, voice = {}, awards = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
   // game's weapons by the arsenal's rows (`cr_items`) and run its monsters (`cr_monsters`), where
@@ -260,7 +266,8 @@ void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::
 
 // THE SERVER'S REMIX (M18u13c): the cr_ settings are the server's. A match the window hosts tells
 // every client the remix it plays in its server info (`remix_info_lines`: `cr_enabled 1` and each
-// part that names another game: `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_monsters`);
+// part that names another game: `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_monsters`,
+// `cr_announcer`, `cr_awards`);
 // our client, joining it or playing a demo of it, reads them back (`remix_told`) and plays the
 // level as the server does: the other game's files opened, its map, figures and sounds read from
 // them, whatever the player's own cr_ settings say. A server that tells none is played as itself.
@@ -329,6 +336,12 @@ const profiles::RemixPhysics* worn_physics(const RemixSettings& s, const RemixSt
 // game's own (so the other game's weapons worn by `cr_items` fire with the played game's shots);
 // "" while off, each sound heard as the server names it.
 std::string_view heard_game(const RemixSettings& s, const RemixState& state,
+                            std::string_view played);
+
+// The game a voice setting (`cr_announcer`, `cr_awards`: `asked`) names while `state` is on and
+// another game is played: "q3" for Quake III Arena's, the one game with an announcer and awards;
+// "" while off, for any other word, and while Quake III Arena is itself played.
+std::string_view voice_game(std::string_view asked, const RemixState& state,
                             std::string_view played);
 
 // Opens the other game's files for `state` under the played game's install `basedir` (its game

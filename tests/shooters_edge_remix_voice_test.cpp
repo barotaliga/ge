@@ -1,0 +1,239 @@
+// Classic remix's voice (games/shooters_edge/client/remix_voice.hpp): Quake III Arena's announcer
+// heard in a game that has none, by its own rules, from the scores any mode tells it; and the two
+// settings that ask for it (`cr_announcer`, `cr_awards`), told by the server.
+//
+// ge:summary Tests classic remix's voice: the count down, the lead, the limits, awards on and off
+// ge:keywords cr_announcer cr_awards remix-voice remix_voice_frame voice_game test
+// ge:skill shooter audio
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_voice.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+using Names = std::vector<std::string>;
+
+// The words a frame starts.
+Names hear(cl::RemixVoice& v, const cl::VoiceStanding& now, bool awards = true) {
+  std::vector<gc::Q3Word> words;
+  cl::remix_voice_frame(v, now, awards, words);
+  Names out;
+  for (const gc::Q3Word& w : words) out.emplace_back(w.file);
+  return out;
+}
+
+cl::VoiceStanding match_at(int32_t ms) {
+  cl::VoiceStanding s;
+  s.in_game = true;
+  s.level = 1;
+  s.time_ms = ms;
+  s.played_ms = ms;
+  s.others = true;
+  return s;
+}
+
+// A medal earned shows three seconds, fading at the end; one earned meanwhile waits its turn. A row
+// of as many as the player has, or from ten on one and the count under it.
+TEST(a_medal_shows_its_time_and_the_next_waits) {
+  gc::Q3MedalShow show;
+  gc::Q3AwardCounts none = {}, one = {}, two = {};
+  one[size_t(gc::Q3Award::excellent)] = 1;
+  two = one;
+  two[size_t(gc::Q3Award::humiliation)] = 1;
+  gc::q3_medal_frame(show, none, one, 1000);
+  CHECK(show.award == int(gc::Q3Award::excellent) && show.count == 1);
+  gc::q3_medal_frame(show, one, two, 2000);
+  CHECK(show.award == int(gc::Q3Award::excellent) && show.waiting_n == 1);
+  CHECK(gc::q3_medal_alpha(show, 2000) == 1.0F);
+  CHECK(gc::q3_medal_alpha(show, 3900) < 1.0F && gc::q3_medal_alpha(show, 3900) > 0);
+  gc::q3_medal_frame(show, two, two, 4000);
+  CHECK(show.award == int(gc::Q3Award::humiliation) && show.since_ms == 4000);
+  CHECK(gc::q3_medal_alpha(show, 7000) == 0);
+
+  const gc::Q3MedalLayout three = gc::q3_medal_layout(3, 1);
+  CHECK(three.medals == 3 && !three.count_shown && three.x == (640 - 3 * 48) / 2.0F);
+  const gc::Q3MedalLayout twelve = gc::q3_medal_layout(12, 2);
+  CHECK(twelve.medals == 1 && twelve.count_shown && twelve.count_x == (640 - 16) / 2.0F);
+}
+
+}  // namespace
+
+// The lobby's count down: "prepare" as it is set, each of its last three seconds, "fight" as the
+// match starts on the map the lobby restarted for it.
+TEST(the_count_down_says_prepare_three_two_one_fight) {
+  cl::RemixVoice v;
+  cl::VoiceStanding s = match_at(10000);
+  s.warm_up = true;
+  s.starts_ms = 20000;
+  CHECK(hear(v, s) == Names{"feedback/prepare.wav"});
+  s.time_ms = s.played_ms = 17100;
+  CHECK(hear(v, s) == Names{"feedback/three.wav"});
+  s.time_ms = s.played_ms = 17600;
+  CHECK(hear(v, s).empty());
+  s.time_ms = s.played_ms = 19100;
+  CHECK(hear(v, s) == Names{"feedback/one.wav"});  // "two" was passed over
+  s = match_at(0);                                 // the map restarted for the match
+  s.level = 2;
+  CHECK(hear(v, s) == Names{"feedback/fight.wav"});
+}
+
+// A game of no teams: the lead taken, tied and lost, each word holding the line a moment.
+TEST(the_lead_is_taken_tied_and_lost) {
+  cl::RemixVoice v;
+  cl::VoiceStanding s = match_at(1000);
+  s.score = 0, s.best_other = 1;
+  CHECK(hear(v, s).empty());  // the first frame heard says nothing
+  s.time_ms = 2000, s.score = 1;
+  CHECK(hear(v, s) == Names{"feedback/tiedlead.wav"});
+  s.time_ms = 3000, s.score = 2;
+  CHECK(hear(v, s) == Names{"feedback/takenlead.wav"});
+  s.time_ms = 4000, s.best_other = 3;
+  CHECK(hear(v, s) == Names{"feedback/lostlead.wav"});
+  s.time_ms = 5000, s.teams = true, s.score = 4;  // a team game says nothing of the lead
+  CHECK(hear(v, s).empty());
+}
+
+// The frags left and the time left, each once a level; none while the warm-up runs.
+TEST(the_limits_speak_once_and_never_in_the_warm_up) {
+  cl::RemixVoice v;
+  cl::VoiceStanding s = match_at(1000);
+  s.frag_limit = 10, s.time_limit = 10;
+  s.score = 6, s.best_other = 7;
+  s.warm_up = true;
+  CHECK(hear(v, s).empty());
+  s.time_ms = s.played_ms = 2000;
+  CHECK(hear(v, s).empty());  // seven of ten: three left, but the warm-up runs
+  s.warm_up = false;
+  s.time_ms = s.played_ms = 3000;
+  CHECK(hear(v, s) == Names{"feedback/3_frags.wav"});
+  s.time_ms = s.played_ms = 4000;
+  CHECK(hear(v, s).empty());
+  s.time_ms = s.played_ms = 5 * 60000 + 1;
+  CHECK(hear(v, s) == Names{"feedback/5_minute.wav"});
+  s.time_ms = s.played_ms = 5 * 60000 + 1000;
+  CHECK(hear(v, s).empty());
+}
+
+// `cr_awards q3`: a medal says its word and holds the line three seconds, the lead waiting its
+// turn. Off, the medal says nothing and still keeps the lead quiet that frame.
+TEST(an_award_speaks_only_while_the_awards_are_given) {
+  cl::RemixVoice v;
+  cl::VoiceStanding s = match_at(1000);
+  CHECK(hear(v, s).empty());
+  s.time_ms = 2000;
+  s.awards[size_t(gc::Q3Award::excellent)] = 1;
+  CHECK(hear(v, s) == Names{"feedback/excellent.wav"});
+  s.time_ms = 2500, s.awards[size_t(gc::Q3Award::humiliation)] = 1;
+  CHECK(hear(v, s).empty());  // waits for the line
+  s.time_ms = 5000;
+  CHECK(hear(v, s) == Names{"feedback/humiliation.wav"});
+
+  cl::RemixVoice quiet;
+  s = match_at(1000);
+  CHECK(hear(quiet, s, false).empty());
+  s.time_ms = 2000, s.awards[size_t(gc::Q3Award::impressive)] = 1;
+  CHECK(hear(quiet, s, false).empty());
+}
+
+// A new level starts afresh: what was said is said again, and nothing about the first frame.
+TEST(a_new_level_starts_the_voice_afresh) {
+  cl::RemixVoice v;
+  cl::VoiceStanding s = match_at(1000);
+  s.frag_limit = 5, s.best_other = 2;
+  CHECK(hear(v, s).empty());
+  s.time_ms = 2000, s.best_other = 4;
+  CHECK(hear(v, s) == Names{"feedback/1_frag.wav"});
+  s.level = 2, s.time_ms = s.played_ms = 100, s.best_other = 1;
+  CHECK(hear(v, s).empty());
+  s.time_ms = 2000, s.best_other = 4;
+  CHECK(hear(v, s) == Names{"feedback/1_frag.wav"});
+  CHECK(hear(v, cl::VoiceStanding{}).empty());  // out of the match: forgotten
+  CHECK(!v.heard);
+}
+
+// The settings name Quake III Arena's or the played game's own, told to every client by the
+// server's info while another game is played; in Quake III Arena they ask for nothing.
+TEST(the_settings_name_the_voice_and_the_server_tells_them) {
+  cl::RemixSettings s;
+  s.enabled = true;
+  s.announcer = "q3";
+  cl::RemixState state;
+  state.on = true;
+  state.other = "q3";
+  CHECK(cl::voice_game(s.announcer, state, "q1") == "q3");
+  CHECK(cl::voice_game(s.announcer, state, "q3").empty());
+  CHECK(cl::voice_game(s.awards, state, "q1").empty());
+  CHECK(cl::voice_game("q2", state, "q1").empty());  // no other game has an announcer
+  state.on = false;
+  CHECK(cl::voice_game(s.announcer, state, "q1").empty());
+
+  cl::RemixFiles r;
+  r.state.on = true;
+  r.state.other = "q3";
+  r.played = "q1";
+  s.awards = "q3";
+  CHECK(cl::remix_dress(r, s, "q1"));
+  CHECK(r.voice == "q3" && r.awards == "q3");
+  const std::vector<std::string> lines = cl::remix_info_lines(r);
+  CHECK(lines == (std::vector<std::string>{"serverinfo cr_enabled 1", "serverinfo cr_announcer q3",
+                                           "serverinfo cr_awards q3"}));
+  const std::vector<std::pair<std::string, std::string>> info = {
+      {"cr_enabled", "1"}, {"cr_announcer", "q3"}, {"cr_awards", "q3"}};
+  const cl::RemixSettings told = cl::remix_told(info);
+  CHECK(told.announcer == "q3" && told.awards == "q3");
+  CHECK(cl::remix_parts(told) != cl::remix_parts(cl::RemixSettings{}));
+}
+
+// The awards judged from the player's own numbers: two frags within three seconds are excellent,
+// a frag with the axe in hand a humiliation, two railgun hits in a row impressive; none while the
+// warm-up runs.
+TEST(the_awards_are_judged_from_the_player_s_numbers) {
+  cl::RemixAwards a;
+  cl::VoiceStanding s = match_at(10000);
+  const auto at = [&](int32_t ms) {
+    s.time_ms = s.played_ms = ms;
+    cl::remix_awards_frame(a, s);
+    return s.awards;
+  };
+  const auto n = [](const gc::Q3AwardCounts& c, gc::Q3Award w) { return c[size_t(w)]; };
+  at(10000);
+  s.score = 1;
+  CHECK(n(at(11000), gc::Q3Award::excellent) == 0);  // the first kill, ten seconds in
+  s.score = 2;
+  CHECK(n(at(13500), gc::Q3Award::excellent) == 1);  // 2.5 s after it
+  s.score = 3;
+  CHECK(n(at(17000), gc::Q3Award::excellent) == 1);  // 3.5 s after: none
+  s.melee = true;
+  at(17100);
+  s.score = 4;
+  CHECK(n(at(30000), gc::Q3Award::humiliation) == 1);
+
+  s.melee = false, s.precise = true, s.precise_rounds = 10, s.hits = 0;
+  at(31000);
+  s.precise_rounds = 9, s.hits = 1;
+  CHECK(n(at(32000), gc::Q3Award::impressive) == 0);
+  s.precise_rounds = 8, s.hits = 2;
+  CHECK(n(at(33500), gc::Q3Award::impressive) == 1);
+  s.precise_rounds = 7, s.hits = 3;
+  at(35000);
+  s.precise_rounds = 6;  // a miss starts over
+  at(36500);
+  s.precise_rounds = 5, s.hits = 4;
+  CHECK(n(at(38000), gc::Q3Award::impressive) == 1);
+
+  cl::RemixAwards warm;
+  s = match_at(1000);
+  s.warm_up = true;
+  cl::remix_awards_frame(warm, s);
+  s.time_ms = s.played_ms = 2000, s.score = 2;
+  cl::remix_awards_frame(warm, s);
+  CHECK(n(s.awards, gc::Q3Award::excellent) == 0);
+}

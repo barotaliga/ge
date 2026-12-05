@@ -458,14 +458,15 @@ void hold_limits(const sv::RulesRunner& rules) {
   rules.console("timelimit 0");
 }
 
-// The room: the lobby (a player needed before a countdown), the `sv_bots` fighters seated. With
-// neither none is opened until `asked` (a deathmatch's first `addbot`).
+// The room: the lobby, the `sv_bots` fighters, the bots the rules want (`bot_minplayers`). With
+// none of them none is opened until `asked` (a deathmatch's first `addbot`).
 bool open_room(Game& g, std::string& error, bool asked = false) {
   const gs::ServerConfig& c = g.settings;
-  if (c.bots == 0 && c.lobby == 0 && !asked) return true;
+  if (c.bots == 0 && c.lobby == 0 && !asked && !bots::bot_seats_wanted(g.rules)) return true;
   g.room = std::make_unique<cl::Room>();
   cl::Room& r = *g.room;
-  r.seats.seed = c.seed;
+  r.map = &g.map->spec;
+  bots::bot_seats_open(r.seats, c, "id1", g.rules->console);  // the seed, sv_botnet's net
   // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
   // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
   // run stays the same frame by frame.

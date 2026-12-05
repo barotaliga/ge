@@ -536,6 +536,11 @@ the skill's lessons before the first edit.
   under the played game's that hides it (`vfs::find_below`), and what one game makes on the server
   and the other does not (Quake II's footsteps) is made by the played rules from the shared logic
   (`games/shooters_edge/q2/defs/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
+- A part only one game has (Quake III Arena's announcer and its awards: `cr_announcer`,
+  `cr_awards`) is that game's rules as data and small functions in its `defs/`
+  (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
+  remix fills them from any game's scores (`client/remix_voice.hpp`) and plays the words from that
+  game's install.
 - A pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`,
   `remix_monsters.hpp`): a row per part both play, by role first and then by strength. A
   many-to-one pairing lists the extra rows after the first, and going back takes the first. A part
