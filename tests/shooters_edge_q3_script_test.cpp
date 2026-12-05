@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/q3/server/q3_bot_character.hpp"
 #include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace {
@@ -150,4 +151,54 @@ TEST(a_define_from_the_game_before_reading) {
   sv::Q3ScriptToken t;
   CHECK(r.next(t) && t.text == "X");
   CHECK(r.next(t) && t.whole == 2);
+}
+
+TEST(a_bot_character_is_read_at_a_skill_filled_from_the_default_and_blended) {
+  const std::map<std::string, std::string> files{
+      {"bots/default_c.c",
+       "#define AIM 2\n"
+       "skill 1 { 0 \"default\" AIM 0.1 3 7 }\n"
+       "skill 4 { 0 \"default\" AIM 0.4 3 8 }\n"
+       "skill 5 { 0 \"default\" AIM 0.5 3 9 }\n"},
+      {"bots/sarge_c.c",
+       "skill 1 { 0 \"Sarge\" 2 0.25 }\n"
+       "skill 4 { 0 \"Sarge\" 2 0.75 }\n"
+       "skill 5 { 0 \"Sarge\" 2 1.0 }\n"},
+      {"bots/odd_c.c", "skill 3 { 0 \"Odd\" }\n"}};
+  sv::Q3BotCharacters c = sv::q3_bot_characters([files](const std::string& p, std::string& t) {
+    const auto f = files.find(p);
+    if (f == files.end()) return false;
+    t = f->second;
+    return true;
+  });
+  const int32_t one = sv::q3_bot_load_character(c, "bots/sarge_c.c", 1);
+  CHECK(one != 0);
+  CHECK(sv::q3_bot_trait_text(c, one, 0) == "Sarge");
+  CHECK(sv::q3_bot_trait_fraction(c, one, 2) == 0.25f);
+  // Left out of Sarge's block: the default's of the same skill.
+  CHECK(sv::q3_bot_trait_whole(c, one, 3) == 7);
+  // The same file and skill again: the same slot.
+  CHECK(sv::q3_bot_load_character(c, "bots/sarge_c.c", 1) == one);
+  // Between 1 and 4: fractions blended, whole numbers from the lower block.
+  const int32_t two = sv::q3_bot_load_character(c, "bots/sarge_c.c", 2.5f);
+  CHECK(two != 0 && two != one);
+  CHECK_MSG(sv::q3_bot_trait_fraction(c, two, 2) == 0.5f,
+            std::to_string(sv::q3_bot_trait_fraction(c, two, 2)));
+  CHECK(sv::q3_bot_trait_whole(c, two, 3) == 7);
+  CHECK(sv::q3_bot_trait_fraction(c, two, 2, 0.0f, 0.3f) == 0.3f);
+  // A skill past 5 is 5.
+  CHECK(sv::q3_bot_trait_fraction(c, sv::q3_bot_load_character(c, "bots/sarge_c.c", 9), 2) == 1.0f);
+  // A file with no block of the skill: the default character's block.
+  const int32_t odd = sv::q3_bot_load_character(c, "bots/odd_c.c", 1);
+  CHECK(odd != 0 && sv::q3_bot_trait_text(c, odd, 0) == "default");
+  // Asked as the wrong kind, or a trait never set: nothing, and a note says so.
+  const size_t notes = c.notes.size();
+  CHECK(sv::q3_bot_trait_whole(c, one, 0) == 0 && sv::q3_bot_trait_text(c, one, 2).empty());
+  CHECK(sv::q3_bot_trait_fraction(c, one, 40) == 0.0f && c.notes.size() == notes + 3);
+  // Freeing keeps the character unless characters are read again each time.
+  sv::q3_bot_free_character(c, one);
+  CHECK(sv::q3_bot_character(c, one) != nullptr);
+  c.read_again = true;
+  sv::q3_bot_free_character(c, one);
+  CHECK(c.slots[static_cast<size_t>(one)] == std::nullopt);
 }
