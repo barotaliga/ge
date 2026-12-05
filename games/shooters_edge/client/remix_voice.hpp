@@ -39,6 +39,7 @@
 
 namespace shooters_edge::client {
 
+struct DemoState;
 struct Listen;
 struct RemixFiles;
 
@@ -102,6 +103,18 @@ void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
 // rules keep. `in_game` false when no match is hosted.
 VoiceStanding listen_voice_standing(const Listen& l);
 
+// When a demo's or a joined server's level began on its clock, kept from frame to frame.
+struct DemoVoiceClock {
+  int levels = -1;  // the level starts read when it was set
+  double start = 0;
+};
+
+// What a demo watched or a server joined tells the voice of the player it follows: that player's
+// frags (QuakeWorld's and Quake's scores of every slot; Quake II's own frags stat, the others
+// unknown), the limits off the server's info, the time since the level began (`clock`), the
+// axe in hand and the damage dealt for the awards. No count down: the stream tells none.
+VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock);
+
 // Quake III Arena's install opened into `out` for its recordings (the games the window knows in
 // `base`, `played` at `basedir`). False with the reason in the game's words when it is not there.
 bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view played,
@@ -122,6 +135,8 @@ class VoiceSpeaker {
   void frame(const RemixFiles& r, const VoiceStanding& now);
   // The medal on show over a `w` by `h` screen (none while the awards are off).
   void draw(ge::ui::DrawList& dl, int w, int h) const { draw_remix_medal(dl, w, h, medals_); }
+
+  DemoVoiceClock clock;  // a demo's or a joined server's level start (demo_voice_standing)
 
  private:
   MenuSounds out_;

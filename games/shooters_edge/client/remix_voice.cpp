@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
 
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
@@ -130,6 +132,46 @@ VoiceStanding listen_voice_standing(const Listen& l) {
     if (!w.active || w.spectator) continue;
     const int32_t frags = static_cast<int32_t>(w.numbers.frags);
     if (i == 0) {
+      s.score = frags;
+    } else if (!s.others || frags > s.best_other) {
+      s.best_other = frags;
+      s.others = true;
+    }
+  }
+  return s;
+}
+
+VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
+  VoiceStanding s;
+  if (ds.map.empty()) return s;
+  if (clock.levels != ds.levels) clock = {ds.levels, ds.time};
+  if (ds.time < clock.start) clock.start = ds.time;
+  s.in_game = true;
+  s.level = ds.levels;
+  s.time_ms = ms_of(ds.time);
+  s.played_ms = ms_of(ds.time - clock.start);
+  s.ending = ds.intermission;
+  const auto info = [&](std::string_view key) {
+    for (const auto& [k, v] : ds.serverinfo)
+      if (k == key) return static_cast<int32_t>(std::atoi(v.c_str()));
+    return int32_t(0);
+  };
+  s.teams = info("teamplay") != 0;
+  s.time_limit = info("timelimit");
+  s.frag_limit = info("fraglimit");
+  constexpr int kQ2Protocol = 34, kQ2StatFrags = 14;
+  constexpr int32_t kQ1Axe = 4096;   // Quake's axe, as its weapon bit
+  if (ds.protocol >= kQ2Protocol) {  // Quake II: the player's own frags; the others' unknown
+    s.score = ds.q2_stats[kQ2StatFrags];
+    s.hits = ds.hits;
+    return s;
+  }
+  s.melee = ds.stats[kStatActiveWeapon] == kQ1Axe;
+  const int me = ds.player;
+  for (size_t i = 0; i < ds.frags.size(); i++) {
+    if (ds.names[i].empty() && int(i) != me) continue;
+    const int32_t frags = ds.frags[i];
+    if (int(i) == me) {
       s.score = frags;
     } else if (!s.others || frags > s.best_other) {
       s.best_other = frags;
