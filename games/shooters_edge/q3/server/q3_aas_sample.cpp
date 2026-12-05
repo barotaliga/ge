@@ -265,7 +265,7 @@ std::vector<Q3AasCrossing> q3_aas_trace_areas(const Q3Aas& aas, sh::Vec3f from, 
 bool q3_aas_inside_face(const Q3Aas& aas, const Q3AasFace& face, sh::Vec3f normal, sh::Vec3f point,
                         float slack) {
   for (int32_t i = 0; i < face.edge_count; ++i) {
-    const size_t slot = static_cast<size_t>(face.first_edge + i);
+    const size_t slot = static_cast<size_t>(face.first_edge) + static_cast<size_t>(i);
     if (slot >= aas.edge_index.size()) return false;
     const int32_t e = aas.edge_index[slot];
     const size_t edge = static_cast<size_t>(std::abs(e));
@@ -284,7 +284,8 @@ int32_t q3_aas_ground_face(const Q3Aas& aas, int32_t area, sh::Vec3f point) {
   if (area <= 0 || static_cast<size_t>(area) >= aas.areas.size()) return -1;
   const Q3AasArea& a = aas.areas[static_cast<size_t>(area)];
   for (int32_t i = 0; i < a.face_count; ++i) {
-    const int32_t f = std::abs(aas.face_index[static_cast<size_t>(a.first_face + i)]);
+    const int32_t f =
+        std::abs(aas.face_index[static_cast<size_t>(a.first_face) + static_cast<size_t>(i)]);
     const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
     if (!(face.flags & kQ3AasFaceGround)) continue;
     const float up = plane_of(aas, face.plane).normal.z < 0 ? -1.0f : 1.0f;
@@ -298,7 +299,8 @@ int32_t q3_aas_hit_face(const Q3Aas& aas, const Q3AasHit& hit) {
   if (hit.last_area < 0 || static_cast<size_t>(hit.last_area) >= aas.areas.size()) return -1;
   const Q3AasArea& a = aas.areas[static_cast<size_t>(hit.last_area)];
   for (int32_t i = 0; i < a.face_count; ++i) {
-    const int32_t f = std::abs(aas.face_index[static_cast<size_t>(a.first_face + i)]);
+    const int32_t f =
+        std::abs(aas.face_index[static_cast<size_t>(a.first_face) + static_cast<size_t>(i)]);
     const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
     // Only a face on the plane the line stopped on (either facing) can hold its end.
     if ((face.plane | 1) != (hit.plane | 1)) continue;

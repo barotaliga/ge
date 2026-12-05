@@ -346,7 +346,8 @@ void run(gl::Lab& lab) {
       area = w.area;
     }
     walked.push_back(spawns[to_at]);
-    lab.metric("routes.longest-ways", static_cast<double>(walked.size() / 2), "ways");
+    const size_t ways_walked = walked.size() / 2;  // each way adds its start and end
+    lab.metric("routes.longest-ways", static_cast<double>(ways_walked), "ways");
     if (area != goal)
       lab.fail("the longest route did not reach its goal when walked way by way",
                "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");

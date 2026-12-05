@@ -39,7 +39,7 @@ inline constexpr int32_t kQ3AasPresenceNone = 1, kQ3AasPresenceStand = 2, kQ3Aas
 
 // The ways from one area into another, by what a bot must do (the low 24 bits of a way's kind;
 // the high bits bar a team from it).
-enum class Q3Travel : int32_t {
+enum class Q3Travel : int32_t {  // NOLINT(performance-enum-size): a way's 24-bit kind, unchecked
   invalid = 1,
   walk,
   crouch,

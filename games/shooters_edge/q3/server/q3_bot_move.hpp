@@ -38,7 +38,7 @@
 namespace shooters_edge::server {
 
 // What an inline model of the map is to the bots, from its entity's class.
-enum class Q3BotModelKind : int32_t { other = 0, plat = 1, bob = 2, door = 3, still = 4 };
+enum class Q3BotModelKind : uint8_t { other = 0, plat = 1, bob = 2, door = 3, still = 4 };
 struct Q3BotModel {
   sh::Vec3f mins, maxs;  // the model's own bounds
   Q3BotModelKind kind = Q3BotModelKind::other;

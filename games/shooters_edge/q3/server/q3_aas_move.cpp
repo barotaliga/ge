@@ -196,7 +196,8 @@ bool q3_aas_against_ladder(const Q3Aas& aas, sh::Vec3f origin) {
   if (!(s.flags & kQ3AasLadder) || !(s.presence & kQ3AasPresenceStand)) return false;
   const Q3AasArea& a = aas.areas[static_cast<size_t>(area)];
   for (int32_t i = 0; i < a.face_count; ++i) {
-    const int32_t signed_face = aas.face_index[static_cast<size_t>(a.first_face + i)];
+    const int32_t signed_face =
+        aas.face_index[static_cast<size_t>(a.first_face) + static_cast<size_t>(i)];
     const Q3AasFace& face = aas.faces[static_cast<size_t>(std::abs(signed_face))];
     if (!(face.flags & kQ3AasFaceLadder)) continue;
     const Q3AasPlane& plane = plane_at(aas, face.plane ^ (signed_face < 0 ? 1 : 0));

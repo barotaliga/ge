@@ -10,6 +10,9 @@
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 
+#include <algorithm>
+#include <iterator>
+
 #include <deque>
 
 namespace shooters_edge::server {
@@ -18,22 +21,23 @@ namespace {
 
 constexpr float kWalkFactor = 0.33f, kCrouchFactor = 1.3f, kSwimFactor = 1.0f;
 
-// What entering an area needs, by what it holds.
+// What entering an area needs, by what it holds: the first liquid it is filled with (or the air),
+// and each mark on it a bot must be let past.
+struct Need {
+  int32_t has, needs;
+};
+constexpr Need kFilled[] = {
+    {kQ3AasWater, q3tfl::kWater}, {kQ3AasSlime, q3tfl::kSlime}, {kQ3AasLava, q3tfl::kLava}};
+constexpr Need kMarked[] = {{kQ3AasDoNotEnter, q3tfl::kDoNotEnter},
+                            {kQ3AasNotRed, q3tfl::kNotRed},
+                            {kQ3AasNotBlue, q3tfl::kNotBlue}};
+
 int32_t entering(const Q3AasAreaSettings& s) {
-  int32_t tfl = 0;
-  if (s.contents & kQ3AasWater)
-    tfl |= q3tfl::kWater;
-  else if (s.contents & kQ3AasSlime)
-    tfl |= q3tfl::kSlime;
-  else if (s.contents & kQ3AasLava)
-    tfl |= q3tfl::kLava;
-  else
-    tfl |= q3tfl::kAir;
-  if (s.contents & kQ3AasDoNotEnter) tfl |= q3tfl::kDoNotEnter;
-  if (s.contents & kQ3AasNotRed) tfl |= q3tfl::kNotRed;
-  if (s.contents & kQ3AasNotBlue) tfl |= q3tfl::kNotBlue;
-  if (s.flags & kQ3AasBridge) tfl |= q3tfl::kBridge;
-  return tfl;
+  const auto filled = std::find_if(std::begin(kFilled), std::end(kFilled),
+                                   [&](const Need& n) { return (s.contents & n.has) != 0; });
+  int32_t needs = filled == std::end(kFilled) ? q3tfl::kAir : filled->needs;
+  for (const Need& mark : kMarked) needs |= (s.contents & mark.has) ? mark.needs : 0;
+  return needs | ((s.flags & kQ3AasBridge) ? q3tfl::kBridge : 0);
 }
 
 int32_t way_tfl(const Q3AasWay& w) {
@@ -146,7 +150,8 @@ Q3AasTable flood_portals(Q3AasRoutes& r, int32_t cluster, int32_t goal, int32_t 
     const Q3AasCluster& c = aas.clusters[static_cast<size_t>(here.cluster)];
     const Q3AasTable& inside = cluster_table(r, here.cluster, here.area, allowed);
     for (int32_t i = 0; i < c.portal_count; ++i) {
-      const int32_t p = aas.portal_index[static_cast<size_t>(c.first_portal + i)];
+      const int32_t p =
+          aas.portal_index[static_cast<size_t>(c.first_portal) + static_cast<size_t>(i)];
       const Q3AasPortal& portal = aas.portals[static_cast<size_t>(p)];
       if (portal.area == here.area) continue;
       const int32_t k = in_cluster(aas, here.cluster, portal.area);
@@ -262,7 +267,8 @@ Q3AasRoutes q3_aas_routes(const Q3Aas& aas) {
     const Q3AasAreaSettings& s = aas.settings[a];
     r.across[a].resize(static_cast<size_t>(s.way_count));
     for (int32_t out = 0; out < s.way_count; ++out) {
-      const Q3AasWay& leaving = aas.ways[static_cast<size_t>(s.first_way + out)];
+      const Q3AasWay& leaving =
+          aas.ways[static_cast<size_t>(s.first_way) + static_cast<size_t>(out)];
       std::vector<uint16_t>& row = r.across[a][static_cast<size_t>(out)];
       for (const Q3AasRoutes::In& in : r.ins[a])
         row.push_back(q3_aas_area_time(aas, static_cast<int32_t>(a),
@@ -279,84 +285,118 @@ Q3AasRoutes q3_aas_routes(const Q3Aas& aas) {
   return r;
 }
 
+namespace {
+
+// One route asked: from `area` (or a bot's place in it) to `goal`.
+class RouteAsk {
+ public:
+  RouteAsk(Q3AasRoutes& r, int32_t area, const sh::Vec3f* origin, int32_t goal, int32_t allowed)
+      : r_(r), aas_(*r.aas), area_(area), goal_(goal), allowed_(allowed), origin_(origin) {}
+
+  // The cluster both ends share, a portal counting as in the cluster on either side of it; 0 when
+  // they share none.
+  int32_t shared_cluster() const {
+    const int32_t mine = cluster_of(area_), theirs = cluster_of(goal_);
+    if (mine > 0 && mine == theirs) return mine;
+    if (mine < 0 && theirs > 0 && touches(-mine, theirs)) return theirs;
+    if (theirs < 0 && mine > 0 && touches(-theirs, mine)) return mine;
+    return 0;
+  }
+
+  // Within one cluster, by its table to the goal: found, not found (try the portals), or refused
+  // (a start the cluster does not number).
+  enum class Within : uint8_t { found, not_found, refused };
+  Within within(int32_t cluster, int32_t& time, int32_t& way) {
+    const Q3AasTable& table = cluster_table(r_, cluster, goal_, allowed_);
+    const int32_t k = in_cluster(aas_, cluster, area_);
+    if (k >= aas_.clusters[at(cluster)].way_area_count) return Within::refused;
+    if (table.time[at(k)] == 0) return Within::not_found;
+    way = way_out(table.way[at(k)]);
+    time = table.time[at(k)] + run_to(way);
+    return Within::found;
+  }
+
+  // Through the portal that brings the start soonest to the goal's cluster. `way` comes in as the
+  // way already known and is kept for a portal chosen without a bot's place.
+  bool across(int32_t& time, int32_t& way) {
+    int32_t to_cluster = cluster_of(goal_);
+    if (to_cluster < 0) to_cluster = aas_.portals[at(-to_cluster)].front;
+    const Q3AasTable& by_portal = portal_table(r_, to_cluster, goal_, allowed_);
+    const int32_t from_cluster = cluster_of(area_);
+    if (from_cluster < 0) {  // the start is itself a portal
+      time = by_portal.time[at(-from_cluster)];
+      way = way_out(by_portal.way[at(-from_cluster)]);
+      return true;
+    }
+    const Q3AasCluster& c = aas_.clusters[at(from_cluster)];
+    const int32_t k = in_cluster(aas_, from_cluster, area_);
+    uint16_t soonest = 0;
+    int32_t chosen = -1;
+    for (int32_t n = c.first_portal; n < c.first_portal + c.portal_count; ++n) {
+      const int32_t portal = aas_.portal_index[at(n)];
+      const uint16_t beyond = by_portal.time[at(portal)];
+      if (beyond == 0) continue;
+      const Q3AasTable& to_portal =
+          cluster_table(r_, from_cluster, aas_.portals[at(portal)].area, allowed_);
+      if (k >= c.way_area_count || to_portal.time[at(k)] == 0) continue;
+      const int32_t out = origin_ != nullptr ? way_out(to_portal.way[at(k)]) : way;
+      const auto total = static_cast<uint16_t>(beyond + to_portal.time[at(k)] +
+                                               r_.portal_most[at(portal)] + run_to_if(out));
+      if (soonest != 0 && total >= soonest) continue;  // a zero soonest is taken over
+      soonest = total;
+      chosen = out;
+    }
+    if (chosen < 0) return false;
+    way = chosen;
+    time = soonest;
+    return true;
+  }
+
+ private:
+  static size_t at(int32_t i) { return static_cast<size_t>(i); }
+  int32_t cluster_of(int32_t a) const { return aas_.settings[at(a)].cluster; }
+  bool touches(int32_t portal, int32_t cluster) const {
+    const Q3AasPortal& p = aas_.portals[at(portal)];
+    return p.front == cluster || p.back == cluster;
+  }
+  int32_t way_out(int32_t out) const { return aas_.settings[at(area_)].first_way + out; }
+  // The run from the bot's place to the way's start (none without a place).
+  int32_t run_to(int32_t way) const {
+    return origin_ == nullptr ? 0
+                              : q3_aas_area_time(aas_, area_, *origin_, aas_.ways[at(way)].start);
+  }
+  int32_t run_to_if(int32_t way) const { return origin_ == nullptr ? 0 : run_to(way); }
+
+  Q3AasRoutes& r_;
+  const Q3Aas& aas_;
+  int32_t area_, goal_, allowed_;
+  const sh::Vec3f* origin_;
+};
+
+}  // namespace
+
 bool q3_aas_route(Q3AasRoutes& r, int32_t area, const sh::Vec3f* origin, int32_t goal,
                   int32_t allowed, int32_t& time, int32_t& way) {
   const Q3Aas& aas = *r.aas;
-  const auto areas = static_cast<int32_t>(aas.areas.size());
   if (area == goal) {
     time = 1;
     way = 0;
     return true;
   }
-  if (area <= 0 || area >= areas || goal <= 0 || goal >= areas) return false;
-  if ((aas.settings[static_cast<size_t>(area)].contents & kQ3AasDoNotEnter) ||
-      (aas.settings[static_cast<size_t>(goal)].contents & kQ3AasDoNotEnter))
-    allowed |= q3tfl::kDoNotEnter;
-  const auto first_way = [&](int32_t out) {
-    return aas.settings[static_cast<size_t>(area)].first_way + out;
+  const auto areas = static_cast<int32_t>(aas.areas.size());
+  const auto inside = [&](int32_t a) { return a > 0 && a < areas; };
+  if (!inside(area) || !inside(goal)) return false;
+  const auto shut = [&](int32_t a) {
+    return (aas.settings[static_cast<size_t>(a)].contents & kQ3AasDoNotEnter) != 0;
   };
-  const auto start_run = [&](int32_t w) -> int32_t {
-    return origin == nullptr
-               ? 0
-               : q3_aas_area_time(aas, area, *origin, aas.ways[static_cast<size_t>(w)].start);
-  };
-  int32_t cluster = aas.settings[static_cast<size_t>(area)].cluster;
-  int32_t goal_cluster = aas.settings[static_cast<size_t>(goal)].cluster;
-  // A portal of the other's cluster counts as in it.
-  if (cluster < 0 && goal_cluster > 0) {
-    const Q3AasPortal& p = aas.portals[static_cast<size_t>(-cluster)];
-    if (p.front == goal_cluster || p.back == goal_cluster) cluster = goal_cluster;
-  } else if (cluster > 0 && goal_cluster < 0) {
-    const Q3AasPortal& p = aas.portals[static_cast<size_t>(-goal_cluster)];
-    if (p.front == cluster || p.back == cluster) goal_cluster = cluster;
+  if (shut(area) || shut(goal)) allowed |= q3tfl::kDoNotEnter;
+  RouteAsk ask(r, area, origin, goal, allowed);
+  const int32_t shared = ask.shared_cluster();
+  if (shared != 0) {
+    const RouteAsk::Within w = ask.within(shared, time, way);
+    if (w != RouteAsk::Within::not_found) return w == RouteAsk::Within::found;
   }
-  if (cluster > 0 && cluster == goal_cluster) {
-    const Q3AasTable& t = cluster_table(r, cluster, goal, allowed);
-    const int32_t k = in_cluster(aas, cluster, area);
-    if (k >= aas.clusters[static_cast<size_t>(cluster)].way_area_count) return false;
-    if (t.time[static_cast<size_t>(k)] != 0) {
-      way = first_way(t.way[static_cast<size_t>(k)]);
-      time = t.time[static_cast<size_t>(k)] + start_run(way);
-      return true;
-    }
-  }
-  // Across clusters: through the portal of the start's cluster that reaches the goal soonest.
-  cluster = aas.settings[static_cast<size_t>(area)].cluster;
-  goal_cluster = aas.settings[static_cast<size_t>(goal)].cluster;
-  if (goal_cluster < 0) goal_cluster = aas.portals[static_cast<size_t>(-goal_cluster)].front;
-  const Q3AasTable& portals = portal_table(r, goal_cluster, goal, allowed);
-  if (cluster < 0) {
-    time = portals.time[static_cast<size_t>(-cluster)];
-    way = first_way(portals.way[static_cast<size_t>(-cluster)]);
-    return true;
-  }
-  const Q3AasCluster& c = aas.clusters[static_cast<size_t>(cluster)];
-  uint16_t best = 0;
-  int32_t best_way = -1;
-  for (int32_t i = 0; i < c.portal_count; ++i) {
-    const int32_t p = aas.portal_index[static_cast<size_t>(c.first_portal + i)];
-    if (portals.time[static_cast<size_t>(p)] == 0) continue;
-    const Q3AasTable& inside =
-        cluster_table(r, cluster, aas.portals[static_cast<size_t>(p)].area, allowed);
-    const int32_t k = in_cluster(aas, cluster, area);
-    if (k >= c.way_area_count || inside.time[static_cast<size_t>(k)] == 0) continue;
-    auto t = static_cast<uint16_t>(portals.time[static_cast<size_t>(p)] +
-                                   inside.time[static_cast<size_t>(k)] +
-                                   r.portal_most[static_cast<size_t>(p)]);
-    int32_t w = way;
-    if (origin != nullptr) {
-      w = first_way(inside.way[static_cast<size_t>(k)]);
-      t = static_cast<uint16_t>(t + start_run(w));
-    }
-    if (best == 0 || t < best) {
-      best = t;
-      best_way = w;
-    }
-  }
-  if (best_way < 0) return false;
-  way = best_way;
-  time = best;
-  return true;
+  return ask.across(time, way);
 }
 
 bool q3_aas_open_area(Q3AasRoutes& r, int32_t area, bool open) {

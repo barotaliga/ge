@@ -12,9 +12,11 @@
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -49,63 +51,65 @@ float turn_between(float a, float b) {
 int32_t kind_of(const Q3AasWay& w) { return w.kind & kQ3TravelKindMask; }
 bool is(const Q3AasWay& w, Q3Travel t) { return kind_of(w) == static_cast<int32_t>(t); }
 
-// The kinds of way whose middle stretch an avoid spot is also checked against.
-bool checks_between(int32_t kind) {
-  switch (static_cast<Q3Travel>(kind)) {
-    case Q3Travel::walk_off_ledge:
-    case Q3Travel::jump:
-    case Q3Travel::teleport:
-    case Q3Travel::elevator:
-    case Q3Travel::grapple:
-    case Q3Travel::rocket_jump:
-    case Q3Travel::bfg_jump:
-    case Q3Travel::jump_pad:
-    case Q3Travel::func_bob:
-      return false;
-    default:
-      return true;
-  }
+// What each kind of way is to the moving, by its number (0 and anything past the table: none of
+// these): seconds it is kept before the bot chooses again, and whether an avoid spot is also
+// checked against its middle stretch (only the kinds that keep to the floor between their ends).
+struct KindTraits {
+  float keep;
+  bool floor_between;
+};
+constexpr KindTraits kTraits[] = {
+    {8, true},    // 0: no kind
+    {8, true},    // invalid
+    {5, true},    // walk
+    {5, true},    // crouch
+    {5, true},    // barrier jump
+    {5, false},   // jump
+    {6, true},    // ladder
+    {5, false},   // walk off a ledge
+    {5, true},    // swim
+    {5, true},    // water jump
+    {5, false},   // teleport
+    {10, false},  // elevator
+    {6, false},   // rocket jump
+    {6, false},   // BFG jump
+    {8, false},   // grapple
+    {8, true},    // double jump
+    {8, true},    // ramp jump
+    {8, true},    // strafe jump
+    {10, false},  // jump pad
+    {10, false},  // bobbing platform
+};
+KindTraits traits(int32_t kind) {
+  const bool known = kind >= 0 && static_cast<size_t>(kind) < std::size(kTraits);
+  return known ? kTraits[static_cast<size_t>(kind)] : KindTraits{8, true};
+}
+float keep_for(int32_t kind) { return traits(kind).keep; }
+bool checks_between(int32_t kind) { return traits(kind).floor_between; }
+
+// A speed that falls off as the bot nears a point `d` away: `base` short of `top` at the point,
+// `rate` a unit back from it, no slower than `top` from `most` units away.
+float approach_speed(float top, float base, float rate, float d, float most) {
+  return top - (base - rate * std::min(d, most));
 }
 
-// Seconds a way is kept before the bot chooses again.
-float keep_for(int32_t kind) {
-  switch (static_cast<Q3Travel>(kind)) {
-    case Q3Travel::ladder:
-    case Q3Travel::rocket_jump:
-    case Q3Travel::bfg_jump:
-      return 6;
-    case Q3Travel::elevator:
-    case Q3Travel::jump_pad:
-    case Q3Travel::func_bob:
-      return 10;
-    case Q3Travel::grapple:
-      return 8;
-    case Q3Travel::walk:
-    case Q3Travel::crouch:
-    case Q3Travel::barrier_jump:
-    case Q3Travel::walk_off_ledge:
-    case Q3Travel::jump:
-    case Q3Travel::swim:
-    case Q3Travel::water_jump:
-    case Q3Travel::teleport:
-      return 5;
-    default:
-      return 8;
-  }
-}
-
-// The squared distance from `p` to the segment `a`..`b`.
+// The squared distance from `p` to the segment `a`..`b`: to the foot of `p` on the segment's line,
+// or, when the foot lies past an end on some axis (the first such axis decides), to the end
+// nearer the foot along that axis.
 float segment_distance_sq(sh::Vec3f p, sh::Vec3f a, sh::Vec3f b) {
   sh::Vec3f along = b - a;
   sh::normalize(along);
   const sh::Vec3f foot = sh::mad(a, sh::dot(p - a, along), along);
-  for (int j = 0; j < 3; ++j) {
-    const bool outside = (foot[j] > a[j] && foot[j] > b[j]) || (foot[j] < a[j] && foot[j] < b[j]);
-    if (!outside) continue;
-    const bool nearer_a = std::fabs(foot[j] - a[j]) < std::fabs(foot[j] - b[j]);
-    return length_sq(p - (nearer_a ? a : b));
-  }
-  return length_sq(p - foot);
+  const auto past = [&](int k) {
+    const float lo = std::min(a[k], b[k]), hi = std::max(a[k], b[k]);
+    return foot[k] > hi || foot[k] < lo;
+  };
+  constexpr int kAxes[] = {0, 1, 2};
+  const int* first = std::find_if(std::begin(kAxes), std::end(kAxes), past);
+  if (first == std::end(kAxes)) return length_sq(p - foot);
+  const int k = *first;
+  const sh::Vec3f end = std::fabs(foot[k] - a[k]) < std::fabs(foot[k] - b[k]) ? a : b;
+  return length_sq(p - end);
 }
 
 // One bot's frame through the moving: the library, its state and its hands.
@@ -227,7 +231,8 @@ struct Mover {
         body_line(origin, {origin.x, origin.y, origin.z - 60}, kQ3AasPresenceCrouch, pass);
     if (below.fraction >= 1) return 1;
     float floor = below.end.z + 1;
-    for (float d = 8; d <= 100; d += 8) {
+    for (int step = 1; step <= 12; ++step) {  // every 8 units out to 96
+      const float d = 8.0f * static_cast<float>(step);
       sh::Vec3f from = sh::mad(origin, d, dir);
       from.z = floor + 24;
       const sh::Vec3f to{from.x, from.y, from.z - (48 + lib.barrier)};
@@ -340,22 +345,20 @@ struct Mover {
                      const std::vector<Q3BotAvoidSpot>& spots) const {
     const bool between = checks_between(kind_of(w));
     int32_t found = kQ3AvoidClear;
-    for (const Q3BotAvoidSpot& s : spots) {
-      const float r2 = s.radius * s.radius;
-      float d2 = segment_distance_sq(s.at, origin, w.start);
-      if (d2 < r2 && length_sq(origin - s.at) > d2) {
-        found = s.kind;
-      } else if (between) {
-        d2 = segment_distance_sq(s.at, w.start, w.end);
-        if (d2 < r2 && length_sq(w.start - s.at) > d2) found = s.kind;
-      } else if (d2 < r2 && length_sq(w.start - s.at) > d2) {
-        found = s.kind;
-      }
-      if (found == kQ3AvoidAlways) return found;
+    for (const Q3BotAvoidSpot& spot : spots) {
+      const float r2 = spot.radius * spot.radius;
+      // The spot lies within reach of a stretch and nearer it than the stretch's own start.
+      const auto blocks = [&](float d2, sh::Vec3f from) {
+        return d2 < r2 && length_sq(from - spot.at) > d2;
+      };
+      const float to_way = segment_distance_sq(spot.at, origin, w.start);
+      const bool on_way = between ? blocks(segment_distance_sq(spot.at, w.start, w.end), w.start)
+                                  : blocks(to_way, w.start);
+      if (blocks(to_way, origin) || on_way) found = spot.kind;
+      if (found == kQ3AvoidAlways) break;
     }
     return found;
   }
-
   struct Avoid {
     int32_t way = 0, tries = 0;
     float until = 0;
@@ -450,18 +453,16 @@ struct Mover {
   R barrier(const Q3AasWay& w) {
     R r;
     sh::Vec3f dir = flat_to(w.start, ms.origin);
-    float d = sh::normalize(dir);
+    const float d = sh::normalize(dir);
     check_blocked(dir, true, r);
-    if (d < 9) {
-      act(q3act::kJump);
-    } else {
-      if (d > 60) d = 60;
-      move(dir, 360 - (360 - 6 * d));
-    }
     r.dir = dir;
+    const bool at_foot = d < 9;  // close enough to jump onto it
+    if (at_foot)
+      act(q3act::kJump);
+    else
+      move(dir, approach_speed(360, 360, 6, d, 60));
     return r;
   }
-
   R barrier_air(const Q3AasWay& w) {
     R r;
     if (ms.velocity.z < 250) {
@@ -520,32 +521,31 @@ struct Mover {
 
   R off_ledge(const Q3AasWay& w) {
     R r;
-    sh::Vec3f dir = w.start - ms.origin;
-    sh::normalize(dir);
-    check_blocked(dir, true, r);
-    const float reach = sh::length(flat_to(w.end, w.start));
+    sh::Vec3f towards = w.start - ms.origin;
+    sh::normalize(towards);
+    check_blocked(towards, true, r);
+    const bool short_drop = sh::length(flat_to(w.end, w.start)) < 20;
     sh::Vec3f flat = flat_to(w.start, ms.origin);
-    float d = sh::normalize(flat);
-    float speed;
-    if (d < 48) {
+    const float d = sh::normalize(flat);
+    float speed = 400;
+    if (d >= 48) {
+      // Still on the way to the edge: easing down towards a short drop, full speed otherwise.
+      if (short_drop) speed = approach_speed(400, 256, 4, d, 64);
+    } else {
+      // At the edge: over it towards the landing, slowly for a short drop, else as fast as a run
+      // off it must be to land there.
       flat = flat_to(w.end, ms.origin);
       sh::normalize(flat);
-      if (reach < 20)
+      if (short_drop)
         speed = 100;
       else if (!q3_aas_jump_run_speed(lib.physics, 0, w.start, w.end, speed))
         speed = 400;
-    } else if (reach < 20) {
-      if (d > 64) d = 64;
-      speed = 400 - (256 - 4 * d);
-    } else {
-      speed = 400;
     }
     check_blocked(flat, true, r);
     move(flat, speed);
     r.dir = flat;
     return r;
   }
-
   R off_ledge_air(const Q3AasWay& w) {
     R r;
     const sh::Vec3f dir = w.end - ms.origin;
@@ -565,40 +565,50 @@ struct Mover {
     return r;
   }
 
+  // Where a jump's run-up starts: 80 units back from the way's start, away from where the jump
+  // lands, or nearer where the floor leaves the area the bot chose the way in (tried every 10).
+  sh::Vec3f run_up_point(const Q3AasWay& w) const {
+    sh::Vec3f away = flat_to(q3_aas_jump_run_start(aas, lib.world, lib.physics, w), w.start);
+    sh::normalize(away);
+    constexpr int kSteps = 8;
+    constexpr float kStep = 10;
+    for (int n = 1; n <= kSteps; ++n) {
+      sh::Vec3f probe = sh::mad(w.start, kStep * static_cast<float>(n), away);
+      probe.z += 2;  // a unit above the way's start, and one more
+      if (q3_aas_area_at(aas, probe) != ms.way_area)
+        return sh::mad(w.start, kStep * static_cast<float>(n - 1), away);
+    }
+    return sh::mad(w.start, kStep * kSteps, away);
+  }
+
+  // Off the ground towards the way's end: at once when near its start, a little later when nearly
+  // there, and running hard over it either way.
+  sh::Vec3f take_off(const Q3AasWay& w, float from_start) {
+    const int32_t press = from_start < 24   ? q3act::kJump
+                          : from_start < 32 ? q3act::kDelayedJump
+                                            : 0;
+    if (press != 0) act(press);
+    ms.jumped_way = ms.last_way;
+    sh::Vec3f over = flat_to(w.end, ms.origin);
+    sh::normalize(over);
+    move(over, 600);
+    return over;
+  }
   R jump(const Q3AasWay& w) {
+    const sh::Vec3f run_from = run_up_point(w);
+    sh::Vec3f to_start = flat_to(ms.origin, w.start), to_run = flat_to(ms.origin, run_from);
+    const float from_start = sh::normalize(to_start);
+    const float from_run = sh::normalize(to_run);
     R r;
-    const sh::Vec3f run = q3_aas_jump_run_start(aas, lib.world, lib.physics, w);
-    sh::Vec3f dir = flat_to(run, w.start);
+    // Once at the run-up's start, or with it behind the way's start, the jump goes.
+    const bool lined_up = from_run < 5 || sh::dot(to_start, to_run) < -0.8f;
+    if (lined_up) {
+      r.dir = take_off(w, from_start);
+      return r;
+    }
+    sh::Vec3f dir = flat_to(run_from, ms.origin);
     sh::normalize(dir);
-    const sh::Vec3f start{w.start.x, w.start.y, w.start.z + 1};
-    sh::Vec3f run_from = sh::mad(w.start, 80, dir);
-    // The run-up stops short of where the floor leaves the way's area.
-    float back = 0;
-    for (; back < 80; back += 10) {
-      sh::Vec3f probe = sh::mad(start, back + 10, dir);
-      probe.z += 1;
-      if (q3_aas_area_at(aas, probe) != ms.way_area) break;
-    }
-    if (back < 80) run_from = sh::mad(w.start, back, dir);
-    sh::Vec3f to_start = flat_to(ms.origin, w.start);
-    const float d1 = sh::normalize(to_start);
-    sh::Vec3f to_run = flat_to(ms.origin, run_from);
-    float d2 = sh::normalize(to_run);
-    if (sh::dot(to_start, to_run) < -0.8f || d2 < 5) {
-      dir = flat_to(w.end, ms.origin);
-      sh::normalize(dir);
-      if (d1 < 24)
-        act(q3act::kJump);
-      else if (d1 < 32)
-        act(q3act::kDelayedJump);
-      move(dir, 600);
-      ms.jumped_way = ms.last_way;
-    } else {
-      dir = flat_to(run_from, ms.origin);
-      sh::normalize(dir);
-      if (d2 > 80) d2 = 80;
-      move(dir, 400 - (400 - 5 * d2));
-    }
+    move(dir, approach_speed(400, 400, 5, from_run, 80));  // slower the nearer it comes
     r.dir = dir;
     return r;
   }
@@ -674,19 +684,17 @@ struct Mover {
   // Near the way's end off the mover: step off and stop using the way.
   bool near_end(const Q3AasWay& w, R& r) {
     const sh::Vec3f dir = w.end - ms.origin;
-    float d = sh::length(dir);
+    const float d = sh::length(dir);
     if (d >= 64) return false;
-    if (d > 60) d = 60;
-    const float speed = 360 - (360 - 6 * d);
-    if ((ms.flags & q3mfl::kSwimming) || !barrier_jump(dir, 50)) {
-      if (speed > 5) move(dir, speed);
-    }
+    const bool swimming = (ms.flags & q3mfl::kSwimming) != 0;
+    const float speed = approach_speed(360, 360, 6, d, 60);
+    const bool over_barrier = !swimming && barrier_jump(dir, 50);
+    if (!over_barrier && speed > 5) move(dir, speed);
     r.dir = dir;
-    if (ms.flags & q3mfl::kSwimming) r.flags |= q3mr::kSwimView;
+    r.flags |= swimming ? q3mr::kSwimView : 0;
     ms.way_until = 0;
     return true;
   }
-
   // Waiting at the way's start for the mover to come.
   void wait_for(sh::Vec3f to_start, float d, int32_t why, R& r) {
     check_blocked(to_start, false, r);
@@ -697,20 +705,19 @@ struct Mover {
 
   // Onto the mover: to its centre when close to the start, nearer the centre, or past it.
   void board(const Q3AasWay& w, sh::Vec3f to_start, float d1, R& r) {
+    const bool swimming = (ms.flags & q3mfl::kSwimming) != 0;
     sh::Vec3f to_mid = mover_bottom(w) - ms.origin;
-    if (!(ms.flags & q3mfl::kSwimming)) to_mid.z = 0;
+    if (!swimming) to_mid.z = 0;
     const float d2 = sh::normalize(to_mid);
-    const bool mid = d1 < 20 || d2 < d1 || sh::dot(to_start, to_mid) < 0;
-    const sh::Vec3f dir = mid ? to_mid : to_start;
+    // Onto the middle once near the start, when the middle is nearer, or when it lies behind.
+    const bool middle = d1 < 20 || d2 < d1 || sh::dot(to_start, to_mid) < 0;
+    const sh::Vec3f dir = middle ? to_mid : to_start;
+    const float speed = approach_speed(400, 400, 6, middle ? d2 : d1, 60);
     check_blocked(dir, false, r);
-    float d = mid ? d2 : d1;
-    if (d > 60) d = 60;
-    const float speed = 400 - (400 - 6 * d);
-    if (!(ms.flags & q3mfl::kSwimming) && !barrier_jump(dir, 50)) move(dir, speed);
     r.dir = dir;
-    if (ms.flags & q3mfl::kSwimming) r.flags |= q3mr::kSwimView;
+    r.flags |= swimming ? q3mr::kSwimView : 0;
+    if (!swimming && !barrier_jump(dir, 50)) move(dir, speed);
   }
-
   sh::Vec3f towards_start(const Q3AasWay& w, float& d) const {
     sh::Vec3f dir = w.start - ms.origin;
     if (!(ms.flags & q3mfl::kSwimming)) dir.z = 0;
@@ -769,42 +776,51 @@ struct Mover {
     R r;
     sh::Vec3f start, end, now;
     bob_ends(w, start, end, now);
+    const bool swimming = (ms.flags & q3mfl::kSwimming) != 0;
+    const auto heading = [&](sh::Vec3f to, float& d) {
+      sh::Vec3f dir = to - ms.origin;
+      if (!swimming) dir.z = 0;
+      d = sh::normalize(dir);
+      return dir;
+    };
     const sh::Vec3f off_end = now - end;
-    if (sh::length(off_end) < 16) {
-      sh::Vec3f dir = w.end - ms.origin;
-      if (!(ms.flags & q3mfl::kSwimming)) dir.z = 0;
-      float d = sh::normalize(dir);
-      if (d > 60) d = 60;
-      const float speed = 360 - (360 - 6 * d);
-      // As shipped: the move goes along the platform's offset, not towards the way's end.
-      if (speed > 5) move(off_end, speed);
-      r.dir = off_end;
-      if (ms.flags & q3mfl::kSwimming) r.flags |= q3mr::kSwimView;
+    float d = 0;
+    if (sh::length(off_end) >= 16) {
+      // The platform is away from its end: back to beneath it.
+      const sh::Vec3f dir = heading(mover_bottom(w), d);
+      if (d <= 5) return r;
+      move(dir, approach_speed(400, 400, 4, d, 100));
+      r.dir = dir;
       return r;
     }
-    sh::Vec3f dir = mover_bottom(w) - ms.origin;
-    if (!(ms.flags & q3mfl::kSwimming)) dir.z = 0;
-    float d = sh::normalize(dir);
-    if (d > 5) {
-      if (d > 100) d = 100;
-      move(dir, 400 - (400 - 4 * d));
-      r.dir = dir;
-    }
+    heading(w.end, d);
+    const float speed = approach_speed(360, 360, 6, d, 60);
+    // As shipped: the move goes along the platform's offset, not towards the way's end.
+    if (speed > 5) move(off_end, speed);
+    r.dir = off_end;
+    r.flags |= swimming ? q3mr::kSwimView : 0;
     return r;
+  }
+  // Whether the view the bot has is within 5 degrees of `want` in pitch and yaw.
+  bool looks(sh::Vec3f want) const {
+    return std::fabs(turn_between(want.x, ms.view.x)) < 5 &&
+           std::fabs(turn_between(want.y, ms.view.y)) < 5;
   }
 
   R weapon_jump(const Q3AasWay& w, int32_t weapon, bool aims_first) {
     R r;
     sh::Vec3f dir = flat_to(w.start, ms.origin);
-    float d = sh::normalize(dir);
+    const float d = sh::normalize(dir);
+    const auto straight_down = [](sh::Vec3f along) {
+      sh::Vec3f v = gc::q3_to_angles(along);
+      v.x = 90;
+      return v;
+    };
     // The rocket jump looks down its way before it checks the aim; the BFG jump checks the aim
     // it has not set yet (straight ahead), as shipped.
-    if (aims_first) {
-      r.view = gc::q3_to_angles(dir);
-      r.view.x = 90;
-    }
-    if (d < 5 && std::fabs(turn_between(r.view.x, ms.view.x)) < 5 &&
-        std::fabs(turn_between(r.view.y, ms.view.y)) < 5) {
+    const sh::Vec3f checked = aims_first ? straight_down(dir) : sh::Vec3f{};
+    const bool fires = d < 5 && looks(checked);
+    if (fires) {
       dir = flat_to(w.end, ms.origin);
       sh::normalize(dir);
       act(q3act::kJump);
@@ -812,20 +828,16 @@ struct Mover {
       move(dir, 800);
       ms.jumped_way = ms.last_way;
     } else {
-      if (d > 80) d = 80;
-      move(dir, 400 - (400 - 5 * d));
+      move(dir, approach_speed(400, 400, 5, d, 80));
     }
-    r.view = gc::q3_to_angles(dir);
-    r.view.x = 90;  // straight down
+    r.view = straight_down(dir);
     hands.view = r.view;
-    r.flags |= q3mr::kMovementViewSet;
     hands.weapon = weapon;
     r.weapon = weapon;
-    r.flags |= q3mr::kMovementWeapon;
+    r.flags |= q3mr::kMovementViewSet | q3mr::kMovementWeapon;
     r.dir = dir;
     return r;
   }
-
   R weapon_jump_air(const Q3AasWay& w) {
     R r;
     if (!ms.jumped_way) return r;
@@ -867,68 +879,64 @@ struct Mover {
   }
 
   // The way's hands on the ground (`air` false) or finishing it in the air.
-  R travel(const Q3AasWay& w, bool air) {
-    switch (static_cast<Q3Travel>(kind_of(w))) {
-      case Q3Travel::walk:
-        return walk(w);
-      case Q3Travel::crouch:
-        return air ? R{} : crouch(w);
-      case Q3Travel::barrier_jump:
-        return air ? barrier_air(w) : barrier(w);
-      case Q3Travel::ladder:
-        return ladder(w);
-      case Q3Travel::walk_off_ledge:
-        return air ? off_ledge_air(w) : off_ledge(w);
-      case Q3Travel::jump:
-        return air ? jump_air(w) : jump(w);
-      case Q3Travel::swim:
-        return swim(w);
-      case Q3Travel::water_jump:
-        return air ? water_jump_air(w) : water_jump(w);
-      case Q3Travel::teleport:
-        return air ? R{} : teleport(w);
-      case Q3Travel::elevator:
-        return air ? elevator_air(w) : elevator(w);
-      case Q3Travel::rocket_jump:
-        return air ? weapon_jump_air(w) : weapon_jump(w, lib.rocket_weapon, true);
-      case Q3Travel::bfg_jump:
-        return air ? weapon_jump_air(w) : weapon_jump(w, lib.bfg_weapon, false);
-      case Q3Travel::jump_pad:
-        return air ? jump_pad_air(w) : jump_pad(w);
-      case Q3Travel::func_bob:
-        return air ? bob_air(w) : bob(w);
-      default:
-        return R{};
-    }
-  }
+  R rocket_jump(const Q3AasWay& w) { return weapon_jump(w, lib.rocket_weapon, true); }
+  R bfg_jump(const Q3AasWay& w) { return weapon_jump(w, lib.bfg_weapon, false); }
+  R nothing(const Q3AasWay&) { return R{}; }
 
+  // Each kind of way's hands on the ground and in the air, by the kind's number.
+  using Hands = R (Mover::*)(const Q3AasWay&);
+  struct KindHands {
+    Hands ground, air;
+  };
+  static constexpr KindHands kHands[] = {
+      {&Mover::nothing, &Mover::nothing},              // 0: no kind
+      {&Mover::nothing, &Mover::nothing},              // invalid
+      {&Mover::walk, &Mover::walk},                    // walk
+      {&Mover::crouch, &Mover::nothing},               // crouch
+      {&Mover::barrier, &Mover::barrier_air},          // barrier jump
+      {&Mover::jump, &Mover::jump_air},                // jump
+      {&Mover::ladder, &Mover::ladder},                // ladder
+      {&Mover::off_ledge, &Mover::off_ledge_air},      // walk off a ledge
+      {&Mover::swim, &Mover::swim},                    // swim
+      {&Mover::water_jump, &Mover::water_jump_air},    // water jump
+      {&Mover::teleport, &Mover::nothing},             // teleport
+      {&Mover::elevator, &Mover::elevator_air},        // elevator
+      {&Mover::rocket_jump, &Mover::weapon_jump_air},  // rocket jump
+      {&Mover::bfg_jump, &Mover::weapon_jump_air},     // BFG jump
+      {&Mover::nothing, &Mover::nothing},              // grapple (left out: see the header)
+      {&Mover::nothing, &Mover::nothing},              // double jump
+      {&Mover::nothing, &Mover::nothing},              // ramp jump
+      {&Mover::nothing, &Mover::nothing},              // strafe jump
+      {&Mover::jump_pad, &Mover::jump_pad_air},        // jump pad
+      {&Mover::bob, &Mover::bob_air},                  // bobbing platform
+  };
+  R travel(const Q3AasWay& w, bool air) {
+    const int32_t kind = kind_of(w);
+    if (kind < 0 || static_cast<size_t>(kind) >= std::size(kHands)) return R{};
+    const KindHands& h = kHands[static_cast<size_t>(kind)];
+    return (this->*(air ? h.air : h.ground))(w);
+  }
   R in_goal_area(const Q3BotGoal& goal) {
-    R r;
-    sh::Vec3f dir = flat_to(goal.origin, ms.origin);
-    if (ms.flags & q3mfl::kSwimming) {
-      dir.z = goal.origin.z - ms.origin.z;
-      r.travel = static_cast<int32_t>(Q3Travel::swim);
-    } else {
-      r.travel = static_cast<int32_t>(Q3Travel::walk);
-    }
-    float d = sh::normalize(dir);
-    if (d > 100) d = 100;
-    float speed = 400 - (400 - 4 * d);
-    if (speed < 10) speed = 0;
-    check_blocked(dir, true, r);
-    move(dir, speed);
-    r.dir = dir;
-    if (ms.flags & q3mfl::kSwimming) {
-      r.view = gc::q3_to_angles(dir);
-      r.flags |= q3mr::kSwimView;
-    }
+    const bool swimming = (ms.flags & q3mfl::kSwimming) != 0;
+    // The way chosen is let go: the next frame outside the goal's area chooses afresh.
     ms.last_way = 0;
     ms.last_area = 0;
     ms.last_goal_area = goal.area;
+    R r;
+    r.travel = static_cast<int32_t>(swimming ? Q3Travel::swim : Q3Travel::walk);
+    sh::Vec3f dir = flat_to(goal.origin, ms.origin);
+    if (swimming) dir.z = goal.origin.z - ms.origin.z;
+    const float speed = approach_speed(400, 400, 4, sh::normalize(dir), 100);
+    check_blocked(dir, true, r);
+    move(dir, speed < 10 ? 0 : speed);
+    r.dir = dir;
+    if (swimming) {
+      r.view = gc::q3_to_angles(dir);
+      r.flags |= q3mr::kSwimView;
+    }
     ms.last_origin = ms.origin;
     return r;
   }
-
   // Standing on an entity: a plat or a bobbing platform takes its own way; a door or a static
   // model is fine inside an area with ways; anything else blocks. True when the move ends here.
   bool on_entity(R& r) {
@@ -1120,60 +1128,73 @@ Q3BotMoveResult q3_bot_move_to_goal(Q3BotLib& lib, Q3BotMoveState& ms, const Q3B
   return r;
 }
 
+namespace {
+
+// Whether a step (or with `jump` a jump) along `flat` at `speed` is safe by the bot map's
+// foresight: it ends no hard landing, slime or lava, a jump comes down within its 30 frames onto
+// no gap, and it carries the bot at least half a think's run.
+bool safe_step(Q3BotLib& lib, const Q3BotMoveState& ms, Mover& m, sh::Vec3f flat, float speed,
+               bool jump, int32_t presence) {
+  constexpr int32_t kHarm = q3se::kHardLanding | q3se::kEnterSlime | q3se::kEnterLava;
+  constexpr int32_t kWet = q3se::kEnterWater | kHarm;
+  Q3AasMoveAsk ask;
+  ask.entity = ms.entity;
+  ask.origin = {ms.origin.x, ms.origin.y, ms.origin.z + 0.5f};
+  ask.presence = presence;
+  ask.velocity = ms.velocity;
+  ask.wish = flat * speed;
+  ask.wish.z = jump ? 400.0f : ask.wish.z;
+  ask.frames = jump ? 30 : 2;
+  ask.wish_frames = jump ? 1 : 2;
+  ask.stop = jump ? (kWet | q3se::kHitGround) : kWet;
+  Q3AasMove seen;
+  q3_aas_predict(*lib.aas, &lib.links, lib.world, lib.physics, ask, seen);
+  if (jump && seen.frames >= ask.frames) return false;  // never came down
+  if (seen.stopped_by & kHarm) return false;
+  if (seen.stopped_by & q3se::kHitGround) {
+    sh::Vec3f along = seen.velocity;
+    sh::normalize(along);
+    for (const sh::Vec3f on : {along, flat})
+      if (m.gap_distance(seen.end, on, ms.entity) > 0) return false;
+  }
+  return sh::length(flat_to(seen.end, ms.origin)) >= speed * ms.think_time * 0.5f;
+}
+
+}  // namespace
+
 bool q3_bot_move_in_direction(Q3BotLib& lib, Q3BotMoveState& ms, sh::Vec3f dir, float speed,
                               int32_t kind) {
   if (!lib.aas || ms.client < 0 || static_cast<size_t>(ms.client) >= lib.hands.size()) return false;
   Mover m(lib, ms);
+  // In water any way goes.
   if (q3_aas_swimming(lib.world, ms.origin)) {
     sh::Vec3f unit = dir;
     sh::normalize(unit);
     m.move(unit, speed);
     return true;
   }
-  if (q3_aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity))
-    ms.flags |= q3mfl::kOnGround;
-  if (!(ms.flags & q3mfl::kOnGround)) {
+  const bool grounded =
+      (ms.flags & q3mfl::kOnGround) ||
+      q3_aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity);
+  if (grounded) ms.flags |= q3mfl::kOnGround;
+  if (!grounded) {
     // In the air after a barrier jump: steer once near the top or coming down.
-    if ((ms.flags & q3mfl::kBarrierJump) && ms.velocity.z < 50) m.move(dir, speed);
+    const bool steering = (ms.flags & q3mfl::kBarrierJump) && ms.velocity.z < 50;
+    if (steering) m.move(dir, speed);
     return true;
   }
   if (m.barrier_jump(dir, speed)) return true;
   ms.flags &= ~q3mfl::kBarrierJump;
-  const int32_t presence =
-      (kind & q3mv::kCrouch) && !(kind & q3mv::kJump) ? kQ3AasPresenceCrouch : kQ3AasPresenceStand;
   sh::Vec3f flat{dir.x, dir.y, 0};
   sh::normalize(flat);
-  if (!(kind & q3mv::kJump) && m.gap_distance(ms.origin, flat, ms.entity) > 0) kind |= q3mv::kJump;
-  Q3AasMoveAsk ask;
-  ask.entity = ms.entity;
-  ask.origin = ms.origin;
-  ask.origin.z += 0.5f;
-  ask.presence = presence;
-  ask.velocity = ms.velocity;
-  ask.wish = flat * speed;
-  if (kind & q3mv::kJump) {
-    ask.wish.z = 400;
-    ask.frames = 30;
-    ask.wish_frames = 1;
-    ask.stop = q3se::kHitGround | q3se::kHardLanding | q3se::kEnterWater | q3se::kEnterSlime |
-               q3se::kEnterLava;
-  } else {
-    ask.frames = ask.wish_frames = 2;
-    ask.stop = q3se::kHardLanding | q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava;
-  }
-  Q3AasMove move;
-  q3_aas_predict(*lib.aas, &lib.links, lib.world, lib.physics, ask, move);
-  if (move.frames >= ask.frames && (kind & q3mv::kJump)) return false;
-  if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding)) return false;
-  if (move.stopped_by & q3se::kHitGround) {
-    sh::Vec3f along = move.velocity;
-    sh::normalize(along);
-    if (m.gap_distance(move.end, along, ms.entity) > 0) return false;
-    if (m.gap_distance(move.end, flat, ms.entity) > 0) return false;
-  }
-  if (sh::length(flat_to(move.end, ms.origin)) < speed * ms.think_time * 0.5f) return false;
-  if (kind & q3mv::kJump) m.act(q3act::kJump);
-  if (kind & q3mv::kCrouch) m.act(q3act::kCrouch);
+  // A gap ahead is jumped.
+  const bool jump = (kind & q3mv::kJump) || m.gap_distance(ms.origin, flat, ms.entity) > 0;
+  const bool crouch = (kind & q3mv::kCrouch) != 0;
+  const int32_t presence =
+      crouch && !(kind & q3mv::kJump) ? kQ3AasPresenceCrouch : kQ3AasPresenceStand;
+  if (!safe_step(lib, ms, m, flat, speed, jump, presence)) return false;
+  if (jump) m.act(q3act::kJump);
+  if (crouch) m.act(q3act::kCrouch);
   m.move(flat, speed);
   return true;
 }

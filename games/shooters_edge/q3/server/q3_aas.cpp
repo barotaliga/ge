@@ -22,7 +22,7 @@ constexpr uint32_t kMark =
     (uint32_t{'S'} << 24) | (uint32_t{'A'} << 16) | (uint32_t{'A'} << 8) | uint32_t{'E'};
 constexpr int32_t kOldVersion = 4, kVersion = 5;
 constexpr int kLumps = 14;
-constexpr size_t kTableAt = 12, kHeaderSize = kTableAt + kLumps * 8;
+constexpr size_t kTableAt = 12, kHeaderSize = kTableAt + static_cast<size_t>(kLumps) * 8;
 
 // Little-endian numbers in and out.
 int32_t i32(const uint8_t* p) {
@@ -315,8 +315,8 @@ bool q3_aas_read(std::span<const uint8_t> bytes, Q3Aas& out, std::string& error)
   out.map_checksum = i32(header.data() + 8);
   for (int l = 0; l < kLumps; ++l) {
     const Lump& kind = lumps()[static_cast<size_t>(l)];
-    const int64_t at = i32(header.data() + kTableAt + l * 8);
-    const int64_t length = i32(header.data() + kTableAt + l * 8 + 4);
+    const int64_t at = i32(header.data() + kTableAt + static_cast<size_t>(l) * 8);
+    const int64_t length = i32(header.data() + kTableAt + static_cast<size_t>(l) * 8 + 4);
     if (at < 0 || length < 0 || at + length > size_of(bytes.size())) {
       error = std::string("the bot map's ") + kind.name + " lump (" + std::to_string(length) +
               " bytes at " + std::to_string(at) + ") lies outside the file's " +
