@@ -34,6 +34,7 @@ void create_server(Server& sv, const ServerSettings& set, const std::vector<Brus
   sv.edicts.assign(static_cast<size_t>(sv.set.max_edicts), Edict{});
   sv.touched.assign(static_cast<size_t>(sv.set.max_edicts), 0);
   sv.clients.assign(static_cast<size_t>(sv.set.maxclients), ClientSlot{});
+  sv.ran.reserve(static_cast<size_t>(kMaxClients) * 8);  // a frame's commands, never grown in play
   sv.models.reserve(models.size() + 1);
   sv.models.push_back(BrushModel{});  // modelindex 0: none
   for (const BrushModel& m : models) sv.models.push_back(m);

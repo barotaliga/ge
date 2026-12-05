@@ -11,7 +11,9 @@
 //   ends inside a word is no tag ("razor" and "raven" keep their names).
 //
 // A cut never leaves a name empty: a player named as his tag alone keeps it. The names are any
-// game's: bytes above 127 and the font's own marks are read as the letters they draw.
+// game's: bytes above 127 and the font's own marks are read as the letters they draw, and a
+// name's colour marks (a caret and the character after it) are left out of the name shown, which
+// the HUD draws in its side's colour.
 //
 // ge:summary Short names: a clan tag cut from the front of names, by a list or by a team's own
 // ge:keywords short-names short_name clan-tag prefix prefixes team-tag hud-names names
@@ -35,8 +37,8 @@ struct ShortNames {
 // nothing would be left).
 std::string_view short_name(std::string_view name, std::string_view prefixes);
 
-// Every slot's shown name into `out` (as long as `names`; `teams` may be shorter: no team). An
-// empty slot stays empty.
+// Every slot's shown name into `out` (as long as `names`; `teams` may be shorter: no team), its
+// colour marks left out. An empty slot stays empty.
 void short_names(std::span<const std::string> names, std::span<const std::string> teams,
                  const ShortNames& how, std::span<std::string> out);
 

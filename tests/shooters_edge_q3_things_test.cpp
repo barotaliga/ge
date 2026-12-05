@@ -233,6 +233,30 @@ TEST(the_viewers_own_weapon_hangs_before_the_eye_in_the_frames_own_view_alone) {
   CHECK(stage.frame(scene).meshes.empty());
 }
 
+TEST(the_player_moves_their_own_weapon_or_hides_it) {
+  Stage stage;
+  CHECK(stage.open());
+  stage.eye.eye[0] = 0, stage.eye.eye[1] = 64, stage.eye.eye[2] = 50;
+  sc::Q3Scene scene;
+  scene.time_ms = 0;
+  sc::Q3SceneFigure own = standing(0, 0, 0);
+  own.own = true;
+  own.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(own);
+  // cg_gunX, cg_gunY and cg_gunZ: ahead, to the left and up along the view.
+  stage.picture.q3fx.gun_ahead = 3, stage.picture.q3fx.gun_left = 4, stage.picture.q3fx.gun_up = 5;
+  const sc::ThingsDrawn moved = stage.frame(scene);
+  CHECK(moved.meshes.size() == size_t{2});
+  CHECK(near(moved.meshes[0].place.origin[0], 10 + 3) &&
+        near(moved.meshes[0].place.origin[1], 64 - 6 + 4) &&
+        near(moved.meshes[0].place.origin[2], 50 - 8 + 5));
+  // cg_drawGun 0: no weapon, its barrel or its flash.
+  stage.picture.q3fx = {};
+  stage.picture.q3fx.draw_gun = false;
+  scene.figures[0].fired_ms = 10;
+  CHECK(stage.frame(scene).meshes.empty());
+}
+
 TEST(a_level_read_before_anyone_is_known_still_draws_its_things) {
   // A server just joined: the level is read before the first snapshot names a player.
   Stage stage;

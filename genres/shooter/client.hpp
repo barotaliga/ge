@@ -32,6 +32,8 @@
 //  7. unless a `not` solid: relinked with trigger touches, then each solid the move touched that
 //     has not touched this player in this packet and has a touch function runs it (self the
 //     solid, other the player).
+// Each command run is kept on the server's `ran` list as the speed check left it (before the
+// split), and each command the single-player clock's frame thinks with, its length the frame's.
 // THE POST-THINK after a packet: not a spectator, the post-think (time the server's) with the
 // same landing guard, then the new missile; a spectator runs the spectator think instead.
 //

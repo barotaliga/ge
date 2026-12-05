@@ -155,6 +155,13 @@ struct BotClip {
   int ground = 0;
 };
 
+// A command as one player's run took it (`run_player_command`): the player's slot and the command
+// as the speed check left it (before a long one is split).
+struct RanCommand {
+  int slot = 0;
+  MoveCmd cmd;
+};
+
 struct Server {
   ServerSettings set;
   std::vector<Edict> edicts;  // reserved to set.max_edicts; [0] the world
@@ -208,6 +215,11 @@ struct Server {
   bool (*bot_clipped)(void* ctx, Server& sv, int e, const BotClip& clip, MoveCmd& retry) = nullptr;
   void* bot_clipped_ctx = nullptr;
   bool bot_retrying = false;  // a retried bot move runs: it is not asked again
+  // THE COMMANDS RUN, in the order run (client.hpp): every player's command as the speed check let
+  // it through, a lost packet's repeats too, for a recording's commands track (the server core's
+  // `ServerGame::tv_commands`). Started over at each `server_frame` and by the rules' runner before
+  // each of its frames, so it holds one frame's worth.
+  std::vector<RanCommand> ran;
   LoopCounts counts;
 };
 

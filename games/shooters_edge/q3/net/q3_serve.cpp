@@ -9,6 +9,7 @@
 #include <cstdlib>
 
 #include "net/address.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/server/match_rules.hpp"
@@ -169,6 +170,24 @@ std::string ask_in(Q3Serve& s, int slot, const std::string& info, bool first_tim
   return sv::q3_client_connect(g, slot, first_time, false);
 }
 
+// A player's command handed to the rules, and kept for a recording (`Q3Serve::commands`).
+void arrived(Q3Serve& s, int n, const gc::Q3Command& cmd) {
+  if (s.command_time.size() <= size_t(n)) s.command_time.resize(size_t(n) + 1, -1);
+  int32_t& last = s.command_time[size_t(n)];
+  ge::replay::PlayerCommand c;
+  c.player = uint32_t(n);
+  c.msec = last < 0 ? 0u : uint32_t(std::clamp(cmd.server_time - last, 0, 1000));
+  last = cmd.server_time;
+  c.buttons = uint32_t(cmd.buttons);
+  for (int k = 0; k < 3; k++) c.view[k] = gc::q3_short_to_angle(int16_t(cmd.angles[k]));
+  c.move[0] = cmd.forward_move;
+  c.move[1] = cmd.right_move;
+  c.move[2] = cmd.up_move;
+  c.select = cmd.weapon;
+  s.commands.push_back(c);
+  sv::q3_client_command_arrived(*s.game, n, cmd);
+}
+
 void take_events(Q3Serve& s) {
   sv::Q3Game& g = *s.game;
   std::vector<Q3ServerEvent> events = std::move(s.host.end.events);
@@ -189,10 +208,11 @@ void take_events(Q3Serve& s) {
       case Q3ServerEvent::Kind::began:
         if (!known) break;
         sv::q3_client_begin(g, n);
-        sv::q3_client_command_arrived(g, n, e.move);
+        if (size_t(n) < s.command_time.size()) s.command_time[size_t(n)] = -1;
+        arrived(s, n, e.move);
         break;
       case Q3ServerEvent::Kind::move:
-        if (known) sv::q3_client_command_arrived(g, n, e.move);
+        if (known) arrived(s, n, e.move);
         break;
       case Q3ServerEvent::Kind::command: {
         if (!known) break;
@@ -352,7 +372,7 @@ void q3_serve_restart(Q3Serve& serve) {
     }
     if (slot.state == Q3SlotState::active) {
       sv::q3_client_begin(g, int(n));
-      sv::q3_client_command_arrived(g, int(n), slot.last_move);
+      arrived(serve, int(n), slot.last_move);
     }
   }
   run_frame(serve, kSettleMs);
@@ -444,6 +464,7 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   const int32_t now_ms = int32_t(now_us / 1000);
   const int64_t passed_us = serve.last_us < 0 ? 0 : now_us - serve.last_us;
   serve.last_us = now_us;
+  serve.commands.clear();
   // What a browser's status ask is told of each client, as the rules hold it now.
   if (serve.running)
     for (size_t n = 0; n < end.slots.size() && int(n) < serve.game->set.max_clients; n++) {
