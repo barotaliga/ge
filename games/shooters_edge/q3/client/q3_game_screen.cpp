@@ -135,9 +135,7 @@ void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_
   hud::q3_lag_frame(lag_memory, static_cast<int>(std::lround(since_ms)) - snapshot_gap_ms_);
 }
 
-// cg_viewsize under 100: the border round the smaller view tiled with the game's backtile picture,
-// a tile 64 pixels square from the top left of the window.
-static void tile_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
+void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
   if (share >= 100 || width <= 0 || height <= 0) return;
   const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
   if (tile == nullptr || tile->image.width <= 0 || tile->image.height <= 0) return;
@@ -291,7 +289,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     materials_read_ = true;
   }
   if (draw_hosted(dl, *view, width, height)) return true;
-  tile_border(dl, art, view_share, width, height);
+  draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
   ++fps_frames_;
   if (t < fps_from_ || t - fps_from_ >= 0.5) {

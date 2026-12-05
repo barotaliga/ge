@@ -41,6 +41,10 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 // clock's zero, the warm-up, the flags, the vote, and every player's name, head and picture.
 void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in);
 
+// cg_viewsize under 100 (`share`): the border round the smaller view (screen_2d.hpp's view_rect)
+// tiled with the game's gfx/2d/backtile, a tile 64 pixels square from the window's top left.
+void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height);
+
 class Q3GameScreen final : public GameScreen {
  public:
   Q3GameScreen(const ClientModule& m, const ScreenSetup& setup);
