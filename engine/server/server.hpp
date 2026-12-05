@@ -69,6 +69,7 @@
 #include "net/session.hpp"
 #include "net/transport.hpp"
 #include "replay/commands.hpp"
+#include "replay/demo_name.hpp"
 #include "server/login.hpp"
 #include "server/match.hpp"
 #include "server/sheet.hpp"
@@ -101,6 +102,9 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string demo_dir = "demos";  // sv_demo_dir: the folder in the game's folder
   std::string demo_prefix;         // sv_demo_prefix: put in front of every recording's name
   std::string demo_suffix;         // sv_demo_suffix: put after it, before the extension
+  // demo_name_multiview, demo_name_pov: how recordings are named (replay/demo_name.hpp).
+  std::string demo_name_multiview = std::string(replay::kDemoNameMultiview);
+  std::string demo_name_pov = std::string(replay::kDemoNamePov);
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full

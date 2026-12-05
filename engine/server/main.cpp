@@ -499,6 +499,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
   std::ofstream match_out;
   std::string match_path;
+  std::string match_map;      // the map the match began on
+  int64_t match_began_s = 0;  // when it began, Unix seconds
   const auto match_write = [&] {
     const std::span<const uint8_t> fresh = record_fresh(matches.rec);
     match_out.write(reinterpret_cast<const char*>(fresh.data()),
@@ -507,6 +509,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   const auto match_done = [&] {
     match_write();
     match_out.close();
+    // Named now that its sides are known (demo_name_multiview).
+    const net::MatchReport* named = matches.rec.summarised ? &s.reports.back() : nullptr;
+    if (std::string why;
+        match_out &&
+        !match_name_file(
+            match_path, s.config.demo_name_multiview, demo_folder(s.config),
+            match_name_facts(named, match_map, match_began_s, game.base_dir, s.config.hostname),
+            why))
+      std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, why.c_str());
     if (!match_out)
       std::fprintf(stderr, "%s: the match's recording %s was cut short: check the disk\n",
                    game.binary, match_path.c_str());
@@ -551,7 +562,9 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
         const std::string map = server_map(s);  // the map played now, not the one started on
-        const std::filesystem::path named = match_record_name(map, wall_unix_us() / 1000000);
+        match_map = map;
+        match_began_s = wall_unix_us() / 1000000;
+        const std::filesystem::path named = match_record_name(map, match_began_s);
         match_path = (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
                          .string();
         match_out.open(match_path, std::ios::binary);

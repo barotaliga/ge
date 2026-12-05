@@ -383,9 +383,9 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "Whether the server records every match, from its start to its end, and keeps a clan "
        "fight's matches together.",
        CvarKind::integer, 0, 2,
-       "0: none (the default); 1: each match to demos/<map>-<date>-<time>.ged in the game's "
-       "folder, a match with the last one's line-up joining it in one series (.geds); 2: every "
-       "match a file of its own",
+       "0: none (the default); 1: each match to the demos folder in the game's folder, named by "
+       "demo_name_multiview, a match with the last one's line-up joining it in one series "
+       "(.geds); 2: every match a file of its own",
        &c.autorecord);
   const std::string demo_inputs = std::to_string(c.demo_inputs);
   bind("sv_demo_inputs", demo_inputs, cn::kServer,
@@ -408,6 +408,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   bind("sv_demo_suffix", c.demo_suffix, cn::kServer,
        "Text put after the name of every recording the server makes, before its extension.",
        CvarKind::text, -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_suffix);
+  // How the recordings are named (the match's at its end; a game's own seen by one player).
+  replay::add_demo_name_cvars(cvars, cn::kServer, &c.demo_name_pov, &c.demo_name_multiview);
   bind("sv_demo_maxsize", demo_max, cn::kServer,
        "The size at which the server ends a recording it is making, in kilobytes.",
        CvarKind::integer, 0, kAny, "0: no limit (the default); N: ended past N kilobytes",

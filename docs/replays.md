@@ -623,6 +623,34 @@ proprietary, downloaded under Discord's terms and never committed; it is a later
 game needs more than presence. The game's Discord application id is an identifier read from the
 environment or the game's own settings, never hard-coded in the engine.
 
+## A demo's name (M91a)
+
+`engine/replay/demo_name.hpp`. A recording is named from a template the player or the server sets,
+so a folder of demos sorts by date and reads at a glance: `demo_name_pov` names a demo seen by one
+player, `demo_name_multiview` one of every player at once.
+
+| Setting | Default | Example |
+| --- | --- | --- |
+| `demo_name_pov` | `{date}_{versus}_{map}_pov-{player}` | `1998-08-07_clan9_vs_deathrow_e1m2_pov-nikodemus` |
+| `demo_name_multiview` | `{date}_{versus}_{map}_multiview` | `1998-08-07_clan9_vs_deathrow_e1m2_multiview` |
+
+| Word | What it is |
+| --- | --- |
+| `{date}`, `{time}` | `YYYY-MM-DD` and `HH-MM-SS` in the local time the recording began |
+| `{year}` `{month}` `{day}` `{hour}` `{minute}` `{second}` | each part alone, two digits but the year |
+| `{map}`, `{game}`, `{mode}`, `{server}` | the map, the game's short name, the mode word (duel, 4on4, ffa...), the server's name |
+| `{player}`, `{pov}` | the player it is seen by; `pov-<player>`, or `multiview` for every player |
+| `{team}`, `{enemy}`, `{teams}` | the player's side, the first other side, every side joined by `_vs_` |
+| `{versus}` | a team game: the sides, the player's first; two players: `me_vs_them`; three or more without teams: `ffa`; one: `solo` |
+
+A part in `[square brackets]` is left out whole when a word in it is empty (`{map}[_{mode}]`), and
+an unknown `{word}` stays as written. Each value keeps letters, digits, `-` and `.`, anything else
+becoming `_`; runs of `_` fold to one, the ends are trimmed and a name stops at 120 characters.
+`free_demo_name` adds `_2`, `_3`... while a recording of that name is in the folder. A game's
+recorders fill `DemoNameFacts` (when, the map, the sides and their players, the player seen by) and
+call `fill_demo_name`; the server's matches are named this way when they end (`docs/servers.md` §
+Every match kept).
+
 ## Labs
 
 | Lab | Question | Row |

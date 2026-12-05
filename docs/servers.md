@@ -245,7 +245,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match (0, the default: the match starts with the map) | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
-| `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
+| `sv_autorecord` | 1: every match recorded by itself to `demos/` in the game's folder, named by `demo_name_multiview` when it ends, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
 | `sv_demo_inputs` | 1 (the default): the server's recordings and its TV broadcast keep what every player pressed, command by command (buttons, view angles, moves; `docs/tv.md` § Players' input); 0: none, for a server whose players' exact input is nobody else's business | server |
 | `sv_hotspots` | 1: each match the server records is read into its map's hot spots when it ends: `hotspots/<map>.hot` in the game's folder on disk, grown one match at a time and read by the server's bots (§ Every match kept); needs `sv_autorecord`; a game's rule, never voted on | game |
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
@@ -452,6 +452,12 @@ from that frame, every player's part, to `demos/<name>.ged` in the game's folder
 ends it; a mod switch or the server's end closes it too. It is a stream of its own beside
 `--record`, the TV and `sv_autorecord`. A name with `..`, `/`, `\` or `:` is refused, and so is a
 second recording while one runs.
+
+**A match's name.** While it is recorded the file is `<map>-<YYYYMMDD>-<HHMMSS>.ged`; when the match
+ends it takes its name from `demo_name_multiview` (`docs/replays.md` § A demo's name), the sides and
+players read from the game's match report (`1998-08-07_clan9_vs_deathrow_e1m2_multiview`), with
+`sv_demo_prefix` and `sv_demo_suffix` round it and `_2`, `_3`... when the name is taken. A game that
+reports no matches gets the date and the map alone. A series takes its first match's name.
 
 **A clan fight kept together.** With `sv_autorecord 1`, a match that ends with the same line-up as
 the match before it (the same sides, each with the same players, read from the game's match report)

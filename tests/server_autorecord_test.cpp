@@ -174,6 +174,54 @@ TEST(a_matchs_file_is_named_by_its_map_and_its_start) {
   CHECK(sv::match_record_name("", 0) == "match-19700101-000000.ged");
 }
 
+// A finished match takes its name from demo_name_multiview: the report's sides (teams, or one
+// per player), the prefix and suffix round it, a number when the name is taken.
+TEST(a_finished_match_is_named_by_its_sides) {
+  namespace fs = std::filesystem;
+  gn::MatchReport r;
+  r.map = "dm2";
+  r.mode = "2on2";
+  for (const auto& [name, team] : {std::pair{"ann", "red"}, {"bob", "blue"}, {"cid", "red"}}) {
+    gn::ReportPlayer p;
+    p.name = name;
+    p.team = team;
+    r.players.push_back(p);
+  }
+  ge::replay::DemoNameFacts f = sv::match_name_facts(&r, "start", 902525405, "qw", "pub");
+  f.utc_offset_s = 0;
+  CHECK(f.teams && f.sides.size() == 2 && f.sides[0].name == "blue" && f.map == "dm2");
+  CHECK(ge::replay::fill_demo_name(ge::replay::kDemoNameMultiview, f) ==
+        "1998-08-07_blue_vs_red_dm2_multiview");
+  const fs::path dir = fs::temp_directory_path() / "ge_autorecord_name_test";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  sv::DemoFolder folder;
+  folder.prefix = "pub-";
+  std::string error;
+  for (const char* first : {"dm2-19980807-213005.ged", "dm2-19980807-220000.ged"}) {
+    std::string path = (dir / first).string();
+    std::ofstream(path) << "x";
+    CHECK_MSG(sv::match_name_file(path, "{date}_{versus}", folder, f, error), error);
+  }
+  CHECK(fs::exists(dir / "pub-1998-08-07_blue_vs_red.ged"));
+  CHECK(fs::exists(dir / "pub-1998-08-07_blue_vs_red_2.ged"));
+  // No report: the map and the start alone, one side per player in a game without teams.
+  ge::replay::DemoNameFacts bare = sv::match_name_facts(nullptr, "e1m2", 902525405, "qw", "pub");
+  bare.utc_offset_s = 0;
+  CHECK(ge::replay::fill_demo_name(ge::replay::kDemoNameMultiview, bare) ==
+        "1998-08-07_e1m2_multiview");
+  gn::MatchReport duel;
+  duel.map = "dm6";
+  for (const char* name : {"ann", "bob"}) {
+    gn::ReportPlayer p;
+    p.name = name;
+    duel.players.push_back(p);
+  }
+  ge::replay::DemoNameFacts d = sv::match_name_facts(&duel, "", 902525405, "qw", "pub");
+  CHECK(!d.teams && d.sides.size() == 2);
+  fs::remove_all(dir);
+}
+
 namespace {
 
 std::vector<uint8_t> tiny_ged(const std::string& map) {

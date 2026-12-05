@@ -151,6 +151,49 @@ std::string match_lineup_title(const net::MatchReport& r) {
   return joined(words, " vs ");
 }
 
+replay::DemoNameFacts match_name_facts(const net::MatchReport* r, const std::string& map,
+                                       int64_t unix_s, const std::string& game,
+                                       const std::string& server) {
+  replay::DemoNameFacts f;
+  f.unix_s = unix_s;
+  f.utc_offset_s = replay::local_utc_offset(unix_s);
+  f.map = r != nullptr && !r->map.empty() ? r->map : map;
+  f.game = r != nullptr && !r->game.empty() ? r->game : game;
+  f.server = r != nullptr && !r->server.empty() ? r->server : server;
+  if (r == nullptr) return f;
+  f.mode = r->mode;
+  for (const auto& [team, names] : sides(*r)) {
+    if (team.empty()) {
+      for (const std::string& n : names) f.sides.push_back({n, {n}});
+    } else {
+      f.teams = true;
+      f.sides.push_back({team, names});
+    }
+  }
+  return f;
+}
+
+bool match_name_file(std::string& path, std::string_view tmpl, const DemoFolder& folder,
+                     const replay::DemoNameFacts& facts, std::string& error) {
+  namespace fs = std::filesystem;
+  const fs::path from(path);
+  const std::string stem = demo_name(folder, replay::fill_demo_name(tmpl, facts));
+  if (from.filename().string() == stem + ".ged") return true;
+  constexpr std::string_view kExts[] = {".ged", ".geds"};
+  const fs::path to =
+      from.parent_path() /
+      (replay::free_demo_name(from.parent_path(), stem, kExts) + from.extension().string());
+  std::error_code ec;
+  fs::rename(from, to, ec);
+  if (ec) {
+    error = "cannot rename " + path + " to " + to.string() + " (" + ec.message() +
+            "); the match keeps its first name";
+    return false;
+  }
+  path = to.string();
+  return true;
+}
+
 bool series_keep(SeriesKeeper& k, const std::string& ged_path, const std::string& lineup,
                  const std::string& title, int64_t now_us, std::string& said, std::string& error) {
   namespace fs = std::filesystem;
