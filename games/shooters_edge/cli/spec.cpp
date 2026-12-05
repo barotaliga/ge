@@ -7,6 +7,7 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
 
+#include "shooters_edge/cli/bots_train.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
@@ -1024,6 +1025,8 @@ gc::Spec make() {
        {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
   for (const gc::Command& c : hotspots_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : hotspots_flags()) s.command_flags.push_back(f);
+  for (const gc::Command& c : bots_train_commands()) s.commands.push_back(c);
+  for (const gc::CommandFlags& f : bots_train_flags()) s.command_flags.push_back(f);
   s.commands.push_back(
       {"map pack", "<name>|--all",
        "a map and the files it names (sounds, models, sky, light) packed as maps/<name>.pak "
@@ -1067,7 +1070,10 @@ gc::Spec make() {
       "one to share. `hotspots build <recordings or folders>` reads matches into each map's hot "
       "spot file (`<map>.hot`: where damage was dealt and taken, kills, deaths, rocket jumps, time "
       "spent) and its pictures from above; `hotspots draw <file>` draws one again and `hotspots "
-      "maps <folder>` says which map each recording is of.";
+      "maps <folder>` says which map each recording is of. `bots train <folders>` reads new "
+      "recordings into the bots' training store and trains their net again on them and a share of "
+      "the older ones (a daily job's command; `sv_botnet` names the net a server's bots move "
+      "with).";
   return s;
 }
 

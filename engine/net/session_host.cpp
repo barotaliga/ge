@@ -414,6 +414,15 @@ bool all_acked(const Node& node, int peer) {
 
 }  // namespace
 
+bool session_host_set_max_players(SessionHost& host, int max_players) {
+  max_players = std::clamp(max_players, 1, kMaxPlayers);
+  for (int s = max_players; s < host.config.max_players; s++)
+    if (host.players[s].used) return false;
+  host.config.max_players = max_players;
+  host.config.team_count = std::clamp(host.config.team_count, 0, max_players);
+  return true;
+}
+
 void session_host_init(SessionHost& host, const SessionConfig& config, Node& node, int64_t now_us) {
   host = SessionHost{};
   host.config = config;

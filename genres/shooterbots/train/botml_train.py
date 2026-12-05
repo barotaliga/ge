@@ -9,6 +9,10 @@ what the person picked, and writes it as a `.genet` file the game runs in C++
 
     python3 genres/shooterbots/train/botml_train.py rows.gerows [more.gerows ...] --out bot.genet
         [--epochs 8] [--width 256] [--depth 3] [--batch 4096] [--lr 0.001] [--device auto]
+    python3 genres/shooterbots/train/botml_train.py @rows.txt --out bot.genet   # a list, a path a line
+
+`secli bots train` (games/shooters_edge/cli/bots_train.hpp) keeps a store of rows and runs this over
+the new recordings and a share of the old ones.
 
 Needs numpy and PyTorch. `--device auto` takes a GPU when there is one (Apple's `mps`, then
 `cuda`), else the CPU. One row in ten (whole blocks of 8192 rows in file order, so a held-out row's
@@ -63,8 +67,8 @@ def write_net(path, version, inputs, layers):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Train the bots' net from rows files.")
-    p.add_argument("rows", nargs="+", help="rows files (.gerows) of one view version")
+    p = argparse.ArgumentParser(description="Train the bots' net from rows files.", fromfile_prefix_chars="@")
+    p.add_argument("rows", nargs="+", help="rows files (.gerows) of one view version; @<list> reads their paths a line each")
     p.add_argument("--out", required=True, help="the weights file to write (.genet)")
     p.add_argument("--epochs", type=int, default=8)
     p.add_argument("--width", type=int, default=256)

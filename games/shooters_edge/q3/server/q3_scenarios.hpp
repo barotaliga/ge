@@ -131,6 +131,8 @@ struct Q3ScenarioHall {
 std::unique_ptr<Q3ScenarioHall> q3_scenario_hall(std::string* error);
 // The hall's entities, as a map's entity text.
 std::string_view q3_scenario_entities();
+// The hall and its entities as a map file of the game's own family, as a server reads a level.
+bool q3_scenario_hall_file(std::vector<uint8_t>& out, std::string* error);
 const std::vector<Q3Scenario>& q3_scenarios();
 
 class Q3ScenarioRun {

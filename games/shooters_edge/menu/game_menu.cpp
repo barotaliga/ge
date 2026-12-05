@@ -719,6 +719,12 @@ void GameMenu::dress_quit(const Host& host) {
     ask->text = text;
   }
 }
+std::vector<std::string> GameMenu::take_hosted_sounds() {
+  std::vector<std::string> names;
+  if (hosted_ && game_table(*table_).hosted->take_sounds != nullptr)
+    game_table(*table_).hosted->take_sounds(hosted_.get(), names);
+  return names;
+}
 
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   in_level_ = host.in_level;

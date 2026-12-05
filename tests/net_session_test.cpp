@@ -149,6 +149,30 @@ TEST(session_full_lobby_refuses_the_next) {
   CHECK(w.host.stats.refused_joins == 1);
 }
 
+// The seats changed while the session runs: fewer refused while a seat past them is taken, then
+// taken once it is free; more seat the one refused before. The node's slots grow and shrink alike.
+TEST(session_seats_change_while_it_runs) {
+  World w(lobby(4), 5);
+  for (int i = 0; i < 3; i++) {
+    w.join(i, "p");
+    w.run(50);
+  }
+  w.run(300);
+  CHECK(session_player_count(w.host, false) == 3);
+  CHECK(!session_host_set_max_players(w.host, 2));  // seat 2 is taken
+  CHECK(w.host.config.max_players == 4);
+  CHECK(session_host_set_max_players(w.host, 3) && w.host.config.max_players == 3);
+  w.join(3, "late");
+  w.run(500);
+  CHECK(w.clients[3]->s.state == ClientState::lost);  // three seats, all taken
+  CHECK(session_host_set_max_players(w.host, 6) && w.host.config.max_players == 6);
+  w.join(4, "later");
+  w.run(500);
+  CHECK(session_player_count(w.host, false) == 4);
+  CHECK(!node_set_max_peers(w.host_n, 2));  // the clients' connections hold slots past 2
+  CHECK(node_set_max_peers(w.host_n, 32) && w.host_n.peers.size() == 32);
+}
+
 TEST(session_names_are_cleaned_and_capped) {
   World w(lobby(4), 2);
   w.join(0, "  a\tb\x01  ");

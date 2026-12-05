@@ -2,7 +2,7 @@
 // the window's size, the frame's input turned into the game's keys and pointer, its pages drawn.
 //
 // ge:summary A mod's own Quake III Arena menus in the window: input mapped, pages drawn
-// ge:keywords q3 ui hosted-menus mod-menu window key-mapping pointer console-lines
+// ge:keywords q3 ui hosted-menus mod-menu window key-mapping pointer console-lines menu-sounds
 // ge:skill ui progs shooter
 // ge:test tests/shooters_edge_q3_ui_host_test.cpp
 #include "shooters_edge/q3/client/q3_hosted_menus.hpp"
@@ -21,6 +21,7 @@
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/client/q3_ui_host.hpp"
 #include "shooters_edge/q3/defs/q3_keys.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -42,6 +43,7 @@ struct Menus {
   float pointer_x = -1, pointer_y = -1;
   float carry_x = 0, carry_y = 0;  // the pointer's motion not yet handed over (under one unit)
   int32_t clock_ms = 0;
+  std::vector<std::string> sounds;  // started and not yet taken: names in the sound folder
 };
 
 void say(Menus& m, const std::string& line) { m.console->print(line); }
@@ -49,6 +51,15 @@ void say(Menus& m, const std::string& line) { m.console->print(line); }
 // What the module printed and the console lines it ran, handed to the player's console (the lines
 // queued, so a line that changes the game runs after the module's call is over).
 void hand_over(Menus& m) {
+  if (const Q3ScreenModule* module = q3_ui_module(m.ui); module != nullptr) {
+    for (const Q3CgameSound& s : m.frame.sounds) {
+      std::string_view name = q3screen::name_of(*module, Q3CgameName::sound, s.sound);
+      // Named from the game's folder: the menu's player reads under its sound folder.
+      if (name.size() > 6 && server::q3_same_text(name.substr(0, 6), "sound/"))
+        name.remove_prefix(6);
+      if (!name.empty()) m.sounds.emplace_back(name);
+    }
+  }
   size_t from = 0;
   for (size_t end; (end = m.frame.printed.find('\n', from)) != std::string::npos; from = end + 1)
     if (end > from) m.console->print(m.frame.printed.substr(from, end - from));
@@ -192,10 +203,16 @@ void draw(void* menus, ge::ui::DrawList& list, int width, int height, double t) 
   hand_over(m);
 }
 
+void take_sounds(void* menus, std::vector<std::string>& names) {
+  Menus& m = *static_cast<Menus*>(menus);
+  names = std::move(m.sounds);
+  m.sounds.clear();
+}
+
 }  // namespace
 
 const menu::HostedMenus& q3_hosted_menus() {
-  static const menu::HostedMenus hooks{start, open, update, draw};
+  static const menu::HostedMenus hooks{start, open, update, draw, take_sounds};
   return hooks;
 }
 

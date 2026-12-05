@@ -207,6 +207,7 @@ struct Q3ServerEnd {
   uint8_t snapshot_bit = 0;  // kQ3SnapServerCount or 0
 
   std::vector<Q3ServerSlot> slots;
+  uint64_t bots = 0;  // a bit a slot a bot of the server's own holds: never given to a client
   struct Challenge {
     ge::net::Address address;
     int32_t challenge = 0;
@@ -256,6 +257,9 @@ inline constexpr size_t kQ3RconPacket = 1000;
 void q3_server_rcon_answer(Q3ServerEnd& end, const ge::net::Address& to, std::string_view text);
 
 void q3_server_start(Q3ServerEnd& end, const Q3ServerConfig& config, Q3Send send);
+// The seats changed while the end runs: fewer only while no client holds a slot past them (false
+// with `error`, the slots as they were), more as free slots after the last.
+bool q3_server_set_seats(Q3ServerEnd& end, int seats, std::string& error);
 
 // A new level under `server_id` (not 0, not the last one): `end.game` holds its strings and
 // baselines already; every client in is set back to connected and will be sent it.

@@ -23,6 +23,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -83,6 +84,27 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .kind = con::CvarKind::text,
          .values = "\"\": scripts/bots.txt (the default); a file of the game's",
          .related = "bot_enable"});
+  c.add({.name = "g_arenasFile",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "The list of single player arenas read in place of the game's own.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": scripts/arenas.txt (the default); a file of the game's",
+         .related = "g_spSkill"});
+  c.bind({.name = "g_podiumDist",
+          .fallback = "80",
+          .flags = con::kServer,
+          .help = "How far in front of the view the single player winners' stand is put.",
+          .values = "units (80 by default)",
+          .related = "g_podiumDrop"},
+         &set.podium_dist);
+  c.bind({.name = "g_podiumDrop",
+          .fallback = "70",
+          .flags = con::kServer,
+          .help = "How far below the view the single player winners' stand is put.",
+          .values = "units (70 by default)",
+          .related = "g_podiumDist"},
+         &set.podium_drop);
   c.bind({.name = "g_gametype",
           .fallback = "0",
           .flags = con::kServer | con::kLatch,
@@ -553,7 +575,9 @@ bool run_command(Q3Server& s, std::string_view line, bool closing) {
     ask_map(s, words[0], words[1], closing ? MapChange::change_level : MapChange::new_game);
     return true;
   }
-  if (words[0] == "clientkick" && words.size() > 1) {
+  if (words[0] == "postgame") {  // the single-player report, for the menu that shows it
+    s.postgame = std::string(line);
+  } else if (words[0] == "clientkick" && words.size() > 1) {
     if (const int32_t n = q3_read_int(words[1]); seated(s, n)) s.clients[n].drop = true;
   } else if (words[0] == "kick" && words.size() > 1) {
     kick_named(s, words[1]);
@@ -589,6 +613,7 @@ void run_asked(Q3Server& s, std::string_view line) {
 
 // Everything the rules left for their server since it last looked.
 void drain(Q3Server& s) {
+  if (!s.own) return;  // a borrowed match's owner carries what the rules ask
   Q3Game& g = s.game;
   for (Q3ClientText& text : g.out) pass_on(s, std::move(text));
   g.out.clear();
@@ -873,6 +898,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   fill_lists(s);
   for (int slot = 0; slot < sh::kMaxClients; ++slot)  // whoever sat through the change
     if (s.clients[slot].active) let_in(s, slot, false);
+  q3_ladder_start(s, restart);
   after_call(s);
   return true;
 }
@@ -1057,7 +1083,8 @@ constexpr RunnerCalls kQ3Calls = {.form = "q3",
 
 }  // namespace
 
-Q3Server::Q3Server() = default;
+Q3Server::Q3Server() : own(std::make_unique<Q3Game>()), game(*own) {}
+Q3Server::Q3Server(Q3Game& borrowed) : game(borrowed) {}
 Q3Server::~Q3Server() = default;
 
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) { bind_rules(cvars, set); }
@@ -1088,6 +1115,67 @@ std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt) {
   return s;
 }
 
+std::unique_ptr<Q3Server> q3_borrowed_server(Q3Game& game, const Q3ServerOptions& opt,
+                                             const con::Cvars& settings) {
+  auto s = std::make_unique<Q3Server>(game);
+  s->opt = opt;
+  s->settings = &settings;
+  s->sv.set.maxclients = game.set.max_clients;
+  return s;
+}
+
+void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
+                       const std::string& name, bool restart) {
+  s.map = std::move(map);
+  s.tracer = s.map ? std::make_unique<ge::brush::BrushTracer>(*s.map) : nullptr;
+  s.map_name = name;
+  s.sv.set.maxclients = s.game.set.max_clients;
+  if (s.map == nullptr) return;
+  fill_lists(s);
+  for (int slot = 0; slot < sh::kMaxClients; ++slot) {  // the bots that sat through the change
+    if (!s.clients[slot].active) continue;
+    if (s.clients[slot].bot) {
+      let_in(s, slot, false);
+    } else {  // the owner's player: mirrored again once the owner lets him in
+      s.clients[slot] = ClientInfo{};
+      s.hands[slot] = Q3Hand{};
+    }
+  }
+  q3_ladder_start(s, restart);
+  q3_borrowed_after(s);
+}
+
+void q3_borrowed_hand_in(Q3Server& s, int32_t time_ms, const sh::Packet* packets, int count) {
+  s.time_ms = time_ms;
+  s.host_ms = time_ms;
+  if (s.map == nullptr) return;
+  for (int i = 0; i < count; ++i) take_packet(s, packets[i]);
+}
+
+void q3_borrowed_after(Q3Server& s) {
+  if (s.map == nullptr) return;
+  for (int slot = 0; slot < sh::kMaxClients; ++slot) {  // the owner's players, as the match holds
+    ClientInfo& c = s.clients[slot];
+    if (c.active && c.bot) continue;
+    const bool in =
+        slot < s.game.set.max_clients && s.game.clients[slot].pers.connected != Q3Connected::no;
+    if (!in) {
+      if (c.active) s.clients[slot] = ClientInfo{}, s.hands[slot] = Q3Hand{};
+      continue;
+    }
+    if (!c.active) {
+      c.active = true;
+      c.userid = s.next_userid++;
+      c.entered_at = s.time_ms * 0.001;
+    }
+    c.spectator = s.game.clients[slot].sess.team == gc::kQ3TeamSpectator;
+    set_pair(c, "name", std::string(q3_info_get(s.game.user_info[slot], "name")));
+  }
+  note_turns(s);
+  fill_rows(s);
+  mirror_pool(s);
+}
+
 RulesRunner q3_runner(std::unique_ptr<Q3Server> s) {
   Q3Server* p = s.release();
   return {&kQ3Calls, p, p};
@@ -1098,12 +1186,13 @@ Q3Server* q3_of(const RulesRunner& r) {
 }
 
 std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s) {
-  const con::Cvar* file = s.cvars.find("g_botsFile");
-  return q3_bot_roster(s.opt.read, file != nullptr ? std::string_view(file->value) : "");
+  const con::Cvar* file = q3_settings_of(s).find("g_botsFile");
+  return q3_bot_roster(s.opt.read, file != nullptr ? std::string_view(file->value) : "",
+                       s.opt.list);
 }
 
 bool q3_bots_enabled(const Q3Server& s) {
-  const con::Cvar* on = s.cvars.find("bot_enable");
+  const con::Cvar* on = q3_settings_of(s).find("bot_enable");
   return on == nullptr || on->number != 0;
 }
 

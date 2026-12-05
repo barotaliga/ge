@@ -38,6 +38,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -105,7 +106,10 @@ struct Q3Serve {
   std::vector<ge::replay::PlayerCommand> commands;
   std::vector<int32_t> command_time;  // each slot's last command's server time (-1: none yet)
   std::string fault;                  // the rules could not go on: the match is stopped
-  int phase_told = -1;                // the match's phase last put in the server info (`status`)
+  // Players the server seats itself (its bots, q3_serve_bots.hpp), let in again once a level or a
+  // restart has let the clients in: true at a restart. Unset: none.
+  std::function<void(bool restart)> rejoin;
+  int phase_told = -1;  // the match's phase last put in the server info (`status`)
   uint64_t frames = 0, snapshots = 0, entities_sent = 0, entities_kept_back = 0, restarts = 0;
 };
 

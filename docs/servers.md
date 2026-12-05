@@ -228,12 +228,12 @@ so an agent or an owner can answer "why is this server set like this" without re
 
 | Cvar | What | Flags |
 | --- | --- | --- |
-| `sv_hostname` | the server's name in the browser and the lobby | server info |
+| `sv_hostname` | the server's name in the browser and the lobby (unset: the game's `ServerGame::default_hostname`, else "server") | server info |
 | `sv_description` | a line or two under the name in the browser | server info |
 | `sv_motd` | the message a player sees on joining | server |
 | `net_ip` | the address to listen on (empty: every interface) | server, latched |
 | `net_port` | the port (the game's default when 0) | server, latched |
-| `sv_maxclients` | players, 1..32 | server info, latched |
+| `sv_maxclients` | players, 1..32; set while a map runs, it becomes the seats at the next map (the game's too, `ServerGame::set_seats`), and stays while a player sits past it | server info, latched |
 | `sv_maxspectators` | spectators beside them | server info, latched |
 | `sv_password`, `sv_spectatorpassword` | a password to play, to watch; the advert says locked | server |
 | `sv_tvport`, `sv_tvdelay`, `sv_tvmaxviewers` | the server's own TV (§ Spectators on the server): its port (0: none), how far behind the match it shows it (15 s), its viewers at most (32); never voted on | server, latched |

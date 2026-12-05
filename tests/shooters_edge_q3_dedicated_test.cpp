@@ -412,6 +412,7 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
+  gs::server_close(t.server);
   fs::remove_all(root);
 }
 
@@ -441,6 +442,52 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     t.run(3);
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
   }
+  gs::server_close(t.server);  // its files let go first: a system may refuse to remove open ones
+  fs::remove_all(root);
+}
+
+TEST(a_server_nobody_named_is_noname_and_its_seats_change_while_it_runs) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_seats";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  ge::console::Cvars cvars(true);  // the settings the dedicated binary reads its config through
+  gs::add_server_cvars(cvars, c, q3_dedicated_game());
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  const auto told = [&](const char* key) {
+    return q3_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], key);
+  };
+  CHECK_MSG(told("sv_hostname") == "noname", told("sv_hostname"));
+  CHECK(told("sv_maxclients") == "4");
+
+  // Fewer seats: his is the first, so they go; more come back as free seats after the last.
+  std::string error;
+  CHECK_MSG(gs::server_set_seats(t.server, 2, error), error);
+  t.run(0.5);
+  CHECK(t.serve().host.end.slots.size() == 2 && t.serve().game->set.max_clients == 2);
+  CHECK(told("sv_maxclients") == "2");
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(gs::server_set_seats(t.server, 6, error), error);
+  t.run(0.5);
+  CHECK(t.serve().host.end.slots.size() == 6 && told("sv_maxclients") == "6");
+
+  // A seat past the count asked for is held: the seats stay, and why is said.
+  Q3ServerEnd& end = t.serve().host.end;
+  CHECK(end.slots[0].state != Q3SlotState::free);
+  std::swap(end.slots[0], end.slots[4]);
+  CHECK(!q3_server_set_seats(end, 3, error));
+  CHECK_MSG(error.find("past 3") != std::string::npos, error);
+  CHECK(end.slots.size() == 6);
+  std::swap(end.slots[0], end.slots[4]);
+  gs::server_close(t.server);
   fs::remove_all(root);
 }
 
