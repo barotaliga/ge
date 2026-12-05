@@ -240,7 +240,12 @@ void add_first(con::Console& c, const GameBindings& b) {
   c.cvars().add_synonym("chase_back", "cam_dist");   // its distance behind, above and its switch
   c.cvars().add_synonym("chase_up", "cam_up");
   c.cvars().add_synonym("chase_active", "cam_chase");
-  c.cvars().add_synonym("cl_sbar", "hud_sbar");     // QuakeWorld's old bar (1) or see-through (0)
+  c.cvars().add_synonym("cl_sbar", "hud_sbar");  // QuakeWorld's old bar (1) or see-through (0)
+  // The modern client's spellings of the tags cut from names: its feed's and its team table's.
+  if (c.cvars().find("hud_names_prefixes") != nullptr) {
+    c.cvars().add_synonym("r_tracker_name_remove_prefixes", "hud_names_prefixes");
+    c.cvars().add_synonym("hud_teaminfo_name_remove_prefixes", "hud_names_prefixes");
+  }
   c.cvars().add_synonym("cl_hudswap", "hud_swap");  // and the see-through bar's column on the left
   if (c.cvars().find("r_lerpmodels") != nullptr)    // the models' and the held weapon's frames
     c.cvars().add_synonym("r_lerpframes", "r_lerpmodels");

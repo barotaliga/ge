@@ -392,6 +392,49 @@ TEST(a_viewer_browses_the_playlists_picks_one_and_watches_it_to_its_end) {
   CHECK(d.program.browse && r.live(d));
 }
 
+TEST(a_long_playlist_is_fetched_when_picked_and_then_plays_as_any_other) {
+  Rig r;
+  if (!load(r)) return;
+  std::vector<std::string> log;
+  std::string error;
+  CHECK_MSG(cl::playlist_tv_shelf(make_shelf(), r.node, log, error), error);
+  // The final's entries kept as a file the node holds by key, as a demo source's long folder is.
+  tv::NamedPlaylist& final = r.node.shelf[0];
+  const std::vector<uint8_t> entries = tv::playlist_entries_bytes(final.list);
+  const std::filesystem::path at = std::filesystem::path(make_list()).parent_path() / "final.list";
+  write(at, entries);
+  final.entries_key = std::string(64, 'e');
+  tv::LibraryFile f;
+  f.sha256 = final.entries_key;
+  f.name = "final.list";
+  f.path = at.string();
+  f.bytes = entries.size();
+  f.listed = false;
+  r.node.library.push_back(f);
+  const std::string second = final.list.entries[1].sha256;
+  r.now = 1.0;
+  Viewer a;
+  r.join(a, 1, 0);
+  r.run(0.5);
+  CHECK(a.program.shelf.size() == 2 && a.program.shelf[0].list.entries.empty());
+  CHECK(tv::named_count(a.program.shelf[0]) == 2);  // the page counts it before it comes
+  r.tap(a, 4);                                      // A
+  r.tap(a, 81);                                     // Down: 9 vs DR
+  r.tap(a, 40);  // Enter: its entries are asked for, then its first recording
+  CHECK(a.program.in == 0 && a.program.listing == 0);
+  r.run(0.5);
+  CHECK(a.program.listing < 0 && a.program.shelf[0].list.entries.size() == 2);
+  CHECK(a.program.entry == 0 && a.t.name == "Map one");
+  // A link into it waits for its entries, then opens the linked recording at its moment.
+  Viewer c;
+  CHECK(
+      cl::program_open_share(c.program, "#list=grand-final&demo=" + second.substr(0, 12) + "&t=2"));
+  r.join(c, 2, 3.0);
+  r.run(0.5);
+  CHECK(c.program.in == 0 && c.program.entry == 1 && c.t.name == "Map two");
+  CHECK_MSG(c.t.timeline.t > 2.0 && c.t.timeline.t < 3.0, std::to_string(c.t.timeline.t));
+}
+
 TEST(a_node_with_playlists_and_nothing_on_the_air_opens_on_the_page) {
   Rig r;
   std::vector<std::string> log;

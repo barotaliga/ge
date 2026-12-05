@@ -668,7 +668,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!endpoint_settings(c, g->cfg, error)) return nullptr;
   if (!qtv_settings(c, g->qtv_port, g->qtv_cfg, error)) return nullptr;
   g->repo.repos = ge::shooter::read_map_repos(g->cfg.map_repo);
-  g->cfg.map_repo_told = ge::shooter::map_repo_told(g->repo, repo_game(g->files));
+  g->repo.folder = g->cfg.map_repo_folder.empty() ? repo_game(g->files) : g->cfg.map_repo_folder;
+  g->cfg.map_repo_told = ge::shooter::map_repo_told(g->repo, g->repo.folder);
   return g.release();
 }
 

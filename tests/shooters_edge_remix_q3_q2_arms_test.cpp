@@ -1,0 +1,231 @@
+// Quake II's weapons in Quake III Arena's slots (classic remix's `cr_items q2` there, the
+// server's `sv_wear q2`, M65t): the wear's rows, clocks and hit set; on the server each slot fires
+// at Quake II's clock and takes its rounds a shot, the chaingun winding up to three bullets; a
+// hit pushes by the weapon's own knockback (the blaster's bolt 1, the rail 200, a rocket's own
+// hit none), 2.5 units a second a point.
+//
+// ge:summary Tests Quake II's weapons fired in Quake III Arena's slots under classic remix
+// ge:keywords test remix cr_items sv_wear q3 quake2-weapons worn-arms worn-clock hit-set knockback
+// ge:keywords chaingun blaster railgun
+// ge:skill shooter testing
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "check.hpp"
+#include "shooter/hit_rules.hpp"
+#include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+
+namespace {
+
+namespace gc = ge::classic;
+namespace sh = ge::shooter;
+namespace pf = shooters_edge::profiles;
+namespace sv = shooters_edge::server;
+
+sv::MapSpec hall_spec() {
+  static const std::shared_ptr<sv::Q3ScenarioHall> hall = [] {
+    std::string error;
+    std::shared_ptr<sv::Q3ScenarioHall> made = sv::q3_scenario_hall(&error);
+    CHECK_MSG(made != nullptr, error);
+    return made;
+  }();
+  sv::MapSpec spec;
+  spec.name = "hall";
+  spec.entities = std::string(sv::q3_scenario_entities());
+  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  return spec;
+}
+
+constexpr float kFull = 10000;
+
+// Anna (0) and Bo (1) in the hall on a server wearing `wear`'s weapons, each put back at his
+// place before every frame; Anna looks along +x with every weapon and rounds for each.
+struct Stage {
+  sv::RulesRunner r;
+  uint32_t sequence = 0;
+  sh::Vec3f at[2] = {{-250, -250, 24}, {-50, -250, 24}};
+  float pushed = 0;  // the most speed along +x a frame left Bo
+
+  explicit Stage(const char* wear) : r(sv::q3_runner(sv::make_q3_server({}))) {
+    CHECK(r.console(std::string("set sv_wear \"") + wear + "\""));
+    std::string error;
+    CHECK_MSG(r.start(hall_spec(), error), error);
+    r.connect(0, "Anna", false, false);
+    r.connect(1, "Bo", false, false);
+    tick(0, 0, 8);
+    gc::Q3PlayerState& ps = g().clients[0].ps;
+    for (int w = gc::kQ3Gauntlet; w <= gc::kQ3Bfg; ++w) {
+      ps.stats[gc::kQ3StatWeapons] |= 1 << w;
+      ps.ammo[w] = w == gc::kQ3Gauntlet ? -1 : 150;  // the first weapon never runs out
+    }
+  }
+  sv::Q3Game& g() const { return sv::q3_of(r)->game; }
+  int32_t now() const { return g().level.time; }
+  void put(int n) {
+    sv::Q3Game& game = g();
+    sv::Q3Ent& e = game.ents[n];
+    gc::Q3PlayerState& ps = game.clients[n].ps;
+    if (n == 1) pushed = std::max(pushed, ps.velocity[0]);
+    sv::q3_unlink(game.space, e);
+    gc::q3_put(ps.origin, at[n]);
+    ps.velocity[0] = ps.velocity[1] = ps.velocity[2] = 0;
+    for (int32_t& turned : ps.delta_angles) turned = 0;  // the view is the command's own
+    e.r.origin = at[n];
+    sv::q3_link(game.space, e);
+  }
+  void heal() {
+    g().ents[1].health = static_cast<int32_t>(kFull);
+    g().clients[1].ps.stats[gc::kQ3StatHealth] = static_cast<int32_t>(kFull);
+    g().clients[1].ps.stats[gc::kQ3StatArmor] = 0;
+    g().clients[1].ps.stats[gc::kQ3StatMaxHealth] = static_cast<int32_t>(kFull);  // no decay
+  }
+  float lost() const { return kFull - static_cast<float>(g().ents[1].health); }
+  void tick(uint8_t buttons, int weapon, int frames = 1) {
+    for (int f = 0; f < frames; ++f) {
+      put(0);
+      put(1);
+      sh::Packet packets[2];
+      ++sequence;
+      for (int c = 0; c < 2; ++c) {
+        packets[c].client = c;
+        packets[c].sequence = sequence;
+        sh::MoveCmd cmd;
+        cmd.msec = 13;
+        if (c == 0) {
+          cmd.buttons = buttons;
+          cmd.impulse = static_cast<uint8_t>(weapon);
+        }
+        for (sh::MoveCmd& held : packets[c].cmds) held = cmd;
+      }
+      r.frame(packets, 2);
+    }
+  }
+  // Anna brings `weapon` up and lets its clock run out.
+  void take(int weapon) { tick(0, weapon, 120); }
+  // Attack held for `ms`: the rounds of `weapon` spent.
+  int hold(int weapon, int ms) {
+    const int32_t had = g().clients[0].ps.ammo[weapon];
+    const int32_t began = now();
+    while (now() - began < ms) tick(sh::kButtonAttack, weapon);
+    return had - g().clients[0].ps.ammo[weapon];
+  }
+};
+
+}  // namespace
+
+// The wear names Quake II's weapon for each slot, its clock and its rounds, and its hit set.
+TEST(the_wear_holds_quake_twos_weapons_by_the_slot) {
+  const sv::Q3Wear* wear = sv::q3_wear("q2");
+  CHECK(wear != nullptr && wear != sv::q3_wear("q1"));
+  if (wear == nullptr) return;
+  CHECK(wear->hits == &sh::kQ2Hits && wear->clock.swings);
+  CHECK(pf::remix_arms("q3", "q2") != nullptr && pf::remix_hits("q3", "q2") == &sh::kQ2Hits);
+  struct Row {
+    int weapon;
+    gc::Q2ArmId arm;
+    int refire_ms, cost;
+  };
+  const Row rows[] = {{gc::kQ3Gauntlet, gc::Q2ArmId::blaster, 500, 0},
+                      {gc::kQ3Machinegun, gc::Q2ArmId::machinegun, 100, 1},
+                      {gc::kQ3Shotgun, gc::Q2ArmId::super_shotgun, 1200, 2},
+                      {gc::kQ3GrenadeLauncher, gc::Q2ArmId::grenade_launcher, 1200, 1},
+                      {gc::kQ3RocketLauncher, gc::Q2ArmId::rocket_launcher, 900, 1},
+                      {gc::kQ3LightningGun, gc::Q2ArmId::chaingun, 100, 1},
+                      {gc::kQ3Railgun, gc::Q2ArmId::railgun, 1600, 1},
+                      {gc::kQ3PlasmaGun, gc::Q2ArmId::hyperblaster, 100, 1}};
+  for (const Row& row : rows) {
+    const pf::WeaponRow* arm = wear->arm[row.weapon];
+    CHECK_MSG(arm != nullptr && sv::q3_worn_q2_id(*arm) == row.arm, std::to_string(row.weapon));
+    CHECK_MSG(wear->clock.refire_ms[row.weapon] == row.refire_ms, std::to_string(row.weapon));
+    CHECK_MSG(wear->clock.cost[row.weapon] == row.cost, std::to_string(row.weapon));
+  }
+  CHECK(wear->arm[gc::kQ3Bfg] == nullptr && wear->clock.refire_ms[gc::kQ3Bfg] == 0);
+}
+
+// Held for three seconds each slot fires at Quake II's clock and takes its rounds a shot.
+TEST(quake_twos_weapons_fire_at_their_own_clocks_in_the_arenas_slots) {
+  Stage d("q2");
+  CHECK(d.g().set.wear == sv::q3_wear("q2"));
+  d.at[1] = {-250, 300, 24};  // Bo out of the line
+  struct Case {
+    int weapon, least, most;
+  };
+  // The machinegun and the hyperblaster 30 shots, the super shotgun 3 of 2 shells, the rocket
+  // launcher 4, the railgun 2; the chaingun's 30 shots are 5 of one bullet, 5 of two and 20 of
+  // three.
+  const Case cases[] = {{gc::kQ3Machinegun, 29, 31},   {gc::kQ3Shotgun, 6, 6},
+                        {gc::kQ3PlasmaGun, 29, 31},    {gc::kQ3Railgun, 2, 2},
+                        {gc::kQ3RocketLauncher, 4, 4}, {gc::kQ3LightningGun, 72, 78}};
+  for (const Case& c : cases) {
+    d.take(c.weapon);
+    const int spent = d.hold(c.weapon, 3000);
+    CHECK_MSG(spent >= c.least && spent <= c.most,
+              "weapon " + std::to_string(c.weapon) + " spent " + std::to_string(spent));
+  }
+}
+
+// The blaster fires from the gauntlet's slot with no rounds: its bolt takes 15 and pushes by
+// its knockback of 1.
+TEST(the_blasters_bolt_flies_from_the_gauntlets_slot) {
+  Stage d("q2");
+  d.take(gc::kQ3Gauntlet);
+  d.heal();
+  d.tick(sh::kButtonAttack, gc::kQ3Gauntlet, 1);
+  d.pushed = 0;
+  d.tick(0, 0, 40);
+  CHECK_MSG(d.lost() == 15, std::to_string(d.lost()));
+  CHECK_MSG(d.pushed > 0 && d.pushed <= 2.6f, std::to_string(d.pushed));
+  CHECK(d.g().clients[0].ps.ammo[gc::kQ3Gauntlet] == -1);
+}
+
+// The rail takes 100 and throws him by its knockback of 200, 2.5 a point: twice what its
+// damage would.
+TEST(quake_twos_rail_pushes_by_its_own_knockback) {
+  Stage d("q2");
+  d.take(gc::kQ3Railgun);
+  d.heal();
+  d.pushed = 0;
+  d.tick(sh::kButtonAttack, gc::kQ3Railgun, 1);
+  d.tick(0, 0, 4);
+  CHECK_MSG(d.lost() == 100, std::to_string(d.lost()));
+  CHECK_MSG(d.pushed > 440 && d.pushed <= 501, std::to_string(d.pushed));
+}
+
+// A rocket's own hit lands 100 to 120 and does not push the one it met (its blast spares him).
+TEST(quake_twos_rocket_lands_without_a_push) {
+  Stage d("q2");
+  d.take(gc::kQ3RocketLauncher);
+  d.heal();
+  d.tick(sh::kButtonAttack, gc::kQ3RocketLauncher, 1);
+  d.pushed = 0;
+  d.tick(0, 0, 40);
+  const float took = d.lost();
+  CHECK_MSG(took >= 100 && took <= 120, std::to_string(took));
+  CHECK_MSG(d.pushed < 5, std::to_string(d.pushed));
+}
+
+// The super shotgun on its last shell fires one half: ten pellets of 6 at most.
+TEST(quake_twos_super_shotgun_on_its_last_shell_fires_one_half) {
+  Stage d("q2");
+  d.at[1] = {-250 + 40, -250, 24};
+  d.take(gc::kQ3Shotgun);
+  d.heal();
+  d.tick(sh::kButtonAttack, gc::kQ3Shotgun, 2);
+  const float both = d.lost();
+  CHECK_MSG(both > 60 && both <= 120, std::to_string(both));
+  d.take(gc::kQ3Shotgun);
+  d.g().clients[0].ps.ammo[gc::kQ3Shotgun] = 1;
+  d.heal();
+  d.tick(sh::kButtonAttack, gc::kQ3Shotgun, 2);
+  CHECK_MSG(d.lost() > 0 && d.lost() <= 60, std::to_string(d.lost()));
+  CHECK(d.g().clients[0].ps.ammo[gc::kQ3Shotgun] == 0);
+}

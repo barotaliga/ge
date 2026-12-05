@@ -223,6 +223,7 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .by_other_player = by_player,
       .dealer_max_health = by_player ? g.client_of(by).ps.stats[gc::kQ3StatMaxHealth] : 100,
       .push_most = static_cast<int32_t>(hit.hits->push_most),
+      .knock = hit.knock,
   };
   const gc::Q3Target shield{
       .noclip = c.noclip,

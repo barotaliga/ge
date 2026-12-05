@@ -1403,7 +1403,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       const double k = o.dynamic_strength * dl.boost;
       set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
       // x: its cube's first layer (-1 none), y: the cube's far, m.
-      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, 0);
+      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
       set4(g.spot, 0, -1, 0, -2);
       set4(g.more, -1, kPointSourceM, 0, 0);
       d.frame_lights.push_back(g);

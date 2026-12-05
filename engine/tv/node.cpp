@@ -169,8 +169,10 @@ bool send_blocks(Node& node, Viewer& v, const Send& send) {
 
 std::vector<uint8_t> files_msg(const Node& node) {
   auto m = msg_of(Msg::files);
-  put_u(m, node.library.size());
+  put_u(m, static_cast<uint64_t>(std::count_if(node.library.begin(), node.library.end(),
+                                               [](const LibraryFile& f) { return f.listed; })));
   for (const LibraryFile& f : node.library) {
+    if (!f.listed) continue;
     put_text(m, f.sha256);
     put_text(m, f.name);
     put_u(m, f.bytes);
@@ -217,7 +219,10 @@ std::vector<uint8_t> shelf_msg(const Node& node) {
     put_text(m, n.id);
     put_text(m, n.title);
     put_text(m, n.description);
-    put_entries(m, n.list);
+    put_entries(m, n.entries_key.empty() ? n.list : Playlist{});
+    put_u(m, named_count(n));
+    put_u(m, static_cast<uint64_t>(std::max<int64_t>(named_length_ms(n), 0)));
+    put_text(m, n.entries_key);
   }
   return m;
 }
@@ -229,6 +234,18 @@ std::vector<uint8_t> playlist_msg(const Node& node, int64_t now_ms) {
   put_u(m, static_cast<uint64_t>(at.entry) + 1);
   put_u(m, static_cast<uint64_t>(at.offset_ms));
   return m;
+}
+
+// The library's file named `key` read into `out`; false when the node holds none that reads.
+bool load_held(const Node& node, const std::string& key, std::vector<uint8_t>& out) {
+  out.clear();
+  for (const LibraryFile& f : node.library) {
+    if (f.sha256 != key) continue;
+    std::ifstream file(f.path, std::ios::binary);
+    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    return file.good() || file.eof();
+  }
+  return false;
 }
 
 // The library's list, the playlist and the asked file, as far as the link takes them; false when
@@ -253,6 +270,16 @@ bool send_files(Node& node, Viewer& v, const Send& send, int64_t now_ms) {
     v.want_list = false;
   }
   if (!v.fetching) return true;
+  if (!v.waiting.empty()) {  // a file the caller fetches: here yet, or never coming?
+    if (load_held(node, v.waiting, v.fetch)) {
+      v.waiting.clear();
+    } else if (node.unfetched.contains(v.waiting) || !node.remote.contains(v.waiting)) {
+      v.waiting.clear();
+      v.fetch_missing = true;
+    } else {
+      return true;
+    }
+  }
   if (v.fetch_missing) {
     auto m = msg_of(Msg::file);
     m.push_back(2);
@@ -347,13 +374,12 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
       if (in.bad || !v->greeted || v->fetching) return false;
       v->fetch.clear();
       v->fetch_at = 0;
-      v->fetch_missing = true;
-      for (const LibraryFile& f : node.library) {
-        if (f.sha256 != hash) continue;
-        std::ifstream file(f.path, std::ios::binary);
-        v->fetch.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-        v->fetch_missing = !file.good() && !file.eof();
-        break;
+      v->fetch_missing = !load_held(node, hash, v->fetch);
+      if (v->fetch_missing && node.remote.contains(hash) && !node.unfetched.contains(hash)) {
+        v->fetch_missing = false;  // the caller fetches it first
+        v->waiting = hash;
+        if (std::find(node.wanted.begin(), node.wanted.end(), hash) == node.wanted.end())
+          node.wanted.push_back(hash);
       }
       v->fetching = true;
       return true;
@@ -552,6 +578,9 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
         one.title = in.text();
         one.description = in.text();
         if (!read_entries(in, msg.size(), one.list)) in.bad = true;
+        one.count = static_cast<size_t>(std::min<uint64_t>(in.u(), kMostPlaylist));
+        one.length_ms = static_cast<int64_t>(std::min<uint64_t>(in.u(), uint64_t{1} << 40));
+        one.entries_key = in.text();
         shelf.push_back(std::move(one));
       }
       if (in.bad) break;
@@ -593,6 +622,18 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
   }
   w.error = "a message the wire does not have (kind " + std::to_string(msg[0]) + ")";
   return false;
+}
+
+std::vector<uint8_t> playlist_entries_bytes(const Playlist& list) {
+  std::vector<uint8_t> m;
+  put_entries(m, list);
+  return m;
+}
+
+bool playlist_entries_read(std::span<const uint8_t> bytes, Playlist& list) {
+  list.entries.clear();
+  In in{bytes, 0};
+  return read_entries(in, bytes.size(), list) && in.at == bytes.size();
 }
 
 }  // namespace ge::tv

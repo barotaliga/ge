@@ -46,7 +46,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_crosshairhealth | `cg_crosshairHealth 1` | the crosshair coloured by health | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | missing | rank 2: no shells are thrown at all, and the setting is not registered (the menu's row for it stays dim) |
+| cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | missing | rank 3: marks are always left (`games/shooters_edge/q3/client/q3_marks.cpp`); not registered (menu row dim) |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -271,7 +271,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-item-pickup | a power picked up, told to everyone | the item's own sound at full strength wherever the listener is | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | missing | rank 1: nothing changes the weapon; the player keeps clicking an empty one (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | missing | rank 2: the sounds are played (`q3_event_sounds.cpp`); no shell is thrown, a single shot's flash is not drawn (`docs/goals/M65d1.md`), and the lightning gun's start sound repeats with every event |
+| ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | missing | rank 2: the sounds are played (`q3_event_sounds.cpp`); a single shot's flash is not drawn (`docs/goals/M65d1.md`), and the lightning gun's start sound repeats with every event |
 | ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | missing | rank 3: the sound is played; the centred words are missing |
 | ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | missing | rank 3: the centred words are missing |
 | ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | missing | rank 3: the sound is played; the centred words are missing |
@@ -407,13 +407,13 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.gauntlet.flash | gauntlet flash | the flash model while it strikes; light blue-white | missing | rank 3: the flash model is drawn (T); no light |
 | fx.mg.sounds | machinegun sounds | one of four shot sounds; one of three ricochets on a wall | done | S |
 | fx.mg.barrel | machinegun barrel | the barrel spins while firing and coasts a second | done | T |
-| fx.mg.brass | machinegun shells | a shell thrown from the breech, bouncing, lying for `cg_brassTime` | missing | rank 2: no shells |
+| fx.mg.brass | machinegun shells | a shell thrown from the breech, bouncing, lying for `cg_brassTime` | done | `games/shooters_edge/q3/client/q3_gibs.cpp` (`q3_shells_thrown`), `q3_effect_meshes.cpp`; the bounce is not heard |
 | fx.mg.tracer | machinegun tracers | a streak along some bullets' way (four in ten), with a whizz past the listener | missing | rank 3: no tracers |
 | fx.mg.impact | machinegun impact | the bullet's small flash model on the wall, radius 8 mark | done | E, M |
 | fx.mg.flash | machinegun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.sg.sounds | shotgun sounds | the shot sound; no impact sound | done | S |
-| fx.sg.brass | shotgun shells | two shells thrown, with a trail of smoke behind each | missing | rank 2: no shells |
-| fx.sg.smoke | shotgun muzzle smoke | a puff of smoke rising from the muzzle (not under water) | missing | rank 3: no puff |
+| fx.sg.brass | shotgun shells | two shells thrown, one to each side, lying three times as long as the machinegun's | done | `games/shooters_edge/q3/client/q3_gibs.cpp` (`q3_shells_thrown`); the puff of smoke is `fx.sg.smoke` |
+| fx.sg.smoke | shotgun muzzle smoke | a puff of smoke rising from the muzzle (not under water) | done | `games/shooters_edge/q3/client/q3_effect_meshes.cpp` (`q3_muzzle_smoke_look`) |
 | fx.sg.impact | shotgun pellets | eleven pellets by the shot's seed, each a small flash and a radius 4 dent, or blood on a body | done | `q3_scene.cpp`, E, M |
 | fx.sg.flash | shotgun flash | the flash model and a yellow light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.gl.sounds | grenade launcher sounds | the launch sound, one of two bounces, the explosion | done | S |
@@ -815,7 +815,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.crosshair | `Crosshair:` | the crosshair's picture, shown beside the row, stepped by a click | done | P (by letter, A to J; the picture is not shown on the row) |
 | menu.prefs.simpleitems | `Simple Items:` | `cg_simpleItems` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.wallmarks | `Marks on Walls:` | `cg_marks` | missing | rank 3: dim: the setting is not registered |
-| menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | missing | rank 3: dim: the setting is not registered |
+| menu.prefs.brass | `Ejecting Brass:` | `cg_brassTime` 2500 or 0 | missing | rank 3: verify: the setting is registered now (`q3_cvars.cpp`), so the row should light |
 | menu.prefs.dynamiclights | `Dynamic Lights:` | `r_dynamiclight` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |
 | menu.prefs.sky | `High Quality Sky:` | `r_fastsky` turned over | done | P, `games/shooters_edge/classic/app/look.cpp` |

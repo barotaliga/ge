@@ -149,7 +149,7 @@ void run(gl::Lab& lab) {
   const auto seed = static_cast<uint32_t>(lab.arg_num("seed"));
   std::vector<int> lineups;
   {
-    const std::string s = lab.arg("players");
+    const std::string& s = lab.arg("players");
     for (size_t at = 0; at < s.size();) {
       const size_t comma = std::min(s.find(',', at), s.size());
       lineups.push_back(std::atoi(s.substr(at, comma - at).c_str()));
@@ -256,7 +256,7 @@ void run(gl::Lab& lab) {
     const int y0 = top + kButtonCount * row + gap;
     for (int k = 0; k < 3; k++) {
       gl::fill_rect(pic, left, y0 + k * (plot_h + gap), w, plot_h, panel);
-      gl::draw_text(pic, 12, y0 + k * (plot_h + gap) + plot_h / 2 - 4, names[k], dim);
+      gl::draw_text(pic, 12, y0 + k * (plot_h + gap) + (plot_h * 0.5) - 4.0, names[k], dim);
     }
     double px = -1, pyaw = 0, ppitch = 0, pspeed = 0;
     int64_t ran_ms = 0;
