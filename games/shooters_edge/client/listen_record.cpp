@@ -821,4 +821,20 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
   console.set_command_related("match_forcestart", "easyrecord match_save");
 }
 
+std::function<bool(std::string& name, int64_t& bytes)> recording_now(const ListenRecorder& r,
+                                                                     const JoinedRecord& joined) {
+  return [&r, &joined](std::string& name, int64_t& bytes) {
+    std::string file;
+    if (r.on) {
+      file = r.path;
+      bytes = r.written + static_cast<int64_t>(r.level.size());
+    } else if (joined.path && joined.bytes) {
+      file = joined.path();
+      bytes = joined.bytes();
+    }
+    name = std::filesystem::path(file).stem().string();
+    return !name.empty();
+  };
+}
+
 }  // namespace shooters_edge::client

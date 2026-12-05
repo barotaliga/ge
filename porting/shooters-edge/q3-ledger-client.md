@@ -628,7 +628,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.record.open | `ERROR: couldn't open.` | The file cannot be written | done | `games/shooters_edge/client/listen_record.cpp` (the reason) |
 | msg.record.not | `Not recording a demo.` | `stoprecord` while not recording | done | `games/shooters_edge/client/listen_record.cpp` (the same words) |
 | msg.record.stopped | `Stopped demo.` | The recording ended | done | `games/shooters_edge/client/listen_record.cpp` |
-| msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | missing | rank 2: nothing is drawn while recording with this game loaded; verify in the window |
+| msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (`q3_recording_line`), from `recording_now` (`games/shooters_edge/client/listen_record.cpp`) through `Screen2D::recording` |
 | msg.demo.usage | `playdemo <demoname>` | `demo` with no name | done | `games/shooters_edge/client/demo_playback.cpp` |
 | msg.demo.found | `Demo file: demos/<name>.dm_<n>` / `Not found: demos/<name>.dm_<n>` | Each protocol's extension tried in turn | missing | rank 3: the file is found the same way (docs/goals/M74g.md); the tries are not printed |
 | msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | missing | rank 3: verify: what `demo x.dm_48` says |
@@ -686,12 +686,12 @@ The game's films are `.roq` files in the packs' `video/` folder.
 | cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `games/shooters_edge/classic/content/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
 | cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | done | `games/shooters_edge/client/cinematic.cpp`: the word 1 after a film's name holds its last picture until a key skips it; held by `tests/shooters_edge_cinematic_test.cpp` |
 | cin.loop | `cinematic <file> 2` | Plays it again and again | done | `games/shooters_edge/client/cinematic.cpp`: the word 2 plays the film round and round until a key skips it |
-| cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | missing | rank 3: none |
+| cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | missing | rank 3: the menu's END row asks for the hold; `cinematic end.roq` typed does not hold by its name |
 | cin.logo | `cinematic idlogo.RoQ` | Played at every start with no other command given | missing | rank 2: the film plays by `cinematic idlogo.RoQ`, but the window does not start on it |
 | cin.intro | `cinematic intro.RoQ` | Queued after the logo at the first start only (`com_introplayed`) | missing | rank 2: the film plays by `cinematic intro.RoQ`; nothing queues it at a first start |
 | cin.skip | (a key during a film) | Ends it and runs `nextdemo` | done | `games/shooters_edge/client/cinematic.cpp`: fire, jump or use in a game, and space, enter, escape or the first mouse button on the title (`film_keys`), held past a film's first second, skip it |
 | cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
 | cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | missing | rank 3: none |
-| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | missing | rank 2: the command and the player are in; the menu's CINEMATICS page is the menus' (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (the CINEMATICS page; a film fills the window rather than a box) |
 | cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | done | `games/shooters_edge/classic/content/roq.cpp`'s `roq_sound`: mono and stereo at 22,050 a second, played as the film's own recording |
 | cin.slow-card | `HACK: approxmimating cinematic for Rage Pro or Voodoo` | On two old 3D cards the film is drawn at half size | not-taken | our design: no such cards |

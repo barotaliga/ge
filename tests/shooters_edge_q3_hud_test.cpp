@@ -71,6 +71,17 @@ int count(const std::vector<Op>& ops, std::string_view name) {
   return n;
 }
 
+TEST(the_recording_line_names_the_file_and_its_thousands_of_bytes) {
+  std::vector<hud::Q3HudOp> ops;
+  hud::q3_recording_line("demo0007", 5 * 1024 + 900, ops);
+  CHECK(ops.size() == 1);
+  if (ops.empty()) return;
+  CHECK(ops[0].kind == hud::Q3HudOp::Kind::text && ops[0].text == "RECORDING demo0007: 5k");
+  CHECK(ops[0].w == 8 && ops[0].h == 8 && ops[0].y == 20);
+  // Its middle on the field's middle.
+  CHECK(ops[0].x + 8 * 22 / 2.0F == hud::kQ3FieldWidth / 2);
+}
+
 TEST(the_bar_writes_ammunition_health_and_the_head_and_no_armour_at_none) {
   const auto ops = lay(plain());
   // 50 in three cells from x 0: two digits pushed right, amber.

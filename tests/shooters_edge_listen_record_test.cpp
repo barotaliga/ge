@@ -213,8 +213,19 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
   con.execute("record bad/name");
   CHECK(!r.on);
   con.execute("stop");
+  // What a screen draws of it: nothing while none is written, then the name and its bytes; a
+  // joined server's recording when the listen game's is not on.
+  cl::JoinedRecord joined;
+  const auto now = cl::recording_now(r, joined);
+  std::string name = "x";
+  int64_t size = -1;
+  CHECK(!now(name, size) && name.empty());
+  joined.path = [] { return std::string("demos/demo0003.dm_68"); };
+  joined.bytes = [] { return int64_t{4096}; };
+  CHECK(now(name, size) && name == "demo0003" && size == 4096);
   con.execute("record match1");
   CHECK(r.on);
+  CHECK(now(name, size) && name == "match1" && size >= 0);
   CHECK_MSG(r.path == (fs::path(files.folder) / "match1.geds").string(), r.path);
   con.execute("record again");
   CHECK_MSG(con.output().back().find("Already recording") != std::string::npos,

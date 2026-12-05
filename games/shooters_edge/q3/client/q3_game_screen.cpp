@@ -236,6 +236,11 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   ops.insert(ops.end(), std::make_move_iterator(board_ops.begin()),
              std::make_move_iterator(board_ops.end()));
+  // The game being recorded says so across the top, whatever else is up.
+  if (std::string name; shared_2d_ != nullptr && shared_2d_->recording) {
+    if (int64_t bytes = 0; shared_2d_->recording(name, bytes))
+      hud::q3_recording_line(name, bytes, ops);
+  }
   draw_q3_hud(dl, art, ops, width, height, &figures);
   return true;
 }
