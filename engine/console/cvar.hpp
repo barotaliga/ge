@@ -32,9 +32,8 @@
 // reads and writes all reach it. A PART synonym is one word of a target that holds several ("N S
 // T"): `set` by its name replaces that word and `synonym_value` reads it. A MAPPED synonym is a
 // game's spelling with its own values (`add_mapped_synonym`), a SCALED one in its own unit
-// (`add_scaled_synonym`: `fixedtime` ms; `add_inverse_synonym`: one over ours), a SPLIT one several
-// as one value of words
-// (`add_split_synonym`). Synonyms are not listed by `sorted`.
+// (`add_scaled_synonym`: `fixedtime` ms; `add_inverse_synonym`: one over ours), a SPLIT one
+// several as one value of words (`add_split_synonym`). Synonyms are not listed by `sorted`.
 //
 // META-CVARS (`add_meta`, docs/servers.md § Meta-cvars): a cvar whose value names a LEVEL that
 // sets a group of others, declared as data beside the feature that owns it (`sv_modern 1`: the
