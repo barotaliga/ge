@@ -36,6 +36,7 @@
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
@@ -513,6 +514,7 @@ void q3_client_think(Q3Game& g, int32_t n) {
 }
 
 void q3_client_command_arrived(Q3Game& g, int32_t n, const gc::Q3Command& cmd) {
+  if (g.module) return q3_mod_think(g, n, cmd);
   g.last_cmd[n] = cmd;
   q3_client_think(g, n);
 }

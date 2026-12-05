@@ -1,0 +1,253 @@
+// Tests: a mod's own compiled rules run on Quake III Arena's server (q3/server/q3_mod_host.hpp),
+// with a small module written here instruction by instruction: at the map's start it tells the
+// server where its entities and clients live, prints, sets a numbered text and links an entity
+// it names; it lets the first player in and refuses the second with its own words; each frame it
+// writes the level time into its entity; the console's lines are its own; a player's typed line
+// asks the server for a call it does not have, which stops the match with the call named. A file
+// that is not a module is refused with the reason, and the game module table hands a mod
+// folder's rules over (or, when they do not load, says so and keeps ours), and only a mod
+// folder's own file is taken for them, never the base game's.
+//
+// ge:summary Tests: a hand-assembled game module playing as the rules on Quake III Arena's server
+// ge:keywords test q3 q3-mod-host qagame module-host locate-game-data mirror refusal bad-call
+// ge:skill progs shooter testing
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "progs/qvm_asm.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
+#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
+#include "vfs/search.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace gp = ge::progs;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+
+// The module's memory: its texts below kEnts, its entities, then its clients.
+constexpr int32_t kEnts = 1024, kEntSize = 528, kEntCount = 16, kMarker = 9;
+constexpr int32_t kClients = kEnts + 64 * kEntSize, kClientSize = 600;
+constexpr int32_t kDataEnd = kClients + 64 * kClientSize;
+constexpr int32_t kInUse = 520, kClass = 524, kConnectedAt = 468, kTrTime = 16;
+
+struct Texts {
+  int32_t hello, hall, marker, full;
+};
+
+// A call to the server's call `n` with the arguments already placed.
+void call(gp::QvmAsm& m, int32_t n) { m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop); }
+
+// The test module. Its entry is (command, a0, a1, a2); frame 32, so they sit at 40, 44, 48, 52.
+std::vector<uint8_t> test_module() {
+  gp::QvmAsm m;
+  m.data.assign(kDataEnd / 4, 0);
+  const auto text = [&](std::string_view s) {
+    const int32_t at = kDataEnd + static_cast<int32_t>(m.lit.size());
+    m.lit.append(s);
+    m.lit.push_back('\0');
+    return at;
+  };
+  const Texts t{text("the test mod's rules are here\n"), text("Mod Hall"), text("mod_marker"),
+                text("No room for you here.")};
+  m.bss = 65536;
+  const int32_t marker = kEnts + kMarker * kEntSize;
+  const auto when = [&](int32_t command) {  // the branch past this command's part, to patch
+    m.op(gp::kOpLocal, 40).op(gp::kOpLoad4).op(gp::kOpConst, command);
+    const int32_t skip = m.here();
+    m.op(gp::kOpNe, 0);
+    return skip;
+  };
+  const auto give = [&](int32_t value) { m.op(gp::kOpConst, value).op(gp::kOpLeave, 32); };
+  m.op(gp::kOpEnter, 32);
+  // The map's start: where everything lives, a line, the map's title, the entity linked.
+  int32_t skip = when(0);
+  m.op(gp::kOpConst, kEnts).op(gp::kOpArg, 8).op(gp::kOpConst, kEntCount).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, kEntSize).op(gp::kOpArg, 16).op(gp::kOpConst, kClients).op(gp::kOpArg, 20);
+  m.op(gp::kOpConst, kClientSize).op(gp::kOpArg, 24);
+  call(m, 15);
+  m.op(gp::kOpConst, t.hello).op(gp::kOpArg, 8);
+  call(m, 0);
+  m.op(gp::kOpConst, 3).op(gp::kOpArg, 8).op(gp::kOpConst, t.hall).op(gp::kOpArg, 12);
+  call(m, 18);
+  m.op(gp::kOpConst, marker).op(gp::kOpConst, kMarker).op(gp::kOpStore4);
+  m.op(gp::kOpConst, marker + kInUse).op(gp::kOpConst, 1).op(gp::kOpStore4);
+  m.op(gp::kOpConst, marker + kClass).op(gp::kOpConst, t.marker).op(gp::kOpStore4);
+  m.op(gp::kOpConst, marker).op(gp::kOpArg, 8);
+  call(m, 30);
+  give(0);
+  m.patch(skip, m.here());
+  // A player asks in: the second is refused; the first is taken (his slot marked connected).
+  skip = when(2);
+  m.op(gp::kOpLocal, 44).op(gp::kOpLoad4).op(gp::kOpConst, 1);
+  const int32_t not_second = m.here();
+  m.op(gp::kOpNe, 0);
+  give(t.full);
+  m.patch(not_second, m.here());
+  m.op(gp::kOpLocal, 44).op(gp::kOpLoad4).op(gp::kOpConst, kClientSize).op(gp::kOpMuli);
+  m.op(gp::kOpConst, kClients + kConnectedAt).op(gp::kOpAdd).op(gp::kOpConst, 2).op(gp::kOpStore4);
+  give(0);
+  m.patch(skip, m.here());
+  // A frame: the level time written into the entity.
+  skip = when(8);
+  m.op(gp::kOpConst, marker + kTrTime).op(gp::kOpLocal, 44).op(gp::kOpLoad4).op(gp::kOpStore4);
+  give(0);
+  m.patch(skip, m.here());
+  // The console: every line is the module's.
+  skip = when(9);
+  give(1);
+  m.patch(skip, m.here());
+  // A player's typed line: a call the server does not have.
+  skip = when(6);
+  call(m, 77);
+  give(0);
+  m.patch(skip, m.here());
+  give(0);
+  m.op(gp::kOpPush).op(gp::kOpLeave, 32);
+  return m.file();
+}
+
+sv::MapSpec hall_spec() {
+  static const std::shared_ptr<sv::Q3ScenarioHall> hall = [] {
+    std::string error;
+    std::shared_ptr<sv::Q3ScenarioHall> made = sv::q3_scenario_hall(&error);
+    CHECK_MSG(made != nullptr, error);
+    return made;
+  }();
+  sv::MapSpec spec;
+  spec.name = "hall";
+  spec.entities = std::string(sv::q3_scenario_entities());
+  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  return spec;
+}
+
+// What the server lends the module: its settings, no files.
+sv::Q3ModHost lend(sv::Q3Server& s) {
+  sv::Q3ModHost host;
+  host.cvars = &s.cvars;
+  return host;
+}
+
+// The rules' runner with the test module taken as its rules.
+sv::RulesRunner modded() {
+  sv::RulesRunner r = sv::q3_runner(sv::make_q3_server({}));
+  sv::Q3Server& s = *sv::q3_of(r);
+  const std::vector<uint8_t> file = test_module();
+  std::string error;
+  CHECK_MSG(sv::q3_mod_take(s.game, file, lend(s), error), error);
+  return r;
+}
+
+bool said(const sv::RulesRunner& r, std::string_view line) {
+  for (const std::string& l : sv::q3_of(r)->console)
+    if (l.find(line) != std::string::npos) return true;
+  return false;
+}
+
+}  // namespace
+
+TEST(a_file_that_is_not_a_module_is_refused_with_the_reason) {
+  sv::RulesRunner r = sv::q3_runner(sv::make_q3_server({}));
+  sv::Q3Server& s = *sv::q3_of(r);
+  const std::vector<uint8_t> junk(64, 7);
+  std::string error;
+  CHECK(!sv::q3_mod_take(s.game, junk, lend(s), error));
+  CHECK(!error.empty());
+  CHECK(s.game.module == nullptr);
+  CHECK(!sv::q3_mod_take(s.game, test_module(), {}, error));  // no settings lent
+}
+
+TEST(the_module_starts_the_map_and_its_world_is_the_rules_record) {
+  sv::RulesRunner r = modded();
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  const sv::Q3Server& s = *sv::q3_of(r);
+  const sv::Q3Game& g = s.game;
+  CHECK(g.fault.empty());
+  CHECK(said(r, "the test mod's rules are here"));
+  CHECK(g.config[3] == "Mod Hall");
+  CHECK(g.level.entity_count == kEntCount);
+  const sv::Q3Ent& e = g.ents[kMarker];
+  CHECK(e.in_use);
+  CHECK(e.class_name == "mod_marker");
+  CHECK(e.s.number == kMarker);
+  CHECK(e.r.linked);
+  CHECK(e.s.pos.time == s.time_ms);  // the settling frames' last time
+  CHECK(!g.ents[kMarker + 1].in_use);
+  CHECK(s.cvars.find("bot_enable") != nullptr && s.cvars.find("bot_enable")->value == "0");
+}
+
+TEST(the_module_lets_players_in_or_refuses_them_in_its_own_words) {
+  sv::RulesRunner r = modded();
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  r.connect(0, "Ana", false, false);
+  r.connect(1, "Ben", false, false);
+  const sv::Q3Server& s = *sv::q3_of(r);
+  CHECK(s.game.clients[0].pers.connected == sv::Q3Connected::yes);
+  CHECK(s.game.clients[1].pers.connected == sv::Q3Connected::no);
+  CHECK(said(r, "Slot 1 was refused: No room for you here."));
+  sh::Packet packet{};
+  r.frame(&packet, 0);
+  CHECK(s.game.ents[kMarker].s.pos.time == s.time_ms);
+}
+
+TEST(the_console_is_the_modules_and_a_call_it_lacks_stops_the_match) {
+  sv::RulesRunner r = modded();
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  r.connect(0, "Ana", false, false);
+  const sv::Q3Server& s = *sv::q3_of(r);
+  const std::vector<std::string_view> words = {"anything", "at", "all"};
+  CHECK(sv::q3_console_typed(sv::q3_of(r)->game, words));
+  r.client_command(0, "dance");
+  CHECK(s.game.fault.find("call 77") != std::string::npos);
+}
+
+TEST(the_game_module_table_hands_a_mod_folders_rules_to_quake_iii_arena) {
+  const sv::GameModule* q3 = sv::game_module("q3");
+  CHECK(q3 != nullptr && q3->mod_rules != nullptr);
+  if (q3 == nullptr || q3->mod_rules == nullptr) return;
+  CHECK(std::string_view(q3->mod_rules) == "vm/qagame.qvm");
+  const std::vector<uint8_t> file = test_module();
+  sv::ModuleRules opt;
+  opt.module = file;
+  sv::RulesRunner r = q3->make_rules(opt);
+  CHECK(sv::q3_of(r)->game.module != nullptr);
+  std::string error;
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(said(r, "the test mod's rules are here"));
+  // A file that is not a module: the game's own rules play, and the console says why.
+  const std::vector<uint8_t> junk(64, 7);
+  opt.module = junk;
+  sv::RulesRunner own = q3->make_rules(opt);
+  CHECK(sv::q3_of(own)->game.module == nullptr);
+  CHECK(said(own, "the game's own rules play"));
+  CHECK_MSG(own.start(hall_spec(), error), error);
+  CHECK(said(own, "gamedate: "));
+}
+
+TEST(only_a_mod_folders_rules_are_taken_never_the_base_games) {
+  namespace cc = ge::classic::content;
+  const auto pack = [](std::string_view body) {
+    return ge::vfs::write_stored_zip(
+        {{"vm/qagame.qvm", std::vector<uint8_t>(body.begin(), body.end())}});
+  };
+  cc::SearchPath path;
+  std::string why;
+  CHECK_MSG(ge::vfs::add_archive(&path.vfs, "pak6.pk3", pack("base"), "baseq3", &why), why);
+  std::vector<uint8_t> found;
+  CHECK(!cc::mod_file(path, "vm/qagame.qvm", "baseq3", found));
+  CHECK(!cc::mod_file(path, "vm/qagame.qvm", "BaseQ3", found));  // any letter case
+  CHECK_MSG(ge::vfs::add_archive(&path.vfs, "mod.pk3", pack("mod"), "arena", &why), why);
+  CHECK(cc::mod_file(path, "vm/qagame.qvm", "baseq3", found));
+  CHECK(std::string(found.begin(), found.end()) == "mod");
+}

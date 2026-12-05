@@ -219,6 +219,9 @@ struct MaterialDraw {
     // 0: the scene's buffers; 1: the frame's own; 2: the scene's vertices by the frame's own
     // indices (a run with surfaces out of sight or patches thinned by distance).
     uint8_t from = 0;
+    // What the eye itself holds (a mesh `shown` 1): drawn in the nearest part of the depth
+    // alone (kHeldDepth), so it never reaches into a wall the eye stands against.
+    bool held = false;
   };
   std::vector<Call> calls;
   // The first of them are the view through a portal or a mirror, drawn before the frame's own
@@ -270,9 +273,10 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& draw, const Materi
 void encode_material_draw(gpu::Device& device, MaterialDraw& draw,
                           const gpu::PipelineSet& pipelines, wgpu::CommandEncoder& encoder);
 // The frame's own draws into a pass the caller opened: a draw made over another frame, in a
-// pass over that frame's colour and depth.
+// pass over that frame's colour and depth, `width` by `height`.
 void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
-                           const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+                           const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
+                           uint32_t width, uint32_t height);
 // The draws of the view through a portal (none when the frame looks through none) into a pass
 // the caller opened over that view's own colour and depth.
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,

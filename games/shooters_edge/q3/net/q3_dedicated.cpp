@@ -30,6 +30,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/server/q3_lines.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -584,6 +585,20 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->serve.game = std::make_unique<sv::Q3Game>();
   sv::Q3Settings& set = g->serve.game->set;
   sv::q3_bind_settings(g->cvars, set);
+  // A mod folder's own compiled rules play in place of ours, reading its files and writing under
+  // its folder (q3/server/q3_mod_host.hpp); the base game's own module is never taken.
+  if (std::vector<uint8_t> rules;
+      gc::content::mod_file(g->files, "vm/qagame.qvm", g->content->base_dir, rules)) {
+    sv::Q3ModHost host;
+    host.cvars = &g->cvars;
+    host.read = gc::content::file_reader(g->files);
+    host.folder = c.root + "/" + mod;
+    if (!sv::q3_mod_take(*g->serve.game, rules, std::move(host), error)) {
+      error = "the mod's own rules vm/qagame.qvm do not load: " + error;
+      return nullptr;
+    }
+    g->said.push_back("The mod's own rules play.");
+  }
   g->cvars.bind({.name = "sv_fps",
                  .fallback = "20",
                  .flags = con::kServer | con::kLatch,

@@ -227,6 +227,12 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
     // (a campaign is still the packs' own program).
     out::status("shooters_edge: the mod's compiled module qwprogs.qvm runs");
     loaded = baseline_progs(out.progs, error);
+  } else if (const sv::GameModule* m = sv::game_module(game.id);
+             m != nullptr && m->mod_rules != nullptr &&
+             mod_file(files, m->mod_rules, profiles::content_of(game).base_dir, out.module)) {
+    // A mod folder's own compiled rules: its game's rules play them in place of their own.
+    out::status("shooters_edge: the mod's own rules " + std::string(m->mod_rules) + " run");
+    loaded = baseline_progs(out.progs, error);
   } else {
     FoundProgram found;
     std::string why;

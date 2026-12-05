@@ -7,6 +7,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -215,6 +216,30 @@ std::span<const uint8_t> find_linked(const SearchPath& path, std::string_view na
 }
 
 }  // namespace
+
+bool mod_file(const SearchPath& path, std::string_view name, std::string_view base,
+              std::vector<uint8_t>& out) {
+  const ge::vfs::FileRef* ref = ge::vfs::find(path.vfs, name);
+  if (ref == nullptr) return false;
+  const std::string& from = path.vfs.sources[ref->source].game;
+  const auto lower = [](unsigned char c) { return std::tolower(c); };
+  if (std::ranges::equal(from, base, {}, lower, lower)) return false;
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> found = find_file(path, name, store);
+  if (found.empty()) return false;
+  out.assign(found.begin(), found.end());
+  return true;
+}
+
+std::function<bool(std::string_view name, std::string& bytes)> file_reader(const SearchPath& path) {
+  return [&path](std::string_view name, std::string& bytes) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> found = find_file(path, name, store);
+    if (found.empty()) return false;
+    bytes.assign(found.begin(), found.end());
+    return true;
+  };
+}
 
 std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name,
                                    std::vector<uint8_t>& store) {

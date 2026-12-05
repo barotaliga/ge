@@ -11,6 +11,10 @@
 //   and fires; seeing nobody he walks on and turns where he is stopped; dead, he presses to come
 //   back. The table is the scoreboard; the pictures are the scores over time and the map from
 //   above with every player's path and every death.
+// - **A mod's own rules** (`--module`, a mod's pack or its vm/qagame.qvm): the same match played
+//   again with the mod's compiled rules in place of ours (q3/server/q3_mod_host.hpp), its
+//   scoreboard and pictures named `module-`, and how many players it left otherwise than ours did
+//   (`module-match.players-unlike-ours`: 0 when the two rules play the match alike to the bit).
 // - **The map's curved walls**: a small box swept through the middle of each curved surface from
 //   both sides by the game's own trace rules: of those solid to a player by their material, how
 //   many stop it and how many let it through.
@@ -21,12 +25,15 @@
 // ge:summary Lab: Quake III Arena's rules on the runner: each weapon's damage, a jump, a match
 // ge:keywords lab q3 se-q3-fight fight weapons damage-rate rocket-jump match scripted-players
 // ge:keywords scoreboard plan-view paths deaths pk3 real-map free-for-all curved-walls patches
+// ge:keywords mod-module qagame module-match
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -43,6 +50,7 @@
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "vfs/zip.hpp"
@@ -276,6 +284,32 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
     out.insert(out.end(), chunk, chunk + n);
   std::fclose(f);
   return true;
+}
+
+// A mod's own compiled rules for a second match (`--module`): a .qvm file, or the vm/qagame.qvm
+// a pack holds. Empty when none is asked; false when the one asked does not read.
+bool module_of(gl::Lab& lab, std::vector<uint8_t>& out) {
+  const std::string path = lab.arg("module");
+  if (path.empty()) return true;
+  std::vector<uint8_t> file;
+  std::string error;
+  ge::vfs::Zip zip;
+  if (!read_whole(path, file)) {
+    lab.fail("the module " + path + " does not read",
+             "next: pass --module=<a mod's pack or its vm/qagame.qvm>");
+    return false;
+  }
+  if (path.ends_with(".qvm")) {
+    out = std::move(file);
+    return true;
+  }
+  if (ge::vfs::read_zip(file, &zip, &error))
+    for (const ge::vfs::ZipEntry& entry : zip.entries)
+      if (entry.name == "vm/qagame.qvm") return ge::vfs::zip_unpack(file, entry, &out, &error);
+  lab.fail("the pack " + path + " holds no vm/qagame.qvm" +
+               (error.empty() ? std::string() : ": " + error),
+           "next: pass --module=<a mod's pack or its vm/qagame.qvm>");
+  return false;
 }
 
 // The map the match is played on: one of the game's own from the player's pack, or the hall.
@@ -584,16 +618,38 @@ constexpr gl::Rgba kSeatColours[8] = {
     {240, 96, 80, 255},   {80, 160, 250, 255}, {250, 200, 60, 255}, {120, 220, 130, 255},
     {220, 120, 240, 255}, {90, 220, 220, 255}, {250, 150, 60, 255}, {200, 200, 200, 255}};
 
-void match(gl::Lab& lab) {
+// The match on our rules, or, given a mod's compiled rules `module`, on those: every metric and
+// picture of the second named with `tag`. What the match ended with, player by player (score,
+// deaths, where he stood); empty when it could not be played.
+std::vector<float> match(gl::Lab& lab, std::span<const uint8_t> module = {},
+                         const std::string& tag = "") {
   Match m;
-  if (!match_map(lab, m.spec)) return;
+  if (!match_map(lab, m.spec)) return {};
   m.players = std::clamp(static_cast<int>(lab.arg_num("players")), 2, 8);
   m.seats.resize(static_cast<size_t>(m.players));
   m.r = sv::q3_runner(sv::make_q3_server({.seed = 46}));
+  const std::string whose = module.empty() ? "" : ", the mod's own rules";
+  if (!module.empty()) {
+    sv::Q3Server& s = *sv::q3_of(m.r);
+    sv::Q3ModHost host;
+    host.cvars = &s.cvars;
+    std::string error;
+    if (!sv::q3_mod_take(s.game, module, host, error)) {
+      lab.fail("the mod's rules do not load: " + error,
+               "next: pass --module=<a mod's pack or its vm/qagame.qvm>. Skill: progs.");
+      return {};
+    }
+  }
   m.r.console("fraglimit 0");
   m.r.console("timelimit 0");
-  if (!start_match(lab, m)) return;
-  curves(lab, *m.spec.brushes);
+  if (!start_match(lab, m)) return {};
+  if (module.empty()) {
+    curves(lab, *m.spec.brushes);
+  } else {  // whose rules started the map, in their own words
+    gl::LabTable said{"the server's console as the mod's rules started the map", {"line"}, {}};
+    for (const std::string& line : m.r->console) said.rows.push_back({line});
+    lab.table(said);
+  }
   const char* const names[8] = {"Ana", "Ben", "Cyd", "Dov", "Eli", "Fay", "Gus", "Hal"};
   for (int i = 0; i < m.players; ++i) {
     m.r.connect(i, names[i], false, false);
@@ -618,10 +674,10 @@ void match(gl::Lab& lab) {
     if (!m.r->stop_reason.empty()) {
       lab.fail("the rules stopped: " + m.r->stop_reason,
                "next: read the reason above. Skill: shooter.");
-      return;
+      return {};
     }
     if (!m.r->pending_map.empty()) {  // the rules asked for the map again
-      if (!start_match(lab, m)) return;
+      if (!start_match(lab, m)) return {};
       ++starts;
     }
     const sv::Q3Game& g = sv::q3_of(m.r)->game;
@@ -645,17 +701,19 @@ void match(gl::Lab& lab) {
     }
   }
   const sv::Q3Game& g = sv::q3_of(m.r)->game;
-  gl::LabTable board{"the match's scoreboard after " + fixed(seconds, 0) + " s on " + m.spec.name,
-                     {"player", "score", "deaths", "hits", "health", "weapons"},
-                     {}};
+  gl::LabTable board{
+      "the match's scoreboard after " + fixed(seconds, 0) + " s on " + m.spec.name + whose,
+      {"player", "score", "deaths", "hits", "health", "weapons"},
+      {}};
   int kills = 0, deaths = 0;
+  std::vector<float> ends;
   for (int i = 0; i < m.players; ++i) {
     const gc::Q3PlayerState& ps = g.clients[i].ps;
     const int died = static_cast<int>(m.seats[static_cast<size_t>(i)].deaths.size() / 2);
     int weapons_held = 0;
     for (int w = 1; w < gc::kQ3WeaponCount; ++w)
       weapons_held += (ps.stats[gc::kQ3StatWeapons] >> w) & 1;
-    const std::string key = "match.player-" + std::to_string(i + 1);
+    const std::string key = tag + "match.player-" + std::to_string(i + 1);
     lab.metric(key + ".score", ps.persistant[gc::kQ3PersScore], "frags");
     lab.metric(key + ".deaths", died, "count");
     lab.metric(key + ".hits", ps.persistant[gc::kQ3PersHits], "count");
@@ -666,11 +724,13 @@ void match(gl::Lab& lab) {
                           std::to_string(ps.stats[gc::kQ3StatHealth]),
                           std::to_string(weapons_held)});
     kills += std::max(0, ps.persistant[gc::kQ3PersScore]);
+    ends.insert(ends.end(), {static_cast<float>(ps.persistant[gc::kQ3PersScore]),
+                             static_cast<float>(died), ps.origin[0], ps.origin[1]});
     deaths += died;
   }
-  lab.metric("match.deaths", deaths, "count");
-  lab.metric("match.starts", starts, "count");
-  lab.metric("match.level-time", g.level.time, "ms");
+  lab.metric(tag + "match.deaths", deaths, "count");
+  lab.metric(tag + "match.starts", starts, "count");
+  lab.metric(tag + "match.level-time", g.level.time, "ms");
   lab.table(board);
   if (deaths == 0)
     lab.fail("nobody died in " + fixed(seconds, 0) + " s of the match",
@@ -678,10 +738,10 @@ void match(gl::Lab& lab) {
 
   gl::LineChart chart;
   chart.spikes = false;
-  chart.frame = {"THE MATCH'S SCORES", m.spec.name + ", free for all, scripted players", "t (s)",
-                 "score"};
+  chart.frame = {"THE MATCH'S SCORES", m.spec.name + ", free for all, scripted players" + whose,
+                 "t (s)", "score"};
   chart.traces = scores;
-  lab.shot({"match-scores",
+  lab.shot({tag + "match-scores",
             chart.frame.title,
             "Each scripted player's score through the match: a step up for a kill, a step down "
             "for a death of his own making.",
@@ -711,8 +771,8 @@ void match(gl::Lab& lab) {
     gl::draw_text(plan.picture, 8 + i * 60, 6, names[i], kSeatColours[i], 2);
   }
   const bool drawn = !m.spec.brushes->vertices.empty();
-  lab.shot({"match-plan",
-            "THE MATCH FROM ABOVE: " + m.spec.name,
+  lab.shot({tag + "match-plan",
+            "THE MATCH FROM ABOVE: " + m.spec.name + whose,
             std::string(drawn ? "The map's floors from above, lighter the higher they lie, with "
                               : "This map carries no faces to draw, so on an empty ground: ") +
                 "each scripted player's path in his colour and a dot where he died.",
@@ -724,6 +784,7 @@ void match(gl::Lab& lab) {
              {"deaths", std::to_string(deaths)},
              {"frags", std::to_string(kills)}}},
            plan.picture);
+  return ends;
 }
 
 void run(gl::Lab& lab) {
@@ -735,7 +796,19 @@ void run(gl::Lab& lab) {
   }
   weapons(lab, floor);
   rocket_jump(lab, floor);
-  match(lab);
+  const std::vector<float> ours = match(lab);
+  std::vector<uint8_t> module;
+  if (!module_of(lab, module) || module.empty()) return;
+  const std::vector<float> theirs = match(lab, module, "module-");
+  // The players the two matches left differently: a score, a death or a place not to the bit.
+  int differ = 0;
+  for (size_t k = 0; k + 3 < std::min(ours.size(), theirs.size()); k += 4)
+    for (size_t i = k; i < k + 4; ++i)
+      if (std::bit_cast<uint32_t>(ours[i]) != std::bit_cast<uint32_t>(theirs[i])) {
+        ++differ;
+        break;
+      }
+  lab.metric("module-match.players-unlike-ours", differ, "count");
 }
 
 const gl::LabSpec kSpec{
@@ -750,7 +823,8 @@ const gl::LabSpec kSpec{
      {"match-seconds", "120", "seconds of the match"},
      {"players", "4", "scripted players in the match (2 to 8)"},
      {"pack", "", "the game's pack to read the match's map from (a .pk3 file's path)"},
-     {"map", "q3dm17", "the map of that pack the match is played on"}},
+     {"map", "q3dm17", "the map of that pack the match is played on"},
+     {"module", "", "a mod's own rules to play the match again on (a pack or its .qvm)"}},
     "--seconds=3 --match-seconds=30",
     run,
 };
