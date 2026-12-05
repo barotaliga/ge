@@ -205,7 +205,8 @@ gl::Picture timeline(const rp::CommandLayout& layout, const std::vector<rp::Time
   for (int b = 0; b < 32; b++)
     if ((held_any >> b) & 1U) bits.push_back(b);
   int32_t mouse_max = 0;  // a client's own recording: the pointer's counts get a row
-  for (const rp::TimedCommand& t : all) mouse_max = std::max(mouse_max, std::abs(t.command.mouse[0]));
+  for (const rp::TimedCommand& t : all)
+    mouse_max = std::max(mouse_max, std::abs(t.command.mouse[0]));
   const int left = 150, width = 860, row = 11, yaw_h = 40, mouse_h = mouse_max > 0 ? 30 : 0;
   const int strip = yaw_h + row * (static_cast<int>(bits.size()) + 3) + mouse_h + 14;
   const int top = 28;

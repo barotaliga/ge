@@ -294,7 +294,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool keys_caught = false;  // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
   std::vector<SentCommand> sent;    // this join's commands with their counts (qw_match_record.hpp)
-  QwHandFollow follow;       // joined as a spectator: the player followed by hand (qw_follow.hpp)
+  QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
