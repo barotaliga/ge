@@ -37,6 +37,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 using namespace shooters_edge::net;
 
@@ -457,6 +458,7 @@ TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
 // many rounds the drawn count lost in all.
 struct Fired {
   int ahead = 0, behind = 0, spent = 0;
+  int most_ahead = 0;  // the most rounds the drawn count was under the server's
 };
 Fired half_a_second_of_fire(Session& s) {
   const auto drawn = [&s] {
@@ -473,11 +475,42 @@ Fired half_a_second_of_fire(Session& s) {
     const int told = q.join->end.stream.newest.player.ammo[2];
     f.ahead += drawn() < told ? 1 : 0;
     f.behind += drawn() > told ? 1 : 0;
+    f.most_ahead = std::max(f.most_ahead, told - drawn());
   }
   s.remote.hands.buttons = 0;
   s.run(1);
   f.spent = before - drawn();
   return f;
+}
+
+// Another game's weapons in the slots (`sv_wear q1`: Quake's shotgun in the machinegun's, a shot
+// each half second): the server tells the wear in its system info and the window predicts the
+// worn clock, so over a slow link the drawn count runs a shot ahead at most (by the slot's own
+// clock, two) and never spends what the server will not.
+TEST(a_worn_weapons_clock_is_predicted_as_the_server_runs_it) {
+  Session s;
+  gn::LinkConditions far;
+  far.latency_ms = 100;  // the moves run a fifth of a second ahead of the server's answer
+  s.net = gn::make_sim_network(1, far);
+  if (!s.open(game_folder("ge_q3_remote_worn", true), true)) return;
+  CHECK(q3_dedicated_game().console(s.server.state, "set sv_wear q1"));
+  CHECK(q3_dedicated_game().console(s.server.state, "map hall"));
+  s.run(3);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr);
+  if (!q.join) return;
+  CHECK(q.predict.worn == &shooters_edge::server::q3_wear("q1")->clock);
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(s.remote, &map);
+  CHECK(q.predict.worn != nullptr);  // a new level's world keeps the server's wear
+  s.run(2);
+  const Fired f = half_a_second_of_fire(s);
+  CHECK_MSG(f.spent >= 1 && f.spent <= 2, std::to_string(f.spent));
+  CHECK_MSG(f.behind == 0 && f.most_ahead <= 1,
+            std::to_string(f.behind) + " behind, " + std::to_string(f.most_ahead) + " ahead");
+  CHECK(q.predict.misses == 0);
 }
 
 TEST(a_shot_takes_its_round_from_the_drawn_count_when_the_button_goes_down) {

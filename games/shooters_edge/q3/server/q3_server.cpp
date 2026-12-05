@@ -49,6 +49,13 @@ Q3Server& of(void* r) { return *static_cast<Q3Server*>(r); }
 
 // THE SETTINGS: each one of the game's own names, bound to the field the rules read.
 void bind_rules(con::Cvars& c, Q3Settings& set) {
+  c.add({.name = "sv_wear",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose weapons the players fire in the game's own slots, with the rules for "
+                 "hitting players those weapons bring, from the next map (classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
   c.bind({.name = "g_gametype",
           .fallback = "0",
           .flags = con::kServer | con::kLatch,
@@ -336,17 +343,10 @@ void add_settings(Q3Server& s) {
                  "map (classic remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
-  c.add({.name = "sv_wear",
-         .fallback = "",
-         .flags = con::kServer,
-         .help = "Whose weapons the players fire in the game's own slots, with the rules for "
-                 "hitting players those weapons bring, from the next map (classic remix).",
-         .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
 }
 
 // The physics the players take from this map on (`sv_physics`), and the trace's rules that go
-// with its collision set, whatever family the map is; and the weapons they fire (`sv_wear`).
+// with its collision set, whatever family the map is.
 void wear_physics(Q3Server& s) {
   Q3Settings& set = s.game.set;
   const profiles::Q3Physics* worn = profiles::q3_physics_as(s.cvars.find("sv_physics")->value);
@@ -354,7 +354,6 @@ void wear_physics(Q3Server& s) {
   set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
   set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
   s.tracer->set_rules((set.collision != nullptr ? *set.collision : sh::q3_collision()).trace_rules);
-  set.wear = q3_wear(s.cvars.find("sv_wear")->value);
 }
 
 // THE PLAYERS' INFO: the pairs the host keeps, as the one text the rules read.
@@ -977,6 +976,8 @@ Q3Server::~Q3Server() = default;
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) { bind_rules(cvars, set); }
 
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
+  const con::Cvar* wear = cvars.find("sv_wear");
+  set.wear = wear != nullptr ? q3_wear(wear->value) : nullptr;
   constexpr std::string_view kWord = "disable_";
   set.disabled_items.clear();
   for (const con::Cvar* held : cvars.sorted()) {

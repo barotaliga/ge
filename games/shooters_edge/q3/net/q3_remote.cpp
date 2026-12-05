@@ -24,6 +24,7 @@
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -292,6 +293,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Predict fresh;
   fresh.fixed_msec = q.predict.fixed_msec;
   fresh.no_footsteps = q.predict.no_footsteps;
+  fresh.worn = q.predict.worn;
   q.predict = fresh;
   if (level == nullptr || level->family != ge::brush::Family::v46) return;
   q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
@@ -423,6 +425,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
+      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
+        q.predict.worn = &wear->clock;
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
