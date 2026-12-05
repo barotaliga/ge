@@ -259,6 +259,12 @@ TEST(a_view_holds_what_the_flags_and_the_eye_allow_in_number_order) {
   CHECK(!has(other));
   g.ents[other].r.single_client = 1;
   CHECK(has(other));
+  // For the clients whose bits are in the mask: client 0's bit is the lowest.
+  g.ents[other].r.sv_flags = sv::kQ3SvClientMask;
+  g.ents[other].r.single_client = 0b10;
+  CHECK(!has(other));
+  g.ents[other].r.single_client = 0b11;
+  CHECK(has(other));
 
   // A portal's surface in his room shows what its far point sees.
   g.ents[other].r.sv_flags = 0;
@@ -342,6 +348,18 @@ TEST(a_real_clocks_uneven_passes_lose_no_time_and_no_snapshot) {
 
 // A restart asked by name waits five seconds with the count told on the warm-up's clock, or the
 // seconds named; none, or a server that opens its matches with a warm-up, restarts at once.
+// A player flagged against the server info is told none of its changes; the others are.
+TEST(a_player_flagged_against_the_server_info_is_not_told_its_changes) {
+  Q3ServerEnd end;
+  end.slots.resize(3);
+  end.slots[0].state = end.slots[1].state = Q3SlotState::primed;
+  q3_server_set_string(end, kQ3CsServerInfo, "\\sv_hostname\\Arena", 0b01);
+  CHECK(end.slots[0].command_sequence == 0);
+  CHECK(end.slots[1].command_sequence == 1);
+  CHECK(end.slots[2].command_sequence == 0);                           // not in the game
+  CHECK(end.game.strings[kQ3CsServerInfo] == "\\sv_hostname\\Arena");  // kept for game states
+}
+
 TEST(a_restart_asked_by_name_counts_down_first) {
   namespace sv = shooters_edge::server;
   namespace gn = ge::net;

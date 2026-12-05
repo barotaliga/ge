@@ -97,6 +97,7 @@ bool q3_sweep_start(Q3Sweep& s, bool lan, const std::vector<gn::Address>& master
   gn::server_list_init(s.list, config, q3_query(), s.link != nullptr ? *s.link : s.own);
   gn::server_list_refresh(s.list, now_us);
   s.told.clear();
+  s.master_addresses_told = 0;
   s.on = true;
   return true;
 }
@@ -104,6 +105,12 @@ bool q3_sweep_start(Q3Sweep& s, bool lan, const std::vector<gn::Address>& master
 void q3_sweep_step(Q3Sweep& s, int64_t now_us, std::vector<std::string>& said) {
   if (!s.on) return;
   gn::server_list_update(s.list, now_us);
+  // A master's list counted as it comes in: how many it named, and how many are known now.
+  if (const uint64_t named = s.list.stats.master_addresses; named > s.master_addresses_told) {
+    said.push_back(std::to_string(named - s.master_addresses_told) + " servers parsed (total " +
+                   std::to_string(s.list.entries.size()) + ")");
+    s.master_addresses_told = named;
+  }
   s.told.resize(s.list.entries.size(), false);
   for (size_t i = 0; i < s.list.entries.size(); i++) {
     const gn::ServerEntry& e = s.list.entries[i];
@@ -160,7 +167,10 @@ void add_q3_remote_words(ge::console::Console& con, Remote& r) {
   using ge::console::Console;
   con.add_command("localservers",
                   "localservers: Lists the Quake III Arena servers on your network.",
-                  [&r](Console& c, const Args&) { sweep(c, r, true, {}, {}); });
+                  [&r](Console& c, const Args&) {
+                    c.print("Scanning for servers on the local network...");
+                    sweep(c, r, true, {}, {});
+                  });
   con.add_command(
       "globalservers",
       "globalservers <master> <protocol> [words]: Lists the Quake III Arena servers a master "
@@ -185,6 +195,7 @@ void add_q3_remote_words(ge::console::Console& con, Remote& r) {
           c.print("No master server address given.");
           return;
         }
+        c.print("Requesting servers from the master...");
         sweep(c, r, false, {master}, {});
       });
   con.add_command("ping", "ping <server>: Asks one Quake III Arena server how far away it is.",

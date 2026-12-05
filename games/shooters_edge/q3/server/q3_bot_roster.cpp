@@ -1,0 +1,90 @@
+// Quake III Arena's bot roster (q3_bot_roster.hpp).
+//
+// ge:summary Quake III Arena's bot roster read from its files, a bot's player info, the botlist
+// ge:keywords q3 bots roster botlist bot-info
+// ge:skill shooter bots
+// ge:test tests/shooters_edge_q3_bots_test.cpp
+#include "shooters_edge/q3/server/q3_bot_roster.hpp"
+
+#include <cstdio>
+
+#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+
+namespace shooters_edge::server {
+
+namespace gc = ge::classic;
+
+namespace {
+
+std::string or_else(std::string_view given, std::string_view fallback) {
+  return std::string(given.empty() ? fallback : given);
+}
+
+std::string padded(std::string_view text, size_t width) {
+  std::string out(text);
+  if (out.size() < width) out.append(width - out.size(), ' ');
+  return out;
+}
+
+}  // namespace
+
+std::vector<Q3BotInfo> q3_bot_roster(const Q3FileRead& read, std::string_view bots_file) {
+  std::vector<Q3BotInfo> out;
+  std::string text;
+  if (!read || !read(bots_file.empty() ? "scripts/bots.txt" : bots_file, text)) return out;
+  for (const gc::Q3InfoBlock& b : gc::q3_info_lists(text)) {
+    Q3BotInfo bot;
+    bot.name = gc::q3_info_value(b, "name");
+    bot.funname = gc::q3_info_value(b, "funname");
+    bot.model = gc::q3_info_value(b, "model");
+    bot.headmodel = gc::q3_info_value(b, "headmodel");
+    bot.gender = gc::q3_info_value(b, "gender");
+    bot.color1 = gc::q3_info_value(b, "color1");
+    bot.color2 = gc::q3_info_value(b, "color2");
+    bot.aifile = gc::q3_info_value(b, "aifile");
+    out.push_back(std::move(bot));
+  }
+  return out;
+}
+
+const Q3BotInfo* q3_bot_named(const std::vector<Q3BotInfo>& roster, std::string_view name) {
+  const std::string wanted = gc::q3_small(name);
+  for (const Q3BotInfo& bot : roster)
+    if (gc::q3_small(bot.name) == wanted) return &bot;
+  return nullptr;
+}
+
+Q3InfoPairs q3_bot_info(const Q3BotInfo& bot, float skill, std::string_view altname) {
+  Q3InfoPairs out;
+  const std::string name = !altname.empty() ? std::string(altname) : or_else(bot.funname, bot.name);
+  char said[32];
+  std::snprintf(said, sizeof(said), "%1.2f", static_cast<double>(skill));
+  out.emplace_back("name", name);
+  out.emplace_back("rate", "25000");
+  out.emplace_back("snaps", "20");
+  out.emplace_back("skill", said);
+  if (skill >= 1 && skill < 4)
+    out.emplace_back("handicap", skill < 2 ? "50" : skill < 3 ? "70" : "90");
+  const std::string model = or_else(bot.model, "visor/default");
+  const std::string head = or_else(bot.headmodel, model);
+  out.emplace_back("model", model);
+  out.emplace_back("team_model", model);
+  out.emplace_back("headmodel", head);
+  out.emplace_back("team_headmodel", head);
+  out.emplace_back("sex", or_else(bot.gender, "male"));
+  out.emplace_back("color1", or_else(bot.color1, "4"));
+  out.emplace_back("color2", or_else(bot.color2, "5"));
+  return out;
+}
+
+std::vector<std::string> q3_bot_list(const std::vector<Q3BotInfo>& roster) {
+  std::vector<std::string> out;
+  out.push_back(padded("name", 17) + padded("model", 17) + padded("aifile", 21) + "funname");
+  for (const Q3BotInfo& bot : roster)
+    out.push_back(padded(or_else(bot.name, "UnnamedPlayer"), 16) + " " +
+                  padded(or_else(bot.model, "visor/default"), 16) + " " +
+                  padded(or_else(bot.aifile, "bots/default_c.c"), 20) + " " + bot.funname);
+  return out;
+}
+
+}  // namespace shooters_edge::server

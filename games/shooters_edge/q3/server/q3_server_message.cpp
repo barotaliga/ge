@@ -150,8 +150,13 @@ bool read_snapshot(Q3ServerStream& s, Q3BitReader& r, int32_t sequence, Q3Messag
     old = &s.snapshots[size_t(snap.delta_message & (kQ3SnapshotBackup - 1))];
     // Its base must still be the snapshot of that message, good itself, its entities not yet
     // overwritten in the ring.
-    snap.valid = old->valid && old->message == snap.delta_message &&
-                 s.entities_read - old->first_entity <= kQ3StreamEntities - 128;
+    if (!old->valid)
+      news.thrown_why = "it was built on a snapshot that was never good";
+    else if (old->message != snap.delta_message)
+      news.thrown_why = "the snapshot it was built on is too old";
+    else if (s.entities_read - old->first_entity > kQ3StreamEntities - 128)
+      news.thrown_why = "the things it was built on are too old";
+    snap.valid = news.thrown_why.empty();
   }
 
   const int area_bytes = r.read_byte();

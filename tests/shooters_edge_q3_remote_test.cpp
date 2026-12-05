@@ -834,6 +834,38 @@ TEST(a_server_looked_for_from_the_console_is_a_line_and_the_count) {
   remote_disconnect(s.remote);
 }
 
+// A master's list is counted as it comes in: how many it named and how many are known.
+TEST(a_masters_list_is_counted_as_it_comes_in) {
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport asker, master;
+  gn::open_sim_transport(asker, net, gn::sim_address(2, 40000));
+  gn::open_sim_transport(master, net, gn::sim_address(3, 27950));
+  Q3Sweep sweep;
+  sweep.link = &asker;
+  std::string why;
+  CHECK(q3_sweep_start(sweep, false, {gn::sim_address(3, 27950)}, {}, 0, why));
+  std::vector<std::string> lines;
+  bool answered = false;
+  for (int64_t now = 0; now < 4'000'000 && sweep.on; now += 10'000) {
+    gn::sim_advance(net, now);
+    uint8_t buf[1500];
+    gn::Address from;
+    while (gn::transport_receive(master, buf, sizeof buf, from, now) > 0 && !answered) {
+      // Two servers, each a backslash and its six bytes, then the list's end.
+      const std::string list = std::string("\xff\xff\xff\xffgetserversResponse") +
+                               std::string("\\\x0a\x00\x00\x01\x6d\x38", 7) +
+                               std::string("\\\x0a\x00\x00\x02\x6d\x38", 7) + "\\EOT";
+      gn::transport_send(master, from, reinterpret_cast<const uint8_t*>(list.data()), list.size(),
+                         now);
+      answered = true;
+    }
+    q3_sweep_step(sweep, now, lines);
+  }
+  CHECK(answered);
+  CHECK_MSG(!lines.empty() && lines[0] == "2 servers parsed (total 2)",
+            lines.empty() ? "" : lines[0]);
+}
+
 TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   Session s;
   std::string action = "set cl_seen_level 1";
@@ -849,6 +881,10 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   s.remote.ignore.con = &con;
   if (!s.open(game_folder("ge_q3_remote_buttons"), true)) return;
   s.run(3);
+  // The connect says where the server's name led.
+  CHECK(std::any_of(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.find(" resolved to ") != std::string::npos;
+  }));
   // A server without cheats holds the window's cheats while joined.
   CHECK(con.cvars().cheats_held() && !con.cvars().cheats());
   Q3Serve& serve = q3_dedicated_serve(s.server.state);
@@ -903,6 +939,14 @@ TEST(the_server_words_say_what_they_need) {
   CHECK(con.output().back() == "Usage: globalservers <master# 0-1> <protocol> [keywords]");
   con.execute("globalservers 0 68");  // no sb_masters here
   CHECK(con.output().back() == "No master server address given.");
+  // Each says what it does as it starts.
+  con.cvars().add({.name = "sb_masters", .fallback = "127.0.0.1:27950"});
+  con.execute("globalservers 0 68");
+  CHECK(std::find(con.output().begin(), con.output().end(),
+                  "Requesting servers from the master...") != con.output().end());
+  con.execute("localservers");
+  CHECK(std::find(con.output().begin(), con.output().end(),
+                  "Scanning for servers on the local network...") != con.output().end());
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

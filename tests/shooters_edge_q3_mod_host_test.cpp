@@ -15,6 +15,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
@@ -40,8 +41,9 @@ constexpr int32_t kDataEnd = kClients + 64 * kClientSize;
 constexpr int32_t kInUse = 520, kClass = 524, kConnectedAt = 468, kTrTime = 16;
 
 struct Texts {
-  int32_t hello, hall, marker, full;
+  int32_t hello, hall, marker, full, scripts, bot;
 };
+constexpr int32_t kListAt = kDataEnd + 8192, kListSize = 14;  // where a folder is listed
 
 // A call to the server's call `n` with the arguments already placed.
 void call(gp::QvmAsm& m, int32_t n) { m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop); }
@@ -57,7 +59,7 @@ std::vector<uint8_t> test_module() {
     return at;
   };
   const Texts t{text("the test mod's rules are here\n"), text("Mod Hall"), text("mod_marker"),
-                text("No room for you here.")};
+                text("No room for you here."),           text("scripts"),  text(".bot")};
   m.bss = 65536;
   const int32_t marker = kEnts + kMarker * kEntSize;
   const auto when = [&](int32_t command) {  // the branch past this command's part, to patch
@@ -101,8 +103,16 @@ std::vector<uint8_t> test_module() {
   m.op(gp::kOpConst, marker + kTrTime).op(gp::kOpLocal, 44).op(gp::kOpLoad4).op(gp::kOpStore4);
   give(0);
   m.patch(skip, m.here());
-  // The console: every line is the module's.
+  // The console: every line is the module's. Each lists the scripts folder's bot files into a
+  // short buffer and prints the first two names packed there, and where a third would be.
   skip = when(9);
+  m.op(gp::kOpConst, t.scripts).op(gp::kOpArg, 8).op(gp::kOpConst, t.bot).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, kListAt).op(gp::kOpArg, 16).op(gp::kOpConst, kListSize).op(gp::kOpArg, 20);
+  call(m, 38);
+  for (const int32_t at : {kListAt, kListAt + 6, kListAt + 13}) {
+    m.op(gp::kOpConst, at).op(gp::kOpArg, 8);
+    call(m, 0);
+  }
   give(1);
   m.patch(skip, m.here());
   // A player's typed line: a call the server does not have.
@@ -198,6 +208,26 @@ TEST(the_module_lets_players_in_or_refuses_them_in_its_own_words) {
   sh::Packet packet{};
   r.frame(&packet, 0);
   CHECK(s.game.ents[kMarker].s.pos.time == s.time_ms);
+}
+
+// A folder listed to the module: each name with its zero, packed while they fit.
+TEST(the_module_is_told_a_folders_files_as_many_as_its_buffer_holds) {
+  sv::RulesRunner r = sv::q3_runner(sv::make_q3_server({}));
+  sv::Q3Server& s = *sv::q3_of(r);
+  sv::Q3ModHost host = lend(s);
+  std::string asked;
+  host.list = [&asked](std::string_view dir, std::string_view ext) {
+    asked = std::string(dir) + " " + std::string(ext);
+    return std::vector<std::string>{"a.bot", "bb.bot", "ccc.bot"};
+  };
+  std::string error;
+  CHECK_MSG(sv::q3_mod_take(s.game, test_module(), std::move(host), error), error);
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  const std::vector<std::string_view> words = {"list"};
+  CHECK(sv::q3_console_typed(s.game, words));
+  CHECK_MSG(asked == "scripts .bot", asked);
+  // The three prints, before the frame takes them as console lines: the third finds nothing.
+  CHECK_MSG(s.game.printed == "a.botbb.bot", s.game.printed);  // 6 + 7 bytes of 14
 }
 
 TEST(the_console_is_the_modules_and_a_call_it_lacks_stops_the_match) {

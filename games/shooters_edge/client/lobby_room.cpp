@@ -63,14 +63,22 @@ bool companion_words(const std::string& words, sb::AimSkill& skill, bool& helper
 
 int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map, sb::AimSkill skill,
                  std::string& error) {
+  bots::BotCall call;
+  call.skill = skill;
+  return room_add_bot(r, rules, map, call, error);
+}
+
+int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map,
+                 const bots::BotCall& call, std::string& error) {
   const sv::RulesCommon& s = *rules;
   uint32_t taken = 0;  // the lobby's seats (its own player's too)
   for (int i = 0; i < sv::kLobbySeats && i < 32; i++)
     if (r.lobby.seats[static_cast<size_t>(i)].used) taken |= 1u << i;
-  const int slot = bots::bot_seats_add(r.seats, rules, map, skill, taken, error);
+  const int slot = bots::bot_seats_add(r.seats, rules, map, call, taken, error);
   if (slot < 0) return -1;
   const std::string& name = r.seats.bots[static_cast<size_t>(slot)]->name;
-  sv::lobby_join(r.lobby, slot, name + " (" + sb::aim_skill_name(skill) + ")", true, s.sv.time);
+  sv::lobby_join(r.lobby, slot, name + " (" + sb::aim_skill_name(call.skill) + ")", true,
+                 s.sv.time);
   sv::lobby_apply(rules, r.lobby, slot);
   return slot;
 }

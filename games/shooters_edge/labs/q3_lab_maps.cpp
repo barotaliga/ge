@@ -29,6 +29,31 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
   return true;
 }
 
+std::function<bool(std::string_view, std::string&)> pack_reader(const std::string& path) {
+  struct Pack {
+    bool tried = false;
+    std::vector<uint8_t> bytes;
+    ge::vfs::Zip zip;
+  };
+  auto pack = std::make_shared<Pack>();
+  return [pack, path](std::string_view name, std::string& out) {
+    std::string error;
+    if (!pack->tried) {
+      pack->tried = true;
+      if (!read_whole(path, pack->bytes) || !ge::vfs::read_zip(pack->bytes, &pack->zip, &error))
+        pack->zip = {};
+    }
+    for (const ge::vfs::ZipEntry& entry : pack->zip.entries) {
+      if (entry.name != name) continue;
+      std::vector<uint8_t> bytes;
+      if (!ge::vfs::zip_unpack(pack->bytes, entry, &bytes, &error)) return false;
+      out.assign(bytes.begin(), bytes.end());
+      return true;
+    }
+    return false;
+  };
+}
+
 bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
   std::string error;
   const std::string pack_path = lab.arg("pack"), name = lab.arg("map");
