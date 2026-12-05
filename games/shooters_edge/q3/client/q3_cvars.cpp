@@ -271,12 +271,13 @@ void add_q3_config_names(con::Console& c) {
     add();
     if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
   };
-  for (const auto& [theirs, ours] :
-       {std::pair{"cl_freelook", "freelook"}, std::pair{"rconpassword", "rcon_password"},
-        std::pair{"r_fullscreen", "vid_fullscreen"}, std::pair{"r_swapinterval", "vid_vsync"},
-        std::pair{"r_dynamiclight", "r_dynamic"}, std::pair{"s_volume", "volume"},
-        std::pair{"s_musicvolume", "bgmvolume"}, std::pair{"com_maxfps", "cl_maxfps"}})
-    spelled(theirs, ours, [&] { v.add_synonym(theirs, ours); });
+  static constexpr std::pair<std::string_view, std::string_view> kSpellings[] = {
+      {"cl_freelook", "freelook"},        {"rconpassword", "rcon_password"},
+      {"r_fullscreen", "vid_fullscreen"}, {"r_swapinterval", "vid_vsync"},
+      {"r_dynamiclight", "r_dynamic"},    {"s_volume", "volume"},
+      {"s_musicvolume", "bgmvolume"},     {"com_maxfps", "cl_maxfps"}};
+  for (const auto& p : kSpellings)
+    spelled(p.first, p.second, [&v, &p] { v.add_synonym(p.first, p.second); });
   // The game's brightness runs the other way to ours: higher is brighter, 1 over our gamma.
   spelled("r_gamma", "gamma", [&] { v.add_inverse_synonym("r_gamma", "gamma"); }, true);
   // Its switch away from the display's gamma ramp: 1 is ours at 0.
