@@ -86,10 +86,13 @@ struct Q3Hand {
 
 struct Q3Server : RulesCommon {
   Q3Server();
+  // Rules over a match another server runs (`q3_borrowed_server`): it owns the game.
+  explicit Q3Server(Q3Game& borrowed);
   ~Q3Server();
 
   Q3ServerOptions opt;
-  Q3Game game;
+  std::unique_ptr<Q3Game> own;  // the rules' own match (null: a borrowed one)
+  Q3Game& game;
   std::shared_ptr<const ge::brush::Map> map;  // null until a map starts
   std::unique_ptr<ge::brush::BrushTracer> tracer;
   int32_t time_ms = 0;     // the level's clock
@@ -110,7 +113,33 @@ struct Q3Server : RulesCommon {
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   sh::Solid world_solid;        // the map's world model as the pool traces it (`sv.brushes`)
   int32_t bots_counted_at = 0;  // the level time `bot_minplayers` last counted the players
+  // Where the bots' settings are read (bot_enable, bot_minplayers, g_spSkill, g_botsFile): the
+  // owner's console over a borrowed match, else null for the rules' own `cvars`.
+  const ge::console::Cvars* settings = nullptr;
 };
+
+inline const ge::console::Cvars& q3_settings_of(const Q3Server& s) {
+  return s.settings != nullptr ? *s.settings : s.cvars;
+}
+
+// RULES OVER A MATCH ANOTHER SERVER RUNS (the dedicated server's, net/q3_serve.hpp): the shared
+// bots read the loop's pool and seat their players through these as on the rules' own match, but
+// the owner runs the frames, carries what the rules ask and owns the clock. `opt.read` reads the
+// roster as on the rules' own, and the bots' settings are the owner's `settings` (bound to the
+// match's own settings there: the rules register none of theirs over it). The owner's players are
+// mirrored into the seats the pool shows, so the bots see them and seat themselves around them.
+std::unique_ptr<Q3Server> q3_borrowed_server(Q3Game& game, const Q3ServerOptions& opt,
+                                             const ge::console::Cvars& settings);
+// A level the owner started on `map` (`name`): the lists the pool reads made again, every seated
+// bot let in again, the pool filled.
+void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
+                       const std::string& name);
+// The seated players' commands handed to the match at the owner's clock `time_ms`, before the
+// owner runs its frames.
+void q3_borrowed_hand_in(Q3Server& s, int32_t time_ms, const sh::Packet* packets, int count);
+// After the owner's frames: the owner's players mirrored, each seat's view noted, the pool filled
+// again.
+void q3_borrowed_after(Q3Server& s);
 
 // The rules' settings, each one of the game's own names with its help, bound in `cvars` to the
 // field of `set` the rules read: for any server that holds the rules (the runner's own are these

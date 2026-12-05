@@ -26,6 +26,7 @@
 #include "core/num_text.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/remix_medals.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
@@ -95,6 +96,39 @@ std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag
   return out;
 }
 
+// The same match as a demo watched (or a server joined) shows it to bot `k`: each frame a stream's
+// state (every slot's frags, the server's info with the limits, the clock), told through
+// `demo_voice_standing` as the window tells a demo's player, with the awards judged too.
+std::vector<Heard> watch_as(const sv::ModMatchReport& r, size_t k, int32_t frag_limit,
+                            int32_t time_limit) {
+  std::vector<Heard> out;
+  cl::RemixVoice voice;
+  cl::RemixAwards awards;
+  cl::DemoVoiceClock clock;
+  cl::DemoState ds;
+  ds.protocol = 28;
+  ds.map = "arena";
+  ds.levels = 1;
+  ds.player = static_cast<int>(k);
+  ds.serverinfo = {{"timelimit", std::to_string(time_limit)},
+                   {"fraglimit", std::to_string(frag_limit)}};
+  for (size_t o = 0; o < r.players.size() && o < ds.names.size(); o++)
+    ds.names[o] = r.players[o].name;
+  for (size_t i = 0; i < r.players[k].frags_at.size(); i++) {
+    ds.time = time_of(r, i);
+    for (size_t o = 0; o < r.players.size() && o < ds.frags.size(); o++)
+      if (i < r.players[o].frags_at.size())
+        ds.frags[o] = static_cast<int32_t>(r.players[o].frags_at[i]);
+    cl::VoiceStanding s = cl::demo_voice_standing(ds, clock);
+    cl::remix_awards_frame(awards, s);
+    std::vector<gc::Q3Word> words;
+    cl::remix_voice_frame(voice, s, true, words);
+    for (const gc::Q3Word& w : words)
+      out.push_back({ds.time, word_of(w.file), s.score, s.best_other});
+  }
+  return out;
+}
+
 // Why a word was said, in the lab's words.
 std::string why_of(const Heard& h) {
   if (h.word == "takenlead") return "ahead of every other bot";
@@ -140,14 +174,18 @@ std::vector<Heard> count_down() {
   return out;
 }
 
-void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vector<Heard>& first,
-          const Inputs& in) {
+// The frags of every bot against the clock, `first`'s words marked; `watched` the same match as a
+// demo watched (the picture's id and its title say which).
+gl::LineChart chart_of(const sv::ModMatchReport& r, size_t top, const std::vector<Heard>& first,
+                       bool watched) {
   gl::LineChart c;
   c.spikes = false;
-  c.frame = {"QUAKE III ARENA'S ANNOUNCER OVER A QUAKE DEATHMATCH",
-             "each bot's frags under Quake's rules; marked: every word " + r.players[top].name +
-                 " heard (cr_announcer q3)",
-             "server time (s)", "frags"};
+  c.frame = {
+      watched ? "QUAKE III ARENA'S ANNOUNCER OVER A QUAKE DEATHMATCH WATCHED AS A DEMO"
+              : "QUAKE III ARENA'S ANNOUNCER OVER A QUAKE DEATHMATCH",
+      "each bot's frags under Quake's rules; marked: every word " + r.players[top].name +
+          (watched ? " heard from the stream (demo_voice_standing)" : " heard (cr_announcer q3)"),
+      "server time (s)", "frags"};
   for (const sv::PlayerPath& p : r.players) {
     gl::Trace t{p.name, {}, {}};
     for (size_t i = 0; i < p.frags_at.size(); i++) {
@@ -157,7 +195,18 @@ void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vect
     c.traces.push_back(t);
   }
   for (const Heard& h : first) c.marks.push_back({h.at, h.word});
-  la::shoot(lab, "voice", gl::line_chart(c),
+  return c;
+}
+
+void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vector<Heard>& first,
+          const std::vector<Heard>& watched, const Inputs& in) {
+  la::shoot(lab, "voice-watched", gl::line_chart(chart_of(r, top, watched, true)),
+            "The same match as a demo watched or a server joined shows it: each frame a stream's "
+            "state (every slot's frags, the server's info, the clock) told to the voice through "
+            "demo_voice_standing, as the window tells a demo's player. The words and the awards "
+            "come at the same moments as in the match hosted.",
+            "the same marks as the hosted chart's, at the same times", in);
+  la::shoot(lab, "voice", gl::line_chart(chart_of(r, top, first, false)),
             "Each bot's frags under Quake's own deathmatch rules, a server frame a point, and "
             "every word Quake III Arena's announcer said to the bot that ended with the most "
             "frags: the lead taken when it "
@@ -263,6 +312,24 @@ void run(gl::Lab& lab) {
     }
   }
   lab.table(words);
+  // The charted bot's words again, the match seen as a demo watched: the same words, at the same
+  // moments but for the level's first frame (a stream's level clock starts at its first frame).
+  const std::vector<Heard> watched = watch_as(r, top, frag_limit, time_limit);
+  gl::LabTable seen{"the charted bot's words, hosted and watched as a demo",
+                    {"word", "hosted (s)", "watched (s)"},
+                    {}};
+  size_t same = 0;
+  for (size_t i = 0; i < std::max(first.size(), watched.size()); i++) {
+    const bool h = i < first.size(), d = i < watched.size();
+    if (h && d && first[i].word == watched[i].word) same++;
+    seen.rows.push_back({h   ? first[i].word
+                         : d ? watched[i].word
+                             : "",
+                         h ? to_fixed(first[i].at, 2) : "-", d ? to_fixed(watched[i].at, 2) : "-"});
+  }
+  lab.table(seen);
+  lab.metric("voice.watched-words", static_cast<double>(watched.size()), "count");
+  lab.metric("voice.watched-same", static_cast<double>(same), "count");
   const std::vector<Heard> counted = count_down();
   gl::LabTable cd{"a lobby's count down of six seconds", {"time to the match (s)", "word"}, {}};
   bool fight = false;
@@ -282,7 +349,7 @@ void run(gl::Lab& lab) {
   if (!fight)
     lab.fail("se-remix-voice: the count down never said fight",
              "next: run tests/shooters_edge_remix_voice_test.cpp's count down case");
-  draw(lab, r, top, first, in);
+  draw(lab, r, top, first, watched, in);
   shoot_medals(lab, in);
 }
 

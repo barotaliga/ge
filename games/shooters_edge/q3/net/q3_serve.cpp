@@ -346,6 +346,7 @@ bool q3_serve_level(Q3Serve& serve, std::string_view map_name, std::string_view 
     const std::string why = ask_in(serve, int(n), end.slots[n].info, false);
     if (!why.empty()) q3_server_drop(end, int(n), why);
   }
+  if (serve.rejoin) serve.rejoin(false);
   run_frame(serve, kSettleMs);
   q3_server_level(end, serve.next_id++);
   write_own_strings(serve, false);
@@ -382,6 +383,7 @@ void q3_serve_restart(Q3Serve& serve) {
       arrived(serve, int(n), slot.last_move);
     }
   }
+  if (serve.rejoin) serve.rejoin(true);
   run_frame(serve, kSettleMs);
   write_own_strings(serve, true);
   carry_asks(serve);

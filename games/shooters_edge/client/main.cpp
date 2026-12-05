@@ -1385,9 +1385,8 @@ int run_main(int argc, char** argv) {
     // Co-op as the window's mode: `sv_coop` turned on, the friendly-fire settings, the episodes.
     cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                    next_map);
-    // A map asked for (the console's `map`, or the mod's level change at its limits), read behind
-    // the window (client/map_load.hpp): started on the server once read, its world made behind
-    // the window, drawn once its pipelines are compiled. A measured run waits for each step.
+    // A map asked for (the console's `map` or the mod's level change), read behind the window
+    // (client/map_load.hpp), started once read, drawn once compiled; a timed run waits each step.
     if (next_map.empty() && !listen.pending_map.empty() && !cl::busy(loader) &&
         !cl::cinematic_holds(listen.film))
       next_map = listen.pending_map;
@@ -1642,6 +1641,7 @@ int run_main(int argc, char** argv) {
                           lines, hud.centre, &chat_lines))
           hud.centre_until = t + picture.centre_time;  // scr_centertime
         for (size_t i = 0; i < lines.size(); ++i) tell(lines[i], t, chat_lines[i]);
+        voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_awards
       }
       // No level of the demo's yet: the last frame stays (a joined game's world is its own).
       if (!world || (!drawn_remote && !demo_world)) continue;
@@ -1712,15 +1712,15 @@ int run_main(int argc, char** argv) {
                        drawn_remote ? sn::remote_net(remote) : nullptr);
       cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                              pacing.times, win.show_turtle, sn::remote_net_trouble(remote));
+      voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
       if (paced) {  // a demo watched or a game joined: the menu and the console over it
         game_menu.draw(overlay, w, h, t);
         con_view.frame(wall);
         cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
       }
-      // Every frame is drawn, but only one in kBenchShowNs is shown: the rest go to an offscreen
-      // target of the surface's format. A window's present waits for the display however its
-      // mode is set (macOS's compositor hands an image back once a refresh), so a frame rate
-      // timed through it is the display's; drawn offscreen it is the machine's.
+      // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the
+      // surface's format: a window's present waits for the display (macOS's compositor hands an
+      // image back once a refresh), so a rate timed through it is the display's, offscreen ours.
       const uint64_t frame_ns = ge::platform::now_ns();
       wgpu::TextureView target;
       const bool show = paced || frame_ns - bench_shown_ns >= kBenchShowNs;

@@ -393,7 +393,7 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
                        q3_info_value(info, "password") == end.config.private_password;
   const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
   for (size_t i = first; i < end.slots.size() && index < 0; i++)
-    if (end.slots[i].state == Q3SlotState::free) index = int(i);
+    if (end.slots[i].state == Q3SlotState::free && ((end.bots >> i) & 1u) == 0) index = int(i);
   if (index < 0) {
     refuse(end, from, "Server is full.");
     return;

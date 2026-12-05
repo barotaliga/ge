@@ -12,29 +12,23 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
+#include "shooters_edge/q3/server/q3_map_level.hpp"
 
 namespace shooters_edge::net {
 
-struct Q3ServeLevel {
-  std::string name;           // as clients are told it: "q3dm17"
-  int32_t file_checksum = 0;  // the map file's, for whoever asks (the owner fills it)
-  ge::brush::Map map;
-  std::unique_ptr<ge::brush::BrushTracer> tracer;
-  server::Q3Collide collide;
-};
+// The level a match is served on: the map level (q3/server/q3_map_level.hpp).
+using Q3ServeLevel = server::Q3MapLevel;
 
-// Reads the map file `bytes` as level `name`. False with the reason, in a player's words,
-// when the bytes are no map, or a map of another game's family.
-bool q3_serve_read_level(std::span<const uint8_t> bytes, std::string_view name, Q3ServeLevel& out,
-                         std::string& error);
+// Reads the map file `bytes` as level `name` (q3_read_map_level).
+inline bool q3_serve_read_level(std::span<const uint8_t> bytes, std::string_view name,
+                                Q3ServeLevel& out, std::string& error) {
+  return server::q3_read_map_level(bytes, name, out, error);
+}
 // Starts `level` on the server (false with `serve.fault` when the rules cannot start on it).
 bool q3_serve_start(Q3Serve& serve, const Q3ServeLevel& level);
 
