@@ -266,7 +266,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_drawbuffer | `r_drawBuffer GL_BACK` | Which OpenGL buffer is drawn into (cheat) | not-taken | our design: no OpenGL |
 | cvar.r_lockpvs | `r_lockpvs 0` | Keeps the visible set of where you stood (cheat) | missing | rank 3: none |
 | cvar.r_noportals | `r_noportals 0` | Portals and mirrors not drawn (cheat) | missing | rank 3: none |
-| cvar.cg_shadows | `cg_shadows 1` | The players' shadows: 0 none, 1 a blob, 2 stencil, 3 projected (read by the renderer) | missing | rank 2: none by this name; the client game's reader has the blob itself |
+| cvar.cg_shadows | `cg_shadows 1` | The players' shadows: 0 none, 1 a blob, 2 stencil, 3 projected (read by the renderer) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the blob at 1 alone; 2 and 3 cast nothing in the classic picture |
 | cvar.r_maxpolys | `r_maxpolys 600` | The most marks and effect polygons a frame | not-taken | our design: no fixed pool of that size |
 | cvar.r_maxpolyverts | `r_maxpolyverts 3000` | The most corners of those polygons a frame | not-taken | our design: no fixed pool of that size |
 | cvar.r_mode.list | `Mode  0: 320x240` .. `Mode 11: 856x480 (wide)` | The twelve video modes `r_mode` names: 320x240, 400x300, 512x384, 640x480, 800x600, 960x720, 1024x768, 1152x864, 1280x1024, 1600x1200, 2048x1536, 856x480 | not-taken | our design: the modes are the display's own (`vid_modelist`, `engine/platform/window_cvars.cpp`) |

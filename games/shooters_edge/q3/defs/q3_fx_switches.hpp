@@ -14,10 +14,15 @@
 //   for shadows of its own, which the classic picture does not cast).
 // - `cg_scorePlums` 0: no score rises over a kill.
 // - `cg_noProjectileTrail` 1: no smoke behind a rocket or a grenade.
+// - `cg_drawGun` 0: the viewer's own weapon is not drawn; a lightning bolt then starts a little
+//   under the eye.
+// - `cg_gunX`, `cg_gunY`, `cg_gunZ` (cheats): the viewer's own weapon moved forward, to the left
+//   and up, in units along the view.
 //
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
 // ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces cg_marks
 // ge:keywords cg_shadows cg_scoreplums cg_noprojectiletrail shadow-blob plum smoke-trail
+// ge:keywords cg_drawgun cg_gunx cg_guny cg_gunz own-weapon-hidden own-weapon-offset
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #pragma once
@@ -27,14 +32,16 @@
 namespace ge::classic {
 
 struct Q3FxSwitches {
-  bool blood = true;         // com_blood
-  bool gibs = true;          // cg_gibs
-  bool friend_marks = true;  // cg_drawFriend
-  int32_t shells_ms = 2500;  // cg_brassTime
-  bool marks = true;         // cg_marks
-  int32_t shadows = 1;       // cg_shadows: the blob at 1 alone
-  bool plums = true;         // cg_scorePlums
-  bool no_trails = false;    // cg_noProjectileTrail
+  bool blood = true;                              // com_blood
+  bool gibs = true;                               // cg_gibs
+  bool friend_marks = true;                       // cg_drawFriend
+  int32_t shells_ms = 2500;                       // cg_brassTime
+  bool marks = true;                              // cg_marks
+  int32_t shadows = 1;                            // cg_shadows: the blob at 1 alone
+  bool plums = true;                              // cg_scorePlums
+  bool no_trails = false;                         // cg_noProjectileTrail
+  bool draw_gun = true;                           // cg_drawGun
+  float gun_ahead = 0, gun_left = 0, gun_up = 0;  // cg_gunX, cg_gunY, cg_gunZ
 };
 
 }  // namespace ge::classic
