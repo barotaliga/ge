@@ -49,6 +49,16 @@ TEST(a_view_wider_than_ninety_degrees_lowers_the_weapon) {
   CHECK(std::abs(gc::q3_held_drop(110) + 4.0f) < 1e-5f);
 }
 
+TEST(a_hard_landing_sinks_the_view_for_150_ms_and_gives_it_back_over_300) {
+  CHECK(gc::q3_fall_dip(gc::kQ3EvFallShort) == -8 && gc::q3_fall_dip(gc::kQ3EvFallFar) == -24);
+  CHECK(gc::q3_fall_dip(gc::kQ3EvFallMedium) == -16 && gc::q3_fall_dip(gc::kQ3EvJump) == 0);
+  CHECK(gc::q3_land_dip(-16, 0) == 0 && gc::q3_land_dip(-16, -20) == 0);
+  CHECK(std::abs(gc::q3_land_dip(-16, 75) + 8) < 1e-5f);
+  CHECK(std::abs(gc::q3_land_dip(-16, 150) + 16) < 1e-5f);
+  CHECK(std::abs(gc::q3_land_dip(-16, 300) + 8) < 1e-5f);
+  CHECK(gc::q3_land_dip(-16, 450) == 0 && gc::q3_land_dip(-16, 2000) == 0);
+}
+
 TEST(a_single_shot_flashes_for_a_fiftieth_of_a_second_and_a_steady_weapon_while_it_fires) {
   CHECK(gc::q3_flash_shown(gc::kQ3Machinegun, false, 0));
   CHECK(gc::q3_flash_shown(gc::kQ3RocketLauncher, false, 20));

@@ -510,7 +510,9 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
                                       fig.pose.velocity[1] * fig.pose.velocity[1]);
   const std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
   const Vec3f eye = at_eye + view.forward * on.gun_ahead - view.right * on.gun_left +
-                    view.up * (on.gun_up + gc::q3_held_drop(f.eye->fov_x));
+                    view.up * (on.gun_up + gc::q3_held_drop(f.eye->fov_x) +
+                               gc::kQ3HeldLandShare *
+                                   gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));
   const mo::TagPose held =
       place_of(eye, ge::shooter::angle_vectors(
                         {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]}));

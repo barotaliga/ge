@@ -625,6 +625,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
+    st.eye.z += client::q3_land_eye(d, q.predict.state.command_time);  // a landing's dip
     // And seen: the weapon in hand, its clock and its rounds are the run ahead's, so the
     // round a shot takes leaves the count when the button goes down.
     if (r.weapon.predict && st.module_view) {

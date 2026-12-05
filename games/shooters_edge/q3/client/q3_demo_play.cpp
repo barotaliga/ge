@@ -60,6 +60,9 @@ struct Play final : DemoModuleState {
   // count past the last of them.
   std::array<int32_t, kAheadKept> ahead = {};
   int32_t ahead_to = 0;
+  // The watched player's last hard landing: when (0 never) and how far it dips the view.
+  int32_t landed = 0;
+  float land_dip = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
   // The announcer's: how the watched player (`stood_for`, -1 none yet) stood a frame ago, and
   // what has been said this level.
@@ -288,6 +291,7 @@ struct Happened {
   int32_t weapon = 0;
   bool quad = false;
   int32_t voice = -1;  // the player whose voice it speaks with (-1: nobody's)
+  bool own = false;    // the watched player's own, off their state
   ge::shooter::Vec3f at;
 };
 
@@ -298,6 +302,8 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
     p.fired[size_t(h.entity)] = time;  // the flash at its muzzle
     if (size_t(h.entity) < kSlots) s.fired[size_t(h.entity)] = s.time;
   }
+  if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
+    p.landed = time, p.land_dip = dip;  // the watched player's view dips
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -379,6 +385,7 @@ void take_own_events(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t
   Happened h;
   h.entity = me.client;
   h.voice = me.client;
+  h.own = true;
   h.weapon = me.weapon;
   h.quad = me.powerups[gc::kQ3PowerQuad] != 0;
   h.at = {me.origin[0], me.origin[1], me.origin[2]};
@@ -477,6 +484,8 @@ void read_snapshot(Demo& d, Play& p) {
     s.frags[size_t(me.client)] = me.persistant[gc::kQ3PersScore];
 
   take_own_events(s, p, me, snap.server_time);
+  // A hard landing dips the eye; a picture between snapshots glides it on from there.
+  if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
 
   for (DemoEntity& e : s.entities) e.present = false;
@@ -598,6 +607,8 @@ void read_snapshot(Demo& d, Play& p) {
     }
   }
   q3_scene_own(scene, me);
+  for (Q3SceneFigure& fig : scene.figures)
+    if (fig.own && p.landed != 0) fig.landed_ms = p.landed, fig.land_dip = p.land_dip;
   {
     // Who is on the viewer's team, where the game has teams.
     const std::vector<std::string>& told = p.reader.stream.game.strings;
@@ -650,6 +661,7 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
   Happened h;
   h.entity = ahead.client;
   h.voice = ahead.client;
+  h.own = true;
   h.weapon = ahead.weapon;
   h.quad = ahead.powerups[gc::kQ3PowerQuad] != 0;
   h.at = {ahead.origin[0], ahead.origin[1], ahead.origin[2]};
@@ -667,6 +679,12 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
   }
   p->ahead_to = std::max(p->ahead_to, ahead.event_sequence);
   return started;
+}
+
+float q3_land_eye(const Demo& d, int32_t time_ms) {
+  if (d.state.format != DemoFormat::q3 || !d.module_state.state) return 0;
+  const auto& p = *static_cast<const Play*>(d.module_state.state.get());
+  return p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
 }
 
 const net::Q3ServerStream* q3_demo_stream(const Demo& d) {

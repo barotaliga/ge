@@ -250,6 +250,11 @@ TEST(the_player_moves_their_own_weapon_or_hides_it) {
   CHECK(near(moved.meshes[0].place.origin[0], 10 + 3) &&
         near(moved.meshes[0].place.origin[1], 64 - 6 + 4) &&
         near(moved.meshes[0].place.origin[2], 50 - 8 + 5));
+  // A hard landing 150 ms ago: the dip at its deepest, the weapon a quarter of it lower.
+  stage.picture.q3fx = {};
+  scene.figures[0].landed_ms = -150, scene.figures[0].land_dip = -16;
+  const sc::ThingsDrawn landed = stage.frame(scene);
+  CHECK(!landed.meshes.empty() && near(landed.meshes[0].place.origin[2], 50 - 8 - 4));
   // cg_drawGun 0: no weapon, its barrel or its flash.
   stage.picture.q3fx = {};
   stage.picture.q3fx.draw_gun = false;
