@@ -1053,7 +1053,7 @@ void qw_drop(QwServer& s, int slot, const std::string& why) {
   line += why;
   s.log.push_back(line);
   s.counts.drops++;
-  if (s.pov != nullptr) pov_end(*s.pov, slot);
+  if (s.pov != nullptr) pov_end(*s.pov, s, slot);
   if (!c.local && why != "timed out" && s.cfg.zombie_s > 0)
     s.zombies.push_back({c.address, c.ch, slot, c.userid, s.now + s.cfg.zombie_s});
   c = QwClient{};
@@ -1129,7 +1129,7 @@ void qw_shutdown(QwServer& s, const std::string& text) {
     qw_drop(s, j, "server shutdown");
   }
   if (s.pov != nullptr)  // the players still joining: their files end here too
-    for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, j);
+    for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, s, j);
 }
 
 int qw_count(const QwServer& s, ConnState at_least) {

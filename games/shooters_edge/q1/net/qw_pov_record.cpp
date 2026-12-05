@@ -7,12 +7,14 @@
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <utility>
 
+#include "replay/demo_name.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -20,34 +22,45 @@ namespace shooters_edge::net {
 
 namespace {
 
-// A player's name as a file takes it: letters and digits kept, one '_' for each run of others.
-std::string file_letters(const std::string& name) {
+// A player's name as plain letters: the coloured half read as the plain one, the rest kept for the
+// template's own cleaning (replay/demo_name.hpp).
+std::string plain_letters(const std::string& name) {
   std::string out;
   for (const char ch : name) {
-    const auto u = static_cast<unsigned char>(ch & 0x7f);  // the coloured half read as plain
-    if ((u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '-') {
-      out += static_cast<char>(u);
-    } else if (!out.empty() && out.back() != '_') {
-      out += '_';
-    }
+    const auto u = static_cast<unsigned char>(ch & 0x7f);
+    if (u >= ' ' && u < 0x7f) out += static_cast<char>(u);
   }
-  while (!out.empty() && out.back() == '_') out.pop_back();
-  return out.empty() ? "player" : out;
+  return out;
 }
 
-// `<map>_<yyyymmdd-hhmmss>_<name>`, the date the server's clock's (left out without one).
-std::string seat_name(const QwServer& s, const QwClient& c) {
-  std::string out = s.game != nullptr && !s.game->map_name.empty() ? s.game->map_name : "map";
-  if (const int64_t t = qw_unix_time(s); t > 0) {
-    const std::time_t tt = static_cast<std::time_t>(t);
-    std::tm tm{};
-    gmtime_r(&tt, &tm);
-    char when[32];
-    std::strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
-    out += '_';
-    out += when;
+// The file's name from `demo_name_pov` (r.name_template): when the connection began, the map, the
+// sides as they stand now (the teams with teamplay on, else each player) and whose view it is.
+std::string pov_stem(const PovRecorder& r, const QwServer& s, const PovSeat& seat, int slot) {
+  ge::replay::DemoNameFacts f;
+  f.unix_s = seat.started_unix;
+  f.utc_offset_s = seat.started_unix > 0 ? ge::replay::local_utc_offset(seat.started_unix) : 0;
+  f.map = seat.map;
+  f.game = "qw";
+  f.pov = seat.player;
+  f.teams = std::atoi(cp::info_get(s.serverinfo, "teamplay").c_str()) != 0;
+  const auto add = [&f](const std::string& name, const std::string& team) {
+    const std::string side = f.teams && !team.empty() ? team : name;
+    for (ge::replay::DemoSide& d : f.sides)
+      if (d.name == side) {
+        d.players.push_back(name);
+        return;
+      }
+    f.sides.push_back({side, {name}});
+  };
+  add(seat.player, seat.team);  // the seat itself, as it joined
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    const QwClient& c = s.clients[i];
+    if (i == slot || c.state == ConnState::free || c.spectator || c.name.empty()) continue;
+    add(plain_letters(c.name), plain_letters(cp::info_get(c.userinfo, "team")));
   }
-  return out + "_" + file_letters(c.name);
+  const std::string tmpl =
+      r.name_template.empty() ? std::string(ge::replay::kDemoNamePov) : r.name_template;
+  return ge::replay::fill_demo_name(tmpl, f);
 }
 
 // The seat's file begun for the connection now on `slot` (a different one's file ended first).
@@ -56,11 +69,14 @@ PovSeat* seat_for(PovRecorder& r, const QwServer& s, int slot) {
   if (c.local || c.state == ConnState::free) return nullptr;
   PovSeat& seat = r.seats[slot];
   if (seat.on && seat.userid == c.userid) return &seat;
-  if (seat.on) pov_end(r, slot);
+  if (seat.on) pov_end(r, s, slot);
   seat = PovSeat{};
   seat.on = true;
   seat.userid = c.userid;
-  seat.name = seat_name(s, c);
+  seat.started_unix = qw_unix_time(s);
+  seat.map = s.game != nullptr ? s.game->map_name : "";
+  seat.player = plain_letters(c.name);
+  seat.team = plain_letters(cp::info_get(c.userinfo, "team"));
   record_start(seat.rec, false, 0);
   return &seat;
 }
@@ -105,9 +121,11 @@ bool split(const QwClient& c, std::span<const uint8_t> payload,
 
 }  // namespace
 
-void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir) {
+void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir,
+                 const std::string& name_template) {
   if (s.cfg.demo_pov == 0) return;
   s.pov_kept = std::make_shared<PovRecorder>();
+  s.pov_kept->name_template = name_template;
   if (!folder.empty())
     s.pov_kept->dir = (std::filesystem::path(folder) / demo_dir / "pov").string();
   s.pov = s.pov_kept.get();
@@ -166,12 +184,12 @@ void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&c
   seat->last_move = sequence;
 }
 
-void pov_end(PovRecorder& r, int slot) {
+void pov_end(PovRecorder& r, const QwServer& s, int slot) {
   PovSeat& seat = r.seats[slot];
   if (!seat.on) return;
   record_stop(seat.rec);
   PovFile f;
-  f.name = seat.name + ".qwd";
+  f.name = pov_stem(r, s, seat, slot) + ".qwd";
   f.slot = slot;
   f.packets = seat.rec.packets;
   f.commands = seat.rec.commands;

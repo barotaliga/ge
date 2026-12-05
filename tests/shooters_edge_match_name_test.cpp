@@ -91,8 +91,8 @@ TEST(the_template_names_a_duel_a_2on2_a_4on4_an_ffa_and_a_solo_game) {
   CHECK_MSG(named(facts(eight, 2, 5)) == "2026-11-20_blue_vs_red_dm4_4on4_pov-p5",
             named(facts(eight, 2, 5)));
   const cl::MatchFacts ffa = facts({{"me", "", false}, {"b", "", false}, {"c", "", false}}, 0);
-  CHECK_MSG(named(ffa) == "2026-11-20_ffa_dm4_ffa_pov-me", named(ffa));
-  CHECK_MSG(named(facts({{"me", "", false}}, 0)) == "2026-11-20_solo_dm4_solo_pov-me",
+  CHECK_MSG(named(ffa) == "2026-11-20_ffa_dm4_pov-me", named(ffa));
+  CHECK_MSG(named(facts({{"me", "", false}}, 0)) == "2026-11-20_solo_dm4_pov-me",
             named(facts({{"me", "", false}}, 0)));
   cl::MatchFacts watched = duel;
   watched.players.push_back({"eye", "", true});

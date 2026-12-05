@@ -345,8 +345,21 @@ std::string free_numbered_file(const std::filesystem::path& folder, const std::s
 
 void add_match_cvars(con::Console& c) {
   if (c.cvars().find("match_auto_record") != nullptr) return;  // a server joined and a match here
-  if (c.cvars().find("demo_name_pov") == nullptr)  // the engine's, so outside the classic layer
-    ge::replay::add_demo_name_cvars(c.cvars(), con::kArchive);
+  // The engine's two templates (replay/demo_name_defaults.hpp), outside the classic layer: read
+  // by name when a recording is named, so no field holds them.
+  const std::pair<std::string_view, std::string_view> templates[][2] = {
+      {{"demo_name_pov", ge::replay::kDemoNamePov}, {ge::replay::kDemoNamePovHelp, ""}},
+      {{"demo_name_multiview", ge::replay::kDemoNameMultiview},
+       {ge::replay::kDemoNameMultiviewHelp, ""}},
+  };
+  for (const auto& t : templates)
+    if (c.cvars().find(std::string(t[0].first)) == nullptr)
+      c.cvars().add({.name = std::string(t[0].first),
+                     .fallback = std::string(t[0].second),
+                     .flags = con::kArchive,
+                     .help = std::string(t[1].first),
+                     .kind = con::CvarKind::text,
+                     .values = std::string(ge::replay::kDemoNameValues)});
   const con::CvarLayer layer(c.cvars(), "classic");
   // Empty: the kind is named by `demo_name_pov`, like every other recording.
   const char* const formats[] = {"solo",  "coop",    "race",      "duel", "ffa",

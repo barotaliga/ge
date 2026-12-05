@@ -24,6 +24,11 @@
 //   pov_move(r, s, slot, cmds, sequence)           each move packet read (qw_server.cpp)
 //   pov_end(r, s, slot)                            the client dropped: the file written or kept
 //
+// THE FILE'S NAME is the server's `demo_name_pov` (replay/demo_name.hpp), filled when the file
+// ends: the date the connection began, the sides then (teams with teamplay on, else each player),
+// the map it began on and the player, so `2026-11-20_red_vs_blue_dm2_2on2_pov-niko.qwd`; `_2`, `_3`
+// when taken.
+//
 // ge:summary Every player's own client recording, written live by the server from what it sent
 // ge:keywords sv_demo_pov pov client-recording every-player per-player server-side qwd
 // ge:keywords training-data commands packets byte-identical pov_sent pov_move pov_end
@@ -45,7 +50,7 @@ namespace shooters_edge::net {
 
 struct QwServer;
 
-// One finished file: its name (`<map>_<date>-<time>_<name>` and the extension) and bytes.
+// One finished file: its name (`demo_name_pov` filled, and the extension) and bytes.
 struct PovFile {
   std::string name;
   int slot = -1;
@@ -55,11 +60,12 @@ struct PovFile {
 
 struct PovSeat {
   bool on = false;
-  int userid = 0;          // the connection the file is of
-  ClientRecorder rec;      // plain, no voice: as a player's own recording on disk
-  std::string name;        // the file's name, without the extension
-  double last_time = 0;    // the newest record's time (times never go back)
-  uint32_t last_move = 0;  // the newest move packet's sequence (0: none yet)
+  int userid = 0;                 // the connection the file is of
+  ClientRecorder rec;             // plain, no voice: as a player's own recording on disk
+  int64_t started_unix = 0;       // the server's clock when the connection began (0: none)
+  std::string map, player, team;  // the map then, the player's name and team as plain letters
+  double last_time = 0;           // the newest record's time (times never go back)
+  uint32_t last_move = 0;         // the newest move packet's sequence (0: none yet)
   int64_t commands_unknown = 0;
   int64_t unsplit = 0;  // packets whose messages did not read: kept whole, nothing left out
 };
@@ -67,6 +73,7 @@ struct PovSeat {
 struct PovRecorder {
   // Where the files go ("": kept in `finished` for the caller, as a lab or a test does).
   std::string dir;
+  std::string name_template;  // demo_name_pov ("": its default)
   PovSeat seats[sh::kMaxClients];
   std::vector<PovFile> finished;
   int64_t files = 0, bytes = 0;
@@ -81,7 +88,8 @@ void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet
 // A move packet of `slot` with sequence `sequence`: its three commands, the newest last.
 void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&cmds)[3],
               uint32_t sequence);
-// The connection of `slot` ended: its file finished (written into `dir`, or kept in `finished`).
-void pov_end(PovRecorder& r, int slot);
+// The connection of `slot` ended: its file finished (written into `dir`, or kept in `finished`),
+// named from `name_template` with the sides on `s` now.
+void pov_end(PovRecorder& r, const QwServer& s, int slot);
 
 }  // namespace shooters_edge::net
