@@ -79,8 +79,9 @@ bool open_q3_sound(const GameAdapter& self, const SearchPath& files, const std::
   return !stand_in.empty() && parts::open_sound(self, files, stand_in, out, error);
 }
 
-// A name that ends in a protocol's own extension names that protocol: one this game cannot play
-// is refused in its words before any file is looked for.
+// A name that ends in a protocol's own extension names that protocol: for one this game cannot
+// play, the same name under each of its own protocols is looked for instead, and only when none
+// is there is the protocol named as the reason.
 bool find_own_demo(const GameAdapter& self, const SearchPath& files, const std::string& name,
                    std::vector<uint8_t>& out, std::string& found, std::string& error) {
   if (const size_t dot = name.rfind(".dm_"); dot != std::string::npos) {
@@ -88,7 +89,9 @@ bool find_own_demo(const GameAdapter& self, const SearchPath& files, const std::
     const bool digits = !number.empty() && number.size() < 6 &&
                         number.find_first_not_of("0123456789") == std::string::npos;
     if (digits && number != "66" && number != "67" && number != "68") {
-      error = "Protocol " + std::to_string(std::stoi(number)) + " not supported for demos";
+      if (parts::find_demo(self, files, name.substr(0, dot), out, found, error)) return true;
+      error = "Protocol " + std::to_string(std::stoi(number)) + " not supported for demos, and " +
+              name.substr(0, dot) + " was not found under the game's own";
       return false;
     }
   }
