@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_net_cvars_test.cpp
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
 
+#include "shooters_edge/client/session.hpp"
+
 namespace shooters_edge::client {
 
 namespace con = ge::console;
@@ -76,6 +78,28 @@ void add_q3_net_cvars(con::Console& c) {
          .kind = con::CvarKind::boolean,
          .values = "0: quiet (the default); 1: a line a snapshot",
          .related = "cl_shownet cl_timenudge"});
+  v.add({.name = "cl_maxping",
+         .fallback = "800",
+         .flags = con::kArchive,
+         .help = "Servers slower than this, in milliseconds, are left out of the lists the "
+                 "console's localservers, globalservers and ping print.",
+         .kind = con::CvarKind::integer,
+         .min = 1,
+         .max = 9999,
+         .values = "1..9999 milliseconds (800 the default)",
+         .related = "localservers globalservers ping"});
+  // The window's state, written by the session each frame (client/session.cpp).
+  const char* const helps[4] = {
+      "Whether the game is running: always 1.", "Whether the game you play is paused.",
+      "Whether this window runs a server.", "Whether the server this window runs is paused."};
+  for (int k = 0; k < 4; ++k)
+    v.add({.name = kSessionStateNames[k],
+           .fallback = k == 0 ? "1" : "0",
+           .flags = con::kReadOnly,
+           .help = helps[k],
+           .kind = con::CvarKind::boolean,
+           .values = "0: no; 1: yes (set by the game alone)",
+           .related = k == 0 ? "cl_paused" : "cl_running"});
   v.add({.name = "cl_timeout",
          .fallback = "200",
          .flags = con::kArchive,

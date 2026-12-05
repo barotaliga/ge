@@ -8,6 +8,7 @@
 // ge:keywords q3 net-module module-row q3_net_module dedicated-server fs_basegame q3-tv setv
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#include <chrono>
 #include <memory>
 #include <span>
 #include <string>
@@ -142,7 +143,15 @@ std::string on_foot(const Remote& r, double& progress) {
   return q3_remote_foot(q3_remote(r), progress);
 }
 
-std::string on_frame(Remote&, double, std::vector<std::string>&) { return {}; }
+std::string on_frame(Remote& r, double, std::vector<std::string>& said) {
+  if (const std::shared_ptr<Q3Sweep>& s = q3_remote(r).sweep)  // `localservers`, `ping`
+    q3_sweep_step(*s,
+                  std::chrono::duration_cast<std::chrono::microseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count(),
+                  said);
+  return {};
+}
 
 void on_status(const Remote& r, std::vector<std::string>& lines) {
   const Q3Remote& q = q3_remote(r);
