@@ -26,7 +26,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
 | cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | missing | rank 2: our `+zoom` narrows to a fixed 35 degrees (`genres/shooter/controls.hpp`); no setting by this name |
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
-| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | missing | rank 3: our `viewsize` means HUD parts (100 to 120); the view is never shrunk |
+| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp; our `viewsize` stays the HUD parts |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
 | cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
 | cvar.cg_gibs | `cg_gibs 1` | every piece of a body that bursts (0: the skull or brain alone) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -357,7 +357,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
 | hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | missing | rank 2: not drawn |
-| hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | missing | rank 3: the view is never shrunk |
+| hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | missing | rank 2: the shared loading screen is shown; the level's picture is not |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
 | hud.loading.server | the loading screen's server lines | the host's name, `Pure Server`, the message of the day, the level's long name, `CHEATS ARE ENABLED` | missing | rank 3: not drawn |

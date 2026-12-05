@@ -49,6 +49,7 @@ class Q3GameScreen final : public GameScreen {
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
+  int view_size() const override { return view_share; }
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
@@ -60,6 +61,7 @@ class Q3GameScreen final : public GameScreen {
   hud::Q3LagMemory lag_memory;    // what it has seen of the frames and the snapshots
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
   int scores_asked = 0;           // times a joined server was asked for its scores
+  int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
 
  private:
   static constexpr int kScoresEveryMs = 2000;
