@@ -540,7 +540,7 @@ the connect and again whenever one changes.
 | info.handicap | `handicap 100` | The share of health and harm the player plays with | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `handicap` (5 to 100), told at the join and when it moves; the menu's HANDICAP row is live |
 | info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | missing | rank 3: not sent |
 | info.sex | `sex male` | Which voice lines and words the player gets | missing | rank 3: not sent, no setting; the figure's own file decides (`games/shooters_edge/q3/defs/q3_figure.cpp`) |
-| info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | missing | rank 3: not sent |
+| info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | done | sent from the setting `cl_anonymous` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.password | `password ""` | The password a closed server asks for | done | `games/shooters_edge/q3/net/q3_remote.cpp` |
 | info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | missing | rank 3: always sent as 1; no setting |
 | info.protocol | `protocol 68` | Added to the connect: the network protocol's number | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
@@ -591,10 +591,10 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | --- | --- | --- | --- | --- |
 | msg.connect.usage | `usage: connect [server]` | `connect` with no server | done | `games/shooters_edge/q1/net/qw_remote.cpp` |
 | msg.connect.bad-address | `Bad server address` | The name does not resolve | done | `games/shooters_edge/q1/net/qw_remote.cpp` (the join's own failure line) |
-| msg.connect.resolved | `<server> resolved to <a.b.c.d>:<port>` | Printed as the connect starts | missing | rank 3: not said |
+| msg.connect.resolved | `<server> resolved to <a.b.c.d>:<port>` | Printed as the connect starts | done | the connect says "<server> resolved to <address>" (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | msg.connect.localhost | `Can't reconnect to localhost.` | `reconnect` with no earlier server, or after a local game | done | `games/shooters_edge/q1/net/qw_remote.cpp` ("you haven't joined a server yet") |
 | msg.connect.not-connected | `Not connected to a server.` | `cmd`, `configstrings` or `serverstatus` with no server | done | `games/shooters_edge/net/game_commands.cpp` |
-| msg.connect.unwanted-challenge | `Unwanted challenge response received.  Ignored.` | A challenge that was not asked for | missing | rank 3: ignored without a word |
+| msg.connect.unwanted-challenge | `Unwanted challenge response received.  Ignored.` | A challenge that was not asked for | done | "A challenge nobody asked for came. Ignored." (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
 | msg.connect.dup | `Dup connect received.  Ignored.` | A second connect answer | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A second connect answer came. Ignored.") |
 | msg.connect.not-connecting | `connectResponse packet while not connecting.  Ignored.` | A connect answer out of turn | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came while not connecting. Ignored.") |
 | msg.connect.other-address | `connectResponse from a different address.  Ignored.` then `<address> should have been <address>` | A connect answer from another address | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came from <address>, not from <address>. Ignored.") |
@@ -610,9 +610,9 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.drop.read-past | `CL_ParseServerMessage: read past end of server message` | A server message cut short | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the same line, with the reason) |
 | msg.drop.cycled | `CL_GetServerCommand: a reliable command was cycled out` | The client fell too far behind the server's commands | missing | rank 3: verify: what ours does when 64 commands pass unread |
 | msg.drop.server-error | (the server's own text) | A server's error text sent to the client is the drop's reason | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| msg.net.delta-invalid | `Delta from invalid frame (not supposed to happen!).` | A snapshot built on one the client never had | missing | rank 3: not said; the lagometer marks it (`games/shooters_edge/q3/net/q3_remote.hpp`) |
-| msg.net.delta-old | `Delta frame too old.` | A snapshot built on one the client no longer holds | missing | rank 3: not said; the lagometer marks it |
-| msg.net.entities-old | `Delta parseEntitiesNum too old.` | The same for its entities | missing | rank 3: not said |
+| msg.net.delta-invalid | `Delta from invalid frame (not supposed to happen!).` | A snapshot built on one the client never had | done | "A snapshot was thrown away: it was built on a snapshot that was never good" (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
+| msg.net.delta-old | `Delta frame too old.` | A snapshot built on one the client no longer holds | done | "A snapshot was thrown away: the snapshot it was built on is too old" |
+| msg.net.entities-old | `Delta parseEntitiesNum too old.` | The same for its entities | done | "A snapshot was thrown away: the things it was built on are too old" |
 | msg.download.missing | `WARNING: You are missing some files referenced by the server:` then the files, `You might not be able to join the game` and `Go to the setting menu to turn on autodownload, or get the file elsewhere` | With downloads off, the packs the client lacks are listed and the join goes on | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the level not at hand: the join ends naming the pack and `cl_allowdownload`; at hand: "The server reads packs this game does not have: <list>. ..." and "Set cl_allowdownload to 1 to fetch them, or get them elsewhere.") |
 | msg.download.need | `Need paks: <list>` | With downloads on, the packs about to be fetched | done | `games/shooters_edge/q3/net/q3_remote.cpp` (one "Fetching" line a pack, then "Fetched <pack> (<n> KiB)") |
 | msg.download.unasked | `Server sending download, but no download was requested` | A block nobody asked for | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("The server began sending a file nobody asked it for. Ignored.") |
@@ -648,8 +648,8 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.exec.ran | `execing <file>` / `couldn't exec <file>` | `exec` | done | `engine/console/console_builtins.cpp` |
 | msg.condump | `Dumped console text to <file>.` | `condump` | done | `engine/console/view.cpp` |
 | msg.writeconfig | `Writing <file>.` | `writeconfig` | done | `engine/console/console_more.cpp` |
-| msg.servers.scan | `Scanning for servers on the local network...` | `localservers` | missing | rank 3: no such command |
-| msg.servers.master | `Requesting servers from the master...` then `<n> servers parsed (total <n>)` | `globalservers` | missing | rank 3: no such command |
+| msg.servers.scan | `Scanning for servers on the local network...` | `localservers` | done | `localservers` says "Scanning for servers on the local network..." as it starts (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
+| msg.servers.master | `Requesting servers from the master...` then `<n> servers parsed (total <n>)` | `globalservers` | done | `globalservers` says "Requesting servers from the master..." and, as each list comes in, "<n> servers parsed (total <n>)" (`games/shooters_edge/q3/net/q3_remote_words.cpp`) |
 | msg.status.block | `Server settings:` / `Players:` / `num: score: ping: name:` | `serverstatus`'s answer | done | `games/shooters_edge/q1/net/qw_serverstatus.cpp` (`format_status`: the same block; checked against the original game's server) |
 | msg.init | `----- Client Initialization -----` .. `----- Client Initialization Complete -----` | The start-up's banners in the console (the renderer's, the sound's and the file system's too) | missing | rank 3: ours prints its own loading lines |
 

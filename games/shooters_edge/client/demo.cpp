@@ -9,6 +9,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_dzip.hpp"
+#include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 
@@ -439,6 +440,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   }
   std::vector<std::pair<std::string, std::string>> q2_info;  // kQ2InfoMeta's keys
   if (ge::replay::is_stream(bytes)) {  // the replay file version 2 (.ged): back to the recording
+    if (auto keys = std::make_shared<DemoKeys>(); track_keys(bytes, *keys)) out.keys = keys;
     for (const auto& [key, value] : ge::replay::ged_meta(bytes))
       if (key == kQ2InfoMeta && value.find('\t') != std::string::npos)
         q2_info.emplace_back(value.substr(0, value.find('\t')), value.substr(value.find('\t') + 1));
