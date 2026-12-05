@@ -635,6 +635,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   call.first = first;
   call.count = uint32_t(mesh.indices.size());
   call.from = 1;
+  call.held = mesh.shown == 1;
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
     d.staged.push_back(record);
@@ -1137,14 +1138,28 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
 }
 
 namespace {
-// The calls [from, to) into `pass`, reading the frame block `frame`.
+// The share of the depth what the eye holds is drawn in, at the near end: the world behind it
+// keeps the rest, so the held weapon is always in front of what it would reach into.
+constexpr float kHeldDepth = 0.3f;
+
+// The calls [from, to) into `pass` (`width` by `height`), reading the frame block `frame`.
 void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
-                  wgpu::RenderPassEncoder& pass, int frame, size_t from, size_t to) {
+                  wgpu::RenderPassEncoder& pass, int frame, size_t from, size_t to, uint32_t width,
+                  uint32_t height) {
   pass.SetBindGroup(0, d.frame_groups[frame]);
   uint32_t bound = ~0u;
   int buffers = -1;  // 0 the map's, 1 the frame's own, 2 the map's by the frame's indices
+  bool held = false;
   for (size_t i = from; i < to; ++i) {
     const MaterialDraw::Call& call = d.calls[i];
+    if (call.held != held) {
+      // Over another frame the depth runs from 1 near to 0 far; the classic picture's the other
+      // way.
+      held = call.held;
+      const float lo = !held ? 0 : d.over ? 1 - kHeldDepth : 0;
+      const float hi = !held ? 1 : d.over ? 1 : kHeldDepth;
+      pass.SetViewport(0, 0, float(width), float(height), lo, hi);
+    }
     if (buffers != int(call.from)) {
       buffers = int(call.from);
       pass.SetVertexBuffer(0, call.from == 1 ? d.own_vertices : d.vertices);
@@ -1183,20 +1198,22 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     desc.colorAttachments = &colour;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
-    encode_calls(device, d, pipelines, pass, part == 0 ? 1 : 0, parts[part], parts[part + 1]);
+    encode_calls(device, d, pipelines, pass, part == 0 ? 1 : 0, parts[part], parts[part + 1],
+                 d.width, d.height);
     pass.End();
   }
 }
 
 void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
-                           wgpu::RenderPassEncoder& pass) {
-  encode_calls(device, d, pipelines, pass, 0, d.portal_calls, d.calls.size());
+                           wgpu::RenderPassEncoder& pass, uint32_t width, uint32_t height) {
+  encode_calls(device, d, pipelines, pass, 0, d.portal_calls, d.calls.size(), width, height);
 }
 
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
                                   const gpu::PipelineSet& pipelines,
                                   wgpu::RenderPassEncoder& pass) {
-  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls);
+  // Nothing the eye holds is seen through a portal: the pass keeps its whole depth.
+  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls, 0, 0);
 }
 
 }  // namespace ge::brush::app

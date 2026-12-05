@@ -216,7 +216,7 @@ void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pi
   desc.colorAttachments = &colour;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.over");
-  encode_material_calls(device, over.draw, pipelines, pass);
+  encode_material_calls(device, over.draw, pipelines, pass, targets.width, targets.height);
   rec.current().draws += uint32_t(over.draw.calls.size()) - over.draw.portal_calls;
   pass.End();
 }
