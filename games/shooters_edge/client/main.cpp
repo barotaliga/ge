@@ -595,8 +595,8 @@ int run_main(int argc, char** argv) {
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
   });
-  menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);  // the game's pages
-  menu_host.game_open = opened && !cl::archive_paths(files).empty();  // packs: a game to play
+  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
+  menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
   // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
   // is on a thread, behind the title; the menu opens once they are in.
@@ -1042,7 +1042,7 @@ int run_main(int argc, char** argv) {
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
+    menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
     cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));

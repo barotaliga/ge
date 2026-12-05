@@ -130,6 +130,9 @@ struct MenuTable {
   bool lower_words = false;  // the server pages' words in lower case, as its own menus write them
   // The game's own menu look (own_look.hpp): its packs' menu pictures, drawn by its module.
   const struct OwnLook* look = nullptr;
+  // The game's own menu code, run in place of these pages when the loaded mod carries it
+  // (hosted_menus.hpp); null: the pages always show.
+  const struct HostedMenus* hosted = nullptr;
   // Whether the hosting page offers `map` with its rows as they stand (a game whose maps are
   // made for some of its game types); null: every map. Asked again when a row of the page
   // changes.

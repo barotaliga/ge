@@ -644,8 +644,8 @@ The call names as the module's public list gives them, in the server's order. A 
 | `vm.restart` | module restart at `map_restart` | The module's memory is loaded afresh and started with the restart flag | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `vm.badtrap` | `Bad game system trap: <n>` | An unknown call number stops the level | done | games/shooters_edge/q3/server/q3_mod_host.cpp: stops the match, the call's number named |
 | `vm.shared-traps` | calls 100 to 111 | Memory, string and maths helpers every module kind shares | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
-| `trap.cg` | the client game module's system calls | What `cgame.qvm` may ask of the client | missing | rank 2: wanted (triage 2026-12-05): row M86 hosts the module on the compiled-module VM; rank 2: not answered: no host for a client game module (porting/shooters-edge/quake3.md § Checked against the engine). NOT ENUMERATED: the list lives in folders this half was told not to read; the client reader's half must list them |
-| `trap.ui` | the menu module's system calls | What `ui.qvm` may ask of the client | missing | rank 2: wanted (triage 2026-12-05): row M86 hosts the module on the compiled-module VM; rank 2: not answered: no host for a menu module. NOT ENUMERATED: as `trap.cg` |
+| `trap.cg` | the client game module's system calls | What `cgame.qvm` may ask of the client | done | row M86a: a mod folder's module hosted on the compiled-module VM, every call answered (games/shooters_edge/q3/client/q3_cgame_host.cpp, q3_screen_module.cpp); sounds it starts not played yet (M86c) |
+| `trap.ui` | the menu module's system calls | What `ui.qvm` may ask of the client | done | row M86b: a mod folder's module hosted in place of our pages (games/shooters_edge/q3/client/q3_ui_host.cpp, q3_hosted_menus.cpp); server lists, cinematics and the CD key answer as with none |
 
 ## Rules: the channel, the server, downloads, pure servers, files, start-up
 

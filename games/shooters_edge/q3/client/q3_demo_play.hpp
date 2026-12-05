@@ -114,6 +114,9 @@ struct Q3DemoView final : DemoModuleView {
   int32_t killer = -1, killed_at = 0;
   // What moves in the frame, sorted for whoever draws it (q3_scene.hpp).
   Q3Scene scene;
+  // The whole stream the frame was read from, while the recording that made it is not read
+  // further: what a hosted client game module reads (q3_cgame_host.hpp).
+  const net::Q3ServerStream* stream = nullptr;
 };
 // The module's `view_between`: `to`'s view with its scene glided back towards `from`'s
 // (q3_scene.hpp's `q3_scene_glide`); the rest is `to`'s.
