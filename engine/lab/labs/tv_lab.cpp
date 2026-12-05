@@ -91,6 +91,7 @@ bool at_digest(const std::vector<uint8_t>& stream, uint64_t digest, int64_t fram
   ge::replay::Block b;
   while (ge::replay::next_block(r, b, error)) {
     for (const ge::replay::Chunk& c : b.chunks) {
+      if (c.track == ge::server::kRecordCommandsTrack) continue;
       const bool ok = c.track == ge::server::kRecordKeyframeTrack
                           ? ge::server::sample_watch_keyframe(w, c.bytes)
                           : ge::server::sample_watch_frame(w, c.bytes);

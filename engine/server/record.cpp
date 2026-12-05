@@ -28,6 +28,16 @@ const std::vector<uint8_t>& frame_bytes(const Server& s) {
   return s.tv_frame_bytes;
 }
 
+// The players' commands of the server's last frame, asked of the game once like its frame bytes.
+const std::vector<replay::PlayerCommand>& frame_commands(const Server& s) {
+  if (s.tv_commands_at != s.frame) {
+    s.tv_command_list.clear();
+    s.game->tv_commands(s.state, s.tv_command_list);
+    s.tv_commands_at = s.frame;
+  }
+  return s.tv_command_list;
+}
+
 void keyframe(Recording& src, const Server& s) {
   src.scratch.clear();
   s.game->tv_keyframe(s.state, src.scratch);
@@ -70,6 +80,16 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   h.tracks = {
       {kRecordKeyframeTrack, replay::TrackKind::keyframe, replay::TrackCodec::zstd, "state"},
       {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"}};
+  src.commands = s.game->tv_commands != nullptr && s.config.demo_inputs != 0;
+  if (src.commands) {
+    replay::CommandLayout layout;
+    layout.buttons = s.game->command_buttons;
+    if (s.game->command_view != nullptr) layout.view = s.game->command_view;
+    if (s.game->command_move != nullptr) layout.move = s.game->command_move;
+    replay::commands_meta(layout, h.meta);
+    h.tracks.push_back(
+        {kRecordCommandsTrack, replay::TrackKind::commands, replay::TrackCodec::zstd, "commands"});
+  }
   replay::stream_begin(src.writer, h, src.bytes);
   src.open = true;
   // The frame's bytes taken first, so a keyframe of a game that keeps its viewers' state off them
@@ -84,8 +104,20 @@ void record_frame(Recording& src, const Server& s) {
   const std::vector<uint8_t>& bytes = frame_bytes(s);
   replay::stream_add(src.writer, kRecordFramesTrack, ms_of(s), bytes);
   src.frame_bytes += bytes.size();
+  if (src.commands) {
+    // A frame in which no player's command ran writes no chunk.
+    const std::vector<replay::PlayerCommand>& commands = frame_commands(s);
+    if (!commands.empty()) {
+      src.scratch.clear();
+      replay::commands_chunk(src.command_state, commands, src.scratch);
+      replay::stream_add(src.writer, kRecordCommandsTrack, ms_of(s), src.scratch);
+      src.command_bytes += src.scratch.size();
+      src.command_count += commands.size();
+    }
+  }
   if (++src.in_block < src.per_block) return;
   replay::stream_end_block(src.writer, src.block_keyframe);
+  replay::commands_reset(src.command_state);
   src.block_keyframe = false;
   src.in_block = 0;
   if (src.keyframe_seconds > 0 && src.writer.blocks % src.keyframe_seconds == 0) keyframe(src, s);
