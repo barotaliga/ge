@@ -2,7 +2,7 @@
 title: A new game's bots that never pick up have usually not read its entity text
 date: 2026-12-05
 scope: genres/shooterbots/fighter_setup.cpp
-concepts: [items, entity-text, parse_entity_text, bot-module, arsenal, pickups, q3]
+concepts: [items, entity-text, entity-parse, bot-module, arsenal, pickups, q3]
 ---
 
 Seating the shared bots on a new game's rules (a row of the bots' module table, an arsenal, the

@@ -1,6 +1,6 @@
 // The bots' entity text (shooterbots/entities.hpp): blocks in order, values by key, refusals.
 //
-// ge:summary Tests the bots' entity text: blocks, comments, values by key, names fired, a block refused
+// ge:summary Tests the bots' entity text: blocks, comments, values by key, names fired, refusals
 // ge:keywords entities parse_entity_text block_value name_fired pathtarget test
 // ge:skill shooterbots
 #include <string>
