@@ -111,6 +111,9 @@ struct Q3Settings {
   const Q3Wear* wear = nullptr;
   int32_t weapon_respawn = 5, weapon_team_respawn = 30;
   int32_t force_respawn = 20;
+  // The single-player winners' stand: how far in front of the intermission's view and how far
+  // below it.
+  int32_t podium_dist = 80, podium_drop = 70;
   int32_t inactivity = 0;
   bool synchronous_clients = false;
   bool smooth_clients = true;
@@ -267,6 +270,7 @@ struct Q3Level {
   bool ready_to_exit = false;
   int32_t exit_time = 0;
   sh::Vec3f intermission_origin, intermission_angle;
+  int32_t podium[3] = {-1, -1, -1};  // the figures on the single-player winners' stand, by place
   bool location_linked = false;
   int32_t location_head = -1;
   int32_t body_queue_index = 0;

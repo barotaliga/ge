@@ -1,7 +1,7 @@
 // Quake III Arena's bots that fill the server (q3_bot_fill.hpp).
 //
 // ge:summary Quake III Arena's bot_minplayers count and the bots it asks for or lets go
-// ge:keywords q3 bots bot_minplayers fill-server q3_bot_wish q3_bots_wanted
+// ge:keywords q3 bots bot_minplayers fill-server q3_bot_wish q3_bots_wanted q3_ladder_start
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "shooters_edge/q3/server/q3_arenas.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
@@ -89,14 +90,45 @@ void step(Q3Server& s, int side, int most, Q3BotWish& wish) {
 
 }  // namespace
 
+void q3_ladder_start(Q3Server& s, bool restart) {
+  Q3Game& g = s.game;
+  if (!restart) s.arena_bots.clear();
+  if (g.set.game_type != gc::kQ3GameSinglePlayer) return;
+  const con::Cvar* file = q3_settings_of(s).find("g_arenasFile");
+  const std::vector<Q3Arena> arenas =
+      q3_arenas(s.opt.read, s.opt.list, file != nullptr ? std::string_view(file->value) : "");
+  const Q3Arena* arena = q3_arena_of(arenas, s.map_name);
+  if (arena == nullptr) return;
+  for (std::string& line : q3_arena_limits(*arena)) g.console.push_back(std::move(line));
+  if (restart) return;
+  const con::Cvar* asked = q3_settings_of(s).find("g_spSkill");
+  const float wanted = asked != nullptr ? static_cast<float>(asked->number) : 2.0f;
+  const float skill = q3_ladder_skill(wanted);
+  if (skill != wanted) g.console.push_back("g_spSkill " + std::to_string(static_cast<int>(skill)));
+  for (Q3ArenaBot& bot : q3_arena_bots(*arena, skill)) {
+    bot.join_ms += g.level.time;
+    s.arena_bots.push_back(std::move(bot));
+  }
+}
+
 bool q3_bots_wanted(const Q3Server& s) {
-  return setting(s, "bot_minplayers") > 0 && q3_bots_enabled(s);
+  if (!q3_bots_enabled(s)) return false;
+  return setting(s, "bot_minplayers") > 0 || !s.arena_bots.empty();
 }
 
 Q3BotWish q3_bot_wish(Q3Server& s) {
   Q3BotWish wish;
   const Q3Game& g = s.game;
-  if (s.map == nullptr || g.level.intermission_time != 0 || !q3_bots_wanted(s)) return wish;
+  if (s.map == nullptr || !q3_bots_wanted(s)) return wish;
+  if (g.set.game_type == gc::kQ3GameSinglePlayer) {  // the arena's bots, each at its time
+    const auto due =
+        std::stable_partition(s.arena_bots.begin(), s.arena_bots.end(),
+                              [&](const Q3ArenaBot& b) { return b.join_ms > g.level.time; });
+    for (auto it = due; it != s.arena_bots.end(); ++it) wish.add.push_back(std::move(it->words));
+    s.arena_bots.erase(due, s.arena_bots.end());
+    return wish;
+  }
+  if (g.level.intermission_time != 0) return wish;
   if (s.bots_counted_at > g.level.time) s.bots_counted_at = 0;  // a new level's clock
   if (s.bots_counted_at > g.level.time - kCountEveryMs) return wish;
   s.bots_counted_at = g.level.time;

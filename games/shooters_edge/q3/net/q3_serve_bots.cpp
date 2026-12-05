@@ -51,7 +51,7 @@ void forget(Q3ServeBots& b, Q3Serve& serve, int slot) {
 // A level or a restart: the bots let in again, their nav made again for another map.
 void rejoin(Q3ServeBots& b, Q3Serve& serve, bool restart) {
   if (!restart) read_level(b, serve);
-  sv::q3_borrowed_level(rules_of(b), b.map.brushes, b.map.name);
+  sv::q3_borrowed_level(rules_of(b), b.map.brushes, b.map.name, restart);
   if (bots::bot_seats_count(b.seats) == 0) return;
   std::vector<int> gone;
   std::string error;
@@ -67,10 +67,12 @@ void rejoin(Q3ServeBots& b, Q3Serve& serve, bool restart) {
 }  // namespace
 
 void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars& settings,
-                        std::function<bool(std::string_view path, std::string& bytes)> read) {
+                        std::function<bool(std::string_view path, std::string& bytes)> read,
+                        sv::Q3FileList list) {
   sv::Q3ServerOptions opt;
   opt.clients_take_view = true;
   opt.read = std::move(read);
+  opt.list = std::move(list);
   b.rules = sv::q3_runner(sv::q3_borrowed_server(*serve.game, opt, settings));
   Q3ServeBots* bp = &b;
   Q3Serve* sp = &serve;
