@@ -77,6 +77,7 @@ class Q3GameScreen final : public GameScreen {
   // before (a frame is drawn that far behind the newest, then catches up until the next).
   uint32_t lag_taken_ = 0;
   int snapshot_time_ = 0, snapshot_gap_ms_ = 0;
+  Q3HudClock clock_;  // the smooth clock the HUD's turning models and eases run on
   double snapshot_at_ = 0;
   void feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t);
   // A mod folder's own client game (q3_cgame_host.hpp), drawn in our HUD's place while it runs.

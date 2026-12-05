@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -198,6 +199,20 @@ void q3_hud_names(hud::Q3HudInput& in) {
 void q3_hud_aim(Q3HudMemory& m, int client, int time) {
   if (client < 0) return;
   m.aimed_at = client, m.aimed_since = time;
+}
+
+int q3_hud_clock(Q3HudClock& c, int time, double t_s) {
+  if (c.came_s < 0 || time < c.snapshot || time - c.snapshot > 1000) {  // the first, or a cut
+    c = Q3HudClock{.snapshot = time, .gap_ms = c.gap_ms, .came_s = t_s, .shown = time};
+    return time;
+  }
+  if (time != c.snapshot) {
+    c.gap_ms = std::clamp(time - c.snapshot, 1, 200);
+    c.snapshot = time, c.came_s = t_s;
+  }
+  const double since_ms = std::clamp((t_s - c.came_s) * 1000.0, 0.0, double(c.gap_ms));
+  c.shown = std::max(c.shown, time + static_cast<int>(std::lround(since_ms)));
+  return c.shown;
 }
 
 void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hud::Q3HudInput& in) {

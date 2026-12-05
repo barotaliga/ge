@@ -336,6 +336,7 @@ start and again when another game is loaded.
 | `meta <name> <level> "<name> <value>; ..." ...` | Declares a META-CVAR: each level of `<name>` sets the cvars in its quotes, unless a cfg, the console or the command line set them first or later (explicit beats implied); a level that leaves one out puts it back to what it was under the meta. A level may include another meta's level by naming it (`comp 1`); a loop of includes is refused, named. `meta <name>` alone shows it. Code declares one with `Cvars::add_meta` (docs/servers.md § Meta-cvars). |
 | `setu <name> <value>` / `sets <name> <value>` | Sets a cvar (every word after the name its value), created when nothing reads it, and makes it part of the user info (`setu`) or the server info (`sets`), the other mark taken away. |
 | `resetall` | Every cvar back to its default, but the read-only ones and `game`. |
+| `cfg_reset` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` saved so. Aliases stay. |
 | `userinfo` | "User info settings:" and each user-info cvar with a value, its name padded to 20. |
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |

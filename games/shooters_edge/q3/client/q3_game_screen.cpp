@@ -301,7 +301,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   q3_hud_names(in);
-  q3_hud_fill(memory, view->player, time, in);
+  q3_hud_fill(memory, view->player, q3_hud_clock(clock_, time, t), in);
   q3_hud_match(ds, *view, in);
 
   // The board: up by the key, a death or the level's end; then it fades, and forgets the killer.
