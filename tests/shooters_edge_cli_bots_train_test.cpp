@@ -74,10 +74,10 @@ TEST(no_train_keeps_the_rows_and_reads_a_recording_once) {
   const fs::path root = setup();
   const std::string store = (root / "store").string();
   std::string out;
-  CHECK_MSG(run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train",
-                 "--json"},
-                out, root) == 0,
-            out);
+  CHECK_MSG(
+      run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train", "--json"},
+          out, root) == 0,
+      out);
   CHECK_MSG(out.find("\"new\":1") != std::string::npos, out);
   CHECK_MSG(out.find("\"already_trained\":1") != std::string::npos, out);
   CHECK_MSG(out.find("\"map\":\"halls\"") != std::string::npos, out);
@@ -88,10 +88,10 @@ TEST(no_train_keeps_the_rows_and_reads_a_recording_once) {
     rows_files += e.path().extension() == ".gerows" ? 1 : 0;
   CHECK(rows_files == 1);
 
-  CHECK_MSG(run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train",
-                 "--json"},
-                out, root) == 0,
-            out);
+  CHECK_MSG(
+      run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train", "--json"},
+          out, root) == 0,
+      out);
   CHECK_MSG(out.find("\"new\":0") != std::string::npos, out);
   CHECK_MSG(out.find("\"already_trained\":2") != std::string::npos, out);
 }
@@ -101,8 +101,8 @@ TEST(a_new_recording_is_trained_with_the_old_share) {
   const fs::path root = setup();
   const std::string store = (root / "store").string();
   std::string out;
-  CHECK_MSG(run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train"},
-                out, root) == 0,
+  CHECK_MSG(run({"bots", "train", (root / "demos").string(), "--store=" + store, "--no-train"}, out,
+                root) == 0,
             out);
   // A stand-in trainer: writes something at --out.
   const fs::path trainer = root / "trainer.sh";

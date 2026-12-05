@@ -7,8 +7,8 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
 
-#include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/bots_train.hpp"
+#include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
 #include <algorithm>

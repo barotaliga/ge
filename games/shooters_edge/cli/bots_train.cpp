@@ -56,8 +56,8 @@ bool read_bytes(const fs::path& f, std::vector<uint8_t>& out) {
   if (!in) return false;
   out.resize(static_cast<size_t>(in.tellg()));
   in.seekg(0);
-  return static_cast<bool>(in.read(reinterpret_cast<char*>(out.data()),
-                                   static_cast<std::streamsize>(out.size())));
+  return static_cast<bool>(
+      in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size())));
 }
 
 std::string lower(std::string s) {
@@ -97,7 +97,10 @@ bool drawn(const std::string& key, const std::string& map, uint64_t seed, double
   if (share >= 1) return true;
   if (share <= 0) return false;
   uint64_t h = 1469598103934665603ull ^ seed;
-  for (char c : key + "/" + map) h = (h ^ static_cast<uint8_t>(c)) * 1099511628211ull;
+  std::string line = key;
+  line += '/';
+  line += map;
+  for (char c : line) h = (h ^ static_cast<uint8_t>(c)) * 1099511628211ull;
   h ^= h >> 29;
   return static_cast<double>(h % 1000000) < share * 1000000;
 }
@@ -164,9 +167,9 @@ struct Maps {
       game_files(ctx, "q1", files, open_error);
     }
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> bsp =
-        open_error.empty() ? cl::find_file(files, "maps/" + name + ".bsp", store)
-                           : std::span<const uint8_t>();
+    const std::span<const uint8_t> bsp = open_error.empty()
+                                             ? cl::find_file(files, "maps/" + name + ".bsp", store)
+                                             : std::span<const uint8_t>();
     auto m = std::make_unique<LoadedMap>();
     if (!open_error.empty())
       error = open_error;
@@ -265,10 +268,12 @@ int cmd_train(gc::Ctx& ctx) {
   if (!missing.empty())
     return gc::refuse(ctx, 1, "there is no file or folder " + missing,
                       "secli demos (lists the game folder's recordings)");
-  const std::set<std::string> maps_only = list_flag(ctx, "maps"), modes_only = list_flag(ctx, "modes");
+  const std::set<std::string> maps_only = list_flag(ctx, "maps"),
+                              modes_only = list_flag(ctx, "modes");
   for (const std::string& m : modes_only)
     if (m != "duel" && m != "team" && m != "ffa")
-      return gc::refuse(ctx, 2, "there is no mode " + m, "pass --modes=duel,team,ffa (any of them)");
+      return gc::refuse(ctx, 2, "there is no mode " + m,
+                        "pass --modes=duel,team,ffa (any of them)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);
@@ -333,7 +338,7 @@ int cmd_train(gc::Ctx& ctx) {
       kept = true;
       const sh::MoveWorld* world = maps.get(map, error);
       if (world == nullptr) {
-        skip(f, "its map " + map + ": " + error);
+        skip(f, std::string("its map ").append(map).append(": ").append(error));
         continue;
       }
       cl::rows_of_track(*world, track, per_map[map]);
@@ -381,9 +386,11 @@ int cmd_train(gc::Ctx& ctx) {
       std::string error;
       cl::Demo demo;
       cl::RowRead read;
-      const sh::MoveWorld* world = nullptr;
-      if (!read_bytes(e.file, bytes) || !cl::open_demo(std::move(bytes), demo, error) ||
-          !cl::demo_row_tracks(demo, read, error) || (world = maps.get(e.map, error)) == nullptr) {
+      const bool opened = read_bytes(e.file, bytes) &&
+                          cl::open_demo(std::move(bytes), demo, error) &&
+                          cl::demo_row_tracks(demo, read, error);
+      const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
+      if (world == nullptr) {
         lost++;
         continue;
       }
@@ -424,8 +431,7 @@ int cmd_train(gc::Ctx& ctx) {
       for (const std::string& r : rows_files) l << fs::absolute(r, ec).string() << "\n";
     }
     std::string command = quoted(ctx.flag("python", "python3")) + " " + quoted(trainer.string()) +
-                          " " + quoted("@" + list.string()) + " --out " +
-                          quoted(net_file.string());
+                          " " + quoted("@" + list.string()) + " --out " + quoted(net_file.string());
     for (const char* f : {"epochs", "width", "depth", "device", "batch", "lr"})
       if (ctx.has(f)) command += std::string(" --") + f + " " + quoted(ctx.flag(f));
     std::fflush(stdout);
@@ -436,9 +442,9 @@ int cmd_train(gc::Ctx& ctx) {
                         "read the trainer's lines above, fix it and run the same command again");
     fs::copy_file(net_file, out, fs::copy_options::overwrite_existing, ec);
     if (ec)
-      return gc::refuse(ctx, 1, "cannot write " + out.string() + ": " + ec.message(),
-                        "pass --out=<a path you may write>; the net is kept at " +
-                            net_file.string());
+      return gc::refuse(
+          ctx, 1, "cannot write " + out.string() + ": " + ec.message(),
+          "pass --out=<a path you may write>; the net is kept at " + net_file.string());
   }
 
   // The store's lines: the new recordings marked trained (only when the net was written, or with
@@ -448,9 +454,10 @@ int cmd_train(gc::Ctx& ctx) {
     for (const Entry& e : added)
       lines += e.key + "\t" + e.map + "\t" + e.mode + "\t" + std::to_string(e.rows) + "\t" +
                e.added + "\t" + e.file + "\n";
-    if (!append_lines(store / "trained.tsv",
-                      "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n",
-                      lines))
+    if (!append_lines(
+            store / "trained.tsv",
+            "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n",
+            lines))
       return gc::refuse(ctx, 1, "cannot write " + (store / "trained.tsv").string(),
                         "pass --store=<a folder you may write>");
   }
@@ -472,8 +479,8 @@ int cmd_train(gc::Ctx& ctx) {
                                  {"stored", json_num(c.recordings_old)},
                                  {"drawn", json_num(c.drawn_old)},
                                  {"drawn_rows", json_num(c.rows_old)}}));
-    text += m + "\t" + std::to_string(c.recordings_new) + "\t" + std::to_string(c.rows_new) +
-            "\t" + std::to_string(c.recordings_old) + "\t" + std::to_string(c.drawn_old) + "\t" +
+    text += m + "\t" + std::to_string(c.recordings_new) + "\t" + std::to_string(c.rows_new) + "\t" +
+            std::to_string(c.recordings_old) + "\t" + std::to_string(c.drawn_old) + "\t" +
             std::to_string(c.rows_old) + "\n";
   }
   text += skipped_text;
