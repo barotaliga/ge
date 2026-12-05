@@ -32,7 +32,9 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
+#include <iterator>
 #include <span>
+#include <string_view>
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -827,12 +829,22 @@ int32_t console_named(Q3Game& g, std::string_view who) {
   return -1;
 }
 
+// An entity's kind in words; past the named kinds (an event's), its number.
+std::string kind_name(int32_t kind) {
+  static constexpr std::string_view kNames[] = {
+      "general", "player",  "item",         "missile",          "mover",     "beam",
+      "portal",  "speaker", "push trigger", "teleport trigger", "invisible", "grapple",
+  };
+  if (kind >= 0 && kind < static_cast<int32_t>(std::size(kNames))) return std::string(kNames[kind]);
+  return std::to_string(kind);
+}
+
 void list_entities(Q3Game& g) {
   for (int32_t n = 1; n < g.level.entity_count; ++n) {
     const Q3Ent& e = g.ents[n];
     if (!e.in_use) continue;
-    q3_print(g, std::to_string(n) + ": kind " + std::to_string(e.s.type) + " " +
-                    std::string(e.class_name) + "\n");
+    q3_print(
+        g, std::to_string(n) + ": " + kind_name(e.s.type) + " " + std::string(e.class_name) + "\n");
   }
 }
 

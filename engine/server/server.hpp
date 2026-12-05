@@ -68,6 +68,7 @@
 #include "net/report.hpp"
 #include "net/session.hpp"
 #include "net/transport.hpp"
+#include "replay/commands.hpp"
 #include "server/login.hpp"
 #include "server/match.hpp"
 #include "server/sheet.hpp"
@@ -95,6 +96,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t lobby = 0;                // sv_lobby: 1 warms up every map until the lobby's match
   uint32_t seed = 1;                // sv_seed: the run's seed
   int32_t autorecord = 0;           // sv_autorecord: 1 records every match (autorecord.hpp)
+  int32_t demo_inputs = 1;          // sv_demo_inputs: recordings keep the players' input
   // Where the server's recordings go and how much they may take (demo_folder.hpp).
   std::string demo_dir = "demos";  // sv_demo_dir: the folder in the game's folder
   std::string demo_prefix;         // sv_demo_prefix: put in front of every recording's name
@@ -364,6 +366,18 @@ struct ServerGame {
   void (*tv_frame)(const void* game, std::vector<uint8_t>& out) = nullptr;
   void (*tv_keyframe)(const void* game, std::vector<uint8_t>& out) = nullptr;
 
+  // PLAYERS' INPUT IN A RECORDING (replay/commands.hpp, docs/tv.md § Players' input): the commands
+  // the game ran for its players in the last frame (each player's buttons, view angles and move,
+  // in the order run), appended to `out`. The game keeps one frame's worth: it starts its list
+  // over at each frame, so nothing piles up while no recording runs. With `sv_demo_inputs` 1 a
+  // recording keeps them on a commands track whose header names `command_buttons`' bits (from
+  // bit 0 up, spaces between: "attack jump use") and the angles' and moves' units (null: the
+  // engine's words). Null: the game's recordings hold no input.
+  void (*tv_commands)(const void* game, std::vector<replay::PlayerCommand>& out) = nullptr;
+  const char* command_buttons = "";
+  const char* command_view = nullptr;
+  const char* command_move = nullptr;
+
   // WATCHING A RECORDING (record.hpp, playback.hpp): the game's viewer, started from a keyframe's
   // bytes and stepped by each frame's; how many players it holds; and what one player sees in it,
   // as the game's own bytes. `player_view` is the same view off the live game, so a recording
@@ -447,6 +461,9 @@ struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a proc
   // game's frame may hand its bytes out only once.
   mutable std::vector<uint8_t> tv_frame_bytes;
   mutable int64_t tv_frame_at = -1;  // the frame they are of (-1: none yet)
+  // The same for the players' commands of the last frame (ServerGame::tv_commands).
+  mutable std::vector<replay::PlayerCommand> tv_command_list;
+  mutable int64_t tv_commands_at = -1;
   // The server's features (feature.hpp), set before server_open; null: none. Their hooks run in
   // each frame and the session asks them before it seats a player or relays a chat line.
   Features* features = nullptr;

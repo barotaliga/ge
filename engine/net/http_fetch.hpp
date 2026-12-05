@@ -21,6 +21,10 @@
 // - A RESUME (`HttpOptions::from` > 0): `Range: bytes=<from>-` asked; a `206` whose
 //   `Content-Range` starts there gives the rest alone (`HttpFetch::offset` = `from`, `total` the
 //   whole file's size), a `200` the whole file again (`offset` 0).
+// - A RANGE (`HttpOptions::to` >= 0): `Range: bytes=<from>-<to>` asked, a piece of a large file (a
+//   directory at an archive's end, one entry in it); `most_bytes` holds the piece, not the file.
+//   A `200` (a server that gives whole files only) is the whole file, `offset` 0: the caller
+//   takes its piece from it.
 // - A SPEED CAP (`HttpOptions::rate`, bytes a second; 0 none): the socket read no faster, so the
 //   server's sending slows to it (the OS's buffer fills and TCP's window closes).
 // - THE FILE'S DIGEST: `Repr-Digest: sha-256=:<base64>:` (RFC 9530) or the older `Digest:
@@ -72,6 +76,7 @@ struct HttpOptions {
   bool verify = true;                   // https: the server's certificate and name checked
   std::vector<uint8_t> pin;             // https: 32 bytes, the one certificate trusted (tls)
   int64_t from = 0;                     // > 0: a resume, the bytes from here asked (`Range`)
+  int64_t to = -1;                      // >= 0: a range, the bytes `from` to here asked (inclusive)
   int64_t rate = 0;                     // the most bytes a second read (0: no cap)
 };
 

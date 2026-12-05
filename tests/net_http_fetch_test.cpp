@@ -271,6 +271,41 @@ TEST(http_stall_times_out) {
   close(s);
 }
 
+TEST(http_a_range_of_a_file_larger_than_the_cap) {
+  Server s;
+  if (!open(s)) return;
+  // A piece at the end of a 3 GB file: the cap holds the piece, not the file.
+  s.replies.push_back(
+      "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 3000000000-3000000004/3000000005\r\n"
+      "Content-Length: 5\r\n\r\ntail!");
+  // The first bytes of a file, from 0.
+  s.replies.push_back(
+      "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-1/9\r\nContent-Length: 2\r\n\r\nDZ");
+  // A server that gives whole files only: the whole file, from 0.
+  s.replies.push_back("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nDZ1234567");
+  double now = 0;
+  HttpOptions o;
+  o.most_bytes = 1024;
+  o.from = 3000000000;
+  o.to = 3000000004;
+  HttpFetch f;
+  http_start(f, url_of(s, "/big.dz"), o, now);
+  CHECK(run(f, s, now));
+  CHECK_MSG(f.state == HttpState::done, f.error);
+  CHECK(text(f.body) == "tail!" && f.offset == 3000000000 && f.total == 3000000005);
+  CHECK(s.requests[0].find("Range: bytes=3000000000-3000000004\r\n") != std::string::npos);
+  o.from = 0;
+  o.to = 1;
+  http_start(f, url_of(s, "/big.dz"), o, now);
+  CHECK(run(f, s, now));
+  CHECK(f.state == HttpState::done && text(f.body) == "DZ" && f.offset == 0 && f.total == 9);
+  CHECK(s.requests[1].find("Range: bytes=0-1\r\n") != std::string::npos);
+  http_start(f, url_of(s, "/big.dz"), o, now);
+  CHECK(run(f, s, now));
+  CHECK(f.state == HttpState::done && text(f.body) == "DZ1234567" && f.offset == 0);
+  close(s);
+}
+
 TEST(http_two_at_once) {
   Server s;
   if (!open(s)) return;

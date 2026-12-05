@@ -1013,6 +1013,7 @@ void q3_view_angles(Q3PlayerState& ps, const Q3Command& cmd) {
 void q3_move(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
   m.mins = m.maxs = {};
   m.xy_speed = 0;
+  m.met = 0;
   m.touch_count = 0;
   m.water_level = m.water_type = 0;
 

@@ -8,12 +8,16 @@
 // ge:keywords test toolkit replay export row written list approximated skipped refusal
 // ge:skill agent-interface replay testing
 // ge:test tests/toolkit_replay_test.cpp
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "replay/commands.hpp"
+#include "replay/series.hpp"
+#include "replay/stream.hpp"
 #include "replay_merge_sample.hpp"
 #include "replay_sample_format.hpp"
 #include "toolkit/replay.hpp"
@@ -161,4 +165,107 @@ TEST(merge_writes_one_series_and_says_how_each_view_was_placed) {
   const Outcome bad = run_row(*row, c);
   CHECK(exit_of(bad) == 1);
   if (!bad.findings.empty()) CHECK(has(bad.findings[0].what, "notes: no linked game reads it"));
+}
+
+namespace {
+
+// A replay file of two players' commands over two seconds (or none of them: no commands track).
+std::vector<uint8_t> inputs_file(bool with_track) {
+  namespace rp = ge::replay;
+  rp::StreamHeader h;
+  h.game = "sample";
+  h.tracks = {{1, rp::TrackKind::state, rp::TrackCodec::zstd, "frames"}};
+  if (with_track) {
+    rp::CommandLayout layout;
+    layout.buttons = "attack jump";
+    rp::commands_meta(layout, h.meta);
+    h.tracks.push_back({2, rp::TrackKind::commands, rp::TrackCodec::zstd, "commands"});
+  }
+  rp::StreamWriter w;
+  std::vector<uint8_t> file;
+  rp::stream_begin(w, h, file);
+  rp::CommandState state;
+  for (int f = 0; f < 40; f++) {
+    rp::stream_add(w, 1, int64_t{f} * 50, std::vector<uint8_t>{7});
+    if (with_track) {
+      rp::PlayerCommand a, b;
+      a.player = 0;
+      a.msec = 50;
+      a.buttons = f < 10 ? 1U : 0U;  // attack held a quarter of the time
+      a.view[1] = static_cast<float>(f);
+      b.player = 3;
+      b.msec = 50;
+      b.buttons = 2U;
+      b.move[0] = 320.0F;
+      const rp::PlayerCommand both[] = {a, b};
+      std::vector<uint8_t> chunk;
+      rp::commands_chunk(state, both, chunk);
+      rp::stream_add(w, 2, int64_t{f} * 50, chunk);
+    }
+    if (f % 20 == 19) {
+      rp::stream_end_block(w, f == 19);
+      rp::commands_reset(state);
+    }
+  }
+  rp::stream_finish(w, {});
+  return file;
+}
+
+Outcome inputs(const std::string& file, std::vector<std::pair<std::string, std::string>> flags) {
+  const Row* row = find_row("replay inputs");
+  CHECK(row != nullptr);
+  if (row == nullptr) return {};
+  CHECK(row->needs.empty() && row->tool.empty());  // every front door lists it
+  Call c;
+  c.program = "samplecli";
+  c.words = {file};
+  c.flags = std::move(flags);
+  return run_row(*row, c);
+}
+
+}  // namespace
+
+TEST(inputs_lists_each_players_commands_and_writes_every_one_as_a_line) {
+  const fs::path dir = folder("inputs");
+  const std::string file = put(dir / "match.ged", inputs_file(true));
+  const Outcome o = inputs(file, {});
+  CHECK(exit_of(o) == 0);
+  CHECK(o.text.find("attack jump") != std::string::npos);
+  CHECK(o.text.find("player 0") != std::string::npos &&
+        o.text.find("attack 25%") != std::string::npos);
+  CHECK(o.text.find("player 3") != std::string::npos &&
+        o.text.find("jump 100%") != std::string::npos);
+  CHECK(o.result.find("\"commands\":80") != std::string::npos);
+  CHECK(o.result.find("\"turned_degrees\":39") != std::string::npos);
+
+  const std::string tsv = (dir / "out" / "p3.tsv").generic_string();
+  const Outcome one = inputs(file, {{"player", "3"}, {"out", tsv}});
+  CHECK(exit_of(one) == 0 && one.written.size() == 1);
+  const std::string text = slurp(tsv);
+  CHECK(std::count(text.begin(), text.end(), '\n') == 41);  // the heading and 40 commands
+  CHECK(text.find("match\t50\t3\t50\t2\t0\t0\t0\t320\t0\t0\t0\t0\t0\n") != std::string::npos);
+}
+
+TEST(inputs_reads_a_series_and_names_a_recording_without_the_track) {
+  const fs::path dir = folder("inputs_series");
+  const std::vector<uint8_t> with = inputs_file(true), without = inputs_file(false);
+  std::vector<uint8_t> series;
+  std::string error;
+  ge::replay::series_begin(series, {});
+  CHECK(ge::replay::series_add(series, "first", with, error));
+  CHECK(ge::replay::series_add(series, "second", without, error));
+  const Outcome o = inputs(put(dir / "night.geds", series), {});
+  CHECK(exit_of(o) == 0);
+  CHECK(o.summary.find("80 commands in 1 recording") != std::string::npos);
+  bool noted = false;
+  for (const Finding& f : o.findings)
+    noted |= f.severity == Severity::note && f.what.find("second") != std::string::npos;
+  CHECK(noted);
+  // Nothing with the track at all: an error that says how one is recorded.
+  const Outcome none = inputs(put(dir / "old.ged", without), {});
+  CHECK(exit_of(none) == 1);
+  bool said = false;
+  for (const Finding& f : none.findings)
+    said |= f.severity == Severity::error && f.next.find("sv_demo_inputs") != std::string::npos;
+  CHECK(said);
 }

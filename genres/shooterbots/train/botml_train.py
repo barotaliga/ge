@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""The offline trainer of the bots' net (docs/goals/M82.md): rows files in, a weights file out.
+
+It reads the training rows a lab wrote off people's client recordings (`make lab LAB=se-botml
+ARGS="--demos=<folder> --basedir=<games> --game=<folder> --rows=<file.gerows>"`: a row is what a
+player could see of his place in a map and what his hands did), trains a small dense net to pick
+what the person picked, and writes it as a `.genet` file the game runs in C++
+(genres/shooterbots/net.hpp). It never runs in a game and CI never runs it.
+
+    python3 genres/shooterbots/train/botml_train.py rows.gerows [more.gerows ...] --out bot.genet
+        [--epochs 8] [--width 256] [--depth 3] [--batch 4096] [--lr 0.001] [--device auto]
+
+Needs numpy and PyTorch. `--device auto` takes a GPU when there is one (Apple's `mps`, then
+`cuda`), else the CPU. One row in ten (whole blocks of 8192 rows in file order, so a held-out row's
+neighbours in time are held out with it) is never trained on, and each epoch prints every head's
+share of those rows where the net's pick is the person's.
+
+THE FILES are the C++ side's, stated there: the rows file in
+games/shooters_edge/client/demo_rows.hpp, the net file in genres/shooterbots/net.hpp. Both name
+the view's version; the trainer copies it through, so a net is refused by a build whose view moved.
+
+ge:summary The bots' net trained offline from rows files with PyTorch, written as a .genet file
+ge:keywords bot-ml, trainer, botml_train, pytorch, behaviour-cloning, imitation, gerows, genet
+ge:skill shooterbots
+"""
+
+import argparse
+import struct
+import sys
+import time
+
+import numpy as np
+
+ROWS_MAGIC = b"GEROWS1\0"
+NET_MAGIC = b"GENET1\0\0"
+BLOCK = 8192
+
+
+def read_rows(path):
+    """The rows file at `path`: (view version, head sizes, views float32 [n, inputs], picks uint8
+    [n, heads])."""
+    with open(path, "rb") as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:8] != ROWS_MAGIC:
+            sys.exit(f"{path}: not a rows file (no GEROWS1). Next: write it with the se-botml lab's --rows")
+        version, inputs, heads = struct.unpack("<III", head[8:20])
+        sizes = struct.unpack(f"<{heads}I", f.read(4 * heads))
+        offset = 20 + 4 * heads
+    row = np.dtype([("view", "<f4", (inputs,)), ("pick", "u1", (heads,))])
+    data = np.memmap(path, dtype=row, mode="r", offset=offset)
+    return version, tuple(sizes), data
+
+
+def write_net(path, version, inputs, layers):
+    """`layers`: a list of (weights [out, in] float32, biases [out] float32, relu)."""
+    with open(path, "wb") as f:
+        f.write(NET_MAGIC)
+        f.write(struct.pack("<III", version, inputs, len(layers)))
+        for weights, biases, relu in layers:
+            f.write(struct.pack("<II", weights.shape[0], 1 if relu else 0))
+            f.write(np.ascontiguousarray(weights, dtype="<f4").tobytes())
+            f.write(np.ascontiguousarray(biases, dtype="<f4").tobytes())
+
+
+def main():
+    p = argparse.ArgumentParser(description="Train the bots' net from rows files.")
+    p.add_argument("rows", nargs="+", help="rows files (.gerows) of one view version")
+    p.add_argument("--out", required=True, help="the weights file to write (.genet)")
+    p.add_argument("--epochs", type=int, default=8)
+    p.add_argument("--width", type=int, default=256)
+    p.add_argument("--depth", type=int, default=3, help="hidden layers")
+    p.add_argument("--batch", type=int, default=4096)
+    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--most", type=int, default=0, help="train on at most this many rows (0: all)")
+    args = p.parse_args()
+
+    import torch
+
+    torch.manual_seed(args.seed)
+    device = args.device
+    if device == "auto":
+        device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
+
+    version, sizes, parts = None, None, []
+    for path in args.rows:
+        v, s, data = read_rows(path)
+        if version is not None and (v, s) != (version, sizes):
+            sys.exit(f"{path}: another view version or other heads than {args.rows[0]}. Next: write every rows file with the same build")
+        version, sizes = v, s
+        parts.append(data)
+    views = np.concatenate([d["view"] for d in parts])
+    picks = np.concatenate([d["pick"] for d in parts])
+    if args.most and len(views) > args.most:
+        views, picks = views[: args.most], picks[: args.most]
+    n, inputs = views.shape
+    if n < 2 * BLOCK:
+        sys.exit(f"{n} rows are too few to hold some out. Next: read more recordings into the rows file")
+    held = (np.arange(n) // BLOCK) % 10 == 9
+    print(f"{n} rows, {inputs} inputs, heads {sizes}, {int(held.sum())} held out, device {device}", flush=True)
+
+    x_train = torch.from_numpy(np.ascontiguousarray(views[~held]))
+    y_train = torch.from_numpy(np.ascontiguousarray(picks[~held]).astype(np.int64))
+    x_held = torch.from_numpy(np.ascontiguousarray(views[held])).to(device)
+    y_held = torch.from_numpy(np.ascontiguousarray(picks[held]).astype(np.int64)).to(device)
+
+    dims = [inputs] + [args.width] * args.depth + [sum(sizes)]
+    mods = []
+    for i in range(len(dims) - 1):
+        mods.append(torch.nn.Linear(dims[i], dims[i + 1]))
+        if i < len(dims) - 2:
+            mods.append(torch.nn.ReLU())
+    net = torch.nn.Sequential(*mods).to(device)
+    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
+    steps = args.epochs * ((len(x_train) + args.batch - 1) // args.batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps)
+    starts = np.concatenate([[0], np.cumsum(sizes)])
+
+    def loss_of(scores, y):
+        total = 0.0
+        for h in range(len(sizes)):
+            total = total + torch.nn.functional.cross_entropy(scores[:, starts[h] : starts[h + 1]], y[:, h])
+        return total
+
+    def agreement():
+        net.eval()
+        right = torch.zeros(len(sizes), device=device)
+        with torch.no_grad():
+            for i in range(0, len(x_held), 65536):
+                scores = net(x_held[i : i + 65536])
+                for h in range(len(sizes)):
+                    pick = scores[:, starts[h] : starts[h + 1]].argmax(dim=1)
+                    right[h] += (pick == y_held[i : i + 65536, h]).sum()
+        net.train()
+        return (right / len(x_held)).tolist()
+
+    names = ["move", "jump", "attack", "yaw", "pitch"]
+    began = time.time()
+    for epoch in range(args.epochs):
+        order = torch.randperm(len(x_train))
+        total, batches = 0.0, 0
+        for i in range(0, len(order), args.batch):
+            idx = order[i : i + args.batch]
+            x, y = x_train[idx].to(device), y_train[idx].to(device)
+            opt.zero_grad(set_to_none=True)
+            loss = loss_of(net(x), y)
+            loss.backward()
+            opt.step()
+            sched.step()
+            total += loss.item()
+            batches += 1
+        shares = agreement()
+        told = "  ".join(f"{names[h] if h < len(names) else h} {100 * s:.1f}%" for h, s in enumerate(shares))
+        print(f"epoch {epoch + 1}/{args.epochs}  loss {total / batches:.4f}  held out: {told}  ({time.time() - began:.0f} s)", flush=True)
+
+    layers = []
+    linear = [m for m in net if isinstance(m, torch.nn.Linear)]
+    for i, m in enumerate(linear):
+        layers.append((m.weight.detach().cpu().numpy(), m.bias.detach().cpu().numpy(), i < len(linear) - 1))
+    write_net(args.out, version, inputs, layers)
+    print(f"wrote {args.out}: {sum(w.size + b.size for w, b, _ in layers)} weights", flush=True)
+
+
+if __name__ == "__main__":
+    main()

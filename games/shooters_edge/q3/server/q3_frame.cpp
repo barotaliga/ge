@@ -157,11 +157,25 @@ void tell_changes(Q3Game& g) {
   }
 }
 
+// The whole entity table, a line a slot the map has reached: its number, right-aligned to four
+// places, and its class (nothing for a free slot).
+void list_every_slot(Q3Game& g) {
+  for (int32_t n = 0; n < g.level.entity_count; ++n) {
+    std::string number = std::to_string(n);
+    number.insert(0, number.size() < 4 ? 4 - number.size() : 0, ' ');
+    const Q3Ent& e = g.ents[n];
+    q3_print(g, number + ": " + (e.in_use ? std::string(e.class_name) : std::string()) + "\n");
+  }
+}
+
 }  // namespace
 
 void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, int32_t time,
                    uint32_t seed, bool restart) {
   clear_match(g, restart);
+  q3_print(g, "------- Game Initialization -------\n");
+  q3_print(g, "gamename: baseq3\n");
+  q3_print(g, "gamedate: " + g.set.game_date + "\n");
   if (g.set.game_type < 0 || g.set.game_type >= gc::kQ3GameTypeCount) {
     q3_print(
         g, "g_gametype " + std::to_string(g.set.game_type) + " is out of range, defaulting to 0\n");
@@ -173,6 +187,9 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
   level.time = level.start_time = time;
   q3_log(g, kLogRule);
   q3_log(g, "InitGame: " + g.set.server_info);
+  // A single-player match keeps no log, whatever the host does.
+  if (!g.set.keeps_log || g.set.game_type == gc::kQ3GameSinglePlayer)
+    q3_print(g, "Not logging to disk.\n");
   level.sound_fry = q3_sound_index(g, "sound/player/fry.wav");
   // Sessions kept under another game type mean nothing here.
   level.new_session = g.session_game_type != g.set.game_type;
@@ -202,6 +219,7 @@ void q3_store_sessions(Q3Game& g) {
 }
 
 void q3_game_end(Q3Game& g) {
+  q3_print(g, "==== ShutdownGame ====\n");
   q3_log(g, "ShutdownGame:");
   q3_log(g, kLogRule);
   q3_store_sessions(g);
@@ -227,6 +245,7 @@ void q3_game_frame(Q3Game& g, int32_t time) {
   q3_check_exit_rules(g);
   q3_team_check_status(g);
   q3_check_votes(g);
+  if (std::exchange(g.set.list_entities, false)) list_every_slot(g);
 }
 
 void q3_run_think(Q3Game& g, Q3Ent& e) {

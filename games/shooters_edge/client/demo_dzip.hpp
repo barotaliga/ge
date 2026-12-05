@@ -46,7 +46,15 @@ struct DzipEntry {
 
 // The archive's entries; false with the reason.
 bool dzip_list(std::span<const uint8_t> bytes, std::vector<DzipEntry>& out, std::string& error);
-// One entry's original bytes (a demo written back), checked against its checksum.
+// The archive's head (its first 12 bytes or more): where the directory starts and how many
+// entries it holds; false with the reason.
+bool dzip_head(std::span<const uint8_t> bytes, uint32_t& dir, uint32_t& count, std::string& error);
+// The directory alone (the bytes from its start, as a range fetched from a large archive), of an
+// archive of `archive_bytes`; false with the reason.
+bool dzip_directory(std::span<const uint8_t> dir, uint32_t count, uint64_t archive_bytes,
+                    std::vector<DzipEntry>& out, std::string& error);
+// One entry's original bytes (a demo written back), checked against its checksum. `bytes` may be
+// the entry's own range alone, with `entry.data` 0.
 bool dzip_entry(std::span<const uint8_t> bytes, const DzipEntry& entry, std::vector<uint8_t>& out,
                 std::string& error);
 // The one file in the archive `pick` accepts (every file without one), its bytes and name.

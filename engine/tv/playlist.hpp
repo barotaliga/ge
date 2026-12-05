@@ -94,7 +94,18 @@ struct NamedPlaylist {
   std::string id;  // `a-z 0-9 - _`, unique on its node
   std::string title, description;
   Playlist list;  // no epoch: it plays from its first entry when picked
+  // A long playlist's entries are not sent with the shelf: they are a file on the node fetched by
+  // this key (`playlist_entries_bytes`), and `count` and `length_ms` say what the page shows
+  // until they come. "": the entries come with the shelf.
+  std::string entries_key;
+  size_t count = 0;
+  int64_t length_ms = 0;  // 0: not known (recordings not yet fetched)
 };
+// The entries in the shelf message at most; a longer playlist is fetched by its key.
+inline constexpr size_t kShelfInline = 64;
+// How many recordings and how long, whether its entries are held or not.
+size_t named_count(const NamedPlaylist& p);
+int64_t named_length_ms(const NamedPlaylist& p);
 // A playlist file's head taken off: `title` and `description` from their lines ("" when there is
 // none), and the text returned with those lines blank, for `playlist_parse` (the line numbers
 // stay).

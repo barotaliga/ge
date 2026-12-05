@@ -557,6 +557,26 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   back by `read_views`. It lives in the meta and not in a track so a split still gives back the
   very files that went in.
 
+## A recording's inputs (M81)
+
+A replay file may hold what every player pressed, on its `commands` track (`docs/tv.md` § Players'
+input; `engine/replay/commands.hpp`). `replay inputs` reads it, the same command at every front
+door, since the header says how the track is read and no game's code is needed:
+
+```
+<game>_cli replay inputs <file.ged|file.geds> [--player=<slot>] [--out=<file.tsv>]
+```
+
+- **The table.** A line a player a recording (a series' entries one after another): its commands,
+  their rate, how far the view turned, and the share of its commands each button was held, by the
+  names the header gives the bits.
+- **Every command as a line.** `--out` writes tab-separated text another program reads: the entry,
+  the time (ms), the player, the command's length (ms), the buttons (a number, a bit each), pitch,
+  yaw, roll, forward, right, up, the choice made, and the pointer's counts right and down. Floats
+  are written with nine digits, so they read back to the bits the game ran.
+- **A recording without the track** (an older one, another format packed, a server with
+  `sv_demo_inputs 0`) is named with the reason; the command fails only when no entry has it.
+
 ## Spectating by inputs (M23f)
 
 The deterministic engine has a far cheaper broadcast than video: stream the INPUTS. A player's
@@ -594,6 +614,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `screenshot` | How small is a screenshot in each format at a quality, how much does it lose, and how long does it take to pack? | M23k |
 | `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
 | `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
+| `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M81a |
 | `spectate` | Do spectators through a relay over every network preset step to the player's digest, how late, and at how many bytes a second? | M23f |
 | `se-highlights` | Which moments of a demo are worth watching again, does the finder find each one, and does the play bar show them where they happened? | M23i |
 | `discord` | Against a stand-in Discord client in the lab: the handshake, the activity set and cleared, a join request answered? | M23g |

@@ -17,6 +17,7 @@
 
 #include "check.hpp"
 #include "net/report.hpp"
+#include "replay/commands.hpp"
 #include "replay/stream.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
@@ -41,6 +42,7 @@ sv::SampleWatch watch_stream(const std::vector<uint8_t>& stream, int64_t& first_
   while (rp::next_block(r, b, error)) {
     if (first_block < 0) first_block = b.index;
     for (const rp::Chunk& c : b.chunks) {
+      if (c.track == sv::kRecordCommandsTrack) continue;
       const bool ok = c.track == sv::kRecordKeyframeTrack ? sv::sample_watch_keyframe(w, c.bytes)
                                                           : sv::sample_watch_frame(w, c.bytes);
       CHECK_MSG(ok, w.error);
@@ -226,4 +228,59 @@ TEST(a_recording_plays_back_as_every_player_saw_the_match) {
   }
   CHECK_MSG(wrong == 0, std::to_string(wrong) + " views differ after a seek");
   CHECK(!sv::playback_seek(pb, 421, error));
+}
+
+TEST(a_recording_keeps_every_players_commands_unless_the_server_says_no) {
+  // The sample game's walkers hand their steps over as commands; the recording keeps them frame
+  // by frame, and a file read back gives each walker's steps, which walk the ring to where the
+  // server left it.
+  for (const int inputs : {1, 0}) {
+    sv::ServerConfig c;
+    c.map = "ring";
+    c.bots = 6;
+    c.seed = 3;
+    c.offline = true;
+    c.demo_inputs = inputs;
+    sv::Server s;
+    std::string error;
+    CHECK_MSG(sv::server_open(s, sv::sample_game(), c, nullptr, nullptr, error), error);
+    sv::Recording a, b;  // two recordings at once take the same commands
+    CHECK_MSG(sv::record_begin(a, s, error), error);
+    CHECK_MSG(sv::record_begin(b, s, error), error);
+    for (int f = 0; f < 150; f++) {
+      sv::server_frame(s);
+      sv::record_frame(a, s);
+      sv::record_frame(b, s);
+    }
+    sv::record_finish(a, s);
+    sv::record_finish(b, s);
+    CHECK(a.bytes == b.bytes);
+    rp::CommandLayout layout;
+    std::vector<rp::TimedCommand> got;
+    const bool has = rp::stream_commands(a.bytes, layout, got, error);
+    CHECK(has == (inputs == 1));
+    if (inputs == 0) {
+      CHECK(a.command_count == 0 && error.find("sv_demo_inputs") != std::string::npos);
+    } else {
+      CHECK(layout.by == "server" && layout.buttons == "left right");
+      CHECK(got.size() == size_t{150} * 6 && a.command_count == got.size());
+      // Each walker's moves to the right, summed, are how far it went: its last command's view is
+      // its cell at the server's last frame.
+      int64_t first = -1;
+      const sv::SampleWatch w = watch_stream(a.bytes, first);
+      for (uint32_t p = 0; p < 6; p++) {
+        float yaw = -1.0F;
+        int held = 0;
+        for (const rp::TimedCommand& t : got)
+          if (t.command.player == p) {
+            yaw = t.command.view[1];
+            held += t.command.buttons != 0 ? 1 : 0;
+            CHECK((t.command.buttons == 2U) == (t.command.move[1] > 0.0F));
+          }
+        CHECK(yaw == static_cast<float>(w.at[p]) * 0.36F);
+        CHECK(held > 50);
+      }
+    }
+    sv::server_close(s);
+  }
 }

@@ -774,7 +774,17 @@ bool is_dzip(std::span<const uint8_t> b) {
 
 bool dzip_list(std::span<const uint8_t> b, std::vector<DzipEntry>& out, std::string& error) {
   out.clear();
-  if (!is_dzip(b)) {
+  uint32_t dir = 0, count = 0;
+  if (!dzip_head(b, dir, count, error)) return false;
+  if (dir >= b.size() || uint64_t(count) * 32 > b.size()) {
+    error = "dzip: the directory's place or size is outside the file; the archive is damaged";
+    return false;
+  }
+  return dzip_directory(b.subspan(dir), count, b.size(), out, error);
+}
+
+bool dzip_head(std::span<const uint8_t> b, uint32_t& dir, uint32_t& count, std::string& error) {
+  if (b.size() < 12 || !is_dzip(b)) {
     error = "dzip: not a Dzip archive (no \"DZ\" and a version of 1 to 3)";
     return false;
   }
@@ -782,12 +792,19 @@ bool dzip_list(std::span<const uint8_t> b, std::vector<DzipEntry>& out, std::str
     error = "dzip: an archive of the first version (2000), whose layout is not read";
     return false;
   }
-  const uint32_t dir = u32_at(b, 4), count = u32_at(b, 8);
-  if ((count >> 27) != 0 || dir >= b.size() || uint64_t(count) * 32 > b.size()) {
+  dir = u32_at(b, 4);
+  count = u32_at(b, 8);
+  if ((count >> 27) != 0) {
     error = "dzip: the directory's place or size is outside the file; the archive is damaged";
     return false;
   }
-  size_t at = dir;
+  return true;
+}
+
+bool dzip_directory(std::span<const uint8_t> b, uint32_t count, uint64_t archive_bytes,
+                    std::vector<DzipEntry>& out, std::string& error) {
+  out.clear();
+  size_t at = 0;
   for (uint32_t i = 0; i < count; i++) {
     if (at + 32 > b.size()) {
       error = "dzip: the directory runs past the file; the archive is damaged";
@@ -807,7 +824,7 @@ bool dzip_list(std::span<const uint8_t> b, std::vector<DzipEntry>& out, std::str
     }
     e.name.assign(reinterpret_cast<const char*>(b.data() + at + 32), name_len - 1);
     std::replace(e.name.begin(), e.name.end(), '\\', '/');
-    if (e.type != 7 && uint64_t(e.data) + e.packed > b.size()) {
+    if (e.type != 7 && uint64_t(e.data) + e.packed > archive_bytes) {
       error = "dzip: '" + e.name + "' runs past the file; the archive is damaged";
       return false;
     }

@@ -4,6 +4,8 @@
 // After each server frame the game's frame bytes go into the stream's `frames` track; every
 // `keyframe_seconds` a block opens with the game's whole state on the `keyframe` track and is the
 // stream's keyframe, where a TV node starts a late viewer. A block is a second of frames. The
+// stream keeps the players' input too, frame by frame on a `commands` track, when the game hands
+// its commands over (`ServerGame::tv_commands`) and `sv_demo_inputs` is 1 (the default). The
 // stream is a replay file version 2 (engine/replay/stream.hpp) whose new bytes (`record_fresh`)
 // feed a TV node
 // (`tv_feed`, node.hpp) as the server writes them, and whose whole is the match's file.
@@ -23,7 +25,8 @@
 // ge:summary A match recorded by the server: its frames and keyframes as a replay stream
 // ge:keywords record recording server-record tv server-source broadcast record_begin record_frame
 // ge:keywords tv_frame
-// ge:keywords tv_keyframe record_fresh record_finish keyframe-seconds
+// ge:keywords tv_keyframe record_fresh record_finish keyframe-seconds tv_commands sv_demo_inputs
+// ge:keywords commands-track player-input
 // ge:skill replay net
 // ge:test tests/server_record_test.cpp
 #pragma once
@@ -39,7 +42,10 @@
 
 namespace ge::server {
 
-inline constexpr uint32_t kRecordKeyframeTrack = 1, kRecordFramesTrack = 2;
+// The commands track (replay/commands.hpp) is in the header only when the stream keeps the players'
+// input, so a reader takes a chunk by its track and passes by one it does not know.
+inline constexpr uint32_t kRecordKeyframeTrack = 1, kRecordFramesTrack = 2,
+                          kRecordCommandsTrack = 3;
 
 struct Recording {
   int keyframe_seconds = 10;  // a keyframe block every this many seconds
@@ -49,6 +55,9 @@ struct Recording {
   int64_t per_block = 1;       // frames a block (a second's)
   int64_t in_block = 0;        // frames in the open block
   bool block_keyframe = false;
+  bool commands = false;               // the stream keeps the players' input (the commands track)
+  replay::CommandState command_state;  // each player's last command in the open block
+  uint64_t command_bytes = 0, command_count = 0;
   bool open = false, finished = false;
   std::vector<uint8_t> scratch;
   uint64_t frame_bytes = 0, keyframe_bytes = 0, keyframes = 0;

@@ -44,6 +44,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -76,7 +77,9 @@ enum class Msg : uint8_t {
                   // one's hash, name, title, game, map, bytes and length in ms, then the entry
                   // on the air (-1 as 0, else its number plus 1) and how far into it, ms
   shelf = 13,     // up: the playlists to browse, please; down: how many, each one's id, title,
-                  // description and entries (how many, each as in `playlist`)
+                  // description and entries (how many, each as in `playlist`; none for a long
+                  // one), then its count, its length in ms and the key its entries are fetched by
+                  // ("": they came here)
 };
 
 // What a viewer's hello says it is.
@@ -118,6 +121,7 @@ struct Viewer {
   bool fetch_missing = false;  // the asked file is not here: say so
   bool want_playlist = false;  // a `playlist` came
   bool want_shelf = false;     // a `shelf` came
+  std::string waiting;         // a `get` for a file the node fetches first (`Node::remote`)
 };
 
 struct ChatLine {
@@ -150,6 +154,12 @@ struct Node {
   Playlist playlist;
   // Playlists a viewer browses and plays from the start (playlist.hpp); their files in `library`.
   std::vector<NamedPlaylist> shelf;
+  // Files the caller fetches on demand (a demo source's recordings, by key): a viewer that asks
+  // for one waits while the caller fetches it, and is sent it once it is in `library` (by that
+  // key), or told the node has no such file once it is in `unfetched`. `wanted` is what viewers
+  // asked for and the node does not hold yet; the caller takes it.
+  std::set<std::string> remote, unfetched;
+  std::vector<std::string> wanted;
   // Counters.
   int64_t bytes_in = 0, bytes_out = 0, blocks_in = 0;
 };
@@ -215,5 +225,9 @@ std::vector<uint8_t> tv_count(int64_t viewers);
 // A node's message taken in; `fresh` (may be null) gets the stream bytes it added (the header or
 // a whole block), which a relay feeds to its own node. False when the message broke the wire.
 bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>* fresh = nullptr);
+
+// A playlist's entries as a file (a long playlist's, fetched by its `entries_key`), and read back.
+std::vector<uint8_t> playlist_entries_bytes(const Playlist& list);
+bool playlist_entries_read(std::span<const uint8_t> bytes, Playlist& list);
 
 }  // namespace ge::tv

@@ -97,6 +97,7 @@
 #include "shooters_edge/labs/gpu_q3_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -1047,6 +1048,10 @@ void run(gl::Lab& lab) {
       con.execute(lab.arg("cvars"));
       con.execute(lab.cvars());
     }
+    // `--fx="cg_marks 0"`: the player's effect settings, in either look.
+    ge::console::Console said;
+    cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
+    said.execute(lab.arg("fx"));
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
@@ -1293,6 +1298,7 @@ const gl::LabSpec kSpec{
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
+     {"fx", "", "the player's effect settings in either look (cg_marks 0; cg_scorePlums 0)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "

@@ -116,7 +116,12 @@ struct Q3Settings {
   int32_t pmove_msec = 8;
   bool allow_vote = true;
   bool cheats = false;
-  bool blood = true;                        // off: nobody is gibbed
+  bool blood = true;  // off: nobody is gibbed
+  // A host's looks inside the rules, each printed on the console: what every player's move met,
+  // every hit's numbers, and the whole entity table once (the rules clear it after the list).
+  bool debug_move = false, debug_damage = false, list_entities = false;
+  bool keeps_log = false;                   // the host writes the match log to a file
+  std::string game_date;                    // the rules' build, told as a map starts
   std::vector<std::string> disabled_items;  // item classes the server keeps out of its maps
   // Set by the rules when a warm-up ends and they ask for the restart that starts the match
   // proper, read (and cleared) by that start: no second warm-up.
@@ -227,6 +232,7 @@ struct Q3Level {
   int32_t warmup_seen = -1;  // the warm-up's length when its countdown was last started
   int32_t max_clients = 0;
   int32_t frame = 0;
+  int32_t moves = 0;  // the players' moves run on this map, counted for `debug_move`
   int32_t time = 0, previous_time = 0, start_time = 0;
   int32_t team_scores[gc::kQ3TeamCount] = {};
   int32_t last_team_location_time = 0;
