@@ -5,8 +5,10 @@
 // ge:summary Tests net_restart: the socket reopened, the last good port, the refusal
 // ge:keywords test net_restart reopen socket net_port
 // ge:skill net testing
+#include <chrono>
 #include <cstdio>
 #include <string>
+#include <thread>
 
 #include "check.hpp"
 #include "net/address.hpp"
@@ -15,6 +17,18 @@
 
 namespace gn = ge::net;
 namespace gs = ge::server;
+
+namespace {
+
+// The next datagram, a millisecond's wait after a miss: a loopback datagram is not always there
+// the moment it is sent (a busy CI machine), and a try costs no time without the wait.
+int receive_waiting(gn::Transport& t, uint8_t* buf, size_t cap, gn::Address& from) {
+  const int n = gn::transport_receive(t, buf, cap, from, 0);
+  if (n < 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  return n;
+}
+
+}  // namespace
 
 TEST(net_restart_opens_again_and_falls_back_to_the_last_good_port) {
   gn::Transport sock, taken;
@@ -85,13 +99,12 @@ TEST(an_ipv6_socket_listens_beside_the_ipv4_one) {
   uint8_t buf[16];
   gn::Address from;
   int n = -1;
-  for (int i = 0; i < 200 && n < 0; i++) n = gn::transport_receive(sock, buf, sizeof buf, from, 0);
+  for (int i = 0; i < 2000 && n < 0; i++) n = receive_waiting(sock, buf, sizeof buf, from);
   CHECK(n == 3 && from.family == gn::Family::ipv6);
   if (n == 3) {
     CHECK(gn::transport_send(sock, from, buf, 3, 0));  // back by the IPv6 socket
     n = -1;
-    for (int i = 0; i < 200 && n < 0; i++)
-      n = gn::transport_receive(peer, buf, sizeof buf, from, 0);
+    for (int i = 0; i < 2000 && n < 0; i++) n = receive_waiting(peer, buf, sizeof buf, from);
     CHECK(n == 3 && from.port == port);
   }
   gn::close_transport(peer);

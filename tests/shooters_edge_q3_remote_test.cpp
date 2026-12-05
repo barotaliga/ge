@@ -33,9 +33,11 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 using namespace shooters_edge::net;
 
@@ -456,6 +458,7 @@ TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
 // many rounds the drawn count lost in all.
 struct Fired {
   int ahead = 0, behind = 0, spent = 0;
+  int most_ahead = 0;  // the most rounds the drawn count was under the server's
 };
 Fired half_a_second_of_fire(Session& s) {
   const auto drawn = [&s] {
@@ -472,11 +475,42 @@ Fired half_a_second_of_fire(Session& s) {
     const int told = q.join->end.stream.newest.player.ammo[2];
     f.ahead += drawn() < told ? 1 : 0;
     f.behind += drawn() > told ? 1 : 0;
+    f.most_ahead = std::max(f.most_ahead, told - drawn());
   }
   s.remote.hands.buttons = 0;
   s.run(1);
   f.spent = before - drawn();
   return f;
+}
+
+// Another game's weapons in the slots (`sv_wear q1`: Quake's shotgun in the machinegun's, a shot
+// each half second): the server tells the wear in its system info and the window predicts the
+// worn clock, so over a slow link the drawn count runs a shot ahead at most (by the slot's own
+// clock, two) and never spends what the server will not.
+TEST(a_worn_weapons_clock_is_predicted_as_the_server_runs_it) {
+  Session s;
+  gn::LinkConditions far;
+  far.latency_ms = 100;  // the moves run a fifth of a second ahead of the server's answer
+  s.net = gn::make_sim_network(1, far);
+  if (!s.open(game_folder("ge_q3_remote_worn", true), true)) return;
+  CHECK(q3_dedicated_game().console(s.server.state, "set sv_wear q1"));
+  CHECK(q3_dedicated_game().console(s.server.state, "map hall"));
+  s.run(3);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr);
+  if (!q.join) return;
+  CHECK(q.predict.worn == &shooters_edge::server::q3_wear("q1")->clock);
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(s.remote, &map);
+  CHECK(q.predict.worn != nullptr);  // a new level's world keeps the server's wear
+  s.run(2);
+  const Fired f = half_a_second_of_fire(s);
+  CHECK_MSG(f.spent >= 1 && f.spent <= 2, std::to_string(f.spent));
+  CHECK_MSG(f.behind == 0 && f.most_ahead <= 1,
+            std::to_string(f.behind) + " behind, " + std::to_string(f.most_ahead) + " ahead");
+  CHECK(q.predict.misses == 0);
 }
 
 TEST(a_shot_takes_its_round_from_the_drawn_count_when_the_button_goes_down) {
@@ -724,6 +758,95 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   CHECK(!r.active);
 }
 
+TEST(the_connections_words_say_what_the_join_holds) {
+  Session s;
+  // Before any join each says where the window is not.
+  CHECK(q3_remote_strings(s.remote).size() == 1 &&
+        q3_remote_strings(s.remote)[0] == "Not connected to a Quake III Arena server.");
+  CHECK(q3_remote_client_info(s.remote).size() == 1 && q3_remote_packs_read(s.remote).size() == 1);
+  s.remote.setting = [](const std::string& name) {
+    return name == "cl_showtimedelta" ? std::string("1") : std::string();
+  };
+  if (!s.open(game_folder("ge_q3_remote_words"), true)) return;
+  s.run(3);
+  // The server's info is string 0 and names the map; the last line counts them.
+  const std::vector<std::string> strings = q3_remote_strings(s.remote);
+  CHECK(strings.size() > 3 && strings[0].starts_with("0: \\"));
+  CHECK_MSG(strings[0].find("\\mapname\\") != std::string::npos, strings[0]);
+  CHECK(strings.back() == std::to_string(strings.size() - 1) + " config strings set");
+  const std::vector<std::string> info = q3_remote_client_info(s.remote);
+  CHECK(info.size() > 4 && info[0] == "state: active" && info[1].starts_with("server: "));
+  const bool named = std::any_of(info.begin(), info.end(), [](const std::string& line) {
+    return line.starts_with("  name ") && line.size() > 23;
+  });
+  CHECK(named);
+  // The packs the level is played out of: the game folder's, by their names without endings.
+  const std::vector<std::string> packs = q3_remote_packs_read(s.remote);
+  CHECK_MSG(packs.size() == 1 && packs[0].find("baseq3/") != std::string::npos, packs[0]);
+  // The one the level's map comes out of among them.
+  const ge::vfs::FileRef* level = ge::vfs::find(s.files.vfs, "maps/hall.bsp");
+  CHECK(level != nullptr);
+  if (level != nullptr) {
+    const ge::vfs::Source& source = s.files.vfs.sources[level->source];
+    const std::string from = source.game + "/" + fs::path(source.path).stem().string();
+    CHECK_MSG(packs[0].find(from) != std::string::npos, packs[0] + " lacks " + from);
+  }
+  // cl_showtimedelta: a line a snapshot, a number of milliseconds.
+  const auto deltas = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.starts_with("time delta ") && line.size() > 11;
+  });
+  CHECK_MSG(deltas > 10, std::to_string(deltas));
+  remote_disconnect(s.remote);
+}
+
+TEST(a_server_looked_for_from_the_console_is_a_line_and_the_count) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_sweep"), true)) return;
+  gn::Transport asker;
+  gn::open_sim_transport(asker, s.net, gn::sim_address(2, 40000));
+  Q3Sweep sweep;
+  sweep.link = &asker;
+  std::string why;
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  std::vector<std::string> lines;
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 2, lines.empty() ? "" : lines[0]);
+  if (lines.size() == 2) {
+    CHECK_MSG(lines[0].starts_with(gn::to_string(gn::sim_address(0, kPortQ3)) + " "), lines[0]);
+    CHECK_MSG(lines[0].find(" ms 0/4 hall ") != std::string::npos, lines[0]);  // not in yet
+    CHECK(lines[1] == "1 of 1 servers answered.");
+  }
+  // Slower than cl_maxping: asked and counted, never listed.
+  sweep.max_ping_ms = 1;
+  lines.clear();
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 1 && lines[0] == "0 of 1 servers answered.",
+            lines.empty() ? "" : lines[0]);
+  remote_disconnect(s.remote);
+}
+
+TEST(the_server_words_say_what_they_need) {
+  ge::console::Console con{false};
+  Remote r;
+  r.game = [] { return net_module("q3"); };
+  add_q3_remote_words(con, r);
+  con.execute("ping");
+  CHECK(con.output().back() == "Usage: ping <server>");
+  con.execute("ping not..an..address..");
+  CHECK(con.output().back() == "Bad server address: not..an..address..");
+  con.execute("globalservers 0");
+  CHECK(con.output().back() == "Usage: globalservers <master# 0-1> <protocol> [keywords]");
+  con.execute("globalservers 0 68");  // no sb_masters here
+  CHECK(con.output().back() == "No master server address given.");
+}
+
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   Session s;
   s.remote.setting = [](const std::string& name) {
@@ -732,6 +855,8 @@ TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
            : name == "cl_packetdup" ? std::string("9")
            : name == "cl_nodelta"   ? std::string("1")
            : name == "cl_timeout"   ? std::string("30")
+           : name == "showpackets"  ? std::string("1")
+           : name == "showdrop"     ? std::string("1")
                                     : std::string();
   };
   s.remote.c2spps = 60;
@@ -743,6 +868,7 @@ TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   // Repeats held to what a packet can carry, whole snapshots asked, the silence allowed.
   const shooters_edge::net::Q3ClientConfig& own = q.join->end.config;
   CHECK(own.packet_repeats == 5 && own.no_delta && own.timeout_ms == 30000);
+  CHECK(own.show_net == 1 && own.show_send && own.show_drop);  // showpackets, showdrop
   CHECK(q.join->end.snapshots > 0 && q.join->end.snapshots_delta == 0);
   remote_disconnect(s.remote);
 }

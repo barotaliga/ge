@@ -164,7 +164,7 @@ TEST(on_the_single_player_clock_a_start_in_a_box_wins_and_a_stuck_sweep_ends_at_
         sh::trace_move(b.sv, {0, 0, 32}, kZero, kZero, {200, 0, 32}, sh::kTraceNormal, -1);
     CHECK(tr.startsolid);
     CHECK(tr.ent == (sp ? monster : 0));
-    CHECK(near(tr.endpos.x, sp ? 200 : 100));
+    CHECK(near(tr.endpos.x, sp ? 200.0f : 100.0f));
     const sh::HullTrace stuck =
         sh::trace_move(b.sv, {0, 0, -10}, kZero, kZero, {10, 0, -10}, sh::kTraceNormal, -1);
     CHECK(stuck.allsolid);

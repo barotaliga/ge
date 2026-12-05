@@ -39,6 +39,26 @@ TEST(quakeworld_answer_reads_frags_and_ping) {
   CHECK(out.back() == "  1    21   33 bob");
 }
 
+TEST(quake3_is_asked_with_getstatus_and_its_answer_read) {
+  CHECK(cn::status_ask_packet("q3") == std::string("\xff\xff\xff\xffgetstatus\n"));
+  CHECK(cn::status_ask_packet("q2") == std::string("\xff\xff\xff\xffstatus\n"));
+  std::string text;
+  const std::string answer =
+      "\xff\xff\xff\xffstatusResponse\n\\sv_hostname\\noname\\mapname\\q3dm17\n"
+      "7 33 \"Ann\"\n2 50 \"Bob\"\n";
+  CHECK(cn::status_answer_text(answer, text));
+  std::vector<std::string> out;
+  CHECK(cn::format_status("127.0.0.1:27960", text, out));
+  CHECK(out.size() == 8 && out[2] == "sv_hostname          noname");
+  CHECK(out[6] == "  1     7   33 Ann" && out[7] == "  2     2   50 Bob");
+  // Each older game's header too, and anything else refused.
+  CHECK(cn::status_answer_text(std::string("\xff\xff\xff\xffprint\n\\a\\b\n"), text) &&
+        text == "\\a\\b\n");
+  CHECK(cn::status_answer_text(std::string("\xff\xff\xff\xffn\\a\\b\n"), text));
+  CHECK(!cn::status_answer_text(std::string("\xff\xff\xff\xffinfoResponse\n\\a\\b"), text));
+  CHECK(!cn::status_answer_text("statusResponse\n", text));
+}
+
 TEST(not_an_answer_and_bad_info) {
   std::vector<std::string> out;
   CHECK(!cn::format_status("h", "hello\n", out));

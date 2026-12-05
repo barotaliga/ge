@@ -145,7 +145,9 @@ bool sv_filter(Q2NetServer& s, const std::vector<std::string>& w, std::string& o
 
 namespace {
 
+#if defined(__GNUC__)  // the format checked against its arguments where the compiler can
 std::string row(const char* format, ...) __attribute__((format(printf, 1, 2)));
+#endif
 std::string row(const char* format, ...) {
   char b[256];
   va_list args;

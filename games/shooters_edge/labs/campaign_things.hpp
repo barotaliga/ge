@@ -306,8 +306,8 @@ inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campai
         if (uw.fired[e] != 0) mark(t, rows, th::fired);
       }
     }
-    std::fill(uw.set_off.begin(), uw.set_off.end(), 0);
-    std::fill(uw.fired.begin(), uw.fired.end(), 0);
+    std::fill(uw.set_off.begin(), uw.set_off.end(), std::uint8_t{0});
+    std::fill(uw.fired.begin(), uw.fired.end(), std::uint8_t{0});
     for (int i = 0; i < s.sv.sound_count; i++) {
       const auto ev = static_cast<size_t>(s.sv.sounds[i].ent);
       if (ev < things.size() && things[ev].cls >= 0) mark(things[ev], rows, sounded);

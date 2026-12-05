@@ -65,7 +65,11 @@ namespace shooters_edge::net {
 
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
 
+struct Q3Sweep;  // q3_remote_words.hpp
+
 struct Q3Remote {
+  // Servers looked for from the console (`localservers`, `ping`), kept across joins.
+  std::shared_ptr<Q3Sweep> sweep;
   std::unique_ptr<Q3Join> join;  // joined to a server of Quake III Arena (null: not)
   JoinedEnd shared;              // what the shared remote reads of any module's end
   int64_t frames = 0;            // frames drawn from its stream
@@ -113,10 +117,6 @@ struct Q3Remote {
 // Quake III Arena's state on `r`, made on the first ask.
 Q3Remote& q3_remote(Remote& r);
 const Q3Remote& q3_remote(const Remote& r);
-
-// The game's third button (its gesture), held or not: the window's `+button3` sets it and every
-// join's moves carry it. One for the program, as the keyboard is.
-bool& q3_gesture_held();
 
 // The line at the console's foot while a server is joined: the pack coming down the connection
 // with the share of it that has come (`progress` 0..1; -1 while its size is unknown), else the

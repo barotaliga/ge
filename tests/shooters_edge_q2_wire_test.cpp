@@ -701,7 +701,7 @@ TEST(quakes_looks_go_only_to_a_viewer_that_reads_them) {
           ev.kind = sv::EventKind::point_effect;
           ev.to = 0xffffffffu;  // everyone
           ev.origin = at;
-          ev.values[3] = std::string_view(name) == "q1_blood" ? 3 : 0;
+          ev.values[3] = std::string_view(name) == "q1_blood" ? 3.0f : 0.0f;
           ev.text = name;
           r->out.events.push_back(ev);
           r->out.events_total++;

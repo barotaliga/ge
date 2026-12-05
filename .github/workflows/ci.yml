@@ -290,8 +290,10 @@ jobs:
     needs: gates
     if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
     runs-on: ${{ matrix.os }}
-    # The debug+ASan row takes about an hour; the release rows a quarter of one.
-    timeout-minutes: ${{ matrix.preset == 'debug' && 150 || 60 }}
+    # The debug+ASan row takes about an hour; the release rows a quarter of one through a warm
+    # compiler cache, and 75 minutes through a cold one (a row main has not finished lately); a
+    # GPU row's labs on the software driver add most of an hour, so every row gets 150.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -492,7 +494,9 @@ jobs:
     needs: gates
     if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
     runs-on: windows-2025
-    timeout-minutes: 60
+    # Through a cold compiler cache the build alone passes an hour, and a row that never finishes
+    # never saves a cache for the next one.
+    timeout-minutes: 150
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
@@ -534,9 +538,11 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
       - run: ccache --zero-stats
       - run: cmake --preset release
-      - run: cmake --build --preset release
+      # Past a file that fails (-k 0): one round names every MSVC warning, not the first alone.
+      - run: cmake --build --preset release -- -k 0
       - run: ccache --show-stats
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # Saved after a failed build too: what did compile is the next run's head start.
+      - if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: .cache/ccache

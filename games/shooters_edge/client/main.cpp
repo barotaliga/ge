@@ -89,7 +89,6 @@
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
-#include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_client.hpp"
 #include "shooters_edge/client/cinematic.hpp"
@@ -165,6 +164,7 @@
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q1/net/qw_remote_rulesets.hpp"
 #include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -943,7 +943,6 @@ int run_main(int argc, char** argv) {
     return rebuild_world(*listen.map, {listen.server->models, {}, listen.server->vwep}, files,
                          true);
   };
-
   ge::input::Queue queue;
   ge::input::InputState held;
   const ge::input::InputState idle;
@@ -1691,7 +1690,8 @@ int run_main(int argc, char** argv) {
       if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
       if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
       cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
-                        drawn_remote ? &remote : nullptr);
+                        !drawn_remote || sn::remote_team_overlay_allowed(remote),
+                        !drawn_remote || sn::remote_watching(remote));
       cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
           game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
           sn::remote_unanswered(remote), t, w, h,

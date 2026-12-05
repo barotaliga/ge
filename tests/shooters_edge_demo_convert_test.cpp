@@ -133,8 +133,8 @@ TEST(a_single_player_demo_converts_to_a_multiview_recording_frame_for_frame) {
   for (size_t i = 0; i < s.origins.size() && i < b.eyes.size(); i++) {
     const sh::Vec3f o = s.origins[i];
     CHECK(b.eyes[i].x == o.x && b.eyes[i].y == o.y && b.eyes[i].z == o.z + 22);
-    CHECK(same_angle(b.angles[i].y, a.angles[lead + i].y, 360.0 / 65536));
-    CHECK(same_angle(b.angles[i].x, a.angles[lead + i].x, 360.0 / 65536));
+    CHECK(same_angle(b.angles[i].y, a.angles[lead + i].y, 360.0f / 65536));
+    CHECK(same_angle(b.angles[i].x, a.angles[lead + i].x, 360.0f / 65536));
     CHECK(b.health[i] == a.health[lead + i] && b.rockets[i] == a.rockets[lead + i]);
     CHECK(b.rocket_seen[i] == a.rocket_seen[lead + i]);
   }

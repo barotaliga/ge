@@ -18,12 +18,14 @@
 #include "brush/trace.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -79,7 +81,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
-  if (q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
+  if (client::q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
   // Anything held is "any key" to the rules: it brings a dead player back and ends a wait.
   if (move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0)
     move.buttons |= gc::kQ3ButtonAny;
@@ -130,11 +132,6 @@ Q3Remote& q3_remote(Remote& r) { return *static_cast<Q3Remote*>(remote_state(r, 
 
 const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&>(r)); }
 
-bool& q3_gesture_held() {
-  static bool held = false;
-  return held;
-}
-
 std::string q3_user_info(const ClientConfig& cfg) {
   std::string info;
   const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
@@ -182,8 +179,11 @@ bool q3_remote_user_info(Remote& r) {
   };
   own.packet_repeats = std::clamp(number("cl_packetdup", own.packet_repeats), 0, 5);
   own.no_delta = number("cl_nodelta", own.no_delta ? 1 : 0) != 0;
-  own.show_net = number("cl_shownet", 0);
-  own.show_send = number("cl_showsend", 0) != 0;
+  // The window's own `showpackets` is this game's two at their least; `showdrop` its drops.
+  const bool packets = number("showpackets", 0) != 0;
+  own.show_net = std::max(number("cl_shownet", 0), packets ? 1 : 0);
+  own.show_send = packets || number("cl_showsend", 0) != 0;
+  own.show_drop = number("showdrop", 0) != 0;
   if (const int seconds = number("cl_timeout", -1); seconds >= 0)
     own.timeout_ms = seconds == 0 ? 0x7fffffff : int32_t(std::min(seconds, 86400)) * 1000;
   return moved;
@@ -213,7 +213,9 @@ void tell_fetch(Remote& r, Q3Remote& q) {
 
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   Q3Remote& q = q3_remote(r);
+  std::shared_ptr<Q3Sweep> sweep = std::move(q.sweep);  // a sweep outlives the join
   q = Q3Remote{};
+  q.sweep = std::move(sweep);
   q.join = std::make_unique<Q3Join>();
   r.demo = client::Demo{};  // the last join's level left behind
   client::q3_play_begin(r.demo);
@@ -289,6 +291,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Predict fresh;
   fresh.fixed_msec = q.predict.fixed_msec;
   fresh.no_footsteps = q.predict.no_footsteps;
+  fresh.worn = q.predict.worn;
   q.predict = fresh;
   if (level == nullptr || level->family != ge::brush::Family::v46) return;
   q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
@@ -339,7 +342,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   client::Demo& d = r.demo;
   // A weapon key is the weapon the next moves ask for; 10 and 12 are the next and the one
   // before, as in the series' other games.
-  if (const int key = std::exchange(r.hands.impulse, 0); key != 0 && end.snapshots != 0) {
+  if (const int key = std::exchange(r.hands.impulse, std::uint8_t{0});
+      key != 0 && end.snapshots != 0) {
     const gc::Q3PlayerState& me = end.stream.newest.player;
     if (key == kImpulseNext || key == kImpulseBefore)
       gc::q3_hand_step(q.hand, me, key == kImpulseNext ? 1 : -1);
@@ -363,6 +367,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (end.snapshots != q.snapshots_seen) {
     q.snapshots_seen = end.snapshots;
     q.snapshot_ms = now_ms;
+    if (r.setting && r.setting("cl_showtimedelta") == "1")
+      said.push_back("time delta " + std::to_string(end.stream.newest.server_time - now_ms));
     // What the snapshot says happened to the player: a new life, a weapon picked up, an empty
     // click.
     gc::q3_hand_look(q.hand, end.stream.newest.player,
@@ -418,6 +424,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
+      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
+        q.predict.worn = &wear->clock;
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;

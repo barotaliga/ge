@@ -8,6 +8,7 @@
 // ge:keywords q3 net-module module-row q3_net_module dedicated-server fs_basegame q3-tv setv
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#include <chrono>
 #include <memory>
 #include <span>
 #include <string>
@@ -25,6 +26,7 @@
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
 
 namespace shooters_edge::net {
@@ -141,7 +143,15 @@ std::string on_foot(const Remote& r, double& progress) {
   return q3_remote_foot(q3_remote(r), progress);
 }
 
-std::string on_frame(Remote&, double, std::vector<std::string>&) { return {}; }
+std::string on_frame(Remote& r, double, std::vector<std::string>& said) {
+  if (const std::shared_ptr<Q3Sweep>& s = q3_remote(r).sweep)  // `localservers`, `ping`
+    q3_sweep_step(*s,
+                  std::chrono::duration_cast<std::chrono::microseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count(),
+                  said);
+  return {};
+}
 
 void on_status(const Remote& r, std::vector<std::string>& lines) {
   const Q3Remote& q = q3_remote(r);
@@ -268,7 +278,7 @@ const NetModule q3_net_module{
     .remote_spectator = [](const Remote&) { return false; },
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
-    .remote_commands = [](ge::console::Console&, Remote&) {},
+    .remote_commands = &add_q3_remote_words,
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},
     .remote_frame = &on_frame,
     .remote_status = &on_status,

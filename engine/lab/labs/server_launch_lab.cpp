@@ -83,7 +83,7 @@ gl::Picture steps_picture(const gl::LabTable& steps, const std::vector<bool>& go
   for (size_t r = 0; r < steps.rows.size(); r++) {
     const float y = static_cast<float>(top) + static_cast<float>(r) * row_h;
     const bool is_first = steps.rows[r][1] == "first player";
-    const float x = is_first ? 90 : 160;
+    const float x = is_first ? 90.0f : 160.0f;
     dl.rect({x, y + 8, 10, static_cast<float>(row_h - 16)}, is_first ? first : second, 3);
     dl.text(bold, 18, x + 24, y + 32, steps.rows[r][0], ink);
     dl.text(body, 18, 760, y + 32, steps.rows[r][2], good[r] ? ok : bad);
