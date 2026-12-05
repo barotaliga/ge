@@ -47,6 +47,7 @@ struct Room {
   sv::Lobby lobby;
   sv::Announcer announcer;  // the lobby's words as the server's events (server/announce.hpp)
   bots::BotSeats seats;  // the bots (bots/bot_seats.hpp): `seats.held` a dedicated server's clients
+  const sv::MapSpec* map = nullptr;  // the map played, for the bots the rules ask for (null: none)
 };
 
 // A fighter of `skill` seated in the lowest free slot of `s` (playing `map`) and the lobby, under
@@ -62,7 +63,8 @@ bool room_remove_bot(Room& r, const sv::RulesRunner& s);
 // The seats put on a new server `s` for `map` (slot 0, the player, already connected): every bot
 // connected and its fighter made again, every seat's team applied, and in warmup the limits held.
 void room_enter(Room& r, const sv::RulesRunner& s, const sv::MapSpec& map);
-// The bots' packets for the next frame (each one `msec` long), appended to `out` in slot order.
+// The bots' packets for the next frame (each one `msec` long), appended to `out` in slot order;
+// first the bots the rules ask for added and the ones they let go dropped (`bot_minplayers`).
 void room_packets(Room& r, const sv::RulesRunner& s, int msec, std::vector<sh::Packet>& out);
 // What the lobby's banner and screen show of the room at server time `now`, slot `me` the
 // player's (the frags left 0: listen.hpp's `listen_lobby_view` reads them off the server).

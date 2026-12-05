@@ -12,10 +12,13 @@
 //   (`call`: Quake III Arena's roster name and skill 1 to 5), and a bot seated with the player info
 //   that call made (`seat`). Without them a bot is asked for by novice, average or expert and joins
 //   by its seats' name alone.
+// - **Its filling** (optional): rules that keep a count of players themselves (Quake III Arena's
+//   `bot_minplayers`) say whether they want bots at all (`wanted`) and ask a frame for bots more or
+//   fewer (`wish`); whoever seats the bots adds and lets them go.
 //
 // ge:summary The bots' module table: each built game's arsenal, nav move and seat view
 // ge:keywords bot-module module-table se_games modular-build bot_module bot_modules seat_view
-// ge:keywords nav_move arsenal bot-call addbot-words
+// ge:keywords nav_move arsenal bot-call addbot-words bot-wish fill-server
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
@@ -42,6 +45,13 @@ struct BotCall {
   std::vector<std::pair<std::string, std::string>> info;
 };
 
+// What a game's rules ask of the seats: bots to add (each as the words after `addbot`) and the
+// slots of bots to let go.
+struct BotWish {
+  std::vector<std::string> add;
+  std::vector<int> remove;
+};
+
 // How a module's rules hold a seat's view this frame.
 struct SeatView {
   bool takes_view = true;          // the client is handed its view (false: the rules add `delta`)
@@ -65,6 +75,9 @@ struct BotModule {
                std::string& error) = nullptr;
   // A bot seated in `slot` with `call`'s player info (null: connected by its name alone).
   void (*seat)(const server::RulesRunner& rules, int slot, const BotCall& call) = nullptr;
+  // Whether its rules want bots seated on their own (null: never), and what they ask this frame.
+  bool (*wanted)(const server::RulesRunner& rules) = nullptr;
+  void (*wish)(const server::RulesRunner& rules, BotWish& out) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
