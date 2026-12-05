@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -160,15 +161,13 @@ struct Mover {
   static int32_t model_of(const Q3AasWay& w) { return w.face & 0xFFFF; }
   const Q3BotModel& model(int32_t n) const {
     static const Q3BotModel none{};
-    return n >= 0 && static_cast<size_t>(n) < lib.models.size() ? lib.models[static_cast<size_t>(n)]
-                                                                : none;
+    const std::vector<Q3BotModel>& all = lib.entities.models;
+    return n >= 0 && static_cast<size_t>(n) < all.size() ? all[static_cast<size_t>(n)] : none;
   }
   bool mover_origin(int32_t n, sh::Vec3f& at) const {
-    return lib.mover_origin && lib.mover_origin(lib.world.context, n, at);
+    return q3_bot_mover_origin(lib.entities, n, at);
   }
-  int32_t entity_model(int32_t e) const {
-    return lib.entity_model ? lib.entity_model(lib.world.context, e) : 0;
-  }
+  int32_t entity_model(int32_t e) const { return q3_bot_entity_model(lib.entities, e); }
 
   // Whether the bot stands on the way's mover.
   bool on_mover(const Q3AasWay& w) const {
@@ -1068,7 +1067,8 @@ struct Mover {
 
 }  // namespace
 
-Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings) {
+Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
+                    std::vector<Q3BotModel> models) {
   Q3BotLib lib;
   lib.aas = &aas;
   lib.routes = q3_aas_routes(aas);
@@ -1082,7 +1082,13 @@ Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings) {
   lib.bfg_weapon = static_cast<int32_t>(n("weapindex_bfg10k"));
   const int32_t clients = static_cast<int32_t>(n("maxclients"));
   lib.hands.resize(static_cast<size_t>(clients > 0 ? clients : 0));
+  lib.entities = q3_bot_entities(std::move(models), static_cast<int32_t>(n("maxentities")));
   return lib;
+}
+
+void q3_bot_start_frame(Q3BotLib& lib, float time) {
+  lib.time = time;
+  q3_bot_world_frame(lib.entities, lib.links);
 }
 
 void q3_bot_move_begin(Q3BotMoveState& ms, const Q3BotMoveInit& init) {
@@ -1296,6 +1302,42 @@ bool add_stretch(sh::Vec3f from, sh::Vec3f to, float most, float& gone, sh::Vec3
 }
 
 }  // namespace
+
+int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t entity) {
+  const Q3Aas& aas = *lib.aas;
+  sh::Vec3f mins, maxs;
+  q3_aas_presence_box(kQ3AasPresenceCrouch, mins, maxs);
+  Q3AasWorldHit under;
+  if (lib.world.trace != nullptr)
+    lib.world.trace(lib.world.context, origin, mins, maxs, {origin.x, origin.y, origin.z - 3},
+                    entity, kSolidMask, under);
+  if (lib.world.trace == nullptr || under.start_solid || under.fraction >= 1 ||
+      under.entity == kQ3AasNoEntity || under.entity == kQ3AasWorldEntity)
+    return q3_bot_way_area(lib, origin);
+  // On a mover: the area its first way leads to.
+  const int32_t model = q3_bot_entity_model(lib.entities, under.entity);
+  const std::vector<Q3BotModel>& models = lib.entities.models;
+  const Q3BotModelKind kind = model >= 0 && static_cast<size_t>(model) < models.size()
+                                  ? models[static_cast<size_t>(model)].kind
+                                  : Q3BotModelKind::other;
+  if (kind == Q3BotModelKind::plat || kind == Q3BotModelKind::bob) {
+    for (size_t i = 1; i < aas.ways.size(); ++i) {
+      const Q3AasWay& w = aas.ways[i];
+      if ((is(w, Q3Travel::elevator) && w.face == model) ||
+          (is(w, Q3Travel::func_bob) && (w.face & 0xFFFF) == model))
+        return w.area;
+    }
+  }
+  if (q3_aas_swimming(lib.world, origin)) return q3_bot_way_area(lib, origin);
+  const int32_t here = q3_bot_way_area(lib, origin);
+  if (here > 0 && static_cast<size_t>(here) < aas.settings.size() &&
+      aas.settings[static_cast<size_t>(here)].way_count > 0)
+    return here;
+  // On another body: the area of the ground under it.
+  const Q3AasHit down = q3_aas_trace(aas, origin, {origin.x, origin.y, origin.z - 800},
+                                     kQ3AasPresenceCrouch, nullptr, -1);
+  return q3_bot_way_area(lib, down.start_solid ? origin : down.end);
+}
 
 bool q3_bot_view_target(Q3BotLib& lib, const Q3BotMoveState& ms, const Q3BotGoal* goal,
                         int32_t allowed, float ahead, sh::Vec3f& target) {

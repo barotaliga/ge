@@ -168,6 +168,27 @@ TEST(a_line_is_cut_at_the_first_wall_or_the_first_body_not_its_shooters) {
   CHECK(near(body.end, {100, 65, 100}, 0.01f) && body.facing == Vec3f{});
 }
 
+TEST(a_burst_s_picture_starts_on_the_frame_s_own_clock_however_far_from_the_game_s) {
+  // The window's clock 100 s, the game's 5 s: the ball born half a second ago starts its
+  // animated picture half a second back on the window's clock, so it plays from its first frame.
+  Stage stage;
+  CHECK(stage.open());
+  stage.own_clock = true;
+  stage.eye.seconds = 100;
+  sc::Q3Scene scene = at_time(5000);
+  scene.effects.push_back({.kind = sc::Q3EffectKind::burst,
+                           .ball = true,
+                           .weapon = gc::kQ3RocketLauncher,
+                           .born_ms = 4500,
+                           .age = 0.5f,
+                           .at = {200, 0, 100},
+                           .facing = {0, 1, 0}});
+  const sc::ThingsDrawn fire = stage.frame(scene);
+  CHECK(fire.meshes.size() == size_t{1});
+  const float from = fire.meshes[0].clock_from;
+  CHECK(from <= 99.5f + 1e-3f && from >= 99.5f - 0.0641f);
+}
+
 TEST(a_burst_is_a_ball_of_fire_off_its_wall_or_a_model_turned_to_it) {
   Stage stage;
   CHECK(stage.open());

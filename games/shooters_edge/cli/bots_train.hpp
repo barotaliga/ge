@@ -6,8 +6,12 @@
 //   bots train <recording|folder>...   every recording named or found under a folder that the store
 //       has not trained on yet is read into training rows (a client recording today: the one
 //       format that keeps a player's commands), each map's rows kept in the store; then the
-//       trainer runs over all of the new rows and a share of the old (`--old`, default 0.2:
-//       rehearsal, so the net does not forget older games) and writes the net.
+//       trainer goes on from the store's last net (of this view; `--fresh` starts from nothing)
+//       over all of the new rows and a share of the old (`--old`, default 0.2: rehearsal, so the
+//       net does not forget older games) and writes the net. Going on is what makes the share
+//       enough: measured on unseen recordings, a net trained from nothing on a day's new rows and
+//       the share is worse than the day before's, and one gone on from it is as good as one
+//       trained on everything, in an eighth of the time.
 //
 // THE STORE (`--store`, default `bottrain`):
 //   trained.tsv              a line a recording's map trained on: key, map, mode, rows, the day

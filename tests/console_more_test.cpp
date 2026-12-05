@@ -3,7 +3,8 @@
 //
 // ge:summary Tests _echo, text, complete, setu, sets, resetall, writeconfig, userinfo, lasterror,
 // ge:summary toggle's list and the clock macros
-// ge:keywords test console echo text complete setu sets resetall writeconfig userinfo lasterror
+// ge:keywords test console echo text complete setu sets resetall cfg_reset writeconfig userinfo
+// ge:keywords lasterror
 // ge:keywords toggle uptime com_date
 // ge:skill console testing
 #include <ctime>
@@ -85,6 +86,28 @@ TEST(resetall_returns_every_setting_but_the_read_only) {
   c.execute("fov 110; resetall");
   CHECK(c.cvars().find("fov")->value == "90");
   CHECK(c.cvars().find("version")->value == "1");
+}
+
+TEST(cfg_reset_puts_settings_and_keys_back_and_saves) {
+  Console c;
+  std::map<std::string, std::string> files;
+  use_files(c, files);
+  c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive});
+  c.cvars().add({.name = "sensitivity", .fallback = "3", .flags = kArchive});
+  c.binds().set(BindMode::game, "space", "+jump");
+  c.binds().keep_defaults();
+  c.execute("fov 110; sensitivity 5; bind space +attack; cfg_reset");
+  CHECK(c.cvars().find("fov")->value == "90");
+  CHECK(c.cvars().find("sensitivity")->value == "3");
+  CHECK(c.binds().get(BindMode::game, "space") == "+jump");
+  bool saved = false;
+  for (const auto& [name, text] : files)
+    if (name.ends_with("config.cfg")) saved = text.find("110") == std::string::npos;
+  CHECK(saved);
+  bool told = false;
+  for (const std::string& line : c.output())
+    told = told || line == "2 settings put back to default, and every key.";
+  CHECK(told);
 }
 
 TEST(writeconfig_writes_binds_and_archived_by_default) {

@@ -1698,6 +1698,28 @@ TEST(our_client_is_told_the_match_s_phase_and_a_stock_one_is_not) {
   CHECK(cn::q2_demo(o).match_status == "In progress");
 }
 
+// Our client asks for every player's frags (`*ge_ext` bit 131072) and is told them as they change,
+// so the announcer tells the lead there; a stock client is told nothing.
+TEST(our_client_is_told_every_player_s_frags_and_a_stock_one_is_not) {
+  auto r = rig({});
+  cn::Q2ClientConfig ours, stock;
+  ours.name = "eve";
+  ours.ask_scores = true;
+  stock = ours;
+  stock.name = "bob";
+  stock.ask_scores = false;
+  cn::Q2ClientEnd& o = join(*r, ours);
+  cn::Q2ClientEnd& k = join(*r, stock);
+  run(*r, 60);
+  CHECK_MSG(o.stage == cn::ClientStage::active && k.stage == cn::ClientStage::active,
+            o.refused + k.refused);
+  CHECK(r->server.clients[0].told_scores && !r->server.clients[1].told_scores);
+  CHECK(cn::q2_demo(o).state.scores_told && !cn::q2_demo(k).state.scores_told);
+  r->server.game->players[1].frags = 7;
+  run(*r, 20);
+  CHECK(cn::q2_demo(o).state.frags[1] == 7 && cn::q2_demo(k).state.frags[1] == 0);
+}
+
 TEST(a_frame_carries_the_count_held_back_before_it) {
   auto r = rig({});
   run(*r, 20);
