@@ -332,12 +332,13 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
 // THE WEAPONS ALONE: the played game's own rules fire `items`'s weapons whole (its `sv_wear`),
 // and rename nothing else they draw: Quake II's rules with Quake III Arena's nine
 // (q2/server/q2_arena_arms.hpp), on Quake II's own items, armour and status bar; Quake III
-// Arena's rules with Quake's eight in its own slots (q3/server/q3_worn_arms.hpp).
+// Arena's rules with Quake's eight or eight of Quake II's in its own slots
+// (q3/server/q3_worn_arms.hpp).
 struct RemixArms {
   std::string_view played;  // the content profile id whose rules play
   std::string_view items;   // the content profile id whose weapons they fire
 };
-inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}, {"q3", "q1"}};
+inline constexpr RemixArms kRemixArms[] = {{"q2", "q3"}, {"q3", "q1"}, {"q3", "q2"}};
 
 // The weapons `played`'s rules fire as `items`'s with no renames, or null.
 constexpr const RemixArms* remix_arms(std::string_view played, std::string_view items) {

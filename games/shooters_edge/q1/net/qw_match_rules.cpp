@@ -71,7 +71,7 @@ bool repo_holds(ge::shooter::MapRepoHost& repo, const ge::classic::content::Sear
   };
   std::string kept;
   const sh::MapRepoHold hold =
-      sh::map_repo_hold(repo, repo_game(files), name, files.folder, now_s, say, &kept);
+      sh::map_repo_hold(repo, repo.folder, name, files.folder, now_s, say, &kept);
   if (hold == sh::MapRepoHold::failed) failed = kept;
   if (hold == sh::MapRepoHold::kept) cl::refresh_map_pack(files, file);
   return hold != sh::MapRepoHold::kept;

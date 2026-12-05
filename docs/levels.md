@@ -856,7 +856,13 @@ from its media address. Several repositories are tried in the order named.
 
 **The address** (`read_map_repo`): `github:<owner>/<repo>[@<ref>][/<folder>]`, the repository's
 page `https://github.com/<owner>/<repo>[/tree/<ref>[/<folder>]]`, or any `http://` or `https://`
-address the game folders lie under. No ref: the default branch.
+address the game folders lie under (an Internet Archive item's download address is one;
+`archive:<item>[/<folder>]` and the item's page `https://archive.org/details/<item>` are read as
+it). No ref: the default branch.
+
+**The folder** (`sv_map_repo_folder`). `<game>` is the game folder's own name unless the operator
+names the folder the maps lie under in the repositories: `quake/fortress` for a repository that
+keeps several games' maps under `quake/`, or `.` when `maps/` lies at the repository's top.
 
 **On the server** (`sv_map_repo`, one or more addresses with spaces between; QuakeWorld's server
 today). A change to a map the server lacks (the console's `map`, the rotation, a passed `vote

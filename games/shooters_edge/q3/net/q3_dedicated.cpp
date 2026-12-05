@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
@@ -52,6 +53,18 @@ constexpr gs::GameRule kRules[] = {
     shooters_edge::client::kHotRules[0],
 };
 
+// The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
+// to the disk at once when g_logsync is on.
+struct MatchLog {
+  std::string name = "games.log";
+  std::string folder;  // where it is written: the root's base folder
+  std::string open;    // the path `file` is open on
+  std::ofstream file;
+  const sv::Q3Game* of = nullptr;  // the match `at` counts in
+  size_t at = 0;                   // how much of its log is written
+  bool sync = false;
+};
+
 struct Game {
   con::Cvars cvars{true};
   gc::content::SearchPath files;
@@ -94,6 +107,7 @@ struct Game {
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
+  MatchLog log;
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -158,6 +172,7 @@ void tell_packs(Game& g, const std::string& map) {
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
+  sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
@@ -181,6 +196,7 @@ bool change_map(Game& g, const std::string& name) {
 // The same map from its file's start: a new match, not a restart in place.
 void same_map(Game& g) {
   g.cvars.apply_latched();
+  sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   tell_packs(g, g.level->name);
   if (q3_serve_start(g.serve, *g.level)) g.said.push_back("Serving the map " + g.level->name + ".");
   g.maps_served++;
@@ -326,6 +342,17 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back("No player here is named " + wanted + ".");
     return true;
   }
+  if (q3_same_word(word, "map_restart")) {
+    // A restart in place cannot seat more players or play another game: with either waiting for
+    // a map, the map is started again from its file. Otherwise the line is the match's own.
+    bool waits = false;
+    for (const char* name : {"sv_maxclients", "g_gametype"})
+      if (const con::Cvar* held = g.cvars.find(name); held != nullptr) waits |= held->has_latched;
+    if (!waits) return false;
+    g.said.push_back("A setting that waits for a map was changed: the map starts again.");
+    same_map(g);
+    return true;
+  }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
     const int n = int(sv::q3_read_int(words[1]));
     Q3ServerEnd& end = g.serve.host.end;
@@ -448,6 +475,33 @@ void run_rcons(Game& g) {
   }
 }
 
+// THE MATCH LOG ON DISK: whatever the rules logged since the last pass is added to the file's
+// end, so a file kept across matches holds them one after another. A file that cannot be opened
+// is said once and asked for again only under another name.
+void keep_log(Game& g) {
+  MatchLog& log = g.log;
+  const sv::Q3Game& game = *g.serve.game;
+  if (log.of != &game || game.log.size() < log.at) {
+    log.of = &game;
+    log.at = 0;
+  }
+  const std::string path = log.name.empty() ? std::string() : log.folder + "/" + log.name;
+  if (path != log.open) {
+    if (log.file.is_open()) log.file.close();
+    log.file.clear();
+    log.open = path;
+    if (!path.empty()) {
+      log.file.open(path, std::ios::app | std::ios::binary);
+      if (!log.file) g.said.push_back("The match log " + path + " could not be opened.");
+    }
+  }
+  const std::string_view fresh = std::string_view(game.log).substr(log.at);
+  log.at = game.log.size();
+  if (fresh.empty() || !log.file.is_open()) return;
+  log.file.write(fresh.data(), std::streamsize(fresh.size()));
+  if (log.sync) log.file.flush();
+}
+
 void pass(Game& g, int64_t now_us) {
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
@@ -477,6 +531,7 @@ void pass(Game& g, int64_t now_us) {
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
   q3_serve_frame(g.serve, now_us);
+  keep_log(g);
   drain(g);
   run_rcons(g);
   for (std::string& line : std::exchange(g.serve.host.end.channel_notes, {}))
@@ -535,6 +590,23 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "20 by default",
                  .related = "sv_maxclients"},
                 &g->fps);
+  g->log.folder = c.root + "/" + std::string(g->content->base_dir);
+  g->cvars.bind({.name = "g_log",
+                 .fallback = "games.log",
+                 .flags = con::kServer,
+                 .help = "The file the match log is added to, in the game's base folder: every "
+                         "start, join, kill, item, chat line and score with the match clock.",
+                 .kind = con::CvarKind::text,
+                 .values = "games.log by default; empty: no file",
+                 .related = "g_logsync"},
+                &g->log.name);
+  g->cvars.bind({.name = "g_logsync",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Whether each line of the match log reaches the disk as it is written.",
+                 .values = "0: when the system writes it (the default); 1: at once",
+                 .related = "g_log"},
+                &g->log.sync);
   g->cvars.bind({.name = "sv_pure",
                  .fallback = "1",
                  .flags = con::kServer | con::kLatch,

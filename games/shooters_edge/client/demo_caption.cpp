@@ -45,7 +45,48 @@ int caption_size(int height) {
   return 8 * std::max(1, static_cast<int>(std::lround(static_cast<double>(height) / 360.0)));
 }
 
-std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title, double t) {
+namespace {
+// Slot `k`'s name as shown: `shown`'s where it has one.
+const std::string& name_of(const DemoState& s, std::span<const std::string> shown, size_t k) {
+  return k < shown.size() && !shown[k].empty() ? shown[k] : s.names[k];
+}
+}  // namespace
+
+std::string watching_line(const DemoState& s, std::span<const std::string> shown) {
+  // The tracked player: the recording's own (client) or the one the view rides (multiview).
+  const auto me = static_cast<size_t>(s.player);
+  if (s.format == DemoFormat::single || me >= kSlots || s.names[me].empty()) return {};
+  return "watching " + name_of(s, shown, me) + ", " + frags_text(s.frags[me]);
+}
+
+std::string match_line(const DemoState& s, std::span<const std::string> shown) {
+  if (s.format == DemoFormat::single) return {};
+  // The teams' frags summed when two or more teams play, else the leader.
+  const auto me = static_cast<size_t>(s.player);
+  std::map<std::string, int32_t> teams;
+  size_t named = 0;
+  size_t leader = kSlots;
+  for (size_t k = 0; k < kSlots; k++) {
+    if (s.names[k].empty() || s.spectator[k]) continue;  // a watcher is in no team's count
+    named++;
+    if (!s.teams[k].empty()) teams[s.teams[k]] += s.frags[k];
+    if (leader == kSlots || s.frags[k] > s.frags[leader]) leader = k;
+  }
+  std::string line;
+  if (teams.size() >= 2) {
+    std::vector<std::pair<std::string, int32_t>> order(teams.begin(), teams.end());
+    std::stable_sort(order.begin(), order.end(),
+                     [](const auto& a, const auto& b) { return a.second > b.second; });
+    for (const auto& [team, frags] : order)
+      line += (line.empty() ? "" : "  ") + team + " " + std::to_string(frags);
+  } else if (named >= 2 && leader != me) {
+    line = "leader " + name_of(s, shown, leader) + ", " + frags_text(s.frags[leader]);
+  }
+  return line;
+}
+
+std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title, double t,
+                                      bool match) {
   std::vector<CaptionLine> out;
   if (!s.map.empty()) {
     std::string line = s.map;
@@ -74,32 +115,9 @@ std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title
     return out;
   }
 
-  // The tracked player: the recording's own (client) or the one the view rides (multiview).
-  const auto me = static_cast<size_t>(s.player);
-  if (me < kSlots && !s.names[me].empty())
-    out.push_back({"watching " + s.names[me] + ", " + frags_text(s.frags[me]), false});
-
-  // The match: the teams' frags summed when two or more teams play, else the leader.
-  std::map<std::string, int32_t> teams;
-  size_t named = 0;
-  size_t leader = kSlots;
-  for (size_t k = 0; k < kSlots; k++) {
-    if (s.names[k].empty()) continue;
-    named++;
-    if (!s.teams[k].empty()) teams[s.teams[k]] += s.frags[k];
-    if (leader == kSlots || s.frags[k] > s.frags[leader]) leader = k;
-  }
-  if (teams.size() >= 2) {
-    std::vector<std::pair<std::string, int32_t>> order(teams.begin(), teams.end());
-    std::stable_sort(order.begin(), order.end(),
-                     [](const auto& a, const auto& b) { return a.second > b.second; });
-    std::string line;
-    for (const auto& [team, frags] : order)
-      line += (line.empty() ? "" : "  ") + team + " " + std::to_string(frags);
-    out.push_back({line, false});
-  } else if (named >= 2 && leader != me) {
-    out.push_back({"leader " + s.names[leader] + ", " + frags_text(s.frags[leader]), false});
-  }
+  if (!match) return out;  // the HUD's `watching` and `teamscores` say them (hud_overlays.hpp)
+  for (std::string line : {watching_line(s), match_line(s)})
+    if (!line.empty()) out.push_back({std::move(line), false});
   return out;
 }
 
