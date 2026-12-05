@@ -1,6 +1,7 @@
 // The net at a bot's hands (net_pilot.hpp): the goals off the route, the decisions held, the stall.
 //
-// ge:summary net_pilot_step's decisions held between draws, the route's goals, the stall's hand-back
+// ge:summary net_pilot_step's decisions held between draws, the route's goals, the stall's
+// ge:summary hand-back
 // ge:keywords net-pilot net_pilot_step net_goals stall hand-back held-decision
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_pilot_test.cpp
