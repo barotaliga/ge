@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <thread>
@@ -88,6 +89,11 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
     } else if (key == "--trusted-servers") {
       out.trusted_servers = value;
       ok = !value.empty();
+    } else if (key == "--demo-servers") {
+      out.demo_servers = value;
+      ok = !value.empty();
+    } else if (key == "--upload-max-mb") {
+      ok = number(value, out.upload_max_mb) && out.upload_max_mb >= 1 && out.upload_max_mb <= 4096;
     } else if (key == "--accounts-port") {
       ok = number(value, d) && d >= 1 && d <= 65535 && d == static_cast<int>(d);
       out.accounts_port = static_cast<int>(d);
@@ -157,6 +163,10 @@ std::string hub_help(const HubSpec& spec) {
          "  --browse-every=<s>        the browse's refresh (default 30)\n"
          "  --archive=<dir>           keep demos there: replay files (and a game's runs, input "
          "logs) dropped in <dir>/inbox are taken\n"
+         "  --demo-servers=<file>     be a demo master: take the recordings of the servers whose "
+         "keys the file lists, one a line: <key> <name> [uploads an hour] [megabytes a day] "
+         "(needs --archive; the file is read again when it changes)\n"
+         "  --upload-max-mb=<n>       the largest recording taken (default 64)\n"
          "  --keep-gb=<n>             the archive's size cap, oldest untagged first (default "
          "none)\n"
          "  --keep-days=<n>           the archive's age cap for untagged demos (default none)\n"
@@ -349,8 +359,43 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       return 1;
     }
     http.archive = &archive;
+    http.store = &archive;
     std::printf("%s_hub: archive %s: %zu demos, %.1f MB\n", spec.id.c_str(), o.archive.c_str(),
                 archive.rows.size(), static_cast<double>(archive.bytes) / 1e6);
+  }
+  // THE DEMO MASTER (upload.hpp): the servers whose recordings are taken, read again when the
+  // file changes.
+  Uploads uploads;
+  std::filesystem::file_time_type uploads_seen{};
+  const auto read_uploads = [&](bool first) {
+    std::error_code ec;
+    const auto t = std::filesystem::last_write_time(o.demo_servers, ec);
+    if (!first && (ec || t == uploads_seen)) return true;
+    uploads_seen = t;
+    if (!load_upload_servers(o.demo_servers, uploads, error)) {
+      std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
+      return false;
+    }
+    std::printf("%s_hub: demo master: %zu servers may send their recordings to /v1/upload\n",
+                spec.id.c_str(), uploads.servers.size());
+    std::fflush(stdout);
+    return true;
+  };
+  if (!o.demo_servers.empty()) {
+    if (o.archive.empty() || !read_uploads(true)) {
+      if (o.archive.empty())
+        std::fprintf(stderr, "%s_hub: --demo-servers needs --archive=<dir> to keep them in\n",
+                     spec.id.c_str());
+      close_accounts();
+      http_close(http);
+      close_rendezvous();
+      close_udp();
+      if (o.serve_master) gn::close_transport(master_port);
+      return 1;
+    }
+    uploads.config.max_bytes = static_cast<int64_t>(o.upload_max_mb * 1048576.0);
+    uploads.log_path = o.archive + "/uploads.log";
+    http.uploads = &uploads;
   }
   if (accounts.open) http.accounts = &accounts.svc;  // the Account page works its store
   HubSpec site_spec = spec;
@@ -418,7 +463,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                     dropped, archive.rows.size());
         std::fflush(stdout);
       }
-      next_archive = now + 5000000;  // the inbox every 5 s
+      next_archive = now + 5000000;                      // the inbox every 5 s
+      if (http.uploads != nullptr) read_uploads(false);  // a changed list, taken at once
       // A demo that closes with a match's report links that match's page to it (the join by the
       // closing summary, docs/accounts.md § The match report); tried again until the report is in.
       if (accounts.open) {

@@ -53,6 +53,10 @@ struct HubOptions {
   // The servers whose match reports count toward accounts' totals: a file of their keys, one a
   // line ("": none but the service's own; account/host.hpp).
   std::string trusted_servers;
+  // The demo master (upload.hpp): the servers allowed to send their recordings, a file of their
+  // keys ("": none taken), and the largest file taken, in megabytes.
+  std::string demo_servers;
+  double upload_max_mb = 64;
   bool help = false;
 };
 

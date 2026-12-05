@@ -285,6 +285,10 @@ as playlists to browse, each recording fetched only when a viewer first picks it
   cut into parts. A playlist of more than 64 recordings goes to viewers as its title, its count
   and a key: its entries are a file on the node (in the cache), fetched by that key when a viewer
   picks it or opens a link into it.
+- **A hub's demos** are read from its search, 500 a page (`/v1/demos?per=500`), each named
+  `<server>/<date time> <mode> <map>.ged`, so every server is a playlist of its matches in the
+  order they were played. A hub's recording's key is its own SHA-256 (the archive's name for it),
+  and the bytes fetched are held to it.
 - **A recording's key** is the SHA-256 of the source's address and the recording's path, the same
   every run, so a link (`#list=<id>&demo=<key>&t=<s>`) keeps working after a restart.
 - **The fetch.** A viewer's `get` for a key the node has not fetched waits while the node fetches

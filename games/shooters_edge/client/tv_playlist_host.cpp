@@ -217,7 +217,9 @@ bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& ho
   for (const std::string& named : sources) {
     DemoSource source;
     if (!read_demo_source(named, &source)) {
-      log.push_back(named + ": not a demo source; name archive:<item> or github:<owner>/<repo>");
+      log.push_back(
+          named +
+          ": not a demo source; name archive:<item>, github:<owner>/<repo> or hub:<address>");
       continue;
     }
     SourceListing l;
