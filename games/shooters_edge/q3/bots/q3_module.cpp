@@ -8,7 +8,7 @@
 //
 // ge:summary Quake III Arena's row of the bots' module table: arsenal, nav move, view, addbot
 // ge:keywords bot-module q3 module-row q3_bot_module seat_view nav_move q3_nav_move addbot
-// ge:keywords bot-skill bot_enable
+// ge:keywords bot-skill bot_enable bot_minplayers
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #include <cstdlib>
@@ -19,6 +19,7 @@
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
 namespace shooters_edge::bots {
@@ -109,6 +110,16 @@ void seat(const server::RulesRunner& rules, int slot, const BotCall& c) {
   server::q3_seat_bot(*server::q3_of(rules), slot, c.name, c.info);
 }
 
+bool wanted(const server::RulesRunner& rules) {
+  return server::q3_bots_wanted(*server::q3_of(rules));
+}
+
+void wish(const server::RulesRunner& rules, BotWish& out) {
+  server::Q3BotWish w = server::q3_bot_wish(*server::q3_of(rules));
+  out.add = std::move(w.add);
+  out.remove = std::move(w.remove);
+}
+
 }  // namespace
 
 extern const BotModule q3_bot_module;
@@ -118,6 +129,8 @@ const BotModule q3_bot_module{.id = "q3",
                               .nav_move = &nav_move,
                               .seat_view = &seat_view,
                               .call = &call,
-                              .seat = &seat};
+                              .seat = &seat,
+                              .wanted = &wanted,
+                              .wish = &wish};
 
 }  // namespace shooters_edge::bots

@@ -71,6 +71,7 @@ int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map, 
 int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map,
                  const bots::BotCall& call, std::string& error) {
   const sv::RulesCommon& s = *rules;
+  r.map = &map;
   uint32_t taken = 0;  // the lobby's seats (its own player's too)
   for (int i = 0; i < sv::kLobbySeats && i < 32; i++)
     if (r.lobby.seats[static_cast<size_t>(i)].used) taken |= 1u << i;
@@ -83,18 +84,42 @@ int room_add_bot(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map,
   return slot;
 }
 
-bool room_remove_bot(Room& r, const sv::RulesRunner& rules) {
-  const sv::RulesCommon& s = *rules;
-  const int i = bots::bot_seats_last(r.seats);
-  if (i < 0) return false;
+namespace {
+
+void let_go(Room& r, const sv::RulesRunner& rules, int i) {
   rules.drop(i);
   bots::bot_seats_forget(r.seats, i);
-  sv::lobby_leave(r.lobby, i, s.sv.time);
+  sv::lobby_leave(r.lobby, i, rules->sv.time);
+}
+
+// The bots the rules ask for this frame added, and the ones they let go dropped.
+void take_wish(Room& r, const sv::RulesRunner& rules) {
+  if (r.map == nullptr) return;
+  bots::BotWish wish;
+  bots::bot_seats_wish(rules, wish);
+  for (const int i : wish.remove)
+    if (i > 0 && i < sh::kMaxClients && r.seats.bots[static_cast<size_t>(i)]) let_go(r, rules, i);
+  for (const std::string& words : wish.add) {
+    bots::BotCall call;
+    std::string error;
+    if (!bots::bot_seats_call(rules, words, call, error) ||
+        room_add_bot(r, rules, *r.map, call, error) < 0)
+      r.lobby.said.push_back("a bot could not join: " + error);
+  }
+}
+
+}  // namespace
+
+bool room_remove_bot(Room& r, const sv::RulesRunner& rules) {
+  const int i = bots::bot_seats_last(r.seats);
+  if (i < 0) return false;
+  let_go(r, rules, i);
   return true;
 }
 
 void room_enter(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map) {
   const sv::RulesCommon& s = *rules;
+  r.map = &map;
   std::vector<int> gone;
   std::string error;
   if (!bots::bot_seats_nav(r.seats, rules, map, gone, error)) {  // a map no bot can walk
@@ -113,6 +138,7 @@ void room_enter(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map) {
 }
 
 void room_packets(Room& r, const sv::RulesRunner& s, int msec, std::vector<sh::Packet>& out) {
+  take_wish(r, s);
   if (bots::bot_seats_land(r.seats, s) && !r.seats.gone.empty()) {  // a map no bot can walk
     r.lobby.said.push_back("the bots leave: " + r.seats.gone_why);
     for (const int i : r.seats.gone) {

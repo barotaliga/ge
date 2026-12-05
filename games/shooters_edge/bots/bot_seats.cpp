@@ -315,6 +315,17 @@ bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map) {
   return map.brushes == nullptr || bot_module_of(rules) != nullptr;
 }
 
+bool bot_seats_wanted(const sv::RulesRunner& rules) {
+  const BotModule* mod = bot_module_of(rules);
+  return mod != nullptr && mod->wanted != nullptr && mod->wanted(rules);
+}
+
+void bot_seats_wish(const sv::RulesRunner& rules, BotWish& out) {
+  out = BotWish{};
+  const BotModule* mod = bot_module_of(rules);
+  if (mod != nullptr && mod->wish != nullptr) mod->wish(rules, out);
+}
+
 bool bot_seats_match(const sv::RulesRunner& rules) {
   const ge::console::Cvar* dm = rules->cvars.find("deathmatch");
   return dm != nullptr ? dm->number != 0 : bot_module_of(rules) != nullptr;
