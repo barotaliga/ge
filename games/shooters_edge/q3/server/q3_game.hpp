@@ -220,8 +220,8 @@ struct Q3Client {
   bool fire_held = false;
   int32_t hook = -1;
   // Worn weapons (q3_worn_arms.hpp): the rounds the last shot took, the nailgun's barrel, the
-  // chaingun's shots in a row with the time of the last, and the command time the BFG's ball
-  // leaves its charge (0: none charging).
+  // chaingun's fire frame (0: not firing) with the command time of its last step, and the
+  // command time the BFG's ball leaves its charge (0: none charging).
   int32_t worn_spent = 0;
   bool worn_left_barrel = false;
   int32_t worn_run = 0, worn_run_time = 0;
