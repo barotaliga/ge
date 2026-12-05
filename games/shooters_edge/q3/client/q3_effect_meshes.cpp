@@ -223,6 +223,14 @@ struct Q3EffectMeshes::Draw {
   const ba::MeshRoom& most;
   int32_t viewer = -1;  // the player whose eyes the frame is seen through; -1: nobody's
 
+  // The materials' clock (seconds) at game time `born_ms`: the frame's materials run on the
+  // frame's own clock, which need not be the game's (a game joined draws on the window's), so a
+  // moment is placed back from the frame's clock by its age. An animated picture then starts on
+  // its first frame when the effect does.
+  float clock_at(int32_t born_ms) const {
+    const float age_s = float(scene.time_ms - born_ms) * 0.001f;
+    return f.eye != nullptr ? f.eye->seconds - age_s : float(born_ms) * 0.001f;
+  }
   bool fits(const Q3ThingSize& more) const {
     const ba::MeshRoom now = list.room();
     return now.meshes + more.meshes <= most.meshes &&
@@ -536,7 +544,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
   switch (e.kind) {
     case Q3EffectKind::burst: {
       // Its material's clock starts a moment before it, by chance.
-      const float clock = float(born_ms - int32_t(roll >> 16 & 63u)) * 0.001f;
+      const float clock = d.clock_at(born_ms - int32_t(roll >> 16 & 63u));
       if (e.ball) {
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher    ? materials_.rocket
                                  : e.weapon == gc::kQ3GrenadeLauncher ? materials_.grenade
@@ -562,7 +570,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
     }
     case Q3EffectKind::blood:
       mesh.material = uint32_t(materials_.blood);
-      mesh.clock_from = float(born_ms) * 0.001f;
+      mesh.clock_from = d.clock_at(born_ms);
       // The viewer's own would cover the eye it is struck from.
       d.picture(e.at, kBloodRadius, turn, mesh, e.owner >= 0 && e.owner == d.viewer);
       return;
@@ -570,7 +578,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       mesh.material = uint32_t(materials_.core);
       for (size_t k = 0; k < 3; ++k) mesh.colour[k] = byte_of(e.colour[k] * 0.75f * left);
       mesh.colour[3] = byte_of(left);
-      mesh.clock_from = float(born_ms) * 0.001f;
+      mesh.clock_from = d.clock_at(born_ms);
       // From where it ended back to the muzzle; the far end's first corner is drawn dim.
       const Vec3f far = {e.to.x, e.to.y, e.to.z - kRailDropFar};
       const Vec3f near = {e.at.x, e.at.y, e.at.z - kRailDropNear};
@@ -582,7 +590,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const uint8_t fading[4] = {byte_of(left), byte_of(left), byte_of(left), byte_of(left)};
       const float upright[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
       d.model(teleport_, materials_.teleport, {e.at.x, e.at.y, e.at.z - kFlashDrop}, upright,
-              fading, float(born_ms) * 0.001f);
+              fading, d.clock_at(born_ms));
       return;
     }
     default:
@@ -602,7 +610,7 @@ void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
   mesh.material = uint32_t(kept.muzzle ? materials_.muzzle_smoke : materials_.smoke);
   mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
   mesh.colour[3] = look.alpha;
-  mesh.clock_from = float(kept.born_ms) * 0.001f;
+  mesh.clock_from = d.clock_at(kept.born_ms);
   d.picture(at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
 }
 
@@ -616,7 +624,7 @@ void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
   mesh.material = uint32_t(materials_.drip);
   mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
   mesh.colour[3] = look.alpha;
-  mesh.clock_from = float(kept.born_ms) * 0.001f;
+  mesh.clock_from = d.clock_at(kept.born_ms);
   d.picture(at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
 }
 
