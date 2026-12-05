@@ -444,7 +444,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `trap.g.fs_read` | `G_FS_READ` | Read from an open file | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.fs_write` | `G_FS_WRITE` | Write to an open file | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.fs_fclose_file` | `G_FS_FCLOSE_FILE` | Close a file | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
-| `trap.g.fs_getfilelist` | `G_FS_GETFILELIST` | List the files of a folder with an extension | missing | rank 2: answers an empty list: a mod is told of no files by folder (games/shooters_edge/q3/server/q3_mod_host.cpp) |
+| `trap.g.fs_getfilelist` | `G_FS_GETFILELIST` | List the files of a folder with an extension | done | the host lists a folder's files ending the extension, packed each with its zero while they fit; the dedicated server lists the search path's, names in lower case (games/shooters_edge/q3/server/q3_mod_host.cpp) |
 | `trap.g.fs_seek` | `G_FS_SEEK` | Move in an open file | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.locate_game_data` | `G_LOCATE_GAME_DATA` | Tell the server where the module keeps its entities and clients, and their sizes | done | games/shooters_edge/q3/server/q3_mod_host.cpp |
 | `trap.g.drop_client` | `G_DROP_CLIENT` | Drop a client with a reason | done | games/shooters_edge/q3/server/q3_mod_host.cpp |

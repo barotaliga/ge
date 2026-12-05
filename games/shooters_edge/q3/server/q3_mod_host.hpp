@@ -7,7 +7,8 @@
 // - **Taking a module** (`q3_mod_take`): the file is checked and loaded; from the next map
 //   start the module is the rules. Its settings live in the server's own console settings (a
 //   name the server binds is the server's setting, an unknown one is created for the module),
-//   its files are read through the host's reader and written only under the host's folder.
+//   its files are read through the host's reader and written only under the host's folder,
+//   a folder's files listed by the host's lister.
 // - **What the module asks** (its system calls, by number, answered in groups: the console and
 //   settings, files, clients and texts, the world, the shared helpers): its prints and its error,
 //   the settings and their records in its memory, the words of the line it was handed, files,
@@ -38,6 +39,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "shooters_edge/q3/server/q3_game.hpp"
 
@@ -53,6 +55,9 @@ struct Q3ModHost {
   ge::console::Cvars* cvars = nullptr;
   std::function<bool(std::string_view path, std::string& bytes)> read;
   std::string folder;
+  // The files right in a folder of the game whose names end `ext` (any case), each by its name in
+  // the folder, in name order; none when not set.
+  std::function<std::vector<std::string>(std::string_view dir, std::string_view ext)> list;
   int32_t date_seconds = 0;  // the wall clock the module is told, in seconds since 1970
 };
 
