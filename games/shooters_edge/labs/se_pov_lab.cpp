@@ -6,13 +6,15 @@
 // halls (the smoke run).
 //
 // Each client packet is found in the server's file by its sequence and held to it byte for byte;
-// the commands are held in order. `--loss` loses that share of the packets both ways: the
-// server's file then holds packets the client never got, and the commands lost on the way up are
-// taken from the packets after them.
+// the commands are held in order, and the whole files against each other. Our clients send their
+// clock (kGeClock), so the server's file is the client's own whole, times and losses too;
+// `--clock=0` has them send none, as a classic client: the times are then the server's estimate,
+// and with `--loss` the server's file holds the packets the client never got, the commands lost on
+// the way up taken from the packets after them.
 //
 // Pictured: each player's share of packets alike, every five seconds of the match (a full row:
-// the file is his own recording); the time each record has in the server's file against the
-// client's (the client's clock the server never sees); and the table of counts and sizes.
+// the file is his own recording); the packets in the server's file the client never got; the
+// time each record has in the server's file against the client's; and the table of counts.
 //
 // ge:summary Lab: the server's recording of each player's view against his own, byte for byte
 // ge:keywords lab se-pov sv_demo_pov pov client-recording byte-identical every-player qwd
@@ -93,6 +95,9 @@ struct Held {
   int64_t client_packets = 0, server_packets = 0, alike = 0, not_alike = 0, missing = 0;
   int64_t client_commands = 0, server_commands = 0, commands_alike = 0;
   int64_t client_bytes = 0, server_bytes = 0, frames_played = 0;
+  bool identical = false;  // the whole file, byte for byte
+  std::string first_diff;  // the first record that differs, described
+  bool tail_only = false;  // alike but for his last records (his last word to the server lost)
   std::vector<double> share;  // packets alike a window
   std::vector<double> lost;   // of the server's packets a window, the share he never got
   std::vector<double> t, dt;  // a matched packet's client time, and the server's minus it (ms)
@@ -103,6 +108,7 @@ Held hold(const cn::TeamMatchReport::PovPair& p, double window_s) {
   h.name = p.name;
   h.client_bytes = static_cast<int64_t>(p.client.size());
   h.server_bytes = static_cast<int64_t>(p.server.size());
+  h.identical = p.client == p.server;
   std::vector<Rec> mine, its;
   records_of(p.client, mine);
   records_of(p.server, its);
@@ -160,6 +166,21 @@ Held hold(const cn::TeamMatchReport::PovPair& p, double window_s) {
   }
   for (size_t w = 0; w < win_all.size(); w++)
     h.share.push_back(win_all[w] ? double(win_alike[w]) / double(win_all[w]) : std::nan(""));
+  for (size_t k = 0; k < mine.size() || k < its.size(); k++) {
+    const auto say = [](const std::vector<Rec>& v, size_t i) {
+      if (i >= v.size()) return std::string("none");
+      return std::string(v[i].kind == 1 ? "packet " + std::to_string(v[i].sequence)
+                                        : "kind " + std::to_string(v[i].kind)) +
+             " at " + ge::core::num::to_fixed(v[i].time, 4);
+    };
+    if (k < mine.size() && k < its.size() && mine[k].kind == its[k].kind &&
+        mine[k].time == its[k].time && mine[k].bytes == its[k].bytes)
+      continue;
+    h.tail_only = k >= its.size();
+    h.first_diff = "record " + std::to_string(k) + ": his " + say(mine, k) + ", the server's " +
+                   say(its, k);
+    break;
+  }
   h.client_commands = static_cast<int64_t>(my_cmds.size());
   h.server_commands = static_cast<int64_t>(its_cmds.size());
   for (size_t k = 0; k < my_cmds.size() && k < its_cmds.size(); k++)
@@ -215,6 +236,7 @@ void run(gl::Lab& lab) {
   o.record = false;
   o.pov = true;
   o.loss = lab.arg_num("loss");
+  o.pov_clock = lab.arg_num("clock") != 0;
   const int size = std::clamp(static_cast<int>(lab.arg_num("size")), 1, 4);
   for (cn::TeamSide& side : o.teams) {
     side.skills.assign(static_cast<size_t>(size), ge::shooterbots::AimSkill::expert);
@@ -233,21 +255,25 @@ void run(gl::Lab& lab) {
   gl::LabTable table{"each player's recording: his client's own against the server's",
                      {"player", "client packets", "server packets", "alike", "differ",
                       "not in server's", "client commands", "server commands", "commands alike",
-                      "client kB", "server kB", "frames played"},
+                      "client kB", "server kB", "whole file alike", "frames played"},
                      {}};
-  int64_t packets = 0, alike = 0, cmds = 0, cmds_alike = 0, missing = 0;
+  int64_t packets = 0, alike = 0, cmds = 0, cmds_alike = 0, missing = 0, identical = 0, tails = 0;
   for (const Held& h : held) {
     packets += h.client_packets;
     alike += h.alike;
     missing += h.missing;
     cmds += h.client_commands;
     cmds_alike += h.commands_alike;
+    identical += h.identical ? 1 : 0;
+    tails += !h.identical && h.tail_only ? 1 : 0;
     table.rows.push_back(
         {h.name, std::to_string(h.client_packets), std::to_string(h.server_packets),
          pct(h.alike, h.client_packets), std::to_string(h.not_alike), std::to_string(h.missing),
          std::to_string(h.client_commands), std::to_string(h.server_commands),
          pct(h.commands_alike, h.client_commands), std::to_string(h.client_bytes / 1024),
-         std::to_string(h.server_bytes / 1024), std::to_string(h.frames_played)});
+         std::to_string(h.server_bytes / 1024),
+         h.identical ? "yes" : h.tail_only ? "all but its end" : "no",
+         std::to_string(h.frames_played)});
   }
   lab.table(table);
   lab.metric("pov.players", double(held.size()), "count");
@@ -256,10 +282,13 @@ void run(gl::Lab& lab) {
   lab.metric("pov.packets-missing", double(missing), "count");
   lab.metric("pov.client-commands", double(cmds), "count");
   lab.metric("pov.commands-alike", double(cmds_alike), "count");
+  lab.metric("pov.files-identical", double(identical), "count");
+  lab.metric("pov.files-short-at-end", double(tails), "count");
 
   const std::vector<std::pair<std::string, std::string>> in = {{"map", name},
                                                                {"minutes", lab.arg("minutes")},
                                                                {"loss", lab.arg("loss")},
+                                                               {"clock", lab.arg("clock")},
                                                                {"size", lab.arg("size")}};
   // Each player's share of packets alike, every window.
   {
@@ -325,21 +354,40 @@ void run(gl::Lab& lab) {
   if (!held.empty()) {
     gl::LineChart ch;
     ch.frame.title = "A packet's time in the server's file minus its time in the client's";
-    ch.frame.subtitle = name + ": the server's clock plus half the round trip, the client's own";
+    ch.frame.subtitle = name + (lab.arg_num("clock") != 0
+                                    ? ": the client's clock, sent with its moves"
+                                    : ": the server's clock plus half the round trip");
     ch.frame.x_label = "match time (s)";
     ch.frame.y_label = "difference (ms)";
     for (size_t k = 0; k < held.size() && k < 4; k++)
       ch.traces.push_back({held[k].name, held[k].t, held[k].dt});
-    lab.shot({"clock", "THE ONE THING THE SERVER CANNOT KNOW: THE CLIENT'S CLOCK",
+    lab.shot({"clock", "THE CLIENT'S CLOCK, SENT OR ESTIMATED",
               "A record's time in a client recording is the client's own clock when the packet "
-              "came in. The server writes its own clock plus half the round trip; the lines are "
-              "how far that lands from the client's.",
-              "flat lines near zero over the simulated LAN: the times differ by a fraction of a "
-              "frame",
+              "came in. Our client sends it with its moves and the server writes it; without it "
+              "(--clock=0, a classic client) the server writes its own clock plus half the round "
+              "trip. The lines are how far the server's time lands from the client's.",
+              "with the clock: every line on zero; without it: flat lines near zero over the "
+              "simulated LAN, a fraction of a frame off",
               in},
              gl::to_picture(gl::line_chart(ch).plot));
   }
-  if (lab.arg_num("loss") <= 0 && (alike != packets || cmds_alike + int64_t(held.size()) < cmds))
+  // Over a lossy link the client's last word may be lost: his file then runs on past the
+  // server's, which is otherwise the same.
+  const int64_t short_ok = lab.arg_num("loss") > 0 ? tails : 0;
+  if (lab.arg_num("clock") != 0 && identical + short_ok != static_cast<int64_t>(held.size()))
+    lab.fail("se-pov: " + std::to_string(static_cast<int64_t>(held.size()) - identical) + " of " +
+                 std::to_string(held.size()) +
+                 " files differ from the client's own with the client's clock sent (" +
+                 [&] {
+                   for (const Held& h : held)
+                     if (!h.identical && !(short_ok > 0 && h.tail_only))
+                       return h.name + ", " + h.first_diff;
+                   return std::string();
+                 }() + ")",
+             "next: run make test T=shooters_edge_qw_pov_record and find the first record that "
+             "differs (qw_pov_record.cpp's pov_clock against qw_client.cpp's clock_note)");
+  else if (lab.arg_num("loss") <= 0 &&
+           (alike != packets || cmds_alike + int64_t(held.size()) < cmds))
     lab.fail("se-pov: " + std::to_string(packets - alike) + " of " + std::to_string(packets) +
                  " packets and " + std::to_string(cmds - cmds_alike) + " of " +
                  std::to_string(cmds) + " commands differ with nothing lost",
@@ -365,6 +413,7 @@ const gl::LabSpec kSpec{
         {"map", "dm2", "with --basedir: the map"},
         {"size", "2", "the players a side, 1 to 4"},
         {"loss", "0", "the share of packets lost each way, 0..1"},
+        {"clock", "1", "1: the clients send their clock; 0: none, as a classic client"},
     },
     "--minutes=0.2",
     run,

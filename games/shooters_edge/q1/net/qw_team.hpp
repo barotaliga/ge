@@ -96,6 +96,8 @@ struct TeamMatchOptions {
   // Every player's own client recording twice: his client's, kept from before it connects, and
   // the server's of what it sent him (sv_demo_pov, qw_pov_record.hpp); in `TeamMatchReport::pov`.
   bool pov = false;
+  bool pov_clock = true;  // with `pov`: the clients send their clock (kGeClock); false: classic clients, none of
+  // the game's own set
   int path_every = 8;  // a path point every this many frames
   // A weapon drill: every player holds only this weapon (its bit in the baseline mod), its
   // ammunition topped up, so the hit rates measure one weapon's aim over the whole match (0: a

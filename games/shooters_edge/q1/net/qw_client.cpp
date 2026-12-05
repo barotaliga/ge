@@ -463,8 +463,10 @@ void on_stufftext(QwClientEnd& c, const std::string& text) {
       const std::string z = info_get(c.serverinfo, "*z_ext");
       c.ext[ExtFamily::z] = c.cfg.ask[ExtFamily::z] & static_cast<uint32_t>(std::atoi(z.c_str()));
       const std::string ge = info_get(c.serverinfo, "*ge_ext");
-      c.ext[ExtFamily::ge] =
-          c.cfg.ask[ExtFamily::ge] & static_cast<uint32_t>(std::atoi(ge.c_str()));
+      // The clock is honoured unasked (kGeClock): only a server writing our recording offers it.
+      const auto offered_ge = static_cast<uint32_t>(std::atoi(ge.c_str()));
+      c.ext[ExtFamily::ge] = (c.cfg.ask[ExtFamily::ge] & offered_ge) |
+                             (c.cfg.ask[ExtFamily::ge] != 0 ? offered_ge & kGeClock : 0u);
     } else if (cmd == "skins") {
       start_skins(c);
     } else if (cmd == "color" && w.count >= 2) {
@@ -1334,6 +1336,62 @@ double client_move_rate(const QwClientEnd& c) {
   return std::max(rate, kLeastMoves);
 }
 
+namespace {
+
+// A packet taken in or a command made, by the client's clock (kGeClock): kept through the signon,
+// where the bit is not known yet, and dropped once joined to a server that did not offer it.
+void clock_note(QwClientEnd& c, bool packet, uint32_t seq, const sh::MoveCmd& cmd = {}) {
+  const bool live = c.ext.has(ExtFamily::ge, kGeClock);
+  if (!live && c.stage == ClientStage::active) {
+    c.clock_notes.clear();
+    c.clock_sent.clear();
+    return;
+  }
+  if (c.clock_notes.size() >= 1024) return;  // the server stopped acknowledging: kept at a cap
+  c.clock_notes.push_back(
+      {packet, false, static_cast<uint16_t>(seq & 0x3fff), static_cast<float>(c.now), cmd});
+  c.clock_sent.push_back(0);
+  c.clock_seq.push_back(seq);
+}
+
+// The notes the server has not yet had, as clc::ge_clock (those a packet it acknowledged carried
+// are dropped first).
+void write_clock(QwClientEnd& c, gn::Writer& w) {
+  if (!c.ext.has(ExtFamily::ge, kGeClock)) return;
+  size_t done = 0;
+  while (done < c.clock_notes.size() && c.clock_sent[done] != 0 &&
+         c.clock_sent[done] <= c.ch.incoming_acknowledged)
+    done++;
+  c.clock_notes.erase(c.clock_notes.begin(), c.clock_notes.begin() + static_cast<long>(done));
+  c.clock_sent.erase(c.clock_sent.begin(), c.clock_sent.begin() + static_cast<long>(done));
+  c.clock_seq.erase(c.clock_seq.begin(), c.clock_seq.begin() + static_cast<long>(done));
+  c.clock_first = static_cast<uint16_t>(c.clock_first + done);
+  if (c.clock_notes.empty()) return;
+  // A command older than the three this move carries goes with its bytes: the packets that
+  // carried it may all have been lost.
+  const uint32_t oldest_carried = c.ch.outgoing_sequence - 2;
+  const size_t room = w.capacity > w.size + 4 ? w.capacity - w.size - 4 : 0;
+  ClcMsg m;
+  m.id = clc::ge_clock;
+  m.clock_first = c.clock_first;
+  size_t used = 0;
+  for (size_t i = 0; i < c.clock_notes.size() && m.clock.size() < 255; i++) {
+    ClockNote note = c.clock_notes[i];
+    note.has_cmd = !note.packet && c.clock_seq[i] < oldest_carried;
+    const size_t bytes = note.has_cmd ? 6 + 20 : 6;  // a command against an empty one, at most
+    if (used + bytes > room) break;  // the rest wait for the next move
+    used += bytes;
+    m.clock.push_back(note);
+  }
+  const size_t n = m.clock.size();
+  if (n == 0) return;
+  write_clc(w, m);
+  for (size_t i = 0; i < n; i++)
+    if (c.clock_sent[i] == 0) c.clock_sent[i] = c.ch.outgoing_sequence;
+}
+
+}  // namespace
+
 bool client_hold_move(QwClientEnd& c, double move_s) {
   if (c.cfg.c2spps <= 0) return false;
   const double cost = 1.0 / std::clamp(c.cfg.c2spps, kLeastPackets, kMostPackets);
@@ -1400,6 +1458,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
           c.latency_avg <= 0 ? c.latency : c.latency_avg + (c.latency - c.latency_avg) / 16;
     }
     const int64_t misses = c.delta_misses;
+    clock_note(c, true, c.ch.incoming_sequence);
     if (c.ch.carried) {  // a recording keeps the header whole, as an uncarried link has it
       uint8_t whole[sizeof buf + 8];
       channel_whole_header(c.ch, whole);
@@ -1538,6 +1597,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
       c.sent[seq & 63] = cmd;
       c.sent_seq[seq & 63] = seq;
       c.sent_at[seq & 63] = c.now;
+      clock_note(c, false, seq, cmd);
       if (c.record) record_command(*c.record, c.now, cmd);
       if (c.level_record) record_command(*c.level_record, c.now, cmd);
       if (c.cfg.voice && c.ext.has(ExtFamily::x2, kX2Voice))
@@ -1553,6 +1613,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     c.sent[c.ch.outgoing_sequence & 63] = cmd;
     c.sent_seq[c.ch.outgoing_sequence & 63] = c.ch.outgoing_sequence;
     c.sent_at[c.ch.outgoing_sequence & 63] = c.now;
+    clock_note(c, false, c.ch.outgoing_sequence, cmd);
     if (c.record) record_command(*c.record, c.now, cmd);
     if (c.level_record) record_command(*c.level_record, c.now, cmd);
     if (c.tmove) {  // a spectator's teleport (qw_follow.hpp)
@@ -1572,6 +1633,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
         gn::write_bytes(w, c.voice_out.data(), c.voice_out.size());
       c.voice_out.clear();
     }
+    write_clock(c, w);
   } else {
     write_byte(w, clc::nop);
   }

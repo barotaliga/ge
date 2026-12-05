@@ -61,9 +61,35 @@ PovSeat* seat_for(PovRecorder& r, const QwServer& s, int slot) {
   seat.on = true;
   seat.userid = c.userid;
   seat.name = seat_name(s, c);
+  seat.clocked = c.ext.has(ExtFamily::ge, kGeClock);
   record_start(seat.rec, false, 0);
   return &seat;
 }
+
+// The whole number nearest `ref` whose low bits (`mask`, all ones) are `low`.
+uint32_t widen(uint32_t ref, uint32_t low, uint32_t mask) {
+  uint32_t diff = (low - ref) & mask;
+  if (diff > mask / 2) diff -= mask + 1;  // behind `ref`: wraps below it
+  return ref + diff;
+}
+
+void write_held(PovSeat& seat, const PovHeld& h, double time) {
+  seat.last_time = std::max(seat.last_time, time);
+  record_packet(seat.rec, time, {h.header, 8}, h.payload, h.messages);
+}
+
+// No clock came while the held packets piled up: they go at the server's estimate, and the seat
+// writes as for a classic client from here on.
+void give_up_clock(PovSeat& seat) {
+  for (const PovHeld& h : seat.held) {
+    write_held(seat, h, std::max(seat.last_time, h.estimate));
+    seat.late++;
+  }
+  seat.held.clear();
+  seat.clocked = false;
+}
+
+constexpr size_t kHeldMax = 512;  // packets held for a clock before it is given up
 
 // A record's time: the server's clock moved by `shift`, never before the seat's newest.
 double record_time(PovSeat& seat, double now, double shift) {
@@ -110,7 +136,7 @@ void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo
   s.pov_kept = std::make_shared<PovRecorder>();
   if (!folder.empty())
     s.pov_kept->dir = (std::filesystem::path(folder) / demo_dir / "pov").string();
-  s.pov = s.pov_kept.get();
+  pov_attach(s, s.pov_kept.get());
 }
 
 void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet, size_t n,
@@ -143,6 +169,18 @@ void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet
     messages.emplace_back(payload.size(), payload.size() + extra.size());
     payload.insert(payload.end(), extra.begin(), extra.end());
   }
+  if (seat->clocked) {  // held until the client names it
+    PovHeld h;
+    h.seq = (header[0] | header[1] << 8 | header[2] << 16 | static_cast<uint32_t>(header[3]) << 24) &
+            0x7fffffffu;
+    std::copy(header, header + 8, h.header);
+    h.payload = std::move(payload);
+    h.messages = std::move(messages);
+    h.estimate = s.now + c.ping_s / 2;
+    seat->held.push_back(std::move(h));
+    if (!seat->clock_seen && seat->held.size() > kHeldMax) give_up_clock(*seat);
+    return;
+  }
   record_packet(seat->rec, record_time(*seat, s.now, c.ping_s / 2), {header, 8}, payload, messages);
 }
 
@@ -150,6 +188,16 @@ void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&c
               uint32_t sequence) {
   PovSeat* seat = seat_for(r, s, slot);
   if (seat == nullptr) return;
+  if (seat->clocked) {  // kept by sequence until the client's clock names each command
+    for (uint32_t k = 0; k < 3; k++) {
+      const uint32_t q = sequence - 2 + k;
+      if (sequence < 2 - k) continue;
+      seat->cmd_of[q & 63] = cmds[k];
+      seat->cmd_seq[q & 63] = q;
+    }
+    seat->newest_move = std::max(seat->newest_move, sequence);
+    return;
+  }
   const double t = record_time(*seat, s.now, -s.clients[slot].ping_s / 2);
   if (seat->last_move != 0 && sequence > seat->last_move + 1) {
     const uint32_t lost = sequence - seat->last_move - 1;
@@ -166,9 +214,60 @@ void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&c
   seat->last_move = sequence;
 }
 
+void pov_clock(PovRecorder& r, const QwServer& s, int slot, uint16_t first,
+               std::span<const ClockNote> notes) {
+  PovSeat* seat = seat_for(r, s, slot);
+  if (seat == nullptr || !seat->clocked) return;
+  seat->clock_seen = true;
+  const uint32_t from = widen(seat->clock_next, first, 0xffff);
+  for (size_t i = 0; i < notes.size(); i++) {
+    const uint32_t number = from + static_cast<uint32_t>(i);
+    if (static_cast<int32_t>(number - seat->clock_next) < 0) continue;  // had already
+    seat->clock_next = number + 1;
+    const ClockNote& n = notes[i];
+    const double time = n.time;
+    if (n.packet) {
+      const uint32_t ref = seat->held.empty() ? s.clients[slot].ch.outgoing_sequence
+                                              : seat->held.front().seq;
+      const uint32_t seq = widen(ref, n.seq, 0x3fff);
+      while (!seat->held.empty() && seat->held.front().seq < seq) {  // never came
+        seat->held.pop_front();
+        seat->lost++;
+      }
+      if (!seat->held.empty() && seat->held.front().seq == seq) {
+        write_held(*seat, seat->held.front(), time);
+        seat->held.pop_front();
+      }
+    } else {
+      const uint32_t ref =
+          seat->newest_move != 0 ? seat->newest_move : s.clients[slot].ch.incoming_sequence;
+      const uint32_t seq = widen(ref, n.seq, 0x3fff);
+      seat->last_time = std::max(seat->last_time, time);
+      if (n.has_cmd) {  // its packets may all have been lost: the client sent its bytes again
+        record_command(seat->rec, time, n.cmd);
+      } else if (seat->cmd_seq[seq & 63] == seq) {
+        record_command(seat->rec, time, seat->cmd_of[seq & 63]);
+      } else {  // every packet that carried it was lost
+        record_command(seat->rec, time, sh::MoveCmd{});
+        seat->commands_unknown++;
+      }
+    }
+  }
+}
+
+void pov_attach(QwServer& s, PovRecorder* r) {
+  s.pov = r;
+  if (s.cfg.offered[ExtFamily::ge] != 0)
+    info_set(s.serverinfo, "*ge_ext",
+             std::to_string(s.cfg.offered[ExtFamily::ge] | (r != nullptr ? kGeClock : 0u)),
+             kServerInfoBytes);
+}
+
 void pov_end(PovRecorder& r, int slot) {
   PovSeat& seat = r.seats[slot];
   if (!seat.on) return;
+  if (seat.clocked && !seat.clock_seen) give_up_clock(seat);
+  seat.held.clear();  // never named: sent after the client's last word, never kept by it
   record_stop(seat.rec);
   PovFile f;
   f.name = seat.name + ".qwd";
@@ -176,6 +275,9 @@ void pov_end(PovRecorder& r, int slot) {
   f.packets = seat.rec.packets;
   f.commands = seat.rec.commands;
   f.commands_unknown = seat.commands_unknown;
+  f.lost = seat.lost;
+  f.late = seat.late;
+  f.clocked = seat.clock_seen;
   f.bytes = std::move(seat.rec.bytes);
   seat = PovSeat{};
   r.files++;
