@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "shooters_edge/client/demo.hpp"
@@ -141,16 +143,49 @@ VoiceStanding listen_voice_standing(const Listen& l) {
   return s;
 }
 
+namespace {
+
+// The seconds a match server's count down says in a centre print ("Countdown: 9" and the match's
+// settings under it, in any colour), or -1 when the print is not one.
+int count_down_seconds(std::string_view centre) {
+  std::string plain;
+  for (const char ch : centre) {
+    const auto c = static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);  // coloured letters
+    if (c != '^' && (c >= ' ' || c == '\n')) plain.push_back(c);  // no colour marks or glyphs
+  }
+  constexpr std::string_view kHead = "Countdown:";
+  size_t at = plain.find_first_not_of(" \n");
+  if (at == std::string::npos || plain.compare(at, kHead.size(), kHead) != 0) return -1;
+  at = plain.find_first_not_of(' ', at + kHead.size());
+  if (at == std::string::npos || plain[at] < '0' || plain[at] > '9') return -1;
+  return std::atoi(plain.c_str() + at);
+}
+
+}  // namespace
+
 VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
   VoiceStanding s;
   if (ds.map.empty()) return s;
   if (clock.levels != ds.levels) clock = {ds.levels, ds.time};
-  if (ds.time < clock.start) clock.start = ds.time;
+  if (ds.time < clock.start) clock = {ds.levels, ds.time};
+  // The count down: each second's centre print sets when the match starts; past it, the match is
+  // on ("fight"); a print that stops coming (a break) ends it unfought.
+  if (const int left = count_down_seconds(ds.centre); left >= 0) {
+    clock.starts = ds.time + left;
+    clock.counted = ds.time;
+  } else if (clock.starts > 0 && ds.time >= clock.starts) {
+    clock.starts = 0;
+    clock.start = ds.time;  // the match's clock starts with it
+  } else if (clock.starts > 0 && ds.time - clock.counted > kCountDownLostS) {
+    clock.starts = -1;
+  }
   s.in_game = true;
   s.level = ds.levels;
   s.time_ms = ms_of(ds.time);
   s.played_ms = ms_of(ds.time - clock.start);
   s.ending = ds.intermission;
+  s.warm_up = clock.starts > 0;
+  s.starts_ms = clock.starts > 0 ? std::max(1, ms_of(clock.starts)) : clock.starts < 0 ? -1 : 0;
   const auto info = [&](std::string_view key) {
     for (const auto& [k, v] : ds.serverinfo)
       if (k == key) return static_cast<int32_t>(std::atoi(v.c_str()));
@@ -160,14 +195,23 @@ VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
   s.time_limit = info("timelimit");
   s.frag_limit = info("fraglimit");
   constexpr int kQ2Protocol = 34, kQ2StatFrags = 14;
-  constexpr int32_t kQ1Axe = 4096;   // Quake's axe, as its weapon bit
-  if (ds.protocol >= kQ2Protocol) {  // Quake II: the player's own frags; the others' unknown
-    s.score = ds.q2_stats[kQ2StatFrags];
+  constexpr int32_t kQ1Axe = 4096;  // Quake's axe, as its weapon bit
+  const bool quake2 = ds.protocol >= kQ2Protocol;
+  if (quake2) {
+    // The railgun in hand by its view model; its slugs are the ammunition the bar counts.
+    const int gun = ds.stats[kStatWeapon];
+    s.precise = gun > 0 && size_t(gun) < ds.models.size() &&
+                ds.models[size_t(gun)].find("v_rail") != std::string::npos;
+    s.precise_rounds = s.precise ? ds.stats[kStatAmmo] : -1;
     s.hits = ds.hits;
+  } else {
+    s.melee = ds.stats[kStatActiveWeapon] == kQ1Axe;
+  }
+  const int me = ds.player;
+  if (quake2 && !ds.scores_told) {  // a stock server: the player's own frags alone
+    s.score = ds.q2_stats[kQ2StatFrags];
     return s;
   }
-  s.melee = ds.stats[kStatActiveWeapon] == kQ1Axe;
-  const int me = ds.player;
   for (size_t i = 0; i < ds.frags.size(); i++) {
     if (ds.names[i].empty() && int(i) != me) continue;
     const int32_t frags = ds.frags[i];
