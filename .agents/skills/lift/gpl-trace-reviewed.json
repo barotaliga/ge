@@ -2,6 +2,12 @@
   "about": "Units of our GPL-side code that tools/similarity.mjs audit --side=gpl (make gpl-trace) flags against the sources in gpl-sources.json, each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a trace not yet rewritten, with the roadmap row that owns it: it prints as OPEN on every run and fails nothing until the rewrite lands (then the entry goes). An entry without `open` is data that a file format or a protocol fixes, or an idiom, with the reason in words about our code. Never list a unit to make a new rewrite pass.",
   "reviewed": [
     {
+      "file": "games/shooters_edge/q3/defs/q3_video_modes.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: kQ3VideoModes, the window size each of the game's mode numbers names. A config and the game's menus pick a size by that number (`r_mode 4`), so a row of another size is another window than the player asked for. One table of data under the origin's copyright line; the mode settings over it (the custom size, the full screen's pick, the list) are our code in classic/video_modes"
+    },
+    {
       "file": "games/shooters_edge/app/effects.cpp",
       "name": "(file scope)",
       "level": "fail",
