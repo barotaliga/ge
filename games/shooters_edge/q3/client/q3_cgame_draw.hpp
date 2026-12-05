@@ -8,12 +8,14 @@
 // A view it asked for with no world (a figure on the HUD: the player's head, the ammunition's
 // box, the armour) has its models turned on the CPU as the HUD's own figures are
 // (q3_hud_figures.hpp): each model stands where the view's eye sees it, turned as its axes say,
-// drawn over the view's square in its place among the pictures. A view of the world is the 3D
-// drawer's and is left out here.
+// drawn over the view's square in its place among the pictures. Its surfaces that only add light
+// (the main menu's flaming banner) are drawn apart by the banner's drawer (q3_banner.hpp), placed
+// by the same eye and played at the view's clock, and laid over it as light. A view of the world
+// is the 3D drawer's and is left out here.
 //
 // ge:summary A hosted Quake III Arena client game's 2D pictures drawn on the 2D layer
 // ge:keywords q3 cgame draw_q3_cgame_2d stretch-pic 2d-layer mod-hud material-part
-// ge:keywords draw_q3_cgame_frame hud-figure figure-scene no-world-view
+// ge:keywords draw_q3_cgame_frame hud-figure figure-scene no-world-view additive-glow
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once

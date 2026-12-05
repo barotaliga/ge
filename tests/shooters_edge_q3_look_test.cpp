@@ -3,19 +3,23 @@
 // its letters refused), the look loaded through the menu's hooks, each kind of page laid out where
 // the game puts it (the root's column, a page of doors with the way back in its corner, the page
 // over an arena, rows of settings round the middle), and the flaming banner's light drawn where
-// the model hangs, a part that covers hiding the light behind it.
+// the model hangs, a part that covers hiding the light behind it; a model's light-only parts read
+// and drawn where a pose puts them.
 //
 // ge:summary Tests Quake III Arena's menu look: letters cut, pages laid out, the banner's light
 // ge:keywords test q3-menu own-look cut-letters layout root doors arena rows banner fixture
 // ge:skill ui testing
+#include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "check.hpp"
+#include "morph/model.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/menu/games_page.hpp"
@@ -247,6 +251,56 @@ TEST(the_banner_is_light_where_the_model_hangs) {
   const uint8_t* mid = &both.rgba[(size_t{60} * 640 + 320) * 4];
   CHECK(mid[3] == 255 && mid[2] == 255 && mid[0] == 0);  // the wall, the light behind it hidden
   CHECK(both.rgba[(60 * 640 + 180) * 4 + 3] == later.rgba[(60 * 640 + 180) * 4 + 3]);
+}
+
+TEST(a_models_light_only_parts_are_read_and_drawn_where_a_pose_puts_them) {
+  // Two walls side by side facing along -x: the left one's material only adds light, the right
+  // one has no script and covers.
+  ge::morph::Model model;
+  ge::morph::Frame frame;
+  frame.positions = {0, 0,    -20, 0, 100, -20, 0, 100, 20, 0, 0,    20,
+                     0, -100, -20, 0, 0,   -20, 0, 0,   20, 0, -100, 20};
+  model.frames.push_back(frame);
+  model.st = {0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0};
+  model.indices = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+  model.surfaces.push_back({"glow", {"models/test/glow.tga"}, 0, 4, 0, 6});
+  model.surfaces.push_back({"wall", {"models/test/wall"}, 4, 4, 6, 6});
+  ge::brush::Material glow;
+  glow.name = "models/test/glow";
+  glow.scripted = true;
+  ge::brush::Stage stage;
+  stage.layers[0].frames.push_back({ge::brush::PictureKind::file, "models/test/flame.tga"});
+  stage.src = ge::brush::Factor::one, stage.dst = ge::brush::Factor::one;
+  glow.stages.push_back(stage);
+  const sm::Q3BannerMaterial material = [&](std::string_view name) {
+    return name == glow.name ? &glow : nullptr;
+  };
+  const sm::Q3BannerPicture picture = [](std::string_view path) -> std::optional<Image> {
+    if (path == "models/test/flame.tga") return make_image(2, 2, Color{0.5f, 0.25f, 0, 1});
+    if (path == "models/test/wall.tga") return make_image(2, 2, Color{0, 0, 1, 1});
+    return std::nullopt;
+  };
+  const sm::Q3Banner all = sm::q3_banner_of(model, material, picture, false);
+  const sm::Q3Banner light = sm::q3_banner_of(model, material, picture, true);
+  CHECK(all.parts.size() == 2 && light.parts.size() == 1);
+  if (light.parts.size() != 1) return;
+  CHECK(light.parts[0].layers.size() == 1 && light.parts[0].layers[0].adds);
+  // 200 ahead, turned to face the eye (its x toward the eye), a view 90 degrees each way.
+  sm::Q3BannerPose pose;
+  pose.origin[0] = 200;
+  pose.axis[0][0] = -1, pose.axis[1][1] = -1;
+  const Image shot = sm::draw_q3_banner(light, pose, 200, 100, 0);
+  CHECK(shot.width == 200 && shot.height == 100);
+  if (shot.width != 200) return;
+  const auto alpha = [&shot](int x, int y) {
+    return shot.rgba[(static_cast<size_t>(y) * 200 + static_cast<size_t>(x)) * 4 + 3];
+  };
+  // Turned to face the eye its y points right: the light falls right of the middle.
+  CHECK(alpha(130, 50) > 100 && alpha(70, 50) == 0 && alpha(130, 5) == 0);
+  // Behind the eye, nothing.
+  pose.origin[0] = -200;
+  const Image behind = sm::draw_q3_banner(light, pose, 200, 100, 0);
+  CHECK(std::all_of(behind.rgba.begin(), behind.rgba.end(), [](uint8_t v) { return v == 0; }));
 }
 
 TEST(the_list_pages_are_written_in_the_looks_small_letters) {

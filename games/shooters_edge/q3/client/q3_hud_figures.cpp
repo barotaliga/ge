@@ -306,6 +306,36 @@ const Q3HudFigures::Built* q3_figure_built(Q3HudFigures& figures, Q3HudArt& art,
   return it->second.mesh.idx.empty() ? nullptr : &it->second;
 }
 
+const menu::Q3Banner* q3_figure_glow(Q3HudFigures& figures, Q3HudArt& art, std::string_view model) {
+  auto it = figures.glows.find(model);
+  if (it == figures.glows.end()) {
+    menu::Q3Banner glow;
+    content::Q3Model file;
+    std::string error;
+    if (art.files != nullptr && art.materials != nullptr &&
+        content::open_q3_model(*art.files, std::string(model), file, error) &&
+        !file.levels.empty()) {
+      glow = menu::q3_banner_of(
+          file.levels[0],
+          [&](std::string_view name) -> const ge::brush::Material* {
+            const ge::brush::Material* m = art.materials->find(name);
+            return m != nullptr && !m->file.empty() && m->fault.empty() ? m : nullptr;
+          },
+          [&](std::string_view path) -> std::optional<ge::ui::Image> {
+            auto opened = content::open_picture(*art.files, path);
+            if (!opened) return std::nullopt;
+            ge::ui::Image img;
+            img.width = opened->width, img.height = opened->height;
+            img.rgba = std::move(opened->rgba);
+            return img;
+          },
+          true);
+    }
+    it = figures.glows.emplace(std::string(model), std::move(glow)).first;
+  }
+  return it->second.ready() ? &it->second : nullptr;
+}
+
 bool q3_figure_bounds(Q3HudFigures& figures, Q3HudArt& art, std::string_view model,
                       ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
   // A head has pictures only with a skin: its box is the same in every one.
