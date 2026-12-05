@@ -28,7 +28,7 @@
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
-#include "shooters_edge/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/q3/server/q3_map_level.hpp"
 
 namespace shooters_edge::client {
 
@@ -90,7 +90,7 @@ class Q3GameScreen final : public GameScreen {
   const net::Q3ServerStream* hosted_stream_ = nullptr;
   int hosted_time_ = 0, hosted_width_ = 0, hosted_height_ = 0;
   // The map the module traces through, read again when the stream names another.
-  std::unique_ptr<net::Q3ServeLevel> hosted_level_;
+  std::unique_ptr<server::Q3MapLevel> hosted_level_;
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
   int last_time_ = 0, last_client_ = -1;
