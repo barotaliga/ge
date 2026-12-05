@@ -897,6 +897,7 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   CHECK_MSG(frames > 60 && d.state.map == "arena", error + " map " + d.state.map);
   // The match on its own: begun when the status leaves standby, saved 4 s into the intermission.
   con.cvars().set("match_auto_record", "2", ge::console::Source::local);
+  con.cvars().set("match_format_solo", "solo/%n - [%M]", ge::console::Source::local);
   con.cvars().set("match_auto_logconsole", "2", ge::console::Source::local);
   cn::info_set(r.end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 1);
@@ -911,9 +912,9 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   CHECK(r.match.running);  // the scores still to come
   cn::remote_match_frame(r, con, 7.5);
   CHECK(!r.match.running && r.file.path.empty());
-  CHECK(fs::exists(dir / "solo" / "window - [arena]_000.qwd"));
+  CHECK(fs::exists(dir / "solo" / "window - [arena].qwd"));
   {  // the console's lines of the match beside it, from its start to its end
-    std::ifstream log(dir / "solo" / "window - [arena]_000.log");
+    std::ifstream log(dir / "solo" / "window - [arena].log");
     const std::string text((std::istreambuf_iterator<char>(log)), {});
     CHECK_MSG(text.find("window was telefragged\n") != std::string::npos, text);
     CHECK_MSG(text.find("Logging the match") == std::string::npos, text);  // said before
@@ -929,12 +930,12 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   cn::info_set(r.end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 12);
   CHECK(!r.match.running && r.match.waiting);
-  CHECK(!fs::exists(dir / "solo" / "window - [arena]_001.qwd"));
-  CHECK(!fs::exists(dir / "solo" / "window - [arena]_001.log"));
+  CHECK(!fs::exists(dir / "solo" / "window - [arena]_2.qwd"));
+  CHECK(!fs::exists(dir / "solo" / "window - [arena]_2.log"));
   for (const std::string& said : shooters_edge::client::match_auto_save(r.match))  // match_save
     con.print(said);
-  CHECK(fs::exists(dir / "solo" / "window - [arena]_001.qwd"));
-  CHECK(fs::exists(dir / "solo" / "window - [arena]_001.log"));  // with 1, kept for match_save
+  CHECK(fs::exists(dir / "solo" / "window - [arena]_2.qwd"));
+  CHECK(fs::exists(dir / "solo" / "window - [arena]_2.log"));  // with 1, kept for match_save
   // match_auto_sshot: a match of one player (solo) takes no screenshot of its scores.
   std::vector<std::string> shots;
   r.joined_record.screenshot = [&shots](const std::string& n, std::string&) {
