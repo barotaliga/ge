@@ -31,12 +31,16 @@
 //   SHA-256=<base64>` read into `HttpFetch::sha256` (empty when the answer gave none) for the
 //   caller to check the whole file against (`http_digest_ok`).
 // - `http_status_text`: a status as words ("404 Not Found"; an unusual one by its class).
+// - A POST (`HttpOptions::method`, `headers`, `body`): the body sent after the head with its
+//   `Content-Length`, or held until the server's `100 Continue` (`expect_continue`); the answer's
+//   `Retry-After` read into `HttpFetch::retry_after_s`.
 // - `url_escape`: every byte but a letter, a digit and `/-_.~` as `%XX`.
 //
 // ge:summary An HTTP GET over a non-blocking TCP socket: URL, proxy, redirects, chunks, failures
 // ge:keywords http http-get fetch download url proxy redirect chunked content-length status
 // ge:keywords url_escape http_status_text user-agent referer https tls connect-tunnel
 // ge:keywords resume range content-range 206 rate-cap repr-digest sha-256 digest
+// ge:keywords http-post post body retry-after expect-100-continue
 // ge:skill net
 // ge:test tests/net_http_fetch_test.cpp
 #pragma once
@@ -78,6 +82,14 @@ struct HttpOptions {
   int64_t from = 0;                     // > 0: a resume, the bytes from here asked (`Range`)
   int64_t to = -1;                      // >= 0: a range, the bytes `from` to here asked (inclusive)
   int64_t rate = 0;                     // the most bytes a second read (0: no cap)
+  // A POST (a demo master's upload, demo_upload.hpp): the method, more header lines (each ending
+  // in "\r\n") and the body sent with its `Content-Length`. A redirect is not followed with it.
+  std::string method = "GET";
+  std::string headers;
+  std::vector<uint8_t> body;
+  // With a body: `Expect: 100-continue` sent and the body held until the server's `100 Continue`,
+  // so a server that refuses the request from its head alone never has the body sent to it.
+  bool expect_continue = false;
 };
 
 enum class HttpState : uint8_t { idle, connecting, waiting, done, failed };
@@ -96,6 +108,7 @@ struct HttpFetch {
   double last_byte_s = 0;
   int64_t offset = 0;           // a resume's: where `body` starts in the file (0: the whole file)
   std::vector<uint8_t> sha256;  // the answer's digest of the whole file (32 bytes; empty: none)
+  int64_t retry_after_s = -1;   // the answer's `Retry-After` in seconds (-1: none)
   // The answer's head once read (0: not yet), its framing and its body's length (-1 unknown).
   size_t head_end = 0;
   bool chunked = false;
@@ -103,6 +116,10 @@ struct HttpFetch {
   double tokens = 0;     // the speed cap's bytes in hand
   double rate_at_s = 0;  // ... as of then
   size_t seen = 0;       // the raw bytes looked at for a whole chunked body
+  // A body held back for `100 Continue`: how much of it is queued, while it goes (a large one
+  // goes in pieces as the stream's backlog empties).
+  size_t body_at = 0;
+  bool body_going = false;
   TcpStream stream;
   std::shared_ptr<TlsStream> tls;  // https: the session over `stream`
   std::string request;             // https: sent once the tunnel is open

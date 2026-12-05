@@ -90,7 +90,7 @@ so another community's tools can too.
 | `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come |
 | `/v1/streams` | Every live broadcast: node, stream, server, delay, viewers |
 | `/v1/masters`, `/v1/masters/{address}` | The masters and each one's list |
-| `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=` | Demo rows, newest first, 15 a page, with a total |
+| `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=&per=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total |
 | `/v1/demos/{sha256}` | One demo's summary: the header, the final scores, the durations, the game's stats |
 | `/d/{first 3 hex}/{sha256}.{ext}` | The file itself and its summary as JSON; immutable, cached a year |
 
@@ -127,6 +127,46 @@ game's web viewer `--run=` and no content: the viewer grows the world again from
 A run opens in no game, so its page has no Play button. A hub whose game reads no runs refuses one,
 and a hub with `--archive` alone (no master) is a hub of demos and runs: Fall Line's, until it has
 a dedicated server (M17k).
+
+### The demo master
+
+A hub with an archive can also be its community's DEMO MASTER (M89): game servers send it every
+recording they finish (`sv_demo_master`, docs/servers.md § Sent to a demo master), so a hundred
+servers' demos land in one archive, searched on the Demos page, watched in the browser, shown by a
+TV node as playlists and read by the bots' training. Classic communities collect demos the other
+way round, a collector pulling each server's own listing; here the server pushes when the match
+ends, and the hub decides what it keeps.
+
+`--demo-servers=<file>` turns it on (with `--archive`): the servers allowed to send, one a line,
+`<public key> <name> [uploads an hour] [megabytes a day]` (60 and 4096 when not given), read again
+within seconds of a change. A server prints its line when its `sv_demo_master` is set. Nothing
+secret is shared: each upload is signed with the server's own Ed25519 key
+(`engine/net/demo_upload.hpp`), and the hub holds only public keys.
+
+`POST /v1/upload` (`engine/hub/upload.hpp`) carries the claim in three headers, `X-Ge-Server` (the
+key), `X-Ge-Claim` (`<unix seconds> <size> <sha-256>`) and `X-Ge-Signature`, and the replay file
+as its body. What is checked, and in which order:
+
+| Step | Refused with |
+| --- | --- |
+| The address has not failed ten signatures in ten minutes | 429, for the rest of the ten minutes |
+| The headers read; the key is on the list; the signature holds | 400; 403 (each counts as a failed signature) |
+| The claim's time is within five minutes of the hub's clock (a claim replayed later is stale) | 400 |
+| The size is within `--upload-max-mb` (64) | 413 |
+| The hash is not kept already | 200 "already kept", the body never sent |
+| The key's uploads this hour and bytes this day, charged here | 429 with `Retry-After` |
+| At most 8 bodies at once, 2 from one address | 503 with `Retry-After` |
+| Then `100 Continue`, and the body: exactly the claimed size, its SHA-256 the claim's | 400 |
+| A whole recording: the header, every block's sum, the trailer of a finished one | 422 |
+| The archive reads its row and keeps it by its hash | 201 "kept" |
+
+No name the sender gives is used for a file, so a path in a claim has nowhere to go. A body that
+stops for 30 s is dropped. Every outcome is a line of `uploads.log` beside the archive (time, the
+server's name, its address, the hash, the size, the answer), so an operator can see who sent what
+and take a key off the list. The `hub-upload` lab sends a hundred servers' night and every attack
+it knows (a stranger, a forged signature, a replay, an oversized claim, a swapped body, a cut or
+damaged recording, a script, a path for a hash, a flood, a signature guesser) and holds each
+answer.
 
 ### Locations
 
