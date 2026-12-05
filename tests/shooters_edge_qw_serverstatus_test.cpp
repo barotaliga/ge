@@ -6,11 +6,13 @@
 // ge:skill net testing
 #include "shooters_edge/q1/net/qw_serverstatus.hpp"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
@@ -39,6 +41,26 @@ TEST(quakeworld_answer_reads_frags_and_ping) {
   CHECK(out.back() == "  1    21   33 bob");
 }
 
+TEST(quake3_is_asked_with_getstatus_and_its_answer_read) {
+  CHECK(cn::status_ask_packet("q3") == std::string("\xff\xff\xff\xffgetstatus\n"));
+  CHECK(cn::status_ask_packet("q2") == std::string("\xff\xff\xff\xffstatus\n"));
+  std::string text;
+  const std::string answer =
+      "\xff\xff\xff\xffstatusResponse\n\\sv_hostname\\noname\\mapname\\q3dm17\n"
+      "7 33 \"Ann\"\n2 50 \"Bob\"\n";
+  CHECK(cn::status_answer_text(answer, text));
+  std::vector<std::string> out;
+  CHECK(cn::format_status("127.0.0.1:27960", text, out));
+  CHECK(out.size() == 8 && out[2] == "sv_hostname          noname");
+  CHECK(out[6] == "  1     7   33 Ann" && out[7] == "  2     2   50 Bob");
+  // Each older game's header too, and anything else refused.
+  CHECK(cn::status_answer_text(std::string("\xff\xff\xff\xffprint\n\\a\\b\n"), text) &&
+        text == "\\a\\b\n");
+  CHECK(cn::status_answer_text(std::string("\xff\xff\xff\xffn\\a\\b\n"), text));
+  CHECK(!cn::status_answer_text(std::string("\xff\xff\xff\xffinfoResponse\n\\a\\b"), text));
+  CHECK(!cn::status_answer_text("statusResponse\n", text));
+}
+
 TEST(not_an_answer_and_bad_info) {
   std::vector<std::string> out;
   CHECK(!cn::format_status("h", "hello\n", out));
@@ -55,6 +77,33 @@ TEST(command_needs_an_address_and_reads_it) {
   CHECK(con.output().back() == "Usage: serverstatus [address]");
   con.execute("serverstatus not..an..address..");
   CHECK(con.output().back() == "Bad address: not..an..address..");
+}
+
+TEST(an_unanswered_ask_is_sent_again_at_the_games_resend_time) {
+  namespace gn = ge::net;
+  gn::Transport quiet;  // a server that hears and never answers
+  std::string why;
+  if (!gn::open_udp_transport(quiet, gn::ipv4(127, 0, 0, 1, 0), &why)) return;  // no sockets here
+  ge::console::Console con{false};
+  cn::Remote r;
+  cn::add_remote_commands(con, r);
+  r.setting = [](const std::string& name) {  // in place of the console's
+    return name == "cl_serverstatusresendtime" ? std::string("20") : std::string();
+  };
+  con.execute("serverstatus " + gn::to_string(quiet.local));
+  CHECK(r.status_ask != nullptr && r.status_ask->resend_s == 0.02);
+  int heard = 0;
+  std::vector<std::string> said;
+  const auto start = std::chrono::steady_clock::now();
+  while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(150)) {
+    cn::serverstatus_step(r, 0, said);
+    uint8_t buf[256];
+    gn::Address from;
+    while (gn::transport_receive(quiet, buf, sizeof buf, from, 0) >= 0) heard++;
+  }
+  CHECK_MSG(heard >= 3, std::to_string(heard));  // the first, then again every 20 ms
+  CHECK(said.empty());
+  gn::close_transport(quiet);
 }
 
 TEST(download_checks_the_path_and_queues_it) {

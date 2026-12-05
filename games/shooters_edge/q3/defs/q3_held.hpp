@@ -13,6 +13,9 @@
 //   sine of the clock in seconds, on all three angles).
 // - **A wide view** lowers the weapon: a fifth of a unit for each degree of the field of view
 //   past 90 (`q3_held_drop`).
+// - **A hard landing** dips the view, and the weapon a quarter as far again (`q3_land_dip`,
+//   `kQ3HeldLandShare`): the fall's dip (8, 16 or 24 units down by how far it fell) is reached
+//   evenly over 150 ms, then given back evenly over the next 300.
 // - **The flash at the muzzle** (`q3_flash_shown`, for any figure's weapon, not the viewer's
 //   alone): the lightning gun, the gauntlet and the grapple show it for as long as they fire;
 //   every other weapon for the fiftieth of a second after a shot left it.
@@ -22,6 +25,7 @@
 // ge:summary Quake III Arena's first-person weapon as numbers: the hands' frame, the sway, the drop
 // ge:keywords q3 held-weapon first-person view-weapon hands hand-frame sway bob drift fov-drop
 // ge:keywords q3_hands_frame q3_held_sway q3_held_drop q3_flash_shown muzzle-flash
+// ge:keywords q3_land_dip landing-dip land-change fall-dip
 // ge:skill classic shooter
 // ge:test tests/classic_q3_held_test.cpp
 #pragma once
@@ -72,6 +76,22 @@ inline std::array<float, 3> q3_held_sway(float floor_speed, int32_t bob_cycle, i
 // How far below the eye a field of view of `fov` degrees across puts the weapon, units (0 or
 // less).
 inline float q3_held_drop(float fov) { return fov > 90.0f ? -0.2f * (fov - 90.0f) : 0.0f; }
+
+// How far a landing `since_ms` ago moves the eye up (units: `dip` is the fall's, below 0),
+// and how much of that the weapon adds on its own.
+inline constexpr int32_t kQ3LandSinkMs = 150, kQ3LandRiseMs = 300;
+inline constexpr float kQ3HeldLandShare = 0.25f;
+inline float q3_land_dip(float dip, int32_t since_ms) {
+  if (since_ms <= 0 || since_ms >= kQ3LandSinkMs + kQ3LandRiseMs) return 0.0f;
+  if (since_ms < kQ3LandSinkMs) return dip * float(since_ms) / float(kQ3LandSinkMs);
+  return dip * (1.0f - float(since_ms - kQ3LandSinkMs) / float(kQ3LandRiseMs));
+}
+// The dip of each fall event (`kQ3EvFallShort`, medium, far), units; 0 for any other event.
+inline float q3_fall_dip(int32_t event) {
+  if (event == kQ3EvFallShort) return -8.0f;
+  if (event == kQ3EvFallMedium) return -16.0f;
+  return event == kQ3EvFallFar ? -24.0f : 0.0f;
+}
 
 // Whether `weapon` shows its flash: `firing` is the figure's firing flag, `fired_ms` the time
 // since a shot left the weapon (below 0: none known).

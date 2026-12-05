@@ -29,6 +29,7 @@
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -784,12 +785,124 @@ TEST(the_connections_words_say_what_the_join_holds) {
   // The packs the level is played out of: the game folder's, by their names without endings.
   const std::vector<std::string> packs = q3_remote_packs_read(s.remote);
   CHECK_MSG(packs.size() == 1 && packs[0].find("baseq3/") != std::string::npos, packs[0]);
+  // The one the level's map comes out of among them.
+  const ge::vfs::FileRef* level = ge::vfs::find(s.files.vfs, "maps/hall.bsp");
+  CHECK(level != nullptr);
+  if (level != nullptr) {
+    const ge::vfs::Source& source = s.files.vfs.sources[level->source];
+    const std::string from = source.game + "/" + fs::path(source.path).stem().string();
+    CHECK_MSG(packs[0].find(from) != std::string::npos, packs[0] + " lacks " + from);
+  }
   // cl_showtimedelta: a line a snapshot, a number of milliseconds.
   const auto deltas = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
     return line.starts_with("time delta ") && line.size() > 11;
   });
   CHECK_MSG(deltas > 10, std::to_string(deltas));
   remote_disconnect(s.remote);
+}
+
+TEST(a_server_looked_for_from_the_console_is_a_line_and_the_count) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_sweep"), true)) return;
+  gn::Transport asker;
+  gn::open_sim_transport(asker, s.net, gn::sim_address(2, 40000));
+  Q3Sweep sweep;
+  sweep.link = &asker;
+  std::string why;
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  std::vector<std::string> lines;
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 2, lines.empty() ? "" : lines[0]);
+  if (lines.size() == 2) {
+    CHECK_MSG(lines[0].starts_with(gn::to_string(gn::sim_address(0, kPortQ3)) + " "), lines[0]);
+    CHECK_MSG(lines[0].find(" ms 0/4 hall ") != std::string::npos, lines[0]);  // not in yet
+    CHECK(lines[1] == "1 of 1 servers answered.");
+  }
+  // Slower than cl_maxping: asked and counted, never listed.
+  sweep.max_ping_ms = 1;
+  lines.clear();
+  CHECK(q3_sweep_start(sweep, false, {}, {gn::sim_address(0, kPortQ3)}, s.server.now_us, why));
+  for (int i = 0; i < 400 && sweep.on; i++) {
+    s.run(0.01);
+    q3_sweep_step(sweep, s.server.now_us, lines);
+  }
+  CHECK_MSG(lines.size() == 1 && lines[0] == "0 of 1 servers answered.",
+            lines.empty() ? "" : lines[0]);
+  remote_disconnect(s.remote);
+}
+
+TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
+  Session s;
+  std::string action = "set cl_seen_level 1";
+  std::map<std::string, std::string> told;
+  s.remote.setting = [&action](const std::string& name) {
+    return name == "activeaction" ? action : name == "cl_anonymous" ? "1" : std::string();
+  };
+  s.remote.told = [&](const std::string& name, const std::string& value) {
+    told[name] = value;
+    if (name == "activeaction") action = value;
+  };
+  ge::console::Console con{false};
+  s.remote.ignore.con = &con;
+  if (!s.open(game_folder("ge_q3_remote_buttons"), true)) return;
+  s.run(3);
+  // A server without cheats holds the window's cheats while joined.
+  CHECK(con.cvars().cheats_held() && !con.cvars().cheats());
+  Q3Serve& serve = q3_dedicated_serve(s.server.state);
+  const auto sent = [&] { return serve.game->last_cmd[0].buttons; };
+  // activeAction handed to the console once, to run as the player's own, and emptied.
+  CHECK(told.count("activeaction") == 1 && told["activeaction"].empty());
+  CHECK(s.remote.own_run == std::vector<std::string>{"set cl_seen_level 1"});
+  CHECK_MSG(shooters_edge::server::q3_info_get(serve.game->user_info[0], "cl_anonymous") == "1",
+            serve.game->user_info[0]);
+  // Nothing held: no bits.
+  CHECK_MSG(sent() == 0, std::to_string(sent()));
+  // A numbered button pressed and let go between two moves still reaches the next one.
+  shooters_edge::client::Q3HeldButtons& held = shooters_edge::client::q3_held_buttons();
+  held.pressed |= 1 << 7;
+  s.run(0.05);
+  CHECK(held.pressed == 0);                        // taken by a move
+  CHECK_MSG(sent() == 0, std::to_string(sent()));  // and the moves after it have it no more
+  held.held = 1 << 3;                              // the gesture, held
+  s.run(0.05);
+  CHECK_MSG(sent() == (gc::kQ3ButtonGesture | gc::kQ3ButtonAny), std::to_string(sent()));
+  held.held = 0;
+  // Walking: the walk's bit, a key at half the run, and no "any key" for the walk alone.
+  s.remote.walking = true;
+  s.run(0.05);
+  CHECK_MSG(sent() == gc::kQ3ButtonWalking, std::to_string(sent()));
+  s.remote.hands.forward = 320;
+  s.run(0.05);
+  CHECK(serve.game->last_cmd[0].forward_move == 64);
+  s.remote.hands.forward = 0;
+  s.remote.walking = false;
+  // The console up: the talk button, and no "any key" though a button is held.
+  s.remote.keys_caught = true;
+  held.held = 1 << 11;
+  s.run(0.05);
+  CHECK_MSG(sent() == ((1 << 11) | gc::kQ3ButtonTalk), std::to_string(sent()));
+  held.held = 0;
+  s.remote.keys_caught = false;
+  remote_disconnect(s.remote);
+  CHECK(!con.cvars().cheats_held());  // let go with the join
+}
+
+TEST(the_server_words_say_what_they_need) {
+  ge::console::Console con{false};
+  Remote r;
+  r.game = [] { return net_module("q3"); };
+  add_q3_remote_words(con, r);
+  con.execute("ping");
+  CHECK(con.output().back() == "Usage: ping <server>");
+  con.execute("ping not..an..address..");
+  CHECK(con.output().back() == "Bad server address: not..an..address..");
+  con.execute("globalservers 0");
+  CHECK(con.output().back() == "Usage: globalservers <master# 0-1> <protocol> [keywords]");
+  con.execute("globalservers 0 68");  // no sb_masters here
+  CHECK(con.output().back() == "No master server address given.");
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

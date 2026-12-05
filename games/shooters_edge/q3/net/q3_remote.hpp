@@ -65,7 +65,11 @@ namespace shooters_edge::net {
 
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
 
+struct Q3Sweep;  // q3_remote_words.hpp
+
 struct Q3Remote {
+  // Servers looked for from the console (`localservers`, `ping`), kept across joins.
+  std::shared_ptr<Q3Sweep> sweep;
   std::unique_ptr<Q3Join> join;  // joined to a server of Quake III Arena (null: not)
   JoinedEnd shared;              // what the shared remote reads of any module's end
   int64_t frames = 0;            // frames drawn from its stream
@@ -80,6 +84,7 @@ struct Q3Remote {
   int32_t snapshot_ms = 0;  // the join's clock when the newest snapshot came
   int32_t move_ms = 0;      // and when the last move was made
   int32_t move_time = 0;    // the last move's server time: the next is later
+  bool in_level = false;    // the player has been in this game state's level
   uint64_t snapshots_seen = 0;
   // THE LAGOMETER'S FEED. Each snapshot that came is one packet of `shared.net`, with the ping
   // the server says the player has; the server's messages that never came before it are its lost

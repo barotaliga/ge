@@ -1,0 +1,37 @@
+// THE MAP NAV'S PARTS SHARED BETWEEN ITS FILES (map_nav.cpp, map_nav_push.cpp): a model's box off
+// the map, an entity's origin off its text, and the ways the pushes (`trigger_push`) carry a
+// player. Not for callers outside the map nav: build_map_nav (map_nav.hpp) is its interface.
+//
+// ge:summary The map nav's shared parts: a model's box, an origin from text, the pushes' links
+// ge:keywords map_nav_parts model_box origin_of push_links trigger-push jump-pad pad_launch
+// ge:skill shooterbots bots
+// ge:test tests/shooters_edge_q3_bots_test.cpp
+#pragma once
+
+#include <vector>
+
+#include "shooter/map_spec.hpp"
+#include "shooter/pmove.hpp"
+#include "shooter/world.hpp"
+#include "shooterbots/entities.hpp"
+#include "shooterbots/nav.hpp"
+
+namespace ge::shooterbots::map_nav_parts {
+
+// A model's box, either family: [0] the world, then the inline models ("*N").
+struct ModelBox {
+  bool ok = false;
+  ge::shooter::Vec3f mins, maxs;
+};
+
+ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
+// "x y z" as a point (an entity's `origin`).
+ge::shooter::Vec3f origin_of(const char* org);
+
+// The ways every push that is on from the start carries a player (map_nav_push.cpp).
+std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSpec& spec,
+                                     const std::vector<EntityBlock>& blocks,
+                                     const ge::shooter::MoveWorld& world,
+                                     const ge::shooter::MoveSettings& move);
+
+}  // namespace ge::shooterbots::map_nav_parts

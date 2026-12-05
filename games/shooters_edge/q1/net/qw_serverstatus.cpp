@@ -70,6 +70,25 @@ double steady_s() {
 
 }  // namespace
 
+std::string status_ask_packet(std::string_view game) {
+  // Quake III Arena's servers answer `getstatus`; the older games' `status`.
+  return std::string("\xff\xff\xff\xff") + (game == "q3" ? "getstatus\n" : "status\n");
+}
+
+bool status_answer_text(std::string_view packet, std::string& text) {
+  if (packet.size() < 5 || packet.substr(0, 4) != "\xff\xff\xff\xff") return false;
+  std::string_view body = packet.substr(4);
+  body = body.substr(0, body.find('\0'));
+  for (const std::string_view head : {"statusResponse\n", "print\n"})
+    if (body.starts_with(head)) {
+      text = body.substr(head.size());
+      return true;
+    }
+  if (body.empty() || body[0] != 'n') return false;
+  text = body.substr(1);
+  return true;
+}
+
 bool format_status(std::string_view where, std::string_view text, std::vector<std::string>& out) {
   std::vector<std::string> lines;
   size_t at = 0;
@@ -136,10 +155,14 @@ void add_serverstatus_command(ge::console::Console& con, Remote& r) {
                       s.opened = true;
                     }
                     s.to = to;
-                    s.until_s = steady_s() + kStatusWaitS;
-                    static constexpr uint8_t kAsk[] = {0xff, 0xff, 0xff, 0xff, 's', 't',
-                                                       'a',  't',  'u',  's',  '\n'};
-                    gn::transport_send(s.own, to, kAsk, sizeof kAsk, r.now_us);
+                    s.sent_s = steady_s();
+                    s.until_s = s.sent_s + kStatusWaitS;
+                    s.ask = status_ask_packet(module != nullptr ? module->id : "");
+                    const int resend_ms =
+                        r.setting ? std::atoi(r.setting("cl_serverstatusresendtime").c_str()) : 0;
+                    s.resend_s = resend_ms > 0 ? resend_ms / 1000.0 : 0;
+                    gn::transport_send(s.own, to, reinterpret_cast<const uint8_t*>(s.ask.data()),
+                                       s.ask.size(), r.now_us);
                   });
   con.set_command_related("serverstatus", "serverinfo pingservers");
 }
@@ -150,19 +173,21 @@ void serverstatus_step(Remote& r, double, std::vector<std::string>& said) {
   uint8_t buf[4096];
   gn::Address from;
   for (int n; (n = gn::transport_receive(s.own, buf, sizeof buf, from, r.now_us)) >= 0;) {
-    if (n < 5 || buf[0] != 0xff || buf[1] != 0xff || buf[2] != 0xff || buf[3] != 0xff) continue;
     if (!(from == s.to)) continue;
-    std::string text(reinterpret_cast<const char*>(buf) + 4,
-                     strnlen(reinterpret_cast<const char*>(buf) + 4, static_cast<size_t>(n) - 4));
-    if (text.rfind("print\n", 0) == 0)
-      text.erase(0, 6);
-    else if (!text.empty() && text[0] == 'n')
-      text.erase(0, 1);
-    else
+    std::string text;
+    if (!status_answer_text({reinterpret_cast<const char*>(buf), static_cast<size_t>(n)}, text))
       continue;
     if (format_status(gn::to_string(from), text, said)) s.until_s = 0;  // answered: stop
   }
-  if (steady_s() < s.until_s) return;
+  const double now_s = steady_s();
+  if (now_s < s.until_s) {
+    if (s.until_s > 0 && s.resend_s > 0 && now_s - s.sent_s >= s.resend_s) {
+      s.sent_s = now_s;
+      gn::transport_send(s.own, s.to, reinterpret_cast<const uint8_t*>(s.ask.data()), s.ask.size(),
+                         r.now_us);
+    }
+    return;
+  }
   s.until_s = -1;
   gn::close_transport(s.own);
   s.opened = false;

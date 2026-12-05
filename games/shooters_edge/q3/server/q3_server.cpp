@@ -27,6 +27,7 @@
 #include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/server/rules_world.hpp"
 
 namespace shooters_edge::server {
 
@@ -735,6 +736,7 @@ void note_turns(Q3Server& s) {
     const Q3Client& cl = s.game.clients[slot];
     const bool living = cl.sess.team != gc::kQ3TeamSpectator && cl.ps.stats[gc::kQ3StatHealth] > 0;
     Q3Hand& hand = s.hands[slot];
+    for (int k = 0; k < 3; ++k) hand.delta[k] = static_cast<int16_t>(cl.ps.delta_angles[k]);
     if (!std::equal(hand.delta_seen, hand.delta_seen + 3, cl.ps.delta_angles)) {
       sh::Vec3f view;
       float* const axes[3] = {&view.x, &view.y, &view.z};
@@ -752,10 +754,58 @@ void note_turns(Q3Server& s) {
   }
 }
 
+// THE LOOP'S POOL's trace (`sh::Server::world_trace`): the map and its movers as a shot meets them,
+// the hit as its row (0 the map) or -1.
+sh::HullTrace pool_trace(const void* ctx, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
+                         sh::Vec3f end) {
+  const auto& s = *static_cast<const Q3Server*>(ctx);
+  const gc::Q3Trace t = q3_trace(s.game.space, s.game.ents, start, mins, maxs, end,
+                                 gc::kQ3EntityNone, gc::kQ3MaskSolid);
+  sh::HullTrace tr;
+  tr.allsolid = t.all_solid;
+  tr.startsolid = t.start_solid;
+  tr.inopen = !t.all_solid;
+  tr.fraction = t.fraction;
+  tr.endpos = t.all_solid ? start : t.end;
+  tr.plane.normal = t.normal;
+  tr.plane.dist = t.normal.x * t.end.x + t.normal.y * t.end.y + t.normal.z * t.end.z;
+  tr.plane.type = sh::plane_type(t.normal);
+  tr.ent = t.entity == gc::kQ3EntityWorld ? 0 : t.entity == gc::kQ3EntityNone ? -1 : t.entity + 1;
+  return tr;
+}
+
+// The rows copied into the loop's pool, which the shared bots read by slot (a player at his slot
+// and one): his view's height, his seat, and the map traced through its brushes and movers.
+void mirror_pool(Q3Server& s) {
+  const RulesWorld& w = s.world;
+  if (s.sv.edicts.size() < w.entities.size()) s.sv.edicts.resize(w.entities.size());
+  s.sv.time = s.time_ms * 0.001;
+  if (s.tracer != nullptr) {
+    const ge::brush::Model& m = s.map->models[0];
+    s.world_solid = sh::brushes_solid(*s.tracer, 0, {}, {m.mins[0], m.mins[1], m.mins[2]},
+                                      {m.maxs[0], m.maxs[1], m.maxs[2]});
+    s.sv.brushes = &s.world_solid;
+    s.sv.world_ctx = &s;
+    s.sv.world_trace = &pool_trace;
+  }
+  pool_from_rows(w, s.sv);
+  if (s.sv.clients.size() < size_t(sh::kMaxClients)) s.sv.clients.resize(sh::kMaxClients);
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    const WorldClient& c = w.clients[i];
+    s.sv.edicts[size_t(i) + 1].view_ofs = {0, 0, c.numbers.view_z};
+    sh::ClientSlot& slot = s.sv.clients[size_t(i)];
+    slot.active = c.active;
+    slot.spectator = c.spectator;
+    slot.bot = c.bot;
+    slot.last_sequence = s.hands[i].last_sequence;
+  }
+}
+
 void after_call(Q3Server& s) {
   drain(s);
   note_turns(s);
   fill_rows(s);
+  mirror_pool(s);
 }
 
 // THE CALLS.

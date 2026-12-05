@@ -41,6 +41,7 @@ constexpr float kFullKey = 320;   // a movement key held: the hands' units a sec
 constexpr int kNoFootsteps = 32;  // the server's flag that silences steps
 constexpr int kImpulseNext = 10, kImpulseBefore = 12;  // the shared command's weapon steps
 constexpr int32_t kLoadingMoveMs = 50;  // while the level loads the server wants little
+constexpr int32_t kNumberedButtons = (1 << 15) - 1;  // `+button0` .. `+button14`
 
 ClientStage shared_stage(Q3ClientStage s) {
   switch (s) {
@@ -59,9 +60,11 @@ ClientStage shared_stage(Q3ClientStage s) {
   return ClientStage::dropped;
 }
 
-int8_t key_axis(int units) {
+// A walk asks for at most half the run, whatever the keys add up to.
+int8_t key_axis(int units, bool walking) {
   const float share = std::clamp(float(units) / kFullKey, -1.0f, 1.0f);
-  return int8_t(std::lround(share * 127));
+  const int cap = walking ? 64 : 127;
+  return int8_t(std::clamp(int(std::lround(share * 127)), -cap, cap));
 }
 
 // The hands' command as the game's: for the server time the newest snapshot has reached by now.
@@ -74,17 +77,26 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   move.angles[0] = gc::q3_angle_to_short(r.view.x) & 65535;
   move.angles[1] = gc::q3_angle_to_short(r.view.y) & 65535;
   move.angles[2] = gc::q3_angle_to_short(r.view.z) & 65535;
-  move.forward_move = key_axis(r.hands.forward);
-  move.right_move = key_axis(r.hands.side);
-  move.up_move = key_axis(r.hands.up);
+  move.forward_move = key_axis(r.hands.forward, r.walking);
+  move.right_move = key_axis(r.hands.side, r.walking);
+  move.up_move = key_axis(r.hands.up, r.walking);
   const int buttons = r.hands.buttons | r.taps;
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
-  if (client::q3_gesture_held()) move.buttons |= gc::kQ3ButtonGesture;
-  // Anything held is "any key" to the rules: it brings a dead player back and ends a wait.
-  if (move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0)
+  client::Q3HeldButtons& numbered = client::q3_held_buttons();
+  move.buttons |= (numbered.held | numbered.pressed) & kNumberedButtons;
+  numbered.pressed = 0;
+  // Anything held is "any key" to the rules: it brings a dead player back and ends a wait. Keys a
+  // console, a menu or a chat line has are not held; the talk button says one is up.
+  const bool any =
+      move.buttons != 0 || move.forward_move != 0 || move.right_move != 0 || move.up_move != 0;
+  if (r.keys_caught)
+    move.buttons |= gc::kQ3ButtonTalk;
+  else if (any)
     move.buttons |= gc::kQ3ButtonAny;
+  // Walking keeps the figure's steps quiet and its legs at a walk even while it speeds up.
+  if (r.walking) move.buttons |= gc::kQ3ButtonWalking;
   move.weapon = uint8_t(q.hand.wanted > 0 ? q.hand.wanted : snap.player.weapon);
   return move;
 }
@@ -166,7 +178,8 @@ bool q3_remote_user_info(Remote& r) {
   tell("model", figure);
   tell("headmodel", figure);
   tell("password", r.setting("password"));
-  for (const char* key : {"snaps", "handicap", "color1", "color2"}) tell(key, r.setting(key));
+  for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous"})
+    tell(key, r.setting(key));
   if (moved) q3_client_set_info(q.join->end, info);
   // And what the end itself reads: the packets a second and the drawn time's nudge.
   if (r.c2spps > 0) q.join->end.config.max_packets = r.c2spps;
@@ -213,7 +226,9 @@ void tell_fetch(Remote& r, Q3Remote& q) {
 
 void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   Q3Remote& q = q3_remote(r);
+  std::shared_ptr<Q3Sweep> sweep = std::move(q.sweep);  // a sweep outlives the join
   q = Q3Remote{};
+  q.sweep = std::move(sweep);
   q.join = std::make_unique<Q3Join>();
   r.demo = client::Demo{};  // the last join's level left behind
   client::q3_play_begin(r.demo);
@@ -227,7 +242,7 @@ void q3_remote_start(Remote& r, const ClientConfig& cfg) {
   cc.info = q3_user_info(cfg);
   // The game's own settings of the player, where the window holds them.
   if (r.setting)
-    for (const char* key : {"snaps", "handicap", "color1", "color2"})
+    for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous"})
       if (const std::string value = r.setting(key); !value.empty())
         q3_info_set(cc.info, key, value);
   if (r.packs_from != nullptr) {
@@ -394,6 +409,15 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     r.taps = 0;
   }
   q3_join_flush(*q.join, r.now_us);
+  // `activeAction`: a command line run once, on the first frame the player is in the level.
+  if (end.stage == Q3ClientStage::active && !q.in_level) {
+    q.in_level = true;
+    if (const std::string act = r.setting ? r.setting("activeaction") : std::string();
+        !act.empty()) {
+      r.own_run.push_back(act);
+      if (r.told) r.told("activeaction", "");
+    }
+  }
 
   for (std::string& line : std::exchange(end.notes, {})) said.push_back(std::move(line));
   std::string refused, dropped;
@@ -420,6 +444,14 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.solids.reset();
       q.predict = Q3Predict{};
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
+      // The server's cheat switch is the window's while joined: off holds every cheat setting
+      // at its default (let go when the join ends), on lets them move as on a level of one's own.
+      if (r.ignore.con != nullptr) {
+        ge::console::Cvars& cvars = r.ignore.con->cvars();
+        const bool cheats = std::atoi(q3_info_value(system, "sv_cheats").c_str()) != 0;
+        cvars.hold_cheats(!cheats);
+        if (cheats) cvars.set("sv_cheats", "1", ge::console::Source::local);
+      }
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
       if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
@@ -428,6 +460,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
       q.move_time = 0;
+      q.in_level = false;
       // Packs the level needs and the window lacks: fetched before anything of it is read.
       if (r.keep_pack && r.packs_from != nullptr) {
         q.fetching = q3_packs_missing(system, q3_packs_mounted(*r.packs_from));
@@ -631,6 +664,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     st.eye = {drawn.x, drawn.y, drawn.z + float(q.predict.state.view_height)};
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
+    st.eye.z += client::q3_land_eye(d, q.predict.state.command_time);  // a landing's dip
     // And seen: the weapon in hand, its clock and its rounds are the run ahead's, so the
     // round a shot takes leaves the count when the button goes down.
     if (r.weapon.predict && st.module_view) {

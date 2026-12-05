@@ -139,6 +139,7 @@ struct Moves {
   bool lookup = false, lookdown = false, klook = false, mlook = false;
   bool center = false;  // `centerview`: level the pitch
   int impulse = 0;
+  bool caught = false;  // the keys are a console's, a menu's or a chat line's: none held
 };
 
 // The aim help's turn (shooter/aim_turn.hpp) for one frame, when `cl_aimhelp_turn` is on: the

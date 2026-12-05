@@ -16,7 +16,9 @@
 // ge:skill replay labs
 // ge:test tests/shooters_edge_commands_ran_test.cpp
 #include <algorithm>
+#include <bit>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -26,8 +28,11 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -41,10 +46,15 @@
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/net/q3_command_replay.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
+#include "shooters_edge/q3/net/q3_predict_solids.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/q3/server/q3_brush_collide.hpp"
 
 namespace {
 
@@ -82,17 +92,37 @@ std::vector<std::string> split(const std::string& s) {
   return out;
 }
 
-// The fixture's hall as a Quake III Arena map, written as <root>/baseq3/maps/hall.bsp with four
-// starts; false with `error`.
-bool write_q3_hall(const fs::path& root, std::string& error) {
-  br::Fixture hall = br::sample_fixture();
+// The Quake III Arena hall's floor (x, y) and what stands on it: a step, a crate too high to step
+// onto and a pillar (x0 y0 z0 x1 y1 z1).
+constexpr float kQ3HallLo[2] = {-64, -64}, kQ3HallHi[2] = {1024, 704};
+constexpr float kQ3HallBlocks[3][6] = {
+    {360, 260, 0, 520, 340, 16}, {780, 380, 0, 860, 460, 48}, {440, 40, 0, 480, 80, 256}};
+
+// A walled hall as a Quake III Arena map, written as <root>/baseq3/maps/hall.bsp with four starts
+// (its bytes kept in `bytes`): a floor, four walls, a step, a crate and a pillar to walk into and
+// over; false with `error`.
+bool write_q3_hall(const fs::path& root, std::vector<uint8_t>& bytes, std::string& error) {
+  const auto box = [](float x0, float y0, float z0, float x1, float y1, float z1) {
+    const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
+    return br::box_brush(lo, hi, 1, "world/wall");
+  };
+  br::BrushWorld w;
+  w.models.resize(1);
+  auto& m = w.models[0];
+  m.push_back(box(kQ3HallLo[0], kQ3HallLo[1], -16, kQ3HallHi[0], kQ3HallHi[1], 0));  // the floor
+  m.push_back(box(-80, -64, -16, -64, 704, 256));                                    // the walls
+  m.push_back(box(1024, -64, -16, 1040, 704, 256));
+  m.push_back(box(-80, 704, -16, 1040, 720, 256));
+  m.push_back(box(-80, -80, -16, 1040, -64, 256));
+  m.push_back(box(360, 260, 0, 520, 340, 16));  // a step
+  m.push_back(box(780, 380, 0, 860, 460, 48));  // a crate too high to step onto
+  m.push_back(box(440, 40, 0, 480, 80, 256));   // a pillar
   for (const char* at : {"256 192 64", "700 256 64", "256 400 64", "600 120 64"}) {
     br::Entity e;
     e.pairs = {{"classname", "info_player_deathmatch"}, {"origin", at}};
-    hall.entities.push_back(e);
+    w.entities.push_back(e);
   }
-  std::vector<uint8_t> bytes;
-  if (!br::write_bsp(hall, br::Family::v46, &bytes, &error)) return false;
+  if (!br::write_brush_world(w, &bytes, &error, br::Family::v46)) return false;
   std::error_code ec;
   fs::create_directories(root / "baseq3" / "maps", ec);
   std::ofstream(root / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
@@ -238,6 +268,8 @@ Sent::value_type key_of(const rp::PlayerCommand& c) {
 
 struct Match {
   std::vector<uint8_t> bytes;
+  std::vector<uint8_t> level;     // the map served, for a game the lab writes one for
+  std::vector<int64_t> frame_ms;  // each recorded frame's time, as the recording stamps it
   Sent sent;
   int frames = 0;
   double seconds = 0;
@@ -265,7 +297,8 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
     const fs::path root = fs::temp_directory_path() / ("ge_lab_se_inputs_" + game);
     std::error_code ec;
     fs::remove_all(root, ec);
-    if (!(game == "q2" ? write_q2_hall(root, error) : write_q3_hall(root, error))) return false;
+    if (!(game == "q2" ? write_q2_hall(root, error) : write_q3_hall(root, out.level, error)))
+      return false;
     c.root = root.string();
     c.map = "hall";
   }
@@ -338,6 +371,7 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
   for (int64_t f = 0; f < frames; f++) {
     step();
     gs::record_frame(rec, s);
+    out.frame_ms.push_back(s.now_us / 1000);
   }
   gs::record_finish(rec, s);
   gs::server_close(s);
@@ -360,6 +394,202 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
         out.sent.insert(key_of(sent));
       }
   return true;
+}
+
+// THROUGH THE MOVE: each player's commands off the track run again from the recording's first
+// keyframe (q3_command_replay.hpp), held after every frame to the place, speed and time the
+// recording shows him at.
+struct Replayed {
+  uint32_t player = 0;
+  int64_t commands = 0, frames = 0, exact = 0;
+  int64_t by_rules = 0;  // frames the rules moved him (a hit, a teleporter, a death, a start)
+  double worst = 0;      // units
+  std::vector<std::pair<sh::Vec3f, sh::Vec3f>> path;  // recorded, replayed, a pair a frame
+  std::vector<double> miss;                           // units, a frame
+};
+
+// Three floats the same to the bit.
+bool same_bits(const float a[3], const float b[3]) {
+  for (int k = 0; k < 3; k++)
+    if (std::bit_cast<uint32_t>(a[k]) != std::bit_cast<uint32_t>(b[k])) return false;
+  return true;
+}
+
+std::vector<Replayed> replay_q3(const Match& m, const std::vector<rp::TimedCommand>& commands,
+                                std::string& error) {
+  std::vector<Replayed> out;
+  br::Map level;
+  if (!br::read_bsp(m.level, &level, &error)) return out;
+  br::BrushTracer tracer(level, br::TraceRules::q3);
+  cn::Q3MatchReplay replay;
+  replay.solids.map = shooters_edge::server::q3_brush_collide(tracer);
+  gs::Playback pb;
+  if (!gs::playback_open(pb, cn::q3_dedicated_game(), m.bytes, error)) return out;
+  if (!gs::playback_seek(pb, 0, error)) return out;
+  const auto& st = *static_cast<const cn::Q3TvState*>(pb.watch);
+  std::array<bool, gc::kQ3MaxClients> present{};
+  std::array<gc::Q3PlayerState, gc::kQ3MaxClients> states{};
+  for (size_t n = 0; n < st.players.size(); n++) {
+    present[n] = st.players[n].present;
+    states[n] = st.players[n].state;
+    if (!present[n]) continue;
+    out.emplace_back();
+    out.back().player = uint32_t(n);
+  }
+  cn::q3_match_replay_start(replay, present.data(), states.data(), gc::kQ3MaxClients);
+  int32_t clock = st.server_time;
+  size_t next = 0;
+  std::array<gc::Q3PlayerState, gc::kQ3MaxClients> before = states;
+  for (size_t f = 0; f < m.frame_ms.size(); f++) {
+    if (!gs::playback_step(pb, error)) break;
+    // The commands the frame shows run, in the order the server ran them: on until the next
+    // one's player stands at the time the frame has him at.
+    for (; next < commands.size(); next++) {
+      const uint32_t p = commands[next].command.player;
+      if (p < present.size() && present[p] &&
+          replay.players[p].state.command_time >= st.players[p].state.command_time)
+        break;
+      cn::q3_match_replay_run(replay, commands[next].command, clock);
+    }
+    for (Replayed& r : out) {
+      const gc::Q3PlayerState& rec = st.players[r.player].state;
+      const cn::Q3CommandReplay& run = replay.players[r.player];
+      r.commands = run.run;
+      // Moved by the rules: his state is taken off the recording again.
+      if (cn::q3_moved_by_rules(std::exchange(before[r.player], rec), rec)) {
+        cn::q3_match_replay_take(replay, int(r.player), rec);
+        r.by_rules++;
+        r.path.emplace_back(gc::q3_vec(rec.origin), gc::q3_vec(rec.origin));
+        r.miss.push_back(-1);
+        continue;
+      }
+      const sh::Vec3f a = gc::q3_vec(rec.origin), b = gc::q3_vec(run.state.origin);
+      const double dx = double(a.x) - b.x, dy = double(a.y) - b.y, dz = double(a.z) - b.z;
+      const double miss = std::sqrt(dx * dx + dy * dy + dz * dz);
+      const bool same = same_bits(rec.origin, run.state.origin) &&
+                        same_bits(rec.velocity, run.state.velocity) &&
+                        rec.command_time == run.state.command_time;
+      r.frames++;
+      r.exact += same ? 1 : 0;
+      r.worst = std::max(r.worst, miss);
+      r.path.emplace_back(a, b);
+      r.miss.push_back(miss);
+    }
+    clock = st.server_time;
+  }
+  error.clear();
+  return out;
+}
+
+// THE REPLAY PICTURED: each player's path over the hall from above as the recording has it (his
+// colour) with the replay's place each frame on it (white where it landed to the bit, red where
+// it did not), the frames the rules moved him marked in grey; under it a strip a player, a tick a
+// frame: green landed, grey taken off the recording again, red missed.
+gl::Picture replay_picture(const std::vector<Replayed>& rs) {
+  const float lo_x = kQ3HallLo[0], lo_y = kQ3HallLo[1], hi_x = kQ3HallHi[0], hi_y = kQ3HallHi[1];
+  const int map_w = 640, map_h = 412, left = 20, top = 30, strip = 16;
+  const int h = top + map_h + 20 + strip * int(rs.size()) + 30;
+  gl::Picture pic = gl::create_picture(left * 2 + map_w + 150, h, {18, 20, 26});
+  gl::draw_text(pic, 12, 9,
+                "Q3: EACH PLAYER'S COMMANDS RUN AGAIN THROUGH THE MOVE FROM THE KEYFRAME",
+                {200, 205, 215});
+  gl::fill_rect(pic, left, top, map_w, map_h, {28, 31, 40});
+  const double span = std::max(double(hi_x - lo_x), double(hi_y - lo_y) * map_w / map_h);
+  const auto px = [&](sh::Vec3f v) {
+    return std::pair<double, double>{left + (v.x - lo_x) / span * map_w,
+                                     top + map_h - (v.y - lo_y) / span * map_w};
+  };
+  for (const auto& b : kQ3HallBlocks) {
+    const auto [x0, y0] = px({b[0], b[4], 0});
+    const auto [x1, y1] = px({b[3], b[1], 0});
+    gl::fill_rect(pic, x0, y0, x1 - x0, y1 - y0, {58, 62, 74});
+  }
+  int n = 0;
+  for (const Replayed& r : rs) {
+    const gl::Rgba c = colour_of(n);
+    for (size_t i = 1; i < r.path.size(); i++) {
+      const auto [x0, y0] = px(r.path[i - 1].first);
+      const auto [x1, y1] = px(r.path[i].first);
+      if (std::abs(x1 - x0) + std::abs(y1 - y0) < 40) gl::draw_line(pic, x0, y0, x1, y1, c);
+    }
+    for (size_t i = 0; i < r.path.size(); i += 8) {
+      const auto [x, y] = px(r.path[i].second);
+      const gl::Rgba dot = r.miss[i] < 0    ? gl::Rgba{120, 125, 135}
+                           : r.miss[i] == 0 ? gl::Rgba{240, 240, 240}
+                                            : gl::Rgba{240, 60, 60};
+      gl::fill_rect(pic, x - 1, y - 1, 2, 2, dot);
+    }
+    gl::draw_text(pic, left + map_w + 14, top + 6 + n * 52, "player " + std::to_string(r.player),
+                  c);
+    gl::draw_text(pic, left + map_w + 14, top + 18 + n * 52,
+                  std::to_string(r.exact) + " of " + std::to_string(r.frames) + " landed",
+                  {170, 175, 185});
+    gl::draw_text(pic, left + map_w + 14, top + 30 + n * 52,
+                  std::to_string(r.by_rules) + " by the rules", {130, 135, 145});
+    // The strip.
+    const int y = top + map_h + 20 + strip * n;
+    gl::draw_text(pic, left, y + 3, std::to_string(r.player), c);
+    const double w = double(map_w - 20) / double(std::max<size_t>(1, r.miss.size()));
+    for (size_t i = 0; i < r.miss.size(); i++)
+      gl::fill_rect(pic, left + 20 + double(i) * w, y + 2, std::max(1.0, w), strip - 5,
+                    r.miss[i] < 0    ? gl::Rgba{90, 95, 105}
+                    : r.miss[i] == 0 ? gl::Rgba{90, 190, 110}
+                                     : gl::Rgba{240, 60, 60});
+    n++;
+  }
+  gl::draw_text(pic, left, h - 18,
+                "green: landed to the bit   grey: a hit, a death or a start, taken off the "
+                "recording again   red: missed",
+                {150, 155, 170});
+  return pic;
+}
+
+void through_the_move(gl::Lab& lab, const Match& m, const std::vector<rp::TimedCommand>& commands) {
+  std::string error;
+  const std::vector<Replayed> rs = replay_q3(m, commands, error);
+  if (!error.empty() || rs.empty()) {
+    lab.fail("q3: the commands could not be run again from the recording's keyframe: " + error,
+             "next: check q3_command_replay.hpp and the recording's keyframe; skill: replay.");
+    return;
+  }
+  int64_t frames = 0, exact = 0, by_rules = 0;
+  double worst = 0;
+  gl::LabTable table{"q3: each player's commands run again through the move from the keyframe",
+                     {"player", "commands run", "frames held", "landed to the bit",
+                      "moved by the rules", "worst miss (units)"},
+                     {}};
+  for (const Replayed& r : rs) {
+    frames += r.frames;
+    exact += r.exact;
+    by_rules += r.by_rules;
+    worst = std::max(worst, r.worst);
+    table.rows.push_back({std::to_string(r.player), std::to_string(r.commands),
+                          std::to_string(r.frames), std::to_string(r.exact),
+                          std::to_string(r.by_rules), fmt(r.worst, 3)});
+  }
+  lab.table(table);
+  lab.metric("q3.replay.frames", double(frames), "count");
+  lab.metric("q3.replay.landed", double(exact), "count");
+  lab.metric("q3.replay.by-rules", double(by_rules), "count");
+  lab.metric("q3.replay.worst-miss", worst, "units");
+  lab.shot({"replay-q3",
+            "Q3: EACH PLAYER'S COMMANDS RUN AGAIN THROUGH THE MOVE",
+            "From the recording's first keyframe, every player's commands off the track run in "
+            "the order the server ran them through the game's move over the hall, the others in "
+            "the way; after every frame the replay is held to the place, speed and time the "
+            "recording shows. A hit, a death or a fresh start moves a player by the rules, not his "
+            "commands: there he is taken off the recording again.",
+            "every white dot on its path and a green strip: the commands alone landed each player "
+            "where the recording has him, to the bit",
+            {{"seconds", lab.arg("seconds")}, {"seed", lab.arg("seed")}}},
+           replay_picture(rs));
+  if (exact != frames)
+    lab.fail("q3: " + std::to_string(frames - exact) + " of " + std::to_string(frames) +
+                 " frames: a player's commands run again did not land where the recording has "
+                 "him (worst " +
+                 fmt(worst, 3) + " units)",
+             "next: compare q3_command_replay.cpp's command and move with q3_turn.cpp's `run`; "
+             "a push the rules gave that q3_moved_by_rules missed; skill: replay.");
 }
 
 void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
@@ -421,6 +651,7 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
     lab.fail(game + ": the recording plays back " + std::to_string(played) + " frames of " +
                  std::to_string(m.frames) + ": " + error,
              "next: a reader of the stream must take chunks by their track; skill: replay.");
+  if (game == "q3") through_the_move(lab, m, commands);
   if (game != "q1" && as_sent != static_cast<int>(commands.size()))
     lab.fail(game + ": " + std::to_string(int(commands.size()) - as_sent) +
                  " recorded commands are none the clients sent",

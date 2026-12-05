@@ -288,9 +288,11 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::OriginalPrediction original;
   const std::vector<sh::BrushModel>* original_for = nullptr;
   int original_level = -1;
-  sh::MoveCmd hands;    // the window's command, sent at the next tick (an impulse held to it)
-  uint8_t taps = 0;     // buttons down in a window frame since the last tick, sent with it
-  QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
+  sh::MoveCmd hands;         // the window's command, sent at the next tick (an impulse held to it)
+  uint8_t taps = 0;          // buttons down in a window frame since the last tick, sent with it
+  bool walking = false;      // the hands move at a walk (`cl_run` against `+speed`)
+  bool keys_caught = false;  // the console, a menu or a chat line has the keys
+  QwHandFollow follow;       // joined as a spectator: the player followed by hand (qw_follow.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
   // checksum and the model checks a server asks for); unset, they are sent as 0 and unsent.
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
@@ -328,6 +330,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // q1/net/qw_client.hpp's `to_run`), for the window's console to run as the server's; taken each
   // frame.
   std::vector<std::string> stuffed_run;
+  std::vector<std::string> own_run;  // lines the player set to run at a moment, as his own
   // A screenshot the server asked for (qw_client.hpp `ClientUpload`): the window's frame grabbed
   // in memory, scaled and packed (`snap_grab(width, height, quality)`, false when it can't) and
   // handed back later (`snap_take`). Unset: the server is told no, as with scr_allowsnap 0.
@@ -417,7 +420,8 @@ void remote_queue_frame(Remote& r, ge::console::Console& con);
 bool remote_join_outlived_its_game(const Remote& r);
 // What the server stuffed (`stuffed_run`) run in `con`: a Quake II server's as typed
 // (cl_ignore_stufftext filtered it), a QuakeWorld server's as the server's (console.hpp: only the
-// commands a game lets a server run, and only the server's own settings).
+// commands a game lets a server run, and only the server's own settings); then the player's own
+// lines due (`own_run`) as typed.
 void remote_run_stuffed(Remote& r, ge::console::Console& con);
 
 void remote_login_from(Remote& r, const std::string& path, int64_t (*unix_us)(),

@@ -227,3 +227,65 @@ TEST(a_super_shotgun_on_its_last_shell_is_a_shotgun) {
   CHECK_MSG(d.lost() > 0 && d.lost() <= 24, std::to_string(d.lost()));
   CHECK(d.g().clients[0].ps.ammo[gc::kQ3Shotgun] == 0);
 }
+
+// A grenade comes off a floor by its own game's rule: striking at 30 down and 200 along, Quake's
+// rests (it comes back up at 15, under 60), Quake II's goes on (200 along, over 60) and the
+// game's own goes on too (0.65 of its speed, over 40); one striking at 500 down comes back up at
+// 250 by both older games, at 325 by the game's own.
+TEST(a_worn_grenade_comes_off_a_floor_by_its_own_games_rule) {
+  CHECK(sv::q3_wear("q1")->bounce.rest_up && !sv::q3_wear("q2")->bounce.rest_up);
+  const auto off_floor = [](float along, float down, const gc::Q3OtherBounce* rule) {
+    gc::Q3Trajectory tr{};
+    tr.kind = gc::kQ3TrLinear;
+    tr.delta[0] = along;
+    tr.delta[2] = -down;
+    return rule != nullptr ? gc::q3_other_bounce(tr, 0, 0, {}, {0, 0, 1}, *rule)
+                           : gc::q3_bounce(tr, 0, 0, {}, {0, 0, 1}, true);
+  };
+  const gc::Q3OtherBounce* quake = &sv::q3_wear("q1")->bounce;
+  const gc::Q3OtherBounce* quake2 = &sv::q3_wear("q2")->bounce;
+  CHECK(off_floor(200, 30, quake).kind == gc::kQ3TrStationary);
+  CHECK(off_floor(200, 30, quake2).kind != gc::kQ3TrStationary);
+  CHECK(off_floor(200, 30, nullptr).kind != gc::kQ3TrStationary);
+  CHECK_MSG(off_floor(0, 500, quake).delta[2] == 250,
+            std::to_string(off_floor(0, 500, quake).delta[2]));
+  CHECK(off_floor(0, 500, quake2).delta[2] == 250);
+  CHECK(off_floor(0, 500, nullptr).delta[2] == 325);
+}
+
+// On the server Quake's grenade carries Quake's bounce.
+TEST(quakes_grenade_on_the_server_carries_quakes_bounce) {
+  Stage d("q1");
+  d.take(gc::kQ3GrenadeLauncher);
+  d.tick(sh::kButtonAttack, gc::kQ3GrenadeLauncher, 1);
+  int found = 0;
+  for (const sv::Q3Ent& e : d.g().ents)
+    if (e.in_use && e.s.type == gc::kQ3KindMissile) {
+      ++found;
+      CHECK(e.other_bounce == &sv::q3_wear("q1")->bounce);
+    }
+  CHECK(found == 1);
+}
+
+// Quake's lightning gun fired with the head under water lets every cell go at once round the
+// firer, 35 a cell; the game's own lightning gun fires its beam there as anywhere.
+TEST(quakes_lightning_gun_discharges_under_water_in_the_arena) {
+  for (const char* wear : {"q1", ""}) {
+    Stage d(wear);
+    d.at[0] = {-480, 448, 24};  // in the hall's pool, the head under
+    d.at[1] = {-416, 448, 24};
+    d.take(gc::kQ3LightningGun);
+    d.heal();
+    d.g().clients[0].ps.ammo[gc::kQ3LightningGun] = 20;
+    d.tick(sh::kButtonAttack, gc::kQ3LightningGun, 1);
+    d.tick(0, 0, 2);
+    const int32_t left = d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
+    if (*wear) {
+      CHECK_MSG(left == 0, std::to_string(left));
+      CHECK_MSG(d.lost() > 500 && d.lost() <= 700, std::to_string(d.lost()));
+    } else {
+      CHECK_MSG(left == 19, std::to_string(left));
+      CHECK_MSG(d.lost() < 100, std::to_string(d.lost()));
+    }
+  }
+}
