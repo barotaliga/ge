@@ -408,6 +408,47 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   held = {};
 }
 
+TEST(the_games_brightness_mode_and_key_names_set_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  double gamma = 1, light = 2;
+  bool hwgamma = true;
+  v.bind({.name = "gamma", .fallback = "1", .min = 0.3, .max = 3}, &gamma);
+  v.bind({.name = "vid_hwgamma", .fallback = "1", .kind = ge::console::CvarKind::boolean},
+         &hwgamma);
+  v.add({.name = "vid_fullscreen", .fallback = "0"});
+  v.add({.name = "vid_geometry", .fallback = "1280x720", .kind = ge::console::CvarKind::text});
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  // Its brightness runs the other way to ours; its switch away from the gamma ramp is ours at 0.
+  c.execute("seta r_gamma 2; seta r_ignorehwgamma 1\n");
+  CHECK(gamma == 0.5 && !hwgamma);
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.light_intensity = &light;
+  client::add_q3_cvars(c, values, b);
+  // The textures' brightness: the game's 1 is the light as the maps were lit.
+  c.execute("r_intensity 1.5\n");
+  CHECK(light == 3);
+  // The window by the game's mode numbers: mode 3 is 640 by 480, mode 11 the wide one.
+  c.execute("r_mode 11\n");
+  CHECK(v.find("vid_geometry")->value == "856x480");
+  // A config's keys by the game's names: the pad by its joystick and hat numbers, a key in hex.
+  std::string key;
+  CHECK(ge::console::normalize_key("JOY1", key) && key == "pad_a");
+  CHECK(ge::console::normalize_key("joy12", key) && key == "pad_rt");
+  CHECK(ge::console::normalize_key("AUX2", key) && key == "pad_right");
+  CHECK(ge::console::normalize_key("0x41", key) && key == "a");
+  CHECK(ge::console::normalize_key("0x84", key) && key == "up");
+  CHECK(ge::console::normalize_key("ctrl+0xb9", key) && key == "ctrl+pad_a");
+  CHECK(!ge::console::normalize_key("joy13", key) && !ge::console::normalize_key("aux5", key));
+  CHECK(!ge::console::normalize_key("0x01", key));
+  c.execute("bind JOY8 +attack\n");
+  CHECK(c.binds().get(ge::console::BindMode::game, "pad_start") == "+attack");
+  ge::console::set_game_key_names(nullptr);  // the next game's names are its own
+  CHECK(!ge::console::normalize_key("joy1", key));
+}
+
 }  // namespace
 
 TEST(a_snapshot_held_back_for_the_rate_is_marked_on_the_lag_graph_once) {

@@ -35,6 +35,7 @@
 // ge:keywords console command commands buffer append insert run wait alias aliases macro exec
 // ge:keywords cfg config autoexec problem problems stuff stuffcmd kstuffable source depth
 // ge:keywords set_fallback_reader fallback-reader set_unknown unknown-command host-commands
+// ge:keywords on_unbound_key unbound-key
 // ge:keywords complete completion key press release button command-line plus-set
 // ge:skill console
 // ge:test tests/console_console_test.cpp tests/console_script_test.cpp
@@ -370,6 +371,11 @@ class Console {
   // KEYS: `key` (a name, normalize_key's form or any spelling of it) going down or up in `mode`.
   // A `+` bind runs on both edges. Unknown keys do nothing.
   void key(std::string_view key, bool down, BindMode mode = BindMode::game);
+  // Told when a key with no bind in `mode` goes down (its first press, not a repeat while held):
+  // the key's normalized name, so a game can say so in its own words ("x is unbound"). One;
+  // null removes it, and a game that sets it clears it when it goes.
+  using UnboundKey = std::function<void(std::string_view key, BindMode mode)>;
+  void on_unbound_key(UnboundKey fn) { unbound_key_ = std::move(fn); }
 
   // ALIASES.
   struct Alias {
@@ -555,6 +561,7 @@ class Console {
   std::map<std::string, std::unique_ptr<Button>> buttons_;
   std::map<std::string, std::string> held_;  // key → the + command it went down with
   std::set<std::string> keys_down_;          // every key down now (`key_down`)
+  UnboundKey unbound_key_;                   // told of a press no bind takes (`on_unbound_key`)
   std::vector<Trigger> triggers_;
   std::string trigger_match_;  // $triggermatch: the line the last trigger fired on
   std::vector<std::shared_ptr<void>> kept_;

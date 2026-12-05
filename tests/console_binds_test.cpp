@@ -1,7 +1,8 @@
 // Binds: key names, modifiers in canonical order, the tables by mode.
 //
 // ge:summary Tests binds: key names, modifier order, modes, press and release of + commands
-// ge:keywords test bind key-name normalize_key modifier mode game-key-names set_game_key_names
+// ge:keywords test bind key-name normalize_key modifier mode on_unbound_key unbound
+// ge:keywords game-key-names set_game_key_names
 // ge:skill console testing
 #include "check.hpp"
 #include "console/binds.hpp"
@@ -135,4 +136,30 @@ TEST(setting_a_mapped_synonym_says_what_it_set_in_ours) {
             c.output().back());
   c.execute("r_drawhud 5");  // a value its map lacks: refused, ours untouched
   CHECK(c.cvars().find("scr_draw2d")->value == "0");
+}
+
+// A press no bind takes is told to the game, once per press (not while it repeats) and by the
+// key's own name; a bound key, a release and an unknown name tell nothing.
+TEST(a_press_no_bind_takes_is_told_once) {
+  Console c;
+  std::vector<std::string> told;
+  c.on_unbound_key([&](std::string_view key, BindMode mode) {
+    told.push_back(std::string(key) + (mode == BindMode::menu ? " menu" : ""));
+  });
+  c.execute("bind space \"echo jump\"");
+  c.key("SPACE", true);
+  c.key("space", false);
+  c.key("x", true);
+  c.key("x", true);  // held: a repeat
+  c.key("x", false);
+  c.key("x", true);
+  c.key("ctrl+k", true);
+  c.key("space", true, BindMode::menu);
+  c.key("no_such_key", true);
+  CHECK(told.size() == 4);
+  if (told.size() != 4) return;
+  CHECK(told[0] == "x" && told[1] == "x" && told[2] == "ctrl+k" && told[3] == "space menu");
+  c.on_unbound_key(nullptr);
+  c.key("y", true);
+  CHECK(told.size() == 4);
 }
