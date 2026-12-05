@@ -1,0 +1,47 @@
+// `secli bots train`: THE BOTS' NET TRAINED AGAIN ON NEW RECORDINGS, a store kept between runs so a
+// daily job (cron) adds each day's games to what the net already learnt (docs/goals/M82.md § M82d;
+// the rows client/demo_rows.hpp, the trainer genres/shooterbots/train/botml_train.py, the net
+// genres/shooterbots/net.hpp, the server's `sv_botnet` bots/bot_net.hpp).
+//
+//   bots train <recording|folder>...   every recording named or found under a folder that the store
+//       has not trained on yet is read into training rows (a client recording today: the one
+//       format that keeps a player's commands), each map's rows kept in the store; then the
+//       trainer runs over all of the new rows and a share of the old (`--old`, default 0.2:
+//       rehearsal, so the net does not forget older games) and writes the net.
+//
+// THE STORE (`--store`, default `bottrain`):
+//   trained.tsv              a line a recording's map trained on: key, map, mode, rows, the day
+//                            it was added, the file it was read from
+//   rows/v<view>/<map>/<key>.gerows   its rows, written by the view of that version; a store whose
+//                            view moved re-reads a sampled recording from its file when it is still
+//                            there (the line is kept either way)
+//   nets/<when>.genet        every net trained, and `bot.genet` (or `--out`) the last
+//   nets.tsv                 a line a net: when, the file, the view, rows, recordings new and old
+// A recording's key is a hash of its bytes, so a file renamed or copied twice is read once.
+//
+// What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<duel,team,ffa>` those modes'
+// recordings (told by the server's `teamplay` and the most players seen in the first minute: two is
+// a duel). A recording left out by them is not marked trained, so a later run with other filters
+// still finds it. The old share is drawn again each day (`--seed`, default the day's number).
+// `--no-train` writes the rows and the store's lines alone; the trainer is found beside the
+// source tree (`--trainer` names it, `--python` the interpreter) and its own flags are passed on
+// (`--epochs`, `--width`, `--depth`, `--device`).
+//
+// ge:summary secli bots train: new recordings into the bots' training store, the net trained again
+// ge:keywords secli bots-train bot-ml training-store trained-tsv rows rehearsal old-share cron
+// ge:keywords daily-training genet gerows recordings maps modes behaviour-cloning
+// ge:skill agent-interface shooterbots bots
+// ge:test tests/shooters_edge_cli_bots_train_test.cpp
+#pragma once
+
+#include <vector>
+
+#include "gamecli/gamecli.hpp"
+
+namespace shooters_edge::cli {
+
+// The commands' rows and their flags, for the Spec.
+std::vector<ge::gamecli::Command> bots_train_commands();
+std::vector<ge::gamecli::CommandFlags> bots_train_flags();
+
+}  // namespace shooters_edge::cli
