@@ -8,10 +8,13 @@
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 #include "core/libm/libm.hpp"
+#include "morph/model.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
 
 namespace shooters_edge::menu {
@@ -152,26 +155,50 @@ struct Corner {
 
 }  // namespace
 
-ui::Image draw_q3_banner(const Q3Banner& banner, int width, int height, double t) {
-  if (!banner.ready() || width <= 0 || height <= 0) return {};
-  const size_t count = banner.pos.size() / 3;
+Q3BannerPose q3_banner_menu_pose(double t) {
   const double turn = (180 + kSway * lm::sin(t * 2 * kPi / kSwayRound)) * kPi / 180;
   const double c = lm::cos(turn), s = lm::sin(turn);
+  Q3BannerPose pose;
+  pose.origin[0] = kAhead, pose.origin[1] = 0, pose.origin[2] = -kBelow;
+  // Turned round its upright: x to (c, s), y to (-s, c).
+  pose.axis[0][0] = c, pose.axis[0][1] = s, pose.axis[0][2] = 0;
+  pose.axis[1][0] = -s, pose.axis[1][1] = c, pose.axis[1][2] = 0;
+  pose.axis[2][0] = 0, pose.axis[2][1] = 0, pose.axis[2][2] = 1;
+  pose.reach_w = lm::tan(kWide * kPi / 360), pose.reach_h = lm::tan(kHigh * kPi / 360);
+  return pose;
+}
+
+ui::Image draw_q3_banner(const Q3Banner& banner, int width, int height, double t) {
+  return draw_q3_banner(banner, q3_banner_menu_pose(t), width, height, t);
+}
+
+ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int width, int height,
+                         double t) {
+  if (!banner.ready() || width <= 0 || height <= 0) return {};
+  if (!(pose.reach_w > 0) || !(pose.reach_h > 0)) return {};
+  const size_t count = banner.pos.size() / 3;
   const double half_w = width / 2.0, half_h = height / 2.0;
-  const double reach_w = lm::tan(kWide * kPi / 360), reach_h = lm::tan(kHigh * kPi / 360);
+  const double(&ax)[3][3] = pose.axis;
   std::vector<Corner> corners(count);
   for (size_t i = 0; i < count; ++i) {
     const double mx = banner.pos[i * 3], my = banner.pos[i * 3 + 1], mz = banner.pos[i * 3 + 2];
-    const double ahead = kAhead + mx * c - my * s;
-    if (ahead < 1) continue;
+    double e[3];
+    for (int k = 0; k < 3; ++k)
+      e[k] = pose.origin[k] + mx * ax[0][k] + my * ax[1][k] + mz * ax[2][k];
+    if (e[0] < 1) continue;
     Corner& out = corners[i];
-    out.w = static_cast<float>(1 / ahead);
-    out.x = static_cast<float>(half_w - (mx * s + my * c) / ahead / reach_w * half_w);
-    out.y = static_cast<float>(half_h - (mz - kBelow) / ahead / reach_h * half_h);
+    out.w = static_cast<float>(1 / e[0]);
+    out.x = static_cast<float>(half_w - e[1] / e[0] / pose.reach_w * half_w);
+    out.y = static_cast<float>(half_h - e[2] / e[0] / pose.reach_h * half_h);
   }
-  // The eye as the model sees it: the turn undone on the way from the model to the eye.
-  const float eye[3] = {static_cast<float>(-kAhead * c), static_cast<float>(kAhead * s),
-                        static_cast<float>(kBelow)};
+  // The eye as the model sees it: the pose undone on the way from the model to the eye.
+  float eye[3];
+  for (int i = 0; i < 3; ++i) {
+    const double len = ax[i][0] * ax[i][0] + ax[i][1] * ax[i][1] + ax[i][2] * ax[i][2];
+    const double along =
+        pose.origin[0] * ax[i][0] + pose.origin[1] * ax[i][1] + pose.origin[2] * ax[i][2];
+    eye[i] = static_cast<float>(len > 0 ? -along / len : 0);
+  }
 
   const size_t pixels = static_cast<size_t>(width) * static_cast<size_t>(height);
   std::vector<float> sum(pixels * 3, 0.0f);
@@ -282,6 +309,76 @@ ui::Image draw_q3_banner(const Q3Banner& banner, int width, int height, double t
     out.rgba[i * 4 + 1] = byte_of(g / top * 255.0f);
     out.rgba[i * 4 + 2] = byte_of(bl / top * 255.0f);
     out.rgba[i * 4 + 3] = byte_of(top);
+  }
+  return out;
+}
+
+namespace {
+
+// A material's stage as the drawer works it; nothing when the stage has no picture the files hold.
+std::optional<Q3BannerLayer> layer_of(const Q3BannerPicture& picture, const br::Stage& stage) {
+  const br::Layer& from = stage.layers[0];
+  if (!stage.active || from.frames.empty()) return std::nullopt;
+  Q3BannerLayer out;
+  const br::Picture& named = from.frames.front();
+  if (named.kind == br::PictureKind::file) {
+    std::optional<ui::Image> img = picture(named.name);
+    if (!img) return std::nullopt;
+    out.picture = std::move(*img);
+  } else {
+    out.picture = ui::make_image(1, 1, ui::hex(0xffffff));
+  }
+  out.adds = stage.dst == br::Factor::one;
+  out.mirrored = from.coords == br::CoordsFrom::environment;
+  out.moves = from.moves;
+  if (stage.colour == br::ColourFrom::wave) out.wave = stage.colour_wave;
+  return out;
+}
+
+}  // namespace
+
+Q3Banner q3_banner_of(const ge::morph::Model& model, const Q3BannerMaterial& material,
+                      const Q3BannerPicture& picture, bool light_only) {
+  Q3Banner out;
+  if (model.frames.empty() || model.surfaces.empty()) return out;
+  const ge::morph::Frame& frame = model.frames.front();
+  out.pos = frame.positions;
+  out.st = model.st;
+  out.idx = model.indices;
+  if (frame.packed_normals.size() * 3 == out.pos.size()) {
+    out.normal.resize(out.pos.size());
+    for (size_t i = 0; i < frame.packed_normals.size(); ++i)
+      ge::morph::unpack_normal(frame.packed_normals[i], &out.normal[i * 3]);
+  }
+  for (const ge::morph::Surface& surface : model.surfaces) {
+    if (surface.materials.empty()) continue;
+    std::string name = surface.materials.front();
+    if (const size_t dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    Q3BannerPart part{surface.first_index, surface.index_count, {}};
+    const br::Material* m = material(name);
+    if (m != nullptr && m->scripted && !m->refused()) {
+      for (const br::Stage& stage : m->stages) {
+        if (std::optional<Q3BannerLayer> layer = layer_of(picture, stage))
+          part.layers.push_back(std::move(*layer));
+        if (m->combine != br::Combine::add || stage.layers[1].frames.empty() || part.layers.empty())
+          continue;
+        // A second layer added to the first: drawn as a stage of its own over it.
+        br::Stage second = stage;
+        second.layers[0] = stage.layers[1];
+        if (std::optional<Q3BannerLayer> layer = layer_of(picture, second)) {
+          layer->adds = part.layers.back().adds;
+          part.layers.push_back(std::move(*layer));
+        }
+      }
+    } else if (std::optional<ui::Image> img = picture(name + ".tga")) {
+      part.layers.push_back({std::move(*img), false, false, {}, {}});
+    }
+    if (light_only && std::any_of(part.layers.begin(), part.layers.end(),
+                                  [](const Q3BannerLayer& l) { return !l.adds; }))
+      continue;
+    if (!part.layers.empty()) out.parts.push_back(std::move(part));
   }
   return out;
 }

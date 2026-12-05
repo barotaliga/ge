@@ -37,7 +37,7 @@ file system's have their own tables below).
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.cl_yawspeed | `cl_yawspeed 140` | Degrees a second the turn keys turn | done | `genres/shooter/controls.cpp` |
-| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | missing | rank 3: the setting is there (`genres/shooter/controls.cpp`) but defaults to 150 with this game loaded |
+| cvar.cl_pitchspeed | `cl_pitchspeed 140` | Degrees a second the look-up and look-down keys pitch | done | 140 with this game loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | cvar.cl_anglespeedkey | `cl_anglespeedkey 1.5` | How much faster the turn keys turn while the speed key is held | done | `genres/shooter/controls.cpp` |
 | cvar.cl_run | `cl_run 1` | Always run; the speed key then walks | done | `genres/shooter/controls.cpp` |
 | cvar.sensitivity | `sensitivity 5` | Mouse speed | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting's default is 5 while this game is loaded |
@@ -362,7 +362,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.exec | `exec <filename>` | Runs a config file (`.cfg` added); says `execing <file>` or `couldn't exec <file>` | done | `engine/console/console_builtins.cpp` |
 | cmd.vstr | `vstr <variablename>` | Runs a setting's text as a command line; the way the game's configs cycle and toggle | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `vstr` runs our `setting_run`, the setting's value put at the front of the buffer; held by `tests/shooters_edge_q3_game_screen_test.cpp` |
 | cmd.echo | `echo <text>` | Prints the text | done | `engine/console/console_builtins.cpp` |
-| cmd.wait | `wait [frames]` | Holds the rest of the line for one frame, or the number given | missing | lift to the engine: row M85 (clean room); rank 3: the command is there (`engine/console/console_builtins.cpp`) for one frame only: a count is not read |
+| cmd.wait | `wait [frames]` | Holds the rest of the line for one frame, or the number given | done | `engine/console/console_builtins.cpp` (`wait [frames]`, M85) |
 | cmd.toggle | `toggle <variable>` | Flips a setting between 0 and 1 | done | `engine/console/script.cpp` |
 | cmd.set | `set <variable> <value>` | Sets a setting, making it when it is new | done | `engine/console/console_builtins.cpp` |
 | cmd.seta | `seta <variable> <value>` | Sets it and marks it saved in the config | done | `engine/console/console_builtins.cpp` |
@@ -402,15 +402,15 @@ The common layer's own settings a player or a config can touch.
 | con.line.slash | `\<command>` or `/<command>` | A line starting with a slash is always a command | done | `engine/console/view.hpp` |
 | con.line.chat | (a line with no slash) | Disconnected it is a command; in a game it is said to everyone | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: while this game is loaded a bare line is a command when its first word is a command, an alias or a setting, else said to everyone (the console's own third way, `engine/console/view.hpp`); the game itself says every bare line in a match |
 | con.key.tab | `TAB` | Completes a command's or a setting's name; lists the matches when there are several | done | `engine/console/view.hpp` |
-| con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | missing | lift to the engine: row M85 (clean room); rank 3: the arrows do (`engine/console/view.hpp`); verify: Ctrl-P, Ctrl-N and the shifted wheel |
+| con.key.history | `UPARROW`, `DOWNARROW`, `KP_UPARROW`, `KP_DOWNARROW`, `CTRL-P`, `CTRL-N`, `SHIFT-MWHEELUP`, `SHIFT-MWHEELDOWN` | Walk the lines typed before | done | `engine/console/view.cpp`: the arrows; Ctrl-P, Ctrl-N and Shift-wheel in `engine/ui/console_keys.cpp` (M85) |
 | con.key.page | `PGUP`, `PGDN` | Scroll the console's text | done | `engine/console/view.hpp` |
-| con.key.wheel | `MWHEELUP`, `MWHEELDOWN` (with `CTRL` faster) | Scroll the console's text | missing | lift to the engine: row M85 (clean room); rank 3: verify: the wheel scrolls, and Ctrl scrolls faster |
-| con.key.top | `CTRL-HOME`, `CTRL-END` | Jump to the oldest and the newest line | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.clear | `CTRL-L` | Clears the console | missing | lift to the engine: row M85 (clean room); rank 3: verify |
+| con.key.wheel | `MWHEELUP`, `MWHEELDOWN` (with `CTRL` faster) | Scroll the console's text | done | `engine/ui/console_keys.cpp`: three lines a notch, a page with Ctrl (M85) |
+| con.key.top | `CTRL-HOME`, `CTRL-END` | Jump to the oldest and the newest line | done | `engine/ui/console_keys.cpp`: Ctrl-Home, Ctrl-End (M85) |
+| con.key.clear | `CTRL-L` | Clears the console | done | `engine/ui/console_keys.cpp`: Ctrl-L (M85) |
 | con.key.edit | `LEFTARROW`, `RIGHTARROW`, `HOME`, `END`, `CTRL-A`, `CTRL-E`, `DEL`, `BACKSPACE`, `CTRL-H` | Move and delete in the line | done | `engine/console/view.hpp` (left, right, home, end, backspace, delete); verify: the Ctrl spellings |
-| con.key.paste | `CTRL-V`, `SHIFT-INS` | Pastes the clipboard | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.clearline | `CTRL-C` | Empties the line | missing | lift to the engine: row M85 (clean room); rank 3: verify |
-| con.key.overstrike | `INS` | Switches between inserting and typing over | missing | lift to the engine: row M85 (clean room); rank 3: verify |
+| con.key.paste | `CTRL-V`, `SHIFT-INS` | Pastes the clipboard | done | `engine/ui/console_keys.cpp`: Ctrl-V, Command-V, Shift-Insert (M85) |
+| con.key.clearline | `CTRL-C` | Empties the line | done | `engine/ui/console_keys.cpp`: Ctrl-C with nothing selected (M85) |
+| con.key.overstrike | `INS` | Switches between inserting and typing over | done | `engine/console/view.cpp`: Insert (M85) |
 | con.notify | (notify lines) | The newest lines show at the top of the screen for `con_notifytime` seconds; a line starting `[skipnotify]` goes to the console only | missing | rank 3: the notify lines are there (`engine/console/view.cpp`); the `[skipnotify]` mark is not read |
 | con.chat.prompt | `say:` / `say_team:` | The chat line's prompt, drawn big at the top left | done | `engine/console/view.hpp` (the chat line, our own prompt) |
 | con.chat.send | `ENTER` / `ESCAPE` on the chat line | Enter sends `say`, `say_team` or `tell <number>`; Escape closes it unsent | done | `engine/console/view.hpp` |
@@ -468,7 +468,7 @@ spellings (`engine/console/binds.cpp`).
 | key.alt | `ALT` | Either Alt | done | `engine/console/binds.cpp` |
 | key.ctrl | `CTRL` | Either Ctrl | done | `engine/console/binds.cpp` |
 | key.shift | `SHIFT` | Either Shift | done | `engine/console/binds.cpp` |
-| key.command | `COMMAND` | The Mac's command key | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.command | `COMMAND` | The Mac's command key | done | `engine/console/binds.cpp`: `command` (M85) |
 | key.capslock | `CAPSLOCK` | Caps Lock | done | `engine/console/binds.cpp` |
 | key.f1-f12 | `F1` .. `F12` | The function keys | done | `engine/console/binds.cpp` |
 | key.ins | `INS` | Insert | done | `engine/console/binds.cpp` |
@@ -497,9 +497,9 @@ spellings (`engine/console/binds.cpp`).
 | key.kp_slash | `KP_SLASH` | Keypad slash | done | `engine/console/binds.cpp` |
 | key.kp_minus | `KP_MINUS` | Keypad minus | done | `engine/console/binds.cpp` |
 | key.kp_plus | `KP_PLUS` | Keypad plus | done | `engine/console/binds.cpp` |
-| key.kp_numlock | `KP_NUMLOCK` | Num Lock | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.kp_numlock | `KP_NUMLOCK` | Num Lock | done | `engine/console/binds.cpp`: `kp_numlock` (M85) |
 | key.kp_star | `KP_STAR` | Keypad star | done | `engine/console/binds.cpp` |
-| key.kp_equals | `KP_EQUALS` | Keypad equals (a Mac's keypad) | missing | lift to the engine: row M85 (clean room); rank 3: no such key name |
+| key.kp_equals | `KP_EQUALS` | Keypad equals (a Mac's keypad) | done | `engine/console/binds.cpp`: `kp_equals` (M85) |
 | key.pause | `PAUSE` | Pause | done | `engine/console/binds.cpp` |
 | key.semicolon | `SEMICOLON` | The `;` key, named because a `;` splits commands | done | `engine/console/binds.cpp` |
 | key.char | `<one printable character>` | Any other key by the character on it (`a`, `1`, `[`, `=`) | done | `engine/console/binds.cpp` |

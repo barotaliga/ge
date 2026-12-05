@@ -293,6 +293,16 @@ void add_q3_config_names(con::Console& c) {
            .values = "0: their full detail; 1..16: each step halves it (1 the default)",
            .overlap = con::Overlap::same,
            .related = "r_texturemode"});
+  // The look keys pitch at the game's own speed, the same as its turn keys'.
+  if (v.find("cl_pitchspeed") != nullptr)
+    v.add({.name = "cl_pitchspeed",
+           .fallback = "140",
+           .flags = con::kArchive,
+           .help = "How fast +lookup, +lookdown and +klook's keys look, in degrees a second.",
+           .min = 0,
+           .max = 1000,
+           .values = "0..1000: that many degrees (140 the default)",
+           .overlap = con::Overlap::same});
   // What a join tells the server of the player beside the name, the rate and the figure.
   v.add({.name = "snaps",
          .fallback = "40",

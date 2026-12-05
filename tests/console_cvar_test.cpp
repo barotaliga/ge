@@ -2,6 +2,7 @@
 //
 // ge:summary Tests the cvar registry: kinds, clamps, bound fields, tiers, latch, info strings
 // ge:keywords test cvar cvars bind tier server cheat latch info-string apply_info
+// ge:keywords on_change add_inverse_synonym inverse-synonym
 // ge:skill console testing
 #include "check.hpp"
 #include "console/cvar.hpp"
@@ -297,4 +298,58 @@ TEST(meta_cvars_imply_restore_and_refuse_a_loop) {
   CHECK_MSG(error == "its levels loop: cl_b 1 > cl_a 1 > cl_b 1 (take one of those includes out)",
             error);
   CHECK(cv.meta("cl_b") == nullptr);
+}
+
+// A game's setting that runs the other way: its brightness, higher brighter, is 1 over ours,
+// lower brighter. 0 has no inverse and is refused.
+TEST(an_inverse_synonym_reads_and_writes_one_over_ours) {
+  Cvars cv;
+  cv.add({.name = "gamma", .fallback = "1", .min = 0.25, .max = 4});
+  CHECK(!cv.add_inverse_synonym("r_gamma", "gamma", 0));
+  CHECK(cv.add_inverse_synonym("r_gamma", "gamma"));
+  const Synonym* s = cv.synonym("r_gamma");
+  CHECK(s != nullptr && s->mapped() && s->inverse);
+  if (s == nullptr) return;
+  CHECK(cv.set("r_gamma", "2", Source::local) == SetResult::changed);
+  CHECK(cv.find("gamma")->value == "0.5");
+  CHECK(cv.set("gamma", "0.8", Source::local) == SetResult::changed);
+  CHECK(cv.synonym_value(*s) == "1.25");
+  CHECK(cv.set("r_gamma", "0", Source::local) == SetResult::unmapped);
+  CHECK(cv.find("gamma")->value == "0.8");
+  CHECK(Cvars::mapped_words(*s) == "a number (1 over gamma)");
+}
+
+// A setting that writes others when it changes (a mode's number writing the window's size), from
+// a set, a reset or a lock alike; one that stays the same writes nothing.
+TEST(on_change_runs_after_each_change_of_value) {
+  Cvars cv;
+  cv.add({.name = "vid_geometry", .fallback = "640x480", .kind = CvarKind::text});
+  cv.add({.name = "r_mode", .fallback = "3", .kind = CvarKind::integer});
+  CHECK(!cv.on_change("no_such", [](const Cvar&) {}));
+  int calls = 0;
+  CHECK(cv.on_change("r_mode", [&](const Cvar& c) {
+    ++calls;
+    cv.set("vid_geometry", c.integer() == 4 ? "800x600" : "640x480", Source::code);
+  }));
+  CHECK(cv.set("r_mode", "4", Source::local) == SetResult::changed && calls == 1);
+  CHECK(cv.find("vid_geometry")->value == "800x600");
+  CHECK(cv.set("r_mode", "4", Source::local) == SetResult::same && calls == 1);
+  CHECK(cv.set("r_mode", "3", Source::code) == SetResult::changed && calls == 2);
+  CHECK(cv.find("vid_geometry")->value == "640x480");
+  cv.on_change("r_mode", nullptr);
+  cv.set("r_mode", "4", Source::local);
+  CHECK(calls == 2 && cv.find("vid_geometry")->value == "640x480");
+}
+
+// A change that sets itself again stops after a few rounds instead of running forever.
+TEST(on_change_that_feeds_itself_stops) {
+  Cvars cv;
+  cv.add({.name = "n", .fallback = "0"});
+  int calls = 0;
+  cv.on_change("n", [&](const Cvar& c) {
+    ++calls;
+    cv.set("n", std::to_string(c.integer() + 1), Source::code);
+  });
+  cv.set("n", "1", Source::local);
+  CHECK(calls == 4);
 }

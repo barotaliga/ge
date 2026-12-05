@@ -134,6 +134,10 @@ bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map);
 // with no such setting (Quake III Arena's, a match of players in every game type), a game
 // module's own.
 bool bot_seats_match(const sv::RulesRunner& rules);
+// Whether `rules` want bots seated on their own (a game module's count of players), and what they
+// ask this frame (bot_module.hpp's `BotWish`; empty for rules that keep no count).
+bool bot_seats_wanted(const sv::RulesRunner& rules);
+void bot_seats_wish(const sv::RulesRunner& rules, BotWish& out);
 // A background nav landed when it is done: every seated bot's fighter made on it, or, when it
 // found no floor, every bot emptied into `gone`. True when it landed this call.
 bool bot_seats_land(BotSeats& b, const sv::RulesRunner& rules);

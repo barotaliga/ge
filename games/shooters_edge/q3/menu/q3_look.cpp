@@ -192,70 +192,22 @@ std::optional<ui::Image> picture(const FindFile& find, std::string_view path) {
   return std::nullopt;
 }
 
-// A material's stage as the banner draws it; nothing when the stage has no picture the files hold.
-std::optional<Q3BannerLayer> banner_layer(const FindFile& find, const ge::brush::Stage& stage) {
-  using ge::brush::Factor;
-  const ge::brush::Layer& from = stage.layers[0];
-  if (!stage.active || from.frames.empty()) return std::nullopt;
-  Q3BannerLayer out;
-  const ge::brush::Picture& named = from.frames.front();
-  if (named.kind == ge::brush::PictureKind::file) {
-    std::optional<ui::Image> img = picture(find, named.name);
-    if (!img) return std::nullopt;
-    out.picture = std::move(*img);
-  } else {
-    out.picture = ui::make_image(1, 1, kWhite);
-  }
-  out.adds = stage.dst == Factor::one;
-  out.mirrored = from.coords == ge::brush::CoordsFrom::environment;
-  out.moves = from.moves;
-  if (stage.colour == ge::brush::ColourFrom::wave) out.wave = stage.colour_wave;
-  return out;
-}
-
 // The banner's model, each of its parts with the stages the packs' script gives its material (a
 // material with no script: its picture alone, covering).
 Q3Banner banner_of(const FindFile& find) {
-  Q3Banner out;
   std::vector<uint8_t> store;
   std::span<const uint8_t> bytes = find("models/mapobjects/banner/banner5.md3", store);
   ge::morph::Model model;
   std::string why;
-  if (bytes.empty() || !ge::morph::read_model(bytes, "banner5.md3", &model, &why) ||
-      model.frames.empty() || model.surfaces.empty())
-    return out;
+  if (bytes.empty() || !ge::morph::read_model(bytes, "banner5.md3", &model, &why)) return {};
   ge::brush::ScriptFile script{"scripts/models.shader", {}};
   bytes = find(script.name, store);
   script.text.assign(bytes.begin(), bytes.end());
   const ge::brush::MaterialBook book =
       ge::brush::read_materials({&script, 1}, {}, {.merge_layers = false});
-  const ge::morph::Frame& frame = model.frames.front();
-  out.pos = frame.positions;
-  out.st = model.st;
-  out.idx = model.indices;
-  if (frame.packed_normals.size() * 3 == out.pos.size()) {
-    out.normal.resize(out.pos.size());
-    for (size_t i = 0; i < frame.packed_normals.size(); ++i)
-      ge::morph::unpack_normal(frame.packed_normals[i], &out.normal[i * 3]);
-  }
-  for (const ge::morph::Surface& surface : model.surfaces) {
-    if (surface.materials.empty()) continue;
-    std::string name = surface.materials.front();
-    if (const size_t dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
-    std::transform(name.begin(), name.end(), name.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    Q3BannerPart part{surface.first_index, surface.index_count, {}};
-    const ge::brush::Material* material = book.find(name);
-    if (material != nullptr && material->scripted && !material->refused()) {
-      for (const ge::brush::Stage& stage : material->stages)
-        if (std::optional<Q3BannerLayer> layer = banner_layer(find, stage))
-          part.layers.push_back(std::move(*layer));
-    } else if (std::optional<ui::Image> img = picture(find, name + ".tga")) {
-      part.layers.push_back({std::move(*img), false, false, {}, {}});
-    }
-    if (!part.layers.empty()) out.parts.push_back(std::move(part));
-  }
-  return out;
+  return q3_banner_of(
+      model, [&](std::string_view name) { return book.find(name); },
+      [&](std::string_view path) { return picture(find, path); }, false);
 }
 
 void draw_own(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLookFrame& frame,

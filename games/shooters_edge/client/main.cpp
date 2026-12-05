@@ -1812,9 +1812,8 @@ int run_main(int argc, char** argv) {
     }
     cl::send_user_info(listen, console, user_info);    // the name and colours, as they change
     listen.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
-    // The lobby's screen (hud/lobby_page.hpp, or the classic look's): the player is not on the
-    // map, so it is drawn over the main menu's backdrop while the server runs on (the bots and the
-    // warmup fight on without him), until he joins the warmup or the match starts.
+    // The lobby's screen (hud/lobby_page.hpp, or the classic look's) over the main menu's backdrop
+    // while the server runs on, until the player joins the warmup or the match starts.
     if (cl::on_lobby_screen(listen)) {
       const int frames = cl::listen_advance(listen, wall, ge::shooter::MoveCmd{});
       cl::record_tick(recorder, listen, frames, console);
@@ -1963,6 +1962,7 @@ int run_main(int argc, char** argv) {
     cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
     cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art),
                            pacing.times, win.show_turtle, false);
+    voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
     cl::draw_cinematic(overlay, listen.film, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);

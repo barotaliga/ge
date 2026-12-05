@@ -40,6 +40,30 @@ cl::VoiceStanding match_at(int32_t ms) {
   return s;
 }
 
+// A medal earned shows three seconds, fading at the end; one earned meanwhile waits its turn. A row
+// of as many as the player has, or from ten on one and the count under it.
+TEST(a_medal_shows_its_time_and_the_next_waits) {
+  gc::Q3MedalShow show;
+  gc::Q3AwardCounts none = {}, one = {}, two = {};
+  one[size_t(gc::Q3Award::excellent)] = 1;
+  two = one;
+  two[size_t(gc::Q3Award::humiliation)] = 1;
+  gc::q3_medal_frame(show, none, one, 1000);
+  CHECK(show.award == int(gc::Q3Award::excellent) && show.count == 1);
+  gc::q3_medal_frame(show, one, two, 2000);
+  CHECK(show.award == int(gc::Q3Award::excellent) && show.waiting_n == 1);
+  CHECK(gc::q3_medal_alpha(show, 2000) == 1.0F);
+  CHECK(gc::q3_medal_alpha(show, 3900) < 1.0F && gc::q3_medal_alpha(show, 3900) > 0);
+  gc::q3_medal_frame(show, two, two, 4000);
+  CHECK(show.award == int(gc::Q3Award::humiliation) && show.since_ms == 4000);
+  CHECK(gc::q3_medal_alpha(show, 7000) == 0);
+
+  const gc::Q3MedalLayout three = gc::q3_medal_layout(3, 1);
+  CHECK(three.medals == 3 && !three.count_shown && three.x == (640 - 3 * 48) / 2.0F);
+  const gc::Q3MedalLayout twelve = gc::q3_medal_layout(12, 2);
+  CHECK(twelve.medals == 1 && twelve.count_shown && twelve.count_x == (640 - 16) / 2.0F);
+}
+
 }  // namespace
 
 // The lobby's count down: "prepare" as it is set, each of its last three seconds, "fight" as the

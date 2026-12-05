@@ -19,9 +19,11 @@ namespace con = ge::console;
 
 constexpr uint16_t kGrave = 53;   // the key under the tilde
 constexpr uint16_t kNonUs = 100;  // the ISO key, the key under Escape on some Macs (binds.cpp)
-constexpr uint16_t kF1 = 58, kF12 = 69;  // the function keys run their binds over a menu
-constexpr uint16_t kC = 6;               // C: with Command or Ctrl, a copy
-constexpr uint16_t kV = 25;              // V: with Command or Ctrl, a paste
+constexpr uint16_t kF1 = 58, kF12 = 69;        // the function keys run their binds over a menu
+constexpr uint16_t kC = 6;                     // C: with Command or Ctrl, a copy
+constexpr uint16_t kV = 25;                    // V: with Command or Ctrl, a paste
+constexpr uint16_t kL = 15, kN = 17, kP = 19;  // with Ctrl: clear the screen, the history
+constexpr uint16_t kInsert = 73, kHome = 74, kEnd = 77;
 constexpr uint16_t kLeftGui = 227, kRightGui = 231;  // the Command keys
 
 // The code point as UTF-8.
@@ -68,6 +70,8 @@ std::optional<con::EditKey> edit_key(uint16_t usage) {
       return con::EditKey::backspace;
     case 43:
       return con::EditKey::tab;
+    case 73:
+      return con::EditKey::insert;
     case 74:
       return con::EditKey::home;
     case 75:
@@ -125,6 +129,24 @@ void feed_console(con::Console& c, con::ConsoleView& view, const input::Queue& q
       if (chat_takes || console_takes) view.type(utf8(cp));
       continue;
     }
+    if (e.type == input::EventType::mouse_wheel) {
+      // Over the open console the wheel scrolls its lines (Ctrl a page a notch) or, with Shift,
+      // walks the history; a bind of the wheel runs only while it is up.
+      if (view.open() && !view.chatting()) {
+        keys.wheel += e.v[1];
+        const int notches = static_cast<int>(keys.wheel);
+        keys.wheel -= static_cast<float>(notches);
+        for (int i = 0; i < (notches < 0 ? -notches : notches); ++i) {
+          if (keys.shift)
+            view.key(notches > 0 ? con::EditKey::history_back : con::EditKey::history_forward);
+          else if (keys.ctrl)
+            view.key(notches > 0 ? con::EditKey::page_up : con::EditKey::page_down);
+          else
+            view.wheel(notches > 0 ? 1 : -1);
+        }
+      }
+      continue;
+    }
     if (e.type != input::EventType::key) continue;
     const bool down = e.v[0] > 0.5f;
     const std::string_view key = con::usage_key(e.code);
@@ -134,6 +156,25 @@ void feed_console(con::Console& c, con::ConsoleView& view, const input::Queue& q
     if (e.code == kLeftGui || e.code == kRightGui) keys.cmd = down;
     const bool typing = view.typing();
     if (typing && down) {
+      // With Ctrl held the editing keys that mean more: the screen and the line cleared, the
+      // history walked, the oldest and newest lines; Shift-Insert pastes. None presses a bind.
+      std::optional<con::EditKey> held_edit;
+      if (keys.ctrl && !keys.alt) {
+        if (e.code == kL) held_edit = con::EditKey::clear_screen;
+        if (e.code == kP) held_edit = con::EditKey::history_back;
+        if (e.code == kN) held_edit = con::EditKey::history_forward;
+        if (e.code == kHome) held_edit = con::EditKey::top;
+        if (e.code == kEnd) held_edit = con::EditKey::bottom;
+        if (e.code == kC && !view.has_selection()) held_edit = con::EditKey::clear_line;
+      }
+      if (held_edit) {
+        view.key(*held_edit);
+        continue;
+      }
+      if (e.code == kInsert && keys.shift && keys.paste) {
+        view.type(paste_line(keys.paste()));
+        continue;
+      }
       if (const auto edit = edit_key(e.code)) view.key(*edit);
       // A paste: the clipboard typed at the cursor; the V presses no bind.
       if (e.code == kV && (keys.cmd || keys.ctrl) && keys.paste) {

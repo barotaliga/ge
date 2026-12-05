@@ -7,7 +7,8 @@
 //
 // THE INPUT LINE. Typed text is edited in place (left, right, home, end, backspace, delete), Tab
 // completes a name (twice: lists every match), Down and Up walk the suggestions (AUTOCOMPLETE)
-// or else the history, Page Up and Page Down scroll the lines. Enter submits it:
+// or else the history, Page Up, Page Down and the wheel scroll the lines (the other keys:
+// docs/console.md § The drop-down console). Enter submits it:
 //   - a line starting with `/` or `\` is a command (that character dropped): `/r_bloom 0`;
 //   - a line starting with `//` is a note: shown in the scrollback, never run or said;
 //   - any other line is a CHAT message (`say <line>`) while `con_chat` is 1 (a multiplayer game
@@ -50,12 +51,11 @@
 // ge:summary The drop-down console: scrollback by kind, the input line, history, / commands, chat
 // ge:keywords console view drop-down tilde backquote toggleconsole scrollback history input-line
 // ge:keywords chat say say_team say_near proximity whisper message server event notify
-// ge:keywords chat-line messagemode chat-prompt typing
+// ge:keywords chat-line messagemode chat-prompt typing value-suggestions synonym-note autocomplete
 // ge:keywords completion tab con_height con_chat con_speed con_lines slash-command loading full
 // ge:keywords background gradient colour con_bgtop con_bgbottom con_bgalpha con_bgimage con_font
-// ge:keywords value-suggestions synonym-note
-// ge:keywords autocomplete suggestion suggestions hint con_suggest condump con_clock game_chat
-// ge:keywords con_history con_scroll scroll-back
+// ge:keywords suggestion suggestions hint con_suggest condump con_clock game_chat
+// ge:keywords con_history con_scroll scroll-back overstrike insert paste ctrl-l ctrl-c wheel
 // ge:keywords clearnotify remotemode rcon con_scale foot loading download-bar
 // ge:skill console
 // ge:test tests/console_view_test.cpp
@@ -161,7 +161,14 @@ enum class EditKey : uint8_t {
   down,
   page_up,
   page_down,
-  escape
+  escape,
+  clear_screen,     // the scrollback emptied (Ctrl-L)
+  clear_line,       // the typed line emptied (Ctrl-C with nothing selected)
+  history_back,     // the line typed before, whatever the suggestions (Ctrl-P, Shift-wheel up)
+  history_forward,  // the line typed after it (Ctrl-N, Shift-wheel down)
+  insert,           // typing over the line instead of into it, and back (Insert)
+  top,              // the scrollback at its oldest line (Ctrl-Home)
+  bottom            // the scrollback at its newest line (Ctrl-End)
 };
 
 // The file the typed lines are kept in across runs (beside the config).
@@ -238,6 +245,10 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // TYPING: into the chat line while it is open, else into the console's input line.
   void type(std::string_view text);
   void key(EditKey k);
+  // The wheel: `notches` up (positive) scroll back that many steps of three lines, down forward.
+  void wheel(int notches);
+  // Typing over the characters under the cursor (Insert switches it); the cursor is drawn so.
+  bool overstrike() const { return overstrike_; }
   const std::string& input() const { return input_; }
   size_t cursor() const { return cursor_; }
   const std::vector<std::string>& history() const { return history_; }
@@ -355,8 +366,9 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void remember(const std::string& line);  // a typed line kept (con_history)
   std::string input_;
   size_t cursor_ = 0;
-  int history_at_ = -1;  // -1: the line being typed; else an index into history_
-  std::string typed_;    // the line being typed while the history is walked
+  bool overstrike_ = false;  // Insert: typed characters replace the ones under the cursor
+  int history_at_ = -1;      // -1: the line being typed; else an index into history_
+  std::string typed_;        // the line being typed while the history is walked
   int scroll_ = 0;
   bool open_ = false;
   int selected_ = -1;  // the suggestion Up and Down moved to; -1: none

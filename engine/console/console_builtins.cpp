@@ -345,8 +345,19 @@ void register_builtin_commands(Console& con) {
       });
   con.set_command_related("cfg_save", "exec");
   con.add_command(
-      "wait", "wait: Runs the rest of the line on the next frame.",
-      [](Console& c, const Args&) { c.wait(); }, kStuffable);
+      "wait", "wait [frames]: Runs the rest of the line on the next frame, or that many later.",
+      [](Console& c, const Args& a) {
+        int frames = 1;
+        if (a.size() >= 2) {
+          frames = 0;
+          for (const char ch : a[1]) {
+            if (ch < '0' || ch > '9' || frames > 100000) break;
+            frames = frames * 10 + (ch - '0');
+          }
+        }
+        c.wait(frames);
+      },
+      kStuffable);
   con.set_command_related("wait", "text");
   con.add_command("meta",
                   "meta <name> <level> \"<name> <value>; ...\" ...: Makes a setting whose levels "
