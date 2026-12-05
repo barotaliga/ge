@@ -290,6 +290,10 @@ yet starts from the defaults and is made by the first save.
     in quotes (`semicolon`); a character typed with shift (`+`, `_`, `{`, `?`, `!`…, as in the
     classic games' own configs) is shift and its key on the US layout: `+` is `shift+=`, `_` is
     `shift+-`.
+  - a game's own spellings, while that game is loaded: the game hands `set_game_key_names` a
+    function that answers our name for each of its names (a numbered joystick button as a
+    `pad_` key, say), and clears it when it goes; a name it answers with no key of ours names
+    nothing, so its bind is refused like any unknown key.
 - **Modifiers** come before the key: `ctrl+s`, `alt+shift+f1` (kept in the order ctrl, alt,
   shift). A key held with modifiers runs its modified bind if it has one, else its own.
 - **Modes**: `game` (the default), `console`, `menu` and `demo` each keep their own table.

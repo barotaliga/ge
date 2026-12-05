@@ -163,14 +163,21 @@ constexpr std::pair<char, std::string_view> kShifted[] = {
     {'%', "5"}, {'^', "6"}, {'&', "7"}, {'*', "8"}, {'(', "9"},  {')', "0"},
 };
 
+GameKeyNames g_game_names = nullptr;
+
 std::string new_name(const std::string& key) {
   if (key == ";") return "semicolon";  // a config can name it only in quotes
   for (const auto& [old, now] : kOldNames)
     if (key == old) return std::string(now);
+  if (g_game_names != nullptr) {
+    if (std::string ours = g_game_names(key); !ours.empty()) return ours;
+  }
   return key;
 }
 
 }  // namespace
+
+void set_game_key_names(GameKeyNames names) { g_game_names = names; }
 
 bool normalize_key(std::string_view name, std::string& out) {
   out.clear();

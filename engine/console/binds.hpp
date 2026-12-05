@@ -28,6 +28,7 @@
 // ge:summary Binds: key names, modifiers, the bind tables by mode, press and release
 // ge:keywords bind binds key keys key-name modifier ctrl alt shift mode game menu demo
 // ge:keywords plus-command button held press release normalize_key mouse gamepad
+// ge:keywords game-key-names set_game_key_names joystick aux hex-key-name
 // ge:keywords uparrow lctrl rctrl kp_home old-key-names command kp_numlock kp_equals
 // ge:keywords usage_key hid usage scancode
 // ge:keywords keep_defaults bind-changes player-binds default-binds
@@ -58,6 +59,15 @@ bool known_key(std::string_view key);
 // `name` in canonical form: lower case, modifiers in the order ctrl, alt, shift, each known, and
 // a known key last. False (with `out` empty) when it names no key.
 bool normalize_key(std::string_view name, std::string& out);
+
+// A game's own spellings of keys: given one part of a key's name (lower case, no modifiers), the
+// name of ours it means (`joy1` -> `pad_a`), or empty when the game has no such spelling. Asked
+// after the older spellings above and before the name is checked, so a game's configs bind
+// through its own names; what it answers must be a known key, or the name names nothing.
+using GameKeyNames = std::string (*)(std::string_view part);
+// Sets the loaded game's spellings (nullptr: none, as when no game or the game unloads). Only the
+// game that is loaded has its spellings: set them when it loads, clear them when it goes.
+void set_game_key_names(GameKeyNames names);
 
 // The name a bind uses for the keyboard key with USB HID usage `usage` (the physical key, as
 // the input layer numbers it: 4 is `a`, 53 is `` ` ``, 225 is `shift`); empty for a key no bind
