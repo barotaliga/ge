@@ -307,22 +307,24 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int nodelta = 0;          // the whole frames it asked for (a move acknowledging none)
   bool heard_once = false;  // a packet came since it connected (sv_ghosttime)
   int64_t moves = 0, bad_checksums = 0, frames = 0, full_frames = 0;
-  bool told_origins = false;       // agreed the download origin (`*ge_ext` bit 4)
-  bool told_moves = false;         // agreed the other players' moves (`*ge_ext` bit 8)
-  bool told_share = false;         // agreed the easy jump's share (`*ge_ext` bit 16)
-  int share_sent = -1;             // the share last told, thousandths (-1: none yet)
-  bool told_tag = false;           // agreed the logins' key tag (`*ge_ext` bit 32)
-  bool tag_sent = false;           // and was told it
-  bool told_feel = false;          // agreed the move's feel (`*ge_ext` bit 64)
-  std::vector<uint8_t> feel_sent;  // the feel's message last sent (empty: none yet)
-  bool told_voice = false;         // agreed voice (`*ge_ext` bit 128)
-  bool told_frames = false;        // agreed every rules frame (`*ge_ext` bit 256)
-  bool told_hits = false;          // agreed the damage it dealt (`*ge_ext` bit 1024)
-  bool told_match = false;         // agreed the match's phase (`*ge_ext` bit 65536)
-  std::string match_sent = "\n";   // the phase last told ("\n": none yet; "" no lobby)
-  bool told_looks = false;         // agreed Quake's looks by name (`*ge_ext` bit 1)
-  TalkState talk;                  // its voice's target, mutes (voice_route.hpp)
-  std::vector<uint8_t> voice_out;  // voices relayed to it this tick (svc 121 each), unreliable
+  bool told_origins = false;         // agreed the download origin (`*ge_ext` bit 4)
+  bool told_moves = false;           // agreed the other players' moves (`*ge_ext` bit 8)
+  bool told_share = false;           // agreed the easy jump's share (`*ge_ext` bit 16)
+  int share_sent = -1;               // the share last told, thousandths (-1: none yet)
+  bool told_tag = false;             // agreed the logins' key tag (`*ge_ext` bit 32)
+  bool tag_sent = false;             // and was told it
+  bool told_feel = false;            // agreed the move's feel (`*ge_ext` bit 64)
+  std::vector<uint8_t> feel_sent;    // the feel's message last sent (empty: none yet)
+  bool told_voice = false;           // agreed voice (`*ge_ext` bit 128)
+  bool told_frames = false;          // agreed every rules frame (`*ge_ext` bit 256)
+  bool told_hits = false;            // agreed the damage it dealt (`*ge_ext` bit 1024)
+  bool told_match = false;           // agreed the match's phase (`*ge_ext` bit 65536)
+  std::string match_sent = "\n";     // the phase last told ("\n": none yet; "" no lobby)
+  bool told_scores = false;          // agreed every player's frags (`*ge_ext` bit 131072)
+  std::vector<uint8_t> scores_sent;  // the frags' message last sent (empty: none yet)
+  bool told_looks = false;           // agreed Quake's looks by name (`*ge_ext` bit 1)
+  TalkState talk;                    // its voice's target, mutes (voice_route.hpp)
+  std::vector<uint8_t> voice_out;    // voices relayed to it this tick (svc 121 each), unreliable
   int64_t voice_in = 0, voice_heard = 0;  // its voice messages taken; voices relayed to it
   bool told_back = false;                 // agreed the items coming back (`*ge_ext` bit 512)
   bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
@@ -483,6 +485,9 @@ void q2_net_frame(Q2NetServer& s, int64_t now_us);
 // bullets, grenades, rockets, cells, slugs, then the mission packs' kinds) as 16-bit counts,
 // little-endian.
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body);
+// Every player's frags as the clients that agreed `*ge_ext` bit 131072 are told them (svc 115):
+// the count, then each player in the game's slot and frags (a byte, then two, low first).
+std::vector<uint8_t> q2_scores_message(const Q2NetServer& s);
 // The bit of that message's count of ammunition kinds that says the weapon rows past 32 follow
 // the ammunition (four more bytes of the mask).
 inline constexpr int kArsenalMoreRows = 0x80;

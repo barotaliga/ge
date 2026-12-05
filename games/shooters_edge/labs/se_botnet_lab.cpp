@@ -16,6 +16,7 @@
 // ge:skill bots labs
 // ge:test tests/shooterbots_net_pilot_test.cpp
 #include <cmath>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -84,6 +85,8 @@ struct Run {
   std::vector<sh::Vec3f> trail;
   double seconds = 0, path = 0, ground_s = 0, run_s = 0, still_s = 0, speed_sum = 0;
   int items = 0;
+  // Standing time by who had the hands: "net", or the pilot's mode.
+  std::map<std::string, double> still_by;
   sb::NetPilotStats net;
   std::string error;
 };
@@ -132,7 +135,12 @@ Run run_once(const cl::LoadedMap& map, const std::string& entities, cn::TeamNav&
       r.ground_s += kDt;
       r.speed_sum += flat * kDt;
       if (flat >= kRunSpeed) r.run_s += kDt;
-      if (flat < kStill) r.still_s += kDt;
+      if (flat < kStill) {
+        r.still_s += kDt;
+        r.still_by[f.bot.net.driving ? std::string("net")
+                                     : std::string("pilot ") +
+                                           sb::pilot_mode_name(f.bot.pilot.pilot.mode)] += kDt;
+      }
     }
     if (frame % 4 == 0) r.trail.push_back(e.origin);
     r.seconds += kDt;
@@ -244,6 +252,16 @@ void run(gl::Lab& lab) {
                       std::to_string(r->net.decisions), std::to_string(r->net.hand_backs)});
   }
   lab.table(t);
+  gl::LabTable still{"where the standing went on " + name + " (s on the ground slower than " +
+                         to_fixed(kStill, 0) + " u/s)",
+                     {"hands", "its pilot", "the net"},
+                     {}};
+  std::map<std::string, std::pair<double, double>> by;
+  for (const auto& [k, v] : pilot.still_by) by[k].first = v;
+  for (const auto& [k, v] : driven.still_by) by[k].second = v;
+  for (const auto& [k, v] : by)
+    still.rows.push_back({k, to_fixed(v.first, 1), to_fixed(v.second, 1)});
+  lab.table(still);
   lab.metric("pilot.walked", pilot.path, "units");
   lab.metric("net.walked", driven.path, "units");
   lab.metric("net.driven-share",

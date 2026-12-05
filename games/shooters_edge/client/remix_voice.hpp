@@ -103,16 +103,21 @@ void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
 // rules keep. `in_game` false when no match is hosted.
 VoiceStanding listen_voice_standing(const Listen& l);
 
-// When a demo's or a joined server's level began on its clock, kept from frame to frame.
+// When a demo's or a joined server's level (or its match) began on its clock, and its count down,
+// kept from frame to frame.
+inline constexpr double kCountDownLostS = 2.5;  // a count down silent this long was stopped
 struct DemoVoiceClock {
   int levels = -1;  // the level starts read when it was set
   double start = 0;
+  double starts = 0;   // when the match counted down to starts (0 none, -1 stopped)
+  double counted = 0;  // when its last centre print came
 };
 
 // What a demo watched or a server joined tells the voice of the player it follows: that player's
 // frags (QuakeWorld's and Quake's scores of every slot; Quake II's own frags stat, the others
-// unknown), the limits off the server's info, the time since the level began (`clock`), the
-// axe in hand and the damage dealt for the awards. No count down: the stream tells none.
+// unknown on a stock server; every player's on ours), the limits off the server's info, the time
+// since the level (or the match) began (`clock`), the count down a match server prints in the
+// centre ("Countdown: 9"), the axe or the railgun in hand, its slugs and the damage dealt.
 VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock);
 
 // Quake III Arena's install opened into `out` for its recordings (the games the window knows in

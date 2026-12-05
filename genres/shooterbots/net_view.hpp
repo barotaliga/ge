@@ -16,6 +16,16 @@
 //          dropped `kNetDropReach` units; the share it fell (0: floor there, 1: a pit)
 //   46..51 where he is going: the near goal and the far goal, each along his yaw, to its left and
 //          up, over 512 units, held to +-2
+//   52     the head room: his box traced 128 units up; the share it went (0: stuck)
+//   53..54 the ground's slope: the floor's normal along his yaw and to its left (0 off the ground)
+//   55     the liquid at his feet by its harm: none 0, water 1/3, slime 2/3, lava 1
+//   56..105 the ground round him: a `kNetGridSide` square of cells `kNetGridStep` apart, rows from
+//          one step behind him forward, columns from his left to his right; in each his box let
+//          down from his head room (64 at most) `kNetGridDepth` below him, two floats: the floor's
+//          height over his own, over 64 (a step 0.28, a ledge to jump 0.6, nothing within
+//          reach -3; 1.5 a wall or a ledge out of reach) and the liquid there by its harm
+// THE GROUND is why the view carries to maps it was never trained on: no input is a map's
+// coordinate, every one is the shape of the place round the player as he faces it.
 // THE GOALS are where the player will be a little later: for a recorded person the place he
 // really was once `kNetGoalNear` and `kNetGoalFar` units from here (hindsight); for a bot the
 // points that far along its route. By distance, never by time: a goal a second ahead tells the net
@@ -36,9 +46,10 @@
 //
 // Pure, deterministic (floats, core's libm), allocation-free.
 //
-// ge:summary The trained bot's view and answer: 52 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 106 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
-// ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row
+// ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
+// ge:keywords slope height-grid ledge liquid hazard map-independent
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -52,10 +63,13 @@
 
 namespace ge::shooterbots {
 
-inline constexpr uint32_t kNetViewVersion = 4;
+inline constexpr uint32_t kNetViewVersion = 5;
 inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
-inline constexpr int kNetInputs = 6 + kNetRays + 2 * kNetDrops + 6;
+inline constexpr int kNetGridSide = 5;
+inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
+inline constexpr int kNetInputs =
+    6 + kNetRays + 2 * kNetDrops + 6 + 4 + 2 * kNetGridSide * kNetGridSide;
 inline constexpr float kNetRayReach = 768;
 inline constexpr float kNetDropNear = 64, kNetDropFar = 192, kNetDropReach = 256;
 // How far off the two goals are, units in a straight line.

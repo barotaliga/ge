@@ -95,6 +95,7 @@ enum : uint8_t {
   kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
   kGeMoved = 117,       // and the newest of the player's moves through the node run
   kGeMatch = 116,       // and the match's phase (net/ge_ext.hpp)
+  kGeScores = 115,      // and every player's frags (net/ge_ext.hpp)
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose
@@ -1294,7 +1295,17 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         d.speedjump_share = static_cast<float>(std::min(1000, lo | hi << 8)) * 0.001f;
         break;
       }
+      case kGeScores: {  // every player's frags
+        const int n = m.u8();
+        for (int k = 0; k < n && !m.bad; k++) {
+          const int slot = m.u8(), frags = m.i16();
+          if (slot < 32) s.frags[static_cast<size_t>(slot)] = frags;
+        }
+        s.scores_told = true;
+        break;
+      }
       case kGeStats: {  // every player's state, in the multiplayer recordings' stat layout
+        s.scores_told = true;
         if (d.player_stats.size() < 32) d.player_stats.resize(32);
         const int n = m.u8();
         for (int k = 0; k < n && !m.bad; k++) {

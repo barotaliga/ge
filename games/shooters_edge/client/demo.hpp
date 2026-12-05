@@ -403,7 +403,10 @@ struct DemoState {
   float view_height = 22;     // over the origin, units
   int weapon_frame = 0;       // single: the held weapon's frame (client data)
   bool intermission = false;  // the level ended: the eye is the intermission's
-  bool following = false;     // a game joined as a spectator: he follows a player, the view is his
+  // Quake II: `frags` holds every player's (our server's message 115, or a multiview recording's
+  // 125); else only the player's own frags stat is known.
+  bool scores_told = false;
+  bool following = false;  // a game joined as a spectator: he follows a player, the view is his
   int32_t stats[kStatCount] = {};           // health, ammo, items ... (DemoStat)
   std::vector<std::string> models, sounds;  // precache lists, index 1 first ([0] is "")
   // Client: the visible weapons' list the server stuffed (`//vwep`,
