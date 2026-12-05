@@ -310,7 +310,7 @@ void run(gl::Lab& lab) {
     if (content == nullptr ||
         !cc::open_game_dir(basedir, std::string(content->base_dir), files, error, *content)) {
       lab.fail("se-q3-single: the files did not mount: " + error,
-               "Point --basedir at the folder that holds baseq3.");
+               "next: point --basedir at the folder that holds baseq3");
       return;
     }
     std::vector<uint8_t> store;
@@ -318,7 +318,7 @@ void run(gl::Lab& lab) {
     map = std::make_shared<br::Map>();
     if (bytes.empty() || !br::read_bsp(bytes, map.get(), &error)) {
       lab.fail("se-q3-single: maps/" + map_name + ".bsp did not read: " + error,
-               "Name a map the install holds (--map=q3dm3).");
+               "next: name a map the install holds (--map=q3dm3)");
       return;
     }
     spec.brushes = map;
