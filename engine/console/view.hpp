@@ -7,11 +7,8 @@
 //
 // THE INPUT LINE. Typed text is edited in place (left, right, home, end, backspace, delete), Tab
 // completes a name (twice: lists every match), Down and Up walk the suggestions (AUTOCOMPLETE)
-// or else the history (Ctrl-P and Ctrl-N, and the wheel with Shift, walk the history always),
-// Page Up and Page Down and the wheel scroll the lines (the wheel with Ctrl a page at a time),
-// Ctrl-Home and Ctrl-End go to the oldest and the newest line, Ctrl-L empties the scrollback,
-// Ctrl-C the typed line (when no text is selected to copy), Insert switches to typing over the
-// line and back, and Ctrl-V or Shift-Insert pastes. Enter submits it:
+// or else the history, Page Up, Page Down and the wheel scroll the lines (the other keys:
+// docs/console.md § The drop-down console). Enter submits it:
 //   - a line starting with `/` or `\` is a command (that character dropped): `/r_bloom 0`;
 //   - a line starting with `//` is a note: shown in the scrollback, never run or said;
 //   - any other line is a CHAT message (`say <line>`) while `con_chat` is 1 (a multiplayer game
@@ -54,11 +51,10 @@
 // ge:summary The drop-down console: scrollback by kind, the input line, history, / commands, chat
 // ge:keywords console view drop-down tilde backquote toggleconsole scrollback history input-line
 // ge:keywords chat say say_team say_near proximity whisper message server event notify
-// ge:keywords chat-line messagemode chat-prompt typing
+// ge:keywords chat-line messagemode chat-prompt typing value-suggestions synonym-note autocomplete
 // ge:keywords completion tab con_height con_chat con_speed con_lines slash-command loading full
 // ge:keywords background gradient colour con_bgtop con_bgbottom con_bgalpha con_bgimage con_font
-// ge:keywords value-suggestions synonym-note
-// ge:keywords autocomplete suggestion suggestions hint con_suggest condump con_clock game_chat
+// ge:keywords suggestion suggestions hint con_suggest condump con_clock game_chat
 // ge:keywords con_history con_scroll scroll-back overstrike insert paste ctrl-l ctrl-c wheel
 // ge:keywords clearnotify remotemode rcon con_scale foot loading download-bar
 // ge:skill console
