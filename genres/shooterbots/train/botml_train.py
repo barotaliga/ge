@@ -66,6 +66,25 @@ def write_net(path, version, inputs, layers):
             f.write(np.ascontiguousarray(biases, dtype="<f4").tobytes())
 
 
+def read_net(path):
+    """The net file at `path`: (view version, inputs, [(weights [out, in], biases [out], relu)])."""
+    data = open(path, "rb").read()
+    if data[:8] != NET_MAGIC:
+        sys.exit(f"{path}: not a net file (no GENET1). Next: name a .genet file the trainer wrote")
+    version, inputs, count = struct.unpack_from("<III", data, 8)
+    at, size, layers = 20, inputs, []
+    for _ in range(count):
+        out, relu = struct.unpack_from("<II", data, at)
+        at += 8
+        weights = np.frombuffer(data, "<f4", out * size, at).reshape(out, size)
+        at += 4 * out * size
+        biases = np.frombuffer(data, "<f4", out, at)
+        at += 4 * out
+        layers.append((weights, biases, bool(relu)))
+        size = out
+    return version, inputs, layers
+
+
 def main():
     p = argparse.ArgumentParser(description="Train the bots' net from rows files.", fromfile_prefix_chars="@")
     p.add_argument("rows", nargs="+", help="rows files (.gerows) of one view version; @<list> reads their paths a line each")
@@ -78,6 +97,7 @@ def main():
     p.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--most", type=int, default=0, help="train on at most this many rows (0: all)")
+    p.add_argument("--init", default="", help="a .genet file to go on from (its width and depth; the same view)")
     args = p.parse_args()
 
     import torch
@@ -109,12 +129,23 @@ def main():
     x_held = torch.from_numpy(np.ascontiguousarray(views[held])).to(device)
     y_held = torch.from_numpy(np.ascontiguousarray(picks[held]).astype(np.int64)).to(device)
 
+    start = read_net(args.init) if args.init else None
+    if start is not None:
+        if start[0] != version or start[1] != inputs or start[2][-1][0].shape[0] != sum(sizes):
+            sys.exit(f"{args.init} was trained on another view or other heads. Next: train from nothing (no --init)")
+        args.width, args.depth = start[2][0][0].shape[0], len(start[2]) - 1
+        print(f"going on from {args.init}", flush=True)
     dims = [inputs] + [args.width] * args.depth + [sum(sizes)]
     mods = []
     for i in range(len(dims) - 1):
         mods.append(torch.nn.Linear(dims[i], dims[i + 1]))
         if i < len(dims) - 2:
             mods.append(torch.nn.ReLU())
+    if start is not None:
+        with torch.no_grad():
+            for m, (weights, biases, _) in zip([m for m in mods if isinstance(m, torch.nn.Linear)], start[2]):
+                m.weight.copy_(torch.from_numpy(weights.copy()))
+                m.bias.copy_(torch.from_numpy(biases.copy()))
     net = torch.nn.Sequential(*mods).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     steps = args.epochs * ((len(x_train) + args.batch - 1) // args.batch)

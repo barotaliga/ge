@@ -27,6 +27,7 @@
 #include "core/num_text.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/nav.hpp"
+#include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -216,6 +217,25 @@ bool append_lines(const fs::path& file, const std::string& head, const std::stri
   if (fresh) o << head;
   o << lines;
   return static_cast<bool>(o);
+}
+
+// The store's last net (nets.tsv's last line) when it is still there and of this view: the net a
+// run goes on from. "" when there is none.
+std::string last_net(const fs::path& store) {
+  std::ifstream in(store / "nets.tsv");
+  std::string line, last;
+  while (std::getline(in, line))
+    if (!line.empty() && line[0] != '#') last = line;
+  const size_t a = last.find('\t'), b = a == std::string::npos ? a : last.find('\t', a + 1);
+  if (b == std::string::npos) return {};
+  std::string file = last.substr(a + 1, b - a - 1);
+  std::vector<uint8_t> bytes;
+  sb::Net net;
+  std::string error;
+  if (!read_bytes(file, bytes) || !sb::read_net(bytes, net, error) ||
+      net.view_version != sb::kNetViewVersion)
+    return {};
+  return file;
 }
 
 std::string utc(const char* format) {
@@ -432,6 +452,8 @@ int cmd_train(gc::Ctx& ctx) {
     }
     std::string command = quoted(ctx.flag("python", "python3")) + " " + quoted(trainer.string()) +
                           " " + quoted("@" + list.string()) + " --out " + quoted(net_file.string());
+    const std::string from = ctx.has("fresh") ? std::string() : last_net(store);
+    if (!from.empty()) command += " --init " + quoted(from);
     for (const char* f : {"epochs", "width", "depth", "device", "batch", "lr"})
       if (ctx.has(f)) command += std::string(" --") + f + " " + quoted(ctx.flag(f));
     std::fflush(stdout);
@@ -533,6 +555,7 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"modes", "<duel,team,ffa>", "only these modes"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
+        {"fresh", "", "train from nothing, not on from the store's last net"},
         {"trainer", "<file.py>", "the trainer (default: the source tree's)"},
         {"python", "<exe>", "the interpreter that runs it (default: python3)"},
         {"epochs", "<n>", "passed to the trainer"},
