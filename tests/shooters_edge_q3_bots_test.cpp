@@ -260,4 +260,40 @@ TEST(addbot_seats_a_quake_iii_arena_bot_by_name_and_skill) {
       list[1]);
 }
 
+// `bot_minplayers` on the window's room: every ten seconds the rules ask for one bot more, picked
+// from the roster bots not yet playing (one with no character file never), until the count is
+// reached; set lower, they let the lowest seat's bot go a count at a time.
+TEST(bot_minplayers_fills_the_room_and_lets_bots_go) {
+  const std::unique_ptr<Hall> h = started(false);
+  CHECK(!bt::bot_seats_wanted(h->rules));
+  h->rules.console("bot_minplayers 2");
+  CHECK(bt::bot_seats_wanted(h->rules));
+  cl::Room room;
+  room.lobby.phase = sv::LobbyPhase::match;
+  room.map = &h->spec;
+  auto run = [&](int seconds) {
+    for (int f = 0; f < seconds * 1000 / bt::kPilotMsec; f++) {
+      std::vector<sh::Packet> packets;
+      cl::room_packets(room, h->rules, bt::kPilotMsec, packets);
+      h->rules.frame(packets.data(), static_cast<int>(packets.size()));
+    }
+  };
+  run(5);
+  CHECK(bt::bot_seats_count(room.seats) == 0);  // the first count comes at ten seconds
+  run(30);
+  CHECK(bt::bot_seats_count(room.seats) == 2);
+  for (const std::string& line : room.lobby.said)
+    CHECK_MSG(line.find("could not join") == std::string::npos, line);
+  std::vector<std::string> names;
+  for (const auto& b : room.seats.bots)
+    if (b) names.push_back(b->name);
+  CHECK(names.size() == size_t{2} && names[0] != names[1]);  // Rook the Bold and Gull, never Husk
+  h->rules.console("bot_minplayers 1");
+  run(12);
+  CHECK(bt::bot_seats_count(room.seats) == 1);
+  h->rules.console("bot_minplayers 0");
+  run(12);
+  CHECK(bt::bot_seats_count(room.seats) == 1);  // 0 fills nothing and lets none go
+}
+
 }  // namespace

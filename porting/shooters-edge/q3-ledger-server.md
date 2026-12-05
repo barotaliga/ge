@@ -88,7 +88,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.bot_grapple` | `bot_grapple 0` | Bots use the grapple | missing | rank 3: no setting of this name |
 | `cvar.bot_rocketjump` | `bot_rocketjump 1` | Bots rocket jump | missing | rank 3: no setting of this name |
 | `cvar.bot_challenge` | `bot_challenge 0` | Harder bots | missing | rank 3: no setting of this name |
-| `cvar.bot_minplayers` | `bot_minplayers 0` | Bots fill a team or the game up to this many | missing | rank 3: ours: `sv_bots` (engine/server); verify it fills slots on the Quake III module |
+| `cvar.bot_minplayers` | `bot_minplayers 0` | Bots fill a team or the game up to this many | missing | rank 3: the window's server fills its room every ten seconds (games/shooters_edge/q3/server/q3_bot_fill.cpp, the `se-q3-fill` lab); the dedicated server does not yet |
 | `cvar.bot_interbreedchar` | `bot_interbreedchar ""` | Breeding of bot characters (cheat) | not-taken | our design: bots are genres/shooterbots on their own navigation (docs/porting/bots.md); no area file, nothing to debug or breed by these names |
 | `cvar.bot_interbreedbots` | `bot_interbreedbots 10` | Breeding: bots used (cheat) | not-taken | our design: bots are genres/shooterbots on their own navigation (docs/porting/bots.md); no area file, nothing to debug or breed by these names |
 | `cvar.bot_interbreedcycle` | `bot_interbreedcycle 20` | Breeding: cycle (cheat) | not-taken | our design: bots are genres/shooterbots on their own navigation (docs/porting/bots.md); no area file, nothing to debug or breed by these names |
