@@ -80,26 +80,28 @@ TEST(the_kind_follows_the_players_and_teams) {
 
 TEST(the_template_names_a_duel_a_2on2_a_4on4_an_ffa_and_a_solo_game) {
   const cl::MatchFacts duel = facts({{"me", "", false}, {"you", "", false}}, 0);
-  CHECK(named(duel) == "2026-11-20_me_vs_you_dm4_pov-me");
+  CHECK_MSG(named(duel) == "2026-11-20_me_vs_you_dm4_duel_pov-me", named(duel));
   const cl::MatchFacts two = facts(
       {{"bo", "blue", false}, {"me", "red", false}, {"al", "red", false}, {"cy", "blue", false}}, 2,
       1);
-  CHECK(named(two) == "2026-11-20_red_vs_blue_dm4_pov-me");  // your team first
+  CHECK(named(two) == "2026-11-20_red_vs_blue_dm4_2on2_pov-me");  // your team first
   std::vector<cl::NamedPlayer> eight;
   eight.reserve(9);
   for (int i = 0; i < 8; i++) eight.push_back({"p" + std::to_string(i), i < 4 ? "red" : "blue"});
-  CHECK(named(facts(eight, 2, 5)) == "2026-11-20_blue_vs_red_dm4_pov-p5");
+  CHECK_MSG(named(facts(eight, 2, 5)) == "2026-11-20_blue_vs_red_dm4_4on4_pov-p5",
+            named(facts(eight, 2, 5)));
   const cl::MatchFacts ffa = facts({{"me", "", false}, {"b", "", false}, {"c", "", false}}, 0);
-  CHECK(named(ffa) == "2026-11-20_ffa_dm4_pov-me");
-  CHECK(named(facts({{"me", "", false}}, 0)) == "2026-11-20_solo_dm4_pov-me");
+  CHECK_MSG(named(ffa) == "2026-11-20_ffa_dm4_ffa_pov-me", named(ffa));
+  CHECK_MSG(named(facts({{"me", "", false}}, 0)) == "2026-11-20_solo_dm4_solo_pov-me",
+            named(facts({{"me", "", false}}, 0)));
   cl::MatchFacts watched = duel;
   watched.players.push_back({"eye", "", true});
   watched.me = 2;
   watched.spectating = true;
-  CHECK(named(watched) == "2026-11-20_me_vs_you_dm4_pov-eye");
+  CHECK_MSG(named(watched) == "2026-11-20_me_vs_you_dm4_duel_pov-eye", named(watched));
   cl::MatchWords w;
   w.nick = "ace";
-  CHECK(named(duel, w) == "2026-11-20_me_vs_you_dm4_pov-ace");
+  CHECK_MSG(named(duel, w) == "2026-11-20_me_vs_you_dm4_duel_pov-ace", named(duel, w));
   CHECK(named(duel, {}, "demo_name_pov", "{date}_{time}_{mode}_{player}_{map}") ==
         "2026-11-20_09-05-07_duel_me_dm4");
   CHECK(cl::expand_match_name("%Y-%m-%d %H%Q%S %G %x %%", duel, w) == "2026-11-20 090507 qw %x %");
@@ -129,7 +131,7 @@ TEST(names_lose_the_characters_a_file_cannot_hold) {
   const cl::MatchFacts slash = facts({{"a/b", "", false}, {"c", "", false}}, 0);
   CHECK(named(slash, {}, "match_format_duel", "duel/%n - %p%v%e - [dmm%D] - [%M]") ==
         "duel/a_b - a_b_vs_c - [dmm1] - [dm4]");  // no folder from a name
-  CHECK(named(slash) == "2026-11-20_a_b_vs_c_dm4_pov-a_b");
+  CHECK_MSG(named(slash) == "2026-11-20_a_b_vs_c_dm4_duel_pov-a_b", named(slash));
 }
 
 TEST(the_number_is_the_first_free_in_every_extension) {
@@ -150,7 +152,7 @@ TEST(the_settings_are_the_classic_layer_s) {
   CHECK(con.cvars().find("match_format_duel")->layer == "classic");
   CHECK(con.cvars().find("match_format_duel")->value.empty());   // the template names it
   CHECK(con.cvars().find("demo_name_pov")->layer != "classic");  // the engine's, every game's
-  CHECK(con.cvars().find("demo_name_pov")->value == "{date}_{versus}_{map}_pov-{player}");
+  CHECK(con.cvars().find("demo_name_pov")->value == "{date}_{versus}_{map}_{mode}_pov-{player}");
   CHECK(con.cvars().find("match_auto_record")->value == "0");
   CHECK(con.cvars().find("match_auto_minlength")->value == "30");
   con.cvars().set("match_name_versus", "-v-", ge::console::Source::local);
