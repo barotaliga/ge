@@ -446,7 +446,7 @@ The common layer's own settings a player or a config can touch.
 | fs.no-default | `Couldn't load default.cfg` | Fatal at start when the packs hold no `default.cfg`: the game is not installed | done | `games/shooters_edge/client/install_ask.cpp` (the game's folder is asked for when it is not found) |
 | fs.bad-game | `Invalid game folder` | A server's mod folder the client cannot use ends the join | missing | rank 3: verify: what a join to a server running a mod the window lacks says |
 | fs.relative | `WARNING: refusing to create relative path "<path>"` | A write outside the game's folders is refused | missing | lift to the engine: row M85 (clean room); rank 3: verify: a config or a download naming a path outside the game's folders is refused |
-| fs.download-tmp | (`<name>.tmp`) | A file being fetched is written under a temporary name and renamed when whole | missing | rank 3: the fetched pack is kept whole once it has come (`games/shooters_edge/net/window_words.cpp`); verify: no half file is left when a fetch breaks |
+| fs.download-tmp | (`<name>.tmp`) | A file being fetched is written under a temporary name and renamed when whole | done | a fetched pack is written as `<name>.part` beside the game's packs and renamed when whole; a write cut short removes the part (`games/shooters_edge/net/window_words.cpp`, tests/shooters_edge_q3_remote_test.cpp: no `yard.pk3.part` is left). Ours holds the pack in memory until it has all come, so a broken fetch leaves nothing on disk at all |
 
 ## Key names
 
