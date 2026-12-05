@@ -21,6 +21,8 @@
 // always |
 // | | `demo_clock 0|1|2` | a clock: none, the time since the demo began, the recording's own
 // clock (`demo_clock_x`, `demo_clock_y` place it) |
+// | | `demo_keys 0|1` | the watched player's held keys and the pointer's path, from a recording
+// that keeps its players' input (demo_keys.hpp) |
 // | | `demo_wait 0|1` | at the end the demo ends, or holds paused on its last frame |
 // | | `demo_startup <demo>` | played once at start-up, in place of the title's recordings, when
 // no map, demo or server was asked for |
@@ -53,12 +55,13 @@
 // ge:keywords demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
 // ge:keywords autotrack cam_hightrack top-fragger demo_jump_skip_messages cam_lockpos
 // ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_playlist_track_name
-// ge:keywords demo_benchmarkdumps demo_status
+// ge:keywords demo_benchmarkdumps demo_status demo_keys keys-overlay
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
 
 #include <array>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -69,6 +72,7 @@
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
+#include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/client/demo_status.hpp"
 #include "shooters_edge/client/place_names.hpp"
@@ -134,6 +138,12 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int bench_dumps = 1;  // `demo_benchmarkdumps`: each timedemo's result kept in timedemo.log
   const PlaceNames* places = nullptr;             // the table's `%l` (null: someplace)
   const ge::console::Console* console = nullptr;  // the table's words
+  // The keys over the demo (`demo_keys`, demo_keys.hpp): the watched player's held keys and the
+  // pointer's path, read off the recording the first time they are asked for (`keys_state` 0 not
+  // tried, 1 read, -1 none: the reason said once).
+  int keys = 0;
+  int keys_state = 0;
+  std::shared_ptr<const DemoKeys> keys_read;
   int autotrack = 0;    // `cam_autotrack`: the view follows the hottest player
   int hightrack = 0;    // `cam_hightrack`: the view follows the top fragger
   AutotrackPlan plan;   // autotrack's, worked out the first time it is on
