@@ -33,6 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/remix_medals.hpp"
 #include "shooters_edge/q3/defs/q3_awards.hpp"
 #include "shooters_edge/q3/defs/q3_voice.hpp"
 
@@ -106,18 +107,21 @@ VoiceStanding listen_voice_standing(const Listen& l);
 bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view played,
                       const std::string& basedir, std::string& why);
 
-// The voice the window hears: each frame's words played from Quake III Arena's install, opened the
-// first time it speaks for the played game's install. `base`, `played` and `basedir` are the
-// window's own, read each frame (another game may be loaded); why the install does not open is
-// printed on `console`, once an install.
+// The voice the window hears and the medals it shows: each frame's words played from Quake III
+// Arena's install, opened the first time either is on for the played game's install; the awards
+// judged while `cr_awards` names Quake III Arena's, their medals drawn by `draw`. `base`, `played`
+// and `basedir` are the window's own, read each frame (another game may be loaded); why the install
+// does not open is printed on `console`, once an install.
 class VoiceSpeaker {
  public:
   VoiceSpeaker(ge::audio::Synth& synth, const BaseGame& base, const std::string& played,
                const std::string& basedir, ge::console::Console& console)
       : out_(synth), base_(base), played_(played), basedir_(basedir), console_(console) {}
-  // `now` told to the voice while `r` names one (`RemixFiles::voice`), its words played; else the
-  // voice forgotten.
+  // `now` judged for its awards while `r` names them (`RemixFiles::awards`) and told to the voice
+  // while `r` names one (`RemixFiles::voice`), its words played; each forgotten while off.
   void frame(const RemixFiles& r, const VoiceStanding& now);
+  // The medal on show over a `w` by `h` screen (none while the awards are off).
+  void draw(ge::ui::DrawList& dl, int w, int h) const { draw_remix_medal(dl, w, h, medals_); }
 
  private:
   MenuSounds out_;
@@ -127,6 +131,7 @@ class VoiceSpeaker {
   ge::console::Console& console_;
   RemixVoice voice_;
   RemixAwards awards_;
+  RemixMedals medals_;
   SearchPath files_;
   std::string opened_for_;  // the played game's install the files were opened for
 };

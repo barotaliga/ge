@@ -155,18 +155,22 @@ bool open_voice_files(SearchPath& out, const BaseGame& base, std::string_view pl
 }
 
 void VoiceSpeaker::frame(const RemixFiles& r, const VoiceStanding& now) {
-  if (r.voice.empty()) {
-    voice_ = {};
-    awards_ = {};
-    return;
-  }
+  if (r.voice.empty()) voice_ = {};
+  if (r.awards.empty()) awards_ = {}, medals_.show = {};
+  if (r.voice.empty() && r.awards.empty()) return;
   if (opened_for_ != basedir_) {
     opened_for_ = basedir_;
     if (std::string why; !open_voice_files(files_, base_, played_, basedir_, why))
       console_.print(why);
+    read_medal_pictures(medals_, files_);
   }
   VoiceStanding judged = now;
-  if (!r.awards.empty()) remix_awards_frame(awards_, judged);
+  if (!r.awards.empty()) {
+    const gc::Q3AwardCounts before = awards_.counts;
+    remix_awards_frame(awards_, judged);
+    remix_medals_frame(medals_, before, judged.awards, judged.time_ms);
+  }
+  if (r.voice.empty()) return;
   std::vector<gc::Q3Word> words;
   remix_voice_frame(voice_, judged, !r.awards.empty(), words);
   for (const gc::Q3Word& word : words) out_.play_named(word.file, adapter_of(r.voice), files_);
