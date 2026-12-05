@@ -202,6 +202,19 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0: smoke behind them (the default); 1: none",
           .related = "cg_marks"},
          &on.no_trails);
+  v.bind({.name = "cg_drawGun",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether your own weapon is drawn in front of you; 0 hides it."},
+         &on.draw_gun);
+  const auto gun_offset = [&](const char* name, const char* way, float* field) {
+    v.bind(
+        {.name = name, .fallback = "0", .flags = con::kCheat, .help = way, .related = "cg_drawGun"},
+        field);
+  };
+  gun_offset("cg_gunX", "Moves your own weapon forward, in units (a cheat).", &on.gun_ahead);
+  gun_offset("cg_gunY", "Moves your own weapon to the left, in units (a cheat).", &on.gun_left);
+  gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
 }
 
 void add_q3_config_names(con::Console& c) {
