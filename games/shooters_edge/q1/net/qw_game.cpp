@@ -31,7 +31,6 @@
 #include "shooter/map_repo.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
-#include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/content/web_serve.hpp"
@@ -466,12 +465,7 @@ bool open_room(Game& g, std::string& error, bool asked = false) {
   if (c.bots == 0 && c.lobby == 0 && !asked) return true;
   g.room = std::make_unique<cl::Room>();
   cl::Room& r = *g.room;
-  r.seats.seed = c.seed;
-  {
-    std::string said;
-    r.seats.net = bots::bot_net_open(c, "id1", said);  // sv_botnet, as sv_hotspots: id1
-    if (!said.empty()) g.rules->console.push_back(said);
-  }
+  bots::bot_seats_open(r.seats, c, "id1", g.rules->console);  // the seed, sv_botnet's net
   // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
   // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
   // run stays the same frame by frame.

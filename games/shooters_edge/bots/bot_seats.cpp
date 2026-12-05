@@ -12,6 +12,7 @@
 #include "shooterbots/features.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
 
@@ -231,6 +232,14 @@ bool bot_seats_call(const sv::RulesRunner& rules, std::string_view words, BotCal
     }
   error = "unknown skill \"" + std::string(words) + "\" (use novice, average or expert)";
   return false;
+}
+
+void bot_seats_open(BotSeats& b, const ge::server::ServerConfig& config, std::string_view folder,
+                    std::vector<std::string>& console) {
+  b.seed = config.seed;
+  std::string said;
+  b.net = bot_net_open(config, folder, said);
+  if (!said.empty()) console.push_back(said);
 }
 
 int bot_seats_count(const BotSeats& b) {
