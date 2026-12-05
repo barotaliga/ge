@@ -84,6 +84,7 @@ struct Q3Remote {
   int32_t snapshot_ms = 0;  // the join's clock when the newest snapshot came
   int32_t move_ms = 0;      // and when the last move was made
   int32_t move_time = 0;    // the last move's server time: the next is later
+  bool in_level = false;    // the player has been in this game state's level
   uint64_t snapshots_seen = 0;
   // THE LAGOMETER'S FEED. Each snapshot that came is one packet of `shared.net`, with the ping
   // the server says the player has; the server's messages that never came before it are its lost

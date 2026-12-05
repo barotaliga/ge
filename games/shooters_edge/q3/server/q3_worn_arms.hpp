@@ -18,7 +18,7 @@
 //
 // What stays Quake III Arena's: the items and the rounds they give, the weapons' looks and
 // sounds on the wire (a nail flies as a plasma ball), the muzzle a shot starts from and the
-// damage power.
+// damage power. A grenade comes off a wall by its own game's rule (`bounce`).
 //
 // ge:summary Another game's weapons by Quake III Arena's weapon number: rows, hit set, clocks
 // ge:keywords q3 remix cr_items sv_wear worn-arms wear quake-weapons weapon-rows hit-set
@@ -46,6 +46,7 @@ struct Q3Wear {
   const ge::shooter::HitRules* hits = nullptr;
   const profiles::WeaponRow* arm[ge::classic::kQ3WeaponCount] = {};
   ge::classic::Q3WornClock clock{};
+  ge::classic::Q3OtherBounce bounce{};  // how its grenade comes off a wall
 };
 
 // Seconds as the nearest whole millisecond.
@@ -75,8 +76,14 @@ constexpr Q3Wear q3_wear_of(std::string_view id, const ge::shooter::HitRules& hi
 // launcher, rocket launcher, lightning gun, railgun, plasma gun, BFG, hook).
 inline constexpr int8_t kQ3SlotsAsQuake[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 6, 7,
                                                                         8, 5, 4, 0, 0};
-inline constexpr Q3Wear kQ3WearsQuake =
-    q3_wear_of("q1", ge::shooter::kQ1Hits, profiles::kQ1Weapons, kQ3SlotsAsQuake, true);
+// Quake's grenade rests on a floor once it rises slower than 60; Quake II's once it moves slower.
+constexpr Q3Wear q3_wear_bouncing(Q3Wear w, ge::classic::Q3OtherBounce bounce) {
+  w.bounce = bounce;
+  return w;
+}
+inline constexpr Q3Wear kQ3WearsQuake = q3_wear_bouncing(
+    q3_wear_of("q1", ge::shooter::kQ1Hits, profiles::kQ1Weapons, kQ3SlotsAsQuake, true),
+    {.rest_up = true});
 
 // Quake II's eight, numbered here by the slot each takes: its rounds a shot and its time between
 // shots from its own row.
@@ -95,8 +102,8 @@ inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
 };
 inline constexpr int8_t kQ3SlotsAsQuake2[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 4, 5,
                                                                          6, 7, 8, 0, 0};
-inline constexpr Q3Wear kQ3WearsQuake2 =
-    q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true);
+inline constexpr Q3Wear kQ3WearsQuake2 = q3_wear_bouncing(
+    q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true), {});
 
 // The Quake II weapon a worn row fires, when it is one.
 constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {

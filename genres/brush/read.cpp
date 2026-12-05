@@ -393,6 +393,12 @@ bool parse_entities(std::string_view text, std::vector<Entity>* out, std::string
         while (at < text.size() && text[at] != '\n') ++at;
         continue;
       }
+      if (at + 1 < text.size() && text[at] == '/' && text[at + 1] == '*') {  // a block of words
+        const size_t end = text.find("*/", at + 2);
+        const size_t stop = end == std::string_view::npos ? text.size() : end + 2;
+        for (; at < stop; ++at) line += text[at] == '\n';
+        continue;
+      }
       break;
     }
     tok->clear();

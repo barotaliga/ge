@@ -60,7 +60,8 @@ bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
 Family family_of(std::span<const uint8_t> bytes, bool* ok = nullptr);
 // A `.lit` file's RGB luxels into a 29 or BSP2 map read from the same compile.
 bool read_lit(std::span<const uint8_t> bytes, Map* map, std::string* error);
-// `{ "key" "value" ... }` blocks; `//` comments to the end of a line are skipped.
+// `{ "key" "value" ... }` blocks; `//` comments to the end of a line and `/* ... */` blocks are
+// skipped.
 bool parse_entities(std::string_view text, std::vector<Entity>* out, std::string* error);
 
 }  // namespace ge::brush

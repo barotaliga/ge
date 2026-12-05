@@ -728,6 +728,8 @@ void remote_run_stuffed(Remote& r, ge::console::Console& con) {
   const auto source = r.joined != nullptr && r.joined->stuffed_local ? ge::console::Source::local
                                                                      : ge::console::Source::server;
   for (const std::string& line : std::exchange(r.stuffed_run, {})) con.execute(line, source);
+  for (const std::string& line : std::exchange(r.own_run, {}))
+    con.execute(line, ge::console::Source::local);
 }
 
 namespace {
@@ -1434,6 +1436,8 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
   if (cmd.impulse == 0) cmd.impulse = r.hands.impulse;
   r.taps |= cmd.buttons;
   r.hands = cmd;
+  r.walking = c.run == m.speed;
+  r.keys_caught = m.caught;
 }
 
 namespace {

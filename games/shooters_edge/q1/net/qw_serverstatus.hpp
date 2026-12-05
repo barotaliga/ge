@@ -39,6 +39,10 @@ struct StatusAsk {
   ge::net::Address to;
   double until_s = -1;  // when it stops waiting (-1: nothing asked)
   bool opened = false;
+  // The ask, sent again every `resend_s` while no answer came (a packet lost on the way either
+  // way); 0 sends it once. The game's `cl_serverstatusresendtime` sets it, in milliseconds.
+  std::string ask;
+  double resend_s = 0, sent_s = 0;
 };
 
 // The block printed for an answer's text (the header and its `print\n` or `n` taken off) from

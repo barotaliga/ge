@@ -75,6 +75,7 @@ struct Q3Hand {
   int32_t spent[3] = {};
   bool forced = false;
   int32_t forced_angles[3] = {};
+  int16_t delta[3] = {};  // the rules' delta angles as a seated bot takes them off
 };
 
 struct Q3Server : RulesCommon {
@@ -101,6 +102,7 @@ struct Q3Server : RulesCommon {
   // first, of a player and of a rocket and a grenade in flight.
   std::vector<int> item_models;
   int player_model = 0, rocket_model = 0, grenade_model = 0;
+  sh::Solid world_solid;  // the map's world model as the pool traces it (`sv.brushes`)
 };
 
 // The rules' settings, each one of the game's own names with its help, bound in `cvars` to the
