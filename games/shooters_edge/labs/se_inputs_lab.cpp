@@ -41,6 +41,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
@@ -658,14 +662,71 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
              "next: compare the hand-over's fields with the client's command; skill: replay.");
 }
 
+// A CLIENT RECORDING PACKED (client/demo_commands.hpp): a QuakeWorld client recording of a player
+// walking a loop through the halls, packed into a replay file as `secli demos pack` packs it; its
+// commands track read back is held to the recording's own commands, one for one.
+void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
+  namespace cl = shooters_edge::client;
+  const std::vector<uint8_t> bytes =
+      cl::write_client_demo(cl::loop_script("halls", {256, 192, 24}, 120, 600));
+  std::vector<cl::DemoCmd> own;
+  cl::Demo d;
+  std::string error;
+  if (cl::open_demo(bytes, d, error)) {
+    own.insert(own.end(), d.state.commands.begin(), d.state.commands.end());
+    while (cl::next_frame(d, error) == cl::DemoRead::frame)
+      own.insert(own.end(), d.state.commands.begin(), d.state.commands.end());
+  }
+  std::vector<uint8_t> packed;
+  rp::CommandLayout layout;
+  std::vector<rp::TimedCommand> got;
+  if (!cl::pack_demo(bytes, packed, error) || !rp::stream_commands(packed, layout, got, error)) {
+    lab.fail("qwd: the packed client recording's commands did not read back: " + error,
+             "next: run make test T=shooters_edge_demo_commands; skill: replay.");
+    return;
+  }
+  int same = 0;
+  for (size_t i = 0; i < std::min(got.size(), own.size()); i++) {
+    const rp::PlayerCommand& p = got[i].command;
+    const cl::DemoCmd& c = own[i];
+    same += p.msec == uint32_t(c.msec) && p.buttons == uint32_t(c.buttons) &&
+                    p.view[1] == c.angles.y && p.move[0] == float(c.forward) &&
+                    p.move[1] == float(c.side)
+                ? 1
+                : 0;
+  }
+  lab.metric("qwd.commands.recorded", double(own.size()), "count");
+  lab.metric("qwd.commands.read-back", double(got.size()), "count");
+  lab.metric("qwd.commands.same", same, "count");
+  lab.metric("qwd.packed.bytes", double(packed.size()), "bytes");
+  table.rows.push_back({"qwd (" + layout.by + ")", layout.buttons, "1", std::to_string(got.size()),
+                        "-", std::to_string(same), "-"});
+  lab.shot({"keys-qwd",
+            "A QUAKEWORLD CLIENT RECORDING'S OWN COMMANDS, PACKED",
+            "A client recording keeps every command its player sent; packed into a replay file "
+            "they go onto the commands track too, read back here as the game's CLI reads them.",
+            "the loop's steady turn of the view and forward held throughout",
+            {}},
+           timeline(layout, got, "QWD PACKED: " + layout.buttons));
+  if (got.empty() || got.size() != own.size() || same != int(own.size()))
+    lab.fail("qwd: " + std::to_string(got.size()) + " commands read back of " +
+                 std::to_string(own.size()) + " recorded, " + std::to_string(same) + " the same",
+             "next: compare demo_commands.cpp's fields with the demo reader's DemoCmd; skill: "
+             "replay.");
+}
+
 void run(gl::Lab& lab) {
   gl::LabTable table{"each game's recording: the commands track read back",
                      {"game", "buttons named", "players", "commands", "per player a second",
                       "as the clients sent", "frames played back"},
                      {}};
   for (const std::string& game : split(lab.arg("games"))) {
+    if (game == "qwd") {
+      run_client_pack(lab, table);
+      continue;
+    }
     if (game != "q1" && game != "q2" && game != "q3") {
-      lab.fail("unknown game '" + game + "'", "next: pass --games=q1,q2,q3.");
+      lab.fail("unknown game '" + game + "'", "next: pass --games=q1,q2,q3,qwd.");
       return;
     }
     run_game(lab, game, table);
@@ -683,9 +744,9 @@ const gl::LabSpec kSpec{
     "Does each classic server's recording hold every player's commands as the server ran them, at "
     "the rate the clients sent them, as they sent them, and does it still play back?",
     {
-        {"games", "q1,q2,q3",
+        {"games", "q1,q2,q3,qwd",
          "the games served: q1 (bots on the arena), q2 (two clients in a hall), q3 (four "
-         "clients in a hall)"},
+         "clients in a hall); qwd: a QuakeWorld client recording packed"},
         {"bots", "4", "Quake's bots"},
         {"seconds", "8", "the recording's length"},
         {"seed", "5", "the match's and the network's stream"},

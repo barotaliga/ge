@@ -19,10 +19,12 @@
 
 #include "core/libm/libm.hpp"
 #include "replay/codec.hpp"
+#include "replay/commands.hpp"
 #include "replay/stream.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
 
 namespace shooters_edge::client {
 
@@ -37,6 +39,8 @@ constexpr uint32_t kFteFloatCoords = 0x8000, kFteChunkedDownloads = 0x20000000;
 constexpr uint32_t kMvdFloatCoords = 0x1, kMvdHighLagTeleport = 0x2;
 constexpr uint32_t kMultiviewTrack = 1;
 constexpr uint32_t kBytesTrack = kRecordingTrack;  // recording_tv.hpp; a module's: its ReplayFace
+// A client recording's own commands (demo_commands.hpp): past every game module's own track.
+constexpr uint32_t kCommandsTrack = 16;
 constexpr size_t kBytesBlock = size_t{256} << 10;
 constexpr int64_t kBlockMs = 1000;
 constexpr const char* kGame = "shooters_edge";
@@ -1515,6 +1519,16 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
     h.tracks = {{face->track, gr::TrackKind::messages, gr::TrackCodec::field, face->format}};
   else
     h.tracks = {{kBytesTrack, gr::TrackKind::messages, gr::TrackCodec::zstd, "recording"}};
+  // A client recording's own commands go onto the commands track as well (demo_commands.hpp).
+  std::vector<CommandFrame> commands;
+  if (!multiview && !face) {
+    gr::CommandLayout layout;
+    if (demo_commands(recording, layout, commands)) {
+      gr::commands_meta(layout, h.meta);
+      h.tracks.push_back(
+          {kCommandsTrack, gr::TrackKind::commands, gr::TrackCodec::zstd, "commands"});
+    }
+  }
   out.clear();
   gr::StreamWriter w;
   gr::stream_begin(w, h, out);
@@ -1552,6 +1566,7 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
       rep.blocks++;
       rep.keyframes++;
     }
+    if (!commands.empty()) write_command_blocks(w, kCommandsTrack, commands);
     gr::stream_finish(w, final_meta);
   }
   error.clear();
@@ -1610,6 +1625,7 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
     }
     u.blocks++;
     for (const gr::Chunk& c : b.chunks) {
+      if (c.track == kCommandsTrack) continue;  // the players' input: no recording's bytes
       if (c.track == kBytesTrack) {
         out.insert(out.end(), c.bytes.begin(), c.bytes.end());
       } else if (c.track == kMultiviewTrack) {

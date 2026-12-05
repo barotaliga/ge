@@ -576,6 +576,10 @@ door, since the header says how the track is read and no game's code is needed:
   are written with nine digits, so they read back to the bits the game ran.
 - **A recording without the track** (an older one, another format packed, a server with
   `sv_demo_inputs 0`) is named with the reason; the command fails only when no entry has it.
+- **A client recording packed** (`secli demos pack` of a QuakeWorld `.qwd`) gets the track too: the
+  commands its player sent, `commands` `client`, read off the recording itself
+  (`games/shooters_edge/client/demo_commands.hpp`), so the thousands of old client recordings are
+  input a program reads.
 - **Run again through the move.** A trainer that wants the moves, not only the keys, runs a
   player's commands off the track through the game's own move from a keyframe. A Quake III Arena
   server's keyframes hold every player's whole state (place, speed, timers), so the commands, run
