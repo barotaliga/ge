@@ -301,6 +301,10 @@ struct ServerGame {
   void (*frame)(void* game) = nullptr;
   // Players and bots in the game's slots (what the LAN advert counts beside the session's seats).
   int (*seated)(const void* game) = nullptr;
+  // The game's slots changed to `seats` while it runs (`server_set_seats`: a dedicated server's
+  // `sv_maxclients` taken at a map change). False with `error` keeps the count it has (a player in
+  // a slot past it). Null: the core's seats alone change.
+  bool (*set_seats)(void* game, int seats, std::string& error) = nullptr;
   // The state's hash after the last frame (the digest).
   uint64_t (*hash)(const void* game) = nullptr;
   // The lines the game's console printed since the last call (a mod's own prints: what it says
@@ -492,6 +496,15 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
                  net::Transport* transport, net::Transport* lan, std::string& error);
 // One frame: the game's, then the network at the frame's time.
 void server_frame(Server& s);
+// The seats changed to `seats` while the server runs: the game's (ServerGame::set_seats), the
+// core node's slots, the session's seats and the count its listing shows, and `config.maxclients`.
+// False with `error` (the game's, a count outside 1..its most, fewer than its bots, a seat past
+// it taken), everything as it was.
+bool server_set_seats(Server& s, int seats, std::string& error);
+// A dedicated server's map change: an `sv_maxclients` waiting (latched) becomes the seats
+// (`server_set_seats`) and the setting's value. Returns the line the server prints: "" when none
+// waited, "Seats: 12." when taken, else why they stay (the value keeps waiting for the next map).
+std::string server_seats_at_map(Server& s, console::Cvars& cvars);
 // The game stopped and its listing taken down; the server may be opened again.
 void server_close(Server& s);
 

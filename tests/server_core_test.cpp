@@ -313,6 +313,49 @@ TEST(sv_mapcmd_is_due_once_after_each_map_loads) {
   CHECK(!server_map_loaded(s, seen));
 }
 
+// sv_maxclients set while a map runs waits for the next map, then becomes the seats: the game's
+// own too. A count the game refuses keeps the seats and keeps waiting.
+int g_game_seats = 0;
+bool game_seats(void*, int seats, std::string& error) {
+  if (seats > 6) {
+    error = "the game holds 6 at most";
+    return false;
+  }
+  g_game_seats = seats;
+  return true;
+}
+
+TEST(sv_maxclients_becomes_the_seats_at_the_next_map) {
+  ServerGame game = sample_game();
+  game.fill_status = map_status;
+  game.set_seats = game_seats;
+  ServerConfig c;
+  ge::console::Console con;
+  add_server_cvars(con.cvars(), c, game);
+  c.map = "ring";
+  c.offline = true;
+  Server s;
+  std::string error, seen;
+  CHECK_MSG(server_open(s, game, c, nullptr, nullptr, error), error);
+  g_map = "ring";
+  server_frame(s);
+  CHECK(server_map_loaded(s, seen) && server_seats_at_map(s, con.cvars()).empty());
+  const int was = s.config.maxclients;
+  con.cvars().set("sv_maxclients", "4", ge::console::Source::local);  // waits for the next map
+  CHECK(s.config.maxclients == was && con.cvars().find("sv_maxclients")->has_latched);
+  g_map = "dm2";
+  server_frame(s);
+  CHECK(server_map_loaded(s, seen));
+  CHECK(server_seats_at_map(s, con.cvars()) == "Seats: 4.");
+  CHECK(s.config.maxclients == 4 && g_game_seats == 4);
+  CHECK(con.cvars().find("sv_maxclients")->value == "4" && c.maxclients == 4);
+  con.cvars().set("sv_maxclients", "8", ge::console::Source::local);
+  const std::string kept = server_seats_at_map(s, con.cvars());
+  CHECK_MSG(kept == "Seats stay at 4: the game holds 6 at most.", kept);
+  CHECK(s.config.maxclients == 4 && con.cvars().find("sv_maxclients")->has_latched);
+  g_map = "ring";
+}
+
 // A recording's header `map` ("" when it has none).
 std::string recorded_map(const ge::server::Recording& rec) {
   for (const auto& [k, v] : ge::replay::ged_meta(rec.bytes))
