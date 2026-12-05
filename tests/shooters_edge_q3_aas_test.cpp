@@ -3,12 +3,15 @@
 // point's area by the side of the wall it is on; a damaged file refused with the lump and the
 // record named; the route across, timed from an area or from a bot's place, and refused when the
 // way's kind or the goal's contents are not allowed or the goal is shut; a bot's hands jumping
-// once until let go, and a bot on the floor walked across to a goal in the other room.
+// once until let go, and a bot on the floor walked across to a goal in the other room; items placed
+// from the map's entities and handed over, and a bot choosing the item it wants most for the time
+// to get there, avoiding what it took.
 //
 // ge:summary Tests Quake III Arena's bot map: written and read back, a point's area, damage refused
 // ge:keywords q3 aas bot-map test q3_aas_read q3_aas_bytes q3_aas_area_at refusal q3_aas_route
 // ge:skill bots shooter testing
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -17,6 +20,7 @@
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_bot_goals.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
@@ -290,7 +294,8 @@ TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
   CHECK(sv::q3_bot_entity_model(lib.entities, 7) == 1);
   CHECK(sv::q3_bot_nearest_entity(lib.entities, {-40, 20, 50}, 1) == 7);
   CHECK(sv::q3_bot_nearest_entity(lib.entities, {0, 0, 0}, 1) == 0);
-  CHECK(sv::q3_bot_next_entity(lib.entities, -1) == 7 && sv::q3_bot_next_entity(lib.entities, 7) == 9);
+  CHECK(sv::q3_bot_next_entity(lib.entities, -1) == 7 &&
+        sv::q3_bot_next_entity(lib.entities, 7) == 9);
   // A frame later only the plat is handed over: the item leaves the areas.
   sv::q3_bot_start_frame(lib, 1.1f);
   plat.origin.z = 16;
@@ -300,4 +305,138 @@ TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
   CHECK(sv::q3_bot_entity_area(a, lib.links, 7) == 1);
   const sv::Q3BotEntity& e = lib.entities.entities[7];
   CHECK(e.before.z == 0.0f && e.state.origin.z == 16.0f && e.since > 0.09f && e.since < 0.11f);
+}
+
+namespace {
+
+// A floor at z = 0 under the two rooms.
+sv::Q3AasWorld floor_world() {
+  sv::Q3AasWorld w;
+  w.contents = [](void*, sh::Vec3f p) { return p.z < 0 ? 1 : 0; };
+  w.trace = [](void*, sh::Vec3f from, sh::Vec3f mins, sh::Vec3f, sh::Vec3f to, int32_t, int32_t,
+               sv::Q3AasWorldHit& hit) {
+    hit = {};
+    hit.end = to;
+    const float low_from = from.z + mins.z, low_to = to.z + mins.z;
+    if (low_from < 0) {
+      hit.start_solid = true;
+      hit.fraction = 0;
+      hit.end = from;
+      hit.entity = sv::kQ3AasWorldEntity;
+    } else if (low_to < 0) {
+      hit.fraction = low_from / (low_from - low_to);
+      hit.end = from + (to - from) * hit.fraction;
+      hit.entity = sv::kQ3AasWorldEntity;
+    }
+  };
+  return w;
+}
+
+ge::brush::Entity map_entity(std::vector<std::pair<std::string, std::string>> pairs) {
+  ge::brush::Entity e;
+  e.pairs = std::move(pairs);
+  return e;
+}
+
+}  // namespace
+
+TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
+  const std::map<std::string, std::string> files{
+      {"items.c",
+       "#define WEAPON 2\n"
+       "iteminfo \"item_near\" { name \"Near\" modelindex 5 type WEAPON index 1 respawntime 20\n"
+       "  mins {-15,-15,-15} maxs {15,15,15} }\n"
+       "iteminfo \"item_far\" { name \"Far\" modelindex 6 index 2 mins {-15,-15,-15}\n"
+       "  maxs {15, 15, 15} }\n"},
+      {"w.c", "weight \"item_near\" return 10;\nweight \"item_far\" return 50;\n"},
+      {"bad.c", "iteminfo \"x\" { name \"X\" respawntime 2 colour 3 }"}};
+  const sv::Q3ScriptOpen open = [files](const std::string& p, std::string& t) {
+    const auto f = files.find(p);
+    if (f == files.end()) return false;
+    t = f->second;
+    return true;
+  };
+  sv::Q3BotItems items;
+  CHECK(sv::q3_bot_read_item_kinds(open, "items.c", items.kinds, items.notes));
+  CHECK(items.kinds.size() == 2 && items.kinds[0].type == 2 && items.kinds[0].respawn == 20.0f);
+  CHECK(items.kinds[1].maxs.y == 15.0f && items.kinds[1].model_index == 6);
+  std::vector<sv::Q3BotItemKind> bad;
+  CHECK(!sv::q3_bot_read_item_kinds(open, "bad.c", bad, items.notes));
+  CHECK_MSG(items.notes.back().find("colour") != std::string::npos, items.notes.back());
+
+  const sv::Q3Aas a = two_rooms();
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  lib.world = floor_world();
+  const std::vector<ge::brush::Entity> map{
+      map_entity({{"classname", "worldspawn"}}),
+      map_entity({{"classname", "item_near"}, {"origin", "-96 0 40"}}),
+      map_entity({{"classname", "item_far"}, {"origin", "96 0 40"}}),
+      map_entity({{"classname", "item_far"}, {"origin", "100 40 40"}, {"notfree", "1"}}),
+      map_entity({{"classname", "target_location"}, {"origin", "64 0 16"}, {"message", "Hall"}}),
+      map_entity({{"classname", "info_camp"}, {"origin", "-64 0 16"}, {"range", "64"}})};
+  sv::q3_bot_items_for_level(items, lib, map);
+  CHECK_MSG(items.level.size() == 3, std::to_string(items.level.size()));
+  // The newest first; each dropped to the floor.
+  CHECK(items.level.back().number == 1 && items.level.back().origin.z == 15.0f);
+  CHECK(items.level.back().goal_area == 1 && items.level[1].goal_area == 2);
+  CHECK(sv::q3_bot_goal_name(items, 2) == "Far");
+  sv::Q3BotGoal spot;
+  CHECK(sv::q3_bot_place_goal(items, "hall", spot) && spot.area == 2);
+  CHECK(sv::q3_bot_camp_goal(items, 0, spot) == 1 && spot.area == 1);
+  CHECK(sv::q3_bot_camp_goal(items, 1, spot) == 0);
+
+  // No entity handed over yet: no item is a goal.
+  sv::Q3BotWeightBook book;
+  book.open = open;
+  sv::Q3BotGoalState gs;
+  CHECK(sv::q3_bot_goal_weights(gs, book, items, "w.c"));
+  const std::vector<int32_t> inventory(8, 0);
+  const sh::Vec3f bot{-64, 0, 24};
+  CHECK(!sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  // The game hands the items over, still, two frames running; the free-for-all keeps out the
+  // third.
+  for (int frame = 0; frame < 2; ++frame) {
+    sv::q3_bot_start_frame(lib, lib.time);
+    for (int32_t i = 0; i < 2; ++i) {
+      sv::Q3BotEntityState st;
+      st.kind = items.item_entity;
+      st.model = items.kinds[static_cast<size_t>(i)].model_index;
+      st.origin = items.level[i == 0 ? 2 : 1].origin;
+      sv::q3_bot_world_update(lib.entities, a, lib.links, 10 + i, &st, lib.time);
+    }
+    sv::q3_bot_update_items(items, lib);
+    lib.time += 0.1f;
+  }
+  CHECK(items.level.size() == 3 && items.level.back().entity == 10 && items.level[1].entity == 11);
+  // Near weighs 10 in the bot's own area, Far 50 across the way: Near first, then Far while Near
+  // is still gone, then nothing.
+  sv::Q3BotGoal goal;
+  CHECK(sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 1 && goal.flags == sv::q3gfl::kItem);
+  CHECK_MSG(sv::q3_bot_avoid_goal_time(gs, 1, lib.time) == 20.0f,
+            std::to_string(sv::q3_bot_avoid_goal_time(gs, 1, lib.time)));
+  CHECK(sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 2 && goal.area == 2);
+  CHECK(sv::q3_bot_second_goal(gs, goal) && goal.number == 1);
+  // Far has no respawn time: it is avoided for the usual 30 seconds.
+  CHECK(sv::q3_bot_avoid_goal_time(gs, 2, lib.time) == 30.0f);
+  CHECK(!sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  // Near forgotten: chosen again; a near goal needs the way back to the long goal no longer.
+  sv::q3_bot_forget_avoid_goal(gs, 1, lib.time);
+  sv::q3_bot_reset_goals(gs);
+  CHECK(sv::q3_bot_avoid_goal_time(gs, 2, lib.time) == 0.0f);
+  CHECK(!sv::q3_bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault, nullptr,
+                                     0.5f));
+  CHECK(sv::q3_bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault, nullptr,
+                                    100));
+  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 1);
+  // Touching: a standing body's box against the goal's.
+  CHECK(sv::q3_bot_touching_goal({-96 + 30, 0, 15 + 39}, goal));
+  CHECK(!sv::q3_bot_touching_goal({-96 + 31, 0, 15}, goal));
+  // Taken: not handed over for half a second, seen from the bot's eye.
+  for (int frame = 0; frame < 6; ++frame) {
+    sv::q3_bot_start_frame(lib, lib.time);
+    lib.time += 0.1f;
+  }
+  CHECK(sv::q3_bot_goal_seen_gone(lib, 0, {-64, 0, 50}, goal));
 }

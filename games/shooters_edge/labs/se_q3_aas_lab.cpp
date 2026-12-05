@@ -6,21 +6,27 @@
 // spawn points walked way by way over them. Every route between two spawn points is timed as a bot
 // times it (q3/server/q3_aas_route.hpp), foreseen walks are run (q3_aas_move.hpp), and a bot is
 // sent from every spawn point to every other on foot by the bots' own moving (q3_bot_move.hpp), its
-// hands run through the game's player move over the map's brushes, its track drawn. Without a pack,
+// hands run through the game's player move over the map's brushes, its track drawn. Then the map's
+// items are placed as the bots place them (q3_bot_goals.hpp) and one bot goes for item after item
+// by Sarge's item weights for 90 seconds, riding jump pads the lab throws. Without a pack,
 // a small bot map of two rooms is written, read back and asked the same, so the smoke run needs no
 // game data.
 //
 // ge:summary Lab: Quake III Arena's bot map read from a pack, its ways drawn, bots moved across it
 // ge:keywords lab q3 aas bot-map se-q3-aas reachability travel-type spawn-areas plan-view
-// ge:keywords routes travel-time bot-move bots-moving q3_bot_move_to_goal
+// ge:keywords routes travel-time bot-move bots-moving q3_bot_move_to_goal bot-goals item-goals
 // ge:skill bots shooter labs
 // ge:test tests/shooters_edge_q3_aas_test.cpp
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -34,6 +40,7 @@
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_bot_goals.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
@@ -129,9 +136,41 @@ sv::Q3AasWorld bot_world(sv::Q3Collide& collide) {
 }
 
 // A bot's body: the game's player move over the map's brushes.
+// A jump pad: its box and the throw it gives, aimed at its target as the game aims it.
+struct Pad {
+  sh::Vec3f mins, maxs, launch;
+};
+std::vector<Pad> pads_of(const ge::brush::Map& map, const std::vector<sv::Q3BotModel>& models,
+                         float gravity) {
+  std::vector<Pad> pads;
+  for (const ge::brush::Entity& e : map.entities) {
+    if (e.get("classname") != "trigger_push") continue;
+    const std::string& model = e.get("model");
+    Pad p;
+    sv::q3_bot_model_box(models, model.size() > 1 ? std::atoi(model.c_str() + 1) : 0, {}, p.mins,
+                         p.maxs);
+    const auto aim = std::find_if(map.entities.begin(), map.entities.end(), [&](const auto& t) {
+      return !e.get("target").empty() && t.get("targetname") == e.get("target");
+    });
+    if (aim == map.entities.end()) continue;
+    sh::Vec3f top{};
+    std::sscanf(aim->get("origin").c_str(), "%f %f %f", &top.x, &top.y, &top.z);
+    const sh::Vec3f from = (p.mins + p.maxs) * 0.5f;
+    const float climb = sh::root_of((top.z - from.z) / (0.5f * gravity));
+    if (climb == 0) continue;
+    p.launch = {top.x - from.x, top.y - from.y, 0};
+    const float across = sh::normalize(p.launch);
+    p.launch = p.launch * (across / climb);
+    p.launch.z = climb * gravity;
+    pads.push_back(p);
+  }
+  return pads;
+}
+
 class Body {
  public:
-  Body(sv::Q3Collide& collide, sh::Vec3f at) : ps_(gc::q3_spawn_state(at)) {
+  Body(sv::Q3Collide& collide, sh::Vec3f at, const std::vector<Pad>* pads = nullptr)
+      : ps_(gc::q3_spawn_state(at)), pads_(pads) {
     world_.ctx = &collide;
     world_.trace = [](void* ctx, sh::Vec3f a, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f b, int32_t,
                       int32_t mask) {
@@ -176,6 +215,7 @@ class Body {
       gc::Q3Move m{};
       m.cmd = c;
       gc::q3_move(ps_, m, world_);
+      touch_pads();
     }
   }
 
@@ -184,8 +224,25 @@ class Body {
   static int8_t clamp_press(float v) {
     return static_cast<int8_t>(v > 127 ? 127 : v < -127 ? -127 : static_cast<int>(v));
   }
+  // A pad the body's box overlaps throws it.
+  void touch_pads() {
+    if (pads_ == nullptr) return;
+    const sh::Vec3f o = origin(), lo{o.x - 15, o.y - 15, o.z - 24},
+                    hi{o.x + 15, o.y + 15, o.z + 32};
+    for (size_t i = 0; i < pads_->size(); ++i) {
+      const Pad& p = (*pads_)[i];
+      if (lo.x > p.maxs.x || hi.x < p.mins.x || lo.y > p.maxs.y || hi.y < p.mins.y ||
+          lo.z > p.maxs.z || hi.z < p.mins.z)
+        continue;
+      gc::q3_touch_jump_pad(ps_, static_cast<int32_t>(i) + 1, p.launch);
+      return;
+    }
+    ps_.jumppad_entity = 0;
+    ps_.jumppad_frame = 0;
+  }
   gc::Q3PlayerState ps_{};
   gc::Q3World world_{};
+  const std::vector<Pad>* pads_ = nullptr;
 };
 
 void run(gl::Lab& lab) {
@@ -193,10 +250,11 @@ void run(gl::Lab& lab) {
   std::vector<uint8_t> file, bsp;
   std::string error;
   std::shared_ptr<const ge::brush::Map> map;
+  std::function<bool(std::string_view, std::string&)> read;
   if (pack.empty()) {
     file = sv::q3_aas_bytes(two_rooms());
   } else {
-    const auto read = lb::pack_reader(pack);
+    read = lb::pack_reader(pack);
     std::string bytes;
     if (!read("maps/" + name + ".aas", bytes)) {
       lab.fail("the pack " + pack + " holds no maps/" + name + ".aas",
@@ -509,6 +567,170 @@ void run(gl::Lab& lab) {
             "green tracks following the routes over every floor, few or no red rings",
             {{"routes", std::to_string(moved)}, {"arrived", std::to_string(arrived)}}},
            moves.picture);
+
+  // A bot going for items: the pack's item list and Sarge's item weights, the map's items placed
+  // and handed over as the game hands them, a bot from the first spawn point choosing the item it
+  // wants most again and again, taking each it touches.
+  const sv::Q3ScriptOpen open = [&read](const std::string& p, std::string& t) {
+    return read("botfiles/" + p, t);
+  };
+  sv::Q3BotItems items;
+  if (!sv::q3_bot_read_item_kinds(open, "items.c", items.kinds, items.notes)) {
+    lab.fail("the item list does not read: " + (items.notes.empty() ? "" : items.notes.back()),
+             "next: read q3_bot_read_item_kinds (q3/server/q3_bot_goals.cpp). Skill: bots.");
+    return;
+  }
+  sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings, sv::q3_bot_models(*map));
+  bots.world = bot_world(collide);
+  sv::q3_bot_items_for_level(items, bots, map->entities);
+  int reachable = 0;
+  for (const sv::Q3BotLevelItem& li : items.level) reachable += li.goal_area != 0;
+  lab.metric("items.kinds", static_cast<double>(items.kinds.size()), "kinds");
+  lab.metric("items.level", static_cast<double>(items.level.size()), "items");
+  lab.metric("items.reachable", reachable, "items");
+  sv::Q3BotWeightBook book;
+  book.open = open;
+  sv::Q3BotGoalState gs;
+  if (!sv::q3_bot_goal_weights(gs, book, items, "bots/sarge_i.c")) {
+    lab.fail("Sarge's item weights do not read",
+             "next: read q3_bot_read_weights (q3/server/q3_bot_weights.cpp). Skill: bots.");
+    return;
+  }
+  // The health slot, from the pack's own inventory names.
+  int32_t health_slot = 0;
+  {
+    sv::Q3ScriptReader names(open);
+    sv::Q3ScriptToken t;
+    names.start_text("slots", "#include \"inv.h\"\nINVENTORY_HEALTH");
+    if (names.next(t)) health_slot = static_cast<int32_t>(t.whole);
+  }
+  std::vector<int32_t> inventory(256, 0);
+  inventory[static_cast<size_t>(health_slot)] = 100;
+  // Each map item the game spawns in a free-for-all handed over as an entity until taken, again
+  // once it has respawned.
+  constexpr int32_t kFirstItem = 64;
+  std::vector<float> back_at(items.level.size(), 0);
+  const std::vector<sv::Q3BotLevelItem> on_map = items.level;
+  struct Pick {
+    sh::Vec3f at;
+    std::string name;
+  };
+  std::vector<Pick> picks;
+  std::vector<sh::Vec3f> walk;
+  const std::vector<Pad> pads = pads_of(*map, bots.entities.models, bots.gravity);
+  Body body(collide, spawns.front(), &pads);
+  // On foot and by jump pad, which the lab's body is thrown by.
+  constexpr int32_t kItemWays = kOnFoot | sv::q3tfl::kJumpPad;
+  sv::Q3BotMoveState ms;
+  constexpr int kItemThinks = 900;  // 90 seconds
+  for (int n = 0; n < kItemThinks; ++n) {
+    sv::q3_bot_start_frame(bots, bots.time);
+    for (size_t i = 0; i < on_map.size(); ++i) {
+      // The game spawns no item kept out of a free-for-all.
+      if (back_at[i] > bots.time || (on_map[i].flags & sv::q3ifl::kNotFree)) continue;
+      sv::Q3BotEntityState st;
+      st.kind = items.item_entity;
+      st.model = items.kinds[static_cast<size_t>(on_map[i].kind)].model_index;
+      st.origin = on_map[i].origin;
+      st.solid = sv::q3bsolid::kTrigger;
+      sv::q3_bot_world_update(bots.entities, aas, bots.links, kFirstItem + static_cast<int32_t>(i),
+                              &st, bots.time);
+    }
+    sv::q3_bot_update_items(items, bots);
+    walk.push_back(body.origin());
+    sv::Q3BotGoal goal;
+    if (sv::q3_bot_top_goal(gs, goal) && sv::q3_bot_touching_goal(body.origin(), goal)) {
+      for (size_t i = 0; i < on_map.size(); ++i) {
+        if (on_map[i].number != goal.number) continue;
+        const sv::Q3BotItemKind& k = items.kinds[static_cast<size_t>(on_map[i].kind)];
+        back_at[i] = bots.time + (k.respawn > 0 ? k.respawn : 30);
+        ++inventory[static_cast<size_t>(k.slot)];
+        picks.push_back({on_map[i].origin, k.name});
+      }
+      sv::q3_bot_pop_goal(gs);
+    }
+    if (!sv::q3_bot_top_goal(gs, goal)) {
+      if (!sv::q3_bot_choose_long_goal(gs, items, bots, body.origin(), inventory, kItemWays)) {
+        bots.time += 0.1f;
+        continue;
+      }
+      sv::q3_bot_top_goal(gs, goal);
+    }
+    sv::Q3BotMoveInit init;
+    init.origin = body.origin();
+    init.velocity = body.velocity();
+    init.think_time = 0.1f;
+    init.flags = body.grounded() ? sv::q3mfl::kOnGround : 0;
+    sv::q3_bot_move_begin(ms, init);
+    const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(bots, ms, &goal, kItemWays);
+    if (r.failure) sv::q3_bot_pop_goal(gs);
+    sv::Q3BotHands& hands = bots.hands[0];
+    if (r.flags & sv::q3mr::kMovementView)
+      hands.view = r.view;
+    else if (hands.speed > 0)
+      hands.view = gc::q3_to_angles(hands.dir);
+    body.play(hands);
+    sv::q3_bot_hands_reset(hands);
+    bots.time += 0.1f;
+  }
+  std::vector<std::string> kinds_taken;
+  for (const Pick& p : picks)
+    if (std::find(kinds_taken.begin(), kinds_taken.end(), p.name) == kinds_taken.end())
+      kinds_taken.push_back(p.name);
+  lab.metric("items.taken", static_cast<double>(picks.size()), "items");
+  lab.metric("items.kinds-taken", static_cast<double>(kinds_taken.size()), "kinds");
+  if (items.level.empty() || picks.empty())
+    lab.fail("the bot going for items on " + name + " took none of " +
+                 std::to_string(items.level.size()) + " level items",
+             "next: run the lab with --map=" + name +
+                 " and read the items picture; the choosing is q3_bot_choose_long_goal "
+                 "(q3/server/q3_bot_goals.cpp). Skill: bots.");
+  gl::LabTable taken{"what the bot took on " + name + ", in order", {"#", "item"}, {}};
+  for (size_t i = 0; i < picks.size() && i < 24; ++i)
+    taken.rows.push_back({std::to_string(i + 1), picks[i].name});
+  lab.table(taken);
+  lb::Plan seen = lb::plan_of(*map);
+  for (size_t k = 1; k < walk.size(); ++k)
+    gl::draw_line(seen.picture, seen.px(walk[k - 1].x), seen.py(walk[k - 1].y), seen.px(walk[k].x),
+                  seen.py(walk[k].y), {255, 255, 255, 255});
+  // Items by kind: weapons red, armour yellow, health green, ammunition blue, the rest violet.
+  const auto colour_of = [](int32_t type) -> gl::Rgba {
+    switch (type) {
+      case 2:
+        return {255, 80, 70, 255};
+      case 4:
+        return {250, 210, 60, 255};
+      case 3:
+        return {90, 230, 120, 255};
+      case 1:
+        return {80, 150, 255, 255};
+      default:
+        return {200, 120, 255, 255};
+    }
+  };
+  for (const sv::Q3BotLevelItem& li : on_map) {
+    const gl::Rgba c = colour_of(items.kinds[static_cast<size_t>(li.kind)].type);
+    gl::draw_ring(seen.picture, seen.px(li.origin.x), seen.py(li.origin.y), 4, c);
+    if (li.goal_area == 0)
+      gl::draw_line(seen.picture, seen.px(li.origin.x) - 4, seen.py(li.origin.y) - 4,
+                    seen.px(li.origin.x) + 4, seen.py(li.origin.y) + 4, c);
+  }
+  for (const Pick& p : picks)
+    gl::draw_ring(seen.picture, seen.px(p.at.x), seen.py(p.at.y), 7, {255, 255, 255, 255});
+  lab.shot({"items",
+            "A BOT GOING FOR ITEMS ON " + name,
+            "The map's items placed as the bots place them (rings: weapons red, armour yellow, "
+            "health green, ammunition blue, the rest violet; crossed: out of the bots' reach), "
+            "and 90 seconds of one bot from the first spawn point choosing the item Sarge's "
+            "weights want most for what it holds over the time to get there, walking to it (or "
+            "riding a jump pad, which the lab throws as the game does) by "
+            "the bots' own moving and taking it (white track; white rings where it took one). "
+            "A taken item comes back after its respawn time.",
+            "rings on the map's item spots, a track running from item to item, many white rings",
+            {{"level items", std::to_string(items.level.size())},
+             {"taken", std::to_string(picks.size())},
+             {"kinds taken", std::to_string(kinds_taken.size())}}},
+           seen.picture);
 }
 
 const gl::LabSpec kSpec{

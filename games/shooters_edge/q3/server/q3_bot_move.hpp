@@ -47,7 +47,7 @@ struct Q3BotLib {
   Q3AasWorld world;
   Q3AasPhysics physics;
   Q3BotEntities entities;  // the brush models and the entities the game hands over
-  float time = 0;  // the bot library's clock, seconds
+  float time = 0;          // the bot library's clock, seconds
   // The server's step, barrier and gravity, and the weapons of a weapon jump (from the settings).
   float step = 0, barrier = 0, gravity = 0;
   int32_t rocket_weapon = 0, bfg_weapon = 0;
@@ -142,6 +142,9 @@ bool q3_bot_move_in_direction(Q3BotLib& lib, Q3BotMoveState& ms, sh::Vec3f dir, 
 int32_t q3_bot_way_area(const Q3BotLib& lib, sh::Vec3f origin);
 // The same, also asked at the floor below the point when `at_floor` (a bot on an entity).
 int32_t q3_bot_way_area_at_floor(const Q3BotLib& lib, sh::Vec3f origin, bool at_floor);
+// The area of a body of entity `entity` at `origin` by what it stands on: on a lift or a bobbing
+// platform, the area its way leads to; on another entity, the area under it.
+int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t entity);
 // A point `ahead` units along the bot's route to look at; false without a way or goal.
 bool q3_bot_view_target(Q3BotLib& lib, const Q3BotMoveState& ms, const Q3BotGoal* goal,
                         int32_t allowed, float ahead, sh::Vec3f& target);
