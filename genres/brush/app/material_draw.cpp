@@ -114,11 +114,28 @@ MaterialDraw::State flipped(MaterialDraw::State state) {
 
 // A stage's draws: one as its material says, or over a frame that keeps light the one or two
 // its blend comes to there (`over_parts`), the depth written by the last.
-int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2]) {
+// `mesh`: a mesh's stage, whose blend over the frame reads what is there (OverColour's
+// `under_*`) where a single draw cannot make it.
+int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2],
+                bool mesh = false) {
   out[0] = {state_of(m, stage), 0};
   if (!over) return 1;
   OverPart parts[2];
   const int count = over_parts(stage, parts);
+  if (mesh && count == 1 && parts[0].colour == OverColour::light &&
+      parts[0].src == Factor::src_alpha && parts[0].dst == Factor::one_minus_src_alpha) {
+    out[0].over = uint32_t(OverColour::under_blend);
+    return 1;
+  }
+  if (mesh && count == 2 &&
+      (parts[0].colour == OverColour::lift || parts[0].colour == OverColour::lift_alpha)) {
+    // The added light comes weighed by its alpha already: one and one.
+    std::get<0>(out[0].state) = uint8_t(Factor::one);
+    std::get<1>(out[0].state) = uint8_t(Factor::one);
+    out[0].over = uint32_t(parts[0].colour == OverColour::lift ? OverColour::under_add
+                                                               : OverColour::under_add_alpha);
+    return 1;
+  }
   for (int i = 0; i < count; ++i) {
     out[i].state = out[0].state;
     std::get<0>(out[i].state) = uint8_t(parts[i].src);
@@ -382,6 +399,32 @@ size_t records_of(const SceneMaterial& m, bool over) {
 }
 }  // namespace
 
+namespace {
+// The frame's two groups. The classic picture reads no white: the scene's own white picture
+// stands there; nor any frame under it: the white again. Over another frame, the frame under
+// it once read; the view through a portal reads none (the 1 x 1 white).
+void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
+  const wgpu::TextureView white = d.over ? d.over_made.white : d.views[kWhitePicture];
+  for (int v = 0; v < 2; ++v) {
+    const bool reads = v == 0 && d.under_width != 0;
+    d.frame_groups[v] =
+        r::make_group(device, "material.frame", d.frame_layout,
+                      {d.frames[v], d.records, white, reads ? d.under_view : white});
+  }
+}
+}  // namespace
+
+void size_material_under(gpu::Device& device, MaterialDraw& d, uint32_t width, uint32_t height) {
+  if (d.under_width == width && d.under_height == height) return;
+  d.under_width = width;
+  d.under_height = height;
+  d.under =
+      r::make_texture(device, "material.under", width, height, 1, r::kHdrFormat,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  d.under_view = d.under.CreateView();
+  make_frame_groups(device, d);
+}
+
 void size_material_draw(gpu::Device& device, MaterialDraw& d, uint32_t width, uint32_t height) {
   d.width = std::max(width, 1u);
   d.height = std::max(height, 1u);
@@ -486,18 +529,13 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   }
 
   using r::Slot;
-  d.frame_layout =
-      r::make_layout(device, "material.frame", {Slot::uniform, Slot::storage_read, Slot::texture},
-                     wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.frame_layout = r::make_layout(device, "material.frame",
+                                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture},
+                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   d.pair_layout = r::make_layout(device, "material.pair",
                                  {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
-  for (int v = 0; v < 2; ++v) {
-    // The classic picture reads no white: the scene's own white picture stands there.
-    d.frame_groups[v] = r::make_group(
-        device, "material.frame", d.frame_layout,
-        {d.frames[v], d.records, d.over ? d.over_made.white : d.views[kWhitePicture]});
-  }
+  make_frame_groups(device, d);
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
   const auto need = [&](const MaterialDraw::State& state) {
@@ -511,8 +549,13 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   for (const SceneMaterial& m : scene.materials) {
     for (int s = 0; s < m.material.drawn(); ++s) {
       StagePart parts[2];
-      const int count = stage_parts(d.over, m.material, m.material.stages[size_t(s)], parts);
+      const Stage& stage = m.material.stages[size_t(s)];
+      const int count = stage_parts(d.over, m.material, stage, parts);
       for (int p = 0; p < count; ++p) need(parts[p].state);
+      if (d.over) {  // and as a mesh's
+        stage_parts(true, m.material, stage, parts, true);
+        need(parts[0].state);
+      }
     }
     if (m.sky_box) need(kSkyBoxState);
     if (d.light_room > 0 && takes_moving_lights(m.material)) {
@@ -655,12 +698,14 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     }
     StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
     StagePart parts[2];
-    const int count = stage_parts(d.over, m, stage, parts);
+    const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {
       call.pipeline = pipe(parts[p].state);
       record.over = parts[p].over;
+      call.under = record.over >= uint32_t(OverColour::under_blend);
       keep(record);
     }
+    call.under = false;
   }
   if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m, d.over)) != 0) {
     call.pipeline = pipe(fog_state(m, d.over));
@@ -1207,6 +1252,19 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
 void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
                            wgpu::RenderPassEncoder& pass, uint32_t width, uint32_t height) {
   encode_calls(device, d, pipelines, pass, 0, d.portal_calls, d.calls.size(), width, height);
+}
+
+void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
+                           wgpu::RenderPassEncoder& pass, uint32_t width, uint32_t height,
+                           size_t from, size_t to) {
+  encode_calls(device, d, pipelines, pass, 0, std::max(from, size_t(d.portal_calls)),
+               std::min(to, d.calls.size()), width, height);
+}
+
+size_t first_under_call(const MaterialDraw& d) {
+  for (size_t i = d.portal_calls; i < d.calls.size(); ++i)
+    if (d.calls[i].under) return i;
+  return d.calls.size();
 }
 
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
