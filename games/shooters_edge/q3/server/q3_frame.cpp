@@ -30,6 +30,7 @@
 #include <utility>
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {
@@ -172,6 +173,7 @@ void list_every_slot(Q3Game& g) {
 
 void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, int32_t time,
                    uint32_t seed, bool restart) {
+  if (g.module) return q3_mod_start(g, entities, map, time, seed, restart);
   clear_match(g, restart);
   q3_print(g, "------- Game Initialization -------\n");
   q3_print(g, "gamename: baseq3\n");
@@ -219,6 +221,7 @@ void q3_store_sessions(Q3Game& g) {
 }
 
 void q3_game_end(Q3Game& g) {
+  if (g.module) return q3_mod_end(g, g.level.restarted);
   q3_print(g, "==== ShutdownGame ====\n");
   q3_log(g, "ShutdownGame:");
   q3_log(g, kLogRule);
@@ -226,6 +229,7 @@ void q3_game_end(Q3Game& g) {
 }
 
 void q3_game_frame(Q3Game& g, int32_t time) {
+  if (g.module) return q3_mod_frame(g, time);
   Q3Level& level = g.level;
   if (level.restarted) return;  // the restart it asked for is on its way
   ++level.frame;

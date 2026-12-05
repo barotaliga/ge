@@ -38,6 +38,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -114,6 +115,15 @@ std::filesystem::path on_disk_any_case(const std::filesystem::path& dir, std::st
 // The file at `path` ('/' separated, as the game names it): a loose file's bytes copied into
 // `store` and viewed, or a view into its pack, a loose file's name matched in any letter case.
 // Empty when no place has it. The links apply (FileLinks above).
+// `find_file` as a reader of whole files (false: no such file), over `path` while it lives.
+std::function<bool(std::string_view name, std::string& bytes)> file_reader(const SearchPath& path);
+
+// The file `name` when a mod folder holds it, not the base folder `base` (a mod's own compiled
+// rules, which the base game's stand-ins must not be taken for), into `out`; false when only the
+// base folder has it, or nothing does.
+bool mod_file(const SearchPath& path, std::string_view name, std::string_view base,
+              std::vector<uint8_t>& out);
+
 std::span<const uint8_t> find_file(const SearchPath& path, std::string_view name,
                                    std::vector<uint8_t>& store);
 

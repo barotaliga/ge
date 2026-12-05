@@ -54,6 +54,9 @@ struct Q3Predict {
   bool off = false;           // draw the server's state (the game's own "no prediction" switch)
   int32_t fixed_msec = 0;     // the server's fixed step when it has one (its system info)
   bool no_footsteps = false;  // the server's setting
+  // The clocks of another game's weapons in the slots (the server's `sv_wear`, its system info;
+  // q3/server/q3_worn_arms.hpp), null: the game's own.
+  const ge::classic::Q3WornClock* worn = nullptr;
   ge::shooter::Smoothing smooth;
 
   ge::classic::Q3PlayerState state =

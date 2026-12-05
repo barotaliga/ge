@@ -37,6 +37,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -84,6 +85,7 @@ inline constexpr int32_t kQ3PlayerEventDenied = 1, kQ3PlayerEventGauntlet = 2,
 inline constexpr int32_t kQ3DfNoFalling = 8, kQ3DfFixedFov = 16, kQ3DfNoFootsteps = 32;
 
 struct Q3Wear;
+struct Q3ModVm;  // q3_mod_host.cpp
 
 struct Q3Settings {
   int32_t game_type = gc::kQ3GameFreeForAll;
@@ -312,6 +314,8 @@ struct Q3Game {
   // Set when the rules cannot go on (no slot left, a map with no spawn point): the server ends
   // the match and shows this.
   std::string fault;
+  // A mod's own compiled rules (q3_mod_host.hpp): while set, every call below is the module's.
+  std::shared_ptr<Q3ModVm> module;
 
   std::deque<std::string> texts;  // the entities' texts: never moved once stored
   // The map entity being read: its keys and values.

@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -43,6 +44,11 @@ struct ModuleRules {
   float speedjump = 0;            // pm_speedjump's default (0 off)
   bool clients_take_view = true;  // the QuakeWorld protocol's clients take the server's view
   std::string folder;             // the game folder the server starts on (a mission pack's)
+  // A mod folder's own compiled rules (Quake III Arena's game module), played in place of the
+  // game's own when the module's rules can host one (empty: none); its files are read through
+  // `read` (false: no such file) and written under `folder`.
+  std::span<const uint8_t> module;
+  std::function<bool(std::string_view path, std::string& bytes)> read;
 };
 
 // What a server hosts a module's game library with (`GameModule::library_rules`).
@@ -92,6 +98,9 @@ struct GameModule {
   // lobby of ours runs it: a match hosted here then records itself and a server says its `status`
   // as every game does (client/match_auto.hpp). False: its rules keep no match of their own.
   bool (*match_phase)(const RulesRunner& rules, ge::server::LobbyPhase& out) = nullptr;
+  // The file a mod folder's own compiled rules are ("vm/qagame.qvm"), which its rules play in
+  // place of their own (`ModuleRules::module`); null: its rules host none.
+  const char* mod_rules = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

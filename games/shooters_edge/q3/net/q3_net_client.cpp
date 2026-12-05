@@ -249,8 +249,9 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   }
   if (news.snapshot && !news.snapshot_valid) {
     end.snapshots_thrown++;
-    note(end, "A snapshot built on one no longer held was thrown away (message " +
-                  std::to_string(sequence) + ").");
+    if (end.config.show_drop)
+      note(end, "A snapshot built on one no longer held was thrown away (message " +
+                    std::to_string(sequence) + ").");
   }
   if (news.snapshot_valid) {
     end.snapshots++;

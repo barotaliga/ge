@@ -24,6 +24,7 @@
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -182,8 +183,11 @@ bool q3_remote_user_info(Remote& r) {
   };
   own.packet_repeats = std::clamp(number("cl_packetdup", own.packet_repeats), 0, 5);
   own.no_delta = number("cl_nodelta", own.no_delta ? 1 : 0) != 0;
-  own.show_net = number("cl_shownet", 0);
-  own.show_send = number("cl_showsend", 0) != 0;
+  // The window's own `showpackets` is this game's two at their least; `showdrop` its drops.
+  const bool packets = number("showpackets", 0) != 0;
+  own.show_net = std::max(number("cl_shownet", 0), packets ? 1 : 0);
+  own.show_send = packets || number("cl_showsend", 0) != 0;
+  own.show_drop = number("showdrop", 0) != 0;
   if (const int seconds = number("cl_timeout", -1); seconds >= 0)
     own.timeout_ms = seconds == 0 ? 0x7fffffff : int32_t(std::min(seconds, 86400)) * 1000;
   return moved;
@@ -289,6 +293,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Predict fresh;
   fresh.fixed_msec = q.predict.fixed_msec;
   fresh.no_footsteps = q.predict.no_footsteps;
+  fresh.worn = q.predict.worn;
   q.predict = fresh;
   if (level == nullptr || level->family != ge::brush::Family::v46) return;
   q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
@@ -363,6 +368,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (end.snapshots != q.snapshots_seen) {
     q.snapshots_seen = end.snapshots;
     q.snapshot_ms = now_ms;
+    if (r.setting && r.setting("cl_showtimedelta") == "1")
+      said.push_back("time delta " + std::to_string(end.stream.newest.server_time - now_ms));
     // What the snapshot says happened to the player: a new life, a weapon picked up, an empty
     // click.
     gc::q3_hand_look(q.hand, end.stream.newest.player,
@@ -418,6 +425,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
+      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
+        q.predict.worn = &wear->clock;
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;

@@ -37,6 +37,7 @@
 #include <string_view>
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
@@ -851,6 +852,7 @@ void list_entities(Q3Game& g) {
 }  // namespace
 
 void q3_client_typed(Q3Game& g, int32_t n, Words words) {
+  if (g.module) return q3_mod_typed(g, n, words);
   if (n < 0 || n >= gc::kQ3MaxClients || !g.ents[n].is_client) return;
   const Typed t{g, n, g.ents[n], g.clients[n], words};
   const std::string_view name = t.word(0);
@@ -864,6 +866,7 @@ void q3_client_typed(Q3Game& g, int32_t n, Words words) {
 }
 
 bool q3_console_typed(Q3Game& g, Words words) {
+  if (g.module) return q3_mod_console(g, words);
   const std::string_view name = words.empty() ? std::string_view{} : words[0];
   const auto is = [&](std::string_view command) { return q3_same_text(name, command); };
   const auto word = [&](size_t i) { return i < words.size() ? words[i] : std::string_view{}; };

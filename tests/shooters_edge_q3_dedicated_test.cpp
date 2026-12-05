@@ -357,6 +357,35 @@ TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers)
   fs::remove_all(root);
 }
 
+// A mod folder's own compiled rules are the match's; the base folder's are never taken for them,
+// and a mod's rules that do not load keep the server from starting, saying why.
+TEST(a_mod_folders_own_rules_are_taken_and_the_base_games_are_not) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mod_rules";
+  fs::remove_all(root);
+  write_maps(root);
+  fs::create_directories(root / "baseq3" / "vm");
+  std::ofstream(root / "baseq3" / "vm" / "qagame.qvm", std::ios::binary) << "not a module";
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  Table base;
+  if (!base.open(c)) return;
+  CHECK(base.serve().game->module == nullptr);  // the base game's rules are ours
+  gs::server_close(base.server);
+
+  fs::create_directories(root / "arena" / "vm");
+  std::ofstream(root / "arena" / "vm" / "qagame.qvm", std::ios::binary) << "not a module";
+  c.mod = "arena";
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+  gs::Server server;
+  std::string error;
+  CHECK(!gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error));
+  CHECK_MSG(error.find("the mod's own rules") != std::string::npos, error);
+  fs::remove_all(root);
+}
+
 // A window that makes a large level is silent for many seconds, then plays on: the link under
 // the session waits as long as the game itself would.
 TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off) {

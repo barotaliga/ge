@@ -80,12 +80,6 @@
       "why": "translation: ours is the older side (2026-10-23; games/shooters_edge/labs/se_remix_lab.cpp fill_triangle, 2026-11-13): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/play/main.cpp",
-      "name": "play_main",
-      "level": "fail",
-      "why": "struct: ours is the older side (2026-10-22; genres/brush/tool.cpp bsp_main, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "engine/viewmodel/light.cpp",
       "name": "to_view_point",
       "level": "fail",
