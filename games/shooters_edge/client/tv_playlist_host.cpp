@@ -325,7 +325,8 @@ void playlist_tv_refresh(PlaylistTv& p, double now_s) {
     }
     std::string error;
     if (!source_hold_add(p.sources, p.host.tv, w.listing, p.log, error)) {
-      p.log.push_back(named + ": " + error);
+      error.insert(0, named + ": ");
+      p.log.push_back(error);
       continue;
     }
     if (p.sources.added > 0)
