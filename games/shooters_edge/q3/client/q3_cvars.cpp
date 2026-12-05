@@ -123,6 +123,17 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
             .kind = con::CvarKind::boolean,
             .values = s.values},
            &(screen.on.*s.field));
+  v.bind({.name = "cg_viewsize",
+          .fallback = "100",
+          .flags = con::kArchive,
+          .help = "How much of the screen the view of the arena fills, the border round it tiled.",
+          .kind = con::CvarKind::integer,
+          .min = 30,
+          .max = 100,
+          .values = "30..100: that share of the screen's width and height, centred (100 the "
+                    "default: all of it)",
+          .related = "viewsize"},
+         &screen.view_share);
   v.bind({.name = "cg_drawfps",
           .fallback = "0",
           .flags = con::kArchive,
@@ -270,6 +281,18 @@ void add_q3_config_names(con::Console& c) {
            .values = "0.001..100: that speed, higher turns faster (5 the default)",
            .overlap = con::Overlap::same,
            .related = "m_yaw m_pitch m_accel +zoom"});
+  // The walls' detail as the game keeps it: one step down from the full detail by default.
+  if (v.find("r_picmip") != nullptr)
+    v.add({.name = "r_picmip",
+           .fallback = "1",
+           .flags = con::kArchive,
+           .help = "How much detail the walls' textures lose.",
+           .kind = con::CvarKind::integer,
+           .min = 0,
+           .max = 16,
+           .values = "0: their full detail; 1..16: each step halves it (1 the default)",
+           .overlap = con::Overlap::same,
+           .related = "r_texturemode"});
   // What a join tells the server of the player beside the name, the rate and the figure.
   v.add({.name = "snaps",
          .fallback = "40",

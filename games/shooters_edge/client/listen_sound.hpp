@@ -13,7 +13,7 @@
 //
 // ge:summary The window's own game heard: the listen server's sounds and loops on the synth
 // ge:keywords listen-sound listen-hearing sound sounds door lift shot ambience listener
-// ge:keywords listen_sound static-sound ambientsound channels voice listen-voice
+// ge:keywords listen_sound static-sound ambientsound channels voice listen-voice cr_announcer
 // ge:skill audio shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #pragma once
@@ -28,6 +28,8 @@
 #include "shooters_edge/client/demo_voice.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_voice.hpp"
 
 namespace shooters_edge::client {
 
@@ -51,6 +53,12 @@ class ListenHearing {
   // `theirs` the sources of `files` that game owns (DemoSounds::hear_as).
   void frame(Listen& l, const SearchPath& files, float dt, std::string_view heard = {},
              size_t theirs = 0);
+  // The same under classic remix `r` (the game heard and where, the played game's `own` files
+  // while it is off), and its announcer (`cr_announcer`) on `voice` from the match's standing.
+  void frame(Listen& l, const RemixFiles& r, const SearchPath& own, float dt, VoiceSpeaker& voice) {
+    frame(l, r.heard_from(own), dt, r.heard, r.heard_theirs());
+    voice.frame(r, listen_voice_standing(l));
+  }
   // Every sound stopped (the game ended, or another took the window).
   void stop();
   // The sounds read (`soundlist`); null before the first.

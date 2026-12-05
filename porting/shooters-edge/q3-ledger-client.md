@@ -77,8 +77,8 @@ file system's have their own tables below).
 | cvar.con_notifytime | `con_notifytime 3` | Seconds a line stays at the top of the screen | missing | rank 3: ours is `con_notify_time`, default 4 (`engine/console/view.cpp`); the old spelling is a synonym only in the first game's layer (`games/shooters_edge/client/cvar_layers.cpp`) |
 | cvar.scr_conspeed | `scr_conspeed 3` | How fast the console slides | done | `games/shooters_edge/client/game_start.cpp` (each game's own default) |
 | cvar.r_ingamevideo.client | `r_inGameVideo 1` | Whether films play on surfaces inside a level | missing | rank 3: none: no film player |
-| cvar.cg_autoswitch | `cg_autoswitch 1` | Registered early for the menus: switch to a weapon picked up | missing | rank 2: none by this name; verify: how the joined player's weapon changes on a pickup |
-| cvar.cg_viewsize | `cg_viewsize 100` | Registered early for the menus: the view's share of the screen | missing | lift to the classic layer: row M87; rank 3: none by this name |
+| cvar.cg_autoswitch | `cg_autoswitch 1` | Registered early for the menus: switch to a weapon picked up | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `cg_autoswitch` (1), read by the join's own hand and told to the server in the player's info |
+| cvar.cg_viewsize | `cg_viewsize 100` | Registered early for the menus: the view's share of the screen | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp, the view drawn smaller by the shared view_rect |
 | cvar.timegraph | `timegraph 0` | Draws the frame time on the debug graph (cheat) | missing | rank 3: ours is `scr_timegraph` (`games/shooters_edge/client/screen_2d.cpp`); no synonym in this game's layer |
 | cvar.debuggraph | `debuggraph 0` | Draws the debug graph (cheat) | missing | rank 3: ours is `scr_debuggraph` (`games/shooters_edge/client/screen_2d.cpp`); no synonym |
 | cvar.graphheight | `graphheight 32` | The debug graph's height (cheat) | missing | rank 3: ours is `scr_debuggraph_height`; no synonym |
@@ -183,7 +183,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_ext_multitexture | `r_ext_multitexture 1` | Two textures a pass (latched) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
 | cvar.r_ext_compiled_vertex_array | `r_ext_compiled_vertex_array 1` | Locked vertex arrays (latched) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
 | cvar.r_ext_texture_env_add | `r_ext_texture_env_add 1` | Additive texture blending in one pass (latched; 0 on Linux) | not-taken | our design: no OpenGL extensions (`docs/rendering.md`) |
-| cvar.r_picmip | `r_picmip 1` | How many times the textures are halved (0..16, latched) | missing | lift to the classic layer: row M87; rank 3: the setting is there (`games/shooters_edge/classic/app/look.cpp`) but defaults to 0 and stops at 4 |
+| cvar.r_picmip | `r_picmip 1` | How many times the textures are halved (0..16, latched) | done | row M87: the classic look's r_picmip at the game's default 1 (games/shooters_edge/q3/client/q3_cvars.cpp); past 4 it draws as 4 |
 | cvar.r_roundimagesdown | `r_roundImagesDown 1` | Odd-sized textures rounded down to a power of two, not up (latched) | not-taken | our design: textures keep their own size |
 | cvar.r_colormiplevels | `r_colorMipLevels 0` | Tints each mip level a colour, to see them (latched) | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_detailtextures | `r_detailtextures 1` | Whether shader stages marked as detail are drawn (latched) | missing | rank 3: none; verify: detail stages are drawn |
@@ -538,8 +538,8 @@ the connect and again whenever one changes.
 | info.color1 | `color1 4` | The rail trail's colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color1`, told at the join and when it moves |
 | info.color2 | `color2 5` | The rail trail's second colour | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `color2`, told at the join and when it moves |
 | info.handicap | `handicap 100` | The share of health and harm the player plays with | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting `handicap` (5 to 100), told at the join and when it moves; the menu's HANDICAP row is live |
-| info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | missing | rank 3: not sent |
-| info.sex | `sex male` | Which voice lines and words the player gets | missing | rank 3: not sent, no setting; the figure's own file decides (`games/shooters_edge/q3/defs/q3_figure.cpp`) |
+| info.teamtask | `teamtask 0` | The player's task in a team (offence, defence, ...), not saved | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `teamtask` (0, not saved); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| info.sex | `sex male` | Which voice lines and words the player gets | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `sex` (male); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the figure's own file still decides its voice |
 | info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | done | sent from the setting `cl_anonymous` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.password | `password ""` | The password a closed server asks for | done | `games/shooters_edge/q3/net/q3_remote.cpp` |
 | info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `cg_predictItems` (1); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the server reads it (`games/shooters_edge/q3/server/q3_players.cpp`) |
@@ -547,7 +547,7 @@ the connect and again whenever one changes.
 | info.qport | `qport <number>` | Added to the connect: tells apart clients behind one router | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | info.resend | `userinfo "<info>"` | Sent again as a command whenever a user info setting changes while connected | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the name, the rate, the figure and the password) |
-| info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | missing | rank 3: only the fixed keys above are sent |
+| info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | done | every user info setting the player made (`setu`, or `set` on a name flagged so) is told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`, listed by `games/shooters_edge/q1/net/qw_remote.cpp`) |
 | info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | missing | rank 3: none on the client |
 | info.g_blueteam | `g_blueTeam Pagans` | Registered by the client as server info: the blue team's name | missing | rank 3: none on the client |
 
@@ -608,7 +608,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.drop.overflow | `Client command overflow` | Too many commands to the server went unanswered | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.drop.illegible | `CL_ParseServerMessage: Illegible server message` | A server message that does not read | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("The server's message could not be read: ...") |
 | msg.drop.read-past | `CL_ParseServerMessage: read past end of server message` | A server message cut short | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the same line, with the reason) |
-| msg.drop.cycled | `CL_GetServerCommand: a reliable command was cycled out` | The client fell too far behind the server's commands | missing | rank 3: verify: what ours does when 64 commands pass unread |
+| msg.drop.cycled | `CL_GetServerCommand: a reliable command was cycled out` | The client fell too far behind the server's commands | not-taken | our design: the window reads every server command as its message arrives (`games/shooters_edge/q3/net/q3_net_client.cpp`), so none waits unread to be cycled out |
 | msg.drop.server-error | (the server's own text) | A server's error text sent to the client is the drop's reason | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
 | msg.net.delta-invalid | `Delta from invalid frame (not supposed to happen!).` | A snapshot built on one the client never had | done | "A snapshot was thrown away: it was built on a snapshot that was never good" (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
 | msg.net.delta-old | `Delta frame too old.` | A snapshot built on one the client no longer holds | done | "A snapshot was thrown away: the snapshot it was built on is too old" |
@@ -631,7 +631,7 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.record.hud | `RECORDING <name>: <n>k` | Drawn on the screen while recording, with the file's size | missing | rank 2: nothing is drawn while recording with this game loaded; verify in the window |
 | msg.demo.usage | `playdemo <demoname>` | `demo` with no name | done | `games/shooters_edge/client/demo_playback.cpp` |
 | msg.demo.found | `Demo file: demos/<name>.dm_<n>` / `Not found: demos/<name>.dm_<n>` | Each protocol's extension tried in turn | missing | rank 3: the file is found the same way (docs/goals/M74g.md); the tries are not printed |
-| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | missing | rank 3: verify: what `demo x.dm_48` says |
+| msg.demo.protocol | `Protocol <n> not supported for demos` | A name ending `.dm_<n>` of a protocol the game cannot play | done | `games/shooters_edge/q3/client/q3_adapter.cpp`: a name ending `.dm_<n>` of a protocol other than 66, 67 or 68 is refused in the same words before any file is looked for |
 | msg.demo.open | `couldn't open demos/<name>.dm_68` | No such demo: a drop error | done | `games/shooters_edge/client/demo_playback.cpp` (its own line) |
 | msg.demo.truncated | `Demo file was truncated.` | The file ends mid-message; the demo ends there | done | `games/shooters_edge/q3/client/q3_demo_dm68.cpp` (refused or ended with the reason) |
 | msg.demo.timed | `<n> frames, <s> seconds: <f> fps` | A timed demo's result | done | `games/shooters_edge/client/timedemo.cpp` (its own report) |

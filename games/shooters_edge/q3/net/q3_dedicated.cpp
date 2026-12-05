@@ -1,6 +1,6 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
-// ge:keywords devmap sv_cheats kick sv_lanforcerate say path fdir whereis
+// ge:keywords devmap spmap spdevmap sv_cheats kick sv_lanforcerate say path fdir whereis
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -272,11 +272,24 @@ bool run_own(Game& g, std::string_view line) {
   q3_words(line, words);
   if (words.empty()) return true;
   const std::string& word = words[0];
-  if (q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
-    if (words.size() < 2)
+  const bool single = q3_same_word(word, "spmap") || q3_same_word(word, "spdevmap");
+  if (single || q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
+    if (words.size() < 2) {
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
-    else if ((!g.closing || !q3_same_word(words[1], g.level->name)) &&  // the same again: no reload
-             change_map(g, words[1]) && g.serve.game != nullptr)
+      return true;
+    }
+    if (g.closing && q3_same_word(words[1], g.level->name)) return true;  // the same: no reload
+    // The single-player words play the ladder's game: no warm-up, cheats off (the seats stay the
+    // server's, which the core opened). The other words leave it for free for all; each takes
+    // effect with the map.
+    if (single) {
+      g.cvars.set("g_gametype", std::to_string(gc::kQ3GameSinglePlayer), con::Source::code);
+      g.cvars.set("g_dowarmup", "0", con::Source::code);
+    } else if (const con::Cvar* type = g.cvars.find("g_gametype");
+               type != nullptr && type->integer() == gc::kQ3GameSinglePlayer) {
+      g.cvars.set("g_gametype", "0", con::Source::code);
+    }
+    if (change_map(g, words[1]) && g.serve.game != nullptr)
       g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
     return true;
   }

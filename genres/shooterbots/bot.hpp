@@ -14,7 +14,8 @@
 //    the game set a spot to watch (`look`, `look_at`: a doorway an enemy comes in by), where it
 //    goes on the same hands, so a contact showing there is pre-aimed at;
 // 4. the pilot's forward and side turned under that view (`turn_axes`), so the route is run the
-//    same whichever way it looks; the jump and every other button as the pilot pressed them.
+//    same whichever way it looks; the jump and every other button as the pilot pressed them;
+// 5. with a trained net (`net`), the net's keys, jump and view over all that while it may drive.
 // Every decision is on the `ai::Why` (the pilot's `link`, the senses', and `aim`), and the aim's
 // intent beside what it pressed (`record_intent`: aim_yaw, aim_pitch).
 //
@@ -46,6 +47,7 @@
 
 #include "core/prng.hpp"
 #include "shooterbots/aim.hpp"
+#include "shooterbots/net_pilot.hpp"
 #include "shooterbots/pilot.hpp"
 #include "shooterbots/senses.hpp"
 #include "shooterbots/view_book.hpp"
@@ -278,6 +280,9 @@ struct Bot {
   Vec3f look_at;
   const char* look_by = nullptr;  // who set the look (the game's name, for the trace); null: none
   core::Rng react_rng{1};         // the reactions' draws, off the bot's seed
+  // A TRAINED NET AT ITS HANDS (net_pilot.hpp; `sv_botnet`): the net moves it along the pilot's
+  // route while the pilot walks, strafes or hops and no fight holds the view; off with no net.
+  NetPilot net;
   BotStats stats;
 };
 

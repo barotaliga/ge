@@ -1,0 +1,245 @@
+// LAB `se-remix-voice`: QUAKE III ARENA'S ANNOUNCER IN QUAKE (classic remix's `cr_announcer q3`,
+// client/remix_voice.hpp). Bots play a deathmatch under Quake's own rules (`rules q1`) on the test
+// arena with a frag limit and a time limit; every server frame each bot's standing (its frags, the
+// best of the others', the limits, the clock) is told to a voice of its own, as the window tells
+// its player's, and every word the voice starts is kept with its time. Then a lobby's count down
+// of six seconds is told to one more voice. Tables: every word each bot heard, why, and when;
+// the count down's words. Each bot's frags are judged as Quake III Arena's awards too (`cr_awards
+// q3`): a frag within three seconds of the last says "excellent". Picture: the frags against the
+// clock, the words of the bot that ended with the most frags marked on it. The lab fails when no
+// bot heard the lead change or the count down said no "fight".
+//
+// ge:summary Lab: Quake III Arena's announcer over a Quake deathmatch: lead, frags and time left
+// ge:keywords lab se-remix-voice cr_announcer remix-voice announcer lead-change frag-limit
+// ge:keywords time-limit count-down quake-rules arena bots
+// ge:skill shooter labs audio
+// ge:test tests/shooters_edge_remix_voice_test.cpp
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "arena_chart.hpp"
+#include "core/num_text.hpp"
+#include "shooters_edge/client/remix_voice.hpp"
+#include "shooters_edge/rules/arena.hpp"
+#include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/mod_match.hpp"
+
+namespace {
+
+namespace gl = ge::lab;
+namespace gc = ge::classic;
+namespace cl = shooters_edge::client;
+namespace sv = shooters_edge::server;
+namespace la = shooters_edge::labs;
+using ge::core::num::to_fixed;
+using Inputs = std::vector<std::pair<std::string, std::string>>;
+
+constexpr double kFrame = 0.013;  // a server frame, s
+
+double time_of(const sv::ModMatchReport& r, size_t frame) {
+  return r.end_time - kFrame * static_cast<double>(r.frames) +
+         kFrame * static_cast<double>(frame + 1);
+}
+
+// The recording's name without its folder and kind: "feedback/takenlead.wav" -> "takenlead".
+std::string word_of(std::string_view file) {
+  const size_t slash = file.rfind('/');
+  std::string w(slash == std::string_view::npos ? file : file.substr(slash + 1));
+  if (w.size() > 4) w.resize(w.size() - 4);
+  return w;
+}
+
+struct Heard {
+  double at = 0;
+  std::string word;
+  int score = 0, best_other = 0;
+};
+
+// Every word bot `k` hears over the match.
+std::vector<Heard> listen_as(const sv::ModMatchReport& r, size_t k, int32_t frag_limit,
+                             int32_t time_limit) {
+  std::vector<Heard> out;
+  cl::RemixVoice voice;
+  cl::RemixAwards awards;  // cr_awards q3: the bot's frags judged as Quake III Arena's medals
+  const sv::PlayerPath& me = r.players[k];
+  for (size_t i = 0; i < me.frags_at.size(); i++) {
+    cl::VoiceStanding s;
+    s.in_game = true;
+    s.level = 1;
+    s.time_ms = static_cast<int32_t>(std::lround(time_of(r, i) * 1000));
+    s.played_ms = s.time_ms;
+    s.frag_limit = frag_limit;
+    s.time_limit = time_limit;
+    s.score = static_cast<int32_t>(me.frags_at[i]);
+    for (size_t o = 0; o < r.players.size(); o++) {
+      if (o == k || i >= r.players[o].frags_at.size()) continue;
+      const int32_t f = static_cast<int32_t>(r.players[o].frags_at[i]);
+      if (!s.others || f > s.best_other) s.best_other = f, s.others = true;
+    }
+    cl::remix_awards_frame(awards, s);
+    std::vector<gc::Q3Word> words;
+    cl::remix_voice_frame(voice, s, true, words);
+    for (const gc::Q3Word& w : words)
+      out.push_back({time_of(r, i), word_of(w.file), s.score, s.best_other});
+  }
+  return out;
+}
+
+// Why a word was said, in the lab's words.
+std::string why_of(const Heard& h) {
+  if (h.word == "takenlead") return "ahead of every other bot";
+  if (h.word == "tiedlead") return "level with the best of the others";
+  if (h.word == "lostlead") return "someone else ahead";
+  if (h.word == "excellent") return "a frag within three seconds of the last";
+  if (h.word.find("frag") != std::string::npos) return "the leader that near the frag limit";
+  if (h.word.find("minute") != std::string::npos || h.word == "sudden_death")
+    return "the time limit that near";
+  return "";
+}
+
+sv::ModMatchReport play(gl::Lab& lab) {
+  sv::ModMatchOptions o;
+  o.native = &sv::arena_rules();
+  o.entities = sv::kBaselineArenaEntities;
+  o.press_when_dead = true;
+  o.bots = static_cast<int>(lab.arg_num("bots"));
+  o.max_frames = static_cast<int>(lab.arg_num("frames"));
+  o.seed = static_cast<uint32_t>(lab.arg_num("seed"));
+  o.console = {"localinfo rules q1", "deathmatch 1", "timelimit " + lab.arg("timelimit"),
+               "fraglimit " + lab.arg("fraglimit")};
+  return sv::run_mod_match(o);
+}
+
+// A lobby's count down of six seconds, told every tenth of a second, then the match's first
+// frame on the map the lobby restarted for it.
+std::vector<Heard> count_down() {
+  std::vector<Heard> out;
+  cl::RemixVoice voice;
+  constexpr int32_t kStarts = 16000;
+  for (int32_t t = 10000; t <= kStarts + 100; t += 100) {
+    cl::VoiceStanding s;
+    s.in_game = true;
+    s.level = t < kStarts ? 1 : 2;
+    s.time_ms = s.played_ms = t < kStarts ? t : t - kStarts;
+    s.warm_up = t < kStarts;
+    s.starts_ms = t < kStarts ? kStarts : 0;
+    std::vector<gc::Q3Word> words;
+    cl::remix_voice_frame(voice, s, true, words);
+    for (const gc::Q3Word& w : words) out.push_back({(t - kStarts) / 1000.0, word_of(w.file)});
+  }
+  return out;
+}
+
+void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vector<Heard>& first,
+          const Inputs& in) {
+  gl::LineChart c;
+  c.spikes = false;
+  c.frame = {"QUAKE III ARENA'S ANNOUNCER OVER A QUAKE DEATHMATCH",
+             "each bot's frags under Quake's rules; marked: every word " + r.players[top].name +
+                 " heard (cr_announcer q3)",
+             "server time (s)", "frags"};
+  for (const sv::PlayerPath& p : r.players) {
+    gl::Trace t{p.name, {}, {}};
+    for (size_t i = 0; i < p.frags_at.size(); i++) {
+      t.x.push_back(time_of(r, i));
+      t.y.push_back(p.frags_at[i]);
+    }
+    c.traces.push_back(t);
+  }
+  for (const Heard& h : first) c.marks.push_back({h.at, h.word});
+  la::shoot(lab, "voice", gl::line_chart(c),
+            "Each bot's frags under Quake's own deathmatch rules, a server frame a point, and "
+            "every word Quake III Arena's announcer said to the bot that ended with the most "
+            "frags: the lead taken when it "
+            "went ahead of every other bot, tied when it drew level with the best of them, lost "
+            "when one passed it; the frags left as the leader came within three, two and one of "
+            "the limit; the time left by the limit; excellent for a frag within three seconds of "
+            "the last (cr_awards q3).",
+            "a takenlead mark where the marked bot's line rises above every other, a lostlead mark "
+            "where another line passes it; a frags-left mark where the top line reaches the limit "
+            "less three, two and one",
+            in);
+}
+
+void run(gl::Lab& lab) {
+  const int32_t frag_limit = static_cast<int32_t>(lab.arg_num("fraglimit"));
+  const int32_t time_limit = static_cast<int32_t>(lab.arg_num("timelimit"));
+  const Inputs in = {{"bots", lab.arg("bots")},
+                     {"fraglimit", lab.arg("fraglimit")},
+                     {"timelimit min", lab.arg("timelimit")},
+                     {"seed", lab.arg("seed")}};
+  const sv::ModMatchReport r = play(lab);
+  if (!r.ok || r.players.empty()) {
+    lab.fail("se-remix-voice: " + r.error,
+             "next: run tests/shooters_edge_quake_rules_test.cpp, which names the failing mode");
+    return;
+  }
+  gl::LabTable words{"every word each bot heard",
+                     {"bot", "time (s)", "word", "its frags", "best other's", "why"},
+                     {}};
+  int leads = 0, total = 0, medals = 0;
+  std::vector<Heard> first;
+  size_t top = 0;  // the bot charted: the one with the most frags at the end
+  for (size_t k = 1; k < r.players.size(); k++)
+    if (r.players[k].frags > r.players[top].frags) top = k;
+  for (size_t k = 0; k < r.players.size(); k++) {
+    const std::vector<Heard> heard = listen_as(r, k, frag_limit, time_limit);
+    if (k == top) first = heard;
+    for (const Heard& h : heard) {
+      total++;
+      if (h.word.find("lead") != std::string::npos) leads++;
+      if (h.word == "excellent") medals++;
+      words.rows.push_back({r.players[k].name, to_fixed(h.at, 2), h.word, std::to_string(h.score),
+                            std::to_string(h.best_other), why_of(h)});
+    }
+  }
+  lab.table(words);
+  const std::vector<Heard> counted = count_down();
+  gl::LabTable cd{"a lobby's count down of six seconds", {"time to the match (s)", "word"}, {}};
+  bool fight = false;
+  for (const Heard& h : counted) {
+    cd.rows.push_back({to_fixed(h.at, 1), h.word});
+    fight = fight || h.word == "fight";
+  }
+  lab.table(cd);
+  lab.metric("voice.words", total, "count");
+  lab.metric("voice.lead-words", leads, "count");
+  lab.metric("voice.excellent-words", medals, "count");
+  lab.metric("voice.count-down-words", static_cast<double>(counted.size()), "count");
+  lab.metric("match.end-s", r.end_time, "s");
+  if (leads == 0)
+    lab.fail("se-remix-voice: no bot heard the lead change",
+             "next: run tests/shooters_edge_remix_voice_test.cpp's lead case");
+  if (!fight)
+    lab.fail("se-remix-voice: the count down never said fight",
+             "next: run tests/shooters_edge_remix_voice_test.cpp's count down case");
+  draw(lab, r, top, first, in);
+}
+
+const gl::LabSpec kSpec{
+    "se-remix-voice",
+    gl::LabKind::scenario,
+    "game:shooters_edge",
+    "games/shooters_edge/client/remix_voice.cpp (classic remix's cr_announcer q3: Quake III "
+    "Arena's announcer) over a Quake deathmatch played by bots on the test arena",
+    "shooter",
+    "Does Quake III Arena's announcer speak in Quake when and as it does in its own game: the lead "
+    "taken, tied and lost, the frags and the time left, the count down?",
+    {
+        {"bots", "4", "bots in the match, 1..32"},
+        {"fraglimit", "10", "the match's frag limit"},
+        {"timelimit", "2", "the match's time limit, whole minutes"},
+        {"frames", "9500", "server frames of 13 ms at most"},
+        {"seed", "1", "the server's generator; the bots' is seed + 1"},
+    },
+    "--fraglimit=5 --timelimit=1 --frames=2400",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

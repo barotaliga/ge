@@ -1,0 +1,236 @@
+// Tests: a menu module hosted beside Quake III Arena's client (q3/client/q3_ui_host.hpp), with a
+// small module written here instruction by instruction. It answers its version; at its start it
+// prints, reads the screen's record and registers a picture; a key handed in is kept; each
+// refresh reads the client's record, the key's name and binding, runs a console line, takes the
+// keys and draws one picture whose numbers are what it read, so the test reads back what it was
+// told. A module answering another version is refused; a call the host does not have stops it.
+//
+// ge:summary Tests: a hand-assembled Quake III Arena menu module hosted: keys in, a page out
+// ge:keywords test q3 ui ui-host menu-module client-state key-binding key-name
+// ge:skill progs shooter testing
+#include <bit>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "console/console.hpp"
+#include "console/cvar.hpp"
+#include "progs/qvm_asm.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
+#include "shooters_edge/q3/client/q3_ui_host.hpp"
+#include "shooters_edge/q3/defs/q3_keys.hpp"
+#include "ui/draw.hpp"
+#include "vfs/search.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace gp = ge::progs;
+namespace client = shooters_edge::client;
+
+// Where the module keeps what it is handed.
+constexpr int32_t kScreen = 1024, kClient = 12400, kKey = 15500, kDown = 15504, kHandle = 15508,
+                  kName = 15520, kBind = 15540, kDataEnd = 15600;
+
+void call_args(gp::QvmAsm& m, int32_t n, const std::vector<int32_t>& args) {
+  for (size_t i = 0; i < args.size(); ++i)
+    m.op(gp::kOpConst, args[i]).op(gp::kOpArg, static_cast<int32_t>(8 + 4 * i));
+  m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop);
+}
+void word_arg(gp::QvmAsm& m, int32_t addr, int32_t slot) {
+  m.op(gp::kOpConst, addr).op(gp::kOpLoad4).op(gp::kOpArg, 8 + 4 * slot);
+}
+// The entry's argument `i` (after the command) kept at `to`.
+void keep_arg(gp::QvmAsm& m, int32_t i, int32_t to) {
+  m.op(gp::kOpConst, to).op(gp::kOpLocal, 76 + 4 * i).op(gp::kOpLoad4).op(gp::kOpStore4);
+}
+
+std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false) {
+  gp::QvmAsm m;
+  m.data.assign(kDataEnd / 4, 0);
+  const auto text = [&](std::string_view s) {
+    const int32_t at = kDataEnd + static_cast<int32_t>(m.lit.size());
+    m.lit.append(s);
+    m.lit.push_back('\0');
+    return at;
+  };
+  const int32_t hello = text("the test menus are here\n"), picture = text("menu/art/test"),
+                line = text("map q3dm17\n");
+  m.bss = 4096;
+  const auto when = [&](int32_t command) {
+    m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
+    const int32_t skip = m.here();
+    m.op(gp::kOpNe, 0);
+    return skip;
+  };
+  const auto give = [&](int32_t value) { m.op(gp::kOpConst, value).op(gp::kOpLeave, 64); };
+  m.op(gp::kOpEnter, 64);
+  int32_t skip = when(0);  // the version
+  give(version);
+  m.patch(skip, m.here());
+  skip = when(1);  // the start: a line, the screen, a picture
+  call_args(m, 1, {hello});
+  call_args(m, 43, {kScreen});
+  m.op(gp::kOpConst, kHandle);
+  m.op(gp::kOpConst, picture).op(gp::kOpArg, 8);
+  m.op(gp::kOpConst, -(20 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
+  if (with_bad_call) call_args(m, 95, {});
+  give(0);
+  m.patch(skip, m.here());
+  skip = when(3);  // a key: kept
+  keep_arg(m, 0, kKey);
+  keep_arg(m, 1, kDown);
+  give(0);
+  m.patch(skip, m.here());
+  skip = when(5);  // a refresh
+  call_args(m, 44, {kClient});
+  word_arg(m, kKey, 0);
+  m.op(gp::kOpConst, kName).op(gp::kOpArg, 12).op(gp::kOpConst, 16).op(gp::kOpArg, 16);
+  m.op(gp::kOpConst, -(33 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  word_arg(m, kKey, 0);
+  m.op(gp::kOpConst, kBind).op(gp::kOpArg, 12).op(gp::kOpConst, 32).op(gp::kOpArg, 16);
+  m.op(gp::kOpConst, -(34 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  call_args(m, 12, {0, line});
+  call_args(m, 41, {2});
+  word_arg(m, kKey, 0);             // x: the key
+  word_arg(m, kClient, 1);          // y: how far the connection is
+  word_arg(m, kScreen + 11304, 2);  // w: the screen's width
+  word_arg(m, kDown, 3);            // h: whether it went down
+  word_arg(m, kName, 4);            // s1: its name's first letters
+  word_arg(m, kBind, 5);            // t1: its binding's first letters
+  word_arg(m, kClient + 8, 6);      // s2: the player's number
+  m.op(gp::kOpConst, 0).op(gp::kOpArg, 36);
+  word_arg(m, kHandle, 8);  // the picture
+  m.op(gp::kOpConst, -(27 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  give(0);
+  m.patch(skip, m.here());
+  give(0);
+  m.op(gp::kOpPush).op(gp::kOpLeave, 64);
+  return m.file();
+}
+
+client::Q3UiHost lend(ge::console::Cvars& cvars) {
+  client::Q3UiHost host;
+  host.core.cvars = &cvars;
+  host.binding = [](int32_t key) {
+    return key == ge::classic::kQ3KeyUp ? std::string("+forward") : std::string();
+  };
+  return host;
+}
+
+int32_t bits(float f) { return std::bit_cast<int32_t>(f); }
+int32_t word_of(std::string_view s) {
+  int32_t w = 0;
+  std::memcpy(&w, s.data(), 4);
+  return w;
+}
+
+}  // namespace
+
+TEST(a_module_of_another_version_or_no_settings_is_refused) {
+  ge::console::Cvars cvars(false);
+  client::Q3Ui u;
+  std::string error;
+  CHECK(!client::q3_ui_load(u, test_module(5), lend(cvars), error));
+  CHECK(error.find("version 5") != std::string::npos);
+  CHECK(!client::q3_ui_load(u, test_module(), {}, error));
+  CHECK(client::q3_ui_load(u, test_module(4), lend(cvars), error));  // the version before
+}
+
+TEST(the_menus_start_take_a_key_and_draw_what_they_were_told) {
+  ge::console::Cvars cvars(false);
+  client::Q3Ui u;
+  std::string error;
+  CHECK_MSG(client::q3_ui_load(u, test_module(), lend(cvars), error), error);
+  client::Q3CgameFrame frame;
+  CHECK_MSG(client::q3_ui_start(u, 1000, frame), u.fault);
+  CHECK(frame.printed.find("the test menus are here") != std::string::npos);
+  CHECK(client::q3screen::name_of(*client::q3_ui_module(u), client::Q3CgameName::picture, 1) ==
+        "menu/art/test");
+  frame.clear();
+  CHECK(client::q3_ui_key(u, ge::classic::kQ3KeyUp, true, frame));
+  CHECK_MSG(client::q3_ui_refresh(u, 1500, frame), u.fault);
+  CHECK(frame.pictures.size() == 1);
+  const client::Q3CgamePicture& p = frame.pictures.at(0);
+  CHECK(bits(p.x) == ge::classic::kQ3KeyUp);
+  CHECK(bits(p.y) == 1);  // not connected
+  CHECK(bits(p.w) == 640);
+  CHECK(bits(p.h) == 1);
+  CHECK(bits(p.s1) == word_of("UPAR"));
+  CHECK(bits(p.t1) == word_of("+for"));
+  CHECK(p.material == 1);
+  CHECK(frame.console == std::vector<std::string>({"map q3dm17\n"}));
+  CHECK(u.catcher == 2);
+}
+
+TEST(a_match_being_played_is_what_the_client_record_says) {
+  ge::console::Cvars cvars(false);
+  client::Q3Ui u;
+  std::string error;
+  shooters_edge::net::Q3GameState game;
+  game.strings[0] = "\\mapname\\q3dm17";
+  client::Q3UiHost host = lend(cvars);
+  host.game = &game;
+  host.client = 3;
+  CHECK(client::q3_ui_load(u, test_module(), host, error));
+  client::Q3CgameFrame frame;
+  CHECK(client::q3_ui_start(u, 1000, frame));
+  CHECK(client::q3_ui_refresh(u, 1500, frame));
+  CHECK(bits(frame.pictures.at(0).y) == 8);   // in the match
+  CHECK(bits(frame.pictures.at(0).s2) == 3);  // as player 3
+}
+
+TEST(a_call_the_client_does_not_have_stops_the_menus_with_it_named) {
+  ge::console::Cvars cvars(false);
+  client::Q3Ui u;
+  std::string error;
+  CHECK(client::q3_ui_load(u, test_module(6, true), lend(cvars), error));
+  client::Q3CgameFrame frame;
+  CHECK(!client::q3_ui_start(u, 1000, frame));
+  CHECK(u.fault.find("call 95") != std::string::npos);
+  CHECK(!client::q3_ui_refresh(u, 1500, frame));  // stopped for good
+}
+
+TEST(the_window_hosts_a_mod_folders_menus_never_the_base_games) {
+  namespace cc = ge::classic::content;
+  const shooters_edge::menu::HostedMenus& hooks = client::q3_hosted_menus();
+  ge::console::Console con;
+  cc::SearchPath path;
+  std::string why;
+  CHECK_MSG(ge::vfs::add_archive(&path.vfs, "pak0.pk3",
+                                 ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module()}}),
+                                 "baseq3", &why),
+            why);
+  CHECK(hooks.start({.files = &path, .console = &con}) == nullptr);  // the game's own: our pages
+  CHECK_MSG(ge::vfs::add_archive(&path.vfs, "mod.pk3",
+                                 ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module()}}), "arena",
+                                 &why),
+            why);
+  const std::shared_ptr<void> menus = hooks.start({.files = &path, .console = &con});
+  CHECK(menus != nullptr);
+  const auto said = [&con](std::string_view words) {
+    for (const std::string& line : con.output())
+      if (line.find(words) != std::string::npos) return true;
+    return false;
+  };
+  CHECK(said("the test menus are here"));
+  CHECK(said("The mod's own menus are shown."));
+  hooks.open(menus.get(), false);
+  ge::ui::DrawList list;
+  list.begin(800, 600);
+  hooks.draw(menus.get(), list, 800, 600, 1.0);  // started again at the window's size
+  CHECK(hooks.update(menus.get(), ge::ui::MenuInput{.up = true}, 0.016));  // still up
+  // The broken module: the reason told, and no menus (our own pages show).
+  cc::SearchPath broken;
+  CHECK_MSG(ge::vfs::add_archive(&broken.vfs, "mod.pk3",
+                                 ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module(6, true)}}),
+                                 "arena", &why),
+            why);
+  CHECK(hooks.start({.files = &broken, .console = &con}) == nullptr);
+  CHECK(said("The mod's own menus stopped"));
+}

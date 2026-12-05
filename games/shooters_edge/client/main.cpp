@@ -595,8 +595,8 @@ int run_main(int argc, char** argv) {
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
   });
-  menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);  // the game's pages
-  menu_host.game_open = opened && !cl::archive_paths(files).empty();  // packs: a game to play
+  menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
+  menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
   // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
   // is on a thread, behind the title; the menu opens once they are in.
@@ -790,6 +790,7 @@ int run_main(int argc, char** argv) {
     return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
   });
   cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
+  cl::VoiceSpeaker voice(synth, base, args.profile, args.basedir, console);  // cr_announcer
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
   const std::unique_ptr<ge::platform::AudioOut> speaker =
@@ -1041,7 +1042,7 @@ int run_main(int argc, char** argv) {
     save_settings();  // the game left keeps its own settings in its folder
     cl::start_switch_game(console, game_start, was_game, *adapter.game);
     cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
-    menu_host.table = &game_menu.set_table(adapter.menu(adapter), &files.vfs);
+    menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
     menu_host.game_open = true;
     console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
     cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
@@ -1089,8 +1090,7 @@ int run_main(int argc, char** argv) {
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {
     synth.bus_gain(0, static_cast<float>(heard()) / cl::kDemoVolume);
-    heard_here.frame(listen, remix.heard_from(files), static_cast<float>(dt), remix.heard,
-                     remix.heard_theirs());
+    heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   // THE BOT CLIENT (`--bots=N --server=<host:port> --team=<name>`): client/bot_client.hpp.
   if (args.bots > 0) {

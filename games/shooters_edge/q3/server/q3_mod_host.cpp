@@ -51,16 +51,9 @@ struct TraceLayout {
   static constexpr int32_t kAllSolid = 0, kStartSolid = 4, kFraction = 8, kEnd = 12, kNormal = 24,
                            kSurface = 44, kContents = 48, kEntity = 52, kSize = 56;
 };
-// A setting's record in the module: its handle, how often it changed, its value as a float, as a
-// whole number, and as text.
 // A client in the module's memory: its player state, then whether the slot is taken (at
 // kPersAt) and, kNameAt past that, the name it goes by.
 constexpr int32_t kPersAt = 468, kNameAt = 44, kNameSize = 36;
-
-struct SettingLayout {
-  static constexpr int32_t kHandle = 0, kChanges = 4, kFloat = 8, kWhole = 12, kText = 16,
-                           kTextSize = 256, kSize = 272;
-};
 
 // The module's entry commands, in its own order.
 enum Entry : uint8_t {
@@ -76,66 +69,33 @@ enum Entry : uint8_t {
   kConsole,
 };
 
-struct Setting {
-  std::string name;
-  std::string seen;  // the value the module's record was last written with
-  int32_t changes = 1;
-};
-
-struct OpenFile {
-  std::string data;  // what was read, or what waits to be written
-  size_t at = 0;
-  bool writes = false, keep_syncing = false;
-  std::filesystem::path path;
-  bool used = false;
-};
-
 }  // namespace
 
-struct Q3ModVm {
-  gp::Qvm vm;
-  std::vector<uint8_t> image;
-  Q3ModHost host;
+struct Q3ModVm : Q3ModuleCore {
   Q3Game* g = nullptr;
   // Where its entities and clients are, as it told the server.
   int32_t ents_at = 0, ent_count = 0, ent_size = 0, clients_at = 0, client_size = 0;
-  std::vector<Setting> settings;
-  std::vector<std::string> words;  // the line the module was handed
-  std::string entities;            // the map's entity text, handed out a token at a time
-  size_t entity_at = 0;
   std::array<std::string, gc::kQ3MaxEntities> classes;  // the class names `Q3Ent` points into
-  std::vector<OpenFile> files;
 };
 
 namespace {
 
-sh::Vec3f vec_at(gp::Qvm& vm, int32_t addr) {
-  float v[3] = {};
-  if (addr != 0)
-    if (const uint8_t* p = gp::qvm_ptr(vm, addr, sizeof v, "a vector")) std::memcpy(v, p, sizeof v);
-  return {v[0], v[1], v[2]};
-}
-
-void put_vec(uint8_t* p, sh::Vec3f v) {
-  const float f[3] = {v.x, v.y, v.z};
-  std::memcpy(p, f, sizeof f);
-}
-
-template <typename T>
-void put(uint8_t* p, T value) {
-  std::memcpy(p, &value, sizeof value);
-}
-
-template <typename T>
-T take(const uint8_t* p) {
-  T value;
-  std::memcpy(&value, p, sizeof value);
-  return value;
-}
-
-std::string text_at(gp::Qvm& vm, int32_t addr) {
-  return std::string(gp::qvm_string(vm, addr, "a text"));
-}
+using q3vm::close_file;
+using q3vm::hand_text;
+using q3vm::list_files;
+using q3vm::next_token;
+using q3vm::open_file;
+using q3vm::put;
+using q3vm::put_vec;
+using q3vm::read_file;
+using q3vm::refresh_setting;
+using q3vm::register_setting;
+using q3vm::seek_file;
+using q3vm::take;
+using q3vm::tell_date;
+using q3vm::text_at;
+using q3vm::vec_at;
+using q3vm::write_file;
 
 // THE MIRROR: the module's entities and clients as the rules' record has them.
 
@@ -229,220 +189,6 @@ int32_t enter(Q3ModVm& m, Entry entry, int32_t a0 = 0, int32_t a1 = 0, int32_t a
   return result;
 }
 
-// THE SETTINGS.
-
-con::Cvars& cvars_of(Q3ModVm& m) { return *m.host.cvars; }
-
-std::string value_of(Q3ModVm& m, std::string_view name) {
-  const con::Cvar* c = cvars_of(m).find(name);
-  return c != nullptr ? c->value : std::string();
-}
-
-void write_setting(Q3ModVm& m, int32_t addr, int32_t handle) {
-  Setting& s = m.settings[static_cast<size_t>(handle)];
-  s.seen = value_of(m, s.name);
-  uint8_t* p = gp::qvm_ptr(m.vm, addr, SettingLayout::kSize, "a setting's record");
-  if (p == nullptr) return;
-  put<int32_t>(p + SettingLayout::kHandle, handle);
-  put<int32_t>(p + SettingLayout::kChanges, s.changes);
-  put<float>(p + SettingLayout::kFloat, static_cast<float>(std::strtod(s.seen.c_str(), nullptr)));
-  put<int32_t>(p + SettingLayout::kWhole, std::atoi(s.seen.c_str()));
-  std::memset(p + SettingLayout::kText, 0, SettingLayout::kTextSize);
-  std::copy_n(s.seen.data(), std::min<size_t>(s.seen.size(), SettingLayout::kTextSize - 1),
-              p + SettingLayout::kText);
-}
-
-int32_t register_setting(Q3ModVm& m, int32_t record, std::string name,
-                         const std::string& fallback) {
-  if (cvars_of(m).find(name) == nullptr) cvars_of(m).set(name, fallback, con::Source::code, true);
-  int32_t handle = 0;
-  while (handle < static_cast<int32_t>(m.settings.size()) &&
-         !q3_same_text(m.settings[static_cast<size_t>(handle)].name, name))
-    ++handle;
-  if (handle == static_cast<int32_t>(m.settings.size()))
-    m.settings.push_back(Setting{std::move(name), {}, 1});
-  if (record != 0) write_setting(m, record, handle);
-  return 0;
-}
-
-int32_t refresh_setting(Q3ModVm& m, int32_t record) {
-  const uint8_t* p = gp::qvm_ptr(m.vm, record, 8, "a setting's record");
-  if (p == nullptr) return 0;
-  const int32_t handle = take<int32_t>(p);
-  if (handle < 0 || handle >= static_cast<int32_t>(m.settings.size())) return 0;
-  Setting& s = m.settings[static_cast<size_t>(handle)];
-  if (value_of(m, s.name) == s.seen) return 0;
-  ++s.changes;
-  write_setting(m, record, handle);
-  return 0;
-}
-
-// THE FILES: read through the host's reader, written only under its folder, by a path that
-// stays inside it.
-
-bool safe_path(std::string_view path) {
-  return !path.empty() && path.front() != '/' && path.front() != '\\' &&
-         path.find("..") == std::string_view::npos && path.find(':') == std::string_view::npos;
-}
-
-int32_t open_file(Q3ModVm& m, std::string_view path, int32_t handle_at, int32_t mode) {
-  const auto give = [&](int32_t handle) {
-    if (handle_at != 0) gp::qvm_set_word(m.vm, handle_at, handle);
-  };
-  give(0);
-  if (!safe_path(path)) return -1;
-  OpenFile f;
-  f.used = true;
-  if (mode == 0) {  // read
-    if (!m.host.read || !m.host.read(path, f.data)) return -1;
-  } else {  // write, append, append and sync
-    if (m.host.folder.empty()) return -1;
-    f.writes = true;
-    f.keep_syncing = mode == 3;
-    f.path = std::filesystem::path(m.host.folder) / std::string(path);
-    std::error_code ec;
-    std::filesystem::create_directories(f.path.parent_path(), ec);
-    std::ofstream out(
-        f.path, mode == 1 ? std::ios::binary | std::ios::trunc : std::ios::binary | std::ios::app);
-    if (!out) return -1;
-  }
-  size_t slot = 0;
-  while (slot < m.files.size() && m.files[slot].used) ++slot;
-  if (slot == m.files.size()) m.files.emplace_back();
-  const auto length = static_cast<int32_t>(f.data.size());
-  m.files[slot] = std::move(f);
-  give(static_cast<int32_t>(slot) + 1);
-  return mode == 0 ? length : 0;
-}
-
-// A folder's files ending `ext`, the folder left off each name, packed one after another each
-// with its zero into the module's `to` (`size` bytes) while they fit; how many were packed.
-int32_t list_files(Q3ModVm& m, std::string_view dir, std::string_view ext, int32_t to,
-                   int32_t size) {
-  if (!m.host.list || size <= 0) return 0;
-  std::string packed;
-  int32_t count = 0;
-  for (const std::string& name : m.host.list(dir, ext)) {
-    if (packed.size() + name.size() + 1 >= static_cast<size_t>(size)) break;
-    packed += name;
-    packed += '\0';
-    ++count;
-  }
-  if (packed.empty()) return 0;
-  uint8_t* p = gp::qvm_ptr(m.vm, to, static_cast<uint32_t>(packed.size()), "a folder's list");
-  if (p == nullptr) return 0;
-  std::copy_n(packed.data(), packed.size(), p);
-  return count;
-}
-
-OpenFile* file_of(Q3ModVm& m, int32_t handle) {
-  if (handle < 1 || handle > static_cast<int32_t>(m.files.size())) return nullptr;
-  OpenFile& f = m.files[static_cast<size_t>(handle) - 1];
-  return f.used ? &f : nullptr;
-}
-
-int32_t read_file(Q3ModVm& m, int32_t to, int32_t length, int32_t handle) {
-  OpenFile* f = file_of(m, handle);
-  if (f == nullptr || f->writes || length <= 0) return 0;
-  const size_t n = std::min<size_t>(static_cast<size_t>(length), f->data.size() - f->at);
-  if (uint8_t* p = gp::qvm_ptr(m.vm, to, static_cast<uint32_t>(n), "a file's bytes")) {
-    std::copy_n(f->data.data() + f->at, n, p);
-    f->at += n;
-  }
-  return static_cast<int32_t>(n);
-}
-
-int32_t write_file(Q3ModVm& m, int32_t from, int32_t length, int32_t handle) {
-  OpenFile* f = file_of(m, handle);
-  if (f == nullptr || !f->writes || length <= 0) return 0;
-  const uint8_t* p = gp::qvm_ptr(m.vm, from, static_cast<uint32_t>(length), "a file's bytes");
-  if (p == nullptr) return 0;
-  std::ofstream out(f->path, std::ios::binary | std::ios::app);
-  out.write(reinterpret_cast<const char*>(p), length);
-  if (f->keep_syncing) out.flush();
-  return length;
-}
-
-int32_t seek_file(Q3ModVm& m, int32_t handle, int32_t offset, int32_t from) {
-  OpenFile* f = file_of(m, handle);
-  if (f == nullptr || f->writes) return -1;
-  // From where it is, from the end, from the start.
-  const int64_t base = from == 0   ? static_cast<int64_t>(f->at)
-                       : from == 1 ? static_cast<int64_t>(f->data.size())
-                                   : 0;
-  const int64_t to = base + offset;
-  if (to < 0 || to > static_cast<int64_t>(f->data.size())) return -1;
-  f->at = static_cast<size_t>(to);
-  return 0;
-}
-
-// THE MAP'S ENTITY TEXT, a token at a time: blanks and comments passed over, a quoted run one
-// token; false once it is spent.
-bool next_token(Q3ModVm& m, std::string& token) {
-  token.clear();
-  const std::string& t = m.entities;
-  size_t& at = m.entity_at;
-  for (;;) {
-    while (at < t.size() && static_cast<unsigned char>(t[at]) <= ' ') ++at;
-    if (at >= t.size()) return false;
-    if (t.compare(at, 2, "//") == 0) {
-      at = std::min(t.find('\n', at), t.size());
-      continue;
-    }
-    if (t.compare(at, 2, "/*") == 0) {
-      const size_t shut = t.find("*/", at + 2);
-      at = shut == std::string::npos ? t.size() : shut + 2;
-      continue;
-    }
-    break;
-  }
-  if (t[at] == '"') {
-    const size_t shut = std::min(t.find('"', at + 1), t.size());
-    token.assign(t, at + 1, shut - at - 1);
-    at = std::min(shut + 1, t.size());
-  } else {
-    const size_t from = at;
-    while (at < t.size() && static_cast<unsigned char>(t[at]) > ' ') ++at;
-    token.assign(t, from, at - from);
-  }
-  return true;
-}
-
-// THE CLOCK: the host's date, broken into the module's record (seconds, minutes, hours, the
-// day of the month, the month from 0, the years since 1900, the weekday from Sunday, the day of
-// the year, daylight saving 0).
-int32_t tell_date(Q3ModVm& m, int32_t record) {
-  const int64_t secs = m.host.date_seconds;
-  int64_t days = secs / 86400;
-  const int64_t rest = secs % 86400;
-  const int32_t weekday = static_cast<int32_t>((days + 4) % 7);  // 1970-01-01 was a Thursday
-  int32_t year = 1970;
-  const auto leap = [](int32_t y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; };
-  while (days >= (leap(year) ? 366 : 365)) days -= leap(year++) ? 366 : 365;
-  const int32_t yday = static_cast<int32_t>(days);
-  static constexpr int32_t kMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  int32_t month = 0;
-  for (;;) {
-    const int32_t length = kMonth[month] + (month == 1 && leap(year) ? 1 : 0);
-    if (days < length) break;
-    days -= length;
-    ++month;
-  }
-  const int32_t fields[9] = {static_cast<int32_t>(rest % 60),
-                             static_cast<int32_t>(rest / 60 % 60),
-                             static_cast<int32_t>(rest / 3600),
-                             static_cast<int32_t>(days) + 1,
-                             month,
-                             year - 1900,
-                             weekday,
-                             yday,
-                             0};
-  if (record != 0)
-    if (uint8_t* p = gp::qvm_ptr(m.vm, record, sizeof fields, "a date"))
-      std::memcpy(p, fields, sizeof fields);
-  return m.host.date_seconds;
-}
-
 // THE WORLD.
 
 int32_t trace_into(Q3ModVm& m, const int32_t* a) {
@@ -511,8 +257,6 @@ int32_t touches(Q3ModVm& m, const int32_t* a) {
 
 // THE SHARED HELPERS every module kind may ask for.
 
-float as_float(int32_t bits) { return gp::qvm_float(bits); }
-
 int32_t multiply_frames(Q3ModVm& m, const int32_t* a) {
   float x[3][3], y[3][3], out[3][3];
   const uint8_t* px = gp::qvm_ptr(m.vm, a[1], sizeof x, "a matrix");
@@ -576,55 +320,30 @@ void set_text(Q3Game& g, int32_t index, std::string text) {
 // gives the module its result. A number no row names stops the match.
 using Answer = int32_t (*)(Q3ModVm& m, const int32_t* a);
 
-float as_float_at(const int32_t* a, int i) { return as_float(a[i]); }
 std::string text_of(Q3ModVm& m, const int32_t* a, int i) { return text_at(m.vm, a[i]); }
-int32_t hand_text(Q3ModVm& m, int32_t to, int32_t size, std::string_view what) {
-  gp::qvm_put_string(m.vm, to, size, what, "a text");
-  return 0;
-}
 int32_t slot_of(int32_t n) { return n >= 0 && n < gc::kQ3MaxClients ? n : 0; }
 int32_t nothing(Q3ModVm&, const int32_t*) { return 0; }
 
 // Memory, texts and arithmetic every module kind shares (from call 100).
 constexpr int32_t kSharedFirst = 100;
+// A shared answer as a row of this host's table.
+template <int32_t (*F)(Q3ModuleCore&, const int32_t*)>
+int32_t core_row(Q3ModVm& m, const int32_t* a) {
+  return F(m, a);
+}
 const std::array<Answer, 12> kShared = {
-    [](Q3ModVm& m, const int32_t* a) {  // fill bytes
-      const auto n = static_cast<uint32_t>(a[3]);
-      if (uint8_t* p = gp::qvm_ptr(m.vm, a[1], n, "bytes to fill")) std::memset(p, a[2], n);
-      return a[1];
-    },
-    [](Q3ModVm& m, const int32_t* a) {  // copy bytes, the two may overlap
-      const auto n = static_cast<uint32_t>(a[3]);
-      const uint8_t* from = gp::qvm_ptr(m.vm, a[2], n, "bytes to copy");
-      if (uint8_t* to = gp::qvm_ptr(m.vm, a[1], n, "bytes to copy into"); to && from)
-        std::memmove(to, from, n);
-      return a[1];
-    },
-    [](Q3ModVm& m, const int32_t* a) {  // a text into a buffer it fills with zeros past its end
-      const auto n = static_cast<uint32_t>(a[3]);
-      if (uint8_t* to = gp::qvm_ptr(m.vm, a[1], n, "a text to copy into")) {
-        const std::string from = text_of(m, a, 2);
-        std::memset(to, 0, n);
-        std::copy_n(from.data(), std::min<size_t>(from.size(), n), to);
-      }
-      return a[1];
-    },
-    [](Q3ModVm&, const int32_t* a) {
-      return gp::qvm_bits(static_cast<float>(ge::core::libm::sin(as_float_at(a, 1))));
-    },
-    [](Q3ModVm&, const int32_t* a) {
-      return gp::qvm_bits(static_cast<float>(ge::core::libm::cos(as_float_at(a, 1))));
-    },
-    [](Q3ModVm&, const int32_t* a) {
-      return gp::qvm_bits(
-          static_cast<float>(ge::core::libm::atan2(as_float_at(a, 1), as_float_at(a, 2))));
-    },
-    [](Q3ModVm&, const int32_t* a) { return gp::qvm_bits(std::sqrt(as_float_at(a, 1))); },
+    &core_row<q3vm::fill_bytes>,
+    &core_row<q3vm::copy_bytes>,
+    &core_row<q3vm::copy_text>,
+    &core_row<q3vm::sine>,
+    &core_row<q3vm::cosine>,
+    &core_row<q3vm::arc_tangent2>,
+    &core_row<q3vm::square_root>,
     &multiply_frames,
     &view_axes,
     &square_to,
-    [](Q3ModVm&, const int32_t* a) { return gp::qvm_bits(std::floor(as_float_at(a, 1))); },
-    [](Q3ModVm&, const int32_t* a) { return gp::qvm_bits(std::ceil(as_float_at(a, 1))); },
+    &core_row<q3vm::round_down>,
+    &core_row<q3vm::round_up>,
 };
 
 // The server's own calls (0 to 45), each subject's rows together.
@@ -646,14 +365,14 @@ std::array<Answer, kOwnCount> own_calls() {
   };
   t[4] = [](Q3ModVm& m, const int32_t* a) { return refresh_setting(m, a[1]); };
   t[5] = [](Q3ModVm& m, const int32_t* a) {
-    cvars_of(m).set(text_of(m, a, 1), text_of(m, a, 2), con::Source::code, true);
+    q3vm::set_setting(m, text_of(m, a, 1), text_of(m, a, 2));
     return 0;
   };
   t[6] = [](Q3ModVm& m, const int32_t* a) {
-    return std::atoi(value_of(m, text_of(m, a, 1)).c_str());
+    return std::atoi(q3vm::setting_value(m, text_of(m, a, 1)).c_str());
   };
   t[7] = [](Q3ModVm& m, const int32_t* a) {
-    return hand_text(m, a[2], a[3], value_of(m, text_of(m, a, 1)));
+    return hand_text(m, a[2], a[3], q3vm::setting_value(m, text_of(m, a, 1)));
   };
   t[8] = [](Q3ModVm& m, const int32_t*) { return static_cast<int32_t>(m.words.size()); };
   t[9] = [](Q3ModVm& m, const int32_t* a) {
@@ -669,7 +388,7 @@ std::array<Answer, kOwnCount> own_calls() {
   t[11] = [](Q3ModVm& m, const int32_t* a) { return read_file(m, a[1], a[2], a[3]); };
   t[12] = [](Q3ModVm& m, const int32_t* a) { return write_file(m, a[1], a[2], a[3]); };
   t[13] = [](Q3ModVm& m, const int32_t* a) {
-    if (OpenFile* f = file_of(m, a[1])) *f = OpenFile{};
+    close_file(m, a[1]);
     return 0;
   };
   t[38] = [](Q3ModVm& m, const int32_t* a) {

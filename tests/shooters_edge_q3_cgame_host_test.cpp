@@ -1,0 +1,241 @@
+// Tests: a client game module hosted beside Quake III Arena's client (q3/client/q3_cgame_host.hpp),
+// with a small module written here instruction by instruction. At its start it prints, reads the
+// screen's record and the game state, and registers a picture; each frame it asks for the newest
+// snapshot and the server command it names, reads the game state again and draws one picture whose
+// numbers are the records' words, so the test reads back what the module was told: the snapshot's
+// time and entities, the screen's width, the command's words and the text it changed. A model the
+// host says is missing has no handle; a call the host does not have stops the module with the
+// call named; a file that is not a module is refused. The shared module helpers
+// (q3/server/q3_module_core.hpp) are held here too: settings, the date, the entity text.
+//
+// ge:summary Tests: a hand-assembled client game module hosted over a hand-built server stream
+// ge:keywords test q3 cgame cgame-host snapshot-record game-state-record server-command module-core
+// ge:skill progs shooter testing
+#include <bit>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "console/cvar.hpp"
+#include "progs/qvm_asm.hpp"
+#include "shooters_edge/q3/client/q3_cgame_draw.hpp"
+#include "shooters_edge/q3/client/q3_cgame_host.hpp"
+
+namespace {
+
+namespace gp = ge::progs;
+namespace client = shooters_edge::client;
+namespace net = shooters_edge::net;
+namespace sv = shooters_edge::server;
+
+// Where the module keeps the records it is handed.
+constexpr int32_t kScreen = 1024, kState = 12400, kSnap = 32512, kNum = 86300, kTime = 86304,
+                  kHandle = 86308, kDataEnd = 86400;
+
+void call(gp::QvmAsm& m, int32_t n) { m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop); }
+// A call whose answer is stored at `to`.
+void call_into(gp::QvmAsm& m, int32_t n, int32_t to, const std::vector<int32_t>& args) {
+  m.op(gp::kOpConst, to);
+  for (size_t i = 0; i < args.size(); ++i)
+    m.op(gp::kOpConst, args[i]).op(gp::kOpArg, static_cast<int32_t>(8 + 4 * i));
+  m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpStore4);
+}
+void word_arg(gp::QvmAsm& m, int32_t addr, int32_t slot) {
+  m.op(gp::kOpConst, addr).op(gp::kOpLoad4).op(gp::kOpArg, 8 + 4 * slot);
+}
+
+std::vector<uint8_t> test_module(bool with_bad_call = false) {
+  gp::QvmAsm m;
+  m.data.assign(kDataEnd / 4, 0);
+  const auto text = [&](std::string_view s) {
+    const int32_t at = kDataEnd + static_cast<int32_t>(m.lit.size());
+    m.lit.append(s);
+    m.lit.push_back('\0');
+    return at;
+  };
+  const int32_t hello = text("the test client game is here\n"), picture = text("gfx/2d/test"),
+                model = text("models/missing.md3");
+  m.bss = 4096;
+  const auto when = [&](int32_t command) {
+    m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
+    const int32_t skip = m.here();
+    m.op(gp::kOpNe, 0);
+    return skip;
+  };
+  const auto give = [&](int32_t value) { m.op(gp::kOpConst, value).op(gp::kOpLeave, 64); };
+  m.op(gp::kOpEnter, 64);
+  // The start: a line, the screen, the game state, a picture and a model registered.
+  int32_t skip = when(0);
+  m.op(gp::kOpConst, hello).op(gp::kOpArg, 8);
+  call(m, 0);
+  m.op(gp::kOpConst, kScreen).op(gp::kOpArg, 8);
+  call(m, 49);
+  m.op(gp::kOpConst, kState).op(gp::kOpArg, 8);
+  call(m, 50);
+  call_into(m, 39, kHandle, {picture});
+  call_into(m, 37, kHandle + 4, {model});
+  if (with_bad_call) call(m, 95);
+  give(0);
+  m.patch(skip, m.here());
+  // A frame: the newest snapshot, its command, the state again, one picture of what was read.
+  skip = when(3);
+  m.op(gp::kOpConst, kNum).op(gp::kOpArg, 8).op(gp::kOpConst, kTime).op(gp::kOpArg, 12);
+  call(m, 51);
+  m.op(gp::kOpConst, kHandle + 8);
+  word_arg(m, kNum, 0);
+  m.op(gp::kOpConst, kSnap).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, -(52 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
+  call_into(m, 53, kHandle + 12, {1});
+  call_into(m, 7, kHandle + 16, {});
+  m.op(gp::kOpConst, kState).op(gp::kOpArg, 8);
+  call(m, 50);
+  word_arg(m, kSnap + 8, 0);        // x: the snapshot's time
+  word_arg(m, kSnap + 512, 1);      // y: its entities
+  word_arg(m, kScreen + 11304, 2);  // w: the screen's width
+  word_arg(m, kState + 4 * 5, 3);   // h: where text 5 starts
+  word_arg(m, kHandle + 8, 4);      // s1: whether the snapshot was there
+  word_arg(m, kHandle + 12, 5);     // t1: whether the command was handed over
+  word_arg(m, kSnap + 53768, 6);    // s2: the snapshot's command
+  word_arg(m, kHandle + 16, 7);     // t2: the command's words
+  word_arg(m, kHandle, 8);          // the picture
+  call(m, 46);
+  give(0);
+  m.patch(skip, m.here());
+  give(0);
+  m.op(gp::kOpPush).op(gp::kOpLeave, 64);
+  return m.file();
+}
+
+net::Q3ServerStream test_stream() {
+  net::Q3ServerStream st;
+  st.game.strings[0] = "\\mapname\\q3dm17";
+  st.game.client = 3;
+  net::Q3Snapshot s;
+  s.valid = true;
+  s.message = 5;
+  s.server_time = 1234;
+  s.command_sequence = 1;
+  s.entity_count = 2;
+  s.first_entity = 0;
+  st.entities[0].number = 7;
+  st.entities[1].number = 9;
+  st.entities_read = 2;
+  st.snapshots[5] = s;
+  st.newest = s;
+  st.command_sequence = 1;
+  st.commands[1] = "cs 5 \"a changed text\"";
+  return st;
+}
+
+client::Q3CgameHost lend(ge::console::Cvars& cvars) {
+  client::Q3CgameHost host;
+  host.core.cvars = &cvars;
+  host.has = [](std::string_view name) { return name.find("missing") == std::string_view::npos; };
+  return host;
+}
+
+int32_t bits(float f) { return std::bit_cast<int32_t>(f); }
+
+}  // namespace
+
+TEST(a_file_that_is_not_a_module_or_has_no_settings_is_refused) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK(!client::q3_cgame_load(cg, std::vector<uint8_t>(64, 7), lend(cvars), error));
+  CHECK(!error.empty());
+  CHECK(!client::q3_cgame_load(cg, test_module(), {}, error));
+}
+
+TEST(the_client_game_starts_reads_its_records_and_draws_what_it_was_told) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK_MSG(client::q3_cgame_load(cg, test_module(), lend(cvars), error), error);
+  const net::Q3ServerStream st = test_stream();
+  client::Q3CgameFrame frame;
+  CHECK_MSG(client::q3_cgame_start(cg, st, 5, 0, st.game.client, frame), cg.fault);
+  CHECK(frame.printed.find("the test client game is here") != std::string::npos);
+  CHECK(client::q3_cgame_name(cg, client::Q3CgameName::picture, 1) == "gfx/2d/test");
+  CHECK(client::q3_cgame_name(cg, client::Q3CgameName::model, 1).empty());  // missing: no handle
+  frame.clear();
+  CHECK_MSG(client::q3_cgame_frame(cg, st, 1234, 50, true, frame), cg.fault);
+  CHECK(frame.pictures.size() == 1);
+  const client::Q3CgamePicture& p = frame.pictures[0];
+  CHECK(bits(p.x) == 1234);  // the snapshot's time
+  CHECK(bits(p.y) == 2);     // its entities
+  CHECK(bits(p.w) == 640);   // the screen's width
+  CHECK(bits(p.h) > 0);      // text 5 is there now, after the command changed it
+  CHECK(bits(p.s1) == 1);    // the snapshot was handed over
+  CHECK(bits(p.t1) == 1);    // so was the command
+  CHECK(bits(p.s2) == 1);    // the command the snapshot names
+  CHECK(bits(p.t2) == 3);    // cs, 5, the text
+  CHECK(p.material == 1);
+  CHECK(p.tint == shooters_edge::hud::Q3Tint{});
+  CHECK(st.game.strings[5].empty());  // the module's copy changed, not the stream's
+  // With no art every picture is missing.
+  client::Q3HudArt art;
+  ge::ui::DrawList dl;
+  dl.begin(640, 480);
+  CHECK(client::draw_q3_cgame_2d(dl, art, client::q3_cgame_module(cg), frame.pictures) == 1);
+  // A view with no world whose model the files lack draws nothing and is counted.
+  client::Q3HudFigures figures;
+  client::Q3CgameScene figure;
+  figure.flags = 1, figure.w = 48, figure.h = 48;
+  figure.things.emplace_back();
+  frame.scenes.push_back(figure);
+  CHECK(client::draw_q3_cgame_frame(dl, figures, art, client::q3_cgame_module(cg), frame) == 2);
+}
+
+TEST(a_snapshot_the_stream_no_longer_holds_is_not_handed_over) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK_MSG(client::q3_cgame_load(cg, test_module(), lend(cvars), error), error);
+  net::Q3ServerStream st = test_stream();
+  client::Q3CgameFrame frame;
+  CHECK(client::q3_cgame_start(cg, st, 5, 0, 0, frame));
+  st.entities_read = 5000;  // its entities were overwritten since
+  frame.clear();
+  CHECK(client::q3_cgame_frame(cg, st, 1234, 50, true, frame));
+  CHECK(bits(frame.pictures.at(0).s1) == 0);
+}
+
+TEST(a_call_the_client_does_not_have_stops_the_module_with_it_named) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK_MSG(client::q3_cgame_load(cg, test_module(true), lend(cvars), error), error);
+  const net::Q3ServerStream st = test_stream();
+  client::Q3CgameFrame frame;
+  CHECK(!client::q3_cgame_start(cg, st, 5, 0, 0, frame));
+  CHECK(cg.fault.find("call 95") != std::string::npos);
+  CHECK(!client::q3_cgame_frame(cg, st, 1234, 50, true, frame));  // stopped for good
+}
+
+TEST(the_shared_helpers_answer_settings_the_date_and_the_entity_text) {
+  ge::console::Cvars cvars(false);
+  sv::Q3ModuleCore m;
+  m.host.cvars = &cvars;
+  m.host.date_seconds = 86400 * 365 + 3600 * 5 + 61;  // 1971-01-01 05:01:01
+  m.vm.mem.assign(4096, 0);
+  CHECK(sv::q3vm::register_setting(m, 0, "cg_test", "7") == 0);
+  CHECK(sv::q3vm::setting_value(m, "cg_test") == "7");
+  sv::q3vm::set_setting(m, "cg_test", "9");
+  CHECK(sv::q3vm::setting_value(m, "cg_test") == "9");
+  CHECK(sv::q3vm::tell_date(m, 64) == m.host.date_seconds);
+  CHECK(sv::q3vm::take<int32_t>(m.vm.mem.data() + 64) == 1);   // seconds
+  CHECK(sv::q3vm::take<int32_t>(m.vm.mem.data() + 72) == 5);   // hours
+  CHECK(sv::q3vm::take<int32_t>(m.vm.mem.data() + 84) == 71);  // years since 1900
+  m.entities = "{ \"classname\" \"worldspawn\" // a note\n }";
+  std::string token;
+  std::vector<std::string> tokens;
+  while (sv::q3vm::next_token(m, token)) tokens.push_back(token);
+  CHECK(tokens == std::vector<std::string>({"{", "classname", "worldspawn", "}"}));
+  m.words = {"cmd", "a", "b c"};
+  CHECK(sv::q3vm::word(m, 2) == "b c");
+  CHECK(sv::q3vm::word(m, 5).empty());
+  CHECK(sv::q3vm::words_after_first(m) == "a b c");
+}

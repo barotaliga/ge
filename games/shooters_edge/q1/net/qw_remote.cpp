@@ -1488,6 +1488,13 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       return con.cvars().synonym_value(*s);
     return std::string();
   };
+  r.made_user_info = [&con] {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const ge::console::Cvar* v : con.cvars().sorted())
+      if ((v->flags & ge::console::kCreated) != 0 && (v->flags & ge::console::kUserInfo) != 0)
+        out.emplace_back(v->name, v->value);
+    return out;
+  };
   r.told = [&con](const std::string& name, const std::string& value) {
     if (con.cvars().find(name)) con.cvars().set(name, value, ge::console::Source::code);
   };
