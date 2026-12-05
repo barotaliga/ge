@@ -100,6 +100,7 @@ namespace gs = ge::server;
 namespace cp = ge::classic::protocol;
 
 struct MultiviewRecorder;
+struct PovRecorder;
 
 enum class VoiceRoute : uint8_t { all, team };
 
@@ -152,6 +153,7 @@ struct ServerConfig {
   double timeout_s = 65;        // sv_timeout
   double info_flood_s = 3;      // sv_infoflood's second word
   double reconnect_wait_s = 0;  // sv_reconnectwait
+  int demo_pov = 0;             // sv_demo_pov: every player's own recording (qw_pov_record.hpp)
   // Keys the server info carries beside the rules' (the place, the public address, the owner):
   // browsers list them; an empty value is left out.
   std::vector<std::pair<std::string, std::string>> info;
@@ -467,6 +469,8 @@ struct QwServer {
   int64_t lag_rewinds = 0;
   MultiviewRecorder* mvd = nullptr;         // a multiview recording running (qw_record.hpp)
   std::vector<MultiviewRecorder*> streams;  // the relays' live streams (qw_qtv.hpp)
+  PovRecorder* pov = nullptr;  // every player's own recording (sv_demo_pov, qw_pov_record.hpp)
+  std::shared_ptr<PovRecorder> pov_kept;  // the one `qw_pov_open` made
   // A client's string command the game sees before the rules (a lobby's words): true takes it.
   bool (*game_command)(void* ctx, int slot, const std::string& line) = nullptr;
   // One the rules did not know (their answer `bad`) the game may still take (the stats words, which
@@ -550,6 +554,9 @@ void qw_local_voice(QwServer& s, int slot, const ClcMsg& m);
 void qw_set_info(QwServer& s, int slot, const std::string& key, const std::string& value);
 // A line printed to every spawned client.
 void qw_print_all(QwServer& s, const std::string& text);
+// With `sv_demo_pov` on, every player's own recording begun, its files going into
+// `<folder>/<demo_dir>/pov` (qw_pov_record.hpp). Off: nothing.
+void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir);
 // The server going away: every spawned client told `text` (high level, "server shutdown\n"
 // when it quits) in the datagram that disconnects it.
 void qw_shutdown(QwServer& s, const std::string& text);
