@@ -52,6 +52,7 @@ constexpr float kWeaponItemScale = 1.5f;  // a weapon lying about is drawn half 
 constexpr float kWeaponItemLift = 8;      // and this much higher, units
 constexpr int32_t kItemGrowMs = 1000;     // an item back for taking is this long growing
 constexpr float kRingLift = 12;           // a power-up's ring over the power-up
+constexpr float kHiddenBoltDrop = 8;      // a bolt's start under the eye, own weapon hidden
 constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
 constexpr float kMarkLift = 48, kMarkRadius = 10;  // the mark over a figure's head, units
 constexpr size_t kMarkCount = 9;  // the lost connection, talking, six awards, a friend
@@ -490,6 +491,17 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   if (fig.pose.dead || fig.weapon <= gc::kQ3WeaponNone || fig.weapon >= gc::kQ3WeaponCount) {
     return;
   }
+  const ge::classic::Q3FxSwitches on =
+      f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
+  if (!on.draw_gun) {
+    // The weapon hidden: a bolt starts a little under the eye instead.
+    const Vec3f under = at_eye - view.up * kHiddenBoltDrop;
+    effects_.muzzle(fig.client, {under.x, under.y, under.z});
+    return;
+  }
   const Arm& arm = arms_[size_t(fig.weapon)];
   if (arm.item == 0 || !arm.has_hands || arm.hands.model.levels.empty()) return;
   Size need = arm.size;
@@ -497,10 +509,8 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
                                       fig.pose.velocity[1] * fig.pose.velocity[1]);
   const std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
-  const ge::shooter::ViewAxes view =
-      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
-  const Vec3f eye =
-      Vec3f{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]} + view.up * gc::q3_held_drop(f.eye->fov_x);
+  const Vec3f eye = at_eye + view.forward * on.gun_ahead - view.right * on.gun_left +
+                    view.up * (on.gun_up + gc::q3_held_drop(f.eye->fov_x));
   const mo::TagPose held =
       place_of(eye, ge::shooter::angle_vectors(
                         {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]}));

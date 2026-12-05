@@ -220,7 +220,19 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
                              (180.0 / std::numbers::pi));
   }
   scene.figures.push_back(two);
-  if (shells) return scene;
+  if (shells) {
+    // And the viewer, the plasma gun in their hands (cg_drawGun, cg_gunX).
+    cl::Q3SceneFigure own;
+    own.entity = first + 3;
+    own.client = 2;
+    own.own = true;
+    own.origin = stood(0, 0);
+    own.pose.view = {v.eye.pitch, v.eye.yaw, 0};
+    own.pose.now_ms = time_ms;
+    own.weapon = gc::kQ3PlasmaGun;
+    scene.figures.push_back(own);
+    return scene;
+  }
   if (lead_ms <= kStruckMs) {
     cl::Q3SceneShot rocket;
     rocket.entity = first + 2;

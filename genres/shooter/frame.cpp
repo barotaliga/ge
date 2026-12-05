@@ -12,6 +12,7 @@ namespace ge::shooter {
 
 void server_frame(Server& sv, const Packet* packets, int count) {
   sv.sound_count = 0;
+  sv.ran.clear();
   sv.frame++;
   const double end = sv.base_time + static_cast<double>(sv.frame - sv.base_frame) * sv.set.mintic;
   if (sv.set.single_player_clock)

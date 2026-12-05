@@ -26,6 +26,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/server/commands_ran.hpp"
 
 namespace shooters_edge::net {
 
@@ -39,6 +40,9 @@ struct QwTv {
 
 // The records written since the last call, kept and appended to `out`.
 void qw_tv_frame(QwTv& tv, QwServer& s, std::vector<uint8_t>& out);
+// The players' commands the rules ran in the server's last frame, for a recording's commands track
+// (the loop's buttons: shooters_edge::server::kLoopButtons).
+void qw_tv_commands(const QwServer& s, std::vector<ge::replay::PlayerCommand>& out);
 // The catch-up as the match stands; the first call starts the recorder.
 void qw_tv_keyframe(QwTv& tv, QwServer& s, std::vector<uint8_t>& out);
 // The recorder taken out of the server's streams (before the server goes).

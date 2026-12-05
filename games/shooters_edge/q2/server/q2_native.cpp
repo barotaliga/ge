@@ -661,6 +661,7 @@ void nv_frame(void* r, const sh::Packet* packets, int count) {
     h.last_sequence[p.client] = p.sequence;
     for (int k = 0; k < 3; k++) {
       if ((k == 0 && gap < 3) || (k == 1 && gap < 2)) continue;  // only what a loss held back
+      s.sv.ran.push_back({p.client, p.cmds[k]});                 // for a recording's commands track
       native::NativeCmd c = native_cmd(p.cmds[k]);
       h.thinking = p.client;  // its move as its client predicts it (a spectator's flight)
       const bool ran = guarded(h, [&] { h.game->client_think(e, &c); });
