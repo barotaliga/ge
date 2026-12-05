@@ -440,6 +440,12 @@ frame once.
   a grate) cannot be one picture; the face is left out and every stage is played.
 - **Fog volumes**: the classic fog pass over the frame's surfaces inside a volume, as light at
   the frame's white.
+- **A mesh's blend, exact**: an effect's, a figure's or an item's stage that lays its colour over
+  what is there by its alpha, or adds it, reads the frame as it stood before the first such
+  stage (`MaterialDraw::under`, copied once a frame between two parts of the pass) and gives the
+  light that comes to the display blend the classic picture makes, so smoke over a dark wall is
+  as faint as there and light added to a lit wall as bright. A layer drawn after the copy counts
+  in light as it stands.
 - **The map's own sky and sun**: its far box and cloud layers at the far plane, where the
   frame's surfaces left the depth clear, in place of the engine's picked sky; the sun stands
   where the sky's material says (`map_sun`), the light the lightmaps were worked out under.

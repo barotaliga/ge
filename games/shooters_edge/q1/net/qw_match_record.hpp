@@ -27,6 +27,12 @@
 //   player on, three frames on (the scoreboard drawn) a screenshot named after the match
 //   (client/match_name.hpp) in the screenshot folder; "Auto screenshot cancelled." with nobody
 //   else playing.
+// - **The player's input beside it** (QuakeWorld's own servers): `stop` of a recording begun by
+//   hand also writes `<name>.ged` beside the `.qwd`: the same recording packed (client/demo_v2.hpp)
+//   with its commands track (client/demo_commands.hpp), each command with the pointer's raw counts
+//   right and down while it was made (`Remote::sent`), which the classic file has no room for.
+//   `secli replay inputs <name>.ged` lists them. Commands are matched to the counts by their view,
+//   axes and buttons in order; one sent before the join's log began gets none.
 // - Quake II's servers the same way, as Quake II's own recording (`.dm2`: each payload a block);
 //   the match on its own too where the server tells its phase (ours, `*ge_ext` bit 65536, svc 116:
 //   Demo::match_status); a stock Quake II server says none, so there it never starts.
@@ -46,6 +52,7 @@
 
 #include "console/console.hpp"
 #include "core/deflate.hpp"
+#include "shooter/pmove.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/match_name.hpp"
@@ -70,6 +77,21 @@ struct JoinedFile {
   bool gzip = false;
   ge::core::DeflateStream zip;
 };
+
+// A command the window sent this join, with the pointer's counts while it was made (the input
+// file beside a recording).
+struct SentCommand {
+  ge::shooter::MoveCmd cmd;
+  int32_t mouse[2] = {0, 0};
+};
+inline constexpr size_t kSentKept = 400000;  // about 90 minutes at 77 commands a second
+
+// The command `m` going out now: kept with the pointer's counts since the last (`Remote::mouse_x`,
+// `mouse_y`), which start over.
+void remote_keep_sent(Remote& r, const ge::shooter::MoveCmd& m);
+// The input file `<stem>.ged` beside the QuakeWorld recording `qwd`: false with the reason.
+bool remote_write_inputs(const Remote& r, const std::filesystem::path& qwd,
+                         std::filesystem::path& ged, std::string& error);
 
 // The joined server's facts for the match's name, the local time now.
 client::MatchFacts match_facts(const Remote& r);

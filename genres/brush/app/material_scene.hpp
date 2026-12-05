@@ -415,6 +415,13 @@ static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176);
 //   (`kOverLift` times the display value added, the second by the colour's alpha too). Two
 //   display values added come to more light than their two lights added, by a share that
 //   grows with what was there and is nothing over black.
+// - `under_blend`, `under_add`, `under_add_alpha`: a mesh's stage that lays its colour over
+//   what is there by its alpha, or adds it (by its alpha, the third), made exactly as the
+//   classic picture makes it in display values: what was there is read off the frame as it
+//   stood before the first such draw (`MaterialDraw::under`), the display blend is worked out
+//   from it, and the light that comes to it is what the draw gives (one draw). A layer drawn
+//   after that read counts in light as it stands. With nothing read (a portal's view), the
+//   colour is `light`.
 enum class OverColour : uint8_t {
   display,
   light,
@@ -423,7 +430,10 @@ enum class OverColour : uint8_t {
   window,
   unlit,
   lift,
-  lift_alpha
+  lift_alpha,
+  under_blend,
+  under_add,
+  under_add_alpha
 };
 // The lift's gain. The whole difference would take 5 over one layer, but layers of light over
 // each other each lift what the ones before them left (a beam's, a ball's), and nothing clamps

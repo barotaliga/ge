@@ -239,7 +239,10 @@ struct Q3ServerEnd {
   uint64_t rcon_runs = 0, rcon_refused = 0;
 
   std::vector<std::string> channel_notes;  // config.show_packets and show_drop; the host takes them
-  int32_t now_ms = 0;                      // the clock of the last frame
+  // What the server's own console is told of its clients: each connect with the handshake's
+  // round trip, a client that connects again, a pack's sending begun, finished or refused.
+  std::vector<std::string> notes;
+  int32_t now_ms = 0;  // the clock of the last frame
 
   uint64_t challenges_sent = 0, connects = 0, refused = 0, strangers = 0, damaged = 0;
 };
