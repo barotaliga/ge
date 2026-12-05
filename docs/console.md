@@ -277,7 +277,8 @@ yet starts from the defaults and is made by the first save.
   - `shift`, `ctrl`, `alt`;
   - `ins`, `del`, `home`, `end`, `pgup`, `pgdn`;
   - the keypad: `kp_0`…`kp_9`, `kp_enter`, `kp_plus`, `kp_minus`, `kp_star`, `kp_slash`,
-    `kp_del`;
+    `kp_del`, `kp_numlock`, `kp_equals` (a Mac keyboard's);
+  - `command`: a Mac's Command key, a PC's Windows key;
   - the punctuation keys by their character (`[` `]` `,` `.` `/` `\` `'` `-` `=` `` ` ``), and
     `semicolon`;
   - the mouse: `mouse1`…`mouse8`, `mwheelup`, `mwheeldown`;
@@ -354,7 +355,7 @@ start and again when another game is loaded.
 | `complete <name>` | A command the game knows (sent to the server when typed, completed with Tab); refused for a cvar's name. Typed with no server, "Can't "<name>", not connected". |
 | `writemanual <file>` | Every setting, command and launch flag of the program written for the reference manual (§ The reference manual). |
 | `lasterror` | The last refusal printed again. |
-| `wait` | Leaves the rest of the buffer for the next frame. |
+| `wait [frames]` | Leaves the rest of the buffer for the next frame, or for that many frames on (`wait 10`: ten frames). |
 
 ### Scripting
 
@@ -545,7 +546,12 @@ classic games start); let go, it slides up at `con_speed` to where it was.
 The input line edits in place (left, right, home, end, backspace, delete). Page Up and Page
 Down scroll the lines. Up and Down walk the history while no list of suggestions is showing
 (and Up while the list shows with no row selected); a line recalled from the history lists
-nothing until it is edited.
+nothing until it is edited. Ctrl-P and Ctrl-N, and the wheel with Shift held, walk the history
+whatever is listed. The wheel scrolls the lines three at a time (a page with Ctrl held);
+Ctrl-Home and Ctrl-End go to the oldest and the newest line. Ctrl-L empties the scrollback, and
+Ctrl-C the typed line when no text is selected (with a selection it copies). Insert switches
+between typing into the line and typing over it. Ctrl-V (Command-V on a Mac) and Shift-Insert
+paste the clipboard, each line break a `;`.
 
 **Autocomplete.** While the first word is typed (after a `/` or `\`, or bare while `con_chat` is not 1),
 every command, alias and cvar it starts is listed under the input line: the one submitted most
