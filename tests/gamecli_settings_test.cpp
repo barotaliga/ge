@@ -16,6 +16,7 @@
 #include "core/json_read.hpp"
 #include "core/json_write.hpp"
 #include "gamecli/gamecli.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::console;
@@ -193,7 +194,7 @@ TEST(settings_set_get_reset) {
   CHECK(ge::core::read_flat(out, j, error));
   CHECK(j["result.value"].text == "3");
   CHECK(j["next"].text.find("autoexec.cfg") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(settings_without_a_catalog) {
@@ -206,7 +207,7 @@ TEST(settings_without_a_catalog) {
   CHECK(out.find("\"checked\":false") != std::string::npos);
   CHECK(slurp(g_settings / kConfigFile).find("seta anything \"on\"") != std::string::npos);
   CHECK(run(s, {"settings", "get", "anything"}, out) == 0);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 namespace {
@@ -249,7 +250,7 @@ TEST(server_settings_and_set) {
             cfg);
   CHECK(run(s, {"server", "set", "sensitivity", "2"}, out) == 1);  // a player's, not the server's
   CHECK(run(s, {"server", "set", "sv_motd", "a\"b"}, out) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(settings_check_and_format) {
@@ -279,7 +280,7 @@ TEST(settings_check_and_format) {
   CHECK_MSG(out.find("seta sensitivity \"50\" ") != std::string::npos, out);
   CHECK(out.size() > cfg.size());
   CHECK(run(s, {"settings", "format", "--defaults"}, out) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // `settings import`: a classic config read through the game's layer (`Spec::add_game_layer`) and
@@ -307,7 +308,7 @@ TEST(settings_import_writes_a_classic_config_in_our_names) {
   CHECK(slurp(old).find("m_speed") != std::string::npos);  // the original left alone
   CHECK(run(s, {"settings", "import", old.string(), "--write=" + old.string()}, out) == 2);
   CHECK(run(s, {"settings", "import"}, out) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A game of a series: the series' one config read first, the game's own file over it; a change to

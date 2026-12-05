@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/match_auto.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -28,7 +29,7 @@ struct Rig {
   std::ofstream file;
   int opened = 0, closed = 0;
   Rig() {
-    fs::remove_all(dir);
+    ge::test::clear_dir(dir);
     cl::add_match_cvars(con);
     calls.extension = "geds";
     calls.open = [this](const fs::path& f, std::string&) {

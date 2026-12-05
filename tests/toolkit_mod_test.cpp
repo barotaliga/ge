@@ -18,6 +18,7 @@
 #include "core/json_read.hpp"
 #include "gamecli/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "temp_dir.hpp"
 #include "toolkit/mod.hpp"
 
 namespace fs = std::filesystem;
@@ -27,7 +28,7 @@ namespace {
 
 fs::path scratch(const std::string& tag) {
   const fs::path p = fs::temp_directory_path() / ("ge_toolkit_mod_test_" + tag);
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   return p;
 }
 
@@ -122,5 +123,5 @@ TEST(the_players_cli_runs_the_mod_group) {
   CHECK(field(out, "next").rfind("secli mod pack ", 0) == 0);
   CHECK(secli({"help", "mod sign"}, out) == 0);
   CHECK(out.find("--key-env") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

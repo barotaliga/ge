@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -51,7 +52,7 @@ std::string text_of(const cc::SearchPath& sp, const std::string& name) {
 // each with its map, a sound of its own and its own copy of sound/shared.
 fs::path make_tree(const char* name, const cc::Profile& content) {
   const fs::path root = fs::temp_directory_path() / name;
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(content.base_dir);
   write_pack(base / "pak0.pak",
              {{"maps/start.bsp", bytes_of("S")}, {"sound/shared.wav", bytes_of("base")}});
@@ -101,7 +102,7 @@ TEST(a_map_pack_opens_with_its_map_and_ranks_under_the_game) {
   // An archive that does not hold the map asked for is no map pack.
   CHECK(text_of(sp, "maps/extras.bsp").empty());
   CHECK(text_of(sp, "sound/extra.wav").empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_peek_reads_a_map_without_swapping_the_open_pack) {
@@ -116,7 +117,7 @@ TEST(a_peek_reads_a_map_without_swapping_the_open_pack) {
   CHECK(std::string(tower.begin(), tower.end()) == "TOWER");
   CHECK(cc::open_map_pack_of(sp).map == "maps/keep.bsp");
   CHECK(text_of(sp, "sound/keep/wind.wav") == "keep wind");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_map_list_names_a_packs_map_and_a_pack_written_later_is_found) {
@@ -137,7 +138,7 @@ TEST(the_map_list_names_a_packs_map_and_a_pack_written_later_is_found) {
       error);
   CHECK(text_of(sp, "maps/late.bsp") == "LATE");
   CHECK(text_of(sp, "progs/late.mdl") == "model");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(quake_iis_folder_reads_a_map_pack_the_same_way) {
@@ -151,7 +152,7 @@ TEST(quake_iis_folder_reads_a_map_pack_the_same_way) {
   CHECK(text_of(sp, "maps/keep.bsp") == "KEEP");
   CHECK(text_of(sp, "sound/keep/wind.wav") == "keep wind");
   CHECK(text_of(sp, "sound/shared.wav") == "base");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // One archive in the game folder carries maps' packs, in its maps folder and in its top folder,
@@ -161,7 +162,7 @@ TEST(quake_iis_folder_reads_a_map_pack_the_same_way) {
 TEST(map_packs_inside_a_mounted_archive_open_with_their_maps) {
   const cc::Profile& q1 = cc::q1_profile();
   const fs::path root = fs::temp_directory_path() / "ge_se_map_pack_nested_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(q1.base_dir);
   const auto pak = [](const Files& files) {
     std::vector<uint8_t> b;
@@ -192,5 +193,5 @@ TEST(map_packs_inside_a_mounted_archive_open_with_their_maps) {
   CHECK(text_of(sp, "maps/keep.bsp") == "KEEP");
   CHECK(text_of(sp, "sound/keep/wind.wav") == "wind");
   CHECK(cc::open_map_pack_of(sp).name == "maps/keep.pak");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

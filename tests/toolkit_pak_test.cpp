@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 #include "toolkit/call.hpp"
 #include "toolkit/pak.hpp"
 #include "vfs/pak.hpp"
@@ -53,7 +54,7 @@ std::string slurp(const fs::path& p) {
 
 fs::path fresh(const char* name) {
   const fs::path dir = fs::temp_directory_path() / name;
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   return dir;
 }
@@ -130,7 +131,7 @@ TEST(pak_ls_over_a_game_directory_names_each_winner_and_what_it_hides) {
   put(root / "src/b.txt", "pak b");
   CHECK(pak({"build", (root / "src").string(), "--out=" + (root / "base/pak0.pak").string()})
             .findings.empty());
-  fs::remove_all(root / "src");
+  ge::test::clear_dir(root / "src");
   put(root / "src/B.TXT", "zip b");
   CHECK(pak({"build", (root / "src").string(), "--out=" + (root / "base/z.pk3").string()})
             .findings.empty());

@@ -38,6 +38,7 @@
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -123,7 +124,7 @@ std::vector<uint8_t> floor_bsp() {
 
 fs::path game_folder(const char* name, bool floor = false) {
   const fs::path base = fs::temp_directory_path() / name;
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -623,13 +624,13 @@ TEST(a_lift_ridden_on_the_servers_own_frames_carries_the_run_ahead_smoothly) {
   CHECK_MSG(ridden.apart <= as_told.apart && ridden.apart < 4,
             std::to_string(ridden.apart) + " against " + std::to_string(as_told.apart));
   CHECK(q3_remote(ahead.remote).predict.misses == 0);
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
 }
 
 // `record` typed mid-match writes the level from its game state on, so the file plays whole.
 TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
   const fs::path dir = fs::temp_directory_path() / "ge_q3_remote_record";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   Session s;
   if (!s.open(game_folder("ge_q3_remote_rec"), true)) return;
@@ -653,7 +654,7 @@ TEST(a_recording_begun_while_joined_opens_at_the_levels_game_state) {
   s.run(1);
   CHECK(s.remote.file.level.bytes.size() < size_t{65536});
   remote_disconnect(s.remote);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_window_without_the_packs_is_told_why_it_stays_out) {
@@ -725,8 +726,8 @@ TEST(a_pack_the_window_lacks_is_fetched_kept_and_the_level_loaded_once) {
     CHECK(std::atoi(counts[i].c_str()) > 0 && std::atoi(counts[i].c_str()) <= int(yard.size()));
   CHECK(told["cl_downloadtime"].size() == 2 && told["cl_downloadtime"][1] == "0");
   remote_disconnect(s.remote);
-  fs::remove_all(there);
-  fs::remove_all(here);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }
 
 TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
@@ -837,8 +838,8 @@ TEST(with_downloads_off_a_level_the_game_lacks_ends_the_join_naming_the_setting)
   CHECK_MSG(s.remote.why.find("Set cl_allowdownload to 1") != std::string::npos, s.remote.why);
   CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
   CHECK(!fs::exists(here / "baseq3" / "yard.pk3"));
-  fs::remove_all(there);
-  fs::remove_all(here);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }
 
 TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
@@ -859,8 +860,8 @@ TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
   CHECK(!s.remote.active && s.new_levels == 0);
   CHECK_MSG(s.remote.why.find("will not send baseq3/yard.pk3") != std::string::npos, s.remote.why);
   CHECK(!fs::exists(here / "baseq3" / "yard.pk3"));
-  fs::remove_all(there);
-  fs::remove_all(here);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }
 
 TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
@@ -891,8 +892,8 @@ TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
             std::to_string(s.new_levels) + " levels, " + std::to_string(s.frames) + " frames");
   CHECK(!fs::exists(here / "baseq3" / "zextra.pk3"));
   remote_disconnect(s.remote);
-  fs::remove_all(there);
-  fs::remove_all(here);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }
 
 TEST(with_downloads_off_packs_the_game_lacks_are_named_when_the_level_is_at_hand) {
@@ -921,8 +922,8 @@ TEST(with_downloads_off_packs_the_game_lacks_are_named_when_the_level_is_at_hand
   CHECK(q3_dedicated_serve(s.server.state).host.end.packs_sent == 0);
   CHECK(!fs::exists(here / "baseq3" / "zextra.pk3"));
   remote_disconnect(s.remote);
-  fs::remove_all(there);
-  fs::remove_all(here);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
 }
 
 TEST(only_a_plain_new_pack_of_the_games_own_folder_is_kept) {
@@ -946,7 +947,7 @@ TEST(only_a_plain_new_pack_of_the_games_own_folder_is_kept) {
   CHECK(files.vfs.sources.size() == mounted && !fs::exists(here / "baseq3" / "junk.pk3"));
   CHECK_MSG(keep_fetched_pack(files, "baseq3/yard.pk3", yard, why), why);
   CHECK(files.vfs.sources.size() == mounted + 1 && fs::exists(here / "baseq3" / "yard.pk3"));
-  fs::remove_all(here);
+  ge::test::clear_dir(here);
 }
 
 }  // namespace

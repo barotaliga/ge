@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -114,7 +115,7 @@ TEST(a_heartbeat_goes_each_five_minutes_and_when_the_server_fills_or_empties) {
 TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master) {
   namespace br = ge::brush;
   const fs::path root = fs::temp_directory_path() / "ge_q3_browse";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -218,7 +219,7 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   run(0.05, false);
   CHECK(beats.size() == 3);
   gs::server_close(server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
@@ -267,7 +268,7 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
 TEST(the_engines_server_list_finds_the_dedicated_server_through_a_master) {
   namespace br = ge::brush;
   const fs::path root = fs::temp_directory_path() / "ge_q3_list";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -332,5 +333,5 @@ TEST(the_engines_server_list_finds_the_dedicated_server_through_a_master) {
     CHECK(e.ping_ms >= 0 && e.ping_ms < 100);
   }
   gs::server_close(server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

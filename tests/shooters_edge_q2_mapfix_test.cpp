@@ -23,6 +23,7 @@
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/server/q2_mapfix.hpp"
+#include "temp_dir.hpp"
 
 namespace sv = shooters_edge::server;
 
@@ -154,7 +155,7 @@ std::vector<uint8_t> served(const fs::path& root, std::string* printed = nullptr
 
 TEST(sv_entpath_plays_a_map_with_the_entities_of_its_file) {
   const fs::path root = fs::temp_directory_path() / "ge_q2_mapfix";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::string own = write_hall(root);
   const std::vector<uint8_t> as_made = served(root);
   // The file's own spawn spot, far from the map's two: the player starts there.
@@ -175,7 +176,7 @@ TEST(sv_entpath_plays_a_map_with_the_entities_of_its_file) {
   printed.clear();
   CHECK(served(root, &printed) == as_made);
   CHECK_MSG(printed.find("File too small") != std::string::npos, printed);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The dedicated server's own console reaches a Quake II server: the endpoint's words (`status`),
@@ -183,7 +184,7 @@ TEST(sv_entpath_plays_a_map_with_the_entities_of_its_file) {
 // words (save, autosave, load).
 TEST(the_terminal_runs_status_listmaps_gamemode_and_say_on_a_quake_ii_server) {
   const fs::path root = fs::temp_directory_path() / "ge_q2_console";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_hall(root);
   ge::server::ServerConfig c;
   c.root = root.string();
@@ -259,7 +260,7 @@ TEST(the_terminal_runs_status_listmaps_gamemode_and_say_on_a_quake_ii_server) {
   CHECK_MSG(client.stage == cn::ClientStage::active, client.refused);
   CHECK(printed("save two") == "Game saved.\n");
   ge::server::server_close(s);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A MOVIE BETWEEN MAPS: `gamemap "intro.cin+hall"` puts the server on the movie: the client is
@@ -268,7 +269,7 @@ TEST(the_terminal_runs_status_listmaps_gamemode_and_say_on_a_quake_ii_server) {
 // (`gamemap "!hall"`, emptied) and the map follows; with `sv_cinematics 0` the movie is skipped.
 TEST(a_movie_between_maps_is_a_level_of_its_own_until_nextserver) {
   const fs::path root = fs::temp_directory_path() / "ge_q2_cinematic";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_hall(root);
   for (const char* cinematics : {"1", "0"}) {
     ge::server::ServerConfig c;
@@ -332,5 +333,5 @@ TEST(a_movie_between_maps_is_a_level_of_its_own_until_nextserver) {
     }
     ge::server::server_close(s);
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

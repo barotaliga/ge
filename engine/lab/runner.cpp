@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -447,7 +448,17 @@ int run_labs(int argc, const char* const* argv) {
       lab.use_stage_pak(get(runner, "stage-pak"));
       dump.text.clear();
       dump.counts.clear();
-      s->run(lab);
+      // The lab's name before it runs, flushed: a lab that ends the process leaves its name last.
+      if (r == 0) {
+        std::fprintf(stderr, "labs: %s\n", s->id);
+        std::fflush(stderr);
+      }
+      try {
+        s->run(lab);
+      } catch (const std::exception& e) {
+        lab.fail(std::string("threw: ") + e.what(),
+                 "next: run the lab alone (make lab LAB=<id>) and catch what throws. Skill: labs.");
+      }
       if (r == 0 && !only.empty()) note_only(lab, dir);
       if (r == 0 && !lab.stage_pak_given().empty() && !lab.stage_pak_read()) {
         lab.fail("--stage-pak was given and the lab stages no pack",

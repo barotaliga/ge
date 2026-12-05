@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_groups.hpp"
+#include "temp_dir.hpp"
 
 namespace cc = ge::classic::content;
 namespace fs = std::filesystem;
@@ -43,7 +44,7 @@ TEST(groups_are_made_changed_and_cleared) {
 
 TEST(a_grouped_map_reads_the_groups_light) {
   const fs::path game = fs::temp_directory_path() / "ge_classic_map_groups";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   fs::create_directories(game / "lits");
   std::ofstream(game / "lits" / "duel.lit") << "QLIT";
   cc::SearchPath files;
@@ -54,5 +55,5 @@ TEST(a_grouped_map_reads_the_groups_light) {
   cc::apply_group(files.groups->maps, {"duel", "dm6"}, "map");
   const cc::SearchPath copy = files;  // copies share the groups
   CHECK(!cc::map_lit(copy, "dm6", store, &found).empty() && found == "lits/duel.lit");
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
 }

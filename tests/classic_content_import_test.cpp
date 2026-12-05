@@ -23,6 +23,7 @@
 #include "audio/wav.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/import.hpp"
+#include "temp_dir.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"
@@ -39,7 +40,7 @@ using Files = std::vector<std::pair<std::string, std::vector<uint8_t>>>;
 
 fs::path fresh(const std::string& name) {
   const fs::path d = fs::temp_directory_path() / "ge_import_test" / name;
-  fs::remove_all(d);
+  ge::test::clear_dir(d);
   fs::create_directories(d);
   return d;
 }
@@ -467,7 +468,7 @@ TEST(a_game_taken_in_before_packs_were_known_gets_them_offered_and_taken) {
   content::ImportReport r;
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
-  fs::remove_all(data / "q1/hipnotic");
+  ge::test::clear_dir(data / "q1/hipnotic");
   {
     std::ifstream in(data / "q1/taken.txt");
     std::string text((std::istreambuf_iterator<char>(in)), {});

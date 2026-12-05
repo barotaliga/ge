@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "cli/demo.hpp"
+#include "temp_dir.hpp"
 #include "vfs/tar.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
@@ -61,7 +62,7 @@ bool has_error(const Outcome& o, const std::string& part) {
 
 fs::path scratch() {
   const fs::path root = fs::temp_directory_path() / "ge_cli_demo_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root);
   return root;
 }
@@ -91,7 +92,7 @@ TEST(demo_pack_then_unpack_gives_the_recording_back) {
   CHECK_MSG(u.findings.empty(), u.findings.empty() ? "" : u.findings[0].what);
   CHECK(slurp(root / "match.mvd") == recording());
   CHECK(u.result.find("[\"zstd\"]") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(demo_unpack_opens_archives_by_the_recording_s_name) {
@@ -107,7 +108,7 @@ TEST(demo_unpack_opens_archives_by_the_recording_s_name) {
   put(root / "g.mvd.gz", ge::vfs::write_gzip(recording()));
   u = demo({"unpack", (root / "g.mvd.gz").string()});
   CHECK(slurp(root / "g.mvd") == recording());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(demo_refusals) {
@@ -122,5 +123,5 @@ TEST(demo_refusals) {
                   "being packed"));
   put(root / "two.zip", ge::vfs::write_stored_zip({{"a.mvd", recording()}, {"b.mvd", {1, 2}}}));
   CHECK(has_error(demo({"unpack", (root / "two.zip").string()}), "a.mvd, b.mvd"));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

@@ -26,6 +26,7 @@
 #include "input/sim.hpp"
 #include "play/devices.hpp"
 #include "play/session.hpp"
+#include "temp_dir.hpp"
 
 namespace fc = fall_line::controls;
 namespace fs = fall_line::sim;
@@ -81,7 +82,7 @@ TEST(the_players_file_is_saved_and_read_back_and_a_broken_one_keeps_the_defaults
   const std::string dir =
       (std::filesystem::temp_directory_path() / "fall_line_controls_test").string();
   const std::string path = dir + "/sub/bindings.txt";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   in::ActionMap map = fc::default_map();
   std::string error;
   CHECK_MSG(fc::load_player_map(path, map, error), "no file is no error: the defaults stand");
@@ -102,7 +103,7 @@ TEST(the_players_file_is_saved_and_read_back_and_a_broken_one_keeps_the_defaults
   CHECK_MSG(error.find(path) != std::string::npos, "the error names the file");
   CHECK_MSG(in::write_bindings(kept) == in::write_bindings(fc::default_map()),
             "a file that does not read leaves the defaults");
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_pulse_table_feels_the_players_own_events_and_never_cuts_a_stronger_one) {

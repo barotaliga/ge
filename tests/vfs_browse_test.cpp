@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 #include "vfs/browse.hpp"
 
 namespace fs = std::filesystem;
@@ -33,7 +34,7 @@ struct Tree {
   fs::path root;
   Tree() {
     root = fs::temp_directory_path() / "ge_vfs_browse_test";
-    fs::remove_all(root);
+    ge::test::clear_dir(root);
     fs::create_directories(root / "Downloads" / "old");
     fs::create_directories(root / "Downloads" / "Match night");
     fs::create_directories(root / "Downloads" / ".cache");

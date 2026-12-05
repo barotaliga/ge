@@ -30,6 +30,7 @@
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -189,7 +190,7 @@ std::string hi(std::string s) {
 
 // A recording of the player walking, made by our server's recorder.
 std::filesystem::path record(const std::filesystem::path& dir) {
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   cn::Q2MvdConfig cfg;
   cfg.enable = 1;
@@ -289,7 +290,7 @@ TEST(a_recording_plays_on_a_channel_and_a_stock_client_watches_it) {
   run(*r, 300, false);
   CHECK_MSG(v.demo.state.map == "q2dm1", v.demo.state.map);  // sent to the Waiting Room
   cn::q2_relay_stop(r->relay);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_viewers_new_name_and_leaving_are_told_and_the_version_trigger_hidden) {
@@ -313,7 +314,7 @@ TEST(a_viewers_new_name_and_leaving_are_told_and_the_version_trigger_hidden) {
   CHECK(printed(v, "!versi0n please"));
   CHECK(!printed(v, "!version please"));
   cn::q2_relay_stop(r->relay);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_play_list_ends_and_its_channel_goes) {
@@ -324,7 +325,7 @@ TEST(a_play_list_ends_and_its_channel_goes) {
   run(*r, 2000, false);  // the whole recording and more
   CHECK(logged(*r, "[once] =X= End of play list reached"));
   CHECK(r->relay.channels.empty());
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_relay_dials_a_live_servers_recorder_and_lists_its_channel) {

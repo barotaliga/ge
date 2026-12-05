@@ -29,6 +29,7 @@
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -150,7 +151,7 @@ TEST(help_catalog_and_skill_cover_every_row) {
     CHECK_MSG(out.find("`secli " + n) != std::string::npos, "skill lacks " + n);
   CHECK(run({"help", "servers"}, out, root) == 0);
   CHECK(out.find("--has=<text>") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The toolkit's pak group (engine/toolkit) runs in the player's CLI through the same body as
@@ -170,7 +171,7 @@ TEST(the_toolkit_pak_group_runs_as_the_players_cli) {
   CHECK(run({"pak", "ls", pak, "--sha265"}, out, root) == 2);  // a typo is refused, not ignored
   CHECK(run({"help", "pak sum"}, out, root) == 0);
   CHECK(out.find("--check=<sums>") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_toolkit_qc_group_runs_in_the_players_cli) {
@@ -189,7 +190,7 @@ TEST(the_toolkit_qc_group_runs_in_the_players_cli) {
             root) == 0);
   CHECK_MSG(out.find("42") != std::string::npos, out);
   CHECK(run({"qc", "run", (root / "out.dat").string(), "--fuction=twice"}, out, root) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_toolkit_map_group_runs_in_the_players_cli) {
@@ -208,7 +209,7 @@ TEST(the_toolkit_map_group_runs_in_the_players_cli) {
   CHECK(j.at("next").text.rfind("secli map ents ", 0) == 0);
   CHECK(run({"map", "slice", (root / "one.bsp").string(), "--z=0"}, out, root) == 0);
   CHECK(run({"map", "info", (root / "one.bsp").string(), "--deepest"}, out, root) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(refusals_keep_the_answer_shape) {
@@ -222,7 +223,7 @@ TEST(refusals_keep_the_answer_shape) {
   j = parse(out);
   CHECK(j["error"].text.find("--colour") != std::string::npos);
   CHECK(run({"players"}, out, root) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(servers_players_and_rcon_on_the_loopback) {
@@ -258,7 +259,7 @@ TEST(servers_players_and_rcon_on_the_loopback) {
   // A server that does not answer is said with the next step.
   CHECK(run({"players", "127.0.0.1:1", "--wait=0.3", "--json"}, out, root) == 1);
   CHECK(parse(out)["error"].text.find("did not answer") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 namespace {
@@ -346,7 +347,7 @@ TEST(servers_shows_a_listed_match_and_join_reaches_it) {
   CHECK_MSG(cmd.find("+set sb_rendezvous " + m.address() + " +set cl_reach " + reach + "@" +
                      address + " +connect " + address) != std::string::npos,
             cmd);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(host_and_join_as_dry_runs) {
@@ -390,7 +391,7 @@ TEST(host_and_join_as_dry_runs) {
   // A program that is not there is said, with the flag that points at it.
   CHECK(run({"join", "10.0.0.5"}, out, root) == 1);
   CHECK(out.find("--bin=") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(host_open_port_asks_the_router_for_a_dedicated_server_and_the_window) {
@@ -419,7 +420,7 @@ TEST(host_open_port_asks_the_router_for_a_dedicated_server_and_the_window) {
   CHECK_MSG(
       own.find("+sv_rendezvous rv.example:3478 +sv_visibility listed +map") != std::string::npos,
       own);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 #ifndef _WIN32
@@ -489,7 +490,7 @@ TEST(a_started_program_is_kept_listed_and_stopped) {
     CHECK_MSG(line == "sv_bots 4", line);
   }
   CHECK(run({"host", "stop", "27933"}, out, root) == 0);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 #endif
 
@@ -514,7 +515,7 @@ TEST(where_demos_and_content) {
   CHECK(run({"content", "--json"}, out, root) == 1);
   CHECK(parse(out)["ok"].boolean == false);
 #endif
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A machine where the window never ran: Shooter's Edge's own folder is made by the first command,
@@ -541,7 +542,7 @@ TEST(the_first_command_on_a_new_machine_makes_the_games_own_folder) {
                 out) == 1);
   CHECK(parse(out)["error"].text.find("is not a folder") != std::string::npos);
   CHECK(!fs::exists(root / "no-such"));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(demos_pack_and_unpack_a_replay_file) {
@@ -567,5 +568,5 @@ TEST(demos_pack_and_unpack_a_replay_file) {
     CHECK(back == rec);
   }
   CHECK(run({"demos", "unpack", "kept"}, out, root) == 1);  // not a replay file
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
