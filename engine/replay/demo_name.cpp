@@ -3,7 +3,7 @@
 // folder looked at for the first free stem.
 //
 // ge:summary The demo name filler: template parsing, value cleaning, the calendar, a free stem
-// ge:keywords demo-name fill_demo_name free_demo_name demo_clock local_utc_offset_s
+// ge:keywords demo-name fill_demo_name free_demo_name demo_clock local_utc_offset
 // ge:keywords days-from-civil civil-from-days clean-value
 // ge:skill replay
 // ge:test tests/replay_demo_name_test.cpp
@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
+#include <limits>
 #include <system_error>
 
 namespace ge::replay {
@@ -214,7 +215,7 @@ DemoClock demo_clock(int64_t unix_s, int64_t utc_offset_s) {
   return c;
 }
 
-int64_t local_utc_offset_s(int64_t unix_s) {
+int64_t local_utc_offset(int64_t unix_s) {
   const auto t = static_cast<std::time_t>(unix_s);
   std::tm local{};
 #if defined(_WIN32)
@@ -291,6 +292,32 @@ std::string fill_demo_name(std::string_view tmpl, const DemoNameFacts& f) {
   if (in_part && !part_empty) out += part;  // an unclosed [ keeps what followed it
   std::string name = tidy(out);
   return name.empty() ? "demo" : name;
+}
+
+void add_demo_name_cvars(console::Cvars& cvars, uint32_t flags, std::string* pov,
+                         std::string* multiview) {
+  if (pov->empty()) *pov = kDemoNamePov;
+  if (multiview->empty()) *multiview = kDemoNameMultiview;
+  const std::string pov_fallback = *pov, multiview_fallback = *multiview;
+  constexpr double kAny = std::numeric_limits<double>::infinity();
+  cvars.bind({.name = "demo_name_pov",
+              .fallback = pov_fallback,
+              .flags = flags,
+              .help = kDemoNamePovHelp,
+              .kind = console::CvarKind::text,
+              .min = -kAny,
+              .max = kAny,
+              .values = kDemoNameValues},
+             pov);
+  cvars.bind({.name = "demo_name_multiview",
+              .fallback = multiview_fallback,
+              .flags = flags,
+              .help = kDemoNameMultiviewHelp,
+              .kind = console::CvarKind::text,
+              .min = -kAny,
+              .max = kAny,
+              .values = kDemoNameValues},
+             multiview);
 }
 
 std::string free_demo_name(const std::filesystem::path& dir, std::string_view stem,

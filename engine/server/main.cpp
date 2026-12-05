@@ -555,7 +555,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         // free name (a series made of it later takes .geds).
         const int64_t now_s = wall_unix_us() / 1000000;
         const std::string stem =
-            demo_name(folder, match_record_stem(s, now_s, replay::local_utc_offset_s(now_s)));
+            demo_name(folder, match_record_stem(s, now_s, replay::local_utc_offset(now_s)));
         match_path =
             (dir / (replay::free_demo_name(dir, stem, {".ged", ".geds"}) + ".ged")).string();
         match_out.open(match_path, std::ios::binary);

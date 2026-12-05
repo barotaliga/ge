@@ -13,6 +13,8 @@
 #include <string>
 
 #include "check.hpp"
+#include "console/cvar.hpp"
+#include "console/words.hpp"
 #include "replay/demo_name.hpp"
 #include "replay/demo_name_defaults.hpp"
 
@@ -122,7 +124,7 @@ TEST(the_date_is_told_in_the_zone_given) {
   const gr::DemoClock leap = gr::demo_clock(951825600, 0);
   CHECK(leap.year == 2000 && leap.month == 2 && leap.day == 29 && leap.hour == 12);
   // The local zone comes back as a whole number of minutes within a day.
-  const int64_t off = gr::local_utc_offset_s(kNov15);
+  const int64_t off = gr::local_utc_offset(kNov15);
   CHECK(off % 60 == 0 && off > -86400 && off < 86400);
 }
 
@@ -138,4 +140,20 @@ TEST(a_free_stem_takes_the_next_number_for_every_extension) {
   CHECK(gr::free_demo_name(dir, "m", {".ged", ".geds"}) == "m_3");
   CHECK(gr::free_demo_name(dir, "m", {".mvd"}) == "m");
   std::filesystem::remove_all(dir);
+}
+
+TEST(a_client_binds_both_templates_with_sound_words) {
+  ge::console::Cvars cv(false);
+  std::string pov, multiview = "{map}";
+  gr::add_demo_name_cvars(cv, ge::console::kArchive, &pov, &multiview);
+  CHECK(pov == gr::kDemoNamePov && multiview == "{map}");  // an empty field takes the default
+  for (const char* name : {"demo_name_pov", "demo_name_multiview"}) {
+    const ge::console::Cvar* v = cv.find(name);
+    CHECK_MSG(v != nullptr, name);
+    if (v != nullptr)
+      CHECK_MSG(ge::console::words_fault(*v).empty(),
+                std::string(name) + ": " + ge::console::words_fault(*v));
+  }
+  cv.set("demo_name_pov", "{player}_{map}", ge::console::Source::local);
+  CHECK(pov == "{player}_{map}");
 }

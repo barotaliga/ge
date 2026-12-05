@@ -16,7 +16,7 @@
 // stays as written. Every value becomes letters, digits, `-` and `.` (anything else `_`), and the
 // whole name keeps only what a file name may hold on every platform, capped at kDemoNameMax.
 //
-//   DemoNameFacts f;  f.unix_s = now;  f.utc_offset_s = local_utc_offset_s(now);
+//   DemoNameFacts f;  f.unix_s = now;  f.utc_offset_s = local_utc_offset(now);
 //   f.map = "e1m2";  f.pov = "nikodemus";  f.teams = true;
 //   f.sides = {{"clan9", {"nikodemus", "sid"}}, {"deathrow", {"ranger", "bj"}}};
 //   const std::string stem = fill_demo_name(kDemoNamePov, f);   //
@@ -26,7 +26,8 @@
 // ge:summary A recording's file name from a template of {words} filled from the match
 // ge:keywords demo-name recording-name fill_demo_name free_demo_name DemoNameFacts versus pov
 // ge:keywords multiview demo_name_pov demo_name_multiview template placeholders unique-suffix
-// ge:keywords local_utc_offset_s demo_clock date-time file-name-cleaning mode-word nonn
+// ge:keywords local_utc_offset add_demo_name_cvars demo_clock date-time file-name-cleaning
+// ge:keywords mode-word nonn
 // ge:skill replay
 // ge:test tests/replay_demo_name_test.cpp
 #pragma once
@@ -39,6 +40,7 @@
 #include <string_view>
 #include <vector>
 
+#include "console/cvar.hpp"
 #include "replay/demo_name_defaults.hpp"
 
 namespace ge::replay {
@@ -82,7 +84,14 @@ struct DemoClock {
 };
 DemoClock demo_clock(int64_t unix_s, int64_t utc_offset_s);
 
+// The two settings, `demo_name_pov` and `demo_name_multiview`, bound to `pov` and `multiview`
+// with the defaults and words of demo_name_defaults.hpp, at the tier `flags` (a client's
+// console::kArchive, a server's console::kServer). A field that already holds text keeps it as
+// the fallback; an empty one takes the default.
+void add_demo_name_cvars(console::Cvars& cvars, uint32_t flags, std::string* pov,
+                         std::string* multiview);
+
 // The machine's local zone at `unix_s`, seconds east of UTC (0 when the C library cannot say).
-int64_t local_utc_offset_s(int64_t unix_s);
+int64_t local_utc_offset(int64_t unix_s);
 
 }  // namespace ge::replay
