@@ -7,6 +7,8 @@
 // ge:keywords test tv playlist clock epoch round parse shuffle order share wire
 // ge:skill replay net testing
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -176,7 +178,9 @@ TEST(a_viewer_who_asks_is_sent_the_playlists_to_browse) {
   one.title = "9 vs DR";
   one.description = "The whole game";
   one.list = three();
-  n.shelf = {one, tv::NamedPlaylist{"empty", "", "", {}}};
+  tv::NamedPlaylist empty;
+  empty.id = "empty";
+  n.shelf = {one, empty};
   tv::tv_join(n, 1);
   CHECK(!tv::tv_receive(n, 1, tv::tv_shelf_ask()));  // no hello yet
   tv::tv_join(n, 2);
@@ -191,4 +195,98 @@ TEST(a_viewer_who_asks_is_sent_the_playlists_to_browse) {
   CHECK(w.shelf[0].list.entries[1].sha256 == "bbbbbbbbbbbbbbbb" &&
         w.shelf[0].list.entries[1].length_ms == 30000);
   CHECK(w.shelf[1].id == "empty" && w.shelf[1].list.entries.empty());
+}
+
+TEST(a_long_playlist_is_sent_as_its_head_and_its_entries_are_fetched_by_key) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-tv-long-list";
+  std::filesystem::create_directories(dir);
+  tv::Node n;
+  tv::NamedPlaylist big;
+  big.id = "er";
+  big.title = "ER";
+  big.list = three();
+  big.entries_key = "list-er";
+  const std::vector<uint8_t> bytes = tv::playlist_entries_bytes(big.list);
+  std::ofstream((dir / "er.list").string(), std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
+  tv::LibraryFile file;
+  file.sha256 = "list-er";
+  file.name = "er.list";
+  file.path = (dir / "er.list").string();
+  file.bytes = bytes.size();
+  file.listed = false;
+  n.library.push_back(file);
+  n.shelf = {big};
+  tv::tv_join(n, 1);
+  CHECK(tv::tv_receive(n, 1, tv::tv_hello("ann", false)));
+  CHECK(tv::tv_receive(n, 1, tv::tv_shelf_ask()));
+  CHECK(tv::tv_receive(n, 1, tv::tv_list()));
+  tv::Watch w;
+  const auto run = [&](int64_t at) {
+    tv::tv_update(n, at, [&](int, std::span<const uint8_t> m) { return tv::watch_receive(w, m); });
+  };
+  run(5);
+  CHECK_MSG(w.error.empty(), w.error);
+  CHECK(w.shelf.size() == 1 && w.shelf[0].list.entries.empty() &&
+        w.shelf[0].entries_key == "list-er");
+  CHECK(tv::named_count(w.shelf[0]) == 3 &&
+        tv::named_length_ms(w.shelf[0]) == tv::playlist_round_ms(big.list));
+  CHECK(w.have_list && w.files.empty());  // the entries' file is not in the library's list
+  CHECK(tv::tv_receive(n, 1, tv::tv_get("list-er")));
+  run(6);
+  CHECK(w.fetch_done && !w.fetch_missing);
+  tv::Playlist back;
+  CHECK(tv::playlist_entries_read(w.fetched, back) && back.entries.size() == 3 &&
+        back.entries[2].sha256 == big.list.entries[2].sha256);
+  CHECK(!tv::playlist_entries_read(std::span<const uint8_t>(w.fetched).first(5), back));
+  std::filesystem::remove_all(dir);
+}
+
+TEST(a_file_the_node_fetches_on_demand_is_sent_once_it_comes) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-tv-remote";
+  std::filesystem::create_directories(dir);
+  tv::Node n;
+  n.remote = {"far", "gone"};
+  tv::tv_join(n, 1);
+  tv::tv_join(n, 2);
+  CHECK(tv::tv_receive(n, 1, tv::tv_hello("ann", false)));
+  CHECK(tv::tv_receive(n, 2, tv::tv_hello("bo", false)));
+  CHECK(tv::tv_receive(n, 1, tv::tv_get("far")));
+  CHECK(tv::tv_receive(n, 2, tv::tv_get("far")));
+  tv::Watch a, b;
+  const auto run = [&](int64_t at) {
+    tv::tv_update(n, at, [&](int to, std::span<const uint8_t> m) {
+      return tv::watch_receive(to == 1 ? a : b, m);
+    });
+  };
+  run(5);
+  CHECK(n.wanted == std::vector<std::string>{"far"});  // asked once, for both
+  CHECK(!a.fetch_done && !b.fetch_done);               // they wait
+  // The caller fetched it.
+  std::ofstream((dir / "far.dem").string(), std::ios::binary) << "the recording";
+  tv::LibraryFile f;
+  f.sha256 = "far";
+  f.name = "far.dem";
+  f.path = (dir / "far.dem").string();
+  f.listed = false;
+  n.library.push_back(f);
+  n.wanted.clear();
+  run(6);
+  CHECK(a.fetch_done && b.fetch_done && !a.fetch_missing);
+  CHECK(std::string(a.fetched.begin(), a.fetched.end()) == "the recording");
+  // One that cannot be fetched: the viewer is told so.
+  a.fetch_done = false;
+  CHECK(tv::tv_receive(n, 1, tv::tv_get("gone")));
+  run(7);
+  CHECK(!a.fetch_done && n.wanted == std::vector<std::string>{"gone"});
+  n.unfetched.insert("gone");
+  run(8);
+  CHECK(a.fetch_done && a.fetch_missing);
+  // A key the node neither holds nor fetches is missing at once.
+  a.fetch_done = false;
+  CHECK(tv::tv_receive(n, 1, tv::tv_get("nowhere")));
+  run(9);
+  CHECK(a.fetch_done && a.fetch_missing);
+  std::filesystem::remove_all(dir);
 }
