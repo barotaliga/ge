@@ -104,7 +104,10 @@ struct Q3PictureLook {
 };
 Q3PictureLook q3_ball_look(float age);              // a burst's ball of fire
 Q3PictureLook q3_puff_look(float age, float full);  // a puff of smoke that ends `full` large
-Q3PictureLook q3_drip_look(float age);              // blood dripped from a piece of a body
+Q3PictureLook q3_muzzle_smoke_look(float age);      // a shotgun's smoke: one size, thinning
+// Where a shotgun's smoke born at `from` hangs `age_ms` later: it rises.
+ge::shooter::Vec3f q3_muzzle_smoke_at(const ge::shooter::Vec3f& from, int32_t age_ms);
+Q3PictureLook q3_drip_look(float age);  // blood dripped from a piece of a body
 
 // How far along `from` to `to` a line first meets a standing body's box about `origin` (mins
 // and maxs about it), 0 to 1; 1: it passes the box by. A line that starts inside meets it at 0.
@@ -149,8 +152,9 @@ class Q3EffectMeshes {
   struct Kept {
     Q3SceneEffect shown;  // `age` is worked out each frame
     int32_t born_ms = 0, life_ms = 0;
-    float full = 0;     // a puff's size at its end; 0: not a puff
-    bool drip = false;  // blood from a piece of a body
+    float full = 0;       // a puff's size at its end; 0: not a puff
+    bool drip = false;    // blood from a piece of a body
+    bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
   };
   struct Plum {
     int32_t score = 0, born_ms = 0;
@@ -173,6 +177,7 @@ class Q3EffectMeshes {
   struct Materials {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
+    int32_t muzzle_smoke = -1;
     std::array<int32_t, kQ3PlumPictures> digits{};
   } materials_;
   std::array<Q3Thing, kQ3GibParts> gib_models_;
@@ -182,6 +187,8 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  std::vector<Q3Gib> shells_;                        // thrown from a breech, lying about
+  std::unordered_map<int32_t, int32_t> shelled_ms_;  // a shooter's entity: its last shot's clock
   std::vector<Plum> plums_;
   float plum_height_ = -1e30f;                     // where the last score was scored
   std::unordered_map<int32_t, int32_t> trail_ms_;  // a missile's entity: the clock of its last puff

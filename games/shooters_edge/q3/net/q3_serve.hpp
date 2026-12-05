@@ -21,7 +21,8 @@
 //   one's) and that it is always sent (the broadcast flag) or sees from its eye (q3_sight.hpp).
 //   A portal's surface seen adds what is seen from the portal's far point, unless the surface
 //   names a range and the eye is beyond it. In rising number order, each once.
-// - **A restart** (the rules' own `map_restart` line, or `q3_serve_restart`): the match is put
+// - **A restart** (a `map_restart [seconds]` line once its wait is over, 5 s unless named or the
+//   server's matches open with a warm-up; or `q3_serve_restart`, at once): the match is put
 //   by and started again in place under a new id; clients stay in, are told `map_restart`, and
 //   begin again. Other console lines the rules ask for (the next map, a kick, a vote's setting)
 //   are the program's that owns this: they wait in `asked`.
@@ -82,6 +83,7 @@ struct Q3Serve {
   int64_t residual_us = 0;  // clock passed that no frame has run yet
   int64_t last_us = -1;
   int32_t next_id = 1;
+  int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none waits)
   uint32_t starts = 0;
   // Each entity's reach, worked out again when its link count moved.
   std::vector<Q3Reach> reach;

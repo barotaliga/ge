@@ -85,9 +85,10 @@ struct Q3Server : RulesCommon {
   Q3Game game;
   std::shared_ptr<const ge::brush::Map> map;  // null until a map starts
   std::unique_ptr<ge::brush::BrushTracer> tracer;
-  int32_t time_ms = 0;  // the level's clock
-  double host_ms = 0;   // the host's, which the level's follows a rules frame at a time
-  int32_t fps = 20;     // sv_fps
+  int32_t time_ms = 0;     // the level's clock
+  double host_ms = 0;      // the host's, which the level's follows a rules frame at a time
+  int32_t fps = 20;        // sv_fps
+  int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none)
   uint32_t starts = 0;
   bool paused = false;
   int next_userid = 1;
@@ -106,6 +107,9 @@ struct Q3Server : RulesCommon {
 // field of `set` the rules read: for any server that holds the rules (the runner's own are these
 // and its frame rate and seats).
 void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set);
+// The items a server keeps out of its maps, read as a map starts: every setting of the config's
+// own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`).
+void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set);
 
 std::unique_ptr<Q3Server> make_q3_server(const Q3ServerOptions& opt);
 // The rules as a runner, owning them.

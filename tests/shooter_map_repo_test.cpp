@@ -101,6 +101,16 @@ TEST(a_repository_is_read_from_its_address) {
   CHECK(r.files == "https://raw.githubusercontent.com/o/r/main/");
   CHECK(sh::read_map_repo("https://maps.example.org/files", &r));
   CHECK(r.files == "https://maps.example.org/files/" && r.list_head.empty() && r.media.empty());
+  CHECK(sh::read_map_repo("https://archive.org/details/quake-tf-maps", &r));
+  CHECK(r.files == "https://archive.org/download/quake-tf-maps/" && r.list_head.empty());
+  CHECK(r.page == "https://archive.org/details/quake-tf-maps");
+  CHECK(sh::read_map_repo("archive:quake-tf-maps/sets/one", &r));
+  CHECK(r.files == "https://archive.org/download/quake-tf-maps/sets/one/");
+  CHECK(!sh::read_map_repo("archive:", &r) && !sh::read_map_repo("archive:../x", &r));
+  CHECK(sh::map_repo_folder_ok("fortress") && sh::map_repo_folder_ok("quake/fortress"));
+  CHECK(sh::map_repo_folder_ok("."));
+  CHECK(!sh::map_repo_folder_ok("") && !sh::map_repo_folder_ok("quake//x"));
+  CHECK(!sh::map_repo_folder_ok("../x") && !sh::map_repo_folder_ok("/quake"));
   CHECK(!sh::read_map_repo("github:nothing", &r));
   CHECK(!sh::read_map_repo("ftp://x/y", &r));
   CHECK(!sh::read_map_repo("maps", &r));
@@ -190,6 +200,22 @@ TEST(a_map_is_fetched_in_each_shape_and_kept) {
   CHECK(std::string(yard.begin(), yard.end()) == "YARD");
   const auto hum = sh::read_through_map_pack(slot, places, "sound/yard/#hum.wav", store, false);
   CHECK(std::string(hum.begin(), hum.end()) == "hum");
+
+  // A folder of the operator's own in place of the game folder's name, and the repository's top.
+  s.files["one/quake/fortress/maps/deep.bsp"] = text("DEEP");
+  s.files["one/maps/top.bsp"] = text("TOP");
+  sh::map_repo_start(f, repos, "quake/fortress", "deep", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::done && f.files[0].second == text("DEEP"));
+  sh::map_repo_start(f, repos, ".", "top", {}, now);
+  CHECK(run(s, f, now));
+  CHECK(f.state == sh::MapRepoState::done && f.files[0].second == text("TOP"));
+  sh::MapRepoHost told;
+  told.repos = sh::read_map_repos("github:a/b https://c.example/d");
+  std::string game;
+  std::vector<sh::MapRepo> back;
+  CHECK(sh::read_map_repo_told(sh::map_repo_told(told, "quake/fortress"), &game, &back));
+  CHECK(game == "quake/fortress" && back.size() == 2);
 
   // 4. No repository holds it; a name that may not be asked; no repository at all.
   sh::map_repo_start(f, repos, "fortress", "nowhere", {}, now);

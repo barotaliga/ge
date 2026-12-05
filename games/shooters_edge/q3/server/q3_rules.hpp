@@ -240,6 +240,9 @@ struct Q3Strike {
   // Whose push it gives a player (genres/shooter/hit_rules.hpp): the game's own unless a weapon
   // from another game dealt it.
   const sh::HitRules* hits = &sh::kQ3Hits;
+  // The points its push on a player counts in the damage's place (below 0: the damage), for a
+  // weapon whose knockback is a number of its own.
+  int32_t knock = -1;
 };
 void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit);
 // A blast: everything hurtable within `radius` of `origin` and in sight of it, but `ignore`,

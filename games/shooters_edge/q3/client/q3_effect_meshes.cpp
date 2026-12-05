@@ -32,6 +32,7 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 // How many of each a frame has room for; what does not fit is left out, the newest first.
 constexpr uint32_t kEffectRoom = 48, kKeptRoom = 320, kLineRoom = 16;
 constexpr uint32_t kGibRoom = 6 * kQ3GibPieces, kPlumRoom = 8;
+constexpr uint32_t kShellRoom = 48;  // shells in flight or lying; the oldest make way
 constexpr int32_t kBurstMs = 600, kHalfSecondMs = 500;
 constexpr float kBallOff = 16;                 // a ball of fire stands this far off its wall
 constexpr float kBloodRadius = 24;             // blood's picture, half its side
@@ -41,11 +42,17 @@ constexpr float kFlashDrop = 24;      // the teleport's model under the place it
 constexpr float kCrackleBack = 16;    // the crackle, short of what the bolt struck
 constexpr int32_t kPuffStepMs = 50;   // a puff of smoke this often
 constexpr float kSmokeSolid = 0.33f;  // smoke and fire at their most solid
-constexpr float kPelletDent = 4;      // the mark a pellet leaves, half its side
-constexpr int32_t kDripMs = 2000;     // how long a drip of blood is seen
-constexpr float kDripSinks = 40;      // and how far it sinks meanwhile
-constexpr float kDripNear = 20;       // an eye this near does not see it
-constexpr float kPlumApart = 20;      // two scores this near in height: the later starts lower
+// A shotgun's smoke: its size, how far ahead of the muzzle it starts, how fast it rises and
+// how long it hangs.
+constexpr float kMuzzleSmoke = 32, kMuzzleSmokeAhead = 32, kMuzzleSmokeRises = 8;
+constexpr int32_t kMuzzleSmokeMs = 900;
+// A muzzle no weapon's model has told of: this far ahead of the eye, the eye this high.
+constexpr float kMuzzleAhead = 14, kEyeHigh = 26;
+constexpr float kPelletDent = 4;   // the mark a pellet leaves, half its side
+constexpr int32_t kDripMs = 2000;  // how long a drip of blood is seen
+constexpr float kDripSinks = 40;   // and how far it sinks meanwhile
+constexpr float kDripNear = 20;    // an eye this near does not see it
+constexpr float kPlumApart = 20;   // two scores this near in height: the later starts lower
 constexpr std::array<float, 3> kOwnColour{1, 1, 1};  // a pellet's dent: the wall's own shade
 // A standing body about its place, and how a living one is told from the line's own shooter.
 constexpr float kBodyMins[3] = {-15, -15, -24}, kBodyMaxs[3] = {15, 15, 32};
@@ -112,6 +119,14 @@ Q3PictureLook q3_ball_look(float age) {
 Q3PictureLook q3_puff_look(float age, float full) {
   const float left = std::clamp(1.0f - age, 0.0f, 1.0f);
   return {full * (1.0f - left) + 8.0f, byte_of(left * kSmokeSolid)};
+}
+
+Q3PictureLook q3_muzzle_smoke_look(float age) {
+  return {kMuzzleSmoke, byte_of(std::clamp(1.0f - age, 0.0f, 1.0f) * kSmokeSolid)};
+}
+
+Vec3f q3_muzzle_smoke_at(const Vec3f& from, int32_t age_ms) {
+  return {from.x, from.y, from.z + kMuzzleSmokeRises * float(age_ms) * 0.001f};
 }
 
 Q3PictureLook q3_drip_look(float age) {
@@ -316,6 +331,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   materials_.bolt = q3_material_of(r, later ? "lightningBoltNew" : "lightningBolt");
   materials_.teleport = q3_material_of(r, "teleportEffect");
   materials_.smoke = q3_material_of(r, "smokePuff");
+  materials_.muzzle_smoke = q3_material_of(r, "shotgunSmokePuff");
   materials_.drip = q3_material_of(r, "bloodTrail");
   for (uint8_t n = 0; n < kQ3PlumPictures; ++n) {
     materials_.digits[n] = q3_material_of(r, q3_plum_picture(n));
@@ -333,7 +349,7 @@ void Q3EffectMeshes::read(const ThingsRead& r) {
   room_ += picture.times(2 * kKeptRoom);
   room_ += bolt.times(2 * kLineRoom);
   room_ += model_size_.times(2 * kLineRoom);
-  room_ += gib_size_.times(2 * kGibRoom);
+  room_ += gib_size_.times(2 * (kGibRoom + kShellRoom));
   room_ += picture.times(2 * kQ3PlumMost * kPlumRoom);
   marks_.read(r);
   room_ += marks_.room();
@@ -432,6 +448,45 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       plums_.push_back(plum);
     }
   }
+  // A shell or two from the breech of each shot new to this scene (the same scene drawn again
+  // throws none).
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (fig.fired_ms != 0) continue;
+    int32_t& last = shelled_ms_[fig.entity];
+    if (last == now_ms_) continue;
+    last = now_ms_;
+    const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
+    const float breech[3] = {fig.origin.x, fig.origin.y, fig.origin.z + 24};
+    const bool wet =
+        world_ != nullptr && (uint32_t(world_->contents(breech)) & uint32_t(gc::kQ3Water)) != 0;
+    const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
+                                             wet, chance(fig.origin, now_ms_));
+    for (uint32_t n = 0; n < thrown.count; ++n) {
+      if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
+      shells_.push_back(thrown.shells[n]);
+    }
+    // The shotgun's smoke hangs ahead of its muzzle, in air alone.
+    if (fig.weapon != gc::kQ3Shotgun || materials_.muzzle_smoke < 0) continue;
+    const Vec3f ahead = ge::shooter::angle_vectors(view).forward;
+    const auto told = muzzles_.find(fig.client);
+    const Vec3f from =
+        told != muzzles_.end()
+            ? Vec3f{told->second[0], told->second[1], told->second[2]}
+            : ge::shooter::mad(fig.origin + Vec3f{0, 0, kEyeHigh}, kMuzzleAhead, ahead);
+    const float start[3] = {from.x, from.y, from.z};
+    if (world_ != nullptr && (uint32_t(world_->contents(start)) & uint32_t(gc::kQ3Water)) != 0)
+      continue;
+    Kept smoke;
+    smoke.shown.kind = Q3EffectKind::burst;
+    smoke.shown.weapon = fig.weapon;
+    smoke.shown.at = ge::shooter::mad(from, kMuzzleSmokeAhead, ahead);
+    smoke.born_ms = now_ms_;
+    smoke.life_ms = kMuzzleSmokeMs;
+    smoke.full = kMuzzleSmoke;
+    smoke.muzzle = true;
+    keep(smoke);
+  }
+  if (shelled_ms_.size() > 256) shelled_ms_.clear();
 }
 
 // Every piece in flight brought to this frame: a drip for each step of the clock it flew
@@ -463,6 +518,11 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
     }
   }
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
+  for (Q3Gib& shell : shells_) {
+    if (shell.seen_ms >= now_ms_) continue;
+    if (q3_gib_step(shell, world_.get(), now_ms_).lost) shell.ends_ms = now_ms_;
+  }
+  std::erase_if(shells_, [&](const Q3Gib& shell) { return now_ms_ >= shell.ends_ms; });
 }
 
 void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
@@ -531,16 +591,18 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
 
 void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
   const float age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
-  const Q3PictureLook look = q3_puff_look(age, kept.full);
+  const Q3PictureLook look = kept.muzzle ? q3_muzzle_smoke_look(age) : q3_puff_look(age, kept.full);
+  const Vec3f at =
+      kept.muzzle ? q3_muzzle_smoke_at(kept.shown.at, now_ms_ - kept.born_ms) : kept.shown.at;
   // An eye inside the smoke does not see it.
-  const Vec3f off = kept.shown.at - Vec3f{d.eyes.eye.at[0], d.eyes.eye.at[1], d.eyes.eye.at[2]};
+  const Vec3f off = at - Vec3f{d.eyes.eye.at[0], d.eyes.eye.at[1], d.eyes.eye.at[2]};
   if (ge::shooter::length(off) < kept.full) return;
   ba::PlacedMesh mesh;
-  mesh.material = uint32_t(materials_.smoke);
+  mesh.material = uint32_t(kept.muzzle ? materials_.muzzle_smoke : materials_.smoke);
   mesh.colour[0] = mesh.colour[1] = mesh.colour[2] = 255;
   mesh.colour[3] = look.alpha;
   mesh.clock_from = float(kept.born_ms) * 0.001f;
-  d.picture(kept.shown.at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
+  d.picture(at, look.radius, float(chance(kept.shown.at, kept.born_ms) % 360u), mesh);
 }
 
 void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
@@ -624,7 +686,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   });
   begins(scene);
   // A clock that ran back: what was in flight belongs to a time not yet come.
-  if (scene.time_ms < stamped_ms_) gibs_.clear();
+  if (scene.time_ms < stamped_ms_) gibs_.clear(), shells_.clear(), shelled_ms_.clear();
   std::erase_if(plums_, [&](const Plum& plum) {
     return plum.born_ms > now_ms_ || now_ms_ - plum.born_ms >= kQ3PlumMs;
   });
@@ -656,6 +718,15 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     // Lit as where it lies, though it sinks into the floor at its end.
     d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
             &gib.seen);
+  }
+  for (const Q3Gib& shell : shells_) {
+    if (!has_gib_[size_t(shell.part)]) continue;
+    const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors(q3_gib_turned(shell));
+    const float axes[3][3] = {{turned.forward.x, turned.forward.y, turned.forward.z},
+                              {-turned.right.x, -turned.right.y, -turned.right.z},
+                              {turned.up.x, turned.up.y, turned.up.z}};
+    d.model(gib_models_[size_t(shell.part)], -1, q3_gib_shown(shell, now_ms_), axes, whole, 0,
+            &shell.seen);
   }
   for (Kept& kept : kept_) {
     if (kept.drip) {

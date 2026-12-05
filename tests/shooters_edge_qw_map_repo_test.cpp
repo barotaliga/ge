@@ -57,7 +57,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
                 &pack, &error),
             error);
   std::map<std::string, std::vector<uint8_t>> served;
-  served[std::string("repo/") + se::kGameFolder + "/maps/halls.pak"] = pack;
+  served["repo/quake/arena/maps/halls.pak"] = pack;
   gn::FileServer web;
   const bool up = gn::file_server_open(
       web, gn::loopback_v4(0), {},
@@ -86,6 +86,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   c.maxclients = 8;
   c.root = root.string();
   c.rules["sv_map_repo"] = repo;
+  c.rules["sv_map_repo_folder"] = "quake/arena";  // not the game folder's own name
   gn::LinkConditions lan;
   gn::SimNetwork net = gn::make_sim_network(1, lan);
   gn::Transport sp, cp;
@@ -118,8 +119,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
     return until();
   };
   CHECK(frames(600, [&] { return client.stage == se::ClientStage::active; }));
-  CHECK(ge::classic::protocol::info_get(client.serverinfo, "*maprepo") ==
-        std::string(se::kGameFolder) + " " + repo);
+  CHECK(ge::classic::protocol::info_get(client.serverinfo, "*maprepo") == "quake/arena " + repo);
 
   // A map nobody holds: the vote is taken, no repository gives it, the server stays.
   se::client_command(client, "vote map nowhere");
