@@ -418,7 +418,7 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
 
 TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_spmap";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -442,7 +442,7 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     t.run(3);
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
