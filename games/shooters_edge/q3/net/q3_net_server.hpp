@@ -257,6 +257,9 @@ inline constexpr size_t kQ3RconPacket = 1000;
 void q3_server_rcon_answer(Q3ServerEnd& end, const ge::net::Address& to, std::string_view text);
 
 void q3_server_start(Q3ServerEnd& end, const Q3ServerConfig& config, Q3Send send);
+// The seats changed while the end runs: fewer only while no client holds a slot past them (false
+// with `error`, the slots as they were), more as free slots after the last.
+bool q3_server_set_seats(Q3ServerEnd& end, int seats, std::string& error);
 
 // A new level under `server_id` (not 0, not the last one): `end.game` holds its strings and
 // baselines already; every client in is set back to connected and will be sent it.

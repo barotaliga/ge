@@ -953,6 +953,18 @@ void frame(void* game) {
 
 int seated(const void* game) { return seats_taken(of(game)); }
 
+// `sv_maxclients` taken at a map change: the end's slots, the rules' count and the server info.
+bool set_seats(void* game, int seats, std::string& error) {
+  Game& g = of(game);
+  if (!q3_server_set_seats(g.serve.host.end, seats, error)) return false;
+  g.config.host.server.max_clients = seats;
+  g.serve.config.host.server.max_clients = seats;
+  if (g.serve.game != nullptr) g.serve.game->set.max_clients = seats;
+  g.cvars.set("sv_maxclients", std::to_string(seats), con::Source::code);  // what a mod reads
+  q3_serve_settings_told(g.serve);
+  return true;
+}
+
 uint64_t hash(const void* game) {
   const Game& g = of(game);
   uint64_t h = 1469598103934665603ull;
@@ -1181,6 +1193,7 @@ const gs::ServerGame& make() {
     s.default_port = kPortQ3;
     s.max_clients = std::min(int(gc::kQ3MaxClients), gs::kMaxClients);
     s.default_map = kFirstMap;
+    s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
     s.rules = kRules;
     s.rule_count = int(std::size(kRules));
@@ -1192,6 +1205,7 @@ const gs::ServerGame& make() {
     s.frame_seconds = frame_seconds;
     s.frame = frame;
     s.seated = seated;
+    s.set_seats = set_seats;
     s.hash = hash;
     s.console_lines = console_lines;
     s.console = console_line;
