@@ -1231,26 +1231,7 @@ void mirror_pool(Q2Server& s) {
     s.sv.world_ctx = &s;
     s.sv.world_trace = &pool_trace;
   }
-  s.sv.num_edicts = static_cast<int>(w.entities.size());
-  for (size_t i = 0; i < w.entities.size(); i++) {
-    const WorldEntity& row = w.entities[i];
-    sh::Edict& e = s.sv.edicts[i];
-    e.free = row.free;
-    e.origin = row.origin;
-    e.velocity = row.velocity;
-    e.angles = row.angles;
-    e.v_angle = row.view_angles;
-    e.mins = row.mins;
-    e.maxs = row.maxs;
-    e.size = row.maxs - row.mins;
-    e.absmin = row.absmin;
-    e.absmax = row.absmax;
-    e.flags = row.flags;
-    e.waterlevel = row.waterlevel;
-    e.health = row.health;
-    e.modelindex = row.modelindex;
-    e.solid = sh::kSolidNot;
-  }
+  pool_from_rows(w, s.sv);
   // A live monster blocks as its box (the bots' senses take only a solid one as a foe; a body
   // lying dead does not block).
   for (const Q2Monster& m : s.monsters) {

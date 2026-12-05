@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_rules_world_test.cpp
 #include "shooters_edge/server/rules_world.hpp"
 
+#include <algorithm>
 #include <string_view>
 
 #include "progs/vm.hpp"
@@ -235,6 +236,30 @@ void fill_world(const QcServer& s, RulesWorld& w, bool full) {
     entity_colormod(s, e, r.colormod);
     r.shot = e > sh::kMaxClients && !ed.free ? shot_of(s, e) : WorldShot::none;
     item_back(s, e, r);
+  }
+}
+
+void pool_from_rows(const RulesWorld& w, sh::Server& sv) {
+  const size_t rows = std::min(w.entities.size(), sv.edicts.size());
+  sv.num_edicts = static_cast<int>(rows);
+  for (size_t i = 0; i < rows; i++) {
+    const WorldEntity& row = w.entities[i];
+    sh::Edict& e = sv.edicts[i];
+    e.free = row.free;
+    e.origin = row.origin;
+    e.velocity = row.velocity;
+    e.angles = row.angles;
+    e.v_angle = row.view_angles;
+    e.mins = row.mins;
+    e.maxs = row.maxs;
+    e.size = row.maxs - row.mins;
+    e.absmin = row.absmin;
+    e.absmax = row.absmax;
+    e.flags = row.flags;
+    e.waterlevel = row.waterlevel;
+    e.health = row.health;
+    e.modelindex = row.modelindex;
+    e.solid = sh::kSolidNot;
   }
 }
 

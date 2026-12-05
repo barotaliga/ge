@@ -19,6 +19,7 @@
 
 #include "shooter/client.hpp"
 #include "shooter/rules_world.hpp"
+#include "shooter/server.hpp"
 
 namespace shooters_edge::server {
 
@@ -56,5 +57,11 @@ void entity_colormod(const QcServer& s, int e, float out[3]);
 // The runner's half for the QC server: the lists, then the clients and every entity row. The lists
 // are copied only at the map's start (`full`); a frame's fill rewrites the rest in place.
 void fill_world(const QcServer& s, RulesWorld& w, bool full);
+
+// THE POOL FROM THE ROWS, for rules that keep their own world (Quake II's, Quake III Arena's): each
+// row of `w` copied into the loop's pool slot of the same number (`sv.edicts`, which the bots, the
+// QuakeWorld endpoint and the hit tests read by slot), as the world shows it and solid to nothing;
+// the rules then add what blocks. The pool keeps its size: rows past it are left out.
+void pool_from_rows(const RulesWorld& w, sh::Server& sv);
 
 }  // namespace shooters_edge::server

@@ -1,6 +1,6 @@
 // The bots' entity text (shooterbots/entities.hpp): blocks in order, values by key, refusals.
 //
-// ge:summary Tests the bots' entity text: blocks, values by key, names fired, a block refused
+// ge:summary Tests the bots' entity text: blocks, comments, values by key, names fired, refusals
 // ge:keywords entities parse_entity_text block_value name_fired pathtarget test
 // ge:skill shooterbots
 #include <string>
@@ -16,6 +16,8 @@ TEST(entity_text_reads_blocks_and_values_in_order) {
   std::string error;
   CHECK_MSG(sb::parse_entity_text(R"({ "classname" "worldspawn" }
 // a comment
+/* a block of
+   words between blocks */
 { "classname" "func_door" "targetname" "t1" "classname" "second" })",
                                   blocks, error),
             error);
@@ -23,6 +25,9 @@ TEST(entity_text_reads_blocks_and_values_in_order) {
   CHECK(std::string(sb::block_value(blocks[1], "targetname")) == "t1");
   CHECK(std::string(sb::block_value(blocks[1], "classname")) == "func_door");  // the first pair
   CHECK(sb::block_value(blocks[0], "target") == nullptr);
+  // A block of words is no line of its own: a refusal after it names the line it is on.
+  CHECK(!sb::parse_entity_text("/* one\ntwo */\n{ \"a\" }", blocks, error));
+  CHECK(error.starts_with("line 3:"));
 }
 
 TEST(entity_text_refuses_an_unclosed_block_and_reads_none) {

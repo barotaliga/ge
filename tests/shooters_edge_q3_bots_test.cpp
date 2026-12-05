@@ -1,0 +1,161 @@
+// Quake III Arena's bots: its row of the bots' module table answers for its rules, its arsenal
+// reads the game's weapons and items, its rules' entities reach the loop's pool the bots read, and
+// bots seated on its rules walk, pick up and fight on the recorded matches' hall.
+//
+// ge:summary Tests Quake III Arena's bots: module row, arsenal, the pool, a match on the hall
+// ge:keywords q3 q3-bots bot-module q3_arsenal bot-seats pool mirror_pool jump-pad pad_launch
+// ge:skill bots shooter
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooterbots/item_tables.hpp"
+#include "shooterbots/nav.hpp"
+#include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/q3/bots/q3_arsenal.hpp"
+#include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+
+namespace {
+
+namespace gc = ge::classic;
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+namespace bt = shooters_edge::bots;
+
+struct Hall {
+  std::shared_ptr<sv::Q3ScenarioHall> hall;
+  sv::MapSpec spec;
+  sv::RulesRunner rules;
+};
+
+std::unique_ptr<Hall> started() {
+  auto h = std::make_unique<Hall>();
+  std::string error;
+  h->hall = sv::q3_scenario_hall(&error);
+  CHECK_MSG(h->hall != nullptr, error);
+  h->spec.name = "hall";
+  h->spec.entities = std::string(sv::q3_scenario_entities());
+  h->spec.brushes = std::shared_ptr<const ge::brush::Map>(h->hall, &h->hall->map);
+  sv::Q3ServerOptions opt;
+  opt.clients_take_view = true;
+  h->rules = sv::q3_runner(sv::make_q3_server(opt));
+  CHECK_MSG(h->rules.start(h->spec, error), error);
+  return h;
+}
+
+TEST(the_bots_module_table_answers_for_quake_iii_arenas_rules) {
+  const std::unique_ptr<Hall> h = started();
+  const bt::BotModule* m = bt::bot_module_of(h->rules);
+  CHECK(m != nullptr);
+  CHECK(std::string(m->id) == std::string("q3"));
+  const sh::MoveSettings move = m->nav_move(h->rules);
+  CHECK(move.maxspeed == 320.f);
+  CHECK(move.friction == 6.f);
+}
+
+TEST(quake_iii_arenas_arsenal_reads_its_weapons_and_items) {
+  const bt::BotArsenal& a = bt::q3_arsenal();
+  CHECK(a.weapons.size() == size_t{9});  // the gauntlet to the BFG10K
+  const bt::BotWeapon* rail = bt::weapon_row(a, 1 << gc::kQ3Railgun);
+  CHECK(rail != nullptr &&
+        rail->number == static_cast<int>(gc::kQ3Railgun));  // the impulse that asks for it
+  CHECK(a.launcher == 1 << gc::kQ3RocketLauncher);
+  const sb::ItemRow* rl = sb::item_row(a.tables->items, "weapon_rocketlauncher", 0);
+  CHECK(rl != nullptr && rl->weapon == 1 << gc::kQ3RocketLauncher);
+  const sb::ItemRow* slugs = sb::item_row(a.tables->items, "ammo_slugs", 0);
+  CHECK(slugs != nullptr &&
+        a.item_ammo(slugs->kind) == gc::kQ3Railgun - 1);  // the railgun's own rounds
+  const sb::ItemRow* mega = sb::item_row(a.tables->items, "item_health_mega", 0);
+  CHECK(mega != nullptr && mega->kind == sb::ItemKind::mega);
+  const sb::ItemRow* red = sb::item_row(a.tables->items, "item_armor_body", 0);
+  CHECK(red != nullptr && red->kind == sb::ItemKind::armor3);
+}
+
+TEST(quake_iii_arenas_entities_reach_the_pool_the_bots_read) {
+  const std::unique_ptr<Hall> h = started();
+  h->rules.connect(1, "Visor", false, true);
+  h->rules.frame(nullptr, 0);
+  const sv::Q3Server& s = *sv::q3_of(h->rules);
+  const gc::Q3PlayerState& ps = s.game.clients[1].ps;
+  const sh::Edict& e = h->rules->sv.edicts[2];  // slot 1's
+  CHECK(!e.free);
+  CHECK(e.origin.x == ps.origin[0]);
+  CHECK(e.origin.y == ps.origin[1]);
+  CHECK(h->rules->sv.clients[1].active);
+  CHECK(h->rules->sv.clients[1].bot);
+  CHECK(h->rules->sv.world_trace != nullptr);
+  // The map stops a line through the floor.
+  const sh::HullTrace t =
+      h->rules->sv.world_trace(h->rules->sv.world_ctx, gc::q3_vec(ps.origin), {}, {},
+                               gc::q3_vec(ps.origin) - sh::Vec3f{0, 0, 4096});
+  CHECK(t.fraction < 1);
+  CHECK(t.ent == 0);
+}
+
+// The hall's jump pad names its landing (a `target_position` up in the air): the nav has a way
+// from inside the pad to a floor out of it, toward where it throws.
+TEST(the_nav_flies_a_jump_pad_to_where_it_throws) {
+  const std::unique_ptr<Hall> h = started();
+  bt::BotSeats seats;
+  std::string error;
+  CHECK_MSG(bt::bot_seats_add(seats, h->rules, h->spec, sb::AimSkill::expert, 0, error) > 0, error);
+  CHECK(seats.nav != nullptr);
+  const sb::NavGraph& g = seats.nav->graph;
+  const ge::brush::Model& pad = h->hall->map.models[1];
+  const auto in_pad = [&](sh::Vec3f o) {
+    return o.x + 16 > pad.mins[0] && o.x - 16 < pad.maxs[0] && o.y + 16 > pad.mins[1] &&
+           o.y - 16 < pad.maxs[1];
+  };
+  const sh::Vec3f mid{(pad.mins[0] + pad.maxs[0]) * 0.5f, (pad.mins[1] + pad.maxs[1]) * 0.5f, 0};
+  const sh::Vec3f toward = sh::Vec3f{300, 0, 0} - mid;  // the target's place across
+  int thrown = 0;
+  for (const sb::NavNode& n : g.nodes) {
+    if (!in_pad(n.origin)) continue;
+    for (int32_t k = n.first_link; k < n.first_link + n.links; k++) {
+      const sb::NavLink& l = g.links[static_cast<size_t>(k)];
+      const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+      if (!l.teleport || in_pad(to)) continue;
+      thrown += (to.x - mid.x) * toward.x + (to.y - mid.y) * toward.y > 0;
+    }
+  }
+  CHECK(thrown > 0);
+}
+
+TEST(bots_seated_on_quake_iii_arenas_rules_walk_pick_up_and_fight) {
+  const std::unique_ptr<Hall> h = started();
+  bt::BotSeats seats;
+  std::string error;
+  for (int i = 0; i < 3; i++)
+    CHECK_MSG(bt::bot_seats_add(seats, h->rules, h->spec, sb::AimSkill::expert, 0, error) > 0,
+              error);
+  const sv::Q3Server& s = *sv::q3_of(h->rules);
+  const sh::Vec3f start = gc::q3_vec(s.game.clients[1].ps.origin);
+  float moved = 0;
+  const int frames = 40 * 1000 / bt::kPilotMsec;  // 40 s
+  for (int f = 0; f < frames; f++) {
+    std::vector<sh::Packet> packets;
+    bt::bot_seats_packets(seats, h->rules, bt::kPilotMsec, packets);
+    h->rules.frame(packets.data(), static_cast<int>(packets.size()));
+    const sh::Vec3f at = gc::q3_vec(s.game.clients[1].ps.origin);
+    moved = std::max(moved, sh::length(at - start));
+  }
+  CHECK(moved > 200);
+  int64_t pickups = 0, shots = 0;
+  int score = 0;
+  for (int slot = 1; slot <= 3; slot++) {
+    pickups += seats.bots[static_cast<size_t>(slot)]->fighter.stats.pickups;
+    shots += seats.bots[static_cast<size_t>(slot)]->fighter.stats.shots;
+    score += s.game.clients[slot].ps.persistant[gc::kQ3PersScore];
+  }
+  CHECK(pickups > 0);
+  CHECK(shots > 0);
+  CHECK(score != 0);
+}
+
+}  // namespace
