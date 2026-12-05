@@ -4,7 +4,8 @@
 //   - KEYS are named, lower case: `a`…`z`, `0`…`9`, `f1`…`f12`, `space`, `enter`, `tab`,
 //     `escape`, `backspace`, the arrows (`up`, `down`, `left`, `right`), the modifiers (`shift`,
 //     `ctrl`, `alt`), `ins` `del` `home` `end` `pgup` `pgdn`, the keypad (`kp_0`…`kp_9`,
-//     `kp_enter`, `kp_plus`, `kp_minus`, `kp_star`, `kp_slash`, `kp_del`), the punctuation keys by
+//     `kp_enter`, `kp_plus`, `kp_minus`, `kp_star`, `kp_slash`, `kp_del`, `kp_numlock`,
+//     `kp_equals`), `command` (a Mac's Command, a PC's Windows key), the punctuation keys by
 //     their character (`[`, `]`, `,`, `.`, `/`, `\`, `'`, `-`, `=`, `` ` ``) and as `semicolon`;
 //     the mouse (`mouse1`…`mouse8`, `mwheelup`, `mwheeldown`) and the gamepad
 //     (`pad_a` `pad_b` `pad_x` `pad_y`, `pad_lb` `pad_rb` `pad_lt` `pad_rt`, `pad_back`
@@ -27,7 +28,7 @@
 // ge:summary Binds: key names, modifiers, the bind tables by mode, press and release
 // ge:keywords bind binds key keys key-name modifier ctrl alt shift mode game menu demo
 // ge:keywords plus-command button held press release normalize_key mouse gamepad
-// ge:keywords uparrow lctrl rctrl kp_home old-key-names
+// ge:keywords uparrow lctrl rctrl kp_home old-key-names command kp_numlock kp_equals
 // ge:keywords usage_key hid usage scancode
 // ge:keywords keep_defaults bind-changes player-binds default-binds
 // ge:skill console

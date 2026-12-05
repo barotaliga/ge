@@ -430,8 +430,12 @@ class Console {
   // `return`: the running function's result, and the rest of its body left; false outside one.
   bool set_return(std::string value);
 
-  // `wait`: the running `run` stops after this command.
-  void wait() { waiting_ = true; }
+  // `wait [n]`: the running `run` stops after this command, and the next `n` - 1 runs run
+  // nothing (n frames held; 1 when not given).
+  void wait(int frames = 1) {
+    waiting_ = true;
+    held_runs_ = frames > 1 ? frames - 1 : 0;
+  }
   // The host's clock in seconds (a window's wall time). Until one is set, `sleep` waits one frame.
   void set_clock(std::function<double()> now_s) { clock_ = std::move(now_s); }
   // `sleep <seconds>`: the running `run` stops after this command, and the runs after it do
@@ -577,6 +581,7 @@ class Console {
   // UNDO's numbers: the step noting now, the last step and the running command's (below).
   uint32_t open_id_ = 0, last_step_ = 0, current_step_ = 0;
   bool waiting_ = false;
+  int held_runs_ = 0;                   // `wait n`: runs still to pass with nothing run
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
   bool current_team_ = false;           // the running line is held by a team macro limit
   std::function<double()> clock_;       // set_clock: the host's clock, when it has one

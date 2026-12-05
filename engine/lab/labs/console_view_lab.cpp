@@ -1,13 +1,13 @@
 // LAB `console`: the drop-down console (engine/console/view.hpp) LOOKED AT, drawn on the CPU from
 // the same model the game's 2D layer will draw: a scripted session (a server's messages, chat to
 // all, the team and one player, a game event, commands typed and their output, a half-typed
-// line) drawn by the 2D layer (ui/console.hpp) and pictured down, down in each charset `con_font`
-// names, half-way through its slide and closed with the notify lines over the game, then
-// autocomplete: the list under the input line, a row selected, and Enter on a cvar waiting for
-// its value, the chat line a `messagemode3` opens (console/talk.hpp), and a `+` typed on a
-// plain command (dropped) beside a button's, and undo and redo after a line of several settings.
-// Each kind of line has
-// its colour. The metrics count the lines by kind and the slide's frames.
+// line) drawn by the 2D layer (ui/console.hpp) and pictured down, one wheel notch back, down in
+// each charset `con_font` names, half-way through its slide and closed with the notify lines over
+// the game, then autocomplete: the list under the input line, a row selected, and Enter on a cvar
+// waiting for its value, the chat line a `messagemode3` opens (console/talk.hpp), and a `+` typed
+// on a plain command (dropped) beside a button's, and undo and redo after a line of several
+// settings. Each kind of line has its colour. The metrics count the lines by kind and the slide's
+// frames.
 //
 // ge:summary Lab: the drop-down console pictured down, sliding and closed, lines coloured by kind
 // ge:keywords lab console view drop-down picture scrollback chat notify slide tilde
@@ -157,6 +157,23 @@ void run(ge::lab::Lab& lab) {
             "commands white after ], output grey; the newest line just over the input line",
             inputs},
            down);
+
+  // The wheel turned one notch back over the open console: three lines up the scrollback, the
+  // input line kept; Ctrl-End brings the newest lines back.
+  v.wheel(1);
+  Picture wheeled = backdrop(w, h);
+  draw(wheeled, v);
+  lab.shot({"wheel",
+            "THE WHEEL: ONE NOTCH BACK",
+            "The mouse wheel over the open console scrolls its lines three a notch (a page with "
+            "Ctrl held, the typed lines with Shift); Ctrl-Home and Ctrl-End go to the oldest and "
+            "the newest.",
+            "the three newest lines of the shot before gone below the input line, three older "
+            "ones shown at the top",
+            {{"wheel", "1 notch up"}}},
+           wheeled);
+  lab.metric("wheel.scroll_lines", v.scroll(), "lines");
+  v.key(con::EditKey::bottom);
 
   // The same console in every charset con_font names.
   for (const ge::charset::FontInfo& f : ge::charset::fonts()) {
