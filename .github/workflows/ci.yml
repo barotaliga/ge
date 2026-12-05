@@ -343,7 +343,11 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      - run: cmake --preset ${{ matrix.preset }}
+      # The debug row keeps line tables only (-g1): ASan's stacks still name file and line, and
+      # the test executables, near 840 MB each with full debug information, fit the runner's disk.
+      - run: >-
+          cmake --preset ${{ matrix.preset }}
+          ${{ matrix.preset == 'debug' && '-DCMAKE_CXX_FLAGS_DEBUG=-g1 -DCMAKE_C_FLAGS_DEBUG=-g1' || '' }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ccache --show-stats
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
