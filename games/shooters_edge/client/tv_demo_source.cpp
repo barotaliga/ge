@@ -10,8 +10,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <system_error>
 #include <map>
+#include <system_error>
 #include <utility>
 
 #include "core/json_read.hpp"
@@ -174,8 +174,8 @@ void archive_answer(SourceListing& l, double now_s) {
     const uint64_t tail_n = std::min<uint64_t>(a.bytes, 65557);
     if (l.stage == 1) {
       uint64_t at = 0, n = 0;
-      const std::span<const uint8_t> tail = piece(l.http, static_cast<int64_t>(a.bytes - tail_n),
-                                                  static_cast<size_t>(tail_n));
+      const std::span<const uint8_t> tail =
+          piece(l.http, static_cast<int64_t>(a.bytes - tail_n), static_cast<size_t>(tail_n));
       if (!zip_tail(tail, a.bytes, at, n, l.count)) {
         archive_failed(l, "no zip directory at its end", now_s);
         return;
@@ -249,8 +249,9 @@ bool read_demo_source(std::string_view text, DemoSource* out) {
   out->named = std::string(text);
   const std::string low = lower(text);
   std::string rest;
-  for (const char* head : {"archive:", "https://archive.org/details/", "https://archive.org/download/",
-                           "http://archive.org/details/", "http://archive.org/download/"})
+  for (const char* head :
+       {"archive:", "https://archive.org/details/", "https://archive.org/download/",
+        "http://archive.org/details/", "http://archive.org/download/"})
     if (starts(low, head)) rest = std::string(text.substr(std::string_view(head).size()));
   if (!rest.empty()) {
     while (!rest.empty() && rest.back() == '/') rest.pop_back();
@@ -386,9 +387,9 @@ bool zip_directory(std::span<const uint8_t> dir, uint32_t count, uint64_t archiv
     r.path = a.path + "/" + name;
     r.url = a.url;
     r.from = local;
-    r.to = std::min<int64_t>(static_cast<int64_t>(local) + 30 + static_cast<int64_t>(n) +
-                                 r.packed + 1023,
-                             static_cast<int64_t>(archive_bytes) - 1);
+    r.to = std::min<int64_t>(
+        static_cast<int64_t>(local) + 30 + static_cast<int64_t>(n) + r.packed + 1023,
+        static_cast<int64_t>(archive_bytes) - 1);
     r.pack = SourceRecording::Pack::zip;
     r.bytes = r.size;
     r.key = key_of(named, r.path);
@@ -444,9 +445,8 @@ std::vector<tv::NamedPlaylist> source_playlists(const SourceListing& l,
   std::vector<tv::NamedPlaylist> out;
   for (const std::string& folder : order) {
     std::vector<const SourceRecording*>& rs = by[folder];
-    std::sort(rs.begin(), rs.end(), [](const SourceRecording* a, const SourceRecording* b) {
-      return a->path < b->path;
-    });
+    std::sort(rs.begin(), rs.end(),
+              [](const SourceRecording* a, const SourceRecording* b) { return a->path < b->path; });
     const size_t parts = (rs.size() + ge::tv::kMostPlaylist - 1) / ge::tv::kMostPlaylist;
     for (size_t part = 0; part < parts; part++) {
       if (out.size() >= ge::tv::kMostShelf) return out;
@@ -454,7 +454,8 @@ std::vector<tv::NamedPlaylist> source_playlists(const SourceListing& l,
       const size_t slash = folder.find_last_of('/');
       const std::string last = slash == std::string::npos ? folder : folder.substr(slash + 1);
       p.title = folder.empty() ? l.title : last;
-      if (parts > 1) p.title += " (" + std::to_string(part + 1) + " of " + std::to_string(parts) + ")";
+      if (parts > 1)
+        p.title += " (" + std::to_string(part + 1) + " of " + std::to_string(parts) + ")";
       p.description = l.title + (folder.empty() ? "" : ": " + folder);
       std::string id = tv::playlist_id(lower(l.source.item) + "-" +
                                        (folder.empty() ? std::string("all") : folder) + ".x");
@@ -597,7 +598,8 @@ bool write_file(const std::filesystem::path& to, std::span<const uint8_t> bytes)
   const std::filesystem::path part = to.string() + ".part";
   {
     std::ofstream out(part, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
     if (!out) return false;
   }
   std::error_code ec;
@@ -632,6 +634,7 @@ bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
     return false;
   }
   std::vector<std::string> taken;
+  taken.reserve(node.shelf.size());
   for (const ge::tv::NamedPlaylist& p : node.shelf) taken.push_back(p.id);
   std::vector<ge::tv::NamedPlaylist> lists = source_playlists(l, taken);
   for (const SourceRecording& r : l.recordings) {

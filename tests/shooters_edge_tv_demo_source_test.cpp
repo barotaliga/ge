@@ -48,18 +48,18 @@ struct Item {
 
   Item() {
     const std::vector<uint8_t> readme = pattern(100, 6);
-    dz = cl::dzip_write({{"runs/a.dem", 0, a, a}, {"runs/b.dem", 0, b, b}, {"notes.txt", 0,
-                                                                              readme, readme}});
+    dz = cl::dzip_write(
+        {{"runs/a.dem", 0, a, a}, {"runs/b.dem", 0, b, b}, {"notes.txt", 0, readme, readme}});
     zip = ge::vfs::write_stored_zip({{"demos/c.mvd", c}, {"readme.txt", readme}, {long_name, d}});
     metadata = metadata_json();
   }
   std::vector<uint8_t> metadata_json() const {
-    const std::string j =
-        R"({"metadata":{"title":"Test runs"},"files":[)"
-        R"({"name":"loose/x.qwd","size":")" +
-        std::to_string(loose.size()) + R"("},{"name":"pack.dz","size":")" +
-        std::to_string(dz.size()) + R"("},{"name":"maps.zip","size":")" +
-        std::to_string(zip.size()) + R"("},{"name":"item_meta.xml","size":"10"}]})";
+    const std::string j = R"({"metadata":{"title":"Test runs"},"files":[)"
+                          R"({"name":"loose/x.qwd","size":")" +
+                          std::to_string(loose.size()) + R"("},{"name":"pack.dz","size":")" +
+                          std::to_string(dz.size()) + R"("},{"name":"maps.zip","size":")" +
+                          std::to_string(zip.size()) +
+                          R"("},{"name":"item_meta.xml","size":"10"}]})";
     return {j.begin(), j.end()};
   }
   bool open() {
@@ -67,11 +67,16 @@ struct Item {
     const bool ok = gn::file_server_open(
         server, gn::loopback_v4(0), {},
         [this](const std::string& path, std::vector<uint8_t>& out) {
-          if (path == "metadata/item") out = metadata;
-          else if (path == "download/item/loose/x.qwd") out = loose;
-          else if (path == "download/item/pack.dz") out = dz;
-          else if (path == "download/item/maps.zip") out = zip;
-          else return false;
+          if (path == "metadata/item")
+            out = metadata;
+          else if (path == "download/item/loose/x.qwd")
+            out = loose;
+          else if (path == "download/item/pack.dz")
+            out = dz;
+          else if (path == "download/item/maps.zip")
+            out = zip;
+          else
+            return false;
           return true;
         },
         err);
@@ -121,8 +126,7 @@ TEST(a_source_is_read_from_every_form_of_its_address) {
   CHECK(cl::read_demo_source("github:someone/demos@v2/qw", &s));
   CHECK(s.kind == cl::DemoSource::Kind::github && s.item == "someone/demos");
   CHECK_MSG(s.files == "https://raw.githubusercontent.com/someone/demos/v2/qw/", s.files);
-  CHECK_MSG(s.list.find("api.github.com/repos/someone/demos/git/trees/v2:qw/") !=
-                std::string::npos,
+  CHECK_MSG(s.list.find("api.github.com/repos/someone/demos/git/trees/v2:qw/") != std::string::npos,
             s.list);
   CHECK(cl::read_demo_source("https://github.com/someone/demos/tree/main/duels", &s));
   CHECK(s.item == "someone/demos" && s.files.ends_with("/main/duels/"));
@@ -160,8 +164,9 @@ TEST(an_items_metadata_and_a_repositorys_tree_read_into_recordings_and_archives)
       g, R"({"tree":[{"path":"qw","type":"tree"},{"path":"qw/x 1.qwd","type":"blob","size":7},)"
          R"({"path":"q2/y.dm2","type":"blob","size":8}],"truncated":true})"));
   CHECK(g.recordings.size() == 2 && g.said.size() == 1);
-  CHECK_MSG(g.recordings[0].url == "https://raw.githubusercontent.com/someone/demos/HEAD/qw/x%201.qwd",
-            g.recordings[0].url);
+  CHECK_MSG(
+      g.recordings[0].url == "https://raw.githubusercontent.com/someone/demos/HEAD/qw/x%201.qwd",
+      g.recordings[0].url);
 
   // A crowd of archives: the small Dzips taken whole as recordings, the large ones opened.
   cl::SourceListing crowd;
@@ -184,8 +189,9 @@ TEST(an_item_is_listed_by_ranges_and_each_recording_fetched_as_its_own_range) {
   CHECK(l.title == "Test runs");
   CHECK_MSG(l.recordings.size() == 5, std::to_string(l.recordings.size()));
   // The metadata, then each archive's head (or tail) and directory: ranges, never whole.
-  CHECK_MSG(item.server.stats.served == 1 && item.server.stats.partial == 4,
-            std::to_string(item.server.stats.served) + " " + std::to_string(item.server.stats.partial));
+  CHECK_MSG(
+      item.server.stats.served == 1 && item.server.stats.partial == 4,
+      std::to_string(item.server.stats.served) + " " + std::to_string(item.server.stats.partial));
   const cl::SourceRecording* loose = find(l, "loose/x.qwd");
   const cl::SourceRecording* a = find(l, "pack.dz/runs/a.dem");
   const cl::SourceRecording* c = find(l, "maps.zip/demos/c.mvd");

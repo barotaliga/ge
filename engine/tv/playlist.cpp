@@ -153,8 +153,7 @@ size_t named_count(const NamedPlaylist& p) {
 }
 
 int64_t named_length_ms(const NamedPlaylist& p) {
-  return p.list.entries.empty() && !p.entries_key.empty() ? p.length_ms
-                                                           : playlist_round_ms(p.list);
+  return p.list.entries.empty() && !p.entries_key.empty() ? p.length_ms : playlist_round_ms(p.list);
 }
 
 std::vector<int> playlist_order(int count, bool shuffle, uint32_t seed, int first) {

@@ -85,20 +85,25 @@ struct Item {
     const std::string j = R"({"metadata":{"title":"Speedruns, a test item"},"files":[)"
                           R"({"name":"runs.dz","size":")" +
                           std::to_string(dz.size()) + R"("},{"name":"finals.zip","size":")" +
-                          std::to_string(zip.size()) +
-                          R"("},{"name":"warmup/one.qwd","size":")" +
+                          std::to_string(zip.size()) + R"("},{"name":"warmup/one.qwd","size":")" +
                           std::to_string(loose1.size()) +
                           R"("},{"name":"warmup/two.qwd","size":")" +
                           std::to_string(loose2.size()) + R"("}]})";
     metadata.assign(j.begin(), j.end());
   }
   bool look(const std::string& path, std::vector<uint8_t>& out) const {
-    if (path == "metadata/item") out = metadata;
-    else if (path == "download/item/runs.dz") out = dz;
-    else if (path == "download/item/finals.zip") out = zip;
-    else if (path == "download/item/warmup/one.qwd") out = loose1;
-    else if (path == "download/item/warmup/two.qwd") out = loose2;
-    else return false;
+    if (path == "metadata/item")
+      out = metadata;
+    else if (path == "download/item/runs.dz")
+      out = dz;
+    else if (path == "download/item/finals.zip")
+      out = zip;
+    else if (path == "download/item/warmup/one.qwd")
+      out = loose1;
+    else if (path == "download/item/warmup/two.qwd")
+      out = loose2;
+    else
+      return false;
     return true;
   }
 };
@@ -232,7 +237,7 @@ void run(gl::Lab& lab) {
     in.pressed = down;
     cl::program_input(program, t, in, 1280, 720, now);
   };
-  bool page_shot = false, picked = false, listed_shot = false;
+  bool page_shot = false, picked = false;
   double opened_at = -1, picked_at = -1;
   std::string played;
   const double seconds = lab.arg_num("seconds");
@@ -242,9 +247,8 @@ void run(gl::Lab& lab) {
     serve();
     for (const auto& m : up) tv::tv_receive(node, 1, m);
     up.clear();
-    tv::tv_update(node, static_cast<int64_t>(now * 1000), [&](int, std::span<const uint8_t> m) {
-      return tv::watch_receive(watch, m);
-    });
+    tv::tv_update(node, static_cast<int64_t>(now * 1000),
+                  [&](int, std::span<const uint8_t> m) { return tv::watch_receive(watch, m); });
     if (!node.remote.empty()) {
       cl::source_hold_step(hold, node, wall(), log);
       // On the loopback a fetch ends within the frame it starts in, so the run is the same on
@@ -259,8 +263,9 @@ void run(gl::Lab& lab) {
         program, watch, t, playback, now,
         [&](std::span<const uint8_t> m) { up.emplace_back(m.begin(), m.end()); }, line, error);
     if (news == cl::ProgramNews::failed) {
-      lab.fail("" + line + " " + error,
-               "next: read client/tv_program.cpp's program_step and the node's log");
+      line += " ";
+      line += error;
+      lab.fail(line, "next: read client/tv_program.cpp's program_step and the node's log");
       return;
     }
     if (news == cl::ProgramNews::opened && opened_at < 0 && picked) {
@@ -295,18 +300,18 @@ void run(gl::Lab& lab) {
           cl::playback_step(playback, t, {}, 1280, 720, kDt, now, say, error);
       if (st == cl::TimedemoStep::end) cl::program_ended(program, now);
     }
-    if (opened_at >= 0 && now > opened_at + 1 && !listed_shot) {
+    if (opened_at >= 0 && now > opened_at + 1) {
       if (!program.open) tap(kKeyTab, now);
       if (lab.wants("list"))
         lab.shot({"list",
                   "THE LONG PLAYLIST, OPEN",
                   "Its entries came from the node by key when it was picked; the first "
                   "recording was fetched from the source on demand and plays",
-                  "the first row is marked and blue; no lengths: a source's recording is measured when fetched",
+                  "the first row is marked and blue; no lengths: a source's recording is measured "
+                  "when fetched",
                   {{"playlist", node.shelf[longest].title},
                    {"recordings", std::to_string(tv::named_count(node.shelf[longest]))}}},
                  overlay_picture(program, t, now, under ? &*under : nullptr));
-      listed_shot = true;
       break;
     }
     if (live) {  // a real source answers in real time: the run keeps pace with the clock
@@ -339,13 +344,12 @@ void run(gl::Lab& lab) {
   lab.metric("fetched.bytes", static_cast<double>(hold.bytes), "bytes");
   if (opened_at >= 0 && !live) lab.metric("pick-to-play", opened_at - picked_at, "s");
   if (!live && (listing.recordings.size() != 91 || node.shelf.size() != 4))
-    lab.fail("the item made " + std::to_string(listing.recordings.size()) +
-                 " recordings in " + std::to_string(node.shelf.size()) +
-                 " playlists, not 91 in 4",
+    lab.fail("the item made " + std::to_string(listing.recordings.size()) + " recordings in " +
+                 std::to_string(node.shelf.size()) + " playlists, not 91 in 4",
              "next: read client/tv_demo_source.cpp's listing and source_playlists");
   if (!picked || opened_at < 0)
-    lab.fail("the viewer's pick of " + node.shelf[longest].title +
-                 " never played (" + std::to_string(hold.failed) + " fetches failed)",
+    lab.fail("the viewer's pick of " + node.shelf[longest].title + " never played (" +
+                 std::to_string(hold.failed) + " fetches failed)",
              "next: read client/tv_program.cpp (a long playlist) and source_hold_step");
   else
     lab.note("played " + played);

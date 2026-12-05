@@ -23,7 +23,7 @@ struct LibraryFile {
   std::string path;
   uint64_t bytes = 0;
   std::string game;
-  replay::Meta meta;  // the header's
+  replay::Meta meta;   // the header's
   bool listed = true;  // in the node's `files` answer (false: a playlist's entries, a fetched
                        // recording of a demo source: fetched by key alone)
 };

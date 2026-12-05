@@ -80,10 +80,10 @@ struct TvProgram {
   // `share_at_s`, in the playlist `share_list`; `share_browse`: the link asked for the Playlists
   // page. `started`: what to open first was decided.
   // A LONG PLAYLIST'S ENTRIES (`NamedPlaylist::entries_key`) are fetched before it plays:
-// `listing` is the shelf's playlist asked for (-1: none), to open at `listing_entry` from
-// `listing_at_s`, or at the recording `listing_hash` when that is set; `listing_asked`: the get
-// went out (it is `fetching` -3 while it comes).
-// THE OVERLAY. `open`: the playlist is up, `cursor` its marked row; `browse`: the Playlists
+  // `listing` is the shelf's playlist asked for (-1: none), to open at `listing_entry` from
+  // `listing_at_s`, or at the recording `listing_hash` when that is set; `listing_asked`: the get
+  // went out (it is `fetching` -3 while it comes).
+  // THE OVERLAY. `open`: the playlist is up, `cursor` its marked row; `browse`: the Playlists
   // page is up, `browse_cursor` its marked row; the pointer as last seen, px; `settle`: a live
   // start's seek is to be trued up once it is done; the strip shows until `shown_until`.
   int64_t answers = 0;

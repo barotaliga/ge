@@ -294,8 +294,8 @@ ProgramNews program_step(TvProgram& p, ge::tv::Watch& watch, Timedemo& t, DemoPl
       if (p.listing == into) {
         p.listing = -1;
         if (!good || n.list.entries.empty()) {
-          line = missing ? "The TV no longer has " + n.title + "."
-                         : n.title + " cannot be read here.";
+          line =
+              missing ? "The TV no longer has " + n.title + "." : n.title + " cannot be read here.";
           error = "the entries of playlist " + n.id + " (" + n.entries_key + ")" +
                   (missing ? " are not on the node" : " did not read");
           return ProgramNews::failed;
@@ -526,11 +526,11 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
     overlay.text(font, 18 * s, l.title_x, l.baseline,
                  fitted(font, 18 * s, std::move(words), l.title_right - l.title_x), kInk);
   } else if (p.listing >= 0) {
-    overlay.text(font, 18 * s, l.title_x, l.baseline,
-                 fitted(font, 18 * s,
-                        "Loading " + p.shelf[static_cast<size_t>(p.listing)].title + "...",
-                        l.title_right - l.title_x),
-                 kInk);
+    overlay.text(
+        font, 18 * s, l.title_x, l.baseline,
+        fitted(font, 18 * s, "Loading " + p.shelf[static_cast<size_t>(p.listing)].title + "...",
+               l.title_right - l.title_x),
+        kInk);
   }
   if (p.browse) {  // the Playlists page: the broadcast, then every playlist to browse
     overlay.rect(l.page, gu::hex(0x0c1014, 0.92f), 10 * s);
@@ -551,8 +551,7 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
       const size_t count = broadcast ? p.list.entries.size() : ge::tv::named_count(*n);
       const int64_t ms =
           broadcast ? ge::tv::playlist_round_ms(p.list) : ge::tv::named_length_ms(*n);
-      const std::string size = std::to_string(count) +
-                               (count == 1 ? " recording" : " recordings") +
+      const std::string size = std::to_string(count) + (count == 1 ? " recording" : " recordings") +
                                (ms > 0 ? "  " + clock_of(static_cast<double>(ms) / 1000.0) : "");
       right -=
           overlay.text(font, 16 * s, right, r.y + 24 * s, size, kDim, gu::Align::right) + 14 * s;
@@ -598,7 +597,9 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
                             clock_of(static_cast<double>(e.length_ms) / 1000.0), kDim,
                             gu::Align::right) +
                14 * s;
-    const std::string where = e.game.empty() ? e.map : e.map.empty() ? e.game : e.game + " " + e.map;
+    const std::string where = e.game.empty()  ? e.map
+                              : e.map.empty() ? e.game
+                                              : e.game + " " + e.map;
     if (!where.empty())
       right -= overlay.text(font, 16 * s, right, base, where, kDim, gu::Align::right) + 14 * s;
     if (p.in < 0 && i == on.entry) {  // what the broadcast shows now

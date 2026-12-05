@@ -33,13 +33,13 @@
 #pragma once
 
 #include <array>
-#include <deque>
-#include <unordered_map>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "net/http_fetch.hpp"
@@ -82,8 +82,8 @@ struct SourceRecording {
 
 struct SourceOptions {
   ge::net::HttpOptions http;
-  size_t small_archives = 64;        // an item with more archives takes the small ones whole
-  uint64_t small_bytes = 4u << 20;   // ... under this
+  size_t small_archives = 64;           // an item with more archives takes the small ones whole
+  uint64_t small_bytes = 4u << 20;      // ... under this
   uint64_t most_directory = 64u << 20;  // an archive's directory larger is passed over
 };
 
@@ -136,7 +136,7 @@ struct SourceFetch {
   SourceState state = SourceState::idle;
   SourceRecording recording;
   ge::net::HttpFetch http;
-  int stage = 0;  // a zip entry: its local header first
+  int stage = 0;               // a zip entry: its local header first
   std::vector<uint8_t> bytes;  // the recording's own bytes, once `done`
   std::string error;
 };

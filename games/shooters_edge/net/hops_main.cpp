@@ -62,8 +62,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -605,9 +605,8 @@ int run(int argc, char** argv) {
     shooters_edge::client::PlaylistTvConfig pc;
     pc.shelf = o.playlists;
     pc.sources = o.sources;
-    pc.cache = !o.cache.empty()
-                   ? o.cache
-                   : (std::filesystem::temp_directory_path() / "setv-cache").string();
+    pc.cache = !o.cache.empty() ? o.cache
+                                : (std::filesystem::temp_directory_path() / "setv-cache").string();
     h.playlist.sources.http.user_agent = "shooters-edge-tv";
     if (!o.name.empty()) pc.name = o.name;
     pc.web_port = static_cast<uint16_t>(o.web);

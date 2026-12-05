@@ -8,11 +8,11 @@
 
 #include <algorithm>
 #include <chrono>
-#include <set>
-#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
+#include <thread>
 #include <utility>
 
 #include "mod/sha256.hpp"

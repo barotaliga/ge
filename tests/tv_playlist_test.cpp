@@ -208,7 +208,8 @@ TEST(a_long_playlist_is_sent_as_its_head_and_its_entries_are_fetched_by_key) {
   big.entries_key = "list-er";
   const std::vector<uint8_t> bytes = tv::playlist_entries_bytes(big.list);
   std::ofstream((dir / "er.list").string(), std::ios::binary)
-      .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+      .write(reinterpret_cast<const char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
   tv::LibraryFile file;
   file.sha256 = "list-er";
   file.name = "er.list";
@@ -227,7 +228,8 @@ TEST(a_long_playlist_is_sent_as_its_head_and_its_entries_are_fetched_by_key) {
   };
   run(5);
   CHECK_MSG(w.error.empty(), w.error);
-  CHECK(w.shelf.size() == 1 && w.shelf[0].list.entries.empty() && w.shelf[0].entries_key == "list-er");
+  CHECK(w.shelf.size() == 1 && w.shelf[0].list.entries.empty() &&
+        w.shelf[0].entries_key == "list-er");
   CHECK(tv::named_count(w.shelf[0]) == 3 &&
         tv::named_length_ms(w.shelf[0]) == tv::playlist_round_ms(big.list));
   CHECK(w.have_list && w.files.empty());  // the entries' file is not in the library's list
