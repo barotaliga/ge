@@ -1,0 +1,40 @@
+// A QUAKE III ARENA LEVEL OUT OF A MAP FILE: the map read once into what both a server and a
+// client's hosted game module trace against: its collision (the map's brushes and curved patches
+// swept by the game's own trace rules, each brush model in its entity's frame), its entity text,
+// and its visibility (clusters, and the areas doors join). The level owns all three, so it must
+// outlive whatever traces on it. A match served starts on it (q3/net/q3_serve_level.hpp); a mod's
+// own client game traces through it (q3/client/q3_game_screen.hpp).
+//
+// ge:summary A Quake III Arena level read out of a map file: collision, entities, sight
+// ge:keywords q3 level map-file bsp real-map collision entity-text visibility q3_read_map_level
+// ge:keywords q3maplevel hosted-cgame-traces
+// ge:skill shooter brush
+// ge:test tests/shooters_edge_q3_serve_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "brush/map.hpp"
+#include "brush/trace.hpp"
+#include "shooters_edge/q3/server/q3_space.hpp"
+
+namespace shooters_edge::server {
+
+struct Q3MapLevel {
+  std::string name;           // as clients are told it: "q3dm17"
+  int32_t file_checksum = 0;  // the map file's, for whoever asks (the owner fills it)
+  ge::brush::Map map;
+  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  Q3Collide collide;
+};
+
+// Reads the map file `bytes` as level `name`. False with the reason, in a player's words,
+// when the bytes are no map, or a map of another game's family.
+bool q3_read_map_level(std::span<const uint8_t> bytes, std::string_view name, Q3MapLevel& out,
+                       std::string& error);
+
+}  // namespace shooters_edge::server

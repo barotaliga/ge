@@ -217,6 +217,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   const uint32_t latched = cn::kServer | cn::kLatch;
   const int most = game.max_clients < kMaxClients ? game.max_clients : kMaxClients;
   if (c.map.empty()) c.map = game.default_map;
+  if (game.default_hostname != nullptr && c.hostname == ServerConfig{}.hostname)
+    c.hostname = game.default_hostname;
   if (c.port == 0) c.port = game.default_port;
   // The fallbacks copied first: binding writes each into the field it is read from.
   const std::string port = std::to_string(c.port), clients = std::to_string(c.maxclients);
@@ -845,6 +847,60 @@ void server_frame(Server& s) {
   gn::hosting_update(s.hosting, s.now_us);
   gn::master_beat_update(s.beat, *s.port, s.now_us);
   gn::node_flush(s.node, s.now_us);
+}
+
+bool server_set_seats(Server& s, int seats, std::string& error) {
+  const ServerGame& game = *s.game;
+  const int most = game.max_clients < kMaxClients ? game.max_clients : kMaxClients;
+  if (seats < 1 || seats > most) {
+    error = "sv_maxclients " + std::to_string(seats) + " is outside 1.." + std::to_string(most);
+    return false;
+  }
+  if (s.config.bots > seats) {
+    error = std::to_string(s.config.bots) + " bots do not fit " + std::to_string(seats) +
+            " slots: lower sv_bots first";
+    return false;
+  }
+  if (seats == s.config.maxclients) return true;
+  const int had = s.config.maxclients;
+  if (s.networked) {
+    if (!gn::session_host_set_max_players(s.session, seats)) {
+      error = "a player sits in a seat past " + std::to_string(seats) +
+              ": the seats stay until they leave";
+      return false;
+    }
+    if (!gn::node_set_max_peers(s.node, seats)) {
+      gn::session_host_set_max_players(s.session, had);
+      error = "a client holds a connection slot past " + std::to_string(seats) +
+              ": the seats stay until it leaves";
+      return false;
+    }
+  }
+  if (game.set_seats != nullptr && s.state != nullptr && !game.set_seats(s.state, seats, error)) {
+    if (s.networked) {
+      gn::node_set_max_peers(s.node, had);
+      gn::session_host_set_max_players(s.session, had);
+    }
+    return false;
+  }
+  s.config.maxclients = seats;
+  s.hosting.config.max_players = seats;
+  s.hosting.advert.max_players = seats;
+  return true;
+}
+
+std::string server_seats_at_map(Server& s, cn::Cvars& cvars) {
+  cn::Cvar* v = cvars.find("sv_maxclients");
+  if (v == nullptr || !v->has_latched) return {};
+  const int want = std::atoi(v->latched.c_str());
+  std::string error;
+  if (!server_set_seats(s, want, error))
+    return "Seats stay at " + std::to_string(s.config.maxclients) + ": " + error + ".";
+  const std::string value = v->latched;
+  v->has_latched = false;
+  v->latched.clear();
+  cvars.set(*v, value, cn::Source::code);
+  return "Seats: " + std::to_string(s.config.maxclients) + ".";
 }
 
 void server_close(Server& s) {

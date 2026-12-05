@@ -1508,6 +1508,16 @@ std::unique_ptr<Q3ScenarioHall> q3_scenario_hall(std::string* error) {
 
 std::string_view q3_scenario_entities() { return kEntities; }
 
+bool q3_scenario_hall_file(std::vector<uint8_t>& out, std::string* error) {
+  br::BrushWorld world = hall();
+  std::vector<br::Entity> entities;
+  if (!br::parse_entities(kEntities, &entities, error)) return false;
+  for (br::Entity& e : entities) {
+    if (e.get("classname") != "worldspawn") world.entities.push_back(std::move(e));
+  }
+  return br::write_brush_world(world, &out, error, br::Family::v46);
+}
+
 const std::vector<Q3Scenario>& q3_scenarios() {
   static const std::vector<Q3Scenario> all = {
       {"free-for-all", with([](Q3Settings& s) { s.frag_limit = 0; }), 11, 1500, plan_free_for_all},

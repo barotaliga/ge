@@ -90,6 +90,9 @@ enum class Q3Think : uint8_t {
   train_setup,       // a train finds its corners
   train_next,        // a train's wait at a corner is over
   team_return_flag,  // a dropped flag goes home
+  podium_place,      // the single-player winners' stand is put before the view again
+  podium_celebrate,  // the winner on the stand gestures
+  podium_rest,       // the winner's gesture is over
   count
 };
 

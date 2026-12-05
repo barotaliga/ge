@@ -35,7 +35,7 @@ namespace client = shooters_edge::client;
 
 // Where the module keeps what it is handed.
 constexpr int32_t kScreen = 1024, kClient = 12400, kKey = 15500, kDown = 15504, kHandle = 15508,
-                  kName = 15520, kBind = 15540, kDataEnd = 15600;
+                  kSound = 15512, kName = 15520, kBind = 15540, kDataEnd = 15600;
 
 void call_args(gp::QvmAsm& m, int32_t n, const std::vector<int32_t>& args) {
   for (size_t i = 0; i < args.size(); ++i)
@@ -60,7 +60,7 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
     return at;
   };
   const int32_t hello = text("the test menus are here\n"), picture = text("menu/art/test"),
-                line = text("map q3dm17\n");
+                line = text("map q3dm17\n"), click = text("sound/misc/menu1.wav");
   m.bss = 4096;
   const auto when = [&](int32_t command) {
     m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
@@ -79,12 +79,18 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
   m.op(gp::kOpConst, kHandle);
   m.op(gp::kOpConst, picture).op(gp::kOpArg, 8);
   m.op(gp::kOpConst, -(20 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
+  m.op(gp::kOpConst, kSound);  // a click registered
+  m.op(gp::kOpConst, click).op(gp::kOpArg, 8);
+  m.op(gp::kOpConst, -(31 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
   if (with_bad_call) call_args(m, 95, {});
   give(0);
   m.patch(skip, m.here());
-  skip = when(3);  // a key: kept
+  skip = when(3);  // a key: kept, and the click heard
   keep_arg(m, 0, kKey);
   keep_arg(m, 1, kDown);
+  word_arg(m, kSound, 0);
+  m.op(gp::kOpConst, 0).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, -(32 + 1)).op(gp::kOpCall).op(gp::kOpPop);
   give(0);
   m.patch(skip, m.here());
   skip = when(5);  // a refresh
@@ -225,6 +231,12 @@ TEST(the_window_hosts_a_mod_folders_menus_never_the_base_games) {
   list.begin(800, 600);
   hooks.draw(menus.get(), list, 800, 600, 1.0);  // started again at the window's size
   CHECK(hooks.update(menus.get(), ge::ui::MenuInput{.up = true}, 0.016));  // still up
+  // The key's click (down and up: two), by its name in the sound folder, taken once.
+  std::vector<std::string> heard;
+  hooks.take_sounds(menus.get(), heard);
+  CHECK(heard.size() == 2 && !heard.empty() && heard[0] == "misc/menu1.wav");
+  hooks.take_sounds(menus.get(), heard);
+  CHECK(heard.empty());
   // The broken module: the reason told, and no menus (our own pages show).
   cc::SearchPath broken;
   CHECK_MSG(ge::vfs::add_archive(&broken.vfs, "mod.pk3",
