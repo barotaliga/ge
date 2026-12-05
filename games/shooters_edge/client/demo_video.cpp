@@ -478,7 +478,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   art.finish();
   ge::ui::Image glyphs;
   if (o.text || o.messages) caption_type(files, glyphs, report.text_font);
-  DemoNotices notices;  // the prints and the centre print the recorded player read
+  DemoNotices notices;          // the prints and the centre print the recorded player read
+  std::vector<DemoPrint> told;  // a frame's prints less the deaths the frag feed shows
   const auto w = static_cast<uint32_t>(o.width), h = static_cast<uint32_t>(o.height);
   ge::gpu::Target out = ge::gpu::create_target(device, "demo-video.frame", w, h);
   std::unique_ptr<LoadedMap> map;
@@ -537,15 +538,29 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     const double dt = last < 0 ? 0 : std::clamp(t.time - last, 0.0, kMostDemoGap);
     last = t.time;
     vt += dt;
-    if (o.messages) notices.take(read, vt);
-    for (const DemoPrint& p : read.prints)  // the deaths, for the frag feed
-      if (p.level < 3)
-        for (size_t a = 0; a < p.text.size();) {
-          size_t b = p.text.find('\n', a);
-          if (b == std::string::npos) b = p.text.size();
-          if (b > a) se::told_frag(hud, std::string_view(p.text).substr(a, b - a), vt);
-          a = b + 1;
+    // The deaths, for the frag feed; a line it shows is left out of the corner's, as the
+    // window does.
+    told.clear();
+    for (const DemoPrint& p : read.prints) {
+      if (p.level >= 3) {
+        told.push_back(p);
+        continue;
+      }
+      DemoPrint left{p.level, {}};
+      for (size_t a = 0; a < p.text.size();) {
+        size_t b = p.text.find('\n', a);
+        const bool whole = b != std::string::npos;
+        if (!whole) b = p.text.size();
+        const std::string_view line = std::string_view(p.text).substr(a, b - a);
+        if (line.empty() || !se::told_frag(hud, line, vt)) {
+          left.text += line;
+          if (whole) left.text += '\n';
         }
+        a = b + 1;
+      }
+      if (!left.text.empty()) told.push_back(std::move(left));
+    }
+    if (o.messages) notices.take(told, read.centre, vt);
     if (o.sound && !gif) {
       sounds.level(read, map ? &map->bsp.map : nullptr);
       if (vt >= from) {  // the clip's sounds, on the clip's own clock
@@ -624,12 +639,15 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     view.frame = static_cast<uint64_t>(k);
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);
-    const bool hud_drawn =
-        o.hud && !s.intermission &&
-        draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {}) == nullptr;
+    // Our HUD, or under a game's own bar our overlays alone (the feed, the team, the watcher's
+    // lines), as the window draws them.
+    const bool hud_drawn = o.hud && !s.intermission;
     if (hud_drawn) {
+      const bool own_bar = draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width,
+                                             o.height, {}) != nullptr;
       overlay_frame(hud, read, no_places);
       se::fill_hud(hud, demo_status(s, at), art);
+      if (own_bar) se::keep_overlays_only(hud);
       hud.layout.draw(overlay, hud.layout.frame(o.width, o.height, se::hud_style()),
                       se::hud_style(art));
     }
