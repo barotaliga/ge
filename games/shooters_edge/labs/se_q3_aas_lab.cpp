@@ -24,6 +24,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/server/md4.hpp"
 
@@ -249,6 +250,35 @@ void run(gl::Lab& lab) {
       lab.fail("the longest route did not reach its goal when walked way by way",
                "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
   }
+
+  // The bots' foresight on the bot map: every spawn point stood on, and every walking way run
+  // from its start towards its end until the body enters the way's area.
+  const sv::Q3AasPhysics physics;
+  int grounded = 0;
+  for (const sh::Vec3f p : spawns)
+    grounded += sv::q3_aas_on_ground(aas, nullptr, physics, p, sv::kQ3AasPresenceStand, -1);
+  lab.metric("foresight.spawns-on-ground", grounded, "spawns");
+  int walks = 0, reached = 0;
+  for (size_t i = 1; i < aas.ways.size(); ++i) {
+    const sv::Q3AasWay& w = aas.ways[i];
+    if (sv::q3_travel_of(w) != sv::Q3Travel::walk) continue;
+    ++walks;
+    sv::Q3AasMoveAsk ask;
+    ask.origin = w.start;
+    ask.origin.z += 1;
+    sh::Vec3f dir{w.end.x - w.start.x, w.end.y - w.start.y, 0};
+    sh::normalize(dir);
+    ask.wish = dir * 400;
+    ask.wish_frames = ask.frames = 20;
+    ask.stop = sv::q3se::kEnterArea;
+    ask.stop_area = w.area;
+    sv::Q3AasMove move;
+    if (sv::q3_aas_predict(aas, nullptr, sv::Q3AasWorld{}, physics, ask, move) &&
+        move.stopped_by == sv::q3se::kEnterArea)
+      ++reached;
+  }
+  lab.metric("foresight.walks", walks, "ways");
+  lab.metric("foresight.walks-reached", reached, "ways");
 
   if (map == nullptr) return;
   // The ways from above: each from its start to its end, in its kind's colour.

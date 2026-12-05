@@ -13,7 +13,9 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_aas_sample.hpp"
 
 namespace {
 
@@ -119,4 +121,63 @@ TEST(the_route_across_is_timed_and_refused_when_not_allowed) {
   CHECK(!sv::q3_aas_open_area(routes, 2, true));
   CHECK(sv::q3_aas_route(routes, 1, nullptr, 2, sv::q3tfl::kDefault, time, way));
   CHECK(sv::q3_aas_area_time(a, 1, {0, 0, 0}, {300, 0, 0}) == 99);
+}
+
+TEST(a_body_is_stopped_where_it_cannot_stand_and_lines_name_their_areas) {
+  sv::Q3Aas a = two_rooms();
+  sv::Q3AasHit hit =
+      sv::q3_aas_trace(a, {-40, 0, 16}, {40, 0, 16}, sv::kQ3AasPresenceStand, nullptr, -1);
+  CHECK(!hit.start_solid && hit.fraction == 1.0f && hit.last_area == 2);
+  // The far room only for crouching: a standing body stops an eighth short of the cut, and an
+  // eighth back again, on the wall's plane turned to face it.
+  a.settings[2].presence = sv::kQ3AasPresenceCrouch;
+  hit = sv::q3_aas_trace(a, {-40, 0, 16}, {40, 0, 16}, sv::kQ3AasPresenceStand, nullptr, -1);
+  CHECK_MSG(hit.fraction == 0.4984375f && hit.end.x == -0.25f,
+            std::to_string(hit.fraction) + " " + std::to_string(hit.end.x));
+  CHECK(hit.area == 2 && hit.last_area == 1 && hit.plane == 1);
+  hit = sv::q3_aas_trace(a, {40, 0, 16}, {-40, 0, 16}, sv::kQ3AasPresenceStand, nullptr, -1);
+  CHECK(hit.start_solid && hit.fraction == 0.0f && hit.area == 2);
+  const std::vector<sv::Q3AasCrossing> crossed =
+      sv::q3_aas_trace_areas(a, {-40, 0, 16}, {40, 0, 16}, 20);
+  CHECK(crossed.size() == size_t{2} && crossed[0].area == 1 && crossed[1].area == 2);
+  CHECK(crossed[1].at.x == 0.0f);
+}
+
+TEST(entities_are_linked_into_the_areas_their_boxes_touch) {
+  const sv::Q3Aas a = two_rooms();
+  sv::Q3AasLinks links;
+  sv::q3_aas_link(a, links, 5, {-10, -10, 0}, {10, 10, 10});
+  CHECK(links.in_area[1].size() == size_t{1} && links.in_area[2].size() == size_t{1});
+  sv::q3_aas_link(a, links, 5, {10, -10, 0}, {20, 10, 10});
+  CHECK(links.in_area[1].empty() && links.of_entity[5] == std::vector<int32_t>{2});
+  CHECK(sv::q3_aas_box_areas(a, {-20, 0, 0}, {-10, 1, 1}, 4) == std::vector<int32_t>{1});
+  sv::q3_aas_unlink(links, 5);
+  CHECK(links.in_area[2].empty());
+}
+
+TEST(a_bots_move_is_foreseen_until_it_enters_the_area_asked) {
+  const sv::Q3Aas a = two_rooms();
+  sv::Q3AasWorld world;
+  sv::Q3AasMoveAsk ask;
+  ask.origin = {-40, 0, 16};
+  ask.wish = {400, 0, 0};
+  ask.wish_frames = 10;
+  ask.frames = 10;
+  ask.stop = sv::q3se::kEnterArea;
+  ask.stop_area = 2;
+  sv::Q3AasMove move;
+  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::Q3AasPhysics{}, ask, move));
+  CHECK_MSG(move.stopped_by == sv::q3se::kEnterArea && move.end_area == 2,
+            std::to_string(move.stopped_by) + " " + std::to_string(move.frames));
+  CHECK(move.end.x == 0.0f && move.frames > 0);
+  // Asked nothing to stop on, it runs every frame.
+  ask.stop = 0;
+  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::Q3AasPhysics{}, ask, move));
+  CHECK(move.stopped_by == 0 && move.frames == 10 && move.end.x > 0);
+  // The run a jump needs: up at 270, 100 units on at the same height.
+  float speed = 0;
+  CHECK(sv::q3_aas_jump_run_speed(sv::Q3AasPhysics{}, 270, {0, 0, 0}, {100, 0, 0}, speed));
+  CHECK_MSG(speed > 148.1f && speed < 148.2f, std::to_string(speed));
+  CHECK(!sv::q3_aas_jump_run_speed(sv::Q3AasPhysics{}, 270, {0, 0, 0}, {0, 0, 100}, speed));
+  CHECK(!sv::q3_aas_against_ladder(a, {-40, 0, 16}));
 }
