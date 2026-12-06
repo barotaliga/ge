@@ -329,7 +329,7 @@ TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
 TEST(forced_figures_wear_the_team_figure_in_their_own_skins_and_come_off_again) {
   cl::Demo d;
   std::string error;
-  CHECK(cl::open_demo(voted({{"cs 548 \"n\\Bo\\t\\2\\model\\doom/blue\""}, {}, {}}), d, error));
+  CHECK(cl::open_demo(commanded({{"cs 548 \"n\\Bo\\t\\2\\model\\doom/blue\""}, {}, {}}), d, error));
   const cl::DemoState& s = d.state;
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
