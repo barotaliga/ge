@@ -134,9 +134,7 @@ std::vector<std::string_view> words_of(std::string_view s) {
 }
 
 // The armor kind a letter names ('r' red, 'y' yellow, 'g' green), "" for another.
-std::string kind_letter(char c) {
-  return c == 'r' ? "ra" : c == 'y' ? "ya" : c == 'g' ? "ga" : "";
-}
+std::string kind_letter(char c) { return c == 'r' ? "ra" : c == 'y' ? "ya" : c == 'g' ? "ga" : ""; }
 
 // One part of a status word, between its slashes: a keyed number ("ra:150", "h:100", "rl:91", and
 // glued to the number before it, "78rl:0"), or a bare number with an armor kind's letter before or
@@ -180,7 +178,8 @@ bool read_status_part(std::string_view p, int& bare, SayStatus& st) {
   if (p.size() > 1 && !kind_letter(p.front()).empty() && is_digits(p.substr(1))) {
     kind = kind_letter(p.front());
     p = p.substr(1);
-  } else if (p.size() > 1 && !kind_letter(p.back()).empty() && is_digits(p.substr(0, p.size() - 1))) {
+  } else if (p.size() > 1 && !kind_letter(p.back()).empty() &&
+             is_digits(p.substr(0, p.size() - 1))) {
     kind = kind_letter(p.back());
     p = p.substr(0, p.size() - 1);
   }
@@ -300,15 +299,16 @@ int secs_word(std::string_view x) {
     while (e < tail.size() && std::isdigit(static_cast<unsigned char>(tail[e])) != 0) e++;
     tail = tail.substr(e);
   }
-  if (tail == "s" || tail == "sec" || tail == "secs" || tail == "seconds") return to_int(x.substr(0, d));
+  if (tail == "s" || tail == "sec" || tail == "secs" || tail == "seconds")
+    return to_int(x.substr(0, d));
   return -1;
 }
 
 // A few words that may name a place: none shorter than three letters, none of the chatter.
 bool place_like(const std::vector<std::string_view>& w) {
   static constexpr std::array<std::string_view, 16> kChatter = {
-      "lol", "nice", "thx", "thanks", "sorry", "wtf", "haha", "omg",
-      "yes", "no", "hello", "bye", "lag", "ggs", "noob", "wow"};
+      "lol", "nice", "thx",   "thanks", "sorry", "wtf", "haha", "omg",
+      "yes", "no",   "hello", "bye",    "lag",   "ggs", "noob", "wow"};
   for (std::string_view x : w) {
     if (x == "at" || x == "the" || x == "-" || x == "in" || x == "on") continue;
     if (x.size() < 3) return false;
@@ -433,14 +433,16 @@ Said parse_say(std::string_view text) {
     size_t e = b;
     while (e < t.size() && t[e] != ' ') e++;
     out.loc = t.substr(b, e - b);
-    while (!out.loc.empty() && (out.loc.back() == '!' || out.loc.back() == '.' || out.loc.back() == '?'))
+    while (!out.loc.empty() &&
+           (out.loc.back() == '!' || out.loc.back() == '.' || out.loc.back() == '?'))
       out.loc.pop_back();
     t.erase(at, e - at);
   }
   // A slash joining words ("pent/eyes", "water/lg", "/mega") is a space; between numbers it
   // is a status's ("0/100/rl:5").
   for (size_t i = 0; i < t.size(); i++)
-    if (t[i] == '/' && i + 1 < t.size() && std::isalpha(static_cast<unsigned char>(t[i + 1])) != 0 &&
+    if (t[i] == '/' && i + 1 < t.size() &&
+        std::isalpha(static_cast<unsigned char>(t[i + 1])) != 0 &&
         (i == 0 || std::isdigit(static_cast<unsigned char>(t[i - 1])) == 0))
       t[i] = ' ';
   const std::vector<std::string_view> all = words_of(t);
@@ -587,7 +589,8 @@ Said parse_say(std::string_view text) {
     out.kind = SayKind::report;
   }
   for (std::string_view x : all)  // "e:1": one enemy there
-    if (x.size() >= 3 && x[0] == 'e' && x[1] == ':' && is_digits(x.substr(2))) out.enemies = to_int(x.substr(2));
+    if (x.size() >= 3 && x[0] == 'e' && x[1] == ':' && is_digits(x.substr(2)))
+      out.enemies = to_int(x.substr(2));
   if (out.kind == SayKind::none) read_rest(w, out);
   // A count of enemies at the end ("help ya 2", "died at tele - 1").
   if ((out.kind == SayKind::help || out.kind == SayKind::lost || out.kind == SayKind::enemy) &&
