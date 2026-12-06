@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "loop/game_speed.hpp"
 #include "replay/series.hpp"
 #include "server/autorecord.hpp"
 #include "server/listen_console.hpp"
