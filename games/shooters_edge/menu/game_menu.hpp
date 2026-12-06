@@ -40,9 +40,9 @@
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
-// that page) and `enhance`; the cvars `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1:
-// a game loaded is enhanced in the background at once). The game runs on under the menu; the keys
-// go to it.
+// that page), `menu_game` (the game's own screen, own_screen.hpp) and `enhance`; the cvars
+// `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1: a game loaded is enhanced in the
+// background at once). The game runs on under the menu; the keys go to it.
 //
 // ge:summary The main menu over the game: ESCAPE, the presses, the classic or modern look, enhance
 // ge:keywords menu main-menu escape togglemenu menu_look classic modern look overlay pointer
@@ -51,6 +51,7 @@
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
+// ge:keywords menu_game own-screen
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
@@ -78,6 +79,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/menu/own_screen.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/menu/server_page.hpp"
@@ -220,8 +222,11 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   }
   // A mod's own menus run in place of the pages.
   bool hosted() const { return hosted_ != nullptr; }
-  // The sounds a mod's own menus started since the last call (hosted_menus.hpp); none after.
+  // The sounds a mod's own menus or the game's own screen started since the last call
+  // (hosted_menus.hpp, own_screen.hpp); none after.
   std::vector<std::string> take_hosted_sounds();
+  // The game's own screen is up (own_screen.hpp).
+  bool own_screen_up() const { return own_screen_ != nullptr; }
   // SELECT GAME on the root, or not (one game's own build has none: profiles/built_games.hpp).
   void set_select_game(bool on);
   // The setup page's live figure (player_view.hpp) and where it was drawn last (screen px).
@@ -243,6 +248,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void show_demos();
   void update_demos(const ge::ui::MenuInput& in, Host& host);
   void show_games();
+  void open_own_screen();  // `menu_game`'s words made into the game's own screen
   void update_games(const ge::ui::MenuInput& in, Host& host);
 
   ge::console::Console* con_ = nullptr;
@@ -284,11 +290,14 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::unique_ptr<ScriptMenu> script_;              // the game's menu script read over it
   const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
-  std::shared_ptr<void> hosted_;  // a mod's own menus started (hosted_menus.hpp), or null
-  bool use_script_ = true;        // menu_script
-  std::string waiting_page_;      // the page of the key row waiting
-  std::string waiting_;           // the CUSTOMIZE CONTROLS row waiting for a key, or ""
-  bool waiting_fresh_ = false;    // it started this frame
+  std::shared_ptr<void> hosted_;      // a mod's own menus started (hosted_menus.hpp), or null
+  std::shared_ptr<void> own_screen_;  // the game's own screen up (own_screen.hpp), or null
+  std::string own_words_;             // `menu_game`'s words, for the next frame to open it with
+  bool own_asked_ = false;
+  bool use_script_ = true;      // menu_script
+  std::string waiting_page_;    // the page of the key row waiting
+  std::string waiting_;         // the CUSTOMIZE CONTROLS row waiting for a key, or ""
+  bool waiting_fresh_ = false;  // it started this frame
   std::string bind_key_;  // a recipe's key for the row waiting (`menu_bind`), given next frame
 
   ge::classic::Switches switches_;

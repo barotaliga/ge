@@ -111,54 +111,6 @@ Q3Layout screen_of(const OwnLookFrame& frame) {
   return l;
 }
 
-// Draws on the 640 x 480 screen of a layout.
-struct Pen {
-  ui::DrawList& dl;
-  const Q3Layout& l;
-
-  ui::Rect at(float x, float y, float w, float h) const {
-    return {l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
-  }
-  void cut(const ui::Image& img, const ui::Rect& from, const ui::Rect& to, ui::Color c) const {
-    ui::Box b;
-    b.rect = to;
-    b.fill = ui::solid(c);
-    b.image = &img;
-    b.uv = from;
-    b.feather = 0;
-    dl.box(b);
-  }
-  // `text` in a sheet's letters from (x, y), `size` screen px a sheet px.
-  void words(const Q3Letters& f, std::string_view text, float x, float y, float size,
-             ui::Color c) const {
-    for (const char ch : text) {
-      const Q3Letters::Cell* cell = f.cell(ch);
-      if (cell != nullptr)
-        cut(f.sheet, {cell->x, cell->y, cell->w, f.height},
-            at(x, y, cell->w * size, f.height * size), c);
-      x += ((cell != nullptr ? cell->w : kSpace) + kLetterGap) * size;
-    }
-  }
-  void picture(const ui::Image* img, const ui::Rect& to, ui::Color c = kWhite) const {
-    if (img == nullptr) return;
-    cut(*img, {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)},
-        at(to.x, to.y, to.w, to.h), c);
-  }
-  void sign(const ui::Image& small, int code, float x, float y, ui::Color c) const {
-    if (code <= ' ' && code != 13) return;
-    const float cell = static_cast<float>(small.width) / 16.0f;
-    cut(small,
-        {static_cast<float>(code % 16) * cell, static_cast<float>(code >> 4) * cell, cell, cell},
-        at(x, y, kSmallW, kSmallH), c);
-  }
-  void small(const ui::Image& img, std::string_view text, float x, float y, ui::Color c) const {
-    for (const char ch : text) {
-      sign(img, static_cast<unsigned char>(ch), x, y, c);
-      x += kSmallW;
-    }
-  }
-};
-
 float small_width(std::string_view text) { return static_cast<float>(text.size()) * kSmallW; }
 
 // The rows of small letters a page shows of its `n`: `first` on, as many as fit, the `focus`ed
@@ -228,6 +180,59 @@ ui::Rect figure_own(const OwnLookFrame& frame) {
 std::shared_ptr<const void> load_own(const FindFile& find) { return load_q3_menu_art(find); }
 
 }  // namespace
+
+Q3Layout q3_screen(const OwnLookFrame& frame) { return screen_of(frame); }
+
+std::optional<ui::Image> q3_picture(const FindFile& find, std::string_view path) {
+  return picture(find, path);
+}
+
+ui::Rect Q3Pen::at(float x, float y, float w, float h) const {
+  return {l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
+}
+
+void Q3Pen::cut(const ui::Image& img, const ui::Rect& from, const ui::Rect& to, ui::Color c) const {
+  ui::Box b;
+  b.rect = to;
+  b.fill = ui::solid(c);
+  b.image = &img;
+  b.uv = from;
+  b.feather = 0;
+  dl.box(b);
+}
+
+void Q3Pen::words(const Q3Letters& f, std::string_view text, float x, float y, float size,
+                  ui::Color c) const {
+  for (const char ch : text) {
+    const Q3Letters::Cell* cell = f.cell(ch);
+    if (cell != nullptr)
+      cut(f.sheet, {cell->x, cell->y, cell->w, f.height}, at(x, y, cell->w * size, f.height * size),
+          c);
+    x += ((cell != nullptr ? cell->w : kSpace) + kLetterGap) * size;
+  }
+}
+
+void Q3Pen::picture(const ui::Image* img, const ui::Rect& to, ui::Color c) const {
+  if (img == nullptr) return;
+  cut(*img, {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)},
+      at(to.x, to.y, to.w, to.h), c);
+}
+
+void Q3Pen::sign(const ui::Image& small, int code, float x, float y, ui::Color c) const {
+  if (code <= ' ' && code != 13) return;
+  const float cell = static_cast<float>(small.width) / 16.0f;
+  cut(small,
+      {static_cast<float>(code % 16) * cell, static_cast<float>(code >> 4) * cell, cell, cell},
+      at(x, y, kSmallW, kSmallH), c);
+}
+
+void Q3Pen::small(const ui::Image& img, std::string_view text, float x, float y,
+                  ui::Color c) const {
+  for (const char ch : text) {
+    sign(img, static_cast<unsigned char>(ch), x, y, c);
+    x += kSmallW;
+  }
+}
 
 const Q3Letters::Cell* Q3Letters::cell(char c) const {
   const auto code = static_cast<unsigned char>(capital(c));
@@ -497,7 +502,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
 void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, const Q3Layout& layout,
              const OwnLookFrame& frame) {
   using Kind = Q3Layout::Kind;
-  const Pen pen{list, layout};
+  const Q3Pen pen{list, layout};
   const ui::Page& page = menu.top();
   const float pulse =
       0.5f + 0.5f * static_cast<float>(ge::core::libm::sin(frame.t * 1000.0 / 75.0));
@@ -703,7 +708,7 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
                      const OwnLookFrame& frame) {
   namespace gn = ge::net;
   const Q3Layout l = screen_of(frame);
-  const Pen pen{list, l};
+  const Q3Pen pen{list, l};
   std::vector<ui::Rect> rows;
   std::vector<ServersButton> buttons;
   list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)},

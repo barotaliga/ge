@@ -32,18 +32,23 @@
 // held. Until then nothing of the level is read, so the window loads it once, with its files.
 // A pack the server will not send, or one that cannot be kept, ends the join in words.
 //
+// THE SINGLE-PLAYER REPORT a server of ours sends the player on its own machine (`postgame ...`)
+// is run on the window's console as the player's own line, which shows the screen after an arena.
+//
 // ge:summary The window joined to a server of Quake III Arena: its client end driven by the
 // ge:summary hands, drawn through the recording reader
 // ge:keywords remote-client connect join-server q3 protocol-68 q3-join q3_remote_start
 // ge:keywords q3_remote_step q3remote hands usercmd weapon-key packs pure growing-recording
-// ge:keywords q3_remote_world prediction run-ahead
+// ge:keywords q3_remote_world prediction run-ahead postgame-report
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_remote_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/net/joined_end.hpp"
@@ -126,6 +131,13 @@ std::string q3_remote_foot(const Q3Remote& q, double& progress);
 
 // The user info a join sends: the player's name, rate, figure and password in the game's keys.
 std::string q3_user_info(const ClientConfig& cfg);
+
+// The console line that shows a single-player report (`postgame ...`, as the server sent it):
+// `menu_game` with the report, then the level's `map` and each placed player's name, each in
+// quotes (`name_of` a client's name), so the screen needs nothing else of the match
+// (q3/menu/q3_postgame.hpp reads it back).
+std::string q3_report_line(std::string_view report, std::string_view map,
+                           const std::function<std::string(int client)>& name_of);
 // The window's settings told to the server when one moved while joined: the name, the rate, the
 // figure and the password read through `r.setting`, sent as the whole user info again. Returns
 // whether anything was sent.

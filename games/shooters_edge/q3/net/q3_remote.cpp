@@ -166,6 +166,25 @@ std::string q3_user_info(const ClientConfig& cfg) {
   return info;
 }
 
+std::string q3_report_line(std::string_view report, std::string_view map,
+                           const std::function<std::string(int client)>& name_of) {
+  // A word put in quotes on a console line: no quote and no line break of its own in it.
+  const auto quoted = [](std::string_view text) {
+    std::string out = " \"";
+    for (const char c : server::q3_clean_text(text))
+      if (c != '"' && c != ';') out += c;
+    return out + '"';
+  };
+  const std::vector<std::string_view> words = server::q3_split_words(report);
+  std::string line = "menu_game";
+  for (const std::string_view w : words) line += " " + std::string(w);
+  line += quoted(map);
+  const int32_t listed = words.size() > 1 ? server::q3_read_int(words[1]) : 0;
+  for (int32_t k = 0; k < listed && 9 + 3 * size_t(k) < words.size(); k++)
+    line += quoted(name_of(server::q3_read_int(words[9 + 3 * size_t(k)])));
+  return line;
+}
+
 bool q3_remote_user_info(Remote& r) {
   Q3Remote& q = q3_remote(r);
   if (q.join == nullptr || !r.setting) return false;
@@ -607,6 +626,13 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     return RemoteStep::waiting;
   }
   const bool fresh = read_kept(r, q, said);
+  // The single-player report the server sent this machine's player: shown by the window's console.
+  for (const std::string& line : std::exchange(d.stuffed, {}))
+    if (line.starts_with("postgame "))
+      r.own_run.push_back(q3_report_line(line, st.map, [&st](int client) {
+        return client >= 0 && size_t(client) < st.names.size() ? st.names[size_t(client)]
+                                                               : std::string();
+      }));
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
   if (fresh) {  // a snapshot came: the last two kept, as read, for drawing between them
     q.frames++;
