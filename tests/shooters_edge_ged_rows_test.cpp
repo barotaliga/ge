@@ -67,7 +67,7 @@ std::vector<uint8_t> floats(float a, float b) {
 
 // 40 frames 0.1 s apart: slot 0 runs forward at 320 u/s firing every other frame and jumps 500
 // units at frame 20; slot 1 is dead throughout. Both send a command every frame.
-std::vector<uint8_t> recording(bool with_commands) {
+std::vector<uint8_t> recording(bool with_commands, bool with_weapons = false) {
   rp::StreamHeader h;
   h.game = "made-up";
   h.meta = {{"map", "hall"}, {"frame_us", "100000"}};
@@ -76,6 +76,7 @@ std::vector<uint8_t> recording(bool with_commands) {
   if (with_commands) {
     rp::CommandLayout layout;
     layout.buttons = "use attack jump";
+    if (with_weapons) layout.weapons = "axe shotgun super_shotgun rail rocket_launcher";
     rp::commands_meta(layout, h.meta);
     h.tracks.push_back(
         {gs::kRecordCommandsTrack, rp::TrackKind::commands, rp::TrackCodec::zstd, "commands"});
@@ -96,6 +97,13 @@ std::vector<uint8_t> recording(bool with_commands) {
       cmds[0].msec = 100;
       cmds[0].move[0] = 400;
       cmds[0].buttons = f % 2 == 0 ? 2u : 0u;  // bit 1: attack
+      if (with_weapons) {
+        // The rocket launcher (5) from frame 4, the shotgun (2) before; it shoots on frames 4k.
+        cmds[0].weapon = f >= 4 ? 5u : 2u;
+        cmds[0].fired = f % 4 == 0 ? cmds[0].weapon : 0u;
+        // Frame 10: the game's own "rail", a weapon no classic slot is.
+        if (f == 10) cmds[0].weapon = 4u;
+      }
       cmds[1].player = 1;
       cmds[1].msec = 100;
       cmds[1].move[1] = -400;
@@ -156,4 +164,22 @@ TEST(a_recording_without_the_commands_track_is_refused) {
   std::string error;
   CHECK(!cl::ged_row_tracks(recording(false), g, read, error));
   CHECK(error.find("sv_demo_inputs") != std::string::npos);
+}
+
+TEST(the_weapon_fired_is_read_by_its_name) {
+  const gs::ServerGame game = made_up_game();
+  cl::GedRowGame g{&game, place, 2};
+  cl::GedRowRead read;
+  std::string error;
+  CHECK_MSG(cl::ged_row_tracks(recording(true, true), g, read, error), error.c_str());
+  if (read.players.empty()) return;
+  const std::vector<cl::RowSample>& v = read.players[0].track.samples;
+  // Sample k holds frame k + 2's commands: frame 2 attack with the shotgun in hand (slot 2), frame
+  // 4 a rocket fired (slot 7), frame 6 attack with the launcher in hand, frame 10 the rail: no
+  // slot.
+  CHECK(v[0].action.fire == 2);
+  CHECK(v[2].action.fire == 7);
+  CHECK(v[3].action.fire == 0);
+  CHECK(v[4].action.fire == 7);
+  CHECK(v[8].action.fire == -1);
 }

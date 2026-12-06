@@ -69,8 +69,40 @@ void watch_place(const void* w, int slot, shooters_edge::server::WatchPlace& out
 
 shooters_edge::server::WatchPlaceFn qw_watch_place() { return watch_place; }
 
-void qw_tv_commands(const QwServer& s, std::vector<ge::replay::PlayerCommand>& out) {
-  if (s.game != nullptr) shooters_edge::server::ran_commands(s.game->sv, out);
+uint32_t qw_weapon_number(float weapon_bit) {
+  // The axe, then the guns' bits one each from the lowest up.
+  constexpr int32_t kBits[8] = {4096, 1, 2, 4, 8, 16, 32, 64};
+  const auto bit = static_cast<int32_t>(weapon_bit);
+  for (uint32_t k = 0; k < 8; ++k)
+    if (bit == kBits[k]) return k + 1;
+  return 0;
+}
+
+void qw_tv_commands(QwServer& s, std::vector<ge::replay::PlayerCommand>& out) {
+  if (s.game == nullptr) return;
+  const size_t first = out.size();
+  shooters_edge::server::ran_commands(s.game->sv, out);
+  int shooter_cmd[sh::kMaxClients];
+  std::fill(std::begin(shooter_cmd), std::end(shooter_cmd), -1);
+  for (size_t i = first; i < out.size(); ++i) {
+    ge::replay::PlayerCommand& c = out[i];
+    if (c.player >= static_cast<uint32_t>(sh::kMaxClients)) continue;
+    c.weapon = qw_weapon_number(s.game->world.clients[c.player].numbers.weapon);
+    // The shot rides the last command holding attack, else the last.
+    const int prev = shooter_cmd[c.player];
+    if (prev < 0 || (c.buttons & 1u) != 0 || (out[static_cast<size_t>(prev)].buttons & 1u) == 0)
+      shooter_cmd[c.player] = static_cast<int>(i);
+  }
+  for (int slot = 0; slot < sh::kMaxClients; ++slot) {
+    const float refire = s.game->world.clients[slot].numbers.attack_finished;
+    const bool shot = refire > s.tv_refire[slot];
+    s.tv_refire[slot] = refire;
+    // A rise with attack held is a shot (a respawn moves the refire end too, attack up).
+    if (shot && shooter_cmd[slot] >= 0) {
+      ge::replay::PlayerCommand& c = out[static_cast<size_t>(shooter_cmd[slot])];
+      if ((c.buttons & 1u) != 0) c.fired = c.weapon;
+    }
+  }
 }
 
 void qw_tv_frame(QwTv& tv, QwServer& s, std::vector<uint8_t>& out) {
