@@ -430,7 +430,10 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   board.fragged_by = fragged_by_;
   board.icons = in.on.icons, board.icons_3d = in.on.icons_3d;
   board.flag_model = in.flag_model, board.flag_icon = in.flag_icon;
-  const bool show_board = draw2d != 3;  // 3: no scoreboard
+  // 3: no scoreboard. A single-player arena's end shows the winners' stand and the menu's own
+  // screen over it, not the board.
+  const bool solo_end = in.intermission && in.game_type == ge::classic::kQ3GameSinglePlayer;
+  const bool show_board = draw2d != 3 && !solo_end;
   std::vector<hud::Q3HudOp> board_ops;
   const bool board_up = show_board && hud::q3_scoreboard_layout(board, board_ops);
   if (!board_up && !(board.key || board.forced)) {
@@ -440,7 +443,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.scores_up = board.key && show_board;
   if (board_up) in.centre = {};  // no centred message under the board
   hud::q3_hud_layout(in, ops);
-  if (lag != nullptr) {  // a game joined: the graph, and the notice when nothing answers
+  if (lag != nullptr && !in.intermission) {  // a game joined: the graph, and the notice when
+                                             // nothing answers; the level's end draws neither
     hud::Q3LagInput li;
     li.time = static_cast<int>(std::lround(t * 1000.0));
     li.graph = show_lag;
