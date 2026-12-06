@@ -16,6 +16,7 @@
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
 #pragma once
 
+#include <filesystem>
 #include <map>
 #include <span>
 #include <string>
@@ -38,6 +39,9 @@ struct Q3HudArt {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
   const ge::brush::MaterialBook* materials = nullptr;       // its materials; null: files only
   float white_gain = 2;  // how much brighter a plain white material is than a tinted picture
+  // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
+  // read from it in the pack's place. Empty: the packs' own, as the original draws them.
+  std::filesystem::path cache;
   std::map<std::string, Q3HudPicture, std::less<>> pictures;
 };
 

@@ -20,6 +20,9 @@
 // - `cached_picture`: pictures/enhanced/<name>.png, a 2D picture of the pack's (the status bar's,
 //   the menus', the font sheet; pictures.hpp's names) upscaled with its see-through texels at alpha
 //   0, the same size rule; a HUD or a menu draws it at that many picture pixels a pixel.
+// - `cached_skin`: skins/<the picture's path without its ending, as a folder name>/albedo.png, a
+//   picture a model is painted with (Quake III's figures and things), its alpha the glow; alpha.png
+//   beside it when the picture has see-through texels of its own. The same size rule.
 // - `cached_rebake`: lightmaps/<map>.gerb, the map's light rebaked (lightmaps.hpp), when it is
 //   whole and made for a map of the same vertices.
 // - `cached_sound`: sounds/<name> (its letter case ignored), a sound cleaned and brought to 48 kHz
@@ -31,7 +34,7 @@
 // ge:keywords cached_surface normal-map height-map roughness relief parallax
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
-// ge:keywords cached_sound enhanced-sounds s_upscale any-case
+// ge:keywords cached_sound enhanced-sounds s_upscale any-case cached_skin skin-albedo
 // ge:skill classic classicenhance
 // ge:test tests/classic_enhance_cached_test.cpp
 #pragma once
@@ -87,6 +90,13 @@ bool cached_skins(const std::filesystem::path& dir, std::string_view name, uint3
 // untouched) when the cache has none of a size that fits.
 uint32_t cached_picture(const std::filesystem::path& dir, std::string_view name, uint32_t w,
                         uint32_t h, assets::Image* out);
+
+// The enhanced copy of the model picture at `path` ("models/players/sarge/band.tga"; the pack's
+// `w` x `h`) into `*out`: the albedo, its alpha the picture's own see-through (alpha.png; 255 with
+// none); the glow (the albedo's alpha) into `*glow` when it is given. The multiple of `w` x `h` it
+// is at (1, 2, 4 or 8), 0 (and both untouched) when the cache has none of a size that fits.
+uint32_t cached_skin(const std::filesystem::path& dir, std::string_view path, uint32_t w,
+                     uint32_t h, assets::Image* out, assets::Image* glow = nullptr);
 
 // The rebaked light of map `name` (the file's stem, "e1m1" for maps/e1m1.bsp) made for a map of
 // `vertices` vertices; false (and `out` untouched) when the cache has none, it does not read, or it

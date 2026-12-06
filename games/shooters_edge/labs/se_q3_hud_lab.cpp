@@ -6,16 +6,18 @@
 // With `--pack` the pictures and letters are the player's own, the figures their models turned
 // (q3/client/q3_hud_figures.hpp), and `--backdrop-<scene>` lays a
 // scene over a picture (a frame of the game itself with its HUD off, to hold ours beside the
-// game's own). With neither, every picture's place is drawn as an outlined box, so the layout
-// reads with nothing loaded: that is what the smoke run digests. When the packs hold a recording,
-// it is also played through the game's own screen (q3/client/q3_game_screen.hpp) as the window
-// plays it, and three moments of it are drawn. The scoreboard (q3/hud/q3_scoreboard.hpp) is
-// staged twice: a free for all after a death, and a flag game of eleven; the lagometer
-// (q3/hud/q3_lagometer.hpp) once, over a troubled connection.
+// game's own); `--cache` names classic-enhance's cache of those packs, read in their pictures'
+// place as the window reads it under scr_upscale (q3_hud_draw.hpp's `cache`). With neither, every
+// picture's place is drawn as an outlined box, so the layout reads with nothing loaded: that is
+// what the smoke run digests. When the packs hold a recording, it is also played through the game's
+// own screen (q3/client/q3_game_screen.hpp) as the window plays it, and three moments of it are
+// drawn. The scoreboard (q3/hud/q3_scoreboard.hpp) is staged twice: a free for all after a death,
+// and a flag game of eleven; the lagometer (q3/hud/q3_lagometer.hpp) once, over a troubled
+// connection.
 //
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
-// ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
+// ge:keywords backdrop outlined-places enhanced-cache q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
@@ -360,7 +362,7 @@ void joined_and_recorded(gl::Lab& lab, std::span<const uint8_t> bytes, client::Q
   shared.joined_record = &record;
   const auto screen = client::make_q3_screen({.shared_2d = &shared});
   auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
-  q3.art.files = art.files, q3.art.materials = art.materials;
+  q3.art.files = art.files, q3.art.materials = art.materials, q3.art.cache = art.cache;
   ge::hud::NetHistory joined{};
   ui::DrawList dl;
   for (int frame = 1; client::next_frame(demo, error) == client::DemoRead::frame; ++frame) {
@@ -490,9 +492,12 @@ void run(gl::Lab& lab) {
     materials = cl::content::open_materials(files);
     art.files = &files;
     art.materials = &materials.book;
+    art.cache = lab.arg("cache");
   }
   const std::vector<std::pair<std::string, std::string>> inputs = {
-      {"pack", have_pack ? "the player's" : "none"}, {"icons", lab.arg("icons")}};
+      {"pack", have_pack ? "the player's" : "none"},
+      {"icons", lab.arg("icons")},
+      {"cache", art.cache.empty() ? "none" : "enhanced"}};
   gl::LabTable table{"What each moment draws",
                      {"moment", "pictures", "lines", "fills", "figures", "places with no art"},
                      {}};
@@ -538,6 +543,7 @@ const gl::LabSpec kSpec{
     "Is every part of Quake III Arena's HUD where the game puts it, in its colours, at each of "
     "the moments a match passes through?",
     {{"pack", "", "the game's packs to draw with (comma-separated paths to .pk3 files)"},
+     {"cache", "", "classic-enhance's cache of the packs, read in their pictures' place"},
      {"icons", "turned", "turned: figures where the game turns a model; flat: its flat icons"},
      {"backdrop-bar", "", "a PNG the plain bar is drawn over"},
      {"backdrop-full", "", "a PNG the full bar is drawn over"},

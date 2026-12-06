@@ -17,6 +17,7 @@
 #include "camera/pose.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -117,6 +118,17 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m), shared_2d_(setup.shared_2d), console_(setup.console) {
   art.files = setup.files;
+}
+
+void Q3GameScreen::pictures(const ClassicPictures& pics) {
+  std::filesystem::path cache = pics.enhanced ? pics.cache : std::filesystem::path{};
+  if (cache == art.cache) return;
+  // Every picture read so far was read from the other source: read each again when next asked.
+  art.cache = std::move(cache);
+  art.pictures.clear();
+  loading = {};
+  figures = {};
+  hosted_figures_ = {};
 }
 
 bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
