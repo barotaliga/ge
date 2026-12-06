@@ -54,9 +54,9 @@ void mark_burns(const detail::DecalPool& pool, double now_s,
               : static_cast<float>(look.opacity * (1 - (look.r + look.g + look.b) / 3));
     const float rgb[3] = {static_cast<float>(look.r), static_cast<float>(look.g),
                           static_cast<float>(look.b)};
-    // A fresh scorch's embers at their hottest (look_at's 2.6) are kHotEmberCd.
+    // A fresh burn's embers at their hottest (look_at's 2.6) are kHotEmberCd.
     const float ember = static_cast<float>(look.er / 2.6) * kHotEmberCd;
-    // A beam's line and a melt glow white-hot, past a scorch's dull cap.
+    // A beam's line and a melt glow white-hot, keyed past the dull cap.
     const bool hot = d.kind == detail::DecalKind::burn_line || d.kind == detail::DecalKind::melt;
     const std::span<const detail::DecalVertex> verts = detail::decal_verts(pool, i);
     const std::array<float, 3> lit = i < light.size() ? light[i] : std::array<float, 3>{1, 1, 1};

@@ -19,7 +19,7 @@ namespace ge::detail {
 namespace {
 
 constexpr DecalKindSpec kSpecs[kDecalKinds] = {
-    {"scorch", 0, 0, 0, 0.55, 80, 0.6},      {"bullet_hole", 0, 0, 0, 0.5, 60, 0},
+    {"scorch", 0, 0, 0, 0.55, 80, 0},        {"bullet_hole", 0, 0, 0, 0.5, 60, 0},
     {"blood", 120, 60, 40, 0.4, 85, 0},      {"burn_line", 0, 0, 0, 0.55, 80, 3.0},
     {"melt", 0, 0, 0, 0.4, 80, 3.0},         {"blood_pool", 120, 60, 75, 0.15, 30, 0},
     {"blood_drip", 120, 60, 40, 0.4, 50, 0}, {"blood_print", 120, 60, 30, 0.25, 30, 0},
@@ -298,14 +298,11 @@ DecalLook look_at(DecalKind kind, double age_s, double ember_s, double life_s, d
   DecalKindSpec s = decal_spec(kind);
   if (ember_s > 0) s.ember_s = ember_s;
   switch (kind) {
-    case DecalKind::scorch: {
-      // Embers: white-orange at the blast, cooling through red to nothing over `ember_s`; the
-      // cube of what is left so the glow falls as fast as the fireball dies (a mark that glowed on
-      // under the smoke read as a second, brown cloud) and lingers only as a dull red.
-      const double hot = 1 - ramp(0, s.ember_s, age_s);
-      const double k = hot * hot * hot;
-      return {0.035, 0.03, 0.025, 0.92, 0, 2.6 * k, 0.9 * k * hot, 0.2 * k * hot * hot};
-    }
+    case DecalKind::scorch:
+      // Soot only, never a glow: the floor round a blast is lit by the blast's own light, which
+      // falls off with distance; a mark the size of the fireball glowing on its own read as a flat
+      // plate of light laid on the floor, never as light.
+      return {0.035, 0.03, 0.025, 0.92, 0};
     case DecalKind::bullet_hole:
       return {0.03, 0.028, 0.026, 1, 0};  // soot-black: it must read against any wall
     case DecalKind::burn_line:

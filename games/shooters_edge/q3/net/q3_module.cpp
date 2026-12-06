@@ -287,6 +287,7 @@ const NetModule q3_net_module{
     .browse = &browse_page,
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
+    .release_defaults = [] { q3_ship_masters(true); },
 };
 
 }  // namespace shooters_edge::net
