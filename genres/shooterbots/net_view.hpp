@@ -24,8 +24,15 @@
 //          down from his head room (64 at most) `kNetGridDepth` below him, two floats: the floor's
 //          height over his own, over 64 (a step 0.28, a ledge to jump 0.6, nothing within
 //          reach -3; 1.5 a wall or a ledge out of reach) and the liquid there by its harm
+//   106    his height over the floor below (to `kNetFallReach`) over 512; 107 his depth in liquid
+//          (0 dry, 1/3 feet, 2/3 waist, 1 eyes)
+//   108..117 THE MATCH (`NetMatch`, 0 when not known): the mode one of four, his side's lead over
+//          20 (+-2) and known, the time left over 1200 s and known, his own rank 0 (first) to 1
+//          (last) and his frags less the best other player's over 20 (some play to be first)
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
+// THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
+// conditions on it. The map is no input: rows are kept a folder a map (bots_train.hpp).
 // THE GOALS are where the player will be a little later: for a recorded person the place he
 // really was once `kNetGoalNear` and `kNetGoalFar` units from here (hindsight); for a bot the
 // points that far along its route. By distance, never by time: a goal a second ahead tells the net
@@ -42,14 +49,13 @@
 // become a command
 // (`net_action`: each head's best, a rate read as the mean of its best bin and the two beside it
 // by their shares, so a turn is smooth and never the mean of a left and a right; `net_draw`: each
-// head's pick drawn by its odds).
+// head's pick drawn by its odds). Pure, deterministic (floats, core's libm), allocation-free.
 //
-// Pure, deterministic (floats, core's libm), allocation-free.
-//
-// ge:summary The trained bot's view and answer: 106 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 118 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
-// ge:keywords slope height-grid ledge liquid hazard map-independent
+// ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
+// ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -57,19 +63,22 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "core/prng.hpp"
 #include "shooter/world.hpp"
 
 namespace ge::shooterbots {
 
-inline constexpr uint32_t kNetViewVersion = 5;
+inline constexpr uint32_t kNetViewVersion = 6;
 inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
 inline constexpr int kNetGridSide = 5;
 inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
+inline constexpr int kNetMatchInputs = 10;
 inline constexpr int kNetInputs =
-    6 + kNetRays + 2 * kNetDrops + 6 + 4 + 2 * kNetGridSide * kNetGridSide;
+    6 + kNetRays + 2 * kNetDrops + 6 + 4 + 2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs;
+inline constexpr float kNetFallReach = 2048;
 inline constexpr float kNetRayReach = 768;
 inline constexpr float kNetDropNear = 64, kNetDropFar = 192, kNetDropReach = 256;
 // How far off the two goals are, units in a straight line.
@@ -82,10 +91,29 @@ inline constexpr int kNetYawBins = 21, kNetPitchBins = 9;
 inline constexpr std::array<int, kNetHeads> kNetHeadSizes = {9, 2, 2, kNetYawBins, kNetPitchBins};
 inline constexpr int kNetOutputs = 9 + 2 + 2 + kNetYawBins + kNetPitchBins;
 
+// The match kinds the view tells apart: `unknown` when the recording does not say.
+enum class NetMode : uint8_t { unknown, duel, two, four, ffa };
+
+// The match round the player as the view reads it.
+struct NetMatch {
+  NetMode mode = NetMode::unknown;
+  bool scored = false;  // `lead` is known
+  int lead = 0;         // his side's score less the best other side's
+  double left_s = -1;   // the time left, s (below 0: not known)
+  int rank = 0;         // his own place by frags among every player, 0 first (with `scored`)
+  int players = 0;      // how many play (with `scored`)
+  int own_lead = 0;     // his frags less the best other player's (with `scored`)
+};
+
+// A mode's name (`duel`, `2on2`, `4on4`, `ffa`, `unknown`), and the mode named so (false: none).
+const char* net_mode_name(NetMode mode);
+bool net_mode_of(std::string_view name, NetMode& out);
+
 struct NetSelf {
   shooter::Vec3f origin, velocity;  // units, units/s
   float yaw = 0, pitch = 0;         // the view, degrees
   shooter::Vec3f goal_near, goal_far;
+  NetMatch match;
 };
 
 // What hands do in one command.
