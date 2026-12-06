@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "hub/pages.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::hub;
 namespace gr = ge::replay;
@@ -109,7 +110,7 @@ TEST(the_page_links_minutes_and_seconds) {
 
 TEST(the_route_reads_the_archive) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-hub-radar";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   Archive a;
   std::string error;
   CHECK(archive_open(a, dir.string(), error));
@@ -131,5 +132,5 @@ TEST(the_route_reads_the_archive) {
   CHECK(count(demos, "/radar/") == 1 && has(demos, "/radar/" + with.sha));
   const Answer routed = hub_answer(Poller{}, spec(), "/radar/" + with.sha, 0, site);
   CHECK(routed.code == 200);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

@@ -15,6 +15,7 @@
 
 #include "check.hpp"
 #include "shooter/map_pack_slot.hpp"
+#include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -101,7 +102,7 @@ TEST(a_map_pack_inside_a_mounted_archive_is_found) {
 
 TEST(the_places_are_tried_in_order_and_a_wrong_candidate_is_passed_over) {
   const fs::path root = fs::temp_directory_path() / "ge_shooter_map_pack_slot";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / "Maps");
   const auto put = [&](const fs::path& p, const std::vector<uint8_t>& b) {
     std::ofstream(p, std::ios::binary)
@@ -142,5 +143,5 @@ TEST(the_places_are_tried_in_order_and_a_wrong_candidate_is_passed_over) {
   const sh::MapPackPlaces loose_places{&loose, "", ".bsp"};
   CHECK(read(slot, loose_places, "maps/top.bsp").empty());
   CHECK(read(slot, loose_places, "maps/keep.bsp") == "disk map");  // listed beside the map
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

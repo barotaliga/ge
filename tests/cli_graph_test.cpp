@@ -11,6 +11,7 @@
 #include "check.hpp"
 #include "cli/finding.hpp"
 #include "cli/graph.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -19,7 +20,7 @@ namespace {
 
 fs::path scratch() {
   const fs::path dir = fs::temp_directory_path() / "ge_cli_graph_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   return dir;
 }
@@ -49,7 +50,7 @@ TEST(a_series_is_charted_with_its_spike_noted) {
   CHECK(count_of(o.findings, Severity::note) == 1);
   CHECK(o.result.find("\"kind\":\"line\"") != std::string::npos);
   CHECK(o.text.find("after: n 400") != std::string::npos);  // both files on one chart
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_spans_file_is_a_timeline_and_zone_boxes) {
@@ -70,7 +71,7 @@ TEST(a_spans_file_is_a_timeline_and_zone_boxes) {
   CHECK(fs::exists(dir / "out" / "zones.zones.box.svg"));
   CHECK(o.result.find("\"kind\":\"spans\"") != std::string::npos);
   CHECK(o.text.find("step (ms)") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_bad_kind_or_file_is_an_error) {

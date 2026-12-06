@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace con = ge::console;
@@ -81,7 +82,7 @@ TEST(the_pack_runs_as_on_the_first_start_from_its_own_files) {
 
 TEST(cfg_nquake_is_the_last_line_of_the_player_s_files_that_sets_it) {
   const fs::path dir = fs::temp_directory_path() / "ge_nquake_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "series.cfg", "seta cfg_nquake \"1\"\n");
   write(dir / "own.cfg", "// nothing about it\nfov 100\n");
   write(dir / "off.cfg", "set cfg_nquake 0; fov 90\n");
@@ -92,14 +93,14 @@ TEST(cfg_nquake_is_the_last_line_of_the_player_s_files_that_sets_it) {
   const std::vector<fs::path> none = {dir / "own.cfg"};
   CHECK(!cl::nquake_in_files(none));
   CHECK(cl::nquake_in_files(none, true));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // Before the player's files when they hold it on (their settings then win); turned on later, the
 // pack laid over the settings as they stand, once, and again only after it was turned off.
 TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
   const fs::path dir = fs::temp_directory_path() / "ge_nquake_preset_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "config.cfg", "cfg_nquake 1\n");
   const std::vector<fs::path> files = {dir / "config.cfg"};
   {
@@ -134,5 +135,5 @@ TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
     p.check(c);  // off and on again: laid again
     CHECK(sensitivity(c) == 7.4);
   }
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

@@ -21,6 +21,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "temp_dir.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -52,7 +53,7 @@ std::vector<uint8_t> fixture_pack() {
 
 fs::path scratch(const std::string& name) {
   const fs::path p = fs::temp_directory_path() / ("shooters_edge_classicenhance_" + name);
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   fs::create_directories(p);
   return p;
 }
@@ -105,7 +106,7 @@ TEST(source_finds_the_pack_by_every_route) {
   fs::copy_file(dir / "release.zip", dir / "downloads" / "shareware.zip");
   CHECK_MSG(ce::open_source((dir / "downloads").string(), &s, &error, known), error);
   CHECK(s.pack == pack);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(source_takes_an_unknown_pack_unverified_and_refuses_damage) {
@@ -128,7 +129,7 @@ TEST(source_takes_an_unknown_pack_unverified_and_refuses_damage) {
   write(dir / "notes.txt", text("not a pack"));
   CHECK(!ce::open_source((dir / "notes.txt").string(), &s, &error));
   CHECK(error.find("neither a zip, an installer archive nor a pack") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(source_layers_the_full_games_later_packs) {
@@ -174,7 +175,7 @@ TEST(source_layers_the_full_games_later_packs) {
   CHECK(!ce::open_source(dir.string(), &s, &error, known));
   CHECK(error.find("pak1.pak") != std::string::npos &&
         error.find("does not read as a pack") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 namespace {
@@ -243,11 +244,11 @@ TEST(source_lays_a_mission_pack_over_its_base_game) {
   CHECK(std::string(latest.begin(), latest.end()) == "the pack's");
   CHECK(ge::vfs::pak_find(merged, "maps/hip2m1.bsp") != nullptr);
   // With no base game beside it, the pack is refused, naming what to put where.
-  fs::remove_all(dir / "id1");
+  ge::test::clear_dir(dir / "id1");
   CHECK(!ce::open_source((dir / "Hipnotic").string(), &s, &error));
   CHECK(error.find("Scourge of Armagon") != std::string::npos &&
         error.find("id1") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(source_knows_a_release_by_its_files_in_any_packs) {
@@ -324,7 +325,7 @@ TEST(source_knows_a_release_by_its_files_in_any_packs) {
   CHECK_MSG(s.set_note.find("1 missing (a file of 16 bytes)") != std::string::npos &&
                 s.set_note.find("1 changed (maps/e2m1.bsp)") != std::string::npos,
             s.set_note);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_known_sets_list_every_file_once_sorted) {
@@ -383,7 +384,7 @@ TEST(source_lays_out_a_game_folder_from_any_route) {
   write(dir / "blocked", text("a file, not a folder"));
   CHECK(!ce::lay_out_game(s, (dir / "blocked").string(), &written, &error));
   CHECK(error.find("--basedir") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(source_names_a_download_by_its_urls_last_segment) {

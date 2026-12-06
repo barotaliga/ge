@@ -20,6 +20,7 @@
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/q1/net/qw_match_record.hpp"
 #include "shooters_edge/q1/net/qw_remote.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace rp = ge::replay;
@@ -30,7 +31,7 @@ TEST(a_joined_recordings_input_file_holds_each_commands_pointer_counts) {
   const std::vector<uint8_t> bytes =
       cl::write_client_demo(cl::loop_script("halls", {256, 192, 24}, 120, 300));
   const fs::path dir = fs::temp_directory_path() / "ge_qw_inputs_file_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   const fs::path qwd = dir / "duel.qwd";
   std::ofstream(qwd, std::ios::binary)
@@ -79,5 +80,5 @@ TEST(a_joined_recordings_input_file_holds_each_commands_pointer_counts) {
   CHECK_MSG(counted == n, std::to_string(counted) + " with their counts");
   // The classic file is left as it was.
   CHECK(fs::file_size(qwd) == bytes.size());
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

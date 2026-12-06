@@ -60,6 +60,7 @@
 #include "shooters_edge/server/qc_server.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "shooters_edge/server/test_mod.hpp"
+#include "temp_dir.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;
@@ -842,7 +843,7 @@ TEST(showpackets_showdrop_and_cl_solid_players_are_the_classic_layer_s) {
 TEST(leaving_the_server_joined_ends_the_recording_with_its_line) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_remote_record_leave_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   for (const char* leave : {"disconnect", "reconnect"}) {
     Rig rig;
     CHECK(rig.start());
@@ -870,7 +871,7 @@ TEST(leaving_the_server_joined_ends_the_recording_with_its_line) {
 TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itself) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_remote_record_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   Rig rig;
   CHECK(rig.start());
   ge::console::Console con{false};
@@ -946,7 +947,7 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   r.demo.state.intermission = true;
   for (int f = 0; f < 5; f++) cn::remote_match_frame(r, con, 13 + f * 0.01);
   CHECK(shots.empty() && r.match.shot_frames == 0);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(rate_colours_and_password_changed_while_joined_are_told_the_server) {

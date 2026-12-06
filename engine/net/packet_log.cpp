@@ -50,7 +50,7 @@ bool packet_log_update(PacketLog& log, int mode, std::string_view folder, std::s
   const std::filesystem::path dir = std::filesystem::path(folder) / "logs";
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);
-  log.file = std::fopen((dir / file).string().c_str(), mode == 1 ? "w" : "a");
+  log.file = std::fopen((dir / file).string().c_str(), mode == 1 ? "wb" : "ab");
   if (log.file == nullptr) {
     said += "Couldn't open " + log.shown + ": " + std::strerror(errno) + "\n";
     log.mode = 0;

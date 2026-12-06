@@ -191,8 +191,9 @@ foreach(src ${GE_TEST_SOURCES})
     # meant for this test's window then never arrives (platform_devices_test). Run them alone.
     set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE)
   endif()
-  if(extra OR app_includes)
-    # A plugin's app half draws with the GPU, so its tests skip without an adapter too. The
+  if(extra OR app_includes OR name MATCHES "_gpu_")
+    # A plugin's app half draws with the GPU, so its tests skip without an adapter too, and so
+    # does a test named for the GPU (`<module>_gpu_test`, a module's compute shaders). The
     # software driver's worker threads keep allocations past exit, which the leak check
     # would report as ours; every other test keeps it.
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77

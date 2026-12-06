@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "cli/embedded.hpp"
 #include "cli/skills.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -24,7 +25,7 @@ namespace {
 // A fresh repo with an AGENTS.md that has the block, under the system's temp directory.
 fs::path fresh_repo(const std::string& name) {
   const fs::path dir = fs::temp_directory_path() / ("ge_cli_skills_test_" + name);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string error;
   write_text(dir / "AGENTS.md",
              "# Router\n\n" + std::string(kBlockBegin) + "\n" + std::string(kBlockEnd) +

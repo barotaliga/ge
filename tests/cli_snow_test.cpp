@@ -17,6 +17,7 @@
 #include "snow/press.hpp"
 #include "snow/reference.hpp"
 #include "snow/snapshot.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -26,7 +27,7 @@ namespace {
 
 fs::path saved_yard() {
   const fs::path dir = fs::temp_directory_path() / "ge_cli_snow_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   sn::LayerSpec spec;
   spec.region = {-8, -8, 8, 8};

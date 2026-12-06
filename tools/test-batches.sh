@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# The whole test suite on a disk too small for every test executable at once: everything but the
+# tests is built first, then the tests are built, run and deleted a batch at a time, and the tests
+# no batch named (the labs' smoke runs and the like) run last. CI's debug row needs it: its 1,200
+# ASan executables come to about 100 GB together, more than the runner's disk.
+#
+#   tools/test-batches.sh <preset> <batch-size> [wrapper...]
+#   tools/test-batches.sh debug 150 xvfb-run -a    # each ctest run under the wrapper
+#
+# Exits non-zero when any build or any test failed; every batch runs either way, so one round
+# names every failure.
+#
+# ge:summary The test suite built, run and deleted a batch at a time, for a disk too small for all
+# ge:keywords test batches disk ctest debug asan ci executables delete
+# ge:skill build testing
+set -uo pipefail
+
+preset="${1:?usage: tools/test-batches.sh <preset> <batch-size> [wrapper...]}"
+size="${2:?usage: tools/test-batches.sh <preset> <batch-size> [wrapper...]}"
+shift 2
+dir="build/$preset"
+status=0
+
+# Everything but the tests' executables (the Makefile's build-lean rule).
+ninja -C "$dir" -t targets all | awk -F': ' \
+  '$2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $1 } $2 ~ /_EXECUTABLE_LINKER/ && $1 !~ /^tests\// { print $1 }' |
+  grep -v '^/' | xargs ninja -C "$dir" || status=1
+
+mapfile -t exes < <(ninja -C "$dir" -t targets all | awk -F': ' '$2 ~ /_EXECUTABLE_LINKER/ && $1 ~ /^tests\// { print $1 }' | sort)
+mapfile -t all_tests < <(ctest --preset "$preset" -N | sed -n 's/^ *Test *#[0-9]*: *//p')
+declare -A is_exe=()
+for e in "${exes[@]}"; do is_exe["${e#tests/}"]=1; done
+
+echo "test-batches: ${#exes[@]} test executables in batches of $size, then the rest"
+for ((i = 0; i < ${#exes[@]}; i += size)); do
+  batch=("${exes[@]:i:size}")
+  echo "::group::test-batches: build $((i + 1))-$((i + ${#batch[@]})) of ${#exes[@]}"
+  ninja -C "$dir" -k 0 "${batch[@]}" || status=1
+  echo "::endgroup::"
+  names=()
+  for e in "${batch[@]}"; do names+=("${e#tests/}"); done
+  regex="^($(IFS='|'; echo "${names[*]}"))\$"
+  "$@" ctest --preset "$preset" -R "$regex" || status=1
+  rm -f "${batch[@]/#/$dir/}" "${batch[@]/#/$dir/}.exe"
+done
+
+rest=()
+for t in "${all_tests[@]}"; do [[ -n "${is_exe[$t]:-}" ]] || rest+=("$t"); done
+if ((${#rest[@]} > 0)); then
+  echo "test-batches: the ${#rest[@]} tests no batch named"
+  regex="^($(IFS='|'; echo "${rest[*]}"))\$"
+  "$@" ctest --preset "$preset" -R "$regex" || status=1
+fi
+exit $status

@@ -20,6 +20,7 @@
 #include "net/file_server.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooter/map_repo.hpp"
+#include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -149,7 +150,7 @@ TEST(a_map_is_fetched_in_each_shape_and_kept) {
   s.files["two/fortress/package/yard/run.cfg"] = text("never asked");
   const std::vector<sh::MapRepo> repos = {repo_at(s, "one"), repo_at(s, "two")};
   const fs::path dir = fs::temp_directory_path() / "ge_shooter_map_repo";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   double now = 0;
   sh::MapRepoFetch f;
   std::string kept;
@@ -227,7 +228,7 @@ TEST(a_map_is_fetched_in_each_shape_and_kept) {
   CHECK(f.state == sh::MapRepoState::failed && f.error == "no map repository is set");
   CHECK(!sh::map_repo_keep(f, dir.string(), &kept, &error));
   gn::file_server_close(s.server);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // A map carrying its own files as a zip on its end opens them as its pack when it is read.

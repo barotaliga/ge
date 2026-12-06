@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -65,7 +66,7 @@ std::string text_of(const cl::SearchPath& sp, const std::string& name) {
 // <root>/mod: pak0 (sound y "mod"), a loose readme.
 fs::path make_tree() {
   const fs::path root = fs::temp_directory_path() / "ge_se_files_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(ge::classic::content::q1_profile().base_dir);
   write_pack(base / "pak0.pak", {{"maps/a.bsp", bytes_of("A")},
                                  {"maps/start.bsp", bytes_of("S")},
@@ -98,13 +99,13 @@ TEST(the_base_folder_layers_its_packs_and_loose_files) {
   CHECK_MSG(path.starts_with("Current search path:\n"), path);
   const size_t p1 = path.find("PAK1.PAK (1 files)"), p0 = path.find("pak0.pak (3 files)");
   CHECK_MSG(p1 != std::string::npos && p0 != std::string::npos && p1 < p0, path);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(q2_s_folders_rank_their_packs_over_their_loose_files) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const fs::path root = fs::temp_directory_path() / "ge_se_files_q2";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(two.base_dir);
   write_pack(base / "pak0.pak",
              {{"pics/a.pcx", bytes_of("pak0")}, {"pics/b.pcx", bytes_of("pak0")}});
@@ -121,12 +122,12 @@ TEST(q2_s_folders_rank_their_packs_over_their_loose_files) {
   CHECK(text_of(sp, "pics/c.pcx") == "loose");  // a loose file no pack holds
   CHECK(text_of(sp, "pics/b.pcx") == "pak0");   // the base folder over the root archive
   CHECK(text_of(sp, "pics/d.pcx") == "kpf");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_maps_coloured_light_is_found_beside_it_then_in_lits) {
   const fs::path root = fs::temp_directory_path() / "ge_se_files_lit_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::string base(ge::classic::content::q1_profile().base_dir);
   write_pack(root / base / "pak0.pak", {{"maps/a.bsp", bytes_of("A")},
                                         {"maps/a.lit", bytes_of("beside")},
@@ -144,12 +145,12 @@ TEST(a_maps_coloured_light_is_found_beside_it_then_in_lits) {
   CHECK(std::string(lit.begin(), lit.end()) == "kept b" && found == "lits/b.lit");
   found.clear();
   CHECK(cl::map_lit(sp, "c", store, &found).empty() && found.empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_sky_boxs_six_pictures_are_found_each_by_its_own_path_and_format) {
   const fs::path root = fs::temp_directory_path() / "ge_se_files_sky_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::string base(ge::classic::content::q1_profile().base_dir);
   // rt, bk and lf in the pack under env/; ft as a png under gfx/env/; up with an underscore; dn
   // both as a tga and a pcx, the tga first.
@@ -177,7 +178,7 @@ TEST(a_sky_boxs_six_pictures_are_found_each_by_its_own_path_and_format) {
   CHECK(!cl::sky_box_files(again, "dusk", &found, &missing) && missing == "up");
   CHECK(!cl::sky_box_files(again, "../dusk", &found, &missing));
   CHECK(!cl::sky_box_files(again, "", &found, &missing));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_mod_folder_sits_over_the_base) {
@@ -199,7 +200,7 @@ TEST(a_mod_folder_sits_over_the_base) {
   // A file written into the game folder after the mount is found.
   write(root / "mod" / "demos" / "new.dem", bytes_of("fresh"));
   CHECK(text_of(sp, "demos/new.dem") == "fresh");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_missing_game_folder_says_where_to_point) {
@@ -234,7 +235,7 @@ TEST(the_content_packs_key_the_cache_as_the_pipeline_does) {
   const std::string key = ge::classic::set_key(digests);
   CHECK(key.size() == 64 && key != digests[0]);
   CHECK(ge::classic::set_key({&digests[0], 1}) == digests[0]);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A mission pack mounted over the base game: its packs follow the base's in the cache's key, and
@@ -268,7 +269,7 @@ TEST(a_mission_pack_keys_its_cache_laid_over_the_base_game) {
   CHECK_MSG(cl::open_game_dir(root.string(), "mod", mod, error), error);
   CHECK(cl::content_packs_with_mission(mod).size() == 2);
   CHECK(cl::content_cache(mod, cache) == base_dir);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_content_zip_standing_in_for_the_first_pack_keys_the_cache) {
@@ -297,7 +298,7 @@ TEST(a_content_zip_standing_in_for_the_first_pack_keys_the_cache) {
   packs = cl::content_packs(again);
   CHECK(packs.size() == 2);
   for (const auto p : packs) CHECK(ge::assets::sha256_hex(p) != ge::assets::sha256_hex(zip));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The release's words by key: from its own archive (a `*.kpf` zip) beside the game folder, or a
@@ -310,7 +311,7 @@ TEST(the_releases_words_come_from_its_archive_beside_the_game_folder) {
   CHECK_MSG(cl::open_game_dir(root.string(), base, sp, error), error);
   CHECK(cl::localized_text(sp) == nullptr);
   const fs::path other = fs::temp_directory_path() / "ge_se_files_test_words";
-  fs::remove_all(other);
+  ge::test::clear_dir(other);
   const fs::path game = other / base;
   fs::create_directories(game);
   write(other / "Release.KPF",
@@ -327,14 +328,14 @@ TEST(the_releases_words_come_from_its_archive_beside_the_game_folder) {
   CHECK_MSG(cl::open_game_dir(root.string(), base, loose, error), error);
   const auto first = cl::localized_text(loose);
   CHECK(first != nullptr && first->words.at("qc_nailgun") == "Loose");
-  fs::remove_all(other);
-  fs::remove_all(root);
+  ge::test::clear_dir(other);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
   namespace cc = ge::classic::content;
   const fs::path root = fs::temp_directory_path() / "ge_se_files_colormap";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   // Quake: 64 rows of 256 indices and one byte after them, as the lump has.
   constexpr size_t kRows = size_t(64) * 256;
   std::vector<uint8_t> lump(kRows + 1);
@@ -384,14 +385,14 @@ TEST(the_colormap_is_read_raw_from_a_lump_or_from_the_top_of_a_picture) {
       cl::open_game_dir(root.string(), std::string(cc::q1_profile().base_dir), short_one, error),
       error);
   CHECK(cc::game_colormap(short_one).empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(quake_iii_arenas_folder_mounts_its_zips_in_name_order_over_its_loose_files) {
   namespace cc = ge::classic::content;
   const cc::Profile& q3 = *cc::find_profile("q3");
   const fs::path root = fs::temp_directory_path() / "ge_se_files_q3_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(q3.base_dir);
   const auto zip = [](const Files& files) { return ge::vfs::write_stored_zip(files); };
   // Each zip says who it is in `who.txt`; the name order is _late, pak0, pak10, pak2, zz.
@@ -452,7 +453,7 @@ TEST(quake_iii_arenas_folder_mounts_its_zips_in_name_order_over_its_loose_files)
   std::vector<uint8_t> store;
   CHECK(cc::game_palette(sp, store, q3).empty());
   CHECK(cc::game_colormap(sp, q3).empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(each_games_load_order_is_its_own) {

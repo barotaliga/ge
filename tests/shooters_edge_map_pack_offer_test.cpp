@@ -29,6 +29,7 @@
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "shooters_edge_q2_rig.hpp"
+#include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 
@@ -183,7 +184,7 @@ TEST(a_q2_server_names_its_map_pack_to_a_client_that_agreed_it) {
 TEST(a_map_fetched_file_by_file_is_kept_as_its_pack) {
   const cc::Profile& q1 = cc::q1_profile();
   const fs::path root = fs::temp_directory_path() / "ge_se_map_pack_keeper";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(q1.base_dir);
   fs::create_directories(base);
   std::vector<uint8_t> pak;
@@ -216,5 +217,5 @@ TEST(a_map_fetched_file_by_file_is_kept_as_its_pack) {
   cc::map_pack_begins(keeper, "maps/start.bsp");
   CHECK(!cc::keep_in_map_pack(files, keeper, "sound/other.wav", hum, &kept, error));
   CHECK(cc::open_map_pack_of(files).files == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

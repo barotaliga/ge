@@ -24,6 +24,7 @@
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/settings.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
@@ -62,7 +63,7 @@ std::string joined(const std::vector<std::string>& v) {
 
 TEST(an_install_s_configs_run_in_its_bundled_client_s_order) {
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / "id1" / "pak0.pak", "");
   write(root / kGame / "default.cfg", "mark default\n");
   write(root / kGame / "autoexec.cfg", "mark autoexec\n");
@@ -88,7 +89,7 @@ TEST(q2_s_install_runs_its_client_s_order) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_two";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / base / "pak0.pak", "");
 #ifdef _WIN32
   write(root / base / "q2config.cfg", "mark main\n");
@@ -118,7 +119,7 @@ TEST(a_game_change_runs_quake_ii_s_autoexecs_after_its_settings_when_fs_autoexec
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_change";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / base / "pak0.pak", "");
   write(root / base / "default.cfg", "mark default\n");
   write(root / base / "autoexec.cfg", "mark autoexec\n");
@@ -152,7 +153,7 @@ TEST(a_game_change_runs_quake_ii_s_autoexecs_after_its_settings_when_fs_autoexec
 
 TEST(fs_default_on_the_command_line_keeps_default_cfg_from_the_start) {
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_nodefault";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / "id1" / "pak0.pak", "");
   write(root / kGame / "default.cfg", "mark default\n");
   write(root / kGame / "autoexec.cfg", "mark autoexec\n");
@@ -168,7 +169,7 @@ TEST(q2_s_default_cfg_comes_from_its_pack_keeping_the_console_keys) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_pack";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::vector<uint8_t> pack;
   std::string error;
   const std::string defaults = "unbindall\nmark packdefault\n";
@@ -196,7 +197,7 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_moves";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::vector<uint8_t> pack;
   std::string error;
   const std::string defaults =
@@ -236,7 +237,7 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
 
 TEST(with_no_main_config_the_engine_s_order_runs) {
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_bare";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / "id1" / "pak0.pak", "");
   write(root / "id1" / "autoexec.cfg", "mark autoexec\n");
   write(cl::settings_dir(root.string(), "id1") / "config.cfg", "mark own\nno_such_setting 2\n");
@@ -249,7 +250,7 @@ TEST(with_no_main_config_the_engine_s_order_runs) {
 
 TEST(the_host_s_own_words_come_back_after_the_configs_run) {
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_host";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / "id1" / "pak0.pak", "");
   write(root / kGame / "autoexec.cfg", "a_word_nobody_knows\n");
   Marks m;
@@ -286,7 +287,7 @@ void write_pack(const fs::path& file,
 TEST(a_quake_mod_s_pack_default_cfg_runs_what_it_adds_to_the_base_s) {
   const std::string base(first().base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_mod";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_pack(root / base / "pak0.pak",
              {{"default.cfg", "unbindall\nmark base\nbind 0 \"impulse 0\"\n"}});
   write_pack(root / "hipnotic" / "pak0.pak",
@@ -306,7 +307,7 @@ TEST(a_quake_mod_s_pack_default_cfg_runs_what_it_adds_to_the_base_s) {
   b.con.set_search_path(cl::config_dirs(root.string(), base, first()));
   cl::start_configs(b.con, root.string(), base, first(), {});
   CHECK(b.con.binds().get(ge::console::BindMode::game, "9").empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A mission pack's own quake.rc names the recordings its title plays; the base folder's list is
@@ -314,7 +315,7 @@ TEST(a_quake_mod_s_pack_default_cfg_runs_what_it_adds_to_the_base_s) {
 TEST(a_mod_s_quake_rc_names_the_title_s_demos) {
   const std::string base(first().base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_demos";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_pack(root / base / "pak0.pak", {{"quake.rc", "startdemos demo1 demo2 demo3\n"}});
   write_pack(root / "hipnotic" / "pak0.pak",
              {{"quake.rc",
@@ -328,7 +329,7 @@ TEST(a_mod_s_quake_rc_names_the_title_s_demos) {
   CHECK(cl::mod_startdemos(root.string(), "plain", first()).empty());
   write(root / "plain" / "quake.rc", "startdemos own1\n");
   CHECK(cl::mod_startdemos(root.string(), "plain", first()) == "own1");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // Quake II's pack names its first map in an `alias newgame` line, which the window reads itself:
@@ -338,7 +339,7 @@ TEST(q2_s_pack_newgame_alias_is_left_to_the_window_s_own_command) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_newgame";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_pack(root / base / "pak0.pak",
              {{"default.cfg",
                "mark before\nalias   newgame \" killserver ; map *ntro.cin+base1\"\n"
@@ -362,7 +363,7 @@ TEST(q2_s_pack_newgame_alias_is_left_to_the_window_s_own_command) {
 TEST(a_quake_ii_pack_s_default_cfg_names_the_title_s_demos) {
   const ge::classic::content::Profile& q2 = *ge::classic::content::find_profile("q2");
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_q2_demos";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_pack(root / std::string(q2.base_dir) / "pak0.pak", {{"default.cfg", "bind w +forward\n"}});
   write_pack(root / "xatrix" / "pak0.pak",
              {{"default.cfg",
@@ -373,7 +374,7 @@ TEST(a_quake_ii_pack_s_default_cfg_names_the_title_s_demos) {
             cl::mod_startdemos(root.string(), "xatrix", q2, "q2demo1"));
   fs::create_directories(root / "plain");
   CHECK(cl::mod_startdemos(root.string(), "plain", q2, "q2demo1") == "q2demo1");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The series' one config keeps only the keys the player changed: Quake II's own defaults (its
@@ -383,7 +384,7 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_binds";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / base / "pak0.pak", "");
   write(root / base / "default.cfg", "unbindall\nbind 1 \"use Blaster\"\nbind space +moveup\n");
   write(root / "id1" / "pak0.pak", "");

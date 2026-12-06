@@ -14,6 +14,7 @@
 #include "account/join_service.hpp"
 #include "check.hpp"
 #include "net/crypto.hpp"
+#include "temp_dir.hpp"
 
 namespace ga = ge::account;
 namespace gn = ge::net;
@@ -28,7 +29,7 @@ int64_t now_us() { return g_now; }
 
 std::string fresh_dir(const char* name) {
   const fs::path p = fs::temp_directory_path() / name;
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   fs::create_directories(p);
   return p.string();
 }

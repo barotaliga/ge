@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace fs = std::filesystem;
@@ -68,7 +69,7 @@ std::vector<uint8_t> map_naming(const std::string& sound) {
 
 TEST(map_pack_plans_packs_one_map_and_repacks_a_folder) {
   const fs::path root = fs::temp_directory_path() / "ge_secli_map_pack";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(cc::q1_profile().base_dir);
   std::vector<uint8_t> pak;
   std::string error, out;
@@ -115,5 +116,5 @@ TEST(map_pack_plans_packs_one_map_and_repacks_a_folder) {
 
   CHECK(run({"map", "pack"}, out, root) == 2);
   CHECK(run({"map", "pack", "start"}, out, root) == 1);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

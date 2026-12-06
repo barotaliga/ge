@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/video_cfg.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -195,7 +196,7 @@ TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_com
   CHECK(!ce.flames);        // video.cfg's own choice
   CHECK(video.fps == 30 && video.size == "720p");
   CHECK(!video.text);  // the command line
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 
   // With no video.cfg anywhere the defaults alone.
   con.execute("r_look classic\n");
