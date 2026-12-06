@@ -116,6 +116,10 @@ int main(int argc, char** argv) {
         "<folder>]: fs_basegame q2 serves Quake II's rules on its own protocol, q3 Quake III "
         "Arena's on its own, fs_basedir_<id> is its install (when no --root); -game runs a mod's "
         "folder over the base game\n");
+#ifdef NDEBUG
+  // A release build's server is found where the game's players look; a debug build's nowhere.
+  if (module != nullptr && module->release_defaults != nullptr) module->release_defaults();
+#endif
   const ge::server::ServerGame& game =
       module != nullptr ? module->server_game() : shooters_edge::net::qw_game();
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.

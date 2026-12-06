@@ -38,6 +38,10 @@ struct Q3Serve;
 constexpr uint16_t kPortQ3 = 27960;
 
 const ge::server::ServerGame& q3_dedicated_game();
+// The community's masters (`kQ3CommunityMasters`) made sv_master1..3's defaults (on), or none
+// (off, the start): the shipped program's release build turns it on before the server is made.
+void q3_ship_masters(bool on);
+extern const char* const kQ3CommunityMasters[3];
 // The served match behind a game `q3_dedicated_game().create` made (a test's and a lab's look).
 Q3Serve& q3_dedicated_serve(void* game);
 
