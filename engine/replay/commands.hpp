@@ -25,6 +25,18 @@
 //   mouse    two zig-zag varints       the pointer's raw counts right and down during the command,
 //            where the recorder is the player's own machine; never carried over
 //
+// THE WEAPONS SECTION follows the commands when any command of the chunk changed the weapon in
+// its player's hands or fired one (a chunk with neither ends after its commands, so a game that
+// fills neither writes the bytes it always did, and a chunk written before the section existed
+// reads as one with none):
+//
+//   count    varint: the entries that follow, each about one command of the chunk
+//   gap      varint: the entry's command, counted from the one after the entry before (0: next)
+//   mask     a byte: kCmdWeapon, kCmdFired
+//   weapon   varint                    the weapon in the player's hands as the command ran, by
+//            the game's number (the meta names them); carried over like the buttons
+//   fired    varint                    the weapon that shot during the command; never carried over
+//
 // THE STATE A READER KEEPS (`CommandState`: each player's last command) starts over at every block
 // of the stream, so a block reads on its own and a seek or a late viewer starts at any of them:
 // the writer calls `commands_reset` when a block ends, the reader when one begins.
@@ -32,7 +44,9 @@
 // THE META a stream with this track carries in its header (`commands_meta`): `commands` (who
 // recorded: `server`, every player as the server ran them; `client`, the recorder's own),
 // `command_buttons` (the bits' names from bit 0 up, spaces between: "attack jump use"),
-// `command_view` and `command_move` (the units, as words a person reads).
+// `command_view` and `command_move` (the units, as words a person reads), and `command_weapons`
+// (the weapons' names from number 1 up, spaces between: "axe shotgun"; absent when the game
+// records no weapons).
 //
 //   commands_chunk(state, commands, out)        a chunk's bytes
 //   read_commands(state, chunk, out, error)     a chunk's commands appended to `out`
@@ -42,6 +56,7 @@
 // ge:keywords commands track player-input usercmd keys buttons keystrokes mouse view-angles move
 // ge:keywords commands_chunk read_commands commands_reset commands_meta stream_commands
 // ge:keywords player-command command-state input-recording demo-inputs training-data
+// ge:keywords weapon-fired weapon-in-hand shots command_weapons weapon_name
 // ge:skill replay
 // ge:test tests/replay_commands_test.cpp
 #pragma once
@@ -59,6 +74,8 @@ namespace ge::replay {
 // The mask's bits: which fields follow.
 constexpr uint8_t kCmdMsec = 1, kCmdButtons = 2, kCmdPitch = 4, kCmdYaw = 8, kCmdRoll = 16,
                   kCmdMove = 32, kCmdSelect = 64, kCmdMouse = 128;
+// The weapons section's mask bits.
+constexpr uint8_t kCmdWeapon = 1, kCmdFired = 2;
 
 // The most player slots a chunk may name (a damaged chunk is refused past it).
 constexpr uint32_t kCommandPlayers = 1024;
@@ -72,6 +89,8 @@ struct PlayerCommand {
   float move[3] = {};     // forward, right, up
   int32_t select = 0;     // a weapon or an impulse chosen with it (0: none)
   int32_t mouse[2] = {};  // raw counts right and down (0, 0 from a server)
+  uint32_t weapon = 0;    // the weapon in hand as it ran, by the game's number (0: none, unknown)
+  uint32_t fired = 0;     // the weapon that shot during it (0: no shot)
   friend bool operator==(const PlayerCommand&, const PlayerCommand&) = default;
 };
 
@@ -80,6 +99,8 @@ struct CommandState {
   std::vector<PlayerCommand> last;  // by player slot
   std::vector<uint8_t> seen;        // 1: the slot has a command in this block
   std::vector<uint8_t> scratch;     // the writer's: one command's fields before its mask
+  std::vector<uint8_t> weapons;     // the writer's: the chunk's weapons section
+  std::vector<uint8_t> had;         // the reader's: 1 where a command's weapon was written
 };
 
 // The state started over: at each block's end when writing, at each block's start when reading.
@@ -98,6 +119,7 @@ inline constexpr std::string_view kCommandsBy = "commands";
 inline constexpr std::string_view kCommandButtons = "command_buttons";
 inline constexpr std::string_view kCommandView = "command_view";
 inline constexpr std::string_view kCommandMove = "command_move";
+inline constexpr std::string_view kCommandWeapons = "command_weapons";
 
 // What a game says about its commands, once, for the header.
 struct CommandLayout {
@@ -105,13 +127,16 @@ struct CommandLayout {
   std::string buttons;        // the bits' names from bit 0 up: "attack jump use"
   std::string view = "degrees: pitch down, yaw left, roll right";
   std::string move = "units a second: forward, right, up";
+  std::string weapons;  // the weapons' names from number 1 up: "axe shotgun" ("": none recorded)
 };
-// The layout's four meta pairs appended to `meta`.
+// The layout's meta pairs appended to `meta` (`command_weapons` only when it names any).
 void commands_meta(const CommandLayout& layout, Meta& meta);
 // The layout a header's meta holds; false when the stream has no commands track.
 bool commands_layout(const Meta& meta, CommandLayout& out);
 // The name of button `bit` in `layout` ("" when it has none).
 std::string button_name(const CommandLayout& layout, int bit);
+// The name of weapon `number` in `layout` ("" for 0 or a number it does not name).
+std::string weapon_name(const CommandLayout& layout, uint32_t number);
 
 // A command with when the game ran it: its chunk's time.
 struct TimedCommand {
