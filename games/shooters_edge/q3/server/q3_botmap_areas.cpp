@@ -1,0 +1,677 @@
+// ge:summary A bot map's areas from its space: leaves to areas, floor cuts, joins, the records
+// ge:keywords q3 bot-map aas-build botmap areas gravity-cut area-merge face-merge q3_botmap_areas
+// ge:skill bots shooter brush
+// ge:test tests/shooters_edge_q3_botmap_test.cpp
+#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace shooters_edge::server {
+
+using mapc::PlaneD;
+using mapc::V3;
+using mapc::Winding;
+
+namespace {
+
+constexpr double kFloor = 0.7;        // a face whose normal rises this much is stood on
+constexpr double kBulge = 0.3;        // a joined area may reach this far past a face's plane
+constexpr double kCutOn = 0.2;        // a corner this near a cut stays whole on its side
+constexpr double kCutCrosses = 0.4;   // a face reaching past this either side is split by a cut
+constexpr double kCutSliver = 1.0;    // a face ending nearer a cut than this leaves a sliver
+constexpr double kCornerShare = 0.1;  // corners nearer than this are one corner
+constexpr int32_t kLiquids = kQ3AasWater | kQ3AasLava | kQ3AasSlime;
+constexpr V3 kUp = {0, 0, 1};
+
+// A face while the areas are worked on: wound counter-clockwise seen from in front.
+struct Pane {
+  int plane = 0;           // oriented id; its front is `area[0]`
+  int area[2] = {-1, -1};  // in front, behind (−1: solid)
+  int32_t kind = 0;        // the bot map's face bits
+  Winding w;
+  bool gone = false;
+};
+
+struct Room {
+  int32_t presence = 0, holds = 0;
+  std::vector<int> panes;
+  int into = -1;  // the room it was joined into
+  bool gone = false;
+};
+
+// Below a fork, by the side of its plane: a fork (positive), a room (−1 − room), solid (0).
+struct Fork {
+  int plane = 0;  // oriented id; child[0] in front
+  int child[2] = {0, 0};
+};
+int room_code(int room) { return -1 - room; }
+int code_room(int code) { return -1 - code; }
+
+struct Work {
+  mapc::Planes planes;
+  std::vector<Pane> panes;
+  std::vector<Room> rooms;
+  std::vector<Fork> forks;  // forks[0].child[0] holds the top
+  // Where each room hangs in the tree: its fork and which child.
+  std::vector<std::pair<int, int>> hung;
+
+  // The plane facing into `room` across pane `p`.
+  PlaneD inward(int p, int room) const {
+    const Pane& pane = panes[static_cast<size_t>(p)];
+    return planes.oriented(pane.area[0] == room ? pane.plane : pane.plane ^ 1);
+  }
+  bool floor(int p) const { return (panes[static_cast<size_t>(p)].kind & kQ3AasFaceGround) != 0; }
+  // An opening below `room`: a pane into another room whose plane faces up into this one.
+  bool drop(int p, int room) const {
+    const Pane& pane = panes[static_cast<size_t>(p)];
+    if (pane.kind & (kQ3AasFaceGround | kQ3AasFaceSolid)) return false;
+    return mapc::dot(inward(p, room).n, kUp) > kFloor;
+  }
+  Room& room(int r) { return rooms[static_cast<size_t>(r)]; }
+  Pane& pane(int p) { return panes[static_cast<size_t>(p)]; }
+};
+
+// `w` wound counter-clockwise seen from where `n` points.
+Winding wound_round(Winding w, const V3& n) {
+  V3 turn = {0, 0, 0};
+  for (size_t i = 0; i < w.size(); ++i) {
+    const V3& a = w[i];
+    const V3& b = w[(i + 1) % w.size()];
+    turn = mapc::add(turn, mapc::cross(a, b));
+  }
+  if (mapc::dot(turn, n) < 0) std::reverse(w.begin(), w.end());
+  return w;
+}
+
+// THE ROOMS FROM THE LEAVES: each open leaf a room, each portal of one a pane; the tree's nodes
+// become forks with the rooms hung where their leaves were.
+void rooms_of_leaves(const Q3BotSpace& space, Work& k) {
+  const std::vector<mapc::Node>& nodes = space.tree.nodes;
+  std::vector<int> room_of(nodes.size(), -1), fork_of(nodes.size(), 0);
+  k.forks.emplace_back();
+  for (size_t n = 0; n < nodes.size(); ++n) {
+    if (nodes[n].plane >= 0) {
+      fork_of[n] = static_cast<int>(k.forks.size());
+      k.forks.push_back({nodes[n].plane * 2, {0, 0}});
+    } else if (space.presence[n] != 0 && !nodes[n].outside) {
+      room_of[n] = static_cast<int>(k.rooms.size());
+      Room r;
+      r.presence = space.presence[n];
+      r.holds = space.holds[n];
+      k.rooms.push_back(std::move(r));
+    }
+  }
+  k.hung.assign(k.rooms.size(), {0, 0});
+  const auto code_of = [&](int n, int fork, int side) {
+    const auto at = static_cast<size_t>(n);
+    if (nodes[at].plane >= 0) return fork_of[at];
+    if (room_of[at] < 0) return 0;
+    k.hung[static_cast<size_t>(room_of[at])] = {fork, side};
+    return room_code(room_of[at]);
+  };
+  k.forks[0].child[0] = code_of(space.tree.head, 0, 0);
+  for (size_t n = 0; n < nodes.size(); ++n) {
+    if (nodes[n].plane < 0) continue;
+    for (int side = 0; side < 2; ++side) {
+      Fork& f = k.forks[static_cast<size_t>(fork_of[n])];
+      f.child[side] = code_of(nodes[n].child[side], fork_of[n], side);
+    }
+  }
+  for (const mapc::Portal& portal : space.tree.portals) {
+    if (portal.nodes[0] < 0 || portal.nodes[1] < 0) continue;
+    const int a = room_of[static_cast<size_t>(portal.nodes[0])];
+    const int b = room_of[static_cast<size_t>(portal.nodes[1])];
+    if (a < 0 && b < 0) continue;
+    Pane p;
+    p.plane = a >= 0 ? portal.plane * 2 : portal.plane * 2 + 1;
+    p.area[0] = a >= 0 ? a : b;
+    p.area[1] = a >= 0 ? b : -1;
+    p.w = wound_round(portal.w, k.planes.oriented(p.plane).n);
+    const int32_t here = k.room(p.area[0]).holds & kLiquids;
+    // Beyond the region's box is the void a map open to it keeps: air, never a wall or floor.
+    const int beyond = portal.nodes[a >= 0 ? 1 : 0];
+    const bool void_side = nodes[static_cast<size_t>(beyond)].outside;
+    if (p.area[1] < 0 && void_side) {
+      p.kind = 0;
+    } else if (p.area[1] < 0) {
+      p.kind = kQ3AasFaceSolid;
+      if (mapc::dot(k.planes.oriented(p.plane).n, kUp) > kFloor) p.kind |= kQ3AasFaceGround;
+    } else if (here != 0) {
+      p.kind = kQ3AasFaceLiquid;
+      if ((k.room(p.area[1]).holds & kLiquids) == 0) p.kind |= kQ3AasFaceLiquidTop;
+    }
+    const int id = static_cast<int>(k.panes.size());
+    k.panes.push_back(std::move(p));
+    k.room(k.panes.back().area[0]).panes.push_back(id);
+    if (k.panes.back().area[1] >= 0) k.room(k.panes.back().area[1]).panes.push_back(id);
+  }
+}
+
+// THE FLOOR CUTS. The rooms' panes reached past a plane, either side, and how badly a cut there
+// splits them.
+struct CutCost {
+  bool fits = false;
+  int split = 0, split_floors = 0, slivers = 0;
+  int score() const { return 100 - split - 2 * split_floors - 1000 * slivers; }
+};
+
+// The part of `plane` inside `room`.
+Winding inside(const Work& k, int room, const PlaneD& plane) {
+  Winding w = mapc::base_winding(plane);
+  for (const int p : k.rooms[static_cast<size_t>(room)].panes) {
+    w = mapc::clip_behind(w, mapc::flip(k.inward(p, room)), 0);
+    if (w.empty()) break;
+  }
+  return w;
+}
+
+CutCost cost_of(const Work& k, int room, int plane) {
+  CutCost c;
+  const PlaneD cut = k.planes.oriented(plane);
+  for (const int p : k.rooms[static_cast<size_t>(room)].panes)
+    if ((k.panes[static_cast<size_t>(p)].plane >> 1) == (plane >> 1)) return c;
+  if (mapc::tiny(inside(k, room, cut))) return c;
+  for (const int p : k.rooms[static_cast<size_t>(room)].panes) {
+    double most = 0, least = 0;
+    for (const V3& x : k.panes[static_cast<size_t>(p)].w) {
+      const double d = mapc::dist(cut, x);
+      most = std::max(most, d);
+      least = std::min(least, d);
+    }
+    if ((most > kCutOn && most < kCutSliver) || (least < -kCutOn && least > -kCutSliver))
+      ++c.slivers;
+    if (most > kCutCrosses && least < -kCutCrosses) {
+      ++c.split;
+      if (k.floor(p)) ++c.split_floors;
+    }
+  }
+  c.fits = true;
+  return c;
+}
+
+// Which side of `cut` the winding is on: 1 in front, −1 behind, 0 both or neither.
+int side_of(const Winding& w, const PlaneD& cut) {
+  bool front = false, back = false;
+  for (const V3& x : w) {
+    const double d = mapc::dist(cut, x);
+    front = front || d > kCornerShare;
+    back = back || d < -kCornerShare;
+  }
+  return front == back ? 0 : front ? 1 : -1;
+}
+
+// The best upright cut between a floor and a drop of `room`, as an oriented plane id; −1 none.
+int best_cut(Work& k, int room) {
+  std::vector<int> floors, drops;
+  for (const int p : k.room(room).panes) {
+    if (mapc::tiny(k.pane(p).w)) continue;
+    if (k.floor(p)) floors.push_back(p);
+    if (k.drop(p, room)) drops.push_back(p);
+  }
+  if (floors.empty() || drops.empty()) return -1;
+  std::vector<int> tried;
+  int best = -1, best_score = 0;
+  const auto try_edges = [&](const Winding& w, const Winding& f, const Winding& d) {
+    for (size_t i = 0; i < w.size(); ++i) {
+      const V3 along = mapc::sub(w[(i + 1) % w.size()], w[i]);
+      if (mapc::length(along) < kCornerShare) continue;
+      const V3 n = mapc::normalized(mapc::cross(along, kUp));
+      const PlaneD raw{n, mapc::dot(n, w[i])};
+      const int s_floor = side_of(f, raw), s_drop = side_of(d, raw);
+      if (s_floor == 0 || s_drop == 0 || s_floor == s_drop) continue;
+      const int plane = k.planes.find(raw);
+      if (std::find(tried.begin(), tried.end(), plane) != tried.end()) continue;
+      tried.push_back(plane);
+      const CutCost c = cost_of(k, room, plane);
+      if (c.fits && (best < 0 || c.score() > best_score)) {
+        best = plane;
+        best_score = c.score();
+      }
+    }
+  };
+  for (const int f : floors)
+    for (const int d : drops) {
+      try_edges(k.pane(f).w, k.pane(f).w, k.pane(d).w);
+      try_edges(k.pane(d).w, k.pane(f).w, k.pane(d).w);
+    }
+  return best;
+}
+
+void swap_pane(Room& r, int was, std::initializer_list<int> now) {
+  r.panes.erase(std::remove(r.panes.begin(), r.panes.end(), was), r.panes.end());
+  for (const int p : now)
+    if (p >= 0) r.panes.push_back(p);
+}
+
+// `room` cut in two by `plane`: the halves take its place in the tree under a new fork.
+void cut_room(Work& k, int room, int plane) {
+  const PlaneD cut = k.planes.oriented(plane);
+  const int halves[2] = {static_cast<int>(k.rooms.size()), static_cast<int>(k.rooms.size()) + 1};
+  for (int h = 0; h < 2; ++h) {
+    Room r;
+    r.presence = k.room(room).presence;
+    r.holds = k.room(room).holds;
+    k.rooms.push_back(std::move(r));
+  }
+  Pane seam;
+  seam.plane = plane;
+  seam.area[0] = halves[0];
+  seam.area[1] = halves[1];
+  seam.w = wound_round(inside(k, room, cut), cut.n);
+  const int seam_id = static_cast<int>(k.panes.size());
+  k.panes.push_back(std::move(seam));
+  k.room(halves[0]).panes.push_back(seam_id);
+  k.room(halves[1]).panes.push_back(seam_id);
+  const std::vector<int> old = k.room(room).panes;
+  for (const int p : old) {
+    Winding front, back;
+    mapc::split_winding(k.pane(p).w, cut, kCutOn, &front, &back);
+    if (mapc::tiny(front)) front.clear();
+    if (mapc::tiny(back)) back.clear();
+    const int at = k.pane(p).area[0] == room ? 0 : 1;
+    const int other = k.pane(p).area[1 - at];
+    if (back.empty() || front.empty()) {
+      // Whole on one side: the pane moves to that half.
+      const int half = halves[back.empty() ? 0 : 1];
+      k.pane(p).area[at] = half;
+      k.room(half).panes.push_back(p);
+      continue;
+    }
+    int parts[2] = {-1, -1};
+    for (int s = 0; s < 2; ++s) {
+      Pane part = k.pane(p);
+      part.w = s == 0 ? front : back;
+      part.area[at] = halves[s];
+      parts[s] = static_cast<int>(k.panes.size());
+      k.panes.push_back(std::move(part));
+      k.room(halves[s]).panes.push_back(parts[s]);
+    }
+    k.pane(p).gone = true;
+    if (other >= 0) swap_pane(k.room(other), p, {parts[0], parts[1]});
+  }
+  k.room(room).gone = true;
+  k.room(room).panes.clear();
+  // The tree: the room's place becomes a fork between the halves.
+  const auto [fork, side] = k.hung[static_cast<size_t>(room)];
+  const int fork_id = static_cast<int>(k.forks.size());
+  k.forks.push_back({plane, {room_code(halves[0]), room_code(halves[1])}});
+  k.forks[static_cast<size_t>(fork)].child[side] = fork_id;
+  k.hung.push_back({fork_id, 0});
+  k.hung.push_back({fork_id, 1});
+}
+
+int floor_cuts(Work& k) {
+  int cuts = 0;
+  for (size_t r = 0; r < k.rooms.size(); ++r) {  // the halves are appended and looked at in turn
+    if (k.rooms[r].gone) continue;
+    const int plane = best_cut(k, static_cast<int>(r));
+    if (plane < 0) continue;
+    cut_room(k, static_cast<int>(r), plane);
+    ++cuts;
+  }
+  return cuts;
+}
+
+// THE JOINS. Two rooms across pane `p` as one, if they may be.
+bool may_join(const Work& k, int p) {
+  const Pane& seam = k.panes[static_cast<size_t>(p)];
+  const int a = seam.area[0], b = seam.area[1];
+  if (a < 0 || b < 0 || a == b) return false;
+  const Room& ra = k.rooms[static_cast<size_t>(a)];
+  const Room& rb = k.rooms[static_cast<size_t>(b)];
+  if (ra.presence != rb.presence || ra.holds != rb.holds) return false;
+  const auto between = [&](int q) {
+    const Pane& x = k.panes[static_cast<size_t>(q)];
+    return (x.area[0] == a && x.area[1] == b) || (x.area[0] == b && x.area[1] == a);
+  };
+  // Floors beside drops are what the cuts took apart: never joined again.
+  bool floors[2] = {false, false}, drops[2] = {false, false};
+  for (int s = 0; s < 2; ++s) {
+    const int room = s == 0 ? a : b;
+    for (const int q : k.rooms[static_cast<size_t>(room)].panes) {
+      if (between(q)) continue;
+      floors[s] = floors[s] || k.floor(q);
+      drops[s] = drops[s] || k.drop(q, room);
+    }
+  }
+  if ((floors[0] && drops[1]) || (floors[1] && drops[0])) return false;
+  // Convex: no corner of either room's panes behind a pane of the other.
+  for (const int qa : ra.panes) {
+    if (between(qa)) continue;
+    const PlaneD pa = k.inward(qa, a);
+    for (const int qb : rb.panes) {
+      if (between(qb)) continue;
+      const PlaneD pb = k.inward(qb, b);
+      for (const V3& x : k.panes[static_cast<size_t>(qa)].w)
+        if (mapc::dist(pb, x) < -kBulge) return false;
+      for (const V3& x : k.panes[static_cast<size_t>(qb)].w)
+        if (mapc::dist(pa, x) < -kBulge) return false;
+    }
+  }
+  return true;
+}
+
+void join_across(Work& k, int p) {
+  const int a = k.pane(p).area[0], b = k.pane(p).area[1];
+  const int joined = static_cast<int>(k.rooms.size());
+  Room r;
+  r.presence = k.room(a).presence;
+  r.holds = k.room(a).holds;
+  k.rooms.push_back(std::move(r));
+  for (const int from : {a, b}) {
+    for (const int q : k.room(from).panes) {
+      Pane& x = k.pane(q);
+      const bool seam = (x.area[0] == a || x.area[0] == b) && (x.area[1] == a || x.area[1] == b);
+      if (seam) {
+        x.gone = true;
+        continue;
+      }
+      x.area[x.area[0] == from ? 0 : 1] = joined;
+      k.room(joined).panes.push_back(q);
+    }
+    k.room(from).gone = true;
+    k.room(from).into = joined;
+    k.room(from).panes.clear();
+  }
+}
+
+bool grounded(const Work& k, int room) {
+  const auto& panes = k.rooms[static_cast<size_t>(room)].panes;
+  return std::any_of(panes.begin(), panes.end(), [&](int p) { return k.floor(p); });
+}
+
+int joins(Work& k) {
+  int count = 0;
+  bool floored_only = true;
+  for (;;) {
+    int this_round = 0;
+    const size_t rooms = k.rooms.size();
+    for (size_t r = 0; r < rooms; ++r) {
+      const int room = static_cast<int>(r);
+      if (k.rooms[r].gone || (floored_only && !grounded(k, room))) continue;
+      for (const int p : k.rooms[r].panes) {
+        const Pane& x = k.pane(p);
+        if (x.area[0] < 0 || x.area[1] < 0) continue;
+        const int other = x.area[0] == room ? x.area[1] : x.area[0];
+        if (floored_only && !grounded(k, other)) continue;
+        if (!may_join(k, p)) continue;
+        join_across(k, p);
+        ++this_round;
+        break;
+      }
+    }
+    count += this_round;
+    if (this_round > 0) continue;
+    if (!floored_only) break;
+    floored_only = false;
+  }
+  return count;
+}
+
+// Panes of one room on one plane, between the same rooms and of one kind, joined where convex.
+int pane_joins(Work& k) {
+  int count = 0;
+  for (Room& room : k.rooms) {
+    if (room.gone) continue;
+    bool again = true;
+    while (again) {
+      again = false;
+      for (size_t i = 0; i < room.panes.size() && !again; ++i) {
+        for (size_t j = i + 1; j < room.panes.size() && !again; ++j) {
+          Pane& a = k.pane(room.panes[i]);
+          Pane& b = k.pane(room.panes[j]);
+          if (a.plane != b.plane || a.kind != b.kind || a.area[0] != b.area[0] ||
+              a.area[1] != b.area[1])
+            continue;
+          Winding m;
+          if (!mapc::merge_convex(a.w, b.w, k.planes.oriented(a.plane).n, &m)) continue;
+          a.w = std::move(m);
+          b.gone = true;
+          const int gone = room.panes[j];
+          for (const int side : b.area)
+            if (side >= 0) swap_pane(k.room(side), gone, {});
+          ++count;
+          again = true;
+        }
+      }
+    }
+  }
+  return count;
+}
+
+// THE RECORDS.
+struct Corners {
+  std::vector<sh::Vec3f>& list;
+  std::unordered_map<int64_t, std::vector<int32_t>> cells;
+
+  static int64_t cell(double x) { return static_cast<int64_t>(std::floor(x / kCornerShare)); }
+  static int64_t key(int64_t x, int64_t y, int64_t z) {
+    return (x & 0x1FFFFF) | (y & 0x1FFFFF) << 21 | (z & 0x1FFFFF) << 42;
+  }
+  int32_t at(V3 v) {
+    for (double& c : v) {
+      const double whole = std::nearbyint(c);
+      if (std::fabs(c - whole) < 0.01) c = whole;
+    }
+    const int64_t cx = cell(v[0]), cy = cell(v[1]), cz = cell(v[2]);
+    for (int64_t dx = -1; dx <= 1; ++dx)
+      for (int64_t dy = -1; dy <= 1; ++dy)
+        for (int64_t dz = -1; dz <= 1; ++dz) {
+          const auto it = cells.find(key(cx + dx, cy + dy, cz + dz));
+          if (it == cells.end()) continue;
+          for (const int32_t c : it->second) {
+            const sh::Vec3f& o = list[static_cast<size_t>(c)];
+            if (std::fabs(o.x - v[0]) < kCornerShare && std::fabs(o.y - v[1]) < kCornerShare &&
+                std::fabs(o.z - v[2]) < kCornerShare)
+              return c;
+          }
+        }
+    const auto id = static_cast<int32_t>(list.size());
+    list.push_back({static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])});
+    cells[key(cx, cy, cz)].push_back(id);
+    return id;
+  }
+};
+
+void store(const Work& k, int32_t map_checksum, Q3BotAreas& out) {
+  Q3Aas& a = out.aas;
+  a = Q3Aas{};
+  a.map_checksum = map_checksum;
+  for (const Q3BotBox& b : q3_bot_boxes()) {
+    a.boxes.push_back({b.presence,
+                       b.presence == kQ3AasPresenceCrouch ? 1 : 0,
+                       {static_cast<float>(b.mins[0]), static_cast<float>(b.mins[1]),
+                        static_cast<float>(b.mins[2])},
+                       {static_cast<float>(b.maxs[0]), static_cast<float>(b.maxs[1]),
+                        static_cast<float>(b.maxs[2])}});
+  }
+  for (size_t i = 0; i < k.planes.size(); ++i) {
+    for (int turned = 0; turned < 2; ++turned) {
+      const PlaneD p = k.planes.oriented(static_cast<int>(i) * 2 + turned);
+      a.planes.push_back(
+          {{static_cast<float>(p.n[0]), static_cast<float>(p.n[1]), static_cast<float>(p.n[2])},
+           static_cast<float>(p.d),
+           k.planes.type(static_cast<int>(i))});
+    }
+  }
+  // Rooms numbered from 1 as they stand; joined ones by the room they went into.
+  std::vector<int32_t> number(k.rooms.size(), 0);
+  int32_t areas = 0;
+  for (size_t r = 0; r < k.rooms.size(); ++r)
+    if (!k.rooms[r].gone) number[r] = ++areas;
+  const auto final_room = [&](int r) {
+    while (r >= 0 && k.rooms[static_cast<size_t>(r)].gone) r = k.rooms[static_cast<size_t>(r)].into;
+    return r;
+  };
+  // Corners, edges and faces.
+  a.corners.emplace_back();
+  a.edges.emplace_back();
+  a.faces.emplace_back();
+  Corners corners{a.corners, {}};
+  std::unordered_map<int64_t, int32_t> edges;
+  std::vector<int32_t> face_of(k.panes.size(), 0);
+  for (size_t p = 0; p < k.panes.size(); ++p) {
+    const Pane& pane = k.panes[p];
+    if (pane.gone) continue;
+    std::vector<int32_t> ring;
+    // The bot map winds a face clockwise seen from its front.
+    for (auto it = pane.w.rbegin(); it != pane.w.rend(); ++it) {
+      const int32_t c = corners.at(*it);
+      if (ring.empty() || ring.back() != c) ring.push_back(c);
+    }
+    while (ring.size() > 1 && ring.front() == ring.back()) ring.pop_back();
+    if (ring.size() < 3) {
+      ++out.tiny;
+      continue;
+    }
+    Q3AasFace f;
+    f.plane = pane.plane;
+    f.flags = pane.kind;
+    f.first_edge = static_cast<int32_t>(a.edge_index.size());
+    f.edge_count = static_cast<int32_t>(ring.size());
+    for (size_t i = 0; i < ring.size(); ++i) {
+      const int32_t from = ring[i], to = ring[(i + 1) % ring.size()];
+      const int32_t lo = std::min(from, to), hi = std::max(from, to);
+      const int64_t key = int64_t{lo} << 32 | hi;
+      auto it = edges.find(key);
+      if (it == edges.end()) {
+        it = edges.emplace(key, static_cast<int32_t>(a.edges.size())).first;
+        a.edges.push_back({{lo, hi}});
+      }
+      a.edge_index.push_back(from == lo ? it->second : -it->second);
+    }
+    f.front = number[static_cast<size_t>(final_room(pane.area[0]))];
+    f.back = pane.area[1] >= 0 ? number[static_cast<size_t>(final_room(pane.area[1]))] : 0;
+    face_of[p] = static_cast<int32_t>(a.faces.size());
+    a.faces.push_back(f);
+    ++out.faces;
+    if (f.flags & kQ3AasFaceGround) ++out.floors;
+  }
+  // Areas and their settings.
+  a.areas.emplace_back();
+  a.settings.emplace_back();
+  for (size_t r = 0; r < k.rooms.size(); ++r) {
+    const Room& room = k.rooms[r];
+    if (room.gone) continue;
+    Q3AasArea area;
+    area.number = number[r];
+    area.first_face = static_cast<int32_t>(a.face_index.size());
+    Q3AasAreaSettings s;
+    s.contents = room.holds;
+    s.presence = room.presence;
+    sh::Vec3f lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}, sum{0, 0, 0};
+    int32_t seen = 0;
+    for (const int p : room.panes) {
+      const int32_t f = face_of[static_cast<size_t>(p)];
+      if (f == 0) continue;
+      const Q3AasFace& face = a.faces[static_cast<size_t>(f)];
+      a.face_index.push_back(face.front == area.number ? f : -f);
+      ++area.face_count;
+      if (face.flags & kQ3AasFaceGround) s.flags |= kQ3AasGrounded;
+      for (int32_t e = 0; e < face.edge_count; ++e) {
+        const int32_t signed_edge =
+            a.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)];
+        const Q3AasEdge& edge = a.edges[static_cast<size_t>(std::abs(signed_edge))];
+        const sh::Vec3f& c = a.corners[static_cast<size_t>(edge.v[signed_edge < 0 ? 1 : 0])];
+        lo = {std::min(lo.x, c.x), std::min(lo.y, c.y), std::min(lo.z, c.z)};
+        hi = {std::max(hi.x, c.x), std::max(hi.y, c.y), std::max(hi.z, c.z)};
+        sum = sum + c;
+        ++seen;
+      }
+    }
+    if (room.holds & kLiquids) s.flags |= kQ3AasLiquid;
+    area.mins = lo;
+    area.maxs = hi;
+    area.center = seen > 0 ? sum * (1.0f / static_cast<float>(seen)) : lo;
+    a.areas.push_back(area);
+    a.settings.push_back(s);
+    ++out.areas;
+    if (s.flags & kQ3AasGrounded) ++out.grounded;
+    if (s.presence == kQ3AasPresenceCrouch) ++out.ducked_only;
+  }
+  // The tree, each fork that leads one way folded into where it leads.
+  const auto resolved = [&](int code) {
+    return code < 0 ? room_code(final_room(code_room(code))) : code;
+  };
+  std::vector<int> folded(k.forks.size(), 0);
+  std::vector<std::pair<int, bool>> stack = {{k.forks[0].child[0], false}};
+  while (!stack.empty()) {
+    auto [f, children_done] = stack.back();
+    stack.pop_back();
+    if (f <= 0) continue;
+    const Fork& fork = k.forks[static_cast<size_t>(f)];
+    if (!children_done) {
+      stack.push_back({f, true});
+      for (const int c : fork.child) stack.push_back({c, false});
+      continue;
+    }
+    int kids[2];
+    for (int s = 0; s < 2; ++s) {
+      const int c = fork.child[s];
+      kids[s] = c > 0 ? folded[static_cast<size_t>(c)] : resolved(c);
+    }
+    folded[static_cast<size_t>(f)] = kids[0] == kids[1] ? kids[0] : f;
+  }
+  const auto as_child = [&](int code, std::vector<int>& emit) -> int32_t {
+    if (code > 0) {
+      emit.push_back(code);
+      return 0;  // filled when the fork is written
+    }
+    if (code == 0) return 0;
+    return -number[static_cast<size_t>(code_room(code))];
+  };
+  a.nodes.emplace_back();
+  const int top = k.forks[0].child[0] > 0 ? folded[static_cast<size_t>(k.forks[0].child[0])]
+                                          : resolved(k.forks[0].child[0]);
+  if (top <= 0) {
+    const int32_t only = top == 0 ? 0 : -number[static_cast<size_t>(code_room(top))];
+    a.nodes.push_back({0, {only, only}});
+  } else {
+    // Forks written top first; each child fork's node number filled in as it is written.
+    std::vector<std::pair<int, std::pair<size_t, int>>> queue = {{top, {0, -1}}};
+    for (size_t q = 0; q < queue.size(); ++q) {
+      const auto [f, parent] = queue[q];
+      const auto node = static_cast<int32_t>(a.nodes.size());
+      if (parent.second >= 0) a.nodes[parent.first].child[parent.second] = node;
+      const Fork& fork = k.forks[static_cast<size_t>(f)];
+      Q3AasNode n;
+      n.plane = fork.plane;
+      a.nodes.push_back(n);
+      for (int s = 0; s < 2; ++s) {
+        const int c = fork.child[s];
+        const int kid = c > 0 ? folded[static_cast<size_t>(c)] : resolved(c);
+        std::vector<int> emit;
+        a.nodes.back().child[s] = as_child(kid, emit);
+        if (!emit.empty()) queue.push_back({emit[0], {static_cast<size_t>(node), s}});
+      }
+    }
+  }
+  a.portals.emplace_back();
+  a.clusters.emplace_back();
+}
+
+}  // namespace
+
+bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& out,
+                     std::string& error) {
+  out = Q3BotAreas{};
+  Work k;
+  k.planes = space.planes;
+  rooms_of_leaves(space, k);
+  out.leaves = static_cast<int32_t>(k.rooms.size());
+  if (k.rooms.empty()) {
+    error = "the space has no open leaf to make areas of";
+    return false;
+  }
+  out.cuts = floor_cuts(k);
+  out.joins = joins(k);
+  out.face_joins = pane_joins(k);
+  store(k, map_checksum, out);
+  return true;
+}
+
+}  // namespace shooters_edge::server

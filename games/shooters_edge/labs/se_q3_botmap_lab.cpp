@@ -27,6 +27,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 
 namespace {
@@ -54,6 +55,78 @@ std::vector<Floor> floors_of(const sv::Q3BotSpace& s) {
     const bool front_open = s.presence[front] != 0, back_open = s.presence[back] != 0;
     if (front_open && !back_open && up > 0.7) out.push_back({p.w, s.presence[front]});
     if (back_open && !front_open && up < -0.7) out.push_back({p.w, s.presence[back]});
+  }
+  return out;
+}
+
+// Polygons filled over the plan, the highest at each pixel showing, each lit by its height.
+struct Fill {
+  std::vector<mapc::V3> w;
+  gl::Rgba colour;
+};
+void draw_fills(lb::Plan& plan, const std::vector<Fill>& fills) {
+  const int w = plan.picture.width, h = plan.picture.height;
+  std::vector<double> top(static_cast<size_t>(w) * static_cast<size_t>(h), -1e18);
+  double zlo = 1e18, zhi = -1e18;
+  for (const Fill& f : fills)
+    for (const mapc::V3& c : f.w) {
+      zlo = std::min(zlo, c[2]);
+      zhi = std::max(zhi, c[2]);
+    }
+  const double span = std::max(1.0, zhi - zlo);
+  for (const Fill& f : fills) {
+    for (size_t t = 1; t + 1 < f.w.size(); ++t) {
+      const mapc::V3 &a = f.w[0], &b = f.w[t], &c = f.w[t + 1];
+      const double ax = plan.px(a[0]), ay = plan.py(a[1]), bx = plan.px(b[0]), by = plan.py(b[1]),
+                   cx = plan.px(c[0]), cy = plan.py(c[1]);
+      const double area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      if (std::fabs(area) < 1e-9) continue;
+      const int x0 = std::max(0, static_cast<int>(std::floor(std::min({ax, bx, cx}))));
+      const int x1 = std::min(w - 1, static_cast<int>(std::ceil(std::max({ax, bx, cx}))));
+      const int y0 = std::max(0, static_cast<int>(std::floor(std::min({ay, by, cy}))));
+      const int y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max({ay, by, cy}))));
+      for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+          const double qx = x + 0.5, qy = y + 0.5;
+          const double wa = ((bx - qx) * (cy - qy) - (cx - qx) * (by - qy)) / area;
+          const double wb = ((cx - qx) * (ay - qy) - (ax - qx) * (cy - qy)) / area;
+          const double wc = 1 - wa - wb;
+          if (wa < 0 || wb < 0 || wc < 0) continue;
+          const double z = wa * a[2] + wb * b[2] + wc * c[2];
+          double& at =
+              top[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
+          if (z <= at) continue;
+          at = z;
+          const double lit = 0.45 + 0.55 * (z - zlo) / span;
+          const auto shade = [lit](uint8_t v) {
+            return static_cast<uint8_t>(std::min(255.0, static_cast<double>(v) * lit));
+          };
+          gl::set_pixel(plan.picture, x, y,
+                        {shade(f.colour.r), shade(f.colour.g), shade(f.colour.b), 255});
+        }
+    }
+  }
+}
+
+// The built bot map's floor faces, each area in a colour of its own.
+std::vector<Fill> area_floors(const sv::Q3Aas& a) {
+  std::vector<Fill> out;
+  for (size_t f = 1; f < a.faces.size(); ++f) {
+    const sv::Q3AasFace& face = a.faces[f];
+    if ((face.flags & sv::kQ3AasFaceGround) == 0) continue;
+    Fill fill;
+    for (int32_t e = 0; e < face.edge_count; ++e) {
+      const int32_t signed_edge =
+          a.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)];
+      const sv::Q3AasEdge& edge = a.edges[static_cast<size_t>(std::abs(signed_edge))];
+      const auto& c = a.corners[static_cast<size_t>(edge.v[signed_edge < 0 ? 1 : 0])];
+      fill.w.push_back({c.x, c.y, c.z});
+    }
+    const auto hue = static_cast<uint32_t>(face.front) * 2654435761u;
+    fill.colour = {static_cast<uint8_t>(70 + (hue >> 8) % 160),
+                   static_cast<uint8_t>(70 + (hue >> 16) % 160),
+                   static_cast<uint8_t>(70 + (hue >> 24) % 160), 255};
+    out.push_back(std::move(fill));
   }
   return out;
 }
@@ -131,6 +204,40 @@ void report_space(gl::Lab& lab, const sv::Q3BotSpace& s, const std::string& show
   lab.table(t);
 }
 
+// The built bot map's counts, beside the shipped one's where there is one.
+void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored,
+                  const sv::Q3Aas* shipped, const std::string& id) {
+  int64_t s_grounded = 0, s_ducked = 0, s_floors = 0;
+  if (shipped != nullptr) {
+    for (size_t a = 1; a < shipped->settings.size(); ++a) {
+      s_grounded += (shipped->settings[a].flags & sv::kQ3AasGrounded) != 0;
+      s_ducked += shipped->settings[a].presence == sv::kQ3AasPresenceCrouch;
+    }
+    for (size_t f = 1; f < shipped->faces.size(); ++f)
+      s_floors += (shipped->faces[f].flags & sv::kQ3AasFaceGround) != 0;
+  }
+  gl::LabTable t{
+      "the bot map built (" + id + "), beside the shipped one", {"what", "built", "shipped"}, {}};
+  const auto row = [&](const char* what, int64_t built, int64_t ship) {
+    t.rows.push_back({what, std::to_string(built), shipped ? std::to_string(ship) : "-"});
+    lab.metric(id + "." + what, static_cast<double>(built), "count");
+  };
+  const auto size_of = [](size_t n) { return static_cast<int64_t>(n) - 1; };
+  row("leaves", b.leaves, 0);
+  row("floor-cuts", b.cuts, 0);
+  row("joins", b.joins, 0);
+  row("face-joins", b.face_joins, 0);
+  row("tiny-faces", b.tiny, 0);
+  row("areas", b.areas, shipped ? size_of(shipped->areas.size()) : 0);
+  row("grounded", b.grounded, s_grounded);
+  row("ducked-only", b.ducked_only, s_ducked);
+  row("faces", b.faces, shipped ? size_of(shipped->faces.size()) : 0);
+  row("floor-faces", b.floors, s_floors);
+  row("nodes", size_of(stored.nodes.size()), shipped ? size_of(shipped->nodes.size()) : 0);
+  row("bytes", static_cast<int64_t>(sv::q3_aas_bytes(stored).size()), 0);
+  lab.table(t);
+}
+
 // Built from the fixture of rooms in one family: the smoke run.
 void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   std::vector<uint8_t> bytes;
@@ -149,6 +256,16 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
     return;
   }
   report_space(lab, space, std::string("the fixture of rooms as ") + id, id);
+  sv::Q3BotAreas built;
+  sv::Q3Aas stored;
+  if (!sv::q3_botmap_areas(space, 0, built, error) ||
+      !sv::q3_aas_read(sv::q3_aas_bytes(built.aas), stored, error)) {
+    lab.fail(
+        std::string("no bot map is built and read back for the fixture as ") + id + ": " + error,
+        "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
+    return;
+  }
+  report_areas(lab, built, stored, nullptr, std::string(id) + ".areas");
 }
 
 void run(gl::Lab& lab) {
@@ -177,6 +294,24 @@ void run(gl::Lab& lab) {
     const br::Entity& e = map.entities[static_cast<size_t>(space.void_seed)];
     lab.note("the space round the " + e.get("classname") + " at (" + e.get("origin") +
              ") is open to the void");
+  }
+
+  // The areas, stored and read back.
+  sv::Q3BotAreas built;
+  const auto areas_began = std::chrono::steady_clock::now();
+  if (!sv::q3_botmap_areas(space, 0, built, error)) {
+    lab.fail("no areas are made for " + name + ": " + error,
+             "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
+    return;
+  }
+  lab.metric("areas-seconds",
+             std::chrono::duration<double>(std::chrono::steady_clock::now() - areas_began).count(),
+             "s", gl::Det::measured);
+  sv::Q3Aas stored;
+  if (!sv::q3_aas_read(sv::q3_aas_bytes(built.aas), stored, error)) {
+    lab.fail("the bot map built for " + name + " does not read back: " + error,
+             "next: read store() in q3/server/q3_botmap_areas.cpp. Skill: bots.");
+    return;
   }
 
   // The shipped bot map's areas looked up in the built space.
@@ -213,6 +348,17 @@ void run(gl::Lab& lab) {
                areas > 0 ? static_cast<double>(open) / static_cast<double>(areas) : 0, "ratio");
     lab.metric("shipped.same-share",
                areas > 0 ? static_cast<double>(same) / static_cast<double>(areas) : 0, "ratio");
+    // Where a shipped area's middle is, is the built area on the ground as the shipped one is?
+    int64_t grounded_same = 0;
+    for (size_t a = 1; a < shipped.areas.size() && a < shipped.settings.size(); ++a) {
+      const int32_t here = sv::q3_aas_area_at(stored, shipped.areas[a].center);
+      const bool built_ground =
+          here > 0 && (stored.settings[static_cast<size_t>(here)].flags & sv::kQ3AasGrounded) != 0;
+      grounded_same += built_ground == ((shipped.settings[a].flags & sv::kQ3AasGrounded) != 0);
+    }
+    lab.metric("shipped.grounded-same-share",
+               areas > 0 ? static_cast<double>(grounded_same) / static_cast<double>(areas) : 0,
+               "ratio");
   } else {
     lab.note("the pack holds no bot map for " + name + ": nothing to set the space against");
   }
@@ -225,6 +371,26 @@ void run(gl::Lab& lab) {
             "every floor of the map covered, ducked-only floors under low ceilings, few red dots",
             {{"map", name}}},
            plan.picture);
+  report_areas(lab, built, stored, has_shipped ? &shipped : nullptr, "areas");
+  lb::Plan areas_plan = lb::plan_of(map);
+  draw_fills(areas_plan, area_floors(stored));
+  lab.shot({"areas",
+            "THE BUILT BOT MAP'S FLOOR AREAS OF " + name + ", FROM ABOVE",
+            "The floors of the areas built from the map file, each area in a colour of its own, "
+            "lighter the higher: where a bot stands in an area it stands on that area's floor.",
+            "floors cut where they meet a drop, wide areas on open floors",
+            {{"map", name}}},
+           areas_plan.picture);
+  if (!has_shipped) return;
+  lb::Plan shipped_plan = lb::plan_of(map);
+  draw_fills(shipped_plan, area_floors(shipped));
+  lab.shot({"shipped-areas",
+            "THE SHIPPED BOT MAP'S FLOOR AREAS OF " + name + ", FROM ABOVE",
+            "The floors of the areas in the bot map the pack ships, drawn as the built ones are: "
+            "set it beside the built areas' picture.",
+            "the same floors covered as in the built picture",
+            {{"map", name}}},
+           shipped_plan.picture);
 }
 
 const gl::LabSpec kSpec{

@@ -67,6 +67,9 @@ V3 centre(const Winding& w);
 // True when `w` has fewer than three corners or no area worth keeping.
 bool tiny(const Winding& w);
 void bounds_add(const Winding& w, V3* lo, V3* hi);
+// The union of two windings wound the same way round `n` that share an edge (one walks it each
+// way), when it is convex; its corners in a straight line are dropped.
+bool merge_convex(const Winding& a, const Winding& b, const V3& n, Winding* out);
 
 // The plane pool. Planes are canonical; an oriented id is `index * 2 + flipped`.
 class Planes {
