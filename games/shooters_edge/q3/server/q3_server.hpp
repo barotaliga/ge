@@ -59,6 +59,8 @@ struct Map;
 
 namespace shooters_edge::server {
 
+struct Q3Brains;
+
 struct Q3ServerOptions {
   uint32_t seed = 1;
   // The clients take the server's view as their own when it turns them (the header). False: the
@@ -125,6 +127,8 @@ struct Q3Server : RulesCommon {
   // Where the bots' settings are read (bot_enable, bot_minplayers, g_spSkill, g_botsFile): the
   // owner's console over a borrowed match, else null for the rules' own `cvars`.
   const ge::console::Cvars* settings = nullptr;
+  // The game's own bots' brains (q3_brain.hpp): made with the first mind, kept across maps.
+  std::shared_ptr<Q3Brains> brains;
 };
 
 inline const ge::console::Cvars& q3_settings_of(const Q3Server& s) {
