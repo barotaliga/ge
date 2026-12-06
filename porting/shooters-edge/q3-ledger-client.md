@@ -417,7 +417,7 @@ The common layer's own settings a player or a config can touch.
 | con.full | (no game running) | With no level and no menu the console covers the whole screen | missing | rank 3: verify: what the window shows with the menu closed and nothing loaded |
 | key.escape | `ESCAPE` | Always special: closes the chat line, opens the game's menu in a match, the main menu otherwise (dropping the connection or demo) | done | `games/shooters_edge/menu/game_menu.cpp` |
 | key.alt-enter | `ALT-ENTER` | Switches between full screen and a window, saying `Switching to fullscreen rendering` or `Switching to windowed rendering` | done | `engine/platform/window_cvars.cpp` |
-| key.unbound | `<key> is unbound, use controls menu to set.` | Said when an unbound key from F1 up is pressed in the game | missing | open (M87d): needs a press with no bind told to the game in engine/console |
+| key.unbound | `<key> is unbound, use controls menu to set.` | Said when a key numbered 200 and up (JOY16 on, AUX1 on) with no bind is pressed in the game | done | of ours the pad's hat, as AUX1..AUX4 (`q3_unbound_line` over the console's unbound-key hook; games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | key.button-args | (a `+command` bound to a key) | The key's number and the press's time are passed along, so two keys on one button release right and a short tap counts for its true length | missing | rank 3: verify: a button held by two keys stays down until both are up, and a tap shorter than a frame moves by its length |
 | key.demo-any | (any key while a demo or film plays) | Ends it and opens the menu | missing | rank 3: verify: which keys end a playing demo (`games/shooters_edge/client/demo_playback.cpp`) |
 
