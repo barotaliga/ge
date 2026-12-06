@@ -63,6 +63,9 @@ class Q3GameScreen final : public GameScreen {
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
                     int height) override;
   int view_size() const override { return view_share; }
+  // classic-enhance's cache under scr_upscale (`pics.cache`, ClassicPictures), else the packs'
+  // own: the HUD's pictures and figures are read again from the one now named.
+  void pictures(const ClassicPictures& pics) override;
   // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
   // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
   bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,

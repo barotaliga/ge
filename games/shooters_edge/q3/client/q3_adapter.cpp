@@ -2,7 +2,8 @@
 // the game's own.
 //
 // - PICTURES: the game draws its own screen from its packs (q3_game_screen.hpp), so the shared
-//   HUD gets none, and says so.
+//   HUD gets none, and says so; with scr_upscale the packs' enhanced cache is named, and the
+//   screen reads its pictures and figures' skins from it.
 // - HELD WEAPONS: none through the shared hand yet; the window draws no weapon and is silent
 //   about it.
 // - RECORDINGS: only the game's own open; another game's is refused in words a player reads, and
@@ -19,6 +20,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -31,10 +33,11 @@ namespace shooters_edge::client {
 
 namespace {
 
-ClassicPictures no_shared_pictures(const GameAdapter&, const SearchPath&, bool enhance,
-                                   const std::filesystem::path&) {
+ClassicPictures no_shared_pictures(const GameAdapter&, const SearchPath& files, bool enhance,
+                                   const std::filesystem::path& cache_root) {
   ClassicPictures out;
   out.enhanced = enhance;
+  if (enhance) out.cache = ge::classic::content_cache(files, cache_root);
   out.hud_why = "Quake III Arena draws its own screen from its packs";
   return out;
 }
