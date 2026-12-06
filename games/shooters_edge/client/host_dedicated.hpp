@@ -7,12 +7,13 @@
 //
 //   hostdedicated <map> [<setting> <value>]...  started (or, already running, joined) and joined
 //   stopdedicated                                the one this machine started on the port, stopped
+//   hostline <line>                              a line run on that one's console
 //
 // The words printed are a player's: what happened and what to do, never a command's syntax.
 //
 // ge:summary The host page's dedicated server: sesv started with the page's rules, joined, stopped
 // ge:keywords hostdedicated stopdedicated host-page dedicated-server spawn sesv new-game join
-// ge:keywords state-folder prefs-cli
+// ge:keywords state-folder prefs-cli hostline
 // ge:skill net ui
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #pragma once
@@ -47,8 +48,8 @@ ge::server::SpawnAsk dedicated_ask(
     const DedicatedHost& host, const std::string& map,
     const std::vector<std::pair<std::string, std::string>>& settings);
 
-// `hostdedicated` and `stopdedicated` on the window's console (`host` copied into them). A server
-// started or found running is joined with `connect` on this machine's port.
+// `hostdedicated`, `stopdedicated` and `hostline` on the window's console (`host` copied into
+// them). A server started or found running is joined with `connect` on this machine's port.
 void add_dedicated_commands(ge::console::Console& console, const DedicatedHost& host);
 
 // The window's: `sesv` beside it, the install `root`, the state and logs under the player's

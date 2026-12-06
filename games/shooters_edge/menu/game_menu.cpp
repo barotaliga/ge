@@ -205,6 +205,13 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       "menu_games: Opens the main menu at SELECT GAME, the classic games and their installs.",
       opener("games"));
   con.set_command_related("menu_games", "games");
+  con.add_command("menu_own",
+                  "menu_own <words>: Opens the loaded game's own screen, made from those words "
+                  "(Quake III Arena's report after a single-player arena).",
+                  [this](Con&, const CArgs& a) {
+                    own_words_ = a.rest(0);
+                    own_asked_ = true;
+                  });
   // pushmenu <name>: a page by its name, ours or Quake II's; popmenu one page back; forcemenuoff
   // every page closed.
   con.add_command(
@@ -369,6 +376,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
       return std::span<const uint8_t>(store);
     });
   // A mod's own menus, when the game has the hook and the mod carries them.
+  own_screen_.reset();
   hosted_.reset();
   if (const HostedMenus* hook = game_table(*table_).hosted;
       hook != nullptr && game_files_ != nullptr && con_ != nullptr)
@@ -477,7 +485,18 @@ void GameMenu::fill_server(const Host& host) {
   server_page_.fill(main_, host.sheet, host.maps, game_table(*table_).lower_words, classic());
 }
 
+void GameMenu::open_own_screen() {
+  const OwnScreen* hook = game_table(*table_).own_screen;
+  if (hook == nullptr) {
+    if (con_ != nullptr) con_->print("This game has no screen of its own to show.");
+    return;
+  }
+  own_screen_ = hook->open({.files = game_files_, .console = con_, .words = own_words_});
+  if (own_screen_) open_ = true;
+}
+
 void GameMenu::hide() {
+  own_screen_.reset();
   if (con_ != nullptr) server_page_.leave(*con_);
   if (open_) cue(ui::MenuCue::back);
   open_ = false;
@@ -723,6 +742,8 @@ std::vector<std::string> GameMenu::take_hosted_sounds() {
   std::vector<std::string> names;
   if (hosted_ && game_table(*table_).hosted->take_sounds != nullptr)
     game_table(*table_).hosted->take_sounds(hosted_.get(), names);
+  if (own_screen_ && game_table(*table_).own_screen->take_sounds != nullptr)
+    game_table(*table_).own_screen->take_sounds(own_screen_.get(), names);
   return names;
 }
 
@@ -739,6 +760,11 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   }
   dt_ = dt;
   waiting_fresh_ = false;
+  if (std::exchange(own_asked_, false)) open_own_screen();
+  if (own_screen_) {  // the game's own screen has every key while it is up
+    if (!game_table(*table_).own_screen->update(own_screen_.get(), in, dt)) hide();
+    return;
+  }
   if (!waiting_.empty() && !bind_key_.empty()) {  // a recipe's key (`menu_bind`) comes now
     press_key(std::exchange(bind_key_, std::string()), host);
     return;
@@ -956,6 +982,10 @@ void GameMenu::draw_figure(ui::DrawList& list) {
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   problems_.clear();
   if (!open_) return;
+  if (own_screen_) {
+    game_table(*table_).own_screen->draw(own_screen_.get(), list, width, height, t);
+    return;
+  }
   if (hosted_) {
     game_table(*table_).hosted->draw(hosted_.get(), list, width, height, t);
     return;

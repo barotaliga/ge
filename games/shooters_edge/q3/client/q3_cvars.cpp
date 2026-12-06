@@ -584,6 +584,38 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
   add_q3_net_cvars(c);
+  // The single-player ladder's own record, kept between sessions: the skill played, the best place
+  // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),
+  // and whether the screen after an arena lists the placings.
+  c.cvars().add({.name = "g_spSkill",
+                 .fallback = "2",
+                 .flags = con::kArchive,
+                 .help = "The skill the single-player arenas are played at, 1 to 5.",
+                 .min = 1,
+                 .max = 5,
+                 .values = "1: I Can Win; 2: Bring It On (the default); 3: Hurt Me Plenty; 4: "
+                           "Hardcore; 5: Nightmare!",
+                 .related = "g_spScores1 g_spAwards"});
+  for (int skill = 1; skill <= 5; skill++)
+    c.cvars().add({.name = "g_spScores" + std::to_string(skill),
+                   .fallback = "",
+                   .flags = con::kArchive,
+                   .help = "Your best place on each single-player level at skill " +
+                           std::to_string(skill) + ", kept by the game.",
+                   .kind = con::CvarKind::text,
+                   .related = "g_spSkill"});
+  c.cvars().add({.name = "g_spAwards",
+                 .fallback = "",
+                 .flags = con::kArchive,
+                 .help = "The medals you won in the single-player arenas, counted by the game.",
+                 .kind = con::CvarKind::text,
+                 .related = "g_spScores1"});
+  c.cvars().add({.name = "ui_spScoreboard",
+                 .fallback = "1",
+                 .flags = con::kArchive,
+                 .help = "Whether the screen after a single-player arena lists everyone's place.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "1: listed (the default); 0: not"});
   // The weapon in hand (q3/defs/q3_hand.hpp): read by the join's own hand, and told to the
   // window's own server in the player's info.
   c.cvars().add({.name = "cg_autoswitch",

@@ -127,6 +127,18 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
         c.print("Stopped your server on port " + std::to_string(host.port) + ".");
       });
   con.set_command_related("stopdedicated", "hostdedicated");
+  con.add_command("hostline",
+                  "hostline <line>: Runs a line on the console of the server this computer "
+                  "started (a single-player arena played again).",
+                  [host](ge::console::Console& c, const ge::console::Args& a) {
+                    std::string why;
+                    if (a.size() < 2) {
+                      c.print("Say what your server should run.");
+                    } else if (!gs::hosted_command(host.state, host.port, a.rest(0), why)) {
+                      c.print("Your server did not take it: " + why + ".");
+                    }
+                  });
+  con.set_command_related("hostline", "hostdedicated stopdedicated");
 }
 
 }  // namespace shooters_edge::client

@@ -634,6 +634,7 @@ struct Demo {
   // or the last one deltaed from a frame this reader did not hold).
   // A Quake II stream's server info at each level's start: the replay file's (`kQ2InfoMeta`), else
   // none; each level's stuffed info lines (q2/server/q2_wire.hpp's `kStuffedInfo`) set over it.
+  // Quake III Arena's stream puts its single-player report (`postgame ...`) in `stuffed` too.
   std::vector<std::pair<std::string, std::string>> q2_info_base;
   std::vector<std::string> stuffed;
   // Off a live connection too: each download piece the server sent (size -1: refused; percent 100
