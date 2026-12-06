@@ -105,6 +105,10 @@ int q3_tier_won(const Q3Ladder& ladder, int level, std::span<const std::string> 
 // The level NEXT plays after `level`, where `won` is what winning it closed.
 int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const std::string> scores);
 
+// The line that starts `map` as a single-player arena on this machine's own server at the skill
+// picked (`g_spSkill`), and joins it: CHOOSE LEVEL's FIGHT and the screen's NEXT.
+std::string q3_arena_line(std::string_view map);
+
 enum class Q3PostgameButton : uint8_t { menu, replay, next };
 
 struct Q3PostgameScreen {
