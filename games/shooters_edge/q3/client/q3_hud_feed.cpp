@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <string>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -173,6 +175,53 @@ void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y, int c
   m.centre_cell = cell;
 }
 
+void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines, int ms) {
+  const int room = std::min(lines, hud::kQ3TeamChatMost);
+  if (room <= 0 || ms <= 0) {
+    m.team_chat.clear();
+    return;
+  }
+  char colour = '7';
+  std::string line;
+  int letters = 0;
+  size_t space = std::string::npos;  // in `line`: the last space, where a long line breaks
+  char space_colour = colour;        // the colour at that space
+  const auto close = [&](std::string done) {
+    m.team_chat.push_back({std::move(done), time});
+    line = std::string{'^', colour};
+    letters = 0, space = std::string::npos;
+  };
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '\x19') continue;  // the mark a chat line's name ends with
+    if (c == '^' && i + 1 < text.size() && text[i + 1] != '^') {
+      colour = text[++i];
+      line += '^', line += colour;
+      continue;
+    }
+    if (letters == hud::kQ3TeamChatWidth) {
+      if (space == std::string::npos) {
+        close(std::move(line));
+      } else {  // the words after the space go on, in the colour they were in
+        std::string rest = line.substr(space + 1);
+        line.resize(space);
+        const char now = colour;
+        colour = space_colour;
+        close(std::move(line));
+        colour = now;
+        line += rest;
+        letters = hud::q3_hud_text_length(rest);
+      }
+    }
+    if (c == ' ') space = line.size(), space_colour = colour;
+    line += c;
+    ++letters;
+  }
+  if (letters > 0) m.team_chat.push_back({std::move(line), time});
+  if (m.team_chat.size() > static_cast<size_t>(room))
+    m.team_chat.erase(m.team_chat.begin(), m.team_chat.end() - static_cast<std::ptrdiff_t>(room));
+}
+
 void q3_hud_names(hud::Q3HudInput& in) {
   const auto items = cl::q3_items();
   const auto row = [&](cl::Q3ItemKind kind, int tag) -> const cl::Q3Item& {
@@ -266,6 +315,7 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.centre_since = m.centre_since;
   in.centre_y = m.centre_y;
   in.centre_cell = m.centre_cell;
+  in.team_chat = m.team_chat;
   // The head eases from one look to the next.
   float part = 1;
   if (m.head_end > m.head_start)

@@ -200,4 +200,30 @@ TEST(the_hud_clock_runs_between_snapshots_and_never_back) {
   CHECK(client::q3_hud_clock(c, 200, 10.40) == 200);  // a new level starts it over
 }
 
+TEST(team_lines_run_on_at_the_box_s_width_and_the_box_keeps_its_newest) {
+  client::Q3HudMemory m;
+  // Off (the default), nothing is kept.
+  client::q3_hud_team_chat(m, "(Ann): hold the rail", 1000, 0, 3000);
+  CHECK(m.team_chat.empty());
+  client::q3_hud_team_chat(m, "(Ann)\x19: ^2hold the rail", 1000, 3, 3000);
+  CHECK(m.team_chat.size() == 1 && m.team_chat[0].text == "(Ann): ^2hold the rail" &&
+        m.team_chat[0].since == 1000);
+  // A long line breaks after its last whole word that fits, the rest on in the colour it had.
+  std::string long_line = "^3";
+  for (int i = 0; i < 15; ++i) long_line += "words ";  // 90 letters
+  client::q3_hud_team_chat(m, long_line, 1200, 3, 3000);
+  CHECK(m.team_chat.size() == 3);
+  CHECK(hud::q3_hud_text_length(m.team_chat[1].text) == 77);  // 13 words and the spaces between
+  CHECK(m.team_chat[1].text.ends_with("words"));
+  CHECK(m.team_chat[2].text.starts_with("^3words") && m.team_chat[2].since == 1200);
+  CHECK(hud::q3_hud_text_length(m.team_chat[2].text) == 12);
+  // One word longer than the box is cut where the box ends.
+  client::q3_hud_team_chat(m, std::string(100, 'x'), 1300, 3, 3000);
+  CHECK(m.team_chat.size() == 3 && hud::q3_hud_text_length(m.team_chat[1].text) == 80);
+  CHECK(hud::q3_hud_text_length(m.team_chat[2].text) == 20);
+  // Turned off, the box empties.
+  client::q3_hud_team_chat(m, "gone", 1400, 3, 0);
+  CHECK(m.team_chat.empty());
+}
+
 }  // namespace

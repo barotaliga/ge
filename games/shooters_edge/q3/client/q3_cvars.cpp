@@ -98,6 +98,12 @@ constexpr Whole kWholes[] = {
      "How far below the middle the crosshair is drawn, in units of the field.",
      "0: the middle (the default); a number: that far down, up when negative", -kQ3FieldHeight / 2,
      kQ3FieldHeight / 2, &hud::Q3HudSwitches::crosshair_y},
+    {"cg_teamchattime", "3000", "How long a line stays in the team chat box, in milliseconds.",
+     "3000: the default; a number: that long; 0: no box", 0, 600000,
+     &hud::Q3HudSwitches::team_chat_ms},
+    {"cg_teamchatheight", "0", "How many of the team's last lines the team chat box holds.",
+     "0: no box (the default); 1..8: that many lines over the status bar in a team game", 0,
+     hud::kQ3TeamChatMost, &hud::Q3HudSwitches::team_chat_lines},
 };
 struct Measure {
   const char* name;
