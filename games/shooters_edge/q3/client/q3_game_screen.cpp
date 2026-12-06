@@ -44,6 +44,10 @@ void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& 
   in.vote_yes = view.vote_yes;
   in.vote_no = view.vote_no;
   in.vote_text = view.vote_text;
+  in.team_vote_since = view.team_vote_since;
+  in.team_vote_yes = view.team_vote_yes;
+  in.team_vote_no = view.team_vote_no;
+  in.team_vote_text = view.team_vote_text;
   in.faces.clear();
   size_t used = 0;  // one past the last slot with a name
   for (size_t slot = 0; slot < ds.names.size(); ++slot)
