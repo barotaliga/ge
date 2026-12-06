@@ -14,11 +14,14 @@
 // ge:skill net shooter testing
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "hub/upload.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
@@ -132,7 +135,7 @@ struct Session {
       cn::qw_frame(server, now);
     }
     cn::qw_shutdown(server, "server shutdown\n");
-    return pov.finished.size() == kClients;
+    return pov.files == kClients;
   }
 
   const cn::PovFile* file_of(int slot) const {
@@ -262,7 +265,8 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   CHECK(s.pov->files == 1 && s.pov->errors.empty());
   std::vector<std::string> names;
   for (const auto& e : std::filesystem::directory_iterator(root / "demos" / "pov"))
-    names.push_back(e.path().filename().string());
+    if (e.path().extension() == ".qwd")  // the .ged beside it is the demo master's (M89b)
+      names.push_back(e.path().filename().string());
   // The date is the server's local one: 1998-08-07, or a day either side far from UTC.
   const std::string tail = "_red_vs_blue_2on2_pov-Mr._Fixit.qwd";
   CHECK_MSG(names.size() == 1 && names[0].rfind("1998-08-0", 0) == 0 &&
@@ -278,4 +282,43 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann.qwd"));
   CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann_2.qwd"));
   std::filesystem::remove_all(root);
+}
+
+TEST(each_player_s_file_is_packed_for_the_demo_master_and_answered_once) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_pov_test_master";
+  std::filesystem::remove_all(dir);
+  Session s;
+  s.pov.dir = dir.string();
+  CHECK(s.run(gn::LinkConditions{}));
+  CHECK_MSG(s.pov.errors.empty(), s.pov.errors.empty() ? "" : s.pov.errors.front());
+  std::vector<std::string> paths;
+  for (std::string p; cn::qw_pov_take(&s.server, p);) paths.push_back(p);
+  CHECK_MSG(paths.size() == kClients, std::to_string(paths.size()));
+  std::string again;
+  CHECK(!cn::qw_pov_take(&s.server, again));  // each one once
+  for (const std::string& p : paths) {
+    CHECK_MSG(std::filesystem::path(p).extension() == ".ged", p);
+    std::filesystem::path qwd = p;
+    CHECK_MSG(std::filesystem::exists(qwd.replace_extension(".qwd")), qwd.string());
+    std::ifstream f(p, std::ios::binary);
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), {});
+    std::string error;
+    CHECK_MSG(ge::hub::upload_whole(bytes, error), error);
+  }
+  std::filesystem::remove_all(dir);
+}
+
+TEST(a_file_that_does_not_unpack_is_skipped_with_one_line) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_pov_test_refused";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  const std::string path = (dir / "broken.qwd.gz").string();
+  std::ofstream(path, std::ios::binary) << "not gzip";
+  shooters_edge::client::DemoDone done;
+  std::string line;
+  CHECK(!shooters_edge::client::demo_done_close(done, path, line));
+  CHECK_MSG(line.rfind("Demo master: skipped " + path + ": ", 0) == 0, line);
+  CHECK(done.refused == 1 && done.ready.empty());
+  CHECK(!std::filesystem::exists(dir / "broken.ged"));
+  std::filesystem::remove_all(dir);
 }

@@ -1685,6 +1685,20 @@ int32_t script_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
 
 }  // namespace
 
+int32_t q3_bots_set_up(Q3ModBots& b) { return set_up(b); }
+int32_t q3_bots_load_map(Q3ModBots& b, const std::string& name) { return load_map(b, name); }
+void q3_bots_start_frame(Q3ModBots& b, float time) {
+  if (!b.set_up) return;
+  q3_bot_start_frame(*b.lib, time);
+  b.ready = b.loaded;
+}
+int32_t q3_bots_hand_over(Q3ModBots& b, int32_t n, const Q3BotEntityState* s) {
+  if (!b.set_up) return kNotSetUp;
+  if (!b.loaded) return kNoMap;
+  return q3_bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, s, b.lib->time) ? kOk
+                                                                                       : kBadEntity;
+}
+
 bool q3_mod_bots_takes(int32_t n) {
   return (n >= 200 && n <= 208) || (n >= 300 && n <= 318) || (n >= 400 && n <= 423) ||
          (n >= 500 && n <= 581);

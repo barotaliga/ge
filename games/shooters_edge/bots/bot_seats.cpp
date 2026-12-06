@@ -186,6 +186,10 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
 
 void make_fighter(BotSeats& b, const sv::RulesCommon& s, int slot) {
   SeatBot& m = *b.bots[static_cast<size_t>(slot)];
+  if (m.brain) {  // its game's own mind plays it
+    m.made = true;
+    return;
+  }
   m.fighter = Fighter();
   m.made = b.graph || b.nav;
   if (!m.made) return;  // its nav still building: made when it lands
@@ -242,6 +246,26 @@ void bot_seats_open(BotSeats& b, const ge::server::ServerConfig& config, std::st
   if (!said.empty()) console.push_back(said);
 }
 
+namespace {
+
+// The bots the shared fighter plays (the others' own minds need no nav of the seats').
+int fighters(const BotSeats& b) {
+  int n = 0;
+  for (const auto& m : b.bots) n += m && !m->brain ? 1 : 0;
+  return n;
+}
+
+// Lets go every bot the shared fighter plays, noting their slots in `gone`.
+void drop_fighters(BotSeats& b, std::vector<int>& gone) {
+  for (int i = 1; i < sh::kMaxClients; i++)
+    if (b.bots[static_cast<size_t>(i)] && !b.bots[static_cast<size_t>(i)]->brain) {
+      gone.push_back(i);
+      b.bots[static_cast<size_t>(i)].reset();
+    }
+}
+
+}  // namespace
+
 int bot_seats_count(const BotSeats& b) {
   int n = 0;
   for (const auto& m : b.bots) n += m ? 1 : 0;
@@ -269,12 +293,15 @@ int bot_seats_add(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& 
     error = "The server is full.";
     return -1;
   }
-  if (!ensure_nav(b, rules, map, error)) return -1;
   auto m = std::make_unique<SeatBot>();
   m->skill = call.skill;
-  m->name = call.name.empty() ? "bot" + std::to_string(++b.named) : call.name;
+  m->name = call.name.empty() ? "bot" + std::to_string(b.named + 1) : call.name;
   m->call = call;
   m->call.name = m->name;
+  if (const BotModule* mod = bot_module_of(rules); mod != nullptr && mod->brain != nullptr)
+    m->brain = mod->brain(rules, slot, m->call);
+  if (!m->brain && !ensure_nav(b, rules, map, error)) return -1;
+  if (call.name.empty()) ++b.named;
   seat(rules, slot, m->call);
   b.bots[static_cast<size_t>(slot)] = std::move(m);
   make_fighter(b, s, slot);
@@ -294,12 +321,8 @@ void bot_seats_forget(BotSeats& b, int slot) {
 bool bot_seats_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& map,
                    std::vector<int>& gone, std::string& error) {
   gone.clear();
-  if (bot_seats_count(b) == 0 || ensure_nav(b, rules, map, error)) return true;
-  for (int i = 1; i < sh::kMaxClients; i++)
-    if (b.bots[static_cast<size_t>(i)]) {
-      gone.push_back(i);
-      b.bots[static_cast<size_t>(i)].reset();
-    }
+  if (fighters(b) == 0 || ensure_nav(b, rules, map, error)) return true;
+  drop_fighters(b, gone);
   return false;
 }
 
@@ -355,11 +378,7 @@ bool bot_seats_land(BotSeats& b, const sv::RulesRunner& rules) {
     return true;
   }
   b.gone_why = job->error;
-  for (int i = 1; i < sh::kMaxClients; i++)
-    if (b.bots[static_cast<size_t>(i)]) {
-      b.gone.push_back(i);
-      b.bots[static_cast<size_t>(i)].reset();
-    }
+  drop_fighters(b, b.gone);
   return true;
 }
 
@@ -375,7 +394,15 @@ void bot_seats_packets(BotSeats& b, const sv::RulesRunner& rules, int msec,
     m.cmds[1] = m.cmds[2];
     const sh::Vec3f view = s.sv.edicts[static_cast<size_t>(i) + 1].v_angle;
     const SeatView v = bm != nullptr ? bm->seat_view(rules, i) : SeatView{};
-    if (!m.made) {  // its nav still building: it stands where it is
+    if (m.brain) {  // its game's own mind: the whole view it wants, the rules' delta taken off
+      m.cmds[2] = m.brain->think(rules, i, msec, v.forced ? &view : nullptr);
+      if (!v.takes_view && v.delta != nullptr) {
+        constexpr float kDegrees = 360.0f / 65536;
+        m.cmds[2].angles.x -= static_cast<float>(v.delta[0]) * kDegrees;
+        m.cmds[2].angles.y -= static_cast<float>(v.delta[1]) * kDegrees;
+        m.cmds[2].angles.z -= static_cast<float>(v.delta[2]) * kDegrees;
+      }
+    } else if (!m.made) {  // its nav still building: it stands where it is
       m.cmds[2] = {};
       m.cmds[2].msec = static_cast<uint8_t>(msec);
       m.cmds[2].angles = view;

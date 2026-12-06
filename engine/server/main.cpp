@@ -35,6 +35,7 @@
 #include "console/clock_macros.hpp"
 #include "console/commands_file.hpp"
 #include "core/num.hpp"
+#include "loop/game_speed.hpp"
 #include "net/address.hpp"
 #include "net/net_commands.hpp"
 #include "net/packet_log.hpp"
@@ -46,6 +47,7 @@
 #include "server/console_log.hpp"
 #include "server/demo_folder.hpp"
 #include "server/demo_master.hpp"
+#include "server/error_storm.hpp"
 #include "server/hand_record.hpp"
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
@@ -394,6 +396,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (!said.empty()) std::printf("%s: %s\n", game.binary, said.c_str());
   }
   Server s;
+  ErrorStorm storm_watch;  // recoverable errors in a row (error_storm.hpp)
   s.features = &features;
   sync_created(con, c, game, nullptr);
   c.admin_info = [&con] {
@@ -877,10 +880,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   const double step = s.frame_s;
   const auto frames = static_cast<int64_t>(core::num::round(c.seconds / step));
   const auto status_frames = static_cast<int64_t>(core::num::round(c.status_every / step));
-  auto start = std::chrono::steady_clock::now();  // moved forward by the catch-up clamp (pace.hpp)
-  auto last_began = start;                        // when the previous frame began, for a hitch
-  std::vector<std::string> printed;               // the game's console lines of one frame
-  std::string map_seen;                           // the map sv_mapcmd last ran after
+  auto start =
+      std::chrono::steady_clock::now();  // the next frame's due: a step at the game's speed
+                                         // each frame, and the catch-up clamp (pace.hpp)
+  auto last_began = start;               // when the previous frame began, for a hitch
+  std::vector<std::string> printed;      // the game's console lines of one frame
+  std::string map_seen;                  // the map sv_mapcmd last ran after
   // The game's console lines since the last call, printed and logged.
   const auto print_lines = [&] {
     if (game.console_lines == nullptr || s.state == nullptr) return;
@@ -917,7 +922,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   for (int64_t n = 0; c.seconds == 0 || n < frames; n++) {
     log_check();
     if (c.realtime) {
-      const auto due = start + std::chrono::duration<double>(static_cast<double>(n) * step);
+      // Each frame one step of game time after the last, waited for at the game's speed
+      // (`timescale`, loop/game_speed.hpp); at 1, start + n steps.
+      if (n > 0)
+        start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double>(loop::wall_seconds(c.speed, step)));
+      const auto due = start;
       std::this_thread::sleep_until(due);
       // Late: a long gap since the last frame warns, and more than the catch-up's worth of
       // missed frames is skipped rather than run back to back (pace.hpp).
@@ -937,8 +947,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       created_seen = cfg.sets;
       sync_created(con, c, game, s.state);
     }
+    const bool was_resting = s.resting;
     server_frame(s);
     print_lines();
+    if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
+      con.print(s.resting ? "Only bots are left, so the match rests until a player joins."
+                          : "A player is on: the match goes on.");
     router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
     router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port),
                 c.gateway, router_now);
@@ -946,8 +960,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     router.r.said.clear();
     // A recoverable error the game raised: its players dropped, or the process ended with it.
     if (game.drop_error != nullptr && s.state != nullptr) {
-      const std::string e = game.drop_error(s.state);
-      if (!e.empty() && c.fatal_errors != 0) {
+      std::string e = game.drop_error(s.state);
+      // The fourth in a row, each close behind the last, is fatal whatever sv_fatalerror says.
+      const bool storm =
+          !e.empty() &&
+          error_storm(storm_watch, std::chrono::duration_cast<std::chrono::microseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch())
+                                       .count());
+      if (storm) e += " (" + std::to_string(kStormErrors) + " errors in a row)";
+      if (!e.empty() && (c.fatal_errors != 0 || storm)) {
         if (game.crash != nullptr) game.crash(s.state, "Server fatal crashed: " + e + "\n");
         if (g_log.file != nullptr) {
           std::fputs(("FATAL: " + e + "\n").c_str(), g_log.file);

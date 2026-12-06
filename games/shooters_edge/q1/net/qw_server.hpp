@@ -558,6 +558,10 @@ void qw_print_all(QwServer& s, const std::string& text);
 // `<folder>/<demo_dir>/pov` (qw_pov_record.hpp). Off: nothing.
 void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir,
                  const std::string& name_template = {});
+// Every player's own recording (sv_demo_pov): the next file packed as `.ged` for the demo master
+// (ServerGame::recording_done; false: none), and the lines of files not written or packed.
+bool qw_pov_take(QwServer* s, std::string& path);  // s may be null
+void qw_pov_lines(QwServer& s, std::vector<std::string>& out);
 // The server going away: every spawned client told `text` (high level, "server shutdown\n"
 // when it quits) in the datagram that disconnects it.
 void qw_shutdown(QwServer& s, const std::string& text);

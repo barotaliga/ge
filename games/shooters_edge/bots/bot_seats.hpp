@@ -59,6 +59,9 @@ struct SeatBot {
   sh::MoveCmd cmds[3];  // the three newest, oldest first
   uint32_t sequence = 0;
   int16_t delta_seen[3] = {};  // Quake II's own view model: the turn the rules last gave it
+  // Its game's own mind (bot_module.hpp's `brain`): it plays in place of `fighter`, needs no
+  // nav of the seats' and lasts through map changes.
+  std::unique_ptr<BotBrain> brain;
 };
 
 struct NavJob;  // a nav building on another thread (bot_seats.cpp)

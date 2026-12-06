@@ -144,7 +144,7 @@ struct Window {
     cl::add_start_cvars(console, start, g);
     cl::add_game_cvars(console, game, g,
                        {.crosshair = &hud.crosshair,
-                        .mouse = &controls.mouse,
+                        .controls = &controls,
                         .crouch = &crouch,
                         .noskins = &noskins,
                         .items_still = &items_still,
@@ -184,7 +184,7 @@ TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .view = &w.view});
@@ -229,7 +229,7 @@ TEST(each_games_fov_and_move_speeds) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .items_still = &w.items_still,
@@ -276,7 +276,7 @@ TEST(each_games_fov_and_move_speeds) {
   v.set("cl_sidespeed", "300", con::Source::local);  // the player's own stays across the switch
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0],
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .items_still = &w.items_still,
@@ -342,7 +342,7 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   v.set("crosshair", "5", con::Source::local);  // Quake's ring
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .view = &w.view});
@@ -390,7 +390,7 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   CHECK(!scope.empty() && scope != cl::game_scope(pr::kGameProfiles[0]));
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .view = &w.view});
@@ -413,7 +413,7 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   w.console.execute("gamma 1.3");  // typed: the common value, Quake II's own kept
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
-                         .mouse = &w.controls.mouse,
+                         .controls = &w.controls,
                          .crouch = &w.crouch,
                          .noskins = &w.noskins,
                          .view = &w.view});

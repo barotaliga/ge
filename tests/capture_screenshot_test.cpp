@@ -3,14 +3,17 @@
 // game's thread and, as a PNG, read back to the same pixels (the alpha dropped); the defaults a
 // JPEG; the scr_ cvars reaching the writer frame by frame, an unknown format a JPEG said so; two in
 // one second told apart, a folder made when missing, a full queue refused and said so, and a
-// packed frame far smaller than the stored writer's.
+// packed frame far smaller than the stored writer's; `screenshot silent` writing with no line, and
+// a levelshot scaled into levelshots/<map>.jpg over its last one.
 //
 // ge:summary Tests: screenshots named, requested once, written off-thread and read back the same
 // ge:keywords test screenshot png rgb packed name request due flush queue folder read-back
 // ge:keywords scr_format scr_quality scr_chroma settings cvars jpg default
+// ge:keywords screenshot-silent levelshot
 // ge:skill replay testing
 // ge:test tests/capture_screenshot_test.cpp
 #include <cstdint>
+#include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <string>
@@ -342,4 +345,66 @@ TEST(screenshotjpg_png_and_tga_write_the_next_frame_in_their_format_by_name) {
     shots.flush();
   }
   CHECK(fs::exists(dir / "a.jpg") && fs::exists(dir / "b.png") && fs::exists(dir / "c.png"));
+}
+
+TEST(screenshot_silent_writes_the_file_and_says_nothing) {
+  const fs::path dir = fresh_dir("ge_screenshot_silent") / "screenshots";
+  gc::ScreenshotSettings set = kPng;
+  gc::Screenshots shots(dir.string(), "game", &set);
+  ge::console::Console con(false);
+  gc::add_screenshot_command(con, shots, "screenshots/");
+  const std::vector<uint8_t> rgba = frame(8, 8);
+  con.execute("screenshot silent");
+  CHECK(shots.due());
+  CHECK(shots.write(8, 8, rgba));
+  shots.flush();
+  CHECK(pngs(dir).size() == 1);
+  CHECK(shots.poll().empty());
+  con.execute("screenshot silent quiet");  // named and silent
+  CHECK(shots.due());
+  CHECK(shots.write(8, 8, rgba));
+  shots.flush();
+  CHECK(fs::exists(dir / "quiet.png"));
+  CHECK(shots.poll().empty());
+  con.execute("screenshot");  // the next one speaks again
+  CHECK(shots.due());
+  CHECK(shots.write(8, 8, rgba));
+  shots.flush();
+  CHECK(shots.poll().size() == 1);
+}
+
+TEST(a_levelshot_is_the_maps_picture_scaled_and_written_over_its_last) {
+  const fs::path root = fresh_dir("ge_screenshot_levelshot");
+  gc::ScreenshotSettings set = kPng;
+  gc::Screenshots shots((root / "screenshots").string(), "game", &set);
+  ge::console::Console con(false);
+  std::string map;
+  gc::add_levelshot_command(con, shots, [&map] { return map; });
+  con.execute("levelshot");  // no map: refused
+  CHECK(!shots.due());
+  std::string why;
+  CHECK(!shots.request_levelshot("../up", &why) && !why.empty());
+  map = "dm2";
+  for (int pass = 0; pass < 2; ++pass) {  // the second written over the first
+    con.execute("levelshot");
+    CHECK(shots.due());
+    CHECK(shots.write(1024, 768, frame(1024, 768)));
+    shots.flush();
+  }
+  const fs::path shot = root / "levelshots" / "dm2.jpg";
+  CHECK(shots.levelshot_path("dm2") == shot.string());
+  CHECK(fs::exists(shot));
+  CHECK(pngs(root / "levelshots", ".jpg").size() == 1);
+  CHECK(!fs::exists(root / "screenshots"));  // no screenshot beside it
+  std::vector<uint8_t> bytes(fs::file_size(shot));
+  {
+    std::FILE* f = std::fopen(shot.string().c_str(), "rb");
+    CHECK(f != nullptr && std::fread(bytes.data(), 1, bytes.size(), f) == bytes.size());
+    if (f) std::fclose(f);
+  }
+  std::string error;
+  const auto back = gc::decode_still(bytes, error);
+  CHECK_MSG(back.has_value() && back->width == gc::Screenshots::kLevelshotWidth &&
+                back->height == gc::Screenshots::kLevelshotWidth * 3 / 4,
+            error);
 }
