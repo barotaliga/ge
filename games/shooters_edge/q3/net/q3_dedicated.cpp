@@ -120,6 +120,21 @@ struct Game {
 Game& of(void* g) { return *static_cast<Game*>(g); }
 const Game& of(const void* g) { return *static_cast<const Game*>(g); }
 
+// Whether slot `n` holds a bot: one of the server's own, or one a mod's own rules seated.
+bool bot_in(const Game& g, int n) {
+  if (n < 0 || n >= 64) return false;
+  if (g.own_bots) return size_t(n) < g.bots.seats.bots.size() && g.bots.seats.bots[size_t(n)];
+  return g.serve.game && g.serve.game->module && ((g.serve.host.end.bots >> n) & 1U) != 0;
+}
+
+// Bot `n` let go: the server's own through its seats, a mod's through the mod's rules.
+bool drop_bot(Game& g, int n) {
+  if (!bot_in(g, n)) return false;
+  if (g.own_bots) return q3_serve_bots_drop(g.bots, g.serve, n);
+  sv::q3_mod_drop_bot(*g.serve.game, n, "was kicked");
+  return true;
+}
+
 void say_lines(Game& g, std::string_view text) {
   for (size_t at = 0; at < text.size();) {
     const size_t stop = std::min(text.find('\n', at), text.size());
@@ -378,11 +393,11 @@ bool run_own(Game& g, std::string_view line) {
       dropped++;
     }
     const bool all_bots = q3_same_word(words[1], "allbots");
-    for (int n = 1; g.own_bots && n < int(g.bots.seats.bots.size()); n++) {
-      if (!g.bots.seats.bots[size_t(n)]) continue;
+    for (int n = 0; n < 64; n++) {
+      if (!bot_in(g, n)) continue;
       const std::string held = sv::q3_info_get(g.serve.game->user_info[n], "name");
       if (!all && !all_bots && !q3_same_word(sv::q3_clean_text(held), wanted)) continue;
-      q3_serve_bots_drop(g.bots, g.serve, n);
+      drop_bot(g, n);
       dropped++;
     }
     if (dropped == 0 && !all && !all_bots)
@@ -421,7 +436,7 @@ bool run_own(Game& g, std::string_view line) {
                         end.slots[size_t(n)].state >= Q3SlotState::connected;
     if (client)
       q3_server_drop(end, n, "was kicked");
-    else if (!g.own_bots || !q3_serve_bots_drop(g.bots, g.serve, n))  // else a bot of its own
+    else if (!drop_bot(g, n))  // else a bot of the server's own or the mod's
       g.said.push_back("No client sits in slot " + words[1] + ".");
     return true;
   }
@@ -674,6 +689,19 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       return names;
     };
     host.folder = c.root + "/" + mod;
+    Game* held = g.get();  // its bots sit in slots no client is given
+    host.seat_bot = [held]() -> int32_t {
+      Q3ServerEnd& end = held->serve.host.end;
+      const int most = std::min({held->serve.game->set.max_clients, int(end.slots.size()), 64});
+      for (int n = 0; n < most; n++) {
+        if (end.slots[size_t(n)].state != Q3SlotState::free || ((end.bots >> n) & 1U) != 0)
+          continue;
+        end.bots |= uint64_t{1} << n;
+        return n;
+      }
+      return -1;
+    };
+    host.free_bot = [held](int32_t n) { held->serve.host.end.bots &= ~(uint64_t{1} << n); };
     if (!sv::q3_mod_take(*g->serve.game, rules, std::move(host), error)) {
       error = "the mod's own rules vm/qagame.qvm do not load: " + error;
       return nullptr;
@@ -1098,8 +1126,8 @@ void say_status(Game& g) {
     row.pop_back();
     g.said.push_back(std::move(row));
   }
-  for (int n = 1; g.own_bots && n < int(g.bots.seats.bots.size()); n++) {
-    if (!g.bots.seats.bots[size_t(n)]) continue;  // a bot of the server's own: no address
+  for (int n = 0; n < 64; n++) {
+    if (!bot_in(g, n)) continue;  // a bot of the server's own or the mod's: no address
     std::string row;
     cell(row, std::to_string(n), 3, true);
     cell(row, std::to_string(s.game->clients[n].ps.persistant[gc::kQ3PersScore]), 5, true);

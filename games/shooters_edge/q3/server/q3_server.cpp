@@ -26,6 +26,7 @@
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_lines.hpp"
+#include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/rules_world.hpp"
@@ -559,7 +560,11 @@ bool kick_named(Q3Server& s, std::string_view name) {
     if (!seated(s, n)) continue;
     if (wanted != "all" && !q3_same_text(q3_clean_text(s.game.clients[n].pers.name), wanted))
       continue;
-    s.clients[n].drop = any = true;
+    any = true;
+    if (s.clients[n].own_bot)  // a mod's bot leaves as the mod lets its bots go
+      q3_mod_drop_bot(s.game, n, "was kicked");
+    else
+      s.clients[n].drop = true;
   }
   return any;
 }
@@ -578,7 +583,10 @@ bool run_command(Q3Server& s, std::string_view line, bool closing) {
   if (words[0] == "postgame") {  // the single-player report, for the menu that shows it
     s.postgame = std::string(line);
   } else if (words[0] == "clientkick" && words.size() > 1) {
-    if (const int32_t n = q3_read_int(words[1]); seated(s, n)) s.clients[n].drop = true;
+    if (const int32_t n = q3_read_int(words[1]); seated(s, n) && s.clients[n].own_bot)
+      q3_mod_drop_bot(s.game, n, "was kicked");
+    else if (seated(s, n))
+      s.clients[n].drop = true;
   } else if (words[0] == "kick" && words.size() > 1) {
     kick_named(s, words[1]);
   } else if (sets && words.size() > 2) {
@@ -897,7 +905,7 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   }
   fill_lists(s);
   for (int slot = 0; slot < sh::kMaxClients; ++slot)  // whoever sat through the change
-    if (s.clients[slot].active) let_in(s, slot, false);
+    if (s.clients[slot].active && !s.clients[slot].own_bot) let_in(s, slot, false);
   q3_ladder_start(s, restart);
   after_call(s);
   return true;
@@ -1192,8 +1200,35 @@ std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s) {
 }
 
 bool q3_bots_enabled(const Q3Server& s) {
+  if (s.game.module) return false;  // a mod's own rules seat their own bots
   const con::Cvar* on = q3_settings_of(s).find("bot_enable");
   return on == nullptr || on->number != 0;
+}
+
+int32_t q3_take_bot_slot(Q3Server& s) {
+  for (int slot = 0; slot < s.game.set.max_clients && slot < sh::kMaxClients; ++slot) {
+    if (s.clients[slot].active) continue;
+    if (s.bot_seat != nullptr && !s.bot_seat(s.bot_ctx, RulesCommon::BotSeat::take, slot, "", ""))
+      continue;
+    ClientInfo& c = s.clients[slot];
+    c = ClientInfo{};
+    c.active = true;
+    c.bot = true;
+    c.own_bot = true;
+    c.address = "bot";
+    c.userid = s.next_userid++;
+    c.entered_at = s.time_ms * 0.001;
+    s.hands[slot] = Q3Hand{};
+    return slot;
+  }
+  return -1;
+}
+
+void q3_give_back_bot_slot(Q3Server& s, int slot) {
+  if (slot < 0 || slot >= sh::kMaxClients || !s.clients[slot].own_bot) return;
+  s.clients[slot] = ClientInfo{};
+  s.hands[slot] = Q3Hand{};
+  if (s.bot_seat != nullptr) s.bot_seat(s.bot_ctx, RulesCommon::BotSeat::leave, slot, "", "");
 }
 
 void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info) {

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -23,6 +24,7 @@
 #include "core/libm/libm.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_mod_bots.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
@@ -67,7 +69,11 @@ enum Entry : uint8_t {
   kThink,
   kFrame,
   kConsole,
+  kBotFrame,
 };
+
+// The lines a bot's player is sent wait for its brain to read them, at most this many.
+constexpr size_t kBotHeard = 64;
 
 }  // namespace
 
@@ -76,6 +82,12 @@ struct Q3ModVm : Q3ModuleCore {
   // Where its entities and clients are, as it told the server.
   int32_t ents_at = 0, ent_count = 0, ent_size = 0, clients_at = 0, client_size = 0;
   std::array<std::string, gc::kQ3MaxEntities> classes;  // the class names `Q3Ent` points into
+  // ITS BOTS: the library its brains ask, the slots they sit in (a bit each), the lines each was
+  // sent and not yet read, and the entities each sees, listed when its brain asks for the first.
+  Q3ModBots bots;
+  uint64_t bot_slots = 0;
+  std::array<std::deque<std::string>, gc::kQ3MaxClients> heard;
+  std::array<std::vector<int32_t>, gc::kQ3MaxClients> sees;
 };
 
 namespace {
@@ -316,6 +328,115 @@ void set_text(Q3Game& g, int32_t index, std::string text) {
   g.config_changed.push_back(index);
 }
 
+// THE BOTS: the library's calls answered by `Q3ModBots`, and the server's own few: a slot taken
+// and given back, the lines a bot's player is sent, what it is shown, its command run.
+
+bool is_bot(const Q3ModVm& m, int32_t n) {
+  return n >= 0 && n < gc::kQ3MaxClients && ((m.bot_slots >> n) & 1U) != 0;
+}
+
+void hand_words(Q3ModVm& m, std::span<const std::string_view> words) {
+  m.words.assign(words.begin(), words.end());
+}
+
+int32_t seat_bot(Q3ModVm& m) {
+  const int32_t n = m.host.seat_bot ? m.host.seat_bot() : -1;
+  if (n < 0 || n >= gc::kQ3MaxClients) return -1;
+  m.bot_slots |= uint64_t{1} << n;
+  m.heard[static_cast<size_t>(n)].clear();
+  m.sees[static_cast<size_t>(n)].clear();
+  m.g->user_info[n].clear();
+  m.g->last_cmd[n] = gc::Q3Command{};
+  return n;
+}
+
+// A bot's slot given back: what it was sent and shown forgotten, the host told.
+void let_bot_go(Q3ModVm& m, int32_t n) {
+  if (!is_bot(m, n)) return;
+  m.bot_slots &= ~(uint64_t{1} << n);
+  m.heard[static_cast<size_t>(n)].clear();
+  m.sees[static_cast<size_t>(n)].clear();
+  if (m.host.free_bot) m.host.free_bot(n);
+}
+
+// A bot the module drops leaves as any player does (the module told, everyone told why), then
+// its slot is given back.
+void drop_bot(Q3ModVm& m, int32_t n, const std::string& why) {
+  const std::string name = q3_info_get(m.g->user_info[n], "name");
+  m.g->out.push_back({-1, "print \"" + name + "^7 " + why + "\n\""});
+  enter(m, kLeave, n);
+  let_bot_go(m, n);
+}
+
+// A line for bot `n`'s player waits for its brain; the oldest goes when too many wait.
+void hear(Q3ModVm& m, int32_t n, const std::string& line) {
+  std::deque<std::string>& waiting = m.heard[static_cast<size_t>(n)];
+  waiting.push_back(line);
+  while (waiting.size() > kBotHeard) waiting.pop_front();
+}
+
+// What bot `n` is shown now: every linked entity but its own that no flag keeps from it and that
+// it is always sent or that its eye sees, in number order.
+void list_seen(Q3ModVm& m, int32_t n) {
+  Q3Game& g = *m.g;
+  std::vector<int32_t>& out = m.sees[static_cast<size_t>(n)];
+  out.clear();
+  const gc::Q3PlayerState& ps = g.clients[n].ps;
+  const sh::Vec3f eye{ps.origin[0], ps.origin[1],
+                      ps.origin[2] + static_cast<float>(ps.view_height)};
+  const auto mine = [n](int32_t bits) {
+    return n < 32 && ((static_cast<uint32_t>(bits) >> n) & 1U);
+  };
+  for (int32_t e = 0; e < m.ent_count; ++e) {
+    const Q3Shared& r = g.ents[e].r;
+    const int32_t flags = r.sv_flags;
+    if (!r.linked || e == n || (flags & kQ3SvNoClient) != 0) continue;
+    if ((flags & kQ3SvSingleClient) != 0 && r.single_client != n) continue;
+    if ((flags & kQ3SvNotSingleClient) != 0 && r.single_client == n) continue;
+    if ((flags & kQ3SvClientMask) != 0 && !mine(r.single_client)) continue;
+    const sh::Vec3f middle{(r.absmin.x + r.absmax.x) * 0.5f, (r.absmin.y + r.absmax.y) * 0.5f,
+                           (r.absmin.z + r.absmax.z) * 0.5f};
+    if ((flags & kQ3SvBroadcast) != 0 || q3_sees(g.space, eye, middle)) out.push_back(e);
+  }
+}
+
+// The calls from 200 on: the server's own three, then the library's.
+int32_t bot_calls(Q3ModVm& m, gp::Qvm& vm, const int32_t* a) {
+  constexpr int32_t kShown = 209, kSent = 210, kCommand = 211;
+  const int32_t n = a[0], bot = a[1];
+  if (n == kShown) {  // the entity at place a[2] of what the bot is shown; -1 past the end
+    if (!is_bot(m, bot)) return -1;
+    if (a[2] == 0) {
+      read_linked(m);
+      list_seen(m, bot);
+    }
+    const std::vector<int32_t>& seen = m.sees[static_cast<size_t>(bot)];
+    return a[2] >= 0 && a[2] < static_cast<int32_t>(seen.size()) ? seen[static_cast<size_t>(a[2])]
+                                                                 : -1;
+  }
+  if (n == kSent) {  // the oldest line the bot's player was sent, into its brain's buffer
+    if (!is_bot(m, bot) || m.heard[static_cast<size_t>(bot)].empty()) return 0;
+    hand_text(m, a[2], a[3], m.heard[static_cast<size_t>(bot)].front());
+    m.heard[static_cast<size_t>(bot)].pop_front();
+    return 1;
+  }
+  if (n == kCommand) {  // the bot's command, run as its player's at once
+    gc::Q3Command cmd{};
+    const uint8_t* p = gp::qvm_ptr(vm, a[2], sizeof cmd, "a command");
+    if (p == nullptr || !is_bot(m, bot)) return 0;
+    std::memcpy(&cmd, p, sizeof cmd);
+    q3_mod_think(*m.g, bot, cmd);
+    return 0;
+  }
+  if (q3_mod_bots_takes(n)) {
+    if (q3_mod_bots_traces(n)) read_linked(m);
+    return q3_mod_bots_call(m.bots, vm, a);
+  }
+  gp::qvm_raise(vm, "the mod's bots asked for something this server does not have (call " +
+                        std::to_string(n) + ")");
+  return 0;
+}
+
 // THE CALLS, by subject: each answers one call from its arguments (`a[0]` the call's number) and
 // gives the module its result. A number no row names stops the match.
 using Answer = int32_t (*)(Q3ModVm& m, const int32_t* a);
@@ -405,11 +526,17 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[16] = [](Q3ModVm& m, const int32_t* a) {
-    m.g->drops.push_back({slot_of(a[1]), text_of(m, a, 2)});
+    if (is_bot(m, a[1]))
+      drop_bot(m, a[1], text_of(m, a, 2));
+    else
+      m.g->drops.push_back({slot_of(a[1]), text_of(m, a, 2)});
     return 0;
   };
   t[17] = [](Q3ModVm& m, const int32_t* a) {
-    m.g->out.push_back({a[1], text_of(m, a, 2)});
+    const std::string line = text_of(m, a, 2);
+    for (int32_t n = 0; n < gc::kQ3MaxClients; ++n)
+      if (is_bot(m, n) && (a[1] == -1 || a[1] == n)) hear(m, n, line);
+    m.g->out.push_back({a[1], line});
     return 0;
   };
   t[18] = [](Q3ModVm& m, const int32_t* a) {
@@ -430,8 +557,11 @@ std::array<Answer, kOwnCount> own_calls() {
   t[22] = [](Q3ModVm& m, const int32_t* a) {
     return hand_text(m, a[1], a[2], m.g->set.server_info);
   };
-  t[34] = [](Q3ModVm&, const int32_t*) { return -1; };  // no slot for a bot: none play
-  t[35] = &nothing;
+  t[34] = [](Q3ModVm& m, const int32_t*) { return seat_bot(m); };
+  t[35] = [](Q3ModVm& m, const int32_t* a) {
+    let_bot_go(m, a[1]);
+    return 0;
+  };
   t[36] = [](Q3ModVm& m, const int32_t* a) {
     if (uint8_t* p = gp::qvm_ptr(m.vm, a[2], sizeof(gc::Q3Command), "a command"))
       std::memcpy(p, &m.g->last_cmd[slot_of(a[1])], sizeof(gc::Q3Command));
@@ -475,7 +605,7 @@ std::array<Answer, kOwnCount> own_calls() {
 }
 const std::array<Answer, kOwnCount> kOwn = own_calls();
 
-// The bots' library's calls: answered, with nothing behind them.
+// The bots' calls (bot_calls).
 constexpr int32_t kBotsFirst = 200, kBotsEnd = 600;
 
 int32_t answer(void* user, gp::Qvm& vm, const int32_t* a) {
@@ -485,15 +615,70 @@ int32_t answer(void* user, gp::Qvm& vm, const int32_t* a) {
   if (n >= 0 && n < kOwnCount) row = kOwn[static_cast<size_t>(n)];
   if (n >= kSharedFirst && n < kSharedFirst + static_cast<int32_t>(kShared.size()))
     row = kShared[static_cast<size_t>(n - kSharedFirst)];
-  if (n >= kBotsFirst && n < kBotsEnd) row = &nothing;
+  if (n >= kBotsFirst && n < kBotsEnd) return bot_calls(m, vm, a);
   if (row != nullptr) return row(m, a);
   gp::qvm_raise(vm, "the mod's rules asked for something this server does not have (call " +
                         std::to_string(n) + ")");
   return 0;
 }
 
-void hand_words(Q3ModVm& m, std::span<const std::string_view> words) {
-  m.words.assign(words.begin(), words.end());
+// What the bots' library is lent: the world through the match's entities, one entity's model, a
+// brush model's box, a bot's words as its player's command, the files, the printed lines.
+int32_t world_contents(void* ctx, sh::Vec3f point) {
+  const Q3Game& g = *static_cast<Q3ModVm*>(ctx)->g;
+  return q3_point_contents(g.space, g.ents, point, gc::kQ3EntityNone);
+}
+
+void world_trace(void* ctx, sh::Vec3f from, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f to,
+                 int32_t pass, int32_t mask, Q3AasWorldHit& hit) {
+  const Q3Game& g = *static_cast<Q3ModVm*>(ctx)->g;
+  const gc::Q3Trace t = q3_trace(g.space, g.ents, from, mins, maxs, to, pass, mask);
+  hit.start_solid = t.start_solid;
+  hit.all_solid = t.all_solid;
+  hit.fraction = t.fraction;
+  hit.end = t.end;
+  hit.entity = t.entity;
+}
+
+// Entity `n`'s model across a line, as a body meets it: true when it stops the line.
+bool entity_clip(void* ctx, int32_t n, sh::Vec3f from, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f to,
+                 Q3AasEntityHit& hit) {
+  if (n < 0 || n >= gc::kQ3MaxEntities) return false;
+  const Q3Game& g = *static_cast<Q3ModVm*>(ctx)->g;
+  const gc::Q3Trace t =
+      q3_clip_to_entity(g.space, g.ents[n], from, to, mins, maxs, gc::kQ3Solid | gc::kQ3PlayerClip);
+  if (t.fraction >= 1 && !t.start_solid) return false;
+  hit.start_solid = t.start_solid;
+  hit.fraction = t.fraction;
+  hit.end = t.end;
+  hit.entity = n;
+  return true;
+}
+
+void lend_to_bots(Q3ModVm& m) {
+  Q3ModBots& b = m.bots;
+  b.read = [&m](const std::string& path, std::string& bytes) {
+    return m.host.read && m.host.read(path, bytes);
+  };
+  b.world.context = &m;
+  b.world.contents = &world_contents;
+  b.world.trace = &world_trace;
+  b.clip = &entity_clip;
+  b.clip_world = &m;
+  b.model_box = [&m](int32_t model, sh::Vec3f& mins, sh::Vec3f& maxs) {
+    const Q3Collide& map = m.g->space.map;
+    if (map.bounds == nullptr) return false;
+    map.bounds(map.ctx, model, mins, maxs);
+    return true;
+  };
+  b.command = [&m](int32_t client, const std::string& line) {
+    const std::vector<std::string> held = std::exchange(m.words, {});
+    const std::vector<std::string_view> words = q3_split_words(line);
+    hand_words(m, words);
+    enter(m, kTyped, client);
+    m.words = held;
+  };
+  b.print = [&m](const std::string& line) { m.g->printed += line; };
 }
 
 }  // namespace
@@ -510,8 +695,7 @@ bool q3_mod_take(Q3Game& g, std::span<const uint8_t> file, Q3ModHost host, std::
   m->g = &g;
   m->vm.syscall = &answer;
   m->vm.user = m.get();
-  // The bots' library is not here: a module starts none (the game's own rules seat ours).
-  m->host.cvars->set("bot_enable", "0", con::Source::code, true);
+  lend_to_bots(*m);
   g.module = std::move(m);
   return true;
 }
@@ -536,7 +720,19 @@ void q3_mod_start(Q3Game& g, std::string_view entities, const Q3Collide& map, in
   for (Q3Ent& e : g.ents) e = Q3Ent{};
   g.level.time = time;
   q3_space_clear(g.space, map);
+  m.bots.entities = m.entities;
+  // The map's name as a server publishes it at a map's start (the bots read their map by it).
+  m.host.cvars->set("mapname", g.set.map_name, con::Source::code, true);
   enter(m, kStart, time, static_cast<int32_t>(seed), restart ? 1 : 0);
+  // Its bots sat through the change: each let in again as a bot, as its players are.
+  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
+    if (!is_bot(m, n)) continue;
+    if (n >= g.set.max_clients || enter(m, kConnect, n, 0, 1) != 0) {
+      let_bot_go(m, n);
+      continue;
+    }
+    enter(m, kBegin, n);
+  }
 }
 
 void q3_mod_end(Q3Game& g, bool restart) { enter(*g.module, kEnd, restart ? 1 : 0); }
@@ -551,7 +747,10 @@ std::string q3_mod_connect(Q3Game& g, int32_t n, bool first_time, bool is_bot) {
 
 void q3_mod_begin(Q3Game& g, int32_t n) { enter(*g.module, kBegin, n); }
 void q3_mod_user_info(Q3Game& g, int32_t n) { enter(*g.module, kUserInfo, n); }
-void q3_mod_disconnect(Q3Game& g, int32_t n) { enter(*g.module, kLeave, n); }
+void q3_mod_disconnect(Q3Game& g, int32_t n) {
+  enter(*g.module, kLeave, n);
+  let_bot_go(*g.module, n);
+}
 
 void q3_mod_think(Q3Game& g, int32_t n, const gc::Q3Command& cmd) {
   g.last_cmd[n] = cmd;
@@ -568,10 +767,17 @@ bool q3_mod_console(Q3Game& g, std::span<const std::string_view> words) {
   return enter(*g.module, kConsole) != 0;
 }
 
+void q3_mod_drop_bot(Q3Game& g, int32_t n, std::string_view why) {
+  if (g.module && is_bot(*g.module, n)) drop_bot(*g.module, n, std::string(why));
+}
+
 void q3_mod_frame(Q3Game& g, int32_t time) {
   g.level.previous_time = std::exchange(g.level.time, time);
   ++g.level.frame;
-  enter(*g.module, kFrame, time);
+  Q3ModVm& m = *g.module;
+  // The bots think first, while bot_enable is on (the engine's own default).
+  if (q3vm::setting_value(m, "bot_enable") != "0") enter(m, kBotFrame, time);
+  enter(m, kFrame, time);
 }
 
 }  // namespace shooters_edge::server
