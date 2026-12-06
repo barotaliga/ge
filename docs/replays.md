@@ -599,6 +599,53 @@ door, since the header says how the track is read and no game's code is needed:
   QuakeWorld's and Quake II's recordings keep a player's place but not his speed, so there a run
   starts where his speed is known: a fresh start.
 
+## A recording's name (M91)
+
+Every recording a game or a server keeps is named by a template the player sets, its {words}
+filled from the match (`engine/replay/demo_name.hpp`, `fill_demo_name`): `demo_name_pov` for a
+recording of one player's view, `demo_name_multiview` for one of every player (a server's, a
+broadcast's). Their defaults (`demo_name_defaults.hpp`, which a settings struct includes with no
+more than `<string_view>`) put the date first so a folder sorts by it, then who played, the map and
+the mode:
+
+| Template | Example |
+| --- | --- |
+| `{date}_{versus}_{map}_{mode}_pov-{player}` | `2026-11-15_clan9_vs_deathrow_e1m2_4on4_pov-nikodemus` |
+| `{date}_{versus}_{map}_{mode}_multiview` | `2026-11-15_clan9_vs_deathrow_e1m2_4on4_multiview` |
+| (the same, a duel) | `2026-11-15_me_vs_you_dm4_duel_pov-me` |
+| (the same, a free-for-all) | `2026-11-15_ffa_dm4_pov-me` |
+
+- **The words.** `{date}` (YYYY-MM-DD), `{time}` (HH-MM-SS), `{year}` `{month}` `{day}` `{hour}`
+  `{minute}` `{second}`, in the recorder's local time; `{map}`, `{game}` (the game's folder),
+  `{mode}`, `{server}` (its name); `{player}` (the recording's player), `{pov}` (`pov-<player>`, or
+  `multiview`); `{team}` (the player's side), `{enemy}` (the first other side), `{teams}` (every
+  side joined by `_vs_`), `{versus}`: the teams, the player's first (`clan9_vs_deathrow`, three or
+  more all of them); two players without teams by name (`me_vs_you`); three or more `ffa`; one
+  `solo`.
+- **The mode** is the game's own word when it says one (duel, tdm, ctf), else read off the sides:
+  `4on4` for two teams of four, `1on1` for two players, `ffa`, `solo`; nothing when nothing tells.
+  A word `{versus}` already says (ffa, solo) is not said again, so `{mode}` drops out there.
+- **Empty words fold away**: the `_`s round them fold into one, and none is left at either end. A
+  part in `[square brackets]` is left out whole when any word in it is empty
+  (`{map}[_on_{server}]`). An unknown `{word}` stays as written.
+- **A safe file name.** Every value becomes letters, digits, `-` and `.` (anything else one `_`:
+  a player's coloured letters, spaces, slashes), the template's own text loses only what some file
+  system refuses, and the whole name is capped at 120 characters.
+- **Never over another file.** `free_demo_name` takes the first of the name, `_2`, `_3`... free
+  for every extension the recording may take (a server's match `.ged` and the series it may join,
+  `.geds`). A server's `sv_demo_prefix` and `sv_demo_suffix` still go round the name.
+- **Who names what.** The dedicated server names each `sv_autorecord` match by
+  `demo_name_multiview` at its start, the sides and mode off its status record
+  (`engine/server/autorecord.hpp`, `match_record_stem`); a series takes its first match's name. A
+  game's own recorders (a client's record command, a match recorded by itself, a server's
+  recordings of each player's view) fill the same templates from what they know.
+- **Shooter's Edge's own recorders** (M91b). `easyrecord` with no name and each match recorded on
+  its own (`match_auto_record`, on a server joined or a match hosted) fill `demo_name_pov` from the
+  match: the teams with `teamplay` on (else each player a side), the match's kind as the mode word
+  (duel, 2on2, 3on3, 4on4, tdm, ffa, solo, coop), `match_name_nick` in place of the player's name.
+  A player who wants the per-kind patterns sets `match_format_<kind>` (empty by default), which
+  then names that kind of match with its %-codes; a taken name still becomes `_2`, `_3`...
+
 ## Spectating by inputs (M23f)
 
 The deterministic engine has a far cheaper broadcast than video: stream the INPUTS. A player's

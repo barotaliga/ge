@@ -38,7 +38,7 @@
 // ge:summary The server core: ServerGame's table, the frame, the node, session and hosting round it
 // ge:keywords server dedicated-server listen-server server-core servergame server_frame
 // ge:keywords server_open hostname description port listen-address maxclients bots seed
-// ge:keywords recorded match-recording-hook
+// ge:keywords recorded match-recording-hook demo_name_pov demo_name_multiview
 // ge:keywords sv_hostname sv_description net_ip net_port sv_maxclients sv_map sv_bots sv_seed
 // ge:keywords sv_lobby sv_timeout sv_floodprot sv_floodprot_msg client-timeout sv_countdown
 // ge:keywords sv_prewar sv_idlekick sv_teamsize_min sv_lockjoin sv_homemap sv_timelimit_max
@@ -69,6 +69,7 @@
 #include "net/session.hpp"
 #include "net/transport.hpp"
 #include "replay/commands.hpp"
+#include "replay/demo_name_defaults.hpp"
 #include "server/login.hpp"
 #include "server/match.hpp"
 #include "server/sheet.hpp"
@@ -101,6 +102,10 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string demo_dir = "demos";  // sv_demo_dir: the folder in the game's folder
   std::string demo_prefix;         // sv_demo_prefix: put in front of every recording's name
   std::string demo_suffix;         // sv_demo_suffix: put after it, before the extension
+  // The recordings' names from a template of {words} (replay/demo_name.hpp): one player's view, and
+  // every player's (each match's under sv_autorecord).
+  std::string demo_name_pov{replay::kDemoNamePov};              // demo_name_pov
+  std::string demo_name_multiview{replay::kDemoNameMultiview};  // demo_name_multiview
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
@@ -407,6 +412,11 @@ struct ServerGame {
   // line the server prints ("": none). May be null.
   std::string (*recorded)(void* game, const ServerConfig& config,
                           const std::string& path) = nullptr;
+  // A recording the game wrote and closed itself (a player's own demo, a match in a classic
+  // format), packed as a version 2 replay file (.ged) at `path`: true once per file, polled after
+  // every frame until false. The core sends each to `sv_demo_master` like its own recordings
+  // (demo_master.hpp) and leaves the file where it is. Null: the game writes none of its own.
+  bool (*recording_done)(void* game, std::string& path) = nullptr;
 
   // THE MATCH'S PHASE now (match.hpp: warmup, countdown, match, intermission), read after every
   // frame: the core keeps it and each change (`Server::phase`, `phase_changes`), the status record

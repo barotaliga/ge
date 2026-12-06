@@ -9,6 +9,7 @@
 // ge:skill brush
 #include "brush/lights.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "check.hpp"
@@ -64,12 +65,30 @@ TEST(bake_light_of_matches_the_real_time_strength) {
   l.reach = 7.5;
   const ge::bake::Light b = bake_light_of(l, 2);
   const double half = 300 * kUnitM / 2;
-  CHECK(std::fabs(b.colour[1] - 300 / 256.0 * half * half * 2) < 1e-9);
+  // Matched at half its reach: the near limit's share added to the distance's square there.
+  CHECK(std::fabs(b.core - half * 0.70710678118654752) < 1e-12);
+  CHECK(std::fabs(b.colour[1] - 300 / 256.0 * half * half * 1.5 * 2) < 1e-9);
+  CHECK(std::fabs(b.colour[1] / (half * half + b.core * b.core) - 300 / 256.0 * 2) < 1e-9);
   CHECK(std::fabs(b.reach - 7.5 * 1.5) < 1e-12);
   CHECK(b.radius == 0.2);
   Map m;
   m.entities.push_back(entity({{"classname", "light"}, {"origin", "0 0 0"}}));
   CHECK(map_bake_lights(m).size() == 1);
+}
+
+TEST(a_light_on_a_wall_lights_it_no_more_than_three_times_its_light_at_half_its_reach) {
+  // A wall torch's light (value 200) 8 units off its wall: the classic's straight fall-off gives
+  // the wall about twice its light at half the reach, a bare inverse square more than a hundred.
+  LightEntity l;
+  l.value = 200;
+  l.reach = 200 * kUnitM;
+  const ge::bake::Light b = bake_light_of(l);
+  const double half = 200 * kUnitM / 2, d = 8 * kUnitM;
+  const double near = std::max(b.radius, b.core);
+  const double at_wall = b.colour[1] / (d * d + near * near);
+  const double at_half = b.colour[1] / (half * half + near * near);
+  CHECK(std::fabs(at_half - 200 / 256.0) < 1e-9);
+  CHECK(at_wall / at_half > 2.5 && at_wall / at_half < 3.0);
 }
 
 TEST(a_falling_light_is_matched_at_its_distance_not_grown_as_the_cube_of_its_value) {

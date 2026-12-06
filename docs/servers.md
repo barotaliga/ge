@@ -245,10 +245,11 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_lobby` | 1: every map warms up until everyone is ready, then the countdown and the match (0, the default: the match starts with the map) | server info, latched |
 | `sv_countdown` | with `sv_lobby`: seconds from everyone ready to the match (5) | server |
 | `sv_intermission` | with `sv_lobby`: seconds the scores stay up after a match before the next map (0: none) | server |
-| `sv_autorecord` | 1: every match recorded by itself to `demos/<map>-<date>-<time>.ged` in the game's folder, a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
+| `sv_autorecord` | 1: every match recorded by itself to `demos/` in the game's folder, named by `demo_name_multiview` (`docs/replays.md` § A recording's name), a clan fight's matches (the same line-up, one after another) kept together in one series `.geds`; 2: every match a file of its own (§ Every match kept); never voted on | server |
 | `sv_demo_inputs` | 1 (the default): the server's recordings and its TV broadcast keep what every player pressed, command by command (buttons, view angles, moves; `docs/tv.md` § Players' input); 0: none, for a server whose players' exact input is nobody else's business | server |
 | `sv_hotspots` | 1: each match the server records is read into its map's hot spots when it ends: `hotspots/<map>.hot` in the game's folder on disk, grown one match at a time and read by the server's bots (§ Every match kept); needs `sv_autorecord`; a game's rule, never voted on | game |
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
+| `demo_name_multiview`, `demo_name_pov` | the name of a recording of every player (each `sv_autorecord` match: `{date}_{versus}_{map}_{mode}_multiview`) and of one player's view (`{date}_{versus}_{map}_{mode}_pov-{player}`), {words} filled from the match (`docs/replays.md` § A recording's name) | server |
 | `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
 | `sv_demo_master` | the hub every finished recording is sent to, signed with the server's own key (§ Sent to a demo master); empty: none (the default) | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
@@ -437,7 +438,10 @@ from the lobby Shooter's Edge lands first:
 `engine/server/autorecord.hpp`. With `sv_autorecord 1` the dedicated server records each match by
 itself: a recording begins at the frame after the phase turns to the match (the first its players
 see of it: a map restarted for the match shows from there) and ends when the phase leaves it, to
-`demos/<map>-<YYYYMMDD>-<HHMMSS>.ged` in the game's folder, written as it goes, so the warmup and
+`demos/` in the game's folder under `demo_name_multiview` filled from the match at its start
+(2026-11-15_clan9_vs_deathrow_e1m2_4on4_multiview.ged: the date in the server's local time, the
+sides and the mode off the status record, the map; `_2`, `_3`... when the name is taken;
+`docs/replays.md` § A recording's name), written as it goes, so the warmup and
 the scores after are in no file and a server stopped mid-match keeps every whole second. A game with
 no phases is in its match from the start. QuakeWorld's and Quake II's servers both tell their match's phase
 (`sv_lobby`), so each of their matches is a file of its own. Beside `--record` and the server's own TV, every
@@ -486,6 +490,11 @@ Each upload is signed with the server's own key, `server.key` in the game's fold
 first start, the key its match reports are signed with). Setting `sv_demo_master` prints the line
 the hub's operator adds to their list: the public key and a name. No password or token is ever
 sent or stored: the operator allows the key, and taking it off the list stops the server.
+
+A recording the game writes itself (a player's own demo, a match in a classic format) goes the
+same way once the game packs it as a version 2 replay file: the game answers
+`ServerGame::recording_done` with its path, once per file, and the server polls it after every
+frame (`demo_master_take`).
 
 The upload sends its claim first (the key, the time, the size and the hash, signed) and the body
 only once the hub has said `100 Continue`, so a hub that does not list the key, is over this

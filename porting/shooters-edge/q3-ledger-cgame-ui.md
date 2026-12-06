@@ -22,7 +22,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | cvar.cg_ignore | `cg_ignore 0` | a developer's scratch value nothing a player sees reads | not-taken | our design: no meaning in our program (nothing reads it in the original either) |
-| cvar.cg_autoswitch | `cg_autoswitch 1` | a weapon picked up is taken in hand at once (never the machinegun) | missing | rank 1: no setting and no switch on a pickup; the weapon wanted stays the last key pressed (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| cvar.cg_autoswitch | `cg_autoswitch 1` | a weapon picked up is taken in hand at once (never the machinegun) | done | a weapon picked up is taken in hand while it is on, never the machinegun (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp; read by the join in q3/net/q3_remote.cpp) |
 | cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
 | cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | missing | rank 2: our `+zoom` narrows to a fixed 35 degrees (`genres/shooter/controls.hpp`); no setting by this name |
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
@@ -55,11 +55,11 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | as `cg_gunX`: to the left |
 | cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | as `cg_gunX` |
 | cvar.cg_centertime | `cg_centertime 3` | how long a centred message stays, seconds | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | missing | rank 2: the eye is the player state's own, with none of the game's run tilt (`games/shooters_edge/q3/client/q3_demo_play.cpp`) |
-| cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | missing | rank 2: as `cg_runpitch` |
-| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | missing | rank 2: the eye does not bob with the stride (the held weapon sways, `games/shooters_edge/q3/defs/q3_held.hpp`) |
-| cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | missing | rank 2: as `cg_bobup` |
-| cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | missing | rank 2: as `cg_bobup` |
+| cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | done | `cg_runpitch`, the view's run tilt (`q3_view_motion`, q3/defs/q3_view.cpp; bound in q3_cvars.cpp `add_q3_view_cvars`) |
+| cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | done | as `cg_runpitch` |
+| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (a cheat), the stride's lift, at most 6 units (q3/defs/q3_view.cpp) |
+| cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | done | as `cg_bobup`, tripled crouched |
+| cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | missing | rank 3: fixed at the default (`games/shooters_edge/q3/defs/q3_figure.hpp`) |
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | missing | rank 3: no setting |
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
@@ -165,8 +165,8 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | missing | rank 2: ours narrows to 35 degrees at once (`genres/shooter/controls.cpp`), not 22.5 over 150 ms |
 | cmd.sizeup | `sizeup` | the view ten larger | missing | rank 3: ours moves `viewsize` between HUD looks (`games/shooters_edge/hud/layout.cpp`); the view is not resized |
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
-| cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | missing | rank 1: no such command while Quake III Arena is joined; the weapon is picked by number keys only (`games/shooters_edge/q3/net/q3_remote.cpp`) |
-| cmd.weapprev | `weapprev` | the weapon before, the same way | missing | rank 1: as `weapnext` |
+| cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
+| cmd.weapprev | `weapprev` | the weapon before, the same way | done | `weapprev` is impulse 12, the same backwards (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapon | `weapon <n>` | the weapon of that number, when owned | missing | rank 2: the number keys send an impulse the join reads as the weapon; the word `weapon 5` in a bind or a config is unknown, and a weapon not owned is still asked for |
 | cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | missing | rank 3: no such command |
 | cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | missing | rank 3: no such command |
@@ -266,10 +266,10 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.water-leave | feet leave water | the water-out sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.water-under | head goes under | the under-water sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.water-clear | head comes up | the figure's gasp | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.item-pickup | an item picked up | the item's own pickup sound; for the player: the item shown at the lower left, the crosshair swells, a weapon picked up is taken in hand (`cg_autoswitch`) | missing | rank 1: the sound, the pickup's icon and the crosshair's swell are there (`q3_event_sounds.cpp`, `q3_hud_feed.cpp`); a weapon picked up is not taken in hand |
+| ev.item-pickup | an item picked up | the item's own pickup sound; for the player: the item shown at the lower left, the crosshair swells, a weapon picked up is taken in hand (`cg_autoswitch`) | done | the sound, the icon and the swell as before; a weapon picked up taken in hand by `cg_autoswitch` (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.item-pickup.power | a power or a flag picked up, as run ahead | the plain health pickup's sound stands for it (the item's own comes with the global event) | missing | rank 3: ours plays the item's own sound here |
 | ev.global-item-pickup | a power picked up, told to everyone | the item's own sound at full strength wherever the listener is | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | missing | rank 1: nothing changes the weapon; the player keeps clicking an empty one (`games/shooters_edge/q3/net/q3_remote.cpp`) |
+| ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | missing | rank 2: the sounds are played (`q3_event_sounds.cpp`); the flash is drawn (`q3_flash_shown`), a shell thrown (`cg_brassTime`); the lightning gun's start sound repeats with every event |
 | ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | missing | rank 3: the sound is played; the centred words are missing |
@@ -282,17 +282,17 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.grenade-bounce | a grenade bounces | one of two bounce sounds | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.general-sound | a level's sound on an entity | the named sound on the voice channel (a `*` name in the figure's voice) | missing | rank 3: the named sound is played (`q3_demo_play.cpp`); a `*` name is not looked up in the figure's voice (verify) |
 | ev.global-sound | a level's sound for everyone | the named sound at full strength at the listener | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| ev.global-team-sound.red-capture | red captures | "your team" or "the enemy" capture call by the listener's side | missing | rank 2: no team sound event is read |
-| ev.global-team-sound.blue-capture | blue captures | the same for blue | missing | rank 2: as above |
-| ev.global-team-sound.red-return | the blue flag is returned | the return call for the listener's side, then "blue flag returned" | missing | rank 2: as above |
-| ev.global-team-sound.blue-return | the red flag is returned | the return call, then "red flag returned" | missing | rank 2: as above |
-| ev.global-team-sound.red-taken | red takes the blue flag | "the enemy has your flag" or "your team has the enemy flag", silent for the carrier | missing | rank 2: as above |
-| ev.global-team-sound.blue-taken | blue takes the red flag | the same the other way | missing | rank 2: as above |
-| ev.global-team-sound.red-scores | red scores | "red scores" | missing | rank 2: as above |
-| ev.global-team-sound.blue-scores | blue scores | "blue scores" | missing | rank 2: as above |
-| ev.global-team-sound.red-lead | red takes the lead | "red leads" | missing | rank 2: as above |
-| ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | missing | rank 2: as above |
-| ev.global-team-sound.tied | the teams are tied | "teams are tied" | missing | rank 2: as above |
+| ev.global-team-sound.red-capture | red captures | "your team" or "the enemy" capture call by the listener's side | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-capture | blue captures | the same for blue | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-return | the blue flag is returned | the return call for the listener's side, then "blue flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-return | the red flag is returned | the return call, then "red flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-taken | red takes the blue flag | "the enemy has your flag" or "your team has the enemy flag", silent for the carrier | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-taken | blue takes the red flag | the same the other way | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-scores | red scores | "red scores" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-scores | blue scores | "blue scores" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-lead | red takes the lead | "red leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | missing | rank 3: the blood is drawn (`q3_effects.cpp`); no tracer |
 | ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark and the ricochet are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no tracer, no bubble trail and no splash |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
@@ -526,11 +526,11 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
 | view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | missing | rank 3: verify: not run ahead |
-| view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | missing | rank 2: not played for this game |
-| view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | missing | rank 2: not played |
+| view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | done | the stride and the run's tilt laid on the view and the eye (`q3_view_motion`; q3_demo_play.cpp, and every frame off the run ahead in q3_remote.cpp); the shared rig's own bob is off for this game (client/demo_eyes.cpp) |
+| view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | done | `q3_blow`: 5..10 degrees by the damage and the health, out over 100 ms and back over 400 ms, read off the state's blow count |
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
 | view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
-| view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | missing | rank 2: verify: the dead view's roll and turn were not found |
+| view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | missing | rank 2: see `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
 | view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |
@@ -578,14 +578,14 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ann.noammo | the low-ammunition click | when the warning changes state | missing | rank 3: not played |
 | ann.talk | the chat beep | with each chat line | done | `games/shooters_edge/client/chat_lines.cpp` (the shared chat's sound) |
 | ann.wearoff | a power running out | a beep each of its last five seconds | missing | rank 3: not played |
-| ann.red-leads | "red leads" | by the team sound event | missing | rank 2: see `ev.global-team-sound.red-lead` |
-| ann.blue-leads | "blue leads" | by the team sound event | missing | rank 2: as above |
-| ann.teams-tied | "teams are tied" | by the team sound event | missing | rank 2: as above |
-| ann.red-scores | "red scores" | by the team sound event | missing | rank 2: as above |
-| ann.blue-scores | "blue scores" | by the team sound event | missing | rank 2: as above |
-| ann.flag-captured | a flag captured | the fanfare for the listener's side or the other | missing | rank 2: as above |
-| ann.flag-returned | a flag returned | the return sound and "red flag returned" or "blue flag returned" | missing | rank 2: as above |
-| ann.flag-taken | a flag taken | "the enemy has your flag" or "your team has the enemy flag" | missing | rank 2: as above |
+| ann.red-leads | "red leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.blue-leads | "blue leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.teams-tied | "teams are tied" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.red-scores | "red scores" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.blue-scores | "blue scores" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-captured | a flag captured | the fanfare for the listener's side or the other | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-returned | a flag returned | the return sound and "red flag returned" or "blue flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-taken | a flag taken | "the enemy has your flag" or "your team has the enemy flag" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 
 ## Printed messages, quoted exactly
 
@@ -702,7 +702,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.specify.port | `Port:` | the port, 27960 to start with | missing | rank 2: with the page |
 | menu.specify.buttons | `BACK` / `FIGHT` | back, or the join | missing | rank 2: with the page |
 | menu.create.page | `GAME SERVER` (the map pick) | a match hosted: the game type and the map | done | S (the hosting page, titled GAME SERVER by P) |
-| menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | missing | rank 1: the hosting page's GAME TYPE and TEAMPLAY rows are Quake's (COOPERATIVE / DEATHMATCH, teamplay's words), not this game's four types; verify what a Quake III match is started as |
+| menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | done | the hosting page's GAME TYPE row offers the four types by `g_gametype` (0, 1, 3, 4) in place of Quake's (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); the map list is not held to the type's maps |
 | menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | missing | rank 2: ours picks the MAP from a list of names; no pictures, and the list is not held to the game type |
 | menu.create.buttons | `BACK` / `NEXT` | back, or on to the server's options | missing | rank 3: ours has one page with START |
 | menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: ours picks FRAG LIMIT from a list of eleven; not kept per game type |
@@ -770,8 +770,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.move.right | `turn right` | `+right`, RIGHTARROW | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.strafe | `sidestep / turn` | `+strafe`, ALT | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.shoot.attack | `attack` | `+attack`, CTRL | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.shoot.weapprev | `prev weapon` | `weapprev`, `[` | missing | rank 1: no row and no command |
-| menu.controls.shoot.weapnext | `next weapon` | `weapnext`, `]` | missing | rank 1: the row binds Quake's `impulse 10`, which this game's join reads as weapon ten |
+| menu.controls.shoot.weapprev | `prev weapon` | `weapprev`, `[` | done | the controls page's PREV WEAPON row binds `weapprev` (impulse 12) (games/shooters_edge/menu/controls_page.cpp) |
+| menu.controls.shoot.weapnext | `next weapon` | `weapnext`, `]` | done | the controls page's NEXT WEAPON row binds `weapnext` (impulse 10), which the join reads as the next weapon (games/shooters_edge/menu/controls_page.cpp) |
 | menu.controls.shoot.autoswitch | `autoswitch weapons` | `cg_autoswitch` | missing | rank 2: no row and no setting |
 | menu.controls.shoot.weapon1 | `gauntlet` | `weapon 1`, `1` | missing | rank 3: no row; the number keys pick weapons by their default binds |
 | menu.controls.shoot.weapon2 | `machinegun` | `weapon 2`, `2` | missing | rank 3: as `gauntlet` |

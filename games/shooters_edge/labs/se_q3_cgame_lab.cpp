@@ -197,8 +197,42 @@ void run(gl::Lab& lab) {
       {"module", lab.arg("module").empty() ? "the packs'" : lab.arg("module")}};
   int shot = 0;
   std::vector<std::string> unseen;  // materials drawn that have no picture
+  // --listen: a frame every 50 ms of the recording between the shots, as the window draws them,
+  // and every sound the module started counted by name (what a player hears from a mod's HUD).
+  const bool listen = lab.arg("listen") == "1";
+  std::vector<std::pair<std::string, int>> heard;  // by name, in the order first heard
+  int local_heard = 0, placed_heard = 0, total_heard = 0;
+  const auto count_sounds = [&] {
+    for (const client::Q3CgameSound& c : frame.sounds) {
+      const std::string name(client::q3_cgame_name(cg, client::Q3CgameName::sound, c.sound));
+      auto it = std::find_if(heard.begin(), heard.end(),
+                             [&](const auto& row) { return row.first == name; });
+      if (it == heard.end()) it = heard.insert(heard.end(), {name, 0});
+      ++it->second;
+      ++total_heard;
+      local_heard += c.local ? 1 : 0;
+      placed_heard += c.placed ? 1 : 0;
+    }
+  };
+  int listened_to = 0;
   for (const int offset : times_of(lab.arg("times"))) {
     const int32_t at = first + offset;
+    while (listen && listened_to + 50 < offset) {
+      listened_to += 50;
+      while (st.newest.server_time < first + listened_to &&
+             (read = client::q3_demo_next(reader, error)) == client::Q3DemoRead::message) {
+      }
+      frame.clear();
+      if (!client::q3_cgame_frame(cg, st, std::min(first + listened_to, st.newest.server_time),
+                                  listened_to, true, frame)) {
+        lab.fail("se-q3-cgame: the module stopped in a frame: " + cg.fault,
+                 "next: read the call it names in q3_cgame_host.cpp");
+        return;
+      }
+      count_sounds();
+      if (read != client::Q3DemoRead::message) break;
+    }
+    listened_to = offset;
     while (st.newest.server_time < at &&
            (read = client::q3_demo_next(reader, error)) == client::Q3DemoRead::message) {
     }
@@ -208,6 +242,7 @@ void run(gl::Lab& lab) {
                "next: read the call it names in q3_cgame_host.cpp");
       return;
     }
+    if (listen) count_sounds();
     int missing = 0;
     const gl::Picture pic = draw(art, figures, cg, frame, host.width, host.height, missing);
     size_t things = 0;
@@ -238,6 +273,19 @@ void run(gl::Lab& lab) {
     if (read != client::Q3DemoRead::message) break;
   }
   lab.table(std::move(table), gl::Det::measured);
+  if (listen) {
+    // The sounds it started, heard in place of the window's own event sounds and announcer.
+    std::stable_sort(heard.begin(), heard.end(),
+                     [](const auto& a, const auto& b) { return a.second > b.second; });
+    gl::LabTable sounds{
+        "The sounds the hosted client game started, by name", {"sound", "times"}, {}};
+    for (const auto& [name, n] : heard) sounds.rows.push_back({name, std::to_string(n)});
+    lab.table(std::move(sounds), gl::Det::measured);
+    lab.metric("heard.sounds", static_cast<double>(total_heard), "count");
+    lab.metric("heard.names", static_cast<double>(heard.size()), "count");
+    lab.metric("heard.local", static_cast<double>(local_heard), "count");
+    lab.metric("heard.placed", static_cast<double>(placed_heard), "count");
+  }
   std::string list;
   for (const std::string& n : unseen)
     list += (list.empty() ? "" : ", ") + (n.empty() ? "(none)" : n);
@@ -255,7 +303,8 @@ const gl::LabSpec kSpec{
     {{"pack", "", "the game's packs (comma-separated paths to .pk3 files)"},
      {"module", "", "a cgame.qvm to host; the packs' own when empty"},
      {"demo", "", "the recording in the packs; the first one when empty"},
-     {"times", "1000,6000,12000", "ms after the first snapshot to draw a frame at"}},
+     {"times", "1000,6000,12000", "ms after the first snapshot to draw a frame at"},
+     {"listen", "0", "1: a frame every 50 ms between the shots, and the sounds it starts counted"}},
     "",
     run,
 };

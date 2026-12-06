@@ -7,12 +7,14 @@
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <utility>
 
+#include "replay/demo_name.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -20,38 +22,45 @@ namespace shooters_edge::net {
 
 namespace {
 
-// A player's name as a file takes it: letters and digits kept, one '_' for each run of others.
-std::string file_letters(const std::string& name) {
+// A player's name as plain letters: the coloured half read as the plain one, the rest kept for the
+// template's own cleaning (replay/demo_name.hpp).
+std::string plain_letters(const std::string& name) {
   std::string out;
   for (const char ch : name) {
-    const auto u = static_cast<unsigned char>(ch & 0x7f);  // the coloured half read as plain
-    if ((u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '-') {
-      out += static_cast<char>(u);
-    } else if (!out.empty() && out.back() != '_') {
-      out += '_';
-    }
+    const auto u = static_cast<unsigned char>(ch & 0x7f);
+    if (u >= ' ' && u < 0x7f) out += static_cast<char>(u);
   }
-  while (!out.empty() && out.back() == '_') out.pop_back();
-  return out.empty() ? "player" : out;
+  return out;
 }
 
-// `<map>_<yyyymmdd-hhmmss>_<name>`, the date the server's clock's (left out without one).
-std::string seat_name(const QwServer& s, const QwClient& c) {
-  std::string out = s.game != nullptr && !s.game->map_name.empty() ? s.game->map_name : "map";
-  if (const int64_t t = qw_unix_time(s); t > 0) {
-    const std::time_t tt = static_cast<std::time_t>(t);
-    std::tm tm{};
-#if defined(_WIN32)
-    gmtime_s(&tm, &tt);
-#else
-    gmtime_r(&tt, &tm);
-#endif
-    char when[32];
-    std::strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
-    out += '_';
-    out += when;
+// The file's name from `demo_name_pov` (r.name_template): when the connection began, the map, the
+// sides as they stand now (the teams with teamplay on, else each player) and whose view it is.
+std::string pov_stem(const PovRecorder& r, const QwServer& s, const PovSeat& seat, int slot) {
+  ge::replay::DemoNameFacts f;
+  f.unix_s = seat.started_unix;
+  f.utc_offset_s = seat.started_unix > 0 ? ge::replay::local_utc_offset(seat.started_unix) : 0;
+  f.map = seat.map;
+  f.game = "qw";
+  f.pov = seat.player;
+  f.teams = std::atoi(cp::info_get(s.serverinfo, "teamplay").c_str()) != 0;
+  const auto add = [&f](const std::string& name, const std::string& team) {
+    const std::string side = f.teams && !team.empty() ? team : name;
+    for (ge::replay::DemoSide& d : f.sides)
+      if (d.name == side) {
+        d.players.push_back(name);
+        return;
+      }
+    f.sides.push_back({side, {name}});
+  };
+  add(seat.player, seat.team);  // the seat itself, as it joined
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    const QwClient& c = s.clients[i];
+    if (i == slot || c.state == ConnState::free || c.spectator || c.name.empty()) continue;
+    add(plain_letters(c.name), plain_letters(cp::info_get(c.userinfo, "team")));
   }
-  return out + "_" + file_letters(c.name);
+  const std::string tmpl =
+      r.name_template.empty() ? std::string(ge::replay::kDemoNamePov) : r.name_template;
+  return ge::replay::fill_demo_name(tmpl, f);
 }
 
 // The seat's file begun for the connection now on `slot` (a different one's file ended first).
@@ -60,14 +69,43 @@ PovSeat* seat_for(PovRecorder& r, const QwServer& s, int slot) {
   if (c.local || c.state == ConnState::free) return nullptr;
   PovSeat& seat = r.seats[slot];
   if (seat.on && seat.userid == c.userid) return &seat;
-  if (seat.on) pov_end(r, slot);
+  if (seat.on) pov_end(r, s, slot);
   seat = PovSeat{};
   seat.on = true;
   seat.userid = c.userid;
-  seat.name = seat_name(s, c);
+  seat.started_unix = qw_unix_time(s);
+  seat.map = s.game != nullptr ? s.game->map_name : "";
+  seat.player = plain_letters(c.name);
+  seat.team = plain_letters(cp::info_get(c.userinfo, "team"));
+  seat.clocked = c.ext.has(ExtFamily::ge, kGeClock);
   record_start(seat.rec, false, 0);
   return &seat;
 }
+
+// The whole number nearest `ref` whose low bits (`mask`, all ones) are `low`.
+uint32_t widen(uint32_t ref, uint32_t low, uint32_t mask) {
+  uint32_t diff = (low - ref) & mask;
+  if (diff > mask / 2) diff -= mask + 1;  // behind `ref`: wraps below it
+  return ref + diff;
+}
+
+void write_held(PovSeat& seat, const PovHeld& h, double time) {
+  seat.last_time = std::max(seat.last_time, time);
+  record_packet(seat.rec, time, {h.header, 8}, h.payload, h.messages);
+}
+
+// No clock came while the held packets piled up: they go at the server's estimate, and the seat
+// writes as for a classic client from here on.
+void give_up_clock(PovSeat& seat) {
+  for (const PovHeld& h : seat.held) {
+    write_held(seat, h, std::max(seat.last_time, h.estimate));
+    seat.late++;
+  }
+  seat.held.clear();
+  seat.clocked = false;
+}
+
+constexpr size_t kHeldMax = 512;  // packets held for a clock before it is given up
 
 // A record's time: the server's clock moved by `shift`, never before the seat's newest.
 double record_time(PovSeat& seat, double now, double shift) {
@@ -109,12 +147,14 @@ bool split(const QwClient& c, std::span<const uint8_t> payload,
 
 }  // namespace
 
-void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir) {
+void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir,
+                 const std::string& name_template) {
   if (s.cfg.demo_pov == 0) return;
   s.pov_kept = std::make_shared<PovRecorder>();
+  s.pov_kept->name_template = name_template;
   if (!folder.empty())
     s.pov_kept->dir = (std::filesystem::path(folder) / demo_dir / "pov").string();
-  s.pov = s.pov_kept.get();
+  pov_attach(s, s.pov_kept.get());
 }
 
 void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet, size_t n,
@@ -147,6 +187,19 @@ void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet
     messages.emplace_back(payload.size(), payload.size() + extra.size());
     payload.insert(payload.end(), extra.begin(), extra.end());
   }
+  if (seat->clocked) {  // held until the client names it
+    PovHeld h;
+    h.seq =
+        (header[0] | header[1] << 8 | header[2] << 16 | static_cast<uint32_t>(header[3]) << 24) &
+        0x7fffffffu;
+    std::copy(header, header + 8, h.header);
+    h.payload = std::move(payload);
+    h.messages = std::move(messages);
+    h.estimate = s.now + c.ping_s / 2;
+    seat->held.push_back(std::move(h));
+    if (!seat->clock_seen && seat->held.size() > kHeldMax) give_up_clock(*seat);
+    return;
+  }
   record_packet(seat->rec, record_time(*seat, s.now, c.ping_s / 2), {header, 8}, payload, messages);
 }
 
@@ -154,6 +207,16 @@ void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&c
               uint32_t sequence) {
   PovSeat* seat = seat_for(r, s, slot);
   if (seat == nullptr) return;
+  if (seat->clocked) {  // kept by sequence until the client's clock names each command
+    for (uint32_t k = 0; k < 3; k++) {
+      const uint32_t q = sequence - 2 + k;
+      if (sequence < 2 - k) continue;
+      seat->cmd_of[q & 63] = cmds[k];
+      seat->cmd_seq[q & 63] = q;
+    }
+    seat->newest_move = std::max(seat->newest_move, sequence);
+    return;
+  }
   const double t = record_time(*seat, s.now, -s.clients[slot].ping_s / 2);
   if (seat->last_move != 0 && sequence > seat->last_move + 1) {
     const uint32_t lost = sequence - seat->last_move - 1;
@@ -170,16 +233,70 @@ void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&c
   seat->last_move = sequence;
 }
 
-void pov_end(PovRecorder& r, int slot) {
+void pov_clock(PovRecorder& r, const QwServer& s, int slot, uint16_t first,
+               std::span<const ClockNote> notes) {
+  PovSeat* seat = seat_for(r, s, slot);
+  if (seat == nullptr || !seat->clocked) return;
+  seat->clock_seen = true;
+  const uint32_t from = widen(seat->clock_next, first, 0xffff);
+  for (size_t i = 0; i < notes.size(); i++) {
+    const uint32_t number = from + static_cast<uint32_t>(i);
+    if (static_cast<int32_t>(number - seat->clock_next) < 0) continue;  // had already
+    seat->clock_next = number + 1;
+    const ClockNote& n = notes[i];
+    const double time = n.time;
+    if (n.packet) {
+      const uint32_t ref =
+          seat->held.empty() ? s.clients[slot].ch.outgoing_sequence : seat->held.front().seq;
+      const uint32_t seq = widen(ref, n.seq, 0x3fff);
+      while (!seat->held.empty() && seat->held.front().seq < seq) {  // never came
+        seat->held.pop_front();
+        seat->lost++;
+      }
+      if (!seat->held.empty() && seat->held.front().seq == seq) {
+        write_held(*seat, seat->held.front(), time);
+        seat->held.pop_front();
+      }
+    } else {
+      const uint32_t ref =
+          seat->newest_move != 0 ? seat->newest_move : s.clients[slot].ch.incoming_sequence;
+      const uint32_t seq = widen(ref, n.seq, 0x3fff);
+      seat->last_time = std::max(seat->last_time, time);
+      if (n.has_cmd) {  // its packets may all have been lost: the client sent its bytes again
+        record_command(seat->rec, time, n.cmd);
+      } else if (seat->cmd_seq[seq & 63] == seq) {
+        record_command(seat->rec, time, seat->cmd_of[seq & 63]);
+      } else {  // every packet that carried it was lost
+        record_command(seat->rec, time, sh::MoveCmd{});
+        seat->commands_unknown++;
+      }
+    }
+  }
+}
+
+void pov_attach(QwServer& s, PovRecorder* r) {
+  s.pov = r;
+  if (s.cfg.offered[ExtFamily::ge] != 0)
+    info_set(s.serverinfo, "*ge_ext",
+             std::to_string(s.cfg.offered[ExtFamily::ge] | (r != nullptr ? kGeClock : 0u)),
+             kServerInfoBytes);
+}
+
+void pov_end(PovRecorder& r, const QwServer& s, int slot) {
   PovSeat& seat = r.seats[slot];
   if (!seat.on) return;
+  if (seat.clocked && !seat.clock_seen) give_up_clock(seat);
+  seat.held.clear();  // never named: sent after the client's last word, never kept by it
   record_stop(seat.rec);
   PovFile f;
-  f.name = seat.name + ".qwd";
+  f.name = pov_stem(r, s, seat, slot) + ".qwd";
   f.slot = slot;
   f.packets = seat.rec.packets;
   f.commands = seat.rec.commands;
   f.commands_unknown = seat.commands_unknown;
+  f.lost = seat.lost;
+  f.late = seat.late;
+  f.clocked = seat.clock_seen;
   f.bytes = std::move(seat.rec.bytes);
   seat = PovSeat{};
   r.files++;

@@ -24,6 +24,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_fx_switches.hpp"
+#include "shooters_edge/q3/defs/q3_view.hpp"
 
 namespace shooters_edge::client {
 
@@ -35,6 +36,11 @@ void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/q3/defs/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
+
+// The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
+// `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars`.
+ge::classic::Q3ViewFeel& q3_view_feel();
+void add_q3_view_cvars(ge::console::Cvars& v);
 
 // Quake III Arena's row's add_cvars.
 // The names a config written for the game uses, while it is the game loaded: its spellings of
@@ -60,6 +66,11 @@ Q3HeldButtons& q3_held_buttons();
 // `aux1` to `aux4` its hat (up, right, down, left), and `0x` with two hex digits the key with
 // that number; "" for one ours has no key for (the further joystick and auxiliary buttons).
 std::string q3_key_spelling(std::string_view part);
+
+// The game's line for a press of `key` (ours, normalized) that no bind takes, or "" where the game
+// says nothing: it speaks only of its buttons numbered from 200 up, of ours the pad's hat (AUX1 to
+// AUX4).
+std::string q3_unbound_line(std::string_view key);
 
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);
 

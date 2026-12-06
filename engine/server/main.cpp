@@ -568,9 +568,13 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
         const std::string map = server_map(s);  // the map played now, not the one started on
-        const std::filesystem::path named = match_record_name(map, wall_unix_us() / 1000000);
-        match_path = (dir / (demo_name(folder, named.stem().string()) + named.extension().string()))
-                         .string();
+        // demo_name_multiview filled from the match, told in the server's local time, the first
+        // free name (a series made of it later takes .geds).
+        const int64_t now_s = wall_unix_us() / 1000000;
+        const std::string stem =
+            demo_name(folder, match_record_stem(s, now_s, replay::local_utc_offset(now_s)));
+        match_path =
+            (dir / (replay::free_demo_name(dir, stem, {".ged", ".geds"}) + ".ged")).string();
         match_out.open(match_path, std::ios::binary);
         if (!match_out) {
           std::fprintf(stderr, "%s: cannot record the match to %s: check the directory\n",
@@ -1015,6 +1019,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
     match_frame();
     demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
+    demo_master_take(demo_master, game.recording_done, s.state, master_lines);
     demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
                        wall_unix_us() / 1000000, master_lines);
     master_say();

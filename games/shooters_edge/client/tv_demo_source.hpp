@@ -172,11 +172,18 @@ struct SourceHold {
   std::vector<SourceFetch> fetches;
   int64_t fetched = 0, failed = 0;
   uint64_t bytes = 0;
+  // Each source's playlists on the shelf, by the source's name: what a later listing of the same
+  // source replaces in place.
+  std::unordered_map<std::string, std::vector<std::string>> shelf_of;
+  int64_t added = 0;  // the recordings the last `source_hold_add` made new
 };
 
 // A finished listing's playlists put on `node`'s shelf (after any already there) and its
 // recordings made fetchable; a playlist longer than `kShelfInline` has its entries written to the
-// cache as a file the viewers fetch by key. False with why when the cache cannot be written.
+// cache as a file the viewers fetch by key (the hash of the entries, so a changed list is a new
+// file). Listed again (a refresh), the source's playlists are replaced where they stand and a new
+// one goes after the rest; a playlist the source no longer has stays, so nothing a viewer watches
+// is taken away. False with why when the cache cannot be written.
 bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
                      std::vector<std::string>& log, std::string& error);
 // The node's wanted keys taken and the fetches moved on.

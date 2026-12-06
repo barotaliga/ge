@@ -83,6 +83,7 @@ constexpr uint8_t ge_moved = 126;
 namespace clc {
 constexpr uint8_t nop = 1, move = 3, stringcmd = 4, delta = 5, tmove = 6, upload = 7;
 constexpr uint8_t voice = 83;
+constexpr uint8_t ge_clock = 84;  // the client's clock (kGeClock): qw_pov_record.hpp
 }  // namespace clc
 
 // Temporary entity kinds (svc 23).
@@ -134,6 +135,17 @@ bool read_svc(gn::Reader& r, SvcMsg& m, const WireCtx& ctx, std::string& error);
 // One line of text for a message: its name and fields.
 std::string describe_svc(const SvcMsg& m);
 
+// One moment by the client's clock (clc::ge_clock): a packet it took in, or a command it made,
+// named by the low 14 bits of its sequence, and the time its own recording gives it; a command
+// older than the three its move carries comes with its bytes (`has_cmd`).
+struct ClockNote {
+  bool packet = false;   // a packet taken in (else a command made)
+  bool has_cmd = false;  // a command's bytes follow
+  uint16_t seq = 0;      // the sequence's low 14 bits
+  float time = 0;        // the client's clock
+  sh::MoveCmd cmd;       // with `has_cmd`
+};
+
 struct ClcMsg {
   uint8_t id = 0;
   uint8_t checksum = 0, loss = 0;    // a move's
@@ -145,6 +157,8 @@ struct ClcMsg {
   std::vector<uint8_t> data;         // an upload's block, a voice message's frames
   int gen = 0, seq = 0;              // a voice message's generation and first sequence
   int size = 0, percent = 0;         // an upload's
+  uint16_t clock_first = 0;          // a clock message's first note's number (low 16 bits)
+  std::vector<ClockNote> clock;      // its notes, oldest first
 };
 
 bool write_clc(gn::Writer& w, const ClcMsg& m);

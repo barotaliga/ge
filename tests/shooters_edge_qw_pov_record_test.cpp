@@ -3,9 +3,11 @@
 // clients record their own games from before they connect while the server writes one file for
 // each; with nothing lost, every packet's bytes in the server's file are the bytes in the client's
 // own, in the same order, and so are the commands; each file plays to its end in the demo reader.
-// Over a link that loses packets the server's file holds more packets than the client's (what was
-// lost on the way) and still as many commands as were sent, the lost ones taken from the next
-// packet.
+// Our client sends its clock (kGeClock), so the whole file is the client's own byte for byte, times
+// too, and over a link that loses packets the lost ones are left out as the client never had them.
+// A classic client sends none: over a lossy link its file holds more packets than the client's
+// (what was lost on the way) and still as many commands as were sent, the lost ones taken from
+// the next packet.
 //
 // ge:summary Tests: the server's per-player recordings against the clients' own, byte for byte
 // ge:keywords test sv_demo_pov pov client-recording byte-identical commands packets lost
@@ -85,6 +87,7 @@ struct Session {
   cn::ClientRecorder own[kClients];
   cn::PovRecorder pov;
   int64_t now = 0;
+  bool classic = false;  // clients that name none of the game's own set: no clock
 
   bool run(const gn::LinkConditions& link) {
     std::string error;
@@ -103,7 +106,7 @@ struct Session {
     cn::ServerConfig cfg;
     rules = sv::qc_runner_over(*qc);
     if (!cn::qw_start(server, rules, st, cfg, error)) return false;
-    server.pov = &pov;
+    cn::pov_attach(server, &pov);
     for (int i = 0; i < kClients; i++) {
       gn::open_sim_transport(ct[i], net,
                              gn::sim_address(static_cast<uint32_t>(i + 1), cn::kPortClient));
@@ -111,6 +114,7 @@ struct Session {
       cc.name = "p" + std::to_string(i);
       cc.qport = static_cast<uint16_t>(100 + i);
       cc.seed = i + 1;
+      if (classic) cc.ask[cn::ExtFamily::ge] = 0;
       cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
       cn::record_start(own[i], false);  // before anything in band has come
       c[i].record = &own[i];
@@ -122,6 +126,11 @@ struct Session {
       for (cn::QwClientEnd& k : c) cn::client_tick(k, now);
     }
     for (int i = 0; i < kClients; i++) cn::record_stop(own[i]);
+    for (int f = 0; f < 20; f++) {  // their last moves (and the clock in them) on the way in
+      now += 13000;
+      gn::sim_advance(net, now);
+      cn::qw_frame(server, now);
+    }
     cn::qw_shutdown(server, "server shutdown\n");
     return pov.finished.size() == kClients;
   }
@@ -142,15 +151,20 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
     // The client's slot, from the files' names: the server named each after its player.
     const cn::PovFile* f = nullptr;
     for (const cn::PovFile& p : s->pov.finished)
-      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
     CHECK_MSG(f != nullptr, "no file for p" + std::to_string(i));
     if (f == nullptr) continue;
     const Records mine = records_of(s->own[i].bytes);
     const Records its = records_of(f->bytes);
     CHECK(mine.whole && its.whole);
     CHECK_MSG(mine.packets.size() > 200, "client packets: " + std::to_string(mine.packets.size()));
-    // The server's file goes on to the goodbye, after the client stopped recording.
-    CHECK(its.packets.size() >= mine.packets.size());
+    // With the client's clock: the whole file, times included, is the client's own.
+    CHECK(f->clocked);
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
+    CHECK(f->lost == 0 && f->late == 0);
+    CHECK(its.packets.size() == mine.packets.size());
     size_t same = 0;
     for (size_t k = 0; k < mine.packets.size() && k < its.packets.size(); k++)
       same += mine.packets[k] == its.packets[k] ? 1 : 0;
@@ -178,7 +192,7 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
   }
 }
 
-TEST(over_a_lossy_link_the_server_s_file_keeps_every_command_sent) {
+TEST(over_a_lossy_link_the_client_s_clock_leaves_out_what_never_came) {
   gn::LinkConditions bad;
   bad.loss = 0.05;
   auto s = std::make_unique<Session>();
@@ -186,7 +200,26 @@ TEST(over_a_lossy_link_the_server_s_file_keeps_every_command_sent) {
   for (int i = 0; i < kClients; i++) {
     const cn::PovFile* f = nullptr;
     for (const cn::PovFile& p : s->pov.finished)
-      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+    CHECK(f != nullptr);
+    if (f == nullptr) continue;
+    CHECK_MSG(f->lost > 10, "lost: " + std::to_string(f->lost));
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
+  }
+}
+
+TEST(over_a_lossy_link_a_classic_client_s_file_keeps_every_command_sent) {
+  gn::LinkConditions bad;
+  bad.loss = 0.05;
+  auto s = std::make_unique<Session>();
+  s->classic = true;
+  CHECK(s->run(bad));
+  for (int i = 0; i < kClients; i++) {
+    const cn::PovFile* f = nullptr;
+    for (const cn::PovFile& p : s->pov.finished)
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
     if (f == nullptr) continue;
     const Records mine = records_of(s->own[i].bytes);
     const Records its = records_of(f->bytes);
@@ -208,14 +241,41 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   cn::qw_pov_open(s, root.string(), "demos");
   CHECK(s.pov != nullptr && s.pov->dir == (root / "demos" / "pov").string());
   if (s.pov == nullptr) return;
-  // A connection's file, ended: on disk under its name.
-  s.clients[3].state = cn::ConnState::connected;
-  s.clients[3].name = "Mr. Fixit";
-  s.clients[3].userid = 9;
+  // A connection's file, ended: on disk under demo_name_pov, the teams as they stand.
+  s.cfg.unix_time = [] { return int64_t{902491200}; };  // 1998-08-07 12:00 UTC
+  s.serverinfo = "\\teamplay\\2";
+  const char* const people[][2] = {
+      {"Mr. Fixit", "red"}, {"ann", "red"}, {"bob", "blue"}, {"cid", "blue"}};
+  for (int k = 0; k < 4; k++) {
+    cn::QwClient& c = s.clients[3 + k];
+    c.state = cn::ConnState::connected;
+    c.name = people[k][0];
+    c.userinfo = std::string("\\team\\") + people[k][1];
+    c.userid = 9 + k;
+  }
+  s.clients[7].state = cn::ConnState::connected;  // a spectator: on no side
+  s.clients[7].name = "eye";
+  s.clients[7].spectator = true;
   const uint8_t packet[10] = {1, 0, 0, 0, 0, 0, 0, 0, cn::svc::nop, cn::svc::nop};
   cn::pov_sent(*s.pov, s, 3, packet, sizeof packet);
-  cn::pov_end(*s.pov, 3);
+  cn::pov_end(*s.pov, s, 3);
   CHECK(s.pov->files == 1 && s.pov->errors.empty());
-  CHECK(std::filesystem::exists(root / "demos" / "pov" / "map_Mr_Fixit.qwd"));
+  std::vector<std::string> names;
+  for (const auto& e : std::filesystem::directory_iterator(root / "demos" / "pov"))
+    names.push_back(e.path().filename().string());
+  // The date is the server's local one: 1998-08-07, or a day either side far from UTC.
+  const std::string tail = "_red_vs_blue_2on2_pov-Mr._Fixit.qwd";
+  CHECK_MSG(names.size() == 1 && names[0].rfind("1998-08-0", 0) == 0 &&
+                names[0].size() == 10 + tail.size() && names[0].compare(10, tail.size(), tail) == 0,
+            names.empty() ? std::string() : names[0]);
+  // The server's own template, and a taken name numbered.
+  s.pov->name_template = "{mode}_{player}";
+  for (int k = 0; k < 2; k++) {
+    cn::pov_sent(*s.pov, s, 4, packet, sizeof packet);
+    cn::pov_end(*s.pov, s, 4);
+    s.clients[4].userid++;
+  }
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann.qwd"));
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann_2.qwd"));
   std::filesystem::remove_all(root);
 }

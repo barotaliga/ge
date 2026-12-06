@@ -72,6 +72,43 @@ std::string normalise(std::string_view in) {
   return out;
 }
 
+// The long and loose spellings people type folded into the message's own words: "red armor" is
+// "ra", "on my way" is "omw", "nmy" is "enemy", "quad-->ra" is "quad to ra" (going there), the
+// speaker's own name before a colon dropped. Read off 37,284 team lines of recorded matches.
+std::string fold_phrases(std::string t) {
+  static const std::array<std::pair<std::string_view, std::string_view>, 29> kPhrases = {{
+      {"-->", " to "},           {"->", " to "},          {"~", " "},
+      {"red armor", "ra"},       {"red armour", "ra"},    {"yellow armor", "ya"},
+      {"yellow armour", "ya"},   {"green armor", "ga"},   {"green armour", "ga"},
+      {"rocket launcher", "rl"}, {"lightning gun", "lg"}, {"grenade launcher", "gl"},
+      {"mega health", "mh"},     {"megahealth", "mh"},    {"quad damage", "quad"},
+      {"pentagram", "pent"},     {"penta ", "pent "},     {"eyes", "ring"},
+      {"on my way", "omw"},      {"i'm", "im"},           {"i am", "im"},
+      {"nmy", "enemy"},          {"enmy", "enemy"},       {"affirmative", "ok"},
+      {"understood", "ok"},      {"roger that", "ok"},    {"aye aye", "ok"},
+      {"pak", "pack"},           {"hurt bad", "help"},
+  }};
+  for (const auto& [from, to] : kPhrases)
+    for (size_t at = t.find(from); at != std::string::npos; at = t.find(from, at + to.size()))
+      t.replace(at, from.size(), to);
+  if (t.size() >= 5 && t.compare(t.size() - 5, 5, "penta") == 0) t.replace(t.size() - 5, 5, "pent");
+  // A speaker's name or tag up front ("kan:  nmy quad", "x peki: get quad"): the words before a
+  // colon among the first two, when the colon is not a status's ("ra:150").
+  const size_t colon = t.find(':');
+  if (colon != std::string::npos && colon + 1 < t.size() &&
+      !std::isdigit(static_cast<unsigned char>(t[colon + 1]))) {
+    size_t words = 0;
+    bool in = false;
+    for (size_t i = 0; i < colon; i++) {
+      const bool letter = t[i] != ' ';
+      if (letter && !in) words++;
+      in = letter;
+    }
+    if (words >= 1 && words <= 2) t.erase(0, colon + 1);
+  }
+  return t;
+}
+
 std::vector<std::string_view> words_of(std::string_view s) {
   std::vector<std::string_view> w;
   size_t i = 0;
@@ -189,7 +226,7 @@ std::string say_text(const Said& s) {
 
 Said parse_say(std::string_view text) {
   Said out;
-  std::string t = normalise(text);
+  std::string t = fold_phrases(normalise(text));
   // The place: the first bracketed run, taken out of the words.
   const size_t lb = t.find('[');
   if (lb != std::string::npos) {
@@ -247,6 +284,15 @@ Said parse_say(std::string_view text) {
       out.secs = to_int(w[i + 1]);
       return out;
     }
+  // "pent to 1 min": a minute to go.
+  for (size_t i = 0; i + 2 < w.size(); i++)
+    if (w[i] == "to" && is_digits(w[i + 1]) && (w[i + 2] == "min" || w[i + 2] == "mins") &&
+        !first_item().empty()) {
+      out.kind = SayKind::timer;
+      out.item = first_item();
+      out.secs = 60 * to_int(w[i + 1]);
+      return out;
+    }
   out.item = first_item();
   // The team's strategy: a free-play word, or a plan word with the item(s) it is about.
   const bool free_words = has({"free"}) && (has({"play", "go", "now", "all"}) || w.size() == 1);
@@ -272,7 +318,8 @@ Said parse_say(std::string_view text) {
     out.item = has({"rl"}) ? "rl" : has({"lg"}) ? "lg" : "";
     return out;
   }
-  if (w.size() <= 2 && has({"ok", "k", "np", "kk", "yes", "yep", "roger"}) && out.item.empty()) {
+  if (w.size() <= 2 && has({"ok", "k", "np", "kk", "yes", "yep", "roger", "copy", "aye"}) &&
+      out.item.empty()) {
     out.kind = SayKind::ack;
     return out;
   }
@@ -288,13 +335,15 @@ Said parse_say(std::string_view text) {
     out.kind = SayKind::lost;
   } else if (has({"help"})) {
     out.kind = SayKind::help;
-  } else if (has({"coming", "going", "omw"})) {
+  } else if (has({"coming", "going", "omw", "replace"}) ||
+             (w.size() >= 3 && !out.item.empty() && w[1] == "to" && item_word(w[0]))) {
     out.kind = SayKind::coming;
   } else if (has({"enemy", "enemies", "en"})) {
     const std::string_view next = after(has({"enemy"}) ? "enemy" : "en");
-    if (next == "quad" || next == "pent" || next == "ring") {
+    const bool power_first = w.size() == 2 && (w[0] == "quad" || w[0] == "pent" || w[0] == "ring");
+    if (next == "quad" || next == "pent" || next == "ring" || power_first) {
       out.kind = SayKind::enemy_power;
-      out.item = std::string(next);
+      out.item = std::string(power_first ? w[0] : next);
     } else {
       out.kind = SayKind::enemy;
       out.item.clear();
@@ -303,13 +352,34 @@ Said parse_say(std::string_view text) {
         if (!where.empty()) out.loc = std::string(as_item(where).empty() ? where : as_item(where));
       }
     }
-  } else if (has({"have", "quaded"}) || out.status.quad) {
+  } else if (has({"need"}) && !out.item.empty()) {
+    out.kind = SayKind::help;
+  } else if (has({"have", "quaded"}) || out.status.quad ||
+             (out.status.health < 0 && out.status.armor < 0 &&
+              (has({"friendly", "team", "now", "our"}) || w.size() == 1) &&
+              (out.item == "quad" || out.item == "pent" || out.item == "ring" ||
+               (w.size() == 1 && weapon_word(w[0]))))) {
     out.kind = SayKind::have;
     if (out.item.empty()) out.item = "quad";
   } else if (has({"get"}) && !out.item.empty()) {
     out.kind = SayKind::get;
-  } else if (has({"over", "dead", "done", "gone"}) && !out.item.empty()) {
+  } else if (has({"over", "dead", "done", "gone", "killed", "died", "down"}) && !out.item.empty()) {
     out.kind = SayKind::over;
+  } else if (!w.empty() &&
+             (w[0] == "im" || w[0] == "at" || w[0] == "in" || w[0] == "on" || w[0] == "waiting" ||
+              w[0] == "wait" || (w[0] == "friendly" && w.size() > 1 && w[1] == "in"))) {
+    // Where the speaker is: "im at ra", "at red armor", "in water".
+    out.kind = SayKind::report;
+    if (out.loc.empty()) {
+      std::string where;
+      for (size_t i = 1; i < w.size(); i++)
+        if (w[i] != "at" && w[i] != "in" && w[i] != "the")
+          where += (where.empty() ? "" : " ") + std::string(w[i]);
+      out.loc = where;
+    }
+    out.item.clear();
+  } else if (w.empty() && !out.loc.empty()) {
+    out.kind = SayKind::report;  // "@ quad": a place alone
   } else if (has({"at"}) && !out.item.empty()) {
     out.kind = SayKind::point;
     if (out.loc.empty()) {

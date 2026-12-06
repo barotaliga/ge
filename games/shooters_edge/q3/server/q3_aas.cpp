@@ -265,9 +265,9 @@ bool checked(const Q3Aas& a, std::string& error) {
       c.within(s.cluster, 0, clusters, "area", i, "cluster");
   }
   for (size_t i = 0; i < a.ways.size(); ++i) {
+    // A way's face and edge are not checked: some kinds of way keep other numbers there (a
+    // mover's model, a bobbing platform's packed travel), and a trimmed map keeps no faces.
     c.within(a.ways[i].area, 0, areas, "way", i, "area");
-    c.within(magnitude(a.ways[i].face), 0, faces, "way", i, "face");
-    c.within(magnitude(a.ways[i].edge), 0, edges, "way", i, "edge");
   }
   for (size_t i = 0; i < a.nodes.size(); ++i) {
     c.within(a.nodes[i].plane, 0, planes, "node", i, "plane");
@@ -331,6 +331,13 @@ bool q3_aas_read(std::span<const uint8_t> bytes, Q3Aas& out, std::string& error)
     for (int64_t p = at; p < at + length; p += static_cast<int64_t>(kind.size))
       kind.read(out, bytes.data() + p);
   }
+  // A trimmed bot map keeps only the corners, edges and faces its ways need, and may keep none:
+  // each list's first entry is the empty one the others point at for "none", so it stands in.
+  if (out.corners.empty()) out.corners.emplace_back();
+  if (out.edges.empty()) out.edges.emplace_back();
+  if (out.edge_index.empty()) out.edge_index.push_back(0);
+  if (out.faces.empty()) out.faces.emplace_back();
+  if (out.face_index.empty()) out.face_index.push_back(0);
   return checked(out, error);
 }
 

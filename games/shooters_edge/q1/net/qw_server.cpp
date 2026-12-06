@@ -397,6 +397,11 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
   // A player aid's grant (qw_admin.hpp) is the server's to give.
   for (const ge::server::AidKind& k : qw_aids()) info_remove(userinfo, k.key);
   c.ext = agree(s.cfg.offered, asked);
+  // Our client (one that names the game's own set) sends its clock unasked while every player's
+  // recording is written (kGeClock, qw_pov_record.hpp).
+  // Read off the server info the client is told, so both ends agree on it.
+  const auto told_ge = static_cast<uint32_t>(std::atoi(info_get(s.serverinfo, "*ge_ext").c_str()));
+  if (asked[ExtFamily::ge] != 0) c.ext[ExtFamily::ge] |= told_ge & kGeClock;
   if (s.cfg.float_coords && !c.ext.has(ExtFamily::x, kXFloatCoords)) {  // sv_coords_float
     c = QwClient{};
     reject(s, from,
@@ -651,6 +656,9 @@ void handle_packet(QwServer& s, int slot, const uint8_t* data, size_t size) {
       case clc::voice:
         relay_voice(s, slot, m);
         break;
+      case clc::ge_clock:
+        if (s.pov != nullptr) pov_clock(*s.pov, s, slot, m.clock_first, m.clock);
+        break;
       default:
         break;
     }
@@ -892,7 +900,8 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   info_set(s.serverinfo, "*version", kProgramVersion, kServerInfoBytes);
   info_set(s.serverinfo, "*z_ext", std::to_string(s.cfg.offered[ExtFamily::z]), kServerInfoBytes);
   if (s.cfg.offered[ExtFamily::ge] != 0)
-    info_set(s.serverinfo, "*ge_ext", std::to_string(s.cfg.offered[ExtFamily::ge]),
+    info_set(s.serverinfo, "*ge_ext",
+             std::to_string(s.cfg.offered[ExtFamily::ge] | (s.pov != nullptr ? kGeClock : 0u)),
              kServerInfoBytes);
   info_set(s.serverinfo, "hostname", s.cfg.hostname, kServerInfoBytes);
   info_set(s.serverinfo, "maxclients", std::to_string(qc.sv.set.maxclients), kServerInfoBytes);
@@ -1053,7 +1062,7 @@ void qw_drop(QwServer& s, int slot, const std::string& why) {
   line += why;
   s.log.push_back(line);
   s.counts.drops++;
-  if (s.pov != nullptr) pov_end(*s.pov, slot);
+  if (s.pov != nullptr) pov_end(*s.pov, s, slot);
   if (!c.local && why != "timed out" && s.cfg.zombie_s > 0)
     s.zombies.push_back({c.address, c.ch, slot, c.userid, s.now + s.cfg.zombie_s});
   c = QwClient{};
@@ -1129,7 +1138,7 @@ void qw_shutdown(QwServer& s, const std::string& text) {
     qw_drop(s, j, "server shutdown");
   }
   if (s.pov != nullptr)  // the players still joining: their files end here too
-    for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, j);
+    for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, s, j);
 }
 
 int qw_count(const QwServer& s, ConnState at_least) {

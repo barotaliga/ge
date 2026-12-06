@@ -65,6 +65,12 @@ void q3_speak(Q3AnnouncerLine& line, std::vector<Q3SoundCue> fresh, int32_t time
   gc::q3_line_speak(line, std::move(fresh), time_ms, out);
 }
 
+void q3_team_call(const Q3TeamCallAsk& ask, std::vector<Q3SoundCue>& out) {
+  std::vector<gc::Q3Word> words;
+  gc::q3_team_call_words(ask, words);
+  say(out, words);
+}
+
 void q3_count_down(int32_t starts, int32_t time_ms, Q3CountDown& kept,
                    std::vector<Q3SoundCue>& out) {
   std::vector<gc::Q3Word> words;

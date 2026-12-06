@@ -14,26 +14,10 @@
 #include <map>
 #include <vector>
 
+#include "replay/demo_name.hpp"
 #include "replay/series.hpp"
 
 namespace ge::server {
-
-namespace {
-
-// Days since 1970-01-01 to a civil date (proleptic Gregorian).
-void civil(int64_t days, int64_t& y, int& m, int& d) {
-  days += 719468;
-  const int64_t era = (days >= 0 ? days : days - 146096) / 146097;
-  const auto doe = static_cast<int64_t>(days - era * 146097);
-  const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-  const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-  const int64_t mp = (5 * doy + 2) / 153;
-  d = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
-  m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
-  y = yoe + era * 400 + (m <= 2 ? 1 : 0);
-}
-
-}  // namespace
 
 MatchRecord match_record_frame(MatchRecorder& m, const Server& s, std::string& error) {
   // `last` starts as warmup, so a server in its match when first looked at (a game with no
@@ -81,15 +65,10 @@ bool match_record_stop(MatchRecorder& m, const Server& s) {
 }
 
 std::string match_record_name(const std::string& map, int64_t unix_s) {
-  const int64_t days = (unix_s >= 0 ? unix_s : unix_s - 86399) / 86400;
-  const int64_t secs = unix_s - days * 86400;
-  int64_t y = 0;
-  int mo = 0, d = 0;
-  civil(days, y, mo, d);
+  const replay::DemoClock at = replay::demo_clock(unix_s, 0);
   char when[40];
-  std::snprintf(when, sizeof when, "%04lld%02d%02d-%02d%02d%02d", static_cast<long long>(y), mo, d,
-                static_cast<int>(secs / 3600), static_cast<int>(secs / 60 % 60),
-                static_cast<int>(secs % 60));
+  std::snprintf(when, sizeof when, "%04lld%02d%02d-%02d%02d%02d", static_cast<long long>(at.year),
+                at.month, at.day, at.hour, at.minute, at.second);
   std::string name;
   for (const char c : map)  // a map's name as a file's: letters, digits, '-', '_'
     name += (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
@@ -98,6 +77,44 @@ std::string match_record_name(const std::string& map, int64_t unix_s) {
                 : '_';
   if (name.empty()) name = "match";
   return name + "-" + when + ".ged";
+}
+
+replay::DemoNameFacts match_name_facts(const Server& s, int64_t unix_s, int64_t utc_offset_s) {
+  const net::Status st = server_public_status(s);
+  replay::DemoNameFacts f;
+  f.unix_s = unix_s;
+  f.utc_offset_s = utc_offset_s;
+  f.map = server_map(s);
+  f.mode = st.mode;
+  f.server = s.config.hostname;
+  if (s.game != nullptr && s.game->base_dir != nullptr) f.game = s.game->base_dir;
+  // The match's players (not its spectators or a broadcast's viewers): by team when any has one,
+  // in the order the game lists its teams, a team with no player left out; else one side each.
+  const auto playing = [](const net::StatusPlayer& p) {
+    return (p.flags & (net::kPlayerSpectator | net::kPlayerViewer)) == 0;
+  };
+  f.teams = std::any_of(st.players.begin(), st.players.end(),
+                        [&](const net::StatusPlayer& p) { return playing(p) && !p.team.empty(); });
+  if (f.teams)
+    for (const net::StatusTeam& t : st.teams) f.sides.push_back({t.name, {}});
+  for (const net::StatusPlayer& p : st.players) {
+    if (!playing(p) || (f.teams && p.team.empty())) continue;
+    if (!f.teams) {
+      f.sides.push_back({p.name, {p.name}});
+      continue;
+    }
+    auto side = std::find_if(f.sides.begin(), f.sides.end(),
+                             [&](const replay::DemoSide& d) { return d.name == p.team; });
+    if (side == f.sides.end()) side = f.sides.insert(f.sides.end(), {p.team, {}});
+    side->players.push_back(p.name);
+  }
+  std::erase_if(f.sides, [](const replay::DemoSide& d) { return d.players.empty(); });
+  return f;
+}
+
+std::string match_record_stem(const Server& s, int64_t unix_s, int64_t utc_offset_s) {
+  return replay::fill_demo_name(s.config.demo_name_multiview,
+                                match_name_facts(s, unix_s, utc_offset_s));
 }
 
 namespace {
