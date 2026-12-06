@@ -4,7 +4,8 @@
 // an arena's bots by the figure the same lists give each (`q3_bot_model`).
 //
 // ge:summary Quake III Arena's bot names read from the packs for the ADD BOTS page
-// ge:keywords q3-menu add-bots bots-txt bot-files g_botsfile bot-names sorted q3_bot_names q3_bot_model bot-figure
+// ge:keywords q3-menu add-bots bots-txt bot-files g_botsfile bot-names sorted q3_bot_names
+// ge:keywords q3_bot_model bot-figure
 // ge:skill ui classic
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #pragma once
