@@ -493,12 +493,20 @@ int cmd_train(gc::Ctx& ctx) {
   std::vector<std::string> rows_files, skipped;
   std::vector<Entry> added;
   std::string skipped_text;
+  size_t reached = 0;
+  // Each recording's line as it is read, on stderr (the answer, and `--json`'s, stay on stdout), so
+  // a run over hundreds of recordings shows where it is.
+  const auto progress = [&](const fs::path& f, const std::string& what) {
+    std::fprintf(stderr, "  [%zu/%zu] %s: %s\n", reached, sources.size(),
+                 f.filename().string().c_str(), what.c_str());
+    std::fflush(stderr);
+  };
   const auto skip = [&](const fs::path& f, const std::string& why) {
     skipped.push_back(json_obj({{"file", json_str(f.string())}, {"why", json_str(why)}}));
     if (skipped.size() <= 20) skipped_text += "  skipped " + f.string() + ": " + why + "\n";
+    progress(f, "skipped, " + why);
   };
   int already = 0, filtered = 0, fetched_now = 0, read_new = 0;
-  size_t reached = 0;
   std::set<std::string> seen;
   for (const Entry& e : pending) {
     known.insert(e.key);
@@ -546,9 +554,11 @@ int cmd_train(gc::Ctx& ctx) {
       const std::string key = key_of(bytes);
       if (known.count(key) != 0 || !seen.insert(key).second) {
         already++;
+        progress(f, "already in the store");
         continue;
       }
       read_new++;
+      const auto began = std::chrono::steady_clock::now();
       std::string error, mode;
       std::vector<cl::RowTrack> tracks;
       if (!tracks_of(std::move(bytes), tracks, mode, error)) {
@@ -557,6 +567,7 @@ int cmd_train(gc::Ctx& ctx) {
       }
       if (!mode_wanted(modes_only, mode)) {
         filtered++;
+        progress(f, "left out, its mode is " + mode);
         continue;
       }
       std::map<std::string, cl::RowSet> per_map;
@@ -573,7 +584,10 @@ int cmd_train(gc::Ctx& ctx) {
         }
         cl::rows_of_track(*world, track, per_map[map]);
       }
-      if (!kept) filtered++;
+      if (!kept) {
+        filtered++;
+        progress(f, "left out, none of its maps is asked for");
+      }
       for (const auto& [map, set] : per_map) {
         if (set.rows() == 0) {  // marked read, so it is not read again tomorrow
           added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0});
@@ -594,6 +608,12 @@ int cmd_train(gc::Ctx& ctx) {
         counts[map].recordings_new++;
         counts[map].rows_new += set.rows();
       }
+      for (const auto& [map, set] : per_map)
+        progress(f, std::string(map).append(" ").append(mode).append(", ")
+                        .append(std::to_string(set.rows())).append(" rows (")
+                        .append(to_fixed(std::chrono::duration<double>(
+                                             std::chrono::steady_clock::now() - began).count(), 1))
+                        .append(" s)"));
       // Kept as pending at once, so a run cut short (or a training that fails) reads it no more.
       std::string lines;
       for (size_t i = first_new; i < added.size(); ++i) lines += line_of(added[i]);
@@ -673,7 +693,11 @@ int cmd_train(gc::Ctx& ctx) {
     if (!from.empty()) command += " --init " + quoted(from);
     for (const char* f : {"epochs", "width", "depth", "device", "batch", "lr"})
       if (ctx.has(f)) command += std::string(" --") + f + " " + quoted(ctx.flag(f));
+    std::fprintf(stderr, "training on %zu rows files (%lld rows)%s\n", rows_files.size(),
+                 static_cast<long long>(rows_total),
+                 from.empty() ? ", from nothing" : (", going on from " + from).c_str());
     std::fflush(stdout);
+    std::fflush(stderr);
     if (std::system(command.c_str()) != 0 || !fs::is_regular_file(net_file, ec))
       return gc::refuse(ctx, 1,
                         "the trainer failed (" + command +

@@ -40,6 +40,8 @@
 // `--no-train` writes the rows and the store's lines alone; the trainer is found beside the
 // source tree (`--trainer` names it, `--python` the interpreter) and its own flags are passed on
 // (`--epochs`, `--width`, `--depth`, `--device`).
+// Each recording prints a line on stderr as it is read (its map, mode, rows and time, or why it was
+// skipped or left out), so a long run shows where it is; the answer stays on stdout.
 //
 // ge:summary secli bots train: new recordings into the bots' training store, the net trained again
 // ge:keywords secli bots-train bot-ml training-store trained-tsv rows rehearsal old-share cron
