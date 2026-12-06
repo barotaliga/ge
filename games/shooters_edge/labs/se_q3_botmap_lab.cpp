@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -41,6 +42,7 @@ namespace br = ge::brush;
 namespace sv = shooters_edge::server;
 namespace lb = shooters_edge::labs;
 namespace mapc = ge::brush::mapc;
+namespace sh = ge::shooter;
 
 constexpr gl::Rgba kAgree{90, 230, 120, 255}, kSolid{255, 70, 60, 255}, kOther{250, 190, 60, 255};
 
@@ -379,6 +381,55 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   report_clusters(lab, ways.clusters, nullptr, std::string(id) + ".clusters");
 }
 
+// `--probe=x y z;...`: the area at each point in the built bot map and the shipped one, what it
+// holds, and the ways into and out of it by kind: where bots die, this says how they got there.
+void report_probes(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped) {
+  gl::LabTable t{"the areas at the probed points",
+                 {"point", "map", "area", "holds", "flags", "ways in (kind from-area)", "ways out"},
+                 {}};
+  const auto line = [&](const std::string& point, const char* which, const sv::Q3Aas& aas,
+                        sh::Vec3f at) {
+    const int32_t area = sv::q3_aas_area_at(aas, at);
+    if (area <= 0) {
+      t.rows.push_back({point, which, std::to_string(area), "-", "-", "-", "-"});
+      return;
+    }
+    const sv::Q3AasAreaSettings& set = aas.settings[static_cast<size_t>(area)];
+    std::string in, out;
+    for (size_t a = 1; a < aas.settings.size(); ++a)
+      for (int32_t w = 0; w < aas.settings[a].way_count; ++w) {
+        const sv::Q3AasWay& way =
+            aas.ways[static_cast<size_t>(aas.settings[a].first_way) + static_cast<size_t>(w)];
+        if (way.area != area) continue;
+        in += std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(a) +
+              "; ";
+      }
+    for (int32_t w = 0; w < set.way_count; ++w) {
+      const sv::Q3AasWay& way =
+          aas.ways[static_cast<size_t>(set.first_way) + static_cast<size_t>(w)];
+      out +=
+          std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(way.area);
+      if (sv::q3_travel_of(way) != sv::Q3Travel::walk)
+        out += " (" + std::to_string(static_cast<int>(way.end.x)) + ' ' +
+               std::to_string(static_cast<int>(way.end.y)) + ' ' +
+               std::to_string(static_cast<int>(way.end.z)) + ')';
+      out += "; ";
+    }
+    t.rows.push_back({point, which, std::to_string(area), std::to_string(set.contents),
+                      std::to_string(set.flags), in.substr(0, 200), out.substr(0, 600)});
+  };
+  for (std::string_view rest = lab.arg("probe"); !rest.empty();) {
+    const size_t end = std::min(rest.find(';'), rest.size());
+    const std::string point(rest.substr(0, end));
+    rest.remove_prefix(std::min(end + 1, rest.size()));
+    sh::Vec3f at{};
+    if (std::sscanf(point.c_str(), "%f %f %f", &at.x, &at.y, &at.z) != 3) continue;
+    line(point, "built", built, at);
+    if (shipped != nullptr) line(point, "shipped", *shipped, at);
+  }
+  if (!t.rows.empty()) lab.table(t);
+}
+
 void run(gl::Lab& lab) {
   const std::string pack = lab.arg("pack"), name = lab.arg("map");
   if (pack.empty()) {
@@ -506,6 +557,7 @@ void run(gl::Lab& lab) {
   }
   report_ways(lab, ways, has_shipped ? &shipped : nullptr, "ways");
   report_clusters(lab, ways.clusters, has_shipped ? &shipped : nullptr, "clusters");
+  report_probes(lab, stored, has_shipped ? &shipped : nullptr);
   lb::Plan clusters_plan = lb::plan_of(map);
   draw_fills(clusters_plan, cluster_floors(stored));
   lab.shot({"clusters",
@@ -578,7 +630,8 @@ const gl::LabSpec kSpec{
     "and ducked, cut into areas and joined by ways as the shipped bot map is?",
     {{"pack", "", "a pack of the game's (pak0.pk3) to read the map and its bot map from"},
      {"map", "q3dm17", "the map read with --pack"},
-     {"write-aas", "", "a file to write the built bot map to (for a pack the brain's lab reads)"}},
+     {"write-aas", "", "a file to write the built bot map to (for a pack the brain's lab reads)"},
+     {"probe", "", "points 'x y z;x y z': the area at each in both bot maps and its ways"}},
     "",
     run,
 };
