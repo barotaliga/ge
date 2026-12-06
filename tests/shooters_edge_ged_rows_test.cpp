@@ -88,7 +88,7 @@ std::vector<uint8_t> recording(bool with_commands) {
   rp::stream_add(w, gs::kRecordKeyframeTrack, 0, floats(x, -1));
   for (int f = 1; f <= 40; ++f) {
     x += f == 20 ? 500 : 32;
-    const int64_t ms = f * 100;
+    const int64_t ms = int64_t{f} * 100;
     rp::stream_add(w, gs::kRecordFramesTrack, ms, floats(x, -1));
     if (with_commands) {
       std::vector<rp::PlayerCommand> cmds(2);
