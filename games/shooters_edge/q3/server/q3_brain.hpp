@@ -26,7 +26,12 @@
 //   item list (a weapon owned counts 1, ammunition its rounds, a power or a held item 1): no
 //   game's table is written into the brain, so another game's weapons and items can stand in.
 //   How keen each weapon makes it to fight, and which aim traits it reads, are rows by the
-//   weapon's name in the bot folder's weapon list (`Q3BrainArms`).
+//   weapon's name in the bot folder's weapon list (`Q3BrainArms`); so are the held items it uses
+//   when hurt and the weapons it shoots a button with.
+// - **Doors and buttons**: a door or a gate in its way (met, or foreseen on the route) is opened
+//   by the button, the trigger or the shot that opens it, found through the map's targets (by
+//   relays and delays too); a door that must be shot is shot. The doors' areas are shut to its
+//   routing while it goes, and it gives up after the walk's time plus five seconds.
 //
 // ge:summary Quake III Arena's own bot brain on the game's own rules, seated by the shared seats
 // ge:keywords q3 bot-brain q3-bots own-bots ai-nodes seek-goal battle-fight battle-chase
@@ -61,12 +66,22 @@ struct Q3BrainArm {
   bool close = false;   // fought from up close only (no keeping distance, fired within 60)
   bool poor = false;    // a bot holding it feels poorly armed
   bool jumps = false;   // a bot with 3 rounds or more may blast-jump with it
+  int32_t opens = 0;    // its turn when a button or a door must be shot (0: never; 1 first)
+};
+
+// An item held to use later, as the brain uses it: in a fight, once its health is below
+// `below`; `not_with_flag`: never while it carries a flag.
+struct Q3BrainHeld {
+  std::string item;
+  int32_t below = 0;
+  bool not_with_flag = false;
 };
 
 struct Q3BrainArms {
   std::vector<Q3BrainArm> arms;
   // The class name of the power that makes a bot keen whatever it holds.
   std::string keen_power;
+  std::vector<Q3BrainHeld> held;
 };
 
 // Quake III Arena's own rows.
