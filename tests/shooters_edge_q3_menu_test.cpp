@@ -389,6 +389,10 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
                         host) == sm::Outcome::none);
   CHECK(w.con.cvars().find("g_spSkill")->value == "4");
   CHECK(item(m, "skill", "skill4")->on && !item(m, "skill", "skill2")->on);
+  // NIGHTMARE! alone is picked with its own sound, as the game's.
+  const sm::Entry* nightmare = sm::find_entry("skill", "skill5", sm::q3_menu());
+  CHECK(nightmare != nullptr && nightmare->sound == "misc/nightmare.wav");
+  CHECK(sm::find_entry("skill", "skill4", sm::q3_menu())->sound.empty());
   w.command("menu_own");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "fight"}, m,
                         host) == sm::Outcome::close);
