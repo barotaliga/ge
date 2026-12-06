@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -247,6 +248,14 @@ enum class Q3ChatCause : uint8_t {
   idle,
 };
 
+// A map's crusher, found by its entities (q3_brain_place.cpp): the box of the movers its button
+// sends down, as they rest (below its floor and inside it across is under it), and the button's
+// middle, where it is shot.
+struct Q3Crusher {
+  ge::shooter::Vec3f lo, hi, button;
+  bool found = false;
+};
+
 struct Q3Brains {
   Q3ModBots lib;
   Q3Game* game = nullptr;  // the match, as of the last call
@@ -278,6 +287,9 @@ struct Q3Brains {
   // (by client, kept with its name: 1 defending, 2 attacking).
   std::vector<int32_t> team_words;
   uint32_t not_leading = 0;
+  uint32_t air_goals = 0, crusher_shots = 0;  // goals of air and shots at a crusher's button
+  uint32_t crusher_map = 0;  // the map start the crusher was looked for at (0: not yet)
+  Q3Crusher crusher;
   std::array<std::pair<std::string, int32_t>, gc::kQ3MaxClients> likes{};
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
   ge::core::Rng rng = ge::core::make_rng(0x0b7a1);
@@ -437,5 +449,32 @@ bool q3_brain_last_order(Q3Brains& br, Q3Mind& m);
 bool q3_brain_reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal);
 // The view turned along `dir`.
 void q3_brain_look_along(Q3Mind& m, ge::shooter::Vec3f dir);
+// Off after the near goal on top of its stack for `seconds`, from seeking.
+void q3_brain_seek_near(Q3Brains& br, Q3Mind& m, float seconds);
+
+// The place (q3_brain_place.cpp).
+// A map's own rules for its bots: whether they never ride its bobbing platforms, and whether
+// they set off its crusher while an enemy stands under it.
+struct Q3MapScript {
+  std::string_view map;
+  bool no_bobbing = false, crusher = false;
+};
+// A player near a crusher: where it stands, and whether it is a team mate.
+struct Q3Body {
+  ge::shooter::Vec3f origin;
+  bool mate = false;
+};
+// The rules of `map` (any case; null: none).
+const Q3MapScript* q3_map_script(std::string_view map);
+// Whether a bot at `self` shoots the crusher's button: an enemy under it and no team mate.
+bool q3_map_crusher_wanted(const Q3Crusher& c, ge::shooter::Vec3f self,
+                           std::span<const Q3Body> others);
+// The map's rules for this thought: the ways it may travel, the crusher's button shot.
+void q3_brain_map_script(Q3Brains& br, Q3Mind& m);
+// Six seconds without air: the water's surface (or a near item out of the water) pushed as its
+// goal, over `keep`, at most `range` hundredths of a second away; true when it did.
+bool q3_brain_go_for_air(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float range);
+// Whether it breathed within the last second.
+bool q3_brain_got_air(const Q3Brains& br, const Q3Mind& m);
 
 }  // namespace shooters_edge::server

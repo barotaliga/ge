@@ -1,12 +1,13 @@
 // Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
 // bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
 // the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
-// taken up again and the line for what a bot is doing.
+// taken up again and the line for what a bot is doing; a map's own rules for its crusher.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
 // ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
+// ge:keywords map-script crusher-button
 // ge:skill bots shooter
 #include <memory>
 #include <set>
@@ -229,6 +230,31 @@ TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   int held = 0;
   for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
   CHECK(held == 2);
+}
+
+// A map's own rules are found by its name in any case; a crusher's button is shot from outside its
+// box while an enemy stands under it, never with a team mate there too.
+TEST(a_crusher_is_set_off_on_an_enemy_under_it_and_never_on_a_mate) {
+  CHECK(sv::q3_map_script("nomap") == nullptr);
+  const sv::Q3MapScript* plain = sv::q3_map_script("MPQ3TOURNEY6");
+  const sv::Q3MapScript* own = sv::q3_map_script("q3tourney6");
+  CHECK(plain != nullptr && own != nullptr);
+  if (plain == nullptr || own == nullptr) return;
+  CHECK(plain->no_bobbing && !plain->crusher);
+  CHECK(own->no_bobbing && own->crusher);
+  sv::Q3Crusher c;
+  c.lo = {700, 200, 670};
+  c.hi = {960, 470, 760};
+  c.found = true;
+  const sh::Vec3f outside{300, 350, 900}, below{800, 300, 600}, beside{1000, 300, 600};
+  const sv::Q3Body enemy{below, false}, mate{below, true}, away{beside, false};
+  const std::vector<sv::Q3Body> one{enemy}, both{enemy, mate}, far{away};
+  CHECK(sv::q3_map_crusher_wanted(c, outside, one));
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, both));
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, far));
+  CHECK(!sv::q3_map_crusher_wanted(c, below, one));  // never from under it
+  c.found = false;
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, one));
 }
 
 std::shared_ptr<sv::Q3ScenarioHall> g_hall;
