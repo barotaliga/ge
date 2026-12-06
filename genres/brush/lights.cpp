@@ -33,6 +33,10 @@ double number(const std::string& s, double fallback) {
 constexpr double kDeg = 3.14159265358979323846 / 180;
 // The distance, map units at a `wait` of 1, a falling light's value is matched at.
 constexpr double kMatchUnits = 128;
+// A bake light's near limit (bake::Light::core) as a share of half its reach: 1 / sqrt(2) puts its
+// light at the wall it stands on at three times its light at half its reach, where the classic's
+// straight fall-off has two.
+constexpr double kCoreOfHalf = 0.70710678118654752;
 // The light kinds by `delay`.
 enum Falloff : uint8_t {
   kLinear = 0,
@@ -142,7 +146,12 @@ bake::Light bake_light_of(const LightEntity& l, double strength) {
   bake::Light b;
   for (int k = 0; k < 3; ++k) b.pos[k] = l.pos[k];
   const double half = l.value * kUnitM / 2;
-  const double at1 = l.value / 256.0 * half * half * l.gain * strength;
+  // The near limit: within it the light no longer grows as one over the distance's square, so
+  // a torch on a wall lights it about as brightly as the classic's straight fall-off does there
+  // (half again its brightest) and not a white blot; the strength grows to keep the match at half
+  // the reach.
+  b.core = half * kCoreOfHalf;
+  const double at1 = l.value / 256.0 * (half * half + b.core * b.core) * l.gain * strength;
   for (int k = 0; k < 3; ++k) b.colour[k] = l.colour[k] * at1;
   b.reach = l.reach * 1.5;
   b.radius = std::max(0.2, l.soft_m);

@@ -46,6 +46,10 @@ struct Light {
   double radius = 0.05;  // m: its size (soft shadows), its light falling as 1 / (d^2 + r^2);
                          // the sun: its angular radius, rad
   double reach = 0;      // m: where its light has faded to nothing, smoothly (0: never)
+  // m: the fall-off's near limit, 1 / (d^2 + core^2) when it is wider than `radius`, so a light
+  // set against a wall lights it no more than `colour / core^2` and its shadows stay as sharp as
+  // `radius` makes them (0: `radius` alone)
+  double core = 0;
   double cone_cos[2] = {0.9, 0.8};  // spot: full inside the first, none outside the second
 };
 
