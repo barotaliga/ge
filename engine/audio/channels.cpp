@@ -32,6 +32,44 @@ Heard hear(const Listener& listener, core::Vec3 at, float volume, float attenuat
   return h;
 }
 
+float doppler_ratio(const Listener& l, core::Vec3 at, core::Vec3 vel, float strength,
+                    float sound_speed) {
+  if (!(strength > 0) || !(sound_speed > 0)) return 1;
+  const double dx = at.x - l.at.x, dy = at.y - l.at.y, dz = at.z - l.at.z;
+  const double d = core::hypot3(dx, dy, dz);
+  if (d <= kOnListener) return 1;
+  const double ux = dx / d, uy = dy / d, uz = dz / d;
+  const double k = static_cast<double>(strength), c = static_cast<double>(sound_speed);
+  const double toward = (l.vel.x * ux + l.vel.y * uy + l.vel.z * uz) * k;  // listener to it
+  const double away = (vel.x * ux + vel.y * uy + vel.z * uz) * k;          // it from listener
+  const double below = c + away;
+  if (below <= 0) return 2;
+  return static_cast<float>(core::clamp((c + toward) / below, 0.5, 2.0));
+}
+
+void add_spatial_cvars(console::Cvars& cvars, SpatialSettings& s) {
+  namespace cn = console;
+  cvars.bind({.name = "s_separation",
+              .fallback = "1",
+              .flags = cn::kArchive,
+              .help = "How far apart the two ears hear a sound to one side.",
+              .kind = cn::CvarKind::number,
+              .min = 0,
+              .max = 1,
+              .values = "0: both ears alike, mono; 1: a sound to the right only in the right ear "
+                        "(the default)"},
+             &s.separation);
+  cvars.bind({.name = "s_doppler",
+              .fallback = "0",
+              .flags = cn::kArchive,
+              .help = "How much a sound's pitch rises as it comes closer and falls as it goes.",
+              .kind = cn::CvarKind::number,
+              .min = 0,
+              .max = 2,
+              .values = "0: never (the default); 1: as in the air; 2: twice that"},
+             &s.doppler);
+}
+
 Channels::Channels(Synth& synth, int limit, int bus, float width)
     : synth_(synth), bus_(bus), width_(width) {
   slots_.resize(static_cast<size_t>(limit < 1 ? 1 : limit > kMaxSamples ? kMaxSamples : limit));
@@ -91,18 +129,29 @@ SampleId Channels::play(const Pcm& pcm, const Emit& e) {
   s.entity = e.entity;
   s.channel = e.channel;
   s.at = e.at;
+  s.vel = e.vel;
   s.volume = e.volume;
   s.attenuation = e.attenuation;
   s.loops = loops;
   s.order = ++order_;
   s.heard = h;
   *pick = s;
+  if (e.entity < 0 || e.entity != listener_.entity) {
+    const float shift = doppler_ratio(listener_, e.at, e.vel, doppler_, sound_speed_);
+    if (shift != 1) {
+      synth_.sample_pitch(pick->voice, shift);
+      pick->shift = shift;
+    }
+  }
   return s.voice;
 }
 
-void Channels::move(int entity, core::Vec3 at) {
+void Channels::move(int entity, core::Vec3 at, core::Vec3 vel) {
   for (Slot& s : slots_) {
-    if (s.voice.valid() && s.entity == entity) s.at = at;
+    if (s.voice.valid() && s.entity == entity) {
+      s.at = at;
+      s.vel = vel;
+    }
   }
 }
 
@@ -124,6 +173,14 @@ void Channels::update(const Listener& listener, float glide_s) {
     }
     s.heard = heard_of(s.entity, s.at, s.volume, s.attenuation);
     synth_.sample_set(s.voice, s.heard.gain, s.heard.pan, glide_s);
+    // The listener's own sounds never shift; a change under a thousandth is not sent.
+    const float shift = s.entity >= 0 && s.entity == listener_.entity
+                            ? 1.0f
+                            : doppler_ratio(listener_, s.at, s.vel, doppler_, sound_speed_);
+    if (shift > s.shift * 1.001f || shift < s.shift * 0.999f) {
+      synth_.sample_pitch(s.voice, shift);
+      s.shift = shift;
+    }
   }
 }
 
