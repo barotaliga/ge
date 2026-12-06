@@ -16,6 +16,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 
@@ -35,7 +36,7 @@ bool found(const cc::SearchPath& files, const std::string& path, const std::vect
 
 TEST(a_fetched_file_goes_into_its_archive_or_to_its_place) {
   const fs::path root = fs::temp_directory_path() / "ge_classic_downloads";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / "id1");
   // The server's pack: two skins.
   const std::vector<uint8_t> red(400, 1), blue(600, 2), loose(50, 3);
@@ -98,5 +99,5 @@ TEST(a_fetched_file_goes_into_its_archive_or_to_its_place) {
   CHECK(!cc::keep_download(files, base, "id1", "", true, "../escape.txt", loose, nullptr, &kept,
                            error));
   CHECK(!fs::exists(root / "escape.txt"));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

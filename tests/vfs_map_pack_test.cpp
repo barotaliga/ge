@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"
 #include "vfs/map_pack.hpp"
@@ -105,7 +106,7 @@ TEST(a_pack_without_its_map_is_not_a_map_pack) {
 
 TEST(a_pack_is_written_whole_beside_its_map) {
   const fs::path dir = fs::temp_directory_path() / "ge_vfs_map_pack_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   vfs::MapPackWritten w;
   std::string error;
   CHECK_MSG(vfs::write_map_pack(dir.string(), fixture(), "maps/Keep.bsp", &w, &error), error);
@@ -118,7 +119,7 @@ TEST(a_pack_is_written_whole_beside_its_map) {
   std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
   vfs::SearchPath sp;
   CHECK(vfs::open_map_pack(w.on_disk, bytes, "maps/keep.bsp", &sp, &error));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(every_archive_and_packing_the_engine_reads_is_a_map_pack_too) {

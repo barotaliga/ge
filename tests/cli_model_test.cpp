@@ -20,6 +20,7 @@
 #include "check.hpp"
 #include "cli/json_tree.hpp"
 #include "cli/model.hpp"
+#include "temp_dir.hpp"
 
 namespace c = ge::cli;
 namespace fs = std::filesystem;
@@ -104,7 +105,7 @@ TEST(a_json_document_round_trips_as_it_was) {
 
 TEST(a_gltf_with_files_beside_it_packs_into_one_glb) {
   const fs::path dir = fs::temp_directory_path() / "ge-cli-model-test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "tri.bin", triangle_buffer());
   write(dir / "Textures/colour map.png", kPng);
   const std::string text = gltf_text("tri.bin");
@@ -127,12 +128,12 @@ TEST(a_gltf_with_files_beside_it_packs_into_one_glb) {
   fs::remove(dir / "Textures/colour map.png");
   CHECK(!c::pack_glb(dir / "tri.gltf", p, error) &&
         error.find("colour map.png") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_data_uri_buffer_packs_the_same) {
   const fs::path dir = fs::temp_directory_path() / "ge-cli-model-test-2";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "Textures/colour map.png", kPng);
   const std::string text =
       gltf_text("data:application/octet-stream;base64," + base64(triangle_buffer()));
@@ -146,5 +147,5 @@ TEST(a_data_uri_buffer_packs_the_same) {
   c::Packed again;
   CHECK_MSG(c::pack_glb_bytes(p.glb, true, dir, again, error), error);
   CHECK(again.images_packed == 0 && again.buffers_packed == 0 && again.glb == p.glb);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

@@ -763,7 +763,7 @@ int material_cmd(const Args& a, std::ostream& out) {
     std::vector<uint8_t> bytes;
     if (!file_bytes(path, &bytes))
       return fail(out, 1, "cannot open " + path + "; next: pass the script's path on disk");
-    const size_t slash = path.find_last_of('/');
+    const size_t slash = path.find_last_of("/\\");
     scripts.push_back({"scripts/" + path.substr(slash == std::string::npos ? 0 : slash + 1),
                        std::string(bytes.begin(), bytes.end())});
   }

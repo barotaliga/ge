@@ -44,6 +44,10 @@ struct Q3Blow {
   int32_t at_ms = 0;
 };
 
+// How hard a blow of `damage` taken at `health` kicks the view, 5 to 10: the lower the health,
+// the harder. The blood it leaves on the view is as large as the kick.
+float q3_blow_kick(int32_t damage, int32_t health);
+
 // A blow of `damage` from the way the state's two bytes give (toward whoever struck; both 255: no
 // way), taken at `health`, as the view at `view_angles` (degrees) feels it.
 Q3Blow q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,

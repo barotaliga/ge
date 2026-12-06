@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "services/sim_store.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::services;
 namespace fs = std::filesystem;
@@ -28,7 +29,7 @@ const Catalog kCatalog{2001, kAchievements, kStats, kBoards, {}};
 
 fs::path fresh_dir(const char* name) {
   const fs::path dir = fs::temp_directory_path() / name;
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   return dir;
 }
 
@@ -70,7 +71,7 @@ TEST(the_offline_store_keeps_progress_between_runs) {
   ev.clear();
   o.backend->poll(0, ev);
   CHECK(ev.size() == 1 && ev[0].bytes.size() == 4 && ev[0].bytes[3] == 6);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_whole_store_saves_and_loads_back) {
@@ -99,7 +100,7 @@ TEST(a_whole_store_saves_and_loads_back) {
   CHECK(friends.size() == 1 && friends[0].id == ana);
   // A new player after a load takes a new number.
   CHECK(c.add_user("cy") != ana && c.users().size() == 3);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_damaged_store_is_refused_with_a_next_action) {
@@ -113,5 +114,5 @@ TEST(a_damaged_store_is_refused_with_a_next_action) {
   std::ofstream(dir / "store.txt") << "something else\n";
   o = open_offline(kCatalog, dir.string(), "ana", &error);
   CHECK(o.store == nullptr && error.find("not a store file") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

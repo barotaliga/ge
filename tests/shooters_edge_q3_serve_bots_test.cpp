@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -110,7 +111,7 @@ struct Table {
 
 TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_serve_bots";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_game(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -167,12 +168,13 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   CHECK(!t.in_match(1));
   CHECK(t.serve().host.end.bots == 0);
   CHECK(t.told_player(1).empty());
-  fs::remove_all(root);
+  gs::server_close(t.server);  // its files closed before the folder goes
+  ge::test::clear_dir(root);
 }
 
 TEST(bot_minplayers_fills_the_served_match_around_its_client) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_serve_minplayers";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_game(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -195,5 +197,6 @@ TEST(bot_minplayers_fills_the_served_match_around_its_client) {
   CHECK(t.type("bot_minplayers 1"));
   t.run(25);
   CHECK_MSG(bots() == 0, t.printed);
-  fs::remove_all(root);
+  gs::server_close(t.server);
+  ge::test::clear_dir(root);
 }

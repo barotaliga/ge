@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/match_name.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -136,14 +137,14 @@ TEST(names_lose_the_characters_a_file_cannot_hold) {
 
 TEST(the_number_is_the_first_free_in_every_extension) {
   const fs::path dir = fs::temp_directory_path() / "ge_match_name_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   CHECK(cl::free_match_file(dir, "m", {"qwd", "mvd"}) == "m");
   std::ofstream(dir / "m.qwd") << "x";
   std::ofstream(dir / "m_2.mvd") << "x";
   CHECK(cl::free_match_file(dir, "m", {"qwd", "mvd"}) == "m_3");
   CHECK(cl::free_match_file(dir, "m", {"qwd"}) == "m_2");
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_settings_are_the_classic_layer_s) {

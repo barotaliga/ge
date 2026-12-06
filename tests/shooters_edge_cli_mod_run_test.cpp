@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "gamecli/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -62,7 +63,7 @@ TEST(the_module_plays_as_a_store_build_would) {
 
 TEST(a_folder_that_is_no_package_is_refused) {
   const fs::path dir = fs::temp_directory_path() / "ge_se_mod_run_empty";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   std::string out;
   CHECK(secli({"mod", "run", dir.string(), "--json"}, out) == 1);

@@ -16,6 +16,7 @@
 #include "server/admin_trial.hpp"
 #include "server/feature.hpp"
 #include "server/sample.hpp"
+#include "temp_dir.hpp"
 
 namespace gs = ge::server;
 namespace gn = ge::net;
@@ -145,7 +146,7 @@ TEST(admin_ban_words_on_the_console) {
 // with the server's time, and into `sv_log_file` in the game's folder when it is named.
 TEST(the_log_alone_takes_a_games_own_lines_into_sv_log_file) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_server_log";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   ge::console::Console con(true);
   con.set_search_path({dir});
@@ -166,7 +167,7 @@ TEST(the_log_alone_takes_a_games_own_lines_into_sv_log_file) {
   // Features without the log take no line.
   gs::Features none;
   gs::features_log(none, "nobody keeps this");
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // The log's folder and its cap: `sv_log_dir` is made in the game's folder (one with `..` is
@@ -175,7 +176,7 @@ TEST(the_log_alone_takes_a_games_own_lines_into_sv_log_file) {
 // attached (`add_feature_names`).
 TEST(the_log_keeps_to_its_folder_and_goes_on_in_a_new_file_past_its_cap) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_server_log_dir";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   ge::console::Console con(true);
   con.set_search_path({dir});
@@ -217,5 +218,5 @@ TEST(the_log_keeps_to_its_folder_and_goes_on_in_a_new_file_past_its_cap) {
     said++;
   CHECK_MSG(said == 1, printed);
   CHECK(admin.log.back() == "0.00 two");
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

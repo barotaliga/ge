@@ -7,6 +7,7 @@
 // ge:keywords test q3 hud q3_hud_layout number-field weapon-bar crosshair centre-print colour-marks
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_test.cpp
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -352,6 +353,25 @@ TEST(a_vote_the_ammunition_warning_and_the_held_item_take_their_places) {
   CHECK(find(ops, Kind::text, "OUT OF AMMO")->y == 64);
   const Op* held = find(ops, Kind::picture, "icons/medkit");
   CHECK(held->x == 592 && held->y == 216);
+}
+
+TEST(a_blows_blood_lies_toward_it_as_large_as_its_kick_and_fades) {
+  auto in = plain();
+  in.hurt_since = in.time - 125;
+  in.hurt_side = 0.5F;
+  in.hurt_up = -0.25F;
+  in.hurt_kick = 6;
+  auto ops = lay(in);
+  CHECK(!ops.empty() && ops.front().kind == Kind::picture && ops.front().name == "viewBloodBlend");
+  const Op& splash = ops.front();  // under everything else
+  CHECK(splash.w == 2 * 6 * 3 * 40 && splash.h == splash.w);
+  CHECK(splash.x + splash.w / 2 == 320 + 160 && splash.y + splash.h / 2 == 240 + 80);
+  CHECK(std::fabs(splash.tint.a - 200.0F / 255.0F * 0.75F) < 1e-6F);
+  in.hurt_since = in.time - 500;
+  CHECK(!has(lay(in), Kind::picture, "viewBloodBlend"));
+  in.hurt_since = in.time - 10;
+  in.hurt_kick = 0;
+  CHECK(!has(lay(in), Kind::picture, "viewBloodBlend"));
 }
 
 TEST(a_team_vote_sits_under_the_vote) {

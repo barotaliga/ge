@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 
@@ -240,7 +241,7 @@ TEST(a_long_playlist_is_sent_as_its_head_and_its_entries_are_fetched_by_key) {
   CHECK(tv::playlist_entries_read(w.fetched, back) && back.entries.size() == 3 &&
         back.entries[2].sha256 == big.list.entries[2].sha256);
   CHECK(!tv::playlist_entries_read(std::span<const uint8_t>(w.fetched).first(5), back));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_file_the_node_fetches_on_demand_is_sent_once_it_comes) {
@@ -288,5 +289,5 @@ TEST(a_file_the_node_fetches_on_demand_is_sent_once_it_comes) {
   CHECK(tv::tv_receive(n, 1, tv::tv_get("nowhere")));
   run(9);
   CHECK(a.fetch_done && a.fetch_missing);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

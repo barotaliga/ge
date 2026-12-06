@@ -15,6 +15,7 @@
 #include "cli/diagnostic.hpp"
 #include "cli/doctor.hpp"
 #include "cli/scaffold.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -38,7 +39,7 @@ void expect(const std::string& name, const std::function<void(const fs::path&)>&
             const std::string& want, const std::string& where,
             Severity severity = Severity::error) {
   const fs::path repo = fs::temp_directory_path() / ("ge_cli_doctor_test_" + name) / "game";
-  fs::remove_all(repo.parent_path());
+  ge::test::clear_dir(repo.parent_path());
   const NewResult made = new_game({repo, "", ""});
   if (!made.findings.empty()) {
     ge::test::skip("ge new failed here (" + made.findings[0].what + ")");

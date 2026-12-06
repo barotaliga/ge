@@ -161,6 +161,8 @@ struct Q3HudInput {
   int pickup_swell_since = 0;            // the crosshair's swell
   int hurt_since = 0;                    // the head's jolt
   float hurt_side = 0;                   // -1 left .. 1 right: where the blow came from
+  float hurt_up = 0;                     // -1 below .. 1 above
+  float hurt_kick = 0;                   // how hard, 5 to 10 (0: no blood)
   float head_yaw = 180, head_pitch = 0;  // where the head looks now
   int attacker = -1, attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;

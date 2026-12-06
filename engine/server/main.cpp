@@ -1369,7 +1369,13 @@ std::vector<console::FlagDoc> server_flag_docs(const ServerGame& game) {
 int server_main(int argc, char** argv, const ServerGame& game, const console::ManualInfo& manual) {
   // A line at a time even into a file or a pipe (a server started detached writes its log there),
   // so the log reads as the server runs and a crash loses nothing printed before it.
+#if defined(_WIN32)
+  // Windows has no line buffering (its _IOLBF is full buffering) and refuses a size of 0 by
+  // ending the process, so there every write goes straight out instead.
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
+#else
   std::setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
   // What nothing else caught ends the program here, with a line that says so, rather than in
   // std::terminate's bare abort.
   try {

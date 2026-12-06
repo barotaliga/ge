@@ -626,10 +626,27 @@ void team_chat(Board& b) {
           kWhite, false);
 }
 
+// The blow's blood: a splash on the view toward where it came from, as large as its kick, fading
+// over half a second. It hangs eight units before the eye, so on the field of a 90 degree view an
+// eye unit is 40 of the field's.
+void blood(Board& b) {
+  const Q3HudInput& in = b.in;
+  constexpr int kBloodMs = 500;
+  constexpr float kAway = 8, kFieldPerUnit = kQ3FieldWidth / 2 / kAway;
+  const int since = in.time - in.hurt_since;
+  if (in.hurt_since == 0 || in.hurt_kick <= 0 || since <= 0 || since >= kBloodMs) return;
+  const float x = kQ3FieldWidth / 2 + in.hurt_side * kAway * kFieldPerUnit;
+  const float y = kQ3FieldHeight / 2 - in.hurt_up * kAway * kFieldPerUnit;
+  const float half = in.hurt_kick * 3 * kFieldPerUnit;
+  const float shown = 200.0F / 255.0F * (1 - static_cast<float>(since) / kBloodMs);
+  b.picture("viewBloodBlend", x - half, y - half, 2 * half, 2 * half, with_alpha(kWhite, shown));
+}
+
 void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
   out.clear();
   if (!in.on.draw_2d || in.intermission) return;
   Board b{in, out};
+  blood(b);
   if (in.watching) {
     watching(b);
     crosshair(b);

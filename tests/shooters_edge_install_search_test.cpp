@@ -17,6 +17,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -39,7 +40,7 @@ const std::string kOneLower =
 
 fs::path fresh(const std::string& name) {
   const fs::path root = fs::temp_directory_path() / ("ge_se_installs_" + name);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root);
   return root;
 }

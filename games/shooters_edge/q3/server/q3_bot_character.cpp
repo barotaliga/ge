@@ -206,10 +206,10 @@ Q3BotCharacters q3_bot_characters(Q3ScriptOpen open) {
 }
 
 int32_t q3_bot_load_character(Q3BotCharacters& c, const std::string& file, float skill) {
-  skill = skill < 1 ? 1 : skill > 5 ? 5 : skill;
+  skill = skill < 1 ? 1.0f : skill > 5 ? 5.0f : skill;
   if (skill == 1 || skill == 4 || skill == 5) return load_filled(c, file, skill);
   if (const int32_t n = kept(c, file, skill); n != 0) return n;
-  const float low_skill = skill < 4 ? 1 : 4;
+  const float low_skill = skill < 4 ? 1.0f : 4.0f;
   const int32_t low = load_filled(c, file, low_skill);
   if (low == 0) return 0;
   const int32_t high = load_filled(c, file, low_skill == 1 ? 4.0f : 5.0f);

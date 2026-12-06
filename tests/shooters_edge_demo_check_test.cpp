@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "temp_dir.hpp"
 #include "vfs/tar.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
@@ -99,7 +100,7 @@ TEST(a_file_that_is_no_demo_is_refused_with_the_reason) {
 TEST(a_file_on_disk_is_read_and_checked) {
   const cl::GameAdapter& game = cl::qw_adapter();
   const fs::path dir = fs::temp_directory_path() / "ge_demo_check_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   {
     const std::vector<uint8_t> gz = ge::vfs::write_gzip(cl::write_client_demo(script()));

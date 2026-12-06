@@ -56,6 +56,7 @@
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/view/weapons.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace gc = ge::classic;
@@ -82,7 +83,7 @@ std::string base_dir() { return std::string(ge::classic::content::q1_profile().b
 
 TEST(the_mods_are_the_folders_beside_the_base_that_hold_a_program_or_an_archive) {
   const fs::path root = fs::temp_directory_path() / "ge_se_game_adapter_mods";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / base_dir() / "progs.dat", program(pg::kSinglePlayerLayout));
   write(root / "arena" / "qwprogs.dat", program(pg::kMultiplayerLayout));
   std::vector<uint8_t> pak;
@@ -98,12 +99,12 @@ TEST(the_mods_are_the_folders_beside_the_base_that_hold_a_program_or_an_archive)
     CHECK(mods[0].programs.size() == 1 && mods[0].programs[0] == "qwprogs.dat");
     CHECK(mods[1].folder == "maps_only" && mods[1].archives == 1 && mods[1].programs.empty());
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(each_mode_finds_its_program_through_the_mod_folder) {
   const fs::path root = fs::temp_directory_path() / "ge_se_game_adapter_programs";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write(root / base_dir() / "progs.dat", program(pg::kSinglePlayerLayout));  // the campaign
   write(root / "mod" / "qwprogs.dat", program(pg::kMultiplayerLayout));
   const cl::GameAdapter& a = cl::adapter_of(pf::q1_game());
@@ -145,7 +146,7 @@ TEST(each_mode_finds_its_program_through_the_mod_folder) {
                 std::string::npos,
             why);
   CHECK(cl::runs_form(pf::ProgramForm::qc) && !cl::runs_form(pf::ProgramForm::sandboxed_bytecode));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_maps_info_and_textures_are_read_off_its_file) {
@@ -501,7 +502,7 @@ TEST(q2_s_menu_pictures_come_enhanced_from_the_packs_cache) {
                             {"pics/m_main_quit.pcx", pcx(100, 32)}},
                            &pak, &error));
   const fs::path root = fs::temp_directory_path() / "ge_se_q2_enhanced_pictures";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pak));
   CHECK(ge::classic::write_record(dir, "textures", "k"));
   const auto png = [&](const std::string& name, int w, int h) {
@@ -523,7 +524,7 @@ TEST(q2_s_menu_pictures_come_enhanced_from_the_packs_cache) {
   CHECK(quit != nullptr && quit->width == 400 && quit->rgba[0] == 90);
   // Without scr_upscale the pack's own, at their own size.
   CHECK(a.pictures(a, files, false, root).menu.find("m_main_game")->width == 99);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_config_file_in_the_games_packs_runs_through_exec_after_the_players_own) {
@@ -542,7 +543,7 @@ TEST(a_config_file_in_the_games_packs_runs_through_exec_after_the_players_own) {
   CHECK(!a.find_config(a, files, "../mymod.cfg", got));
   // The player's folder first: its mine.cfg wins over the pack's; mymod comes from the pack.
   const fs::path dir = fs::temp_directory_path() / "ge_se_game_adapter_cfg";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "mine.cfg", text("set se_test_cfg player\n"));
   ge::console::Console con;
   con.cvars().add({.name = "se_test_cfg", .kind = ge::console::CvarKind::text});
@@ -752,7 +753,7 @@ TEST(a_mission_packs_own_console_and_quit_pictures_win_over_the_base_games) {
     return as::encode_pcx(img);
   };
   const fs::path root = fs::temp_directory_path() / "ge_se_q2_pack_pictures";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const ge::classic::content::Profile& content = pf::content_of(*pf::find_game("q2"));
   std::vector<uint8_t> base, pack;
   std::string error;
@@ -778,7 +779,7 @@ TEST(a_mission_packs_own_console_and_quit_pictures_win_over_the_base_games) {
     if (back == nullptr || quit == nullptr) continue;
     CHECK(back->width == (packed ? 640 : 320) && quit->width == (packed ? 200 : 100));
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A rocket fired 30 degrees up: Quake sends its pitch as +30 (a vertex-animated model's pitch tips

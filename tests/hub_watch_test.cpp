@@ -18,6 +18,7 @@
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
 #include "replay/stream.hpp"
+#include "temp_dir.hpp"
 #include "tv/net_link.hpp"
 #include "tv/websocket.hpp"
 #include "vfs/pak.hpp"
@@ -78,7 +79,7 @@ Poller sample(bool web) {
 
 fs::path viewer_dir(bool with_viewer) {
   const fs::path d = fs::temp_directory_path() / "ge-hub-watch-viewer";
-  fs::remove_all(d);
+  ge::test::clear_dir(d);
   fs::create_directories(d);
   if (with_viewer) {
     std::ofstream(d / "test_game_viewer.js") << "// the loader\n";
@@ -124,7 +125,7 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "7 watching · 30 s behind"));
   CHECK(has(a.body, "id=\"viewer-status\""));
   CHECK(!has(a.body, "--pack="));  // no pack beside the viewer: none handed to it
-  fs::remove_all(site.viewer_dir);
+  ge::test::clear_dir(site.viewer_dir);
 }
 
 TEST(a_node_with_a_playlist_is_a_channel_with_a_watch_page_of_its_own) {
@@ -145,7 +146,7 @@ TEST(a_node_with_a_playlist_is_a_channel_with_a_watch_page_of_its_own) {
   CHECK(has(a.body, "\"--tv=ws://10.0.0.5:28080/\",\"--stream=0\""));
   CHECK(has(a.body, "7 watching · 12 recordings") && !has(a.body, "s behind"));
   CHECK(has(a.body, "copy it to share that moment"));
-  fs::remove_all(site.viewer_dir);
+  ge::test::clear_dir(site.viewer_dir);
 }
 
 TEST(the_watch_page_says_why_there_is_no_picture) {
@@ -163,12 +164,12 @@ TEST(the_watch_page_says_why_there_is_no_picture) {
   CHECK(watch_answer(sample(true), spec(), "/watch/nonsense", 0, site, a) && a.code == 404);
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.5:28000/x", 0, site, a) && a.code == 404);
   CHECK(!watch_answer(sample(true), spec(), "/demos", 0, site, a));
-  fs::remove_all(site.viewer_dir);
+  ge::test::clear_dir(site.viewer_dir);
 }
 
 TEST(the_demo_page_plays_the_file_by_hash) {
   const fs::path dir = fs::temp_directory_path() / "ge-hub-watch-archive";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   Archive archive;
   std::string error;
   CHECK(archive_open(archive, dir.string(), error));
@@ -188,8 +189,8 @@ TEST(the_demo_page_plays_the_file_by_hash) {
   CHECK(!has(a.body, "/radar/"));  // no radar track, no Map link
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + std::string(64, 'f'), 0, site, a));
   CHECK(a.code == 404 && has(a.body, "no demo with that hash"));
-  fs::remove_all(site.viewer_dir);
-  fs::remove_all(dir);
+  ge::test::clear_dir(site.viewer_dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_viewer_files_are_served_and_names_refused) {
@@ -219,7 +220,7 @@ TEST(the_viewer_files_are_served_and_names_refused) {
   Site none;
   CHECK(watch_answer(Poller{}, spec(), "/viewer/test_game_viewer.js", 0, none, a));
   CHECK(a.code == 404 && has(a.body, "--viewer=<dir>"));
-  fs::remove_all(site.viewer_dir);
+  ge::test::clear_dir(site.viewer_dir);
 }
 
 TEST(a_tv_nodes_record_names_its_web_port) {
@@ -243,7 +244,7 @@ TEST(a_tv_nodes_record_names_its_web_port) {
 
 TEST(the_play_pages_list_the_maps_and_start_the_player_on_one) {
   const fs::path dir = fs::temp_directory_path() / "ge-hub-watch-play";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   Archive archive;
   std::string error;
   CHECK(archive_open(archive, (dir / "archive").string(), error));
@@ -280,7 +281,7 @@ TEST(the_play_pages_list_the_maps_and_start_the_player_on_one) {
   CHECK(watch_answer(Poller{}, s, "/play/nowhere", 0, site, a) && a.code == 404);
   CHECK(watch_answer(Poller{}, s, "/play/..%2fx", 0, site, a) && a.code == 404);
   CHECK(!map_content(site, s, "Tower", pack, error) && has(error, "not a map's name"));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
@@ -332,5 +333,5 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(watch_answer(p, spec(), "/join/" + to_string(server), 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--join=ws://10.0.0.9:4434/play?to=" + to_string(server) + "\"") &&
         !has(a.body, "--join=https") && !has(a.body, "--cert="));
-  fs::remove_all(site.viewer_dir);
+  ge::test::clear_dir(site.viewer_dir);
 }

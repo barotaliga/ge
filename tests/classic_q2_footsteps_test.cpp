@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/q2/defs/q2_footsteps.hpp"
 #include "shooters_edge/q2/defs/q2_loop_merge.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -238,7 +239,7 @@ TEST(quakes_static_loops_of_one_file_merge_into_one_voice_held_per_ear) {
 TEST(the_musics_file_by_name_ignores_case_and_extension_flac_only) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_classic_q2_footsteps_music";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir / "music" / "Quake2");
   std::filesystem::create_directories(dir / "music" / ".hidden");
   for (const char* f : {"music/track02.flac", "music/Quake2/Track05.FLAC", "music/theme.ogg",
@@ -253,7 +254,7 @@ TEST(the_musics_file_by_name_ignores_case_and_extension_flac_only) {
   CHECK(ge::classic::content::music_file(root, ".hidden/secret").empty());
   CHECK(ge::classic::content::music_file(root, "../music/track02").empty());
   CHECK(ge::classic::content::music_file(root, "").empty());
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 }  // namespace

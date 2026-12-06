@@ -22,3 +22,11 @@ if(GE_FAST_LINKER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_
     endif()
   endforeach()
 endif()
+
+# THE MAIN THREAD'S STACK: 8 MB on every platform. Linux and macOS give a program's main thread
+# 8 MB; Windows gives 1 MB unless the executable asks for more, so a test or a lab whose frames
+# fit on the other two overflowed there (a crash with no word). Executables only: a library's
+# stack is its host's.
+if(MSVC)
+  add_link_options("$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:/STACK:8388608>")
+endif()
