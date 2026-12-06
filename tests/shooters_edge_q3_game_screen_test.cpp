@@ -130,6 +130,41 @@ TEST(the_matchs_half_names_every_player_with_a_head_and_a_picture) {
   CHECK(in.frag_limit == 20 && in.leader == 7 && in.runner_up == 3 && in.level_start == 1000);
 }
 
+TEST(the_match_joined_is_kept_for_the_in_game_pages_and_their_lines) {
+  client::DemoState ds = frame(5000);
+  ds.names[0] = "Visor";
+  ds.names[3] = "^1Anarki";
+  client::Q3DemoView view = *client::q3_demo_view(ds);  // a copy the test can change
+  view.game_type = 4;
+  view.cards[0].team = 1;
+  view.cards[3] = {.team = 1, .bot_skill = 3};
+  hud::Q3Roster roster;
+  roster.players.resize(9);  // what the last frame held goes
+  client::q3_roster_of(ds, view, roster);
+  CHECK(roster.players.size() == 2 && roster.own_slot == view.player.client);
+  CHECK(roster.game_type == 4 && roster.players[1].slot == 3 && roster.players[1].bot_skill == 3);
+
+  // The in-game pages' lines: a bot sent away by its slot on the server this machine started,
+  // an order said in team chat.
+  hud::q3_roster() = roster;
+  hud::q3_roster().own_slot = 0;
+  ge::console::Console con;
+  std::vector<std::string> sent;
+  for (const char* word : {"hostline", "say_team"})
+    con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
+      sent.push_back(std::string(word) + " " + a.rest(0));
+    });
+  client::add_q3_roster_commands(con);
+  con.execute("kickbot Anarki");
+  con.execute("kickbot Doom");
+  con.execute("teamorder Anarki CampHere");
+  con.execute("teamorder Everyone IAmTheLeader");
+  const std::vector<std::string> want = {"hostline clientkick 3", "say_team \"Anarki camp here\"",
+                                         "say_team \"i am the leader\""};
+  CHECK(sent == want);
+  hud::q3_roster() = {};
+}
+
 TEST(a_centre_message_is_remembered_once_and_the_memory_starts_over_with_the_recording) {
   const auto screen = client::make_q3_screen({});
   auto& q3 = static_cast<client::Q3GameScreen&>(*screen);

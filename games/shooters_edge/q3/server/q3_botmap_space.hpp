@@ -64,7 +64,8 @@ struct Q3BotSpace {
   int32_t seeds = 0, buried_seeds = 0;
   // Leaves the tree's cuts left open inside a grown brush (a sliver it lost the piece of), mended.
   int32_t mended = 0;
-  int32_t flat = 0;  // leaves with no room inside, shut
+  int32_t flat = 0;      // leaves with no room inside, shut
+  int32_t reopened = 0;  // flat leaves between two open places the flood reached, opened again
   // What came out: open leaves, those a standing box fits, those only a ducked one fits.
   int32_t open = 0, standing = 0, ducked_only = 0;
   bool open_to_void = false;        // the flood met the region's edge

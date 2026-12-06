@@ -1,0 +1,248 @@
+// engine/ragdoll: a biped fitted to a standing mesh keeps its joints in order; dropped with no
+// blow it folds onto the floor and sleeps there, nothing through the floor, every bone its length;
+// a blow from behind throws it forward and one from the front backward; knees never bend the
+// wrong way; a step ledge is not fallen through; the mesh bound at death poses back onto itself;
+// a sleeping body stands still until struck; every built-in shape fits and falls. A set of deaths
+// is held bit for bit by tests/golden/ragdoll_body.txt.
+//
+// ge:summary Test: ragdoll fit, fall, sleep, blows, hinges, ledge, skin round trip; golden
+// ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world
+// ge:skill assets testing
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "detail_support.hpp"
+#include "ragdoll/body.hpp"
+#include "ragdoll/box_world.hpp"
+#include "ragdoll/shapes.hpp"
+#include "ragdoll/skin.hpp"
+
+namespace {
+
+namespace gr = ge::ragdoll;
+using gr::Vec3;
+
+// A creature's mesh standing at `at` facing +z: rings of points round every bone of `shape`,
+// laid in a `w` x `h` x `d` box.
+std::vector<Vec3> mesh_of(const gr::Shape& shape, const Vec3& at, double w, double h, double d) {
+  std::vector<Vec3> m;
+  for (int32_t b = 0; b < shape.bones; ++b) {
+    const gr::JointDef& p = shape.joint[shape.bone[b].a];
+    const gr::JointDef& q = shape.joint[shape.bone[b].b];
+    for (int32_t i = 0; i <= 4; ++i) {
+      const double t = i / 4.0;
+      const Vec3 c{at.x + (p.x + (q.x - p.x) * t) * w, at.y + (p.y + (q.y - p.y) * t) * h,
+                   at.z + (p.z + (q.z - p.z) * t) * d};
+      const double r = 0.04 * h;
+      const Vec3 ring[4] = {{r, 0, 0}, {-r, 0, 0}, {0, 0, r}, {0, 0, -r}};
+      for (const Vec3& o : ring) m.push_back({c.x + o.x, c.y + o.y, c.z + o.z});
+    }
+  }
+  return m;
+}
+
+gr::Settings quake_like() {
+  gr::Settings s;
+  s.gravity = {0, -800, 0};
+  return s;
+}
+
+gr::Body dead_biped(const Vec3& velocity, const gr::Settings& s = quake_like()) {
+  const auto mesh = mesh_of(gr::biped(), {0, 0, 0}, 30, 56, 16);
+  gr::Frame f;
+  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, f);
+  return gr::make_body(gr::biped(), fit, velocity, s);
+}
+
+void run(gr::Body& b, const gr::World& w, double seconds) {
+  const int steps = static_cast<int>(std::lround(seconds / b.s.dt_s));
+  for (int i = 0; i < steps; ++i) gr::step_body(b, w);
+}
+
+double lowest(const gr::Body& b) {
+  double y = 1e300;
+  for (int32_t i = 0; i < b.points; ++i)
+    y = b.at[i].y - b.radius[i] < y ? b.at[i].y - b.radius[i] : y;
+  return y;
+}
+
+double dist(const Vec3& a, const Vec3& b) {
+  return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
+                   (a.z - b.z) * (a.z - b.z));
+}
+
+}  // namespace
+
+TEST(a_biped_fits_a_standing_mesh_in_order) {
+  const auto mesh = mesh_of(gr::biped(), {5, 0, -3}, 30, 56, 16);
+  gr::Frame f;
+  f.origin = {5, 0, -3};
+  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, f);
+  CHECK(std::fabs(fit.height - (0.93 - 0.03) * 56) < 1e-9);
+  CHECK(fit.joint[2].y > fit.joint[1].y);    // head over chest
+  CHECK(fit.joint[1].y > fit.joint[0].y);    // chest over pelvis
+  CHECK(fit.joint[0].y > fit.joint[4].y);    // pelvis over a knee
+  CHECK(fit.joint[4].y > fit.joint[5].y);    // knee over foot
+  CHECK(fit.joint[11].x < fit.joint[14].x);  // the left hand on the left (-x)
+  for (int32_t b = 0; b < gr::biped().bones; ++b) CHECK(fit.thickness[b] > 0);
+}
+
+TEST(dropped_with_no_blow_it_folds_onto_the_floor_and_sleeps) {
+  gr::Body b = dead_biped({0, 0, 0});
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  std::vector<double> bone_len;
+  bone_len.reserve(b.bones);
+  for (int32_t i = 0; i < b.bones; ++i)
+    bone_len.push_back(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]));
+  const double start = gr::centre_of(b).y;
+  double floor_low = 0;
+  for (int i = 0; i < 6 * 120; ++i) {
+    gr::step_body(b, world);
+    floor_low = lowest(b) < floor_low ? lowest(b) : floor_low;
+  }
+  CHECK_MSG(b.asleep, "a dead body on a flat floor must come to rest within 6 s");
+  CHECK(gr::centre_of(b).y < 0.45 * start);
+  CHECK_MSG(floor_low > -0.5, "no point sinks through the floor by more than half a unit");
+  for (int32_t i = 0; i < b.bones; ++i)
+    CHECK(std::fabs(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]) - bone_len[i]) < 0.02 * bone_len[i]);
+}
+
+TEST(a_blow_from_behind_throws_it_forward_and_from_the_front_back) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  gr::Body still = dead_biped({0, 0, 0});
+  gr::Body fwd = dead_biped({0, 0, 0});
+  gr::Body back = dead_biped({0, 0, 0});
+  const Vec3 chest = fwd.at[1];
+  gr::strike(fwd, chest, {0, 60, 300});
+  gr::strike(back, chest, {0, 60, -300});
+  run(still, world, 3);
+  run(fwd, world, 3);
+  run(back, world, 3);
+  CHECK(gr::centre_of(fwd).z > gr::centre_of(still).z + 20);
+  CHECK(gr::centre_of(back).z < gr::centre_of(still).z - 20);
+}
+
+TEST(knees_never_bend_the_wrong_way) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  for (double kick : {-400.0, 400.0}) {
+    gr::Body b = dead_biped({0, 0, 0});
+    gr::strike(b, b.at[4], {0, 0, kick});  // the left knee, from behind or the front
+    for (int i = 0; i < 3 * 120; ++i) {
+      gr::step_body(b, world);
+      for (int32_t thigh : {3, 6}) {
+        const gr::BonePoints& t = b.bone[thigh];
+        const gr::BonePoints& s = b.bone[thigh + 1];
+        // The foot stays no nearer the thigh's front than the straight leg's foot would (eased).
+        const Vec3 knee = b.at[t.b];
+        const Vec3 hip = b.at[t.a];
+        const double lc = dist(b.at[s.b], knee);
+        const double lt = dist(knee, hip);
+        const Vec3 straight{knee.x + (knee.x - hip.x) / lt * lc,
+                            knee.y + (knee.y - hip.y) / lt * lc,
+                            knee.z + (knee.z - hip.z) / lt * lc};
+        CHECK(dist(b.at[s.b], b.at[t.front]) > 0.9 * dist(straight, b.at[t.front]));
+      }
+    }
+  }
+}
+
+TEST(a_body_falling_on_a_step_lies_on_it_not_through_it) {
+  gr::BoxWorld w;
+  w.boxes = 1;
+  w.box[0] = {{-40, 0, 5}, {40, 16, 60}};  // a step in front of it
+  const gr::World world = gr::world_of(w);
+  gr::Body b = dead_biped({0, 0, 0});
+  gr::strike(b, b.at[1], {0, 0, 200});
+  run(b, world, 4);
+  for (int32_t i = 0; i < b.points; ++i) {
+    const Vec3& p = b.at[i];
+    const bool inside = p.x > -40 && p.x < 40 && p.y > 0 && p.y < 15.5 && p.z > 5.5 && p.z < 60;
+    CHECK_MSG(!inside, "a point of the body ended inside the step");
+  }
+}
+
+TEST(the_mesh_bound_at_death_poses_back_onto_itself) {
+  const auto mesh = mesh_of(gr::biped(), {0, 0, 0}, 30, 56, 16);
+  gr::Frame f;
+  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, f);
+  const gr::Body b = gr::make_body(gr::biped(), fit, {0, 0, 0}, quake_like());
+  std::vector<Vec3> normals(mesh.size(), Vec3{0, 1, 0});
+  const gr::Skin skin = gr::bind_skin(b, mesh, normals);
+  std::vector<Vec3> out(mesh.size()), nout(mesh.size());
+  gr::pose_skin(b, skin, out, nout);
+  for (size_t i = 0; i < mesh.size(); ++i) {
+    CHECK(dist(out[i], mesh[i]) < 1e-9);
+    CHECK(dist(nout[i], {0, 1, 0}) < 1e-9);
+  }
+}
+
+TEST(a_sleeping_body_stands_still_until_struck) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  gr::Body b = dead_biped({0, 0, 0});
+  run(b, world, 6);
+  CHECK(b.asleep);
+  const uint64_t h = gr::body_hash(b, 0);
+  run(b, world, 1);
+  CHECK(gr::body_hash(b, 0) == h);
+  gr::strike(b, b.at[2], {0, 200, 0});
+  CHECK(!b.asleep);
+  run(b, world, 0.1);
+  CHECK(gr::body_hash(b, 0) != h);
+}
+
+TEST(every_shape_fits_and_falls_to_rest) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  for (const char* name : {"biped", "quadruped", "chain", "lump"}) {
+    const gr::Shape* s = gr::shape_by_name(name);
+    CHECK(s != nullptr);
+    if (!s) continue;
+    const auto mesh = mesh_of(*s, {0, 0, 0}, 30, 40, 50);
+    const gr::Fit fit = gr::fit_shape(*s, mesh, gr::Frame{});
+    gr::Body b = gr::make_body(*s, fit, {0, 0, 0}, quake_like());
+    CHECK(b.points <= gr::kMaxPoints && b.links <= gr::kMaxLinks);
+    run(b, world, 8);
+    CHECK_MSG(b.asleep, std::string(name) + " did not come to rest in 8 s");
+    CHECK(lowest(b) > -0.5);
+  }
+  CHECK(gr::shape_by_name("hydra") == nullptr);
+}
+
+TEST(a_set_of_deaths_is_held_bit_for_bit) {
+  gr::BoxWorld w;
+  w.boxes = 1;
+  w.box[0] = {{-20, 0, 20}, {20, 24, 40}};
+  const gr::World world = gr::world_of(w);
+  struct Death {
+    Vec3 velocity, at_share, impulse;
+  };
+  const Death deaths[] = {
+      {{0, 0, 0}, {0, 0.7, 0}, {0, 0, 0}},
+      {{0, 0, 120}, {0, 0.7, -0.2}, {0, 80, 400}},
+      {{80, 0, 0}, {0.2, 0.9, 0}, {-300, 50, 0}},
+      {{0, 200, 0}, {0, 0.3, 0.2}, {0, 0, -500}},
+  };
+  std::vector<std::vector<uint64_t>> got;
+  for (const Death& d : deaths) {
+    gr::Body b = dead_biped(d.velocity);
+    gr::strike(b, {d.at_share.x * 30, d.at_share.y * 56, d.at_share.z * 16}, d.impulse);
+    std::vector<uint64_t> row;
+    for (double t : {0.25, 1.0, 3.0}) {
+      run(b, world, t - b.t_s);
+      row.push_back(gr::body_hash(b, 1469598103934665603ull));
+    }
+    row.push_back(b.asleep ? 1 : 0);
+    got.push_back(row);
+  }
+  ge::test::check_golden("tests/golden/ragdoll_body.txt", got,
+                         "per death: the body's hash at 0.25 s, 1 s and 3 s, then asleep "
+                         "(ragdoll_body_test)",
+                         "rewrite with GE_GOLDEN_WRITE=1 on the release build and say why in the "
+                         "PR (skill: assets)");
+}

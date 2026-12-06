@@ -33,6 +33,7 @@ namespace gc = ge::classic;
 namespace br = ge::brush;
 
 // The routing's costs (hundredths).
+constexpr float kSillStride = 32;  // how far past a drop's landing a bot may come down
 constexpr int32_t kCostCrouchIn = 300, kCostWaterJump = 400, kCostBarrier = 100, kCostFall = 70,
                   kCostJump = 300, kCostHurt5 = 300, kCostHurt10 = 500, kCostTeleport = 50,
                   kCostJumpPad = 250, kCostSteeredPad = 300;
@@ -344,6 +345,7 @@ struct Build {
         q3_aas_trace(aas, top, {below.x, below.y, below.z + 4}, kQ3AasPresenceStand, nullptr, -1);
     if (down.start_solid || down.fraction < 1) return false;
     if (q3_aas_area_at(aas, {down.end.x, down.end.y, down.end.z + 1}) != j) return false;
+    if (sill_over_harm(down.end, ground.out)) return true;
     add(i, j, Q3Travel::walk_off_ledge, ground.from, below, ground.edge, 0,
         fall_time(ground.rise, ph) + fall_cost(ground.rise, q, ph, set));
     return true;
@@ -367,6 +369,33 @@ struct Build {
     if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return true;
     return (holds_at(aas, {move.end.x, move.end.y, move.end.z + 1}) & (kQ3AasLava | kQ3AasSlime)) !=
            0;
+  }
+
+  // Whether a drop landing at `at`, coming out along `out_of`, lands on a sill over lava or
+  // slime: a little further on there is no floor until the harm, so a bot that lands a stride
+  // long falls in.
+  bool sill_over_harm(sh::Vec3f at, sh::Vec3f out_of) const {
+    sh::Vec3f flat = level(out_of);
+    sh::normalize(flat);
+    // Straight on and an eighth of a turn to either side: a bot seldom comes in square.
+    constexpr float kSlant = 0.70710678f;
+    for (const sh::Vec3f along :
+         {flat, sh::Vec3f{(flat.x - flat.y) * kSlant, (flat.y + flat.x) * kSlant, 0},
+          sh::Vec3f{(flat.x + flat.y) * kSlant, (flat.y - flat.x) * kSlant, 0}})
+      if (harm_below(at + along * kSillStride, at.z)) return true;
+    return false;
+  }
+  // Down from `top` at `past`, through the areas there: the first with a floor is safe, harm
+  // first is not.
+  bool harm_below(sh::Vec3f past, float top) const {
+    for (const Q3AasCrossing& c :
+         q3_aas_trace_areas(aas, {past.x, past.y, top + 1}, {past.x, past.y, top - 1000}, 64)) {
+      if (c.area <= 0) return false;
+      const Q3AasAreaSettings& s = aas.settings[static_cast<size_t>(c.area)];
+      if (s.contents & (kQ3AasLava | kQ3AasSlime)) return true;
+      if (s.flags & kQ3AasGrounded) return false;
+    }
+    return false;
   }
 
   // Whether a body thrown as `ask` says comes down in lava or slime.
@@ -458,6 +487,7 @@ struct Build {
         ask.velocity = heading * (speed * off);
         if (runs_into_harm(ask)) return;
       }
+      if (sill_over_harm(move.end, heading)) return;
       const float drop = from.z - to.z;
       const int32_t cost =
           kind == Q3Travel::walk_off_ledge && drop > sh::length(level(to - from))
@@ -482,7 +512,7 @@ struct Build {
       const int32_t k = q3_aas_area_at(aas, down.end);
       if (k <= 0 || k == i || has(i, k)) continue;
       const Spot& q = at(k);
-      if ((!q.grounded && !q.swims) || q.harms) continue;
+      if ((!q.grounded && !q.swims) || q.harms || sill_over_harm(down.end, r.out)) continue;
       add(i, k, Q3Travel::walk_off_ledge, top, down.end, r.edge, 0,
           fall_time(drop, ph) + fall_cost(drop, q, ph, set));
     }
