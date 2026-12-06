@@ -9,10 +9,14 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "brush/map.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
@@ -22,10 +26,12 @@ namespace shooters_edge::server {
 namespace {
 
 namespace gc = ge::classic;
+namespace br = ge::brush;
 
 // The routing's costs (hundredths).
 constexpr int32_t kCostCrouchIn = 300, kCostWaterJump = 400, kCostBarrier = 100, kCostFall = 70,
-                  kCostJump = 300, kCostHurt5 = 300, kCostHurt10 = 500;
+                  kCostJump = 300, kCostHurt5 = 300, kCostHurt10 = 500, kCostTeleport = 50,
+                  kCostJumpPad = 250, kCostSteeredPad = 300;
 // How far into an area a way's ends go: a step's start, a walk's end, a water jump's end.
 constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
 constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
@@ -217,6 +223,42 @@ int32_t fall_time(float drop, const Q3AasPhysics& ph) {
 int32_t holds_at(const Q3Aas& aas, sh::Vec3f p) {
   const int32_t a = q3_aas_area_at(aas, p);
   return a > 0 ? aas.settings[static_cast<size_t>(a)].contents : 0;
+}
+
+// A trigger's box (the brushes of its model) and its middle.
+struct Brushy {
+  sh::Vec3f mins, maxs, middle;
+};
+
+sh::Vec3f vec_of(const std::string& text) {
+  sh::Vec3f v{};
+  const char* at = text.c_str();
+  float* parts[3] = {&v.x, &v.y, &v.z};
+  for (float* part : parts) {
+    char* next = nullptr;
+    *part = std::strtof(at, &next);
+    if (next == at) break;
+    at = next;
+  }
+  return v;
+}
+
+// The level direction of a yaw in degrees (east is 0, counter-clockwise from above).
+sh::Vec3f heading_of(float yaw) {
+  const double turn = static_cast<double>(yaw) * (ge::core::kPi / 180.0);
+  return {static_cast<float>(ge::core::libm::cos(turn)),
+          static_cast<float>(ge::core::libm::sin(turn)), 0};
+}
+
+int32_t level_speed(sh::Vec3f v) { return static_cast<int32_t>(sh::length({v.x, v.y, 0})); }
+
+sh::Vec3f face_middle(const Q3Aas& aas, const Q3AasFace& face) {
+  sh::Vec3f mid{};
+  for (int32_t e = 0; e < face.edge_count; ++e)
+    mid = mid +
+          corner(aas, aas.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)],
+                 0);
+  return mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
 }
 
 struct Build {
@@ -431,6 +473,143 @@ struct Build {
           fall_time(drop, ph) + fall_cost(drop, q, ph, set));
     }
   }
+  // The areas a trigger's box reaches whose contents hold `mark`.
+  std::vector<int32_t> marked_in(const Brushy& t, int32_t mark) const {
+    sh::Vec3f lo, hi;
+    q3_aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
+    std::vector<int32_t> found;
+    for (const int32_t a : q3_aas_box_areas(aas, t.mins - hi, t.maxs - lo, 128))
+      if (aas.settings[static_cast<size_t>(a)].contents & mark) found.push_back(a);
+    return found;
+  }
+
+  // A teleporter's ways: from each of its areas to where the destination lets the body come down.
+  void teleporter(const Brushy& t, const br::Entity& dest) {
+    const std::vector<int32_t> from = marked_in(t, kQ3AasTeleporter);
+    if (from.empty()) return;
+    sh::Vec3f lands = vec_of(dest.get("origin"));
+    int32_t to = q3_aas_area_at(aas, lands);
+    const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
+                                   (kQ3AasTeleporter | kQ3AasJumpPad));
+    if (!marked) {
+      const Q3AasHit down = q3_aas_trace(aas, lands, {lands.x, lands.y, lands.z - 64},
+                                         kQ3AasPresenceCrouch, nullptr, -1);
+      if (down.start_solid) return;
+      Q3AasMoveAsk ask;
+      ask.origin = lands;
+      const float yaw = std::strtof(dest.get("angle").c_str(), nullptr);
+      if (yaw != 0) ask.velocity = heading_of(yaw) * 400;
+      ask.on_ground = false;
+      ask.wish_frames = 0;
+      ask.frames = kForesightFrames;
+      ask.frame_time = 0.1f;
+      ask.stop = q3se::kHitGround | q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava |
+                 q3se::kHardLanding | q3se::kJumpPad | q3se::kTeleporter;
+      Q3AasMove move;
+      q3_aas_predict(aas, nullptr, world, ph, ask, move);
+      lands = move.end;
+      to = q3_aas_area_at(aas, lands);
+    }
+    if (to <= 0) return;
+    for (const int32_t a : from)
+      add(a, to, Q3Travel::teleport, t.middle, lands, 0, 0, kCostTeleport);
+  }
+
+  // A jump pad's ways: where its push throws a body, and where a body thrown nearly straight up
+  // can steer to.
+  void jump_pad(const Brushy& t, sh::Vec3f aim) {
+    const std::vector<int32_t> pads = marked_in(t, kQ3AasJumpPad);
+    if (pads.empty()) return;
+    const float height = aim.z - t.middle.z;
+    if (height <= 0) return;
+    const float time = sh::root_of(height / (0.5f * ph.gravity));
+    sh::Vec3f push = aim - t.middle;
+    const float dist = sh::normalize(push);
+    push = push * (1.1f * dist / time);
+    push.z = time * ph.gravity;
+    sh::Vec3f start = t.middle;
+    const Q3AasHit settle = q3_aas_trace(aas, {start.x, start.y, start.z + 64}, start,
+                                         kQ3AasPresenceCrouch, nullptr, -1);
+    if (!settle.start_solid) start = settle.end;
+    start.z += 0.125f;
+    const auto on_pad = [&](int32_t a) {
+      return std::find(pads.begin(), pads.end(), a) != pads.end();
+    };
+    const int32_t thrown_stop = q3se::kHitGround | q3se::kEnterWater | q3se::kEnterSlime |
+                                q3se::kEnterLava | q3se::kHardLanding | q3se::kJumpPad |
+                                q3se::kTeleporter;
+    if (push.x != 0 || push.y != 0) {
+      sh::Vec3f at = start, speed = push;
+      Q3AasMove move;
+      int32_t to = 0, k = 0;
+      for (; k < 20; ++k) {
+        Q3AasMoveAsk ask;
+        ask.origin = at;
+        ask.velocity = speed;
+        ask.on_ground = false;
+        ask.wish_frames = 0;
+        ask.frames = kForesightFrames;
+        ask.frame_time = 0.1f;
+        ask.stop = thrown_stop;
+        q3_aas_predict(aas, nullptr, world, ph, ask, move);
+        to = move.end_area;
+        if (!on_pad(to)) break;
+        at = move.end;
+        speed = move.velocity;
+      }
+      if (to > 0 && k < 20)
+        for (const int32_t a : pads)
+          if (!has(a, to))
+            add(a, to, Q3Travel::jump_pad, start, move.end, level_speed(push),
+                static_cast<int32_t>(push.z), kCostJumpPad);
+    }
+    if (std::abs(push.x) > 100 || std::abs(push.y) > 100) return;
+    // Thrown nearly straight up: every floor above the pad a body can steer onto.
+    for (size_t j = 1; j < aas.areas.size(); ++j) {
+      const auto area = static_cast<int32_t>(j);
+      if (on_pad(area)) continue;
+      bool known = false;
+      for (const int32_t a : pads) known = known || has(a, area);
+      if (known) continue;
+      const Q3AasArea& ar = aas.areas[j];
+      for (int32_t f = 0; f < ar.face_count; ++f) {
+        const int32_t fi =
+            std::abs(aas.face_index[(static_cast<size_t>(ar.first_face) + static_cast<size_t>(f))]);
+        const Q3AasFace& face = aas.faces[static_cast<size_t>(fi)];
+        if (!(face.flags & kQ3AasFaceGround)) continue;
+        const sh::Vec3f mid = face_middle(aas, face);
+        if (mid.z < start.z) continue;
+        float steer = 0;
+        if (!q3_aas_jump_run_speed(ph, push.z, start, mid, steer) || steer >= 150) continue;
+        sh::Vec3f toward = level(mid - start);
+        sh::normalize(toward);
+        Q3AasMoveAsk ask;
+        ask.origin = start;
+        ask.velocity = push;
+        ask.on_ground = false;
+        ask.wish = toward * steer;
+        ask.wish_frames = kForesightFrames;
+        ask.frames = kForesightFrames;
+        ask.frame_time = 0.1f;
+        ask.stop = q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding |
+                   q3se::kJumpPad | q3se::kTeleporter | q3se::kGroundInArea;
+        ask.stop_area = area;
+        Q3AasMove move;
+        ++out.foresights;
+        q3_aas_predict(aas, nullptr, world, ph, ask, move);
+        if (move.frames >= kForesightFrames) continue;
+        if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding)) continue;
+        if (!(move.stopped_by & (q3se::kGroundInArea | q3se::kJumpPad | q3se::kTeleporter)))
+          continue;
+        if (on_pad(move.end_area) || move.end_area <= 0) continue;
+        for (const int32_t a : pads)
+          if (!has(a, area))
+            add(a, move.end_area, Q3Travel::jump_pad, start, mid, static_cast<int32_t>(steer),
+                static_cast<int32_t>(push.z), kCostSteeredPad);
+        break;
+      }
+    }
+  }
 };
 
 int32_t liquid_contents(void* context, sh::Vec3f point) {
@@ -459,7 +638,55 @@ void one_cluster(Q3Aas& aas, Q3BotWays& out) {
 
 }  // namespace
 
-void q3_botmap_ways(Q3Aas& aas, const Q3BotSettings& settings, Q3BotWays& out) {
+// The entity whose targetname is `name`, or none.
+const br::Entity* named(const br::Map& map, const std::string& name) {
+  if (name.empty()) return nullptr;
+  for (const br::Entity& e : map.entities)
+    if (e.get("targetname") == name) return &e;
+  return nullptr;
+}
+
+// A brush entity's box, or false when it has no model of its own.
+bool box_of(const br::Map& map, const br::Entity& e, Brushy& out) {
+  const std::string& model = e.get("model");
+  if (model.size() < 2 || model[0] != '*') return false;
+  const auto n = static_cast<size_t>(std::strtoul(model.c_str() + 1, nullptr, 10));
+  if (n == 0 || n >= map.models.size()) return false;
+  const br::Model& m = map.models[n];
+  out.mins = {m.mins[0], m.mins[1], m.mins[2]};
+  out.maxs = {m.maxs[0], m.maxs[1], m.maxs[2]};
+  out.middle = (out.mins + out.maxs) * 0.5f;
+  return true;
+}
+
+// The ways the map's teleporters and jump pads make.
+void triggers(Build& b, const br::Map& map) {
+  for (const br::Entity& e : map.entities) {
+    const std::string& cls = e.get("classname");
+    Brushy t;
+    if (cls == "trigger_push") {
+      const br::Entity* aim = named(map, e.get("target"));
+      if (aim != nullptr && box_of(map, e, t)) b.jump_pad(t, vec_of(aim->get("origin")));
+      continue;
+    }
+    std::string target;
+    if (cls == "trigger_teleport") {
+      target = e.get("target");
+    } else if (cls == "trigger_multiple") {
+      const br::Entity* relay = named(map, e.get("target"));
+      if (relay == nullptr || relay->get("classname") != "target_teleporter") continue;
+      target = relay->get("target");
+    } else {
+      continue;
+    }
+    const br::Entity* dest = named(map, target);
+    if (dest != nullptr && !dest->get("origin").empty() && box_of(map, e, t))
+      b.teleporter(t, *dest);
+  }
+}
+
+void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& settings,
+                    Q3BotWays& out) {
   out = {};
   Build b{aas, settings, q3_aas_physics_from(settings), {}, spots_of(aas), {}, out};
   b.world.context = &aas;
@@ -483,6 +710,7 @@ void q3_botmap_ways(Q3Aas& aas, const Q3BotSettings& settings, Q3BotWays& out) {
     }
   }
   for (int32_t i = 1; i < count; ++i) b.ledges(i);
+  triggers(b, map);
   aas.ways.assign(1, Q3AasWay{});
   for (int32_t i = 1; i < count; ++i) {
     Q3AasAreaSettings& s = aas.settings[static_cast<size_t>(i)];

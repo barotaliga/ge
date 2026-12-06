@@ -20,9 +20,14 @@
 //   400, a ducked-only area entered from a standing one 300 more; a fall 70 plus 50 for each
 //   gravity's worth of height, a jump 300 plus its run at 240 for each walk speed's worth; a fall
 //   harder than the damage marks (5 and 10 health) 300 and 500 more, unless it lands in a liquid
-//   or on a jump pad.
-// - **Never from a jump pad or a teleporter** into an ordinary area; those are the next steps
-//   (ladders, teleporters, jump pads, lifts, bobbing platforms, weapon jumps).
+//   or on a jump pad; a teleporter 50, a jump pad 250, one steered from straight up 300.
+// - **Teleporters**: from each teleporter area of a trigger's box to where its destination lets a
+//   body come down (moving at 400 the way the destination faces, foreseen until it lands).
+// - **Jump pads**: from each jump pad area of a pusher's box to where its push (as the game aims
+//   it at its target) throws a body, foreseen through any pad it lands on again; a pad that throws
+//   nearly straight up also reaches every floor above it a body can steer onto at under 150.
+// - **Never from a jump pad or a teleporter** into an ordinary area otherwise. Lifts, bobbing
+//   platforms, weapon jumps and ladders are the next step.
 // - **One cluster** holds every area for now: the areas with ways out numbered first, so the
 //   routing works on the built map before clusters and portals (phase 4) split it.
 //
@@ -40,6 +45,7 @@
 #include <array>
 #include <cstdint>
 
+#include "brush/map.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 
@@ -51,8 +57,9 @@ struct Q3BotWays {
   int32_t pairs = 0, foresights = 0;              // area pairs looked at; jumps foreseen
 };
 
-// The ways between the areas of `aas` (built with no ways), stored in it, and every area put in
-// one cluster; `settings` give the bots' movement numbers.
-void q3_botmap_ways(Q3Aas& aas, const Q3BotSettings& settings, Q3BotWays& out);
+// The ways between the areas of `aas` (built with no ways from `map`), stored in it, and every
+// area put in one cluster; `settings` give the bots' movement numbers.
+void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& settings,
+                    Q3BotWays& out);
 
 }  // namespace shooters_edge::server
