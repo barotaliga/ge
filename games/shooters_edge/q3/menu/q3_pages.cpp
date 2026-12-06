@@ -19,6 +19,8 @@
 //   inverted ("high quality sky" is the fast sky switched off).
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
 //   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
+// - ADD BOTS picks a bot by name from the packs' bot lists, its skill in the game's five words and
+//   its side in a team game; ACCEPT adds it and the page stays for the next.
 // - GAME SERVER (the hosting page) asks the game type in the game's four (free for all,
 //   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
 //   cooperative, teamplay and the monsters' skill.
@@ -33,15 +35,17 @@
 // ge:keywords q3-menu quake-iii-arena menu pages setup game-options in-game-page team-page
 // ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
 // ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
-// ge:keywords choose-level single-player tiers training final fight skirmish
+// ge:keywords choose-level single-player tiers training final fight skirmish add-bots bot-skill
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
+#include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -69,6 +73,13 @@ constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"8
                                 {"60", "60"},    {"55", "55"}, {"50", "50"}, {"45", "45"},
                                 {"40", "40"},    {"35", "35"}, {"30", "30"}, {"25", "25"},
                                 {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
+
+// A bot's skill in the game's five words, by the number `addbot` takes.
+constexpr Choice kBotSkills[] = {{"I CAN WIN", "1"},
+                                 {"BRING IT ON", "2"},
+                                 {"HURT ME PLENTY", "3"},
+                                 {"HARDCORE", "4"},
+                                 {"NIGHTMARE!", "5"}};
 
 // The four games a match is hosted as, by the number the rules read.
 constexpr Choice kGameTypes[] = {{"FREE FOR ALL", "0"},
@@ -282,8 +293,7 @@ constexpr Entry kQ3[] = {
 
     // ESCAPE in an arena.
     row(Door{"game", "start", "START", "team", "Pick your side and play.", "team"}),
-    row(Order{"game", "addbot", "ADD BOTS", "addbot sarge", "addbot",
-              "One more bot joins the arena."}),
+    row(Door{"game", "addbot", "ADD BOTS", "addbots", "Bots join the arena, by name.", "addbot"}),
     row(Order{"game", "kickbots", "REMOVE BOTS", "kick allbots", "kick",
               "Every bot leaves the arena."}),
     {.page = "game",
@@ -377,6 +387,33 @@ constexpr Entry kQ3[] = {
      .closes = true},
     leave("specify"),
 
+    // ADD BOTS: a bot of the packs' lists by name, its skill and its side; ACCEPT adds it and the
+    // page stays for the next (`fill_add_bots` fills the names and the sides).
+    {.page = "addbots",
+     .id = "bot",
+     .text = "BOT",
+     .kind = ItemKind::choice,
+     .hint = "The bot that joins."},
+    {.page = "addbots",
+     .id = "skill",
+     .text = "SKILL",
+     .kind = ItemKind::choice,
+     .hint = "How well it plays.",
+     .choices = kBotSkills,
+     .starts = "BRING IT ON"},
+    {.page = "addbots",
+     .id = "side",
+     .text = "TEAM",
+     .kind = ItemKind::choice,
+     .hint = "The side it plays for; FREE in a game without teams."},
+    {.page = "addbots",
+     .id = "accept",
+     .text = "ACCEPT",
+     .hint = "The bot joins the arena.",
+     .line = "addbot {bot} {skill} {side}",
+     .needs = "addbot"},
+    leave("addbots"),
+
     // START: the side joined.
     row(Order{"team", "red", "JOIN RED", "team red", "team", "Play for the red team."}),
     row(Order{"team", "blue", "JOIN BLUE", "team blue", "team", "Play for the blue team."}),
@@ -410,6 +447,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"server", "SERVER INFO"},
     {"quit", "EXIT GAME"},
     {"team", "START"},
+    {"addbots", "ADD BOTS"},
     {"game", ""},
 };
 
@@ -571,6 +609,37 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
         arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
 }
 
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
+}
+
+// ADD BOTS's rows: the bots the packs' lists name (`g_botsFile`'s list first), and the sides: RED
+// and BLUE in a team game, else FREE alone.
+void fill_add_bots(const Host& host, ge::ui::Page& page) {
+  if (page.id != "addbots") return;
+  if (ge::ui::Item* bot = page.find("bot"))
+    offer(bot, host.files != nullptr ? q3_bot_names(*host.files, setting(host, "g_botsfile"))
+                                     : std::vector<std::string>());
+  if (ge::ui::Item* side = page.find("side")) {
+    const bool teams = std::atoi(setting(host, "g_gametype").c_str()) >= 3;
+    offer(side, teams ? std::vector<std::string>{"RED", "BLUE"} : std::vector<std::string>{"FREE"});
+  }
+  if (ge::ui::Item* accept = page.find("accept"))
+    if (const ge::ui::Item* bot = page.find("bot"))
+      accept->disabled = accept->disabled || bot->disabled;
+}
+
+// Every page the game fills from its own files.
+void fill_pages(const Host& host, ge::ui::Page& page) {
+  fill_levels(host, page);
+  fill_add_bots(host, page);
+}
+
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
 // map was made for it; a map no list names is a free for all's. With no list at all (no files,
 // or packs that carry none) every map is offered.
@@ -620,7 +689,7 @@ const MenuTable& q3_menu() {
                                .look = &q3_look(),
                                .own_screen = &q3_postgame_screen(),
                                .host_map = host_offers,
-                               .fill = fill_levels};
+                               .fill = fill_pages};
   return table;
 }
 

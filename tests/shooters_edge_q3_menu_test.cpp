@@ -382,3 +382,58 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
                         bare) == sm::Outcome::none);
   CHECK(w.ran.empty());
 }
+
+// ADD BOTS: a bot by name from the packs' lists, its skill in the game's words and its side; ACCEPT
+// adds it and the page stays.
+TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
+  const std::string bots = "{ name Sarge aifile bots/sarge_c.c }\n{ name \"anarki\" }\n";
+  const std::string more = "{ name Klesk }\n{ name SARGE }\n";
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"scripts/extra.bot", std::vector<uint8_t>(more.begin(), more.end())}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+
+  World w;
+  w.command("addbot");
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  host.in_level = true;
+  g.update({}, true, host, 0.016);
+  CHECK(!item(g.main(), "game", "addbot")->disabled);
+  CHECK(item(g.main(), "game", "addbot")->opens == "addbots");
+  g.show(host, "addbots");
+  Menu& m = g.main();
+  Item* bot = m.page("addbots")->find("bot");
+  CHECK(bot != nullptr);
+  if (bot == nullptr) return;
+  CHECK(bot->choices == std::vector<std::string>({"anarki", "Klesk", "Sarge"}));
+  CHECK(item(m, "addbots", "skill")
+            ->choices[static_cast<size_t>(item(m, "addbots", "skill")->choice)] == "BRING IT ON");
+  CHECK(item(m, "addbots", "side")->choices == std::vector<std::string>({"FREE"}));
+  CHECK(!item(m, "addbots", "side")->disabled);
+  // A game with no teams: the bot joins free; ACCEPT adds it and the page stays.
+  bot->choice = 1;
+  m.page("addbots")->find("skill")->choice = 4;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 FREE"}));
+  w.ran.clear();
+  // A team game offers the two sides.
+  w.con.cvars().add({.name = "g_gametype", .fallback = "3"});
+  sm::refresh(m, host);
+  CHECK(item(m, "addbots", "side")->choices == std::vector<std::string>({"RED", "BLUE"}));
+  m.page("addbots")->find("side")->choice = 1;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 BLUE"}));
+  // With no lists the page has no bot to add.
+  sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
+  sm::refresh(m, bare);
+  CHECK(bot->disabled && item(m, "addbots", "accept")->disabled);
+}

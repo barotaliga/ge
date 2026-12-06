@@ -843,7 +843,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.mods.page | `MODS` | `Quake III Arena` and each mod folder by its description file; GO restarts into it | done | `games/shooters_edge/menu/games_page.cpp` (SELECT GAME lists the install's mods by folder name, `docs/goals/M74g.md`) |
 | menu.ingame.page | the in-game page | ESCAPE in an arena: a framed column over the view | done | P, L |
 | menu.ingame.start | `START` | opens the side to join | done | P (lit when the console knows `team`) |
-| menu.ingame.addbots | `ADD BOTS` | opens ADD BOTS; grey unless this is the local server with bots on and not a single-player match | missing | rank 2: ours adds one bot, sarge, at once; no page (`docs/goals/M74g.md` § Left) |
+| menu.ingame.addbots | `ADD BOTS` | opens ADD BOTS; grey unless this is the local server with bots on and not a single-player match | done | the in-game ADD BOTS row opens the page, dimmed while the console has no `addbot` (games/shooters_edge/q3/menu/q3_pages.cpp; tests/shooters_edge_q3_menu_test.cpp) |
 | menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | missing | rank 3: ours sends every bot away at once; no page |
 | menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | missing | rank 2: dim (`docs/goals/M74g.md` § Left) |
 | menu.ingame.setup | `SETUP` | opens SETUP | done | P |
@@ -856,10 +856,10 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.team.joinblue | `JOIN BLUE` | grey outside a team game | missing | rank 3: as `JOIN RED` |
 | menu.team.joingame | `JOIN GAME` | grey in a team game | missing | rank 3: as `JOIN RED` |
 | menu.team.spectate | `SPECTATE` | watch the match | done | P |
-| menu.addbots.page | `ADD BOTS` | the bots' names in a list of seven with arrows | missing | rank 2: no such page |
-| menu.addbots.skill | `Skill:` `I Can Win` to `Nightmare!` | the skill of the bot added | missing | rank 2: with the page |
-| menu.addbots.team | `Team: ` `Free`, or `Red` / `Blue` | the side of the bot added | missing | rank 2: with the page |
-| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | missing | rank 2: with the page |
+| menu.addbots.page | `ADD BOTS` | the bots' names in a list of seven with arrows | done | the bots of `g_botsFile`'s list or scripts/bots.txt and every scripts/*.bot, sorted, in a BOT choice row (q3/menu/q3_bot_names.cpp); one name is shown at a time, not a column of seven |
+| menu.addbots.skill | `Skill:` `I Can Win` to `Nightmare!` | the skill of the bot added | done | SKILL in the five words, BRING IT ON first (q3_pages.cpp `kBotSkills`); g_spSkill does not set the first pick |
+| menu.addbots.team | `Team: ` `Free`, or `Red` / `Blue` | the side of the bot added | done | TEAM: RED and BLUE when g_gametype is 3 or more, else FREE alone (q3_pages.cpp `fill_add_bots`) |
+| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | done | BACK, and ACCEPT runs `addbot <name> <skill> <team>` and keeps the page open for the next bot |
 | menu.removebots.page | `REMOVE BOTS` | the bots in the match in a list of seven with arrows | missing | rank 3: no such page |
 | menu.removebots.buttons | `BACK` / `DELETE` | back, or the picked bot sent away | missing | rank 3: with the page |
 | menu.teamorders.page | `TEAM ORDERS` | first who (`Everyone` or one of the team's bots), then what | missing | rank 2: no such page |
