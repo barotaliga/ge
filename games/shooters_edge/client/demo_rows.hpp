@@ -24,12 +24,14 @@
 // 4on4; no teams, two players a duel and more a free-for-all), the lead from the frags (his team's
 // sum less the best other team's; his own less the best other player's), his own rank among every
 // player by frags (ties share the better place) and his frags less the best other player's, the
-// time left from the server's `timelimit` and its match clock: the `status` key (`Countdown`, `Standby`: the match
-// has not begun, no time; `N min left`: the match runs, started N minutes short of the limit when
-// that key first said so), and with no `status` key at all the level's first frame as the start.
+// time left from the server's `timelimit` and its match clock: the `status` key (`Countdown`,
+// `Standby`: the match has not begun, no time; `N min left`: the match runs, started N minutes
+// short of the limit when that key first said so), and with no `status` key at all the level's
+// first frame as the start.
 //
 // THE ROWS FILE (`.gerows`, little-endian; the trainer reads it), kept small because a store holds
-// millions of rows (a row is 118 floats and 5 picks: 477 bytes as they are, about an eighth packed):
+// millions of rows (a row is 118 floats and 5 picks: 477 bytes as they are, about an eighth
+// packed):
 //   8 bytes  the magic "GEROWS2\0"
 //   u32      the view's version, u32 inputs, u32 heads, then a u32 size a head
 //   then blocks of up to `kRowsBlock` rows, each: u32 rows, u32 packed bytes, then one raw deflate

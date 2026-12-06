@@ -344,8 +344,8 @@ void run(gl::Lab& lab) {
                      {"hands", "commands", "mean change", "95th percentile", "jerks %"},
                      {}};
   const auto turn_row = [&](const std::string& who, const TurnSummary& ts) {
-    turns.rows.push_back(
-        {who, std::to_string(ts.n), to_fixed(ts.mean, 0), to_fixed(ts.p95, 0), to_fixed(ts.sharp, 1)});
+    turns.rows.push_back({who, std::to_string(ts.n), to_fixed(ts.mean, 0), to_fixed(ts.p95, 0),
+                          to_fixed(ts.sharp, 1)});
   };
   const TurnSummary eased = summarize(driven.turn_steps), snap = summarize(snapped.turn_steps);
   turn_row("the net, turn snapped to each pick", snap);
