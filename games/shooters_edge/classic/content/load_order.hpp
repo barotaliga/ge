@@ -66,6 +66,12 @@ struct LoadOrder {
   bool defaults_in_packs = false;  // default.cfg from the packs when no copy is on disk
   MainWhere main_where = MainWhere::client_configs;
   std::array<std::string_view, 2> main_files{};  // the main config's names, the first tried first
+  // A command line with a `safe` or `cvar_restart` line starts without the saved settings (the
+  // main config and the window's own), that line taken off the command line; the first such line.
+  bool safe_start = false;
+  // A start with no command on the command line (`set` lines aside) plays the game's logo film,
+  // and the intro film after it the first time (`com_introplayed` then kept at 1).
+  bool start_films = false;
   std::vector<StartStep> start;
 };
 

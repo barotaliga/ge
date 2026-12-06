@@ -6,6 +6,7 @@
 // ge:summary Tests: a client recording's commands, its samples and rows, the rows file, refusal
 // ge:keywords test demo rows training-rows demo_row_tracks rows_of_track gerows commands
 // ge:skill shooterbots replay testing
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -86,10 +87,34 @@ TEST(a_scripted_walk_reads_into_samples_and_rows) {
 
   std::vector<uint8_t> file = cl::rows_header();
   CHECK(file.size() == 8 + 12 + 4 * static_cast<size_t>(sb::kNetHeads));
-  const size_t head = file.size();
   cl::append_rows(set, file);
-  CHECK(file.size() ==
-        head + static_cast<size_t>(set.rows()) * (4 * sb::kNetInputs + sb::kNetHeads));
+  // Packed well under the halves alone, and read back: the picks exact, the views as halves.
+  const size_t rows = static_cast<size_t>(set.rows());
+  CHECK(file.size() < rows * (2 * sb::kNetInputs + sb::kNetHeads));
+  cl::RowSet back;
+  CHECK_MSG(cl::read_rows(file, back, error), error.c_str());
+  CHECK(back.picks == set.picks && back.views.size() == set.views.size());
+  float worst = 0;
+  for (size_t i = 0; i < set.views.size(); ++i)
+    worst = std::max(
+        worst, std::fabs(back.views[i] - set.views[i]) / std::max(1.0f, std::fabs(set.views[i])));
+  CHECK(worst <= 1.0f / 1024);
+  // Two files' blocks appended read as one.
+  std::vector<uint8_t> two = file;
+  cl::append_rows(set, two);
+  CHECK(cl::read_rows(two, back, error) && back.rows() == 2 * set.rows());
+  file[6] = '1';
+  CHECK(!cl::read_rows(file, back, error) && error.find("GEROWS2") != std::string::npos);
+}
+
+TEST(a_half_rounds_to_nearest_even_and_keeps_the_edges) {
+  CHECK(cl::half_of(1.0f) == 0x3c00 && cl::half_of(-2.0f) == 0xc000 && cl::half_of(0.0f) == 0);
+  CHECK(cl::half_of(65504.0f) == 0x7bff && cl::half_of(1e6f) == 0x7c00);
+  CHECK(cl::half_of(1.0f + 1.0f / 2048) == 0x3c00);  // a tie: to the even half
+  CHECK(cl::half_of(1.0f + 3.0f / 2048) == 0x3c02);  // a tie: to the even half, upwards
+  CHECK(cl::float_of_half(cl::half_of(5.96046448e-8f)) == 5.96046448e-8f);  // the least subnormal
+  for (const float v : {0.5f, -0.25f, 3.0f, 0.333251953125f, -1.5f, 2048.0f})
+    CHECK(cl::float_of_half(cl::half_of(v)) == v);
 }
 
 TEST(another_format_is_refused) {

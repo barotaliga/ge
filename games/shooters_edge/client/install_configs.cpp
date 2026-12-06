@@ -355,16 +355,48 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   return ran;
 }
 
+bool commands_given(const std::vector<std::string>& plus) {
+  for (const std::string& w : plus)
+    if (w.starts_with('+') && !lower(w).starts_with("+set")) return true;
+  return false;
+}
+
+std::string start_films(con::Console& c) {
+  std::string films = "idlogo.RoQ";
+  if (const con::Cvar* played = c.cvars().find("com_introplayed");
+      played != nullptr && !played->on()) {
+    c.cvars().set("com_introplayed", "1", con::Source::local);
+    films += "+intro.RoQ";
+  }
+  c.append("cinematic " + films + "\n");  // run once the window's film player is up
+  return films;
+}
+
+bool take_safe_line(std::vector<std::string>& plus) {
+  for (size_t i = 0; i < plus.size(); ++i) {
+    const std::string word = lower(plus[i]);
+    if (word != "+safe" && word != "+cvar_restart") continue;
+    size_t end = i + 1;  // the line's own words, up to the next +
+    while (end < plus.size() && !plus[end].starts_with('+')) ++end;
+    plus.erase(plus.begin() + static_cast<std::ptrdiff_t>(i),
+               plus.begin() + static_cast<std::ptrdiff_t>(end));
+    return true;
+  }
+  return false;
+}
+
 ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std::string& game,
                          const ge::classic::content::Profile& content,
-                         const std::vector<std::string>& plus, const SeriesConfig& series) {
+                         const std::vector<std::string>& given, const SeriesConfig& series) {
   ConfigsRun out;
   if (!c.config_file().empty()) {  // a session's own config: the engine's order
-    con::start(c, con::client_order(c), plus);
+    con::start(c, con::client_order(c), given);
     return out;
   }
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const LoadOrder& order = load_order_of(content);
+  std::vector<std::string> plus = given;
+  if (order.safe_start) out.safe = take_safe_line(plus);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   fs::path main;
   for (const fs::path& p : main_configs(root, game, content, order)) {
@@ -430,6 +462,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
         break;
       case StartStep::main:
         steps.push_back(own_step([&] {
+          if (out.safe) return;  // started safe: none of the saved settings
           if (main.empty())
             run_own();
           else
@@ -447,7 +480,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
         break;
       case StartStep::own:
         steps.push_back(own_step([&] {
-          if (!main.empty()) run_own();
+          if (!main.empty() && !out.safe) run_own();
         }));
         break;
       case StartStep::command_sets:  // the command line's lines are the player's: none counted
@@ -469,6 +502,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   counting(true);
   con::start(c, steps, plus);
   counting(false);
+  if (order.start_films && !commands_given(plus)) out.films = start_films(c);
   return out;
 }
 

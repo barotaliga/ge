@@ -521,6 +521,18 @@ TEST(only_bots_on_the_server_rest_the_match_until_a_player_connects) {
   CHECK(t.serve().time > still + 1000);
   CHECK(q3_dedicated_game().people(t.server.state) == 1);
   CHECK(q3_dedicated_game().seated(t.server.state) == 2);
+  // The game speed is told in the system info, and again when it moves.
+  const auto told_speed = [&t] {
+    return q3_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo], "timescale");
+  };
+  CHECK_MSG(told_speed() == "1", told_speed());
+  q3_dedicated_game().speed(t.server.state, ge::loop::GameSpeed{.timescale = 0.5});
+  t.run(1);
+  CHECK_MSG(told_speed() == "0.5", told_speed());
+  // The game's spelling of the core's resetall.
+  const gs::ServerGame& game = q3_dedicated_game();
+  CHECK(game.command_name_count == 1 && std::string(game.command_names[0].name) == "cvar_restart" &&
+        std::string(game.command_names[0].command) == "resetall");
   // The game module's words: our own rules play here.
   CHECK(t.type("vminfo"));
   CHECK(t.type("vmprofile"));
@@ -620,6 +632,40 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
                            "files.") != std::string::npos &&
                 t.printed.find("cl_allowDownload 0") != std::string::npos,
             t.printed);
+  ge::test::clear_dir(root);
+}
+
+// A release build's server reports to the community's masters by default; any other (a debug
+// build, a test, a lab) to none. The setting is read without a frame, so nothing is looked up.
+TEST(a_shipped_release_server_defaults_to_the_community_masters_and_others_to_none) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_masters";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  const auto told = [&c](bool shipped) {
+    q3_ship_masters(shipped);
+    Table t;
+    std::string out;
+    if (!t.open(c)) return out;
+    for (const char* name : {"sv_master1", "sv_master2", "sv_master3", "sv_master4"}) {
+      CHECK(t.type(name));
+      std::vector<std::string> lines;
+      q3_dedicated_game().console_lines(t.server.state, lines);
+      for (const std::string& l : lines) out += l + "\n";
+    }
+    q3_ship_masters(false);
+    gs::server_close(t.server);
+    return out;
+  };
+  const std::string plain = told(false);
+  for (const char* host : kQ3CommunityMasters)
+    CHECK_MSG(plain.find(host) == std::string::npos, plain);
+  const std::string shipped = told(true);
+  for (const char* host : kQ3CommunityMasters)
+    CHECK_MSG(shipped.find(host) != std::string::npos, shipped);
+  CHECK(std::size(kQ3CommunityMasters) == 3);
   ge::test::clear_dir(root);
 }
 

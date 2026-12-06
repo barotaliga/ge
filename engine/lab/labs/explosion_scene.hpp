@@ -5,7 +5,7 @@
 // Every frame each blast's flash is handed to the local lights (render/explosions.hpp's
 // `flash_lights`), so the fire lights the yard and the wall round it, and each blast off a surface
 // has its scorch pressed onto the yard's floor or the wall's face with engine/detail's decals
-// (render/marks.hpp), drawn as the beams pass's burns, its embers glowing as fresh as the blast.
+// (render/marks.hpp), drawn as the beams pass's burns, soot from the moment the blast went off.
 //
 // ge:summary The explosion labs' scene: the yard, the sky, particles, explosions, timed draws
 // ge:keywords lab explosion muzzle scene yard make_scene draw settled sheet_of gpu-explosion

@@ -69,7 +69,7 @@ const char* stage_name(Stage s);
 bool stage_named(const std::string& name, Stage* out);
 
 // 2: a rerun removes the maps it does not make (a stale glow drawn on Quake II's walls).
-inline constexpr int kTextureStageVersion = 2;
+inline constexpr int kTextureStageVersion = 3;
 inline constexpr int kSoundStageVersion = 1;
 inline constexpr int kPictureStageVersion = 2;  // 2: each picture also enhanced (enhance_picture)
 
@@ -132,11 +132,21 @@ struct PackTexture {
   int width = 0, height = 0;
   std::vector<uint8_t> indexed;
   TextureMarks marks;  // the map's sky and liquid marks
+  // A full-colour game's texture (no palette): its picture, and its glow one byte a texel (over
+  // 127 lights itself); `indexed` is then empty.
+  assets::Image rgba;
+  std::vector<uint8_t> glow;
 };
 // The palette and every drawn texture of every map in `pack` (the profile's maps), once each by
 // name, in the order the maps (sorted by path) and their texture lumps give; false with the reason.
 bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
                    const classic::content::Profile& profile = classic::content::q1_profile());
+// A full-colour game's textures (Quake III Arena's): every map the search path holds, each
+// texture the one picture its faces show (content/open.hpp's `map_textures`), hidden and
+// never-drawn ones left out, once each by name, maps in `map_names` order; false with the reason.
+bool files_textures(const classic::content::SearchPath& files,
+                    const classic::content::Profile& profile, std::vector<PackTexture>* out,
+                    std::string* error);
 
 }  // namespace ge::classicenhance

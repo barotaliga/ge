@@ -135,13 +135,17 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 | Recordings and TV | Readers and playback in `client/`; conversion and all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Needs: its formats out of the shared `client/` | Needs: `q2_demo_convert*` and `q2_tv` moved to `net/` | Has it |
 | Bots | The game's own bots in `bots/`, behind a game seam that lets remix run them in another game under every other `cr_` setting; the shared shooter bots stay a separate choice | `q3/bots` | Missing: falls back to the shared default | Needs: the game seam for `cr_bots` | Needs: the seam finished |
 | Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it |
-| Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models), each stage's count checked against the packs; the game's own enhanced effects in a file of its module | `q2/client/q2_enhance_fx`, M41v | Needs: its effects into `q1/client` | Has it | Missing: no stage runs on its packs |
+| Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models), each stage's count checked against the packs; the game's own enhanced effects in a file of its module | `q2/client/q2_enhance_fx`, M41v | Needs: its effects into `q1/client` | Has it | Needs: textures run (its install read in place); light, sounds, models and pictures not yet |
 | Quality ladder | `r_quality 0` to `10`, 0 pixel-matched to the original, `vid_ref`, a pixel-match lab (§ The quality setting) | all three | Has it | Has it | Has it |
 | Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/` and `q2/` | Needs: Quake III Arena's parts as they land | Needs: the same | Missing: items' hit rules (M65t), bots, items and figures both ways |
 | The ledger | Four halves (client, client game and menus, rules, server), the reference's commit pinned in each, measured against the client players use today as well as the original | `q3` (halves), `q2` (modern reference) | Needs: the one file split; the modern inventories folded in | Needs: the client game's half named apart | Needs: the modern client's inventory |
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
 next game copies the Best example column, not the game it happens to resemble.
+`make agents-check` warns for each gap a check can see (`tools/check-plugins.mjs`: the licence,
+the folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhance file,
+recordings' conversion and TV in `net/`), and `node tools/check-plugins.mjs --shape-table` prints
+where each game stands. The warnings become errors once every game passes (M93e).
 
 ## The quality setting
 

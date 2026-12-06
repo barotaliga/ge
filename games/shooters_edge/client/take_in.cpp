@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_take_in_test.cpp
 #include "shooters_edge/client/take_in.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <utility>
@@ -326,9 +328,51 @@ void TakeIn::show(ge::console::ConsoleView& view) {
   }
 }
 
+namespace {
+
+bool same_name(std::string_view a, std::string_view b) {
+  return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+           return std::tolower(static_cast<unsigned char>(x)) ==
+                  std::tolower(static_cast<unsigned char>(y));
+         });
+}
+
+}  // namespace
+
+MusicNames music_names(std::string_view line) {
+  MusicNames n;
+  size_t at = 0;
+  const auto word = [&]() {
+    while (at < line.size() && std::isspace(static_cast<unsigned char>(line[at]))) at++;
+    const size_t from = at;
+    while (at < line.size() && !std::isspace(static_cast<unsigned char>(line[at]))) at++;
+    return std::string(line.substr(from, at - from));
+  };
+  n.intro = word();
+  n.loop = word();
+  if (n.loop.empty()) n.loop = n.intro;
+  if (n.intro.empty()) n.loop.clear();
+  return n;
+}
+
+void play_music_line(ge::audio::MusicConsole& m, std::string_view line) {
+  const MusicNames n = music_names(line);
+  // The whole line is the level's name: the same line asked again plays on (play_level_named).
+  const bool one = same_name(n.intro, n.loop);
+  const std::string whole = one ? n.intro : n.intro + " " + n.loop;
+  if (same_name(whole, m.named) && !whole.empty()) return;
+  ge::audio::play_level_named(m, whole);  // the loop, looping (or the music stopped)
+  if (whole.empty() || one || !m.enabled || m.manual != 0) return;
+  const std::string intro = m.file_of ? m.file_of(n.intro) : std::string();
+  if (intro.empty()) return;  // no intro: the loop from its start
+  m.manual = -1;  // the intro once by hand; when it ends the level's track (the loop) again
+  m.manual_name = n.intro;
+  m.player.play(intro, false);
+}
+
 void demo_music(ge::audio::MusicConsole& music, const DemoState& s) {
   if (!s.cdname.empty())
-    ge::audio::play_level_named(music, s.cdname);
+    play_music_line(music, s.cdname);
   else if (s.cdtrack >= 0)
     ge::audio::play_level_music(music, s.cdtrack);
 }

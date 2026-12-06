@@ -75,7 +75,7 @@ inline constexpr int32_t kQ3AasWater = 1, kQ3AasLava = 2, kQ3AasSlime = 4, kQ3Aa
                          kQ3AasModelShift = 24;
 // An area's kind (bits).
 inline constexpr int32_t kQ3AasGrounded = 1, kQ3AasLadder = 2, kQ3AasLiquid = 4, kQ3AasDisabled = 8,
-                         kQ3AasBridge = 16;
+                         kQ3AasBridge = 16, kQ3AasBlastGoal = 8192;
 
 struct Q3AasBox {
   int32_t presence = 0, flags = 0;

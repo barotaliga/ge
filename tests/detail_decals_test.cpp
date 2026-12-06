@@ -128,13 +128,9 @@ TEST(blood_dries_fades_and_is_freed) {
   CHECK(gd::look_at(gd::DecalKind::blood, s.life_s - s.fade_s / 2).opacity < fresh.opacity);
   CHECK(gd::look_at(gd::DecalKind::blood, s.life_s).opacity == 0);
   CHECK(gd::look_at(gd::DecalKind::scorch, 1e6).opacity > 0.5);
-  // A scorch's embers glow when fresh, dim as they cool and are out by `ember_s`; nothing else
-  // glows.
-  const double ember_s = gd::decal_spec(gd::DecalKind::scorch).ember_s;
-  CHECK(gd::look_at(gd::DecalKind::scorch, 0).er > 1);
-  CHECK(gd::look_at(gd::DecalKind::scorch, ember_s / 2).er <
-        gd::look_at(gd::DecalKind::scorch, 0).er);
-  CHECK(gd::look_at(gd::DecalKind::scorch, ember_s).er == 0);
+  // A scorch never glows, even fresh (the blast's own light lights the floor round it); nor do
+  // blood and bullet holes.
+  CHECK(gd::look_at(gd::DecalKind::scorch, 0).er == 0);
   CHECK(gd::look_at(gd::DecalKind::blood, 0).er == 0);
   CHECK(gd::look_at(gd::DecalKind::bullet_hole, 0).er == 0);
   const gd::TriMesh m = hall_mesh();

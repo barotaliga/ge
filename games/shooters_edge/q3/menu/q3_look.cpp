@@ -46,6 +46,10 @@ constexpr float kLamp = 16;                 // a switch's lamp, square
 constexpr float kBannerTop = 16, kHintTop = 420, kRightsTop = 450;
 constexpr ui::Rect kFrameLeft{0, 78, 256, 329}, kFrameRight{376, 76, 256, 334};
 constexpr ui::Rect kCutFrame{87, 74, 466, 332}, kBack{0, 416, 128, 64};
+// DIFFICULTY's: FIGHT as the packs' picture across from BACK, the skill's mark under the column.
+constexpr ui::Rect kSkillFight{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
+constexpr ui::Rect kSkillMark{256, 368, 128, 96}, kSkillFrame{142, 118, 359, 256};
+constexpr float kSkillTop = 170, kSkillPitch = 28;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
 constexpr float kMapsMiddle = 168, kMapsLeft = 344, kMapsTop = 96, kMapW = 128, kMapH = 96;
 constexpr float kMapsPitchX = 136, kMapsPitchY = 136;
@@ -54,10 +58,20 @@ constexpr double kFlamesRate = 30;  // the banner's pictures a second
 constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
-constexpr std::string_view kPictures[] = {"frame2_l",      "frame1_r",      "back_0",     "back_1",
-                                          "cut_frame",     "switch_on",     "switch_off", "slider2",
-                                          "sliderbutt_0",  "sliderbutt_1",  "refresh_0",  "fight_0",
-                                          "arrows_vert_0", "maps_selected", "unknownmap"};
+constexpr std::string_view kPictures[] = {
+    "frame2_l",   "frame1_r",      "back_0",        "back_1",       "cut_frame", "switch_on",
+    "switch_off", "slider2",       "sliderbutt_0",  "sliderbutt_1", "refresh_0", "fight_0",
+    "fight_1",    "arrows_vert_0", "maps_selected", "unknownmap"};
+// CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
+constexpr int kSkills = 5;
+constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
+                                        "medal_gauntlet", "medal_frags",      "medal_victory"};
+constexpr float kMedalSize = 40, kMedalPitch = 44, kMedalsTop = 352;
+// Under its rows: the picked arena's bots by head with their names, and the player's own head
+// (a door to PLAYER SETTINGS) with the player's name beside it.
+constexpr float kFoeSize = 48, kFoePitch = kFoeSize + kSmallW, kFoesTop = 280;
+constexpr size_t kFoeNameFit = 7;
+constexpr ui::Rect kPlayerHead{kMapsMiddle - 64, kFoesTop + kFoeSize + 24, 64, 64};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -375,12 +389,34 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+Q3LevelsShown& q3_levels_shown() {
+  static Q3LevelsShown shown;
+  return shown;
+}
+
+std::string q3_medal_count(int n) {
+  if (n >= 1000000) return std::to_string(n / 1000000) + "m";
+  if (n >= 1000) return std::to_string(n / 1000) + "k";
+  return n == 1 ? std::string() : std::to_string(n);
+}
+
 const ui::Image* Q3MenuArt::shot(std::string_view map) const {
   auto at = shots.find(map);
   if (at == shots.end()) {
     std::optional<ui::Image> read;
     if (files) read = picture(files, "levelshots/" + std::string(map) + ".tga");
     at = shots.emplace(std::string(map), read ? std::move(*read) : ui::Image{}).first;
+  }
+  return at->second.empty() ? nullptr : &at->second;
+}
+
+const ui::Image* Q3MenuArt::loose(std::string_view path) const {
+  if (path.empty()) return nullptr;
+  auto at = loose_pictures.find(path);
+  if (at == loose_pictures.end()) {
+    std::optional<ui::Image> read;
+    if (files) read = picture(files, path);
+    at = loose_pictures.emplace(std::string(path), read ? std::move(*read) : ui::Image{}).first;
   }
   return at->second.empty() ? nullptr : &at->second;
 }
@@ -406,6 +442,14 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     art->logo = std::move(*logo);
   for (const std::string_view name : kPictures)
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
+      art->pictures.emplace(name, std::move(*img));
+  for (int k = 1; k <= kSkills; ++k) {
+    const std::string name = "level_complete" + std::to_string(k);
+    if (std::optional<ui::Image> img = picture(find, "menu/art/" + name + ".tga"))
+      art->pictures.emplace(name, std::move(*img));
+  }
+  for (const std::string_view name : kMedals)
+    if (std::optional<ui::Image> img = picture(find, "menu/medals/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
   art->files = find;
@@ -445,16 +489,23 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   if (column) {
     const bool arena = l.kind == Q3Layout::Kind::arena;
     l.size = arena ? kArenaSize : 1.0f;
-    const float pitch = arena ? kArenaPitch : kColumnPitch;
+    const bool skill = page.id == "skill";  // DIFFICULTY's words closer, inside the cut frame
+    const float pitch = arena ? kArenaPitch : skill ? kSkillPitch : kColumnPitch;
     float tall = 0;
+    const auto apart = [&page](size_t i) {  // DIFFICULTY's FIGHT stands apart from the column
+      return page.id == "skill" && page.items[i].id == "fight";
+    };
     for (size_t i = 0; i < page.items.size(); ++i)
-      if (static_cast<int>(i) != l.back)
+      if (static_cast<int>(i) != l.back && !apart(i))
         tall += page.items[i].kind == ui::ItemKind::label ? kColumnGap : pitch;
-    float y = std::min(arena ? kArenaTop : kColumnTop, kColumnFloor - tall);
+    float y = std::min(arena ? kArenaTop : skill ? kSkillTop : kColumnTop, kColumnFloor - tall);
     for (size_t i = 0; i < page.items.size(); ++i) {
       const ui::Item& it = page.items[i];
       if (static_cast<int>(i) == l.back) {
         l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      } else if (apart(i)) {
+        l.fight = static_cast<int>(i);
+        l.items[i] = at(kSkillFight.x, kSkillFight.y, kSkillFight.w, kSkillFight.h);
       } else if (it.kind == ui::ItemKind::label) {
         y += kColumnGap;
       } else {
@@ -470,6 +521,11 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   for (size_t i = 0; i < page.items.size(); ++i) {
     if (static_cast<int>(i) == l.back) {
       l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      continue;
+    }
+    if (page.id == "single" && page.items[i].id == "player") {
+      l.player = static_cast<int>(i);
+      l.items[i] = at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h);
       continue;
     }
     if (static_cast<int>(i) == page.focus) focus = rows.size();
@@ -514,7 +570,9 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});
   if (layout.kind == Kind::arena) pen.picture(art.find("cut_frame"), kCutFrame);
-  if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
+  if (page.id == "skill") {  // DIFFICULTY's words stand in the cut frame
+    pen.picture(art.find("cut_frame"), kSkillFrame);
+  } else if (layout.kind == Kind::doors || (layout.kind == Kind::rows && !layout.maps)) {
     pen.picture(art.find("frame2_l"), kFrameLeft);
     pen.picture(art.find("frame1_r"), kFrameRight);
   }
@@ -559,11 +617,37 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       if (focus) pen.picture(art.find("back_1"), kBack, shade(kWhite, 1, pulse));
       continue;
     }
+    if (static_cast<int>(i) == layout.fight) {  // DIFFICULTY: FIGHT as the packs' picture
+      pen.picture(art.find("fight_0"), kSkillFight, it.disabled ? kGrey : kWhite);
+      if (focus && !it.disabled)
+        pen.picture(art.find("fight_1"), kSkillFight, shade(kWhite, 1, pulse));
+      continue;
+    }
+    if (static_cast<int>(i) == layout.player) {  // CHOOSE LEVEL: the player's head and name
+      if (const ui::Image* head = art.loose(q3_levels_shown().player_head))
+        pen.picture(head, kPlayerHead);
+      else
+        list.rect(pen.at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h), kBlack);
+      if (focus)
+        for (const ui::Rect& edge :
+             {ui::Rect{kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, 2},
+              ui::Rect{kPlayerHead.x, kPlayerHead.y + kPlayerHead.h - 2, kPlayerHead.w, 2},
+              ui::Rect{kPlayerHead.x, kPlayerHead.y, 2, kPlayerHead.h},
+              ui::Rect{kPlayerHead.x + kPlayerHead.w - 2, kPlayerHead.y, 2, kPlayerHead.h}})
+          list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
+      pen.small(art.small, it.text, kPlayerHead.x + kPlayerHead.w + kSmallW,
+                kPlayerHead.y + (kPlayerHead.h - kSmallH) / 2, focus ? kYellow : kOrange);
+      continue;
+    }
     if (layout.kind != Kind::rows) {
       const float size = layout.size;
       pen.words(art.words, it.text, x + 2, y + 2, size, kBlack);
       if (it.disabled) {
         pen.words(art.words, it.text, x, y, size, kGrey);
+      } else if (it.on) {  // DIFFICULTY's skill picked
+        pen.words(art.words, it.text, x, y, size, kWhite);
+        if (focus && art.glow.ready())
+          pen.words(art.glow, it.text, x, y, size, shade(kRed, 1, pulse));
       } else if (focus) {
         pen.words(art.words, it.text, x, y, size, kRed);
         if (art.glow.ready()) pen.words(art.glow, it.text, x, y, size, shade(kRed, 1, pulse));
@@ -641,6 +725,50 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       const std::string_view shown = std::string_view(name).substr(0, 16);
       pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
                 i == picked ? kYellow : kOrange);
+      // CHOOSE LEVEL: an arena won shows the skill it was won at.
+      if (const std::vector<int>& won = q3_levels_shown().won_at;
+          page.id == "single" && static_cast<size_t>(i) < won.size() && won[size_t(i)] >= 1)
+        pen.picture(art.find("level_complete" + std::to_string(won[size_t(i)])),
+                    {x, y, kMapW, kMapH});
+    }
+  }
+  // CHOOSE LEVEL: the medals won so far in a row under the maps, each with its count.
+  if (layout.maps && page.id == "single") {
+    const std::array<int, 6>& medals = q3_levels_shown().medals;
+    const auto earned = static_cast<float>(
+        std::count_if(medals.begin(), medals.end(), [](int n) { return n > 0; }));
+    float x = kMapsLeft + (kMapsPitchX + kMapW - earned * kMedalPitch) / 2;
+    for (size_t m = 0; m < medals.size(); ++m) {
+      if (medals[m] <= 0) continue;
+      pen.picture(art.find(kMedals[m]), {x, kMedalsTop, kMedalSize, kMedalSize});
+      const std::string count = q3_medal_count(medals[m]);
+      pen.small(art.small, count, x + (kMedalSize - small_width(count)) / 2,
+                kMedalsTop + kMedalSize + 2, kYellow);
+      x += kMedalPitch;
+    }
+  }
+
+  // DIFFICULTY: the mark of the skill picked under the column.
+  if (page.id == "skill")
+    for (int k = 1; k <= kSkills; ++k)
+      if (const ui::Item* it = page.find("skill" + std::to_string(k)); it != nullptr && it->on)
+        pen.picture(art.find("level_complete" + std::to_string(k)), kSkillMark);
+  // CHOOSE LEVEL: the picked arena's bots by head under the rows, each name under its head.
+  if (layout.maps && page.id == "single") {
+    const auto& foes = q3_levels_shown().opponents;
+    float x = kMapsMiddle - static_cast<float>(foes.size()) * kFoePitch / 2 + kSmallW / 2;
+    for (const auto& [head, name] : foes) {
+      if (const ui::Image* pic = art.loose(head)) {
+        pen.picture(pic, {x, kFoesTop, kFoeSize, kFoeSize});
+      } else {
+        list.rect(pen.at(x, kFoesTop, kFoeSize, kFoeSize), kBlack);
+        pen.small(art.small, "?", x + (kFoeSize - kSmallW) / 2, kFoesTop + (kFoeSize - kSmallH) / 2,
+                  kOrange);
+      }
+      const std::string_view shown = std::string_view(name).substr(0, kFoeNameFit);
+      pen.small(art.small, shown, x + (kFoeSize - small_width(shown)) / 2, kFoesTop + kFoeSize + 2,
+                kOrange);
+      x += kFoePitch;
     }
   }
 

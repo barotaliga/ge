@@ -47,8 +47,10 @@ places the pieces.
 1. A content row in `profile.hpp` and a game row in `profiles/game_profile.hpp`. A difference
    between games is a field of a row, never an `if` on its id. The content row may land first:
    the install is then found, listed by `games` and told by its release, and neither taken in nor
-   opened until the game row is there (`plays`); classic enhance reads only the rows whose stages
-   exist (today the palette games). A kind of file the game lacks is a kind with no ending, a
+   opened until the game row is there (`plays`). Classic enhance reads a palette game's packs
+   merged, and a full-colour game's install in place through its search path (`Source::files`:
+   no pack is copied, the pictures come from `map_textures`); a stage that has no full-colour
+   half yet says so in its note and is skipped (M93b: textures first). A kind of file the game lacks is a kind with no ending, a
    named file it lacks is "".
 2. The known releases: every file's SHA-256 in `known_sets.hpp`, recorded from a real install;
    a pack that looks like a repack may be another release.
