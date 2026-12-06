@@ -221,6 +221,15 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
   CHECK(r.read_string() == "Not here." && s.name.empty());
 }
 
+TEST(a_read_makes_its_pack_used_unless_every_pack_is_read_alike) {
+  CHECK(q3_pack_read_counts("models/players/sarge/head.md3"));
+  CHECK(q3_pack_read_counts("botfiles/bots/sarge_c.c"));
+  for (const char* alike :
+       {"scripts/base.shader", "scripts/arenas.txt", "my.CFG", "x.config", "scripts/bots.bot",
+        "scripts/q3dm1.arena", "ui/main.menu", "levelshots/q3dm1.tga"})
+    CHECK_MSG(!q3_pack_read_counts(alike), alike);
+}
+
 TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_pack) {
   namespace br = ge::brush;
   const fs::path base = fs::temp_directory_path() / "ge_q3_packs";
@@ -234,10 +243,12 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
   std::vector<uint8_t> rules(kQ3SendBlock * 5 + 77);
   for (size_t i = 0; i < rules.size(); i++) rules[i] = uint8_t(i * 7 + (i >> 9));
-  const std::vector<uint8_t> pak0 = stored_zip({{"vm/cgame.qvm", text("the client's game")},
-                                                {"vm/ui.qvm", text("the menus")},
-                                                {"maps/hall.bsp", map}});
-  const std::vector<uint8_t> arena = stored_zip({{"docs/house-rules.txt", rules}});
+  const std::vector<uint8_t> pak0 =
+      stored_zip({{"vm/cgame.qvm", text("the client's game")}, {"vm/ui.qvm", text("the menus")}});
+  // The added pack holds the map, so the level uses it: a pack of the base folder the level
+  // does not use is not asked of clients.
+  const std::vector<uint8_t> arena =
+      stored_zip({{"docs/house-rules.txt", rules}, {"maps/hall.bsp", map}});
   // The server's folder, a client's with the same packs, one that lacks the added pack, and
   // one whose game program is its own.
   write_file(base / "server" / "baseq3" / "pak0.pk3", pak0);
@@ -248,6 +259,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
                          {"vm/ui.qvm", text("the menus")},
                          {"maps/hall.bsp", map}}));
   write_file(base / "own" / "baseq3" / "arena.pk3", arena);
+  write_file(base / "server" / "baseq3" / "unused.pk3", stored_zip({{"docs/unused.txt", rules}}));
 
   const auto packs_under = [&](const char* folder) {
     gc::content::SearchPath files;
@@ -276,7 +288,9 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
   if (server.state == nullptr) return;
   Q3Serve& serve = q3_dedicated_serve(server.state);
-  CHECK(serve.host.end.packs.pure && serve.host.end.packs.packs.size() == 2);
+  CHECK(serve.host.end.packs.pure && serve.host.end.packs.packs.size() == 3);
+  for (const Q3Pack& p : serve.host.end.packs.packs)  // unused.pk3 is not the level's
+    CHECK(p.wanted == (p.name != "baseq3/unused"));
   CHECK(serve.host.end.game.checksum_feed != 0);
 
   std::unique_ptr<Q3Join> joins[3];

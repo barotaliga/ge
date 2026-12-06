@@ -54,6 +54,15 @@ std::vector<Q3Pack> q3_packs_mounted(const ge::vfs::SearchPath& files);
 // two programs' packs, and every pack that is not the game's own.
 void q3_packs_want(std::vector<Q3Pack>& packs, const ge::vfs::SearchPath& files,
                    std::string_view map);
+// The SERVER'S list (a level's referenced packs): every pack outside the base folder `base`
+// ("baseq3"), and in it the packs the level used: its map's, the game, client game and menu
+// programs' (the first that holds each), and that of each file in `read` that counts.
+void q3_packs_want_read(std::vector<Q3Pack>& packs, const ge::vfs::SearchPath& files,
+                        std::string_view map, std::span<const std::string> read,
+                        std::string_view base);
+// Whether reading `name` makes its pack used: not a shader script, a text, a config, a bot or
+// arena file, a menu or a level picture, which every pack's are read from alike.
+bool q3_pack_read_counts(std::string_view name);
 // Whether a pure server can be held on `packs`: both programs must come out of one.
 bool q3_packs_checkable(std::span<const Q3Pack> packs);
 // The bytes of the mounted zip a client calls `name` ("baseq3/arena.pk3"), or none.
