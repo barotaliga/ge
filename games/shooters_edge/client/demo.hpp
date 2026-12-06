@@ -274,6 +274,9 @@ struct DemoCmd {
   sh::Vec3f angles;                   // the view it was sent with, degrees
   int forward = 0, side = 0, up = 0;  // the movement axes, units/s
   int buttons = 0, impulse = 0;       // the move's button bits (1 attack, 2 jump); the impulse
+  // The outgoing packet it rode, counted from the recording's sequences record (-1: none came
+  // yet). A frame shows the commands up to the one its packet acknowledges (`DemoState::acked`).
+  int64_t sequence = -1;
 };
 
 struct DemoEffect {
@@ -470,6 +473,9 @@ struct DemoState {
   std::vector<DemoEffect> effects;  // temporary entities, in order
   // Client: the commands the recording player sent since the frame before, in order.
   std::vector<DemoCmd> commands;
+  // Client: the last of the player's packets the server had when it sent this frame (the packet
+  // header's acknowledgement; -1 unknown): the frame shows the commands up to that sequence.
+  int64_t acked = -1;
   std::string centre;  // a centre message or the finale's text (the last); empty when none
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
@@ -583,6 +589,7 @@ struct Demo {
   // Where the record that began the newest level starts, when the format's reader tells (a
   // multiview recording's, whose frames end a record into the next level); else 0.
   size_t level_from = 0;
+  int64_t outgoing = -1;  // client: the next command's packet sequence (-1: not told yet)
   DemoState state;
   std::vector<DemoEntity> baselines;  // by entity number
   // The client format's packet-entity frames by the low 6 bits of their packet's sequence.
