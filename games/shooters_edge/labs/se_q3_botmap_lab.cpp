@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -331,7 +332,7 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   }
   report_areas(lab, built, stored, nullptr, std::string(id) + ".areas");
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(stored, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), ways);
   report_ways(lab, ways, nullptr, std::string(id) + ".ways");
 }
 
@@ -450,7 +451,7 @@ void run(gl::Lab& lab) {
            areas_plan.picture);
   sv::Q3BotWays ways;
   const auto ways_began = std::chrono::steady_clock::now();
-  sv::q3_botmap_ways(stored, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), ways);
   lab.metric("ways-seconds",
              std::chrono::duration<double>(std::chrono::steady_clock::now() - ways_began).count(),
              "s", gl::Det::measured);
@@ -461,6 +462,17 @@ void run(gl::Lab& lab) {
     return;
   }
   report_ways(lab, ways, has_shipped ? &shipped : nullptr, "ways");
+  if (const std::string keep = lab.arg("write-aas"); !keep.empty()) {
+    const std::vector<uint8_t> file = sv::q3_aas_bytes(stored);
+    std::ofstream o(keep, std::ios::binary);
+    o.write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+    if (!o) {
+      lab.fail("the built bot map was not written to " + keep,
+               "next: check the folder exists and can be written.");
+      return;
+    }
+    lab.note("the built bot map written to " + keep);
+  }
   lb::Plan ways_plan = lb::plan_of(map);
   draw_fills(ways_plan, area_floors(stored));
   draw_ways(ways_plan, stored);
@@ -497,12 +509,13 @@ const gl::LabSpec kSpec{
     "se-q3-botmap",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "A bot map's space built from a map file and set against the shipped bot map",
+    "A bot map built from a map file (space, areas, ways) and set against the shipped bot map",
     "bots",
-    "Does the space built from the map's solids hold every place a player's box fits, standing "
-    "and ducked, as the shipped bot map does?",
+    "Does the bot map built from the map's solids hold every place a player's box fits, standing "
+    "and ducked, cut into areas and joined by ways as the shipped bot map is?",
     {{"pack", "", "a pack of the game's (pak0.pk3) to read the map and its bot map from"},
-     {"map", "q3dm17", "the map read with --pack"}},
+     {"map", "q3dm17", "the map read with --pack"},
+     {"write-aas", "", "a file to write the built bot map to (for a pack the brain's lab reads)"}},
     "",
     run,
 };
