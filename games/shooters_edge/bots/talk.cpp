@@ -125,32 +125,83 @@ std::vector<std::string_view> words_of(std::string_view s) {
   return w;
 }
 
-// A status word ("ra:150", "h:100", "150/100", a weapon, "quaded"); true when it was one.
-bool read_status(std::string_view w, SayStatus& st) {
-  const size_t colon = w.find(':');
-  if (colon != std::string_view::npos && colon + 1 < w.size() && is_digits(w.substr(colon + 1))) {
-    const std::string_view k = w.substr(0, colon);
-    const int v = to_int(w.substr(colon + 1));
-    if (k == "h") {
+// The armor kind a letter names ('r' red, 'y' yellow, 'g' green), "" for another.
+std::string kind_letter(char c) {
+  return c == 'r' ? "ra" : c == 'y' ? "ya" : c == 'g' ? "ga" : "";
+}
+
+// One part of a status word, between its slashes: a keyed number ("ra:150", "h:100", "rl:91", and
+// glued to the number before it, "78rl:0"), or a bare number with an armor kind's letter before or
+// after it ("150", "200r", "r111"). A bare number is the armor when it is the word's first, the
+// health when its second. False when the part is none of these.
+bool read_status_part(std::string_view p, int& bare, SayStatus& st) {
+  const auto number = [&](std::string_view n, const std::string& kind) {
+    if (bare == 0) {
+      st.armor = to_int(n);
+      if (!kind.empty()) st.armor_kind = kind;
+    } else if (bare == 1) {
+      st.health = to_int(n);
+    }
+    bare++;
+  };
+  const size_t colon = p.find(':');
+  if (colon != std::string_view::npos) {
+    const std::string_view value = p.substr(colon + 1);
+    std::string_view key = p.substr(0, colon);
+    if (!is_digits(value) || key.empty()) return false;
+    size_t d = 0;  // a number glued before the key ("78rl:0")
+    while (d < key.size() && std::isdigit(static_cast<unsigned char>(key[d])) != 0) d++;
+    if (d > 0) number(key.substr(0, d), "");
+    key = key.substr(d);
+    const int v = to_int(value);
+    if (key == "h") {
       st.health = v;
-    } else {
+    } else if (weapon_word(key)) {
+      st.weapon = std::string(key);
+      st.ammo = v;
+    } else if (key == "a" || key == "ra" || key == "ya" || key == "ga" || key == "r" ||
+               key == "y" || key == "g") {
       st.armor = v;
-      if (k == "ra" || k == "ya" || k == "ga") st.armor_kind = std::string(k);
+      if (key != "a") st.armor_kind = kind_letter(key[0]);
+    } else {
+      return false;
     }
     return true;
   }
-  const size_t slash = w.find('/');
-  if (slash != std::string_view::npos && is_digits(w.substr(0, slash)) &&
-      is_digits(w.substr(slash + 1))) {
-    st.armor = to_int(w.substr(0, slash));
-    st.health = to_int(w.substr(slash + 1));
-    return true;
+  std::string kind;
+  if (p.size() > 1 && !kind_letter(p.front()).empty() && is_digits(p.substr(1))) {
+    kind = kind_letter(p.front());
+    p = p.substr(1);
+  } else if (p.size() > 1 && !kind_letter(p.back()).empty() && is_digits(p.substr(0, p.size() - 1))) {
+    kind = kind_letter(p.back());
+    p = p.substr(0, p.size() - 1);
   }
+  if (!is_digits(p)) return false;
+  number(p, kind);
+  return true;
+}
+
+// A status word ("ra:150", "h:100", "150/100", "0/36/rl:91", "200r/142/rl:15", "r111/78rl:0",
+// "rl:91", "quaded"); true when it was one. A lone bare number is none (it may be a time).
+bool read_status(std::string_view w, SayStatus& st) {
   if (w == "quaded" || w == "quadded") {
     st.quad = true;
     return true;
   }
-  return false;
+  std::vector<std::string_view> parts;
+  for (size_t at = 0;;) {
+    const size_t slash = w.find('/', at);
+    parts.push_back(w.substr(at, slash == std::string_view::npos ? w.npos : slash - at));
+    if (slash == std::string_view::npos) break;
+    at = slash + 1;
+  }
+  if (parts.size() == 1 && w.find(':') == std::string_view::npos) return false;
+  SayStatus read = st;
+  int bare = 0;
+  for (std::string_view p : parts)
+    if (!read_status_part(p, bare, read)) return false;
+  st = read;
+  return true;
 }
 
 std::string status_text(const SayStatus& st) {
@@ -158,6 +209,7 @@ std::string status_text(const SayStatus& st) {
                   std::to_string(st.armor < 0 ? 0 : st.armor) +
                   " h:" + std::to_string(st.health < 0 ? 0 : st.health);
   if (!st.weapon.empty()) s += " " + st.weapon;
+  if (!st.weapon.empty() && st.ammo >= 0) s += ":" + std::to_string(st.ammo);
   if (st.quad) s += " quaded";
   return s;
 }

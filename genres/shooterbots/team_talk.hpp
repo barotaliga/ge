@@ -55,6 +55,7 @@ struct SayStatus {
   std::string armor_kind;  // "ra", "ya", "ga" ("" none)
   std::string weapon;      // the best weapon, "rl", "lg", ... ("" not said)
   int armor = -1, health = -1;
+  int ammo = -1;  // the weapon's ammunition ("rl:91"; -1 not said)
   bool quad = false;
 };
 
