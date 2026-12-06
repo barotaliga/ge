@@ -19,6 +19,13 @@ Needs numpy and PyTorch. `--device auto` takes a GPU when there is one (Apple's 
 neighbours in time are held out with it) is never trained on, and each epoch prints every head's
 share of those rows where the net's pick is the person's.
 
+THE MATCH INPUTS (view 6's 108..115: the mode, the lead, the time left; net_view.hpp) are kept in
+the rows but left out of training unless `--match` asks for them: on the first 93 recordings a net
+that saw them did worse on recordings it never trained on (they pick out a recording more than they
+teach a way to move), so they wait for many more recordings and the heads that decide what to do
+(docs/goals/M82.md). Left out, they are zeroed in the rows and their weights are zero in the file,
+so a bot's game may fill them and the net is not moved by it.
+
 THE FILES are the C++ side's, stated there: the rows file in
 games/shooters_edge/client/demo_rows.hpp, the net file in genres/shooterbots/net.hpp. Both name
 the view's version; the trainer copies it through, so a net is refused by a build whose view moved.
@@ -38,6 +45,8 @@ import numpy as np
 ROWS_MAGIC = b"GEROWS1\0"
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
+# The match inputs by the view's version: (first, last + 1).
+MATCH_INPUTS = {6: (108, 116)}
 
 
 def read_rows(path):
@@ -97,6 +106,7 @@ def main():
     p.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--most", type=int, default=0, help="train on at most this many rows (0: all)")
+    p.add_argument("--match", action="store_true", help="train on the match inputs too (mode, lead, time left)")
     p.add_argument("--init", default="", help="a .genet file to go on from (its width and depth; the same view)")
     args = p.parse_args()
 
@@ -119,6 +129,11 @@ def main():
     if args.most and len(views) > args.most:
         views, picks = views[: args.most], picks[: args.most]
     n, inputs = views.shape
+    quiet = None if args.match else MATCH_INPUTS.get(version)
+    if quiet is not None:
+        views = views.copy()
+        views[:, quiet[0] : quiet[1]] = 0
+        print(f"the match inputs {quiet[0]}..{quiet[1] - 1} left out (--match to train on them)", flush=True)
     if n < 2 * BLOCK:
         sys.exit(f"{n} rows are too few to hold some out. Next: read more recordings into the rows file")
     held = (np.arange(n) // BLOCK) % 10 == 9
@@ -191,6 +206,9 @@ def main():
 
     layers = []
     linear = [m for m in net if isinstance(m, torch.nn.Linear)]
+    if quiet is not None:
+        with torch.no_grad():
+            linear[0].weight[:, quiet[0] : quiet[1]] = 0
     for i, m in enumerate(linear):
         layers.append((m.weight.detach().cpu().numpy(), m.bias.detach().cpu().numpy(), i < len(linear) - 1))
     write_net(args.out, version, inputs, layers)
