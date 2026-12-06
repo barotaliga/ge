@@ -7,6 +7,7 @@
 #include "shooters_edge/menu/classic_console.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -29,7 +30,8 @@ bool own_sheet_font(const ui::Image& sheet, float width, ui::Font& out) {
   if (sheet.empty() || sheet.width != sheet.height || sheet.width % kCells != 0) return false;
   const int size = sheet.width;
   const int cell = size / kCells;
-  const int drawn = std::clamp(static_cast<int>(static_cast<float>(cell) * width + 0.5f), 1, cell);
+  const int drawn =
+      std::clamp(static_cast<int>(std::lround(static_cast<float>(cell) * width)), 1, cell);
   const auto ink = [&sheet, size](int x, int y) {
     const uint8_t* px =
         &sheet.rgba[(static_cast<size_t>(y) * static_cast<size_t>(size) + static_cast<size_t>(x)) *
