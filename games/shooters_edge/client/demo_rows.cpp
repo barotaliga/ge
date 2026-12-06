@@ -13,6 +13,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <optional>
+
+#include "core/deflate.hpp"
+#include "core/inflate.hpp"
 
 namespace shooters_edge::client {
 
@@ -33,6 +37,12 @@ int sign_of(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 
 void put_u32(std::vector<uint8_t>& b, uint32_t v) {
   for (int i = 0; i < 4; ++i) b.push_back(static_cast<uint8_t>(v >> (8 * i)));
+}
+
+size_t get_u32(std::span<const uint8_t> b, size_t at) {
+  uint32_t v = 0;
+  for (int i = 0; i < 4; ++i) v |= static_cast<uint32_t>(b[at + static_cast<size_t>(i)]) << (8 * i);
+  return v;
 }
 
 // A server info key's value, any case of its name ("" when absent); `has` says whether it was.
@@ -262,8 +272,54 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
   }
 }
 
+uint16_t half_of(float v) {
+  uint32_t f = 0;
+  std::memcpy(&f, &v, 4);
+  const uint32_t sign = (f >> 16) & 0x8000u;
+  const uint32_t exp = (f >> 23) & 0xffu;
+  uint32_t man = f & 0x7fffffu;
+  if (exp == 0xffu) return static_cast<uint16_t>(sign | 0x7c00u | (man != 0 ? 0x200u : 0u));
+  const int e = static_cast<int>(exp) - 127 + 15;
+  if (e >= 31) return static_cast<uint16_t>(sign | 0x7c00u);
+  if (e <= 0) {  // a subnormal half, or zero
+    if (e < -10) return static_cast<uint16_t>(sign);
+    man |= 0x800000u;
+    const int shift = 14 - e;
+    uint32_t h = man >> shift;
+    const uint32_t rest = man & ((1u << shift) - 1), half = 1u << (shift - 1);
+    if (rest > half || (rest == half && (h & 1u) != 0)) ++h;
+    return static_cast<uint16_t>(sign | h);
+  }
+  uint32_t h = (static_cast<uint32_t>(e) << 10) | (man >> 13);
+  const uint32_t rest = man & 0x1fffu;
+  if (rest > 0x1000u || (rest == 0x1000u && (h & 1u) != 0)) ++h;  // may carry into the exponent
+  return static_cast<uint16_t>(sign | h);
+}
+
+float float_of_half(uint16_t h) {
+  const uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
+  uint32_t exp = (h >> 10) & 0x1fu, man = h & 0x3ffu, f = 0;
+  if (exp == 0x1fu) {
+    f = sign | 0x7f800000u | (man << 13);
+  } else if (exp != 0) {
+    f = sign | ((exp - 15 + 127) << 23) | (man << 13);
+  } else if (man == 0) {
+    f = sign;
+  } else {  // a subnormal half: normalised as a float
+    int e = -14;
+    while ((man & 0x400u) == 0) {
+      man <<= 1;
+      --e;
+    }
+    f = sign | (static_cast<uint32_t>(e + 127) << 23) | ((man & 0x3ffu) << 13);
+  }
+  float v = 0;
+  std::memcpy(&v, &f, 4);
+  return v;
+}
+
 std::vector<uint8_t> rows_header() {
-  std::vector<uint8_t> b = {'G', 'E', 'R', 'O', 'W', 'S', '1', 0};
+  std::vector<uint8_t> b = {'G', 'E', 'R', 'O', 'W', 'S', '2', 0};
   put_u32(b, sb::kNetViewVersion);
   put_u32(b, static_cast<uint32_t>(sb::kNetInputs));
   put_u32(b, static_cast<uint32_t>(sb::kNetHeads));
@@ -274,15 +330,71 @@ std::vector<uint8_t> rows_header() {
 void append_rows(const RowSet& rows, std::vector<uint8_t>& file) {
   const size_t in = static_cast<size_t>(sb::kNetInputs), heads = static_cast<size_t>(sb::kNetHeads);
   const size_t n = static_cast<size_t>(rows.rows());
-  file.reserve(file.size() + n * (4 * in + heads));
-  for (size_t r = 0; r < n; ++r) {
+  std::vector<uint8_t> plain;
+  for (size_t first = 0; first < n; first += kRowsBlock) {
+    const size_t count = std::min(n - first, static_cast<size_t>(kRowsBlock));
+    plain.assign(count * (2 * in + heads), 0);
+    size_t at = 0;
     for (size_t i = 0; i < in; ++i) {
-      uint32_t bits = 0;
-      std::memcpy(&bits, &rows.views[r * in + i], 4);
-      put_u32(file, bits);
+      for (size_t r = 0; r < count; ++r) {
+        const uint16_t h = half_of(rows.views[(first + r) * in + i]);
+        plain[at + r] = static_cast<uint8_t>(h);
+        plain[at + count + r] = static_cast<uint8_t>(h >> 8);
+      }
+      at += 2 * count;
     }
-    for (size_t h = 0; h < heads; ++h) file.push_back(rows.picks[r * heads + h]);
+    for (size_t h = 0; h < heads; ++h, at += count)
+      for (size_t r = 0; r < count; ++r) plain[at + r] = rows.picks[(first + r) * heads + h];
+    const std::vector<uint8_t> packed = ge::core::deflate_raw(plain);
+    put_u32(file, static_cast<uint32_t>(count));
+    put_u32(file, static_cast<uint32_t>(packed.size()));
+    file.insert(file.end(), packed.begin(), packed.end());
   }
+}
+
+bool read_rows(std::span<const uint8_t> file, RowSet& out, std::string& error) {
+  out = {};
+  const size_t in = static_cast<size_t>(sb::kNetInputs), heads = static_cast<size_t>(sb::kNetHeads);
+  const std::vector<uint8_t> head = rows_header();
+  if (file.size() < head.size() || !std::equal(head.begin(), head.end(), file.begin())) {
+    error =
+        "not a rows file of this build's view (the magic GEROWS2 and view " +
+        std::to_string(sb::kNetViewVersion) +
+        "); next: read the recordings into rows again with this build (secli bots train --fresh)";
+    return false;
+  }
+  size_t at = head.size();
+  while (at < file.size()) {
+    if (file.size() - at < 8) {
+      error = "the rows file ends inside a block's header; next: write it again";
+      return false;
+    }
+    const size_t count = get_u32(file, at), size = get_u32(file, at + 4);
+    at += 8;
+    if (count == 0 || count > static_cast<size_t>(kRowsBlock) || size > file.size() - at) {
+      error = "a block of the rows file is damaged; next: write it again";
+      return false;
+    }
+    const std::optional<std::vector<uint8_t>> unpacked =
+        ge::core::inflate_raw(file.subspan(at, size), count * (2 * in + heads));
+    if (!unpacked) {
+      error = "a block of the rows file does not unpack whole; next: write it again";
+      return false;
+    }
+    const std::vector<uint8_t>& plain = *unpacked;
+    at += size;
+    const size_t first = out.picks.size() / heads;
+    out.views.resize((first + count) * in);
+    out.picks.resize((first + count) * heads);
+    size_t p = 0;
+    for (size_t i = 0; i < in; ++i, p += 2 * count)
+      for (size_t r = 0; r < count; ++r)
+        out.views[(first + r) * in + i] =
+            float_of_half(static_cast<uint16_t>(plain[p + r] | (plain[p + count + r] << 8)));
+    for (size_t h = 0; h < heads; ++h, p += count)
+      for (size_t r = 0; r < count; ++r) out.picks[(first + r) * heads + h] = plain[p + r];
+  }
+  return true;
 }
 
 }  // namespace shooters_edge::client

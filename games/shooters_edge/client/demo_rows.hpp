@@ -19,21 +19,27 @@
 //   the next `kNetTurnS` of the segment (a mouse moves in bursts: one command's turn is mostly
 //   none, which teaches a net never to turn). A segment shorter than `kRowLeastS` gives none.
 //
-// THE MATCH each sample carries (`match_of`, the view's 108..115): the mode from who plays (the
+// THE MATCH each sample carries (`match_of`, the view's 108..117): the mode from who plays (the
 // server's `teamplay`, then the sides' sizes: one a side a duel, two a 2on2, three or more a
 // 4on4; no teams, two players a duel and more a free-for-all), the lead from the frags (his team's
 // sum less the best other team's; his own less the best other player's), his own rank among every
 // player by frags (ties share the better place) and his frags less the best other player's, the
-// time left from the
-// server's `timelimit` and its match clock: the `status` key (`Countdown`, `Standby`: the match
+// time left from the server's `timelimit` and its match clock: the `status` key (`Countdown`, `Standby`: the match
 // has not begun, no time; `N min left`: the match runs, started N minutes short of the limit when
 // that key first said so), and with no `status` key at all the level's first frame as the start.
 //
-// THE ROWS FILE (`.gerows`, little-endian; the trainer reads it):
-//   8 bytes  the magic "GEROWS1\0"
+// THE ROWS FILE (`.gerows`, little-endian; the trainer reads it), kept small because a store holds
+// millions of rows (a row is 118 floats and 5 picks: 477 bytes as they are, about an eighth packed):
+//   8 bytes  the magic "GEROWS2\0"
 //   u32      the view's version, u32 inputs, u32 heads, then a u32 size a head
-//   then a row after a row: `inputs` f32, `heads` bytes (each head's pick)
-// Files of the same header are joined by appending their rows.
+//   then blocks of up to `kRowsBlock` rows, each: u32 rows, u32 packed bytes, then one raw deflate
+//   stream (RFC 1951; any inflater, Python's own zlib among them) holding the block COLUMN BY
+//   COLUMN: each input as `rows` 16-bit floats (IEEE half, rounded to
+//   nearest even; the view's values are small, so a half keeps three digits), its low bytes and
+//   then its high bytes, then each head's picks as `rows` bytes. A column's bytes are alike, so
+//   they pack about four times smaller than the halves alone (measured: 8.2 times smaller than
+//   the floats on a dm4 recording).
+// Files of the same header are joined by appending their blocks.
 //
 // ge:summary A client recording's commands read into the bots' net's training rows; the rows file
 // ge:keywords demo rows training-rows demo_row_tracks rows_of_track gerows commands usercmd keys
@@ -103,7 +109,14 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error);
 // `track`'s rows in `world` (its map's), added to `out`.
 void rows_of_track(const ge::shooter::MoveWorld& world, const RowTrack& track, RowSet& out);
 // The rows file's header, and `rows` as its rows.
+inline constexpr int kRowsBlock = 65536;
 std::vector<uint8_t> rows_header();
 void append_rows(const RowSet& rows, std::vector<uint8_t>& file);
+// A rows file read back into `out` (its views through the halves). False with the reason and the
+// next step when it is not a rows file, is of another view than this build's, or is damaged.
+bool read_rows(std::span<const uint8_t> file, RowSet& out, std::string& error);
+// A float as a half's bits and back (round to nearest even; overflow to infinity).
+uint16_t half_of(float v);
+float float_of_half(uint16_t h);
 
 }  // namespace shooters_edge::client
