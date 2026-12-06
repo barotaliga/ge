@@ -16,9 +16,8 @@
 //   landing on a wall sinks into it instead of being cut by it.
 // - A BURN's mask comes from the atlas the game handed the pass; its soot darkens what is there
 //   (alpha), its ember adds a glow from white-yellow through orange to a dull red as it cools,
-//   a scorch's in its mask's ember patches, a keyed burn's over its heart, both hottest in the
-//   cracks (the mask's relief), and a scorch's at most kEmberKeys times the white the eye is
-//   adapted to where it is hottest, the rest in proportion.
+//   brightest in the mark's heart and in its cracks (the mask's relief), and never brighter on the
+//   screen than kEmberKeys times the white the eye is adapted to.
 // All light in cd/m^2 at the frame's pre-exposure, as every emissive surface is; or KEYED (a
 // look's `core_keys`, `glow_keys`): that many times the white the eye is adapted to (the frame's
 // `exposure()` divided out), so the beam is as bright on the screen by day as at night.
@@ -64,7 +63,7 @@ struct BurnVert {
 // The room round the eye (render/room_probe.hpp), or a 1-texel blank cube.
 @group(1) @binding(5) var room_probe: texture_cube<f32>;
 
-const kEmberKeys = 0.45;
+const kEmberKeys = 0.7;
 
 const kBeamCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                                      vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
@@ -338,20 +337,14 @@ fn burn_fs(in: BurnOut) -> @location(0) vec4f {
   if (cover <= 0.002) {
     discard;
   }
-  // The ember: its heat its luminance over a fresh one's, hottest in the cracks. A keyed burn (a
-  // beam's line, a melt) glows over its heart; a scorch only in its mask's ember patches (blue),
-  // the burnt core's spots and the blast's tongues, so it never lights up as one round disc.
+  // The ember: its heat its luminance over a fresh one's, hottest in the heart and the cracks.
+  let heart = cover * cover;
   let crack = 0.6 + 0.8 * clamp(1.0 - m.g, 0.0, 1.0);
-  var ember = in.look.z * cover * cover * crack;
-  if (in.keys <= 0.0) {
-    ember = in.look.z * m.b * in.look.x * crack;
-  }
+  let ember = in.look.z * heart * crack;
   let heat = clamp(in.look.z / max(bp.more.y, 1e-3), 0.0, 1.0);
-  // At most kEmberKeys whites where it is hottest, the rest in proportion: by day an ember is as
-  // hot as it is, but in a dark room the eye, opened to the dark, would see it swell into a
-  // blinding ball, and a cap on the light alone would flatten it into one even plate.
-  let keyed = kEmberKeys * ember / max(bp.more.y, 1e-3) / max(exposure(), 1e-20);
-  var ember_l = min(ember * frame.world.y / kSunLux, keyed);
+  // Never brighter on the screen than kEmberKeys whites: by day an ember is as hot as it is, but
+  // in a dark room at night the eye, opened to the dark, would see it swell into a blinding ball.
+  var ember_l = min(ember * frame.world.y / kSunLux, kEmberKeys / max(exposure(), 1e-20));
   if (in.keys > 0.0) {  // a hot burn KEYED: its heat times `keys` whites, as bright by day as at night
     ember_l = in.keys * ember / max(bp.more.y, 1e-3) / max(exposure(), 1e-20);
   }

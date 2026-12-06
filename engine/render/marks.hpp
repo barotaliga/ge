@@ -5,7 +5,7 @@
 // - THE ATLAS (`mark_atlas`): engine/detail's masks, kMarkVariants a kind at kMarkAtlasPx a side;
 //   `mark_beam_settings` makes the beams pass with it and room for a pool's burns.
 // - A BLAST'S SCORCH (`press_scorch`): render/explosion.hpp's `scorch_of` pressed as a scorch decal
-//   at the blast's time, so its embers glow and fade from the moment it went off.
+//   at the blast's time: soot from that moment, never a glow (the blast's own light lights it).
 // - THE BURNS (`mark_burns`): every live decal of a pool its triangles' vertices in the atlas's
 //   cell, its soot (how dark it makes what is under it) and its embers (kHotEmberCd at their
 //   hottest) as they are at the moment drawn; a bullet hole shaped by its mask's relief, lit along
@@ -41,7 +41,7 @@ namespace ge::render {
 
 inline constexpr int kMarkVariants = 4;     // the atlas's masks a kind (render's kScorchVariants)
 inline constexpr int kMarkAtlasPx = 128;    // a mask's side in it
-inline constexpr float kHotEmberCd = 6000;  // a fresh scorch's glow, cd/m^2
+inline constexpr float kHotEmberCd = 6000;  // a fresh burn's glow at look_at's 2.6, cd/m^2
 inline constexpr float kHotGlowKeys = 6;    // a fresh burn line's or melt's glow, whites
 static_assert(kMarkVariants == static_cast<int>(kScorchVariants));
 
