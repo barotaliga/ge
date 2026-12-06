@@ -275,6 +275,16 @@ struct GameMeta {
 // core's and is skipped. A word the game takes but does not declare still runs (the console's
 // unknown-word hook); it is only missing from the lists. `related` names the settings and words a
 // player reads next, separated by spaces (the help's Related line; null none).
+// A game's own spelling of one of the CORE's console commands (`ServerGame::command_names`): typing
+// `name` runs `command` (Quake III's `cvar_restart` is the core's `resetall`). A synonym in the
+// game's layer, so the manual and Tab list it under the game; a name the console has already
+// (another command, one of the game's words) stays as it is, and a `command` the core lacks is
+// skipped. Settings' spellings are `SettingName`s; the game's own words are `GameWord`s.
+struct CommandName {
+  const char* name;
+  const char* command;
+};
+
 struct GameWord {
   const char* name;
   const char* help;  // "<word> <args>: what it does", in a player's words
@@ -305,6 +315,9 @@ struct ServerGame {
   int name_count = 0;
   const GameWord* words = nullptr;  // the game's own console words (GameWord), `word_count`
   int word_count = 0;
+  // The game's spellings of the core's commands (CommandName), `command_name_count` of them.
+  const CommandName* command_names = nullptr;
+  int command_name_count = 0;
   const GameMeta* metas = nullptr;  // the game's meta-cvars' levels (GameMeta), `meta_count`
   int meta_count = 0;
 
@@ -328,6 +341,12 @@ struct ServerGame {
   // files to go in `folder` (made), or off (each open file ended). False with `error` leaves it as
   // it was. Null: the game keeps no such recordings and the core has no `sv_demo_pov`.
   bool (*demo_pov)(void* game, bool on, const std::string& folder, std::string& error) = nullptr;
+  // THE GAME SPEED IN FORCE (`timescale`, `fixedtime`, for a game with `game_speed` set): told once
+  // right after `create` and again at the frame after either setting changes, so the game can say
+  // it to its own clients (its server info) without holding a reference into the config. A host
+  // other than the dedicated one (main.cpp) copies the settings into `Server::config.speed` each
+  // frame for the change to be seen. Null: the game need not know.
+  void (*speed)(void* game, const loop::GameSpeed& speed) = nullptr;
   // The game's slots changed to `seats` while it runs (`server_set_seats`: a dedicated server's
   // `sv_maxclients` taken at a map change). False with `error` keeps the count it has (a player in
   // a slot past it). Null: the core's seats alone change.
@@ -479,6 +498,7 @@ struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a proc
   bool resting = false;            // only bots are on and the match rests (sv_bots_rest)
   bool demo_pov_on = false;        // the game's own-recording writer is on (pov_record.hpp)
   int demo_pov_tried = 0;          // the sv_demo_pov value last tried (pov_record.hpp)
+  loop::GameSpeed speed_told;      // the game speed the game was last told (ServerGame::speed)
   net::Transport* port = nullptr;  // the game's socket (null offline)
   net::Node node;
   net::SessionHost session;

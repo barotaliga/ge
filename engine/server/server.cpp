@@ -725,6 +725,8 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
   if (s.features) s.features->server = &s;
   s.state = game.create(config, error);
   if (!s.state) return false;
+  s.speed_told = config.speed;
+  if (game.game_speed && game.speed) game.speed(s.state, s.speed_told);
   s.frame_s = game.frame_seconds(s.state);
   s.frame = 0;
   s.now_us = 0;
@@ -848,6 +850,13 @@ bool server_bots_alone(const Server& s) {
 void server_frame(Server& s) {
   GE_ZONE("server.frame");
   if (!s.state) return;
+  // ServerGame::speed: the settings as the console left them (main.cpp copies them in each frame).
+  if (s.game->game_speed && s.game->speed &&
+      (s.config.speed.timescale != s.speed_told.timescale ||
+       s.config.speed.fixed_ms != s.speed_told.fixed_ms)) {
+    s.speed_told = s.config.speed;
+    s.game->speed(s.state, s.speed_told);
+  }
   if (const bool rest = server_bots_alone(s); rest != s.resting) {
     s.resting = rest;
     if (s.game->rest != nullptr) s.game->rest(s.state, rest);
@@ -987,6 +996,10 @@ gn::Status server_public_status(const Server& s) {
                : s.phase == LobbyPhase::countdown    ? gn::StatusPhase::countdown
                : s.phase == LobbyPhase::intermission ? gn::StatusPhase::intermission
                                                      : gn::StatusPhase::lobby;
+  // A server whose game runs at another speed says so, as a browser and a client must know: the
+  // `timescale` key, only while it is not 1 (`fixedtime` changes nothing a viewer sees).
+  if (s.game && s.game->game_speed && loop::scale(s.config.speed) != 1)
+    st.keys.push_back({"timescale", core::num::to_string(loop::scale(s.config.speed))});
   if (s.game && s.game->fill_status && s.state) s.game->fill_status(s.state, st);
   if (s.features) features_server_info(*s.features, st);
   return st;
