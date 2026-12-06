@@ -329,6 +329,7 @@ TEST(the_team_mates_told_of_and_the_levels_places_are_read) {
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
   CHECK(view != nullptr && view->mates.size() == 2 && view->places.size() == 64);
+  if (view == nullptr || view->mates.size() != 2 || view->places.size() != 64) return;
   CHECK(view->places[1] == "Red Base" && view->places[2].empty());
   CHECK(view->mates[0].client == 3 && view->mates[0].place == 1 && view->mates[0].health == 85);
   CHECK(view->mates[0].armour == 30 && view->mates[0].weapon == 2 && view->mates[0].powers == 2);
