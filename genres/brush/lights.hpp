@@ -60,9 +60,10 @@ struct LightEntity {
 // (`delay` 4) and the surface lights' templates (`_surface`).
 std::vector<LightEntity> light_entities(const Map& map);
 
-// `light` as a bake's light: the real-time path's strength a metre off (the classic's light at half
-// its reach, value / 2 of 128, matched by an inverse square, times its `gain`) times `strength`,
-// reaching 1.5 times as far, its shadow soft over 0.2 m (or its `soft_m`), a spot when aimed.
+// `light` as a bake's light: the classic's light at half its reach (value / 2 of 128) matched by an
+// inverse square that stops growing within 0.71 of that distance (`bake::Light::core`, so a torch
+// on a wall does not blow the wall out), times its `gain` and `strength`, reaching 1.5 times as
+// far, its shadow soft over 0.2 m (or its `soft_m`), a spot when aimed.
 bake::Light bake_light_of(const LightEntity& light, double strength = 1);
 
 // Every light entity of `map` as a bake's light.
