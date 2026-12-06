@@ -85,8 +85,8 @@ bool pack_from_content_zip(std::span<const uint8_t> bytes, const vfs::Zip& zip,
   return vfs::write_pak(files, out, error);
 }
 
-// The content rows the pipeline reads: the palette games. A full-colour game's pictures (Quake III
-// Arena's) are no stage's yet, so its packs are never taken for a source.
+// The content rows whose packs the pipeline reads as packs: the palette games. A full-colour game
+// (Quake III Arena) is read through its search path instead (`open_full_colour`).
 bool reads(const classic::content::Profile& p) { return !p.palette.empty(); }
 
 // Whether the zip holds a profile's palette at its top: a content zip, not a release's.
@@ -298,11 +298,57 @@ void match_known_set(Source* out, std::span<const KnownSet> sets) {
 
 namespace {
 
+// A full-colour game's install at `root` (its base folder holding its first pack, `pak0.pk3`):
+// the search path opened over it and every pack's digest taken; false with nothing changed when
+// `root` is no such install, false with `*error` set when one is there but will not open.
+bool open_full_colour(const fs::path& root, Source* out, std::string* error, bool* found) {
+  *found = false;
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
+    if (reads(p)) continue;
+    const fs::path base = child_any_case(root, lower(std::string(p.base_dir)));
+    if (base.empty()) continue;
+    const fs::path first = child_any_case(base, lower(classic::content::pack_name(p, 0)));
+    if (first.empty()) continue;
+    *found = true;
+    auto files = std::make_shared<classic::content::SearchPath>();
+    std::string why;
+    if (!classic::content::open_game_dir(root.string(), "", *files, why, p)) {
+      *error = std::string(p.what) + "'s install at '" + root.string() + "' does not open: " + why;
+      return false;
+    }
+    // Every pack in the base folder, in name order, digested one at a time (never all held).
+    std::vector<fs::path> packs;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(base, ec)) {
+      if (e.is_regular_file() && lower(e.path().extension().string()) == p.pack_ext)
+        packs.push_back(e.path());
+    }
+    std::sort(packs.begin(), packs.end());
+    std::vector<std::string> digests;
+    for (const fs::path& at : packs) {
+      std::vector<uint8_t> bytes;
+      if (!read_file(at, &bytes, error)) return false;
+      digests.push_back(assets::sha256_hex(bytes));
+      if (at == first) out->pack_sha256 = digests.back();
+    }
+    out->profile = &p;
+    out->route = Route::folder;
+    out->path = first.string();
+    out->files = std::move(files);
+    out->set_sha256 = classic::set_key(digests);
+    return true;
+  }
+  return false;
+}
+
 bool open_any(const std::string& path, Source* out, std::string* error,
               std::span<const KnownFile> packs) {
   std::error_code ec;
   fs::path file = path;
   if (fs::is_directory(file, ec)) {
+    bool full_colour = false;
+    const bool opened = open_full_colour(file, out, error, &full_colour);
+    if (full_colour) return opened;
     out->route = Route::folder;
     fs::path found;
     // An install: a profile's base folder holding its first pack.
@@ -401,6 +447,7 @@ bool open_source(const std::string& path, Source* out, std::string* error,
                  std::span<const KnownFile> packs, std::span<const KnownSet> sets) {
   *out = Source{};
   if (!open_any(path, out, error, packs)) return false;
+  if (out->full_colour()) return true;  // no known sets or mission packs of its own yet
   // A mission pack: laid over its base game, found beside the pack's folder.
   // By its first pack's digest, or by its folder's name when the pack has no palette of its own
   // (a copy of the pack the player changed).

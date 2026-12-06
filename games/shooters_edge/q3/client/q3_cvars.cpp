@@ -411,6 +411,22 @@ void add_q3_config_names(con::Console& c) {
            .max = 1000,
            .values = "0..1000: that many degrees (140 the default)",
            .overlap = con::Overlap::same});
+  // Whether the intro film has played at a start (install_configs.hpp's start_films).
+  v.add({.name = "com_introplayed",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Whether the game's intro film has been shown: it plays after the logo at the "
+                 "first start with nothing on the command line.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: not yet, so the next such start plays it (the default); 1: shown"});
+  // The demo loop: what a recording that plays to its end runs next (team_chat.hpp's demo_event).
+  v.add({.name = "nextdemo",
+         .fallback = "",
+         .help = "A line of commands run once when a recording plays to its end, then cleared: "
+                 "how the game loops its demos.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": nothing (the default); COMMANDS: run at the next recording's end",
+         .related = "demo"});
   // What a join tells the server of the player beside the name, the rate and the figure.
   v.add({.name = "snaps",
          .fallback = "40",
@@ -631,6 +647,31 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .help = "The medals you won in the single-player arenas, counted by the game.",
                  .kind = con::CvarKind::text,
                  .related = "g_spScores1"});
+  c.cvars().add({.name = "g_spVideos",
+                 .fallback = "",
+                 .flags = con::kArchive,
+                 .help = "The tiers whose film you have seen, kept by the game.",
+                 .kind = con::CvarKind::text,
+                 .related = "g_spScores1"});
+  c.cvars().add({.name = "ui_spSelection",
+                 .fallback = "",
+                 .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "
+                         "the tier; empty, the first arena not yet won.",
+                 .kind = con::CvarKind::text,
+                 .related = "levelselect"});
+  // The ladder's commands: the level select opened, and its record changed through the menu's
+  // own screen (q3/menu/q3_postgame.hpp's `q3_ladder_command`).
+  const auto order = [&c](const std::string& name, const std::string& help,
+                          const std::string& line) {
+    if (c.has_command(name)) return;
+    c.add_command(name, help, [line](con::Console& k, const con::Args&) { k.execute(line); });
+  };
+  order("levelselect", "levelselect: Opens CHOOSE LEVEL, the single-player arenas.",
+        "pushmenu single");
+  order("iamacheater", "iamacheater: Opens every single-player level at the first skill.",
+        "menu_own iamacheater");
+  order("iamamonkey", "iamamonkey: Gives you a hundred of every single-player medal.",
+        "menu_own iamamonkey");
   c.cvars().add({.name = "ui_spScoreboard",
                  .fallback = "1",
                  .flags = con::kArchive,
