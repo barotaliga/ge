@@ -212,7 +212,7 @@ int32_t q3_bot_load_character(Q3BotCharacters& c, const std::string& file, float
   const float low_skill = skill < 4 ? 1 : 4;
   const int32_t low = load_filled(c, file, low_skill);
   if (low == 0) return 0;
-  const int32_t high = load_filled(c, file, low_skill == 1 ? 4 : 5);
+  const int32_t high = load_filled(c, file, low_skill == 1 ? 4.0f : 5.0f);
   if (high == 0) return low;
   return blend(c, low, high, skill);
 }
