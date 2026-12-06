@@ -1,7 +1,8 @@
 // The trained bot's view made from a place in a map, a command as picks, scores as a command
 // (net_view.hpp).
 //
-// ge:summary net_view's rays, floor drops, fall height, liquid depth and the match, net_labels' nearest bins, net_action's smooth rates
+// ge:summary net_view's rays, floor drops, fall height, liquid depth and the match;
+// ge:summary net_labels' nearest bins, net_action's smooth rates
 // ge:keywords net-view net_view net_labels net_action rays floor-drop bins softmax
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp

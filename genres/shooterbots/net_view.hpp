@@ -24,21 +24,15 @@
 //          down from his head room (64 at most) `kNetGridDepth` below him, two floats: the floor's
 //          height over his own, over 64 (a step 0.28, a ledge to jump 0.6, nothing within
 //          reach -3; 1.5 a wall or a ledge out of reach) and the liquid there by its harm
-//   106    his height over the floor below him (his box traced `kNetFallReach` down), over 512:
-//          0 standing, 4 when no floor is that near (a long fall, a blast jump's top)
-//   107    how deep he is in liquid: 0 dry, 1/3 to his feet, 2/3 to his waist, 1 over his eyes
-//   108..117 THE MATCH (`NetMatch`; every value 0 when the recording does not say): the mode one
-//          of four (duel, 2on2, 4on4 for three or more a side, ffa), his side's score less the
-//          best other side's over 20 (held to +-2) and 1 when known, the time left over 1200 s
-//          (held to 0..1) and 1 when known, then HIS OWN place among every player (some play to be
-//          first whatever the team does): his rank from 0 (first) to 1 (last), and his frags less
-//          the best other player's over 20 (held to +-2), both 0 unless the lead is known
+//   106    his height over the floor below (to `kNetFallReach`) over 512; 107 his depth in liquid
+//          (0 dry, 1/3 feet, 2/3 waist, 1 eyes)
+//   108..117 THE MATCH (`NetMatch`, 0 when not known): the mode one of four, his side's lead over
+//          20 (+-2) and known, the time left over 1200 s and known, his own rank 0 (first) to 1
+//          (last) and his frags less the best other player's over 20 (some play to be first)
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
-// THE MATCH is there because people play a duel, a 2on2, a 4on4 and a free-for-all differently,
-// and a side that leads with a minute left differently from one that trails: one net conditions
-// on it instead of one net a mode. The map is not an input: the rows are kept a folder a map
-// (bots_train.hpp), so a trainer may learn a map's own habits from that.
+// THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
+// conditions on it. The map is no input: rows are kept a folder a map (bots_train.hpp).
 // THE GOALS are where the player will be a little later: for a recorded person the place he
 // really was once `kNetGoalNear` and `kNetGoalFar` units from here (hindsight); for a bot the
 // points that far along its route. By distance, never by time: a goal a second ahead tells the net
@@ -55,15 +49,13 @@
 // become a command
 // (`net_action`: each head's best, a rate read as the mean of its best bin and the two beside it
 // by their shares, so a turn is smooth and never the mean of a left and a right; `net_draw`: each
-// head's pick drawn by its odds).
-//
-// Pure, deterministic (floats, core's libm), allocation-free.
+// head's pick drawn by its odds). Pure, deterministic (floats, core's libm), allocation-free.
 //
 // ge:summary The trained bot's view and answer: 118 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
-// ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth
-// ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left rank
+// ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
+// ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
