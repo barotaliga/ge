@@ -569,3 +569,27 @@ TEST(the_effects_clock_runs_with_the_demo_and_stands_while_it_is_held) {
   CHECK(std::abs(p.fx_t - 0.3) < 1e-12);
   CHECK(cl::playback_fx_step(p, false, 0.1) == 0.1);  // not the demo's clock: the wall's
 }
+
+// `timedemo 1` makes every demo `playdemo` (or a game's `demo`) plays a timed one until
+// `timedemo 0`; `timedemo <name>` times that one; with no word it says which it is.
+TEST(timedemo_one_times_the_demos_played_after_it) {
+  ge::console::Console con{false};
+  std::string ask;
+  bool paced = false;
+  cl::add_demo_commands(con, ask, paced);
+  con.run_now("playdemo four");
+  CHECK(ask == "four" && paced);
+  con.run_now("timedemo 1");
+  CHECK(ask == "four");  // the setting names no demo
+  con.run_now("playdemo four");
+  CHECK(!paced);
+  std::vector<std::string> said;
+  con.set_sink([&said](std::string_view line) { said.emplace_back(line); });
+  con.run_now("timedemo");
+  CHECK(!said.empty() && said.back().rfind("timedemo is 1.", 0) == 0);
+  con.run_now("timedemo 0");
+  con.run_now("playdemo four");
+  CHECK(paced);
+  con.run_now("timedemo demo1");
+  CHECK(ask == "demo1" && !paced);
+}

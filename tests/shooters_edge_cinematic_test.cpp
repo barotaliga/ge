@@ -145,6 +145,18 @@ TEST(a_films_word_holds_its_last_picture_or_plays_it_again_and_a_new_film_takes_
   CHECK(cl::film_step(c, ask, files, synth, false, false, false, 60.0) && c.at_end);
   CHECK(!cl::film_step(c, ask, files, synth, true, false, false, 61.0));
   CHECK(!cl::cinematic_on(c));
+  // The game's closing films hold their last picture whatever their word.
+  std::vector<uint8_t> closing_pak;
+  CHECK(ge::vfs::write_pak({{"video/end.roq", cc::write_roq(16, 16, 10, cells, one, 0, {})},
+                            {"video/DemoEnd.roq", cc::write_roq(16, 16, 10, cells, two, 0, {})}},
+                           &closing_pak, &error));
+  CHECK_MSG(cl::add_archive(files, "pak1.pak", std::move(closing_pak), error), error);
+  for (const char* closing : {"end.roq", "DemoEnd.roq"}) {
+    ask = closing;
+    CHECK(cl::film_step(c, ask, files, synth, false, false, false, 70.0) && c.hold);
+    CHECK(cl::film_step(c, ask, files, synth, false, false, false, 90.0) && c.at_end);
+    CHECK(!cl::film_step(c, ask, files, synth, true, false, false, 91.0));
+  }
   // Round and round: after its last picture its first shows again.
   ask = "one.roq 2";
   CHECK(cl::film_step(c, ask, files, synth, false, false, false, 100.0));
