@@ -1,0 +1,88 @@
+// THE SHAPES A LIMP BODY CAN HAVE, and how one is fitted to a creature's mesh at the moment it
+// dies. A SHAPE is joints placed in a unit box (x across, -0.5..0.5; y up, 0..1; z forward,
+// -0.5..0.5), the bones between them with each one's share of the mass, and the range of angle
+// at each joint where two bones meet. Four built in: `biped()` (pelvis, spine, neck and head, two
+// legs of thigh and shin, two arms of collarbone, upper arm and forearm), `quadruped()` (a back
+// of two bones, neck and head, four legs), `chain()` (a fish, a worm, a slug: a string of bones
+// front to back) and `lump()` (one bone; something with no limbs worth the name).
+//
+// FITTING (`fit_shape`): the box is laid over the mesh's own extent in the creature's frame (its
+// origin, up and forward), so a tall thin body gets tall thin bones; then each joint is drawn
+// halfway to the middle of the mesh points nearest it, twice, so it follows the pose the creature
+// died in (an arm raised, a leg mid stride) rather than the box's. Each bone's thickness is the
+// mean distance from its axis of the points nearest it.
+//
+// ge:summary Ragdoll shapes (biped, quadruped, chain, lump) and their fit to a mesh at death
+// ge:keywords ragdoll shape biped quadruped chain lump joints bones limits fit fit_shape skeleton
+// ge:keywords auto-rig rig mesh-fit body-shape shape_by_name
+// ge:skill assets
+// ge:test tests/ragdoll_body_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "core/quat.hpp"
+
+namespace ge::ragdoll {
+
+inline constexpr int32_t kMaxJoints = 20;
+inline constexpr int32_t kMaxBones = 16;
+
+struct JointDef {
+  const char* name;
+  double x, y, z;  // in the unit box
+};
+
+struct BoneDef {
+  uint8_t a, b;  // joints; `a` is the end nearer the body's root
+  double mass;   // share, any scale (normalised over the shape)
+};
+
+// The angle at the joint two bones share, between their far ends: 180 straight.
+struct LimitDef {
+  double min_deg, max_deg;  // -1 both: held at the pose it died in
+  uint8_t parent, child;    // bones
+  int8_t hinge;             // +1: the child's far end stays behind the parent's front fin (a knee);
+                            // -1: ahead of it (an elbow); 0: either side
+};
+
+struct Shape {
+  const char* name = "";
+  int32_t joints = 0, bones = 0, limits = 0;
+  std::array<JointDef, kMaxJoints> joint{};
+  std::array<BoneDef, kMaxBones> bone{};
+  std::array<LimitDef, kMaxBones> limit{};
+};
+
+const Shape& biped();
+const Shape& quadruped();
+const Shape& chain();
+const Shape& lump();
+
+// The built-in shape called `name` ("biped", "quadruped", "chain", "lump"), or null.
+const Shape* shape_by_name(std::string_view name);
+
+// The creature's frame at death: where its origin is, which way is up and which way it faces
+// (both unit, at right angles).
+struct Frame {
+  core::Vec3 origin{0, 0, 0};
+  core::Vec3 up{0, 1, 0};
+  core::Vec3 forward{0, 0, 1};
+};
+
+// A shape laid over one mesh: each joint's place and each bone's thickness, in the world.
+struct Fit {
+  std::array<core::Vec3, kMaxJoints> joint{};
+  std::array<double, kMaxBones> thickness{};
+  core::Vec3 up{0, 1, 0}, forward{0, 0, 1};
+  double height = 1;
+};
+
+// `shape` fitted to the mesh `points` (world places, the pose it died in) in `frame`. An empty
+// mesh fits a unit box at the origin.
+Fit fit_shape(const Shape& shape, std::span<const core::Vec3> points, const Frame& frame);
+
+}  // namespace ge::ragdoll

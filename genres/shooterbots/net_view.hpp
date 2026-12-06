@@ -29,33 +29,29 @@
 //   108..117 THE MATCH (`NetMatch`, 0 when not known): the mode one of four, his side's lead over
 //          20 (+-2) and known, the time left over 1200 s and known, his own rank 0 (first) to 1
 //          (last) and his frags less the best other player's over 20 (some play to be first)
+//   118..131 HIS ARMS (`NetArms`, 0 when not known): known, the weapons he carries (slots 2..8,
+//          the axe always), shells, nails, rockets, cells and his health and armour over 100
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
 // THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
 // conditions on it. The map is no input: rows are kept a folder a map (bots_train.hpp).
-// THE GOALS are where the player will be a little later: for a recorded person the place he
-// really was once `kNetGoalNear` and `kNetGoalFar` units from here (hindsight); for a bot the
-// points that far along its route. By distance, never by time: a goal a second ahead tells the net
-// the person's speed, and a body standing still then reads "he waits here" and waits for ever. So
-// the net learns HOW a person gets somewhere, and what picks the somewhere stays the bot's own
-// planning.
+// THE GOALS: where the player is `kNetGoalNear` and `kNetGoalFar` units on (a person's real later
+// place, a bot's route); by distance, never time (a time tells the net a speed, and standing reads
+// as waiting). The net learns HOW to get somewhere; the bot's planning picks where.
+// THE ANSWER (`kNetOutputs` floats, five heads of scores side by side): the move keys as ONE pick
+// of nine (3 x (forward + 1) + (side + 1)), jump (no, yes), FIRE (0 hold, 1..8 fire with that
+// weapon slot: an instant switch rides the same command; a label not known is `kNetPickUnknown`,
+// which training skips), the yaw's turn rate (21 bins: 0 and +-7.5 x 2^k deg/s, k 0..9) and the
+// pitch's (9 bins: 0 and +-15 x 2^k, k 0..3). `net_labels` makes a command the picks, `net_action`
+// takes each head's best (a rate the mean of its best bin and its two neighbours), `net_draw` draws
+// each by its odds. Pure, deterministic (floats, core's libm), allocation-free.
 //
-// THE ANSWER (`kNetOutputs` floats, five heads of scores side by side, the highest score of a head
-// is its pick): the move keys as ONE pick of nine (3 x (forward + 1) + (side + 1): two heads
-// apart each settle on their commonest key and the pair is a combination nobody presses), jump (no,
-// yes), attack (no, yes), the yaw's turn rate (21 bins: 0 and +-7.5 x 2^k degrees/s, k 0..9,
-// counter-clockwise positive) and the pitch's (9 bins: 0 and +-15 x 2^k, k 0..3, down positive). A
-// person's command becomes the five picks (`net_labels`: each rate's nearest bin); the net's scores
-// become a command
-// (`net_action`: each head's best, a rate read as the mean of its best bin and the two beside it
-// by their shares, so a turn is smooth and never the mean of a left and a right; `net_draw`: each
-// head's pick drawn by its odds). Pure, deterministic (floats, core's libm), allocation-free.
-//
-// ge:summary The trained bot's view and answer: 118 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 132 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
 // ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
 // ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
+// ge:keywords fire weapon-choice arms ammo
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -70,14 +66,16 @@
 
 namespace ge::shooterbots {
 
-inline constexpr uint32_t kNetViewVersion = 6;
+inline constexpr uint32_t kNetViewVersion = 7;
 inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
 inline constexpr int kNetGridSide = 5;
 inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
 inline constexpr int kNetMatchInputs = 10;
-inline constexpr int kNetInputs =
-    6 + kNetRays + 2 * kNetDrops + 6 + 4 + 2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs;
+inline constexpr int kNetArmsInputs = 14;
+inline constexpr int kNetInputs = 6 + kNetRays + 2 * kNetDrops + 6 + 4 +
+                                  2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs +
+                                  kNetArmsInputs;
 inline constexpr float kNetFallReach = 2048;
 inline constexpr float kNetRayReach = 768;
 inline constexpr float kNetDropNear = 64, kNetDropFar = 192, kNetDropReach = 256;
@@ -88,8 +86,13 @@ inline constexpr double kNetTurnS = 0.1;
 
 inline constexpr int kNetHeads = 5;
 inline constexpr int kNetYawBins = 21, kNetPitchBins = 9;
-inline constexpr std::array<int, kNetHeads> kNetHeadSizes = {9, 2, 2, kNetYawBins, kNetPitchBins};
-inline constexpr int kNetOutputs = 9 + 2 + 2 + kNetYawBins + kNetPitchBins;
+inline constexpr int kNetWeaponSlots = 8;  // the classic number keys: 1 the axe .. 8 the arc
+inline constexpr int kNetFirePicks = 1 + kNetWeaponSlots;
+inline constexpr std::array<int, kNetHeads> kNetHeadSizes = {9, 2, kNetFirePicks, kNetYawBins,
+                                                             kNetPitchBins};
+inline constexpr int kNetOutputs = 9 + 2 + kNetFirePicks + kNetYawBins + kNetPitchBins;
+// A label a recording does not tell (the weapon fired with, from a recording without stats).
+inline constexpr int kNetPickUnknown = 255;
 
 // The match kinds the view tells apart: `unknown` when the recording does not say.
 enum class NetMode : uint8_t { unknown, duel, two, four, ffa };
@@ -109,17 +112,26 @@ struct NetMatch {
 const char* net_mode_name(NetMode mode);
 bool net_mode_of(std::string_view name, NetMode& out);
 
+// What the player carries, as the view reads it.
+struct NetArms {
+  bool known = false;
+  uint8_t owned = 0;  // bit k - 2 for weapon slot k (2..8); the axe (1) is always carried
+  int shells = 0, nails = 0, rockets = 0, cells = 0, health = 0, armour = 0;
+};
+
 struct NetSelf {
   shooter::Vec3f origin, velocity;  // units, units/s
   float yaw = 0, pitch = 0;         // the view, degrees
   shooter::Vec3f goal_near, goal_far;
   NetMatch match;
+  NetArms arms;
 };
 
 // What hands do in one command.
 struct NetAction {
   int forward = 0, side = 0;  // -1 back/left, 0, 1 ahead/right
-  bool jump = false, attack = false;
+  bool jump = false;
+  int fire = 0;  // 0 holds fire, 1..8 fires with that weapon slot, -1 fires with one not known
   float yaw_rate = 0, pitch_rate = 0;  // degrees/s
 };
 
