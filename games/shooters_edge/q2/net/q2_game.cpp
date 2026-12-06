@@ -1661,6 +1661,10 @@ const gs::ServerGame& make() {
     s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
     s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;
+    s.recording_done = [](void* game, std::string& path) {  // a local multiview recording, packed
+      Game& gm = *static_cast<Game*>(game);
+      return gm.net && shooters_edge::client::demo_done_take(gm.net->mvd.done, path);
+    };
     s.phase = phase;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
       return cl::hot_recorded(c, "baseq2", path);  // sv_hotspots

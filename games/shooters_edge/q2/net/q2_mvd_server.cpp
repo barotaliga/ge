@@ -95,6 +95,10 @@ void file_close(Q2Mvd& m) {
   }
   if (m.file != nullptr) std::fclose(m.file);
   m.file = nullptr;
+  // Packed for the demo master; a file the pack refuses is said and skipped.
+  if (std::string line;
+      !m.path.empty() && !shooters_edge::client::demo_done_close(m.done, m.path, line))
+    say(m, line);
 }
 
 std::vector<uint8_t> with_length(const std::vector<uint8_t>& block) {
