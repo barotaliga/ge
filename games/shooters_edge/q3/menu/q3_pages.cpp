@@ -11,7 +11,8 @@
 // - SINGLE PLAYER opens CHOOSE LEVEL: the arenas the packs' lists made for one player, in their
 //   tiers of four (training first, the final last), the tier's pictures beside the rows, the
 //   score the arena is played to and who waits there; FIGHT starts the arena to that score, and
-//   SKIRMISH opens the hosting page for a match by the player's own rules.
+//   SKIRMISH opens the hosting page for a match by the player's own rules. A tier past the first
+//   arena not yet won is shut (ACCESS DENIED); RESET asks, then starts the ladder over.
 // - SETUP opens the player's page (name, handicap, the figure and its skin picked from the files),
 // the controls (the keys, then the
 //   mouse's rows), the system's picture and sound, and the game options: one row a setting, some
@@ -49,6 +50,7 @@
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::menu {
 
@@ -337,7 +339,32 @@ constexpr Entry kQ3[] = {
      .needs = "map",
      .closes = true},
     row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
+    row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
     leave("single"),
+    // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
+    {.page = "spreset",
+     .id = "ask",
+     .text = "WARNING: This resets all of the",
+     .kind = ItemKind::label},
+    {.page = "spreset",
+     .id = "ask2",
+     .text = "single player game variables.",
+     .kind = ItemKind::label},
+    {.page = "spreset",
+     .id = "ask3",
+     .text = "Do this only if you want to",
+     .kind = ItemKind::label},
+    {.page = "spreset",
+     .id = "ask4",
+     .text = "start over from the beginning.",
+     .kind = ItemKind::label},
+    {.page = "spreset",
+     .id = "yes",
+     .text = "YES",
+     .hint = "Forget every place, medal and film.",
+     .line = "menu_own newgame; popmenu",
+     .needs = "menu_own"},
+    {.page = "spreset", .id = "no", .text = "NO", .kind = ItemKind::back},
 
     // SPECIFY SERVER: a server joined by its address, typed.
     {.page = "specify",
@@ -403,6 +430,7 @@ constexpr Entry kQ3[] = {
 constexpr PageTitle kQ3Pages[] = {
     {"main", ""},
     {"single", "CHOOSE LEVEL"},
+    {"spreset", "RESET GAME?"},
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
@@ -465,64 +493,120 @@ void offer(ge::ui::Item* row, std::vector<std::string> words) {
     if (row->choices[i] == was) row->choice = static_cast<int>(i);
 }
 
-// CHOOSE LEVEL's rows from the arena lists: the tiers (the training arena, the single-player
-// arenas four a tier in the lists' order, the final), the picked tier's arenas the packs hold,
-// and the picked arena's score and opponents. The opponents stay dimmed: FIGHT seats none.
+// A setting's words, "" when the console lacks it.
+std::string words_of(const Host& host, const std::string& name) {
+  if (host.console == nullptr) return {};
+  const ge::console::Cvar* v = host.console->cvars().find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
+// CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the
+// final, the picked tier's arenas the packs hold, and the picked arena's score and opponents.
+// It first opens on `ui_spSelection` when set, else on the first level not yet won; a tier past
+// that level's is shut (ACCESS DENIED: no arena to pick, no FIGHT). The tier and the arena
+// picked are kept in `ui_spSelection` (the tier times four and the arena's place in it).
 void fill_levels(const Host& host, ge::ui::Page& page) {
   if (page.id != "single") return;
+  const Q3Ladder ladder = q3_ladder(arenas_of(host));
   struct Tier {
     std::string name;
+    int set = 0;  // -1 the training, the tiers' count the final
     std::vector<const Q3Arena*> arenas;
   };
-  constexpr size_t kTierSize = 4;
   std::vector<Tier> tiers;
-  Tier training{"TRAINING", {}}, last{"FINAL", {}};
-  for (const Q3Arena& arena : arenas_of(host)) {
-    if (!q3_arena_plays(arena, 2)) continue;
-    if (!host.maps.empty() &&
-        std::find(host.maps.begin(), host.maps.end(), arena.map) == host.maps.end())
-      continue;
-    if (arena.special) {
-      (arena.kind == "training" ? training : last).arenas.push_back(&arena);
-      continue;
-    }
-    if (tiers.empty() || tiers.back().arenas.size() == kTierSize)
-      tiers.push_back({"TIER " + std::to_string(tiers.size() + 1), {}});
-    tiers.back().arenas.push_back(&arena);
+  const auto level = [&ladder](int n) { return ladder.levels[static_cast<size_t>(n)]; };
+  if (ladder.training >= 0) tiers.push_back({"TRAINING", -1, {level(ladder.training)}});
+  for (int t = 0; t < ladder.tiers; t++) {
+    tiers.push_back({"TIER " + std::to_string(t + 1), t, {}});
+    for (int n = t * kQ3TierSize; n < (t + 1) * kQ3TierSize; n++)
+      tiers.back().arenas.push_back(level(n));
   }
-  if (!training.arenas.empty()) tiers.insert(tiers.begin(), std::move(training));
-  if (!last.arenas.empty()) tiers.push_back(std::move(last));
+  if (ladder.final >= 0) tiers.push_back({"FINAL", ladder.tiers, {level(ladder.final)}});
+  for (Tier& t : tiers)  // an arena whose map the packs lack is left out
+    std::erase_if(t.arenas, [&host](const Q3Arena* a) {
+      return !host.maps.empty() &&
+             std::find(host.maps.begin(), host.maps.end(), a->map) == host.maps.end();
+    });
+
+  std::vector<std::string> scores;
+  for (int k = 1; k <= kQ3Skills; k++)
+    scores.push_back(words_of(host, "g_spScores" + std::to_string(k)));
+  const int current = q3_current_level(ladder, scores);
+  const int open = current < 0 ? ladder.tiers : q3_tier_of(ladder, current);
 
   ge::ui::Item* tier = page.find("tier");
   ge::ui::Item* map = page.find("map");
   if (tier == nullptr || map == nullptr) return;
+  // Picked afresh when no ladder was shown yet, or `ui_spSelection` changed since this page kept
+  // it (a tier's film opens the levels on the tier after; a reset empties it).
+  static std::string kept_last;
+  const std::string asked = words_of(host, "ui_spSelection");
+  const bool first =
+      tier->choices.empty() || tier->disabled || (asked != kept_last && !kept_last.empty());
+  int want_set = open,
+      want_arena = current >= 0 && current != ladder.training ? current % kQ3TierSize : 0;
+  if (first && !asked.empty()) {
+    const int n = server::q3_read_int(asked);
+    want_set = n < 0 ? -1 : n / kQ3TierSize;
+    want_arena = n < 0 ? 0 : n % kQ3TierSize;
+  }
   tier->disabled = map->disabled = false;
   std::vector<std::string> names;
   names.reserve(tiers.size());
   for (const Tier& t : tiers) names.push_back(t.name);
   offer(tier, std::move(names));
+  if (first)
+    for (size_t i = 0; i < tiers.size(); i++)
+      if (tiers[i].set == want_set) tier->choice = static_cast<int>(i);
   const Tier* picked = tiers.empty() ? nullptr : &tiers[static_cast<size_t>(tier->choice)];
+  const bool shut = picked != nullptr && picked->set > open;
   names.clear();
-  if (picked != nullptr)
+  if (picked != nullptr && !shut)
     for (const Q3Arena* a : picked->arenas) names.push_back(a->map);
   offer(map, std::move(names));
-  const Q3Arena* arena =
-      picked != nullptr ? picked->arenas[static_cast<size_t>(map->choice)] : nullptr;
+  if (shut) map->choices = {"ACCESS DENIED"};
+  if (first && !shut && want_arena < static_cast<int>(map->choices.size()))
+    map->choice = want_arena;
+  const Q3Arena* arena = picked != nullptr && !shut && !picked->arenas.empty()
+                             ? picked->arenas[static_cast<size_t>(map->choice)]
+                             : nullptr;
+  if (picked != nullptr && host.console != nullptr &&
+      host.console->cvars().find("ui_spSelection") != nullptr) {
+    const std::string kept = std::to_string(picked->set * kQ3TierSize + (shut ? 0 : map->choice));
+    if (asked != kept)
+      host.console->cvars().set("ui_spSelection", kept, ge::console::Source::local);
+    kept_last = kept;
+  }
+
+  // What the look draws beside the rows: each arena's mark and the medals.
+  Q3LevelsShown& shown = q3_levels_shown();
+  shown.won_at.clear();
+  if (picked != nullptr && !shut)
+    for (const Q3Arena* a : picked->arenas)
+      shown.won_at.push_back(q3_won_at(scores, ladder.level_of(a->map)));
+  const std::string awards = words_of(host, "g_spAwards");
+  for (size_t m = 0; m < shown.medals.size(); ++m)
+    shown.medals[m] =
+        std::max(0, server::q3_read_int(server::q3_info_get(awards, "a" + std::to_string(m))));
+  shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
+      shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
 
   if (ge::ui::Item* score = page.find("score")) {
     score->disabled = arena == nullptr;
-    offer(score, {arena != nullptr && arena->fraglimit > 0 ? std::to_string(arena->fraglimit)
-                                                           : std::string("20")});
+    offer(score, {arena == nullptr       ? std::string("NONE")
+                  : arena->fraglimit > 0 ? std::to_string(arena->fraglimit)
+                                         : std::string("20")});
   }
   if (ge::ui::Item* bots = page.find("bots")) {
     std::string who = arena != nullptr ? arena->bots : std::string();
     for (char& c : who) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
     bots->choices = {who.empty() ? std::string("NONE") : who};
     bots->choice = 0;
-    bots->disabled = true;
+    bots->disabled = arena == nullptr;
   }
-  if (ge::ui::Item* fight = page.find("fight"))
-    fight->disabled = fight->disabled || arena == nullptr;
+  if (ge::ui::Item* fight = page.find("fight"))  // its line starts the arena on this machine
+    fight->disabled =
+        arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
 }
 
 // A setting of the window's server, else the client's ("" when neither has it).
