@@ -18,6 +18,7 @@
 #include "gamecli/gamecli.hpp"
 #include "net/udp_socket.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace ga = ge::account;
@@ -127,7 +128,7 @@ TEST(gamecli_account_signs_up_signs_in_and_makes_a_code) {
   CHECK_MSG(run({"account", "code", "Ranger", "--password=not it at all"}, out, root) == 1, out);
   j = parse(out);
   CHECK_MSG(j["error"].text.find("password") != std::string::npos, out);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(gamecli_account_refuses_a_service_whose_key_changed) {
@@ -154,7 +155,7 @@ TEST(gamecli_account_refuses_a_service_whose_key_changed) {
   CHECK_MSG(run({"account", "signin", "Ranger", "--password=long enough"}, out, root) == 1, out);
   ge::core::FlatJson j = parse(out);
   CHECK_MSG(j["error"].text.find("another key") != std::string::npos, out);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(gamecli_friends_add_see_each_other_and_invite) {

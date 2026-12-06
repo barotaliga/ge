@@ -18,6 +18,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace ce = ge::classicenhance;
@@ -146,7 +147,7 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   ge::classic::Palette palette;
   for (size_t i = 0; i < palette.rgb.size(); i++) palette.rgb[i] = uint8_t(i);
   const fs::path dir = fs::temp_directory_path() / "ge_ce_q2_models_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   ce::ModelStats stats;
   ce::EnhanceOptions t;
   t.scale = 1;
@@ -167,7 +168,7 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
     CHECK(
         fs::exists(dir / "sprites" / "flash" / ((f < 10 ? "0" : "") + std::to_string(f) + ".png")));
   }
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 // Quake II's explosion models and the BFG's burst are the engine's explosion's to draw in their

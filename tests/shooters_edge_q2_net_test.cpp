@@ -51,6 +51,7 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge_q2_rig.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/search.hpp"
@@ -993,7 +994,7 @@ TEST(a_client_fetches_what_it_lacks_and_ours_keeps_it_in_its_archive) {
   };
   auto r = rig(cfg);
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_q2_fetch";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   int told = 0, untold = 0;
   cn::Q2ClientConfig ours;
   ours.name = "ours";
@@ -1039,7 +1040,7 @@ TEST(a_client_fetches_what_it_lacks_and_ours_keeps_it_in_its_archive) {
   CHECK(!std::filesystem::exists(dir / "pak1.partial.pak"));
   CHECK(b.downloaded.size() == 2 && b.downloads_refused == 1 && stock_told == 0);
   CHECK(b.downloaded.count("maps/hall.bsp") == 0);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_download_cut_short_is_resumed_from_what_is_held) {
@@ -1056,7 +1057,7 @@ TEST(a_download_cut_short_is_resumed_from_what_is_held) {
   };
   auto r = rig(cfg);
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_q2_resume";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir / "players/male");
   {
     std::ofstream held(dir / "players/male/red.pcx.tmp", std::ios::binary);
@@ -1094,7 +1095,7 @@ TEST(a_download_cut_short_is_resumed_from_what_is_held) {
   CHECK(b.downloaded["players/male/red.pcx"] == red);
   CHECK_MSG(adds == 2 && fresh_adds == 1 && added == red.size(),
             std::to_string(adds) + " adds, " + std::to_string(fresh_adds) + " fresh");
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(each_client_is_sent_only_what_it_may_see) {

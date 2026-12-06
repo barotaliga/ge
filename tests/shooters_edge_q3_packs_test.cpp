@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 
 using namespace shooters_edge::net;
@@ -223,7 +224,7 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
 TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_pack) {
   namespace br = ge::brush;
   const fs::path base = fs::temp_directory_path() / "ge_q3_packs";
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -362,5 +363,5 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   CHECK(last_of(2, Q3ClientEvent::Kind::unfetched).find("does not send files") !=
         std::string::npos);
   gs::server_close(server);
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
 }

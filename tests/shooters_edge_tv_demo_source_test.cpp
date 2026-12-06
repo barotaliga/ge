@@ -21,6 +21,7 @@
 #include "net/file_server.hpp"
 #include "shooters_edge/client/demo_dzip.hpp"
 #include "shooters_edge/client/tv_demo_source.hpp"
+#include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "vfs/zip.hpp"
 
@@ -263,7 +264,7 @@ TEST(an_item_is_listed_by_ranges_and_each_recording_fetched_as_its_own_range) {
 TEST(a_recording_a_viewer_asks_for_is_fetched_into_the_cache_and_read_from_it_later) {
   const std::filesystem::path cache =
       std::filesystem::temp_directory_path() / "ge_tv_demo_source_test_cache";
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
   std::string key;
   std::vector<uint8_t> want;
   {
@@ -316,7 +317,7 @@ TEST(a_recording_a_viewer_asks_for_is_fetched_into_the_cache_and_read_from_it_la
   node.wanted = {key};
   cl::source_hold_step(h, node, 1, log);
   CHECK(node.library.size() == 1 && node.library[0].sha256 == key && h.fetched == 0);
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
 }
 
 namespace {

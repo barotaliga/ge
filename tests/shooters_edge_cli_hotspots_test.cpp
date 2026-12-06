@@ -17,6 +17,7 @@
 #include "shooterbots/hotspots.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -32,7 +33,7 @@ int secli(const std::vector<std::string>& args, std::string& out) {
 // A fresh folder with the scripted match in it twice under two names (one moved a little).
 fs::path folder() {
   const fs::path dir = fs::temp_directory_path() / "ge_cli_hotspots_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir / "demos");
   cl::MatchScript s = cl::highlight_match();
   for (const char* name : {"first.mvd", "second.mvd"}) {

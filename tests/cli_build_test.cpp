@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "cli/build.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::cli;
 
@@ -96,7 +97,7 @@ TEST(failed_tests_and_their_harness_lines_become_findings) {
 // CMake presets, so its configure fails, and the finding says it was the ref's).
 TEST(lab_before_checks_the_ref_out_into_a_worktree) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_build_test_before";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo);
   const std::string git = "git -C \"" + repo.generic_string() + "\" ";
   const std::string quiet =
@@ -122,7 +123,7 @@ TEST(lab_before_checks_the_ref_out_into_a_worktree) {
   for (const auto& e : fs::directory_iterator(repo / "build" / "before"))
     tree = fs::exists(e.path() / ".git");
   CHECK(tree);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 // `ge lab before` refuses a tag that is not a plain name before it builds anything.

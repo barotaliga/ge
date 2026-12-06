@@ -308,6 +308,15 @@ jobs:
       # main saved and hit 20%.
       CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || '800M' }}
     steps:
+      # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
+      # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
+      # which no step uses, give back about 25 GB.
+      - name: Room on the disk for the debug row's tests
+        if: runner.os == 'Linux' && matrix.preset == 'debug'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v5
       - name: Install Ninja and ccache (macOS)
         if: runner.os == 'macOS'
@@ -343,17 +352,31 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }}
-      - run: ccache --show-stats
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # The debug row keeps line tables only (-g1): ASan's stacks still name file and line, and
+      # each test executable is about a tenth of the 1 GB it is with full debug information.
+      - run: >-
+          cmake --preset ${{ matrix.preset }}
+          ${{ matrix.preset == 'debug' && '-DCMAKE_CXX_FLAGS_DEBUG=-g1 -DCMAKE_C_FLAGS_DEBUG=-g1' || '' }}
+      - if: matrix.preset != 'debug'
+        run: cmake --build --preset ${{ matrix.preset }}
+      # Even so the debug row's 1,200 test executables come to about 100 GB, more than the
+      # runner's disk (ld died of a bus error with 108 GB free): they are built, run and deleted
+      # 200 at a time. The row is Linux x64, so GPU and window tests are required (below).
+      - name: build, run and delete the tests a batch at a time (debug)
+        if: matrix.preset == 'debug'
+        env:
+          GE_GPU_REQUIRE: "1"
+        run: tools/test-batches.sh debug 200 xvfb-run -a
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+      - if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@v4
         with:
           path: .cache/ccache
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
       # Linux x64 has Dawn and lavapipe: there a GPU or window test that skips is a failure.
       - name: ctest (Linux x64, GPU and window tests required)
-        if: runner.os == 'Linux' && runner.arch == 'X64'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.preset != 'debug'
         env:
           GE_GPU_REQUIRE: "1"
         run: xvfb-run -a ctest --preset ${{ matrix.preset }}
@@ -548,6 +571,24 @@ jobs:
           path: .cache/ccache
           key: ccache-windows-2025-msvc-release-${{ github.sha }}
       - run: ctest --preset release
+      # What a red Windows round leaves to read from a Linux container, kept a week: the sample
+      # server's logs and the pictures of the CPU-drawn labs that differ only here.
+      - name: Keep what failed (Windows)
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/failures | Out-Null
+          Copy-Item "$env:TEMP/ge_server_spawn_run" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          foreach ($lab in 'se-bots', 'se-team') {
+            Copy-Item "build/release/previews/$lab" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-failures
+          path: build/failures
+          retention-days: 7
+          if-no-files-found: ignore
 
   # clang-tidy's bug-finding checks (.clang-tidy), in parallel, over the files the change can
   # reach: each changed .cpp and each .cpp that includes a changed header (tools/lint.sh); a

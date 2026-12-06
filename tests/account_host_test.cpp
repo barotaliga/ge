@@ -12,6 +12,7 @@
 
 #include "account/store_text.hpp"
 #include "check.hpp"
+#include "temp_dir.hpp"
 
 namespace ga = ge::account;
 namespace gn = ge::net;
@@ -23,7 +24,7 @@ constexpr int64_t kT0 = 1794500000ll * 1000000;
 
 std::string fresh_dir(const char* name) {
   const fs::path p = fs::temp_directory_path() / name;
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   fs::create_directories(p);
   return p.string();
 }
@@ -47,7 +48,7 @@ TEST(account_key_is_made_once_and_read_back) {
   std::ofstream(path) << "not a key\n";
   CHECK(!ga::load_or_make_key(path, b, made, error));
   CHECK(error.find("64 hex digits") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(account_store_file_reads_back_and_drops_a_cut_line) {
@@ -73,7 +74,7 @@ TEST(account_store_file_reads_back_and_drops_a_cut_line) {
   warning.clear();
   CHECK(ga::load_store(path, again, ga::HashCost{8, 1}, kT0, warning, error));
   CHECK(again.accounts.size() == 2 && warning.empty());
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(account_host_opens_on_loopback) {
@@ -96,5 +97,5 @@ TEST(account_host_opens_on_loopback) {
   CHECK(ga::are_friends(again.svc.friends, 3, 4) && ga::blocks(again.svc.friends, 5, 3));
   CHECK(again.svc.friends.log.empty());
   ga::host_close(again);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

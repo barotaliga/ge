@@ -24,6 +24,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/classic_art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "temp_dir.hpp"
 #include "vfs/wad.hpp"
 
 namespace se = shooters_edge::hud;
@@ -497,7 +498,7 @@ TEST(every_look_lays_out_on_the_screen_at_a_desktop_and_an_upright_phone) {
 TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_se_hud_classic_art_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   ge::lab::Picture tiny;
   tiny.width = 24, tiny.height = 24;
@@ -520,7 +521,7 @@ TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   std::filesystem::remove(dir / "face_p3.png");
   CHECK(!se::classic_art(dir, &a, &error));
   CHECK(error.find("face_p3") != std::string::npos);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) {

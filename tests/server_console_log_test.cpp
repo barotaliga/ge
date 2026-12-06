@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "server/console_log.hpp"
+#include "temp_dir.hpp"
 
 namespace gs = ge::server;
 namespace fs = std::filesystem;
@@ -28,7 +29,7 @@ std::string slurp(const fs::path& p) {
 
 TEST(the_console_log_writes_every_line_and_reopens_on_a_change) {
   const fs::path root = fs::temp_directory_path() / "ge_server_console_log_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path file = root / "logs" / "console.log";
   std::tm now{};
   now.tm_year = 126;
@@ -62,5 +63,5 @@ TEST(the_console_log_writes_every_line_and_reopens_on_a_change) {
     CHECK(said == "Closing console log.\n" && log.file == nullptr);
     CHECK(slurp(file) == "third\nClosing console log.\n");
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

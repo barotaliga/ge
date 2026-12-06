@@ -361,7 +361,7 @@ class Checker {
         unary(op, V::f64, V::i64);
         return;
       case 10:
-        if (r_.byte() != 0 || r_.byte() != 0) {
+        if (r_.u32() != 0 || r_.u32() != 0) {
           r_.fail("a memory.copy between memories other than 0");
           return;
         }
@@ -373,7 +373,7 @@ class Checker {
         emit(op);
         return;
       case 11:
-        if (r_.byte() != 0) {
+        if (r_.u32() != 0) {
           r_.fail("a memory.fill of a memory other than 0");
           return;
         }
@@ -447,7 +447,9 @@ class Checker {
         return;
       case 0x11: {
         const uint32_t type = r_.u32();
-        if (r_.byte() != 0 || !m_.has_table) {
+        // The table's index is a LEB128 number: one zero byte, or zero padded to five bytes as a
+        // linker leaves a relocated index.
+        if (r_.u32() != 0 || !m_.has_table) {
           r_.fail("a call_indirect through a table other than 0");
           return;
         }
@@ -599,7 +601,7 @@ class Checker {
         return;
       case 0x3f:
       case 0x40:
-        if (r_.byte() != 0 || !m_.has_memory) {
+        if (r_.u32() != 0 || !m_.has_memory) {
           r_.fail("memory.size or memory.grow of a memory other than 0");
           return;
         }

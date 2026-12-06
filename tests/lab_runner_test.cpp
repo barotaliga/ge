@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "lab/lab.hpp"
 #include "lab/runner.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::lab;
@@ -115,7 +116,7 @@ TEST(usage_errors_exit_2) {
 }
 
 TEST(a_run_writes_its_files) {
-  fs::remove_all(dir());
+  ge::test::clear_dir(dir());
   CHECK(run({"toy", "--n=4"}) == 0);
   const std::string d = dir() + "/toy";
   CHECK(slurp(d + "/metrics.tsv").find("n-squared\t16\tcount\tdeterministic") != std::string::npos);
@@ -140,7 +141,7 @@ TEST(tag_and_compare) {
 }
 
 TEST(shots_draws_only_the_named_ones) {
-  fs::remove_all(dir());
+  ge::test::clear_dir(dir());
   const std::string d = dir() + "/pair";
   CHECK(run({"pair"}) == 0);
   const std::string asked = slurp(d + "/asked.png"), dropped = slurp(d + "/dropped.png");
@@ -162,7 +163,7 @@ TEST(shots_draws_only_the_named_ones) {
 }
 
 TEST(cvars_reach_a_lab_that_reads_them_and_fail_one_that_does_not) {
-  fs::remove_all(dir());
+  ge::test::clear_dir(dir());
   CHECK(run({"pair", "--tag=lit"}) == 0);
   CHECK(run({"pair", "--cvars=dark"}) == 0);
   CHECK(slurp(dir() + "/pair/asked.png") != slurp(dir() + "/pair@lit/asked.png"));
@@ -216,7 +217,7 @@ TEST(digest_baseline_as_a_directory_of_one_file_a_lab) {
   // The repository's form: tests/digests/<lab>.txt, so two pull requests moving different labs
   // touch different files and never conflict.
   const std::string base = dir() + "/digests";
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
   CHECK(run({"toy", "--smoke", "--write-digests=" + base}) == 0);
   const std::string toy = slurp(base + "/toy.txt");
   CHECK_MSG(toy.size() == 17 && toy.back() == '\n', toy);  // 16 hex digits and a newline

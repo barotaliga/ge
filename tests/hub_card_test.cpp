@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "hub/pages.hpp"
 #include "hub/stills.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::net;
 using namespace ge::hub;
@@ -149,7 +150,7 @@ TEST(names_from_the_wire_are_plain_file_names) {
 
 TEST(stills_are_kept_by_key_and_drawn_again_when_it_changes) {
   const fs::path dir = fs::temp_directory_path() / "hub_card_test_stills";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   int drawn = 0;
   std::string key = "k0001";
   HubStills game;
@@ -221,5 +222,5 @@ TEST(stills_are_kept_by_key_and_drawn_again_when_it_changes) {
     CHECK(s.make_waiting() == 1 && drawn == 2);
     CHECK(fs::exists(dir / "q1" / "dm2-k0002.jpg") && !fs::exists(dir / "q1" / "dm2-k0001.jpg"));
   }
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

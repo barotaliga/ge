@@ -21,6 +21,7 @@
 #include "mod/sha256.hpp"
 #include "net/address.hpp"
 #include "replay/stream.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::hub;
 
@@ -123,7 +124,7 @@ TEST(demo_fetched_from_a_real_hub) {
   ge::replay::stream_finish(w, {{"duration_ms", "1000"}});
   Archive a;
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-hub-link";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string err;
   CHECK(archive_open(a, dir.string(), err));
   DemoRow row;
@@ -155,5 +156,5 @@ TEST(demo_fetched_from_a_real_hub) {
   CHECK(!missing && has(missing_err, "does not have that demo"));
   std::vector<uint8_t> nowhere;
   CHECK(!fetch_demo("hub.invalid;rm", row.sha, nowhere, err));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

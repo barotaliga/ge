@@ -76,7 +76,19 @@ TEST(a_blow_jolts_the_head_from_its_side_and_shows_the_attacker) {
   ps.damage_event = 2;
   ps.damage_yaw = ps.damage_pitch = 255;  // from nowhere: a fall
   client::q3_hud_see(m, ps, 4000);
-  CHECK(m.hurt_since == 4000 && m.hurt_side == 0);
+  CHECK(m.hurt_since == 4000 && m.hurt_side == 0 && m.hurt_up == 0);
+  CHECK(m.hurt_kick == 8);  // 20 at full health: 20 x 40/100
+  ps.damage_event = 3;
+  ps.damage_count = 2;
+  ps.stats[cl::kQ3StatHealth] = 30;
+  ps.damage_yaw = 128;   // from straight ahead...
+  ps.damage_pitch = 16;  // ...and some 22.6 degrees below: the blow pushes up
+  client::q3_hud_see(m, ps, 5000);
+  CHECK_MSG(std::fabs(m.hurt_up - 0.416F) < 0.001F, std::to_string(m.hurt_up));
+  CHECK(std::fabs(m.hurt_side) < 0.02F && m.hurt_kick == 5);  // the least kick
+  hud::Q3HudInput in;
+  client::q3_hud_fill(m, ps, 5000, in);
+  CHECK(in.hurt_up == m.hurt_up && in.hurt_kick == 5);
 }
 
 TEST(ammunition_is_low_under_five_seconds_of_fire_and_out_at_none) {

@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "core/json_read.hpp"
 #include "shooter/pmove_tool.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 
@@ -49,7 +50,7 @@ TEST(the_list_names_every_recorded_scenario) {
 
 TEST(a_scenario_answers_its_worst_errors_a_thinned_table_and_three_charts) {
   const fs::path dir = fs::temp_directory_path() / "ge_shooter_pmove_tool_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   ge::core::FlatJson m;
   CHECK((run({"pmove", "strafe_jump", "--chart=" + (dir / "sj").string()}, m)) == (0));
   CHECK((m["scenario"].text) == (std::string("strafe_jump")));
@@ -72,7 +73,7 @@ TEST(a_scenario_answers_its_worst_errors_a_thinned_table_and_three_charts) {
     for (const char* ext : {".svg", ".png"})
       CHECK(fs::file_size(dir / (std::string("sj-") + v + ext)) > 100);
   CHECK((m["charts.5"].text.empty()) == (false));
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(every_keeps_one_line_in_n) {

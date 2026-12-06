@@ -16,6 +16,7 @@
 
 #include "check.hpp"
 #include "services/sim_store.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::services;
 namespace fs = std::filesystem;
@@ -200,7 +201,7 @@ TEST(each_player_sees_only_what_they_may_and_queries_sort_filter_and_page) {
 
 TEST(the_offline_store_keeps_items_and_subscriptions) {
   const fs::path dir = fs::temp_directory_path() / "ge_services_workshop_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   ItemId id = 0;
   {
     std::string error;
@@ -227,5 +228,5 @@ TEST(the_offline_store_keeps_items_and_subscriptions) {
   CHECK(o.backend->item_read(id, "readme.txt", bytes) == Result::ok && bytes.size() == 2);
   o.backend->submit_item(0, draft("second"), files(1, 1));
   CHECK(poll(*o.backend, 0)[0].item == id + 1);  // the next id survived too
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

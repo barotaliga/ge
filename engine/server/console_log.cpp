@@ -38,7 +38,8 @@ void console_log_update(ConsoleLog& log, int mode, std::string_view folder, std:
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);
   const std::string path = (dir / (std::string(name) + ".log")).generic_string();
-  log.file = std::fopen(path.c_str(), mode == 1 ? "w" : "a");
+  // Binary: every line ends in one newline on every platform, as the file is read back.
+  log.file = std::fopen(path.c_str(), mode == 1 ? "wb" : "ab");
   if (log.file == nullptr) {
     said += "Couldn't open " + path + " for logging.\n";
     return;

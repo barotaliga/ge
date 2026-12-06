@@ -24,6 +24,7 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -39,7 +40,7 @@ std::string read_all(const fs::path& p) {
 
 TEST(places_are_made_in_the_game_saved_and_read_when_the_map_starts) {
   const fs::path game = fs::temp_directory_path() / "ge_se_place_names";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   ge::console::Console con;
   cl::PlaceNames p;
   p.game_dir = game;
@@ -89,7 +90,7 @@ TEST(places_are_made_in_the_game_saved_and_read_when_the_map_starts) {
 
 TEST(q2_s_loc_sub_commands_edit_the_same_places) {
   const fs::path game = fs::temp_directory_path() / "ge_se_place_names_two";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   ge::console::Console con;
   cl::PlaceNames p;
   p.game_dir = game;
@@ -174,7 +175,7 @@ TEST(the_first_game_has_the_place_macros_too) {
 
 TEST(a_loc_file_is_found_whatever_its_letter_case) {
   const fs::path game = fs::temp_directory_path() / "ge_se_place_names_five";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   fs::create_directories(game / "LOCS");
   std::ofstream(game / "LOCS" / "DM6.Loc") << "0 0 0 tower\n";
   ge::console::Console con;
@@ -187,7 +188,7 @@ TEST(a_loc_file_is_found_whatever_its_letter_case) {
   });
   cl::map_started(p, cl::qw_adapter(), files, "dm6");
   CHECK(p.locs.points.size() == 1 && p.locs.points[0].name == "tower");
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
 }
 
 TEST(a_chat_line_s_percent_l_becomes_the_place_the_player_is_in) {

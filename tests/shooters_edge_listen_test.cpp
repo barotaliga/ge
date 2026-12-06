@@ -61,6 +61,7 @@
 #include "shooters_edge/server/qvm_test_mod.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -247,7 +248,7 @@ TEST(a_save_slot_reads_as_our_title_or_the_classic_comment) {
   namespace fs = std::filesystem;
   cl::SearchPath files;
   files.folder = (fs::temp_directory_path() / "ge_se_slot_test").string();
-  fs::remove_all(files.folder);
+  ge::test::clear_dir(files.folder);
   std::string error;
   CHECK(cl::save_label(files, "s0").empty());  // an empty slot
   std::vector<uint8_t> ours;
@@ -264,7 +265,7 @@ TEST(a_save_slot_reads_as_our_title_or_the_classic_comment) {
                      error, true),
       error);
   CHECK(cl::save_label(files, "s1") == "the far room kills: 1/9");
-  fs::remove_all(files.folder);
+  ge::test::clear_dir(files.folder);
 }
 
 TEST(a_map_the_packs_do_not_have_is_named_with_the_next_step) {
@@ -1412,7 +1413,7 @@ TEST(a_q2_recording_keeps_the_remix_its_server_played_with) {
   const cl::RemixSettings told = cl::remix_told(d.state.serverinfo);
   CHECK(told.enabled);
   CHECK_MSG(told.items == "q1", told.items);
-  std::filesystem::remove_all(files.folder);
+  ge::test::clear_dir(files.folder);
 }
 
 // `record` in Quake II's single-player game writes the player's view alone; a companion seated
@@ -1462,7 +1463,7 @@ TEST(a_q2_coop_game_records_every_player_s_view) {
   }
   CHECK_MSG(frames == 20, std::to_string(frames) + " " + error);
   CHECK_MSG(cl::mvd2_follow(d, 1, error), error);
-  std::filesystem::remove_all(files.folder);
+  ge::test::clear_dir(files.folder);
 }
 
 // A HELPER (`addbot expert helper`) works the level near the people rather than at the player's

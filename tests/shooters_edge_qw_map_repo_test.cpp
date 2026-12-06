@@ -23,6 +23,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -76,7 +77,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
 
   // The server: a game folder with no such map.
   const fs::path root = fs::temp_directory_path() / "ge_se_qw_map_repo";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   CHECK_MSG(ge::vfs::write_pak({{"readme.txt", std::vector<uint8_t>(4, 'x')}}, &own, &error),
             error);
   put(root / se::kGameFolder / "pak0.pak", own);
@@ -143,5 +144,5 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   // Served twice: once to the server, once to the client (nothing else asked was there).
   CHECK_MSG(web.stats.served == 2, "served " + std::to_string(web.stats.served) + " times");
   gs::server_close(s);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

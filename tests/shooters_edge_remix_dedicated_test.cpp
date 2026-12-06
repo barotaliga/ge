@@ -24,6 +24,7 @@
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
@@ -74,7 +75,7 @@ struct Installs {
   fs::path root = fs::temp_directory_path() / "ge_se_remix_dedicated";
   fs::path q1 = root / "quake", q2 = root / "quake2";
   Installs() {
-    fs::remove_all(root);
+    ge::test::clear_dir(root);
     const ge::classic::content::Profile& one = ge::classic::content::q1_profile();
     const ge::classic::content::Profile* two = ge::classic::content::find_profile("q2");
     CHECK(two != nullptr);

@@ -19,6 +19,7 @@
 #include "server/process.hpp"
 #include "server/sample.hpp"
 #include "server/spawn.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gs = ge::server;
@@ -87,7 +88,7 @@ TEST(server_spawn_records_are_kept_listed_and_forgotten) {
   std::string error;
   CHECK(!gs::spawn_server(bad, none, error));
   CHECK_MSG(error.find("no port") != std::string::npos, error);
-  fs::remove_all(state);
+  ge::test::clear_dir(state);
 }
 
 TEST(server_spawn_a_started_server_answers_is_found_again_and_stops) {
@@ -138,5 +139,5 @@ TEST(server_spawn_a_started_server_answers_is_found_again_and_stops) {
   CHECK(!gs::process_alive(h.pid));
   CHECK(gs::hosted_list(state.string()).empty());
   CHECK(!gs::server_answers(ask.port, protocol, 600));
-  fs::remove_all(state);
+  ge::test::clear_dir(state);
 }
