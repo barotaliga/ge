@@ -237,10 +237,10 @@ jobs:
           if [ "$FULL" = true ] || { [ "$EVENT" = push ] && [ "$SCAFFOLD" = true ]; }; then PACKAGE=true; fi
           ROW_MAC='{"os":"macos-15","cxx":"clang++","preset":"release"}'
           ROW_GCC='{"os":"ubuntu-24.04","cxx":"g++","preset":"release"}'
-          # The debug+ASan row is three jobs: the tests, and the labs' smoke slices in two halves
-          # (`part`, `half`). In one job the build (40 minutes), the tests (70) and the slices
+          # The debug+ASan row is five jobs: the tests, and the labs' smoke slices in four quarters
+          # (`part`, `quarter`). In one job the build (40 minutes), the tests (70) and the slices
           # (about 100 under ASan, two at a time) passed its 150-minute limit.
-          ROWS_DEBUG='{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"tests"},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","half":1},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","half":2}'
+          ROWS_DEBUG='{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"tests"},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":1},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":2},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":3},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":4}'
           ROWS_LINUX="$ROWS_DEBUG"',{"os":"ubuntu-24.04","cxx":"clang++","preset":"release"},{"os":"ubuntu-24.04-arm","cxx":"g++","preset":"release"}'
           # Main's push: macOS and the GCC release row (it saves the cache the queue's compile
           # reads). The daily run and `full-ci`: every row.
@@ -290,7 +290,7 @@ jobs:
           fi
 
   test:
-    name: test (${{ matrix.os }}, ${{ matrix.cxx }}, ${{ matrix.preset }}${{ matrix.part && format(', {0}{1}', matrix.part, matrix.half && format(' {0}/2', matrix.half) || '') || '' }})
+    name: test (${{ matrix.os }}, ${{ matrix.cxx }}, ${{ matrix.preset }}${{ matrix.part && format(', {0}{1}', matrix.part, matrix.quarter && format(' {0}/4', matrix.quarter) || '') || '' }})
     needs: gates
     if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
     runs-on: ${{ matrix.os }}
@@ -373,14 +373,16 @@ jobs:
           GE_GPU_REQUIRE: "1"
           TEST_BATCHES_SKIP: ^labs_smoke_[0-9]+$
         run: tools/test-batches.sh debug 200 xvfb-run -a
-      # Half of the labs' smoke slices under ASan: every other one of the slices CTest lists
-      # (`half` 1 the first, third, ...; 2 the second, fourth, ...), so the two jobs together run
-      # every slice whatever GE_LABS_SHARDS is, and a slice no job ran cannot be left out quietly.
-      - name: the labs' smoke slices, one half (debug)
+      # A quarter of the labs' smoke slices under ASan: every fourth one of the slices CTest lists
+      # (`quarter` 1 the first, fifth, ...), so the four jobs together run every slice whatever
+      # GE_LABS_SHARDS is, and a slice no job ran cannot be left out quietly. ONE SLICE AT A TIME
+      # (-j1): two ASan slices side by side starved the 16 GB runner, which lost its connection
+      # 140 minutes in with no log (PR 2142's run); alone, three slices take about 50 minutes.
+      - name: the labs' smoke slices, one quarter (debug)
         if: matrix.preset == 'debug' && matrix.part == 'labs'
         env:
           GE_GPU_REQUIRE: "1"
-          HALF: ${{ matrix.half }}
+          QUARTER: ${{ matrix.quarter }}
         run: |
           # Every program, not the labs alone: a lab starts some beside it (server-launch runs the
           # sample server). No test executable: the tests job builds those.
@@ -390,9 +392,9 @@ jobs:
           mapfile -t slices < <(ctest --preset debug -N -R '^labs_smoke_[0-9]+$' | sed -n 's/^ *Test *#[0-9]*: *//p')
           if [ "${#slices[@]}" -eq 0 ]; then echo "::error::no labs_smoke_N case is registered; tests/CMakeLists.txt names them"; exit 1; fi
           pick=()
-          for i in "${!slices[@]}"; do if [ $((i % 2 + 1)) -eq "$HALF" ]; then pick+=("${slices[$i]}"); fi; done
-          echo "half $HALF of ${#slices[@]} slices: ${pick[*]}"
-          xvfb-run -a ctest --preset debug -R "^($(IFS='|'; echo "${pick[*]}"))\$"
+          for i in "${!slices[@]}"; do if [ $((i % 4 + 1)) -eq "$QUARTER" ]; then pick+=("${slices[$i]}"); fi; done
+          echo "quarter $QUARTER of ${#slices[@]} slices: ${pick[*]}"
+          xvfb-run -a ctest --preset debug -j 1 -R "^($(IFS='|'; echo "${pick[*]}"))\$"
 
       - if: ${{ !cancelled() }}
         run: ccache --show-stats
