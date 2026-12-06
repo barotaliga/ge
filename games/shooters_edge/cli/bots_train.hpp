@@ -4,8 +4,9 @@
 // genres/shooterbots/net.hpp, the server's `sv_botnet` bots/bot_net.hpp).
 //
 //   bots train <recording|folder>...   every recording named or found under a folder that the store
-//       has not trained on yet is read into training rows (a client recording today: the one
-//       format that keeps a player's commands), each map's rows kept in the store; then the
+//       has not trained on yet is read into training rows (a client recording, its player's; or a
+//       QuakeWorld server's own recording with its commands track, every player's: the formats
+//       that keep players' commands), each map's rows kept in the store; then the
 //       trainer goes on from the store's last net (of this view; `--fresh` starts from nothing)
 //       over all of the new rows and a share of the old (`--old`, default 0.2: rehearsal, so the
 //       net does not forget older games) and writes the net. Going on is what makes the share

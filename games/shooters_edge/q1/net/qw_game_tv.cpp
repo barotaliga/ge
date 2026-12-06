@@ -54,7 +54,20 @@ void watch_view(const void* w, int player, std::vector<uint8_t>& out) {
   mv_player_view(*static_cast<const MvState*>(w), player, out);
 }
 
+void watch_place(const void* w, int slot, shooters_edge::server::WatchPlace& out) {
+  const MvState& m = *static_cast<const MvState*>(w);
+  if (slot < 0 || slot >= 32 || m.broken) return;
+  const MvPlayer& p = m.players[slot];
+  out.in = p.frame >= 0 && p.frame == m.frames;
+  out.alive = out.in && !p.dead && !p.gib && m.stats[slot][0] > 0;
+  out.origin = p.origin;
+  out.pitch = p.angles.x;
+  out.yaw = p.angles.y;
+}
+
 }  // namespace
+
+shooters_edge::server::WatchPlaceFn qw_watch_place() { return watch_place; }
 
 void qw_tv_commands(const QwServer& s, std::vector<ge::replay::PlayerCommand>& out) {
   if (s.game != nullptr) shooters_edge::server::ran_commands(s.game->sv, out);

@@ -27,6 +27,7 @@
 
 #include "server/server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
+#include "shooters_edge/server/watch_place.hpp"
 
 namespace shooters_edge::net {
 
@@ -40,5 +41,8 @@ void q2_player_view(const shooters_edge::server::RulesCommon& c, int slot,
 void q2_tv_state(const shooters_edge::server::RulesCommon& c, std::vector<uint8_t>& out);
 // The watch hooks filled in.
 void q2_watch_hooks(ge::server::ServerGame& g);
+// A player's place off a watcher's kept views (server/watch_place.hpp): his origin and view as
+// the view's bytes carry them, alive while his health is over 0; no velocity kept.
+shooters_edge::server::WatchPlaceFn q2_watch_place();
 
 }  // namespace shooters_edge::net

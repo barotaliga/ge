@@ -9,7 +9,7 @@
 #   TEST_BATCHES_SKIP='^labs_smoke_' tools/test-batches.sh debug 200   # the labs' smoke run elsewhere
 #
 # TEST_BATCHES_SKIP is a regex of the leftover tests (those no batch named) that this run leaves
-# out because another job runs them: CI's debug row hands its labs' smoke slices to two jobs of
+# out because another job runs them: CI's debug row hands its labs' smoke slices to four jobs of
 # their own (.github/workflows/ci.yml), which a single job could not fit in its time limit.
 #
 # Exits non-zero when any build or any test failed; every batch runs either way, so one round

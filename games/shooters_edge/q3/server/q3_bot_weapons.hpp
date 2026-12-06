@@ -32,6 +32,9 @@ namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
 
+// A projectile's damage kind: a shot that splashes (the weapon list's bit).
+inline constexpr int32_t kQ3BotSplashes = 2;
+
 struct Q3BotProjectile {
   std::string name, model;
   int32_t flags = 0, damage = 0, sight_damage = 0, damage_kind = 0, health_gain = 0;

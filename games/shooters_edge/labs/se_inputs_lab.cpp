@@ -46,10 +46,13 @@
 #include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/client/ged_rows.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game_tv.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_game_tv.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/net/q3_command_replay.hpp"
@@ -58,6 +61,7 @@
 #include "shooters_edge/q3/net/q3_predict_solids.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/net/q3_serve_tv.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "ui/raster.hpp"
@@ -643,7 +647,87 @@ void through_the_move(gl::Lab& lab, const Match& m, const std::vector<rp::TimedC
              "a push the rules gave that q3_moved_by_rules missed; skill: replay.");
 }
 
-void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
+// THE ROWS (M82e): every player's samples read off the recording by the game's watcher
+// (client/ged_rows.hpp), each command paired with his place in the frame before; drawn from
+// above, a line a player, bright where a move key was down.
+gl::Picture rows_picture(const cl::GedRowRead& r, const std::string& title) {
+  constexpr int kW = 560, kH = 420, kPad = 30;
+  float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
+  for (const cl::GedPlayerTrack& p : r.players)
+    for (const cl::RowSample& m : p.track.samples) {
+      lo[0] = std::min(lo[0], m.origin.x);
+      lo[1] = std::min(lo[1], m.origin.y);
+      hi[0] = std::max(hi[0], m.origin.x);
+      hi[1] = std::max(hi[1], m.origin.y);
+    }
+  gl::Picture pic = gl::create_picture(kW, kH, {14, 16, 22});
+  gl::draw_text(pic, 12, 9, title, {200, 205, 215});
+  const float span = std::max({hi[0] - lo[0], hi[1] - lo[1], 64.0f});
+  const double k = double(std::min(kW, kH) - 2 * kPad - 20) / span;
+  const auto at = [&](const sh::Vec3f& o) {
+    return std::pair<double, double>{kPad + (o.x - lo[0]) * k, kH - kPad - (o.y - lo[1]) * k};
+  };
+  int n = 0;
+  for (const cl::GedPlayerTrack& p : r.players) {
+    const gl::Rgba c = colour_of(n);
+    const gl::Rgba dim{uint8_t(c.r / 3), uint8_t(c.g / 3), uint8_t(c.b / 3), 255};
+    const std::vector<cl::RowSample>& v = p.track.samples;
+    for (size_t i = 1; i < v.size(); i++) {
+      if (v[i].segment != v[i - 1].segment) continue;
+      const auto [x0, y0] = at(v[i - 1].origin);
+      const auto [x1, y1] = at(v[i].origin);
+      const bool keys = v[i].action.forward != 0 || v[i].action.side != 0;
+      gl::draw_line(pic, x0, y0, x1, y1, keys ? c : dim);
+    }
+    gl::draw_text(pic, kW - 150, 30 + 14 * n,
+                  "slot " + std::to_string(p.slot) + ": " + std::to_string(v.size()) + " rows", c);
+    n++;
+  }
+  return pic;
+}
+
+void rows_of_game(gl::Lab& lab, const std::string& game, const Match& m, gl::LabTable& table) {
+  cl::GedRowGame g;
+  g.game = &game_of(game);
+  g.place = game == "q2"   ? cn::q2_watch_place()
+            : game == "q3" ? cn::q3_watch_place()
+                           : cn::qw_watch_place();
+  cl::GedRowRead r;
+  std::string error;
+  if (!cl::ged_row_tracks(m.bytes, g, r, error)) {
+    lab.fail(game + ": the recording gave no training samples: " + error,
+             "next: run make test T=shooters_edge_ged_rows; skill: shooterbots.");
+    return;
+  }
+  int64_t samples = 0, segments = 0, keys = 0;
+  for (const cl::GedPlayerTrack& p : r.players) {
+    samples += int64_t(p.track.samples.size());
+    segments += p.track.segments;
+    for (const cl::RowSample& s : p.track.samples)
+      keys += s.action.forward != 0 || s.action.side != 0 || s.action.jump ? 1 : 0;
+  }
+  const double paired = r.commands > 0 ? 100.0 * double(r.paired) / double(r.commands) : 0.0;
+  lab.metric(game + ".rows.players", double(r.players.size()), "count");
+  lab.metric(game + ".rows.samples", double(samples), "count");
+  lab.metric(game + ".rows.paired", paired, "%");
+  table.rows.push_back({game, std::to_string(r.players.size()), std::to_string(r.frames),
+                        std::to_string(r.commands), fmt(paired, 1), std::to_string(samples),
+                        std::to_string(segments), std::to_string(keys)});
+  lab.shot({"rows-" + game,
+            "EVERY PLAYER'S SAMPLES: " + upper(game),
+            "The server's own recording read for the bots' net: the game's watcher stepped over "
+            "the frames, each player's commands paired with his place in the frame before. Each "
+            "line is a player seen from above, bright where a move key was down.",
+            "a line for every player alive in the recording; few dim stretches",
+            {{"game", game}}},
+           rows_picture(r, upper(game) + ": " + std::to_string(samples) + " samples, " +
+                               fmt(paired, 1) + "% of commands paired"));
+  if (r.players.empty() || samples == 0)
+    lab.fail(game + ": no player gave a training sample",
+             "next: check the game's WatchPlaceFn (server/watch_place.hpp); skill: shooterbots.");
+}
+
+void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::LabTable& rows) {
   std::string error;
   Match m;
   if (!serve(lab, game, m, error)) {
@@ -728,6 +812,7 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table) {
              keys_strip(keys, keys.commands.front().command.player,
                         upper(game) + " SERVER RECORDING: DEMO_KEYS 1"));
   if (game == "q3") through_the_move(lab, m, commands);
+  rows_of_game(lab, game, m, rows);
   if (game != "q1" && as_sent != static_cast<int>(commands.size()))
     lab.fail(game + ": " + std::to_string(int(commands.size()) - as_sent) +
                  " recorded commands are none the clients sent",
@@ -815,6 +900,10 @@ void run(gl::Lab& lab) {
                      {"game", "buttons named", "players", "commands", "per player a second",
                       "as the clients sent", "frames played back"},
                      {}};
+  gl::LabTable rows{
+      "each game's recording read into training samples (M82e)",
+      {"game", "players", "frames", "commands", "paired %", "samples", "segments", "keys down"},
+      {}};
   for (const std::string& game : split(lab.arg("games"))) {
     if (game == "qwd") {
       run_client_pack(lab, table);
@@ -824,9 +913,10 @@ void run(gl::Lab& lab) {
       lab.fail("unknown game '" + game + "'", "next: pass --games=q1,q2,q3,qwd.");
       return;
     }
-    run_game(lab, game, table);
+    run_game(lab, game, table, rows);
   }
   lab.table(table);
+  if (!rows.rows.empty()) lab.table(rows);
 }
 
 const gl::LabSpec kSpec{

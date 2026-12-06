@@ -26,7 +26,7 @@ namespace {
 // The bot folder's weapon list: a weapon that fires when the button is let go, a shot that
 // splashes.
 constexpr int32_t kFiresOnRelease = 1;
-constexpr int32_t kSplashes = 2;
+constexpr int32_t kSplashes = kQ3BotSplashes;
 constexpr int32_t kLiquids = gc::kQ3Lava | gc::kQ3Slime | gc::kQ3Water;
 constexpr float kFightDistance = 140, kFightSlack = 40;
 const sh::Vec3f kSmallGoal{8, 8, 8};  // a goal the size of a point

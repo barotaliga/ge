@@ -25,6 +25,8 @@
 #include "brush/read.hpp"
 #include "core/json_write.hpp"
 #include "core/num_text.hpp"
+#include "replay/commands.hpp"
+#include "replay/stream.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/net.hpp"
@@ -33,6 +35,9 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/ged_rows.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game_tv.hpp"
 
 namespace shooters_edge::cli {
 
@@ -140,6 +145,44 @@ std::string mode_of(const cl::Demo& opened) {
   for (const auto& [k, v] : d.state.serverinfo)
     if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0) return "team";
   return most <= 2 ? "duel" : "ffa";
+}
+
+// One recording's samples: a client recording's player, or every player of a QuakeWorld server's
+// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says.
+bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
+               std::string& error) {
+  ge::replay::StreamReader r;
+  ge::replay::CommandLayout layout;
+  std::string ignored;
+  if (ge::replay::read_stream_header(bytes, r, ignored) &&
+      ge::replay::commands_layout(r.header.meta, layout) && layout.by == "server") {
+    cl::GedRowRead read;
+    const cl::GedRowGame g{&shooters_edge::net::qw_game(), shooters_edge::net::qw_watch_place(),
+                           32};
+    if (!cl::ged_row_tracks(bytes, g, read, error)) {
+      error = "a server's recording that does not read as QuakeWorld's: " + error;
+      return false;
+    }
+    for (cl::GedPlayerTrack& p : read.players) tracks.push_back(std::move(p.track));
+    mode = read.players.size() <= 2 ? "duel" : "ffa";
+    return true;
+  }
+  cl::Demo demo;
+  if (!cl::open_demo(std::move(bytes), demo, error)) {
+    error = "not a recording: " + error;
+    return false;
+  }
+  if (demo.state.format != cl::DemoFormat::client) {
+    error =
+        "neither a client recording nor a server's own recording with its commands track "
+        "(only those keep players' keys today)";
+    return false;
+  }
+  mode = mode_of(demo);
+  cl::RowRead read;
+  if (!cl::demo_row_tracks(demo, read, error)) return false;
+  tracks = std::move(read.tracks);
+  return true;
 }
 
 // A map's world, kept for every track of it.
@@ -330,29 +373,19 @@ int cmd_train(gc::Ctx& ctx) {
       already++;
       continue;
     }
-    std::string error;
-    cl::Demo demo;
-    if (!cl::open_demo(std::move(bytes), demo, error)) {
-      skip(f, "not a recording: " + error);
+    std::string error, mode;
+    std::vector<cl::RowTrack> tracks;
+    if (!tracks_of(std::move(bytes), tracks, mode, error)) {
+      skip(f, error);
       continue;
     }
-    if (demo.state.format != cl::DemoFormat::client) {
-      skip(f, "not a client recording (only those keep a player's keys today)");
-      continue;
-    }
-    const std::string mode = mode_of(demo);
     if (!modes_only.empty() && modes_only.count(mode) == 0) {
       filtered++;
       continue;
     }
-    cl::RowRead read;
-    if (!cl::demo_row_tracks(demo, read, error)) {
-      skip(f, error);
-      continue;
-    }
     std::map<std::string, cl::RowSet> per_map;
     bool kept = false;
-    for (const cl::RowTrack& track : read.tracks) {
+    for (const cl::RowTrack& track : tracks) {
       const std::string map = lower(track.map);
       if (track.samples.empty() || (!maps_only.empty() && maps_only.count(map) == 0)) continue;
       kept = true;
@@ -403,19 +436,17 @@ int cmd_train(gc::Ctx& ctx) {
     const fs::path file = rows_root / e.map / (e.key + ".gerows");
     if (!fs::is_regular_file(file, ec)) {
       std::vector<uint8_t> bytes;
-      std::string error;
-      cl::Demo demo;
-      cl::RowRead read;
-      const bool opened = read_bytes(e.file, bytes) &&
-                          cl::open_demo(std::move(bytes), demo, error) &&
-                          cl::demo_row_tracks(demo, read, error);
+      std::string error, mode;
+      std::vector<cl::RowTrack> tracks;
+      const bool opened =
+          read_bytes(e.file, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
         lost++;
         continue;
       }
       cl::RowSet set;
-      for (const cl::RowTrack& track : read.tracks)
+      for (const cl::RowTrack& track : tracks)
         if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set);
       fs::create_directories(file.parent_path(), ec);
       std::vector<uint8_t> out = cl::rows_header();

@@ -175,9 +175,9 @@ false`, so one row's golden failure shows alongside the others.
 - **Kept fast**: ctest runs four cases at
   once (`CTEST_PARALLEL_LEVEL`; `make test` uses every core), the labs' smoke pass is
   `GE_LABS_SHARDS` (12) CTest cases (`labs_smoke_1`..`_12`, `labs --all --smoke --shard=I/N`) and
-  the slow cases carry a `COST` so they start first. The debug+ASan row is three jobs: the tests
-  (`tools/test-batches.sh` with `TEST_BATCHES_SKIP` leaving the slices out) and two halves of the
-  slices (every other one CTest lists, so a new slice count never drops one), because in one job
+  the slow cases carry a `COST` so they start first. The debug+ASan row is five jobs: the tests
+  (`tools/test-batches.sh` with `TEST_BATCHES_SKIP` leaving the slices out) and four quarters of the
+  slices, one at a time (every fourth one CTest lists, so a new slice count never drops one), because in one job
   they passed the 150-minute limit; the daily run's tests job saves that row's compiler cache. Every row compiles through ccache (Windows' MSVC too, from
   ccache's pinned release), restored on every run and saved only from main (a pull request never
   writes the cache); `ccache --zero-stats` before the build makes the row's `--show-stats` that

@@ -40,6 +40,8 @@ enum class SayKind : uint8_t {
   pack,  // a backpack worth having lies there ("rl pack [mh]": an enemy's launcher, or one dropped)
   ack,   // "ok", "k", "np": a line taken in
   trap,  // "trap [X]": a floor trap's floor just slid away (floor_trap.hpp): off it, not into it
+  ask,   // "status?", "check pent": a teammate asks for a report or a look
+  up,    // "rl up", "armour available": an item is there to take (or about to be)
 };
 const char* say_kind_name(SayKind k);
 
@@ -55,6 +57,7 @@ struct SayStatus {
   std::string armor_kind;  // "ra", "ya", "ga" ("" none)
   std::string weapon;      // the best weapon, "rl", "lg", ... ("" not said)
   int armor = -1, health = -1;
+  int ammo = -1;  // the weapon's ammunition ("rl:91"; -1 not said)
   bool quad = false;
 };
 
@@ -67,6 +70,7 @@ struct Said {
   Strategy strategy = Strategy::none;  // a plan's
   std::string item2;                   // a plan's second item ("" none)
   int variant = 0;                     // which of a plan's or an ack's wordings it is said in
+  int enemies = -1;                    // enemies counted at the end of a help or a death ("- 2")
 };
 
 // A GAME'S TEAM WORDS: how its players write a team message and read one, bots and people alike

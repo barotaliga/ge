@@ -114,6 +114,12 @@ Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
   art.files = setup.files;
 }
 
+bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
+                                int width, int height) {
+  if (game != module->id) return false;
+  return draw_q3_loading(dl, loading, art, map, width, height);
+}
+
 // The moves a join may leave unanswered before the connection is called interrupted.
 constexpr int kUnansweredCut = 63;
 

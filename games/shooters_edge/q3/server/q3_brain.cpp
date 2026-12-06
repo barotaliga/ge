@@ -233,12 +233,16 @@ int32_t q3_brain_header_number(std::string_view header, std::string_view name) {
   return -1;
 }
 
-namespace {
-
-int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
+int32_t q3_brain_item_slot(const Q3Brains& br, std::string_view class_name) {
   for (const Q3BotItemKind& k : br.lib.items.kinds)
     if (k.classname == class_name) return k.slot;
   return -1;
+}
+
+namespace {
+
+int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
+  return q3_brain_item_slot(br, class_name);
 }
 
 // What the brain needs of the bot folder beyond the library's own: the inventory's other slots,
@@ -259,17 +263,8 @@ bool learn_folder(Q3Brains& br) {
     br.busy_slots.push_back(item_slot(br, power));
   br.chat_known = q3_brain_learn_chat(br);
   q3_brain_learn_team(br);
-  br.known.assign(br.lib.weapons.weapons.size(), Q3ArmKnown{});
-  for (size_t n = 0; n < br.lib.weapons.weapons.size(); ++n) {
-    const Q3BotWeapon& w = br.lib.weapons.weapons[n];
-    if (!w.valid) continue;
-    for (const Q3BrainArm& row : br.arms.arms)
-      if (row.weapon == w.name) {
-        br.known[n].row = &row;
-        br.known[n].held_slot = item_slot(br, row.held);
-        br.known[n].ammo_slot = row.ammo.empty() ? -1 : item_slot(br, row.ammo);
-      }
-  }
+  br.folder_weapons = br.lib.weapons;
+  q3_brain_know_arms(br);
   const auto in = [](int32_t slot) { return slot >= 0 && slot < kInventorySlots; };
   return in(br.health_slot) && in(br.armor_slot) && in(br.enemy_far_slot) && in(br.enemy_up_slot);
 }
@@ -290,6 +285,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   const bool same_map = br.map_start != 0 && br.lib.loaded && br.lib.lib &&
                         s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
+  q3_brain_wear(br);
   for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
     if (m && br.lib.lib) q3_brain_drop_openers(br, *m);
   if (!same_map) {
@@ -297,6 +293,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
     q3_bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
     br.map_ok = q3_bots_load_map(br.lib, s.game.set.map_name) == 0;
   }
+  q3_brain_wear_physics(br);
   br.frame_ms = -1;
   for (auto& m : br.minds)
     if (m) {
@@ -706,7 +703,7 @@ const Q3BrainArm* q3_brain_arm(const Q3Brains& br, int32_t number) {
 
 void q3_brain_choose_weapon(Q3Brains& br, Q3Mind& m) {
   if (m.ps.weapon_state != gc::kQ3WeaponRaising && m.ps.weapon_state != gc::kQ3WeaponDropping) {
-    const int32_t best = q3_bot_best_weapon(m.weapons, br.lib.weapons, m.inventory);
+    const int32_t best = q3_brain_best_weapon(br, m);
     if (best != m.weapon) m.weapon_changed_at = q3_brain_now(br);
     m.weapon = best;
   }

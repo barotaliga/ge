@@ -718,7 +718,7 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       }
       gc::Q3Missile grenade{};
       grenade.blast = static_cast<int32_t>(gc::kQ1GrenadeSplash);
-      grenade.radius = grenade.blast + 40;
+      grenade.radius = grenade.blast + kQ3WornQ1BlastReach;
       grenade.life_ms = static_cast<int32_t>(gc::kQ1GrenadeFuse * 1000);
       grenade.bounces = true;
       launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade).other_bounce =
@@ -730,7 +730,7 @@ void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
       rocket.damage =
           static_cast<int32_t>(gc::kQ1RocketHit + g.rand.unit() * gc::kQ1RocketHitExtra);
       rocket.blast = static_cast<int32_t>(gc::kQ1RocketSplash);
-      rocket.radius = rocket.blast + 40;
+      rocket.radius = rocket.blast + kQ3WornQ1BlastReach;
       rocket.life_ms = static_cast<int32_t>(gc::kQ1RocketLife * 1000);
       launch_worn(shot, weapon,
                   flight(shot, shot.muzzle, shot.aim.forward * gc::kQ1RocketSpeed, false), rocket);

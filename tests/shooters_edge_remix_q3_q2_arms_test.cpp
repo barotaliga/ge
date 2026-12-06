@@ -157,6 +157,34 @@ TEST(the_wear_holds_quake_twos_weapons_by_the_slot) {
   }
 }
 
+// What a bot aiming them reads of each worn slot's shot: the bolts fly, the rail and the bullets
+// hit at once, the grenade falls on its fuse and the blasts reach their own radius.
+TEST(a_bot_reads_quake_twos_shots_by_the_slot) {
+  const sv::Q3Wear* wear = sv::q3_wear("q2");
+  if (wear == nullptr) return;
+  struct Row {
+    int weapon;
+    float speed, radius;
+    int damage;
+    bool falls;
+  };
+  const Row rows[] = {
+      {gc::kQ3Gauntlet, gc::kQ2BoltSpeed, 0, 15, false},
+      {gc::kQ3Machinegun, 0, 0, 8, false},
+      {gc::kQ3GrenadeLauncher, gc::kQ2GrenadeSpeed, gc::kQ2GrenadeRadius, 120, true},
+      {gc::kQ3RocketLauncher, gc::kQ2RocketSpeed, gc::kQ2RocketRadius, 100, false},
+      {gc::kQ3Railgun, 0, 0, 100, false},
+      {gc::kQ3PlasmaGun, gc::kQ2BoltSpeed, 0, 15, false},
+      {gc::kQ3Bfg, gc::kQ2BfgSpeed, gc::kQ2BfgRadius, 200, false}};
+  for (const Row& row : rows) {
+    const pf::WeaponRow* arm = wear->arm[row.weapon];
+    if (arm == nullptr) continue;
+    const sv::Q3WornShot shot = sv::q3_worn_shot(*arm);
+    CHECK_MSG(shot.speed == row.speed && shot.radius == row.radius, std::to_string(row.weapon));
+    CHECK_MSG(shot.damage == row.damage && shot.falls == row.falls, std::to_string(row.weapon));
+  }
+}
+
 // Held for three seconds each slot fires at Quake II's clock and takes its rounds a shot.
 TEST(quake_twos_weapons_fire_at_their_own_clocks_in_the_arenas_slots) {
   Stage d("q2");
