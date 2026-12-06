@@ -28,6 +28,8 @@ namespace sh = ge::shooter;
 Q3BrainArms q3_brain_arms() {
   Q3BrainArms a;
   a.keen_power = "item_quad";
+  a.held.push_back({"holdable_teleporter", 40, true});
+  a.held.push_back({"holdable_medkit", 60, false});
   auto row = [&a](std::string weapon, std::string held, std::string ammo) -> Q3BrainArm& {
     Q3BrainArm& r = a.arms.emplace_back();
     r.weapon = std::move(weapon);
@@ -38,9 +40,11 @@ Q3BrainArms q3_brain_arms() {
   Q3BrainArm& gauntlet = row("Gauntlet", "weapon_gauntlet", "");
   gauntlet.close = gauntlet.poor = true;
   Q3BrainArm& mg = row("Machinegun", "weapon_machinegun", "ammo_bullets");
+  mg.opens = 1;
   mg.accuracy = kTraitAccuracyMachinegun;
   mg.line = mg.poor = true;
   Q3BrainArm& sg = row("Shotgun", "weapon_shotgun", "ammo_shells");
+  sg.opens = 2;
   sg.accuracy = kTraitAccuracyShotgun;
   sg.line = true;
   sg.keen_above = 10;
@@ -52,27 +56,32 @@ Q3BrainArms q3_brain_arms() {
   gl.keen_above = 10;
   gl.keenness = 80;
   Q3BrainArm& rl = row("Rocket Launcher", "weapon_rocketlauncher", "ammo_rockets");
+  rl.opens = 6;
   rl.accuracy = kTraitAccuracyRocket;
   rl.skill = kTraitSkillRocket;
   rl.lobbed = rl.jumps = true;
   rl.keen_above = 5;
   rl.keenness = 90;
   Q3BrainArm& lg = row("Lightning Gun", "weapon_lightning", "ammo_lightning");
+  lg.opens = 4;
   lg.accuracy = kTraitAccuracyLightning;
   lg.line = true;
   lg.keen_above = 50;
   lg.keenness = 90;
   Q3BrainArm& rg = row("Railgun", "weapon_railgun", "ammo_slugs");
+  rg.opens = 5;
   rg.accuracy = kTraitAccuracyRail;
   rg.line = true;
   rg.keen_above = 5;
   rg.keenness = 95;
   Q3BrainArm& pg = row("Plasma Gun", "weapon_plasmagun", "ammo_cells");
+  pg.opens = 3;
   pg.accuracy = kTraitAccuracyPlasma;
   pg.skill = kTraitSkillPlasma;
   pg.keen_above = 40;
   pg.keenness = 85;
   Q3BrainArm& bfg = row("BFG10K", "weapon_bfg", "ammo_bfg");
+  bfg.opens = 7;
   bfg.accuracy = kTraitAccuracyBfg;
   bfg.skill = kTraitSkillBfg;
   bfg.lobbed = true;
@@ -181,6 +190,8 @@ bool learn_folder(Q3Brains& br) {
   br.enemy_far_slot = header_slot(header, "ENEMY_HORIZONTAL_DIST");
   br.enemy_up_slot = header_slot(header, "ENEMY_HEIGHT");
   br.keen_power_slot = item_slot(br, br.arms.keen_power);
+  br.held_slots.clear();
+  for (const Q3BrainHeld& h : br.arms.held) br.held_slots.push_back(item_slot(br, h.item));
   br.known.assign(br.lib.weapons.weapons.size(), Q3ArmKnown{});
   for (size_t n = 0; n < br.lib.weapons.weapons.size(); ++n) {
     const Q3BotWeapon& w = br.lib.weapons.weapons[n];
@@ -212,6 +223,8 @@ bool ready(Q3Brains& br, Q3Server& s) {
   const bool same_map = br.map_start != 0 && br.lib.loaded && br.lib.lib &&
                         s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
+  for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
+    if (m && br.lib.lib) q3_brain_drop_openers(br, *m);
   if (!same_map) {
     br.lib.entities = s.map->entity_text;
     q3_bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
@@ -682,7 +695,9 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
 void q3_brain_leave(const std::weak_ptr<Q3Brains>& brains, int slot) {
   const std::shared_ptr<Q3Brains> br = brains.lock();
   if (!br || slot < 0 || slot >= gc::kQ3MaxClients || !br->minds[static_cast<size_t>(slot)]) return;
-  q3_bot_free_character(br->lib.characters, br->minds[static_cast<size_t>(slot)]->character);
+  Q3Mind& m = *br->minds[static_cast<size_t>(slot)];
+  if (br->lib.lib) q3_brain_drop_openers(*br, m);
+  q3_bot_free_character(br->lib.characters, m.character);
   br->minds[static_cast<size_t>(slot)].reset();
 }
 

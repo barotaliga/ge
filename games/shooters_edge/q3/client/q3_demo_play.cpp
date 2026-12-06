@@ -232,8 +232,8 @@ void read_mates(Play& p, const std::vector<std::string>& words) {
     const size_t at = 2 + i * 6;
     const int32_t client = number(at);
     if (client < 0 || client >= gc::kQ3MaxClients) continue;
-    p.mates.push_back({client, number(at + 1), number(at + 2), number(at + 3), number(at + 4),
-                       number(at + 5)});
+    p.mates.push_back(
+        {client, number(at + 1), number(at + 2), number(at + 3), number(at + 4), number(at + 5)});
   }
 }
 

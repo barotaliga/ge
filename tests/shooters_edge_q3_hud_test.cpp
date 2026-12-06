@@ -427,8 +427,9 @@ TEST(the_team_overlay_lists_the_mates_in_the_corner_asked_for) {
   CHECK((find(ops, Kind::text, "  0   0")->tint == hud::Q3Tint{0, 0, 0, 1}));  // dead: black
   bool weapon_shown = false;  // among the bar's own pictures, the small one
   for (const Op& op : ops)
-    weapon_shown = weapon_shown || (op.kind == Kind::picture && op.name == "icons/iconw_machinegun" &&
-                                    op.w == 8 && op.x == standing->x + 24 && op.y == 0);
+    weapon_shown =
+        weapon_shown || (op.kind == Kind::picture && op.name == "icons/iconw_machinegun" &&
+                         op.w == 8 && op.x == standing->x + 24 && op.y == 0);
   CHECK(weapon_shown);
   CHECK(has(ops, Kind::picture, "gfx/2d/defer"));  // a weapon with no icon
   const Op* quad = find(ops, Kind::picture, "icons/quad");

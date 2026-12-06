@@ -117,7 +117,7 @@ struct Q3HudSwitches {
   float centre_seconds = 3;
   int team_chat_lines = 0;  // the team chat box's lines (0: no box)
   int team_chat_ms = 3000;  // how long a line stays in it
-  int team_overlay = 0;  // the team overlay: 0 none, 1 upper right, 2 lower right, 3 lower left
+  int team_overlay = 0;     // the team overlay: 0 none, 1 upper right, 2 lower right, 3 lower left
 };
 
 struct Q3HudInput {
