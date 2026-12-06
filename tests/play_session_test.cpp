@@ -23,6 +23,7 @@
 #include "play/main.hpp"
 #include "play/session.hpp"
 #include "prof/zones.hpp"
+#include "temp_dir.hpp"
 
 namespace gp = ge::play;
 
@@ -173,7 +174,7 @@ TEST(diverge_names_the_first_input_and_the_first_state_that_differ) {
 
 TEST(the_play_command_line_answers_one_json_line_with_its_exit_code) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_play_session_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string out;
   CHECK(play({"describe"}, out) == 0 && has(out, "\"game\":\"toy\"") &&
         has(out, "\"default\":\"1\""));
@@ -204,7 +205,7 @@ TEST(the_play_command_line_answers_one_json_line_with_its_exit_code) {
              "{\"op\":\"act\",\"input\":{\"push\":1},\"steps\":4}\n{\"op\":\"end\"}\n") == 0);
   CHECK(has(out, "\"op\":\"hello\"") && has(out, "\"op\":\"end\",\"steps\":4"));
   CHECK(play({"replay", (dir / "proto.inputs").string()}, out) == 0 && has(out, "\"steps\":4"));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_flat_reader_reads_dotted_paths_and_refuses_what_it_should) {
@@ -248,7 +249,7 @@ TEST(the_bench_times_every_step_of_the_pilots_run_and_folds_its_zones) {
 
 TEST(play_bench_answers_in_one_line_and_writes_its_files) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_play_bench_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string out;
   CHECK(play({"bench", "--seeds=0", "--repeats=1", "--out=" + dir.string()}, out) == 0);
   CHECK_MSG(has(out, "\"game\":\"toy\"") && has(out, "\"same_digest\":true") &&
@@ -257,7 +258,7 @@ TEST(play_bench_answers_in_one_line_and_writes_its_files) {
   CHECK(std::filesystem::exists(dir / "toy-0.bench.tsv") &&
         std::filesystem::exists(dir / "toy-0.spans.tsv"));
   CHECK(play({"bench", "--repeats=0"}, out) == 2 && has(out, "--repeats"));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(a_still_is_the_view_at_its_step_framed_with_its_words) {
@@ -279,7 +280,7 @@ TEST(a_still_is_the_view_at_its_step_framed_with_its_words) {
 
 TEST(play_shot_writes_a_png_and_answers_where) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_play_shot_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string out;
   CHECK(play({"shot", "--seed=1", "--step=20", "--out=" + dir.string()}, out) == 0);
   CHECK_MSG(has(out, "\"view\":\"line\"") && has(out, "\"step\":20") &&
@@ -288,5 +289,5 @@ TEST(play_shot_writes_a_png_and_answers_where) {
   CHECK(std::filesystem::file_size(dir / "toy-1-line-20.png") > 0);
   CHECK(play({"describe"}, out) == 0 && has(out, "\"views\":[{\"name\":\"line\""));
   CHECK(play({"shot", "--seed=1", "--view=side"}, out) == 1 && has(out, "the views are line"));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

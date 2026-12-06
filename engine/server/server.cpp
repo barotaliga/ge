@@ -417,6 +417,13 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::text, -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_suffix);
   const std::string pov_name = c.demo_name_pov, multiview_name = c.demo_name_multiview;
   if (game.game_speed) loop::add_game_speed_cvars(cvars, c.speed, cn::kServer);
+  if (game.demo_pov != nullptr)
+    bind("sv_demo_pov", "0", cn::kServer,
+         "Whether the server keeps every player's own recording, as his program would keep it.",
+         CvarKind::boolean, 0, 1,
+         "0: off (the default); 1: one file a player in the recordings folder's pov folder, "
+         "written as the match goes",
+         &c.demo_pov);
   bind("demo_name_pov", pov_name, cn::kServer, replay::kDemoNamePovHelp, CvarKind::text, -kAny,
        kAny, replay::kDemoNameValues, &c.demo_name_pov);
   bind("demo_name_multiview", multiview_name, cn::kServer, replay::kDemoNameMultiviewHelp,
@@ -957,6 +964,9 @@ void server_close(Server& s) {
   s.port = nullptr;
   if (s.state && s.game && s.game->destroy) s.game->destroy(s.state);
   s.state = nullptr;
+  s.resting = false;  // the next game starts awake, its own writers off (pov_record.hpp)
+  s.demo_pov_on = false;
+  s.demo_pov_tried = 0;
 }
 
 gn::Status server_public_status(const Server& s) {

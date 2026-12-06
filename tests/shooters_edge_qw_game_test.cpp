@@ -57,6 +57,7 @@
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 #include "shooters_edge/server/test_mod.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 using namespace ge::server;
@@ -733,7 +734,7 @@ TEST(classic_game_the_name_and_chat_guards) {
 TEST(classic_game_a_map_from_the_game_folder_s_pack) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_pack";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
@@ -754,7 +755,7 @@ TEST(classic_game_a_map_from_the_game_folder_s_pack) {
   CHECK(server_status(s).find("map=halls") != std::string::npos);
   for (int f = 0; f < 800; f++) server_frame(s);  // 10.4 s
   CHECK_MSG(server_status(s).find("map=arena") != std::string::npos, server_status(s));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // An entity file in the game's files replaces a map's own entities (`sv_loadentfiles`, on by
@@ -762,7 +763,7 @@ TEST(classic_game_a_map_from_the_game_folder_s_pack) {
 TEST(classic_game_a_map_plays_the_entities_of_its_entity_file) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_ent";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
@@ -804,13 +805,13 @@ TEST(classic_game_a_map_plays_the_entities_of_its_entity_file) {
   CHECK_MSG(cup.find("Loaded entity string from maps/cup/halls.ent") != std::string::npos, cup);
   const std::string off = printed("0", "cup");
   CHECK_MSG(off.find("entity string") == std::string::npos, off);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(classic_game_a_mod_folder_runs_its_own_program) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_mod";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / se::kGameFolder);
   fs::create_directories(root / "mymod");
   std::string error;
@@ -845,7 +846,7 @@ TEST(classic_game_a_mod_folder_runs_its_own_program) {
   CHECK(r.client.gamedir == "mymod");
   CHECK_MSG(r.client.serverinfo.find("\\*gamedir\\mymod") != std::string::npos,
             r.client.serverinfo);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A mission pack's folder holds its campaign's single-player program and its maps: the server
@@ -853,7 +854,7 @@ TEST(classic_game_a_mod_folder_runs_its_own_program) {
 TEST(classic_game_a_mission_pack_s_folder_runs_its_maps_on_the_baseline_mod) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_pack";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / se::kGameFolder);
   fs::create_directories(root / "pack");
   std::string error;
@@ -877,7 +878,7 @@ TEST(classic_game_a_mission_pack_s_folder_runs_its_maps_on_the_baseline_mod) {
   CHECK_MSG(r.opened, r.error);
   CHECK(r.client.stage == se::ClientStage::active);
   CHECK(r.client.gamedir == "pack");
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(classic_game_the_mod_s_changelevel_takes_the_players_along) {
@@ -1278,7 +1279,7 @@ TEST(classic_game_prewar_holds_the_fire_of_the_warmup) {
 TEST(classic_game_a_spectator_is_announced_under_quakes_rules) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "ge_se_classic_game_spectator";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
@@ -1303,7 +1304,7 @@ TEST(classic_game_a_spectator_is_announced_under_quakes_rules) {
   for (const std::string& p : r.client.prints)
     told |= p.find("Spectator visitor entered the game") != std::string::npos;
   CHECK(told);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // `setmaster` on a classic server: the master is pinged, then hears a heartbeat at once; the

@@ -23,6 +23,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -132,7 +133,7 @@ TEST(an_entity_shown_to_one_client_reaches_that_players_view_alone) {
 
 fs::path install(const char* name) {
   const fs::path base = fs::temp_directory_path() / name;
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();
   br::Entity spot;
   spot.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 64"}};
@@ -247,7 +248,7 @@ TEST(a_served_match_recorded_by_the_core_plays_back_as_every_player_saw_it) {
   // Five seconds of two players cost little: the frames are what changed.
   CHECK_MSG(rec.bytes.size() < 64'000, std::to_string(rec.bytes.size()));
   gs::server_close(server);
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
 }
 
 // The core's recorder (sv_autorecord's) on the rules' phase: the file begins with the match and is
@@ -334,7 +335,7 @@ TEST(a_match_is_recorded_from_its_first_frame_to_its_scores_and_reported_once) {
   CHECK_MSG(error.empty(), error);
   CHECK(gs::playback_players(pb) == 2);
   gs::server_close(server);
-  fs::remove_all(base);
+  ge::test::clear_dir(base);
 }
 
 }  // namespace

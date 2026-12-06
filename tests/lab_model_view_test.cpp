@@ -18,6 +18,7 @@
 #include "lab/model_sheets.hpp"
 #include "lab/model_view.hpp"
 #include "lab/png.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::lab;
 namespace a = ge::assets;
@@ -186,5 +187,5 @@ TEST(a_reference_file_reads_and_lays_out) {
   rows.clear();
   CHECK(!parse_refs((dir / "bad.txt").string(), rows, &error));
   CHECK(error.find("zoom") != std::string::npos);
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

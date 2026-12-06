@@ -145,12 +145,6 @@ struct Session {
   }
 };
 
-int slot_of(const cn::QwServer& s, const std::string& name) {
-  for (int k = 0; k < 32; k++)
-    if (s.clients[k].name == name) return k;
-  return -1;
-}
-
 }  // namespace
 
 TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_commands) {
@@ -199,7 +193,6 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
     }
     CHECK_MSG(frames > 200, "frames: " + std::to_string(frames));
   }
-  (void)slot_of;
 }
 
 TEST(over_a_lossy_link_the_client_s_clock_leaves_out_what_never_came) {

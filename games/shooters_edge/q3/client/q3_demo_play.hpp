@@ -16,7 +16,8 @@
 //   entities      by number, each at its place and angles on its path at the snapshot's time
 //                 (games/shooters_edge/q3/defs/q3_trajectory.hpp), its frame, flags and looping
 //                 sound
-//   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message
+//   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message; the
+//                 last `tchat` lines kept for the team chat box too
 //   sounds        an entity's sound events (a named sound at it; one heard everywhere)
 //   its own view  the whole player state and the match's words, for the game's own HUD
 //                 (`Q3DemoView`, the state's `module_view`)
@@ -101,6 +102,8 @@ struct Q3PlayerCard {
   int32_t team = 0, bot_skill = 0, handicap = 100, wins = 0, losses = 0;
 };
 
+// How many of the team's last lines a view carries.
+constexpr int32_t kQ3TeamSaidKept = 8;
 struct Q3DemoView final : DemoModuleView {
   ge::classic::Q3PlayerState player = {};
   int32_t server_time = 0;  // ms
@@ -112,6 +115,7 @@ struct Q3DemoView final : DemoModuleView {
   int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
+  int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
   // The vote among the player's own team, as the vote above (none off a team).
   int32_t team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;
   std::string team_vote_text;
@@ -125,6 +129,10 @@ struct Q3DemoView final : DemoModuleView {
   // The whole stream the frame was read from, while the recording that made it is not read
   // further: what a hosted client game module reads (q3_cgame_host.hpp).
   const net::Q3ServerStream* stream = nullptr;
+  // The lines said to the player's team so far (`tchat`), and the last few of them: line n at
+  // `team_lines[n % kQ3TeamSaidKept]`.
+  int32_t team_said = 0;
+  std::array<std::string, kQ3TeamSaidKept> team_lines;
 };
 // The module's `view_between`: `to`'s view with its scene glided back towards `from`'s
 // (q3_scene.hpp's `q3_scene_glide`); the rest is `to`'s.

@@ -34,6 +34,7 @@
 #include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -495,7 +496,7 @@ TEST(a_recording_keeps_its_server_s_game_folder_and_each_player_s_colours) {
 TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "se_demo_game_dir_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root / "id1");
   fs::create_directories(root / "fortress");
   const std::string base = root.string();
@@ -529,7 +530,7 @@ TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) 
   s.game = "ctf";  // not there: the window's, the note said once over two levels
   CHECK(&cl::demo_folder(f, base, "id1", s, window, say) == &window && !f.path);
   CHECK(&cl::demo_folder(f, base, "id1", s, window, say) == &window && say.size() == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_demo_keeps_each_frame_s_printed_lines_for_the_player_it_follows) {
@@ -989,7 +990,7 @@ TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   const std::filesystem::path cache =
       std::filesystem::temp_directory_path() / "ge_ce_sounds_test_cache";
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
   std::filesystem::create_directories(cache / "sounds");
   {
     const std::vector<uint8_t> wav = ge::audio::wav_bytes(tone, 1, 48000);
@@ -1033,7 +1034,7 @@ TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   wav.clear();
   CHECK(ge::classic::cached_sound(cache, "weapons/rock1.wav", &wav) && !wav.empty());
   CHECK(!ge::classic::cached_sound(cache, "weapons/rock2.wav", &wav));
-  std::filesystem::remove_all(cache);
+  ge::test::clear_dir(cache);
 }
 
 TEST(a_printed_line_shows_without_the_charset_s_own_letters) {

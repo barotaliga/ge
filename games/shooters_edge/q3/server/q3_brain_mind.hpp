@@ -1,7 +1,8 @@
 // Inside Quake III Arena's own bot brain (q3_brain.hpp says what it does): the match's shared
 // library and every bot's mind, and the calls its three files make of each other (q3_brain.cpp:
 // the library, the clock, the senses' plumbing and the hands; q3_brain_moods.cpp: the moods;
-// q3_brain_fight.cpp: the eyes, the aim, the trigger and the fighting move).
+// q3_brain_fight.cpp: the eyes, the aim, the trigger and the fighting move; q3_brain_doors.cpp:
+// doors and buttons; q3_brain_chat.cpp: what it says and hears).
 //
 // ge:summary Inside Quake III Arena's bot brain: the shared library, a bot's mind, their calls
 // ge:keywords q3 bot-brain q3-mind mind-state brain-internals
@@ -12,12 +13,15 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "core/prng.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_mod_bots.hpp"
 
@@ -171,6 +175,30 @@ struct Q3Mind {
   std::vector<std::pair<int32_t, float>> opened;
   int32_t foreseen_goal_area = 0;  // the goal its route was last looked along for doors
   float foreseen_at = -100;
+  // Its chat: its own lines and what it hears; when it last spoke, joined, began typing a line
+  // while dead, and next looks for an enemy while it stands; where its line goes; what it knows
+  // of its last death and kill.
+  Q3BotChatState chat;
+  float chatted_at = 0, joined_at = 0, dead_typing_at = 0, stand_look_at = 0;
+  int32_t say_to = kQ3SayAll;
+  bool greeted = false;  // its joining was spoken for, or the moment let pass
+  int32_t killed_by = -1, death_means = 0, kill_means = 0;
+  bool own_death = false;
+};
+
+// What is said when (q3_brain_chat.cpp).
+enum class Q3ChatCause : uint8_t {
+  joined,
+  leaving,
+  map_start,
+  map_end,
+  died,
+  killed,
+  enemy_suicide,
+  hurt_standing,
+  hurt_fighting,
+  hit_someone,
+  idle,
 };
 
 struct Q3Brains {
@@ -184,13 +212,21 @@ struct Q3Brains {
   float items_at = 0;       // the level items next looked at
   float teleport_at = -10;  // someone came out of a teleporter then, there
   ge::shooter::Vec3f teleport_spot;
-  bool rocket_jumps = true;  // bot_rocketjump
+  bool rocket_jumps = true;                 // bot_rocketjump
+  bool no_chat = false, fast_chat = false;  // bot_nochat, bot_fastchat
   Q3BrainArms arms = q3_brain_arms();
   std::vector<Q3ArmKnown> known;  // by weapon number
   // Inventory slots the item list does not name, from the bot folder's inventory header.
   int32_t health_slot = -1, armor_slot = -1, enemy_far_slot = -1, enemy_up_slot = -1,
           suit_slot = -1, keen_power_slot = -1;
   std::vector<int32_t> held_slots;  // by `arms.held`
+  std::vector<int32_t> busy_slots;  // by `arms.busy_powers`
+  // The chat's numbers from the bot folder's headers: the synonyms' context for a line, the reply
+  // context, the match templates' context of a chat line and their team subtype, the variables
+  // holding the speaker's name and the message.
+  uint32_t chat_context = 0, reply_context = 0, reply_match = 0;
+  int32_t team_subtype = 0, speaker_variable = 0, message_variable = 0;
+  bool chat_known = false;
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
   ge::core::Rng rng = ge::core::make_rng(0x0b7a1);
 };
@@ -225,6 +261,8 @@ const Q3BrainArm* q3_brain_arm(const Q3Brains& br, int32_t number);
 // The enemy's distance across and height, in the inventory.
 void q3_brain_measure_enemy(Q3Brains& br, Q3Mind& m, int32_t enemy);
 int32_t q3_brain_held(const Q3Brains& br, const Q3Mind& m, int32_t slot);
+// The number a bot folder's header defines `name` as (-1: it defines none).
+int32_t q3_brain_header_number(std::string_view header, std::string_view name);
 
 // The moods (q3_brain_moods.cpp): one thought runs moods until one settles.
 void q3_brain_moods(Q3Brains& br, Q3Mind& m);
@@ -262,5 +300,23 @@ void q3_brain_drop_openers(Q3Brains& br, Q3Mind& m);
 bool q3_brain_area_has_ways(const Q3Brains& br, int32_t area);
 // The weapon to shoot a button with (0: none loaded).
 int32_t q3_brain_opening_weapon(const Q3Brains& br, const Q3Mind& m);
+
+// Chat (q3_brain_chat.cpp).
+// The chat's numbers read from the bot folder's headers; false when they are missing.
+bool q3_brain_learn_chat(Q3Brains& br);
+// The mind's chat file read by its character; false, with why, when it can't be.
+bool q3_brain_chat_seat(Q3Brains& br, Q3Mind& m, std::string& why);
+// Makes the mind's line for `cause` when it is the moment and the character wants to; true when
+// it has one to say (or, in a team game, chose to keep quiet where it would have spoken).
+bool q3_brain_chat(Q3Brains& br, Q3Mind& m, Q3ChatCause cause);
+// The line made goes out.
+void q3_brain_say(Q3Brains& br, Q3Mind& m);
+// Seconds a mind stands typing a line.
+float q3_brain_chat_seconds();
+// What the mind heard read; true when it stands to answer.
+bool q3_brain_read_heard(Q3Brains& br, Q3Mind& m);
+// A player's name as bots speak it: lower case letters, digits and underscores, without a clan
+// tag in brackets or a leading "Mr".
+std::string q3_brain_easy_name(std::string_view name);
 
 }  // namespace shooters_edge::server

@@ -14,6 +14,7 @@
 #include "server/process.hpp"
 #include "server/spawn.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace cl = shooters_edge::client;
@@ -57,7 +58,7 @@ TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg)
 
 TEST(no_server_program_hosts_in_the_window_instead) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_none";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   cl::DedicatedHost h{(root / "sesv").string(),
                       root.string(),
                       (root / "cli").string(),
@@ -76,12 +77,12 @@ TEST(no_server_program_hosts_in_the_window_instead) {
   CHECK(printed(con, "Name a map, then each rule and its value."));
   con.execute("stopdedicated");
   CHECK(printed(con, "No server you started is running."));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_game_only_its_own_server_hosts_says_so_and_never_falls_back_to_the_window) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_only";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   cl::DedicatedHost h{(root / "sesv").string(), root.string(), (root / "cli").string(),
                       (root / "logs").string(), "q3",          27942};
   h.only = true;
@@ -93,13 +94,13 @@ TEST(a_game_only_its_own_server_hosts_says_so_and_never_falls_back_to_the_window
   con.execute("hostdedicated q3dm6");
   CHECK(printed(con, "cannot be started here"));
   CHECK(mapped.empty());  // the window's map would only ask for the server again
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 #ifndef _WIN32
 TEST(a_started_server_is_joined_found_again_and_stopped) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_run";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root);
   const fs::path program = root / "sesv";
   std::ofstream(program) << "#!/bin/sh\necho \"serving $*\"\nexec sleep 600\n";
@@ -135,6 +136,6 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   CHECK(printed(con, "Stopped your server on port 27942."));
   CHECK(!ge::server::process_alive(found[0].pid));
   CHECK(ge::server::hosted_list(h.state).empty());
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 #endif

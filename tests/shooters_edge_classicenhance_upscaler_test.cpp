@@ -20,6 +20,7 @@
 #include "shooters_edge/classicenhance/safetensors.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/classicenhance/upscaler.hpp"
+#include "temp_dir.hpp"
 
 namespace ce = ge::classicenhance;
 
@@ -147,7 +148,7 @@ TEST(texture_enhancer_uses_the_network_in_place_of_the_kernel) {
 TEST(the_cache_s_weights_open_only_when_they_are_the_ones_asked_for) {
   namespace fs = std::filesystem;
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached_weights";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   ce::Upscaler u;
   std::string why;
   CHECK(!ce::open_cached_upscaler(root, u, &why));
@@ -161,5 +162,5 @@ TEST(the_cache_s_weights_open_only_when_they_are_the_ones_asked_for) {
   const std::string sha = ge::assets::sha256_hex(bytes);
   CHECK_MSG(ce::open_cached_upscaler(root, u, &why, sha), why.c_str());
   CHECK(u.digest == sha && u.scale == 4);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

@@ -15,6 +15,7 @@
 
 #include "check.hpp"
 #include "cli/credits.hpp"
+#include "temp_dir.hpp"
 
 namespace c = ge::cli;
 namespace fs = std::filesystem;
@@ -57,7 +58,7 @@ TEST(licences_this_repository_can_carry) {
 
 TEST(a_content_directory_is_held_to_its_credits) {
   const fs::path dir = fs::temp_directory_path() / "ge-cli-credits-test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   write(dir / "sounds/door/stop.wav", "x");
   write(dir / "models/crate.glb", "x");
   write(dir / "README.md", "not an asset");
@@ -83,5 +84,5 @@ TEST(a_content_directory_is_held_to_its_credits) {
   write(dir / "CREDITS.md",
         "## Kit\n| `sounds/door/stop.wav` | `a.ogg` |\n| `sounds/new.wav` | `b` |\n");
   CHECK(errors(c::run_credits_check(dir)) == 1);  // no licence line
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

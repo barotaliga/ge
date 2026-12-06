@@ -237,7 +237,11 @@ jobs:
           if [ "$FULL" = true ] || { [ "$EVENT" = push ] && [ "$SCAFFOLD" = true ]; }; then PACKAGE=true; fi
           ROW_MAC='{"os":"macos-15","cxx":"clang++","preset":"release"}'
           ROW_GCC='{"os":"ubuntu-24.04","cxx":"g++","preset":"release"}'
-          ROWS_LINUX='{"os":"ubuntu-24.04","cxx":"g++","preset":"debug"},{"os":"ubuntu-24.04","cxx":"clang++","preset":"release"},{"os":"ubuntu-24.04-arm","cxx":"g++","preset":"release"}'
+          # The debug+ASan row is three jobs: the tests, and the labs' smoke slices in two halves
+          # (`part`, `half`). In one job the build (40 minutes), the tests (70) and the slices
+          # (about 100 under ASan, two at a time) passed its 150-minute limit.
+          ROWS_DEBUG='{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"tests"},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","half":1},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","half":2}'
+          ROWS_LINUX="$ROWS_DEBUG"',{"os":"ubuntu-24.04","cxx":"clang++","preset":"release"},{"os":"ubuntu-24.04-arm","cxx":"g++","preset":"release"}'
           # Main's push: macOS and the GCC release row (it saves the cache the queue's compile
           # reads). The daily run and `full-ci`: every row.
           if [ "$FULL" = true ]; then ROWS="[$ROW_MAC,$ROW_GCC,$ROWS_LINUX]"; else ROWS="[$ROW_MAC,$ROW_GCC]"; fi
@@ -286,11 +290,11 @@ jobs:
           fi
 
   test:
-    name: test (${{ matrix.os }}, ${{ matrix.cxx }}, ${{ matrix.preset }})
+    name: test (${{ matrix.os }}, ${{ matrix.cxx }}, ${{ matrix.preset }}${{ matrix.part && format(', {0}{1}', matrix.part, matrix.half && format(' {0}/2', matrix.half) || '') || '' }})
     needs: gates
     if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
     runs-on: ${{ matrix.os }}
-    # The debug+ASan row takes about an hour; the release rows a quarter of one through a warm
+    # The debug+ASan row's jobs take 90-110 minutes each through a cold compiler cache; the release rows a quarter of one through a warm
     # compiler cache, and 75 minutes through a cold one (a row main has not finished lately); a
     # GPU row's labs on the software driver add most of an hour, so every row gets 150.
     timeout-minutes: 150
@@ -308,6 +312,15 @@ jobs:
       # main saved and hit 20%.
       CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || '800M' }}
     steps:
+      # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
+      # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
+      # which no step uses, give back about 25 GB.
+      - name: Room on the disk for the debug row's tests
+        if: runner.os == 'Linux' && matrix.preset == 'debug'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v5
       - name: Install Ninja and ccache (macOS)
         if: runner.os == 'macOS'
@@ -343,17 +356,54 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }}
-      - run: ccache --show-stats
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # The debug row keeps line tables only (-g1): ASan's stacks still name file and line, and
+      # each test executable is about a tenth of the 1 GB it is with full debug information.
+      - run: >-
+          cmake --preset ${{ matrix.preset }}
+          ${{ matrix.preset == 'debug' && '-DCMAKE_CXX_FLAGS_DEBUG=-g1 -DCMAKE_C_FLAGS_DEBUG=-g1' || '' }}
+      - if: matrix.preset != 'debug'
+        run: cmake --build --preset ${{ matrix.preset }}
+      # Even so the debug row's 1,200 test executables come to about 100 GB, more than the
+      # runner's disk (ld died of a bus error with 108 GB free): they are built, run and deleted
+      # 200 at a time. The row is Linux x64, so GPU and window tests are required (below).
+      # The labs' smoke slices are left to the two `labs` jobs below.
+      - name: build, run and delete the tests a batch at a time (debug)
+        if: matrix.preset == 'debug' && matrix.part == 'tests'
+        env:
+          GE_GPU_REQUIRE: "1"
+          TEST_BATCHES_SKIP: ^labs_smoke_[0-9]+$
+        run: tools/test-batches.sh debug 200 xvfb-run -a
+      # Half of the labs' smoke slices under ASan: every other one of the slices CTest lists
+      # (`half` 1 the first, third, ...; 2 the second, fourth, ...), so the two jobs together run
+      # every slice whatever GE_LABS_SHARDS is, and a slice no job ran cannot be left out quietly.
+      - name: the labs' smoke slices, one half (debug)
+        if: matrix.preset == 'debug' && matrix.part == 'labs'
+        env:
+          GE_GPU_REQUIRE: "1"
+          HALF: ${{ matrix.half }}
+        run: |
+          ninja -C build/debug labs
+          mapfile -t slices < <(ctest --preset debug -N -R '^labs_smoke_[0-9]+$' | sed -n 's/^ *Test *#[0-9]*: *//p')
+          if [ "${#slices[@]}" -eq 0 ]; then echo "::error::no labs_smoke_N case is registered; tests/CMakeLists.txt names them"; exit 1; fi
+          pick=()
+          for i in "${!slices[@]}"; do if [ $((i % 2 + 1)) -eq "$HALF" ]; then pick+=("${slices[$i]}"); fi; done
+          echo "half $HALF of ${#slices[@]} slices: ${pick[*]}"
+          xvfb-run -a ctest --preset debug -R "^($(IFS='|'; echo "${pick[*]}"))\$"
+
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+      # Main's push saves each row's cache. The debug row never runs on a push, so the daily run's
+      # tests job saves it (it builds everything); without that each daily run compiled cold.
+      - if: >-
+          ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'schedule' && matrix.preset == 'debug' && matrix.part == 'tests')) }}
         uses: actions/cache/save@v4
         with:
           path: .cache/ccache
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
       # Linux x64 has Dawn and lavapipe: there a GPU or window test that skips is a failure.
       - name: ctest (Linux x64, GPU and window tests required)
-        if: runner.os == 'Linux' && runner.arch == 'X64'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.preset != 'debug'
         env:
           GE_GPU_REQUIRE: "1"
         run: xvfb-run -a ctest --preset ${{ matrix.preset }}
@@ -548,6 +598,24 @@ jobs:
           path: .cache/ccache
           key: ccache-windows-2025-msvc-release-${{ github.sha }}
       - run: ctest --preset release
+      # What a red Windows round leaves to read from a Linux container, kept a week: the sample
+      # server's logs and the pictures of the CPU-drawn labs that differ only here.
+      - name: Keep what failed (Windows)
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/failures | Out-Null
+          Copy-Item "$env:TEMP/ge_server_spawn_run" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          foreach ($lab in 'se-bots', 'se-team') {
+            Copy-Item "build/release/previews/$lab" build/failures/ -Recurse -ErrorAction SilentlyContinue
+          }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-failures
+          path: build/failures
+          retention-days: 7
+          if-no-files-found: ignore
 
   # clang-tidy's bug-finding checks (.clang-tidy), in parallel, over the files the change can
   # reach: each changed .cpp and each .cpp that includes a changed header (tools/lint.sh); a

@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "save/disk.hpp"
 #include "save/store_writer.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -189,7 +190,7 @@ TEST(a_write_killed_at_every_unit_leaves_a_good_save) {
 
 TEST(a_real_directory_keeps_its_saves) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_save_store_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   {
     DirDisk disk(dir);
     Store s(disk, spec());
@@ -209,7 +210,7 @@ TEST(a_real_directory_keeps_its_saves) {
   }
   CHECK(!std::filesystem::exists(dir / "quick"));
   CHECK(!std::filesystem::exists(dir / "slot-3.bak"));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_writer_thread_answers_each_post_in_order) {

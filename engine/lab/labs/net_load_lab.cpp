@@ -2,8 +2,9 @@
 // (every client connected, inputs up, snapshots down, reliable events both ways) on one
 // simulated network, and each session's host is timed from its update to its flush on the
 // wall clock. The deterministic half (who connected, what was sent and delivered, every
-// reliable event whole, the memory held) is the digest; the times are measured: a table, the
-// tick's share of its budget and a chart of the host's step against the number of sessions.
+// reliable event whole) is the digest; the times and the memory held (its bytes are the standard
+// library's own sizes, which differ by platform) are measured: a table, the tick's share of its
+// budget and a chart of the host's step against the number of sessions.
 //
 // ge:summary Lab: many sessions in one host process, each host's step timed and charted
 // ge:keywords lab net load sessions host-process step-time tick budget multiplayer capacity
@@ -79,14 +80,13 @@ void run(gl::Lab& lab) {
   const std::string what = std::to_string(base.clients) + " clients a session, the " +
                            lab.arg("mix") + " mix on " + lab.arg("preset") + " at " +
                            lab.arg("hz") + " Hz";
-  gl::LabTable counts_table{
-      "What each house delivered: " + what,
-      {"sessions", "connected", "inputs sent", "inputs in", "snapshots sent", "snapshots in",
-       "events sent", "events in", "reliable whole", "held KB", "log"},
-      {}};
+  gl::LabTable counts_table{"What each house delivered: " + what,
+                            {"sessions", "connected", "inputs sent", "inputs in", "snapshots sent",
+                             "snapshots in", "events sent", "events in", "reliable whole", "log"},
+                            {}};
   gl::LabTable times{"The host's step, timed: " + what,
                      {"sessions", "step mean us", "step p99 us", "worst session p99 us",
-                      "all hosts a tick us", "of the tick", "sessions a tick fits"},
+                      "all hosts a tick us", "of the tick", "sessions a tick fits", "held KB"},
                      {}};
   gl::Trace mean_trace{"one host's step, mean", {}, {}};
   gl::Trace p99_trace{"one host's step, p99", {}, {}};
@@ -113,13 +113,14 @@ void run(gl::Lab& lab) {
         {label, std::to_string(r.connected) + " of " + std::to_string(r.expected),
          std::to_string(in_sent), std::to_string(in_got), std::to_string(snap_sent),
          std::to_string(snap_got), std::to_string(ev_sent), std::to_string(ev_got),
-         r.reliable_whole ? "yes" : "NO", fmt(r.held_kb, 0), hex(r.digest)});
+         r.reliable_whole ? "yes" : "NO", hex(r.digest)});
     const double fits = r.step_us_mean > 0 ? r.tick_budget_us / r.step_us_mean : 0;
     times.rows.push_back({label, fmt(r.step_us_mean, 1), fmt(r.step_us_p99, 1), fmt(worst_p99, 1),
                           fmt(r.tick_us_mean, 1),
-                          fmt(100.0 * r.tick_us_mean / r.tick_budget_us, 1) + " %", fmt(fits, 0)});
+                          fmt(100.0 * r.tick_us_mean / r.tick_budget_us, 1) + " %", fmt(fits, 0),
+                          fmt(r.held_kb, 0)});
     lab.metric(label + "-connected", r.connected, "clients");
-    lab.metric(label + "-held-kb", r.held_kb, "KB");
+    lab.metric(label + "-held-kb", r.held_kb, "KB", gl::Det::measured);
     lab.metric(label + "-step-us-mean", r.step_us_mean, "us", gl::Det::measured);
     lab.metric(label + "-step-us-p99", r.step_us_p99, "us", gl::Det::measured);
     lab.metric(label + "-tick-us-mean", r.tick_us_mean, "us", gl::Det::measured);

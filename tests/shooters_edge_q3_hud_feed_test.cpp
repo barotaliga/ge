@@ -76,7 +76,19 @@ TEST(a_blow_jolts_the_head_from_its_side_and_shows_the_attacker) {
   ps.damage_event = 2;
   ps.damage_yaw = ps.damage_pitch = 255;  // from nowhere: a fall
   client::q3_hud_see(m, ps, 4000);
-  CHECK(m.hurt_since == 4000 && m.hurt_side == 0);
+  CHECK(m.hurt_since == 4000 && m.hurt_side == 0 && m.hurt_up == 0);
+  CHECK(m.hurt_kick == 8);  // 20 at full health: 20 x 40/100
+  ps.damage_event = 3;
+  ps.damage_count = 2;
+  ps.stats[cl::kQ3StatHealth] = 30;
+  ps.damage_yaw = 128;   // from straight ahead...
+  ps.damage_pitch = 16;  // ...and some 22.6 degrees below: the blow pushes up
+  client::q3_hud_see(m, ps, 5000);
+  CHECK_MSG(std::fabs(m.hurt_up - 0.416F) < 0.001F, std::to_string(m.hurt_up));
+  CHECK(std::fabs(m.hurt_side) < 0.02F && m.hurt_kick == 5);  // the least kick
+  hud::Q3HudInput in;
+  client::q3_hud_fill(m, ps, 5000, in);
+  CHECK(in.hurt_up == m.hurt_up && in.hurt_kick == 5);
 }
 
 TEST(ammunition_is_low_under_five_seconds_of_fire_and_out_at_none) {
@@ -198,6 +210,32 @@ TEST(the_hud_clock_runs_between_snapshots_and_never_back) {
   CHECK(client::q3_hud_clock(c, 1100, 10.31) == 1100);  // the next one late: held, not back
   CHECK(client::q3_hud_clock(c, 1100, 10.33) == 1120);
   CHECK(client::q3_hud_clock(c, 200, 10.40) == 200);  // a new level starts it over
+}
+
+TEST(team_lines_run_on_at_the_box_s_width_and_the_box_keeps_its_newest) {
+  client::Q3HudMemory m;
+  // Off (the default), nothing is kept.
+  client::q3_hud_team_chat(m, "(Ann): hold the rail", 1000, 0, 3000);
+  CHECK(m.team_chat.empty());
+  client::q3_hud_team_chat(m, "(Ann)\x19: ^2hold the rail", 1000, 3, 3000);
+  CHECK(m.team_chat.size() == 1 && m.team_chat[0].text == "(Ann): ^2hold the rail" &&
+        m.team_chat[0].since == 1000);
+  // A long line breaks after its last whole word that fits, the rest on in the colour it had.
+  std::string long_line = "^3";
+  for (int i = 0; i < 15; ++i) long_line += "words ";  // 90 letters
+  client::q3_hud_team_chat(m, long_line, 1200, 3, 3000);
+  CHECK(m.team_chat.size() == 3);
+  CHECK(hud::q3_hud_text_length(m.team_chat[1].text) == 77);  // 13 words and the spaces between
+  CHECK(m.team_chat[1].text.ends_with("words"));
+  CHECK(m.team_chat[2].text.starts_with("^3words") && m.team_chat[2].since == 1200);
+  CHECK(hud::q3_hud_text_length(m.team_chat[2].text) == 12);
+  // One word longer than the box is cut where the box ends.
+  client::q3_hud_team_chat(m, std::string(100, 'x'), 1300, 3, 3000);
+  CHECK(m.team_chat.size() == 3 && hud::q3_hud_text_length(m.team_chat[1].text) == 80);
+  CHECK(hud::q3_hud_text_length(m.team_chat[2].text) == 20);
+  // Turned off, the box empties.
+  client::q3_hud_team_chat(m, "gone", 1400, 3, 0);
+  CHECK(m.team_chat.empty());
 }
 
 }  // namespace

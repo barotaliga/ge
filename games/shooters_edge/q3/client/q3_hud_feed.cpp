@@ -8,10 +8,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <string>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/defs/q3_view.hpp"
 
 namespace shooters_edge::client {
 
@@ -34,19 +38,25 @@ Pair spin(double u, double v, double degrees) {
   return {u * c + v * s, v * c - u * s};
 }
 
-// Where a blow came from across the view, -1 left .. 1 right. The wire sends the blow's heading
-// as two angle bytes (both at their top: from nowhere, a fall). A unit step back along that
-// heading is seen from the view by taking the view's yaw, pitch and roll off it in turn; what is
-// then to the left against what is ahead is the side.
-float blow_side(int yaw_byte, int pitch_byte, const float view[3]) {
-  if (yaw_byte == 255 && pitch_byte == 255) return 0;
+// Where a blow came from on the view: across, -1 left .. 1 right, and up, -1 below .. 1 above.
+// The wire sends the blow's heading as two angle bytes (both at their top: from nowhere, a fall,
+// which is the middle). A unit step back along that heading is seen from the view by taking the
+// view's yaw, pitch and roll off it in turn; the side is what is then to the left against what is
+// ahead, the height what is up against how far it lies out along the floor of the view.
+struct BlowPlace {
+  float side = 0, up = 0;
+};
+BlowPlace blow_place(int yaw_byte, int pitch_byte, const float view[3]) {
+  if (yaw_byte == 255 && pitch_byte == 255) return {};
   const double per_byte = 360.0 / 255.0;
   const Pair tipped = spin(-1, 0, pitch_byte * per_byte);       // ahead, up
   const Pair swung = spin(tipped.u, 0, -yaw_byte * per_byte);   // ahead, left
   const Pair unyawed = spin(swung.u, swung.v, view[1]);         // ahead, left
   const Pair unpitched = spin(unyawed.u, tipped.v, -view[0]);   // ahead, up
   const Pair unrolled = spin(unyawed.v, unpitched.v, view[2]);  // left, up
-  return static_cast<float>(std::clamp(-unrolled.u / std::max(unpitched.u, 0.1), -1.0, 1.0));
+  const double out = std::max(std::sqrt(unpitched.u * unpitched.u + unrolled.u * unrolled.u), 0.1);
+  return {static_cast<float>(std::clamp(-unrolled.u / std::max(unpitched.u, 0.1), -1.0, 1.0)),
+          static_cast<float>(std::clamp(unrolled.v / out, -1.0, 1.0))};
 }
 
 // 0 enough, 1 low, 2 out: the fire left in the guns owned, the machine gun up.
@@ -149,7 +159,10 @@ bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
     if (ps.damage_event != m.damage_event && ps.damage_count != 0) {
       m.hurt_since = time;
       m.attacker_since = time;
-      m.hurt_side = blow_side(ps.damage_yaw, ps.damage_pitch, ps.view_angles);
+      const BlowPlace from = blow_place(ps.damage_yaw, ps.damage_pitch, ps.view_angles);
+      m.hurt_side = from.side;
+      m.hurt_up = from.up;
+      m.hurt_kick = cl::q3_blow_kick(ps.damage_count, ps.stats[cl::kQ3StatHealth]);
       // The head snaps toward the blow, then finds somewhere new to look.
       m.head_to[0] = 180 + m.hurt_side * 45;
       head_turns(m, time);
@@ -171,6 +184,52 @@ void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y, int c
   m.centre_since = time;
   m.centre_y = y;
   m.centre_cell = cell;
+}
+
+void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines, int ms) {
+  const int room = std::min(lines, hud::kQ3TeamChatMost);
+  if (room <= 0 || ms <= 0) {
+    m.team_chat.clear();
+    return;
+  }
+  char colour = '7';
+  std::string line;
+  int letters = 0;
+  size_t space = std::string::npos;  // in `line`: the last space, where a long line breaks
+  char space_colour = colour;        // the colour at that space
+  const auto close = [&] {           // the line so far ends; the next begins in the colour now
+    m.team_chat.push_back({std::exchange(line, std::string{'^', colour}), time});
+    letters = 0, space = std::string::npos;
+  };
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '\x19') continue;  // the mark a chat line's name ends with
+    if (c == '^' && i + 1 < text.size() && text[i + 1] != '^') {
+      colour = text[++i];
+      line += '^', line += colour;
+      continue;
+    }
+    if (letters == hud::kQ3TeamChatWidth) {
+      if (space == std::string::npos) {
+        close();
+      } else {  // the words after the space go on, in the colour they were in
+        std::string rest = line.substr(space + 1);
+        line.resize(space);
+        const char now = colour;
+        colour = space_colour;
+        close();
+        colour = now;
+        line += rest;
+        letters = hud::q3_hud_text_length(rest);
+      }
+    }
+    if (c == ' ') space = line.size(), space_colour = colour;
+    line += c;
+    ++letters;
+  }
+  if (letters > 0) m.team_chat.push_back({std::move(line), time});
+  if (m.team_chat.size() > static_cast<size_t>(room))
+    m.team_chat.erase(m.team_chat.begin(), m.team_chat.end() - static_cast<std::ptrdiff_t>(room));
 }
 
 void q3_hud_names(hud::Q3HudInput& in) {
@@ -255,6 +314,8 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.pickup_swell_since = m.pickup_since;
   in.hurt_since = m.hurt_since;
   in.hurt_side = m.hurt_side;
+  in.hurt_up = m.hurt_up;
+  in.hurt_kick = m.hurt_kick;
   in.attacker_since = m.attacker_since;
   in.power_gained = m.power_gained;
   in.power_gained_since = m.power_gained_since;
@@ -266,6 +327,7 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
   in.centre_since = m.centre_since;
   in.centre_y = m.centre_y;
   in.centre_cell = m.centre_cell;
+  in.team_chat = m.team_chat;
   // The head eases from one look to the next.
   float part = 1;
   if (m.head_end > m.head_start)

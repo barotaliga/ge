@@ -52,6 +52,7 @@
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
 #include "server/pace.hpp"
+#include "server/pov_record.hpp"
 #include "server/record.hpp"
 #include "server/router.hpp"
 #include "server/spectators.hpp"
@@ -947,6 +948,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       created_seen = cfg.sets;
       sync_created(con, c, game, s.state);
     }
+    s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
+    if (const std::string said =
+            pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
+        !said.empty())
+      con.print(said);
     const bool was_resting = s.resting;
     server_frame(s);
     print_lines();
@@ -1369,7 +1375,13 @@ std::vector<console::FlagDoc> server_flag_docs(const ServerGame& game) {
 int server_main(int argc, char** argv, const ServerGame& game, const console::ManualInfo& manual) {
   // A line at a time even into a file or a pipe (a server started detached writes its log there),
   // so the log reads as the server runs and a crash loses nothing printed before it.
+#if defined(_WIN32)
+  // Windows has no line buffering (its _IOLBF is full buffering) and refuses a size of 0 by
+  // ending the process, so there every write goes straight out instead.
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
+#else
   std::setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
   // What nothing else caught ends the program here, with a line that says so, rather than in
   // std::terminate's bare abort.
   try {

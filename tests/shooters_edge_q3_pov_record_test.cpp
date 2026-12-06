@@ -136,9 +136,8 @@ TEST(each_player_s_file_from_the_server_is_his_own_whole_and_reaches_the_demo_ma
     const std::string name = std::string("Player") + char('A' + i);
     fs::path file;
     for (const auto& e : fs::directory_iterator(dir))
-      if (e.path().extension() == ".dm_68" &&
-          e.path().filename().string().find(name) != std::string::npos)
-        file = e.path();
+      if (e.path().filename().string().ends_with("_pov-" + name + ".dm_68"))
+        file = e.path();  // both names are in each file's versus part: match the pov one
     CHECK_MSG(!file.empty(), name);
     if (file.empty()) continue;
     const auto mine = blocks(own[i]), theirs = blocks(read_file(file));

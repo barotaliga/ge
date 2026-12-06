@@ -26,6 +26,7 @@
 #include "check.hpp"
 #include "golden.hpp"
 #include "prof/memory.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
@@ -68,7 +69,7 @@ void put_pak(const fs::path& p, const Files& files) {
 // The fixture: <tmp>/base and <tmp>/mod.
 fs::path fixture() {
   const fs::path root = fs::temp_directory_path() / "ge_vfs_search_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / "base", mod = root / "mod";
   put_pak(base / "pak0.pak",
           {{"a.txt", text("pak0")}, {"b.txt", text("pak0")}, {"gfx/palette.lmp", text("palette")}});
@@ -241,7 +242,7 @@ TEST(an_archive_mounts_the_archives_inside_it) {
 
 TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   const fs::path root = fs::temp_directory_path() / "ge_vfs_search_layout";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path g = root / "g";
   put_pak(g / "pak0.pak", {{"a.txt", text("pak0")}, {"b.txt", text("pak0")}});
   put_pak(g / "pak2.pak", {{"b.txt", text("pak2")}});
@@ -279,7 +280,7 @@ TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   CHECK(vfs::game_has_file(root.string(), "g", "E.txt", layout));
   CHECK(!vfs::game_has_file(root.string(), "g", "f.txt", layout));
   CHECK(!vfs::game_has_file(root.string(), "none", "a.txt", layout));
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(names_are_found_whatever_their_case_and_separators) {

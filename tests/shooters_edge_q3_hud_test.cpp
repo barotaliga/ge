@@ -7,6 +7,7 @@
 // ge:keywords test q3 hud q3_hud_layout number-field weapon-bar crosshair centre-print colour-marks
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_test.cpp
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -354,6 +355,25 @@ TEST(a_vote_the_ammunition_warning_and_the_held_item_take_their_places) {
   CHECK(held->x == 592 && held->y == 216);
 }
 
+TEST(a_blows_blood_lies_toward_it_as_large_as_its_kick_and_fades) {
+  auto in = plain();
+  in.hurt_since = in.time - 125;
+  in.hurt_side = 0.5F;
+  in.hurt_up = -0.25F;
+  in.hurt_kick = 6;
+  auto ops = lay(in);
+  CHECK(!ops.empty() && ops.front().kind == Kind::picture && ops.front().name == "viewBloodBlend");
+  const Op& splash = ops.front();  // under everything else
+  CHECK(splash.w == 2 * 6 * 3 * 40 && splash.h == splash.w);
+  CHECK(splash.x + splash.w / 2 == 320 + 160 && splash.y + splash.h / 2 == 240 + 80);
+  CHECK(std::fabs(splash.tint.a - 200.0F / 255.0F * 0.75F) < 1e-6F);
+  in.hurt_since = in.time - 500;
+  CHECK(!has(lay(in), Kind::picture, "viewBloodBlend"));
+  in.hurt_since = in.time - 10;
+  in.hurt_kick = 0;
+  CHECK(!has(lay(in), Kind::picture, "viewBloodBlend"));
+}
+
 TEST(a_team_vote_sits_under_the_vote) {
   auto in = plain();
   in.team_vote_since = in.time - 3200;
@@ -363,6 +383,38 @@ TEST(a_team_vote_sits_under_the_vote) {
   const Op* line = find(ops, Kind::text, "TEAMVOTE(26):leader Visor yes:3 no:0");
   CHECK(line->x == 0 && line->y == 90 && line->w == 8 && line->h == 16 && !line->shadow);
   CHECK(!has(ops, Kind::text, "VOTE(26):leader Visor yes:3 no:0"));
+}
+
+TEST(the_team_chat_box_shows_the_newest_lines_in_their_time_over_the_bar) {
+  auto in = plain();
+  in.game_type = 3;
+  in.team = 2;
+  const std::vector<hud::Q3ChatLine> said{
+      {"(Ann): one", 5000}, {"(Bo): two", 6500}, {"(Cy): three", 9000}, {"(Di): four", 9500}};
+  in.team_chat = said;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));  // off by default
+  in.on.team_chat_lines = 3;
+  const auto ops = lay(in);
+  // "one" is past the newest three; "two" is past its three seconds.
+  CHECK(!has(ops, Kind::text, "(Ann): one") && !has(ops, Kind::text, "(Bo): two"));
+  const Op* newest = find(ops, Kind::text, "(Di): four");
+  CHECK(newest->x == 8 && newest->y == 412 && newest->w == 8 && newest->h == 8 && !newest->shadow);
+  CHECK(find(ops, Kind::text, "(Cy): three")->y == 404);
+  int bands = 0;
+  for (const Op& op : ops)
+    if (op.kind == Kind::picture && op.name == "gfx/2d/colorbar.tga" && op.h == 16) {
+      CHECK(op.x == 0 && op.y == 404 && op.w == 640);
+      CHECK((op.tint == hud::Q3Tint{0, 0, 1, 0.33F}));
+      ++bands;
+    }
+  CHECK(bands == 1);
+  // Dead, the box stays; watching, or outside a team game, there is none.
+  in.health = 0;
+  CHECK(has(lay(in), Kind::text, "(Di): four"));
+  in.watching = true;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
+  in.watching = false, in.game_type = 0;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
 }
 
 TEST(following_names_the_player_watched_in_place_of_the_warm_up) {

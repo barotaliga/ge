@@ -15,6 +15,7 @@
 
 #include "check.hpp"
 #include "hub/main.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::net;
 using namespace ge::hub;
@@ -152,7 +153,7 @@ TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
   }
   // A viewer's file four times the stream's backlog (a wasm is megabytes).
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-hub-http-big";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir);
   std::string big(kStreamBacklog * 4, '\0');
   for (size_t i = 0; i < big.size(); i++) big[i] = static_cast<char>('a' + i % 26);
@@ -182,5 +183,5 @@ TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
   CHECK(got.substr(head + 4) == big);
   tcp_close(c);
   http_close(s);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

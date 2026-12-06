@@ -24,6 +24,7 @@
 #include "play/main.hpp"
 #include "play/session.hpp"
 #include "play/why.hpp"
+#include "temp_dir.hpp"
 
 namespace gp = ge::play;
 
@@ -146,7 +147,7 @@ TEST(the_report_takes_the_stick_and_the_lever_measures_the_lag_and_flags_what_is
 
 TEST(play_sim_human_writes_the_report_beside_each_run_and_a_silent_bot_is_refused) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_play_human_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string out;
   CHECK_MSG(play({"sim", "--human", "--out=" + dir.string()}, out) == 0, out);
   CHECK_MSG(has(out, "\"human\":{\"axes\":[{\"name\":\"steer\"") && has(out, "steer saturated"),
@@ -154,5 +155,5 @@ TEST(play_sim_human_writes_the_report_beside_each_run_and_a_silent_bot_is_refuse
   CHECK(play({"sim", "--human", "--traced=0", "--out=" + dir.string()}, out) == 1);
   CHECK_MSG(has(out, "\"next\""), out);
   CHECK(play({"sim", "--out=" + dir.string()}, out) == 0 && !has(out, "\"human\""));
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

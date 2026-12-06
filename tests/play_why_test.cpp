@@ -23,6 +23,7 @@
 #include "play/main.hpp"
 #include "play/session.hpp"
 #include "play/why.hpp"
+#include "temp_dir.hpp"
 
 namespace gp = ge::play;
 
@@ -177,7 +178,7 @@ TEST(the_flips_are_the_changes_of_mind_and_the_close_calls_under_a_margin) {
 
 TEST(play_why_answers_the_decisions_round_a_step_its_flips_and_its_timeline) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_play_why_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   std::string out;
   CHECK(play({"sim", "--out=" + dir.string()}, out) == 0);
   const std::string log = (dir / "toy-1.inputs").string();
@@ -193,7 +194,7 @@ TEST(play_why_answers_the_decisions_round_a_step_its_flips_and_its_timeline) {
   CHECK(std::filesystem::file_size(dir / "toy-1-why-0.tsv") > 0);
   CHECK(play({"why"}, out) == 2 && has(out, "\"next\""));
   CHECK(play({"why", log, "--agent=-1"}, out) == 2);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(the_protocols_why_says_what_the_pilot_would_do_now_without_stepping) {

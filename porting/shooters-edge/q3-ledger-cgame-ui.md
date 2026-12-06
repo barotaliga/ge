@@ -76,8 +76,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_thirdpersonrange | `cg_thirdPersonRange 40` | how far behind the figure the third-person eye sits (cheat) | missing | rank 3: our `cam_dist`; this name is unknown |
 | cvar.cg_thirdpersonangle | `cg_thirdPersonAngle 0` | the third-person eye turned round the figure (cheat) | missing | rank 3: our `cam_chase_angle`; this name is unknown |
 | cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | missing | rank 3: our `cam_thirdperson`; this name is unknown, and the game's own dead-body view from behind is not played |
-| cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | missing | rank 2: no team chat box (see `hud.teamchat`) |
-| cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | missing | rank 3: as `cg_teamChatTime`; off by default in the original too |
+| cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | done | games/shooters_edge/q3/client/q3_cvars.cpp |
+| cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | missing | rank 2: not registered (menu row dim); every figure wears its own |
 | cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
@@ -167,7 +167,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapprev | `weapprev` | the weapon before, the same way | done | `weapprev` is impulse 12, the same backwards (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
-| cmd.weapon | `weapon <n>` | the weapon of that number, when owned | missing | rank 2: the number keys send an impulse the join reads as the weapon; the word `weapon 5` in a bind or a config is unknown, and a weapon not owned is still asked for |
+| cmd.weapon | `weapon <n>` | the weapon of that number, when owned | done | games/shooters_edge/q3/client/q3_cvars.cpp (`weapon_pick`; 1 to 9, the join's hand takes only a weapon carried) |
 | cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | missing | rank 3: no such command |
 | cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | missing | rank 3: no such command |
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
@@ -212,13 +212,13 @@ The words the client's game answers itself, then the words it only registers for
 | sc.cs | `cs <n> <text>` | a config string changed: the client reads it again (the rows below) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | sc.print | `print <text>` | a line in the console and the notify lines | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | sc.chat | `chat <text>` | a chat line printed with the talk beep (dropped under `cg_teamChatsOnly`) | missing | rank 3: the line is printed and beeps by the shared chat settings; the `cg_teamChatsOnly` drop is missing |
-| sc.tchat | `tchat <text>` | a team chat line: printed, beeped, and added to the team chat box | missing | rank 2: printed as chat; no team chat box (`hud.teamchat`) |
+| sc.tchat | `tchat <text>` | a team chat line: printed, beeped, and added to the team chat box | done | games/shooters_edge/q3/client/q3_demo_play.cpp, q3_game_screen.cpp |
 | sc.vchat | `vchat ...` | a voice chat to all (does nothing in the base game) | not-taken | our design: no meaning in our program: the base game drops it too (only Team Arena's code plays voice chats) |
 | sc.vtchat | `vtchat ...` | a voice chat to the team (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.vtell | `vtell ...` | a voice chat to one player (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
 | sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | missing | rank 2: not read; no team overlay |
-| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | missing | rank 2: verify: the client reads a new game state; the centred "FIGHT!" and its call on a restart without warm-up were not found |
+| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
 | sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
@@ -331,7 +331,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.weaponselect | the weapon bar | the weapons owned in a row for 1.4 s after a change, the chosen framed and named, the empty ones crossed | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.holdable | the item held for use | its icon at the right edge, mid height | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.reward | a reward's medals | up to ten medals in a row (one and a count from ten on) for three seconds, each reward waiting its turn with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_feed.cpp`, `q3_announcer.cpp` |
-| hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | missing | rank 2: no box; team lines go to the console alone |
+| hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | done | games/shooters_edge/q3/hud/q3_hud.cpp, q3/client/q3_hud_feed.cpp |
 | hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | done | `games/shooters_edge/q3/hud/q3_hud.cpp`; the beep `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
@@ -356,7 +356,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.intermission | the level's end | the scoreboard alone, nothing else of the HUD (a single-player match shows its own end screen) | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
-| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | missing | rank 2: not drawn |
+| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (laid on the HUD as the 90 degree view sees it, under the HUD; hidden with the 2D, which the game does not) |
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | missing | rank 2: the shared loading screen is shown; the level's picture is not |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
@@ -627,7 +627,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
 | msg.use.none | `No item to use` | centred when use is pressed with nothing held | missing | rank 3: not centred |
 | msg.use.item | `Use <item>` | centred when a held item is used | missing | rank 3: not centred |
-| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | missing | rank 2: verify: not found in our client |
+| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: at 120, letters 64 wide |
 | msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | missing | rank 3: dropped silently |
 | msg.viewpos | `(<x> <y> <z>) : <yaw>` | the `viewpos` command's answer | done | `games/shooters_edge/client/place_seen.cpp` (our own words for the same) |
 

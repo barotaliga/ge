@@ -521,7 +521,10 @@ std::optional<assets::Image> decode_jpeg(std::span<const uint8_t> bytes, std::st
                            "read: save it as a baseline JPEG");
     } else if (marker == 0xE0 || marker == 0xEE) {
       // The two application segments that say how the components are colour.
-      const size_t next = in.at + size_t(in.u16());
+      // The segment's start is read before its length moves past it: the operands of a sum
+      // have no order, and one compiler reads the length first.
+      const size_t start = in.at;
+      const size_t next = start + size_t(in.u16());
       char tag[5] = {};
       for (char& c : tag) c = char(in.u8());
       if (marker == 0xE0) {

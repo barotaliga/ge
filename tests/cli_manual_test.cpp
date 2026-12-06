@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "cli/manual.hpp"
+#include "temp_dir.hpp"
 
 namespace c = ge::cli;
 namespace fs = std::filesystem;
@@ -36,7 +37,7 @@ const fs::path kDir = fs::temp_directory_path() / "ge_cli_manual_test";
 }  // namespace
 
 TEST(two_programs_sources_make_one_page) {
-  fs::remove_all(kDir);
+  ge::test::clear_dir(kDir);
   write(kDir / "se.txt",
         "# manual 1\n# program se Shooter's Edge\n# game q1 Quake\n"
         "setting\tse\tq1\tsv_hostname\tengine\ttext\tunnamed\t\t\tA.......\t\t\tthe name\t\n"
@@ -63,11 +64,11 @@ TEST(two_programs_sources_make_one_page) {
   CHECK(html.find("<summary>How a config is written</summary>") != std::string::npos);
   CHECK(html.find("\"k\":\"function\",\"n\":\"clamp\"") != std::string::npos);
   CHECK(read(kDir / "site" / "manual.json").find("\"n\":\"--port=\"") != std::string::npos);
-  fs::remove_all(kDir);
+  ge::test::clear_dir(kDir);
 }
 
 TEST(a_missing_or_damaged_source_is_a_finding) {
-  fs::remove_all(kDir);
+  ge::test::clear_dir(kDir);
   write(kDir / "bad.txt", "# manual 1\nsetting\tse\n");
   c::ManualOptions o;
   o.sources = {(kDir / "none.txt").string(), (kDir / "bad.txt").string()};
@@ -75,5 +76,5 @@ TEST(a_missing_or_damaged_source_is_a_finding) {
   const c::Outcome out = c::run_manual(o);
   CHECK(errors(out) == 2);
   CHECK(!fs::exists(kDir / "user-manual.html"));
-  fs::remove_all(kDir);
+  ge::test::clear_dir(kDir);
 }

@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "lab/png.hpp"
+#include "temp_dir.hpp"
 #include "texgen/bake.hpp"
 #include "texgen/library.hpp"
 #include "texgen/preview.hpp"
@@ -30,7 +31,7 @@ TEST(kinds_lists_every_layer_kind) {
 
 TEST(check_and_bake_through_the_cli) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_texture_test";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo);
   std::ofstream(repo / "good.tex") << "texture good\nsize 32\nparam age 0.5 0 1\n"
                                       "layer bricks rows=2 cols=2\nlayer grime amount=$age\n";
@@ -47,12 +48,12 @@ TEST(check_and_bake_through_the_cli) {
   CHECK(exit_of(wrong) == 1);
   const Outcome sized = run_texture_bake(repo, "good.tex", "", "100", "cache");
   CHECK(exit_of(sized) == 1);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 TEST(match_writes_a_map_keeps_pins_and_argues) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_texture_match_test";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo / "tex");
   // Two "level" textures: the library's own bricks and planks under another seed.
   for (const char* name : {"brick_wall", "wood_planks"}) {
@@ -102,12 +103,12 @@ TEST(match_writes_a_map_keeps_pins_and_argues) {
   }
   CHECK(warned);
   CHECK(uncoloured);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 TEST(match_takes_real_names_from_a_level_export_list) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_texture_list_test";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo / "tex");
   ge::texgen::ParseResult r =
       ge::texgen::load_recipe(ge::test::root_path(ge::texgen::kLibraryDir) + "/brick_wall.tex");
@@ -143,12 +144,12 @@ TEST(match_takes_real_names_from_a_level_export_list) {
   for (const Finding& f : run_texture_match(repo, opt).findings)
     lookalike |= f.what.find("a mark is never cloned") != std::string::npos;
   CHECK(lookalike);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
 
 TEST(match_judges_a_cluster_and_draws_tiled_sheets) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_texture_cluster_test";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo / "tex");
   for (const char* name : {"brick_wall", "red_bricks"}) {
     ge::texgen::ParseResult r =
@@ -173,5 +174,5 @@ TEST(match_judges_a_cluster_and_draws_tiled_sheets) {
     unknown |= f.what.find("`nowhere` is not a texture line") != std::string::npos;
   }
   CHECK(unjudged && unknown);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }

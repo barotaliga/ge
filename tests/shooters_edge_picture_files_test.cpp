@@ -19,6 +19,7 @@
 #include "console/console.hpp"
 #include "hud/crosshair.hpp"
 #include "shooters_edge/client/picture_files.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -56,7 +57,7 @@ TEST(a_picture_reads_by_its_extension) {
 
 TEST(the_crosshair_picture_is_found_under_crosshairs) {
   const fs::path game = fs::temp_directory_path() / "ge_se_picture_files";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   write(game / "crosshairs" / "dot.png", {1, 2, 3});  // not a picture: the TGA wins anyway
   write(game / "crosshairs" / "dot.tga", ge::assets::encode_tga(red_square(5)));
   cl::SearchPath files;
@@ -67,12 +68,12 @@ TEST(the_crosshair_picture_is_found_under_crosshairs) {
   CHECK(cl::read_crosshair_image(files, "dot.pcx", &out) && out.width == 5);  // the type dropped
   CHECK(!cl::read_crosshair_image(files, "../crosshairs/dot", &out));
   CHECK(!cl::read_crosshair_image(files, "none", &out));
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
 }
 
 TEST(con_background_s_picture_is_found_under_pics) {
   const fs::path game = fs::temp_directory_path() / "ge_se_picture_files_pics";
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
   write(game / "pics" / "inter.pcx",
         ge::assets::encode_pcx({4, 2, std::vector<uint8_t>(8, 3), {}}));
   cl::SearchPath files;
@@ -80,7 +81,7 @@ TEST(con_background_s_picture_is_found_under_pics) {
   ge::ui::Image out;
   CHECK(cl::read_console_back(files, "inter", &out) && out.width == 4 && out.height == 2);
   CHECK(!cl::read_console_back(files, "none", &out));
-  fs::remove_all(game);
+  ge::test::clear_dir(game);
 }
 
 TEST(crosshairimage_draws_the_players_picture_in_place_of_the_mark) {

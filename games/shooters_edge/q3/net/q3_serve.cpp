@@ -115,6 +115,7 @@ void carry_asks(Q3Serve& s) {
   for (const sv::Q3ClientText& text : g.out) q3_server_command(end, text.client, text.text);
   if (s.keep_told) s.told.insert(s.told.end(), g.out.begin(), g.out.end());
   g.out.clear();
+  g.out_heard = 0;
   for (const sv::Q3Game::PortalChange& door : g.portals) {
     const sv::Q3Ent& e = g.ents[door.entity];
     // Where the door is now: its two areas are the ones it joins.

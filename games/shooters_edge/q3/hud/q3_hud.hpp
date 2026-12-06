@@ -16,6 +16,9 @@
 // - **The lower right**, upwards: the two scores (the leader's and the next, or the teams') and
 //   the limit, then the powers running, the soonest to end lowest, each with its seconds left.
 // - **The lower left**: the item just picked up, its icon fading over three seconds.
+// - **The team chat box** over the bar, in a team game when the player has asked for it: the
+//   team's last lines in small white letters on a band of the team's colour, each gone after its
+//   time.
 // - **The middle**: the crosshair (tinted by health when asked, swelling for a fifth of a second
 //   on a pickup) with the name of the player it is on under it, held a second after the eye
 //   leaves them, the weapon bar for 1.4 s after a change, the item held for use, the words low
@@ -36,6 +39,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -81,6 +85,15 @@ struct Q3HudFace {
   bool playing = false;    // in the match, on no team's bench
 };
 
+// A line of the team chat box: its words (colour marks and all, at most a line's width of
+// letters) and when it came, ms.
+struct Q3ChatLine {
+  std::string text;
+  int since = 0;
+};
+constexpr int kQ3TeamChatMost = 8;    // lines the box holds at most
+constexpr int kQ3TeamChatWidth = 80;  // letters a line holds; a longer one runs onto the next
+
 // What the player turned on (the game's own switches, at its defaults).
 struct Q3HudSwitches {
   bool draw_2d = true, status = true, icons = true, icons_3d = true;
@@ -92,6 +105,8 @@ struct Q3HudSwitches {
   bool crosshair_health = true;
   bool crosshair_names = true;
   float centre_seconds = 3;
+  int team_chat_lines = 0;  // the team chat box's lines (0: no box)
+  int team_chat_ms = 3000;  // how long a line stays in it
 };
 
 struct Q3HudInput {
@@ -135,6 +150,8 @@ struct Q3HudInput {
   int pickup_swell_since = 0;            // the crosshair's swell
   int hurt_since = 0;                    // the head's jolt
   float hurt_side = 0;                   // -1 left .. 1 right: where the blow came from
+  float hurt_up = 0;                     // -1 below .. 1 above
+  float hurt_kick = 0;                   // how hard, 5 to 10 (0: no blood)
   float head_yaw = 180, head_pitch = 0;  // where the head looks now
   int attacker = -1, attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
@@ -145,6 +162,7 @@ struct Q3HudInput {
   int reward_count = 0, reward_since = 0;
   std::string_view centre;
   int centre_since = 0, centre_y = 0, centre_cell = 16;
+  std::span<const Q3ChatLine> team_chat;  // the team's last lines, oldest first
   Q3HudSwitches on;
 };
 

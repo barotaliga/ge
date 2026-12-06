@@ -19,6 +19,7 @@
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "lab/report.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::lab;
 namespace fs = std::filesystem;
@@ -154,7 +155,7 @@ TEST(a_distance_map_round_trips) {
 
 TEST(two_runs_on_disk_compare_shot_by_shot) {
   const fs::path root = fs::temp_directory_path() / "ge_lab_diff_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   static const LabSpec spec{"diff-test", LabKind::picture, "engine", "", "labs", "", {},
                             "",          nullptr};
   auto write = [&](const std::string& dir, uint8_t shift) {
@@ -187,5 +188,5 @@ TEST(two_runs_on_disk_compare_shot_by_shot) {
   const RunDiff none =
       diff_runs((root / "lab@nope").string(), (root / "lab").string(), (root / "x").string(), {});
   CHECK(!none.pass && none.error.find("--tag") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

@@ -13,6 +13,7 @@
 #include "net/packet_log.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "temp_dir.hpp"
 
 namespace gn = ge::net;
 namespace fs = std::filesystem;
@@ -44,7 +45,7 @@ TEST(an_entry_is_a_header_then_rows_of_sixteen_bytes_then_an_empty_line) {
 
 TEST(the_log_file_is_opened_new_or_added_to_and_reopened_on_a_change) {
   const fs::path root = fs::temp_directory_path() / "ge_net_packet_log_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path file = root / "logs" / "network.log";
   {
     gn::PacketLog log;
@@ -78,5 +79,5 @@ TEST(the_log_file_is_opened_new_or_added_to_and_reopened_on_a_change) {
     CHECK(!gn::packet_log_update(log, 1, root.string(), "", 1, said));
     CHECK(log.file == nullptr && log.mode == 0);
   }
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

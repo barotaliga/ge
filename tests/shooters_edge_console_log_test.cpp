@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -30,7 +31,7 @@ std::string read(const fs::path& p) {
 
 TEST(lines_are_kept_with_their_time_while_logfile_is_on) {
   const fs::path dir = fs::temp_directory_path() / "se_console_log_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   ge::console::Console c;
   cl::ConsoleLog log;
   cl::add_console_log_cvars(c.cvars(), log);
@@ -72,5 +73,5 @@ TEST(lines_are_kept_with_their_time_while_logfile_is_on) {
   c.execute("logfile 0");
   cl::console_log_line(log, dir, "closed", now, show);
   CHECK(log.file->file == nullptr && read(file) == opened + "\nfresh\nClosing console log.\n");
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

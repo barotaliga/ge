@@ -19,6 +19,7 @@
 #include "assets/data.hpp"
 #include "assets/manifest.hpp"
 #include "check.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -69,7 +70,7 @@ TEST(a_manifest_parses_its_keys_and_refuses_what_it_does_not_know) {
 
 TEST(a_stamped_model_is_fresh_until_a_source_moves) {
   const fs::path dir = fs::temp_directory_path() / "ge_assets_manifest_test" / "thing";
-  fs::remove_all(dir.parent_path());
+  ge::test::clear_dir(dir.parent_path());
   write(dir / "asset.txt", "builder: build.py\nsource: part.txt\ndata: test-set\nbudget-kib: 1\n");
   write(dir / "build.py", "print('model')\n");
   write(dir / "part.txt", "one\n");
@@ -101,7 +102,7 @@ TEST(a_stamped_model_is_fresh_until_a_source_moves) {
   write(dir / "part.txt", "one\n");
   write(m.model_path(), std::string(2000, 'g'));
   CHECK(mentions(a::check_asset(m, "{\"n\":1}").problems, "over its budget"));
-  fs::remove_all(dir.parent_path());
+  ge::test::clear_dir(dir.parent_path());
 }
 
 TEST(json_out_writes_what_a_builder_reads) {

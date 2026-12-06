@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "cli/server.hpp"
 #include "server/process.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::cli;
@@ -28,7 +29,7 @@ TEST(cli_server_finds_the_repos_dedicated_binaries) {
   const fs::path none = fs::temp_directory_path() / "ge_cli_server_none";
   fs::create_directories(none);
   CHECK(gc::server_binaries(none).empty());
-  fs::remove_all(none);
+  ge::test::clear_dir(none);
 }
 
 TEST(cli_server_argv_is_offline_with_its_log_unless_a_port_or_a_replay) {
@@ -74,7 +75,7 @@ TEST(cli_server_runs_the_sample_server_twice_to_one_digest) {
     return;
   }
   const fs::path repo = fs::temp_directory_path() / "ge_cli_server_run";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   fs::create_directories(repo);
   gc::ServerOptions s;
   s.seconds = "3";
@@ -97,5 +98,5 @@ TEST(cli_server_runs_the_sample_server_twice_to_one_digest) {
   CHECK_MSG(!refused.findings.empty() &&
                 refused.findings[0].what.find("unknown flag") != std::string::npos,
             refused.findings.empty() ? "" : refused.findings[0].what);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }
