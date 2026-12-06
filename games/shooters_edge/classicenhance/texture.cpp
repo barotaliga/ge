@@ -353,25 +353,18 @@ Enhanced enhance_texture(std::string_view name, std::span<const uint8_t> indexed
   return enhance_texture(name, material_of(name), indexed, width, height, palette, o);
 }
 
-Enhanced enhance_texture(std::string_view name, Material material, std::span<const uint8_t> indexed,
-                         int width, int height, const classic::Palette& palette,
+namespace {
+
+// The surface set from the texture's linear colours `src` and its glow plane (1 where a texel
+// lights itself); `stored` is the picture as the game stores it, which the trained network reads.
+Enhanced enhance_surface(std::string_view name, Material material, const Rgb& src,
+                         const Plane& glow, bool glows, const assets::Image& stored,
                          const EnhanceOptions& o) {
   Enhanced out;
   out.material = material;
+  out.glows = glows;
   const int scale = std::clamp(o.scale, 1, 8);
-  Rgb src{Plane(width, height), Plane(width, height), Plane(width, height)};
-  Plane glow(width, height);
-  for (int y = 0; y < height; y++) {
-    for (int x = 0; x < width; x++) {
-      const size_t i = size_t(y) * size_t(width) + size_t(x);
-      const uint8_t k = i < indexed.size() ? indexed[i] : 0;
-      src.r.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3]);
-      src.g.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3 + 1]);
-      src.b.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3 + 2]);
-      glow.at(x, y) = k >= o.fullbright_first ? 1.0f : 0.0f;
-      if (k >= o.fullbright_first) out.glows = true;
-    }
-  }
+  const int width = src.r.w, height = src.r.h;
   Plane src_lum(width, height);
   for (size_t i = 0; i < src_lum.v.size(); i++) {
     src_lum.v[i] = luma(src.r.v[i], src.g.v[i], src.b.v[i]);
@@ -380,7 +373,7 @@ Enhanced enhance_texture(std::string_view name, Material material, std::span<con
   Plane big_glow;
   upscale(src, glow, scale, big, big_glow);
   if (o.network != nullptr && o.network->scale == scale) {
-    big = network_albedo(*o.network, o.device, classic::to_rgba(indexed, width, height, palette));
+    big = network_albedo(*o.network, o.device, stored);
   } else {
     back_project(big, src, scale, 1);
     finish(big, src, src_lum, scale, o, name_seed(name));
@@ -440,6 +433,46 @@ Enhanced enhance_texture(std::string_view name, Material material, std::span<con
   out.roughness = grey(rough);
   out.emissive = colour(big, &big_glow);
   return out;
+}
+
+}  // namespace
+
+Enhanced enhance_texture(std::string_view name, Material material, std::span<const uint8_t> indexed,
+                         int width, int height, const classic::Palette& palette,
+                         const EnhanceOptions& o) {
+  Rgb src{Plane(width, height), Plane(width, height), Plane(width, height)};
+  Plane glow(width, height);
+  bool glows = false;
+  for (int y = 0; y < height; y++) {
+    for (int x = 0; x < width; x++) {
+      const size_t i = size_t(y) * size_t(width) + size_t(x);
+      const uint8_t k = i < indexed.size() ? indexed[i] : 0;
+      src.r.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3]);
+      src.g.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3 + 1]);
+      src.b.at(x, y) = srgb8_to_linear(palette.rgb[size_t(k) * 3 + 2]);
+      glow.at(x, y) = k >= o.fullbright_first ? 1.0f : 0.0f;
+      if (k >= o.fullbright_first) glows = true;
+    }
+  }
+  return enhance_surface(name, material, src, glow, glows,
+                         classic::to_rgba(indexed, width, height, palette), o);
+}
+
+Enhanced enhance_texture(std::string_view name, Material material, const assets::Image& rgba,
+                         std::span<const uint8_t> glow_bytes, const EnhanceOptions& o) {
+  const int width = rgba.width, height = rgba.height;
+  Rgb src{Plane(width, height), Plane(width, height), Plane(width, height)};
+  Plane glow(width, height);
+  bool glows = false;
+  for (size_t i = 0; i < src.r.v.size(); i++) {
+    src.r.v[i] = srgb8_to_linear(rgba.rgba[4 * i]);
+    src.g.v[i] = srgb8_to_linear(rgba.rgba[4 * i + 1]);
+    src.b.v[i] = srgb8_to_linear(rgba.rgba[4 * i + 2]);
+    const bool lit = i < glow_bytes.size() && glow_bytes[i] > 127;
+    glow.v[i] = lit ? 1.0f : 0.0f;
+    glows = glows || lit;
+  }
+  return enhance_surface(name, material, src, glow, glows, rgba, o);
 }
 
 assets::Image upscale_albedo(const assets::Image& rgb, std::string_view name,
