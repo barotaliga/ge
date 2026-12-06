@@ -31,6 +31,7 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooters_edge/cli/archive_source.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
@@ -317,6 +318,62 @@ std::string quoted(const std::string& s) {
   return out + "\"";
 }
 
+constexpr const char* kArchivePrefix = "archive:";
+constexpr const char* kStoreHead =
+    "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n";
+
+std::string line_of(const Entry& e) {
+  return e.key + "\t" + e.map + "\t" + e.mode + "\t" + std::to_string(e.rows) + "\t" + e.added +
+         "\t" + e.file + "\n";
+}
+
+// A recording's line in the store: an archive file as `archive:<item>/<file>`, a member of an
+// archive in the item as `<archive>!<member>`, a recording inside a fetched zip `<zip>#<entry>`
+// after it; a local one by its absolute path.
+std::string label_of(const fs::path& f) {
+  const std::string s = f.generic_string();
+  if (s.rfind(kArchivePrefix, 0) == 0) return s;
+  std::error_code ec;
+  return fs::absolute(f, ec).string();
+}
+
+// A store line's recording read again: from the archive when it came from there.
+bool read_recording(const std::string& file, const ArchiveNet& net, std::vector<uint8_t>& out) {
+  if (file.rfind(kArchivePrefix, 0) != 0) return read_bytes(file, out);
+  const std::string rest = file.substr(std::strlen(kArchivePrefix));
+  const size_t slash = rest.find('/');
+  if (slash == std::string::npos) return false;
+  std::string path = rest.substr(slash + 1), entry;
+  if (const size_t hash = path.rfind('#'); hash != std::string::npos) {
+    entry = path.substr(hash + 1);
+    path.resize(hash);
+  }
+  ArchiveFile a;
+  a.name = path;
+  if (const size_t bang = path.find('!'); bang != std::string::npos) {
+    a.container = path.substr(0, bang);
+    a.name = path.substr(bang + 1);
+  }
+  std::string error;
+  std::vector<uint8_t> bytes;
+  std::vector<ArchiveRecording> inside;
+  if (!archive_file(rest.substr(0, slash), a, net, bytes, error) ||
+      !recordings_in(file.substr(0, file.size() - (entry.empty() ? 0 : entry.size() + 1)),
+                     std::move(bytes), inside, error))
+    return false;
+  for (ArchiveRecording& r : inside)
+    if (r.name == file || (entry.empty() && inside.size() == 1)) {
+      out = std::move(r.bytes);
+      return true;
+    }
+  return false;
+}
+
+// An archive file's name in archive.tsv and the store's lines (after `archive:`).
+std::string fetched_name(const std::string& item, const ArchiveFile& a) {
+  return item + "/" + (a.container.empty() ? a.name : a.container + "!" + a.name);
+}
+
 struct MapCount {
   int recordings_new = 0, recordings_old = 0, drawn_old = 0;
   int64_t rows_new = 0, rows_old = 0;
@@ -327,7 +384,13 @@ int cmd_train(gc::Ctx& ctx) {
     return gc::refuse(ctx, 2, "bots train takes recordings or folders of them",
                       "secli bots train demos/new --store=bottrain");
   std::string missing;
-  const std::vector<fs::path> files = gather(ctx.words, missing);
+  std::vector<std::string> local_words, items;
+  for (const std::string& w : ctx.words)
+    if (w.rfind(kArchivePrefix, 0) == 0)
+      items.push_back(w.substr(std::strlen(kArchivePrefix)));
+    else
+      local_words.push_back(w);
+  const std::vector<fs::path> files = gather(local_words, missing);
   if (!missing.empty())
     return gc::refuse(ctx, 1, "there is no file or folder " + missing,
                       "secli demos (lists the game folder's recordings)");
@@ -350,6 +413,35 @@ int cmd_train(gc::Ctx& ctx) {
   const std::vector<Entry> trained = read_trained(store / "trained.tsv");
   std::set<std::string> known;
   for (const Entry& e : trained) known.insert(e.key);
+  // Recordings read into rows by a run whose training did not finish: new to this run, not read
+  // again (pending.tsv, the same lines as trained.tsv).
+  const std::vector<Entry> pending = read_trained(store / "pending.tsv");
+  // The archive's files already fetched, by "<item>/<name>", so none is fetched twice.
+  std::set<std::string> fetched;
+  {
+    std::ifstream in(store / "archive.tsv");
+    std::string line;
+    while (std::getline(in, line))
+      if (!line.empty() && line[0] != '#') fetched.insert(line.substr(0, line.find('\t')));
+  }
+  const ArchiveNet net = archive_net(ctx.flag("proxy"));
+  struct Source {
+    fs::path local;
+    std::string item;
+    ArchiveFile file;
+  };
+  std::vector<Source> sources;
+  for (const fs::path& f : files) sources.push_back({f, {}, {}});
+  for (const std::string& item : items) {
+    std::vector<ArchiveFile> index;
+    std::string error;
+    if (!archive_index(item, net, index, error))
+      return gc::refuse(ctx, 1, "the archive item " + item + " cannot be read: " + error,
+                        "check the item's name on archive.org, or pass --proxy=<host:port>");
+    for (ArchiveFile& a : index)
+      if (fetched.count(fetched_name(item, a)) == 0) sources.push_back({{}, item, std::move(a)});
+  }
+  const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
 
   Maps maps{ctx, {}, false, {}, {}, {}};
   std::map<std::string, MapCount> counts;
@@ -360,60 +452,107 @@ int cmd_train(gc::Ctx& ctx) {
     skipped.push_back(json_obj({{"file", json_str(f.string())}, {"why", json_str(why)}}));
     if (skipped.size() <= 20) skipped_text += "  skipped " + f.string() + ": " + why + "\n";
   };
-  int already = 0, filtered = 0;
+  int already = 0, filtered = 0, fetched_now = 0, read_new = 0;
+  size_t reached = 0;
   std::set<std::string> seen;
-  for (const fs::path& f : files) {
-    std::vector<uint8_t> bytes;
-    if (!read_bytes(f, bytes)) {
-      skip(f, "cannot be read");
+  for (const Entry& e : pending) {
+    known.insert(e.key);
+    added.push_back(e);
+    if (e.rows == 0) continue;
+    rows_files.push_back((rows_root / e.map / (e.key + ".gerows")).string());
+    counts[e.map].recordings_new++;
+    counts[e.map].rows_new += e.rows;
+  }
+  for (const Source& src : sources) {
+    if (most >= 0 && read_new >= most) break;
+    reached++;
+    const bool remote = !src.item.empty();
+    const std::string fetched_as = remote ? fetched_name(src.item, src.file) : std::string();
+    const fs::path where = remote ? fs::path(kArchivePrefix + fetched_as) : src.local;
+    std::vector<uint8_t> fetched_bytes;
+    std::string fetch_error;
+    if (remote ? !archive_file(src.item, src.file, net, fetched_bytes, fetch_error)
+               : !read_bytes(where, fetched_bytes)) {
+      skip(where, remote ? fetch_error : "cannot be read");
       continue;
     }
-    const std::string key = key_of(bytes);
-    if (known.count(key) != 0 || !seen.insert(key).second) {
-      already++;
-      continue;
-    }
-    std::string error, mode;
-    std::vector<cl::RowTrack> tracks;
-    if (!tracks_of(std::move(bytes), tracks, mode, error)) {
-      skip(f, error);
-      continue;
-    }
-    if (!modes_only.empty() && modes_only.count(mode) == 0) {
-      filtered++;
-      continue;
-    }
-    std::map<std::string, cl::RowSet> per_map;
-    bool kept = false;
-    for (const cl::RowTrack& track : tracks) {
-      const std::string map = lower(track.map);
-      if (track.samples.empty() || (!maps_only.empty() && maps_only.count(map) == 0)) continue;
-      kept = true;
-      const sh::MoveWorld* world = maps.get(map, error);
-      if (world == nullptr) {
-        skip(f, std::string("its map ").append(map).append(": ").append(error));
+    std::vector<ArchiveRecording> inside;
+    if (remote) {
+      fetched_now++;
+      if (!recordings_in(where.string(), std::move(fetched_bytes), inside, fetch_error)) {
+        skip(where, fetch_error);
         continue;
       }
-      cl::rows_of_track(*world, track, per_map[map]);
+      std::string keys;
+      for (const ArchiveRecording& r : inside) keys += (keys.empty() ? "" : ",") + key_of(r.bytes);
+      append_lines(store / "archive.tsv", "# the archive's files fetched: item/name\tkeys\n",
+                   fetched_as + "\t" + keys + "\n");
+      if (inside.empty())
+        skip(where, "holds no client recording (.qwd) or server recording (.ged)");
+    } else {
+      inside.push_back({where.string(), std::move(fetched_bytes)});
     }
-    if (!kept) filtered++;
-    for (const auto& [map, set] : per_map) {
-      if (set.rows() == 0) {  // marked read, so it is not read again tomorrow
-        added.push_back({key, map, mode, utc("%Y-%m-%d"), fs::absolute(f, ec).string(), 0});
+    for (ArchiveRecording& rec : inside) {
+      const fs::path f = rec.name;
+      std::vector<uint8_t> bytes = std::move(rec.bytes);
+      const std::string key = key_of(bytes);
+      if (known.count(key) != 0 || !seen.insert(key).second) {
+        already++;
         continue;
       }
-      const fs::path dir = rows_root / map, file = dir / (key + ".gerows");
-      fs::create_directories(dir, ec);
-      std::vector<uint8_t> out = cl::rows_header();
-      cl::append_rows(set, out);
-      std::ofstream o(file, std::ios::binary | std::ios::trunc);
-      o.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
-      if (!o)
-        return gc::refuse(ctx, 1, "cannot write " + file.string(), "free disk space in the store");
-      rows_files.push_back(file.string());
-      added.push_back({key, map, mode, utc("%Y-%m-%d"), fs::absolute(f, ec).string(), set.rows()});
-      counts[map].recordings_new++;
-      counts[map].rows_new += set.rows();
+      read_new++;
+      std::string error, mode;
+      std::vector<cl::RowTrack> tracks;
+      if (!tracks_of(std::move(bytes), tracks, mode, error)) {
+        skip(f, error);
+        continue;
+      }
+      if (!modes_only.empty() && modes_only.count(mode) == 0) {
+        filtered++;
+        continue;
+      }
+      std::map<std::string, cl::RowSet> per_map;
+      size_t first_new = added.size();
+      bool kept = false;
+      for (const cl::RowTrack& track : tracks) {
+        const std::string map = lower(track.map);
+        if (track.samples.empty() || (!maps_only.empty() && maps_only.count(map) == 0)) continue;
+        kept = true;
+        const sh::MoveWorld* world = maps.get(map, error);
+        if (world == nullptr) {
+          skip(f, std::string("its map ").append(map).append(": ").append(error));
+          continue;
+        }
+        cl::rows_of_track(*world, track, per_map[map]);
+      }
+      if (!kept) filtered++;
+      for (const auto& [map, set] : per_map) {
+        if (set.rows() == 0) {  // marked read, so it is not read again tomorrow
+          added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0});
+          continue;
+        }
+        const fs::path dir = rows_root / map, file = dir / (key + ".gerows");
+        fs::create_directories(dir, ec);
+        std::vector<uint8_t> out = cl::rows_header();
+        cl::append_rows(set, out);
+        std::ofstream o(file, std::ios::binary | std::ios::trunc);
+        o.write(reinterpret_cast<const char*>(out.data()),
+                static_cast<std::streamsize>(out.size()));
+        if (!o)
+          return gc::refuse(ctx, 1, "cannot write " + file.string(),
+                            "free disk space in the store");
+        rows_files.push_back(file.string());
+        added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), set.rows()});
+        counts[map].recordings_new++;
+        counts[map].rows_new += set.rows();
+      }
+      // Kept as pending at once, so a run cut short (or a training that fails) reads it no more.
+      std::string lines;
+      for (size_t i = first_new; i < added.size(); ++i) lines += line_of(added[i]);
+      first_new = added.size();
+      if (!lines.empty() && !append_lines(store / "pending.tsv", kStoreHead, lines))
+        return gc::refuse(ctx, 1, "cannot write " + (store / "pending.tsv").string(),
+                          "pass --store=<a folder you may write>");
     }
   }
 
@@ -439,7 +578,7 @@ int cmd_train(gc::Ctx& ctx) {
       std::string error, mode;
       std::vector<cl::RowTrack> tracks;
       const bool opened =
-          read_bytes(e.file, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
+          read_recording(e.file, net, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
         lost++;
@@ -504,15 +643,11 @@ int cmd_train(gc::Ctx& ctx) {
   // --no-train), and the net's line.
   if (train || ctx.has("no-train")) {
     std::string lines;
-    for (const Entry& e : added)
-      lines += e.key + "\t" + e.map + "\t" + e.mode + "\t" + std::to_string(e.rows) + "\t" +
-               e.added + "\t" + e.file + "\n";
-    if (!append_lines(
-            store / "trained.tsv",
-            "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n",
-            lines))
+    for (const Entry& e : added) lines += line_of(e);
+    if (!append_lines(store / "trained.tsv", kStoreHead, lines))
       return gc::refuse(ctx, 1, "cannot write " + (store / "trained.tsv").string(),
                         "pass --store=<a folder you may write>");
+    fs::remove(store / "pending.tsv", ec);
   }
   if (train) {
     int old_drawn = 0;
@@ -536,6 +671,9 @@ int cmd_train(gc::Ctx& ctx) {
             std::to_string(c.recordings_old) + "\t" + std::to_string(c.drawn_old) + "\t" +
             std::to_string(c.rows_old) + "\n";
   }
+  if (fetched_now > 0 || reached < sources.size())
+    text += "  " + std::to_string(fetched_now) + " fetched from the archive, " +
+            std::to_string(sources.size() - reached) + " recordings wait for the next run\n";
   text += skipped_text;
   if (skipped.size() > 20) text += "  (" + std::to_string(skipped.size() - 20) + " more skipped)\n";
   if (lost > 0)
@@ -548,21 +686,24 @@ int cmd_train(gc::Ctx& ctx) {
           : std::to_string(added.size()) + " new recordings' maps, " + std::to_string(rows_total) +
                 " rows with " + to_fixed(share * 100, 0) + "% of the old" +
                 (train ? "; the net is " + out.string() : "; not trained (--no-train)");
-  return gc::answer(ctx,
-                    json_obj({{"maps", json_arr(map_rows)},
-                              {"new", json_num(static_cast<long long>(added.size()))},
-                              {"already_trained", json_num(already)},
-                              {"left_out", json_num(filtered)},
-                              {"lost", json_num(lost)},
-                              {"rows", json_num(rows_total)},
-                              {"old_share", to_fixed(share, 2)},
-                              {"trained", ge::core::json_bool(train)},
-                              {"net", json_str(train ? out.string() : std::string())},
-                              {"kept_as", json_str(train ? net_file.string() : std::string())},
-                              {"skipped", json_arr(skipped)}}),
-                    text, summary,
-                    train ? "set sv_botnet " + out.string() + " on the server (bots move with it)"
-                          : "secli bots train <folder> --store=" + store.string());
+  return gc::answer(
+      ctx,
+      json_obj({{"maps", json_arr(map_rows)},
+                {"new", json_num(static_cast<long long>(added.size()))},
+                {"already_trained", json_num(already)},
+                {"left_out", json_num(filtered)},
+                {"fetched", json_num(fetched_now)},
+                {"waiting", json_num(static_cast<long long>(sources.size() - reached))},
+                {"lost", json_num(lost)},
+                {"rows", json_num(rows_total)},
+                {"old_share", to_fixed(share, 2)},
+                {"trained", ge::core::json_bool(train)},
+                {"net", json_str(train ? out.string() : std::string())},
+                {"kept_as", json_str(train ? net_file.string() : std::string())},
+                {"skipped", json_arr(skipped)}}),
+      text, summary,
+      train ? "set sv_botnet " + out.string() + " on the server (bots move with it)"
+            : "secli bots train <folder> --store=" + store.string());
 }
 
 }  // namespace
@@ -586,6 +727,8 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"modes", "<duel,team,ffa>", "only these modes"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
+        {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},
+        {"proxy", "<host:port>", "the web proxy for archive: items (default: https_proxy)"},
         {"fresh", "", "train from nothing, not on from the store's last net"},
         {"trainer", "<file.py>", "the trainer (default: the source tree's)"},
         {"python", "<exe>", "the interpreter that runs it (default: python3)"},

@@ -22,6 +22,12 @@
 //                            there (the line is kept either way)
 //   nets/<when>.genet        every net trained, and `bot.genet` (or `--out`) the last
 //   nets.tsv                 a line a net: when, the file, the view, rows, recordings new and old
+//   pending.tsv / archive.tsv  read but not yet trained (moved to trained.tsv by the training);
+//                            the archive's files already fetched (item/name, key)
+// FROM THE INTERNET ARCHIVE: a word `archive:<item>` reads that item's .qwd and .ged files one at a
+// time (cli/archive_source.hpp), each kept only in memory and its SHA-1 checked, so the disk holds
+// the rows alone. `--most=<n>` reads at most n new recordings in a run (a job a day takes the next
+// n), `--proxy=<host:port>` names the web proxy (default the https_proxy setting).
 // A recording's key is a hash of its bytes, so a file renamed or copied twice is read once.
 //
 // What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<duel,team,ffa>` those modes'
@@ -34,7 +40,7 @@
 //
 // ge:summary secli bots train: new recordings into the bots' training store, the net trained again
 // ge:keywords secli bots-train bot-ml training-store trained-tsv rows rehearsal old-share cron
-// ge:keywords daily-training genet gerows recordings maps modes behaviour-cloning
+// ge:keywords daily-training genet gerows recordings maps modes behaviour-cloning internet-archive
 // ge:skill agent-interface shooterbots bots
 // ge:test tests/shooters_edge_cli_bots_train_test.cpp
 #pragma once
