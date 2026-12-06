@@ -52,6 +52,7 @@
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
 #include "server/pace.hpp"
+#include "server/pov_record.hpp"
 #include "server/record.hpp"
 #include "server/router.hpp"
 #include "server/spectators.hpp"
@@ -947,6 +948,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       created_seen = cfg.sets;
       sync_created(con, c, game, s.state);
     }
+    s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
+    if (const std::string said =
+            pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
+        !said.empty())
+      con.print(said);
     const bool was_resting = s.resting;
     server_frame(s);
     print_lines();
