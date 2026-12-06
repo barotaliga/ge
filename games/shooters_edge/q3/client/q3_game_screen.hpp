@@ -107,6 +107,9 @@ class Q3GameScreen final : public GameScreen {
   std::string fragged_by_;
   std::string last_centre_;
   int32_t team_said_ = 0;  // the view's count of team lines as last taken
+  // The zoom's ease (q3/defs/q3_view.hpp): the player's lens it leaves and the one it heads for
+  // (degrees across), and when on the recording's clock (s; below 0: no change seen yet).
+  mutable double lens_from_ = 0, lens_to_ = 0, lens_at_ = -1;
 };
 
 // Quake III Arena's row's make_screen.
