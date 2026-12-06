@@ -1,4 +1,4 @@
-// The version 38 family's wall textures (genres/brush/wal.hpp): a file written reads back with its
+// The version 38 family's wall textures (kits/brush/wal.hpp): a file written reads back with its
 // head and four levels as views; a short, empty or cut file is refused with the file named; a 38
 // map's textures are found by their names, a missing one named in the faults.
 //

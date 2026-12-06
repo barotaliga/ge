@@ -40,7 +40,7 @@ Dependencies run down only: shell → game module → classic layer → plugins 
 | Layer | Home | What it holds | Its settings |
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 16) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
-| **Shooter plugin** | `genres/shooter/` (with the readers `genres/brush`, `genres/morph`, the VMs `genres/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `genres/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
+| **Shooter plugin** | `genres/shooter/` (with the readers `kits/brush`, `kits/morph`, the VMs `kits/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `kits/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
 | **Classic enhance** | `games/shooters_edge/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
 | **Classic layer** | `games/shooters_edge/classic/` | What the classic games share below their modules and no shooter of our own would link: the content layer, the protocol family, place names, item roles, the classic look | The classic look's (`r_look`, `vid_ref`) |
 | **Game module** | `games/shooters_edge/<id>/` (`q1`, `q2`, `q3`; § The module structure) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
@@ -93,7 +93,7 @@ left out of `SE_GAMES`):
 | The piece | Its home |
 | --- | --- |
 | Any game of any genre would use it | `engine/` |
-| A shooter of our own would link it unchanged | `genres/shooter/` (the kit), `genres/shooterbots/` |
+| A shooter of our own would link it unchanged | `genres/shooter/` (the kit), `kits/shooterbots/` |
 | Every classic game shares it, with one meaning | `games/shooters_edge/classic/` |
 | A number, a table or a pure function of this game that shared code or remix reads | `<id>/defs/` |
 | Anything else of this game | `<id>/` under the folder for what it is |
@@ -280,7 +280,7 @@ turns out different, both stay each game's `own`.
 
 ## Bots: what is shared and what is each game's
 
-- **Shared:** the bots' plugin, `genres/shooterbots`: the pilot, the nav, senses, aim, dodge,
+- **Shared:** the bots' plugin, `kits/shooterbots`: the pilot, the nav, senses, aim, dodge,
   temperament, and the whole decision layer (M60l step 5): the fighter (mode, goal, weapon,
   trigger, item worths read off the game's rows), its mind and team roles, what it knows of the
   items, its ears, the packs, the ledger of each enemy, the map's plan and goals, the map's nav

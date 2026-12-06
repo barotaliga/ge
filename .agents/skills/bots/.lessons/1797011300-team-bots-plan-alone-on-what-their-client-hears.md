@@ -1,7 +1,7 @@
 ---
 title: Team bots plan alone on what their client hears, and a fighter change reaches every bot built on the fighter
 date: 2026-11-01
-scope: genres/shooterbots/mind.cpp, games/shooters_edge/bots/talk.cpp, genres/shooterbots/team.cpp, genres/shooterbots/companion.cpp, genres/shooterbots/way_through.cpp, games/shooters_edge/q1/net/qw_team.cpp
+scope: kits/shooterbots/mind.cpp, games/shooters_edge/bots/talk.cpp, kits/shooterbots/team.cpp, kits/shooterbots/companion.cpp, kits/shooterbots/way_through.cpp, games/shooters_edge/q1/net/qw_team.cpp
 concepts: [team, roles, claims, separate-brains, say-team, loc, placeheard, companion, give-way, coop, campaign, real-map, seeds]
 ---
 

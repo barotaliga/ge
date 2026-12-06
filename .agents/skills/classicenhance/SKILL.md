@@ -55,7 +55,7 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 - **Only the classic pack's own steps live here**: finding it, its palette's conventions (the
   fullbright range), what its texture names mean, and wiring its maps to the cache. A technique
   any game could use goes in the engine or the plugin that owns it (the light baker: `engine/`
-  and `genres/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
+  and `kits/brush`, row M40; fog, reflections, glow, eye adaptation: the renderer), and this
   plugin calls it.
 - **Paths come from the profile.** A stage or reader never writes a folder, an archive name or
   an asset path itself: it asks the source's profile (`profile.hpp`), so a second classic game is a
@@ -154,10 +154,10 @@ scratchpad in this container. The release zip's URL is kept in the working area
 
 ## The lightmap stage
 
-The baker (`engine/bake`) and its brush adapter (`genres/brush/rebake.hpp`) are the lightmaps
+The baker (`engine/bake`) and its brush adapter (`kits/brush/rebake.hpp`) are the lightmaps
 work's (rows M40a and M40b); this plugin only wires them to the cache. `light_map` fills
 `RebakeInput` with `texture_means` and `brush::map_bake_lights` (the map's light entities as
-`genres/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
+`kits/brush/lights.hpp` reads them: the renderer's point lights read the same, so a light baked
 and a light drawn live agree) and no sun or sky (the game draws both live, at the map's hour), and
 writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bounce alone). The
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.

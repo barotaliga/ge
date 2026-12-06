@@ -1,4 +1,4 @@
-// Tests: a 46 map as its materials draw it (genres/brush/app/material_scene.hpp). A picture is
+// Tests: a 46 map as its materials draw it (kits/brush/app/material_scene.hpp). A picture is
 // brought down to a power of two, halved by the detail setting and boxed down to one texel;
 // stored light is lifted with its hue kept; the wave tables read by dropped fractions; a stage's
 // colour rule, coordinate moves and deforms come out as the numbers a vertex shader applies; fog

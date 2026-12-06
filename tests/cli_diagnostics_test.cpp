@@ -80,7 +80,7 @@ TEST(every_message_in_the_tree_reads_as_a_prompt) {
       ::ge::test::fail(__FILE__, __LINE__, f.where + ": " + f.what + "; next: " + f.next);
     }
   };
-  for (const char* dir : {"engine", "genres", "games", "scaffold", "cmake"}) {
+  for (const char* dir : {"engine", "genres", "kits", "games", "scaffold", "cmake"}) {
     for (const auto& e : fs::recursive_directory_iterator(root / dir)) {
       if (!e.is_regular_file()) continue;
       std::string name = e.path().filename().string();
@@ -136,7 +136,7 @@ TEST(player_text_lives_in_the_games_and_the_console) {
   CHECK(!is_player_text_path("games/shooters_edge/labs/se_duel_lab.cpp"));
   CHECK(!is_player_text_path("games/shooters_edge/cli/main.cpp"));
   CHECK(!is_player_text_path("engine/cli/doctor.cpp"));
-  CHECK(!is_player_text_path("genres/progs/vm.cpp"));
+  CHECK(!is_player_text_path("kits/progs/vm.cpp"));
 }
 
 // Every line a player can read, in every game and the engine's console and server, reads like a

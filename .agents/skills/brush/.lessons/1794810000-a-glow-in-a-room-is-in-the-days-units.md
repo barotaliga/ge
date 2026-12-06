@@ -1,7 +1,7 @@
 ---
 title: A fog's glow in a classic map's room must be in the day's units, tens of thousands of cd/m^2
 date: 2026-10-31
-scope: genres/brush/app/bsp_fog.hpp, genres/brush/labs/gpu_bsp_fog_lab.cpp
+scope: kits/brush/app/bsp_fog.hpp, kits/brush/labs/gpu_bsp_fog_lab.cpp
 concepts: [fog, glow, lava-haze, exposure, white-luminance, units, sky-share, sun-map]
 ---
 

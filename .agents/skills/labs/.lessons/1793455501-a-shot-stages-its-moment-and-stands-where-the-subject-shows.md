@@ -6,7 +6,7 @@ concepts: [labs, scenarios, staging, moments, run, bot, trails, track, view, fol
 ---
 
 - A lab about what one moment looks like stages it in a ride scenario
-  (`genres/skier/scenarios.hpp`: `hockey-stop`, `kicker`, `carve-hard`, `powder-turns`), which
+  (`kits/skier/scenarios.hpp`: `hockey-stop`, `kicker`, `carve-hard`, `powder-turns`), which
   `create_frame` takes like a generated map; the bot on seed 38 never skids or flies 0.4 s. A lab
   about a whole run uses the bot.
 - A run's moments (`world --moments=3,15,30`) step the game's own `Driver` once and shoot the chase

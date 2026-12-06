@@ -202,7 +202,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.r_simplemipmaps | `r_simpleMipMaps 1` | Mip levels made by a plain box filter (latched) | not-taken | our design: the GPU layer makes the mip levels |
 | cvar.r_vertexlight | `r_vertexLight 0` | Walls lit by their corners only, no lightmaps (latched) | missing | rank 3: none |
 | cvar.r_uifullscreen | `r_uifullscreen 0` | Set while a menu covers the whole screen, so the level is not drawn | not-taken | our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_subdivisions | `r_subdivisions 4` | How finely curved surfaces are cut (latched) | missing | rank 3: none; the curves' steps are fixed (`genres/brush/`) |
+| cvar.r_subdivisions | `r_subdivisions 4` | How finely curved surfaces are cut (latched) | missing | rank 3: none; the curves' steps are fixed (`kits/brush/`) |
 | cvar.r_smp | `r_smp 0` | The renderer's back end on a second processor (latched) | not-taken | our design: the frame's threads are the engine's own |
 | cvar.r_ignorefastpath | `r_ignoreFastPath 1` | Skips the single-pass fast path (latched) | not-taken | our design: no such path |
 | cvar.r_displayrefresh | `r_displayRefresh 0` | The display's refresh rate asked for, 0 the system's (0..200, latched) | done | picks the display's mode at that rate in full screen (games/shooters_edge/classic/video_modes.cpp, tests/classic_video_modes_test.cpp) |
@@ -383,7 +383,7 @@ The common layer's own settings a player or a config can touch.
 | cmd.crash | `crash` | With `developer` on at start: crashes the program, to test | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cmd.freeze | `freeze <seconds>` | With `developer` on at start: hangs for that long, to test | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cmd.changevectors | `changeVectors` | Prints how often each field of an entity changed in the network's deltas | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
-| cmd.vmprofile | `vmprofile` | Prints the running module's profile | missing | rank 3: none in the window; a mod's module is profiled from the command line (`genres/progs/`) |
+| cmd.vmprofile | `vmprofile` | Prints the running module's profile | missing | rank 3: none in the window; a mod's module is profiled from the command line (`kits/progs/`) |
 | cmd.vminfo | `vminfo` | Lists the loaded modules and how each runs | missing | rank 3: none |
 | start.plus | `+<command>` on the command line | Each `+` word starts a console line run at start; `+set` lines first, before the configs | done | `games/shooters_edge/classic/content/load_order.cpp` (`command_sets`, `command_rest`) |
 | start.configs | `default.cfg`, `q3config.cfg`, `autoexec.cfg` | Run in that order at start, the packs' `default.cfg` first | done | `games/shooters_edge/classic/content/load_order.cpp`, `games/shooters_edge/client/install_configs.cpp` |

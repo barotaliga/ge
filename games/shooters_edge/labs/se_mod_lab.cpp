@@ -252,7 +252,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "games/shooters_edge/server (the mod server: catalogue, builtins, hooks, entity text) over "
-    "genres/progs and genres/shooter, driving the assembled test mod or a progs from --progs",
+    "kits/progs and genres/shooter, driving the assembled test mod or a progs from --progs",
     "progs",
     "Does a multiplayer mod run under the mod server as specified: its entities spawned from the "
     "map's text, its hooks called in order, its builtins doing their work, bots fragging until "

@@ -49,14 +49,14 @@ source is written, commented and tagged as if it had been written here first:
 - **Namespaces**: `ge::<dir>` for the engine (`ge::core`), `ge::<plugin>::<dir>` for a
   plugin (`ge::mountain::mapgen`), `fall_line::<dir>` for the demo game.
 - **One name, four places.** A module `engine/<dir>/<name>.hpp` (or
-  `genres/<plugin>/<dir>/<name>.hpp`, `games/fall_line/sim/<dir>/<name>.hpp`, by the
+  `genres/<plugin>/<dir>/<name>.hpp`, `kits/<plugin>/<dir>/<name>.hpp`, `games/fall_line/sim/<dir>/<name>.hpp`, by the
   `plugins` skill's test) has its test `tests/<dir>_<name>_test.cpp` and its golden table
   `tests/golden/<dir>_<name>.txt` (a plugin's: `tests/<plugin>_<name>…`). Knowing one name
   gives the others.
 
 ## Discovery tags
 
-Agents find code by grep. Every source file (`engine/`, `genres/`, `games/`, `tests/`, `tools/`) ends its
+Agents find code by grep. Every source file (`engine/`, `genres/`, `kits/`, `games/`, `tests/`, `tools/`) ends its
 leading comment with a block of `ge:` lines, which `make index` turns into
 `docs/index.md` (generated in each checkout, never committed) and `make agents-check` holds:
 
@@ -74,7 +74,7 @@ leading comment with a block of `ge:` lines, which `make index` turns into
 | --- | --- | --- |
 | `ge:summary` | yes | One line, under about 100 characters: what the file owns. It is the file's row in the index. |
 | `ge:keywords` | yes | Space-separated, lower case: CONCEPTS in kebab case (`value-noise`, `fixed-step`) and the file's own identifiers (`sample_field`). Include the synonyms an agent would type (`rng random prng`). A capital fails the check: a reference identifier goes in `porting/map.md`. |
-| `ge:skill` | yes | The skill(s) that own the subject, space-separated; each must exist. A file in `genres/<name>/` names `<name>` first (`tools/check-plugins.mjs`). |
+| `ge:skill` | yes | The skill(s) that own the subject, space-separated; each must exist. A file in `genres/<name>/` or `kits/<name>/` names `<name>` first (`tools/check-plugins.mjs`). |
 | `ge:test` | when one exists | The test file(s) that hold it; each must exist. |
 
 - Use `#` instead of `//` in shell scripts. Tags must sit in the first 60 lines.

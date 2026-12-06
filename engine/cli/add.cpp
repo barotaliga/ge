@@ -94,7 +94,9 @@ std::vector<PluginInfo> plugin_infos() {
   static const std::regex kCall(R"(ge_add_genre\(\s*([a-z0-9]+)([^)]*)\))");
   std::vector<PluginInfo> out;
   for (const EmbeddedFile& f : embedded_files()) {
-    if (!f.path.starts_with("genres/") || !f.path.ends_with("/CMakeLists.txt")) continue;
+    if ((!f.path.starts_with("genres/") && !f.path.starts_with("kits/")) ||
+        !f.path.ends_with("/CMakeLists.txt"))
+      continue;
     const std::string text(f.text);
     std::smatch m;
     if (!std::regex_search(text, m, kCall)) continue;

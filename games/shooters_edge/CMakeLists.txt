@@ -1,7 +1,7 @@
 # Shooter's Edge, the engine's second game (docs/shooters-edge.md). Its simulation (sim/) is one
 # static library the labs and the tests link: the native game program, the test arena and the
 # scripted match over genres/shooter's classic loop (skill: shooter), and the adapter that lets a
-# loaded progs (genres/progs) drive that loop (skill: progs), and the host of a C++ mod on the
+# loaded progs (kits/progs) drive that loop (skill: progs), and the host of a C++ mod on the
 # same seam (sim/mod_host.hpp, skill: mod). Its content registry
 # (content/) is data and builds nothing. Its sound (sound/) is a second library: what the game
 # plays on the engine's synth, over the brush world's leaves. Its server (server/) is a library and
@@ -176,7 +176,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                                                                         -Wno-bitwise-instead-of-logical)
 endif()
 
-# Its bots (bots/): the pilot (genres/shooterbots/pilot.hpp) played on the game's maps, on the nav
+# Its bots (bots/): the pilot (kits/shooterbots/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
 file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bots/*.cpp)
@@ -342,12 +342,12 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
   GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_CAMPAIGN} ${SHOOTERS_EDGE_RULES_COMMON}
           ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
-  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres)
+  INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
 
 # Its client (client/): the listen server and its local player (listen.hpp), the search path over
@@ -427,7 +427,7 @@ if(TARGET shooters_edge_client_gpu)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
-                       genres/brush games/shooters_edge/classic/app engine/render engine/gpu)
+                       kits/brush games/shooters_edge/classic/app engine/render engine/gpu)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_hub_gpu)
   target_link_libraries(shooters_edge_hub_bin PRIVATE shooters_edge_hub_gpu)
   target_compile_definitions(shooters_edge_hub_bin PRIVATE SE_HUB_STILLS=1)

@@ -1,7 +1,7 @@
 ---
 title: A gap trick is debugged staged, through the matches' keyboard and a copy of the hands, never in matches
 date: 2026-11-10
-scope: genres/shooterbots/pilot_gaps.cpp, genres/shooterbots/nav_gaps.cpp, genres/shooterbots/gap_jumps.cpp, games/shooters_edge/bots/gap_tricks.cpp, genres/shooterbots/keyboard.cpp, games/shooters_edge/bots/pilot_run.cpp, games/shooters_edge/labs/se_reach_lab.cpp
+scope: kits/shooterbots/pilot_gaps.cpp, kits/shooterbots/nav_gaps.cpp, kits/shooterbots/gap_jumps.cpp, games/shooters_edge/bots/gap_tricks.cpp, kits/shooterbots/keyboard.cpp, games/shooters_edge/bots/pilot_run.cpp, games/shooters_edge/labs/se_reach_lab.cpp
 concepts: [gap-tricks, gapbuild, gap-run, gaps-fly, gap-trace, rollout, hands, keyboard, curvekeys, underway, speed-jump, harm, staged]
 ---
 

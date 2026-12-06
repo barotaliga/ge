@@ -1,4 +1,4 @@
-// Tests: the brush trace (genres/brush/trace.hpp) over brush worlds written as version 38 maps
+// Tests: the brush trace (kits/brush/trace.hpp) over brush worlds written as version 38 maps
 // (write_brush_world). The brushes, sides and leaf brushes read back; a box falling on a floor
 // stops 1/32 above it with the floor's plane, surface and contents; a box inside a brush is start
 // solid, and all solid when it never leaves; a box touching a face is inside it; the mask picks

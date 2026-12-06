@@ -1,7 +1,7 @@
 ---
 title: A platform no floor walks onto is jumped onto, and water over air is left by sinking
 date: 2026-11-29
-scope: genres/shooterbots/nav.cpp, genres/shooterbots/swim.cpp, games/shooters_edge/bots/coop_episode.cpp
+scope: kits/shooterbots/nav.cpp, kits/shooterbots/swim.cpp, games/shooters_edge/bots/coop_episode.cpp
 concepts: [stepping-stone, moving-platform, dock, island, swim, sink, well, still-since, campaign-lab]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: clang-format folds a long ge:summary into the next tag line
 date: 2026-10-21
-scope: genres/skier/app/snow_bed.hpp, tools/agents-index.mjs
+scope: kits/skier/app/snow_bed.hpp, tools/agents-index.mjs
 concepts: [ge-tags, clang-format, agents-check]
 ---
 

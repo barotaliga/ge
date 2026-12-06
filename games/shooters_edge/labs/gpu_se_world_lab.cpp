@@ -525,7 +525,7 @@ void run(gl::Lab& lab) {
   }
   if (!f.pipelines.finish(d)) {
     lab.fail("the world pass's pipelines did not build",
-             "Read the gpu: lines above (genres/brush/app/*.wgsl, engine/render). Skill: render.");
+             "Read the gpu: lines above (kits/brush/app/*.wgsl, engine/render). Skill: render.");
     return;
   }
   ge::gpu::end_load(d);
@@ -807,7 +807,7 @@ const gl::LabSpec kSpec{
     "se-world",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/app (looks, effects) over genres/brush/app (the world's renderer, cull)",
+    "games/shooters_edge/app (looks, effects) over kits/brush/app (the world's renderer, cull)",
     "shooter",
     "Does Shooter's Edge's world read in both looks from every named view, with its light styles, "
     "animated textures, effects, dynamic lights and blends, does the cull draw the same "

@@ -1,7 +1,7 @@
 ---
 title: Stages played over another renderer's frame meet its depth only if they draw its geometry
 date: 2026-12-03
-scope: genres/brush/app/material_over.cpp
+scope: kits/brush/app/material_over.cpp
 concepts: [over-pass, depth-bias, slope-scale, patch, level-of-detail, frame-clip-rows, played-over]
 ---
 

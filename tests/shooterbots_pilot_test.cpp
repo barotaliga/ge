@@ -99,7 +99,7 @@ TEST(a_run_replays_to_the_bit_and_matches_its_golden) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# genres/shooterbots/pilot.hpp on the nav course's routes, human hands seed 7: every "
+    out << "# kits/shooterbots/pilot.hpp on the nav course's routes, human hands seed 7: every "
            "command's origin and velocity folded (tests/shooterbots_pilot_test.cpp)\n";
     char line[32];
     std::snprintf(line, sizeof line, "%016llx\n", static_cast<unsigned long long>(h));

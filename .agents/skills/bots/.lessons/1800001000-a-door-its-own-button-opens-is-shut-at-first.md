@@ -1,7 +1,7 @@
 ---
 title: A door a button not yet pressed opens is shut to the plan at first
 date: 2026-12-01
-scope: genres/shooterbots/way_through.cpp
+scope: kits/shooterbots/way_through.cpp
 concepts: [way-button-opens, hopeful-door, button-door, idle-escape, hip2m1, e1m6, e1m8, jail1, sweep]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A pass that changes 46's patch grids after the cut is held to the original after its passes, and a look that rebuilds a grid replays it
 date: 2026-12-03
-scope: genres/brush/patch_seams.cpp, genres/brush/app/material_scene.cpp, porting/parity/q3-patches/run.sh
+scope: kits/brush/patch_seams.cpp, kits/brush/app/material_scene.cpp, porting/parity/q3-patches/run.sh
 concepts: [patch, seam, stitch, thinning, level-of-detail, parity, colours, similarity]
 ---
 

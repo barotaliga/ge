@@ -54,7 +54,7 @@ A lab is a file in a `labs/` directory beside its subject:
 ```
 engine/lab/            the framework: contract, runner, report, raster, PNG
 engine/lab/labs/       the engine's own labs (<dir>_<name>_lab.cpp: core_noise_lab.cpp)
-genres/<name>/labs/   a plugin's labs, owner "plugin:<name>" (genres/mountain/labs/)
+genres/<name>/labs/   a plugin's labs, owner "plugin:<name>" (kits/mountain/labs/)
 games/<name>/labs/     a game's labs, owner "game:<name>"
 ```
 
@@ -63,7 +63,7 @@ initializer. CMake globs every `.cpp` in those `labs/` directories into ONE exec
 `labs`. Nothing is registered by hand, and a plugin or a game adds a lab by adding a file.
 Labs are compiled into the executable and never into a static library, because the linker
 drops unreferenced objects from a library and the registration with them. A helper that
-several of one module's labs share sits in the same directory (`genres/mountain/labs/level_map.hpp`).
+several of one module's labs share sits in the same directory (`kits/mountain/labs/level_map.hpp`).
 
 A lab may include anything (it is tooling), and nothing includes a lab.
 
@@ -325,13 +325,13 @@ lab.shot({"chase-12", "CHASE AT 12 S", "...", "...", inputs}, capture(view, spec
 
 A scenario stages ONE exact situation instead of skiing into it: a hand-built map (a
 synthetic slope with a kicker, rollers and a lone tree, or a flat drag strip of packed snow
-or powder: `genres/skier/synthetic.hpp`), a moment to stand the skier at (`stand_skier`:
+or powder: `kits/skier/synthetic.hpp`), a moment to stand the skier at (`stand_skier`:
 position, heading, speed, height over the snow), a scripted input as a function of run time and
 state, a length in seconds, and the numbers that say how it went (`lab.metric`).
 
 A scenario lab is a table of these (one `LabSpec`, with `--scenario=<id>` choosing a row), so
 `make lab LAB=ride ARGS=--scenario=kicker` stages the kicker taken at a known speed. The same
-rows (`genres/skier/scenarios.cpp`) back the physics tests
+rows (`kits/skier/scenarios.cpp`) back the physics tests
 (`tests/skier_scenarios_test.cpp`), so a scenario is written once and is both a test and a lab.
 
 **Step by step, `--trace`.** Every scenario lab (`ride`, `sled`, `heli`, `para`) takes `--trace`:

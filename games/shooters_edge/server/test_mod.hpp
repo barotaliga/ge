@@ -1,4 +1,4 @@
-// THE TEST MOD: a small deathmatch mod built with the tree's own assembler (genres/progs/
+// THE TEST MOD: a small deathmatch mod built with the tree's own assembler (kits/progs/
 // assembler.hpp), the stand-in for a player's own progs until the tree's compiler (M18d) builds
 // one from QC source. It calls the standard builtins by their numbers, so the mod server
 // (qc_server.hpp) runs it exactly as it runs a mod loaded from a file.

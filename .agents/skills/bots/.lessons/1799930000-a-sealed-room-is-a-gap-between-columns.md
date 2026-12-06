@@ -1,7 +1,7 @@
 ---
 title: A room sealed on the nav with an open exit is a way narrower than the grid; dump the graph
 date: 2026-11-28
-scope: genres/shooterbots/nav.cpp, genres/shooterbots/nav_squeeze.cpp, genres/shooterbots/way_through.cpp
+scope: kits/shooterbots/nav.cpp, kits/shooterbots/nav_squeeze.cpp, kits/shooterbots/way_through.cpp
 concepts: [nav, squeeze, sealed, narrow-corridor, grid, reach, explore-idle, chasm, door-lip]
 ---
 

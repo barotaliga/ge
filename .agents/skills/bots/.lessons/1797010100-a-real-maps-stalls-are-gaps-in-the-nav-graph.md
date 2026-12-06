@@ -1,7 +1,7 @@
 ---
 title: Every place a bot stalls on a real map is a gap in the nav graph; state what a link is, ask se-reach for every item, script a key place
 date: 2026-10-29
-scope: genres/shooterbots/nav.cpp, genres/shooterbots/nav_script.cpp, genres/shooterbots/pilot.cpp, genres/shooterbots/map_nav.cpp, games/shooters_edge/bots/item_routes.cpp, games/shooters_edge/labs/se_reach_lab.cpp, games/shooters_edge/labs/se_spot_lab.cpp
+scope: kits/shooterbots/nav.cpp, kits/shooterbots/nav_script.cpp, kits/shooterbots/pilot.cpp, kits/shooterbots/map_nav.cpp, games/shooters_edge/bots/item_routes.cpp, games/shooters_edge/labs/se_reach_lab.cpp, games/shooters_edge/labs/se_spot_lab.cpp
 concepts: [nav, proof, prove-link, se-reach, reachability, pocket, teleporter, button, start-open-door, scripted-route, se-spot, treads, stairs, slopes, swim-node]
 ---
 

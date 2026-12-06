@@ -1,5 +1,5 @@
 // LAB `se-senses`: does a bot see what a player would, and aim like its skill? On the server's
-// arena a seer (genres/shooterbots/bot.hpp) and a runner (a plain pilot) fill two bot slots and
+// arena a seer (kits/shooterbots/bot.hpp) and a runner (a plain pilot) fill two bot slots and
 // visit the arena's goals; the run is played once per aim skill (perfect, expert, average, novice).
 // Per skill: the two trails from above with a sight line drawn every quarter second the seer sees
 // the runner, the aim's error against time, and a table of how often a clear line joined them, how
@@ -154,7 +154,7 @@ const gl::LabSpec kSpec{
     "se-senses",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "genres/shooterbots/senses.hpp and aim.hpp (client_view, sense, aim_profile) through bot.hpp "
+    "kits/shooterbots/senses.hpp and aim.hpp (client_view, sense, aim_profile) through bot.hpp "
     "on "
     "the server's arena (games/shooters_edge/bots/duel_run.hpp)",
     "bots",

@@ -128,7 +128,7 @@ it asks.
 | The snow layer (`engine/snow`, M29) | `Weather::air` sampled off `air_at`; `fresh_density` for `Weather::fresh_density`; `glide_of` and `snow_feel` for the contact and the sound (`engine/snow/air.hpp`: `weather_of`, `feel_at`) | M51d (done) |
 | What falls (`precip.hpp`, M36) | `snow_level` of Fall Line's day (`air::climate_of`) at the sky's hour as the snow line (`air::snowline_at`), unless one is picked by hand; `rain_share_at` under it | M51e (done) |
 | The skier's breath (`skier/app/breath.hpp`) | `breath_of` of `air_at` at his mouth, at the sky's hour | M51e (done) |
-| The village's frost and black ice, a lake's ice (`genres/mountain/air/marks.hpp`, drawn by `village_look.hpp`'s `village_surfaces` and `ice_look.hpp`) | `deposit_on` and `frost_loss` over the 24 hours before the sky's hour on a parked car (`frost_on`), `glaze_on` of the fall's rain on the road over the 12 hours before (`glaze_at`), `ice_grown` of the map's mean over a winter's days (`lake_ice`), `ice_bears` | M51f (done) |
+| The village's frost and black ice, a lake's ice (`kits/mountain/air/marks.hpp`, drawn by `village_look.hpp`'s `village_surfaces` and `ice_look.hpp`) | `deposit_on` and `frost_loss` over the 24 hours before the sky's hour on a parked car (`frost_on`), `glaze_on` of the fall's rain on the road over the 12 hours before (`glaze_at`), `ice_grown` of the map's mean over a winter's days (`lake_ice`), `ice_bears` | M51f (done) |
 | The classic levels (`games/shooters_edge/classicenhance`, M41) | a `Climate` per level | M51b |
 
 ## Considered and not taken

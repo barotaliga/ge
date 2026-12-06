@@ -403,7 +403,7 @@ struct TeamMatchReport {
 
 TeamMatchReport run_team_match(const TeamMatchOptions& opt);
 
-// The fixture halls (genres/brush's sample fixture) furnished for a team game: eight deathmatch
+// The fixture halls (kits/brush's sample fixture) furnished for a team game: eight deathmatch
 // spawns, the 150 armour in the vault, the quad in the side room, the rocket launcher in the hall,
 // a mega health in the corridor, health, shells and rockets about.
 extern const char* const kTeamHallsEntities;

@@ -105,8 +105,6 @@ the row when the file moves.
 | `games/shooters_edge/classic/content/materials.cpp` | Quake III Arena `code/renderer/tr_shader.c`, `tr_image.c`, `code/client/cl_cin.c` | ScanAndLoadShaderFiles (the listing and the read) R_FindImageFile (the `.tga` to `.jpg` rule, through `brush::picture_file`) CIN_PlayCinematic (when a video plays) |
 | `games/shooters_edge/classic/content/open.cpp` (`open_picture`) | Quake III Arena `code/renderer/tr_image.c` | R_LoadImage: the kind by the name's ending, a `.tga` tried as `.jpg`; LoadTGA's types (2, 10, 3) are a part of what `assets::decode_tga` reads |
 | `games/shooters_edge/classic/content/q3_figure_files.cpp`, `q3_figure_files.hpp` | Quake III Arena `code/cgame/cg_players.c`, `code/renderer/tr_model.c` | CG_RegisterClientModelname CG_FindClientModelFile CG_FindClientHeadFile CG_RegisterClientSkin (`open_q3_figure`, `q3_skin_file_names`, `q3_head_file_names`: the names as lists, tried in order) CG_LoadClientInfo (`open_q3_figure_or_default`) RE_RegisterModel (`open_q3_model`: the coarser files) |
-| `games/shooters_edge/q3/client/q3_crosshair_name.cpp`, `q3_crosshair_name.hpp`; `q3/hud/q3_hud.cpp` (`crosshair_name`) | Quake III Arena `code/cgame/cg_draw.c` | CG_ScanForCrosshairEntity (a ray against the figures' boxes and one question to the world, where the game traces through both) CG_DrawCrosshairNames (the place, half strength, the second's fade) |
-| `games/shooters_edge/q3/client/q3_hud_figures.cpp`, `q3_hud_figures.hpp`; `q3/hud/q3_hud.cpp` (`q3_flag_sway`) | Quake III Arena `code/cgame/cg_drawtools.c`, `cg_draw.c` | CG_Draw3DModel (the 30 degree view, the model before the eye) CG_DrawHead CG_DrawFlagModel (the fit by the model's box: 0.7 and 0.5 of its height over 0.268, the flag's sway) CG_DrawStatusBar (the distances of the box and the armour); the drawing itself is the engine's CPU mesh picture, not a scene |
 | `games/shooters_edge/classic/content/roq.cpp`, `roq.hpp`; `games/shooters_edge/client/cinematic.cpp` (a `.roq` in the chain) | Quake III Arena `code/client/cl_cin.c` | the chunk walk of RoQInterrupt, decodeCodeBook, blitVQQuad32fs (the code words and the block order of setupQuad and recurseQuad), RoQPrepMcomp (the motion byte and the drift), ROQ_GenYUVTables and yuv_to_rgb24, the RllDecode sound steps; ours decodes to whole RGBA pages and has none of its buffers, tables of pointers or streaming |
 | `games/shooters_edge/classic/protocol/channel.cpp` | `porting/shooters-edge/protocol.md` (clean room) | the net channel, reliable bit, qport, rate, clear time, dupe (§ The net channel) |
 | `games/shooters_edge/classic/protocol/info.cpp` | `porting/shooters-edge/protocol.md` (clean room) | info strings, star keys, names (§ User info) |
@@ -122,9 +120,11 @@ the row when the file moves.
 | `games/shooters_edge/q1/net/qw_signon.cpp` | `porting/shooters-edge/protocol.md` (clean room) | new pext soundlist modellist prespawn spawn skins begin download nextdl (§ Signon, § Downloads) |
 | `games/shooters_edge/q1/net/qw_svc.cpp` | `porting/shooters-edge/protocol.md` (clean room) | every svc and clc id and layout, temp entities (§ Messages) |
 | `games/shooters_edge/q1/net/qw_wire.cpp` | `porting/shooters-edge/protocol.md` (clean room), `vectors/checksum.txt` | the move checksum delta usercmd (§ The move checksum) |
+| `games/shooters_edge/q3/client/q3_crosshair_name.cpp`, `q3_crosshair_name.hpp`; `q3/hud/q3_hud.cpp` (`crosshair_name`) | Quake III Arena `code/cgame/cg_draw.c` | CG_ScanForCrosshairEntity (a ray against the figures' boxes and one question to the world, where the game traces through both) CG_DrawCrosshairNames (the place, half strength, the second's fade) |
 | `games/shooters_edge/q3/client/q3_demo_dm68.cpp` | `quake3/code/client/cl_main.c`; `porting/shooters-edge/q3-wire.md` | CL_Record_f CL_WriteDemoMessage CL_ReadDemoMessage demo dm_68 |
 | `games/shooters_edge/q3/client/q3_effect_meshes.cpp`, `q3_effect_meshes.hpp` | Quake III Arena `code/cgame/cg_weapons.c`, `cg_effects.c`, `cg_localents.c` | CG_MissileHitWall CG_MakeExplosion CG_AddSpriteExplosion CG_RailTrail CG_LightningBolt CG_ShotgunPellet CG_Bleed CG_SpawnEffect CG_SmokePuff CG_RocketTrail CG_AddScaleFade CG_AddFallScaleFade (`q3_ball_look`, `q3_puff_look`, `q3_drip_look`, `q3_strip`, `q3_line_cut`) |
 | `games/shooters_edge/q3/client/q3_gibs.cpp`, `q3_gibs.hpp` | Quake III Arena `code/cgame/cg_effects.c`, `cg_localents.c` | CG_GibPlayer CG_LaunchGib (`q3_gibs_thrown`) CG_AddFragment CG_ReflectVelocity CG_FragmentBounceMark (`q3_gib_step`) CG_BloodTrail (`q3_gib_drips`) SINK_TIME (`q3_gib_shown`) |
+| `games/shooters_edge/q3/client/q3_hud_figures.cpp`, `q3_hud_figures.hpp`; `q3/hud/q3_hud.cpp` (`q3_flag_sway`) | Quake III Arena `code/cgame/cg_drawtools.c`, `cg_draw.c` | CG_Draw3DModel (the 30 degree view, the model before the eye) CG_DrawHead CG_DrawFlagModel (the fit by the model's box: 0.7 and 0.5 of its height over 0.268, the flag's sway) CG_DrawStatusBar (the distances of the box and the armour); the drawing itself is the engine's CPU mesh picture, not a scene |
 | `games/shooters_edge/q3/client/q3_marks.cpp`, `q3_marks.hpp` | Quake III Arena `code/cgame/cg_marks.c`, `cg_players.c`, `cg_weapons.c` | CG_ImpactMark CG_AddMarks MARK_TOTAL_TIME MARK_FADE_TIME (`Q3Marks`, `q3_mark_colour`) CG_PlayerShadow SHADOW_DISTANCE (`q3_shadow_under`) |
 | `games/shooters_edge/q3/client/q3_plum.cpp`, `q3_plum.hpp` | Quake III Arena `code/cgame/cg_effects.c`, `cg_localents.c` | CG_ScorePlum CG_AddScorePlum NUMBER_SIZE (`q3_plum`) |
 | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_things.hpp` | Quake III Arena `code/cgame/cg_ents.c`, `cg_players.c`, `cg_weapons.c` | CG_Item CG_Missile CG_Player CG_AddPlayerWeapon CG_MachinegunSpinAngle CG_AddPowerupShell (`make_q3_things`) |
@@ -160,229 +160,229 @@ the row when the file moves.
 | `games/shooters_edge/server/qvm_calls.cpp` | `porting/shooters-edge/qvm.md` (clean room), `builtins.md` | every system call 0..93 and the bound extension calls (§ 4) |
 | `games/shooters_edge/server/qvm_server.cpp` | `porting/shooters-edge/qvm.md` (clean room), `gameloop.md` | the map's start in the module's order, clients, client commands, the console, the runner (§ 3, § 6) |
 | `games/shooters_edge/sim/qvm_program.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the game data block, reference mode, the exports, the records mirrored to the loop (§ 3, § 5) |
-| `genres/brush/app/grid_light.cpp`, `grid_light.hpp` | Quake III Arena `code/renderer/tr_light.c`, `tr_shade_calc.c` | R_SetupEntityLightingGrid (`grid_light`: the eight samples weighed, the samples in solid passed over) R_SetupEntityLighting (`entity_light`: the ambient floor, the light turned into the model's axes) RB_CalcDiffuseColor (`lit_colour`) |
-| `genres/brush/app/material_draw.cpp`, `material_draw.hpp`, `material.wgsl` | Quake III Arena `code/renderer/tr_shade.c`, `tr_backend.c`, `tr_sky.c`, `tr_init.c` | RB_StageIteratorGeneric and RB_IterateStagesGeneric as a draw a stage (`prepare_material_draw`), GL_State's blend, depth and cull bits as pipeline states (`state_of`, `add_pipeline`), RB_FogPass (`fog_state`, `fill_fog_pass`), RB_StageIteratorSky DrawSkyBox FillCloudBox (`stage_sky_face`), R_SetupProjection's frustum (`material_clip_rows`), RB_TakeScreenshot's gamma table (`display_frame`) |
-| `genres/brush/app/material_light.cpp`, `material_light.hpp` | Quake III Arena `code/renderer/tr_world.c`, `tr_light.c`, `tr_shade.c`, `tr_image.c`, `tr_bsp.c` | R_RecursiveWorldNode's split of the light bits and R_AddWorldSurface's first-leaf claim with R_DlightFace, R_DlightGrid and R_DlightTrisurf (`walk_world_lights`, `reaching`), R_DlightBmodel and R_AddBrushModelSurfaces (`mark_model_lights`), R_CullSurface (`turned_away`), R_CreateDlightImage (`light_picture`), ProjectDlightTexture (`fill_light_pass` in material_scene.cpp and material.wgsl's `light` branch; the per-triangle clip test is left out, it draws nothing), the stage iterators' dlight tests (`takes_moving_lights`); the surfaces' stored bits are `LightMemory`; R_SetupEntityLighting's dlight loop is `grid_light.cpp`'s `entity_light` |
-| `genres/brush/app/material_over.cpp`, `material_over.hpp`, `material_white.wgsl` | Quake III Arena `code/renderer/tr_shade.c`, `tr_sky.c`, `tr_main.c` | No routine of the reference: its stages (RB_StageIteratorGeneric's blends, the sky box and cloud layers of RB_StageIteratorSky, the fog pass of RB_FogPass, the mirror's and the portal's view of R_MirrorViewBySurface) played over a frame that keeps light, drawn by another renderer: each blend as light or a factor (`over_parts`), the frame's own projection for map units (`frame_clip_rows`), the view through a portal as a second view of that renderer (`over_portal`, `portal_frame`) |
-| `genres/brush/app/material_portal.cpp`, `material_portal.hpp` | Quake III Arena `code/renderer/tr_main.c`, `code/game/g_misc.c`, `code/cgame/cg_ents.c` | R_MirrorViewBySurface (`portal_view`), SurfIsOffscreen (`portal_seen`), R_GetPortalOrientations R_MirrorPoint R_MirrorVector (`place_at`, `through`), PerpendicularVector (`across`), RotatePointAroundVector (`turned_about`); the game's half (SP_misc_portal_surface, SP_misc_portal_camera, CG_Portal) is the lab's `portals_of` until the game's module stands them |
-| `genres/brush/app/material_scene.cpp`, `material_scene.hpp` | Quake III Arena `code/renderer/tr_image.c`, `tr_bsp.c`, `tr_shade.c`, `tr_shade_calc.c`, `tr_sky.c`, `tr_main.c` | Upload32 ResampleTexture R_MipMap (`prepare_picture`, `resample`, `halve`) R_ColorShiftLightingBytes (`lift_light`) R_CreateDefaultImage (`stand_in_picture`) R_AddDrawSurf's order (the runs' key) ComputeColors and the RB_Calc colour and alpha routines (`fill_colour`) ComputeTexCoords and the RB_CalcTexCoords moves (`fill_layer`, turbulence and the environment in `material.wgsl`) the wave tables (`table_step`, `sine_step`, `wave_value`) ClipSkyPolygon AddSkyPolygon (`sky_faces`, `keep_inside`, `into_face`) MakeSkyVec (`sky_direction`) R_InitSkyTexCoords (`cloud_coords`) R_LoadFogs RB_CalcFogTexCoords R_FogFactor R_CreateFogImage (`SceneFog`, `fog_on_frame`, `fog_factor`, `fog_picture`) RB_CalcModulateColorsByFog (the record's `fade`) RB_DeformTessGeometry's wave, move and bulge (`fill_deforms`, applied in `material.wgsl`) AutospriteDeform Autosprite2Deform RB_AddQuadStampExt (`sprite_quad`, `sprite_faces`) |
-| `genres/brush/crossing.hpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_patch.c`; Quake II `qcommon/cmodel.c` | one plane against a move, written once for CM_TraceThroughBrush, CM_ClipBoxToBrush and CM_CheckFacetPlane (`crossing`, `pass_solid`); the tree's split of CM_TraceThroughTree and CM_RecursiveHullCheck as pieces on a stack (`cut`, `walk_pieces`); BoxOnPlaneSide for a standing box (`sides_of`) |
-| `genres/brush/jpeg.cpp`, `jpeg.hpp` | Quake III Arena `code/jpeg-6/` (`jdmarker.c`, `jdhuff.c`, `jddctmgr.c`, `jidctflt.c`, `jdsample.c`, `jdcolor.c`), `code/renderer/tr_image.c` | LoadJPG as the game configures the library: jpeg_idct_float with the multipliers of start_pass (`unfold`, `scale_of`), range_limit as `sample_of`, h2v1_fancy_upsample and h2v2_fancy_upsample as `spread`, ycc_rgb_convert; decode_mcu and the marker reader as `Codes`, `Bits`, `read_scan`. Parity: `porting/parity/q3-pictures/` |
-| `genres/brush/mark_cut.cpp`, `mark_cut.hpp` | Quake III Arena `code/renderer/tr_marks.c` | R_MarkFragments R_BoxSurfaces_r R_ChopPolyBehindPlane R_AddMarkFragments MARKER_OFFSET (`cut_mark`, `mark_square`, `MarkRules`) |
-| `genres/brush/material.cpp`, `material.hpp` | Quake III Arena `code/renderer/tr_shader.c`, `tr_local.h` | ParseShader (`kGeneralWords`: `sun`, `deform`, `surface_word`, `fog`, `sky`, `cull`, `sort`) ParseStage (`kStageWords`: `map`, `anim_map`, `video_map`, `blend_func`, `rgb_gen`, `alpha_gen`, `tc_gen`, `tc_mod`) ParseDeform ParseSkyParms ParseSurfaceParm (infoParms as `kSurfaceWords`) ParseWaveForm (`wave_of`) ParseTexMod (`move_of`) NameToSrcBlendMode NameToDstBlendMode NameToAFunc NameToGenFunc FinishShader CollapseMultitexture (`join_first_two`) ComputeStageIteratorFunc (not carried) ScanAndLoadShaderFiles FindShaderInShaderText (`read_materials`) R_FindShader's implicit forms (`plain_material`) shader_t shaderStage_t textureBundle_t texModInfo_t waveForm_t deformStage_t. Parity: `porting/parity/q3-materials/` R_FindShader finishing a script ParseShader stopped in, as RE_RegisterSkin takes it (`MaterialBook::find_part_read`; `Unread::part_read` in `app/material_scene.cpp`) |
-| `genres/brush/material_face.cpp`, `material_face.hpp` | Quake III Arena `code/renderer/tr_shader.c`, `tr_shade.c` | No routine of the reference: what its stage loop (RB_StageIteratorGeneric over a shader's stages, CollapseMultitexture's joined pair) comes to for a renderer of one picture a surface. Read for which stage paints (blend factors as over, multiplied, by alpha, added), what an alpha test keeps, and which stages take the lightmap or the vertex colours (`material_face`, `face_picture`, `material_pictures`). |
-| `genres/brush/material_lex.cpp`, `material_lex.hpp` | Quake III Arena `code/game/q_shared.c` | COM_Compress (`ScriptText::add`) COM_ParseExt SkipWhitespace (`Cursor::word`) SkipRestOfLine (`skip_line`) SkipBracedSection (`skip_block`) MAX_TOKEN_CHARS (`kLongestWord`) |
-| `genres/brush/patch_clip.hpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_patch.c` | CM_TraceThroughPatchCollide CM_TracePointThroughPatchCollide CM_PositionTestInPatchCollide (a facet met plane by plane through `crossing.hpp`; the rules as a parameter: centred or by corner, the stop) |
-| `genres/brush/patch_mesh.cpp` | Quake III Arena `code/renderer/tr_curve.c`, `tr_bsp.c`, `tr_surface.c` | R_SubdividePatchToGrid (the grid as lists of lines: `cut` with a mark a line in place of the error table, `turned`, `onto_curve`) LerpDrawVert (`mean`) PutPointsOnCurve MakeMeshNormals (`normals`, `closes`, `moved`) the flip for long strips; RB_SurfaceGrid's two triangles a cell (`patch_mesh_indices`, wound our way); ParseMesh's group centre and radius (in `read_v46.cpp`). Not carried yet: R_StitchAllPatches, R_FixSharedVertexLodError, the draw-time choice of lines |
-| `genres/brush/patch_seams.cpp`, `patch_seams.hpp` | Quake III Arena `code/renderer/tr_bsp.c`, `tr_curve.c`, `tr_surface.c` | R_StitchAllPatches R_TryStitchingPatch R_StitchPatches (`close_patch_seams`, `close_one`: the four borders as one record, one loop over pairs) R_MergedWidthPoints R_MergedHeightPoints (`folded`) R_GridInsertColumn R_GridInsertRow (`patch_mesh_insert` in `patch_mesh.cpp`) R_FixSharedVertexLodError R_FixSharedVertexLodError_r (`share_patch_detail`, `share_one`) RB_SurfaceGrid LodErrorForVolume (`patch_columns`, `run_drawn` in `app/material_scene.cpp`; `patch_mesh_indices`); `code/renderer/tr_world.c` R_MarkLeaves R_RecursiveWorldNode R_CullSurface (`run_drawn`, `SceneSight`, `sight_of` in `app/material_draw.cpp`, over `potentially_visible`) R_MovePatchSurfacesToHunk (rows never thinned) |
-| `genres/brush/patch_solid.cpp` | Quake III Arena `code/qcommon/cm_patch.c`, `cm_polylib.c` | CM_GeneratePatchCollide (the grid as lists of lines, never transposed in place: `flatten`, `drop_repeats`, `turned`) CM_PatchCollideFromGrid (`cut_cell` over the `kAcross` table) CM_FindPlane CM_EdgePlaneNum CM_SetBorderInward CM_AddFacetBevels CM_ValidateFacet (one `outline` for both) BaseWindingForPlane ChopWindingInPlace (`whole_plane`, `trim`) |
-| `genres/brush/patch_solid.hpp` | Quake III Arena `code/qcommon/cm_patch.h` | patchCollide_t patchPlane_t facet_t SUBDIVIDE_DISTANCE MAX_FACETS MAX_PATCH_PLANES |
-| `genres/brush/trace_q3.cpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_test.c`, `cm_load.c` | CM_Trace CM_TraceThroughTree CM_TraceThroughLeaf CM_TraceThroughBrush CM_PositionTest CM_TestInLeaf CM_TestBoxInBrush CM_BoxLeafnums CM_PointContents CMod_LoadBrushes CM_BoundBrush SURFACE_CLIP_EPSILON |
-| `genres/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |
-| `genres/helicopter/heli.hpp` | `game5/engine/game/heli-state.ts`, `heli.ts` | HeliState HeliControls heliQuat discQuat heliPoint heliMass |
-| `genres/helicopter/pilot.cpp` | `game5/engine/game/heli-pilot.ts` | pilotControls pilotInput |
-| `genres/helicopter/pilot.hpp` | `game5/engine/game/heli-pilot.ts` | pilotControls HeliAim |
-| `genres/helicopter/spec.hpp` | `game5/engine/game/defs/heli.ts` | HELI |
-| `genres/helicopter/wash.cpp` | `game5/engine/game/heli-wash.ts` | washAt inducedOf |
-| `genres/helicopter/wash.hpp` | `game5/engine/game/heli-wash.ts` | washAt |
-| `genres/morph/blend.cpp`, `blend.hpp` | Quake III Arena `code/renderer/tr_surface.c`, `tr_mesh.c`, `code/game/q_math.c` | LerpMeshVertexes RB_SurfaceMesh (`blend_frames`) RadiusFromBounds (`frame_reach`) R_ComputeLOD ProjectRadius (`detail_level`) |
-| `genres/morph/read.cpp` (the third family), `write.cpp`, `model.hpp` | Quake III Arena `code/renderer/tr_model.c`, `code/qcommon/qfiles.h` | R_LoadMD3 md3Header_t md3Frame_t md3Tag_t md3Surface_t md3Shader_t md3XyzNormal_t MD3_XYZ_SCALE (`read_model3`, `write_model3`, `unpack_normal`, `pack_normal`) |
-| `genres/morph/skin_file.cpp`, `skin_file.hpp` | Quake III Arena `code/renderer/tr_image.c` | RE_RegisterSkin CommaParse (`read_skin_file`, `surface_material`) |
-| `genres/morph/tags.cpp`, `tags.hpp` | Quake III Arena `code/renderer/tr_model.c`, `code/cgame/cg_ents.c` | R_LerpTag R_GetTag (`tag_between`, `tag_index`) CG_PositionEntityOnTag CG_PositionRotatedEntityOnTag (`hung_on`) |
-| `genres/mountain/analysis/cliffs.cpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
-| `genres/mountain/analysis/cliffs.hpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
-| `genres/mountain/analysis/course.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (a resort's course, `network: false`; the engine's own checks) |
-| `genres/mountain/analysis/cross_course.cpp` | `game5/engine/mapgen/ski-cross.ts` | the course's rule (R35) as its own analysis; the reference has no ski-cross assertions |
-| `genres/mountain/analysis/crossings.cpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
-| `genres/mountain/analysis/crossings.hpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
-| `genres/mountain/analysis/index.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
-| `genres/mountain/analysis/index.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
-| `genres/mountain/analysis/park.cpp` | `game5/engine/analysis/trick-field.ts` | checkTrickField (the park's count, built shape, landing drop, pitch, lead, gaps, gates and run-in) |
-| `genres/mountain/analysis/race.cpp` | `game5/tests/slalom_test.ts` | the slalom course's assertions, as R31's analysis |
-| `genres/mountain/analysis/race.hpp` | `game5/engine/mapgen/race-course.ts` | raceCourseOf |
-| `genres/mountain/analysis/race_checks.hpp` | `game5/tests/downhill_test.ts` | the course checks the speed events share with the slalom |
-| `genres/mountain/analysis/resort.cpp` | `game5/engine/analysis/resort.ts` | analyzeResort (the engine's own subset of its checks) |
-| `genres/mountain/analysis/resort.hpp` | `game5/engine/analysis/resort.ts` | analyzeResort |
-| `genres/mountain/analysis/routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | the R42 judging, re-held on the published routes (the reference has no route analysis) |
-| `genres/mountain/analysis/routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | judge |
-| `genres/mountain/analysis/shared.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
-| `genres/mountain/analysis/shared.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
-| `genres/mountain/analysis/speed_race.cpp` | `game5/tests/downhill_test.ts` | the downhill, super-G and giant slalom assertions (also super_g_test.ts, giant_slalom_test.ts), as R32, R33 and R36's analysis |
-| `genres/mountain/analysis/speed_track.cpp` | `game5/tests/speed_ski_test.ts` | the speed track's assertions, as R34's analysis |
-| `genres/mountain/labs/dem_tiles.cpp` | `game5/scripts/lib/dem-tiles.mjs` | openTiff createDem tileName fetchTile heightAt |
-| `genres/mountain/labs/dem_tiles.hpp` | `game5/scripts/lib/dem-tiles.mjs` | createDem tileName fetchTile heightAt |
-| `genres/mountain/labs/fetch.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/real-faces.mjs` | a download to a file through curl |
-| `genres/mountain/labs/junctions_lab.cpp` | `game5/scripts/junctions-lab.mjs` | the steps by kind, the sheet (read down each run's line, not every packed cell) |
-| `genres/mountain/labs/osm_data.cpp` | `game5/scripts/real-hints.mjs` | the map API's tiles and relations, read and cached (the XML read by the lab's own scanner) |
-| `genres/mountain/labs/park_lab.cpp` | `game5/scripts/level-map.mjs` | the park drawn (the close-up and the detrended profile are the engine's own) |
-| `genres/mountain/labs/real_faces_lab.cpp` | `game5/scripts/real-faces.mjs`, `game5/scripts/lib/real-face-files.mjs` | crop smooth encode measure writeFaceFile writeFaceIndex (the crop search not carried) |
-| `genres/mountain/labs/real_hints_lab.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/lib/real-face-forest.mjs`, `game5/scripts/lib/real-face-files.mjs` | fetch parse lifts pistes woods encode writeHintFile writeHintIndex (houses, streets, the town and water not carried) |
-| `genres/mountain/labs/real_maps_lab.cpp` | `game5/scripts/resort-map.mjs`, `game5/tests/real_faces_test.ts` | every face built on a seed: the attempt, the build time, what it carries |
-| `genres/mountain/labs/resort_lab.cpp` | `game5/scripts/resort-map.mjs` | the plan, the listing (no panorama or charts yet) |
-| `genres/mountain/labs/resort_map.cpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
-| `genres/mountain/labs/resort_map.hpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
-| `genres/mountain/labs/routes_lab.cpp` | `game5/scripts/level-map.mjs` | the routes drawn (the close-up and the side view are the engine's own) |
-| `genres/mountain/labs/ski_cross_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the close-up and the detrended profile are the engine's own) |
-| `genres/mountain/labs/skijump_hills_lab.cpp` | `game5/scripts/skijump-hills-lab.mjs` | measure (tower raised dig fill cut rms arena drop); the pictures are the engine's own |
-| `genres/mountain/labs/slalom_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
-| `genres/mountain/labs/speed_events_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
-| `genres/mountain/labs/speed_ski_lab.cpp` | `game5/scripts/level-map.mjs` | the track drawn (the side profile is the engine's own) |
-| `genres/mountain/lifts/lift_loop.cpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | liftPlans carrierAt carrierSpeedAt carrierClock carrierLoop carrierCount carrierPlace loadAt offAt inLoadZone boardAt nextCarrierIn |
-| `genres/mountain/lifts/lift_loop.hpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | LIFT_LOOK LiftPlan carrierAt carrierPlace inLoadZone |
-| `genres/mountain/mapgen/access_build.cpp` | `game5/engine/mapgen/access-build.ts` |  |
-| `genres/mountain/mapgen/access_build.hpp` | `game5/engine/mapgen/access-build.ts` |  |
-| `genres/mountain/mapgen/berm.hpp` | `game5/engine/mapgen/berm.ts` | bermProfile bermCrest |
-| `genres/mountain/mapgen/cliffs.cpp` | `game5/engine/mapgen/cliffs.ts` | layCliffs stampCliff |
-| `genres/mountain/mapgen/cliffs.hpp` | `game5/engine/mapgen/cliffs.ts` | cliffProfile cliffFootprint onCliff layCliffs stampCliff |
-| `genres/mountain/mapgen/course_day.cpp` | `game5/engine/mapgen/course-day.ts` | courseDay DAY_SALT |
-| `genres/mountain/mapgen/course_day.hpp` | `game5/engine/mapgen/course-day.ts` | courseDay |
-| `genres/mountain/mapgen/course_gates.cpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
-| `genres/mountain/mapgen/course_gates.hpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
-| `genres/mountain/mapgen/course_prep.cpp` | `game5/engine/mapgen/course-prep.ts` | prepareCourse startDrop combStretch groomStretch shaveCrests clearedTrees |
-| `genres/mountain/mapgen/course_prep.hpp` | `game5/engine/mapgen/course-prep.ts` | Stretch CoursePrep prepareCourse clearedTrees |
-| `genres/mountain/mapgen/courses.cpp` | `game5/engine/mapgen/courses.ts` | composeCourse courseArc runAt nearestOn |
-| `genres/mountain/mapgen/courses.hpp` | `game5/engine/mapgen/courses.ts` | Piece CoursePlan composeCourse courseArc |
-| `genres/mountain/mapgen/digest.cpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
-| `genres/mountain/mapgen/digest.hpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
-| `genres/mountain/mapgen/discipline_rules.hpp` | `game5/engine/mapgen/discipline-rules.ts` | DISCIPLINE_RULES.slalom .downhill .superG .giantSlalom .speedSki |
-| `genres/mountain/mapgen/drags.cpp` | `game5/engine/mapgen/drags.ts` |  |
-| `genres/mountain/mapgen/drags.hpp` | `game5/engine/mapgen/drags.ts` |  |
-| `genres/mountain/mapgen/drift.cpp` | `game5/engine/mapgen/drift.ts` | dealDrifts stampDrifts trimDrifts |
-| `genres/mountain/mapgen/drift.hpp` | `game5/engine/mapgen/drift.ts` | dealDrifts driftAt stampDrifts trimDrifts |
-| `genres/mountain/mapgen/drops.cpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
-| `genres/mountain/mapgen/drops.hpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
-| `genres/mountain/mapgen/forest.cpp` | `game5/engine/mapgen/forest.ts` | growForest (and its resort options) |
-| `genres/mountain/mapgen/forest.hpp` | `game5/engine/mapgen/forest.ts` | growForest treeAge trunkRadius ForestOptions |
-| `genres/mountain/mapgen/generate.cpp` | `game5/engine/mapgen/generate.ts` | attemptLevel searchLevel compileLevel normalAt generateResortLevel |
-| `genres/mountain/mapgen/generate.hpp` | `game5/engine/mapgen/generate.ts` | generateLevel subSeed compileLevel |
-| `genres/mountain/mapgen/grades.cpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED steepestSpan dealGrade GRADE_SALT |
-| `genres/mountain/mapgen/grades.hpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED gradeRow pisteGradeOf steepestSpan verticalBand |
-| `genres/mountain/mapgen/hub.cpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels bedOf pressBed hubAt outsideHub EDGE_SCALE BED_EASE |
-| `genres/mountain/mapgen/hub.hpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels hubAt outsideHub HubPlan FloorPoint Hub WindTunnel |
-| `genres/mountain/mapgen/kickers.cpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers layOffKickers stampKicker |
-| `genres/mountain/mapgen/kickers.hpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers publishTrackKickers layOffKickers stampKicker onKicker |
-| `genres/mountain/mapgen/lanes.cpp` | `game5/engine/mapgen/lanes.ts` |  |
-| `genres/mountain/mapgen/lanes.hpp` | `game5/engine/mapgen/lanes.ts` |  |
-| `genres/mountain/mapgen/lift_chain.cpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay wayTarget wayLevels rectOff pressWay pressBox regradeLeg leaves RAMP_FLANK searchAims AIM_MARGIN AIM_STEP (the real face's `most`, `hold`) |
-| `genres/mountain/mapgen/lift_chain.hpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay layChain wayFalls keepsChain chainOf offWay offQueue groomWay pressWay regradeLeg |
-| `genres/mountain/mapgen/lift_line.hpp` | `game5/engine/game/lift-line.ts` | ringFrame letGoOf queueLane LIFT_LOOK CORRAL_TAIL DRAG_ARM |
-| `genres/mountain/mapgen/links.cpp` | `game5/engine/mapgen/links.ts` |  |
-| `genres/mountain/mapgen/links.hpp` | `game5/engine/mapgen/links.ts` |  |
-| `genres/mountain/mapgen/massif.cpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare steepShare benchShare massifRow heightAt readFace faceLift (the town and the hints wait for M4d3) |
-| `genres/mountain/mapgen/massif.hpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare |
-| `genres/mountain/mapgen/net_index.cpp` | `game5/engine/mapgen/net-index.ts` |  |
-| `genres/mountain/mapgen/net_index.hpp` | `game5/engine/mapgen/net-index.ts` |  |
-| `genres/mountain/mapgen/network.cpp` | `game5/engine/mapgen/network.ts` |  |
-| `genres/mountain/mapgen/network.hpp` | `game5/engine/mapgen/network.ts` |  |
-| `genres/mountain/mapgen/network_build.cpp` | `game5/engine/mapgen/network-build.ts` |  |
-| `genres/mountain/mapgen/network_build.hpp` | `game5/engine/mapgen/network-build.ts` |  |
-| `genres/mountain/mapgen/network_stamp.cpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun pastJunction |
-| `genres/mountain/mapgen/network_stamp.hpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun NetworkStamp |
-| `genres/mountain/mapgen/packed.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-hints.ts` | the zig-zag varint and base64 codec both decoders shared |
-| `genres/mountain/mapgen/park.cpp` | `game5/engine/mapgen/trick-field.ts`, `game5/engine/mapgen/resort-park.ts` | trickKicker planTrickField stampTrickField parkCourse stampPark |
-| `genres/mountain/mapgen/park.hpp` | `game5/engine/mapgen/trick-field.ts` | ParkAsk ParkLine planTrickField stampTrickField |
-| `genres/mountain/mapgen/query.cpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin |
-| `genres/mountain/mapgen/query.hpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin trackPointAt |
-| `genres/mountain/mapgen/real_face.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/scripts/lib/real-face-crops.mjs` | decode faceHeight faceMean faceExtreme globeAt mapAt; encode from `game5/scripts/real-faces.mjs` |
-| `genres/mountain/mapgen/real_face.hpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-faces-index.ts` | RealFace FaceData FACE_GRID realFace faceHeight globeAt mapAt |
-| `genres/mountain/mapgen/real_face_crops.hpp` | `game5/scripts/lib/real-face-crops.mjs` | FACES SIZE (scale 1 dropped) |
-| `genres/mountain/mapgen/real_faces/` | `game5/engine/mapgen/real-faces/`, `game5/engine/mapgen/real-faces-index.ts` | the faces' heights, baked again by the engine's own bake, the same bits |
-| `genres/mountain/mapgen/real_hints.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/real-face.ts` | decode realHints faceHasHints realFaceTrees faceCoverAt (houses, streets, the town and water not carried) |
-| `genres/mountain/mapgen/real_hints/` | `game5/engine/mapgen/real-hints/`, `game5/engine/mapgen/real-hints-index.ts` | the faces' hints, baked again by the engine's own bake |
-| `genres/mountain/mapgen/real_lean.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/resort.ts`, `game5/engine/mapgen/resort-woods.ts` | leanStation leanLift pisteFor pisteVia pisteAhead alongPiste pisteWidth billedColour |
-| `genres/mountain/mapgen/regions.cpp` | `game5/engine/mapgen/regions.ts` | REGIONS treeKindAt scaleCount |
-| `genres/mountain/mapgen/regions.hpp` | `game5/engine/mapgen/regions.ts` | regionRow treeKindAt |
-| `genres/mountain/mapgen/resort.cpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations SLOTS TILT TALL_TILT ROAD_ROW |
-| `genres/mountain/mapgen/resort.hpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations ROAD_ROW LiftPlan |
-| `genres/mountain/mapgen/resort_access.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort planRuns settleDrags clearStations dragTopsOf |
-| `genres/mountain/mapgen/resort_build.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort layChain pressPads |
-| `genres/mountain/mapgen/resort_build.hpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort buildResort ResortAttempt |
-| `genres/mountain/mapgen/resort_courses.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort (the woods, the day's bearings, the courses) |
-| `genres/mountain/mapgen/resort_features.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort distanceTo RAMP_GROOM |
-| `genres/mountain/mapgen/resort_graded.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort scaledRow |
-| `genres/mountain/mapgen/resort_level.cpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
-| `genres/mountain/mapgen/resort_level.hpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
-| `genres/mountain/mapgen/resort_rules.hpp` | `game5/engine/mapgen/resort-rules.ts` | RESORT_RULES TREE_LINE_MASSIF |
-| `genres/mountain/mapgen/resort_woods.cpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
-| `genres/mountain/mapgen/resort_woods.hpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
-| `genres/mountain/mapgen/route_features.cpp` | `game5/engine/mapgen/route-features.ts` | turnOf stationAt stampGap fellOnRoutes layRouteJumps |
-| `genres/mountain/mapgen/route_features.hpp` | `game5/engine/mapgen/route-features.ts` | fellOnRoutes layRouteJumps |
-| `genres/mountain/mapgen/rules.hpp` | `game5/engine/mapgen/rules.ts` | LEVEL_RULES inBand withinBand bendFloor |
-| `genres/mountain/mapgen/run_start.cpp` | `game5/engine/mapgen/run-start.ts` |  |
-| `genres/mountain/mapgen/run_start.hpp` | `game5/engine/mapgen/run-start.ts` |  |
-| `genres/mountain/mapgen/ski_cross.cpp` | `game5/engine/mapgen/ski-cross.ts` | pickStretch corners lay poseAt baseProfile cutStart rollers jump stepDown layFeatures bankAt across skiCrossCourseOf setSkiCross courseOver |
-| `genres/mountain/mapgen/ski_cross.hpp` | `game5/engine/mapgen/ski-cross.ts` | setSkiCross skiCrossCourseOf SkiCrossCourse CrossFeature |
-| `genres/mountain/mapgen/ski_jump.cpp` | `game5/engine/mapgen/ski-jump.ts` | hillOf buildProfile edgeSpeed designGate jumpDistanceAt measuredDistance setSkiJump cutUnder |
-| `genres/mountain/mapgen/ski_jump.hpp` | `game5/engine/mapgen/ski-jump.ts`, `ski-jump-types.ts` | HillElements SkiJumpProfile skiJumpProfile setSkiJump skiJumpHeightAt |
-| `genres/mountain/mapgen/ski_routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | STEPS DROPS Heap laySkiRoutes threadTrees dropsOn stationsOf steepestAlong |
-| `genres/mountain/mapgen/ski_routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | RouteGround DROP_SPAN steepestAlong laySkiRoutes |
-| `genres/mountain/mapgen/slalom.cpp` | `game5/engine/mapgen/slalom.ts` | slalomStretch layGates layAt dealCombos comboSize fitBends courseOver setSlalom slalomLineAt |
-| `genres/mountain/mapgen/slalom.hpp` | `game5/engine/mapgen/slalom.ts` | SlalomStretch slalomStretch setSlalom slalomLineAt SlalomCourse |
-| `genres/mountain/mapgen/spawn.cpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints |
-| `genres/mountain/mapgen/spawn.hpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints startGateArc |
-| `genres/mountain/mapgen/speed_course.cpp` | `game5/engine/mapgen/speed-course.ts` | pisteBendAt trapArc racingLine lineOffset gateArcs speedLineAt |
-| `genres/mountain/mapgen/speed_course.hpp` | `game5/engine/mapgen/speed-course.ts` | LINE_STEP speedLineAt |
-| `genres/mountain/mapgen/speed_events.cpp` | `game5/engine/mapgen/turn-course.ts` | mostVerticalCourseOf loweredStart gateArcs crestsOf turnCourse; downhill.ts downhillCourseOf setDownhill courseOver; super-g.ts superGStart setSuperG; giant-slalom.ts giantSlalomStart setGiantSlalom (clearTowers waits for the lifts' towers on the map) |
-| `genres/mountain/mapgen/speed_events.hpp` | `game5/engine/mapgen/downhill.ts` | downhillCourseOf setDownhill; super-g.ts superGCourseOf superGStart setSuperG; giant-slalom.ts giantSlalomCourseOf giantSlalomStart setGiantSlalom |
-| `genres/mountain/mapgen/speed_ski.cpp` | `game5/engine/mapgen/speed-ski.ts` | hullOf roundProfile readLine tuckDown stopOn sampleAt lerpAt clearOf findTrack arcAlong heightAt zoneSpeed gradeTrack across setSpeedSki runOver speedSkiAim speedSkiLines |
-| `genres/mountain/mapgen/speed_ski.hpp` | `game5/engine/mapgen/speed-ski.ts` | setSpeedSki speedSkiAim speedSkiLines hullOf SpeedSkiCourse |
-| `genres/mountain/mapgen/station_clear.cpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations clearBottom clearDrag candidates standsLevel SLIDES DRAG_TOP DRAG_FOOT |
-| `genres/mountain/mapgen/station_clear.hpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations standsLevel StationGround StationGround.level |
-| `genres/mountain/mapgen/station_pad.cpp` | `game5/engine/mapgen/station-pad.ts` | pressPads levelPad cutApproach unloadRise relevelPads groomPads dragTop |
-| `genres/mountain/mapgen/station_pad.hpp` | `game5/engine/mapgen/station-pad.ts` | padShape pressPads relevelPads groomPads padSurface dragTop dragTopsOf unloadPoint cutApproach |
-| `genres/mountain/mapgen/straight_venue.cpp` | `game5/engine/mapgen/straight-venue.ts` | findLine gradeVenue originalOf nearStations |
-| `genres/mountain/mapgen/straight_venue.hpp` | `game5/engine/mapgen/straight-venue.ts` | VenueProfile VenueRule VenueLine findLine gradeVenue (the pen, the landing shaper and the mogul lines not carried) |
-| `genres/mountain/mapgen/summit_ramps.cpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom evenFall rampTo planRamps betterRamp overlaps eachCell headIndex layRamps pressRamps groomRamps offOwn nearLine rankRamps chooseRamps JOINT_KEEP JOINT_APART JOINT_TRIES |
-| `genres/mountain/mapgen/summit_ramps.hpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom RampFit RampRoom RunCover rampFrame rampHeight offRamp layRamps groomRamps nearLine |
-| `genres/mountain/mapgen/sun.cpp` | `game5/engine/mapgen/sun.ts` | dealSun declinationOf faceTheSun sunOffFace |
-| `genres/mountain/mapgen/sun.hpp` | `game5/engine/mapgen/sun.ts` | declinationOf sunWindow dealSun faceTheSun |
-| `genres/mountain/mapgen/surface.cpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
-| `genres/mountain/mapgen/surface.hpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
-| `genres/mountain/mapgen/terrain.cpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry |
-| `genres/mountain/mapgen/terrain.hpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry descentAt flankAt |
-| `genres/mountain/mapgen/track.cpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor bendRoom |
-| `genres/mountain/mapgen/track.hpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor tightestBend windowGrades minSeparation |
-| `genres/mountain/mapgen/types.hpp` | `game5/engine/mapgen/types.ts` | Level TrackPoint Checkpoint Kicker Cliff TreeDef Weather Sun GenerateOptions SkiJumpHill VenueSurface |
-| `genres/mountain/mapgen/venue_rules.hpp` | `game5/engine/mapgen/trick-rules.ts` | R37 R43 SKI_JUMP_RULE |
-| `genres/mountain/mapgen/versions.hpp` | `game5/engine/mapgen/versions.ts` | generatorTraits GENERATOR_VERSIONS CURRENT_GENERATOR_VERSION singlePiste |
-| `genres/mountain/mapgen/weather.cpp` | `game5/engine/mapgen/weather.ts` | dealWeather windIn |
-| `genres/mountain/mapgen/weather.hpp` | `game5/engine/mapgen/weather.ts` | dealWeather sunsetOf WEATHER_KINDS |
-| `genres/paramotor/acro.cpp` | `game5/engine/game/para-acro.ts`, `para.ts` | keptWay riserRig riserLift biteRears reflexOf heldOf heldShare holdPitch countSwing fallenIn readLoad stepTangled (hangOnLines left to the renderer) |
-| `genres/paramotor/acro.hpp` | `game5/engine/game/para-acro.ts`, `defs/para.ts` | PARA.acro |
-| `genres/paramotor/air.cpp` | `game5/engine/game/para-air.ts` | paraAirAt eddyUp levelWind |
-| `genres/paramotor/air.hpp` | `game5/engine/game/para-air.ts` | paraAirAt ParaAir |
-| `genres/paramotor/para.cpp` | `game5/engine/game/para.ts`, `canopy.ts` | stepPara dropPara readyPara (the wing's polar, folds and lines restated) |
-| `genres/paramotor/para.hpp` | `game5/engine/game/para-state.ts`, `para.ts` | ParaState ParaControls |
-| `genres/paramotor/pilot.cpp` | `game5/engine/game/para-pilot.ts` | paraPilot |
-| `genres/paramotor/pilot.hpp` | `game5/engine/game/para-pilot.ts` | paraPilot ParaAim |
-| `genres/paramotor/spec.hpp` | `game5/engine/game/defs/para.ts` | PARA |
-| `genres/progs/entity_text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | the map entity keys the engine handles: angle light _-prefixed keys, typed values, spawnflags inhibit (§ Map entity keys handled by the engine) |
-| `genres/progs/qvm.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the module file and its header, the memory image, the 60 opcodes, the calling convention, system calls and re-entry, the verifier's load-time checks, the CRC-16 a server reports (§ 1, § 2) |
-| `genres/progs/stdlib.cpp` | `porting/shooters-edge/builtins.md` (clean room) | random normalize vlen vectoyaw vectoangles ftos vtos rint floor ceil fabs stof sin cos sqrt pow min max bound randomvec tokenize argc argv strlen strcat substr strzone strunzone |
-| `genres/progs/text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | ftos vtos number formatting (§ The standard numbers) |
 | `genres/racing/records.hpp` | `oss-game-framework/src/racing/records.ts` | splitGap noteRecord |
 | `genres/racing/standings.hpp` | `oss-game-framework/src/racing/standings.ts` | legProgress fieldOrder placeAmong |
 | `genres/racing/tape.cpp` | `oss-game-framework/src/racing/tape.ts` | encodeStream decodeStream |
 | `genres/racing/tape.hpp` | `oss-game-framework/src/racing/tape.ts` | snapAxis ControlTape |
-| `genres/skier/anatomy.cpp` | `game5/engine/game/defs/anatomy.ts` | BODY_PARTS INJURIES (the blunt, load, drawer, twist and bend rows) |
-| `genres/skier/anatomy.hpp` | `game5/engine/game/defs/anatomy.ts` | BodyPart Mechanism Facing InjuryDef BONE_KINDS ORGAN_KINDS INJURY |
-| `genres/skier/app/ride_bed.cpp` | `game5/pwa/src/game/audio/ride-bed.ts` | createRideBed |
-| `genres/skier/app/ride_bed.hpp` | `game5/pwa/src/game/audio/ride-bed.ts` | RideBed createRideBed |
-| `genres/skier/app/snow_bed.cpp` | `game5/pwa/src/game/audio/snow-voice.ts` | skiVoiceOf snowTargets |
-| `genres/skier/app/snow_bed.hpp` | `game5/pwa/src/game/audio/snow-voice.ts` | SkiVoice SnowVoice SnowMix SnowLayer SNOW_LAYERS SNOW_GLIDE snowTargets |
-| `genres/skier/app/wind_bed.cpp` | `game5/pwa/src/game/audio/wind-voice.ts` | windTargets WIND_FULL WIND_TOP |
-| `genres/skier/app/wind_bed.hpp` | `game5/pwa/src/game/audio/wind-voice.ts` | WindVoice WindMix WindLayer WIND_LAYERS WIND_GLIDE windTargets |
-| `genres/skier/body.cpp` | `game5/engine/game/body.ts`, `game5/engine/game/body-bones.ts`, `game5/engine/game/gore.ts` | blowOf riskOf energyOver trunkOnSkis landing fall judge struckOn sideOf severityOf diesOf mortality |
-| `genres/skier/body.hpp` | `game5/engine/game/body.ts`, `game5/engine/game/state.ts` | BodyState Injury Impact stepBody mendBody |
-| `genres/snowmobile/body.cpp` | `game5/engine/game/sled-body.ts` | rideSled hullContacts landingPitch deriveSled sledLockAt |
-| `genres/snowmobile/body.hpp` | `game5/engine/game/sled-body.ts` | rideSled SledStepReport deriveSled |
-| `genres/snowmobile/drive.cpp` | `game5/engine/game/sled-drive.ts` | powerShare rpmAtTop maxDriveForce driveForce rpmGoal stepBelt stepRpm |
-| `genres/snowmobile/drive.hpp` | `game5/engine/game/sled-drive.ts` | powerShare driveForce stepBelt stepRpm |
-| `genres/snowmobile/pilot.cpp` | `game5/engine/game/sled-pilot.ts` | sledPilot dodge |
-| `genres/snowmobile/pilot.hpp` | `game5/engine/game/sled-pilot.ts` | sledPilot SledAim |
-| `genres/snowmobile/sled.cpp` | `game5/engine/game/sled.ts` | sledSolids sledBounds judgeLanding standSled riderFrame |
-| `genres/snowmobile/sled.hpp` | `game5/engine/game/sled-state.ts`, `sled.ts` | SledState SledControls SledContact standSled |
-| `genres/snowmobile/spec.hpp` | `game5/engine/game/defs/sled.ts` | SLED SLED_PROBES sledMass sledInertia SledProbe SledSuspension |
+| `kits/brush/app/grid_light.cpp`, `grid_light.hpp` | Quake III Arena `code/renderer/tr_light.c`, `tr_shade_calc.c` | R_SetupEntityLightingGrid (`grid_light`: the eight samples weighed, the samples in solid passed over) R_SetupEntityLighting (`entity_light`: the ambient floor, the light turned into the model's axes) RB_CalcDiffuseColor (`lit_colour`) |
+| `kits/brush/app/material_draw.cpp`, `material_draw.hpp`, `material.wgsl` | Quake III Arena `code/renderer/tr_shade.c`, `tr_backend.c`, `tr_sky.c`, `tr_init.c` | RB_StageIteratorGeneric and RB_IterateStagesGeneric as a draw a stage (`prepare_material_draw`), GL_State's blend, depth and cull bits as pipeline states (`state_of`, `add_pipeline`), RB_FogPass (`fog_state`, `fill_fog_pass`), RB_StageIteratorSky DrawSkyBox FillCloudBox (`stage_sky_face`), R_SetupProjection's frustum (`material_clip_rows`), RB_TakeScreenshot's gamma table (`display_frame`) |
+| `kits/brush/app/material_light.cpp`, `material_light.hpp` | Quake III Arena `code/renderer/tr_world.c`, `tr_light.c`, `tr_shade.c`, `tr_image.c`, `tr_bsp.c` | R_RecursiveWorldNode's split of the light bits and R_AddWorldSurface's first-leaf claim with R_DlightFace, R_DlightGrid and R_DlightTrisurf (`walk_world_lights`, `reaching`), R_DlightBmodel and R_AddBrushModelSurfaces (`mark_model_lights`), R_CullSurface (`turned_away`), R_CreateDlightImage (`light_picture`), ProjectDlightTexture (`fill_light_pass` in material_scene.cpp and material.wgsl's `light` branch; the per-triangle clip test is left out, it draws nothing), the stage iterators' dlight tests (`takes_moving_lights`); the surfaces' stored bits are `LightMemory`; R_SetupEntityLighting's dlight loop is `grid_light.cpp`'s `entity_light` |
+| `kits/brush/app/material_over.cpp`, `material_over.hpp`, `material_white.wgsl` | Quake III Arena `code/renderer/tr_shade.c`, `tr_sky.c`, `tr_main.c` | No routine of the reference: its stages (RB_StageIteratorGeneric's blends, the sky box and cloud layers of RB_StageIteratorSky, the fog pass of RB_FogPass, the mirror's and the portal's view of R_MirrorViewBySurface) played over a frame that keeps light, drawn by another renderer: each blend as light or a factor (`over_parts`), the frame's own projection for map units (`frame_clip_rows`), the view through a portal as a second view of that renderer (`over_portal`, `portal_frame`) |
+| `kits/brush/app/material_portal.cpp`, `material_portal.hpp` | Quake III Arena `code/renderer/tr_main.c`, `code/game/g_misc.c`, `code/cgame/cg_ents.c` | R_MirrorViewBySurface (`portal_view`), SurfIsOffscreen (`portal_seen`), R_GetPortalOrientations R_MirrorPoint R_MirrorVector (`place_at`, `through`), PerpendicularVector (`across`), RotatePointAroundVector (`turned_about`); the game's half (SP_misc_portal_surface, SP_misc_portal_camera, CG_Portal) is the lab's `portals_of` until the game's module stands them |
+| `kits/brush/app/material_scene.cpp`, `material_scene.hpp` | Quake III Arena `code/renderer/tr_image.c`, `tr_bsp.c`, `tr_shade.c`, `tr_shade_calc.c`, `tr_sky.c`, `tr_main.c` | Upload32 ResampleTexture R_MipMap (`prepare_picture`, `resample`, `halve`) R_ColorShiftLightingBytes (`lift_light`) R_CreateDefaultImage (`stand_in_picture`) R_AddDrawSurf's order (the runs' key) ComputeColors and the RB_Calc colour and alpha routines (`fill_colour`) ComputeTexCoords and the RB_CalcTexCoords moves (`fill_layer`, turbulence and the environment in `material.wgsl`) the wave tables (`table_step`, `sine_step`, `wave_value`) ClipSkyPolygon AddSkyPolygon (`sky_faces`, `keep_inside`, `into_face`) MakeSkyVec (`sky_direction`) R_InitSkyTexCoords (`cloud_coords`) R_LoadFogs RB_CalcFogTexCoords R_FogFactor R_CreateFogImage (`SceneFog`, `fog_on_frame`, `fog_factor`, `fog_picture`) RB_CalcModulateColorsByFog (the record's `fade`) RB_DeformTessGeometry's wave, move and bulge (`fill_deforms`, applied in `material.wgsl`) AutospriteDeform Autosprite2Deform RB_AddQuadStampExt (`sprite_quad`, `sprite_faces`) |
+| `kits/brush/crossing.hpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_patch.c`; Quake II `qcommon/cmodel.c` | one plane against a move, written once for CM_TraceThroughBrush, CM_ClipBoxToBrush and CM_CheckFacetPlane (`crossing`, `pass_solid`); the tree's split of CM_TraceThroughTree and CM_RecursiveHullCheck as pieces on a stack (`cut`, `walk_pieces`); BoxOnPlaneSide for a standing box (`sides_of`) |
+| `kits/brush/jpeg.cpp`, `jpeg.hpp` | Quake III Arena `code/jpeg-6/` (`jdmarker.c`, `jdhuff.c`, `jddctmgr.c`, `jidctflt.c`, `jdsample.c`, `jdcolor.c`), `code/renderer/tr_image.c` | LoadJPG as the game configures the library: jpeg_idct_float with the multipliers of start_pass (`unfold`, `scale_of`), range_limit as `sample_of`, h2v1_fancy_upsample and h2v2_fancy_upsample as `spread`, ycc_rgb_convert; decode_mcu and the marker reader as `Codes`, `Bits`, `read_scan`. Parity: `porting/parity/q3-pictures/` |
+| `kits/brush/mark_cut.cpp`, `mark_cut.hpp` | Quake III Arena `code/renderer/tr_marks.c` | R_MarkFragments R_BoxSurfaces_r R_ChopPolyBehindPlane R_AddMarkFragments MARKER_OFFSET (`cut_mark`, `mark_square`, `MarkRules`) |
+| `kits/brush/material.cpp`, `material.hpp` | Quake III Arena `code/renderer/tr_shader.c`, `tr_local.h` | ParseShader (`kGeneralWords`: `sun`, `deform`, `surface_word`, `fog`, `sky`, `cull`, `sort`) ParseStage (`kStageWords`: `map`, `anim_map`, `video_map`, `blend_func`, `rgb_gen`, `alpha_gen`, `tc_gen`, `tc_mod`) ParseDeform ParseSkyParms ParseSurfaceParm (infoParms as `kSurfaceWords`) ParseWaveForm (`wave_of`) ParseTexMod (`move_of`) NameToSrcBlendMode NameToDstBlendMode NameToAFunc NameToGenFunc FinishShader CollapseMultitexture (`join_first_two`) ComputeStageIteratorFunc (not carried) ScanAndLoadShaderFiles FindShaderInShaderText (`read_materials`) R_FindShader's implicit forms (`plain_material`) shader_t shaderStage_t textureBundle_t texModInfo_t waveForm_t deformStage_t. Parity: `porting/parity/q3-materials/` R_FindShader finishing a script ParseShader stopped in, as RE_RegisterSkin takes it (`MaterialBook::find_part_read`; `Unread::part_read` in `app/material_scene.cpp`) |
+| `kits/brush/material_face.cpp`, `material_face.hpp` | Quake III Arena `code/renderer/tr_shader.c`, `tr_shade.c` | No routine of the reference: what its stage loop (RB_StageIteratorGeneric over a shader's stages, CollapseMultitexture's joined pair) comes to for a renderer of one picture a surface. Read for which stage paints (blend factors as over, multiplied, by alpha, added), what an alpha test keeps, and which stages take the lightmap or the vertex colours (`material_face`, `face_picture`, `material_pictures`). |
+| `kits/brush/material_lex.cpp`, `material_lex.hpp` | Quake III Arena `code/game/q_shared.c` | COM_Compress (`ScriptText::add`) COM_ParseExt SkipWhitespace (`Cursor::word`) SkipRestOfLine (`skip_line`) SkipBracedSection (`skip_block`) MAX_TOKEN_CHARS (`kLongestWord`) |
+| `kits/brush/patch_clip.hpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_patch.c` | CM_TraceThroughPatchCollide CM_TracePointThroughPatchCollide CM_PositionTestInPatchCollide (a facet met plane by plane through `crossing.hpp`; the rules as a parameter: centred or by corner, the stop) |
+| `kits/brush/patch_mesh.cpp` | Quake III Arena `code/renderer/tr_curve.c`, `tr_bsp.c`, `tr_surface.c` | R_SubdividePatchToGrid (the grid as lists of lines: `cut` with a mark a line in place of the error table, `turned`, `onto_curve`) LerpDrawVert (`mean`) PutPointsOnCurve MakeMeshNormals (`normals`, `closes`, `moved`) the flip for long strips; RB_SurfaceGrid's two triangles a cell (`patch_mesh_indices`, wound our way); ParseMesh's group centre and radius (in `read_v46.cpp`). Not carried yet: R_StitchAllPatches, R_FixSharedVertexLodError, the draw-time choice of lines |
+| `kits/brush/patch_seams.cpp`, `patch_seams.hpp` | Quake III Arena `code/renderer/tr_bsp.c`, `tr_curve.c`, `tr_surface.c` | R_StitchAllPatches R_TryStitchingPatch R_StitchPatches (`close_patch_seams`, `close_one`: the four borders as one record, one loop over pairs) R_MergedWidthPoints R_MergedHeightPoints (`folded`) R_GridInsertColumn R_GridInsertRow (`patch_mesh_insert` in `patch_mesh.cpp`) R_FixSharedVertexLodError R_FixSharedVertexLodError_r (`share_patch_detail`, `share_one`) RB_SurfaceGrid LodErrorForVolume (`patch_columns`, `run_drawn` in `app/material_scene.cpp`; `patch_mesh_indices`); `code/renderer/tr_world.c` R_MarkLeaves R_RecursiveWorldNode R_CullSurface (`run_drawn`, `SceneSight`, `sight_of` in `app/material_draw.cpp`, over `potentially_visible`) R_MovePatchSurfacesToHunk (rows never thinned) |
+| `kits/brush/patch_solid.cpp` | Quake III Arena `code/qcommon/cm_patch.c`, `cm_polylib.c` | CM_GeneratePatchCollide (the grid as lists of lines, never transposed in place: `flatten`, `drop_repeats`, `turned`) CM_PatchCollideFromGrid (`cut_cell` over the `kAcross` table) CM_FindPlane CM_EdgePlaneNum CM_SetBorderInward CM_AddFacetBevels CM_ValidateFacet (one `outline` for both) BaseWindingForPlane ChopWindingInPlace (`whole_plane`, `trim`) |
+| `kits/brush/patch_solid.hpp` | Quake III Arena `code/qcommon/cm_patch.h` | patchCollide_t patchPlane_t facet_t SUBDIVIDE_DISTANCE MAX_FACETS MAX_PATCH_PLANES |
+| `kits/brush/trace_q3.cpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_test.c`, `cm_load.c` | CM_Trace CM_TraceThroughTree CM_TraceThroughLeaf CM_TraceThroughBrush CM_PositionTest CM_TestInLeaf CM_TestBoxInBrush CM_BoxLeafnums CM_PointContents CMod_LoadBrushes CM_BoundBrush SURFACE_CLIP_EPSILON |
+| `kits/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |
+| `kits/helicopter/heli.hpp` | `game5/engine/game/heli-state.ts`, `heli.ts` | HeliState HeliControls heliQuat discQuat heliPoint heliMass |
+| `kits/helicopter/pilot.cpp` | `game5/engine/game/heli-pilot.ts` | pilotControls pilotInput |
+| `kits/helicopter/pilot.hpp` | `game5/engine/game/heli-pilot.ts` | pilotControls HeliAim |
+| `kits/helicopter/spec.hpp` | `game5/engine/game/defs/heli.ts` | HELI |
+| `kits/helicopter/wash.cpp` | `game5/engine/game/heli-wash.ts` | washAt inducedOf |
+| `kits/helicopter/wash.hpp` | `game5/engine/game/heli-wash.ts` | washAt |
+| `kits/morph/blend.cpp`, `blend.hpp` | Quake III Arena `code/renderer/tr_surface.c`, `tr_mesh.c`, `code/game/q_math.c` | LerpMeshVertexes RB_SurfaceMesh (`blend_frames`) RadiusFromBounds (`frame_reach`) R_ComputeLOD ProjectRadius (`detail_level`) |
+| `kits/morph/read.cpp` (the third family), `write.cpp`, `model.hpp` | Quake III Arena `code/renderer/tr_model.c`, `code/qcommon/qfiles.h` | R_LoadMD3 md3Header_t md3Frame_t md3Tag_t md3Surface_t md3Shader_t md3XyzNormal_t MD3_XYZ_SCALE (`read_model3`, `write_model3`, `unpack_normal`, `pack_normal`) |
+| `kits/morph/skin_file.cpp`, `skin_file.hpp` | Quake III Arena `code/renderer/tr_image.c` | RE_RegisterSkin CommaParse (`read_skin_file`, `surface_material`) |
+| `kits/morph/tags.cpp`, `tags.hpp` | Quake III Arena `code/renderer/tr_model.c`, `code/cgame/cg_ents.c` | R_LerpTag R_GetTag (`tag_between`, `tag_index`) CG_PositionEntityOnTag CG_PositionRotatedEntityOnTag (`hung_on`) |
+| `kits/mountain/analysis/cliffs.cpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
+| `kits/mountain/analysis/cliffs.hpp` | `game5/engine/analysis/cliffs.ts` | checkCliffs checkDrops |
+| `kits/mountain/analysis/course.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (a resort's course, `network: false`; the engine's own checks) |
+| `kits/mountain/analysis/cross_course.cpp` | `game5/engine/mapgen/ski-cross.ts` | the course's rule (R35) as its own analysis; the reference has no ski-cross assertions |
+| `kits/mountain/analysis/crossings.cpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
+| `kits/mountain/analysis/crossings.hpp` | `game5/engine/analysis/crossings.ts` | selfCrossings |
+| `kits/mountain/analysis/index.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
+| `kits/mountain/analysis/index.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel |
+| `kits/mountain/analysis/park.cpp` | `game5/engine/analysis/trick-field.ts` | checkTrickField (the park's count, built shape, landing drop, pitch, lead, gaps, gates and run-in) |
+| `kits/mountain/analysis/race.cpp` | `game5/tests/slalom_test.ts` | the slalom course's assertions, as R31's analysis |
+| `kits/mountain/analysis/race.hpp` | `game5/engine/mapgen/race-course.ts` | raceCourseOf |
+| `kits/mountain/analysis/race_checks.hpp` | `game5/tests/downhill_test.ts` | the course checks the speed events share with the slalom |
+| `kits/mountain/analysis/resort.cpp` | `game5/engine/analysis/resort.ts` | analyzeResort (the engine's own subset of its checks) |
+| `kits/mountain/analysis/resort.hpp` | `game5/engine/analysis/resort.ts` | analyzeResort |
+| `kits/mountain/analysis/routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | the R42 judging, re-held on the published routes (the reference has no route analysis) |
+| `kits/mountain/analysis/routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | judge |
+| `kits/mountain/analysis/shared.cpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
+| `kits/mountain/analysis/shared.hpp` | `game5/engine/analysis/index.ts` | analyzeLevel (R13, R15, R19) |
+| `kits/mountain/analysis/speed_race.cpp` | `game5/tests/downhill_test.ts` | the downhill, super-G and giant slalom assertions (also super_g_test.ts, giant_slalom_test.ts), as R32, R33 and R36's analysis |
+| `kits/mountain/analysis/speed_track.cpp` | `game5/tests/speed_ski_test.ts` | the speed track's assertions, as R34's analysis |
+| `kits/mountain/labs/dem_tiles.cpp` | `game5/scripts/lib/dem-tiles.mjs` | openTiff createDem tileName fetchTile heightAt |
+| `kits/mountain/labs/dem_tiles.hpp` | `game5/scripts/lib/dem-tiles.mjs` | createDem tileName fetchTile heightAt |
+| `kits/mountain/labs/fetch.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/real-faces.mjs` | a download to a file through curl |
+| `kits/mountain/labs/junctions_lab.cpp` | `game5/scripts/junctions-lab.mjs` | the steps by kind, the sheet (read down each run's line, not every packed cell) |
+| `kits/mountain/labs/osm_data.cpp` | `game5/scripts/real-hints.mjs` | the map API's tiles and relations, read and cached (the XML read by the lab's own scanner) |
+| `kits/mountain/labs/park_lab.cpp` | `game5/scripts/level-map.mjs` | the park drawn (the close-up and the detrended profile are the engine's own) |
+| `kits/mountain/labs/real_faces_lab.cpp` | `game5/scripts/real-faces.mjs`, `game5/scripts/lib/real-face-files.mjs` | crop smooth encode measure writeFaceFile writeFaceIndex (the crop search not carried) |
+| `kits/mountain/labs/real_hints_lab.cpp` | `game5/scripts/real-hints.mjs`, `game5/scripts/lib/real-face-forest.mjs`, `game5/scripts/lib/real-face-files.mjs` | fetch parse lifts pistes woods encode writeHintFile writeHintIndex (houses, streets, the town and water not carried) |
+| `kits/mountain/labs/real_maps_lab.cpp` | `game5/scripts/resort-map.mjs`, `game5/tests/real_faces_test.ts` | every face built on a seed: the attempt, the build time, what it carries |
+| `kits/mountain/labs/resort_lab.cpp` | `game5/scripts/resort-map.mjs` | the plan, the listing (no panorama or charts yet) |
+| `kits/mountain/labs/resort_map.cpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
+| `kits/mountain/labs/resort_map.hpp` | `game5/scripts/lib/resort-draw.mjs` | renderResortPlan |
+| `kits/mountain/labs/routes_lab.cpp` | `game5/scripts/level-map.mjs` | the routes drawn (the close-up and the side view are the engine's own) |
+| `kits/mountain/labs/ski_cross_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the close-up and the detrended profile are the engine's own) |
+| `kits/mountain/labs/skijump_hills_lab.cpp` | `game5/scripts/skijump-hills-lab.mjs` | measure (tower raised dig fill cut rms arena drop); the pictures are the engine's own |
+| `kits/mountain/labs/slalom_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
+| `kits/mountain/labs/speed_events_lab.cpp` | `game5/scripts/level-map.mjs` | the course drawn (the straightened panel is the engine's own) |
+| `kits/mountain/labs/speed_ski_lab.cpp` | `game5/scripts/level-map.mjs` | the track drawn (the side profile is the engine's own) |
+| `kits/mountain/lifts/lift_loop.cpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | liftPlans carrierAt carrierSpeedAt carrierClock carrierLoop carrierCount carrierPlace loadAt offAt inLoadZone boardAt nextCarrierIn |
+| `kits/mountain/lifts/lift_loop.hpp` | `game5/engine/game/lift-line.ts`, `lift-loop.ts` | LIFT_LOOK LiftPlan carrierAt carrierPlace inLoadZone |
+| `kits/mountain/mapgen/access_build.cpp` | `game5/engine/mapgen/access-build.ts` |  |
+| `kits/mountain/mapgen/access_build.hpp` | `game5/engine/mapgen/access-build.ts` |  |
+| `kits/mountain/mapgen/berm.hpp` | `game5/engine/mapgen/berm.ts` | bermProfile bermCrest |
+| `kits/mountain/mapgen/cliffs.cpp` | `game5/engine/mapgen/cliffs.ts` | layCliffs stampCliff |
+| `kits/mountain/mapgen/cliffs.hpp` | `game5/engine/mapgen/cliffs.ts` | cliffProfile cliffFootprint onCliff layCliffs stampCliff |
+| `kits/mountain/mapgen/course_day.cpp` | `game5/engine/mapgen/course-day.ts` | courseDay DAY_SALT |
+| `kits/mountain/mapgen/course_day.hpp` | `game5/engine/mapgen/course-day.ts` | courseDay |
+| `kits/mountain/mapgen/course_gates.cpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
+| `kits/mountain/mapgen/course_gates.hpp` | `game5/engine/mapgen/course-gates.ts` | courseGates hashPick chooseCourse |
+| `kits/mountain/mapgen/course_prep.cpp` | `game5/engine/mapgen/course-prep.ts` | prepareCourse startDrop combStretch groomStretch shaveCrests clearedTrees |
+| `kits/mountain/mapgen/course_prep.hpp` | `game5/engine/mapgen/course-prep.ts` | Stretch CoursePrep prepareCourse clearedTrees |
+| `kits/mountain/mapgen/courses.cpp` | `game5/engine/mapgen/courses.ts` | composeCourse courseArc runAt nearestOn |
+| `kits/mountain/mapgen/courses.hpp` | `game5/engine/mapgen/courses.ts` | Piece CoursePlan composeCourse courseArc |
+| `kits/mountain/mapgen/digest.cpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
+| `kits/mountain/mapgen/digest.hpp` | `game5/engine/mapgen/digest.ts` | levelDigest |
+| `kits/mountain/mapgen/discipline_rules.hpp` | `game5/engine/mapgen/discipline-rules.ts` | DISCIPLINE_RULES.slalom .downhill .superG .giantSlalom .speedSki |
+| `kits/mountain/mapgen/drags.cpp` | `game5/engine/mapgen/drags.ts` |  |
+| `kits/mountain/mapgen/drags.hpp` | `game5/engine/mapgen/drags.ts` |  |
+| `kits/mountain/mapgen/drift.cpp` | `game5/engine/mapgen/drift.ts` | dealDrifts stampDrifts trimDrifts |
+| `kits/mountain/mapgen/drift.hpp` | `game5/engine/mapgen/drift.ts` | dealDrifts driftAt stampDrifts trimDrifts |
+| `kits/mountain/mapgen/drops.cpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
+| `kits/mountain/mapgen/drops.hpp` | `game5/engine/mapgen/drops.ts` | layDrops publishDrops |
+| `kits/mountain/mapgen/forest.cpp` | `game5/engine/mapgen/forest.ts` | growForest (and its resort options) |
+| `kits/mountain/mapgen/forest.hpp` | `game5/engine/mapgen/forest.ts` | growForest treeAge trunkRadius ForestOptions |
+| `kits/mountain/mapgen/generate.cpp` | `game5/engine/mapgen/generate.ts` | attemptLevel searchLevel compileLevel normalAt generateResortLevel |
+| `kits/mountain/mapgen/generate.hpp` | `game5/engine/mapgen/generate.ts` | generateLevel subSeed compileLevel |
+| `kits/mountain/mapgen/grades.cpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED steepestSpan dealGrade GRADE_SALT |
+| `kits/mountain/mapgen/grades.hpp` | `game5/engine/mapgen/grades.ts` | GRADES UNGRADED gradeRow pisteGradeOf steepestSpan verticalBand |
+| `kits/mountain/mapgen/hub.cpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels bedOf pressBed hubAt outsideHub EDGE_SCALE BED_EASE |
+| `kits/mountain/mapgen/hub.hpp` | `game5/engine/mapgen/hub.ts` | planHub hubClear groomHub layTunnels hubAt outsideHub HubPlan FloorPoint Hub WindTunnel |
+| `kits/mountain/mapgen/kickers.cpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers layOffKickers stampKicker |
+| `kits/mountain/mapgen/kickers.hpp` | `game5/engine/mapgen/kickers.ts` | layTrackKickers publishTrackKickers layOffKickers stampKicker onKicker |
+| `kits/mountain/mapgen/lanes.cpp` | `game5/engine/mapgen/lanes.ts` |  |
+| `kits/mountain/mapgen/lanes.hpp` | `game5/engine/mapgen/lanes.ts` |  |
+| `kits/mountain/mapgen/lift_chain.cpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay wayTarget wayLevels rectOff pressWay pressBox regradeLeg leaves RAMP_FLANK searchAims AIM_MARGIN AIM_STEP (the real face's `most`, `hold`) |
+| `kits/mountain/mapgen/lift_chain.hpp` | `game5/engine/mapgen/lift-chain.ts` | chainBottom chainWay layChain wayFalls keepsChain chainOf offWay offQueue groomWay pressWay regradeLeg |
+| `kits/mountain/mapgen/lift_line.hpp` | `game5/engine/game/lift-line.ts` | ringFrame letGoOf queueLane LIFT_LOOK CORRAL_TAIL DRAG_ARM |
+| `kits/mountain/mapgen/links.cpp` | `game5/engine/mapgen/links.ts` |  |
+| `kits/mountain/mapgen/links.hpp` | `game5/engine/mapgen/links.ts` |  |
+| `kits/mountain/mapgen/massif.cpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare steepShare benchShare massifRow heightAt readFace faceLift (the town and the hints wait for M4d3) |
+| `kits/mountain/mapgen/massif.hpp` | `game5/engine/mapgen/massif.ts` | planMassif bakeMassif ridgeShare |
+| `kits/mountain/mapgen/net_index.cpp` | `game5/engine/mapgen/net-index.ts` |  |
+| `kits/mountain/mapgen/net_index.hpp` | `game5/engine/mapgen/net-index.ts` |  |
+| `kits/mountain/mapgen/network.cpp` | `game5/engine/mapgen/network.ts` |  |
+| `kits/mountain/mapgen/network.hpp` | `game5/engine/mapgen/network.ts` |  |
+| `kits/mountain/mapgen/network_build.cpp` | `game5/engine/mapgen/network-build.ts` |  |
+| `kits/mountain/mapgen/network_build.hpp` | `game5/engine/mapgen/network-build.ts` |  |
+| `kits/mountain/mapgen/network_stamp.cpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun pastJunction |
+| `kits/mountain/mapgen/network_stamp.hpp` | `game5/engine/mapgen/network-build.ts` | networkStamp onCore stampRun NetworkStamp |
+| `kits/mountain/mapgen/packed.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-hints.ts` | the zig-zag varint and base64 codec both decoders shared |
+| `kits/mountain/mapgen/park.cpp` | `game5/engine/mapgen/trick-field.ts`, `game5/engine/mapgen/resort-park.ts` | trickKicker planTrickField stampTrickField parkCourse stampPark |
+| `kits/mountain/mapgen/park.hpp` | `game5/engine/mapgen/trick-field.ts` | ParkAsk ParkLine planTrickField stampTrickField |
+| `kits/mountain/mapgen/query.cpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin |
+| `kits/mountain/mapgen/query.hpp` | `game5/engine/mapgen/query.ts` | nearestTrackPoint nearestWithin trackPointAt |
+| `kits/mountain/mapgen/real_face.cpp` | `game5/engine/mapgen/real-face.ts`, `game5/scripts/lib/real-face-crops.mjs` | decode faceHeight faceMean faceExtreme globeAt mapAt; encode from `game5/scripts/real-faces.mjs` |
+| `kits/mountain/mapgen/real_face.hpp` | `game5/engine/mapgen/real-face.ts`, `game5/engine/mapgen/real-faces-index.ts` | RealFace FaceData FACE_GRID realFace faceHeight globeAt mapAt |
+| `kits/mountain/mapgen/real_face_crops.hpp` | `game5/scripts/lib/real-face-crops.mjs` | FACES SIZE (scale 1 dropped) |
+| `kits/mountain/mapgen/real_faces/` | `game5/engine/mapgen/real-faces/`, `game5/engine/mapgen/real-faces-index.ts` | the faces' heights, baked again by the engine's own bake, the same bits |
+| `kits/mountain/mapgen/real_hints.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/real-face.ts` | decode realHints faceHasHints realFaceTrees faceCoverAt (houses, streets, the town and water not carried) |
+| `kits/mountain/mapgen/real_hints/` | `game5/engine/mapgen/real-hints/`, `game5/engine/mapgen/real-hints-index.ts` | the faces' hints, baked again by the engine's own bake |
+| `kits/mountain/mapgen/real_lean.cpp` | `game5/engine/mapgen/real-hints.ts`, `game5/engine/mapgen/resort.ts`, `game5/engine/mapgen/resort-woods.ts` | leanStation leanLift pisteFor pisteVia pisteAhead alongPiste pisteWidth billedColour |
+| `kits/mountain/mapgen/regions.cpp` | `game5/engine/mapgen/regions.ts` | REGIONS treeKindAt scaleCount |
+| `kits/mountain/mapgen/regions.hpp` | `game5/engine/mapgen/regions.ts` | regionRow treeKindAt |
+| `kits/mountain/mapgen/resort.cpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations SLOTS TILT TALL_TILT ROAD_ROW |
+| `kits/mountain/mapgen/resort.hpp` | `game5/engine/mapgen/resort.ts` | planResort placeStations ROAD_ROW LiftPlan |
+| `kits/mountain/mapgen/resort_access.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort planRuns settleDrags clearStations dragTopsOf |
+| `kits/mountain/mapgen/resort_build.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort layChain pressPads |
+| `kits/mountain/mapgen/resort_build.hpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort buildResort ResortAttempt |
+| `kits/mountain/mapgen/resort_courses.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort (the woods, the day's bearings, the courses) |
+| `kits/mountain/mapgen/resort_features.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort distanceTo RAMP_GROOM |
+| `kits/mountain/mapgen/resort_graded.cpp` | `game5/engine/mapgen/resort-build.ts` | attemptResort scaledRow |
+| `kits/mountain/mapgen/resort_level.cpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
+| `kits/mountain/mapgen/resort_level.hpp` | `game5/engine/mapgen/resort-level.ts` | resortLevel |
+| `kits/mountain/mapgen/resort_rules.hpp` | `game5/engine/mapgen/resort-rules.ts` | RESORT_RULES TREE_LINE_MASSIF |
+| `kits/mountain/mapgen/resort_woods.cpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
+| `kits/mountain/mapgen/resort_woods.hpp` | `game5/engine/mapgen/resort-woods.ts` | WOODS woodsAtDepth tallAtDepth |
+| `kits/mountain/mapgen/route_features.cpp` | `game5/engine/mapgen/route-features.ts` | turnOf stationAt stampGap fellOnRoutes layRouteJumps |
+| `kits/mountain/mapgen/route_features.hpp` | `game5/engine/mapgen/route-features.ts` | fellOnRoutes layRouteJumps |
+| `kits/mountain/mapgen/rules.hpp` | `game5/engine/mapgen/rules.ts` | LEVEL_RULES inBand withinBand bendFloor |
+| `kits/mountain/mapgen/run_start.cpp` | `game5/engine/mapgen/run-start.ts` |  |
+| `kits/mountain/mapgen/run_start.hpp` | `game5/engine/mapgen/run-start.ts` |  |
+| `kits/mountain/mapgen/ski_cross.cpp` | `game5/engine/mapgen/ski-cross.ts` | pickStretch corners lay poseAt baseProfile cutStart rollers jump stepDown layFeatures bankAt across skiCrossCourseOf setSkiCross courseOver |
+| `kits/mountain/mapgen/ski_cross.hpp` | `game5/engine/mapgen/ski-cross.ts` | setSkiCross skiCrossCourseOf SkiCrossCourse CrossFeature |
+| `kits/mountain/mapgen/ski_jump.cpp` | `game5/engine/mapgen/ski-jump.ts` | hillOf buildProfile edgeSpeed designGate jumpDistanceAt measuredDistance setSkiJump cutUnder |
+| `kits/mountain/mapgen/ski_jump.hpp` | `game5/engine/mapgen/ski-jump.ts`, `ski-jump-types.ts` | HillElements SkiJumpProfile skiJumpProfile setSkiJump skiJumpHeightAt |
+| `kits/mountain/mapgen/ski_routes.cpp` | `game5/engine/mapgen/ski-routes.ts` | STEPS DROPS Heap laySkiRoutes threadTrees dropsOn stationsOf steepestAlong |
+| `kits/mountain/mapgen/ski_routes.hpp` | `game5/engine/mapgen/ski-routes.ts` | RouteGround DROP_SPAN steepestAlong laySkiRoutes |
+| `kits/mountain/mapgen/slalom.cpp` | `game5/engine/mapgen/slalom.ts` | slalomStretch layGates layAt dealCombos comboSize fitBends courseOver setSlalom slalomLineAt |
+| `kits/mountain/mapgen/slalom.hpp` | `game5/engine/mapgen/slalom.ts` | SlalomStretch slalomStretch setSlalom slalomLineAt SlalomCourse |
+| `kits/mountain/mapgen/spawn.cpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints |
+| `kits/mountain/mapgen/spawn.hpp` | `game5/engine/mapgen/spawn.ts` | chooseStart gridOnTrack layCheckpoints startGateArc |
+| `kits/mountain/mapgen/speed_course.cpp` | `game5/engine/mapgen/speed-course.ts` | pisteBendAt trapArc racingLine lineOffset gateArcs speedLineAt |
+| `kits/mountain/mapgen/speed_course.hpp` | `game5/engine/mapgen/speed-course.ts` | LINE_STEP speedLineAt |
+| `kits/mountain/mapgen/speed_events.cpp` | `game5/engine/mapgen/turn-course.ts` | mostVerticalCourseOf loweredStart gateArcs crestsOf turnCourse; downhill.ts downhillCourseOf setDownhill courseOver; super-g.ts superGStart setSuperG; giant-slalom.ts giantSlalomStart setGiantSlalom (clearTowers waits for the lifts' towers on the map) |
+| `kits/mountain/mapgen/speed_events.hpp` | `game5/engine/mapgen/downhill.ts` | downhillCourseOf setDownhill; super-g.ts superGCourseOf superGStart setSuperG; giant-slalom.ts giantSlalomCourseOf giantSlalomStart setGiantSlalom |
+| `kits/mountain/mapgen/speed_ski.cpp` | `game5/engine/mapgen/speed-ski.ts` | hullOf roundProfile readLine tuckDown stopOn sampleAt lerpAt clearOf findTrack arcAlong heightAt zoneSpeed gradeTrack across setSpeedSki runOver speedSkiAim speedSkiLines |
+| `kits/mountain/mapgen/speed_ski.hpp` | `game5/engine/mapgen/speed-ski.ts` | setSpeedSki speedSkiAim speedSkiLines hullOf SpeedSkiCourse |
+| `kits/mountain/mapgen/station_clear.cpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations clearBottom clearDrag candidates standsLevel SLIDES DRAG_TOP DRAG_FOOT |
+| `kits/mountain/mapgen/station_clear.hpp` | `game5/engine/mapgen/station-clear.ts` | bottomFootprint clearStations standsLevel StationGround StationGround.level |
+| `kits/mountain/mapgen/station_pad.cpp` | `game5/engine/mapgen/station-pad.ts` | pressPads levelPad cutApproach unloadRise relevelPads groomPads dragTop |
+| `kits/mountain/mapgen/station_pad.hpp` | `game5/engine/mapgen/station-pad.ts` | padShape pressPads relevelPads groomPads padSurface dragTop dragTopsOf unloadPoint cutApproach |
+| `kits/mountain/mapgen/straight_venue.cpp` | `game5/engine/mapgen/straight-venue.ts` | findLine gradeVenue originalOf nearStations |
+| `kits/mountain/mapgen/straight_venue.hpp` | `game5/engine/mapgen/straight-venue.ts` | VenueProfile VenueRule VenueLine findLine gradeVenue (the pen, the landing shaper and the mogul lines not carried) |
+| `kits/mountain/mapgen/summit_ramps.cpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom evenFall rampTo planRamps betterRamp overlaps eachCell headIndex layRamps pressRamps groomRamps offOwn nearLine rankRamps chooseRamps JOINT_KEEP JOINT_APART JOINT_TRIES |
+| `kits/mountain/mapgen/summit_ramps.hpp` | `game5/engine/mapgen/summit-ramps.ts` | rampRoom roomBlocked nearRoom RampFit RampRoom RunCover rampFrame rampHeight offRamp layRamps groomRamps nearLine |
+| `kits/mountain/mapgen/sun.cpp` | `game5/engine/mapgen/sun.ts` | dealSun declinationOf faceTheSun sunOffFace |
+| `kits/mountain/mapgen/sun.hpp` | `game5/engine/mapgen/sun.ts` | declinationOf sunWindow dealSun faceTheSun |
+| `kits/mountain/mapgen/surface.cpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
+| `kits/mountain/mapgen/surface.hpp` | `game5/engine/mapgen/surface.ts` | layCrust foldSurface |
+| `kits/mountain/mapgen/terrain.cpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry |
+| `kits/mountain/mapgen/terrain.hpp` | `game5/engine/mapgen/terrain.ts` | planTerrain bakeCountry descentAt flankAt |
+| `kits/mountain/mapgen/track.cpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor bendRoom |
+| `kits/mountain/mapgen/track.hpp` | `game5/engine/mapgen/track.ts` | drawPiste gradePiste stampCorridor tightestBend windowGrades minSeparation |
+| `kits/mountain/mapgen/types.hpp` | `game5/engine/mapgen/types.ts` | Level TrackPoint Checkpoint Kicker Cliff TreeDef Weather Sun GenerateOptions SkiJumpHill VenueSurface |
+| `kits/mountain/mapgen/venue_rules.hpp` | `game5/engine/mapgen/trick-rules.ts` | R37 R43 SKI_JUMP_RULE |
+| `kits/mountain/mapgen/versions.hpp` | `game5/engine/mapgen/versions.ts` | generatorTraits GENERATOR_VERSIONS CURRENT_GENERATOR_VERSION singlePiste |
+| `kits/mountain/mapgen/weather.cpp` | `game5/engine/mapgen/weather.ts` | dealWeather windIn |
+| `kits/mountain/mapgen/weather.hpp` | `game5/engine/mapgen/weather.ts` | dealWeather sunsetOf WEATHER_KINDS |
+| `kits/paramotor/acro.cpp` | `game5/engine/game/para-acro.ts`, `para.ts` | keptWay riserRig riserLift biteRears reflexOf heldOf heldShare holdPitch countSwing fallenIn readLoad stepTangled (hangOnLines left to the renderer) |
+| `kits/paramotor/acro.hpp` | `game5/engine/game/para-acro.ts`, `defs/para.ts` | PARA.acro |
+| `kits/paramotor/air.cpp` | `game5/engine/game/para-air.ts` | paraAirAt eddyUp levelWind |
+| `kits/paramotor/air.hpp` | `game5/engine/game/para-air.ts` | paraAirAt ParaAir |
+| `kits/paramotor/para.cpp` | `game5/engine/game/para.ts`, `canopy.ts` | stepPara dropPara readyPara (the wing's polar, folds and lines restated) |
+| `kits/paramotor/para.hpp` | `game5/engine/game/para-state.ts`, `para.ts` | ParaState ParaControls |
+| `kits/paramotor/pilot.cpp` | `game5/engine/game/para-pilot.ts` | paraPilot |
+| `kits/paramotor/pilot.hpp` | `game5/engine/game/para-pilot.ts` | paraPilot ParaAim |
+| `kits/paramotor/spec.hpp` | `game5/engine/game/defs/para.ts` | PARA |
+| `kits/progs/entity_text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | the map entity keys the engine handles: angle light _-prefixed keys, typed values, spawnflags inhibit (§ Map entity keys handled by the engine) |
+| `kits/progs/qvm.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the module file and its header, the memory image, the 60 opcodes, the calling convention, system calls and re-entry, the verifier's load-time checks, the CRC-16 a server reports (§ 1, § 2) |
+| `kits/progs/stdlib.cpp` | `porting/shooters-edge/builtins.md` (clean room) | random normalize vlen vectoyaw vectoangles ftos vtos rint floor ceil fabs stof sin cos sqrt pow min max bound randomvec tokenize argc argv strlen strcat substr strzone strunzone |
+| `kits/progs/text.cpp` | `porting/shooters-edge/builtins.md` (clean room) | ftos vtos number formatting (§ The standard numbers) |
+| `kits/skier/anatomy.cpp` | `game5/engine/game/defs/anatomy.ts` | BODY_PARTS INJURIES (the blunt, load, drawer, twist and bend rows) |
+| `kits/skier/anatomy.hpp` | `game5/engine/game/defs/anatomy.ts` | BodyPart Mechanism Facing InjuryDef BONE_KINDS ORGAN_KINDS INJURY |
+| `kits/skier/app/ride_bed.cpp` | `game5/pwa/src/game/audio/ride-bed.ts` | createRideBed |
+| `kits/skier/app/ride_bed.hpp` | `game5/pwa/src/game/audio/ride-bed.ts` | RideBed createRideBed |
+| `kits/skier/app/snow_bed.cpp` | `game5/pwa/src/game/audio/snow-voice.ts` | skiVoiceOf snowTargets |
+| `kits/skier/app/snow_bed.hpp` | `game5/pwa/src/game/audio/snow-voice.ts` | SkiVoice SnowVoice SnowMix SnowLayer SNOW_LAYERS SNOW_GLIDE snowTargets |
+| `kits/skier/app/wind_bed.cpp` | `game5/pwa/src/game/audio/wind-voice.ts` | windTargets WIND_FULL WIND_TOP |
+| `kits/skier/app/wind_bed.hpp` | `game5/pwa/src/game/audio/wind-voice.ts` | WindVoice WindMix WindLayer WIND_LAYERS WIND_GLIDE windTargets |
+| `kits/skier/body.cpp` | `game5/engine/game/body.ts`, `game5/engine/game/body-bones.ts`, `game5/engine/game/gore.ts` | blowOf riskOf energyOver trunkOnSkis landing fall judge struckOn sideOf severityOf diesOf mortality |
+| `kits/skier/body.hpp` | `game5/engine/game/body.ts`, `game5/engine/game/state.ts` | BodyState Injury Impact stepBody mendBody |
+| `kits/snowmobile/body.cpp` | `game5/engine/game/sled-body.ts` | rideSled hullContacts landingPitch deriveSled sledLockAt |
+| `kits/snowmobile/body.hpp` | `game5/engine/game/sled-body.ts` | rideSled SledStepReport deriveSled |
+| `kits/snowmobile/drive.cpp` | `game5/engine/game/sled-drive.ts` | powerShare rpmAtTop maxDriveForce driveForce rpmGoal stepBelt stepRpm |
+| `kits/snowmobile/drive.hpp` | `game5/engine/game/sled-drive.ts` | powerShare driveForce stepBelt stepRpm |
+| `kits/snowmobile/pilot.cpp` | `game5/engine/game/sled-pilot.ts` | sledPilot dodge |
+| `kits/snowmobile/pilot.hpp` | `game5/engine/game/sled-pilot.ts` | sledPilot SledAim |
+| `kits/snowmobile/sled.cpp` | `game5/engine/game/sled.ts` | sledSolids sledBounds judgeLanding standSled riderFrame |
+| `kits/snowmobile/sled.hpp` | `game5/engine/game/sled-state.ts`, `sled.ts` | SledState SledControls SledContact standSled |
+| `kits/snowmobile/spec.hpp` | `game5/engine/game/defs/sled.ts` | SLED SLED_PROBES sledMass sledInertia SledProbe SledSuspension |
 | `tests/fall_line_army_door_test.cpp` | `game5/tests/army_test.ts` | the door guns by the rules of fire |
 | `tests/fall_line_army_steal_test.cpp` | `game5/tests/army_test.ts` | a machine taken at its pilot's door and one rammed down |
 | `tests/mountain_generate_test.cpp` |  | generateLevel levelDigest analyzeLevel |

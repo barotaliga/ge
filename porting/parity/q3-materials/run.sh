@@ -2,7 +2,7 @@
 # Copyright (C) 2026 the gameengine2 authors (GPL-2.0-or-later)
 #
 # THE MATERIAL PARITY CHECK (a working-area tool, porting/README.md): a set of shader scripts read
-# by Quake III Arena's own script reader (original.c) and by genres/brush's (`brush material`),
+# by Quake III Arena's own script reader (original.c) and by kits/brush's (`brush material`),
 # every material printed as text by both and the two texts held to each other; then the same for
 # damaged copies of the scripts, which is where the reader's handling of bad words shows.
 #

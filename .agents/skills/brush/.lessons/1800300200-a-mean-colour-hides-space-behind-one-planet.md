@@ -1,7 +1,7 @@
 ---
 title: A sky's mean colour hides space behind one planet; count its black, and say how black
 date: 2026-12-04
-scope: genres/brush/app/bsp_sky.cpp, genres/brush/app/draw_data.cpp, games/shooters_edge/client/world_draw.cpp
+scope: kits/brush/app/bsp_sky.cpp, kits/brush/app/draw_data.cpp, games/shooters_edge/client/world_draw.cpp
 concepts: [sky, pick-sky, sky-box, space, void, no-air, dark-sky, black-share, sky-black, space-sky, pack-sky, classic-night, areas, se-client, settle]
 ---
 

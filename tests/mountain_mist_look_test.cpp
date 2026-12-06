@@ -1,4 +1,4 @@
-// genres/mountain/app/mist_look.hpp: a clear, still winter night fills the valley with a level sea
+// kits/mountain/app/mist_look.hpp: a clear, still winter night fills the valley with a level sea
 // of fog that is gone by noon; a wind keeps it out; a fog sky lays it under its clear lid; the
 // summit stands in its own cloud under a damp overcast; the day's sunrise and sunset come off the
 // latitude and the day of the year; and the answer is the same every time it is asked. Over a

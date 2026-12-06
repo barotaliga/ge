@@ -73,7 +73,7 @@ TEST(every_floor_of_the_course_has_a_node) {
     const int32_t n = sb::nav_nearest(c.graph, p);
     CHECK_MSG(n >= 0,
               "no node near a standing spot of the course: read column_floors in "
-              "genres/shooterbots/nav.cpp");
+              "kits/shooterbots/nav.cpp");
     if (n < 0) continue;
     const float dz = node(c.graph, n).origin.z - p.z;
     CHECK_MSG(dz >= 0 && dz <= 0.05f, "a node stands off its floor by " + std::to_string(dz) +
@@ -289,7 +289,7 @@ TEST(a_corridor_narrower_than_the_grid_gets_nodes_only_when_asked) {
   with.squeeze = true;
   CHECK_MSG(crosses(with, g) && g.counts.squeezes > 0,
             "squeeze on, the west room still does not reach the east one through the corridor: "
-            "read genres/shooterbots/nav_squeeze.cpp");
+            "read kits/shooterbots/nav_squeeze.cpp");
 }
 
 TEST(a_scripted_way_hops_up_narrow_stairs_in_one_flow) {
@@ -431,7 +431,7 @@ TEST(the_graph_matches_its_own_bits) {
                                      static_cast<unsigned long long>(c.graph.counts.proofs), h};
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# genres/shooterbots/nav.hpp on the nav course: nodes, links, proofs, nav_hash "
+    out << "# kits/shooterbots/nav.hpp on the nav course: nodes, links, proofs, nav_hash "
            "(tests/shooterbots_nav_test.cpp)\n";
     char line[96];
     std::snprintf(line, sizeof line, "%llx %llx %llx %016llx\n", row[0], row[1], row[2], row[3]);

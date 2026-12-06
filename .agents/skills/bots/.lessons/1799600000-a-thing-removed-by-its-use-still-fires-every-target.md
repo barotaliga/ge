@@ -1,7 +1,7 @@
 ---
 title: A breakable removed by its own shot still fires every target
 date: 2026-11-27
-scope: games/shooters_edge/q2/server/q2_map.cpp, genres/shooterbots/way_bosses.cpp, genres/shooterbots/way_through.cpp
+scope: games/shooters_edge/q2/server/q2_map.cpp, kits/shooterbots/way_bosses.cpp, kits/shooterbots/way_through.cpp
 concepts: [fire-targets, killtarget, func-explosive, trigger-push, current, shot-door, hangar1, gone]
 ---
 

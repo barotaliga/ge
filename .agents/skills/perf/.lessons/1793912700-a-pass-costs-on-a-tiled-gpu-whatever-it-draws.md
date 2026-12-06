@@ -1,7 +1,7 @@
 ---
 title: On the M3 Max a render pass costs about 0.12 ms whatever it draws; untaken shader code costs too; time the world frame at 1440p
 date: 2026-11-05
-scope: genres/brush/app/bsp_draw.cpp, genres/brush/app/bsp.wgsl, games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/timedemo.cpp
+scope: kits/brush/app/bsp_draw.cpp, kits/brush/app/bsp.wgsl, games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/timedemo.cpp
 concepts: [render-pass, tiled-gpu, shadow-atlas, viewport, register-pressure, timedemo, gpu-pass-times, noise, model-shadows]
 ---
 

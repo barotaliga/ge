@@ -19,8 +19,9 @@ place an answer lives, and has to change it safely.
 A C++20 game engine: fast, deterministic to the bit, and built for agents. Its first game
 is **Fall Line**, a downhill skiing game, which stays in the tree as the demo game
 (`games/fall_line/`). **It is not a ski engine**: generic code is in
-`engine/`, what a genre or a world shares (racing, the generated ski mountain, the skier on snow) is in
-`genres/<name>/` for any game of that kind to link, and only Fall Line's own is in
+`engine/`, what every game of a genre shares (racing, the shooter) is in `genres/<name>/`, a
+kit that some games link but that is not a genre (a map format, a body's move, the
+generated ski mountain, the skier on snow) is in `kits/<name>/`, and only Fall Line's own is in
 `games/fall_line/` ([`docs/architecture.md`](docs/architecture.md) § Plugins). **The goal spec and the roadmap are
 [`docs/goals.md`](docs/goals.md).** Every task serves one of its milestone rows and
 updates that row's status file (`docs/goals/<row>.md`) in its PR.
@@ -39,7 +40,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/hud.md`](docs/hud.md) | The HUD as data: elements and channels, the layout as `hud_` cvars the game sets and the player tunes, skins, the instruments, the minimap, the edit mode (M10d–M10h) |
 | [`docs/input.md`](docs/input.md) | Input devices: the layers, the model, actions and bindings, raw mouse, wheels and force feedback, gamepads, touch, players, recording, the labs and the decisions |
 | [`docs/camera.md`](docs/camera.md) | The camera: the pose, the followers, the subject, the rigs (first person, boom, mounted, orbit, planted, free), the modifiers, the world's queries, the transitions, the stack, the cvars, the labs and the research |
-| [`docs/movement.md`](docs/movement.md) | Character movement for the first-person games (`genres/move`, GPL): the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
+| [`docs/movement.md`](docs/movement.md) | Character movement for the first-person games (`kits/move`, GPL): the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
 | [`docs/levels.md`](docs/levels.md) | The level formats: the engine's own room format (rooms in a few bytes, surfaces and caves grown from each room's seed, the text form an agent writes) and the classic BSP families |
 | [`docs/networking.md`](docs/networking.md) | Multiplayer: what each kind of game asks of the network, the layers of `engine/net`, the decisions, the wire format, the simulated network, the tools, and Fall Line's pilot (M17) |
 | [`docs/services.md`](docs/services.md) | Platform services: what a store gives a game behind one interface, the simulated and offline stores, Steam call by call, the SDK kept out of the tree (M20) |
@@ -98,11 +99,11 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   is committed and loaded by the engine in C++; they never run in a game, CI never needs
   Blender. The map SDK (`tools/mapsdk`, `docs/levels.md` § The map SDK) is the other Python:
   maps written as scripts by agents, standard library only, saved as `.map` text that `ge map
-  export` builds in C++; it never runs in a game. The bots' net trainer (`genres/shooterbots/train`,
+  export` builds in C++; it never runs in a game. The bots' net trainer (`kits/shooterbots/train`,
   `docs/goals/M82.md`) is the third: PyTorch run offline over rows read off recordings, its output a
   weights file the game runs in C++; it never runs in a game and CI never runs it. No other
   scripting enters the tree. The one
-  runtime exception is Shooter's Edge's QC VM and compiled-module VM (`genres/progs`,
+  runtime exception is Shooter's Edge's QC VM and compiled-module VM (`kits/progs`,
   `docs/shooters-edge.md`), which execute existing mods' bytecode (a `.dat` or a `.qvm`) for
   compatibility ONLY: **no QC of our own.** Our own game rules are C++ (`engine/mod` packages,
   `docs/mods.md`; Shooter's Edge's arena and campaign in `games/shooters_edge/rules/`, M52h);
@@ -175,8 +176,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   ([`docs/publishing.md`](docs/publishing.md) lists every credential). Write every
   comment, doc and commit message for a stranger reading it.
 - **ENGINE, PLUGIN OR GAME** (G8). Before the first edit, decide each file's home with the
-  `plugins` skill: any genre would use it → `engine/`; any game of one genre or world →
-  `genres/<name>/`; only this game → `games/<game>/`. Dependencies run game → plugin →
+  `plugins` skill: any genre would use it → `engine/`; any game of one genre → `genres/<name>/`;
+  a part some games share that is not a genre (a format, a body, a world) → `kits/<name>/`;
+  only this game → `games/<game>/`. Genres and kits are both plugins. Dependencies run game → plugin →
   engine; `make agents-check` holds them. **Build it as generic as it can be**: a feature any
   game would want (screenshots, saves, video capture, the console) goes in the engine whole,
   its settings, cvars and console commands with it, and a game adds only its wiring (a key, a
@@ -417,27 +419,28 @@ characters.
 | `engine/charset/` | The bitmap fonts (`ge::charset`, `docs/charsets.md`): ten ASCII charsets as committed atlases and their builder, the noise layers, the text looks, text layout | `ui` |
 | `engine/overview/` | A level from above for spectators (`ge::overview`, M62): floors shaded on the CPU, liquids a layer, roofs over what is covered, a mesh drawn small as a figure or icon; readers fill it | `map-design`, `ui` |
 | `engine/hud/` | The HUD kit (`ge::hud`): faces over TrueType or a charset, the frame and anchors, readouts, bars, pips, banners, the feed, the layout check | `ui` |
-| `genres/` | Plugins, one directory each, built as `ge_<name>` (`cmake/Genres.cmake`, checked by `tools/check-plugins.mjs`) | `plugins` |
+| `genres/` | The genres (shooter, racing): plugins every game of one genre links, built as `ge_<name>` (`cmake/Genres.cmake`, checked by `tools/check-plugins.mjs`) | `plugins` |
+| `kits/` | The kits: plugins that are not a genre (formats, bodies, the ski mountain, the bots), the same contract and build as `genres/` | `plugins` |
 | `genres/racing/` | The racing primitives (`ge::racing`): the control tape, the record book's policy, the standings | `racing` |
-| `genres/mountain/mapgen/` | The world generator (`ge::mountain::mapgen`): the piste and the ski area by stage, the rule books, the real faces and hints, the digest; `picture/` the map on the CPU | `mountain` |
-| `genres/mountain/lifts/` | The lifts run (`ge::mountain::lifts`): every carrier round its loop as a pure function of the clock | `mountain` |
-| `genres/mountain/air/` | The air at run time (`ge::mountain::air`): the wind's gusts and veer, the fall's squalls and the visual range, as pure functions of the map and the clock | `mountain` |
-| `genres/mountain/app/` | The mountain as drawn (`ge_mountain_app`, with the GPU): the snow's material, the trail map, the trees, the weather's look | `mountain`, `render` |
-| `genres/mountain/tarn/` | A tarn a game lays on a map (`ge::mountain::tarn`): the site in a cirque, the lobed shore, the basin dug or filled flat, its ice on the map's day | `mountain` |
-| `genres/mountain/analysis/` | The rule book re-checked on a finished map (`ge::mountain::analysis`) | `mountain` |
-| `genres/mountain/village/` | The village's streets (`ge::mountain::village`): the street plan below the hub, the ground under it, the trees felled for it | `mountain` |
-| `genres/skier/` | The skier on the snow (`ge::skier`): the step, the snow, the limits, the skis and tuning, the trees, the body and its injuries, the hand-built maps, the ride scenarios | `skier` |
-| `genres/skier/app/` | The skier as seen and heard (`ge_skier_app`): the rig and figure, the wind and snow beds, the tracks | `skier`, `audio` |
-| `genres/snowmobile/` | The snowmobile on the snow (`ge::snowmobile`): the spec, the step, the body, the drive, the bot's hands, the scenarios | `snowmobile` |
-| `genres/helicopter/` | The helicopter in the air and on the snow (`ge::helicopter`): the spec, the step, the bot's hands, the downwash, the scenarios | `helicopter` |
-| `genres/paramotor/` | The powered speed wing a skier flies (`ge::paramotor`): the spec, the wing on its lines, the engine, the acro, the bot's hands, the scenarios | `paramotor` |
-| `genres/brush/` | The classic BSP families (`ge::brush`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `brush` |
-| `genres/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals and optional rounding | `morph` |
-| `genres/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
-| `genres/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
+| `kits/mountain/mapgen/` | The world generator (`ge::mountain::mapgen`): the piste and the ski area by stage, the rule books, the real faces and hints, the digest; `picture/` the map on the CPU | `mountain` |
+| `kits/mountain/lifts/` | The lifts run (`ge::mountain::lifts`): every carrier round its loop as a pure function of the clock | `mountain` |
+| `kits/mountain/air/` | The air at run time (`ge::mountain::air`): the wind's gusts and veer, the fall's squalls and the visual range, as pure functions of the map and the clock | `mountain` |
+| `kits/mountain/app/` | The mountain as drawn (`ge_mountain_app`, with the GPU): the snow's material, the trail map, the trees, the weather's look | `mountain`, `render` |
+| `kits/mountain/tarn/` | A tarn a game lays on a map (`ge::mountain::tarn`): the site in a cirque, the lobed shore, the basin dug or filled flat, its ice on the map's day | `mountain` |
+| `kits/mountain/analysis/` | The rule book re-checked on a finished map (`ge::mountain::analysis`) | `mountain` |
+| `kits/mountain/village/` | The village's streets (`ge::mountain::village`): the street plan below the hub, the ground under it, the trees felled for it | `mountain` |
+| `kits/skier/` | The skier on the snow (`ge::skier`): the step, the snow, the limits, the skis and tuning, the trees, the body and its injuries, the hand-built maps, the ride scenarios | `skier` |
+| `kits/skier/app/` | The skier as seen and heard (`ge_skier_app`): the rig and figure, the wind and snow beds, the tracks | `skier`, `audio` |
+| `kits/snowmobile/` | The snowmobile on the snow (`ge::snowmobile`): the spec, the step, the body, the drive, the bot's hands, the scenarios | `snowmobile` |
+| `kits/helicopter/` | The helicopter in the air and on the snow (`ge::helicopter`): the spec, the step, the bot's hands, the downwash, the scenarios | `helicopter` |
+| `kits/paramotor/` | The powered speed wing a skier flies (`ge::paramotor`): the spec, the wing on its lines, the engine, the acro, the bot's hands, the scenarios | `paramotor` |
+| `kits/brush/` | The classic BSP families (`ge::brush`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `brush` |
+| `kits/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals and optional rounding | `morph` |
+| `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
+| `kits/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
-| `genres/shooterbots/` | The shooter's bots (`ge::shooterbots`): the pilot and nav, senses, aim, dodge, the fighter and its mind, what it knows, the map's plan and nav, team talk, a game's arsenal and maps' book | `shooterbots`, `bots` |
-| `genres/progs/` | The QC VM and compiler (`ge::progs`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `progs` |
+| `kits/shooterbots/` | The shooter's bots (`ge::shooterbots`): the pilot and nav, senses, aim, dodge, the fighter and its mind, what it knows, the map's plan and nav, team talk, a game's arsenal and maps' book | `shooterbots`, `bots` |
+| `kits/progs/` | The QC VM and compiler (`ge::progs`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `progs` |
 | `games/fall_line/sim/` | Fall Line's own simulation (`fall_line_sim`): the state, the step, the course, the free ride and lifts, the bot and the field, the headless run, the hunt, the play contract | `sim` |
 | `games/fall_line/cfg/` | Fall Line's cvars (`fall_line_cfg`): every setting a cfg may change, bound to the Settings its app reads | `console` |
 | `games/fall_line/sound/` | Fall Line's sound (`fall_line_sound`, no GPU): the bank, the route, the listener, the mix | `audio`, `sim` |
@@ -549,26 +552,26 @@ and the directories agree.
 | `release` | A changeset fragment, `cmake/Packaging.cmake`, a public target, cutting or dry-running a release |
 | `plugins` | Deciding where code lives (engine, plugin or game), adding a plugin, moving code between homes |
 | `racing` | `genres/racing`: the control tape, the record book's policy, the standings |
-| `mountain` | `genres/mountain`: the generated ski mountain (mapgen, analysis, `level_digest`) |
-| `skier` | `genres/skier`: the skier on the snow (`step_skier`, the snow, the limits), the body and its injuries, the hand-built maps, the ride scenarios |
-| `snowmobile` | `genres/snowmobile`: the snowmobile on the snow (`step_sled`, the body, the drive), what throws its rider, the bot's hands on it, the sled scenarios |
-| `helicopter` | `genres/helicopter`: the helicopter (`step_heli`, the rotor, the disc, the landing, the strikes), the downwash, the bot's hands on it, the heli scenarios |
-| `paramotor` | `genres/paramotor`: the powered speed wing a skier flies (`step_para`, the wing on its lines, the engine, the fold, the cut-away), the air it flies in, the bot's hands on it, the para scenarios |
+| `mountain` | `kits/mountain`: the generated ski mountain (mapgen, analysis, `level_digest`) |
+| `skier` | `kits/skier`: the skier on the snow (`step_skier`, the snow, the limits), the body and its injuries, the hand-built maps, the ride scenarios |
+| `snowmobile` | `kits/snowmobile`: the snowmobile on the snow (`step_sled`, the body, the drive), what throws its rider, the bot's hands on it, the sled scenarios |
+| `helicopter` | `kits/helicopter`: the helicopter (`step_heli`, the rotor, the disc, the landing, the strikes), the downwash, the bot's hands on it, the heli scenarios |
+| `paramotor` | `kits/paramotor`: the powered speed wing a skier flies (`step_para`, the wing on its lines, the engine, the fold, the cut-away), the air it flies in, the bot's hands on it, the para scenarios |
 | `vfs` | `engine/vfs`: content files and archives (the pack archive today; search paths, zips and directories in M18a), reading a file out of an archive, a refused archive |
 | `classicenhance` | `games/shooters_edge/classicenhance`: the player's own classic packs (the shareware pack or the full game; known releases named by SHA-256) (the release zip and its LHA installer, an installed folder, the pack) and enhanced into a local cache (the upscale, height, normal, roughness and glow maps, the lightmap stage), the `classicenhance` tool, the `enhance` lab; nothing derived is committed |
-| `brush` | `genres/brush`: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, tree, clusters, visibility, entities, 46's patches tessellated), refusing damage; the fixture writers; the `bsp` lab |
+| `brush` | `kits/brush`: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, tree, clusters, visibility, entities, 46's patches tessellated), refusing damage; the fixture writers; the `bsp` lab |
 | `map-design` | Designing or improving a multiplayer map: the game's jump and blast-jump numbers (`map-moves`), layouts for duel, 2on2, 4on4, FFA and midair, a plan's `area` and `trick` intent, bots' matches held to it (`map-intent`), maps as Python scripts (`tools/mapsdk`) |
-| `morph` | `genres/morph`: classic vertex-animated models and sprites read into one view (skins and groups, the seam split, frames as morph targets), refusing damage; the fixture writers; per-frame smooth normals and the optional rounding; the `morph` lab |
-| `rooms` | `genres/rooms`: the engine's own level format (rooms, openings, solids, materials with a texture reference and a relief), its bytes (.gelv) and text form, growing rooms from their seeds (rock, crag, stones, ashlar, tiles, planks, corrugated, dents; caves by surface nets), the `rooms` lab |
-| `progs` | `genres/progs`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/rules`, the `se-baseline` lab); the M18c, M18d and M18p rows |
+| `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view (skins and groups, the seam split, frames as morph targets), refusing damage; the fixture writers; per-frame smooth normals and the optional rounding; the `morph` lab |
+| `rooms` | `kits/rooms`: the engine's own level format (rooms, openings, solids, materials with a texture reference and a relief), its bytes (.gelv) and text form, growing rooms from their seeds (rock, crag, stones, ashlar, tiles, planks, corrugated, dents; caves by surface nets), the `rooms` lab |
+| `progs` | `kits/progs`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/rules`, the `se-baseline` lab); the M18c, M18d and M18p rows |
 | `shooter` | `genres/shooter`: the classic player move in 32-bit floats (`player_move`, `run_command`, every move type and server setting), clip hulls and the line trace, hulls from brushes, the move's solids, the recorded scenarios and the `pmove` lab; the M18o rows |
-| `shooterbots` | `genres/shooterbots`: the bots any shooter links (the pilot, the nav, senses, aim, dodge, temper and traits, features, team talk, the command source, recipes read off people); the `bots` skill beside it |
+| `shooterbots` | `kits/shooterbots`: the bots any shooter links (the pilot, the nav, senses, aim, dodge, temper and traits, features, team talk, the command source, recipes read off people); the `bots` skill beside it |
 | `classic` | `games/shooters_edge/classic` and each game's `defs/`: what the classic games share below their modules: the content layer (search path, load orders, open calls) and the classic protocol family (channel, info strings, wire) |
 | `sim` | `games/fall_line/sim`: `create_game`, the step, the bot, the headless sim CLI, the run clock |
 | `platform` | `engine/platform`: SDL3, the window, input, the gamepad, the audio device, files |
 | `textures` | `engine/texgen`: a procedural texture's `.tex` recipe and its layer kinds (bricks, planks, panels, noise, dirt, dust, grime, wear, rust, moss, snow, glow), tileable noise, texture references a level stores, the bake to albedo, normal, ORM, glow and height and its cache, `ge texture`, the `texgen-*` labs; the M31 rows |
 | `texture-references` | Growing `engine/texgen` from reference textures as inspiration (another game's walls, photographs): fetch to scratch, sheet, name the techniques, build them, steer recipes with `texgen-compare`, publish, delete; no pixel or source name enters the tree; M31d |
-| `move` | `genres/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
+| `move` | `kits/move`: a moving character's knobs, presets and step (ground and air acceleration, friction, jumps, strafe jumping, steps, slopes, crouch, slide, flight), the trace a world answers, the box world, the strafer, the scenarios, the `move-*` labs; the M28 rows |
 | `input` | `engine/input`: keyboards, raw mice, gamepads, joysticks, wheels and pedals, touch; actions, contexts, the bindings file, rebinding, the device database, players and hot-plug, rumble and force feedback, the event log, the simulated backend; `play/devices`; the M19 rows |
 | `camera` | `engine/camera`: the pose and its roll, the followers, the subject and the world's queries, the rigs (first person with bob, roll and kick; the boom; the mounted head; orbit, planted, free), shake and comfort, cut, blend and inertialize, the camera stack, the scripted subjects and the camera labs; the M26 rows |
 | `gpu` | `engine/gpu`: the native GPU device over Dawn (Dawn's `webgpu.h`), feature tiers, buffers, pipelines and the manifest, WGSL and `make shaders-check` |

@@ -1,7 +1,7 @@
 ---
 title: A fighter's aim is judged per player in a drill, its reaction over real sightings, and a trick by whether a person's eye is fooled
 date: 2026-10-30
-scope: genres/shooterbots/senses.cpp, genres/shooterbots/aim.cpp, genres/shooterbots/dodge.cpp, genres/shooterbots/fighter.cpp, games/shooters_edge/bots/duel_run.cpp, games/shooters_edge/q1/net/qw_hits.cpp, games/shooters_edge/labs/se_team_lab.cpp
+scope: kits/shooterbots/senses.cpp, kits/shooterbots/aim.cpp, kits/shooterbots/dodge.cpp, kits/shooterbots/fighter.cpp, games/shooters_edge/bots/duel_run.cpp, games/shooters_edge/q1/net/qw_hits.cpp, games/shooters_edge/labs/se_team_lab.cpp
 concepts: [senses, sight, aim, reaction-time, hit-rate, drill, trigger, view-off, target-switch, dodge, eye, selfaim, lead, accuracy, hearing]
 ---
 

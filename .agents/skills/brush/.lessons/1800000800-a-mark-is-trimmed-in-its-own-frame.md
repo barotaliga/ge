@@ -1,11 +1,11 @@
 ---
 title: Trim a mark in the square's own frame, and list a fixture's patch in a leaf before asking for it
 date: 2026-12-03
-scope: genres/brush/mark_cut.cpp
+scope: kits/brush/mark_cut.cpp
 concepts: [mark-cut, cut-mark, mark-square, trim, frame, leaf-marks, fixture, patch, picture-coordinates]
 ---
 
-`cut_mark` cuts a square mark out of the map's surfaces (`genres/brush/mark_cut.hpp`). Three things
+`cut_mark` cuts a square mark out of the map's surfaces (`kits/brush/mark_cut.hpp`). Three things
 that were not obvious while it was written:
 
 - **Turn each triangle into the square's frame first** (across, down, depth from the square's

@@ -1,4 +1,4 @@
-// Smooth normals and the optional rounding (genres/morph/smooth.hpp) on the fixture octahedron:
+// Smooth normals and the optional rounding (kits/morph/smooth.hpp) on the fixture octahedron:
 // every frame's vertex normals are unit and point outward, and the copies of a position on the
 // seam share one; rounding keeps the corners where they were, cuts each triangle into level²,
 // meets itself along every edge without a crack, leaves an edge sharper than the crease angle

@@ -1,7 +1,7 @@
 ---
 title: Follow each goal or role episode to its end before tuning scores; flips hide there
 date: 2026-11-19
-scope: genres/shooterbots/mind.cpp, genres/shooterbots/fighter.cpp, games/shooters_edge/labs/se_team_lab.cpp
+scope: kits/shooterbots/mind.cpp, kits/shooterbots/fighter.cpp, games/shooters_edge/labs/se_team_lab.cpp
 concepts: [item-control, rush, role-flip, goal-flip, episodes, trace, glabel, item-lying, quad]
 ---
 

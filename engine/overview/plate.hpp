@@ -1,6 +1,6 @@
 // THE PICTURE OF A LEVEL FROM ABOVE, for any game's spectators (TV, a recording, a map's preview):
 // a level's up-facing floors drawn straight down (`Floors`, filled by the game's map reader, such
-// as genres/brush/app/overview_floors.hpp for the classic map families), then shaded and brought
+// as kits/brush/app/overview_floors.hpp for the classic map families), then shaded and brought
 // down to a picture on the CPU (`shade_floors`): the void a blueprint with a grid of 128 units, a
 // soft shade where a wall or a higher floor stands over a floor, a low sun's shadows from the
 // north-west, the lip of every drop lit, the walls' outline. `Frame` maps the level's units (x, y;

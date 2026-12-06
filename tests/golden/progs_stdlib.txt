@@ -1,4 +1,4 @@
-# genres/progs/stdlib.hpp's own record: random (0) and randomvec (1) from seed 7, the floats' bits (tests/progs_stdlib_test.cpp)
+# kits/progs/stdlib.hpp's own record: random (0) and randomvec (1) from seed 7, the floats' bits (tests/progs_stdlib_test.cpp)
 0 3c3f817f 00000000 00000000
 0 3d7dc1fc 00000000 00000000
 0 3f7a17f4 00000000 00000000

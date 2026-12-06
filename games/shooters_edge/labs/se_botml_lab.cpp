@@ -6,7 +6,7 @@
 //    his place in the map, what his hands did), each on its own map from `--basedir`/`--game`.
 //    Tabled a map: recordings, minutes played, rows, and how the hands' picks spread. With
 //    `--rows=<file>` the rows are written as a rows file for the trainer
-//    (genres/shooterbots/train/botml_train.py).
+//    (kits/shooterbots/train/botml_train.py).
 // 2. THE NET HELD AGAINST PEOPLE (`--net=<file.genet>`): each head's pick on every row against
 //    the person's (the share it agrees), beside the share the most common pick alone would get.
 // 3. THE NET AT THE CONTROLS (`--net`, `--drives`): on the longest stretches of the recordings
@@ -460,7 +460,7 @@ const gl::LabSpec kSpec{
     "se-botml",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_rows.hpp, genres/shooterbots/net_view.hpp and net.hpp "
+    "games/shooters_edge/client/demo_rows.hpp, kits/shooterbots/net_view.hpp and net.hpp "
     "(games/shooters_edge/labs/se_botml_lab.cpp)",
     "bots",
     "What do people's client recordings give a bot's net to learn from (rows a map, how the "

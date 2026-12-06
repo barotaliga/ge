@@ -1,4 +1,4 @@
-// genres/skier/app/figure.hpp: the placeholder figure stands on its skis (the skis' pieces lie
+// kits/skier/app/figure.hpp: the placeholder figure stands on its skis (the skis' pieces lie
 // at the snow, the head well over them), a tuck lowers the hip from 0.99 m to 0.65 m and the
 // head with it, a right edge drops the skis' right side, a lean into the turn tips the head to
 // its side, a wiped-out figure lies on the snow, and the same state poses the same bits.

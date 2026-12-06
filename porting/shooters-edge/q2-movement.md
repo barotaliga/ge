@@ -415,7 +415,7 @@ answers 0.
 ## Test vectors
 
 The first game's move is held to measured vectors (`vectors/pmove.txt`). Quake II's will be the
-same: a lab builds hand-made worlds as BSP 38 brushes (`genres/brush`'s writers grow brushes for
+same: a lab builds hand-made worlds as BSP 38 brushes (`kits/brush`'s writers grow brushes for
 it), runs scripted commands through our move, and compares with vectors the research session
 records by building Quake II's released move outside the tree over the same worlds. Those
 vectors are a follow-up to this note (M18t4's first step), filed as `vectors/q2-pmove.txt`.

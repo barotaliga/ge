@@ -201,7 +201,7 @@ levels, layouts, limits and codings for the server and the client alike
 second level (23-bit coordinates, 64 stats, the damage blend) comes with a library of the newer
 interface. Only clients that read the extended forms are admitted.
 With the extensions on, the server also behaves as such a game expects: the shared tracer's
-extended mode (`genres/brush/trace.hpp`, `set_extended`) reads each leaf's brushes into its contents
+extended mode (`kits/brush/trace.hpp`, `set_extended`) reads each leaf's brushes into its contents
 and stops a box that stays inside a brush where it stands; players and projectiles the game flags
 (`kSvfPlayer`, `kSvfProjectile`) are clipped only by masks with their contents bits; a no-cull entity
 (`kSvfNoCull`) is sent to every client; a looping sound goes by the hearing set and its reach

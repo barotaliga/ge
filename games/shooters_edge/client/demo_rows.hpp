@@ -1,4 +1,4 @@
-// A CLIENT RECORDING READ INTO TRAINING ROWS for the bots' net (genres/shooterbots/net_view.hpp,
+// A CLIENT RECORDING READ INTO TRAINING ROWS for the bots' net (kits/shooterbots/net_view.hpp,
 // docs/goals/M82.md): every command the recording player sent while alive and playing becomes a
 // row of what he could see of his place in the map (the net's view) and what his hands did (the
 // net's answer). A client recording alone keeps the commands themselves (`DemoState::commands`),

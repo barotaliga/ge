@@ -1,7 +1,7 @@
 ---
 title: A fog still forming must not be drawn at a kilometre's range, and an open lake in winter always steams
 date: 2026-10-31
-scope: engine/wind/mist.cpp, engine/render/mist_fog.hpp, genres/mountain/app/mist_look.hpp, games/fall_line/labs/gpu_lake_lab.cpp
+scope: engine/wind/mist.cpp, engine/render/mist_fog.hpp, kits/mountain/app/mist_look.hpp, games/fall_line/labs/gpu_lake_lab.cpp
 concepts: [fog, mist, visibility, kformed, steam-fog, radiation-fog, lake, dawn, wind]
 ---
 

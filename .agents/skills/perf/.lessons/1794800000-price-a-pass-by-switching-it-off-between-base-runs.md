@@ -1,7 +1,7 @@
 ---
 title: Price a pass by switching it off between two base runs; a kept cache still hitches when it refills all at once
 date: 2026-10-31
-scope: games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/timedemo.cpp, genres/brush/app/bsp_draw.cpp
+scope: games/shooters_edge/labs/gpu_se_timedemo_lab.cpp, games/shooters_edge/client/timedemo.cpp, kits/brush/app/bsp_draw.cpp
 concepts: [price, switch-off, tiled-gpu, timestamp-query, drift, noise, shadow-cache, budget, hitch, lru]
 ---
 

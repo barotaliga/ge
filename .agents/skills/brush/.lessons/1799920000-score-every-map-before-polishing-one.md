@@ -1,7 +1,7 @@
 ---
 title: Matching a classic picture: score every map before polishing one, and read a low score as one missing feature
 date: 2026-12-02
-scope: genres/brush/app/material_scene.cpp
+scope: kits/brush/app/material_scene.cpp
 concepts: [classic-picture, quality-0, pixel-match, q3-look, score, fog, deform, sprite, portal, overbright, mipmap, truncation]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A Verlet push that carries velocity, fought by a joint limit every pass, pumps a lying body up
 date: 2026-10-23
-scope: genres/skier/ragdoll.cpp, genres/skier/skier.cpp
+scope: kits/skier/ragdoll.cpp, kits/skier/skier.cpp
 concepts: [ragdoll, verlet, constraints, snow, pump, energy, trunk, tips, glance]
 ---
 

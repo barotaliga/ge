@@ -1,7 +1,7 @@
 ---
 title: Parity against a live server lines up by the acknowledged command, on a map with one start
 date: 2026-11-18
-scope: games/shooters_edge/labs/se_parity_lab.cpp, genres/brush/compile/write29.cpp
+scope: games/shooters_edge/labs/se_parity_lab.cpp, kits/brush/compile/write29.cpp
 concepts: [se-parity, parity-hall, existing-server, acknowledged-sequence, clip-hull-order, map-compiler]
 ---
 

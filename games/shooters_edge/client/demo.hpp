@@ -245,7 +245,7 @@ inline constexpr size_t kKeptBlows = 8;
 
 // A death the game itself told everyone of (a format whose game sends one for each: Quake III
 // Arena's): who died and where, at whose hands, and by what in the hot spot file's words
-// (genres/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
+// (kits/shooterbots/hotspots.hpp: a weapon's, `telefrag`, or lava slime water self world).
 struct DemoNotice {
   int victim = 0;
   int killer = -1;  // a player's slot; -1 no player's, the victim's own for his own doing
@@ -254,7 +254,7 @@ struct DemoNotice {
 };
 
 inline constexpr size_t kKeptNotices = 32;
-// The light styles a level keeps (the renderer's, genres/brush/app/draw_data.hpp's kLightStyles).
+// The light styles a level keeps (the renderer's, kits/brush/app/draw_data.hpp's kLightStyles).
 inline constexpr size_t kDemoLightStyles = 64;
 
 // An item taken and coming back, as a live stream of our server tells it (the ge set's `item-back`,

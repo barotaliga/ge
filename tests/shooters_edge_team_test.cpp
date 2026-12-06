@@ -1,4 +1,4 @@
-// A TEAM GAME OF BOTS (genres/shooterbots/team.hpp, q1/net/qw_team.hpp): two teams of
+// A TEAM GAME OF BOTS (kits/shooterbots/team.hpp, q1/net/qw_team.hpp): two teams of
 // four fighters, each at the controls of a classic client of our server, play the baseline mod
 // with `teamplay 1` on the fixture halls furnished for it (kTeamHallsEntities) for a minute. Both
 // teams score; no player is ever fragged by a teammate; each team has a holder and rushes the quad;
