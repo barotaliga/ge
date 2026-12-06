@@ -220,7 +220,8 @@ void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
 // none (off a team, or watching).
 int own_vote_side(const net::Q3GameState& g) {
   if (g.client < 0 || g.client >= 64) return -1;  // the players' strings
-  const int team = net::q3_number(info_get(g.strings[size_t(kQ3CsPlayers + g.client)], "t"));
+  const int team =
+      net::q3_number(info_get(g.strings[size_t(kQ3CsPlayers) + size_t(g.client)], "t"));
   return team == gc::kQ3TeamRed ? 0 : team == gc::kQ3TeamBlue ? 1 : -1;
 }
 
@@ -507,7 +508,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
     view->team_vote_since = number(kQ3CsTeamVoteTime + side);
     view->team_vote_yes = number(kQ3CsTeamVoteYes + side);
     view->team_vote_no = number(kQ3CsTeamVoteNo + side);
-    view->team_vote_text = words[size_t(kQ3CsTeamVoteText + side)];
+    view->team_vote_text = words[size_t(kQ3CsTeamVoteText) + size_t(side)];
   }
   // The flags' states are two digits, red's then blue's.
   const std::string& flags = words[size_t(kQ3CsFlagStatus)];
