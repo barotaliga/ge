@@ -205,7 +205,7 @@ bool merge_convex(const Winding& a, const Winding& b, const V3& n, Winding* out)
       if (!same(b[j], a1) || !same(b[(j + 1) % nb], a0)) continue;
       // a from a1 round to a0, then b from a0 (b[j+1]) round to a1 (b[j]), less the shared ends.
       Winding m;
-      for (size_t k = 1; k < na; ++k) m.push_back(a[(i + k) % na]);  // a1 .. a0
+      for (size_t k = 1; k <= na; ++k) m.push_back(a[(i + k) % na]);  // a1 .. a0
       for (size_t k = 2; k < nb; ++k) m.push_back(b[(j + k) % nb]);  // past a0 .. before a1
       // Convex and with no corner in a straight line kept.
       Winding c;

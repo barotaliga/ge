@@ -490,6 +490,66 @@ void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built
   lab.metric("item-routes.median-ratio", median, "ratio");
 }
 
+// The built map on its own, for any game's map: from every item and every player start to every
+// other one, whether a route goes there and how long it takes. A place no route reaches, or none
+// leaves, is a hole in the bot map whatever any shipped one holds.
+void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
+                  const std::string& prefix) {
+  std::vector<sh::Vec3f> places;
+  std::vector<std::string> names;
+  for (const br::Entity& e : map.entities) {
+    const std::string cls = e.get("classname");
+    const bool item =
+        cls.rfind("weapon_", 0) == 0 || cls.rfind("item_", 0) == 0 || cls.rfind("ammo_", 0) == 0;
+    const bool start = cls.rfind("info_player_", 0) == 0 && cls != "info_player_intermission";
+    if (!item && !start) continue;
+    places.push_back(sv::q3_botmap_point(e.get("origin")));
+    names.push_back(cls + " at " + e.get("origin"));
+  }
+  std::vector<int32_t> areas(places.size());
+  int unplaced = 0;
+  for (size_t i = 0; i < places.size(); ++i) {
+    areas[i] = stand_area(built, places[i]);
+    unplaced += areas[i] <= 0 ? 1 : 0;
+  }
+  sv::Q3AasRoutes routes = sv::q3_aas_routes(built);
+  std::vector<int> cut_from(places.size()), cut_to(places.size());
+  int pairs = 0, routed = 0;
+  double sum = 0;
+  for (size_t i = 0; i < places.size(); ++i)
+    for (size_t j = 0; j < places.size(); ++j) {
+      if (i == j) continue;
+      ++pairs;
+      int32_t time = 0, way = 0;
+      if (areas[i] > 0 && areas[j] > 0 &&
+          sv::q3_aas_route(routes, areas[i], &places[i], areas[j], sv::q3tfl::kDefault, time,
+                           way)) {
+        ++routed;
+        sum += time;
+      } else {
+        ++cut_from[i];
+        ++cut_to[j];
+      }
+    }
+  int cut = 0;
+  gl::LabTable t{"the places no route of the built map reaches or leaves",
+                 {"place", "on a floor", "routes from it missing", "routes to it missing"},
+                 {}};
+  for (size_t i = 0; i < places.size(); ++i) {
+    if (cut_from[i] + cut_to[i] == 0) continue;
+    ++cut;
+    if (t.rows.size() < 24)
+      t.rows.push_back({names[i], areas[i] > 0 ? "yes" : "no", std::to_string(cut_from[i]),
+                        std::to_string(cut_to[i])});
+  }
+  if (!t.rows.empty() && prefix == "reach") lab.table(t);
+  lab.metric(prefix + ".places", static_cast<double>(places.size()), "count");
+  lab.metric(prefix + ".unplaced", unplaced, "count");
+  lab.metric(prefix + ".routed-share", pairs > 0 ? static_cast<double>(routed) / pairs : 1, "ratio");
+  lab.metric(prefix + ".cut-places", cut, "count");
+  lab.metric(prefix + ".mean-time", routed > 0 ? sum / routed : 0, "hundredths");
+}
+
 // `--path=x y z;x y z`: the ways a bot takes from the first point to the second in each map,
 // one row a way: its kind, where it starts and ends, and the time left from there.
 void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped) {
@@ -736,6 +796,8 @@ void run(gl::Lab& lab) {
   report_clusters(lab, ways.clusters, has_shipped ? &shipped : nullptr, "clusters");
   report_probes(lab, stored, has_shipped ? &shipped : nullptr);
   report_path(lab, stored, has_shipped ? &shipped : nullptr);
+  report_reach(lab, map, stored, "reach");
+  if (has_shipped) report_reach(lab, map, shipped, "shipped.reach");
   if (has_shipped) report_item_routes(lab, map, stored, shipped);
   lb::Plan clusters_plan = lb::plan_of(map);
   draw_fills(clusters_plan, cluster_floors(stored));
@@ -813,7 +875,8 @@ const gl::LabSpec kSpec{
      {"probe", "", "points 'x y z;x y z': the area at each in both bot maps and its ways"},
      {"path", "", "two points 'x y z;x y z': the ways from the first to the second in both maps"},
      {"path-walks", "", "with --path, every walk too (else only the other ways)"},
-     {"probe-faces", "", "with --probe, every face of the area (else only those under it)"}},
+     {"probe-faces", "", "with --probe, every face of the area (else only those under it)"},
+     {"files", "", "the game's later packs, comma-separated, read over --pack (a .pak or a .pk3)"}},
     "",
     run,
 };
