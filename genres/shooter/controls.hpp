@@ -74,6 +74,9 @@ struct ControlButtons {
   int impulse = 0;  // the last `impulse <n>` not yet sent (0 none)
 };
 
+// +zoom's lens unless a game sets its own, degrees across at 4:3, at once (no easing).
+inline constexpr double kZoomFov = 35;
+
 struct Controls {
   double sensitivity = 3;  // the mouse's speed, a classic config's number (`yaw_per_count`)
   double m_yaw = 0.022;    // degrees a count at sensitivity 1, sideways
@@ -103,8 +106,10 @@ struct Controls {
   // m_filter, m_accel and its kin, m_raw (mouse_feel.hpp); the filter's memory changes as the
   // view turns, so it is the one part a turn writes.
   mutable MouseFeel mouse;
-  // +zoom held: the lens narrowed to kZoomFov and the sensitivity scaled by kZoomFov over the lens
-  // it had; -zoom puts back both values as they were (their text kept here).
+  // +zoom held: the lens narrowed to `zoom_lens` and the sensitivity scaled by it over the lens it
+  // had; -zoom puts back both values as they were (their text kept here). A game may set its own
+  // zoomed lens (Quake III Arena's `cg_zoomfov`); every other keeps kZoomFov.
+  double zoom_lens = kZoomFov;
   struct Zoomed {
     bool on = false;
     std::string fov, sensitivity;
@@ -124,9 +129,6 @@ struct AutoSens {
   double x = 1, y = 1;
 };
 AutoSens auto_sens(const Controls& c);
-
-// +zoom's lens, degrees across at 4:3, at once (no easing).
-inline constexpr double kZoomFov = 35;
 
 // One frame's moves: what is held, and the impulse asked for.
 struct Moves {

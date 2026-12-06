@@ -16,9 +16,11 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
@@ -32,6 +34,7 @@ namespace {
 namespace client = shooters_edge::client;
 namespace hud = shooters_edge::hud;
 namespace cl = ge::classic;
+namespace net = shooters_edge::net;
 namespace ui = ge::ui;
 
 // A frame of the game's own format at `time` ms: a player in good health with a machinegun.
@@ -406,6 +409,50 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
     CHECK(held.held == 0);
   }
   held = {};
+}
+
+TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {
+  const auto screen = client::make_q3_screen({});
+  client::DemoState ds = frame(5000);
+  net::Q3ServerStream stream;
+  stream.game.strings.resize(size_t(net::kQ3CsServerInfo) + 1);
+  auto& view = const_cast<client::Q3DemoView&>(*client::q3_demo_view(ds));
+  view.stream = &stream;
+  double out = 0;
+  // The player's own lens where the server leaves it alone.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\8";
+  CHECK(!screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  // A server whose rules fix it: 90 across at 4:3, whatever the player asked for.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\24";
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  CHECK(out > 1.28 && out < 1.29);  // 2 atan(0.75)
+  // The match's end holds it too.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\0";
+  ds.intermission = true;
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+}
+
+TEST(the_games_lens_and_its_zoom_set_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  double fov = 90;
+  ge::shooter::Controls controls;
+  const double& zoom = controls.zoom_lens;
+  v.bind({.name = "fov", .fallback = "90", .min = 1, .max = 170}, &fov);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.controls = &controls;
+  client::add_q3_cvars(c, values, b);
+  // A config line in the game's own name sets our lens; the zoom narrows to the game's 22.5.
+  c.execute("seta cg_fov 105\n");
+  CHECK(fov == 105);
+  CHECK(zoom == 22.5);
+  c.execute("cg_zoomfov 40\n");
+  CHECK(zoom == 40);
+  c.execute("cg_zoomfov 500\n");  // held to the game's widest
+  CHECK(zoom == 160);
 }
 
 TEST(the_games_brightness_mode_and_key_names_set_ours) {
