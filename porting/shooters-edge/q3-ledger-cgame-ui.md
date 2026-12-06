@@ -135,7 +135,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
 | cvar.g_spawards | `g_spAwards ""` | the awards counted | done | an archived text setting of the window (`q3/client/q3_cvars.cpp`), counted on by the end page (see `sp.awards`) |
 | cvar.g_spvideos | `g_spVideos ""` | the films seen | missing | rank 3: see `sp.videos` |
-| cvar.g_spskill | `g_spSkill 2` | the ladder's skill | missing | rank 2: see `sp.skill` |
+| cvar.g_spskill | `g_spSkill 2` | the ladder's skill | done | see `sp.skill` |
 | cvar.ui_spselection | `ui_spSelection ""` | the arena picked | missing | rank 3: see `sp.selection` |
 | cvar.ui_browsermaster | `ui_browserMaster 0` | the browser's list: local, internet, favourites | missing | rank 3: see `menu.servers.master` |
 | cvar.ui_browsergametype | `ui_browserGameType 0` | the browser's game type filter | missing | rank 3: ours is `sb_mode`; this name is unknown |
@@ -885,8 +885,8 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.bots | the bots' list | read from the packs' bot files: each bot's name, figure and character | missing | rank 2: verify: not read by the menus (the server's bots are the server reader's rows) |
 | sp.tiers | the ladder | a training arena, seven tiers of four arenas, and the final arena | missing | rank 2: no ladder |
 | sp.unlock | tiers opened | a tier opens when every arena of the tier before is won; `ACCESS DENIED` until then | missing | rank 2: no ladder |
-| sp.skill | `g_spSkill 2` | the skill picked for the ladder, 1 to 5 | missing | rank 2: no such setting |
-| sp.start | an arena started | the map as a single-player match: the arena's bots join one by one, the frag limit is the arena's | missing | rank 2: no such start (`spmap`) |
+| sp.skill | `g_spSkill 2` | the skill picked for the ladder, 1 to 5 | done | an archived setting of the window, 1 to 5, handed to the server with the arena (`q3/client/q3_cvars.cpp`, `q3_arena_line`) |
+| sp.start | an arena started | the map as a single-player match: the arena's bots join one by one, the frag limit is the arena's | done | CHOOSE LEVEL's FIGHT and the end page's NEXT run `hostspmap <map>`: `spmap` on this machine's own server at `g_spSkill`, which takes this machine's player alone (`q3_this_machine`, q3/net/q3_net_server.cpp; client/host_dedicated.cpp) |
 | sp.scores | `g_spScores1` to `g_spScores5` | the best place reached on each arena, kept a skill | done | the place kept for the level at the skill played when better, `l<level>` (`q3_keep_place`, `q3_best_place`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.awards | `g_spAwards` | the six awards counted over every match: accuracy, impressive, excellent, gauntlet, frags, perfect | done | each award counted on, `a<medal>`, frags by the running total (`q3_report_awards`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.videos | `g_spVideos` | which tier films have been shown | missing | rank 3: nothing kept |
