@@ -51,6 +51,8 @@ const ExtBit kExtBits[] = {
      "native"},  // offered unless sv_protocol is classic: join through the node
     {ExtFamily::ge, false, kGeNativeSealed,
      "native-sealed"},  // with native on a server with accounts: a token to join with
+    {ExtFamily::ge, false, kGeClock,
+     "client-clock"},  // offered while the server writes every player's recording (sv_demo_pov)
 };
 const int kExtBitCount = static_cast<int>(sizeof kExtBits / sizeof kExtBits[0]);
 

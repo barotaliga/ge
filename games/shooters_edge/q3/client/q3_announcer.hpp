@@ -17,6 +17,9 @@
 // A frame on which the player's team changed says nothing: the counts are another side's. A
 // match that is ending says only the hits.
 //
+// `q3_team_call` is a call the server makes to everyone: a flag captured, returned or taken, a
+// team that scored, took the lead or drew level, said by the listener's side.
+//
 // `q3_count_down` is the match about to begin, told by the server's word for when: "prepare" as
 // a count down is set, "three", "two", "one" as its last seconds start, "fight" as it ends.
 //
@@ -28,6 +31,7 @@
 // ge:keywords q3 announcer q3_announce feedback hit-sound award impressive excellent humiliation
 // ge:keywords lead-change frag-limit time-limit sudden-death flag denied
 // ge:keywords q3_count_down count-down warm-up prepare fight q3_speak announcer-line award-queue
+// ge:keywords q3_team_call team-call global-team-sound
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_announcer_test.cpp
 #pragma once
@@ -77,6 +81,10 @@ using ge::classic::kQ3WordHoldMs;
 // to `out`. A clock that ran back empties the line.
 void q3_speak(Q3AnnouncerLine& line, std::vector<Q3SoundCue> fresh, int32_t time_ms,
               std::vector<Q3SoundCue>& out);
+
+// A team call the server made to everyone (q3/defs/q3_voice.hpp), as the listener hears it.
+using ge::classic::Q3TeamCallAsk;
+void q3_team_call(const Q3TeamCallAsk& ask, std::vector<Q3SoundCue>& out);
 
 // The count down as last heard.
 using ge::classic::Q3CountDown;

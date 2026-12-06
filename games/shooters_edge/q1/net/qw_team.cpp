@@ -208,7 +208,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
     server->mvd = &mvd;
   }
   PovRecorder pov;
-  if (opt.pov) server->pov = &pov;
+  if (opt.pov) pov_attach(*server, &pov);
 
   // The players: a client each, a fighter at its controls once its slot is in the game.
   int n = 0;
@@ -256,6 +256,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
         cc.topcolor = cc.bottomcolor = side.colour;
         cc.qport = static_cast<uint16_t>(200 + k);
         cc.seed = k + 1;
+        if (!opt.pov_clock) cc.ask[ExtFamily::ge] = 0;  // a classic client: no clock
         QwClientEnd* c = &clients[static_cast<size_t>(k)];
         Seat* sp = &seat;
         cc.brain = [sp, c, &s, lead = opt.lead_lag, hook = opt.on_command,
@@ -936,8 +937,13 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
     mvd_stop(mvd);
     r.mvd = std::move(mvd.bytes);
   }
-  if (opt.pov) {  // the clients stop recording, then the server lets them go
+  if (opt.pov) {  // the clients stop recording, the server reads their last moves, lets them go
     for (int k = 0; k < n; k++) record_stop(seats[static_cast<size_t>(k)].own);
+    for (int64_t until = now + 250000; now < until;) {  // the last moves on their way in
+      now += kTickUs;
+      gn::sim_advance(net, now);
+      qw_frame(*server, now);
+    }
     qw_shutdown(*server, "server shutdown\n");
     for (int k = 0; k < n; k++) {
       TeamMatchReport::PovPair pair;
@@ -947,7 +953,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
         if (f.slot == clients[static_cast<size_t>(k)].playernum) pair.server = std::move(f.bytes);
       r.pov.push_back(std::move(pair));
     }
-    server->pov = nullptr;
+    pov_attach(*server, nullptr);
   }
   r.seconds = s.sv.time;
   for (int k = 0; k < n; k++) {

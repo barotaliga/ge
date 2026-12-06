@@ -23,6 +23,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -46,7 +47,10 @@ constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
 constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that are remembered
 
 struct Play final : DemoModuleState {
-  Q3DemoReader reader;      // `reader.file` is set from the demo's bytes at each read
+  Q3DemoReader reader;  // `reader.file` is set from the demo's bytes at each read
+  // A mod's own client game draws this stream: its sounds are heard, ours for events and the
+  // announcer are not (q3_hosted_sounds.hpp).
+  bool hosted = false;
   std::string long_string;  // a long config string's pieces so far
   // Each entity's event as last seen (0: none, or the entity was out of the snapshot), so an
   // event is acted on once.
@@ -309,9 +313,34 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   }
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
+  if (p.hosted) return;                 // the mod's client game starts its own
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
+  if (h.event ==
+      gc::kQ3EvGlobalTeamSound) {  // said on the announcer's line, by the listener's side
+    const net::Q3PlayerState& me = p.reader.stream.newest.player;
+    const std::string& info = p.reader.stream.game.strings[size_t(net::kQ3CsServerInfo)];
+    Q3TeamCallAsk ask;
+    ask.call = h.parm;
+    ask.team = me.persistant[gc::kQ3PersTeam];
+    ask.red_flag = me.powerups[gc::kQ3PowerRedFlag] != 0;
+    ask.blue_flag = me.powerups[gc::kQ3PowerBlueFlag] != 0;
+    ask.neutral_flag = me.powerups[gc::kQ3PowerNeutralFlag] != 0;
+    ask.flags = net::q3_number(info_get(info, "g_gametype")) == gc::kQ3GameCaptureTheFlag;
+    std::vector<Q3SoundCue> said, now;
+    q3_team_call(ask, said);
+    q3_speak(p.line, std::move(said), time, now);
+    sound.entity = me.client;
+    sound.origin = s.eye;
+    sound.attenuation = 0.0f;
+    for (const Q3SoundCue& cue : now) {
+      sound.name = kept_name(cue.name);
+      sound.channel = cue.channel;
+      s.started.push_back(sound);
+    }
+    return;
+  }
   if (h.event == gc::kQ3EvGeneralSound || h.event == gc::kQ3EvGlobalSound) {
     if (h.parm <= 0 || h.parm >= kQ3NamedSounds) return;
     sound.sound = h.parm;
@@ -373,6 +402,7 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   std::vector<Q3SoundCue> fresh = std::move(cues);
   cues.clear();
   q3_speak(p.line, std::move(fresh), time, cues);
+  if (p.hosted) return;  // the mod's client game speaks for itself
   DemoSound sound;
   sound.entity = me.client;
   sound.origin = {me.origin[0], me.origin[1], me.origin[2]};
@@ -482,6 +512,7 @@ void read_snapshot(Demo& d, Play& p) {
   const net::Q3ServerStream& stream = p.reader.stream;
   const net::Q3Snapshot& snap = stream.newest;
   const net::Q3PlayerState& me = snap.player;
+  p.hosted = q3_hosted_sounds_on(&stream);
   s.time = double(snap.server_time) / 1000.0;
   // The snapshot's bits mark the areas hidden; the state keeps the areas shown.
   s.areas.resize(size_t(snap.area_bytes));
@@ -508,6 +539,18 @@ void read_snapshot(Demo& d, Play& p) {
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
   if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
+  // What the mod's own client game started since the last snapshot, as it named them.
+  for (Q3HostedSound& h : q3_hosted_sounds_take(&stream)) {
+    DemoSound sound;
+    std::string_view name = h.name;
+    if (name.starts_with("sound/")) name.remove_prefix(6);
+    sound.name = kept_name(std::string(name));
+    sound.channel = h.channel;
+    sound.entity = h.local ? me.client : h.entity;
+    sound.origin = h.placed ? h.origin : s.eye;
+    sound.attenuation = h.local ? 0.0f : 1.0f;
+    s.started.push_back(sound);
+  }
   // A new blow kicks the view; the stride, the run and the blow move it, the dead view lies.
   if (me.damage_event != p.damage_seen && me.damage_count > 0)
     p.blow = gc::q3_blow(me.damage_yaw, me.damage_pitch, me.damage_count,
