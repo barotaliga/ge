@@ -21,14 +21,19 @@
 // later one is added to it, the loose `.ged` files removed once the series holds them. Another
 // line-up starts afresh. With `sv_autorecord 2` every match stays a file of its own.
 //
-// THE FILE'S NAME says the map and when the match began, in the server's own clock's words a person
-// can sort: `<map>-<YYYYMMDD>-<HHMMSS>.ged` (`match_record_name`), under the game folder's
-// `demos/`.
+// THE FILE'S NAME is `demo_name_multiview` filled from the match at its start
+// (replay/demo_name.hpp, `match_record_stem`): the date, the sides off the status record
+// (clan9_vs_deathrow, a_vs_b, ffa), the map and the mode,
+// 2026-11-15_clan9_vs_deathrow_e1m2_4on4_multiview.ged by default, under the game folder's `demos/`
+// with `sv_demo_prefix` and `sv_demo_suffix` round it and `_2`, `_3`... when the name is taken (a
+// series takes its first match's name, .geds). `match_record_name` is the older fixed form,
+// `<map>-<YYYYMMDD>-<HHMMSS>.ged` in UTC, kept for what names a file by it.
 //
 // ge:summary Every match recorded by itself: a recording from the match's start to its end
 // ge:keywords autorecord sv_autorecord match-record per-match recording phase-events demos
 // ge:keywords match_record_frame match_record_name record-each-match series_keep match_lineup
-// ge:keywords clan-fight demo-series geds line-up
+// ge:keywords clan-fight demo-series geds line-up match_record_stem match_name_facts
+// ge:keywords demo_name_multiview demo-name
 // ge:skill replay net
 // ge:test tests/server_autorecord_test.cpp
 #pragma once
@@ -37,6 +42,7 @@
 #include <string>
 
 #include "net/report.hpp"
+#include "replay/demo_name.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
 
@@ -62,6 +68,13 @@ MatchRecord match_record_frame(MatchRecorder& m, const Server& s, std::string& e
 bool match_record_stop(MatchRecorder& m, const Server& s);
 // `<map>-<YYYYMMDD>-<HHMMSS>.ged` for a match on `map` begun at `unix_s` (UTC).
 std::string match_record_name(const std::string& map, int64_t unix_s);
+// The match on the server now as a recording's name's facts (replay/demo_name.hpp): the map played,
+// the mode and the sides off the public status record (players only, by team when there are
+// teams), the server's name, the game's folder; told at `utc_offset_s` (seconds east of UTC).
+replay::DemoNameFacts match_name_facts(const Server& s, int64_t unix_s, int64_t utc_offset_s);
+// `demo_name_multiview` filled from those facts: the stem of the match's recording (no folder,
+// prefix, suffix or extension).
+std::string match_record_stem(const Server& s, int64_t unix_s, int64_t utc_offset_s);
 
 // The line-up a match report names: each side's players, sorted, the sides sorted, as text
 // ("blue: ann, bob | red: cid, dan"; a match without teams: "ann, bob"); "" with no players.
