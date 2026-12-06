@@ -115,6 +115,7 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     self.pitch = p.pitch;
     self.goal_near = near;
     self.goal_far = far;
+    self.match = p.match;
     net_view(world, self, p.view);
     net_run(*p.net, p.view, p.scores, p.scratch);
     p.held = net_draw(p.scores, p.rng);
