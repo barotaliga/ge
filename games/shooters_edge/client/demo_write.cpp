@@ -182,23 +182,25 @@ std::vector<uint8_t> write_client_demo(const DemoScript& s, int cmd_size, int pr
   sign.str("baseline");
   sign.u8(0);  // the player's slot
   sign.str("The Halls");
-  for (int k = 0; k < 10; k++) sign.f32(k == 0 ? 800.0f : 320.0f);
+  if (protocol >= 25)  // the movement settings (24 has none)
+    for (int k = 0; k < 10; k++) sign.f32(k == 0 ? 800.0f : 320.0f);
   sign.u8(9);  // stufftext
   sign.str("fullserverinfo \"\\maxfps\\77\"\n");
   client_packet(file, 0, ++seq, sign);
   Out lists;
-  lists.u8(45);  // modellist
-  lists.u8(0);
+  const bool chunked = protocol >= 26;  // before 26 a list is its names alone, in one piece
+  lists.u8(45);                         // modellist
+  if (chunked) lists.u8(0);
   for (const std::string& m : {"maps/" + s.map + ".bsp", std::string("progs/player.mdl"),
                                std::string("progs/missile.mdl")})
     lists.str(m);
   lists.str("");
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   lists.u8(46);  // soundlist
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   lists.str("weapons/rocket1i.wav");
   lists.str("");
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   client_packet(file, 0, ++seq, lists);
   Out base;
   base.u8(22);  // spawnbaseline: a rocket

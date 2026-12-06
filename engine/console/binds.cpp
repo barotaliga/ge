@@ -242,6 +242,13 @@ void Binds::clear() {
   for (auto& t : tables_) t.clear();
 }
 
+void Binds::unbind_all() {
+  for (size_t m = 0; m < tables_.size(); ++m) {
+    if (static_cast<BindMode>(m) == BindMode::console) continue;
+    std::erase_if(tables_[m], [](const auto& kv) { return kv.second != "toggleconsole"; });
+  }
+}
+
 std::vector<BindChange> Binds::changes() const {
   std::vector<BindChange> out;
   for (size_t m = 0; m < tables_.size(); ++m) {
