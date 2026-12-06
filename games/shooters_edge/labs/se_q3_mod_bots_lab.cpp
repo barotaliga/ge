@@ -92,15 +92,7 @@ void run(gl::Lab& lab) {
   sv::MapSpec spec;
   if (!lb::match_map(lab, spec)) return;
   // The game's files: the last pack named first, the map's pack under them all.
-  std::vector<std::function<bool(std::string_view, std::string&)>> packs;
-  for (const std::string& path : cut(lab.arg("files")))
-    packs.insert(packs.begin(), lb::pack_reader(path));
-  packs.push_back(lb::pack_reader(lab.arg("pack")));
-  const auto read = [packs](std::string_view path, std::string& bytes) {
-    for (const auto& pack : packs)
-      if (pack(path, bytes)) return true;
-    return false;
-  };
+  const auto read = lb::packs_reader(lab.arg("pack"), lab.arg("files"));
 
   sv::Q3ServerOptions opt;
   opt.seed = 11;

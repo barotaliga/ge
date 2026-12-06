@@ -29,6 +29,22 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
   return true;
 }
 
+std::function<bool(std::string_view, std::string&)> packs_reader(const std::string& pack,
+                                                                 std::string_view files) {
+  std::vector<std::function<bool(std::string_view, std::string&)>> packs;
+  while (!files.empty()) {
+    const size_t comma = std::min(files.find(','), files.size());
+    if (comma > 0) packs.insert(packs.begin(), pack_reader(std::string(files.substr(0, comma))));
+    files.remove_prefix(std::min(comma + 1, files.size()));
+  }
+  packs.push_back(pack_reader(pack));
+  return [packs](std::string_view path, std::string& bytes) {
+    for (const auto& one : packs)
+      if (one(path, bytes)) return true;
+    return false;
+  };
+}
+
 std::function<bool(std::string_view, std::string&)> pack_reader(const std::string& path) {
   struct Pack {
     bool tried = false;

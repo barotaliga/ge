@@ -178,6 +178,13 @@ void add_q3_net_cvars(con::Console& c) {
          .values = "0: never; 1..86400: that many seconds (200 the default)",
          .overlap = con::Overlap::same,
          .related = "connect"});
+  v.add({.name = "teamoverlay",
+         .fallback = "0",
+         .flags = con::kReadOnly | con::kUserInfo,
+         .help = "Whether the server sends you your team mates' places and health.",
+         .kind = con::CvarKind::boolean,
+         .values = "written by the game: 1 while cg_drawTeamOverlay lists them, else 0",
+         .related = "cg_drawTeamOverlay"});
   // Written by the window while joined, for a connect screen to read.
   v.add({.name = "cl_currentserveraddress",
          .fallback = "",

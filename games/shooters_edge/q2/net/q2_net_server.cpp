@@ -1497,7 +1497,6 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
   s.force_reconnect = cfg.force_reconnect;
   s.mvd.cfg = cfg.mvd;
   s.mvd.unix_time = cfg.unix_time;
-  q2_pov_open(s);
   s.written_frame = frame_of(s);
   if (s.game != nullptr && cfg.antilag > 0) {
     s.game->lag_place = &lag_place;

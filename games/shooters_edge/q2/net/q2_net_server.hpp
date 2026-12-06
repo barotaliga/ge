@@ -154,7 +154,6 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int ban_mode = 1;
   std::string ban_file;
   std::function<int64_t()> unix_time;
-  int demo_pov = 0;           // sv_demo_pov: every player's own recording (q2_pov_record.hpp)
   std::string demo_name_pov;  // its files' names ("": the default template)
   double timeout = 90;        // s of silence before a client is dropped
   double zombie_time = 2;     // s a dropped slot stays a zombie after the client's last packet

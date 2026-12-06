@@ -104,6 +104,10 @@ constexpr Whole kWholes[] = {
     {"cg_teamchatheight", "0", "How many of the team's last lines the team chat box holds.",
      "0: no box (the default); 1..8: that many lines over the status bar in a team game", 0,
      hud::kQ3TeamChatMost, &hud::Q3HudSwitches::team_chat_lines},
+    {"cg_drawteamoverlay", "0",
+     "Where your team mates' names, places, health, armour and weapons are listed in a team game.",
+     "0: nowhere (the default); 1: upper right; 2: lower right; 3: lower left", 0, 3,
+     &hud::Q3HudSwitches::team_overlay},
 };
 struct Measure {
   const char* name;
@@ -280,6 +284,16 @@ constexpr ViewFeelRow kViewFeelRows[] = {
 };
 
 void add_q3_view_cvars(con::Cvars& v) {
+  q3_force_figures() = false;
+  v.bind({.name = "cg_forceModel",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether every player is drawn as one figure: yours, or the team figure in "
+                  "each team's colours in a team game.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: each as he chose (the default); 1: all as one",
+          .related = "model"},
+         &q3_force_figures());
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
@@ -293,6 +307,11 @@ void add_q3_view_cvars(con::Cvars& v) {
             .related = "cg_bobpitch cg_runpitch"},
            &field);
   }
+}
+
+bool& q3_force_figures() {
+  static bool force = false;
+  return force;
 }
 
 Q3HeldButtons& q3_held_buttons() {

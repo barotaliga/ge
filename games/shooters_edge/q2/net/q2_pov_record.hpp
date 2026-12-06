@@ -14,7 +14,7 @@
 // protocol 34's blocks (its client turns them into them, q2_proto_in.hpp), and a link the native
 // node carries gets entities its client adds itself: those connections get no file.
 //
-//   q2_pov_open(s)                the recorder made when `sv_demo_pov` is on
+//   q2_pov_set(s, on, dir)        `sv_demo_pov` (the server core's): files into `dir`, or off
 //   q2_pov_sent(s, slot, payload) after each datagram to a client: its payload
 //   q2_pov_end(s, slot)           the connection gone: its file written and queued
 //   q2_pov_take(s, path)          the next packed file for the demo master
@@ -46,11 +46,14 @@ struct Q2PovSeat {
 };
 
 struct Q2PovRecorder {
+  bool on = false;  // off: no new file begins (the ones finished are still due)
   client::PovFiles files;
   Q2PovSeat seats[sh::kMaxClients];
 };
 
-void q2_pov_open(Q2NetServer& s);
+// On: each connection's file begun from its first packet, going into `dir` ("": kept in memory).
+// Off: each open file ended.
+void q2_pov_set(Q2NetServer& s, bool on, const std::string& dir);
 void q2_pov_sent(Q2NetServer& s, int slot, std::span<const uint8_t> payload);
 void q2_pov_end(Q2NetServer& s, int slot);
 bool q2_pov_take(Q2NetServer& s, std::string& path);

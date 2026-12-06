@@ -25,6 +25,7 @@
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/pov_files.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge/q2/net/q2_pov_record.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -101,9 +102,11 @@ struct Session {
     net = gn::make_sim_network(7, link);
     gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortQ2));
     cn::Q2NetConfig cfg;
-    cfg.demo_pov = 1;
     cfg.mvd.demos = demos;
     if (!cn::q2_net_start(server, rules, st, cfg, error)) return false;
+    // sv_demo_pov 1, as the server core turns it on (ServerGame::demo_pov)
+    cn::q2_pov_set(server, true,
+                   demos.empty() ? "" : (std::filesystem::path(demos) / "pov").string());
     for (int i = 0; i < kPlayers; i++) {
       gn::open_sim_transport(ct[i], net, gn::sim_address(uint32_t(i + 1), 27901));
       cn::Q2ClientConfig cc;
@@ -182,6 +185,7 @@ TEST(over_a_lossy_link_the_player_s_blocks_are_the_server_s_less_the_lost) {
 }
 
 TEST(the_files_go_into_the_pov_folder_and_reach_the_demo_master) {
+  CHECK(cn::q2_game().demo_pov != nullptr);  // the server core's sv_demo_pov drives it
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_q2_pov_test";
   std::filesystem::remove_all(dir);
   Session s;

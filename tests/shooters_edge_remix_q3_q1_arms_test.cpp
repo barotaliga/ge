@@ -18,6 +18,7 @@
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -147,6 +148,34 @@ TEST(the_wear_holds_quakes_weapons_by_the_slot) {
     CHECK_MSG(wear->clock.cost[row.weapon] == row.cost, std::to_string(row.weapon));
   }
   CHECK(wear->arm[gc::kQ3Bfg] == nullptr && wear->clock.refire_ms[gc::kQ3Bfg] == 0);
+}
+
+// What a bot aiming them reads of each worn slot's shot: the nails fly in the plasma gun's and the
+// railgun's slots, the shotguns hit at once with all their pellets, the grenade falls on its fuse
+// and the blasts reach 40 beyond their damage.
+TEST(a_bot_reads_quakes_shots_by_the_slot) {
+  const sv::Q3Wear* wear = sv::q3_wear("q1");
+  if (wear == nullptr) return;
+  struct Row {
+    int weapon;
+    float speed, radius;
+    int damage;
+    bool falls;
+  };
+  const Row rows[] = {{gc::kQ3Gauntlet, 0, 0, 20, false},
+                      {gc::kQ3Machinegun, 0, 0, 24, false},
+                      {gc::kQ3Shotgun, 0, 0, 56, false},
+                      {gc::kQ3GrenadeLauncher, gc::kQ1GrenadeSpeed, 160, 120, true},
+                      {gc::kQ3RocketLauncher, gc::kQ1RocketSpeed, 160, 100, false},
+                      {gc::kQ3Railgun, gc::kQ1SpikeSpeed, 0, 18, false},
+                      {gc::kQ3PlasmaGun, gc::kQ1SpikeSpeed, 0, 9, false}};
+  for (const Row& row : rows) {
+    const pf::WeaponRow* arm = wear->arm[row.weapon];
+    if (arm == nullptr) continue;
+    const sv::Q3WornShot shot = sv::q3_worn_shot(*arm);
+    CHECK_MSG(shot.speed == row.speed && shot.radius == row.radius, std::to_string(row.weapon));
+    CHECK_MSG(shot.damage == row.damage && shot.falls == row.falls, std::to_string(row.weapon));
+  }
 }
 
 // Held for three seconds each slot fires at Quake's clock and takes Quake's rounds a shot.

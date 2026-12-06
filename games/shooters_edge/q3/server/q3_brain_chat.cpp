@@ -40,6 +40,7 @@ constexpr float kReadAfter = 1;       // seconds before a line heard is read, pl
 constexpr size_t kHeardBacklog = 10;  // with this many waiting, lines are read at once
 constexpr int32_t kHeardPrint = 0, kHeardChat = 1;  // a heard line's kind, as the library keeps it
 constexpr const char* kNoVar = "[invalid var]";
+constexpr char kNameMark = '\x19';  // sets a speaker's name off from what was said
 constexpr const char* kSuicideKind = "death_suicide";
 
 float now_of(const Q3Brains& br) { return q3_brain_now(br); }
@@ -205,7 +206,8 @@ bool watching(const Q3Brains& br, const Q3Mind& m) {
 void make(Q3Brains& br, Q3Mind& m, const std::string& kind, std::vector<std::string> words,
           int32_t to = kQ3SayAll) {
   std::vector<std::string_view> vars(words.begin(), words.end());
-  q3_bot_initial_chat(br.lib.chat, m.chat, kind, br.chat_context, vars, now_of(br), br.rng);
+  q3_bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
+                      br.rng);
   print_notes(br);
   m.chatted_at = now_of(br);
   m.say_to = to;
@@ -383,16 +385,23 @@ int32_t bots_seated(const Q3Brains& br) {
   return count;
 }
 
-// A chat line heard: its message part tidied, then answered by the reply book when the bot is
-// free to and its chance says so. True when it stands to type the answer.
-bool answer(Q3Brains& br, Q3Mind& m, std::string text) {
+// A line heard tidied: the spaces made single and the synonyms put back to their words, in a chat
+// line only in what was said (the speaker's name kept as it is).
+void tidy(Q3Brains& br, const Q3Mind& m, std::string& text, bool chat) {
+  size_t part = 0;
   Q3ChatMatch match;
-  if (!q3_bot_find_match(br.lib.chat, text, br.reply_match, match)) return false;
-  const auto part = static_cast<size_t>(std::max(0, match.at[br.message_variable]));
-  std::string said = text.substr(std::min(part, text.size()));
+  if (chat && q3_bot_find_match(br.lib.chat, text, br.reply_match, match))
+    part = std::min(static_cast<size_t>(std::max(0, match.at[br.message_variable])), text.size());
+  std::string said = text.substr(part);
   q3_bot_unify_spaces(said);
-  q3_bot_replace_synonyms(br.lib.chat, said, br.chat_context);
-  text = text.substr(0, std::min(part, text.size())) + said;
+  q3_bot_replace_synonyms(br.lib.chat, said, q3_brain_synonyms(br, m));
+  text = text.substr(0, part) + said;
+}
+
+// A tidied chat line heard, no order, answered by the reply book when the bot is free to and its
+// chance says so. True when it stands to type the answer.
+bool answer(Q3Brains& br, Q3Mind& m, const std::string& text) {
+  Q3ChatMatch match;
   if (br.no_chat || !q3_bot_find_match(br.lib.chat, text, br.reply_match, match)) return false;
   if ((match.subtype & br.team_subtype) != 0) return false;
   const std::string speaker = q3_bot_match_variable(match, br.speaker_variable);
@@ -406,7 +415,7 @@ bool answer(Q3Brains& br, Q3Mind& m, std::string text) {
   words[6] = shown_name(br, m.client);
   words[7] = speaker;
   const std::vector<std::string_view> vars(words.begin(), words.end());
-  const bool replied = q3_bot_reply_chat(br.lib.chat, m.chat, message, br.chat_context,
+  const bool replied = q3_bot_reply_chat(br.lib.chat, m.chat, message, q3_brain_synonyms(br, m),
                                          br.reply_context, vars, now_of(br), br.rng);
   print_notes(br);
   if (replied) m.say_to = kQ3SayAll;
@@ -526,9 +535,42 @@ bool q3_brain_read_heard(Q3Brains& br, Q3Mind& m) {
     const bool fresh = line.time > now - (kReadAfter + q3_brain_random(br));
     if (m.chat.console.size() < kHeardBacklog && line.type == kHeardChat && fresh) break;
     q3_bot_remove_console(br.lib.chat, m.chat, line.handle);
-    if (line.type == kHeardChat && br.chat_known && answer(br, m, line.text)) return true;
+    if (!br.chat_known) continue;
+    std::string text = line.text;
+    tidy(br, m, text, line.type == kHeardChat);
+    if (q3_brain_obey(br, m, text)) continue;
+    if (line.type == kHeardChat && answer(br, m, text)) return true;
   }
   return false;
+}
+
+std::string q3_brain_shown_name(const Q3Brains& br, int32_t n) { return shown_name(br, n); }
+std::string q3_brain_spoken_name(const Q3Brains& br, int32_t n) { return spoken_name(br, n); }
+int32_t q3_brain_client_named(const Q3Brains& br, std::string_view name) {
+  return client_named(br, name);
+}
+bool q3_brain_in_game(const Q3Brains& br, int32_t n) {
+  return n >= 0 && n < gc::kQ3MaxClients && in_game(*br.game, n);
+}
+
+bool q3_brain_say_now(Q3Brains& br, Q3Mind& m, std::string_view kind,
+                      const std::vector<std::string>& words, int32_t say_to, int32_t to) {
+  if (!m.chat.chat || q3_bot_initial_chat_count(m.chat, kind) == 0) return false;
+  m.chat.name = shown_name(br, m.client);
+  const std::vector<std::string_view> vars(words.begin(), words.end());
+  q3_bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
+                      br.rng);
+  print_notes(br);
+  if (to == m.client) {  // an order to itself: only heard, as a team mate's would be
+    const std::string line = q3_bot_take_chat(m.chat);
+    const std::string mark(1, kNameMark);
+    q3_bot_queue_console(br.lib.chat, m.chat, kHeardChat,
+                         mark + "(" + m.chat.name + mark + ")" + mark + ": " + line, now_of(br));
+    return !line.empty();
+  }
+  const std::string line = q3_bot_enter_chat(m.chat, to, say_to);
+  if (!line.empty() && br.lib.command) br.lib.command(m.client, line);
+  return !line.empty();
 }
 
 void q3_brain_hear(Q3Server& s) {
