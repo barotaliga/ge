@@ -167,6 +167,7 @@ struct Q3Layout {
   bool maps = false;   // rows: the page a match's map is picked on, its pictures beside the rows
   int back = -1;       // the item drawn as the way back's picture; -1: none
   int player = -1;     // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
+  int fight = -1;      // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);

@@ -174,6 +174,15 @@ const Scene kScenes[] = {
      "CHOOSE LEVEL, A TIER NOT YET OPEN",
      "A tier past the first arena not yet won: ACCESS DENIED, no pictures, FIGHT dim.",
      "The ARENA row reads ACCESS DENIED; FIGHT, FRAG LIMIT and OPPONENTS are dim."},
+    {"skill",
+     {"single", "skill"},
+     "fight",
+     false,
+     false,
+     "DIFFICULTY",
+     "The bots' skill for the arena picked: five words, the one picked white, its mark under them; "
+     "FIGHT across from BACK.",
+     "HURT ME PLENTY is white and the others red, the skill 3 mark under them, FIGHT lit."},
     {"spreset",
      {"single", "spreset"},
      "no",
@@ -307,6 +316,9 @@ void run(gl::Lab& lab) {
       if (ui::Item* player = single->find("player"); player != nullptr)
         player->text = "UnnamedPlayer";
     }
+    // DIFFICULTY's rows, as the page's fill lights the skill `g_spSkill` holds.
+    if (ui::Page* skill = menu.page("skill"); skill != nullptr)
+      for (ui::Item& it : skill->items) it.on = it.id == "skill3";
     // ADD BOTS's rows, as the packs' bot lists fill them.
     if (ui::Page* add = menu.page("addbots"); add != nullptr) {
       if (ui::Item* bot = add->find("bot"); bot != nullptr) {

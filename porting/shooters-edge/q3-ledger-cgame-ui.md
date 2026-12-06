@@ -663,15 +663,15 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.sp.back | `BACK` | to the main page | done | BACK (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.sp.reset | `RESET` | asks `RESET GAME?` with the warning "WARNING: This resets all of the single player game variables. Do this only if you want to start over from the beginning." | done | RESET opens RESET GAME? with the warning; YES runs `menu_own newgame` (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder_command`) |
 | menu.sp.custom | `SKIRMISH` (the custom button) | opens GAME SERVER for a match against bots of the player's choosing | done | P (SINGLE PLAYER opens the hosting page) |
-| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | done | FIGHT starts the arena at `g_spSkill` (`hostspmap`, `games/shooters_edge/q3/menu/q3_pages.cpp`); the skill is picked on SETUP, not on a DIFFICULTY page |
-| menu.skill.page | `DIFFICULTY` | the bots' skill for the arena | missing | rank 2: no such page; ours picks SKILL on the hosting page in Quake's four words |
-| menu.skill.1 | `I Can Win` | skill 1 | missing | rank 2: with the page |
-| menu.skill.2 | `Bring It On` | skill 2 | missing | rank 2: with the page |
-| menu.skill.3 | `Hurt Me Plenty` | skill 3 | missing | rank 2: with the page |
-| menu.skill.4 | `Hardcore` | skill 4 | missing | rank 2: with the page |
-| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | missing | rank 2: with the page |
-| menu.skill.picture | the skill's picture | a face a skill, changing with the row | missing | rank 3: with the page |
-| menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | missing | rank 2: with the page |
+| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | done | FIGHT opens DIFFICULTY for the arena picked (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.page | `DIFFICULTY` | the bots' skill for the arena | done | DIFFICULTY, opened by CHOOSE LEVEL's FIGHT, its words in the cut frame, the skill `g_spSkill` holds in white (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_skill`; `q3/menu/q3_look.cpp`) |
+| menu.skill.1 | `I Can Win` | skill 1 | done | I CAN WIN sets `g_spSkill 1` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.2 | `Bring It On` | skill 2 | done | BRING IT ON sets `g_spSkill 2` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.3 | `Hurt Me Plenty` | skill 3 | done | HURT ME PLENTY sets `g_spSkill 3` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.4 | `Hardcore` | skill 4 | done | HARDCORE sets `g_spSkill 4` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`); its own sound is not played |
+| menu.skill.picture | the skill's picture | a face a skill, changing with the row | done | the skill's mark (`level_complete<n>`) under the words (`games/shooters_edge/q3/menu/q3_look.cpp`) |
+| menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | done | BACK, and FIGHT as the packs' picture: `menu_own fight` starts the arena `ui_spSelection` names at `g_spSkill` (`q3_selected_level`, `games/shooters_edge/q3/menu/q3_postgame.cpp`) |
 | menu.servers.page | `ARENA SERVERS` | the server browser | done | `games/shooters_edge/menu/servers_page.cpp` (in the game's small letters on black, `docs/goals/M74g.md`; the game's own frames are left) |
 | menu.servers.master | `Servers:` `Local` / `Internet` / `Favorites` | which list is shown | missing | rank 3: ours lists all three sources at once (`sb_lan`, `sb_masters`, `sb_servers`); no row picks one |
 | menu.servers.gametype | `Game Type:` `All` / `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the list held to one game type | done | `games/shooters_edge/menu/servers_page.cpp` (`sb_mode`, the M key) |
