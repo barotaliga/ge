@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <system_error>
 
@@ -139,6 +140,16 @@ fs::path on_disk_any_case(const fs::path& dir, std::string_view name) {
   return at;
 }
 
+bool pure_loose_kind(std::string_view name) {
+  const size_t dot = name.rfind('.');
+  if (dot == std::string_view::npos || name.find('/', dot) != std::string_view::npos) return false;
+  std::string ext(name.substr(dot + 1));
+  for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  if (ext == "cfg" || ext == "menu" || ext == "game" || ext == "dat") return true;
+  return ext.size() > 3 && ext.starts_with("dm_") &&
+         std::all_of(ext.begin() + 3, ext.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
+}
+
 namespace {
 
 // Two paths in the game, ignoring case.
@@ -155,10 +166,11 @@ bool same_name(std::string_view a, std::string_view b) {
 // What the mounted sources and the game folder on disk hold of `name`; empty when neither does.
 std::span<const uint8_t> find_mounted(const SearchPath& path, std::string_view name,
                                       std::vector<uint8_t>& store) {
+  const bool loose_ok = !path.pure || pure_loose_kind(name);
   // A loose file in the game folder, as it is on disk now (one written since the mount): first
   // where loose files win, else only when no archive holds the name.
   const auto loose = [&]() -> std::span<const uint8_t> {
-    if (path.folder.empty()) return {};
+    if (path.folder.empty() || !loose_ok) return {};
     const fs::path at = on_disk_any_case(path.folder, name);
     std::error_code ec;
     if (!at.empty() && fs::is_regular_file(at, ec) && read_whole(at, store)) return store;
@@ -167,8 +179,17 @@ std::span<const uint8_t> find_mounted(const SearchPath& path, std::string_view n
   if (path.loose_first)
     if (const std::span<const uint8_t> b = loose(); !b.empty()) return b;
   const ge::vfs::FileRef* ref = ge::vfs::find(path.vfs, name);
+  std::optional<ge::vfs::FileRef> packed;  // a pack's copy under a loose one passed over
+  const auto is_dir = [&](const ge::vfs::FileRef& f) {
+    return path.vfs.sources[f.source].kind == ge::vfs::SourceKind::directory;
+  };
+  if (ref != nullptr && !loose_ok && is_dir(*ref)) {
+    packed = ge::vfs::find_below(path.vfs, name, ref->source);
+    while (packed && is_dir(*packed)) packed = ge::vfs::find_below(path.vfs, name, packed->source);
+    ref = packed ? &*packed : nullptr;
+  }
   if (ref == nullptr) return path.loose_first ? std::span<const uint8_t>{} : loose();
-  if (!path.loose_first && path.vfs.sources[ref->source].kind == ge::vfs::SourceKind::directory)
+  if (!path.loose_first && is_dir(*ref))
     if (const std::span<const uint8_t> b = loose(); !b.empty()) return b;
   if (const std::span<const uint8_t> v = ge::vfs::view(path.vfs, *ref); !v.empty()) return v;
   std::string why;
