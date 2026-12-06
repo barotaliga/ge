@@ -1623,10 +1623,10 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         return Outcome::none;
       // A choice of the table's own (its words and values) writes the value picked.
       const Entry* fixed = picks ? find_entry(e.page, typed->id, table_of(host)) : nullptr;
-      const std::string words =
-          fixed != nullptr && !fixed->choices.empty() ? item_text(*fixed, *typed)
-          : picks                                     ? typed->choices[static_cast<size_t>(typed->choice)]
-                                                      : typed->entry;
+      const std::string words = fixed != nullptr && !fixed->choices.empty()
+                                    ? item_text(*fixed, *typed)
+                                : picks ? typed->choices[static_cast<size_t>(typed->choice)]
+                                        : typed->entry;
       if (words.empty()) return Outcome::none;
       line += rest.substr(0, open);
       for (const char c : words)  // one console word: nothing that ends or splits a line
