@@ -358,6 +358,12 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "0: the players are dropped and the server waits for the next map (the default); 1: the "
        "server ends with a failure, for whatever supervises it to start it again",
        &c.fatal_errors);
+  bind("sv_bots_rest", "1", cn::kServer,
+       "Whether the match rests while only bots are on, until a person joins.", CvarKind::boolean,
+       0, 1,
+       "0: the bots play on alone; 1: the match waits for a person, costing nothing (the "
+       "default)",
+       &c.bots_rest);
   bind("net_log", "0", cn::kServer,
        "Whether every packet the server sends and takes in is written to logs/<name>.log.",
        CvarKind::integer, 0, kAny,
@@ -823,9 +829,21 @@ void take_phase(Server& s) {
   s.phase_since_us = s.now_us;
 }
 
+bool server_bots_alone(const Server& s) {
+  if (!s.state || s.config.bots_rest == 0 || s.port == nullptr || s.game->people == nullptr ||
+      s.game->seated == nullptr)
+    return false;
+  if (s.game->people(s.state) > 0 || s.game->seated(s.state) <= 0) return false;
+  return s.own_protocol || !s.networked || gn::node_connected_count(s.node) == 0;
+}
+
 void server_frame(Server& s) {
   GE_ZONE("server.frame");
   if (!s.state) return;
+  if (const bool rest = server_bots_alone(s); rest != s.resting) {
+    s.resting = rest;
+    if (s.game->rest != nullptr) s.game->rest(s.state, rest);
+  }
   if (s.own_protocol) {
     {
       GE_ZONE("server.game");
@@ -841,7 +859,7 @@ void server_frame(Server& s) {
     if (s.features) features_frame(*s.features);
     return;
   }
-  {
+  if (!s.resting) {
     GE_ZONE("server.game");
     s.game->frame(s.state);
   }

@@ -946,8 +946,12 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       created_seen = cfg.sets;
       sync_created(con, c, game, s.state);
     }
+    const bool was_resting = s.resting;
     server_frame(s);
     print_lines();
+    if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
+      con.print(s.resting ? "Only bots are left, so the match rests until a player joins."
+                          : "A player is on: the match goes on.");
     router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
     router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port),
                 c.gateway, router_now);

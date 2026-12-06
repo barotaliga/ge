@@ -134,6 +134,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string con_logfile_prefix = "[%Y-%m-%d %H:%M] ";  // con_logfile_prefix: before each line
   int32_t fs_autoexec = 1;    // fs_autoexec: a mod switch runs the configs again
   int32_t fatal_errors = 0;   // sv_fatalerror: a game's recoverable error ends the process
+  int32_t bots_rest = 1;      // sv_bots_rest: the match rests while only bots are on
   int32_t net_log = 0;        // net_log: the packet log (net/packet_log.hpp) 0 off, 1, 2
   int32_t net_log_flush = 0;  // net_log_flush: 0 buffered, 1 each entry, 2 unbuffered
   std::string net_log_name = "network";  // net_log_name: logs/<name>.log
@@ -314,6 +315,14 @@ struct ServerGame {
   void (*frame)(void* game) = nullptr;
   // Players and bots in the game's slots (what the LAN advert counts beside the session's seats).
   int (*seated)(const void* game) = nullptr;
+  // The people in the game (players and spectators, never a bot). Null: the core cannot tell, and
+  // the match never rests for want of them.
+  int (*people)(const void* game) = nullptr;
+  // ONLY BOTS LEFT (`sv_bots_rest`, `server_bots_alone`): told when the match starts and stops
+  // resting. While it rests the core runs no `frame` of the game; a game of its own protocol keeps
+  // its `net_frame` (it takes the next person's connection there) and stops its own match. May be
+  // null.
+  void (*rest)(void* game, bool resting) = nullptr;
   // The game's slots changed to `seats` while it runs (`server_set_seats`: a dedicated server's
   // `sv_maxclients` taken at a map change). False with `error` keeps the count it has (a player in
   // a slot past it). Null: the core's seats alone change.
@@ -462,6 +471,7 @@ struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a proc
   int64_t now_us = 0;     // the server's clock: `frame` frames of `frame_s`
   bool networked = false;
   bool own_protocol = false;       // the game answers its own clients on `port` (ServerGame::serve)
+  bool resting = false;            // only bots are on and the match rests (sv_bots_rest)
   net::Transport* port = nullptr;  // the game's socket (null offline)
   net::Node node;
   net::SessionHost session;
@@ -512,6 +522,9 @@ TimeoutSettings timeout_settings(const ServerConfig& config);
 // the hosting round it, answering the LAN on `lan` (null: pings only). False with `error`.
 bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
                  net::Transport* transport, net::Transport* lan, std::string& error);
+// Whether only bots are on a server that people can join: `sv_bots_rest` on, a port open, the
+// game's `people` 0 with someone seated, and no one connecting on the core's node.
+bool server_bots_alone(const Server& s);
 // One frame: the game's, then the network at the frame's time.
 void server_frame(Server& s);
 // The seats changed to `seats` while the server runs: the game's (ServerGame::set_seats), the
