@@ -25,6 +25,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
@@ -185,6 +186,14 @@ const Scene kScenes[] = {
      "The rows in the left half; to their right the four maps that hold the picked one, each "
      "picture over its name (the packs' picture of an unknown map where they hold none).",
      "The second map is under the selection picture, its name yellow; MAP is the focused row."},
+    {"addbots",
+     {"game", "addbots"},
+     "bot",
+     true,
+     false,
+     "ADD BOTS, IN AN ARENA",
+     "A bot of the packs' lists by name, its skill in the game's five words, its side, ACCEPT.",
+     "BOT is focused and names a bot of the lists; SKILL reads BRING IT ON; TEAM reads FREE."},
 };
 
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
@@ -274,6 +283,15 @@ void run(gl::Lab& lab) {
       set("score", {shut ? "NONE" : "10"}, 0, shut);
       set("bots", {shut ? "NONE" : "ORBB HUNTER"}, 0, shut);
       if (ui::Item* fight = single->find("fight"); fight != nullptr) fight->disabled = shut;
+    }
+    // ADD BOTS's rows, as the packs' bot lists fill them.
+    if (ui::Page* add = menu.page("addbots"); add != nullptr) {
+      if (ui::Item* bot = add->find("bot"); bot != nullptr) {
+        bot->choices = have_pack ? sm::q3_bot_names(files)
+                                 : std::vector<std::string>{"Anarki", "Doom", "Sarge"};
+        bot->choice = 0;
+      }
+      if (ui::Item* side = add->find("side"); side != nullptr) side->choices = {"FREE"};
     }
     if (s.focus[0] != 0)
       menu.focus(s.focus);
