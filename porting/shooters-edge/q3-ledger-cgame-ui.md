@@ -218,7 +218,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.vtell | `vtell ...` | a voice chat to one player (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
 | sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | missing | rank 2: not read; no team overlay |
-| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | missing | rank 2: verify: the client reads a new game state; the centred "FIGHT!" and its call on a restart without warm-up were not found |
+| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
 | sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
@@ -356,7 +356,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.intermission | the level's end | the scoreboard alone, nothing else of the HUD (a single-player match shows its own end screen) | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
-| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | missing | rank 2: not drawn |
+| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (laid on the HUD as the 90 degree view sees it, under the HUD; hidden with the 2D, which the game does not) |
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | missing | rank 2: the shared loading screen is shown; the level's picture is not |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
@@ -627,7 +627,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
 | msg.use.none | `No item to use` | centred when use is pressed with nothing held | missing | rank 3: not centred |
 | msg.use.item | `Use <item>` | centred when a held item is used | missing | rank 3: not centred |
-| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | missing | rank 2: verify: not found in our client |
+| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: at 120, letters 64 wide |
 | msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | missing | rank 3: dropped silently |
 | msg.viewpos | `(<x> <y> <z>) : <yaw>` | the `viewpos` command's answer | done | `games/shooters_edge/client/place_seen.cpp` (our own words for the same) |
 

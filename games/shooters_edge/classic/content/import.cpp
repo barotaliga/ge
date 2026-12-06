@@ -534,10 +534,14 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   Tree tree;
   const fs::path scratch = fs::path(data_root) / ".unpacking";
   struct Cleanup {  // a 7z's image unpacked for the take-in goes with it
-    const Tree& t;
+    Tree& t;
     ~Cleanup() {
       std::error_code ec;
       if (t.unpacked.empty()) return;
+      // The image closed first: its readers hold it open, and an open file is not removed on
+      // every platform.
+      t.files.clear();
+      t.disc.reset();
       fs::remove(t.unpacked, ec);
       fs::remove(fs::path(t.unpacked).parent_path(), ec);  // the scratch folder, when empty
     }

@@ -31,6 +31,7 @@
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -56,7 +57,7 @@ void write_pack(const fs::path& p, const Files& files) {
 
 fs::path fresh(const std::string& name) {
   const fs::path root = fs::temp_directory_path() / ("ge_se_game_folder_" + name);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   fs::create_directories(root);
   return root;
 }

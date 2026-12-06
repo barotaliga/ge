@@ -67,7 +67,7 @@ std::vector<shooters_edge::profiles::ItemRow> q3_rows() {
         break;
       case gc::kQ3ItemHealth:
         r.kind = it.quantity >= 100 ? ItemKind::mega : ItemKind::health;
-        r.respawn_s = it.quantity >= 100 ? gc::kQ3ReturnMegaHealth : gc::kQ3ReturnHealth;
+        r.respawn_s = float(it.quantity >= 100 ? gc::kQ3ReturnMegaHealth : gc::kQ3ReturnHealth);
         break;
       case gc::kQ3ItemWeapon:
         keep = it.tag > gc::kQ3WeaponNone && it.tag < gc::kQ3GrapplingHook;

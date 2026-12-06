@@ -17,6 +17,7 @@
 #include "server/hand_record.hpp"
 #include "server/sample.hpp"
 #include "server/server.hpp"
+#include "temp_dir.hpp"
 
 namespace sv = ge::server;
 namespace rp = ge::replay;
@@ -24,7 +25,7 @@ namespace fs = std::filesystem;
 
 TEST(serverrecord_writes_the_match_from_now_and_serverstop_closes_it) {
   const fs::path dir = fs::temp_directory_path() / "ge_hand_record" / "demos";
-  fs::remove_all(dir.parent_path());
+  ge::test::clear_dir(dir.parent_path());
   sv::ServerConfig c;
   c.map = "ring";
   c.bots = 4;
@@ -62,5 +63,5 @@ TEST(serverrecord_writes_the_match_from_now_and_serverstop_closes_it) {
   CHECK_MSG(blocks == 3, std::to_string(blocks));  // a second a block: the three recorded
   CHECK(!sv::hand_record_stop(h, s, said));
   sv::server_close(s);
-  fs::remove_all(dir.parent_path());
+  ge::test::clear_dir(dir.parent_path());
 }

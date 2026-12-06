@@ -50,7 +50,8 @@ struct Q3HudMemory {
   int select_since = 0, selected = 0;
   int pickup_since = 0, pickup_item = 0;  // a row of the item table
   int hurt_since = 0;
-  float hurt_side = 0;
+  float hurt_side = 0, hurt_up = 0;  // where the blow came from on the view, -1 .. 1
+  float hurt_kick = 0;               // how hard it was (q3/defs/q3_view.hpp)
   int attacker_since = 0;
   int power_gained = 0, power_gained_since = 0;
   int low_ammo = 0;

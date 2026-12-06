@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "cli/publish.hpp"
 #include "lab/png.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::cli;
 namespace fs = std::filesystem;
@@ -102,7 +103,7 @@ TEST(a_page_takes_the_title_it_is_given) {
 
 TEST(a_page_past_its_limit_is_built_again_with_smaller_pictures) {
   const fs::path repo = fs::temp_directory_path() / "ge_cli_publish_fit";
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
   const fs::path dir = repo / "previews" / "noise";
   fs::create_directories(dir);
   // Noise: the GIF cannot squeeze it, so the page's size follows the picture's width.
@@ -135,5 +136,5 @@ TEST(a_page_past_its_limit_is_built_again_with_smaller_pictures) {
   o.max_page = 1000;  // no width fits: the smallest is tried, and the page says it is too big
   const Outcome over = run_lab_publish(repo, o);
   CHECK(!over.findings.empty() && over.findings.back().severity == Severity::error);
-  fs::remove_all(repo);
+  ge::test::clear_dir(repo);
 }

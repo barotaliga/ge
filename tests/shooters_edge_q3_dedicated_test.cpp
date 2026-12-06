@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
 
@@ -117,7 +118,7 @@ struct Table {
 
 TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -319,14 +320,14 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   t.run(0.1);
   CHECK_MSG(t.printed.find("sv_killserver is \"0\"") != std::string::npos, t.printed);
   gs::server_close(t.server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A server started over a mod folder serves that folder's maps and says so: to browsers as
 // `game`, to clients as the system info's `fs_game`, which the game's own client switches to.
 TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mod";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   fs::create_directories(root / "arena" / "maps");
   fs::copy_file(root / "baseq3" / "maps" / "hall.bsp", root / "arena" / "maps" / "pit.bsp");
@@ -347,7 +348,7 @@ TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers)
   t.run(4);
   CHECK(t.told_map() == "hall");
   gs::server_close(t.server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 
   // The base game alone tells no folder.
   write_maps(root);
@@ -357,14 +358,14 @@ TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers)
   if (!plain.open(c)) return;
   CHECK(q3_info_value(plain.serve().host.end.game.strings[kQ3CsSystemInfo], "fs_game").empty());
   gs::server_close(plain.server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A mod folder's own compiled rules are the match's; the base folder's are never taken for them,
 // and a mod's rules that do not load keep the server from starting, saying why.
 TEST(a_mod_folders_own_rules_are_taken_and_the_base_games_are_not) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mod_rules";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   fs::create_directories(root / "baseq3" / "vm");
   std::ofstream(root / "baseq3" / "vm" / "qagame.qvm", std::ios::binary) << "not a module";
@@ -386,14 +387,14 @@ TEST(a_mod_folders_own_rules_are_taken_and_the_base_games_are_not) {
   std::string error;
   CHECK(!gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error));
   CHECK_MSG(error.find("the mod's own rules") != std::string::npos, error);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // A window that makes a large level is silent for many seconds, then plays on: the link under
 // the session waits as long as the game itself would.
 TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_devmap";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -413,12 +414,12 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
   gs::server_close(t.server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_spmap";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -443,7 +444,7 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
   }
   gs::server_close(t.server);  // its files let go first: a system may refuse to remove open ones
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_server_nobody_named_is_noname_and_its_seats_change_while_it_runs) {
@@ -493,7 +494,7 @@ TEST(a_server_nobody_named_is_noname_and_its_seats_change_while_it_runs) {
 
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -543,12 +544,12 @@ TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back)
                 seen.find("Bad rcon from ") != std::string::npos,
             seen);
   CHECK(seen.find("secret") == std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_for) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_notes";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -580,14 +581,14 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
                            "files.") != std::string::npos &&
                 t.printed.find("cl_allowDownload 0") != std::string::npos,
             t.printed);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The dedicated server's console speaks to the players as `console:`, and lists the files the
 // game reads: the search path, a folder, a filter, and where one file is.
 TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_files";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -616,12 +617,12 @@ TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
             t.printed);
   CHECK_MSG(t.printed.find("\nmaps/yard.bsp\n") != std::string::npos, t.printed);
   CHECK_MSG(t.printed.find("maps/hall.bsp (") != std::string::npos, t.printed);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_in) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_stall";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -642,12 +643,12 @@ TEST(a_client_carried_by_the_link_and_silent_through_a_long_level_load_is_still_
   CHECK_MSG(t.join->end.snapshots > before + 20, std::to_string(t.join->end.snapshots - before));
   CHECK(q3_dedicated_game().seated(t.server.state) == 1);
   gs::server_close(t.server);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_dedicated_server_with_no_such_map_says_which_to_name_and_runs_offline_with_one) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_offline";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -670,7 +671,7 @@ TEST(a_dedicated_server_with_no_such_map_says_which_to_name_and_runs_offline_wit
   CHECK(game.hash(g) != before);
   CHECK(game.frame_seconds(g) == 0.005);
   game.destroy(g);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do_yet) {
@@ -700,7 +701,7 @@ TEST(the_module_table_holds_quake_iii_arenas_server_and_says_what_it_does_not_do
 // next map's line for the match's end.
 TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_chain";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();
@@ -737,14 +738,14 @@ TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
   for (const std::string& line : said) told = told || line.find("without end") != std::string::npos;
   CHECK(told);
   game.destroy(g);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 // The match log is a file in the base folder, added to match after match; another name moves
 // it, an empty one keeps none; and every player is told how long a fixed step is.
 TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_log";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   write_maps(root);
   gs::ServerConfig c;
   c.root = root.string();

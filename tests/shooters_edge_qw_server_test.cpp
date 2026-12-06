@@ -38,6 +38,7 @@
 #include "shooters_edge/q1/net/qw_trial.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/test_mod.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
 #include "vfs/search.hpp"
@@ -739,7 +740,7 @@ TEST(a_downloaded_file_is_told_the_archive_it_came_out_of) {
   CHECK(rig.start(cfg));
   const std::filesystem::path root =
       std::filesystem::temp_directory_path() / "ge_se_download_origin";
-  std::filesystem::remove_all(root);
+  ge::test::clear_dir(root);
   gn::Transport ct[3];
   auto c = std::make_unique<cn::QwClientEnd[]>(3);
   const char* skins[] = {"red", "blue", "green"};
@@ -786,7 +787,7 @@ TEST(a_downloaded_file_is_told_the_archive_it_came_out_of) {
     CHECK(std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {}) == pak);
   }
   CHECK(told[2] == 0 && untold[2] == 3);
-  std::filesystem::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_client_fetches_skins_from_the_server_web_address) {

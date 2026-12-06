@@ -10,6 +10,7 @@
 #include "console/catalog.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::console;
 
@@ -272,7 +273,7 @@ TEST(a_games_own_value_stands_over_the_common_one_in_a_config_in_any_order) {
 TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_console_cvar_layers_pair_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   const auto make = [&dir](Console& c) {
     c.set_search_path({dir});
     c.cvars().add({.name = "gamma", .fallback = "1", .flags = kArchive});
@@ -301,5 +302,5 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   make(d);
   d.execute("exec empezar");
   CHECK(d.cvars().find("gamma")->value == "0.9" && d.cvars().find("gamma")->common == "1.1");
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

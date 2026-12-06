@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "cli/mod.hpp"
 #include "mod/manifest.hpp"
+#include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -22,7 +23,7 @@ namespace {
 
 fs::path scratch(const std::string& tag) {
   const fs::path p = fs::temp_directory_path() / ("ge_cli_mod_test_" + tag);
-  fs::remove_all(p);
+  ge::test::clear_dir(p);
   return p;
 }
 

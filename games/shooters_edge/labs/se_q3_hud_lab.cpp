@@ -149,15 +149,16 @@ std::vector<Scene> scenes(bool flat) {
     ps.persistant[cl::kQ3PersExcellent] = 2;  // a second quick frag: its reward
     client::q3_hud_see(m, ps, 61200);
     client::q3_hud_centre(m, "You fragged ^1V^7isor\n2nd place with 7", 60500);
-    hud::Q3HudInput& in = stage(
-        "moments", "THE PASSING MOMENTS",
-        "A blow a tenth of a second ago, a pickup, ammunition running low, a reward, a "
-        "message in the middle and two powers, one in its last seconds.",
-        "a red or amber 18 beside a swollen head, the attacker's head and name at the upper "
-        "right, the pickup's icon and name at the lower left, LOW AMMO WARNING, two medals, the "
-        "message's two lines, the nearer power dimmed, the weapon bar crossing out the "
-        "empty guns",
-        ps, m, 61300);
+    hud::Q3HudInput& in =
+        stage("moments", "THE PASSING MOMENTS",
+              "A blow a tenth of a second ago, a pickup, ammunition running low, a reward, a "
+              "message in the middle and two powers, one in its last seconds.",
+              "the blow's blood washed red over the view, a red or amber 18 beside a swollen head, "
+              "the attacker's head and name at the upper right, the pickup's icon and name at the "
+              "lower left, LOW AMMO WARNING, two medals, the "
+              "message's two lines, the nearer power dimmed, the weapon bar crossing out the "
+              "empty guns",
+              ps, m, 61300);
     in.select_since = 61000, in.selected = cl::kQ3Machinegun;
     in.leader = 12, in.runner_up = 9, in.frag_limit = 20;
     in.on.fps = 125;

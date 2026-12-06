@@ -124,7 +124,9 @@ TEST(tcp_flush_sends_what_is_queued_or_gives_up_at_its_deadline) {
   for (int i = 0; i < 4096 && !full; i++) {
     tcp_send_bytes(s, chunk.data(), chunk.size());
     tcp_pump(s);
-    full = s.out_head < s.out.size();
+    // A whole chunk left unsent: one that a send buffer the OS grows on its own (macOS tunes
+    // it while the stream runs) does not take within the flush's 50 ms.
+    full = s.out.size() - s.out_head >= chunk.size();
   }
   CHECK(full);
   CHECK(!tcp_flush({&s}, 0.05));

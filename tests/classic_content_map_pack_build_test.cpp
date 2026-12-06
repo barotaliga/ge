@@ -17,6 +17,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_pack_build.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 
@@ -55,7 +56,7 @@ std::vector<uint8_t> the_map() {
 
 fs::path make_tree(const char* name) {
   const fs::path root = fs::temp_directory_path() / name;
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const fs::path base = root / std::string(cc::q1_profile().base_dir);
   std::vector<uint8_t> pak;
   std::string error;
@@ -125,5 +126,5 @@ TEST(a_loose_map_packs_its_loose_files_and_leaves_the_games_own) {
   CHECK(error.find("already mounts") != std::string::npos);
   CHECK(!cc::plan_map_pack(again, q1, "nowhere", second, error));
   CHECK(error.find("hold no maps/nowhere.bsp") != std::string::npos);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

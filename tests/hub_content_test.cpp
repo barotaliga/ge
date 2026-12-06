@@ -18,6 +18,7 @@
 #include "hub/watch.hpp"
 #include "mod/sha256.hpp"
 #include "replay/stream.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 #include "web/file_list.hpp"
@@ -75,7 +76,7 @@ struct Fixture {
 
   Fixture() {
     dir = fs::temp_directory_path() / "ge-hub-content-test";
-    fs::remove_all(dir);
+    ge::test::clear_dir(dir);
     const fs::path viewer = dir / "viewer";
     fs::create_directories(viewer);
     std::ofstream(viewer / "test_game_viewer.js") << "// the loader\n";

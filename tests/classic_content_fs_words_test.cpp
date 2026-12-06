@@ -18,6 +18,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = ge::classic::content;
@@ -37,7 +38,7 @@ void write(const fs::path& p, const std::vector<uint8_t>& b) {
 // maps/notes.txt and a hidden file.
 fs::path make_tree() {
   const fs::path root = fs::temp_directory_path() / "ge_classic_fs_words_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::vector<uint8_t> pack;
   std::string error;
   const Files files = {
@@ -165,5 +166,5 @@ TEST(the_file_words_list_find_and_link_over_a_folder) {
   game = "ctf-2_x";
   CHECK(cl::game_folder_check(game, "baseq2", said) && game == "ctf-2_x");
 
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }

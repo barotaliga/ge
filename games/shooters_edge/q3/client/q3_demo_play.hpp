@@ -115,6 +115,7 @@ struct Q3DemoView final : DemoModuleView {
   int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
+  int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
   // The vote among the player's own team, as the vote above (none off a team).
   int32_t team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;
   std::string team_vote_text;

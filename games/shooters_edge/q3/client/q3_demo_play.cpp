@@ -79,6 +79,7 @@ struct Play final : DemoModuleState {
   int32_t stood_for = -1;
   Q3Announced announced;
   Q3CountDown count_down;
+  int32_t fights = 0;  // the match restarted in place without a warm-up: "FIGHT!" this many times
   Q3AnnouncerLine line;
   std::vector<Q3LiveEffect> effects;                // what events left to be seen, while each lives
   std::array<int32_t, gc::kQ3MaxEntities> fired{};  // ms: when its weapon last fired; 0 never
@@ -219,6 +220,24 @@ void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
   }
 }
 
+// The match starts again in place: what the last one left on the walls and in the air is gone,
+// the announcer may warn of the limits again, and with no warm-up to come it is fought at once.
+void restart(DemoState& s, Play& p) {
+  p.effects.clear();
+  p.announced = {};
+  const net::Q3GameState& g = p.reader.stream.game;
+  if (net::q3_number(g.strings[size_t(kQ3CsWarmUp)]) != 0) return;
+  ++p.fights;
+  if (p.hosted) return;  // the mod's client game calls it itself
+  DemoSound fight;
+  fight.entity = g.client;
+  fight.origin = s.eye;
+  fight.attenuation = 0.0f;
+  fight.channel = kQ3ChanAnnouncer;
+  fight.name = "feedback/fight.wav";
+  s.started.push_back(fight);
+}
+
 // Which of a team vote's two string sets the recording's player reads: 0 red's, 1 blue's, -1
 // none (off a team, or watching).
 int own_vote_side(const net::Q3GameState& g) {
@@ -279,6 +298,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     s.centre = rest;
   else if (words[0] == "scores")
     read_scores(s, p, words);
+  else if (words[0] == "map_restart")
+    restart(s, p);
 }
 
 // A sound's file kept for as long as the program runs, so a started sound may name it. Two
@@ -511,6 +532,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->vote_yes = number(kQ3CsVoteYes);
   view->vote_no = number(kQ3CsVoteNo);
   view->vote_text = words[size_t(kQ3CsVoteText)];
+  view->fights = p.fights;
   if (const int side = own_vote_side(stream.game); side >= 0) {
     view->team_vote_since = number(kQ3CsTeamVoteTime + side);
     view->team_vote_yes = number(kQ3CsTeamVoteYes + side);

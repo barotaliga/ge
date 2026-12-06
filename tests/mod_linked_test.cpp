@@ -28,6 +28,7 @@
 #include "shooter/frame.hpp"
 #include "shooters_edge/sim/match.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
+#include "temp_dir.hpp"
 
 namespace se = shooters_edge::sim;
 namespace sh = ge::shooter;
@@ -152,7 +153,7 @@ TEST(a_module_that_is_not_the_one_linked_runs_in_the_interpreter) {
   if (!linked_here()) return;
   // A copy of the package with another module: the vampire's, so its hash is not the one linked.
   const fs::path dir = fs::temp_directory_path() / "ge_mod_linked_test";
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
   fs::create_directories(dir);
   const fs::path vampire = fs::path(GE_MOD_DIR) / "vampire";
   fs::copy_file(vampire / "vampire.wasm", dir / "vampire.wasm");
@@ -170,5 +171,5 @@ TEST(a_module_that_is_not_the_one_linked_runs_in_the_interpreter) {
   CHECK(r.ok());
   CHECK(!m.linked);
   CHECK(m.is_wasm());
-  fs::remove_all(dir);
+  ge::test::clear_dir(dir);
 }

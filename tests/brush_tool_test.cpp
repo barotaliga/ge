@@ -22,6 +22,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
+#include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace br = ge::brush;
@@ -59,7 +60,7 @@ bool has(const std::string& s, const std::string& part) {
 
 TEST(info_and_ents_answer_for_a_file_and_a_search_path) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::vector<uint8_t> map = fixture_map();
   put(root / "one.bsp", map);
   std::vector<uint8_t> pak;
@@ -82,7 +83,7 @@ TEST(info_and_ents_answer_for_a_file_and_a_search_path) {
 
 TEST(check_names_a_damaged_map_and_usage_mistakes_exit_2) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_bad";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::vector<uint8_t> bad = fixture_map();
   bad.resize(bad.size() / 2);
   std::vector<uint8_t> pak;
@@ -103,7 +104,7 @@ TEST(check_names_a_damaged_map_and_usage_mistakes_exit_2) {
 
 TEST(ents_near_a_point_liquids_and_a_slice_answer) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_map";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   put(root / "one.bsp", fixture_map());
   const std::string map = (root / "one.bsp").string();
   std::string out;
@@ -144,7 +145,7 @@ TEST(ents_near_a_point_liquids_and_a_slice_answer) {
 // map's own rules and by the other game's.
 TEST(trace_answers_a_file_of_queries_by_the_rules_named) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_trace";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   br::BrushWorld w;
   w.models.resize(1);
   const float lo[3] = {-256, -256, -16}, hi[3] = {256, 256, 0};
@@ -214,12 +215,12 @@ TEST(trace_answers_a_file_of_queries_by_the_rules_named) {
   CHECK(has(out, "line 1") && has(out, "next:"));
   CHECK(run({"trace", (root / "floor.bsp").string(), in}, &out) == 2);
   CHECK(run({"trace", (root / "floor.bsp").string(), in, "--rules=q9", "--out=x"}, &out) == 2);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(picture_answers_each_file_with_its_size_and_hash_or_the_reason) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_picture";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   std::string hash;
   for (const auto& row : ge::test::golden_words("tests/golden/brush_jpeg.txt")) {
     const std::string raw = ge::test::unhex(row[1]);
@@ -244,12 +245,12 @@ TEST(picture_answers_each_file_with_its_size_and_hash_or_the_reason) {
 
   CHECK(run({"picture"}, &out) == 2);
   CHECK_MSG(has(out, "next:"), out);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
 
 TEST(material_reads_scripts_and_answers_counts_one_material_or_every_text) {
   const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_material";
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
   const std::string script =
       "textures/t/wall\n{\n\t{\n\t\tmap $lightmap\n\t\trgbGen identity\n\t}\n\t{\n"
       "\t\tmap textures/t/wall.tga\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t\trgbGen identity\n"
@@ -294,5 +295,5 @@ TEST(material_reads_scripts_and_answers_counts_one_material_or_every_text) {
   CHECK(run({"material"}, &out) == 2);
   CHECK(run({"material", (root / "absent.shader").string()}, &out) == 1);
   CHECK_MSG(has(out, "next:"), out);
-  fs::remove_all(root);
+  ge::test::clear_dir(root);
 }
