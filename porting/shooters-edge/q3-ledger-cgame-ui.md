@@ -24,8 +24,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_ignore | `cg_ignore 0` | a developer's scratch value nothing a player sees reads | not-taken | our design: no meaning in our program (nothing reads it in the original either) |
 | cvar.cg_autoswitch | `cg_autoswitch 1` | a weapon picked up is taken in hand at once (never the machinegun) | done | a weapon picked up is taken in hand while it is on, never the machinegun (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp; read by the join in q3/net/q3_remote.cpp) |
 | cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
-| cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | missing | rank 2: our `+zoom` narrows to a fixed 35 degrees (`genres/shooter/controls.hpp`); no setting by this name |
-| cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | missing | rank 2: our `fov` does it, but the game's own name is unknown to the console, so a player's config line is refused |
+| cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | done | `cg_zoomfov` (22.5, 1..160) is the lens `+zoom` narrows to in this game (the controls' `zoom_lens`; every other game keeps 35) |
+| cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | done | `cg_fov` is the game's spelling of our `fov` (q3_cvars.cpp's spellings); a server's `dmflags` 16 and the match's end hold the lens at 90 (`Q3GameScreen::demo_fov_y`) |
 | cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp; our `viewsize` stays the HUD parts |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
 | cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
@@ -162,7 +162,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.prevskin | `prevskin` | the test model's skin before | missing | rank 3: no such command |
 | cmd.viewpos | `viewpos` | prints the map, the eye's place and the yaw: `(x y z) : yaw` | done | `games/shooters_edge/client/place_seen.cpp` (the same meaning in our words) |
 | cmd.+scores | `+scores` / `-scores` | the scoreboard while held; asks the server for scores when the last are two seconds old | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+scores` runs our `+showscores`; the screen asks a joined server for its scores every two seconds (`games/shooters_edge/q3/client/q3_game_screen.cpp`) |
-| cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | missing | rank 2: ours narrows to 35 degrees at once (`genres/shooter/controls.cpp`), not 22.5 over 150 ms |
+| cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | done | `genres/shooter/controls.cpp` (the lens and the slower mouse), the 150 ms ease `games/shooters_edge/q3/client/q3_game_screen.cpp` (`q3_zoom_lens`; the mouse slows at once, and a new `fov` typed eases too) |
 | cmd.sizeup | `sizeup` | the view ten larger | missing | rank 3: ours moves `viewsize` between HUD looks (`games/shooters_edge/hud/layout.cpp`); the view is not resized |
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
@@ -230,11 +230,11 @@ The words the client's game answers itself, then the words it only registers for
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.scores1 | config string 6 | the leading score (red's in a team game) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.scores2 | config string 7 | the next score (blue's) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| cs.vote_time | config string 8 | when a vote was called; a new one beeps | missing | rank 3: the vote line is drawn (`q3/hud/q3_hud.cpp`); the beep on a new vote is missing |
+| cs.vote_time | config string 8 | when a vote was called; a new one beeps | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the beep: its time or a count changed while a vote stands) |
 | cs.vote_string | config string 9 | what the vote is for | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.vote_yes | config string 10 | votes for | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.vote_no | config string 11 | votes against | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| cs.teamvote | config strings 12 to 19 | a team vote's time, text, yes and no, one set a team | missing | rank 2: not read; no team vote line |
+| cs.teamvote | config strings 12 to 19 | a team vote's time, text, yes and no, one set a team | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`: the player's own team's set read, its beep as the vote's |
 | cs.level_start | config string 21 | the match clock's zero | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.intermission | config string 22 | the level has ended (the announcer falls silent) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (told by the player's move type instead) |
 | cs.flagstatus | config string 23 | each flag at base, taken or dropped | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
@@ -332,8 +332,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.holdable | the item held for use | its icon at the right edge, mid height | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.reward | a reward's medals | up to ten medals in a row (one and a count from ten on) for three seconds, each reward waiting its turn with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_feed.cpp`, `q3_announcer.cpp` |
 | hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | missing | rank 2: no box; team lines go to the console alone |
-| hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | missing | rank 3: the line is drawn (`q3/hud/q3_hud.cpp`); no beep |
-| hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | missing | rank 2: not drawn |
+| hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | done | `games/shooters_edge/q3/hud/q3_hud.cpp`; the beep `games/shooters_edge/q3/client/q3_demo_play.cpp` |
+| hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
 | hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | missing | rank 2: not drawn (`cg_drawTeamOverlay`, `tinfo`) |
@@ -348,7 +348,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.ll.teamoverlay | the team overlay, lower left | the same list above the pickup | missing | rank 2: not drawn |
 | hud.ll.pickup | the item just picked up | its icon and name fading over three seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.spectator | a watcher's words | `SPECTATOR`, and `waiting to play` in a tournament or `press ESC and use the JOIN menu to play` in a team game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.follow | watching another player | `following` and the player's name in giant letters at the top | missing | rank 2: not drawn |
+| hud.follow | watching another player | `following` and the player's name in giant letters at the top | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (in place of the warm-up's lines, as the game draws it) |
 | hud.warmup.waiting | `Waiting for players` | in the warm-up before enough have joined | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.warmup.title | the match's title | `<a> vs <b>` in a tournament, else `Free For All`, `Team Deathmatch` or `Capture the Flag` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.warmup.count | `Starts in: <n>` | the count down, larger in its last three seconds, each with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_announcer.cpp` |
@@ -531,7 +531,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
 | view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
-| view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | missing | rank 2: see `cmd.+zoom` |
+| view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
 | view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |

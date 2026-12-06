@@ -68,6 +68,7 @@ enum class Cmd : uint8_t {
   binaural,
   sample_new,
   sample_set,
+  sample_pitch,
   sample_stop,
   stream_new,
   stream_set,
@@ -333,6 +334,12 @@ struct Synth::Impl {
           s->t_pan = c.pan < -1 ? -1 : c.pan > 1 ? 1 : c.pan;
           s->c_gain = glide_coeff(c.glide);
           s->c_pan = glide_coeff(c.glide);
+        }
+        break;
+      case Cmd::sample_pitch:
+        if (SampleVoice* s = sample_of(c.id)) {
+          const double step = static_cast<double>(s->base_step) * static_cast<double>(c.gain);
+          s->step = step < 1 ? 1 : static_cast<uint64_t>(core::num::round(step));
         }
         break;
       case Cmd::sample_stop:
@@ -947,6 +954,15 @@ void Synth::sample_set(SampleId id, float gain, float pan, float glide_s) {
   c.gain = gain;
   c.pan = pan;
   c.glide = glide_s;
+  impl_->push(c);
+}
+
+void Synth::sample_pitch(SampleId id, float ratio) {
+  if (!id.valid() || !(ratio > 0)) return;
+  Command c;
+  c.kind = Cmd::sample_pitch;
+  c.id = id.id;
+  c.gain = ratio;  // the rate's multiplier over the one it began with
   impl_->push(c);
 }
 

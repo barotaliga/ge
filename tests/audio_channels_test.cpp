@@ -16,6 +16,8 @@
 #include "audio/meter.hpp"
 #include "audio/synth.hpp"
 #include "check.hpp"
+#include "console/cvar.hpp"
+#include "console/words.hpp"
 #include "core/libm/libm.hpp"
 
 namespace {
@@ -247,4 +249,60 @@ TEST(the_listeners_own_sounds_are_centred_and_a_moving_source_is_followed) {
   const std::vector<float> late = render(s, 0.3);
   CHECK(side_peak(late, 0, 12000) < 1e-4f && side_peak(late, 1, 12000) > 0.07f);
   CHECK(out.size() > 0);
+}
+
+TEST(the_doppler_shift_rises_as_a_source_closes_and_falls_as_it_goes) {
+  const Listener l{.at = {0, 0, 0}, .right = {1, 0, 0}};
+  const Vec3 at{1000, 0, 0};
+  CHECK(doppler_ratio(l, at, {-100, 0, 0}, 0, 1000) == 1);  // off
+  CHECK(doppler_ratio(l, at, {-100, 0, 0}, 1, 0) == 1);     // no speed of sound
+  CHECK(doppler_ratio(l, at, {0, 50, 0}, 1, 1000) == 1);    // across the line: no shift
+  const float closing = doppler_ratio(l, at, {-100, 0, 0}, 1, 1000);
+  const float leaving = doppler_ratio(l, at, {100, 0, 0}, 1, 1000);
+  CHECK(closing > 1.11f && closing < 1.12f);  // 1000 / 900
+  CHECK(leaving > 0.90f && leaving < 0.91f);  // 1000 / 1100
+  Listener running = l;
+  running.vel = {100, 0, 0};  // the listener runs at it
+  CHECK(doppler_ratio(running, at, {0, 0, 0}, 1, 1000) == 1.1f);
+  CHECK(doppler_ratio(l, at, {-5000, 0, 0}, 1, 1000) == 2);  // held to twice
+  CHECK(doppler_ratio(l, at, {5000, 0, 0}, 1, 1000) == 0.5f);
+}
+
+TEST(a_shifted_source_plays_faster_and_the_listeners_own_never_shifts) {
+  const Pcm p = level(48000, 1, 0.1f);
+  Synth s;
+  Channels ch(s, 8);
+  ch.set_doppler(1, 1000);
+  const Listener l{.at = {0, 0, 0}, .right = {1, 0, 0}, .vel = {0, 0, 0}, .entity = 1};
+  ch.update(l);
+  ch.play(p, {.entity = 2, .channel = 1, .at = {100, 0, 0}, .vel = {-900, 0, 0}, .attenuation = 0});
+  ch.play(p, {.entity = 1, .channel = 1, .at = {100, 0, 0}, .vel = {-900, 0, 0}});
+  CHECK(ch.slots()[0].shift == 2 && ch.slots()[1].shift == 1);
+  ch.stop(1);
+  // Twice the rate: the one-second recording is over in half a second.
+  const std::vector<float> out = render(s, 0.8);
+  CHECK(side_peak(out, 1, 4800, 19200) > 0.04f);  // the right ear: it is to the right
+  CHECK(side_peak(out, 1, 26400) < 1e-4f);
+  // Stopped, it no longer shifts: the next update sends nothing for it.
+  ch.move(2, {100, 0, 0}, {0, 0, 0});
+  ch.update(l);
+}
+
+TEST(separation_narrows_the_pan_and_the_settings_bind) {
+  Synth s;
+  Channels ch(s, 4);
+  const Pcm p = level(48000, 1, 0.1f);
+  ch.set_width(0.5f);
+  ch.update({.at = {0, 0, 0}, .right = {1, 0, 0}});
+  ch.play(p, {.entity = 3, .at = {100, 0, 0}});
+  CHECK(ch.slots()[0].heard.pan == 0.5f);
+  ge::console::Cvars cv(false);
+  SpatialSettings st;
+  add_spatial_cvars(cv, st);
+  cv.set("s_separation", "0.25", ge::console::Source::local);
+  cv.set("s_doppler", "1", ge::console::Source::local);
+  CHECK(st.separation == 0.25f && st.doppler == 1);
+  for (const char* name : {"s_separation", "s_doppler"})
+    CHECK_MSG(ge::console::words_fault(*cv.find(name)).empty(),
+              std::string(name) + ": " + ge::console::words_fault(*cv.find(name)));
 }

@@ -54,6 +54,10 @@ class Q3GameScreen final : public GameScreen {
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
   int view_size() const override { return view_share; }
+  // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
+  // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
+  bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
+                  double& out) const override;
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
@@ -102,6 +106,9 @@ class Q3GameScreen final : public GameScreen {
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
+  // The zoom's ease (q3/defs/q3_view.hpp): the player's lens it leaves and the one it heads for
+  // (degrees across), and when on the recording's clock (s; below 0: no change seen yet).
+  mutable double lens_from_ = 0, lens_to_ = 0, lens_at_ = -1;
 };
 
 // Quake III Arena's row's make_screen.

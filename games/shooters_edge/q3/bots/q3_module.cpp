@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
+#include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
 namespace shooters_edge::bots {
@@ -102,12 +103,54 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
   out.skill = aim_of(skill);
   out.info = server::q3_bot_info(*bot, skill, w.size() > 4 ? std::string_view(w[4]) : "");
   if (w.size() > 2) out.info.emplace_back("team", w[2]);
+  out.info.emplace_back("characterfile", bot->aifile);
   out.name = out.info.front().second;  // the name it plays under
   return true;
 }
 
 void seat(const server::RulesRunner& rules, int slot, const BotCall& c) {
   server::q3_seat_bot(*server::q3_of(rules), slot, c.name, c.info);
+}
+
+// The game's own bot brain for a seated bot: its mind lives in the match's brains, which may go
+// before it does.
+class OwnMind final : public BotBrain {
+ public:
+  OwnMind(std::weak_ptr<server::Q3Brains> brains, int slot)
+      : brains_(std::move(brains)), slot_(slot) {}
+  OwnMind(const OwnMind&) = delete;
+  OwnMind& operator=(const OwnMind&) = delete;
+  ~OwnMind() override { server::q3_brain_leave(brains_, slot_); }
+
+  ge::shooter::MoveCmd think(const server::RulesRunner& rules, int slot, int msec,
+                             const ge::shooter::Vec3f* turned) override {
+    return server::q3_brain_think(*server::q3_of(rules), slot, msec, turned);
+  }
+
+ private:
+  std::weak_ptr<server::Q3Brains> brains_;
+  int slot_;
+};
+
+std::string info_of(const BotCall& c, std::string_view key) {
+  for (const auto& [k, v] : c.info)
+    if (k == key) return v;
+  return {};
+}
+
+// A mind for the bot when the bot folder and the map's bot map allow one; else none, and the
+// shared bots play it.
+std::unique_ptr<BotBrain> brain(const server::RulesRunner& rules, int slot, const BotCall& c) {
+  server::Q3Server& q = *server::q3_of(rules);
+  const std::string character = info_of(c, "characterfile");
+  if (character.empty()) return nullptr;
+  const float skill = std::strtof(info_of(c, "skill").c_str(), nullptr);
+  std::string why;
+  if (!server::q3_brain_seat(q, slot, character, skill > 0 ? skill : 4.0f, why)) {
+    q.game.printed += "The bot " + c.name + " plays without its own mind: " + why + ".\n";
+    return nullptr;
+  }
+  return std::make_unique<OwnMind>(server::q3_brains_of(q), slot);
 }
 
 bool wanted(const server::RulesRunner& rules) {
@@ -131,6 +174,7 @@ const BotModule q3_bot_module{.id = "q3",
                               .call = &call,
                               .seat = &seat,
                               .wanted = &wanted,
-                              .wish = &wish};
+                              .wish = &wish,
+                              .brain = &brain};
 
 }  // namespace shooters_edge::bots

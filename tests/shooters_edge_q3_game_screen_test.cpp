@@ -7,20 +7,25 @@
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "camera/pose.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
 
 namespace shooters_edge::client {
@@ -32,6 +37,7 @@ namespace {
 namespace client = shooters_edge::client;
 namespace hud = shooters_edge::hud;
 namespace cl = ge::classic;
+namespace net = shooters_edge::net;
 namespace ui = ge::ui;
 
 // A frame of the game's own format at `time` ms: a player in good health with a machinegun.
@@ -406,6 +412,80 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
     CHECK(held.held == 0);
   }
   held = {};
+}
+
+TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {
+  const auto screen = client::make_q3_screen({});
+  client::DemoState ds = frame(5000);
+  net::Q3ServerStream stream;
+  stream.game.strings.resize(size_t(net::kQ3CsServerInfo) + 1);
+  auto& view = const_cast<client::Q3DemoView&>(*client::q3_demo_view(ds));
+  view.stream = &stream;
+  double out = 0;
+  // The player's own lens where the server leaves it alone.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\8";
+  CHECK(!screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  // A server whose rules fix it: 90 across at 4:3, whatever the player asked for.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\24";
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+  CHECK(out > 1.28 && out < 1.29);  // 2 atan(0.75)
+  // The match's end holds it too.
+  stream.game.strings[size_t(net::kQ3CsServerInfo)] = "\\dmflags\\0";
+  ds.intermission = true;
+  CHECK(screen->demo_fov_y(ds, 110, true, 1280, 720, out));
+}
+
+TEST(the_zoom_eases_the_lens_over_150_ms_each_way) {
+  const auto screen = client::make_q3_screen({});
+  client::DemoState ds = frame(5000);
+  net::Q3ServerStream stream;
+  stream.game.strings.resize(size_t(net::kQ3CsServerInfo) + 1);
+  auto& view = const_cast<client::Q3DemoView&>(*client::q3_demo_view(ds));
+  view.stream = &stream;
+  constexpr double kDeg = 3.14159265358979323846 / 180;
+  const auto height = [](double across) { return ge::camera::fov_y_of(across * kDeg, 4.0 / 3.0); };
+  double out = height(90);
+  ds.time = 2;
+  CHECK(!screen->demo_fov_y(ds, 90, true, 640, 480, out));  // first seen: as it is
+  ds.time = 2.5;
+  out = height(30);  // the zoom key down: the window's lens is the zoomed one at once...
+  CHECK(screen->demo_fov_y(ds, 30, true, 640, 480, out));
+  CHECK(std::fabs(out - height(90)) < 1e-9);  // ...and the view starts from the wide one
+  ds.time = 2.575;
+  out = height(30);
+  CHECK(screen->demo_fov_y(ds, 30, true, 640, 480, out));
+  CHECK(std::fabs(out - height(60)) < 1e-9);  // half way
+  ds.time = 2.7;
+  out = height(30);
+  CHECK(!screen->demo_fov_y(ds, 30, true, 640, 480, out));  // there
+  ds.time = 3;
+  out = height(90);  // let go: back out the same way
+  CHECK(screen->demo_fov_y(ds, 90, true, 640, 480, out) && std::fabs(out - height(30)) < 1e-9);
+  CHECK(std::fabs(ge::classic::q3_zoom_lens(30, 90, 0.03) - 42) < 1e-12);
+  CHECK(ge::classic::q3_zoom_lens(30, 90, -1) == 90 && ge::classic::q3_zoom_lens(30, 90, 1) == 90);
+}
+
+TEST(the_games_lens_and_its_zoom_set_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  double fov = 90;
+  ge::shooter::Controls controls;
+  const double& zoom = controls.zoom_lens;
+  v.bind({.name = "fov", .fallback = "90", .min = 1, .max = 170}, &fov);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.controls = &controls;
+  client::add_q3_cvars(c, values, b);
+  // A config line in the game's own name sets our lens; the zoom narrows to the game's 22.5.
+  c.execute("seta cg_fov 105\n");
+  CHECK(fov == 105);
+  CHECK(zoom == 22.5);
+  c.execute("cg_zoomfov 40\n");
+  CHECK(zoom == 40);
+  c.execute("cg_zoomfov 500\n");  // held to the game's widest
+  CHECK(zoom == 160);
 }
 
 TEST(the_games_brightness_mode_and_key_names_set_ours) {

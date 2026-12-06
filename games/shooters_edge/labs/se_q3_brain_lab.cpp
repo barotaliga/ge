@@ -1,0 +1,266 @@
+// LAB `se-q3-brain`: QUAKE III ARENA'S OWN BOTS ON THE GAME'S OWN RULES. The bots `--addbot` names
+// (a comma between bots, as `addbot` takes them: `sarge 3,doom 3`) are seated as a server seats
+// them (bots/bot_seats.hpp) and played by the game's own bot brain (q3/server/q3_brain.hpp) for
+// `--seconds` of free for all on `--map` from `--pack`, the bot folder and the bot map read from
+// the same pack. It is the yardstick's twin: `se-q3-mod-bots` plays the same bots on the same map
+// through a mod's own rules. The table is the scoreboard with each bot's distance run, shots and
+// the share of its thoughts in each mood; the pictures are the map from above with every bot's
+// path and every death, and the moods' shares. Without `--pack` nothing plays and it says so.
+// Every number is deterministic.
+//
+// ge:summary Lab: Quake III Arena's own bots on the game's own rules, played by its own bot brain
+// ge:keywords lab q3 bot-brain se-q3-brain own-bots addbot q3dm17 moods plan-view paths deaths
+// ge:skill bots shooter labs
+// ge:test tests/shooters_edge_q3_brain_test.cpp
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/num_text.hpp"
+#include "lab/lab.hpp"
+#include "lab/raster.hpp"
+#include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
+
+namespace {
+
+namespace gc = ge::classic;
+namespace gl = ge::lab;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+namespace bt = shooters_edge::bots;
+namespace lb = shooters_edge::labs;
+
+std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, places); }
+
+// The moods the table and the bars show, in the order a fight goes.
+struct MoodRow {
+  sv::Q3Mood mood;
+  const char* name;
+  gl::Rgba colour;
+};
+constexpr std::array<MoodRow, 7> kMoods{{
+    {sv::Q3Mood::seeking, "seek", {90, 160, 230, 255}},
+    {sv::Q3Mood::seeking_near, "near item", {120, 200, 160, 255}},
+    {sv::Q3Mood::fighting, "fight", {230, 90, 80, 255}},
+    {sv::Q3Mood::chasing, "chase", {240, 170, 60, 255}},
+    {sv::Q3Mood::retreating, "retreat", {170, 120, 220, 255}},
+    {sv::Q3Mood::grabbing, "grab", {200, 200, 90, 255}},
+    {sv::Q3Mood::opening, "open door", {90, 210, 220, 255}},
+}};
+
+struct Watch {
+  std::vector<sh::Vec3f> path, deaths_at;
+  std::array<int, kMoods.size()> moods{};
+  int frames = 0, firing = 0, deaths = 0;
+  double run = 0;
+  bool was_alive = false, seen = false;
+  sh::Vec3f last;
+};
+
+void run(gl::Lab& lab) {
+  if (lab.arg("pack").empty()) {
+    lab.note(
+        "No --pack given: the bots' own brain needs the game's bot folder and the map's bot "
+        "map, so no bot plays.");
+    return;
+  }
+  sv::MapSpec spec;
+  if (!lb::match_map(lab, spec)) return;
+  sv::Q3ServerOptions opt;
+  opt.seed = 11;
+  opt.clients_take_view = true;  // as the window's server holds a view
+  opt.read = lb::pack_reader(lab.arg("pack"));
+  sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
+  r.console("fraglimit 0");
+  r.console("timelimit 0");
+  std::string error;
+  if (!r.start(spec, error)) {
+    lab.fail("Quake III Arena's rules did not start " + spec.name + ": " + error,
+             "Read the reason above. Skill: shooter.");
+    return;
+  }
+  sv::Q3Server& s = *sv::q3_of(r);
+  bt::BotSeats seats;
+  seats.seed = 7;
+  std::vector<int> seated;
+  for (std::string_view rest = lab.arg("addbot"); !rest.empty();) {
+    const size_t comma = std::min(rest.find(','), rest.size());
+    const std::string words(rest.substr(0, comma));
+    rest.remove_prefix(std::min(comma + 1, rest.size()));
+    bt::BotCall call;
+    if (!bt::bot_seats_call(r, words, call, error)) {
+      lab.fail(std::string("addbot ").append(words).append(" was refused: ").append(error),
+               "Name a bot of the pack's scripts/bots.txt (botlist lists them). Skill: bots.");
+      return;
+    }
+    const int slot = bt::bot_seats_add(seats, r, spec, call, 0, error);
+    if (slot < 0) {
+      lab.fail(std::string("addbot ").append(words).append(" was not seated: ").append(error),
+               "Read bot_seats_add (bots/bot_seats.cpp) and brain in q3/bots/q3_module.cpp. "
+               "Skill: bots.");
+      return;
+    }
+    seated.push_back(slot);
+  }
+
+  const double seconds = lab.arg_num("seconds");
+  const int frames = static_cast<int>(seconds * 1000 / bt::kPilotMsec);
+  std::vector<Watch> watch(sh::kMaxClients);
+  for (int frame = 0; frame < frames; frame++) {
+    std::vector<sh::Packet> packets;
+    bt::bot_seats_packets(seats, r, bt::kPilotMsec, packets);
+    r.frame(packets.data(), static_cast<int>(packets.size()));
+    for (const int slot : seated) {
+      Watch& w = watch[static_cast<size_t>(slot)];
+      const gc::Q3PlayerState& ps = s.game.clients[slot].ps;
+      const sh::Vec3f at = gc::q3_vec(ps.origin);
+      const bool alive = ps.stats[gc::kQ3StatHealth] > 0;
+      if (w.was_alive && !alive) {
+        w.deaths++;
+        w.deaths_at.push_back(at);
+      }
+      if (alive && w.seen && w.was_alive) {
+        const double step = sh::length(at - w.last);
+        if (step < 200) w.run += step;  // more is a teleport or a respawn
+      }
+      w.was_alive = alive;
+      w.seen = true;
+      w.last = at;
+      if (!alive) continue;
+      w.frames++;
+      if ((s.game.ents[slot].s.flags & gc::kQ3EfFiring) != 0) w.firing++;
+      if (s.brains && s.brains->minds[static_cast<size_t>(slot)])
+        for (size_t k = 0; k < kMoods.size(); ++k)
+          if (s.brains->minds[static_cast<size_t>(slot)]->mood == kMoods[k].mood) w.moods[k]++;
+      if (frame % 8 == 0) w.path.push_back(at);
+    }
+  }
+
+  std::vector<std::string> head{"bot", "score", "deaths", "units run", "firing"};
+  for (const MoodRow& m : kMoods) head.emplace_back(m.name);
+  gl::LabTable table{"Quake III Arena's own bots after " + fixed(seconds, 0) +
+                         " s of free for all on " + spec.name,
+                     head,
+                     {}};
+  int minds = 0, still = 0;
+  double score = 0, firing = 0, fighting = 0, alive = 0;
+  std::array<double, kMoods.size()> share{};
+  for (const int slot : seated) {
+    const Watch& w = watch[static_cast<size_t>(slot)];
+    const std::string name = sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"));
+    const int points = s.game.clients[slot].ps.persistant[gc::kQ3PersScore];
+    minds += seats.bots[static_cast<size_t>(slot)]->brain ? 1 : 0;
+    score += points;
+    firing += w.firing;
+    alive += w.frames;
+    if (w.run < 200) still++;
+    std::vector<std::string> row{name, std::to_string(points), std::to_string(w.deaths),
+                                 fixed(w.run, 0), std::to_string(w.firing)};
+    for (size_t k = 0; k < kMoods.size(); ++k) {
+      const double part = w.frames > 0 ? 100.0 * w.moods[k] / w.frames : 0;
+      row.push_back(fixed(part, 0) + "%");
+      share[k] += w.moods[k];
+    }
+    fighting += w.moods[2] + w.moods[3] + w.moods[4];
+    table.rows.push_back(row);
+    lab.metric("bot." + name + ".score", points, "frags");
+    lab.metric("bot." + name + ".deaths", w.deaths, "deaths");
+    lab.metric("bot." + name + ".run", w.run, "units");
+    lab.metric("bot." + name + ".firing", w.firing, "frames");
+  }
+  lab.table(table);
+  lab.metric("bots", static_cast<double>(seated.size()), "bots");
+  lab.metric("own-minds", minds, "bots");
+  lab.metric("score", score, "frags");
+  lab.metric("firing", firing, "frames");
+  lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
+  gl::LabTable console{"the server's console, the last 12 lines", {"line"}, {}};
+  for (size_t i = s.console.size() > 12 ? s.console.size() - 12 : 0; i < s.console.size(); ++i)
+    console.rows.push_back({s.console[i]});
+  lab.table(console);
+
+  // The moods' shares of the bots' live frames, a bar each.
+  constexpr int kBarW = 520, kLabelW = 130, kRowH = 28;
+  gl::Picture bars =
+      gl::create_picture(kLabelW + kBarW + 90, 44 + kRowH * static_cast<int>(kMoods.size()),
+                         gl::Rgba{16, 20, 28, 255});
+  gl::draw_text(bars, 10, 10, "SHARE OF LIVE FRAMES IN EACH MOOD", gl::Rgba{230, 230, 230, 255}, 2);
+  for (size_t k = 0; k < kMoods.size(); ++k) {
+    const int y = 44 + static_cast<int>(k) * kRowH;
+    const double part = alive > 0 ? share[k] / alive : 0;
+    gl::draw_text(bars, 10, y + 6, kMoods[k].name, gl::Rgba{200, 200, 200, 255}, 1);
+    gl::fill_rect(bars, kLabelW, y + 3, kBarW * part, kRowH - 8, kMoods[k].colour);
+    gl::draw_text(bars, kLabelW + static_cast<int>(kBarW * part) + 6, y + 6,
+                  fixed(100 * part, 0) + "%", gl::Rgba{200, 200, 200, 255}, 1);
+  }
+  lab.shot({"moods",
+            "WHAT THE BOTS' MINDS WERE DOING",
+            "The share of every bot's live frames spent in each mood of its brain.",
+            "time split between seeking items and fighting, chasing and running off; not a bot "
+            "seeking all match long",
+            {{"in battle", fixed(alive > 0 ? 100 * fighting / alive : 0, 0) + "%"}}},
+           bars);
+
+  lb::Plan plan = lb::plan_of(*spec.brushes);
+  for (size_t i = 0; i < seated.size(); ++i) {
+    const int slot = seated[i];
+    const Watch& w = watch[static_cast<size_t>(slot)];
+    const gl::Rgba colour = lb::kSeatColours[i % 8];
+    for (size_t k = 1; k < w.path.size(); k++) {
+      const sh::Vec3f a = w.path[k - 1], b = w.path[k];
+      if (std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)) > 400) continue;  // a teleport
+      gl::draw_line(plan.picture, plan.px(a.x), plan.py(a.y), plan.px(b.x), plan.py(b.y), colour);
+    }
+    for (const sh::Vec3f d : w.deaths_at)
+      gl::draw_ring(plan.picture, plan.px(d.x), plan.py(d.y), 5, colour);
+    gl::draw_text(plan.picture, 8 + static_cast<int>(i) * 90, 6,
+                  sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")), colour, 2);
+  }
+  lab.shot({"paths",
+            std::to_string(seated.size()) + " OF QUAKE III ARENA'S OWN BOTS ON " + spec.name,
+            "Every bot's place every eighth step of the match on the map's floors (brighter is "
+            "higher), and a ring where it died.",
+            "trails over the map's floors and up its jump pads, not a bot standing where it "
+            "spawned",
+            {{"score", fixed(score, 0)}, {"own minds", std::to_string(minds)}}},
+           plan.picture);
+
+  if (minds < static_cast<int>(seated.size()))
+    lab.fail(std::to_string(static_cast<int>(seated.size()) - minds) +
+                 " bots were seated without their own brain",
+             "Read the server's console table above for why, then q3_brain_seat in "
+             "q3/server/q3_brain.cpp. Skill: bots.");
+  else if (still > 0)
+    lab.fail(std::to_string(still) + " bots ran less than 200 units",
+             "Read the moods in q3/server/q3_brain_moods.cpp and the hands in q3_brain.cpp. "
+             "Skill: bots.");
+  else if (firing == 0)
+    lab.fail("no bot fired", "Read q3_brain_trigger in q3/server/q3_brain_fight.cpp. Skill: bots.");
+}
+
+const gl::LabSpec kSpec{
+    "se-q3-brain",
+    gl::LabKind::drive,
+    "game:shooters_edge",
+    "Quake III Arena's own bots on the game's own rules, played by its own bot brain",
+    "bots",
+    "Do the game's own bots walk to items, fight, chase and run off on its maps under our rules, "
+    "as they do through a mod's rules?",
+    {{"seconds", "60", "seconds of free for all"},
+     {"pack", "", "a pack of the game's (pak0.pk3) to read --map and the bot folder from"},
+     {"map", "q3dm17", "the map played"},
+     {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"}},
+    "--seconds=5",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

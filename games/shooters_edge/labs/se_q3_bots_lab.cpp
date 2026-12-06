@@ -3,7 +3,8 @@
 // arsenal, its move for the nav, its view. `--bots` of them play `--seconds` on the recorded
 // matches' hall or, with `--pack` and `--map`, on one of the game's own maps from the player's
 // pack, or with `--addbot` the bots it names (as `addbot` takes them, a comma between bots: `sarge
-// 5,doom 3`), read from the pack's own roster. The table is the scoreboard with each bot's pickups,
+// 5,doom 3`), read from the pack's own roster and played by the shared bots, not the game's own
+// brain (`se-q3-brain`). The table is the scoreboard with each bot's pickups,
 // firing steps and the weapon most in its hand; the pictures are the map from above with every
 // bot's path and every death, and the time each weapon was in hand. Every number is deterministic.
 //
@@ -92,6 +93,9 @@ void run(gl::Lab& lab) {
                "Name a bot of the pack's scripts/bots.txt (botlist lists them). Skill: bots.");
       return;
     }
+    // The shared bots play them here: without a character file no own brain is made
+    // (`se-q3-brain` plays the game's own).
+    std::erase_if(call.info, [](const auto& kv) { return kv.first == "characterfile"; });
     if (bt::bot_seats_add(seats, r, spec, call, 0, error) < 0) {
       lab.fail("bot " + std::to_string(i + 1) + " was not seated on " + spec.name + ": " + error,
                "Read bot_seats_add (bots/bot_seats.cpp) and the game's row of the bots' module "

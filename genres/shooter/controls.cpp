@@ -42,8 +42,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     c.zoom = {.on = true, .fov = fov->value, .sensitivity = sens->value};
                     double was = std::atof(c.zoom.fov.c_str());
                     if (was <= 0) was = 90;  // fov 0: the rig's own 90
-                    const double scaled = std::atof(c.zoom.sensitivity.c_str()) * kZoomFov / was;
-                    v.set("fov", core::num::to_string(kZoomFov), console::Source::local);
+                    const double scaled = std::atof(c.zoom.sensitivity.c_str()) * c.zoom_lens / was;
+                    v.set("fov", core::num::to_string(c.zoom_lens), console::Source::local);
                     // m_autosens on slows the mouse by the lens itself: not twice.
                     if (c.autosens != 0) return;
                     v.set("sensitivity", core::num::to_string(scaled), console::Source::local);

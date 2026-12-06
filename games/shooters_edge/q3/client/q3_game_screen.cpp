@@ -12,13 +12,16 @@
 #include <cmath>
 #include <iterator>
 
+#include "camera/pose.hpp"
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
@@ -43,6 +46,10 @@ void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& 
   in.vote_yes = view.vote_yes;
   in.vote_no = view.vote_no;
   in.vote_text = view.vote_text;
+  in.team_vote_since = view.team_vote_since;
+  in.team_vote_yes = view.team_vote_yes;
+  in.team_vote_no = view.team_vote_no;
+  in.team_vote_text = view.team_vote_text;
   in.faces.clear();
   size_t used = 0;  // one past the last slot with a name
   for (size_t slot = 0; slot < ds.names.size(); ++slot)
@@ -253,6 +260,34 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     started.push_back(std::move(h));
   }
   q3_hosted_sounds_give(view.stream, started);
+  return true;
+}
+
+bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, int width,
+                              int height, double& out) const {
+  (void)recording, (void)width, (void)height;
+  const Q3DemoView* view = q3_demo_view(ds);
+  if (view == nullptr || view->stream == nullptr) return false;
+  constexpr int32_t kFixedLens = 16;  // the server's rule bit that fixes everyone's lens
+  constexpr double kHeldLensDeg = 90, kDeg = 3.14159265358979323846 / 180;
+  const std::string& info = view->stream->game.strings[size_t(net::kQ3CsServerInfo)];
+  const bool fixed = (net::q3_number(net::q3_info_value(info, "dmflags")) & kFixedLens) != 0;
+  if (fixed || ds.intermission) {
+    out = ge::camera::fov_y_of(kHeldLensDeg * kDeg, 4.0 / 3.0);
+    return true;
+  }
+  // The player's lens moved (the zoom key, or a new fov): eased there from the last one.
+  if (lens_at_ < 0 || ds.time < lens_at_) {
+    lens_from_ = lens_to_ = own, lens_at_ = ds.time;
+  } else if (own != lens_to_) {
+    lens_from_ = lens_to_, lens_to_ = own, lens_at_ = ds.time;
+  }
+  const double shown = ge::classic::q3_zoom_lens(lens_from_, lens_to_, ds.time - lens_at_);
+  if (shown == own || own <= 0 || shown <= 0) return false;
+  // `out` holds the window's height for `own` on this window: the eased lens is that height scaled
+  // by the two lenses' widths.
+  namespace lm = ge::core::libm;
+  out = 2 * lm::atan(lm::tan(out / 2) * lm::tan(shown * kDeg / 2) / lm::tan(own * kDeg / 2));
   return true;
 }
 

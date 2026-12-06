@@ -18,6 +18,7 @@
 #include "console/console.hpp"
 #include "console/cvar.hpp"
 #include "core/num_text.hpp"
+#include "core/safe_path.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
 
@@ -124,17 +125,38 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
 void add_screenshot_command(console::Console& console, Screenshots& writer,
                             std::string_view where) {
   console.add_command("screenshot",
-                      "screenshot [name]: Saves the next frame to " + std::string(where) +
-                          " in scr_format, named by the time or the name you give. Bound to F12.",
+                      "screenshot [silent] [name]: Saves the next frame to " + std::string(where) +
+                          " in scr_format, named by the time or the name you give; silent says "
+                          "nothing once it is saved. Bound to F12.",
                       [&writer](console::Console& c, const console::Args& a) {
                         if (a.size() < 2) {
                           writer.request();
+                          return;
+                        }
+                        if (a[1] == "silent") {  // screenshot silent [name]: no line when written
+                          std::string why;
+                          if (a.size() > 2 && !writer.request(a[2], &why)) {
+                            c.print(why);
+                            return;
+                          }
+                          writer.request_silent();
                           return;
                         }
                         std::string why;
                         if (!writer.request(a[1], &why)) c.print(why);
                       });
   add_screenshot_format_commands(console, writer);
+}
+
+void add_levelshot_command(console::Console& console, Screenshots& writer,
+                           std::function<std::string()> map_name) {
+  console.add_command(
+      "levelshot", "levelshot: Saves the next frame as the map's picture in the menus.",
+      [&writer, map_name = std::move(map_name)](console::Console& c, const console::Args&) {
+        std::string why;
+        if (!writer.request_levelshot(map_name ? map_name() : std::string(), &why)) c.print(why);
+      });
+  console.set_related("levelshot", "screenshot");
 }
 
 void add_screenshot_format_commands(console::Console& console, Screenshots& writer) {
@@ -222,6 +244,23 @@ bool Screenshots::request(std::string name, std::string* why) {
   return true;
 }
 
+bool Screenshots::request_levelshot(std::string map, std::string* why) {
+  if (map.empty() || !core::stays_inside(map)) {
+    if (why)
+      *why = map.empty() ? "There is no map loaded to take a levelshot of."
+                         : "A levelshot's map name can't leave its folder: " + map + ".";
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+  asked_level_ = std::move(map);
+  asked_ = true;
+  return true;
+}
+
+std::string Screenshots::levelshot_path(std::string_view map) const {
+  return (fs::path(dir_).parent_path() / "levelshots" / (std::string(map) + ".jpg")).string();
+}
+
 std::string Screenshots::folder() const {
   if (settings_ == nullptr || settings_->folder.empty()) return dir_;
   const std::string& asked = settings_->folder;
@@ -273,7 +312,10 @@ bool Screenshots::due() {
   k.format = std::move(asked_format_);
   asked_format_.clear();
   k.quality = asked_quality_;
-  file_asked_ = grab_wanted_ = false;
+  k.silent = silent_;
+  k.level = std::move(asked_level_);
+  asked_level_.clear();
+  file_asked_ = grab_wanted_ = silent_ = false;
   asked_quality_ = 0;
   taken_.push_back(std::move(k));
   return true;
@@ -288,6 +330,8 @@ void Screenshots::retry() {
   asked_names_.insert(asked_names_.begin(), k.names.begin(), k.names.end());
   file_asked_ = file_asked_ || k.file;
   grab_wanted_ = grab_wanted_ || k.grab;
+  silent_ = silent_ || k.silent;
+  if (asked_level_.empty()) asked_level_ = std::move(k.level);
   if (asked_format_.empty()) {
     asked_format_ = std::move(k.format);
     asked_quality_ = k.quality;
@@ -366,11 +410,14 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
     k.names = std::move(asked_names_);
     asked_names_.clear();
     k.grab = grab_wanted_;
-    k.file = !k.grab || file_asked_;
+    k.level = std::move(asked_level_);
+    asked_level_.clear();
+    k.file = (!k.grab && k.level.empty()) || file_asked_;
     k.format = std::move(asked_format_);
     asked_format_.clear();
     k.quality = asked_quality_;
-    grab_wanted_ = file_asked_ = false;
+    k.silent = silent_;
+    grab_wanted_ = file_asked_ = silent_ = false;
     asked_quality_ = 0;
   }
   if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
@@ -397,6 +444,17 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
     g.options = {StillFormat::kJpg, grab_quality_, false};
     jobs_.push_back(std::move(g));
   }
+  if (!k.level.empty()) {  // the map's picture for the menus, over its last one
+    Job l;
+    l.path = levelshot_path(k.level);
+    l.width = width;
+    l.height = height;
+    l.rgba.assign(rgba.begin(), rgba.end());
+    l.options = {StillFormat::kJpg, 90, false};
+    l.silent = k.silent;
+    l.fit_width = kLevelshotWidth;
+    jobs_.push_back(std::move(l));
+  }
   if (k.file) {
     std::string note;
     ScreenshotSettings settings = settings_ ? *settings_ : ScreenshotSettings{};
@@ -421,7 +479,8 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
            height,
            {rgba.begin(), rgba.end()},
            o,
-           note});
+           note,
+           k.silent});
     }
   }
   if (!worker_.joinable()) worker_ = std::thread([this] { work(); });
@@ -467,6 +526,17 @@ void Screenshots::work() {
       idle_.notify_all();
       continue;
     }
+    if (job.fit_width > 0 && job.width > 0) {  // a levelshot: scaled to its width, shape kept
+      const int w = std::min<int>(job.fit_width, static_cast<int>(job.width));
+      const int h = std::max(1, static_cast<int>(static_cast<int64_t>(job.height) * w /
+                                                 static_cast<int64_t>(job.width)));
+      lab::Picture full{static_cast<int>(job.width), static_cast<int>(job.height),
+                        std::move(job.rgba)};
+      lab::Picture small = lab::resized(full, w, h);
+      job.width = static_cast<uint32_t>(small.width);
+      job.height = static_cast<uint32_t>(small.height);
+      job.rgba = std::move(small.rgba);
+    }
     encode_still(job.options, static_cast<int>(job.width), static_cast<int>(job.height), job.rgba,
                  bytes, used, why);
     if (!why.empty()) job.note += (job.note.empty() ? "" : "; ") + why;
@@ -501,7 +571,7 @@ void Screenshots::work() {
                  "; next: check the folder is writable and the disk has room";
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      lines_.push_back(std::move(line));
+      if (!ok || !job.silent) lines_.push_back(std::move(line));
       busy_ = false;
     }
     idle_.notify_all();

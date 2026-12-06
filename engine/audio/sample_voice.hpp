@@ -32,6 +32,7 @@ struct SampleVoice {
   const Pcm* pcm = nullptr;
   int64_t start = 0;  // the absolute frame its first sample plays on
   uint64_t pos = 0, step = 0;
+  uint64_t base_step = 0;  // the step it began with: `Synth::sample_pitch` scales this
   int64_t loop_start = -1, loop_end = 0;
   int64_t free_at = 0;
   int bus = 0;
