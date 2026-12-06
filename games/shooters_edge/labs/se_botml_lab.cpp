@@ -55,7 +55,7 @@ namespace cl = shooters_edge::client;
 namespace la = shooters_edge::labs;
 using ge::core::num::to_fixed;
 
-const char* const kHeadName[sb::kNetHeads] = {"move", "jump", "attack", "yaw", "pitch"};
+const char* const kHeadName[sb::kNetHeads] = {"move", "jump", "fire", "yaw", "pitch"};
 
 struct MapTally {
   int demos = 0;
@@ -336,7 +336,7 @@ void run(gl::Lab& lab) {
 
   gl::LabTable mt{"training rows a map (a row a command the player sent while playing)",
                   {"map", "recordings", "minutes", "rows", "ahead %", "back %", "left %", "right %",
-                   "no key %", "jump %", "attack %", "turning %"},
+                   "no key %", "jump %", "fire %", "turning %"},
                   {}};
   int64_t all_rows = 0;
   std::array<std::array<int64_t, 32>, sb::kNetHeads> all_picks{};
@@ -350,7 +350,7 @@ void run(gl::Lab& lab) {
                        std::to_string(t.rows), pct(m[6] + m[7] + m[8], t.rows),
                        pct(m[0] + m[1] + m[2], t.rows), pct(m[0] + m[3] + m[6], t.rows),
                        pct(m[2] + m[5] + m[8], t.rows), pct(m[4], t.rows),
-                       pct(t.picks[1][1], t.rows), pct(t.picks[2][1], t.rows),
+                       pct(t.picks[1][1], t.rows), pct(t.rows - t.picks[2][0], t.rows),
                        pct(t.rows - t.picks[3][0], t.rows)});
     all_rows += t.rows;
     for (size_t h = 0; h < all_picks.size(); ++h) {

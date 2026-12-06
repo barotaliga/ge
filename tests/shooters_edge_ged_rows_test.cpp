@@ -145,8 +145,8 @@ TEST(every_players_commands_start_from_his_place_in_the_frame_before) {
   const float off = std::abs(six.origin.x - 160.0f) + std::abs(six.velocity.x - 320.0f) / 100;
   CHECK(off < 1e-3f);
   const ge::shooterbots::NetAction& hands = six.action;
-  CHECK(hands.forward == 1 && hands.side == 0 && hands.attack && !hands.jump);
-  CHECK(!track.samples[5].action.attack && track.samples.back().segment == 1);
+  CHECK(hands.forward == 1 && hands.side == 0 && hands.fire == -1 && !hands.jump);
+  CHECK(track.samples[5].action.fire == 0 && track.samples.back().segment == 1);
 }
 
 TEST(a_recording_without_the_commands_track_is_refused) {
