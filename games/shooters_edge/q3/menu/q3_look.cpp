@@ -63,6 +63,11 @@ constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
                                         "medal_gauntlet", "medal_frags",      "medal_victory"};
 constexpr float kMedalSize = 40, kMedalPitch = 44, kMedalsTop = 352;
+// Under its rows: the picked arena's bots by head with their names, and the player's own head
+// (a door to PLAYER SETTINGS) with the player's name beside it.
+constexpr float kFoeSize = 48, kFoePitch = kFoeSize + kSmallW, kFoesTop = 280;
+constexpr size_t kFoeNameFit = 7;
+constexpr ui::Rect kPlayerHead{kMapsMiddle - 64, kFoesTop + kFoeSize + 24, 64, 64};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -401,6 +406,17 @@ const ui::Image* Q3MenuArt::shot(std::string_view map) const {
   return at->second.empty() ? nullptr : &at->second;
 }
 
+const ui::Image* Q3MenuArt::loose(std::string_view path) const {
+  if (path.empty()) return nullptr;
+  auto at = loose_pictures.find(path);
+  if (at == loose_pictures.end()) {
+    std::optional<ui::Image> read;
+    if (files) read = picture(files, path);
+    at = loose_pictures.emplace(std::string(path), read ? std::move(*read) : ui::Image{}).first;
+  }
+  return at->second.empty() ? nullptr : &at->second;
+}
+
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
   auto art = std::make_shared<Q3MenuArt>();
   std::optional<ui::Image> words = picture(find, "menu/art/font1_prop.tga");
@@ -496,6 +512,11 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
       l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
       continue;
     }
+    if (page.id == "single" && page.items[i].id == "player") {
+      l.player = static_cast<int>(i);
+      l.items[i] = at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h);
+      continue;
+    }
     if (static_cast<int>(i) == page.focus) focus = rows.size();
     rows.push_back(i);
   }
@@ -581,6 +602,22 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     if (static_cast<int>(i) == layout.back) {
       pen.picture(art.find("back_0"), kBack);
       if (focus) pen.picture(art.find("back_1"), kBack, shade(kWhite, 1, pulse));
+      continue;
+    }
+    if (static_cast<int>(i) == layout.player) {  // CHOOSE LEVEL: the player's head and name
+      if (const ui::Image* head = art.loose(q3_levels_shown().player_head))
+        pen.picture(head, kPlayerHead);
+      else
+        list.rect(pen.at(kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, kPlayerHead.h), kBlack);
+      if (focus)
+        for (const ui::Rect& edge :
+             {ui::Rect{kPlayerHead.x, kPlayerHead.y, kPlayerHead.w, 2},
+              ui::Rect{kPlayerHead.x, kPlayerHead.y + kPlayerHead.h - 2, kPlayerHead.w, 2},
+              ui::Rect{kPlayerHead.x, kPlayerHead.y, 2, kPlayerHead.h},
+              ui::Rect{kPlayerHead.x + kPlayerHead.w - 2, kPlayerHead.y, 2, kPlayerHead.h}})
+          list.rect(pen.at(edge.x, edge.y, edge.w, edge.h), kYellow);
+      pen.small(art.small, it.text, kPlayerHead.x + kPlayerHead.w + kSmallW,
+                kPlayerHead.y + (kPlayerHead.h - kSmallH) / 2, focus ? kYellow : kOrange);
       continue;
     }
     if (layout.kind != Kind::rows) {
@@ -685,6 +722,25 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       pen.small(art.small, count, x + (kMedalSize - small_width(count)) / 2,
                 kMedalsTop + kMedalSize + 2, kYellow);
       x += kMedalPitch;
+    }
+  }
+
+  // CHOOSE LEVEL: the picked arena's bots by head under the rows, each name under its head.
+  if (layout.maps && page.id == "single") {
+    const auto& foes = q3_levels_shown().opponents;
+    float x = kMapsMiddle - static_cast<float>(foes.size()) * kFoePitch / 2 + kSmallW / 2;
+    for (const auto& [head, name] : foes) {
+      if (const ui::Image* pic = art.loose(head)) {
+        pen.picture(pic, {x, kFoesTop, kFoeSize, kFoeSize});
+      } else {
+        list.rect(pen.at(x, kFoesTop, kFoeSize, kFoeSize), kBlack);
+        pen.small(art.small, "?", x + (kFoeSize - kSmallW) / 2, kFoesTop + (kFoeSize - kSmallH) / 2,
+                  kOrange);
+      }
+      const std::string_view shown = std::string_view(name).substr(0, kFoeNameFit);
+      pen.small(art.small, shown, x + (kFoeSize - small_width(shown)) / 2, kFoesTop + kFoeSize + 2,
+                kOrange);
+      x += kFoePitch;
     }
   }
 
