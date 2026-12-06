@@ -13,8 +13,9 @@
 // - THE MASK is a pure function of the kind, a variant number and (u, v) (`mask_at`): how much the
 //   mark covers there and its relief (`shade`, -1 the dark wall of a hole .. +1 a raised rim). A
 //   renderer bakes it once into an atlas (`bake_atlas`); a CPU lab reads it directly.
-// - THE LOOK AGES (`look_at`): a scorch glows with embers for its first `ember_s` (the `er`, `eg`,
-//   `eb` a renderer adds as light and a light pass may cast) and then keeps as soot; a hole keeps;
+// - THE LOOK AGES (`look_at`): a scorch is soot from the start (the blast's own light lights the
+//   floor round it); a burn line and a melt glow for their first `ember_s` (the `er`, `eg`, `eb` a
+//   renderer adds as light and a light pass may cast); a hole keeps;
 //   blood darkens from a wet dark red to a near black brown over `dry_s` (fast at first, as it
 //   thickens, then slowly), its gloss going first, and fades to nothing over the last `fade_s` of
 //   its `life_s` (a decal's own `life_s` over its kind's: a game's setting), and `expire` frees
@@ -88,7 +89,7 @@ struct DecalKindSpec {
   double dry_s;          // how long its colour takes to dry (blood)
   double depth_share;    // the box's half depth as a share of the decal's size
   double max_angle_deg;  // triangles turned further than this from the decal's normal are left
-  double ember_s;        // how long it glows when fresh (a scorch's embers); 0 never
+  double ember_s;        // how long it glows when fresh (a burn line's, a melt's); 0 never
 };
 const DecalKindSpec& decal_spec(DecalKind kind);
 
