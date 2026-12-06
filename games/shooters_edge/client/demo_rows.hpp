@@ -74,6 +74,7 @@ struct RowSample {
   ge::shooterbots::NetAction action;
   ge::shooterbots::NetMatch match;
   ge::shooterbots::NetArms arms;  // what he carries (not known from a server recording yet)
+  ge::shooterbots::NetTalk talk;  // what his mates last said (their team lines; times as `t`)
   int segment = 0;
 };
 

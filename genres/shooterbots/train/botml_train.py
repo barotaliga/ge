@@ -31,7 +31,8 @@ THE MATCH INPUTS (view 6's 108..117: the mode, the lead, the time left, his own 
 the rows but left out of training unless `--match` asks for them: on the first 93 recordings a net
 that saw them did worse on recordings it never trained on (they pick out a recording more than they
 teach a way to move), so they wait for many more recordings and the heads that decide what to do
-(docs/goals/M82.md). Left out, they are zeroed in the rows and their weights are zero in the file,
+(docs/goals/M82.md). View 8's team words (132..156: what mates last said) are left out the same
+way: measured, they move the hands no better. Left out, they are zeroed in the rows and their weights are zero in the file,
 so a bot's game may fill them and the net is not moved by it.
 
 THE FILES are the C++ side's, stated there: the rows file in
@@ -57,7 +58,7 @@ ROWS_MAGIC_PLAIN = b"GEROWS1\0"  # the older plain form, still read
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
-MATCH_INPUTS = {6: (108, 118), 7: (108, 118)}
+MATCH_INPUTS = {6: [(108, 118)], 7: [(108, 118)], 8: [(108, 118), (132, 157)]}
 # A pick a recording does not tell (the weapon fired with, from a server recording): no loss, no score.
 UNKNOWN = 255
 
@@ -162,7 +163,7 @@ def main():
     p.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--most", type=int, default=0, help="train on at most this many rows (0: all)")
-    p.add_argument("--match", action="store_true", help="train on the match inputs too (mode, lead, time left)")
+    p.add_argument("--match", action="store_true", help="train on the match and team-word inputs too (mode, lead, time left; what mates said)")
     p.add_argument("--pool", type=int, default=2_000_000, help="rows read and shuffled together (about 270 bytes a row, two pools at once)")
     p.add_argument("--held-most", type=int, default=2_000_000, help="held-out rows scored after each epoch (an even sample, kept in memory)")
     p.add_argument("--init", default="", help="a .genet file to go on from (its width and depth; the same view)")
@@ -193,7 +194,8 @@ def main():
             n += use
     quiet = None if args.match else MATCH_INPUTS.get(version)
     if quiet is not None:
-        print(f"the match inputs {quiet[0]}..{quiet[1] - 1} left out (--match to train on them)", flush=True)
+        told = ", ".join(f"{a}..{b - 1}" for a, b in quiet)
+        print(f"the match and team-word inputs {told} left out (--match to train on them)", flush=True)
     if n < 2 * BLOCK:
         sys.exit(f"{n} rows are too few to hold some out. Next: read more recordings into the rows file")
     held_total = sum(int(b[6].sum()) for b in blocks)
@@ -208,7 +210,8 @@ def main():
         views, picks = read_block(path, at, count, size, plain, inputs, len(sizes))
         views, picks = views[:use], picks[:use]
         if quiet is not None:
-            views[:, quiet[0] : quiet[1]] = 0
+            for a, b in quiet:
+                views[:, a:b] = 0
         return views, picks, held
 
     def pools(rng):
@@ -339,7 +342,8 @@ def main():
     linear = [m for m in net if isinstance(m, torch.nn.Linear)]
     if quiet is not None:
         with torch.no_grad():
-            linear[0].weight[:, quiet[0] : quiet[1]] = 0
+            for a, b in quiet:
+                linear[0].weight[:, a:b] = 0
     for i, m in enumerate(linear):
         layers.append((m.weight.detach().cpu().numpy(), m.bias.detach().cpu().numpy(), i < len(linear) - 1))
     write_net(args.out, version, inputs, layers)

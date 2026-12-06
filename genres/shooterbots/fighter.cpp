@@ -1381,6 +1381,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   const Stats st = read_stats(s, me, *f.arsenal);
   const double t = s.sv.time;
   f.bot.net.arms = net_arms(st);
+  f.bot.net.now = t;
   f.bot.pilot.grenade_ready = st.weapon == f.arsenal->lob;  // a grenade jump fires with it in hand
   // A rocket out of a pit with this; under `rjready` ready to fire too (its refire over).
   f.bot.pilot.rocket_ready =

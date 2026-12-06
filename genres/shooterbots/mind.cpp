@@ -601,6 +601,7 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
   mn.read++;
 
   const Said s = f.arsenal->talk->parse_say(text);
+  sb::net_hear(f.bot.net.talk, s, t);  // a trained net at its hands hears it as people do
   Mate& m = mate_named(f, from);
   sh::Vec3f p;
   // (`placeheard`) The place read round where the speaker was last known.
