@@ -1,0 +1,245 @@
+// LAB `se-q3-botmap`: A BOT MAP BUILT FROM A MAP FILE (q3/server/q3_botmap_space.hpp, M83c). With
+// `--pack` and `--map`, the map is read from the player's pack and its space built: the solids
+// grown by the standing and the ducked box, the tree of them, every leaf a box fits. The shipped
+// bot map beside the map is the yardstick: each of its areas' middles is looked up in the built
+// space, which should hold it open and for the same boxes. The floors of the built space are
+// drawn from above, shaded by height (standing in blue, ducked only in violet), the shipped
+// areas' middles over them (green where the built space agrees, red where it is solid there,
+// amber where it fits other boxes). Without a pack, the brush reader's fixture of rooms is built
+// in two families, so the smoke run needs no game data.
+//
+// ge:summary Lab: a bot map's space built from a map file, set against the shipped bot map
+// ge:keywords lab q3 bot-map aas-build botmap se-q3-botmap grown-brushes presence plan-view m83c
+// ge:skill bots shooter labs
+// ge:test tests/shooters_edge_q3_botmap_test.cpp
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/write.hpp"
+#include "lab/lab.hpp"
+#include "lab/raster.hpp"
+#include "shooters_edge/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_botmap_space.hpp"
+
+namespace {
+
+namespace gl = ge::lab;
+namespace br = ge::brush;
+namespace sv = shooters_edge::server;
+namespace lb = shooters_edge::labs;
+namespace mapc = ge::brush::mapc;
+
+constexpr gl::Rgba kAgree{90, 230, 120, 255}, kSolid{255, 70, 60, 255}, kOther{250, 190, 60, 255};
+
+// A floor of the built space: an open leaf's portal onto a solid one below it.
+struct Floor {
+  mapc::Winding w;
+  int32_t presence = 0;
+};
+
+std::vector<Floor> floors_of(const sv::Q3BotSpace& s) {
+  std::vector<Floor> out;
+  for (const mapc::Portal& p : s.tree.portals) {
+    if (p.nodes[0] < 0 || p.nodes[1] < 0) continue;
+    const auto front = static_cast<size_t>(p.nodes[0]), back = static_cast<size_t>(p.nodes[1]);
+    const double up = s.planes.canonical(p.plane).n[2];
+    const bool front_open = s.presence[front] != 0, back_open = s.presence[back] != 0;
+    if (front_open && !back_open && up > 0.7) out.push_back({p.w, s.presence[front]});
+    if (back_open && !front_open && up < -0.7) out.push_back({p.w, s.presence[back]});
+  }
+  return out;
+}
+
+// The floors filled over the plan, the highest at each pixel showing, shaded by its height.
+void draw_floors(lb::Plan& plan, const std::vector<Floor>& floors) {
+  const int w = plan.picture.width, h = plan.picture.height;
+  std::vector<double> top(static_cast<size_t>(w) * static_cast<size_t>(h), -1e18);
+  double zlo = 1e18, zhi = -1e18;
+  for (const Floor& f : floors)
+    for (const mapc::V3& c : f.w) {
+      zlo = std::min(zlo, c[2]);
+      zhi = std::max(zhi, c[2]);
+    }
+  const double span = std::max(1.0, zhi - zlo);
+  for (const Floor& f : floors) {
+    const bool standing = (f.presence & sv::kQ3AasPresenceStand) != 0;
+    for (size_t t = 1; t + 1 < f.w.size(); ++t) {
+      const mapc::V3 &a = f.w[0], &b = f.w[t], &c = f.w[t + 1];
+      const double ax = plan.px(a[0]), ay = plan.py(a[1]), bx = plan.px(b[0]), by = plan.py(b[1]),
+                   cx = plan.px(c[0]), cy = plan.py(c[1]);
+      const double area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      if (std::fabs(area) < 1e-9) continue;
+      const int x0 = std::max(0, static_cast<int>(std::floor(std::min({ax, bx, cx}))));
+      const int x1 = std::min(w - 1, static_cast<int>(std::ceil(std::max({ax, bx, cx}))));
+      const int y0 = std::max(0, static_cast<int>(std::floor(std::min({ay, by, cy}))));
+      const int y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max({ay, by, cy}))));
+      for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+          const double qx = x + 0.5, qy = y + 0.5;
+          const double wa = ((bx - qx) * (cy - qy) - (cx - qx) * (by - qy)) / area;
+          const double wb = ((cx - qx) * (ay - qy) - (ax - qx) * (cy - qy)) / area;
+          const double wc = 1 - wa - wb;
+          if (wa < 0 || wb < 0 || wc < 0) continue;
+          const double z = wa * a[2] + wb * b[2] + wc * c[2];
+          double& at =
+              top[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
+          if (z <= at) continue;
+          at = z;
+          const double lit = 0.35 + 0.65 * (z - zlo) / span;
+          const auto shade = [lit](double v) {
+            return static_cast<uint8_t>(std::min(255.0, v * lit));
+          };
+          const gl::Rgba colour = standing ? gl::Rgba{shade(90), shade(150), shade(255), 255}
+                                           : gl::Rgba{shade(200), shade(110), shade(255), 255};
+          gl::set_pixel(plan.picture, x, y, colour);
+        }
+    }
+  }
+}
+
+void report_space(gl::Lab& lab, const sv::Q3BotSpace& s, const std::string& shown,
+                  const std::string& id) {
+  gl::LabTable t{"the space built for " + shown, {"what", "count"}, {}};
+  const auto row = [&](const char* what, int64_t n) {
+    t.rows.push_back({what, std::to_string(n)});
+    lab.metric(id + "." + what, static_cast<double>(n), "count");
+  };
+  row("solids", s.solids);
+  row("patch-facets", s.patches);
+  row("marks", s.marks);
+  row("bevels", s.bevels);
+  row("grown-pieces", s.grown);
+  row("tree-nodes", static_cast<int64_t>(s.tree.nodes.size()));
+  row("open-leaves", s.open);
+  row("standing-leaves", s.standing);
+  row("ducked-only-leaves", s.ducked_only);
+  row("seeds", s.seeds);
+  row("buried-seeds", s.buried_seeds);
+  row("open-to-void", s.open_to_void ? 1 : 0);
+  row("mended-leaves", s.mended);
+  row("flat-leaves", s.flat);
+  row("left-out", static_cast<int64_t>(s.warnings.size()));
+  for (size_t k = 0; k < s.warnings.size() && k < 10; ++k) lab.note(s.warnings[k]);
+  lab.table(t);
+}
+
+// Built from the fixture of rooms in one family: the smoke run.
+void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  if (!br::write_bsp(br::sample_fixture(), family, &bytes, &error) ||
+      !br::read_bsp(bytes, &map, &error)) {
+    lab.fail(std::string("the fixture of rooms does not write and read as ") + id + ": " + error,
+             "next: run tests/brush_read_test.cpp. Skill: brush.");
+    return;
+  }
+  sv::Q3BotSpace space;
+  if (!sv::q3_botmap_space(map, space, error)) {
+    lab.fail(std::string("no space is built for the fixture as ") + id + ": " + error,
+             "next: read q3_botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
+    return;
+  }
+  report_space(lab, space, std::string("the fixture of rooms as ") + id, id);
+}
+
+void run(gl::Lab& lab) {
+  const std::string pack = lab.arg("pack"), name = lab.arg("map");
+  if (pack.empty()) {
+    fixture_run(lab, br::Family::v29, "v29");
+    fixture_run(lab, br::Family::v46, "v46");
+    return;
+  }
+  sv::MapSpec spec;
+  if (!lb::match_map(lab, spec)) return;
+  const br::Map& map = *spec.brushes;
+  std::string error;
+  sv::Q3BotSpace space;
+  const auto began = std::chrono::steady_clock::now();
+  if (!sv::q3_botmap_space(map, space, error)) {
+    lab.fail("no space is built for " + name + ": " + error,
+             "next: read q3_botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
+    return;
+  }
+  const double seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+  lab.metric("build-seconds", seconds, "s", gl::Det::measured);
+  report_space(lab, space, name, "space");
+  if (space.void_seed >= 0) {
+    const br::Entity& e = map.entities[static_cast<size_t>(space.void_seed)];
+    lab.note("the space round the " + e.get("classname") + " at (" + e.get("origin") +
+             ") is open to the void");
+  }
+
+  // The shipped bot map's areas looked up in the built space.
+  sv::Q3Aas shipped;
+  std::string bytes;
+  const bool has_shipped =
+      lb::pack_reader(pack)("maps/" + name + ".aas", bytes) &&
+      sv::q3_aas_read({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()}, shipped,
+                      error);
+  lb::Plan plan = lb::plan_of(map);
+  draw_floors(plan, floors_of(space));
+  int64_t areas = 0, open = 0, same = 0;
+  if (has_shipped) {
+    for (size_t a = 1; a < shipped.areas.size() && a < shipped.settings.size(); ++a) {
+      const auto& c = shipped.areas[a].center;
+      const double at[3] = {c.x, c.y, c.z};
+      const auto leaf = static_cast<size_t>(sv::q3_botmap_leaf_at(space, at));
+      const int32_t fits = space.presence[leaf];
+      const int32_t wanted =
+          shipped.settings[a].presence & (sv::kQ3AasPresenceStand | sv::kQ3AasPresenceCrouch);
+      ++areas;
+      open += fits != 0 ? 1 : 0;
+      same += fits == wanted ? 1 : 0;
+      const gl::Rgba colour = fits == 0 ? kSolid : fits == wanted ? kAgree : kOther;
+      gl::fill_disc(plan.picture, plan.px(c.x), plan.py(c.y), 2, colour);
+    }
+    gl::LabTable t{"the shipped bot map's areas in the built space", {"what", "count"}, {}};
+    t.rows.push_back({"areas", std::to_string(areas)});
+    t.rows.push_back({"open in the built space", std::to_string(open)});
+    t.rows.push_back({"the same boxes fit", std::to_string(same)});
+    lab.table(t);
+    lab.metric("shipped.areas", static_cast<double>(areas), "count");
+    lab.metric("shipped.open-share",
+               areas > 0 ? static_cast<double>(open) / static_cast<double>(areas) : 0, "ratio");
+    lab.metric("shipped.same-share",
+               areas > 0 ? static_cast<double>(same) / static_cast<double>(areas) : 0, "ratio");
+  } else {
+    lab.note("the pack holds no bot map for " + name + ": nothing to set the space against");
+  }
+  lab.shot({"floors",
+            "THE BUILT SPACE OF " + name + ", FROM ABOVE",
+            "Where a player's box can stand in the space built from the map file: floors in blue "
+            "where a standing player fits, violet where only a ducked one does, lighter the "
+            "higher. Dots are the middles of the shipped bot map's areas: green where the built "
+            "space fits the same boxes there, amber where it fits others, red where it is solid.",
+            "every floor of the map covered, ducked-only floors under low ceilings, few red dots",
+            {{"map", name}}},
+           plan.picture);
+}
+
+const gl::LabSpec kSpec{
+    "se-q3-botmap",
+    gl::LabKind::picture,
+    "game:shooters_edge",
+    "A bot map's space built from a map file and set against the shipped bot map",
+    "bots",
+    "Does the space built from the map's solids hold every place a player's box fits, standing "
+    "and ducked, as the shipped bot map does?",
+    {{"pack", "", "a pack of the game's (pak0.pk3) to read the map and its bot map from"},
+     {"map", "q3dm17", "the map read with --pack"}},
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

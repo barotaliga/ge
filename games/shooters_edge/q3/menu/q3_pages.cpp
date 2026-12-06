@@ -323,7 +323,7 @@ constexpr Entry kQ3[] = {
      .id = "fight",
      .text = "FIGHT",
      .hint = "Enter the arena.",
-     .line = "sv g_gametype 0; sv fraglimit {score}; map {map}",
+     .line = "hostspmap {map} g_gametype 2 g_dowarmup 0 g_spSkill $g_spSkill",
      .needs = "map",
      .closes = true},
     row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
