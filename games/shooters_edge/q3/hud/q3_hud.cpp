@@ -527,6 +527,27 @@ void reward(Board& b) {
   if (l.count_shown) b.say(count, l.count_x, l.count_y, l.letter_w, l.letter_h, tint);
 }
 
+// The team chat box: the newest lines still in their time, the newest lowest, over a band the
+// field's width tinted faintly by the player's team (green off one).
+void team_chat(Board& b) {
+  const Q3HudInput& in = b.in;
+  const int room = std::min(in.on.team_chat_lines, kQ3TeamChatMost);
+  if (room <= 0 || in.game_type < 3) return;
+  constexpr float kCell = 8, kFloor = 420;
+  const size_t total = in.team_chat.size();
+  size_t first = total - std::min(total, static_cast<size_t>(room));
+  while (first < total && in.time - in.team_chat[first].since > in.on.team_chat_ms) ++first;
+  if (first == total) return;
+  const float h = static_cast<float>(total - first) * kCell;
+  const Q3Tint band = in.team == 1   ? Q3Tint{1, 0, 0, 0.33F}
+                      : in.team == 2 ? Q3Tint{0, 0, 1, 0.33F}
+                                     : Q3Tint{0, 1, 0, 0.33F};
+  b.picture("gfx/2d/colorbar.tga", 0, kFloor - h, kQ3FieldWidth, h, band);
+  for (size_t i = first; i < total; ++i)
+    b.say(in.team_chat[i].text, kCell, kFloor - static_cast<float>(total - i) * kCell, kCell, kCell,
+          kWhite, false);
+}
+
 // The blow's blood: a splash on the view toward where it came from, as large as its kick, fading
 // over half a second. It hangs eight units before the eye, so on the field of a 90 degree view an
 // eye unit is 40 of the field's.
@@ -562,6 +583,7 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
     reward(b);
   }
+  if (!in.watching) team_chat(b);
   vote(b, "VOTE", in.vote_since, in.vote_text, in.vote_yes, in.vote_no, 58);
   vote(b, "TEAMVOTE", in.team_vote_since, in.team_vote_text, in.team_vote_yes, in.team_vote_no, 90);
   upper_right(b);

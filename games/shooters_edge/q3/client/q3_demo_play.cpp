@@ -86,6 +86,9 @@ struct Play final : DemoModuleState {
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
+  // The team's lines said so far, and the last few of them (line n at n's place in the ring).
+  int32_t team_said = 0;
+  std::array<std::string, kQ3TeamSaidKept> team_lines;
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -289,6 +292,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     s.prints.push_back({2, rest});
   else if (words[0] == "chat" || words[0] == "tchat")
     s.prints.push_back({3, rest + "\n"});
+  if (words[0] == "tchat")
+    p.team_lines[size_t(p.team_said++ % kQ3TeamSaidKept)] = rest;
   else if (words[0] == "cp")
     s.centre = rest;
   else if (words[0] == "scores")
@@ -506,6 +511,8 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->red_score = p.team_scores[0];
   view->blue_score = p.team_scores[1];
   view->killer = p.killer;
+  view->team_said = p.team_said;
+  view->team_lines = p.team_lines;
   view->killed_at = p.killed_at;
   const std::vector<std::string>& words = stream.game.strings;
   const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
