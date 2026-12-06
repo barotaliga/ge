@@ -36,10 +36,14 @@
 // where (the instruction and the function, by its ENTER's index) and the frames above it. A
 // faulted VM refuses calls until `qvm_clear_fault`.
 //
+// THE PROFILE (`qvm_profile`): while on, each function's share of the instructions run, read by
+// `qvm_profile_rows` heaviest first; off costs one untaken branch an instruction.
+//
 // ge:summary The compiled-module VM (.qvm): loader, load-time checks, interpreter, system calls
 // ge:keywords qvm compiled-module bytecode stack-machine vm interpreter syscall system-call
 // ge:keywords load_qvm qvm_call qvm_clear_fault qvm_string qvm_ptr host-call reentry
 // ge:keywords program-stack operand-stack data-mask module-memory match-mod
+// ge:keywords qvm_profile vmprofile instructions-per-function profile-rows
 // ge:skill progs
 // ge:test tests/progs_qvm_test.cpp
 #pragma once
@@ -151,6 +155,9 @@ struct Qvm {
   int depth = 0;            // host calls active (nested through system calls)
   int32_t ps = 0;           // the program stack of the innermost call running
   uint64_t instructions = 0;
+  // THE PROFILE: empty while off (nothing is counted); sized to `code` it counts every instruction
+  // run under its function, at the function's ENTER index (`QvmInstr::fn`).
+  std::vector<uint64_t> profile;
   std::string fault;      // empty while healthy
   int32_t fault_pc = -1;  // the instruction the fault is placed at (-1: not yet placed)
 };
@@ -164,6 +171,16 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0 = 0, int32_t a1 = 0, int32
 // Stops the running module from inside a system call: the outermost call returns with `why`.
 void qvm_raise(Qvm& vm, const std::string& why);
 void qvm_clear_fault(Qvm& vm);
+
+// Turns the profile on (every count from zero) or off (the counts dropped).
+void qvm_profile(Qvm& vm, bool on);
+struct QvmProfileRow {
+  int32_t fn = 0;  // the function, by its ENTER's instruction index
+  uint64_t instructions = 0;
+};
+// The functions that ran since the profile was turned on, the most instructions first (ties by
+// index); empty while off.
+std::vector<QvmProfileRow> qvm_profile_rows(const Qvm& vm);
 
 // Memory as the host reads and writes it. `qvm_ptr` is the address checked to hold `size` bytes
 // (null, and a fault named by `what`, when it does not); `qvm_string` the NUL-terminated text at

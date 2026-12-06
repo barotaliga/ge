@@ -492,6 +492,45 @@ TEST(a_server_nobody_named_is_noname_and_its_seats_change_while_it_runs) {
   fs::remove_all(root);
 }
 
+TEST(only_bots_on_the_server_rest_the_match_until_a_player_connects) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rest";
+  fs::remove_all(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  CHECK(q3_dedicated_game().game_speed);  // timescale and fixedtime are the core's
+  t.stall(0.5);
+  CHECK(!t.server.resting);                     // nobody on: nothing to rest
+  t.serve().host.end.bots |= uint64_t{1} << 3;  // a bot in a slot no client holds
+  CHECK(q3_dedicated_game().seated(t.server.state) == 1);
+  CHECK(q3_dedicated_game().people(t.server.state) == 0);
+  t.stall(0.5);
+  CHECK(t.server.resting && t.serve().resting);
+  const int32_t still = t.serve().time;
+  t.stall(1);
+  CHECK(t.serve().time == still);  // the level's clock stands
+  t.connect();  // the port is still read: the connection is taken and the match goes on
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK(!t.server.resting && !t.serve().resting);
+  CHECK(t.serve().time > still + 1000);
+  CHECK(q3_dedicated_game().people(t.server.state) == 1);
+  CHECK(q3_dedicated_game().seated(t.server.state) == 2);
+  // The game module's words: our own rules play here.
+  CHECK(t.type("vminfo"));
+  CHECK(t.type("vmprofile"));
+  t.run(0.1);
+  CHECK_MSG(t.printed.find("the server's own rules, built in") != std::string::npos, t.printed);
+  CHECK(t.printed.find("no game module to profile") != std::string::npos);
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
 TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_rcon";
   ge::test::clear_dir(root);
