@@ -74,6 +74,22 @@ void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& 
   }
 }
 
+void q3_roster_of(const DemoState& ds, const Q3DemoView& view, hud::Q3Roster& roster) {
+  roster.own_slot = view.player.client;
+  roster.game_type = view.game_type;
+  size_t n = 0;
+  for (size_t slot = 0; slot < ds.names.size(); ++slot) {
+    if (ds.names[slot].empty()) continue;
+    if (n == roster.players.size()) roster.players.emplace_back();
+    hud::Q3RosterPlayer& p = roster.players[n++];
+    p.name = ds.names[slot];  // the string's room kept from the last frame
+    p.slot = static_cast<int>(slot);
+    p.team = slot < view.cards.size() ? view.cards[slot].team : 0;
+    p.bot_skill = slot < view.cards.size() ? view.cards[slot].bot_skill : 0;
+  }
+  roster.players.resize(n);
+}
+
 void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput& in) {
   namespace gc = ge::classic;
   const gc::Q3PlayerState& me = view.player;
@@ -402,6 +418,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   q3_hud_names(in);
   q3_hud_fill(memory, view->player, q3_hud_clock(clock_, time, t), in);
   q3_hud_match(ds, *view, in);
+  if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();
   for (const Q3TeamMate& m : view->mates)
     mates_.push_back({m.client, m.place, m.health, m.armour, m.weapon, m.powers});

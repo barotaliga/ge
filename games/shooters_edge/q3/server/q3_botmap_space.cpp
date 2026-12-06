@@ -66,8 +66,10 @@ V3 leaf_middle(const mapc::Tree& tree, const mapc::Node& leaf) {
 }
 
 // A leaf with no room inside: every corner of its portals on one of their planes (two cuts the
-// tree made a hair apart). Its portals would join what lies either side of it.
-bool flat_leaf(const mapc::Tree& tree, const mapc::Planes& planes, const mapc::Node& leaf) {
+// tree made a hair apart), that plane in `*flat_plane`. Its portals would join what lies either
+// side of it.
+bool flat_leaf(const mapc::Tree& tree, const mapc::Planes& planes, const mapc::Node& leaf,
+               PlaneD* flat_plane) {
   for (const int pid : leaf.portals) {
     const PlaneD pl = planes.canonical(tree.portals[static_cast<size_t>(pid)].plane);
     bool flat = true;
@@ -76,9 +78,32 @@ bool flat_leaf(const mapc::Tree& tree, const mapc::Planes& planes, const mapc::N
         flat = flat && std::abs(mapc::dist(pl, c)) < kFlat;
       if (!flat) break;
     }
-    if (flat) return true;
+    if (flat) {
+      *flat_plane = pl;
+      return true;
+    }
   }
   return false;
+}
+
+// The boxes that fit beside a flat leaf on both of its broad sides: across a portal parallel to
+// its plane, one leaf in front and one behind that both take the box.
+int32_t fits_across(const mapc::Tree& tree, const mapc::Planes& planes, size_t leaf,
+                    const PlaneD& flat_plane, const std::vector<int32_t>& fits) {
+  constexpr double kParallel = 0.999;
+  int32_t front = 0, back = 0;
+  for (const int pid : tree.nodes[leaf].portals) {
+    const mapc::Portal& portal = tree.portals[static_cast<size_t>(pid)];
+    const double along = mapc::dot(planes.canonical(portal.plane).n, flat_plane.n);
+    if (std::abs(along) < kParallel) continue;
+    const bool leaf_in_front = portal.nodes[0] == static_cast<int>(leaf);
+    const int other = portal.nodes[leaf_in_front ? 1 : 0];
+    if (other < 0) continue;
+    // The other leaf lies on the side of the portal's plane the flat leaf does not.
+    const bool other_in_front = (along > 0) == !leaf_in_front;
+    (other_in_front ? front : back) |= fits[static_cast<size_t>(other)];
+  }
+  return front & back;
 }
 
 // Whether `p` lies inside the brush, clear of its sides.
@@ -256,9 +281,36 @@ Solid solid_of(const br::Map& m, uint32_t brush, const V3& at) {
   return s;
 }
 
+// The planes of the world's patches, each kept once: a curve's facets land a hair apart, and two
+// near-parallel cuts a hair apart leave a sliver no trace crosses cleanly, so a plane all but
+// equal to one already kept is taken as that one, and one all but axial is made axial at a whole
+// quarter unit.
+class PatchPlanes {
+ public:
+  PlaneD take(PlaneD pl) {
+    for (size_t k = 0; k < 3; ++k) {
+      if (std::abs(pl.n[k]) < kAxial) continue;
+      const double sign = pl.n[k] < 0 ? -1 : 1;
+      pl.n = {0, 0, 0};
+      pl.n[k] = sign;
+      pl.d = std::round(pl.d * 4) / 4;
+      return pl;
+    }
+    for (const PlaneD& kept : kept_)
+      if (mapc::dot(kept.n, pl.n) > kNear && std::abs(kept.d - pl.d) < kNearDist) return kept;
+    kept_.push_back(pl);
+    return pl;
+  }
+
+ private:
+  static constexpr double kNear = 0.9999, kNearDist = 0.1;
+  std::vector<PlaneD> kept_;
+};
+
 // Every patch of the world a player stands on, one slab a facet.
 void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
   const br::Model& world = m.models[0];
+  PatchPlanes kept;
   for (size_t g = 0; g < m.patch_grids.size() && g < m.patch_solids.size(); ++g) {
     const uint32_t surface = m.patch_grids[g].surface;
     if (surface < world.first_surface || surface >= world.first_surface + world.surface_count)
@@ -268,7 +320,7 @@ void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
     const br::PatchSolid& ps = m.patch_solids[g];
     const auto plane = [&](int32_t index, bool turn) {
       const br::PatchPlane& p = ps.planes[static_cast<size_t>(index)];
-      PlaneD pl{{p.n[0], p.n[1], p.n[2]}, p.d};
+      const PlaneD pl = kept.take({{p.n[0], p.n[1], p.n[2]}, p.d});
       return turn ? mapc::flip(pl) : pl;
     };
     for (const br::PatchFacet& f : ps.facets) {
@@ -476,10 +528,6 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
     }
     // A sliver the tree's cuts lost its piece in: an open leaf whose middle a grown brush holds
     // is that brush's, the same as one it kept a piece of.
-    if ((every & ~blocked) != 0 && flat_leaf(out.tree, out.planes, node)) {
-      blocked = every;
-      out.flat += 1;
-    }
     if ((every & ~blocked) != 0) {
       const V3 mid = leaf_middle(out.tree, node);
       for (size_t b = 0; b < grown_brushes.size(); ++b) {
@@ -494,6 +542,25 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
     node.contents = fits == 0 ? mapc::kSolid : compiler_contents(held);
     out.presence[n] = fits;
     out.holds[n] = fits == 0 ? 0 : held;
+  }
+  // A flat leaf is filled until the flood has run (a hair inside a wall would join the rooms at
+  // its ends, or a room to the void); after it, one between two open places is opened again.
+  struct Flat {
+    size_t leaf;
+    PlaneD plane;
+    int32_t fits, held;
+  };
+  std::vector<Flat> flats;
+  for (size_t n = 0; n < out.tree.nodes.size(); ++n) {
+    mapc::Node& node = out.tree.nodes[n];
+    if (node.plane >= 0 || node.outside || out.presence[n] == 0) continue;
+    PlaneD flat_plane;
+    if (!flat_leaf(out.tree, out.planes, node, &flat_plane)) continue;
+    flats.push_back({n, flat_plane, out.presence[n], out.holds[n]});
+    node.contents = mapc::kSolid;
+    out.presence[n] = 0;
+    out.holds[n] = 0;
+    out.flat += 1;
   }
 
   // The flood from where players are put and items lie (a spot a mapper marked anywhere else, a
@@ -522,6 +589,30 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
     return false;
   }
   out.open_to_void = flood(out, seeds);
+  std::vector<int32_t> reached_fits(out.tree.nodes.size(), 0);
+  for (size_t n = 0; n < out.tree.nodes.size(); ++n)
+    if (out.tree.nodes[n].reached >= 0) reached_fits[n] = out.presence[n];
+  // Flat leaves may lie stacked: one looks through another to what lies beyond, so a stack
+  // between two rooms opens and one against a wall or the void stays shut.
+  for (const Flat& f : flats) reached_fits[f.leaf] = f.fits;
+  for (const Flat& f : flats) {
+    const int32_t fits = f.fits & fits_across(out.tree, out.planes, f.leaf, f.plane, reached_fits);
+    if (fits == 0) continue;
+    mapc::Node& node = out.tree.nodes[f.leaf];
+    for (const int pid : node.portals) {
+      const mapc::Portal& portal = out.tree.portals[static_cast<size_t>(pid)];
+      const int other = portal.nodes[portal.nodes[0] == static_cast<int>(f.leaf) ? 1 : 0];
+      if (other >= 0 && out.tree.nodes[static_cast<size_t>(other)].reached >= 0) {
+        node.reached = out.tree.nodes[static_cast<size_t>(other)].reached;
+        break;
+      }
+    }
+    node.contents = compiler_contents(f.held);
+    out.presence[f.leaf] = fits;
+    out.holds[f.leaf] = f.held;
+    out.flat -= 1;
+    out.reopened += 1;
+  }
   for (size_t n = 0; n < out.tree.nodes.size(); ++n) {
     const mapc::Node& node = out.tree.nodes[n];
     if (node.plane >= 0 || node.outside) continue;
