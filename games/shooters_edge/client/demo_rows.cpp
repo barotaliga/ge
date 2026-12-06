@@ -272,28 +272,26 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
   }
 }
 
+// `x` divided by 2^`s` (s >= 1), ties to the even quotient.
+uint32_t shift_to_even(uint32_t x, int s) {
+  const uint32_t below = x & ((1u << s) - 1), tie = 1u << (s - 1);
+  const uint32_t q = x >> s;
+  return q + ((below > tie || (below == tie && (q & 1u) != 0)) ? 1u : 0u);
+}
+
 uint16_t half_of(float v) {
-  uint32_t f = 0;
-  std::memcpy(&f, &v, 4);
-  const uint32_t sign = (f >> 16) & 0x8000u;
-  const uint32_t exp = (f >> 23) & 0xffu;
-  uint32_t man = f & 0x7fffffu;
-  if (exp == 0xffu) return static_cast<uint16_t>(sign | 0x7c00u | (man != 0 ? 0x200u : 0u));
-  const int e = static_cast<int>(exp) - 127 + 15;
-  if (e >= 31) return static_cast<uint16_t>(sign | 0x7c00u);
-  if (e <= 0) {  // a subnormal half, or zero
-    if (e < -10) return static_cast<uint16_t>(sign);
-    man |= 0x800000u;
-    const int shift = 14 - e;
-    uint32_t h = man >> shift;
-    const uint32_t rest = man & ((1u << shift) - 1), half = 1u << (shift - 1);
-    if (rest > half || (rest == half && (h & 1u) != 0)) ++h;
-    return static_cast<uint16_t>(sign | h);
-  }
-  uint32_t h = (static_cast<uint32_t>(e) << 10) | (man >> 13);
-  const uint32_t rest = man & 0x1fffu;
-  if (rest > 0x1000u || (rest == 0x1000u && (h & 1u) != 0)) ++h;  // may carry into the exponent
-  return static_cast<uint16_t>(sign | h);
+  uint32_t bits = 0;
+  std::memcpy(&bits, &v, 4);
+  const auto top = static_cast<uint16_t>((bits >> 16) & 0x8000u);
+  const uint32_t mag = bits & 0x7fffffffu;
+  if (mag > 0x7f800000u) return static_cast<uint16_t>(top | 0x7e00u);   // not a number
+  if (mag >= 0x47800000u) return static_cast<uint16_t>(top | 0x7c00u);  // past the halves' range
+  if (mag >= 0x38800000u)  // a normal half: the exponent's bias moved, the 13 low bits rounded off
+    return static_cast<uint16_t>(top | shift_to_even(mag - 0x38000000u, 13));
+  const int biased = static_cast<int>(mag >> 23);
+  if (biased < 102) return top;  // under half the smallest step: zero
+  // A subnormal half counts steps of 2^-24: the full significand shifted down to them.
+  return static_cast<uint16_t>(top | shift_to_even((mag & 0x7fffffu) | 0x800000u, 126 - biased));
 }
 
 float float_of_half(uint16_t h) {
