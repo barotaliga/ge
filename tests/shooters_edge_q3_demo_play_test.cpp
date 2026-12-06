@@ -331,7 +331,7 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   std::vector<std::string> many;
   many.reserve(10);
   for (int i = 0; i < 10; ++i) many.push_back("tchat \"(Bo): " + std::to_string(i) + "\"");
-  CHECK(cl::open_demo(voted({{"tchat \"(Ann): left\"", "chat \"Cy: hi\""}, many}), d, error));
+  CHECK(cl::open_demo(commanded({{"tchat \"(Ann): left\"", "chat \"Cy: hi\""}, many}), d, error));
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
   CHECK(view != nullptr && view->team_said == 1 && view->team_lines[0] == "(Ann): left");
@@ -345,8 +345,8 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
 TEST(the_team_mates_told_of_and_the_levels_places_are_read) {
   cl::Demo d;
   std::string error;
-  CHECK(cl::open_demo(voted({{"cs 609 \"Red Base\"", "tinfo 2  3 1 85 30 2 2  7 0 -5 0 9 0"},
-                             {"tinfo 3  4 1 50 50 3 0"}}),
+  CHECK(cl::open_demo(commanded({{"cs 609 \"Red Base\"", "tinfo 2  3 1 85 30 2 2  7 0 -5 0 9 0"},
+                                 {"tinfo 3  4 1 50 50 3 0"}}),
                       d, error));
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
   const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
