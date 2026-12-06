@@ -8,6 +8,8 @@
 
 #include <iterator>
 
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+
 namespace ge::classic {
 namespace {
 
@@ -119,6 +121,58 @@ void q3_count_down_words(int32_t starts, int32_t time_ms, Q3CountDown& kept,
   if (before <= 0) out.push_back({"feedback/prepare.wav"});
   const int32_t second = std::max(0, (starts - time_ms) / 1000);
   if (std::exchange(kept.second, second) != second && second < 3) out.push_back({kSeconds[second]});
+}
+
+void q3_team_call_words(const Q3TeamCallAsk& ask, std::vector<Q3Word>& out) {
+  const auto say = [&](std::string_view file) { out.push_back({file, kQ3WordHoldMs}); };
+  const bool red = ask.team == kQ3TeamRed, blue = ask.team == kQ3TeamBlue;
+  // A flag taken: said to the side that lost it and the side that took it, not to whoever holds it.
+  const auto taken = [&](bool held, bool takers_side, bool losers_side) {
+    if (held || !ask.flags) return;
+    if (losers_side)
+      say("teamplay/voc_enemy_flag.wav");
+    else if (takers_side)
+      say("teamplay/voc_team_flag.wav");
+  };
+  switch (ask.call) {
+    case kQ3CallRedCapture:
+    case kQ3CallBlueCapture:
+      say((ask.call == kQ3CallRedCapture ? red : blue) ? "teamplay/flagcapture_yourteam.wav"
+                                                       : "teamplay/flagcapture_opponent.wav");
+      break;
+    case kQ3CallRedReturn:
+    case kQ3CallBlueReturn: {
+      const bool of_red = ask.call == kQ3CallRedReturn;
+      say((of_red ? red : blue) ? "teamplay/flagreturn_yourteam.wav"
+                                : "teamplay/flagreturn_opponent.wav");
+      if (ask.flags)
+        say(of_red ? "teamplay/voc_blue_returned.wav" : "teamplay/voc_red_returned.wav");
+      break;
+    }
+    case kQ3CallRedTaken:
+      taken(ask.blue_flag || ask.neutral_flag, red, blue);
+      break;
+    case kQ3CallBlueTaken:
+      taken(ask.red_flag || ask.neutral_flag, blue, red);
+      break;
+    case kQ3CallRedScored:
+      say("teamplay/voc_red_scores.wav");
+      break;
+    case kQ3CallBlueScored:
+      say("teamplay/voc_blue_scores.wav");
+      break;
+    case kQ3CallRedTookLead:
+      say("feedback/redleads.wav");
+      break;
+    case kQ3CallBlueTookLead:
+      say("feedback/blueleads.wav");
+      break;
+    case kQ3CallTeamsTied:
+      say("feedback/teamstied.wav");
+      break;
+    default:
+      break;  // a base under attack, a far blast: no word in this game
+  }
 }
 
 }  // namespace ge::classic
