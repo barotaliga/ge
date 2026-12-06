@@ -46,6 +46,7 @@
 #include "server/console_log.hpp"
 #include "server/demo_folder.hpp"
 #include "server/demo_master.hpp"
+#include "server/error_storm.hpp"
 #include "server/hand_record.hpp"
 #include "server/macros.hpp"
 #include "server/net_restart.hpp"
@@ -394,6 +395,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (!said.empty()) std::printf("%s: %s\n", game.binary, said.c_str());
   }
   Server s;
+  ErrorStorm storm_watch;  // recoverable errors in a row (error_storm.hpp)
   s.features = &features;
   sync_created(con, c, game, nullptr);
   c.admin_info = [&con] {
@@ -953,8 +955,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     router.r.said.clear();
     // A recoverable error the game raised: its players dropped, or the process ended with it.
     if (game.drop_error != nullptr && s.state != nullptr) {
-      const std::string e = game.drop_error(s.state);
-      if (!e.empty() && c.fatal_errors != 0) {
+      std::string e = game.drop_error(s.state);
+      // The fourth in a row, each close behind the last, is fatal whatever sv_fatalerror says.
+      const bool storm =
+          !e.empty() &&
+          error_storm(storm_watch, std::chrono::duration_cast<std::chrono::microseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch())
+                                       .count());
+      if (storm) e += " (" + std::to_string(kStormErrors) + " errors in a row)";
+      if (!e.empty() && (c.fatal_errors != 0 || storm)) {
         if (game.crash != nullptr) game.crash(s.state, "Server fatal crashed: " + e + "\n");
         if (g_log.file != nullptr) {
           std::fputs(("FATAL: " + e + "\n").c_str(), g_log.file);
