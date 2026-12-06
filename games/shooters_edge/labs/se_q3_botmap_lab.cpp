@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -24,13 +25,16 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
+#include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
+#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
@@ -41,6 +45,7 @@ namespace br = ge::brush;
 namespace sv = shooters_edge::server;
 namespace lb = shooters_edge::labs;
 namespace mapc = ge::brush::mapc;
+namespace sh = ge::shooter;
 
 constexpr gl::Rgba kAgree{90, 230, 120, 255}, kSolid{255, 70, 60, 255}, kOther{250, 190, 60, 255};
 
@@ -203,6 +208,7 @@ void report_space(gl::Lab& lab, const sv::Q3BotSpace& s, const std::string& show
   row("open-to-void", s.open_to_void ? 1 : 0);
   row("mended-leaves", s.mended);
   row("flat-leaves", s.flat);
+  row("reopened-leaves", s.reopened);
   row("left-out", static_cast<int64_t>(s.warnings.size()));
   for (size_t k = 0; k < s.warnings.size() && k < 10; ++k) lab.note(s.warnings[k]);
   lab.table(t);
@@ -379,6 +385,228 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   report_clusters(lab, ways.clusters, nullptr, std::string(id) + ".clusters");
 }
 
+std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, places); }
+
+// The route times between the map's items, built against shipped: a bot picks its next item by
+// the time to it, so a bot map that times its routes long or short sends bots elsewhere.
+// The area a bot stands in at an item: the first open area at or a little above the item, then
+// the floor under it, as the item falls to it (and a map may part a room's air from the thin
+// floor area below it).
+int32_t stand_area(const sv::Q3Aas& aas, sh::Vec3f at) {
+  for (const float up : {0.0f, 16.0f, 32.0f}) {
+    const sh::Vec3f from{at.x, at.y, at.z + up};
+    const int32_t a = sv::q3_aas_area_at(aas, from);
+    if (a <= 0) continue;
+    if (aas.settings[static_cast<size_t>(a)].flags & sv::kQ3AasGrounded) return a;
+    const sv::Q3AasHit down = sv::q3_aas_trace(aas, from, {from.x, from.y, from.z - 512},
+                                               sv::kQ3AasPresenceCrouch, nullptr, -1);
+    const int32_t floor = down.start_solid ? 0 : sv::q3_aas_area_at(aas, down.end);
+    if (floor > 0 && (aas.settings[static_cast<size_t>(floor)].flags & sv::kQ3AasGrounded))
+      return floor;
+  }
+  return 0;
+}
+
+void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
+                        const sv::Q3Aas& shipped) {
+  std::vector<sh::Vec3f> items;
+  std::vector<std::string> names;
+  for (const br::Entity& e : map.entities) {
+    const std::string cls = e.get("classname");
+    if (cls.rfind("weapon_", 0) == 0 || cls.rfind("item_", 0) == 0 || cls.rfind("ammo_", 0) == 0) {
+      items.push_back(sv::q3_botmap_point(e.get("origin")));
+      names.push_back(cls + " at " + e.get("origin"));
+    }
+  }
+  std::vector<int> lost_from(items.size()), lost_to(items.size());  // routes only shipped has
+  sv::Q3AasRoutes b_routes = sv::q3_aas_routes(built), s_routes = sv::q3_aas_routes(shipped);
+  double b_sum = 0, s_sum = 0;
+  int pairs = 0, b_only = 0, s_only = 0;
+  std::vector<double> ratios;
+  struct Slow {
+    int32_t extra, built, shipped;
+    size_t from, to;
+  };
+  std::vector<Slow> slow;
+  for (size_t i = 0; i < items.size(); ++i)
+    for (size_t j = 0; j < items.size(); ++j) {
+      if (i == j) continue;
+      const int32_t bf = stand_area(built, items[i]), bt = stand_area(built, items[j]);
+      const int32_t sf = stand_area(shipped, items[i]), st = stand_area(shipped, items[j]);
+      int32_t b_time = 0, s_time = 0, way = 0;
+      const bool b_ok =
+          bf > 0 && bt > 0 &&
+          sv::q3_aas_route(b_routes, bf, &items[i], bt, sv::q3tfl::kDefault, b_time, way);
+      const bool s_ok =
+          sf > 0 && st > 0 &&
+          sv::q3_aas_route(s_routes, sf, &items[i], st, sv::q3tfl::kDefault, s_time, way);
+      if (b_ok && s_ok) {
+        ++pairs;
+        b_sum += b_time;
+        s_sum += s_time;
+        if (s_time > 0) ratios.push_back(static_cast<double>(b_time) / s_time);
+        if (b_time > s_time) slow.push_back({b_time - s_time, b_time, s_time, i, j});
+      } else if (b_ok) {
+        ++b_only;
+      } else if (s_ok) {
+        ++s_only;
+        ++lost_from[i];
+        ++lost_to[j];
+      }
+    }
+  std::sort(ratios.begin(), ratios.end());
+  const double median = ratios.empty() ? 0 : ratios[ratios.size() / 2];
+  gl::LabTable t{"route times between the map's items, built against shipped (hundredths of a s)",
+                 {"what", "value"},
+                 {}};
+  t.rows.push_back({"items", std::to_string(items.size())});
+  t.rows.push_back({"pairs routed in both", std::to_string(pairs)});
+  t.rows.push_back({"routed only in the built map", std::to_string(b_only)});
+  t.rows.push_back({"routed only in the shipped map", std::to_string(s_only)});
+  t.rows.push_back({"mean time, built", fixed(pairs > 0 ? b_sum / pairs : 0, 0)});
+  t.rows.push_back({"mean time, shipped", fixed(pairs > 0 ? s_sum / pairs : 0, 0)});
+  t.rows.push_back({"median built / shipped", fixed(median, 2)});
+  lab.table(t);
+  gl::LabTable lost{"items the built map routes to or from less than the shipped map does",
+                    {"item", "routes from it lost", "routes to it lost"},
+                    {}};
+  for (size_t i = 0; i < items.size(); ++i)
+    if (lost_from[i] + lost_to[i] > 0)
+      lost.rows.push_back({names[i], std::to_string(lost_from[i]), std::to_string(lost_to[i])});
+  if (!lost.rows.empty()) lab.table(lost);
+  std::sort(slow.begin(), slow.end(),
+            [](const Slow& a, const Slow& b) { return a.extra > b.extra; });
+  gl::LabTable slowest{"the item routes the built map makes slowest against the shipped map",
+                       {"from", "to", "built", "shipped"},
+                       {}};
+  for (size_t k = 0; k < slow.size() && k < 12; ++k)
+    slowest.rows.push_back({names[slow[k].from], names[slow[k].to], std::to_string(slow[k].built),
+                            std::to_string(slow[k].shipped)});
+  if (!slowest.rows.empty()) lab.table(slowest);
+  lab.metric("item-routes.pairs", pairs, "count");
+  lab.metric("item-routes.built-only", b_only, "count");
+  lab.metric("item-routes.shipped-only", s_only, "count");
+  lab.metric("item-routes.time-ratio", pairs > 0 && s_sum > 0 ? b_sum / s_sum : 0, "ratio");
+  lab.metric("item-routes.median-ratio", median, "ratio");
+}
+
+// `--path=x y z;x y z`: the ways a bot takes from the first point to the second in each map,
+// one row a way: its kind, where it starts and ends, and the time left from there.
+void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped) {
+  sh::Vec3f a{}, b{};
+  if (std::sscanf(std::string(lab.arg("path")).c_str(), "%f %f %f;%f %f %f", &a.x, &a.y, &a.z, &b.x,
+                  &b.y, &b.z) != 6)
+    return;
+  gl::LabTable t{"the ways from one probed point to the other",
+                 {"map", "step", "kind", "from", "to", "time left"},
+                 {}};
+  const auto corner = [](sh::Vec3f v) {
+    return std::to_string(static_cast<int>(v.x)) + ' ' + std::to_string(static_cast<int>(v.y)) +
+           ' ' + std::to_string(static_cast<int>(v.z));
+  };
+  const auto walk = [&](const char* which, const sv::Q3Aas& aas) {
+    sv::Q3AasRoutes routes = sv::q3_aas_routes(aas);
+    int32_t area = stand_area(aas, a);
+    const int32_t goal = stand_area(aas, b);
+    sh::Vec3f at = a;
+    for (int step = 0; step < 200 && area > 0 && area != goal; ++step) {
+      int32_t time = 0, way = 0;
+      if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way) || way <= 0) {
+        t.rows.push_back({which, std::to_string(step), "no route", corner(at), "-", "-"});
+        return;
+      }
+      const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
+      const auto kind = sv::q3_travel_of(w);
+      if (kind != sv::Q3Travel::walk || step == 0 || lab.arg_bool("path-walks"))
+        t.rows.push_back({which, std::to_string(step), std::to_string(static_cast<int>(kind)),
+                          corner(w.start), corner(w.end), std::to_string(time)});
+      area = w.area;
+      at = w.end;
+    }
+  };
+  walk("built", built);
+  if (shipped != nullptr) walk("shipped", *shipped);
+  lab.table(t);
+}
+
+// `--probe=x y z;...`: the area at each point in the built bot map and the shipped one, what it
+// holds, and the ways into and out of it by kind: where bots die, this says how they got there.
+void report_probes(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped) {
+  gl::LabTable t{
+      "the areas at the probed points",
+      {"point", "map", "area", "box", "holds", "flags", "ways in (kind from-area)", "ways out"},
+      {}};
+  const auto line = [&](const std::string& point, const char* which, const sv::Q3Aas& aas,
+                        sh::Vec3f at) {
+    const int32_t area = sv::q3_aas_area_at(aas, at);
+    if (area <= 0) {
+      t.rows.push_back({point, which, std::to_string(area), "-", "-", "-", "-", "-"});
+      return;
+    }
+    const sv::Q3AasAreaSettings& set = aas.settings[static_cast<size_t>(area)];
+    std::string in, out;
+    for (size_t a = 1; a < aas.settings.size(); ++a)
+      for (int32_t w = 0; w < aas.settings[a].way_count; ++w) {
+        const sv::Q3AasWay& way =
+            aas.ways[static_cast<size_t>(aas.settings[a].first_way) + static_cast<size_t>(w)];
+        if (way.area != area) continue;
+        in += std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(a) +
+              "; ";
+      }
+    for (int32_t w = 0; w < set.way_count; ++w) {
+      const sv::Q3AasWay& way =
+          aas.ways[static_cast<size_t>(set.first_way) + static_cast<size_t>(w)];
+      out +=
+          std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(way.area);
+      if (sv::q3_travel_of(way) != sv::Q3Travel::walk)
+        out += " (" + std::to_string(static_cast<int>(way.end.x)) + ' ' +
+               std::to_string(static_cast<int>(way.end.y)) + ' ' +
+               std::to_string(static_cast<int>(way.end.z)) + ')';
+      out += "; ";
+    }
+    const sv::Q3AasArea& box = aas.areas[static_cast<size_t>(area)];
+    const auto corner = [](sh::Vec3f v) {
+      return std::to_string(static_cast<int>(v.x)) + ' ' + std::to_string(static_cast<int>(v.y)) +
+             ' ' + std::to_string(static_cast<int>(v.z));
+    };
+    std::string faces;
+    for (int32_t f = 0; f < box.face_count; ++f) {
+      const int32_t signed_face =
+          aas.face_index[static_cast<size_t>(box.first_face) + static_cast<size_t>(f)];
+      const sv::Q3AasFace& face = aas.faces[static_cast<size_t>(std::abs(signed_face))];
+      const sv::Q3AasPlane& pl = aas.planes[static_cast<size_t>(face.plane)];
+      const float nz = signed_face < 0 ? -pl.normal.z : pl.normal.z;
+      if (nz < 0.7f && !lab.arg_bool("probe-faces")) continue;  // only the faces under the area
+      if (lab.arg_bool("probe-faces"))
+        faces +=
+            "n" +
+            std::to_string(static_cast<int>((signed_face < 0 ? -pl.normal.x : pl.normal.x) * 100)) +
+            "," +
+            std::to_string(static_cast<int>((signed_face < 0 ? -pl.normal.y : pl.normal.y) * 100)) +
+            "," + std::to_string(static_cast<int>(nz * 100)) + " ";
+      const int32_t other = face.front == area ? face.back : face.front;
+      faces += "k" + std::to_string(face.flags) + ">" + std::to_string(other) + " d" +
+               std::to_string(static_cast<int>(pl.dist)) + "; ";
+    }
+    t.rows.push_back({point, which, std::to_string(area),
+                      corner(box.mins) + " .. " + corner(box.maxs) + " p" +
+                          std::to_string(set.presence) +
+                          " under: " + faces.substr(0, lab.arg_bool("probe-faces") ? 2000 : 160),
+                      std::to_string(set.contents), std::to_string(set.flags), in.substr(0, 200),
+                      out.substr(0, 600)});
+  };
+  for (std::string_view rest = lab.arg("probe"); !rest.empty();) {
+    const size_t end = std::min(rest.find(';'), rest.size());
+    const std::string point(rest.substr(0, end));
+    rest.remove_prefix(std::min(end + 1, rest.size()));
+    sh::Vec3f at{};
+    if (std::sscanf(point.c_str(), "%f %f %f", &at.x, &at.y, &at.z) != 3) continue;
+    line(point, "built", built, at);
+    if (shipped != nullptr) line(point, "shipped", *shipped, at);
+  }
+  if (!t.rows.empty()) lab.table(t);
+}
+
 void run(gl::Lab& lab) {
   const std::string pack = lab.arg("pack"), name = lab.arg("map");
   if (pack.empty()) {
@@ -506,6 +734,9 @@ void run(gl::Lab& lab) {
   }
   report_ways(lab, ways, has_shipped ? &shipped : nullptr, "ways");
   report_clusters(lab, ways.clusters, has_shipped ? &shipped : nullptr, "clusters");
+  report_probes(lab, stored, has_shipped ? &shipped : nullptr);
+  report_path(lab, stored, has_shipped ? &shipped : nullptr);
+  if (has_shipped) report_item_routes(lab, map, stored, shipped);
   lb::Plan clusters_plan = lb::plan_of(map);
   draw_fills(clusters_plan, cluster_floors(stored));
   lab.shot({"clusters",
@@ -578,7 +809,11 @@ const gl::LabSpec kSpec{
     "and ducked, cut into areas and joined by ways as the shipped bot map is?",
     {{"pack", "", "a pack of the game's (pak0.pk3) to read the map and its bot map from"},
      {"map", "q3dm17", "the map read with --pack"},
-     {"write-aas", "", "a file to write the built bot map to (for a pack the brain's lab reads)"}},
+     {"write-aas", "", "a file to write the built bot map to (for a pack the brain's lab reads)"},
+     {"probe", "", "points 'x y z;x y z': the area at each in both bot maps and its ways"},
+     {"path", "", "two points 'x y z;x y z': the ways from the first to the second in both maps"},
+     {"path-walks", "", "with --path, every walk too (else only the other ways)"},
+     {"probe-faces", "", "with --probe, every face of the area (else only those under it)"}},
     "",
     run,
 };

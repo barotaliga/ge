@@ -609,8 +609,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   }
   d.vertices = r::make_buffer(device, "bsp.vertices", scene.vertices.size() * sizeof(DrawVertex),
                               wgpu::BufferUsage::Vertex);
-  device.queue.WriteBuffer(d.vertices, 0, scene.vertices.data(),
-                           scene.vertices.size() * sizeof(DrawVertex));
+  // A face that shines or reflects carries it in its vertices' kind (draw_data.hpp's kKindFinish).
+  std::vector<DrawVertex> marked = scene.vertices;
+  for (size_t i = 0; i < marked.size() && i < scene.marks.size(); ++i)
+    marked[i].kind |= scene.marks[i];
+  device.queue.WriteBuffer(d.vertices, 0, marked.data(), marked.size() * sizeof(DrawVertex));
   d.indices = r::make_buffer(device, "bsp.indices", std::max<size_t>(sorted.size(), 3) * 4,
                              wgpu::BufferUsage::Index | wgpu::BufferUsage::Storage);
   if (!sorted.empty()) device.queue.WriteBuffer(d.indices, 0, sorted.data(), sorted.size() * 4);
@@ -1545,7 +1548,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                   ? style_level_glided(d.light_styles[size_t(k)], view.time_s)
                   : style_level(d.light_styles[size_t(k)], view.time_s));
   const double veil = o.sky_light * o.sky_seen;
-  set4(d.staged.veil, veil * o.sky_tint[0], veil * o.sky_tint[1], veil * o.sky_tint[2], 1);
+  set4(d.staged.veil, veil * o.sky_tint[0], veil * o.sky_tint[1], veil * o.sky_tint[2],
+       s.full_light);
   if (s.sky_texture < s.map.textures.size()) {
     // The sky texture's rectangle: any vertex of a sky face carries it.
     for (size_t k = 0; k < s.vertices.size(); ++k) {

@@ -587,6 +587,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int32_t chain_node = -1;   // the goal chained on past it (`chains`, pilot.hpp `pilot_chain`)
   int32_t chain_item = -1;   // and its item, when an item's
   int32_t want_weapon = 0;   // the number (1..8) asked for; 0 none pending
+  int32_t net_slot = 0;      // (net) the weapon a trained net would fire with here (0: none)
   int32_t asked_weapon = 0;  // the number the last impulse asked for (`rlback`)
   int32_t after_left = 0;    // (`afterfire`) rockets left for the one last lost from sight
   double ear_fired = -1;     // (`earfire`) the sound last fired at: its time heard

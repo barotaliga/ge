@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +66,7 @@ struct Watch {
   double run = 0;
   bool was_alive = false, seen = false;
   sh::Vec3f last;
+  std::string way = "-";  // the last way it took out of a harmless area
 };
 
 void run(gl::Lab& lab) {
@@ -121,6 +124,7 @@ void run(gl::Lab& lab) {
   const int frames = static_cast<int>(seconds * 1000 / bt::kPilotMsec);
   std::array<double, gc::kQ3WeaponCount> firing_with{};  // frames fired, by weapon number
   std::vector<Watch> watch(sh::kMaxClients);
+  std::vector<std::vector<std::string>> died;  // a row a death: who, when, where, mood, way
   std::vector<std::string> said;  // the chat lines, as the first bot heard them, with the time
   // Every line once, however many players it went to (a whisper goes to two, a team line to the
   // team, the rest to all).
@@ -149,10 +153,31 @@ void run(gl::Lab& lab) {
       if (w.was_alive && !alive) {
         w.deaths++;
         w.deaths_at.push_back(at);
+        std::string mood = "-";
+        if (s.brains && s.brains->minds[static_cast<size_t>(slot)])
+          for (const MoodRow& row : kMoods)
+            if (s.brains->minds[static_cast<size_t>(slot)]->mood == row.mood) mood = row.name;
+        died.push_back({sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")),
+                        fixed(s.time_ms * 0.001, 1),
+                        fixed(at.x, 0) + " " + fixed(at.y, 0) + " " + fixed(at.z, 0), mood, w.way});
       }
       if (alive && w.seen && w.was_alive) {
         const double step = sh::length(at - w.last);
         if (step < 200) w.run += step;  // more is a teleport or a respawn
+      }
+      // The way it last took out of an area with no harm in it: kind, areas, where it began.
+      if (alive && s.brains && s.brains->minds[static_cast<size_t>(slot)]) {
+        const sv::Q3Mind& m = *s.brains->minds[static_cast<size_t>(slot)];
+        const sv::Q3Aas& aas = *s.brains->lib.aas;
+        const auto n = static_cast<size_t>(m.move.last_way);
+        const auto from = static_cast<size_t>(m.move.last_area);
+        if (n > 0 && n < aas.ways.size() && from > 0 && from < aas.settings.size() &&
+            (aas.settings[from].contents & (sv::kQ3AasLava | sv::kQ3AasSlime)) == 0) {
+          const sv::Q3AasWay& way = aas.ways[n];
+          w.way = std::to_string(static_cast<int>(sv::q3_travel_of(way))) + " " +
+                  std::to_string(from) + ">" + std::to_string(way.area) + " at " +
+                  fixed(way.start.x, 0) + " " + fixed(way.start.y, 0) + " " + fixed(way.start.z, 0);
+        }
       }
       w.was_alive = alive;
       w.seen = true;
@@ -229,6 +254,41 @@ void run(gl::Lab& lab) {
       lab.metric("firing.weapon" + std::to_string(n), firing_with[static_cast<size_t>(n)],
                  "frames");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
+  // The match log's deaths by their cause (a frag, the bot's own blast, the map: a fall, lava,
+  // the void) and its pickups: a bot map that leads bots astray shows here first.
+  double frags = 0, own = 0, world = 0, pickups = 0;
+  std::map<std::string, double> world_by;  // the map's deaths by how
+  // The map's own ways to die, by the log's means number (the rest by number).
+  const std::map<std::string, std::string> kHow{{"14", "drowned"}, {"15", "slime"}, {"16", "lava"},
+                                                {"17", "crushed"}, {"19", "fall"},  {"22", "hurt"}};
+  for (std::string_view rest = s.game.log; !rest.empty();) {
+    const size_t end = std::min(rest.find('\n'), rest.size());
+    const std::string_view line = rest.substr(0, end);
+    rest.remove_prefix(std::min(end + 1, rest.size()));
+    if (line.find(" Item: ") != std::string_view::npos) pickups++;
+    const size_t at = line.find(" Kill: ");
+    if (at == std::string_view::npos) continue;
+    const std::vector<std::string_view> words = sv::q3_split_words(line.substr(at + 7));
+    if (words.size() < 2) continue;
+    const int killer = std::atoi(std::string(words[0]).c_str());
+    const int victim = std::atoi(std::string(words[1]).c_str());
+    if (killer == gc::kQ3EntityWorld) {
+      world++;
+      if (words.size() > 2) {
+        const std::string means(words[2].substr(0, words[2].find(':')));
+        const auto how = kHow.find(means);
+        world_by[how != kHow.end() ? how->second : "means" + means]++;
+      }
+    } else if (killer == victim)
+      own++;
+    else
+      frags++;
+  }
+  lab.metric("deaths.frag", frags, "deaths");
+  lab.metric("deaths.own", own, "deaths");
+  lab.metric("deaths.world", world, "deaths");
+  for (const auto& [how, count] : world_by) lab.metric("deaths.world." + how, count, "deaths");
+  lab.metric("pickups", pickups, "items");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
   if (s.brains) {
     lab.metric("air-goals", s.brains->air_goals, "goals");
@@ -238,6 +298,9 @@ void run(gl::Lab& lab) {
     lab.metric("team.red", s.game.level.team_scores[gc::kQ3TeamRed], "points");
     lab.metric("team.blue", s.game.level.team_scores[gc::kQ3TeamBlue], "points");
   }
+  lab.table({"where the bots died (the way: its kind, from area > to area, where it starts)",
+             {"bot", "time (s)", "place", "mood", "the last way out of a harmless area"},
+             died});
   gl::LabTable chat{"what the bots said", {"line"}, {}};
   for (const std::string& line : said) chat.rows.push_back({line});
   lab.table(chat);
