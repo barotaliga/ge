@@ -356,7 +356,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.intermission | the level's end | the scoreboard alone, nothing else of the HUD (a single-player match shows its own end screen) | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.dead | while dead | no bar, crosshair or weapon row; the scoreboard comes up | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.tourney-board | a tournament watcher's board | the server's message of the day (or "Scoreboard"), the clock, and the two players' or teams' scores in giant letters over a darkened view | missing | rank 3: not drawn |
-| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | missing | rank 2: not drawn |
+| hud.viewblood | the blow's blood on the view | a red blob at the side the damage came from, fading over half a second | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (laid on the HUD as the 90 degree view sees it, under the HUD; hidden with the 2D, which the game does not) |
 | hud.backtile | the tiled border | the tile round a view shrunk by `cg_viewsize` | done | row M87: gfx/2d/backtile, 64 pixels a tile (games/shooters_edge/q3/client/q3_game_screen.cpp) |
 | hud.loading.levelshot | the loading screen's picture | the level's own picture (or the unknown-map one) under a detail layer | missing | rank 2: the shared loading screen is shown; the level's picture is not |
 | hud.loading.icons | the loading screen's icons | each item's icon and each player's head as it is loaded, with the name being loaded as `Loading... <name>` then `Awaiting snapshot...` | missing | rank 3: not drawn |
