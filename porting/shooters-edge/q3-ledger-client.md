@@ -305,11 +305,11 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cvar.s_initsound | `s_initsound 1` | With 0 the sound system is never started | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name for our `s_enable` (0 no sound at all) |
 | cvar.com_soundmegs | `com_soundMegs 8` | Megabytes kept for loaded sounds (latched) | not-taken | our design: no fixed sound pool |
 | cmd.play | `play <sound> [...]` | Plays each named sound file once; `.wav` is added when the name has no extension | done | `games/shooters_edge/client/menu_sound.cpp` |
-| cmd.music | `music <musicfile> [loopfile]` | Plays a music file, then loops the second (or the first) | missing | rank 3: ours is `music play <track>` (`engine/audio/music_console.cpp`): the game's own form is not read |
+| cmd.music | `music <musicfile> [loopfile]` | Plays a music file, then loops the second (or the first) | done | `music_line`, the game's `music` while it is loaded (games/shooters_edge/q3/client/q3_music.cpp, tests/shooters_edge_q3_music_test.cpp) |
 | cmd.s_list | `s_list` | Lists every sound loaded with its size, and the total | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundlist` |
 | cmd.s_info | `s_info` | Prints the sound device's channels, sample bits, speed and the music file playing | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundinfo` |
 | cmd.s_stop | `s_stop` | Stops every sound | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `stopsound` |
-| snd.music-format | (music files) | Music is a 22 kHz stereo PCM `.wav` streamed from the packs; another kind is refused with a warning | missing | rank 3: verify: the game's own music files play (`games/shooters_edge/q3/client/q3_event_sounds.cpp` has the effects) |
+| snd.music-format | (music files) | Music is a 22 kHz stereo PCM `.wav` streamed from the packs; another kind is refused with a warning | done | the pack's WAV kept once as FLAC in the cache; another kind refused with the reason (games/shooters_edge/q3/client/q3_music.cpp, lab se-q3-music) |
 | snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | missing | rank 3: verify: what a missing sound does with this game loaded |
 
 ## Common settings

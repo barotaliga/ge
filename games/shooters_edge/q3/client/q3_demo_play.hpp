@@ -154,7 +154,8 @@ void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float
 const Q3DemoView* q3_demo_view(const DemoState& ds);
 
 // The config strings a client's game reads, past the two every game of the protocol has.
-inline constexpr int kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288, kQ3CsPlayers = 544;
+inline constexpr int kQ3CsMusic = 2, kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288,
+                     kQ3CsPlayers = 544;
 // The match's words: the warm-up, the two scores, a vote (when, what, yes, no), the clock's zero
 // and the flags' states.
 inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,

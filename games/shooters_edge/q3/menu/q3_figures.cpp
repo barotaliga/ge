@@ -65,6 +65,20 @@ std::vector<Figure> q3_player_figures(const ge::vfs::SearchPath& files) {
   return out;
 }
 
+std::string q3_head_picture(const ge::vfs::SearchPath& files, std::string_view look) {
+  if (look.empty()) return {};
+  auto [model, skin] = split_look(look, q3_figure_book());
+  for (std::string* part : {&model, &skin})
+    for (char& c : *part) c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+  const auto held = [&files](const std::string& stem) {
+    return ge::vfs::find(files, stem + ".tga") != nullptr ||
+           ge::vfs::find(files, stem + ".jpg") != nullptr;
+  };
+  std::string head = head_picture(model, skin);
+  if (!held(head) && skin != kFirstSkin) head = head_picture(model, kFirstSkin);
+  return head;
+}
+
 const FigureBook& q3_figure_book() {
   static const FigureBook book{.read = q3_player_figures,
                                .setting = "model",

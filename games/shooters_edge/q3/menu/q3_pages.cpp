@@ -334,13 +334,49 @@ constexpr Entry kQ3[] = {
     {.page = "single",
      .id = "fight",
      .text = "FIGHT",
-     .hint = "Enter the arena.",
-     .line = "hostspmap {map} g_gametype 2 g_dowarmup 0 g_spSkill $g_spSkill",
-     .needs = "map",
-     .closes = true},
+     .hint = "Pick the bots' skill, then enter the arena.",
+     .opens = "skill"},
     row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
     row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
+    // The player's head and name under the rows (`fill_levels` names it), a way to the player's
+    // page.
+    row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
     leave("single"),
+    // DIFFICULTY: the bots' skill for the arena CHOOSE LEVEL picked (`g_spSkill`, the one kept
+    // white), then FIGHT starts it (`menu_own fight` reads the arena from `ui_spSelection`).
+    {.page = "skill",
+     .id = "skill1",
+     .text = "I CAN WIN",
+     .hint = "The bots at their gentlest.",
+     .line = "g_spSkill 1"},
+    {.page = "skill",
+     .id = "skill2",
+     .text = "BRING IT ON",
+     .hint = "The bots a little sharper.",
+     .line = "g_spSkill 2"},
+    {.page = "skill",
+     .id = "skill3",
+     .text = "HURT ME PLENTY",
+     .hint = "The bots at their usual.",
+     .line = "g_spSkill 3"},
+    {.page = "skill",
+     .id = "skill4",
+     .text = "HARDCORE",
+     .hint = "The bots quick and keen.",
+     .line = "g_spSkill 4"},
+    {.page = "skill",
+     .id = "skill5",
+     .text = "NIGHTMARE!",
+     .hint = "The bots at their deadliest.",
+     .line = "g_spSkill 5"},
+    {.page = "skill",
+     .id = "fight",
+     .text = "FIGHT",
+     .hint = "Enter the arena.",
+     .line = "menu_own fight",
+     .needs = "menu_own",
+     .closes = true},
+    leave("skill"),
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
      .id = "ask",
@@ -431,6 +467,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"main", ""},
     {"single", "CHOOSE LEVEL"},
     {"spreset", "RESET GAME?"},
+    {"skill", "DIFFICULTY"},
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
@@ -498,6 +535,15 @@ std::string words_of(const Host& host, const std::string& name) {
   if (host.console == nullptr) return {};
   const ge::console::Cvar* v = host.console->cvars().find(name);
   return v != nullptr ? v->value : std::string();
+}
+
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
 }
 
 // CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the
@@ -591,6 +637,28 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
       shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
 
+  // The arena's bots by head, and the player by name and head.
+  shown.opponents.clear();
+  if (arena != nullptr)
+    for (size_t at = 0; at < arena->bots.size();) {
+      const size_t from = arena->bots.find_first_not_of(" \t", at);
+      if (from == std::string::npos) break;
+      at = std::min(arena->bots.find_first_of(" \t", from), arena->bots.size());
+      std::string who = arena->bots.substr(from, at - from);
+      std::string head;
+      if (host.files != nullptr)
+        head = q3_head_picture(*host.files,
+                               q3_bot_model(*host.files, who, setting(host, "g_botsfile")));
+      for (char& c : who) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+      shown.opponents.emplace_back(std::move(head), std::move(who));
+    }
+  shown.player_head =
+      host.files != nullptr ? q3_head_picture(*host.files, words_of(host, "model")) : std::string();
+  if (ge::ui::Item* player = page.find("player")) {
+    const std::string name = server::q3_clean_text(words_of(host, "name"));
+    player->text = name.empty() ? std::string("PLAYER") : name;
+  }
+
   if (ge::ui::Item* score = page.find("score")) {
     score->disabled = arena == nullptr;
     offer(score, {arena == nullptr       ? std::string("NONE")
@@ -607,15 +675,6 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   if (ge::ui::Item* fight = page.find("fight"))  // its line starts the arena on this machine
     fight->disabled =
         arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
-}
-
-// A setting of the window's server, else the client's ("" when neither has it).
-std::string setting(const Host& host, std::string_view name) {
-  if (host.server != nullptr)
-    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
-  return {};
 }
 
 // ADD BOTS's rows: the bots the packs' lists name (`g_botsFile`'s list first), and the sides: RED
@@ -635,8 +694,17 @@ void fill_add_bots(const Host& host, ge::ui::Page& page) {
 }
 
 // Every page the game fills from its own files.
+// DIFFICULTY's rows: the skill `g_spSkill` holds (1 to 5) kept lit, the others not.
+void fill_skill(const Host& host, ge::ui::Page& page) {
+  if (page.id != "skill") return;
+  const int skill = std::clamp(server::q3_read_int(words_of(host, "g_spSkill")), 1, kQ3Skills);
+  for (int k = 1; k <= kQ3Skills; k++)
+    if (ge::ui::Item* it = page.find("skill" + std::to_string(k))) it->on = k == skill;
+}
+
 void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_levels(host, page);
+  fill_skill(host, page);
   fill_add_bots(host, page);
 }
 
