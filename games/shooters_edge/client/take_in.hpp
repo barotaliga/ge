@@ -117,6 +117,17 @@ void level_music(ge::audio::MusicConsole& music, std::string_view entities);
 // stops it); `play_level_music` leaves a track already playing alone.
 void demo_music(ge::audio::MusicConsole& music, const DemoState& s);
 
+// A MUSIC LINE: a server's or a screen's music as one or two names, an intro and a loop ("a.wav
+// b.wav"; one name loops itself; "" none).
+struct MusicNames {
+  std::string intro, loop;  // loop: the intro when the line names one file; both "" when none
+};
+MusicNames music_names(std::string_view line);
+// The line played: its intro once, then its loop round and round (the loop is the level's track,
+// named by the whole line, so `m.file_of` gets the line and answers the loop's file, and the same
+// line asked again each frame plays on); an empty line stops the music.
+void play_music_line(ge::audio::MusicConsole& m, std::string_view line);
+
 // The folder or image in `*ask` taken in, `*ask` set to the copy; `print` gets each step and the
 // result, `share` the bar's words and share (`take_in`). False with the refusal in `*error`
 // (printed too).
