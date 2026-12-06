@@ -158,8 +158,10 @@ const Scene kScenes[] = {
      false,
      "CHOOSE LEVEL, A TIER'S ARENAS",
      "The single-player arenas by tier: the tier, the arena picked among its four pictures, the "
-     "score it is played to, who waits there, FIGHT, SKIRMISH, RESET.",
-     "The third arena is under the selection picture."},
+     "score it is played to, who waits there, FIGHT, SKIRMISH, RESET; an arena won marked with "
+     "the skill it was won at, the medals won so far under the maps.",
+     "The third arena is under the selection picture and marked 3; five medals under the maps, the "
+     "gauntlet not won."},
     {"single-denied",
      {"single"},
      "tier",
@@ -274,6 +276,10 @@ void run(gl::Lab& lab) {
       set("score", {shut ? "NONE" : "10"}, 0, shut);
       set("bots", {shut ? "NONE" : "ORBB HUNTER"}, 0, shut);
       if (ui::Item* fight = single->find("fight"); fight != nullptr) fight->disabled = shut;
+      // The ladder's record as the page's fill keeps it: two arenas won (at skills 1 and 3), the
+      // medals counted so far.
+      sm::q3_levels_shown() = {.won_at = shut ? std::vector<int>{} : std::vector<int>{1, 0, 3, 0},
+                               .medals = {1, 4, 2, 0, 200, 1}};
     }
     if (s.focus[0] != 0)
       menu.focus(s.focus);

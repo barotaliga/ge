@@ -20,6 +20,7 @@
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -347,6 +348,16 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The look's marks: the third arena won at skill 1, then at 4 too; the medals counted.
+  w.con.cvars().add({.name = "g_spScores4", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "g_spAwards", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("g_spScores1", "\\l4\\1\\l2\\1", ge::console::Source::local);
+  w.con.cvars().set("g_spScores4", "\\l2\\1", ge::console::Source::local);
+  w.con.cvars().set("g_spAwards", "\\a1\\3\\a4\\250", ge::console::Source::local);
+  sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "map"}, m, host);
+  CHECK(sm::q3_levels_shown().won_at == std::vector<int>({0, 0, 4, 0}));
+  CHECK(sm::q3_levels_shown().medals[1] == 3 && sm::q3_levels_shown().medals[4] == 200);
+  CHECK(sm::q3_medal_count(1).empty() && sm::q3_medal_count(2500) == "2k");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
                         host) == sm::Outcome::close);
   // A single-player arena on this machine's own server, at the skill picked.

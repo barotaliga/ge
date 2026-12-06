@@ -93,6 +93,8 @@ std::vector<Q3Award> q3_report_awards(const Q3Report& r, std::string& tally);
 bool q3_keep_place(std::string& scores, int level, int place);
 // The best place for `level` over every skill's scores (index 0 the first skill); 0: never played.
 int q3_best_place(std::span<const std::string> scores, int level);
+// The skill (1 to 5) `level` was won at, the hardest when at several; 0: never won.
+int q3_won_at(std::span<const std::string> scores, int level);
 
 // The single-player levels by number (null where a number has no arena), and how many tiers.
 struct Q3Ladder {

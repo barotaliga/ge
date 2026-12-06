@@ -540,6 +540,19 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
     kept_last = kept;
   }
 
+  // What the look draws beside the rows: each arena's mark and the medals.
+  Q3LevelsShown& shown = q3_levels_shown();
+  shown.won_at.clear();
+  if (picked != nullptr && !shut)
+    for (const Q3Arena* a : picked->arenas)
+      shown.won_at.push_back(q3_won_at(scores, ladder.level_of(a->map)));
+  const std::string awards = words_of(host, "g_spAwards");
+  for (size_t m = 0; m < shown.medals.size(); ++m)
+    shown.medals[m] =
+        std::max(0, server::q3_read_int(server::q3_info_get(awards, "a" + std::to_string(m))));
+  shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
+      shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
+
   if (ge::ui::Item* score = page.find("score")) {
     score->disabled = arena == nullptr;
     offer(score, {arena == nullptr       ? std::string("NONE")

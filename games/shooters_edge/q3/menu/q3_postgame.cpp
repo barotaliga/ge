@@ -190,6 +190,14 @@ int q3_best_place(std::span<const std::string> scores, int level) {
   return best;
 }
 
+int q3_won_at(std::span<const std::string> scores, int level) {
+  int skill = 0;
+  for (size_t k = 0; k < scores.size(); ++k)
+    if (sv::q3_read_int(sv::q3_info_get(scores[k], "l" + std::to_string(level))) == 1)
+      skill = static_cast<int>(k) + 1;
+  return skill;
+}
+
 int Q3Ladder::level_of(std::string_view map) const {
   for (size_t n = 0; n < levels.size(); n++)
     if (levels[n] != nullptr && sv::q3_same_text(levels[n]->map, map)) return static_cast<int>(n);
