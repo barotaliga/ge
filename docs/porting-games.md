@@ -142,6 +142,10 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
 next game copies the Best example column, not the game it happens to resemble.
+`make agents-check` warns for each gap a check can see (`tools/check-plugins.mjs`: the licence,
+the folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhance file,
+recordings' conversion and TV in `net/`), and `node tools/check-plugins.mjs --shape-table` prints
+where each game stands. The warnings become errors once every game passes (M93e).
 
 ## The quality setting
 
