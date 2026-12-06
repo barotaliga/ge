@@ -62,6 +62,7 @@ struct DemoState;
 struct MapLoad {
   std::string what;    // the map loading, for the spinner's caption ("" none)
   double since_s = 0;  // the window's clock when it began
+  std::string shown;   // the map of the world last handed over ("" none yet)
   std::chrono::steady_clock::time_point began;  // the same, for the line a world's arrival says
   std::future<MapRead> map;
   std::future<WorldReadDone> world;
@@ -92,6 +93,9 @@ bool arrived(std::future<T>& f, bool wait) {
 
 // Whether any step is in flight.
 bool busy(const MapLoad& load);
+// Whether a level other than the one last shown is loading (a world made again for the same
+// level, its figures changed, is not one): what a game's own loading picture is drawn for.
+bool new_level_loading(const MapLoad& load);
 // The spinner's caption: LOADING and the map's name in capitals ("LOADING" before it has one);
 // "" when nothing is in flight.
 std::string load_caption(const MapLoad& load);

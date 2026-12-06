@@ -1964,6 +1964,8 @@ int run_main(int argc, char** argv) {
                            pacing.times, win.show_turtle, false);
     voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
     cl::draw_cinematic(overlay, listen.film, w, h);
+    if (cl::new_level_loading(loader))  // a game's own picture of the level coming, under the rest
+      cl::draw_screens_loading(game_cvars.screens, overlay, adapter.game->id, loader.what, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);

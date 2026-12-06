@@ -70,6 +70,8 @@ bool done(const std::future<T>& f) {
 
 }  // namespace
 
+bool new_level_loading(const MapLoad& l) { return busy(l) && !l.what.empty() && l.what != l.shown; }
+
 bool busy(const MapLoad& l) {
   return l.map.valid() || l.world.valid() || l.compiling != nullptr || l.warming != nullptr;
 }
@@ -246,6 +248,7 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
                   ge::core::num::to_fixed(took.count(), 2) + " s after it was asked for");
       world = std::move(l.warming);
       current = true;
+      l.shown = std::move(l.what);
       l.what.clear();
     }
     if (!measured) break;  // one step a frame; a measured run waits them all out
@@ -292,6 +295,7 @@ bool step_demo_world(MapLoad& l, const LoadWindow& at, bool wait, WorldDrawPtr& 
     }
     if (step.world) {
       world = std::move(step.world);
+      l.shown = std::move(l.what);
       l.what.clear();
       return true;
     }

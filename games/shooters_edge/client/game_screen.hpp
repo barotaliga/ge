@@ -116,6 +116,13 @@ class GameScreen {
         (void)centre, (void)t, (void)width, (void)height;
     return false;
   }
+  // While the level `map` of the game `game` (its module's id) loads, the game's own loading
+  // picture over the whole screen, under the window's spinner; false: drawn nothing.
+  virtual bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
+                            int width, int height) {
+    (void)dl, (void)game, (void)map, (void)width, (void)height;
+    return false;
+  }
   // The letters and the scale of the bar drawn last, which the chat lines under it are written
   // in; null: none.
   virtual const ge::ui::Image* chat_font() { return nullptr; }
@@ -136,6 +143,10 @@ GameScreens make_game_screens(const ScreenSetup& setup);
 // THE WINDOW'S ASKS of every screen. Once a frame: F1 (`f1`) and the scores key handed to each
 // (read off `keys` while the game has the keyboard, `keys_free`), whether one has a screen of the
 // rules up (`layout_up`), the smallest view any asks for (`view_size`, 100 none).
+// The first screen's loading picture that draws one (`draw_loading`); false: none did.
+bool draw_screens_loading(const GameScreens& screens, ge::ui::DrawList& dl, std::string_view game,
+                          std::string_view map, int width, int height);
+
 void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& view_size,
                    bool keys_free = false, const ControlSettings* keys = nullptr);
 // A recording's field of view by the first screen whose format it is; `fallback` otherwise.
