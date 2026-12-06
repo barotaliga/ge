@@ -1154,6 +1154,7 @@ void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
   s.map_name = name;
   s.sv.set.maxclients = s.game.set.max_clients;
   if (s.map == nullptr) return;
+  ++s.starts;  // a new start, as on the window's server: the bots' brains load the map's bot map
   fill_lists(s);
   for (int slot = 0; slot < sh::kMaxClients; ++slot) {  // the bots that sat through the change
     if (!s.clients[slot].active) continue;
