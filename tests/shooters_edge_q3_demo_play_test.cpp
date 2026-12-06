@@ -236,6 +236,62 @@ std::vector<uint8_t> written() {
   return file;
 }
 
+// A recording made by a red player, each snapshot's message carrying the server's lines `said[k]`.
+std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said) {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm7\\g_gametype\\3";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\5";
+  game.strings[size_t(cl::kQ3CsPlayers) + 2] = "n\\Cy\\t\\1\\model\\keel";
+  game.client = 2;
+  int32_t sequence = 4;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.client = 2;
+  me.stats[gc::kQ3StatHealth] = 100;
+  int32_t command = 0;
+  for (size_t k = 0; k < said.size(); k++, sequence++) {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    for (const std::string& line : said[k]) cn::q3_write_server_command(w, ++command, line);
+    cn::Q3SnapshotOut to{9000 + int32_t(k) * 100, 0, {}, &me, {}};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+// How many of the frame's started sounds are the file `name`.
+int heard_times(const cl::DemoState& s, std::string_view name) {
+  int n = 0;
+  for (const cl::DemoSound& x : s.started)
+    if (x.name != nullptr && std::string_view(x.name) == name) ++n;
+  return n;
+}
+
+TEST(a_match_restarted_with_no_warm_up_is_fought_at_once) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{}, {"map_restart"}, {"cs 5 \"12000\"", "map_restart"}, {}}), d,
+                      error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(s)->fights == 0 && heard_times(s, "feedback/fight.wav") == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 1);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);  // a warm-up to come: no fight yet
+  CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 0);
+}
+
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   cl::Demo d;
   std::string error;

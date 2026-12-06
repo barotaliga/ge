@@ -102,6 +102,7 @@ class Q3GameScreen final : public GameScreen {
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
+  int32_t fights_ = 0;  // the view's "FIGHT!" count as last drawn
 };
 
 // Quake III Arena's row's make_screen.

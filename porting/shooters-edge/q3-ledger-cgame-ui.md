@@ -218,7 +218,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.vtell | `vtell ...` | a voice chat to one player (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
 | sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | missing | rank 2: not read; no team overlay |
-| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | missing | rank 2: verify: the client reads a new game state; the centred "FIGHT!" and its call on a restart without warm-up were not found |
+| sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
 | sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
@@ -627,7 +627,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.place | `1st`, `2nd`, `3rd`, `<n>th`, with `Tied for ` before | the place's words (1st blue, 2nd red, 3rd yellow) | done | `games/shooters_edge/q3/hud/q3_scoreboard.cpp` (`q3_place_words`) |
 | msg.use.none | `No item to use` | centred when use is pressed with nothing held | missing | rank 3: not centred |
 | msg.use.item | `Use <item>` | centred when a held item is used | missing | rank 3: not centred |
-| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | missing | rank 2: verify: not found in our client |
+| msg.fight | `FIGHT!` | centred in giant letters when a match restarts without a warm-up | done | `games/shooters_edge/q3/client/q3_game_screen.cpp`: at 120, letters 64 wide |
 | msg.unknown-command | `Unknown client game command: <word>` | a server command the client does not know | missing | rank 3: dropped silently |
 | msg.viewpos | `(<x> <y> <z>) : <yaw>` | the `viewpos` command's answer | done | `games/shooters_edge/client/place_seen.cpp` (our own words for the same) |
 

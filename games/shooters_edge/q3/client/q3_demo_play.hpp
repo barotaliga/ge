@@ -112,6 +112,7 @@ struct Q3DemoView final : DemoModuleView {
   int32_t red_flag = -1, blue_flag = -1;              // a flag's state 0..2 in a flag game
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
+  int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
   std::vector<Q3ScoreLine> scores;  // the last scores sent
   int32_t red_score = 0, blue_score = 0;
   std::array<Q3PlayerCard, 64> cards{};  // by client number
