@@ -3,12 +3,15 @@
 // fits, space only a ducked box fits under the slab, solid inside the slab and nothing outside the
 // walls; a mover's and a pusher's volumes are kept as marks, never walls; the brush reader's
 // fixture of rooms builds in both the family that keeps brushes and the one that keeps cells, its
-// start standing in the open; two rooms are parted at their doorway into routing clusters.
+// start standing in the open; two rooms are parted at their doorway into routing clusters; a map
+// with no bot map that fits it has one built at its start and kept by its checksum, a stale one
+// set aside.
 //
 // ge:summary Tests a bot map's space built from a map: standing, ducked-only, solid, outside, marks
 // ge:keywords q3 bot-map aas-build botmap q3_botmap_space test presence crawlway m83c
 // ge:skill bots shooter testing
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -20,6 +23,7 @@
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_botmap.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
@@ -434,4 +438,78 @@ TEST(a_doorway_parts_two_rooms_into_clusters_a_route_crosses) {
   CHECK(time > 0 && way > 0);
   CHECK(sv::q3_aas_route(routes, there, &back, here, sv::q3tfl::kDefault, time, way));
   CHECK(time > 0 && way > 0);
+}
+
+namespace {
+
+bool said_has(const std::vector<std::string>& said, const std::string& words) {
+  for (const std::string& line : said)
+    if (line.find(words) != std::string::npos) return true;
+  return false;
+}
+
+}  // namespace
+
+// A map with no bot map has one built at its start and kept; the next start takes the kept one,
+// bit for bit; a shipped bot map made from another version of the map is set aside, one made from
+// this map file is taken; other movement settings key another kept file.
+TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside) {
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v46, &bsp, &error));
+  std::string shipped;  // the bot map beside the map file (empty: none)
+  const auto read = [&](const std::string& path, std::string& bytes) {
+    if (path == "maps/room.bsp") {
+      bytes.assign(bsp.begin(), bsp.end());
+      return true;
+    }
+    if (path != "maps/room.aas" || shipped.empty()) return false;
+    bytes = shipped;
+    return true;
+  };
+  const std::filesystem::path folder =
+      std::filesystem::temp_directory_path() / "shooters_edge_q3_botmap_test_keep";
+  std::error_code ec;
+  std::filesystem::remove_all(folder, ec);
+  const sv::Q3BotMapFiles files = sv::q3_botmap_files(read, folder.string());
+  const sv::Q3BotSettings settings = sv::q3_bot_settings();
+  const sv::Q3BotBlastGear gear = sv::q3_bot_blast_gear();
+
+  sv::Q3Aas built;
+  std::vector<std::string> said;
+  CHECK(sv::q3_botmap_for("room", files, settings, gear, built, said, error) ==
+        sv::Q3BotMapFrom::built);
+  CHECK(said_has(said, "Built a bot map for room"));
+  CHECK(built.areas.size() > 1);
+  const std::string key = sv::q3_botmap_key("room", built.map_checksum, settings, gear);
+  CHECK(std::filesystem::exists(folder / key));
+
+  sv::Q3Aas kept;
+  said.clear();
+  CHECK(sv::q3_botmap_for("room", files, settings, gear, kept, said, error) ==
+        sv::Q3BotMapFrom::kept);
+  CHECK(said.empty());
+  CHECK(sv::q3_aas_bytes(kept) == sv::q3_aas_bytes(built));
+
+  sv::Q3Aas stale = built;  // made from another version of the map
+  stale.map_checksum ^= 1;
+  const std::vector<uint8_t> stale_bytes = sv::q3_aas_bytes(stale);
+  shipped.assign(stale_bytes.begin(), stale_bytes.end());
+  sv::Q3Aas taken;
+  said.clear();
+  CHECK(sv::q3_botmap_for("room", files, settings, gear, taken, said, error) ==
+        sv::Q3BotMapFrom::kept);
+  CHECK(said_has(said, "another version of the map"));
+
+  const std::vector<uint8_t> fitting = sv::q3_aas_bytes(built);
+  shipped.assign(fitting.begin(), fitting.end());
+  said.clear();
+  CHECK(sv::q3_botmap_for("room", files, settings, gear, taken, said, error) ==
+        sv::Q3BotMapFrom::shipped);
+
+  sv::Q3BotSettings heavier = settings;
+  sv::q3_bot_setting_set(heavier, "phys_gravity", "1000");
+  CHECK(sv::q3_botmap_key("room", built.map_checksum, heavier, gear) != key);
+  CHECK(sv::q3_botmap_key("room", built.map_checksum ^ 1, settings, gear) != key);
+  std::filesystem::remove_all(folder, ec);
 }

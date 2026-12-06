@@ -660,6 +660,7 @@ void lend_to_bots(Q3ModVm& m) {
   b.read = [&m](const std::string& path, std::string& bytes) {
     return m.host.read && m.host.read(path, bytes);
   };
+  b.keep_folder = m.host.folder;
   b.world.context = &m;
   b.world.contents = &world_contents;
   b.world.trace = &world_trace;

@@ -34,6 +34,7 @@
 #include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
+#include "shooters_edge/server/md4.hpp"
 
 namespace {
 
@@ -506,6 +507,13 @@ void run(gl::Lab& lab) {
     t.rows.push_back({"the same boxes fit", std::to_string(same)});
     lab.table(t);
     lab.metric("shipped.areas", static_cast<double>(areas), "count");
+    // Whether the shipped bot map names this map file's checksum, as a match start asks of it.
+    std::string bsp;
+    const bool fits_file =
+        lb::pack_reader(pack)("maps/" + name + ".bsp", bsp) &&
+        static_cast<int32_t>(sv::md4_word(
+            {reinterpret_cast<const uint8_t*>(bsp.data()), bsp.size()})) == shipped.map_checksum;
+    lab.metric("shipped.fits-map-file", fits_file ? 1 : 0, "bool");
     lab.metric("shipped.open-share",
                areas > 0 ? static_cast<double>(open) / static_cast<double>(areas) : 0, "ratio");
     lab.metric("shipped.same-share",

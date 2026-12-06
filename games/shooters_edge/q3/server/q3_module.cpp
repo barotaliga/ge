@@ -31,6 +31,7 @@ RulesRunner make_rules(const ModuleRules& opt) {
   so.seed = opt.seed;
   so.clients_take_view = opt.clients_take_view;
   so.read = opt.read;
+  so.folder = opt.folder;
   std::unique_ptr<Q3Server> s = make_q3_server(so);
   if (opt.max_clients > 0) {  // the seats are the server's, from this first map on
     s->cvars.set("sv_maxclients", std::to_string(opt.max_clients), ge::console::Source::local);
