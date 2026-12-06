@@ -909,7 +909,7 @@ int run_main(int argc, char** argv) {
     attract = false;
     if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
       con_view.set_full(false);
-    cl::demo_event(console, chat, false);
+    cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
     cl::tv_watch_stop(tv_watch);
     const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
                               ", drawn offscreen, shown at 30 Hz, r_look " + picture.look + ", " +

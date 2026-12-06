@@ -930,9 +930,14 @@ void team_event(con::Console& c, std::string_view alias) {
   if (on(c, "tp_triggers")) run_alias(c, alias);
 }
 
-void demo_event(con::Console& c, TeamChat& chat, bool start) {
+void demo_event(con::Console& c, TeamChat& chat, bool start, bool ran_out) {
   chat.demo = start;
   team_event(c, start ? "f_demostart" : "f_demoend");
+  const con::Cvar* next = ran_out ? c.cvars().find("nextdemo") : nullptr;
+  if (next == nullptr || next->value.empty()) return;
+  const std::string run = next->value;
+  c.cvars().set("nextdemo", "", con::Source::local);
+  c.append(run + "\n");
 }
 
 void spectate_event(con::Console& c, std::string_view alias) { run_alias(c, alias); }

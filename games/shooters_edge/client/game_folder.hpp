@@ -42,6 +42,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "console/console.hpp"
@@ -157,6 +158,9 @@ bool new_game_level(const std::string& cfg, std::string& map, std::string& shows
 bool load_programs(const GameAdapter& adapter, const SearchPath& files,
                    const std::string& progs_path, GameContent& out, std::string& error,
                    const profiles::GameProfile& game = profiles::q1_game());
+
+// A `cinematic` chain's films (`idlogo.RoQ+intro.RoQ`) in turn, empty names left out.
+std::vector<std::string_view> split_films(std::string_view chain);
 
 // The campaign's console commands while `content` has a campaign, taken away while it has none
 // (NEW GAME is lit by `newgame`): `newgame` (a new single-player game from the start map), `save
