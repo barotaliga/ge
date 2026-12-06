@@ -30,6 +30,10 @@ bool read_whole(const std::string& path, std::vector<uint8_t>& out);
 // The files of the pack at `path` as the rules read theirs (the bots' list): false for a file it
 // does not hold, or a pack that does not read. The pack is read once, at the first file asked for.
 std::function<bool(std::string_view, std::string&)> pack_reader(const std::string& path);
+// The game's files as its search path layers them: the packs of `files` (a comma apart, the last
+// named winning, as later packs override earlier ones), then `pack` under them all.
+std::function<bool(std::string_view, std::string&)> packs_reader(const std::string& pack,
+                                                                 std::string_view files);
 
 // The map the lab's match is played on: `--pack` (a pack of the game's) and `--map` (a map in it),
 // or the recorded matches' hall without `--pack`. False with the lab failed when it does not read.

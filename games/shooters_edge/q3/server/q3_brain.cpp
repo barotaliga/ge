@@ -9,9 +9,11 @@
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_brain_test.cpp
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_arms.hpp"
@@ -19,6 +21,7 @@
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
@@ -111,6 +114,7 @@ Q3BrainArms q3_brain_arms() {
   rl.lobbed = rl.jumps = true;
   rl.keen_above = 5;
   rl.keenness = 90;
+  rl.camps = true;
   Q3BrainArm& lg = row("Lightning Gun", "weapon_lightning", "ammo_lightning");
   lg.opens = 4;
   lg.accuracy = kTraitAccuracyLightning;
@@ -123,6 +127,7 @@ Q3BrainArms q3_brain_arms() {
   rg.line = true;
   rg.keen_above = 5;
   rg.keenness = 95;
+  rg.camps = true;
   Q3BrainArm& pg = row("Plasma Gun", "weapon_plasmagun", "ammo_cells");
   pg.opens = 3;
   pg.accuracy = kTraitAccuracyPlasma;
@@ -136,6 +141,9 @@ Q3BrainArms q3_brain_arms() {
   bfg.lobbed = true;
   bfg.keen_above = 7;
   bfg.keenness = 100;
+  bfg.camps = true;
+  a.flags[0] = "Red Flag";
+  a.flags[1] = "Blue Flag";
   chat_rows(a);
   return a;
 }
@@ -250,6 +258,7 @@ bool learn_folder(Q3Brains& br) {
   for (const std::string& power : br.arms.busy_powers)
     br.busy_slots.push_back(item_slot(br, power));
   br.chat_known = q3_brain_learn_chat(br);
+  q3_brain_learn_team(br);
   br.known.assign(br.lib.weapons.weapons.size(), Q3ArmKnown{});
   for (size_t n = 0; n < br.lib.weapons.weapons.size(); ++n) {
     const Q3BotWeapon& w = br.lib.weapons.weapons[n];
@@ -415,6 +424,9 @@ void read_events(Q3Brains& br, Q3Mind& m) {
         }
         break;
       }
+      case gc::kQ3EvGlobalTeamSound:
+        if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
+        break;
       case gc::kQ3EvPlayerTeleportIn:
         br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
         br.teleport_at = now;
@@ -445,6 +457,17 @@ void read_air(Q3Brains& br, Q3Mind& m) {
   m.air_at = q3_brain_now(br);
 }
 
+// Settled in, it joins the team its call named, or in a team game the one the rules would pick
+// (a tournament seats its players itself).
+void join_team(Q3Brains& br, const Q3Mind& m) {
+  const Q3Game& g = *br.game;
+  if (g.set.game_type == gc::kQ3GameTournament || !br.lib.command) return;
+  std::string team = q3_info_get(g.user_info[m.client], "team");
+  if (team.empty() && g.set.game_type >= gc::kQ3GameTeam)
+    team = q3_pick_team(g, m.client) == gc::kQ3TeamRed ? "red" : "blue";
+  if (!team.empty()) br.lib.command(m.client, "team " + team);
+}
+
 // ONE THOUGHT.
 
 void thought(Q3Brains& br, Q3Mind& m, float seconds) {
@@ -459,6 +482,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
   m.area = q3_brain_area(br, m.origin);
   if (m.setup_count > 0) {  // the first thoughts after it joins only look
     if (--m.setup_count > 0) return;
+    join_team(br, m);
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
     m.hits_last_thought = m.ps.persistant[gc::kQ3PersHits];
@@ -481,6 +505,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
     m.mood = Q3Mood::standing;
     m.entered_at = now;
   }
+  if (!paused && m.mood != Q3Mood::watching) q3_brain_team(br, m);
   if (!m.greeted && m.joined_at > now - kGreetWithin) {
     if (q3_brain_chat(br, m, Q3ChatCause::joined)) {
       m.stand_until = now + q3_brain_chat_seconds();
@@ -559,6 +584,21 @@ int16_t push(float units) { return static_cast<int16_t>(std::clamp(units, -400.0
 
 // The command the hands make: the view, the move along the view's axes at up to 400 units, the
 // buttons; a respawn press is let go every other frame so it counts.
+// The game's buttons the hands hold that the move command does not carry.
+int32_t q3_brain_buttons(int32_t act) {
+  constexpr std::array<std::pair<int32_t, int32_t>, 5> kButtons = {{
+      {q3act::kTalk, gc::kQ3ButtonTalk},
+      {q3act::kGesture, gc::kQ3ButtonGesture},
+      {q3act::kAffirmative, gc::kQ3ButtonAffirmative},
+      {q3act::kNegative, gc::kQ3ButtonNegative},
+      {q3act::kGetFlag, gc::kQ3ButtonGetFlag},
+  }};
+  int32_t buttons = 0;
+  for (const auto& [action, button] : kButtons)
+    if ((act & action) != 0) buttons |= button;
+  return buttons;
+}
+
 sh::MoveCmd command_of(Q3Mind& m, Q3BotHands& h, int msec) {
   sh::MoveCmd cmd;
   cmd.msec = static_cast<uint8_t>(std::clamp(msec, 0, 255));
@@ -774,7 +814,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   turn_view(br, *m, static_cast<float>(elapsed) * 0.001f);
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(slot)];
   hands.view = m->view;
-  s.hands[slot].talking = (hands.actions & q3act::kTalk) != 0;
+  s.hands[slot].buttons = q3_brain_buttons(hands.actions);
   return command_of(*m, hands, msec);
 }
 
