@@ -283,8 +283,19 @@ as playlists to browse, each recording fetched only when a viewer first picks it
 - **The playlists**: one a folder (an archive's folders are folders too), titled by the folder's
   last part, described by the source's title and the folder's path; a folder too long for one is
   cut into parts. A playlist of more than 64 recordings goes to viewers as its title, its count
-  and a key: its entries are a file on the node (in the cache), fetched by that key when a viewer
-  picks it or opens a link into it.
+  and a key, the SHA-256 of its entries: its entries are a file on the node (in the cache),
+  fetched by that key when a viewer picks it or opens a link into it.
+- **Listed again** (`--source-refresh=<seconds>`, 10 to 86400; off by default): each source that
+  listed at start is listed again so often, in the background of the node's frames. A playlist
+  that grew is renewed where it stands on the shelf (a long one gets a new key, since its entries
+  changed), a new folder or server is a new playlist after the rest, and nothing is taken away: a
+  playlist or a recording the source no longer has stays until the node restarts, so no viewer
+  loses what it is watching. A viewer sees the change the next time it opens the Playlists page.
+  A listing that fails keeps the shelf as it was and says so in the log.
+- **A hub's demos** are read from its search, 500 a page (`/v1/demos?per=500`), each named
+  `<server>/<date time> <mode> <map>.ged`, so every server is a playlist of its matches in the
+  order they were played. A hub's recording's key is its own SHA-256 (the archive's name for it),
+  and the bytes fetched are held to it.
 - **A recording's key** is the SHA-256 of the source's address and the recording's path, the same
   every run, so a link (`#list=<id>&demo=<key>&t=<s>`) keeps working after a restart.
 - **The fetch.** A viewer's `get` for a key the node has not fetched waits while the node fetches

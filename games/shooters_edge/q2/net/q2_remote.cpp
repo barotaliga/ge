@@ -88,6 +88,7 @@ Q2ClientConfig q2_config(Remote& r, const ClientConfig& cfg) {
   s.ask_sheet = true;     // the settings sheet, the server settings page's
   s.ask_map_pack = true;  // the map's pack fetched whole from our server
   s.ask_arsenal = true;   // the weapons held and the ammunition, a weapon change predicted
+  s.ask_scores = true;    // every player's frags: the announcer's lead (remix_voice.hpp)
   s.ask_match = true;     // the match's phase: a match recorded on its own (match_auto_record)
   s.read_file = [&r](const std::string& path) {
     return r.read_file ? r.read_file("", path) : std::vector<uint8_t>{};

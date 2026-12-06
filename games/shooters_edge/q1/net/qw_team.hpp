@@ -93,7 +93,10 @@ struct TeamMatchOptions {
   uint32_t seed = 1;    // the mod's generator; fighter k's hands seed + 31 k
   bool record = true;   // keep the multiview recording
   bool packed = false;  // record it packed (qw_record.hpp: a `.mvdz`)
-  int path_every = 8;   // a path point every this many frames
+  // Every player's own client recording twice: his client's, kept from before it connects, and
+  // the server's of what it sent him (sv_demo_pov, qw_pov_record.hpp); in `TeamMatchReport::pov`.
+  bool pov = false;
+  int path_every = 8;  // a path point every this many frames
   // A weapon drill: every player holds only this weapon (its bit in the baseline mod), its
   // ammunition topped up, so the hit rates measure one weapon's aim over the whole match (0: a
   // normal match).
@@ -104,6 +107,7 @@ struct TeamMatchOptions {
   // The network between every client and the server, one way (0: a LAN), with a jitter of a
   // tenth of it: 50 is a round trip of about 100 ms, a player across an ocean.
   double latency_ms = 0;
+  double loss = 0;       // the share of packets the network loses each way, 0..1
   bool antilag = false;  // the server rewinds hitscan to what the shooter saw (its antilag)
   bool lead_lag = true;  // the fighters lead their shots on the round trip (false: as on a LAN)
   // Called after each fighter's command (player `k` of the match, the world it read, its
@@ -386,6 +390,12 @@ struct TeamMatchReport {
   uint64_t digest = 0;
   int64_t faults = 0;
   std::vector<uint8_t> mvd;  // the recording
+  // With `pov`: each player's own recording as his client kept it, and as the server wrote it.
+  struct PovPair {
+    std::string name;
+    std::vector<uint8_t> client, server;
+  };
+  std::vector<PovPair> pov;
 };
 
 TeamMatchReport run_team_match(const TeamMatchOptions& opt);

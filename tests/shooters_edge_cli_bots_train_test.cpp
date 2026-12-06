@@ -2,10 +2,12 @@
 // fixture halls: `--no-train` reads a recording into the store's rows once (a copy of it under
 // another name is the same recording), a second run finds nothing new, a new recording is trained
 // with a share of the old by a stand-in trainer that writes the net, and a missing folder and an
-// unknown mode are refused with the next step.
+// unknown mode are refused with the next step; training goes on from nets.tsv's last net of this
+// view (`--init`) unless `--fresh`.
 //
-// ge:summary Tests secli bots train: the store's rows and lines, read once, the old share, refusals
-// ge:keywords test secli bots-train training-store trained-tsv nets-tsv old-share refused
+// ge:summary Tests secli bots train: the rows, read once, the old share, going on, refusals
+// ge:keywords test secli bots-train training-store trained-tsv nets-tsv old-share
+// ge:keywords going-on init fresh refused
 // ge:skill agent-interface shooterbots testing
 #include <cstdlib>
 #include <filesystem>
@@ -16,6 +18,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "gamecli/gamecli.hpp"
+#include "shooterbots/net.hpp"
+#include "shooterbots/net_view.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_write.hpp"
@@ -25,6 +29,7 @@ namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
 namespace cl = shooters_edge::client;
 namespace cc = ge::classic::content;
+namespace sb = ge::shooterbots;
 
 namespace {
 
@@ -118,6 +123,54 @@ TEST(a_new_recording_is_trained_with_the_old_share) {
   CHECK_MSG(out.find("\"trained\":true") != std::string::npos, out);
   CHECK(fs::exists(fs::path(store) / "bot.genet"));
   CHECK(fs::exists(fs::path(store) / "nets.tsv"));
+}
+
+TEST(training_goes_on_from_the_last_net_unless_fresh) {
+  const fs::path root = setup();
+  const fs::path store = root / "store";
+  std::string out;
+  CHECK_MSG(
+      run({"bots", "train", (root / "demos").string(), "--store=" + store.string(), "--no-train"},
+          out, root) == 0,
+      out);
+  // The store's last net: one layer of zeros, of this view.
+  sb::Net n;
+  n.view_version = sb::kNetViewVersion;
+  n.inputs = sb::kNetInputs;
+  sb::NetLayer l;
+  l.inputs = sb::kNetInputs;
+  l.outputs = sb::kNetOutputs;
+  l.weights.assign(static_cast<size_t>(sb::kNetInputs) * sb::kNetOutputs, 0.0f);
+  l.biases.assign(sb::kNetOutputs, 0.0f);
+  n.layers.push_back(l);
+  const fs::path last = store / "nets" / "last.genet";
+  write(last, sb::write_net(n));
+  std::ofstream(store / "nets.tsv") << "# when\tnet\tview\trows\tnew\told\n"
+                                    << "x\t" << last.string() << "\t4\t1\t1\t0\n";
+  // A stand-in trainer: keeps its arguments and writes something at --out.
+  const fs::path trainer = root / "trainer.sh";
+  const fs::path args = root / "args.txt";
+  std::ofstream(trainer) << "echo \"$@\" > \"" << args.string()
+                         << "\"; while [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then echo net > "
+                            "\"$2\"; fi; shift; done\n";
+  const auto said = [&] {
+    std::ifstream in(args);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  write(root / "new" / "b.qwd", recording(160));
+  CHECK_MSG(run({"bots", "train", (root / "new").string(), "--store=" + store.string(),
+                 "--python=sh", "--trainer=" + trainer.string(), "--fresh"},
+                out, root) == 0,
+            out);
+  CHECK_MSG(said().find("--init") == std::string::npos, said());
+  // The fresh run's net is not of this view (the stand-in wrote text): put the line back.
+  std::ofstream(store / "nets.tsv") << "x\t" << last.string() << "\t4\t1\t1\t0\n";
+  write(root / "new2" / "c.qwd", recording(200));
+  CHECK_MSG(run({"bots", "train", (root / "new2").string(), "--store=" + store.string(),
+                 "--python=sh", "--trainer=" + trainer.string()},
+                out, root) == 0,
+            out);
+  CHECK_MSG(said().find("--init " + last.string()) != std::string::npos, said());
 }
 #endif
 

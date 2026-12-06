@@ -428,6 +428,14 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::integer, 0, kAny,
        "0: none, the new recording is refused instead (the default); N: up to N of the oldest",
        &c.demo_clear_old);
+  bind("sv_demo_master", c.demo_master, cn::kServer,
+       "The demo master each finished recording is sent to: a hub that keeps a community's demos "
+       "in one place, signed with this server's own key, which its operator lists (the key is "
+       "printed when this is set).",
+       CvarKind::text, -kAny, kAny,
+       "\"\": none, recordings stay here (the default); TEXT: the hub's web address, such as "
+       "hub.example.org or 203.0.113.7 with its port",
+       &c.demo_master);
   const std::string tv_port = std::to_string(c.tv_port);
   const std::string tv_delay = core::num::to_string(c.tv_delay_s);
   const std::string tv_viewers = std::to_string(c.tv_max_viewers);

@@ -14,9 +14,15 @@
 // - **the player under the crosshair**: who the line of sight last met, and when.
 // - **a centred message** the server printed, with when.
 //
+// THE HUD'S CLOCK (`q3_hud_clock`) runs smoothly between snapshots: the newest snapshot's game
+// time plus the window's time since it came, never past one snapshot's gap ahead nor backwards,
+// so what turns or eases by the clock (the armour and ammo models, the head, the flag) moves
+// every frame instead of stepping with the snapshots.
+//
 // ge:summary What Quake III Arena's HUD is fed: a player state, item names and remembered moments
 // ge:keywords q3 hud feed q3_hud_see q3_hud_fill q3_hud_names hud-memory pickup weapon-change
 // ge:keywords low-ammo attacker damage-side head-sway centre-print player-state q3_hud_aim
+// ge:keywords q3_hud_clock smooth-clock spin
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #pragma once
@@ -69,6 +75,16 @@ struct Q3HudMemory {
 bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);
 // The player under the crosshair at `time` (-1: nobody, and the last one's name runs out).
 void q3_hud_aim(Q3HudMemory& m, int client, int time);
+
+// The HUD's smooth clock (THE HUD'S CLOCK, above), kept from frame to frame.
+struct Q3HudClock {
+  int snapshot = 0;    // ms: the newest snapshot's game time
+  int gap_ms = 50;     // ms: between it and the one before
+  double came_s = -1;  // s: the window's clock when it came; below 0, never yet
+  int shown = 0;       // ms: the last time handed out
+};
+// The game time a frame drawn at window time `t_s` shows, the newest snapshot being at `time`.
+int q3_hud_clock(Q3HudClock& c, int time, double t_s);
 // A message for the middle of the screen, from now.
 void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y = 144, int cell = 16);
 

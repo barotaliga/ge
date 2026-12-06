@@ -138,6 +138,32 @@ TEST(a_source_is_read_from_every_form_of_its_address) {
         !cl::is_recording_name("readme.txt") && !cl::is_recording_name("dem"));
 }
 
+TEST(a_hubs_demo_list_reads_into_one_folder_per_server) {
+  cl::SourceListing l;
+  CHECK(cl::read_demo_source("hub:hub.example.org:28500", &l.source));
+  CHECK(l.source.kind == cl::DemoSource::Kind::hub);
+  const std::string a(64, 'a');
+  const std::string b(64, 'b');
+  int pages = 0;
+  CHECK(cl::source_read_hub(
+      l,
+      R"({"page":1,"pages":3,"demos":[{"sha256":")" + a +
+          R"(","map":"dm2","mode":"4on4","server":"night/arena","start":1796500000,)"
+          R"("size":1234,"file":"/d/aa/x.ged","kind":"demo"},)"
+          R"({"sha256":")" +
+          b + R"(","file":"/r/bb/y.inputs","kind":"run"}]})",
+      pages));
+  CHECK(pages == 3 && l.recordings.size() == 1);
+  CHECK_MSG(l.recordings[0].path.starts_with("night-arena/2026-") &&
+                l.recordings[0].path.ends_with(" 4on4 dm2.ged"),
+            l.recordings[0].path);
+  CHECK(l.recordings[0].key == a && l.recordings[0].check_sha && l.recordings[0].bytes == 1234);
+  CHECK_MSG(l.recordings[0].url.ends_with("/d/aa/x.ged"), l.recordings[0].url);
+  cl::SourceListing none;
+  none.source = l.source;
+  CHECK(!cl::source_read_hub(none, R"({"error":"no archive"})", pages) && !none.error.empty());
+}
+
 TEST(an_items_metadata_and_a_repositorys_tree_read_into_recordings_and_archives) {
   cl::SourceListing l;
   CHECK(cl::read_demo_source("archive:item/finals", &l.source));
@@ -290,5 +316,78 @@ TEST(a_recording_a_viewer_asks_for_is_fetched_into_the_cache_and_read_from_it_la
   node.wanted = {key};
   cl::source_hold_step(h, node, 1, log);
   CHECK(node.library.size() == 1 && node.library[0].sha256 == key && h.fetched == 0);
+  std::filesystem::remove_all(cache);
+}
+
+namespace {
+
+// A hub's demo list: `per_server[i]` demos from server i, each its own hash.
+std::string hub_json(const std::vector<std::pair<std::string, int>>& per_server) {
+  std::string demos;
+  for (const auto& [server, n] : per_server) {
+    for (int i = 0; i < n; i++) {
+      char sha[65];
+      std::snprintf(sha, sizeof sha, "%016x%048d",
+                    static_cast<unsigned>(std::hash<std::string>{}(server)), i);
+      if (!demos.empty()) demos += ",";
+      demos += R"({"sha256":")" + std::string(sha) + R"(","map":"dm)" + std::to_string(i) +
+               R"(","mode":"duel","server":")" + server + R"(","start":)" +
+               std::to_string(1796500000 + i * 600) + R"(,"size":100,"file":"/d/)" +
+               std::string(sha) + R"(.ged","kind":"demo"})";
+    }
+  }
+  return R"({"page":1,"pages":1,"demos":[)" + demos + "]}";
+}
+
+}  // namespace
+
+TEST(a_source_listed_again_renews_its_playlists_in_place) {
+  const std::filesystem::path cache =
+      std::filesystem::temp_directory_path() / "ge-tv-source-refresh";
+  std::filesystem::remove_all(cache);
+  cl::SourceHold h;
+  h.cache = cache.string();
+  ge::tv::Node node;
+  ge::tv::NamedPlaylist finals;  // a playlist file's, kept first
+  finals.id = "finals";
+  finals.title = "Finals";
+  node.shelf.push_back(finals);
+  std::vector<std::string> log;
+  std::string error;
+  int pages = 0;
+  const auto listed = [&](const std::vector<std::pair<std::string, int>>& servers) {
+    cl::SourceListing l;
+    CHECK(cl::read_demo_source("hub:hub.example.org", &l.source));
+    CHECK(cl::source_read_hub(l, hub_json(servers), pages));
+    CHECK_MSG(cl::source_hold_add(h, node, l, log, error), error);
+  };
+  listed({{"alpha", 2}, {"bravo", 1}});
+  CHECK(node.shelf.size() == 3 && h.added == 3);
+  const std::string alpha = node.shelf[1].id;
+  CHECK(node.shelf[1].list.entries.size() == 2);
+  // Again: one more from alpha, a new server; alpha's list renewed where it stands.
+  log.clear();
+  listed({{"alpha", 3}, {"bravo", 1}, {"charlie", 1}});
+  CHECK(h.added == 2 && node.shelf.size() == 4);
+  CHECK(node.shelf[1].id == alpha && node.shelf[1].list.entries.size() == 3);
+  CHECK(node.shelf[0].id == "finals");
+  bool renewed = false;
+  for (const std::string& line : log)
+    renewed = renewed || line.find("(renewed)") != std::string::npos;
+  CHECK(renewed);
+  // Nothing new: nothing said, nothing changed.
+  log.clear();
+  listed({{"alpha", 3}, {"bravo", 1}, {"charlie", 1}});
+  CHECK(h.added == 0 && log.empty() && node.shelf.size() == 4);
+  // A server gone from the hub: its playlist stays (a viewer may be watching it).
+  listed({{"alpha", 3}, {"charlie", 1}});
+  CHECK(node.shelf.size() == 4);
+  // A long list's entries go by the hash of the entries, so a longer one is a new file.
+  const int many = static_cast<int>(ge::tv::kShelfInline) + 2;
+  listed({{"alpha", many}});
+  const std::string first_key = node.shelf[1].entries_key;
+  listed({{"alpha", many + 1}});
+  CHECK(!first_key.empty() && node.shelf[1].entries_key != first_key);
+  CHECK(std::filesystem::exists(cache / (node.shelf[1].entries_key + ".list")));
   std::filesystem::remove_all(cache);
 }

@@ -8,6 +8,8 @@
 #include "shooters_edge/client/tv_demo_source.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -66,7 +68,7 @@ void add_recording(SourceListing& l, SourceRecording r) {
                        " recordings; the rest passed over");
     return;
   }
-  r.key = key_of(l.source.named, r.path);
+  if (r.key.empty()) r.key = key_of(l.source.named, r.path);
   l.recordings.push_back(std::move(r));
 }
 
@@ -248,6 +250,20 @@ bool read_demo_source(std::string_view text, DemoSource* out) {
   *out = DemoSource{};
   out->named = std::string(text);
   const std::string low = lower(text);
+  if (starts(low, "hub:")) {  // a hub's demo archive: its web address, http when none is said
+    std::string base(text.substr(4));
+    while (!base.empty() && (base.back() == '/' || base.back() == ' ')) base.pop_back();
+    while (!base.empty() && base.front() == ' ') base.erase(0, 1);
+    if (base.find("://") == std::string::npos) base = "http://" + base;
+    gn::HttpUrl u;
+    if (!gn::read_http_url(base, u) || u.path != "/") return false;
+    out->kind = DemoSource::Kind::hub;
+    out->item = u.host;
+    out->files = base + "/";
+    out->list = base + "/v1/demos?per=500&page=";
+    out->page = base + "/demos";
+    return true;
+  }
   std::string rest;
   for (const char* head :
        {"archive:", "https://archive.org/details/", "https://archive.org/download/",
@@ -398,6 +414,64 @@ bool zip_directory(std::span<const uint8_t> dir, uint32_t count, uint64_t archiv
   return true;
 }
 
+bool source_read_hub(SourceListing& l, std::string_view json, int& pages) {
+  ge::core::FlatJson flat;
+  std::string why;
+  if (!ge::core::read_flat(json, flat, why, true)) {
+    fail(l, "the hub's demo list does not read: " + why);
+    return false;
+  }
+  const auto n = flat.find("pages");
+  if (n == flat.end()) {
+    fail(l, "the hub answered no demo list (is it a hub with --archive?)");
+    return false;
+  }
+  pages = static_cast<int>(std::max(n->second.number, 1.0));
+  l.title = l.source.item + "'s demos";
+  const auto text = [&](const std::string& k) {
+    const auto it = flat.find(k);
+    return it == flat.end() ? std::string() : it->second.text;
+  };
+  for (size_t i = 0;; ++i) {
+    const std::string k = "demos." + std::to_string(i);
+    const std::string sha = text(k + ".sha256");
+    if (sha.empty()) break;
+    const std::string file = text(k + ".file");
+    if (text(k + ".kind") != "demo" || sha.size() != 64 || file.empty() || file[0] != '/')
+      continue;  // a run (an input log) plays in no TV
+    std::string server = text(k + ".server");
+    if (server.empty()) server = "unnamed server";
+    std::replace(server.begin(), server.end(), '/', '-');
+    const auto start = flat.find(k + ".start");
+    const time_t t = start == flat.end() ? 0 : static_cast<time_t>(start->second.number);
+    std::tm tm{};
+#if defined(_WIN32)
+    gmtime_s(&tm, &t);
+#else
+    gmtime_r(&t, &tm);
+#endif
+    char when[32];
+    std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d%02d", tm.tm_year + 1900, tm.tm_mon + 1,
+                  tm.tm_mday, tm.tm_hour, tm.tm_min);
+    std::string name = std::string(when);
+    for (const std::string& part : {text(k + ".mode"), text(k + ".map")})
+      if (!part.empty()) name += " " + part;
+    std::replace(name.begin(), name.end(), '/', '-');
+    SourceRecording r;
+    r.path = server;
+    r.path += "/";
+    r.path += name;
+    r.path += ".ged";
+    r.url = l.source.files + file.substr(1);
+    const auto size = flat.find(k + ".size");
+    r.bytes = size == flat.end() ? 0 : static_cast<uint64_t>(std::max(size->second.number, 0.0));
+    r.key = sha;
+    r.check_sha = true;
+    add_recording(l, std::move(r));
+  }
+  return true;
+}
+
 void source_list_start(SourceListing& l, DemoSource source, const SourceOptions& options,
                        double now_s) {
   l = SourceListing{};
@@ -405,7 +479,9 @@ void source_list_start(SourceListing& l, DemoSource source, const SourceOptions&
   l.options = options;
   l.state = SourceState::running;
   l.stage = 0;
-  ask(l, l.source.list, 0, -1, now_s);
+  l.page = 1;
+  ask(l, l.source.kind == DemoSource::Kind::hub ? l.source.list + "1" : l.source.list, 0, -1,
+      now_s);
 }
 
 bool source_list_step(SourceListing& l, double now_s) {
@@ -418,6 +494,17 @@ bool source_list_step(SourceListing& l, double now_s) {
       return true;
     }
     const std::string text(l.http.body.begin(), l.http.body.end());
+    if (l.source.kind == DemoSource::Kind::hub) {  // page after page, then done
+      int pages = 1;
+      if (!source_read_hub(l, text, pages)) return true;
+      if (l.page < pages && l.recordings.size() < kMostSourceRecordings) {
+        l.page++;
+        ask(l, l.source.list + std::to_string(l.page), 0, -1, now_s);
+        return false;
+      }
+      l.state = SourceState::done;
+      return true;
+    }
     const bool read = l.source.kind == DemoSource::Kind::archive ? source_read_metadata(l, text)
                                                                  : source_read_tree(l, text);
     if (!read) return true;
@@ -588,6 +675,11 @@ bool source_fetch_step(SourceFetch& f, double now_s) {
     f.state = SourceState::failed;
     return true;
   }
+  if (r.check_sha && ge::mod::sha256_hex(f.bytes.data(), f.bytes.size()) != r.key) {
+    f.error = "the file that came is not the one the hub listed (its SHA-256 differs)";
+    f.state = SourceState::failed;
+    return true;
+  }
   f.state = SourceState::done;
   return true;
 }
@@ -633,37 +725,51 @@ bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
     error = "the cache folder " + h.cache + " cannot be made; give --cache=<a folder>";
     return false;
   }
-  std::vector<std::string> taken;
+  std::vector<std::string>& mine = h.shelf_of[l.source.named];
+  std::vector<std::string> taken;  // every id but this source's own, which come again the same
   taken.reserve(node.shelf.size());
-  for (const ge::tv::NamedPlaylist& p : node.shelf) taken.push_back(p.id);
+  for (const ge::tv::NamedPlaylist& p : node.shelf)
+    if (std::find(mine.begin(), mine.end(), p.id) == mine.end()) taken.push_back(p.id);
   std::vector<ge::tv::NamedPlaylist> lists = source_playlists(l, taken);
+  h.added = 0;
   for (const SourceRecording& r : l.recordings) {
     node.remote.insert(r.key);
-    h.recordings.emplace(r.key, r);
+    if (h.recordings.emplace(r.key, r).second) h.added++;
   }
   for (ge::tv::NamedPlaylist& p : lists) {
-    if (node.shelf.size() >= ge::tv::kMostShelf) {
+    const auto at = std::find_if(node.shelf.begin(), node.shelf.end(),
+                                 [&](const ge::tv::NamedPlaylist& o) { return o.id == p.id; });
+    const bool again = at != node.shelf.end();
+    if (again && at->list.entries.size() == p.list.entries.size() &&
+        ge::tv::playlist_entries_bytes(at->list) == ge::tv::playlist_entries_bytes(p.list))
+      continue;  // the same as before
+    if (!again && node.shelf.size() >= ge::tv::kMostShelf) {
       log.push_back(l.source.named + ": " + p.title + " left out, a node keeps at most " +
                     std::to_string(ge::tv::kMostShelf) + " playlists");
       continue;
     }
     if (p.list.entries.size() > ge::tv::kShelfInline) {
-      const std::string text = "list\n" + l.source.named + "\n" + p.id;
-      p.entries_key = ge::mod::sha256_hex(text.data(), text.size());
       const std::vector<uint8_t> bytes = ge::tv::playlist_entries_bytes(p.list);
-      const std::filesystem::path at = std::filesystem::path(h.cache) / (p.entries_key + ".list");
-      if (!write_file(at, bytes)) {
+      p.entries_key = ge::mod::sha256_hex(bytes.data(), bytes.size());
+      const std::filesystem::path file = std::filesystem::path(h.cache) / (p.entries_key + ".list");
+      if (!write_file(file, bytes)) {
         error = "the cache folder " + h.cache + " cannot be written; give --cache=<a folder>";
         return false;
       }
       std::erase_if(node.library,
                     [&](const ge::tv::LibraryFile& f) { return f.sha256 == p.entries_key; });
-      hold(node, p.entries_key, p.id + ".list", at, bytes.size());
+      hold(node, p.entries_key, p.id + ".list", file, bytes.size());
     }
     const size_t n = p.list.entries.size();
     log.push_back("playlist " + p.id + ": " + p.title + ", " + std::to_string(n) +
-                  (n == 1 ? " recording from " : " recordings from ") + l.source.named);
-    node.shelf.push_back(std::move(p));
+                  (n == 1 ? " recording from " : " recordings from ") + l.source.named +
+                  (again ? " (renewed)" : ""));
+    if (again) {
+      *at = std::move(p);
+    } else {
+      mine.push_back(p.id);
+      node.shelf.push_back(std::move(p));
+    }
   }
   return true;
 }

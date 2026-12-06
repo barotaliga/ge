@@ -4,10 +4,15 @@
 //
 // THE ADDRESS (`read_demo_source`): `archive:<item>[/<path>]` or the item's page,
 // `https://archive.org/details/<item>` or `.../download/<item>[/<path>]`; `github:<owner>/<repo>
-// [@<ref>][/<folder>]` or the repository's page (map_repo.hpp's forms).
+// [@<ref>][/<folder>]` or the repository's page (map_repo.hpp's forms); `hub:<address>`, a hub's
+// demo archive (its web address: `hub:https://hub.example.org` or `hub:203.0.113.7:28080`), where
+// a community's demo master keeps what its servers send (docs/hub.md § The demo master).
 //
 // THE LISTING (`source_list_start`, stepped by `source_list_step`): an item's files from its
-// metadata (`https://archive.org/metadata/<item>`), a repository's from its tree. A file whose
+// metadata (`https://archive.org/metadata/<item>`), a repository's from its tree, a hub's demos
+// from its search (`/v1/demos?per=500&page=N`, page after page): a hub's recording is named
+// `<server>/<date time> <mode> <map>.ged`, so each server is a playlist, and its key is its own
+// SHA-256 (the archive's name for it, checked again when it is fetched). A file whose
 // ending is a recording's (`kRecordingEndings`) is a recording. A Dzip (`.dz`) or a zip archive is
 // opened by its directory alone, fetched as ranges of the file (its head, then its directory at
 // its end), so an archive of thousands of recordings is listed for a few hundred KB; each entry
@@ -28,6 +33,7 @@
 // ge:summary A TV demo source: an Internet Archive item or a GitHub repository listed as playlists
 // ge:keywords tv demo-source archive-org internet-archive github repository listing metadata
 // ge:keywords dzip zip range central-directory playlist browse fetch-on-demand read_demo_source
+// ge:keywords hub demo-master source_read_hub
 // ge:skill replay net
 // ge:test tests/shooters_edge_tv_demo_source_test.cpp
 #pragma once
@@ -54,10 +60,10 @@ inline constexpr std::array<std::string_view, 11> kRecordingEndings = {
 inline constexpr size_t kMostSourceRecordings = 100000;
 
 struct DemoSource {
-  enum class Kind : uint8_t { archive, github };
+  enum class Kind : uint8_t { archive, github, hub };
   Kind kind = Kind::archive;
   std::string named;  // as it was spelled
-  std::string item;   // archive: the item's identifier; github: owner/repo
+  std::string item;   // archive: the item's identifier; github: owner/repo; hub: its host
   std::string path;   // archive: a file or folder of the item kept to ("": all of it)
   std::string files;  // the address files are asked under, a `/` at its end
   std::string list;   // the listing's address
@@ -78,6 +84,7 @@ struct SourceRecording {
   uint32_t size = 0, packed = 0, middle = 0, check = 0;  // the archive's numbers for it
   uint64_t bytes = 0;                                    // its size as offered
   std::string key;                                       // what a viewer asks the node for
+  bool check_sha = false;  // the key is the file's SHA-256 (a hub's): the bytes fetched held to it
 };
 
 struct SourceOptions {
@@ -107,6 +114,7 @@ struct SourceListing {
   size_t archive = 0;
   int stage = 0;
   uint32_t dir = 0, count = 0;  // a Dzip's, from its head
+  int page = 1;                 // a hub: the search's page asked
   ge::net::HttpFetch http;
 };
 
@@ -119,6 +127,8 @@ bool source_list_step(SourceListing& l, double now_s);
 // repository's tree, a zip's end of central directory and its directory.
 bool source_read_metadata(SourceListing& l, std::string_view json);
 bool source_read_tree(SourceListing& l, std::string_view json);
+// A hub's search page read into recordings; `pages` its count of pages.
+bool source_read_hub(SourceListing& l, std::string_view json, int& pages);
 // The zip directory's place in a zip of `archive_bytes` whose last bytes are `tail`; false when
 // the tail holds no end record.
 bool zip_tail(std::span<const uint8_t> tail, uint64_t archive_bytes, uint64_t& dir_at,
@@ -162,11 +172,18 @@ struct SourceHold {
   std::vector<SourceFetch> fetches;
   int64_t fetched = 0, failed = 0;
   uint64_t bytes = 0;
+  // Each source's playlists on the shelf, by the source's name: what a later listing of the same
+  // source replaces in place.
+  std::unordered_map<std::string, std::vector<std::string>> shelf_of;
+  int64_t added = 0;  // the recordings the last `source_hold_add` made new
 };
 
 // A finished listing's playlists put on `node`'s shelf (after any already there) and its
 // recordings made fetchable; a playlist longer than `kShelfInline` has its entries written to the
-// cache as a file the viewers fetch by key. False with why when the cache cannot be written.
+// cache as a file the viewers fetch by key (the hash of the entries, so a changed list is a new
+// file). Listed again (a refresh), the source's playlists are replaced where they stand and a new
+// one goes after the rest; a playlist the source no longer has stays, so nothing a viewer watches
+// is taken away. False with why when the cache cannot be written.
 bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
                      std::vector<std::string>& log, std::string& error);
 // The node's wanted keys taken and the fetches moved on.

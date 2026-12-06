@@ -185,8 +185,20 @@ TEST(the_view_on_an_open_floor) {
   CHECK(std::fabs(v[g] - 0.5f) < 1e-4f && std::fabs(v[g + 1]) < 1e-4f && v[g + 2] == 0);
   CHECK(v[g + 3] == 2);                       // 2000 ahead, held to 2
   CHECK(std::fabs(v[g + 4] - 1.0f) < 1e-4f);  // 512 to his left
+  // The ground: head room, level, dry, every cell of the grid level with his feet.
+  const size_t ground = g + 6;
+  CHECK(v[ground] == 1 && std::fabs(v[ground + 1]) < 1e-6f && std::fabs(v[ground + 2]) < 1e-6f);
+  CHECK(v[ground + 3] == 0);
+  for (size_t c = 0; c < 2 * size_t{sb::kNetGridSide} * sb::kNetGridSide; c += 2)
+    CHECK(std::fabs(v[ground + 4 + c]) < 1e-3f && v[ground + 5 + c] == 0);
+  CHECK(ground + 4 + 2 * size_t{sb::kNetGridSide} * sb::kNetGridSide == size_t{sb::kNetInputs});
   // In the air nothing is under him.
   self.origin = {0, 0, 200};
   sb::net_view(f.world, self, v);
   CHECK(v[4] == 0);
+  // ... and the grid finds the floor 176 units under him; 400 up, it is out of reach: -3.
+  CHECK(std::fabs(v[ground + 4] + 176.0f / 64) < 1e-3f);
+  self.origin = {0, 0, 400};
+  sb::net_view(f.world, self, v);
+  CHECK(std::fabs(v[ground + 4] + 3.0f) < 1e-3f);
 }

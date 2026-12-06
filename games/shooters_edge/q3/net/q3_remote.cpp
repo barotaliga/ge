@@ -676,12 +676,23 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
     st.eye.z += client::q3_land_eye(d, q.predict.state.command_time);  // a landing's dip
-    // And seen: the weapon in hand, its clock and its rounds are the run ahead's, so the
-    // round a shot takes leaves the count when the button goes down.
-    if (r.weapon.predict && st.module_view) {
+    // And seen: the held weapon sways by the run ahead's stride and speed, every frame, not
+    // stepped by the snapshots. With weapons predicted, the weapon in hand, its clock and its
+    // rounds are the run ahead's too, so the round a shot takes leaves the count when the
+    // button goes down.
+    if (st.module_view) {
       if (!q.view_ahead || q.view_ahead.use_count() != 1)
         q.view_ahead = std::make_shared<client::Q3DemoView>();
       *q.view_ahead = static_cast<const client::Q3DemoView&>(*st.module_view);
+      const gc::Q3PlayerState& ahead = q.predict.state;
+      for (client::Q3SceneFigure& fig : q.view_ahead->scene.figures) {
+        if (!fig.own) continue;
+        fig.bob_cycle = ahead.bob_cycle;
+        for (size_t k = 0; k < 3; k++) fig.pose.velocity[k] = ahead.velocity[k];
+      }
+      st.module_view = q.view_ahead;
+    }
+    if (r.weapon.predict && st.module_view) {
       gc::Q3PlayerState& shown = q.view_ahead->player;
       const gc::Q3PlayerState& ahead = q.predict.state;
       shown.weapon = ahead.weapon;

@@ -109,6 +109,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
+  std::string demo_master;         // sv_demo_master: the hub each finished recording is sent to
   std::string password;            // sv_password: joining takes it (the advert says locked)
   std::string visibility = "lan";  // sv_visibility: lan, invite or listed (net/hosting.hpp)
   std::string motd;                // sv_motd: the message a player sees on joining
@@ -411,6 +412,11 @@ struct ServerGame {
   // line the server prints ("": none). May be null.
   std::string (*recorded)(void* game, const ServerConfig& config,
                           const std::string& path) = nullptr;
+  // A recording the game wrote and closed itself (a player's own demo, a match in a classic
+  // format), packed as a version 2 replay file (.ged) at `path`: true once per file, polled after
+  // every frame until false. The core sends each to `sv_demo_master` like its own recordings
+  // (demo_master.hpp) and leaves the file where it is. Null: the game writes none of its own.
+  bool (*recording_done)(void* game, std::string& path) = nullptr;
 
   // THE MATCH'S PHASE now (match.hpp: warmup, countdown, match, intermission), read after every
   // frame: the core keeps it and each change (`Server::phase`, `phase_changes`), the status record
