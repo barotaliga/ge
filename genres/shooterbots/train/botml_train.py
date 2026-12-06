@@ -48,7 +48,7 @@ ROWS_MAGIC_PLAIN = b"GEROWS1\0"  # the older plain form, still read
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
-MATCH_INPUTS = {6: (108, 118), 7: (108, 118)}
+MATCH_INPUTS = {6: (108, 118), 7: (108, 118), 8: (108, 118)}
 # A pick a recording does not tell (the weapon fired with, from a server recording): no loss, no score.
 UNKNOWN = 255
 
