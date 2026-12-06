@@ -13,6 +13,8 @@
 //   bytes escaped; a member's path after its archive's with its folders escaped too), its SHA-1
 //   held to the index's when the index gave one. A zipped recording is unpacked in memory
 //   (`recordings_in`: every `.qwd` and `.ged` inside).
+// - A FOLDER: `archive:<item>/<folder>` keeps the files under that folder of the item, at any
+//   depth, or under that folder inside an archive in the item (`archive_in_folder`).
 // - THE NETWORK: the proxy from `--proxy`, else the environment's `https_proxy` (`HTTPS_PROXY`);
 //   the trusted roots are the system's (or the file `SSL_CERT_FILE` names, net/tls_stream.hpp).
 //
@@ -59,6 +61,9 @@ bool archive_wanted(std::string_view name);
 // (an unknown item answers `{}`).
 bool archive_files_of(std::string_view metadata, std::vector<ArchiveFile>& out,
                       std::vector<std::string>& containers, std::string& error);
+// Whether `f` lies in `folder` of its item ("" every file): its path starts with the folder, or
+// its archive's does, or its path inside the archive does, or the folder names its archive.
+bool archive_in_folder(const ArchiveFile& f, std::string_view folder);
 // An archive's listing page read into the members a run reads (sizes kept), sorted by name.
 void archive_members_of(std::string_view page, const std::string& container,
                         std::vector<ArchiveFile>& out);

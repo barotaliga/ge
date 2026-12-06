@@ -119,6 +119,15 @@ bool archive_files_of(std::string_view metadata, std::vector<ArchiveFile>& out,
   return true;
 }
 
+bool archive_in_folder(const ArchiveFile& f, std::string_view folder) {
+  while (!folder.empty() && folder.back() == '/') folder.remove_suffix(1);
+  if (folder.empty()) return true;
+  const std::string dir = std::string(folder) + "/";
+  const auto under = [&](const std::string& path) { return path.rfind(dir, 0) == 0; };
+  if (f.container.empty()) return under(f.name);
+  return f.container == folder || under(f.container) || under(f.name);
+}
+
 void archive_members_of(std::string_view page, const std::string& container,
                         std::vector<ArchiveFile>& out) {
   // Each member is a row: <a href="//archive.org/download/<item>/<archive>/<path>">path</a> and,

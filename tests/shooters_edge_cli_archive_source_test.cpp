@@ -99,6 +99,21 @@ TEST(a_zips_recordings_are_unpacked_and_other_bytes_pass_through) {
   CHECK(found.size() == 1 && found[0].name == "plain.qwd" && found[0].bytes == qwd);
 }
 
+TEST(a_folder_keeps_its_files_at_any_depth_and_inside_archives) {
+  cli::ArchiveFile plain{"qw/2006/duel.qwd", 1, "", ""};
+  cli::ArchiveFile member{"site/qw/x.zip", 1, "", "all.tar"};
+  cli::ArchiveFile in_dir_tar{"x.zip", 1, "", "qw/old.tar"};
+  CHECK(cli::archive_in_folder(plain, ""));
+  CHECK(cli::archive_in_folder(plain, "qw"));
+  CHECK(cli::archive_in_folder(plain, "qw/2006/"));
+  CHECK(!cli::archive_in_folder(plain, "q"));
+  CHECK(!cli::archive_in_folder(plain, "nq"));
+  CHECK(cli::archive_in_folder(member, "site/qw"));
+  CHECK(cli::archive_in_folder(member, "all.tar"));
+  CHECK(!cli::archive_in_folder(member, "site/nq"));
+  CHECK(cli::archive_in_folder(in_dir_tar, "qw"));
+}
+
 TEST(the_proxy_named_wins_over_the_environment) {
   CHECK(cli::archive_net("127.0.0.1:3128").proxy == std::string("127.0.0.1:3128"));
 }

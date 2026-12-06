@@ -432,14 +432,23 @@ int cmd_train(gc::Ctx& ctx) {
   };
   std::vector<Source> sources;
   for (const fs::path& f : files) sources.push_back({f, {}, {}});
-  for (const std::string& item : items) {
+  for (const std::string& word : items) {  // <item> or <item>/<folder>
+    const std::string item = word.substr(0, word.find('/'));
+    const std::string folder = word.size() > item.size() ? word.substr(item.size() + 1) : "";
     std::vector<ArchiveFile> index;
     std::string error;
     if (!archive_index(item, net, index, error))
       return gc::refuse(ctx, 1, "the archive item " + item + " cannot be read: " + error,
                         "check the item's name on archive.org, or pass --proxy=<host:port>");
-    for (ArchiveFile& a : index)
+    size_t in_folder = 0;
+    for (ArchiveFile& a : index) {
+      if (!archive_in_folder(a, folder)) continue;
+      in_folder++;
       if (fetched.count(fetched_name(item, a)) == 0) sources.push_back({{}, item, std::move(a)});
+    }
+    if (in_folder == 0 && !folder.empty())
+      return gc::refuse(ctx, 1, "the archive item " + item + " has no recordings under " + folder,
+                        "check the folder's path on the item's archive.org page (case counts)");
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
 
