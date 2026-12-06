@@ -36,7 +36,8 @@ constexpr MedalLook kMedalLooks[kQ3MedalKinds] = {
 // left and right of the middle, each pair a step further out than the last.
 constexpr float kMedalLeft = 144, kMedalRight = 448, kMedalStep = 56;
 constexpr float medal_column(size_t n) {
-  const float out = kMedalStep * float(n / 2);
+  const size_t pair = n >> 1U;  // 0 the nearest pair
+  const float out = kMedalStep * static_cast<float>(pair);
   return n % 2 == 0 ? kMedalLeft - out : kMedalRight + out;
 }
 constexpr float kMedalTop = 64, kMedalSide = 48;
