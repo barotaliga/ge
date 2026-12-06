@@ -1,0 +1,497 @@
+// The ways between a built bot map's areas (q3_botmap_ways.hpp says what is made and why).
+//
+// ge:summary A bot map's ways built from its areas: swim, walk, step, barrier jump,
+// ge:summary water jump, ledges and jumps
+// ge:keywords q3 bot-map aas-build botmap ways reachability travel-time
+// ge:skill bots shooter
+// ge:test tests/shooters_edge_q3_botmap_test.cpp
+#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/server/q3_aas_move.hpp"
+#include "shooters_edge/q3/server/q3_aas_sample.hpp"
+
+namespace shooters_edge::server {
+
+namespace {
+
+namespace gc = ge::classic;
+
+// The routing's costs (hundredths).
+constexpr int32_t kCostCrouchIn = 300, kCostWaterJump = 400, kCostBarrier = 100, kCostFall = 70,
+                  kCostJump = 300, kCostHurt5 = 300, kCostHurt10 = 500;
+// How far into an area a way's ends go: a step's start, a walk's end, a water jump's end.
+constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
+constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
+// The highest fall a jump is planned to land from (its distance follows from it).
+constexpr float kJumpFallMost = 450;
+constexpr int32_t kForesightFrames = 30;
+
+struct Rim {            // an edge of a floor (or of a level face in a liquid)
+  sh::Vec3f a, b, out;  // its ends, and level and away from its face
+  int32_t edge = 0;
+};
+
+struct Spot {  // what the ways ask of an area
+  bool grounded = false, swims = false, stands = false, pad = false, gate = false, harms = false;
+  sh::Vec3f mins, maxs;
+  std::vector<Rim> floors, wets;
+};
+
+sh::Vec3f corner(const Q3Aas& aas, int32_t signed_edge, int32_t end) {
+  const Q3AasEdge& e = aas.edges[static_cast<size_t>(std::abs(signed_edge))];
+  return aas.corners[static_cast<size_t>(e.v[(signed_edge < 0) != (end == 1) ? 1 : 0])];
+}
+
+sh::Vec3f level(sh::Vec3f v) { return {v.x, v.y, 0}; }
+
+// The rims of one face, each with its level direction away from the face's middle.
+void rims_of(const Q3Aas& aas, const Q3AasFace& face, std::vector<Rim>& into) {
+  sh::Vec3f mid{};
+  for (int32_t k = 0; k < face.edge_count; ++k)
+    mid =
+        mid +
+        corner(aas, aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))],
+               0);
+  mid = mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
+  for (int32_t k = 0; k < face.edge_count; ++k) {
+    const int32_t signed_edge =
+        aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))];
+    Rim r{corner(aas, signed_edge, 0), corner(aas, signed_edge, 1), {}, std::abs(signed_edge)};
+    const sh::Vec3f along = level(r.b - r.a);
+    r.out = {along.y, -along.x, 0};
+    if (sh::normalize(r.out) < 1e-3f) continue;
+    if (sh::dot(r.out, level((r.a + r.b) * 0.5f - mid)) < 0) r.out = -r.out;
+    into.push_back(r);
+  }
+}
+
+std::vector<Spot> spots_of(const Q3Aas& aas) {
+  std::vector<Spot> spots(aas.areas.size());
+  for (size_t i = 1; i < aas.areas.size(); ++i) {
+    const Q3AasAreaSettings& s = aas.settings[i];
+    Spot& p = spots[i];
+    p.grounded = (s.flags & kQ3AasGrounded) != 0;
+    p.swims = (s.flags & kQ3AasLiquid) != 0;
+    p.stands = (s.presence & kQ3AasPresenceStand) != 0;
+    p.pad = (s.contents & kQ3AasJumpPad) != 0;
+    p.gate = (s.contents & kQ3AasTeleporter) != 0;
+    p.harms = (s.contents & (kQ3AasLava | kQ3AasSlime)) != 0;
+    p.mins = aas.areas[i].mins;
+    p.maxs = aas.areas[i].maxs;
+    const Q3AasArea& area = aas.areas[i];
+    for (int32_t k = 0; k < area.face_count; ++k) {
+      const int32_t signed_face =
+          aas.face_index[(static_cast<size_t>(area.first_face) + static_cast<size_t>(k))];
+      const Q3AasFace& face = aas.faces[static_cast<size_t>(std::abs(signed_face))];
+      if (face.flags & kQ3AasFaceGround) {
+        rims_of(aas, face, p.floors);
+      } else if (p.swims) {
+        const sh::Vec3f n = aas.planes[static_cast<size_t>(face.plane)].normal;
+        if ((signed_face > 0 ? n.z : -n.z) >= kFloorUp) rims_of(aas, face, p.wets);
+      }
+    }
+  }
+  return spots;
+}
+
+// The areas' boxes on a level grid, each area under every cell its box touches.
+struct Grid {
+  float lo_x = 0, lo_y = 0;
+  int32_t nx = 1, ny = 1;
+  std::vector<std::vector<int32_t>> cells;
+  int32_t cell(float v, float lo, int32_t n) const {
+    return std::clamp(static_cast<int32_t>((v - lo) / kGrid), 0, n - 1);
+  }
+  // Every area whose box comes within `reach` of `p`'s box, level, in number order.
+  void near(const Spot& p, float reach, std::vector<int32_t>& out) const {
+    out.clear();
+    for (int32_t y = cell(p.mins.y - reach, lo_y, ny); y <= cell(p.maxs.y + reach, lo_y, ny); ++y)
+      for (int32_t x = cell(p.mins.x - reach, lo_x, nx); x <= cell(p.maxs.x + reach, lo_x, nx); ++x)
+        for (const int32_t a :
+             cells[(static_cast<size_t>(y) * static_cast<size_t>(nx) + static_cast<size_t>(x))])
+          out.push_back(a);
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+  }
+};
+
+Grid grid_of(const std::vector<Spot>& spots) {
+  Grid g;
+  float hi_x = -1e9f, hi_y = -1e9f;
+  g.lo_x = g.lo_y = 1e9f;
+  for (size_t i = 1; i < spots.size(); ++i) {
+    g.lo_x = std::min(g.lo_x, spots[i].mins.x);
+    g.lo_y = std::min(g.lo_y, spots[i].mins.y);
+    hi_x = std::max(hi_x, spots[i].maxs.x);
+    hi_y = std::max(hi_y, spots[i].maxs.y);
+  }
+  if (spots.size() < 2) return g;
+  g.nx = 1 + static_cast<int32_t>((hi_x - g.lo_x) / kGrid);
+  g.ny = 1 + static_cast<int32_t>((hi_y - g.lo_y) / kGrid);
+  g.cells.resize(static_cast<size_t>(g.nx) * static_cast<size_t>(g.ny));
+  for (size_t i = 1; i < spots.size(); ++i)
+    for (int32_t y = g.cell(spots[i].mins.y, g.lo_y, g.ny);
+         y <= g.cell(spots[i].maxs.y, g.lo_y, g.ny); ++y)
+      for (int32_t x = g.cell(spots[i].mins.x, g.lo_x, g.nx);
+           x <= g.cell(spots[i].maxs.x, g.lo_x, g.nx); ++x)
+        g.cells[(static_cast<size_t>(y) * static_cast<size_t>(g.nx) + static_cast<size_t>(x))]
+            .push_back(static_cast<int32_t>(i));
+  return g;
+}
+
+bool apart(const Spot& a, const Spot& b, float reach, bool upright) {
+  if (a.mins.x > b.maxs.x + reach || a.maxs.x < b.mins.x - reach) return true;
+  if (a.mins.y > b.maxs.y + reach || a.maxs.y < b.mins.y - reach) return true;
+  return upright && (a.mins.z > b.maxs.z + reach || a.maxs.z < b.mins.z - reach);
+}
+
+// Where one rim meets another standing in its upright plane: the rise from the first to the
+// second, the points on each, and how long they run side by side.
+struct Meet {
+  bool found = false;
+  float rise = 1e9f, length = 0;
+  sh::Vec3f from, to, out;
+  int32_t edge = 0;
+};
+
+void meet(const Rim& r, const Rim& s, Meet& best) {
+  const float plane = sh::dot(r.out, r.a);
+  if (std::abs(sh::dot(r.out, s.a) - plane) > kOnePlane) return;
+  if (std::abs(sh::dot(r.out, s.b) - plane) > kOnePlane) return;
+  const sh::Vec3f along{-r.out.y, r.out.x, 0};
+  float r0 = sh::dot(along, r.a), r1 = sh::dot(along, r.b);
+  float s0 = sh::dot(along, s.a), s1 = sh::dot(along, s.b);
+  sh::Vec3f ra = r.a, rb = r.b, sa = s.a, sb = s.b;
+  if (r0 > r1) std::swap(r0, r1), std::swap(ra, rb);
+  if (s0 > s1) std::swap(s0, s1), std::swap(sa, sb);
+  const float lo = std::max(r0, s0), hi = std::min(r1, s1);
+  if (hi <= lo) return;
+  const auto at = [](sh::Vec3f p, sh::Vec3f q, float p0, float q0, float x) {
+    const float t = q0 > p0 ? (x - p0) / (q0 - p0) : 0.0f;
+    return p + (q - p) * t;
+  };
+  const sh::Vec3f r_lo = at(ra, rb, r0, r1, lo), r_hi = at(ra, rb, r0, r1, hi);
+  const sh::Vec3f s_lo = at(sa, sb, s0, s1, lo), s_hi = at(sa, sb, s0, s1, hi);
+  const float rise_lo = s_lo.z - r_lo.z, rise_hi = s_hi.z - r_hi.z;
+  Meet m;
+  m.found = true;
+  m.length = hi - lo;
+  m.out = r.out;
+  m.edge = r.edge;
+  if (std::abs(rise_lo - rise_hi) < 1) {
+    m.rise = rise_lo;
+    m.from = (r_lo + r_hi) * 0.5f;
+    m.to = (s_lo + s_hi) * 0.5f;
+  } else if (rise_lo < rise_hi) {
+    m.rise = rise_lo, m.from = r_lo, m.to = s_lo;
+  } else {
+    m.rise = rise_hi, m.from = r_hi, m.to = s_hi;
+  }
+  if (m.rise < best.rise || (m.rise < best.rise + 1 && m.length > best.length)) best = m;
+}
+
+float fall_hurt(float drop, const Q3AasPhysics& ph) {
+  return 2 * std::abs(drop) * ph.gravity * 1e-4f;  // the speed at landing, squared, scaled
+}
+
+int32_t fall_cost(float drop, const Spot& lands, const Q3AasPhysics& ph, const Q3BotSettings& set) {
+  if (lands.swims || lands.pad) return 0;
+  const float hurt = fall_hurt(drop, ph);
+  int32_t cost = 0;
+  if (hurt > q3_bot_setting_number(set, "phys_falldelta5")) cost += kCostHurt5;
+  if (hurt > q3_bot_setting_number(set, "phys_falldelta10")) cost += kCostHurt10;
+  return cost;
+}
+
+int32_t fall_time(float drop, const Q3AasPhysics& ph) {
+  return kCostFall + static_cast<int32_t>(std::abs(drop) * 50 / ph.gravity);
+}
+
+int32_t holds_at(const Q3Aas& aas, sh::Vec3f p) {
+  const int32_t a = q3_aas_area_at(aas, p);
+  return a > 0 ? aas.settings[static_cast<size_t>(a)].contents : 0;
+}
+
+struct Build {
+  Q3Aas& aas;
+  const Q3BotSettings& set;
+  Q3AasPhysics ph;
+  Q3AasWorld world;
+  std::vector<Spot> spots;
+  std::vector<std::vector<Q3AasWay>> ways;
+  Q3BotWays& out;
+
+  bool has(int32_t from, int32_t to) const {
+    for (const Q3AasWay& w : ways[static_cast<size_t>(from)])
+      if (w.area == to) return true;
+    return false;
+  }
+  void add(int32_t from, int32_t to, Q3Travel kind, sh::Vec3f start, sh::Vec3f end, int32_t edge,
+           int32_t face, int32_t cost) {
+    Q3AasWay w;
+    w.area = to;
+    w.face = face;
+    w.edge = edge;
+    w.start = start;
+    w.end = end;
+    w.kind = static_cast<int32_t>(kind);
+    w.time = static_cast<uint16_t>(std::clamp(cost, 0, 65535));
+    ways[static_cast<size_t>(from)].push_back(w);
+    ++out.by_kind[static_cast<size_t>(kind)];
+  }
+  const Spot& at(int32_t a) const { return spots[static_cast<size_t>(a)]; }
+
+  bool swim(int32_t i, int32_t j) {
+    const Spot &p = at(i), &q = at(j);
+    if (!p.swims || !q.swims || !q.stands || apart(p, q, kNear, true)) return false;
+    const Q3AasArea& area = aas.areas[static_cast<size_t>(i)];
+    for (int32_t k = 0; k < area.face_count; ++k) {
+      const int32_t f =
+          std::abs(aas.face_index[(static_cast<size_t>(area.first_face) + static_cast<size_t>(k))]);
+      const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
+      if (face.front != j && face.back != j) continue;
+      sh::Vec3f mid{};
+      for (int32_t e = 0; e < face.edge_count; ++e)
+        mid =
+            mid +
+            corner(aas,
+                   aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(e))],
+                   0);
+      mid = mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
+      const sh::Vec3f n = aas.planes[static_cast<size_t>(face.plane)].normal;
+      add(i, j, Q3Travel::swim, mid, face.front == j ? mid + n * kIn : mid - n * kIn, 0, f, 1);
+      return true;
+    }
+    return false;
+  }
+
+  bool afoot(int32_t i, int32_t j) {
+    const Spot &p = at(i), &q = at(j);
+    if (!(p.grounded || p.swims) || !(q.grounded || q.swims) || apart(p, q, kNear, false))
+      return false;
+    Meet ground, water;
+    for (const Rim& s : q.floors) {
+      for (const Rim& r : p.floors) meet(r, s, ground);
+      for (const Rim& r : p.wets) meet(r, s, water);
+    }
+    const int32_t crouch_in = (p.stands && !q.stands) ? kCostCrouchIn : 0;
+    const auto step = [&](Q3Travel kind, int32_t cost) {
+      add(i, j, kind, ground.from + ground.out * kInStart, ground.to + ground.out * kInEnd,
+          ground.edge, 0, cost);
+      return true;
+    };
+    if (ground.found && ground.rise >= 0 && ground.rise < ph.max_step)
+      return step(Q3Travel::walk, 1 + crouch_in);
+    if (water.found && p.stands && q.stands && water.rise < ph.max_water_jump + 24) {
+      sh::Vec3f probe = water.to - water.out * kIn;
+      probe.z -= ph.max_water_jump;
+      const int32_t a = q3_aas_area_at(aas, probe);
+      if (a > 0 && (aas.settings[static_cast<size_t>(a)].flags & kQ3AasLiquid)) {
+        add(i, j, Q3Travel::water_jump, water.from, water.to + water.out * kInWater, water.edge, 0,
+            kCostWaterJump);
+        return true;
+      }
+    }
+    if (ground.found && ground.rise > 0 && ground.rise < ph.max_barrier && p.stands && q.stands &&
+        (!water.found || ground.rise - water.rise < 16))
+      return step(Q3Travel::barrier_jump, kCostBarrier);
+    if (!ground.found || ground.rise >= 0) return false;
+    if (ground.rise > -ph.max_step) return step(Q3Travel::walk, 1);
+    // Off the ledge: the column from the top down to the lower floor must be clear.
+    const sh::Vec3f below = ground.to + ground.out * kIn;
+    const sh::Vec3f top{below.x, below.y, ground.from.z};
+    const Q3AasHit down =
+        q3_aas_trace(aas, top, {below.x, below.y, below.z + 4}, kQ3AasPresenceStand, nullptr, -1);
+    if (down.start_solid || down.fraction < 1) return false;
+    if (q3_aas_area_at(aas, {down.end.x, down.end.y, down.end.z + 1}) != j) return false;
+    add(i, j, Q3Travel::walk_off_ledge, ground.from, below, ground.edge, 0,
+        fall_time(ground.rise, ph) + fall_cost(ground.rise, q, ph, set));
+    return true;
+  }
+
+  // Whether a body dropped from `p` finds a floor within a barrier's height below (so it walks).
+  bool floor_close(sh::Vec3f p) const {
+    const Q3AasHit down =
+        q3_aas_trace(aas, p, {p.x, p.y, p.z - 100}, kQ3AasPresenceStand, nullptr, -1);
+    if (down.start_solid) return true;
+    if (down.fraction >= 1) return false;
+    const sh::Vec3f n = aas.planes[static_cast<size_t>(down.plane)].normal;
+    if (n.z < kFloorUp && -n.z < kFloorUp) return false;
+    if (holds_at(aas, down.end) & (kQ3AasLava | kQ3AasSlime)) return false;
+    return p.z - down.end.z <= ph.max_barrier;
+  }
+
+  void jump(int32_t i, int32_t j, float far, float high) {
+    const Spot &p = at(i), &q = at(j);
+    if (!p.grounded || !q.grounded || !p.stands || !q.stands || apart(p, q, far, false)) return;
+    if (q.mins.z > p.maxs.z + high) return;
+    ++out.pairs;
+    // The closest points of the two floors' rims, and every pair as close (within 0.5).
+    struct Pair {
+      sh::Vec3f from, to;
+      float d;
+    };
+    std::vector<Pair> close;
+    float best = 1e9f;
+    for (const Rim& r : p.floors)
+      for (const Rim& s : q.floors)
+        for (const auto& [x, seg_a, seg_b, x_first] :
+             {std::tuple{r.a, s.a, s.b, true}, std::tuple{r.b, s.a, s.b, true},
+              std::tuple{s.a, r.a, r.b, false}, std::tuple{s.b, r.a, r.b, false}}) {
+          const sh::Vec3f d = seg_b - seg_a;
+          const float len2 = sh::dot(d, d);
+          const float t = len2 > 0 ? std::clamp(sh::dot(x - seg_a, d) / len2, 0.0f, 1.0f) : 0;
+          const sh::Vec3f y = seg_a + d * t;
+          const float dist = sh::length(y - x);
+          if (dist > best + 0.5f) continue;
+          best = std::min(best, dist);
+          close.push_back(x_first ? Pair{x, y, dist} : Pair{y, x, dist});
+        }
+    sh::Vec3f from{}, to{};
+    int32_t n = 0;
+    for (const Pair& c : close)
+      if (c.d <= best + 0.5f) from = from + c.from, to = to + c.to, ++n;
+    if (n == 0 || best <= 4 || best >= far) return;
+    from = from * (1.0f / static_cast<float>(n));
+    to = to * (1.0f / static_cast<float>(n));
+    Q3Travel kind = Q3Travel::walk_off_ledge;
+    float speed = 0;
+    if (best <= 48 && std::abs(from.z - to.z) < 8) {
+      speed = 400;
+    } else if (q3_aas_jump_run_speed(ph, 0, from, to, speed)) {
+      speed *= 1.2f;
+    } else {
+      if (!q3_aas_jump_run_speed(ph, ph.jump_speed, from, to, speed)) return;
+      speed *= 1.05f;
+      kind = Q3Travel::jump;
+      if (sh::length(level(to - from)) < 10) return;
+    }
+    sh::Vec3f dir = to - from;
+    sh::normalize(dir);
+    if (floor_close(from + dir) || floor_close(to - dir)) return;
+    sh::Vec3f flat = level(to - from);
+    sh::normalize(flat);
+    const sh::Vec3f side{flat.y, -flat.x, 0};
+    for (const sh::Vec3f aim : {to, to + side, to - side}) {
+      Q3AasMoveAsk ask;
+      ask.origin = from;
+      sh::Vec3f heading = level(aim - from);
+      sh::normalize(heading);
+      ask.velocity = heading * speed;
+      ask.wish = {0, 0, kind == Q3Travel::jump ? ph.jump_speed : 0};
+      ask.wish_frames = 3;
+      ask.frames = kForesightFrames;
+      ask.frame_time = 0.1f;
+      ask.stop = q3se::kHitGround | q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava |
+                 q3se::kHardLanding;
+      Q3AasMove move;
+      ++out.foresights;
+      q3_aas_predict(aas, nullptr, world, ph, ask, move);
+      if (move.frames >= kForesightFrames) return;
+      if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return;
+      sh::Vec3f back = move.end - heading * 64;
+      back.z += 1;
+      bool lands = false;
+      for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, move.end, back, 10))
+        lands = lands || c.area == j;
+      if (!lands) continue;
+      const float drop = from.z - to.z;
+      const int32_t cost =
+          kind == Q3Travel::walk_off_ledge && drop > sh::length(level(to - from))
+              ? fall_time(drop, ph)
+              : kCostJump + static_cast<int32_t>(sh::length(to - from) * 240 / ph.max_walk);
+      add(i, j, kind, from, to, 0, 0, cost + (drop > 0 ? fall_cost(drop, q, ph, set) : 0));
+      return;
+    }
+  }
+
+  // From each floor rim, a drop 8 units beyond it to the area that catches a ducked box.
+  void ledges(int32_t i) {
+    const Spot& p = at(i);
+    if (!p.grounded || p.swims || p.pad || p.gate) return;
+    for (const Rim& r : p.floors) {
+      const sh::Vec3f top = (r.a + r.b) * 0.5f + r.out * 8;
+      const Q3AasHit down =
+          q3_aas_trace(aas, top, {top.x, top.y, top.z - 1000}, kQ3AasPresenceCrouch, nullptr, -1);
+      if (down.start_solid) continue;
+      const float drop = top.z - down.end.z;
+      if (drop <= ph.max_step) continue;
+      const int32_t k = q3_aas_area_at(aas, down.end);
+      if (k <= 0 || k == i || has(i, k)) continue;
+      const Spot& q = at(k);
+      if ((!q.grounded && !q.swims) || q.harms) continue;
+      add(i, k, Q3Travel::walk_off_ledge, top, down.end, r.edge, 0,
+          fall_time(drop, ph) + fall_cost(drop, q, ph, set));
+    }
+  }
+};
+
+int32_t liquid_contents(void* context, sh::Vec3f point) {
+  const int32_t holds = holds_at(*static_cast<const Q3Aas*>(context), point);
+  return ((holds & kQ3AasWater) ? gc::kQ3Water : 0) | ((holds & kQ3AasSlime) ? gc::kQ3Slime : 0) |
+         ((holds & kQ3AasLava) ? gc::kQ3Lava : 0);
+}
+
+// Every area in one cluster, those with ways out numbered first.
+void one_cluster(Q3Aas& aas, Q3BotWays& out) {
+  int32_t next = 0;
+  for (const bool with_ways : {true, false})
+    for (size_t i = 1; i < aas.settings.size(); ++i) {
+      Q3AasAreaSettings& s = aas.settings[i];
+      if ((s.way_count > 0) != with_ways) continue;
+      s.cluster = 1;
+      s.cluster_area = next++;
+      out.way_areas += with_ways;
+    }
+  aas.clusters.resize(1);
+  Q3AasCluster c;
+  c.area_count = next;
+  c.way_area_count = out.way_areas;
+  aas.clusters.push_back(c);
+}
+
+}  // namespace
+
+void q3_botmap_ways(Q3Aas& aas, const Q3BotSettings& settings, Q3BotWays& out) {
+  out = {};
+  Build b{aas, settings, q3_aas_physics_from(settings), {}, spots_of(aas), {}, out};
+  b.world.context = &aas;
+  b.world.contents = liquid_contents;
+  b.ways.resize(aas.areas.size());
+  const Grid grid = grid_of(b.spots);
+  const float t_fall = sh::root_of(kJumpFallMost / (0.5f * b.ph.gravity));
+  const float far = 2 * b.ph.max_velocity * (t_fall + b.ph.jump_speed / b.ph.gravity);
+  const float high = 0.5f * b.ph.jump_speed * b.ph.jump_speed / b.ph.gravity;
+  std::vector<int32_t> near;
+  const auto count = static_cast<int32_t>(aas.areas.size());
+  for (int32_t i = 1; i < count; ++i) {
+    const Spot& p = b.at(i);
+    if (p.pad) continue;  // a jump pad's ways are its own (the next step)
+    grid.near(p, far, near);
+    for (const int32_t j : near) {
+      if (j == i || b.has(i, j)) continue;
+      if (p.gate && !b.at(j).gate && !b.at(j).pad) continue;
+      if (b.swim(i, j) || b.afoot(i, j)) continue;
+      b.jump(i, j, far, high);
+    }
+  }
+  for (int32_t i = 1; i < count; ++i) b.ledges(i);
+  aas.ways.assign(1, Q3AasWay{});
+  for (int32_t i = 1; i < count; ++i) {
+    Q3AasAreaSettings& s = aas.settings[static_cast<size_t>(i)];
+    s.first_way = static_cast<int32_t>(aas.ways.size());
+    s.way_count = static_cast<int32_t>(b.ways[static_cast<size_t>(i)].size());
+    for (const Q3AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
+  }
+  out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
+  one_cluster(aas, out);
+}
+
+}  // namespace shooters_edge::server

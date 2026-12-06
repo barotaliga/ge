@@ -18,8 +18,10 @@
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
+#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
 namespace {
 
@@ -182,6 +184,59 @@ TEST(a_floor_is_never_beside_a_drop_in_one_area) {
   CHECK(low != high);
   CHECK(over_low != high);
   CHECK(sv::q3_aas_ground_face(a, high, {192, 128, 94}) > 0);
+}
+
+// A closed room whose far half is raised by `rise`, its areas and ways built.
+sv::Q3Aas ledge_room(float rise) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 272, 272, 0), box(-16, -16, 256, 272, 272, 272),
+      box(-16, -16, 0, 0, 272, 256),   box(256, -16, 0, 272, 272, 256),
+      box(0, -16, 0, 256, 0, 256),     box(0, 256, 0, 256, 272, 256),
+      box(128, 0, 0, 256, 256, rise),
+  };
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, sv::q3_bot_settings(), ways);
+  return areas.aas;
+}
+
+// The kind of the way from the area at `from` into the area at `to`, or 0 when there is none.
+int32_t way_kind(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f to) {
+  const int32_t i = sv::q3_aas_area_at(a, from), j = sv::q3_aas_area_at(a, to);
+  if (i <= 0 || j <= 0) return -1;
+  const sv::Q3AasAreaSettings& s = a.settings[static_cast<size_t>(i)];
+  for (int32_t k = 0; k < s.way_count; ++k) {
+    const sv::Q3AasWay& w = a.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))];
+    if (w.area == j) return static_cast<int32_t>(sv::q3_travel_of(w));
+  }
+  return 0;
+}
+
+TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
+  const auto kind = [](sv::Q3Travel t) { return static_cast<int32_t>(t); };
+  const sv::Q3Aas step = ledge_room(16);
+  CHECK(way_kind(step, {64, 128, 30}, {192, 128, 46}) == kind(sv::Q3Travel::walk));
+  CHECK(way_kind(step, {192, 128, 46}, {64, 128, 30}) == kind(sv::Q3Travel::walk));
+  const sv::Q3Aas barrier = ledge_room(28);
+  CHECK(way_kind(barrier, {64, 128, 30}, {192, 128, 58}) == kind(sv::Q3Travel::barrier_jump));
+  CHECK(way_kind(barrier, {192, 128, 58}, {64, 128, 30}) == kind(sv::Q3Travel::walk_off_ledge));
+  const sv::Q3Aas wall = ledge_room(96);
+  CHECK(way_kind(wall, {64, 128, 30}, {192, 128, 126}) == 0);
+  CHECK(way_kind(wall, {192, 128, 126}, {64, 128, 30}) == kind(sv::Q3Travel::walk_off_ledge));
+  CHECK(wall.clusters.size() == 2 && wall.clusters[1].way_area_count > 0);
 }
 
 }  // namespace
