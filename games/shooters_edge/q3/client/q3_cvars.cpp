@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -583,6 +584,33 @@ std::string q3_unbound_line(std::string_view key) {
   return {};
 }
 
+void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
+  // A line for one player, aimed by the HUD's memory: none goes when nobody is aimed at. The words
+  // are sent as typed, kept to the one line.
+  const auto tell = [&memory](int (*whom)(const Q3HudMemory&)) {
+    return [&memory, whom](con::Console& k, const con::Args& a) {
+      const int to = whom(memory);
+      if (to < 0) return;
+      std::string words;
+      for (const char ch : a.rest(0))
+        if (ch != ';' && ch != '\n') words += ch;
+      k.execute("tell " + std::to_string(to) + " " + words);
+    };
+  };
+  c.add_command("tell_target", "tell_target <words>: Says the words to the player you aim at.",
+                tell(q3_hud_target));
+  c.add_command("tell_attacker", "tell_attacker <words>: Says the words to whoever last hurt you.",
+                tell(q3_hud_last_attacker));
+  // An order to a bot of the team: the player aimed at is the one who carries it out.
+  c.add_command(
+      "tcmd", "tcmd <order>: Gives the player you aim at an order by its number.",
+      [&memory](con::Console& k, const con::Args& a) {
+        const int to = q3_hud_target(memory);
+        if (to < 0) return;
+        k.execute("gc " + std::to_string(to) + " " + std::to_string(std::atoi(a[1].c_str())));
+      });
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
@@ -641,7 +669,10 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                         [p = b.light_intensity](const con::Cvar& cv) { *p = 2 * cv.number; });
   }
   for (const std::unique_ptr<GameScreen>& s : v.screens)
-    if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+    if (s->module == &q3_client_module) {
+      add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+      add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory);
+    }
   add_q3_net_cvars(c);
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),

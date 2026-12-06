@@ -35,6 +35,10 @@ struct GameCvarValues;
 // The HUD's switches on `v`, bound to `screen`'s.
 void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 
+// `tell_target`, `tell_attacker` and `tcmd` on `c`: a line or an order for the player the HUD's
+// `memory` saw under the crosshair, or who last hurt the player (q3_hud_feed.hpp).
+void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
+
 // The effect switches on `v`, bound to `on` (shooters_edge/q3/defs/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 

@@ -168,11 +168,11 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapprev | `weapprev` | the weapon before, the same way | done | `weapprev` is impulse 12, the same backwards (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapon | `weapon <n>` | the weapon of that number, when owned | done | games/shooters_edge/q3/client/q3_cvars.cpp (`weapon_pick`; 1 to 9, the join's hand takes only a weapon carried) |
-| cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | missing | rank 3: no such command |
-| cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | missing | rank 3: no such command |
+| cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | done | `tell_target <words>` sends `tell <n> <words>` to the player the crosshair named within the last second (games/shooters_edge/q3/client/q3_cvars.cpp `add_q3_target_commands`, q3_hud_feed.cpp `q3_hud_target`; tests/shooters_edge_q3_game_screen_test.cpp) |
+| cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | done | `tell_attacker <words>` to whoever last hurt the player (`q3_hud_last_attacker`); the attacker is not forgotten when the head in the corner goes |
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cmd.vtell_attacker | `vtell_attacker <id>` | a voice chat to the last attacker (Team Arena's voices) | not-taken | our design: as `vtell_target` |
-| cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | missing | rank 3: no such command |
+| cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | done | `tcmd <order>` sends `gc <n> <order>` for the player aimed at; nobody aimed at sends nothing (also for the first client, whom the original passed over) |
 | cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | missing | rank 3: no such command |
 | cmd.loaddeferred | `loaddeferred` | loads the figures put off since they joined | missing | rank 3: no such command; ours reads late figures when the world is read again |
 | cmd.fwd.kill | `kill` | sent to the server: the player dies | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` (a word the window does not know goes to the server joined) |

@@ -56,6 +56,8 @@ struct Q3HudMemory {
   int power_gained = 0, power_gained_since = 0;
   int low_ammo = 0;
   int aimed_at = -1, aimed_since = 0;  // the player last under the crosshair, and when
+  int seen_at = 0;                     // the time of the newest state seen
+  int attacker = -1;                   // whoever last hurt the player, as that state names them
   // Rewards: each kind's count as last seen, the one on show and since when, and those waiting
   // their turn (a kind and the count it had reached).
   std::array<int32_t, kQ3RewardKinds> reward_seen{};
@@ -77,6 +79,12 @@ struct Q3HudMemory {
 bool q3_hud_see(Q3HudMemory& m, const ge::classic::Q3PlayerState& ps, int time);
 // The player under the crosshair at `time` (-1: nobody, and the last one's name runs out).
 void q3_hud_aim(Q3HudMemory& m, int client, int time);
+// The player the crosshair named within the last second (-1: nobody), whom `tell_target` writes
+// to and `tcmd` orders.
+int q3_hud_target(const Q3HudMemory& m);
+// Whoever last hurt the player (-1: nobody has since the memory began), whom `tell_attacker`
+// writes to.
+int q3_hud_last_attacker(const Q3HudMemory& m);
 
 // The HUD's smooth clock (THE HUD'S CLOCK, above), kept from frame to frame.
 struct Q3HudClock {

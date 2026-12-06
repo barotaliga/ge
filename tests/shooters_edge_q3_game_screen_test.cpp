@@ -709,3 +709,36 @@ TEST(the_readers_switches_follow_their_settings) {
   v.set("cg_railTrailTime", "400", ge::console::Source::local);
   v.set("cg_teamChatsOnly", "0", ge::console::Source::local);
 }
+
+// `tell_target` writes to the player the crosshair named within the last second, `tell_attacker`
+// to whoever last hurt the player, `tcmd` orders the one aimed at; with nobody, nothing is sent.
+TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
+  ge::console::Console con;
+  std::vector<std::string> sent;
+  for (const char* word : {"tell", "gc"})
+    con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
+      sent.push_back(std::string(word) + " " + a.rest(0));
+    });
+  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::client::add_q3_target_commands(con, memory);
+  con.execute("tell_target hello there");
+  con.execute("tell_attacker nice shot");
+  con.execute("tcmd 2");
+  CHECK(sent.empty());
+  ge::classic::Q3PlayerState ps{};
+  ps.persistant[ge::classic::kQ3PersAttacker] = 5;
+  shooters_edge::client::q3_hud_see(memory, ps, 1000);  // the first state: no blow yet
+  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  ps.damage_event = 1, ps.damage_count = 10;
+  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  con.execute("tell_target hello there");
+  con.execute("tell_attacker nice shot");
+  con.execute("tcmd 2");
+  const std::vector<std::string> want = {"tell 3 hello there", "tell 5 nice shot", "gc 3 2"};
+  CHECK(sent == want);
+  // The name under the crosshair is gone a second later: the line has nobody to go to.
+  shooters_edge::client::q3_hud_see(memory, ps, 2600);
+  sent.clear();
+  con.execute("tell_target still there?");
+  CHECK(sent.empty());
+}
