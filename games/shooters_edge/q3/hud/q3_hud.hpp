@@ -124,8 +124,6 @@ struct Q3HudSwitches {
 struct Q3HudInput {
   int time = 0;         // ms: the client's clock, the one every time below is on
   int level_start = 0;  // ms: when the match's clock read 0:00
-  // The newest snapshot: its server time, the message it came in, and the server commands read.
-  int snapshot_time = 0, snapshot_message = 0, server_commands = 0;
   // The player.
   int client = 0;
   int health = 0, armour = 0;
@@ -152,6 +150,8 @@ struct Q3HudInput {
   int red_flag = -1, blue_flag = -1;  // a flag's state 0..2, else none shown
   int warm_up = 0;  // 0 playing, below 0 waiting for players, else ms: when the match starts
   int vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
+  // The newest snapshot: its server time, the message it came in, and the server commands read.
+  int snapshot_time = 0, snapshot_message = 0, server_commands = 0;
   std::string_view vote_text;
   int team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;  // the player's team's, as above
   std::string_view team_vote_text;
