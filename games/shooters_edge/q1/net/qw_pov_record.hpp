@@ -14,6 +14,15 @@
 // with empty commands (`commands_unknown`), so the file's commands stay in step with its packets'
 // sequences.
 //
+// OUR OWN CLIENT'S CLOCK (kGeClock). A server writing these files offers the bit, and our client
+// sends with each move the moments it took in each packet and made each command by its own clock
+// (clc::ge_clock), until a packet of its that carried them is acknowledged. Then the server holds
+// each packet back until the client names it, writes it at the client's time, leaves out the ones
+// the client never named (lost on the way) and writes each command at the time the client made it:
+// the file is the client's own, byte for byte, times and losses too. A packet still unnamed when
+// the connection ends is one the client never kept. A classic client sends no clock, and its file
+// is the server's estimate as above; so is ours while it has sent none (`late`).
+//
 // What his program keeps for itself is left out as it leaves it out (qw_record.hpp's
 // `record_packet`: the settings sheet, the node's own messages, voice). A player through the
 // native node gets, as his program's recording does, every packet's players and the whole list of
@@ -22,17 +31,20 @@
 //
 //   pov_sent(r, s, slot, packet, n, extra)   after each datagram to a client (qw_frame.cpp)
 //   pov_move(r, s, slot, cmds, sequence)           each move packet read (qw_server.cpp)
+//   pov_clock(r, s, slot, first, notes)            a clock message read (qw_server.cpp)
 //   pov_end(r, s, slot)                            the client dropped: the file written or kept
 //
 // ge:summary Every player's own client recording, written live by the server from what it sent
 // ge:keywords sv_demo_pov pov client-recording every-player per-player server-side qwd
 // ge:keywords training-data commands packets byte-identical pov_sent pov_move pov_end
+// ge:keywords client-clock pov_clock lost-packets
 // ge:skill net shooter replay
 // ge:test tests/shooters_edge_qw_pov_record_test.cpp
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <span>
 #include <string>
 #include <vector>
@@ -40,6 +52,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
+#include "shooters_edge/q1/net/qw_svc.hpp"
 
 namespace shooters_edge::net {
 
@@ -51,6 +64,18 @@ struct PovFile {
   int slot = -1;
   std::vector<uint8_t> bytes;
   int64_t packets = 0, commands = 0, commands_unknown = 0;
+  int64_t lost = 0;  // packets the client's clock said never came (left out)
+  int64_t late = 0;  // packets written at the server's estimate while a clock was awaited
+  bool clocked = false;
+};
+
+// A packet held back until the client's clock names it.
+struct PovHeld {
+  uint32_t seq = 0;
+  uint8_t header[8] = {};
+  std::vector<uint8_t> payload;
+  std::vector<std::pair<size_t, size_t>> messages;
+  double estimate = 0;  // the server's time for it, should no clock come
 };
 
 struct PovSeat {
@@ -62,6 +87,16 @@ struct PovSeat {
   uint32_t last_move = 0;  // the newest move packet's sequence (0: none yet)
   int64_t commands_unknown = 0;
   int64_t unsplit = 0;  // packets whose messages did not read: kept whole, nothing left out
+  // The client's clock (kGeClock): packets held, the commands read by sequence, the next note's
+  // number, whether any note came.
+  bool clocked = false;
+  bool clock_seen = false;
+  std::deque<PovHeld> held;
+  sh::MoveCmd cmd_of[64] = {};
+  uint32_t cmd_seq[64] = {};
+  uint32_t newest_move = 0;
+  uint32_t clock_next = 0;
+  int64_t lost = 0, late = 0;
 };
 
 struct PovRecorder {
@@ -81,6 +116,11 @@ void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet
 // A move packet of `slot` with sequence `sequence`: its three commands, the newest last.
 void pov_move(PovRecorder& r, const QwServer& s, int slot, const sh::MoveCmd (&cmds)[3],
               uint32_t sequence);
+// A clock message of `slot`: notes numbered from `first` (its low 16 bits), oldest first.
+void pov_clock(PovRecorder& r, const QwServer& s, int slot, uint16_t first,
+               std::span<const ClockNote> notes);
+// The recorder attached to the server (null: detached), the clock offered in its server info.
+void pov_attach(QwServer& s, PovRecorder* r);
 // The connection of `slot` ended: its file finished (written into `dir`, or kept in `finished`).
 void pov_end(PovRecorder& r, int slot);
 
