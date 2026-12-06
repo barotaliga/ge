@@ -22,6 +22,7 @@
 #include "shooter/controls.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/controls.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "temp_dir.hpp"
@@ -113,6 +114,64 @@ TEST(q2_s_install_runs_its_client_s_order) {
   mod.con.set_search_path(cl::config_dirs(root.string(), "ctf", two));
   cl::start_configs(mod.con, root.string(), "ctf", two, {});
   CHECK_MSG(joined(mod.seen) == "modmain,autoexec,mod,postexec,postinit", joined(mod.seen));
+}
+
+TEST(q3_starts_safe_without_its_saved_settings_when_the_command_line_says_safe) {
+  const ge::classic::content::Profile* three = ge::classic::content::find_profile("q3");
+  CHECK(three != nullptr);
+  if (three == nullptr) return;
+  const std::string base(three->base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_three";
+  ge::test::clear_dir(root);
+  write(root / base / "pak0.pk3", "");
+  write(root / base / "q3config.cfg", "mark main\n");
+  write(root / base / "autoexec.cfg", "mark autoexec\n");
+  write(cl::settings_dir(root.string(), base) / "config.cfg", "mark own\n");
+  Marks plain;
+  plain.con.set_search_path(cl::config_dirs(root.string(), base, *three));
+  CHECK(!cl::start_configs(plain.con, root.string(), base, *three, {"+mark", "plus"}).safe);
+  CHECK_MSG(joined(plain.seen) == "main,autoexec,own,plus", joined(plain.seen));
+  // `+safe`: no saved settings, the line itself not run; `cvar_restart` the same, once.
+  Marks safe;
+  safe.con.set_search_path(cl::config_dirs(root.string(), base, *three));
+  CHECK(cl::start_configs(safe.con, root.string(), base, *three, {"+SAFE", "+mark", "plus"}).safe);
+  CHECK_MSG(joined(safe.seen) == "autoexec,plus", joined(safe.seen));
+  std::vector<std::string> words = {"+cvar_restart", "now", "+map", "q3dm17", "+safe"};
+  CHECK(cl::take_safe_line(words));
+  CHECK(joined(words) == "+map,q3dm17,+safe");
+  std::vector<std::string> none = {"+map", "safe"};
+  CHECK(!cl::take_safe_line(none) && none.size() == 2);
+}
+
+TEST(q3_starts_on_its_logo_film_and_the_intro_once_when_no_command_is_given) {
+  const ge::classic::content::Profile* three = ge::classic::content::find_profile("q3");
+  if (three == nullptr) return;
+  const std::string base(three->base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_films";
+  ge::test::clear_dir(root);
+  write(root / base / "pak0.pk3", "");
+  Marks m;
+  m.con.cvars().add(
+      {.name = "com_introplayed", .fallback = "0", .kind = ge::console::CvarKind::boolean});
+  std::vector<std::string> ran;
+  m.con.add_command("cinematic", "", [&ran](ge::console::Console&, const ge::console::Args& a) {
+    ran.push_back(a.size() > 1 ? a[1] : "");
+  });
+  // The first start: the logo, then the intro, and the intro marked as shown.
+  CHECK(cl::start_configs(m.con, root.string(), base, *three, {"+set", "r_mode", "4"}).films ==
+        "idlogo.RoQ+intro.RoQ");
+  CHECK(m.con.cvars().find("com_introplayed")->value == "1");
+  m.con.run();
+  CHECK(ran.size() == 1 && ran[0] == "idlogo.RoQ+intro.RoQ");
+  // The next: the logo alone; a command given (a map, a join): no film at all.
+  CHECK(cl::start_configs(m.con, root.string(), base, *three, {}).films == "idlogo.RoQ");
+  CHECK(cl::start_configs(m.con, root.string(), base, *three, {"+map", "q3dm17"}).films.empty());
+  CHECK(cl::commands_given({"+seta", "name", "x", "+connect", "host"}));
+  CHECK(!cl::commands_given({"+SETA", "name", "x", "+set", "a", "1"}));
+  // Another game's order plays none.
+  CHECK(cl::start_configs(m.con, root.string(), kGame, first(), {}).films.empty());
+  const std::vector<std::string_view> films = cl::split_films("idlogo.RoQ++intro.RoQ+");
+  CHECK(films.size() == 2 && films[0] == "idlogo.RoQ" && films[1] == "intro.RoQ");
 }
 
 TEST(a_game_change_runs_quake_ii_s_autoexecs_after_its_settings_when_fs_autoexec_is_on) {

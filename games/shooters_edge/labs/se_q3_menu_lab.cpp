@@ -159,8 +159,26 @@ const Scene kScenes[] = {
      false,
      "CHOOSE LEVEL, A TIER'S ARENAS",
      "The single-player arenas by tier: the tier, the arena picked among its four pictures, the "
-     "score it is played to, who waits there (dimmed: FIGHT seats no bots yet), FIGHT, SKIRMISH.",
-     "The third arena is under the selection picture; OPPONENTS is dim."},
+     "score it is played to, who waits there, FIGHT, SKIRMISH, RESET; an arena won marked with "
+     "the skill it was won at, the medals won so far under the maps.",
+     "The third arena is under the selection picture and marked 3; five medals under the maps, the "
+     "gauntlet not won."},
+    {"single-denied",
+     {"single"},
+     "tier",
+     false,
+     false,
+     "CHOOSE LEVEL, A TIER NOT YET OPEN",
+     "A tier past the first arena not yet won: ACCESS DENIED, no pictures, FIGHT dim.",
+     "The ARENA row reads ACCESS DENIED; FIGHT, FRAG LIMIT and OPPONENTS are dim."},
+    {"spreset",
+     {"single", "spreset"},
+     "no",
+     false,
+     false,
+     "RESET GAME?",
+     "RESET on CHOOSE LEVEL asks first, with the game's warning; YES starts the ladder over.",
+     "The warning's four lines over YES; BACK answers no."},
     {"host",
      {"multi", "host"},
      "map",
@@ -258,10 +276,19 @@ void run(gl::Lab& lab) {
           it->disabled = dim;
         }
       };
-      set("tier", {"TRAINING", "TIER 1", "TIER 2"}, 1, false);
-      set("map", {"q3dm1", "q3dm2", "q3dm3", "q3tourney1"}, 2, false);
-      set("score", {"10"}, 0, false);
-      set("bots", {"ORBB HUNTER"}, 0, true);
+      const bool shut = std::string_view(s.id) == "single-denied";
+      set("tier", {"TRAINING", "TIER 1", "TIER 2"}, shut ? 2 : 1, false);
+      if (shut)
+        set("map", {"ACCESS DENIED"}, 0, true);
+      else
+        set("map", {"q3dm1", "q3dm2", "q3dm3", "q3tourney1"}, 2, false);
+      set("score", {shut ? "NONE" : "10"}, 0, shut);
+      set("bots", {shut ? "NONE" : "ORBB HUNTER"}, 0, shut);
+      if (ui::Item* fight = single->find("fight"); fight != nullptr) fight->disabled = shut;
+      // The ladder's record as the page's fill keeps it: two arenas won (at skills 1 and 3), the
+      // medals counted so far.
+      sm::q3_levels_shown() = {.won_at = shut ? std::vector<int>{} : std::vector<int>{1, 0, 3, 0},
+                               .medals = {1, 4, 2, 0, 200, 1}};
     }
     // ADD BOTS's rows, as the packs' bot lists fill them.
     if (ui::Page* add = menu.page("addbots"); add != nullptr) {

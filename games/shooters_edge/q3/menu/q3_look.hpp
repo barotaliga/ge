@@ -131,6 +131,17 @@ struct Q3MenuArt {
   }
 };
 
+// WHAT CHOOSE LEVEL SHOWS BEYOND ITS ROWS, kept by its fill (q3_pages.cpp) from the ladder's
+// record for the look to draw: the skill each arena picture was won at, and the medals' counts.
+struct Q3LevelsShown {
+  std::vector<int> won_at;      // by the ARENA row's choice: the skill it was won at, 0 not won
+  std::array<int, 6> medals{};  // g_spAwards' counts, the frags rounded down to a hundred
+};
+Q3LevelsShown& q3_levels_shown();
+// A medal's count as the level page writes it under its picture: "" for one, thousands as `k`
+// and millions as `m`.
+std::string q3_medal_count(int n);
+
 // A picture of the packs by its path through `find`: one named as a .tga may be a .jpg, and one
 // named with no ending either; none when the files lack it or it does not read.
 std::optional<ge::ui::Image> q3_picture(const FindFile& find, std::string_view path);

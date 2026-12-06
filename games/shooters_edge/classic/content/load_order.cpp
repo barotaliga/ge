@@ -69,6 +69,8 @@ LoadOrder q3() {
   o.defaults_in_packs = true;
   o.main_where = MainWhere::game_folders;
   o.main_files = {"q3config.cfg", ""};
+  o.safe_start = true;
+  o.start_films = true;
   o.start = {S::defaults, S::main, S::autoexec, S::own, S::command_sets, S::command_rest};
   return o;
 }

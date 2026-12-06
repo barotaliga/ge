@@ -199,6 +199,20 @@ TEST(echo_fills_in_and_cfg_load_runs_f_cfgload) {
   CHECK_MSG(got.find("loaded|") == 0 && got.find("loaded", 1) == std::string::npos, got);
 }
 
+TEST(a_recording_that_ran_out_runs_the_games_nextdemo_once) {
+  Fixture f;
+  cl::demo_event(f.con, f.chat, false, true);  // no game's nextdemo: nothing
+  f.con.execute("set nextdemo \"echo the loop goes on\"");
+  cl::demo_event(f.con, f.chat, false, false);  // stopped by the player: kept for later
+  f.con.run();
+  CHECK(f.con.cvars().find("nextdemo")->value == "echo the loop goes on");
+  f.con.clear_output();
+  cl::demo_event(f.con, f.chat, false, true);
+  CHECK(f.con.cvars().find("nextdemo")->value.empty());  // cleared before it runs
+  f.con.run();
+  CHECK(f.con.output().size() == 1 && f.con.output()[0] == "the loop goes on");
+}
+
 TEST(pickups_are_read_from_the_state) {
   Fixture f;
   f.con.execute("set name Sailor; alias f_took \"echo took\"; tp_forceTriggers 1");

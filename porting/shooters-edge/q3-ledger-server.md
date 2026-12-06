@@ -143,7 +143,7 @@ The platform's own network settings (the address, the port, the socks proxy) are
 | `cvar.cl_paused` | `cl_paused 0` (R) | 1 while the client asks for a pause; a local server with one client stops | missing | rank 3: the window's console has the name (games/shooters_edge/client/session.hpp); verify a Quake III local match pauses |
 | `cvar.cl_running` | `cl_running 0` (R) | 1 while a client runs | done | games/shooters_edge/client/session.hpp |
 | `cvar.com_buildscript` | `com_buildScript 0` | Makes every error fatal and loads every asset, for automated builds | not-taken | our design: tests and labs (docs/labs.md) |
-| `cvar.com_introplayed` | `com_introplayed 0` (A) | Whether the intro film has been shown | missing | rank 3: no such setting; verify the window plays the intro once |
+| `cvar.com_introplayed` | `com_introplayed 0` (A) | Whether the intro film has been shown | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, set by the first start's films (`games/shooters_edge/client/install_configs.cpp` `start_films`; tests/shooters_edge_install_configs_test.cpp) |
 | `cvar.com_noerrorinterrupt` | `com_noErrorInterrupt 0` (Windows debug builds) | Stops a debugger break at an error | not-taken | our design: no meaning outside that debugger |
 | `cvar.version` | `version "<program> <cpu> <date>"` (S R) | The program's version, told to browsers | done | told in the server info as `version` (games/shooters_edge/q3/net/q3_serve.cpp): our program's name and version, no processor or build date; the console's `version` prints it |
 | `cvar.com_errormessage` | `com_errorMessage` | The last error's text, for the menu to show | done | games/shooters_edge/q3/net/q3_dedicated.cpp (read-only, the last error that dropped the players; the window's is the client ledger's row) |
@@ -186,7 +186,7 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | `cmd.seta` | `seta <variable> <value>` | Sets it and marks it to be saved | done | engine/console/console_builtins.cpp |
 | `cmd.reset` | `reset <variable>` | Puts a setting back to its default | done | engine/console/console_builtins.cpp |
 | `cmd.cvarlist` | `cvarlist [match]` | Lists settings with flag letters S U R I A L C, then the totals | done | engine/console/console_builtins.cpp |
-| `cmd.cvar_restart` | `cvar_restart` | Puts every setting back to its default and forgets those a user made | missing | rank 3: ours: `resetall` (engine/console/console_more.cpp); this name is not a synonym |
+| `cmd.cvar_restart` | `cvar_restart` | Puts every setting back to its default and forgets those a user made | done | the core's `resetall` under the game's spelling (`ServerGame::command_names`, games/shooters_edge/q3/net/q3_dedicated.cpp) |
 | `cmd.cvar-print` | `<variable>` alone | Prints `"name" is:"value" default:"value"` and a latched value | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.cvar-set` | `<variable> <value>` | Sets it; refusals: `is read only.`, `is write protected.`, `is cheat protected.`, `will be changed upon restarting.` | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (our words) |
 | `cmd.path` | `path` | Prints the search path: each pack with its file count and whether it is on the pure list, each folder, the open handles | done | the dedicated server's console lists the search path, the source searched first at the top (games/shooters_edge/q3/net/q3_dedicated.cpp) |
@@ -337,7 +337,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.system.sv_paknames` | `sv_pakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.sv_referencedpaks` | `sv_referencedPaks` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | missing | lift to the engine: row M85 (clean room); rank 3: not told; a client reads 1 |
+| `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | done | the core's game speed told (`ServerGame::speed`) into the system info when it moves (games/shooters_edge/q3/net/q3_serve.cpp, q3_dedicated.cpp); the TV face carries it |
 | `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp; the game's own client switches to the folder and fetches its packs |
 | `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.protocol` | `protocol` | `infoResponse`: 68 | done | games/shooters_edge/q3/net/q3_browse.cpp |
@@ -734,7 +734,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.fs.write` | where files are written | Under the home path, in the mod folder | done | games/shooters_edge/client/take_in.cpp (fs_homedir), engine/server/main.cpp |
 | `rule.com.plus` | the command line | `+` starts each console line; `+set` lines apply before the configs and again after | done | engine/server/main.cpp, engine/server/config.cpp |
 | `rule.com.configs` | the configs at start | `default.cfg`, `q3config.cfg` (skipped by `safe`), `autoexec.cfg` | not-taken | our design: a dedicated server reads `server.cfg` in layers (docs/servers.md § The settings); the window's order is docs/console.md § cfg files |
-| `rule.com.safe` | `safe` and `cvar_restart` on the command line | Start without the saved config | missing | rank 3: verify: the window's equivalent |
+| `rule.com.safe` | `safe` and `cvar_restart` on the command line | Start without the saved config | done | `games/shooters_edge/client/install_configs.cpp` (`take_safe_line`; the q3 load order's `safe_start`): the window starts without `q3config.cfg` and its own saved settings, the line taken off (tests/shooters_edge_install_configs_test.cpp) |
 | `rule.com.save` | the saved config | `q3config.cfg` is written (`// generated by quake, do not modify`) whenever a saved setting changed | done | engine/console/cfg.cpp (the window; a dedicated server saves nothing, docs/console.md) |
 | `rule.com.cvar.names` | setting names and values | `\`, `"` and `;` are refused (`invalid cvar name string`) | done | engine/console/cvar.cpp |
 | `rule.com.cvar.cheats` | cheat settings | Go back to their defaults while cheats are off | done | engine/console/cvar.cpp |

@@ -190,6 +190,14 @@ int q3_best_place(std::span<const std::string> scores, int level) {
   return best;
 }
 
+int q3_won_at(std::span<const std::string> scores, int level) {
+  int skill = 0;
+  for (size_t k = 0; k < scores.size(); ++k)
+    if (sv::q3_read_int(sv::q3_info_get(scores[k], "l" + std::to_string(level))) == 1)
+      skill = static_cast<int>(k) + 1;
+  return skill;
+}
+
 int Q3Ladder::level_of(std::string_view map) const {
   for (size_t n = 0; n < levels.size(); n++)
     if (levels[n] != nullptr && sv::q3_same_text(levels[n]->map, map)) return static_cast<int>(n);
@@ -227,28 +235,58 @@ int q3_tier_won(const Q3Ladder& ladder, int level, std::span<const std::string> 
   return tier + 1;
 }
 
-namespace {
-
-// The first level not yet won at any skill: the training, then the tiers in order, then the
-// final; -1 when the ladder has none of them.
-int furthest_level(const Q3Ladder& ladder, std::span<const std::string> scores) {
+int q3_current_level(const Q3Ladder& ladder, std::span<const std::string> scores) {
   if (ladder.training >= 0 && q3_best_place(scores, ladder.training) != 1) return ladder.training;
   for (int n = 0; n < ladder.tiers * kQ3TierSize; n++)
     if (q3_best_place(scores, n) != 1) return n;
   return ladder.final;
 }
 
-}  // namespace
+int q3_tier_of(const Q3Ladder& ladder, int level) {
+  if (level >= 0 && level == ladder.training) return -1;
+  return std::min(level / kQ3TierSize, ladder.tiers);
+}
+
+bool q3_ladder_command(std::string_view word, Q3Record& record, int levels) {
+  if (word == "newgame") {
+    record = {};
+    return true;
+  }
+  if (word == "iamacheater") {
+    for (int n = 0; n < levels; n++)
+      sv::q3_info_set(record.scores[0], "l" + std::to_string(n), "1");
+    for (int tier = 1; tier <= kQ3Films; tier++)  // every tier's film seen
+      sv::q3_info_set(record.videos, "tier" + std::to_string(tier), "1");
+    return true;
+  }
+  if (word == "iamamonkey") {
+    for (size_t m = 0; m < kQ3MedalKinds; m++)
+      sv::q3_info_set(record.awards, "a" + std::to_string(m), "100");
+    return true;
+  }
+  return false;
+}
 
 int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const std::string> scores) {
   int next = won == 0 ? 0 : level + 1;
-  int furthest = furthest_level(ladder, scores);
+  int furthest = q3_current_level(ladder, scores);
   if (furthest < 0) furthest = level;
   if (next / kQ3TierSize > furthest / kQ3TierSize || next / kQ3TierSize == ladder.tiers)
     next = furthest;
   return next >= 0 && size_t(next) < ladder.levels.size() && ladder.levels[size_t(next)] != nullptr
              ? next
              : -1;
+}
+
+std::vector<std::string> q3_tier_film(const Q3Ladder& ladder, int won, std::string& videos) {
+  if (won < 0) return {};
+  const std::string key = "tier" + std::to_string(won + 1);
+  if (sv::q3_read_int(sv::q3_info_get(videos, key)) != 0) return {};
+  sv::q3_info_set(videos, key, "1");
+  const int last = ladder.tiers + (ladder.final >= 0 ? 1 : 0);
+  if (won == last) return {"disconnect", "cinematic end.roq"};
+  return {"disconnect", "set ui_spSelection " + std::to_string(won * kQ3TierSize), "levelselect",
+          "cinematic " + key + ".roq"};
 }
 
 std::string q3_arena_line(std::string_view map) {
@@ -294,6 +332,11 @@ bool q3_postgame_step(Q3PostgameScreen& s, const ui::MenuInput& in, double dt,
       for (; s.awards_said <= shown && s.awards_said < s.awards.size(); s.awards_said++)
         s.sounds.emplace_back(kMedalLooks[medal_index(s.awards[s.awards_said].medal)].sound);
     }
+  }
+  if (s.phase == 3 && !s.film_lines.empty()) {  // a tier closed: its film, not the buttons
+    for (std::string& line : std::exchange(s.film_lines, {})) s.lines.push_back(std::move(line));
+    s.closed = true;
+    return false;
   }
   if (s.phase != 3 || !keys) return true;
   const Button* under = in.pointer_moved || in.click ? button_under(in, frame) : nullptr;
@@ -443,9 +486,36 @@ std::string setting(ge::console::Console& c, const std::string& name) {
   return v != nullptr ? v->value : std::string();
 }
 
+// `menu_own newgame`, `iamacheater` or `iamamonkey`: the ladder's record changed and kept;
+// false for any other words.
+bool ladder_word(const OwnScreenOpen& o) {
+  ge::console::Console& c = *o.console;
+  Q3Record record;
+  for (int k = 1; k <= kQ3Skills; k++)
+    record.scores[size_t(k - 1)] = setting(c, "g_spScores" + std::to_string(k));
+  record.awards = setting(c, "g_spAwards");
+  record.videos = setting(c, "g_spVideos");
+  const std::vector<Q3Arena> arenas =
+      o.files != nullptr ? read_q3_arenas(o.files->vfs) : std::vector<Q3Arena>{};
+  const auto levels = static_cast<int>(q3_ladder(arenas).levels.size());
+  if (!q3_ladder_command(o.words, record, levels)) return false;
+  const auto keep = [&c](const std::string& name, const std::string& value) {
+    if (c.cvars().find(name) != nullptr) c.cvars().set(name, value, ge::console::Source::local);
+  };
+  for (int k = 1; k <= kQ3Skills; k++)
+    keep("g_spScores" + std::to_string(k), record.scores[size_t(k - 1)]);
+  keep("g_spAwards", record.awards);
+  keep("g_spVideos", record.videos);
+  if (o.words == "newgame") keep("ui_spSelection", "");
+  if (o.words == "iamacheater") c.print("Every level is open at skill 1.");
+  if (o.words == "iamamonkey") c.print("A hundred of every medal.");
+  return true;
+}
+
 std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
   Q3Report report;
   if (o.console == nullptr) return nullptr;
+  if (ladder_word(o)) return nullptr;  // a command on the record: no screen
   if (!q3_report_read(o.words, report)) {
     o.console->print("That is not the report of a single-player arena.");
     return nullptr;
@@ -474,6 +544,10 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
   up->screen = q3_postgame_open(std::move(report), std::move(awards));
   up->screen.scoreboard = setting(c, "ui_spScoreboard") != "0";
   up->screen.replay_line = "hostline map_restart 0";
+  std::string videos = setting(c, "g_spVideos");
+  up->screen.film_lines = q3_tier_film(ladder, won, videos);
+  if (!up->screen.film_lines.empty() && c.cvars().find("g_spVideos") != nullptr)
+    c.cvars().set("g_spVideos", videos, ge::console::Source::local);
   if (level >= 0)
     if (const int next = q3_next_level(ladder, level, won, scores); next >= 0)
       up->screen.next_line = q3_arena_line(ladder.levels[size_t(next)]->map);
