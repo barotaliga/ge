@@ -44,6 +44,7 @@
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "shooters_edge/q3/menu/q3_postgame.hpp"
 
 namespace shooters_edge::menu {
 
@@ -533,6 +534,7 @@ const MenuTable& q3_menu() {
                                .game = "q3",
                                .figures = &q3_figure_book(),
                                .look = &q3_look(),
+                               .own_screen = &q3_postgame_screen(),
                                .host_map = host_offers,
                                .fill = fill_levels};
   return table;

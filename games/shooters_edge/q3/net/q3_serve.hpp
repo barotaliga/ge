@@ -25,7 +25,9 @@
 //   server's matches open with a warm-up; or `q3_serve_restart`, at once): the match is put
 //   by and started again in place under a new id; clients stay in, are told `map_restart`, and
 //   begin again. Other console lines the rules ask for (the next map, a kick, a vote's setting)
-//   are the program's that owns this: they wait in `asked`.
+//   are the program's that owns this: they wait in `asked`. The single-player report
+//   (`postgame ...`) is sent to the player it names, as a command, when they play on this machine
+//   (the window that started the server shows it); nobody else is told.
 // - **A player's ping** is the mean time his acknowledged snapshots took, 999 with none.
 //
 // ge:summary Quake III Arena served: the rules behind the server end, levels, frames, what each
@@ -33,6 +35,7 @@
 // ge:keywords q3 serve q3serve host server match rules q3game baseline snapshot visibility portal
 // ge:keywords broadcast single-client map-restart config-strings serverinfo systeminfo ping
 // ge:keywords q3_serve_open q3_serve_level q3_serve_frame q3_serve_view q3_serve_restart sv_fps
+// ge:keywords postgame single-player-report this-machine
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_serve_test.cpp
 #pragma once

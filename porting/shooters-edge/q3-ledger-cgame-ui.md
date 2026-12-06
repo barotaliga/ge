@@ -132,8 +132,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_ctf_friendly | `ui_ctf_friendly 0` | its friendly fire | missing | rank 3: as above |
 | cvar.g_arenasfile | `g_arenasFile ""` | another file of arenas to read (set at start only) | missing | rank 3: the arenas' list is not read by the menus |
 | cvar.g_botsfile | `g_botsFile ""` | another file of bots to read (set at start only) | missing | rank 3: verify: not read by the menus |
-| cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | missing | rank 2: see `sp.scores` |
-| cvar.g_spawards | `g_spAwards ""` | the awards counted | missing | rank 2: see `sp.awards` |
+| cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
+| cvar.g_spawards | `g_spAwards ""` | the awards counted | done | an archived text setting of the window (`q3/client/q3_cvars.cpp`), counted on by the end page (see `sp.awards`) |
 | cvar.g_spvideos | `g_spVideos ""` | the films seen | missing | rank 3: see `sp.videos` |
 | cvar.g_spskill | `g_spSkill 2` | the ladder's skill | missing | rank 2: see `sp.skill` |
 | cvar.ui_spselection | `ui_spSelection ""` | the arena picked | missing | rank 3: see `sp.selection` |
@@ -887,24 +887,24 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.unlock | tiers opened | a tier opens when every arena of the tier before is won; `ACCESS DENIED` until then | missing | rank 2: no ladder |
 | sp.skill | `g_spSkill 2` | the skill picked for the ladder, 1 to 5 | missing | rank 2: no such setting |
 | sp.start | an arena started | the map as a single-player match: the arena's bots join one by one, the frag limit is the arena's | missing | rank 2: no such start (`spmap`) |
-| sp.scores | `g_spScores1` to `g_spScores5` | the best place reached on each arena, kept a skill | missing | rank 2: nothing kept |
-| sp.awards | `g_spAwards` | the six awards counted over every match: accuracy, impressive, excellent, gauntlet, frags, perfect | missing | rank 2: nothing kept |
+| sp.scores | `g_spScores1` to `g_spScores5` | the best place reached on each arena, kept a skill | done | the place kept for the level at the skill played when better, `l<level>` (`q3_keep_place`, `q3_best_place`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
+| sp.awards | `g_spAwards` | the six awards counted over every match: accuracy, impressive, excellent, gauntlet, frags, perfect | done | each award counted on, `a<medal>`, frags by the running total (`q3_report_awards`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.videos | `g_spVideos` | which tier films have been shown | missing | rank 3: nothing kept |
 | sp.selection | `ui_spSelection` | the arena the level select opens on | missing | rank 3: no level select |
 | sp.reset | the game reset | every score, award and film forgotten | missing | rank 3: nothing to reset |
-| sp.postgame.page | the end of a single-player match | the podium with the first three, the match's places listed `#<n>: <name> <score>` with `(tie)` | missing | rank 2: the ordinary scoreboard is shown |
-| sp.postgame.awards | the awards presented | each award earned shown for two seconds by name (`Accuracy`, `Impressive`, `Excellent`, `Gauntlet`, `Frags`, `Perfect`) with its call and its count or percent | missing | rank 2: not shown |
-| sp.postgame.rules | what earns an award | accuracy at 50 percent or better; each impressive, excellent and gauntlet counted; frags by the hundred; perfect for a win with no death | missing | rank 2: not counted |
+| sp.postgame.page | the end of a single-player match | the podium with the first three, the match's places listed `#<n>: <name> <score>` with `(tie)` | done | the stand with the first three named over the level, the places `#<n>: <name> <score>` three at a time with `(tie)` under `ui_spScoreboard` (`Q3PostgameScreen`, `q3_postgame_draw`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp; lab se-q3-menu `postgame-*`) |
+| sp.postgame.awards | the awards presented | each award earned shown for two seconds by name (`Accuracy`, `Impressive`, `Excellent`, `Gauntlet`, `Frags`, `Perfect`) with its call and its count or percent | done | each award two seconds by name, its medal joining the row along the top with its count or percent, its call played (`q3_postgame_step`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
+| sp.postgame.rules | what earns an award | accuracy at 50 percent or better; each impressive, excellent and gauntlet counted; frags by the hundred; perfect for a win with no death | done | `q3_report_awards` (games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.music | the result's music | the win tune or the loss tune, and "you win" or the winner's name called | missing | rank 3: not played |
-| sp.postgame.menu | `MENU` | back to the level select | missing | rank 2: no such page |
-| sp.postgame.again | `REPLAY` | the same arena again | missing | rank 2: no such page |
-| sp.postgame.next | `NEXT` | the next arena, or the tier's film and the next tier when the tier is won | missing | rank 2: no such page |
+| sp.postgame.menu | `MENU` | back to the level select | done | `disconnect` then the single-player page (`Q3PostgameButton::menu`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
+| sp.postgame.again | `REPLAY` | the same arena again | done | the match restarted on the window's server (`hostline map_restart 0`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp, client/host_dedicated.cpp) |
+| sp.postgame.next | `NEXT` | the next arena, or the tier's film and the next tier when the tier is won | done | the following level by the ladder (`q3_ladder`, `q3_tier_won`, `q3_next_level`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp); the tier's film is `sp.tiervideo` |
 | sp.tiervideo | a tier's film | played once when its tier is won; the closing film after the final | missing | rank 3: no film player |
 | sp.intermission-view | the winner's circle | the eye circles the podium while the awards are presented | missing | rank 3: not played |
 | sp.cheat.unlock | `iamacheater` | every tier opened | missing | rank 3: no such command |
 | sp.cheat.medals | `iamamonkey` | a hundred of every award | missing | rank 3: no such command |
 | sp.cmd.levelselect | `levelselect` | opens the level select | missing | rank 3: no such command |
-| sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | missing | rank 2: not read |
+| sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | done | sent only to the player on the server's own machine (q3/net/q3_serve.cpp), read by the client (q3/client/q3_demo_play.cpp) and opened as `menu_own` (q3_report_line in q3/net/q3_remote.cpp, menu/own_screen.hpp) |
 | sp.cmd.ui-cache | `ui_cache` | loads every menu picture ahead | not-taken | our design: no meaning in our program (a loading aid of the original's menus) |
 | sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | missing | rank 3: no such command |
 | sp.cmd.ui-teamorders | `ui_teamOrders` | opens TEAM ORDERS | missing | rank 3: no such command |
