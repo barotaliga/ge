@@ -36,7 +36,7 @@ TEST(the_host_pages_rules_are_handed_over_as_a_cfg) {
   CHECK(ask.map == "q2dm1" && ask.root == "/games/install" && ask.state == "/prefs/cli");
   CHECK(ask.extra.size() == 3 && ask.extra[0] == "+set" && ask.extra[1] == "fs_basegame" &&
         ask.extra[2] == "q2");
-  CHECK_MSG(ask.cfg == "fraglimit \"20\"\nmaxclients \"8\"\n", ask.cfg);
+  CHECK_MSG(ask.cfg == "set fraglimit \"20\"\nset maxclients \"8\"\n", ask.cfg);
   h.base_game = {};
   CHECK(cl::dedicated_ask(h, "dm4", {}).extra.empty());
 }
@@ -51,7 +51,7 @@ TEST(the_name_password_and_bots_are_flags_and_the_password_stays_out_of_the_cfg)
                                                       {"sv_bots", "3"},
                                                       {"sv_lobby", "1"}});
   CHECK(ask.name == "Friday night" && ask.password == "moon" && ask.bots == 3);
-  CHECK_MSG(ask.cfg == "fraglimit \"30\"\nsv_lobby \"1\"\n", ask.cfg);
+  CHECK_MSG(ask.cfg == "set fraglimit \"30\"\nset sv_lobby \"1\"\n", ask.cfg);
   CHECK(ask.cfg.find("moon") == std::string::npos);
   CHECK(cl::dedicated_ask(h, "dm6", {}).bots == -1);  // none asked: the server's own
 }
@@ -125,7 +125,7 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   {
     std::ifstream f(fs::path(h.state) / "server-27942.cfg");
     std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    CHECK_MSG(all == "fraglimit \"20\"\ntimelimit \"10\"\n", all);
+    CHECK_MSG(all == "set fraglimit \"20\"\nset timelimit \"10\"\n", all);
   }
   // A second NEW GAME finds it running and joins it.
   joined.clear();

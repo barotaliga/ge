@@ -147,15 +147,6 @@ void ask_restart(Q3Serve& s, const std::vector<std::string>& words) {
   s.game->config_changed.push_back(sv::kQ3CsWarmup);
 }
 
-// Whether `a` is this machine itself (127.0.0.0/8, or ::1).
-bool this_machine(const ge::net::Address& a) {
-  if (a.family == ge::net::Family::ipv4) return a.bytes[0] == 127;
-  if (a.family != ge::net::Family::ipv6) return false;
-  for (int i = 0; i < 15; i++)
-    if (a.bytes[i] != 0) return false;
-  return a.bytes[15] == 1;
-}
-
 // The single-player report goes to the person it is about when they play on this machine: the
 // window that started this server shows it.
 void tell_report(Q3Serve& s, const std::string& line, const std::vector<std::string>& words) {
@@ -163,7 +154,7 @@ void tell_report(Q3Serve& s, const std::string& line, const std::vector<std::str
   const int32_t me = std::atoi(words[2].c_str());
   if (me < 0 || size_t(me) >= s.host.end.slots.size()) return;
   const Q3ServerSlot& slot = s.host.end.slots[size_t(me)];
-  if (slot.state >= Q3SlotState::connected && this_machine(slot.address))
+  if (slot.state >= Q3SlotState::connected && q3_this_machine(slot.address))
     q3_server_command(s.host.end, me, line);
 }
 
