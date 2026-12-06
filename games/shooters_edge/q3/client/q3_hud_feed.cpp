@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -186,9 +187,8 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
   int letters = 0;
   size_t space = std::string::npos;  // in `line`: the last space, where a long line breaks
   char space_colour = colour;        // the colour at that space
-  const auto close = [&](std::string done) {
-    m.team_chat.push_back({std::move(done), time});
-    line = std::string{'^', colour};
+  const auto close = [&] {           // the line so far ends; the next begins in the colour now
+    m.team_chat.push_back({std::exchange(line, std::string{'^', colour}), time});
     letters = 0, space = std::string::npos;
   };
   for (size_t i = 0; i < text.size(); ++i) {
@@ -201,13 +201,13 @@ void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines
     }
     if (letters == hud::kQ3TeamChatWidth) {
       if (space == std::string::npos) {
-        close(std::move(line));
+        close();
       } else {  // the words after the space go on, in the colour they were in
         std::string rest = line.substr(space + 1);
         line.resize(space);
         const char now = colour;
         colour = space_colour;
-        close(std::move(line));
+        close();
         colour = now;
         line += rest;
         letters = hud::q3_hud_text_length(rest);

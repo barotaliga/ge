@@ -307,6 +307,7 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   cl::Demo d;
   std::string error;
   std::vector<std::string> many;
+  many.reserve(10);
   for (int i = 0; i < 10; ++i) many.push_back("tchat \"(Bo): " + std::to_string(i) + "\"");
   CHECK(cl::open_demo(voted({{"tchat \"(Ann): left\"", "chat \"Cy: hi\""}, many}), d, error));
   CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
