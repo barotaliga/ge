@@ -241,8 +241,8 @@ TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
 
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
-sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities, std::vector<br::WorldBrush> model,
-                          sv::Q3BotWays& ways) {
+sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
+                          const std::vector<br::WorldBrush>& model, sv::Q3BotWays& ways) {
   br::BrushWorld w;
   std::vector<br::WorldBrush> world = {
       box(-16, -16, -16, 272, 272, 0), box(-16, -16, 512, 272, 272, 528),

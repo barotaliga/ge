@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -185,23 +186,17 @@ std::vector<Meeting> meetings(const Q3BotMoverAsk& ask, const std::array<sh::Vec
   return out;
 }
 
+// The parts an item plays that make its place worth a blast jump: the heavy weapons, the big armour
+// and health, the powers.
+constexpr gc::ItemRole kWorthABlast[] = {
+    gc::ItemRole::rapid_heavy,   gc::ItemRole::lobber,       gc::ItemRole::launcher,
+    gc::ItemRole::beam,          gc::ItemRole::energy,       gc::ItemRole::blast,
+    gc::ItemRole::armour_medium, gc::ItemRole::armour_heavy, gc::ItemRole::health_mega,
+    gc::ItemRole::damage,        gc::ItemRole::invulnerable,
+};
+
 bool worth_a_blast(gc::ItemRole r) {
-  switch (r) {
-    case gc::ItemRole::rapid_heavy:
-    case gc::ItemRole::lobber:
-    case gc::ItemRole::launcher:
-    case gc::ItemRole::beam:
-    case gc::ItemRole::energy:
-    case gc::ItemRole::blast:
-    case gc::ItemRole::armour_medium:
-    case gc::ItemRole::armour_heavy:
-    case gc::ItemRole::health_mega:
-    case gc::ItemRole::damage:
-    case gc::ItemRole::invulnerable:
-      return true;
-    default:
-      return false;
-  }
+  return std::find(std::begin(kWorthABlast), std::end(kWorthABlast), r) != std::end(kWorthABlast);
 }
 
 }  // namespace
