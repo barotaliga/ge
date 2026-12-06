@@ -520,6 +520,28 @@ TEST(the_games_lens_and_its_zoom_set_ours) {
   CHECK(zoom == 160);
 }
 
+TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
+  ge::console::Console c;
+  int shared_runs = 0;
+  c.add_command("weapon", "ours",
+                [&](ge::console::Console&, const ge::console::Args&) { ++shared_runs; });
+  ge::shooter::Controls controls;
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.controls = &controls;
+  client::add_q3_cvars(c, values, b);
+  c.execute("weapon 9\n");  // the BFG: past the other games' eight
+  CHECK(controls.buttons.impulse == 9 && shared_runs == 0);
+  controls.buttons.impulse = 0;
+  c.execute("weapon 12\n");  // a mod's weapon: let be
+  c.execute("weapon\n");
+  CHECK(controls.buttons.impulse == 0 && shared_runs == 0);
+  c.drop_layer("game:q3");  // another game: ours again
+  c.execute("weapon 3\n");
+  CHECK(shared_runs == 1);
+}
+
 TEST(the_games_brightness_mode_and_key_names_set_ours) {
   ge::console::Console c;
   ge::console::Cvars& v = c.cvars();

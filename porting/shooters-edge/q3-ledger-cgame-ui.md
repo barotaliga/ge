@@ -167,7 +167,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapprev | `weapprev` | the weapon before, the same way | done | `weapprev` is impulse 12, the same backwards (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
-| cmd.weapon | `weapon <n>` | the weapon of that number, when owned | missing | rank 2: the number keys send an impulse the join reads as the weapon; the word `weapon 5` in a bind or a config is unknown, and a weapon not owned is still asked for |
+| cmd.weapon | `weapon <n>` | the weapon of that number, when owned | done | games/shooters_edge/q3/client/q3_cvars.cpp (`weapon_pick`; 1 to 9, the join's hand takes only a weapon carried) |
 | cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | missing | rank 3: no such command |
 | cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | missing | rank 3: no such command |
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
