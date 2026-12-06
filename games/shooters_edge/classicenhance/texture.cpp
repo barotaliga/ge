@@ -220,11 +220,14 @@ void finish(Rgb& img, const Rgb& src, const Plane& src_lum, int scale, const Enh
       const float n = float(core::hash2(ox, oy, seed) * 2.0 - 1.0);
       const float add = float(o.grain) * c * n;
       const float l = luma(img.r.at(ox, oy), img.g.at(ox, oy), img.b.at(ox, oy));
-      // Grain changes brightness, not hue: each channel scales by the same factor.
-      const float k = l > 1e-4f ? std::max(0.0f, (l + add) / l) : 1.0f;
-      img.r.at(ox, oy) = std::clamp(img.r.at(ox, oy) * k, 0.0f, 1.0f);
-      img.g.at(ox, oy) = std::clamp(img.g.at(ox, oy) * k, 0.0f, 1.0f);
-      img.b.at(ox, oy) = std::clamp(img.b.at(ox, oy) * k, 0.0f, 1.0f);
+      // Grain changes brightness by `add`: a bright texel's channels scale together (its hue
+      // kept), a near-black one takes it as grey. Scaling alone blew a dark texel with a trace of
+      // one channel, (3, 0, 0), up to a saturated speck; the floor `kGrey` stops that.
+      constexpr float kGrey = 0.02f;
+      const float k = add / (l + kGrey);
+      img.r.at(ox, oy) = std::clamp(img.r.at(ox, oy) + k * (img.r.at(ox, oy) + kGrey), 0.0f, 1.0f);
+      img.g.at(ox, oy) = std::clamp(img.g.at(ox, oy) + k * (img.g.at(ox, oy) + kGrey), 0.0f, 1.0f);
+      img.b.at(ox, oy) = std::clamp(img.b.at(ox, oy) + k * (img.b.at(ox, oy) + kGrey), 0.0f, 1.0f);
     }
   }
 }
