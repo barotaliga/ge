@@ -125,12 +125,13 @@ constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
 }
 
 // What a worn weapon's shot is to someone aiming it (a bot): how fast it flies (0: it hits at
-// once), whether it falls, its fuse, the hit it deals and the radius its blast reaches (0: none).
-// The numbers are the ones the shot is fired with (q3_weapons.cpp).
+// once), whether it falls, its fuse, the hit it deals (all its pellets together), its pellets, the
+// radius its blast reaches (0: none) and whether it only cuts within reach. The numbers are the
+// ones the shot is fired with (q3_weapons.cpp).
 struct Q3WornShot {
   float speed = 0, radius = 0, fuse = 0;
-  int32_t damage = 0;
-  bool falls = false;
+  int32_t damage = 0, pellets = 1;
+  bool falls = false, melee = false;
 };
 
 // A blast reaches this much farther than the damage at its middle (Quake's rule).
@@ -157,6 +158,9 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
         return {.speed = gc::kQ2RocketSpeed, .radius = gc::kQ2RocketRadius, .damage = hit};
       case gc::Q2ArmId::bfg:
         return {.speed = gc::kQ2BfgSpeed, .radius = gc::kQ2BfgRadius, .damage = hit};
+      case gc::Q2ArmId::super_shotgun:
+        return {.damage = hit * gc::kQ2SuperHalfPellets * 2,
+                .pellets = gc::kQ2SuperHalfPellets * 2};
       default:
         return {.damage = hit};
     }
@@ -174,8 +178,10 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
       return {.speed = gc::kQ1RocketSpeed,
               .radius = gc::kQ1RocketSplash + kQ3WornQ1BlastReach,
               .damage = whole(gc::kQ1RocketHit)};
+    case Fire::melee:
+      return {.damage = whole(row.damage), .melee = true};
     default:
-      return {.damage = whole(row.damage * static_cast<float>(row.count))};
+      return {.damage = whole(row.damage * static_cast<float>(row.count)), .pellets = row.count};
   }
 }
 

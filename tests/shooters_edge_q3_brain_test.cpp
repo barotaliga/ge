@@ -11,6 +11,7 @@
 // ge:skill bots shooter
 #include <memory>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,10 +23,12 @@
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
 namespace sh = ge::shooter;
+namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
 namespace cl = shooters_edge::client;
@@ -280,6 +283,56 @@ sv::RulesRunner hall_rules(sv::MapSpec& spec) {
 // Without the game's bot folder no mind is made: the seat says why, a think stands still looking
 // where it was turned, the bot is played by the shared bots and says so, and a mind left after its
 // brains are gone is let go quietly.
+// Another game's weapon in a slot is fought as the folder weapon whose shot it is nearest: a
+// nail as the plasma gun, pellets as the shotgun, a cut as the gauntlet, a lobbed grenade as the
+// grenade launcher, a big slow ball as the rocket launcher.
+TEST(a_worn_weapon_is_fought_like_the_weapon_whose_shot_is_nearest) {
+  constexpr int32_t kCut = 0, kBullet = 1, kPellets = 2, kGrenade = 3, kRocket = 4, kBeam = 5,
+                    kRail = 6, kPlasma = 7;
+  const sv::Q3ShotLook folder[] = {
+      {.damage = 50, .close = true},
+      {.damage = 8},
+      {.damage = 110, .scatters = true},
+      {.speed = 700, .radius = 160, .damage = 120, .lobbed = true},
+      {.speed = 900, .radius = 120, .damage = 100},
+      {.damage = 24},
+      {.damage = 100},
+      {.speed = 2000, .radius = 20, .damage = 20},
+      {.radius = 100, .damage = 40},
+  };
+  const auto like = [&folder](const sv::Q3Wear* wear, int weapon) {
+    const sv::Q3WornShot shot = sv::q3_worn_shot(*wear->arm[weapon]);
+    return sv::q3_brain_fights_like({.speed = shot.speed,
+                                     .radius = shot.radius,
+                                     .damage = shot.damage,
+                                     .scatters = shot.pellets > 1,
+                                     .lobbed = shot.falls,
+                                     .close = shot.melee},
+                                    folder);
+  };
+  const sv::Q3Wear* q1 = sv::q3_wear("q1");
+  const sv::Q3Wear* q2 = sv::q3_wear("q2");
+  CHECK(q1 != nullptr && q2 != nullptr);
+  if (q1 == nullptr || q2 == nullptr) return;
+  CHECK(like(q1, gc::kQ3Gauntlet) == kCut);        // the axe
+  CHECK(like(q1, gc::kQ3Machinegun) == kPellets);  // the shotgun
+  CHECK(like(q1, gc::kQ3Shotgun) == kPellets);     // the super shotgun
+  CHECK(like(q1, gc::kQ3GrenadeLauncher) == kGrenade);
+  CHECK(like(q1, gc::kQ3RocketLauncher) == kRocket);
+  CHECK(like(q1, gc::kQ3LightningGun) == kBeam);
+  CHECK(like(q1, gc::kQ3Railgun) == kPlasma);    // the super nailgun
+  CHECK(like(q1, gc::kQ3PlasmaGun) == kPlasma);  // the nailgun
+  CHECK(like(q2, gc::kQ3Gauntlet) == kPlasma);   // the blaster
+  CHECK(like(q2, gc::kQ3Machinegun) == kBullet);
+  CHECK(like(q2, gc::kQ3Shotgun) == kPellets);
+  CHECK(like(q2, gc::kQ3LightningGun) == kBullet);  // the chaingun
+  CHECK(like(q2, gc::kQ3Railgun) == kRail);
+  CHECK(like(q2, gc::kQ3PlasmaGun) == kPlasma);  // the hyperblaster
+  CHECK(like(q2, gc::kQ3Bfg) == kRocket);
+  CHECK(sv::q3_brain_fights_like({.damage = 20, .close = true}, std::span(folder).subspan(1)) ==
+        -1);
+}
+
 TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   sv::MapSpec spec;
   sv::RulesRunner r = hall_rules(spec);
