@@ -156,8 +156,10 @@ std::string hand_weapon_word(const ge::console::Console& con, const hud::Status&
 // The player's `alias` ("f_exit") queued, unless `tp_triggers` is 0.
 void team_event(ge::console::Console& con, std::string_view alias);
 // A recording started (`f_demostart`) or ended (`f_demoend`): scripts' `demo` set and the event's
-// alias queued.
-void demo_event(ge::console::Console& con, TeamChat& chat, bool start);
+// alias queued. A recording that ran to its end (`ran_out`, not stopped by the player) then runs
+// the loaded game's `nextdemo` where it has one (Quake III Arena's demo loop): its value, cleared
+// first.
+void demo_event(ge::console::Console& con, TeamChat& chat, bool start, bool ran_out = false);
 
 // The player's `alias` queued whenever it exists, `tp_triggers` or not: the spectator's camera
 // locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).

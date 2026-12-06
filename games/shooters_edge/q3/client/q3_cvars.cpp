@@ -411,6 +411,22 @@ void add_q3_config_names(con::Console& c) {
            .max = 1000,
            .values = "0..1000: that many degrees (140 the default)",
            .overlap = con::Overlap::same});
+  // Whether the intro film has played at a start (install_configs.hpp's start_films).
+  v.add({.name = "com_introplayed",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Whether the game's intro film has been shown: it plays after the logo at the "
+                 "first start with nothing on the command line.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: not yet, so the next such start plays it (the default); 1: shown"});
+  // The demo loop: what a recording that plays to its end runs next (team_chat.hpp's demo_event).
+  v.add({.name = "nextdemo",
+         .fallback = "",
+         .help = "A line of commands run once when a recording plays to its end, then cleared: "
+                 "how the game loops its demos.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": nothing (the default); COMMANDS: run at the next recording's end",
+         .related = "demo"});
   // What a join tells the server of the player beside the name, the rate and the figure.
   v.add({.name = "snaps",
          .fallback = "40",
