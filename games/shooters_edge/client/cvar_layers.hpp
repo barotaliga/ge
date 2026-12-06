@@ -36,7 +36,7 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "hud/crosshair.hpp"
-#include "shooter/mouse_feel.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/console_log.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -74,8 +74,9 @@ struct GameBindings {
   // The game's files: `crosshair_image`'s picture is read from them (picture_files.hpp).
   const SearchPath* files = nullptr;
   ge::hud::CrosshairSettings* crosshair = nullptr;  // Quake II's own `crosshair`
-  ge::shooter::MouseFeel* mouse = nullptr;          // Quake II's own `m_accel` (per frame)
-  double* zoom_lens = nullptr;   // Quake III Arena's `cg_zoomfov` (the controls' zoom_lens)
+  // The window's controls: Quake II's own `m_accel` (its mouse, per frame), Quake III Arena's
+  // `cg_zoomfov` (its zoom_lens).
+  ge::shooter::Controls* controls = nullptr;
   int* crouch = nullptr;         // Quake II's `cl_predict_crouch` (the eye's height predicted)
   bool* show_misses = nullptr;   // Quake II's `cl_showmiss` (each prediction miss printed)
   int* shownet = nullptr;        // Quake II's `cl_shownet` (each message's size printed)

@@ -676,6 +676,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     // What the run ahead did (a jump, a landing, a step) is heard now, not a snapshot later.
     q.heard_ahead += client::q3_hear_ahead(d, q.predict.state);
     st.eye.z += client::q3_land_eye(d, q.predict.state.command_time);  // a landing's dip
+    // The stride, the run's tilt and a blow's kick, off the run ahead every frame.
+    float lift = 0;
+    st.kick =
+        client::q3_view_kick(d, q.predict.state, st.angles, q.predict.state.command_time, lift);
+    st.eye.z += lift;
     // And seen: the held weapon sways by the run ahead's stride and speed, every frame, not
     // stepped by the snapshots. With weapons predicted, the weapon in hand, its clock and its
     // rounds are the run ahead's too, so the round a shot takes leaves the count when the

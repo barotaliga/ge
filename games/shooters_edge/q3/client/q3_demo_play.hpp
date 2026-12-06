@@ -79,6 +79,11 @@ int q3_hear_ahead(Demo& d, const ge::classic::Q3PlayerState& ahead);
 // has it already; an eye run ahead adds it.
 float q3_land_eye(const Demo& d, int32_t time_ms);
 
+// The view's motion on `me` at `time_ms` (q3/defs/q3_view.hpp), its view at `angles`: the angles
+// laid on the view (degrees), and in `lift` the eye raised by the stride (units).
+ge::shooter::Vec3f q3_view_kick(const Demo& d, const ge::classic::Q3PlayerState& me,
+                                ge::shooter::Vec3f angles, int32_t time_ms, float& lift);
+
 // The whole stream behind the frame last read (every field of the newest snapshot's player and
 // entities, the config strings), or null when `d` is not this format's.
 const net::Q3ServerStream* q3_demo_stream(const Demo& d);

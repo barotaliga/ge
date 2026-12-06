@@ -55,11 +55,11 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | as `cg_gunX`: to the left |
 | cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | as `cg_gunX` |
 | cvar.cg_centertime | `cg_centertime 3` | how long a centred message stays, seconds | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | missing | rank 2: the eye is the player state's own, with none of the game's run tilt (`games/shooters_edge/q3/client/q3_demo_play.cpp`) |
-| cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | missing | rank 2: as `cg_runpitch` |
-| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | missing | rank 2: the eye does not bob with the stride (the held weapon sways, `games/shooters_edge/q3/defs/q3_held.hpp`) |
-| cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | missing | rank 2: as `cg_bobup` |
-| cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | missing | rank 2: as `cg_bobup` |
+| cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | done | `cg_runpitch`, the view's run tilt (`q3_view_motion`, q3/defs/q3_view.cpp; bound in q3_cvars.cpp `add_q3_view_cvars`) |
+| cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | done | as `cg_runpitch` |
+| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (a cheat), the stride's lift, at most 6 units (q3/defs/q3_view.cpp) |
+| cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | done | as `cg_bobup`, tripled crouched |
+| cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | missing | rank 3: fixed at the default (`games/shooters_edge/q3/defs/q3_figure.hpp`) |
 | cvar.cg_animspeed | `cg_animspeed 1` | 0 freezes every figure's animation (cheat) | missing | rank 3: no setting |
 | cvar.cg_debuganim | `cg_debuganim 0` | prints each animation a figure starts (cheat) | missing | rank 3: no setting |
@@ -526,11 +526,11 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
 | view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | missing | rank 3: verify: not run ahead |
-| view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | missing | rank 2: not played for this game |
-| view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | missing | rank 2: not played |
+| view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | done | the stride and the run's tilt laid on the view and the eye (`q3_view_motion`; q3_demo_play.cpp, and every frame off the run ahead in q3_remote.cpp); the shared rig's own bob is off for this game (client/demo_eyes.cpp) |
+| view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | done | `q3_blow`: 5..10 degrees by the damage and the health, out over 100 ms and back over 400 ms, read off the state's blow count |
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
 | view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
-| view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | missing | rank 2: verify: the dead view's roll and turn were not found |
+| view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
 | view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | missing | rank 2: as `cmd.+zoom`: the lens and the slower mouse are there, the 150 ms ease is not |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
 | view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |

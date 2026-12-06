@@ -388,8 +388,7 @@ int run_main(int argc, char** argv) {
   cl::NquakePreset nquake;  // cfg_nquake: nQuake's settings under the player's (nquake.hpp)
   cl::GameBindings bindings{.files = &files,
                             .crosshair = &hud.crosshair,
-                            .mouse = &controls.mouse,
-                            .zoom_lens = &controls.zoom_lens,
+                            .controls = &controls,
                             .noskins = &picture.stock_figures,
                             .items_still = &picture.items_still,
                             .model_shadows = &picture.model_shadows,

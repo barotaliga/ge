@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "console/binds.hpp"
+#include "core/num_text.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -246,6 +247,48 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
 }
 
+ge::classic::Q3ViewFeel& q3_view_feel() {
+  static ge::classic::Q3ViewFeel feel;
+  return feel;
+}
+
+// The view's motion settings: each one's field in `Q3ViewFeel` (its default there too), whether
+// it is a cheat, and what it does.
+struct ViewFeelRow {
+  const char* name;
+  float ge::classic::Q3ViewFeel::*field;
+  bool cheat;
+  const char* help;
+};
+constexpr ViewFeelRow kViewFeelRows[] = {
+    {"cg_bobpitch", &ge::classic::Q3ViewFeel::bob_pitch, false,
+     "How far your view nods with each stride, by your speed."},
+    {"cg_bobroll", &ge::classic::Q3ViewFeel::bob_roll, false,
+     "How far your view rocks side to side with each stride, by your speed."},
+    {"cg_bobup", &ge::classic::Q3ViewFeel::bob_up, true,
+     "How far your eye rises with each stride, by your speed (a cheat)."},
+    {"cg_runpitch", &ge::classic::Q3ViewFeel::run_pitch, false,
+     "How far your view tips down as you run forward, by your speed."},
+    {"cg_runroll", &ge::classic::Q3ViewFeel::run_roll, false,
+     "How far your view leans as you run sideways, by your speed."},
+};
+
+void add_q3_view_cvars(con::Cvars& v) {
+  ge::classic::Q3ViewFeel& feel = q3_view_feel();
+  feel = {};
+  for (const ViewFeelRow& row : kViewFeelRows) {
+    float& field = feel.*row.field;
+    const std::string fallback = ge::core::num::to_fixed(double(field), 3);
+    v.bind({.name = row.name,
+            .fallback = fallback,
+            .flags = row.cheat ? con::kCheat : con::kArchive,
+            .help = row.help,
+            .values = "0: still; larger moves the view further",
+            .related = "cg_bobpitch cg_runpitch"},
+           &field);
+  }
+}
+
 Q3HeldButtons& q3_held_buttons() {
   static Q3HeldButtons held;
   return held;
@@ -464,8 +507,9 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // or a setting), else said to everyone, as the game says a bare line in a match.
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
+  add_q3_view_cvars(c.cvars());
   // The lens +zoom narrows to (ours keeps its own in every other game).
-  if (b.zoom_lens != nullptr)
+  if (b.controls != nullptr)
     c.cvars().bind({.name = "cg_zoomfov",
                     .fallback = "22.5",
                     .flags = con::kArchive,
@@ -474,7 +518,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                     .max = 160,
                     .values = "1..160: 22.5 the default",
                     .related = "+zoom cg_fov"},
-                   b.zoom_lens);
+                   &b.controls->zoom_lens);
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the

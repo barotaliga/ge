@@ -435,13 +435,15 @@ TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {
 TEST(the_games_lens_and_its_zoom_set_ours) {
   ge::console::Console c;
   ge::console::Cvars& v = c.cvars();
-  double fov = 90, zoom = ge::shooter::kZoomFov;
+  double fov = 90;
+  ge::shooter::Controls controls;
+  const double& zoom = controls.zoom_lens;
   v.bind({.name = "fov", .fallback = "90", .min = 1, .max = 170}, &fov);
   v.set_layer("game:q3");
   client::add_q3_config_names(c);
   client::GameCvarValues values;
   client::GameBindings b;
-  b.zoom_lens = &zoom;
+  b.controls = &controls;
   client::add_q3_cvars(c, values, b);
   // A config line in the game's own name sets our lens; the zoom narrows to the game's 22.5.
   c.execute("seta cg_fov 105\n");

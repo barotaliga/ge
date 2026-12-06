@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "replay/demo_name.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 
 namespace shooters_edge::client {
@@ -260,23 +261,57 @@ std::string clean_match_text(std::string_view text, bool path) {
   return out;
 }
 
+ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords& w) {
+  ge::replay::DemoNameFacts d;
+  // The local clock's fields as they are: an instant whose UTC reads them, at offset 0.
+  const int64_t y = f.year - (f.month <= 2 ? 1 : 0);
+  const int64_t era = (y >= 0 ? y : y - 399) / 400;
+  const int64_t yoe = y - era * 400;
+  const int64_t mp = f.month > 2 ? f.month - 3 : f.month + 9;
+  const int64_t doy = (153 * mp + 2) / 5 + f.day - 1;
+  const int64_t days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+  d.unix_s = days * 86400 + int64_t{f.hour} * 3600 + int64_t{f.minute} * 60 + f.second;
+  d.map = f.map;
+  d.game = f.gamedir;
+  d.mode = match_type(f);
+  const NamedPlayer* me = me_of(f);
+  d.pov = plain_text(!w.nick.empty() ? w.nick : (me != nullptr ? me->name : ""));
+  const std::vector<const NamedPlayer*> ps = playing(f);
+  d.teams = f.teamplay != 0 && teams_of(ps).biggest > 0;
+  for (const NamedPlayer* p : ps) {
+    const std::string name = plain_text(p->name);
+    const std::string side = d.teams ? plain_text(p->team) : name;
+    auto it = std::find_if(d.sides.begin(), d.sides.end(),
+                           [&](const ge::replay::DemoSide& s) { return s.name == side; });
+    if (it == d.sides.end()) {
+      d.sides.push_back({side, {}});
+      it = d.sides.end() - 1;
+    }
+    it->players.push_back(name);
+  }
+  return d;
+}
+
 std::string match_name(const MatchFacts& f, const MatchWords& w,
                        const std::function<std::string(const std::string& setting)>& pattern_of) {
   const std::string type = match_type(f);
   std::string pattern;
-  if (type.empty())
-    pattern = "%n - [%M]";
-  else if (type == "unknown")
+  if (type == "unknown")
     pattern = "%n - [Unknown Game, gamedir - %G, %C players] - [%M]";
-  else
+  else if (!type.empty())
     pattern = pattern_of(match_format_setting(type));
+  if (pattern.empty()) {  // the engine's template, the player's own when set
+    std::string tmpl = pattern_of("demo_name_pov");
+    if (tmpl.empty()) tmpl = ge::replay::kDemoNamePov;
+    return ge::replay::fill_demo_name(tmpl, demo_name_facts(f, w));
+  }
   return clean_match_text(expand_match_name(pattern, f, w), true);
 }
 
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
                             const std::vector<std::string>& exts) {
-  for (int n = 0; n < 1000; n++) {
-    const std::string stem = name + "_" + two(n, 3);
+  for (int n = 1; n < 1000; n++) {
+    const std::string stem = n == 1 ? name : name + "_" + std::to_string(n);
     bool free = true;
     for (const std::string& ext : exts) {
       std::error_code ec;
@@ -310,34 +345,39 @@ std::string free_numbered_file(const std::filesystem::path& folder, const std::s
 
 void add_match_cvars(con::Console& c) {
   if (c.cvars().find("match_auto_record") != nullptr) return;  // a server joined and a match here
-  const con::CvarLayer layer(c.cvars(), "classic");
-  const std::pair<const char*, const char*> formats[] = {
-      {"solo", "solo/%n - [%M]"},
-      {"coop", "coop/%n - [%C_player_coop] - [%M]"},
-      {"race", "race/%n - [race] - [%M]"},
-      {"duel", "duel/%n - %p%v%e - [dmm%D] - [%M]"},
-      {"ffa", "ffa/%n - [%C_player_ffa] - [%M]"},
-      {"2on2", "2on2/%n - [%k%v%l] - [%M]"},
-      {"3on3", "tdm/%n - [%Oon%E_%t%v%e] - [%M]"},
-      {"4on4", "tdm/%n - [%Oon%E_%t%v%e] - [%M]"},
-      {"tdm", "tdm/%n - [%Oon%E_%t%v%e] - [%M]"},
-      {"multiteam", "tdm/%n - [%a_%b] - [%M]"},
-      {"arena", "arena/%n - %p%v%e - [%F_frags] - [%M]"},
-      {"tf_duel", "tfduel/%n - %p%v%e [%M]"},
-      {"tf_clanwar", "tfwar/%n - [%Oon%E_%t%v%e] - [%M]"},
+  // The engine's two templates (replay/demo_name_defaults.hpp), outside the classic layer: read
+  // by name when a recording is named, so no field holds them.
+  const std::pair<std::string_view, std::string_view> templates[][2] = {
+      {{"demo_name_pov", ge::replay::kDemoNamePov}, {ge::replay::kDemoNamePovHelp, ""}},
+      {{"demo_name_multiview", ge::replay::kDemoNameMultiview},
+       {ge::replay::kDemoNameMultiviewHelp, ""}},
   };
-  for (const auto& [kind, pattern] : formats) {
+  for (const auto& t : templates)
+    if (c.cvars().find(std::string(t[0].first)) == nullptr)
+      c.cvars().add({.name = std::string(t[0].first),
+                     .fallback = std::string(t[0].second),
+                     .flags = con::kArchive,
+                     .help = std::string(t[1].first),
+                     .kind = con::CvarKind::text,
+                     .values = std::string(ge::replay::kDemoNameValues)});
+  const con::CvarLayer layer(c.cvars(), "classic");
+  // Empty: the kind is named by `demo_name_pov`, like every other recording.
+  const char* const formats[] = {"solo",  "coop",    "race",      "duel", "ffa",
+                                 "2on2",  "3on3",    "4on4",      "tdm",  "multiteam",
+                                 "arena", "tf_duel", "tf_clanwar"};
+  for (const char* kind : formats) {
     const std::string name = std::string("match_format_") + kind;
     std::string kind_words = kind;
     std::replace(kind_words.begin(), kind_words.end(), '_', ' ');
     const std::string help = "How a recorded " + kind_words + " match's file is named.";
     c.cvars().add({.name = name,
-                   .fallback = pattern,
+                   .fallback = "",
                    .flags = con::kArchive,
                    .help = help,
                    .kind = con::CvarKind::text,
                    .values = "TEXT: the name, with %n you, %p and %e the players, %t the team, "
-                             "%M the map, %v the versus word and more"});
+                             "%M the map, %v the versus word and more; empty: demo_name_pov "
+                             "(the default)"});
   }
   const std::pair<const char*, const char*> words[][2] = {
       {{"match_name_and", "_&_"}, {"Put between the players of a team in a match's name.", ""}},
