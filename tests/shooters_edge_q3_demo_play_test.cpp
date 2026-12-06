@@ -236,8 +236,8 @@ std::vector<uint8_t> written() {
   return file;
 }
 
-// A recording made by a red player while votes run: each snapshot's message carries `said[k]`.
-std::vector<uint8_t> voted(const std::vector<std::vector<std::string>>& said) {
+// A recording made by a red player, each snapshot's message carrying the server's lines `said[k]`.
+std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said) {
   std::vector<uint8_t> file;
   std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
   cn::Q3GameState game;
@@ -270,14 +270,36 @@ std::vector<uint8_t> voted(const std::vector<std::vector<std::string>>& said) {
   return file;
 }
 
+// How many of the frame's started sounds are the file `name`.
+int heard_times(const cl::DemoState& s, std::string_view name) {
+  int n = 0;
+  for (const cl::DemoSound& x : s.started)
+    if (x.name != nullptr && std::string_view(x.name) == name) ++n;
+  return n;
+}
+
+TEST(a_match_restarted_with_no_warm_up_is_fought_at_once) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{}, {"map_restart"}, {"cs 5 \"12000\"", "map_restart"}, {}}), d,
+                      error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(s)->fights == 0 && heard_times(s, "feedback/fight.wav") == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 1);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);  // a warm-up to come: no fight yet
+  CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 0);
+}
+
 TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
   cl::Demo d;
   std::string error;
-  CHECK(cl::open_demo(voted({{},
-                             {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
-                             {"cs 10 \"1\"", "cs 17 \"4\""},
-                             {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
-                             {"cs 8 \"\"", "cs 13 \"9200\""}}),
+  CHECK(cl::open_demo(commanded({{},
+                                 {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
+                                 {"cs 10 \"1\"", "cs 17 \"4\""},
+                                 {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
+                                 {"cs 8 \"\"", "cs 13 \"9200\""}}),
                       d, error));
   const cl::DemoState& s = d.state;
   const auto beeps = [&] {

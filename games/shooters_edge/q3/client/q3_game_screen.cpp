@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <utility>
 
 #include "camera/pose.hpp"
 #include "console/console.hpp"
@@ -302,6 +303,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (time < last_time_ || view->player.client != last_client_) {
     memory = Q3HudMemory{};  // the recording started over, or another player is watched
     last_centre_.clear();
+    fights_ = view->fights;
     board_up_at_ = 0, killed_at_ = view->killed_at;
     key_was_ = false;
     fragged_by_.clear();
@@ -326,6 +328,9 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     last_centre_ = centre;
     if (!centre.empty()) q3_hud_centre(memory, centre, time);
   }
+  // A match restarted with no warm-up: "FIGHT!" high up, in letters twice the largest.
+  if (std::exchange(fights_, view->fights) < view->fights)
+    q3_hud_centre(memory, "FIGHT!", time, 120, 64);
   if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
