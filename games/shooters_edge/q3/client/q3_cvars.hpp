@@ -39,6 +39,11 @@ void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 // `memory` saw under the crosshair, or who last hurt the player (q3_hud_feed.hpp).
 void add_q3_target_commands(ge::console::Console& c, const Q3HudMemory& memory);
 
+// The in-game pages' lines over the match joined (q3/hud/q3_roster.hpp): `kickbot <bot>` sends a
+// bot away through the server this machine started (`hostline clientkick <slot>`), `teamorder <who>
+// <order>` says an order in team chat as the bots understand it.
+void add_q3_roster_commands(ge::console::Console& c);
+
 // The effect switches on `v`, bound to `on` (shooters_edge/q3/defs/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 

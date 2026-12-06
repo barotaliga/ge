@@ -844,8 +844,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.ingame.page | the in-game page | ESCAPE in an arena: a framed column over the view | done | P, L |
 | menu.ingame.start | `START` | opens the side to join | done | P (lit when the console knows `team`) |
 | menu.ingame.addbots | `ADD BOTS` | opens ADD BOTS; grey unless this is the local server with bots on and not a single-player match | done | the in-game ADD BOTS row opens the page, dimmed while the console has no `addbot` (games/shooters_edge/q3/menu/q3_pages.cpp; tests/shooters_edge_q3_menu_test.cpp) |
-| menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | missing | rank 3: ours sends every bot away at once; no page |
-| menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | missing | rank 2: dim (`docs/goals/M74g.md` § Left) |
+| menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | done | the in-game REMOVE BOTS row opens the page, dimmed while the match joined has no bot (q3/menu/q3_pages.cpp `fill_in_game`; tests/shooters_edge_q3_menu_test.cpp) |
+| menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | done | dimmed outside a team game or while the player watches (q3/hud/q3_roster.hpp, the match joined as the game screen draws it) |
 | menu.ingame.setup | `SETUP` | opens SETUP | done | P |
 | menu.ingame.serverinfo | `SERVER INFO` | opens SERVER INFO | missing | rank 3: ours opens the hosted match's settings page; a joined server's own info lines are not listed (verify) |
 | menu.ingame.restart | `RESTART ARENA` | asks `RESTART ARENA?`, then starts the match again; grey unless this is the local server | missing | rank 3: the row runs `map_restart` without asking (P) |
@@ -859,13 +859,13 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.addbots.page | `ADD BOTS` | the bots' names in a list of seven with arrows | done | the bots of `g_botsFile`'s list or scripts/bots.txt and every scripts/*.bot, sorted, in a BOT choice row (q3/menu/q3_bot_names.cpp); one name is shown at a time, not a column of seven |
 | menu.addbots.skill | `Skill:` `I Can Win` to `Nightmare!` | the skill of the bot added | done | SKILL in the five words, BRING IT ON first (q3_pages.cpp `kBotSkills`); g_spSkill does not set the first pick |
 | menu.addbots.team | `Team: ` `Free`, or `Red` / `Blue` | the side of the bot added | done | TEAM: RED and BLUE when g_gametype is 3 or more, else FREE alone (q3_pages.cpp `fill_add_bots`) |
-| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | done | BACK, and ACCEPT runs `addbot <name> <skill> <team>` and keeps the page open for the next bot |
-| menu.removebots.page | `REMOVE BOTS` | the bots in the match in a list of seven with arrows | missing | rank 3: no such page |
-| menu.removebots.buttons | `BACK` / `DELETE` | back, or the picked bot sent away | missing | rank 3: with the page |
-| menu.teamorders.page | `TEAM ORDERS` | first who (`Everyone` or one of the team's bots), then what | missing | rank 2: no such page |
-| menu.teamorders.ctf | the flag game's orders | `I Am the Leader`, `Defend the Base`, `Follow Me`, `Get Enemy Flag`, `Camp Here`, `Report`, `I Relinquish Command` | missing | rank 2: with the page |
-| menu.teamorders.team | the team game's orders | `I Am the Leader`, `Follow Me`, `Roam`, `Camp Here`, `Report`, `I Relinquish Command` | missing | rank 2: with the page |
-| menu.teamorders.says | what an order says | a team chat line: `i am the leader`, `<bot> defend the base`, `<bot> follow me`, `<bot> get enemy flag`, `<bot> camp here`, `<bot> report`, `<bot> roam`, `i stop being the leader` | missing | rank 2: with the page |
+| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | done | BACK, and ACCEPT runs `addbot <name> <skill> <team>` on the server this machine started (`hostline`, the window's own matches play there) and keeps the page open for the next bot |
+| menu.removebots.page | `REMOVE BOTS` | the bots in the match in a list of seven with arrows | done | the match's bots in a BOT choice row, two of one name told apart (`Sarge#2`); one name shown at a time, not a column of seven |
+| menu.removebots.buttons | `BACK` / `DELETE` | back, or the picked bot sent away | done | BACK, and DELETE runs `kickbot <bot>`: `clientkick <slot>` on the server this machine started (q3/client/q3_cvars.cpp `add_q3_roster_commands`); the page stays for the next |
+| menu.teamorders.page | `TEAM ORDERS` | first who (`Everyone` or one of the team's bots), then what | done | WHO (Everyone and the bots on the player's side) and ORDER rows, GIVE ORDER says it and closes; the original's list held only Everyone (its side test never matched), ours lists the bots |
+| menu.teamorders.ctf | the flag game's orders | `I Am the Leader`, `Defend the Base`, `Follow Me`, `Get Enemy Flag`, `Camp Here`, `Report`, `I Relinquish Command` | done | q3/hud/q3_roster.cpp `q3_order_names` (game type 4) |
+| menu.teamorders.team | the team game's orders | `I Am the Leader`, `Follow Me`, `Roam`, `Camp Here`, `Report`, `I Relinquish Command` | done | the same, any other team game |
+| menu.teamorders.says | what an order says | a team chat line: `i am the leader`, `<bot> defend the base`, `<bot> follow me`, `<bot> get enemy flag`, `<bot> camp here`, `<bot> report`, `<bot> roam`, `i stop being the leader` | done | `teamorder <who> <order>` says it with `say_team` (q3/hud/q3_roster.cpp `q3_order_line`; tests/shooters_edge_q3_game_screen_test.cpp) |
 | menu.serverinfo.page | `SERVER INFO` | the joined server's settings, a name and a value a line | missing | rank 3: see `menu.ingame.serverinfo` |
 | menu.serverinfo.add | `ADD TO FAVORITES` | the server kept among the favourites (not for the local server) | missing | rank 3: no such row |
 | menu.connect.screen | the connecting screen | `Connecting to <server>`, the server's message of the day, then `Awaiting challenge...<n>`, `Awaiting connection...<n>`, `Awaiting gamestate...`, `Loading <map>` | missing | rank 3: ours shows its own connecting and loading words |
