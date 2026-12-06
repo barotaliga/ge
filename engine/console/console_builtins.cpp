@@ -16,6 +16,7 @@
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "core/safe_path.hpp"
 
 namespace ge::console {
 
@@ -329,6 +330,11 @@ void register_builtin_commands(Console& con) {
         const auto mine = [&game](std::string_view s) { return s == game; };
         const auto others = [&game](std::string_view s) { return s != game; };
         const auto pretty = [&c](const std::string& text) { return saved_pretty(c, text); };
+        if (!core::stays_inside(file)) {
+          c.error("couldn't write " + file + ": the name leads out of the game's folders",
+                  "name a file inside them, without a drive, a leading / or ..");
+          return;
+        }
         const bool ok =
             own.empty()
                 ? c.write_file(file, pretty(c.save_text()))

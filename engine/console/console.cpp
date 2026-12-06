@@ -18,6 +18,7 @@
 #include "console/lex.hpp"
 #include "console/words.hpp"
 #include "core/output.hpp"
+#include "core/safe_path.hpp"
 
 namespace ge::console {
 
@@ -634,6 +635,7 @@ bool Console::read_file(std::string_view name, std::string& text) const {
     text = ss.str();
     return true;
   }
+  if (!core::stays_inside(name)) return false;  // a root, a drive or a `..`: outside the folders
   if (reader_) return reader_(name, text);
   std::vector<std::filesystem::path> dirs = search_;
   if (dirs.empty()) dirs.emplace_back(".");
@@ -657,6 +659,7 @@ bool Console::write_file(std::string_view name, std::string_view text) const {
     out << text;
     return static_cast<bool>(out);
   }
+  if (!core::stays_inside(name)) return false;  // a root, a drive or a `..`: outside the folders
   if (writer_) return writer_(name, text);
   const std::filesystem::path dir = search_.empty() ? std::filesystem::path(".") : search_[0];
   std::error_code ec;
@@ -672,14 +675,19 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
   std::string file(name);
   if (std::filesystem::path(file).extension().empty()) file += ".cfg";
   std::string text;
-  if (!read_file(file, text)) {
+  const bool inside = core::stays_inside(file);
+  if (!inside || !read_file(file, text)) {
     Args where;
     where.where = from;
     const Args* outer = current_;
     if (current_ == nullptr) current_ = &where;
-    error("couldn't exec " + file + ": not found",
-          search_.empty() ? "check the name; files are read from the current directory"
-                          : "check the name; files are read from " + search_[0].string());
+    if (!inside)
+      error("couldn't exec " + file + ": the name leads out of the game's folders",
+            "name a file inside them, without a drive, a leading / or ..");
+    else
+      error("couldn't exec " + file + ": not found",
+            search_.empty() ? "check the name; files are read from the current directory"
+                            : "check the name; files are read from " + search_[0].string());
     current_ = outer;
     return false;
   }
