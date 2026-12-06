@@ -355,14 +355,35 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   struct Placed {
     uint32_t x = 0, y = 0, w = 16, h = 16;
   };
-  std::vector<Placed> placed(m.textures.size());
-  std::vector<uint32_t> scale_of(m.textures.size(), 1);
-  std::vector<std::vector<uint8_t>> own(m.textures.size());
-  std::vector<std::vector<uint8_t>> own_surface(m.textures.size());  // TextureSource::surface's
+  // The pictures the faces' reflections are laid from (MapPicture::reflection), each once, placed
+  // in the atlas after the map's textures.
+  const size_t n_tex = m.textures.size();
+  std::vector<const MapPicture*> reflections;
+  std::vector<uint32_t> reflection_of(n_tex, UINT32_MAX);
+  for (size_t i = 0; i < n_tex && i < mips.size(); ++i) {
+    const MapPicture& p = mips[i];
+    if (p.reflection.empty() || p.shine.size() != size_t(p.rgba_width) * p.rgba_height ||
+        p.reflection.size() != size_t(p.reflection_width) * p.reflection_height * 4)
+      continue;
+    const auto same =
+        std::find_if(reflections.begin(), reflections.end(),
+                     [&](const MapPicture* r) { return r->reflection_name == p.reflection_name; });
+    reflection_of[i] = uint32_t(same - reflections.begin());
+    if (same == reflections.end()) reflections.push_back(&p);
+  }
+  const size_t entries = n_tex + reflections.size();
+  std::vector<Placed> placed(entries);
+  std::vector<uint32_t> scale_of(entries, 1);
+  std::vector<std::vector<uint8_t>> own(entries);
+  std::vector<std::vector<uint8_t>> own_surface(entries);  // TextureSource::surface's
   for (size_t i = 0; i < m.textures.size(); ++i) {
     if (s.sky_texture == UINT32_MAX && m.textures[i].sky) s.sky_texture = uint32_t(i);
   }
   const auto size_of = [&](size_t i) {
+    if (i >= n_tex) {
+      const MapPicture& r = *reflections[i - n_tex];
+      return std::pair<uint32_t, uint32_t>{r.reflection_width, r.reflection_height};
+    }
     if (i < mips.size() && mips[i].width > 0)
       return std::pair<uint32_t, uint32_t>{mips[i].width, mips[i].height};
     if (i < mips.size() && !mips[i].rgba.empty())  // a full-colour picture with no indexed one
@@ -373,7 +394,12 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   // size times the least of 1, 2, 4 or 8 that holds it (8 at most), read at each texel's centre,
   // its colour into the atlas (glowing where the picture marks it: `MapPicture::glow`) and its
   // alpha into the cover.
-  std::vector<std::vector<uint8_t>> own_cover(m.textures.size());
+  std::vector<std::vector<uint8_t>> own_cover(entries);
+  std::vector<bool> shines_of(n_tex, false);  // its alpha is MapPicture::shine's
+  for (size_t r = 0; r < reflections.size(); ++r) {
+    own[n_tex + r] = reflections[r]->reflection;
+    for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
+  }
   for (size_t i = 0; i < m.textures.size() && i < mips.size(); ++i) {
     const MapPicture& p = mips[i];
     if (p.rgba.empty() || p.rgba_width == 0 || p.rgba_height == 0 ||
@@ -385,6 +411,8 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     const uint32_t tw = w * k, th = h * k;
     std::vector<uint8_t> rgba(size_t(tw) * th * 4), cover(size_t(tw) * th);
     const bool lights = p.glow.size() == size_t(p.rgba_width) * p.rgba_height;  // its glow marks
+    const bool shine = !lights && p.shine.size() == size_t(p.rgba_width) * p.rgba_height;
+    shines_of[i] = shine;
     for (uint32_t y = 0; y < th; ++y) {
       const uint32_t sy = uint32_t((uint64_t(y) * 2 + 1) * p.rgba_height / (uint64_t(th) * 2));
       for (uint32_t x = 0; x < tw; ++x) {
@@ -392,7 +420,9 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         const uint8_t* src = &p.rgba[(size_t(sy) * p.rgba_width + sx) * 4];
         uint8_t* dst = &rgba[(size_t(y) * tw + x) * 4];
         dst[0] = src[0], dst[1] = src[1], dst[2] = src[2];
-        dst[3] = lights && p.glow[size_t(sy) * p.rgba_width + sx] > 127 ? 255 : 0;
+        dst[3] = shine ? p.shine[size_t(sy) * p.rgba_width + sx]
+                 : lights && p.glow[size_t(sy) * p.rgba_width + sx] > 127 ? 255
+                                                                          : 0;
         cover[size_t(y) * tw + x] = src[3];
       }
     }
@@ -437,6 +467,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       for (size_t i : members) {
         own[i].clear();
         own_surface[i].clear();
+        shines_of[i] = false;
         own_cover[i].clear();
         scale_of[i] = 1;
       }
@@ -447,7 +478,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   s.textures.mips = scaled ? 6 : 4;
   const uint32_t align = 1u << (s.textures.mips - 1);
   {
-    std::vector<size_t> order(m.textures.size());
+    std::vector<size_t> order(entries);
     std::iota(order.begin(), order.end(), size_t{0});
     std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
       return size_of(a).second * scale_of[a] > size_of(b).second * scale_of[b];
@@ -533,7 +564,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         }
       }
     }
-    for (size_t i = 0; i < placed.size() && source.lamps; ++i)
+    for (size_t i = 0; i < n_tex && source.lamps; ++i)
       if (m.textures[i].lamp > 0 && !m.textures[i].sky) mark_lamp(rgba[i]);
     if (s.sky_texture < placed.size() && !rgba[s.sky_texture][0].empty())
       s.sky_colours =
@@ -716,6 +747,7 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
     s.light.width = 2048;
     s.light.height = layer * s.light_layers;
     std::vector<uint8_t> level(size_t(s.light.width) * s.light.height * 4, 0);
+    if (paged) s.full_light = double(1 << std::clamp(source.light_lift, 0, 8));
     // A 46 map's pages, each once, with a luxel's border.
     for (size_t i = 0; paged && i < m.lightmaps.size(); ++i) {
       const Lightmap& l = m.lightmaps[i];
@@ -801,6 +833,13 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
         anim_of[size_t(frames[k])] = first | (count << 16) | (k << 24);
       }
     }
+  }
+
+  // The reflections' pictures as frames of their own (DrawVertex::kind's kKindReflectShift).
+  const uint32_t first_reflection = uint32_t(s.frames.size());
+  for (size_t r = 0; r < reflections.size(); ++r) {
+    const Placed& p = placed[n_tex + r];
+    s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
   }
 
   // ── Which models are hidden (the triggers), by the entities that name them ──
@@ -974,6 +1013,18 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
       }
       d.anim = anim_of[sf.texture] | (sf.flowing && kind != kSky ? kAnimFlowing : 0u);
       s.vertices.push_back(d);
+      if (shines_of[sf.texture] && kind == kSolid) {
+        const MapPicture& pic = mips[sf.texture];
+        const uint32_t r = reflection_of[sf.texture];
+        uint32_t mark = kKindFinish;
+        if (r != UINT32_MAX)
+          mark |= ((first_reflection + r + 1) << kKindReflectShift) |
+                  (pic.reflection_lit ? kKindReflectLit : 0u);
+        else
+          mark |= kKindShines;
+        s.marks.resize(s.vertices.size(), 0);
+        s.marks.back() = mark;
+      }
       if (model_of[si] == 0) {
         for (int k = 0; k < 3; ++k)
           s.mins[k] = std::min(s.mins[k], e[k]), s.maxs[k] = std::max(s.maxs[k], e[k]);

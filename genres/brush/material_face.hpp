@@ -32,7 +32,7 @@
 // ge:summary A material read as one face: its picture, cut or window, its light, its glow
 // ge:keywords material face material-face modern-look one-picture base-stage cutout window glow
 // ge:keywords hidden face-light material_face face_picture material_pictures map-picture q3
-// ge:keywords played_over played-over additive flame beam decal
+// ge:keywords played_over played-over additive flame beam decal shine highlight lighting-specular
 // ge:skill brush
 // ge:test tests/brush_material_face_test.cpp
 #pragma once
@@ -60,6 +60,8 @@ struct FaceLayer {
   std::string picture;
   FaceJoin join = FaceJoin::over;
   float repeats[2] = {1, 1};
+  bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
+  bool over_reflection = false;  // its stage multiplies the face's reflection too
 };
 
 struct MaterialFace {
@@ -85,6 +87,19 @@ struct MaterialFace {
   // grate. `picture` cannot hold it (it lies under the face, in its holes); a renderer that
   // plays stages over its frame plays such a material whole and leaves the face out.
   bool light_under = false;
+  // THE SHINE: a stage that multiplies its picture into the light under it and adds that light
+  // once more by the material's highlight (blended by the destination's colour and its own alpha,
+  // the alpha the highlight: `alphaGen lightingSpecular`). The surface then shows its light times
+  // its pictures, plus the light times the highlight times its OTHER pictures (the shining one's
+  // layer taken as white): `face_picture` writes that brightness as `MapPicture::shine`.
+  bool shine = false;
+  // THE REFLECTION: a stage that adds a picture laid by the view's reflection in the surface (a
+  // chrome's sheen), which later stages multiply as they do the rest of the face (by more of its
+  // pictures, `FaceLayer::over_reflection`; by the map's light, `reflection_lit`). A renderer of
+  // one picture cannot hold it (it moves with the eye) nor play it over its frame (it is under the
+  // multiplies): it draws `reflection` by the view and lays it as the material does.
+  std::string reflection;  // the picture; "" none
+  bool reflection_lit = false;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from

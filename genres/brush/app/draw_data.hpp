@@ -77,6 +77,16 @@ struct DrawVertex {
   uint32_t anim;
 };
 static_assert(sizeof(DrawVertex) == 80);
+// The bits the GPU's copy of a vertex's kind carries (Scene::marks) above the kind itself:
+// - kKindFinish: the face's texels' alpha in `textures` is MapPicture::shine's brightness, not a
+// glow;
+// - kKindShines: the face shines (the material's highlight);
+// - kKindReflectLit: its reflection is lit by the map's light;
+// - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none).
+inline constexpr uint32_t kKindFinish = 1u << 8;
+inline constexpr uint32_t kKindShines = 1u << 9;
+inline constexpr uint32_t kKindReflectLit = 1u << 10;
+inline constexpr uint32_t kKindReflectShift = 11;
 // DrawVertex::anim's flowing bit: the texture slides toward −s, kFlowWidths of its widths a
 // second (kFlowWarpWidths on a warped liquid's face), each whole width seamless.
 inline constexpr uint32_t kAnimFlowing = 1u << 23;
@@ -226,6 +236,13 @@ struct Scene {
   // frames together in order (DrawVertex::anim).
   std::vector<std::array<float, 4>> frames;
   std::vector<DrawVertex> vertices;
+  // Each vertex's marks the GPU's copy of `vertices` ORs into its kind (kKindFinish and the bits
+  // beside it): where its face shines or reflects (pictures.hpp's MapPicture::shine). Empty when
+  // no face does; shorter than `vertices` when the last ones do not.
+  std::vector<uint32_t> marks;
+  // The light a stage drawn at its full colour shows at, in the lightmaps' units: twice for each
+  // bit a 46 map's light is lifted (TextureSource::light_lift), else 1.
+  double full_light = 1;
   std::vector<uint32_t> indices;
   // Each map surface's run of `indices` (first, count; 0 0 a surface not drawn), for the cull.
   std::vector<std::array<uint32_t, 2>> face_runs;

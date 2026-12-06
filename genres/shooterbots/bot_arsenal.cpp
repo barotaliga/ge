@@ -32,6 +32,31 @@ bool loaded(const Stats& st, const BotWeapon& w) {
   return (st.items & w.bit) != 0 && ammo_of(st, w.ammo) >= w.cost;
 }
 
+NetArms net_arms(const Stats& st) {
+  NetArms a;
+  a.known = true;
+  for (const BotWeapon& w : st.arsenal->weapons)
+    if (w.number >= 2 && w.number <= kNetWeaponSlots && (st.items & w.bit) != 0)
+      a.owned |= static_cast<uint8_t>(1u << (w.number - 2));
+  const auto count = [&](int i) {
+    return i < st.arsenal->ammo_count ? static_cast<int>(st.ammo[i]) : 0;
+  };
+  a.shells = count(0);
+  a.nails = count(1);
+  a.rockets = count(2);
+  a.cells = count(3);
+  a.health = static_cast<int>(st.health);
+  a.armour = static_cast<int>(st.armor);
+  return a;
+}
+
+uint32_t net_ready(const Stats& st) {
+  uint32_t ready = 0;
+  for (const BotWeapon& w : st.arsenal->weapons)
+    if (w.number >= 1 && w.number <= kNetWeaponSlots && loaded(st, w)) ready |= 1u << w.number;
+  return ready;
+}
+
 float loaded_reach(const Stats& st) {
   float reach = 0;
   for (const BotWeapon& w : st.arsenal->weapons)

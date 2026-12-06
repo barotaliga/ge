@@ -1,7 +1,7 @@
 // The trained bot's view made from a place in a map, a command as picks, scores as a command
 // (net_view.hpp).
 //
-// ge:summary net_view's rays, floor drops, fall height, liquid depth and the match;
+// ge:summary net_view's rays, floor drops, fall height, liquid depth, the match and the arms;
 // ge:summary net_labels' nearest bins, net_action's smooth rates
 // ge:keywords net-view net_view net_labels net_action rays floor-drop bins softmax
 // ge:skill shooterbots bots
@@ -179,6 +179,13 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
   const bool ranked = m.scored && m.players >= 2;
   out[n++] = ranked ? static_cast<float>(m.rank) / static_cast<float>(m.players - 1) : 0.0f;
   out[n++] = m.scored ? clamp2(static_cast<float>(m.own_lead) / 20.0f) : 0.0f;
+  // His arms (118..131).
+  const NetArms& a = self.arms;
+  out[n++] = a.known ? 1.0f : 0.0f;
+  for (int slot = 2; slot <= kNetWeaponSlots; ++slot)
+    out[n++] = a.known && (a.owned >> (slot - 2) & 1u) != 0 ? 1.0f : 0.0f;
+  for (const int v : {a.shells, a.nails, a.rockets, a.cells, a.health, a.armour})
+    out[n++] = a.known ? std::min(static_cast<float>(v) / 100.0f, 2.0f) : 0.0f;
 }
 
 const char* net_mode_name(NetMode mode) {
@@ -207,9 +214,14 @@ bool net_mode_of(std::string_view name, NetMode& out) {
   return false;
 }
 
+namespace {
+constexpr size_t kTurnAt = 11 + kNetFirePicks;  // the yaw head's first score
+}  // namespace
+
 NetLabels net_labels(const NetAction& a) {
   NetLabels l;
-  l.pick = {3 * (a.forward + 1) + (a.side + 1), a.jump ? 1 : 0, a.attack ? 1 : 0,
+  l.pick = {3 * (a.forward + 1) + (a.side + 1), a.jump ? 1 : 0,
+            a.fire < 0 || a.fire > kNetWeaponSlots ? kNetPickUnknown : a.fire,
             nearest_bin(a.yaw_rate, kNetYawBins, 7.5f),
             nearest_bin(a.pitch_rate, kNetPitchBins, 15.0f)};
   return l;
@@ -221,9 +233,9 @@ NetAction net_action(std::span<const float> s) {
   a.forward = move / 3 - 1;
   a.side = move % 3 - 1;
   a.jump = best_of(s.subspan(9, 2)) == 1;
-  a.attack = best_of(s.subspan(11, 2)) == 1;
-  a.yaw_rate = smooth_rate(s.subspan(13, kNetYawBins), 7.5f);
-  a.pitch_rate = smooth_rate(s.subspan(13 + kNetYawBins, kNetPitchBins), 15.0f);
+  a.fire = best_of(s.subspan(11, kNetFirePicks));
+  a.yaw_rate = smooth_rate(s.subspan(kTurnAt, kNetYawBins), 7.5f);
+  a.pitch_rate = smooth_rate(s.subspan(kTurnAt + kNetYawBins, kNetPitchBins), 15.0f);
   return a;
 }
 
@@ -253,9 +265,9 @@ NetAction net_draw(std::span<const float> s, core::Rng& rng) {
   a.forward = move / 3 - 1;
   a.side = move % 3 - 1;
   a.jump = drawn_of(s.subspan(9, 2), rng) == 1;
-  a.attack = drawn_of(s.subspan(11, 2), rng) == 1;
-  a.yaw_rate = net_yaw_bin(drawn_of(s.subspan(13, kNetYawBins), rng));
-  a.pitch_rate = net_pitch_bin(drawn_of(s.subspan(13 + kNetYawBins, kNetPitchBins), rng));
+  a.fire = drawn_of(s.subspan(11, kNetFirePicks), rng);
+  a.yaw_rate = net_yaw_bin(drawn_of(s.subspan(kTurnAt, kNetYawBins), rng));
+  a.pitch_rate = net_pitch_bin(drawn_of(s.subspan(kTurnAt + kNetYawBins, kNetPitchBins), rng));
   return a;
 }
 
