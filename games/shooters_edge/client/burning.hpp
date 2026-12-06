@@ -35,7 +35,10 @@ struct Burning {
     bool hot = false;            // in lava last frame
   };
   std::unordered_map<int, Body> bodies;  // by entity
-  double last_s = -1;                    // the last frame's time
+  // Every entity in the list, by whether it was first seen already in lava or slime: one that was
+  // lives there (a boss risen from the lava, a fireball thrown up out of it) and never burns.
+  std::unordered_map<int, bool> natives;
+  double last_s = -1;  // the last frame's time
   // This frame's, filled by step_burning.
   std::vector<ge::render::Particle> births;
   std::vector<ge::render::LiquidStir> stirs;
