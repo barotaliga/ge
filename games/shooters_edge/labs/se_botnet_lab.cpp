@@ -5,6 +5,10 @@
 // Tabled for each: how far it went, its speed on the ground (mean and the share of time over 300
 // units/s, people's running speed), the items it took, how long it stood still, and for the net's
 // run the share of commands the net drove, its decisions and its hand-backs to the pilot (stalls).
+// THE TURN'S SMOOTHNESS: the net runs twice, its turn rate eased toward each new pick (the default)
+// and snapped to it; for each, how much the turn rate changes from one command to the next (mean,
+// 95th percentile, the share of jumps over `kSharpTurn`), beside people's from a client recording
+// (`--people=<qwd>`, every command of its player) when one is given.
 // A picture of each run's trail from above on the map's wireframe.
 //
 // Without `--net` the net is a small one with seeded weights written in code: it drives badly, but
@@ -13,9 +17,12 @@
 //
 // ge:summary Lab: a fighter with a trained net at its hands against its own pilot on a real map
 // ge:keywords lab se-botnet net-pilot sv_botnet trained-bot bot-ml hand-back stall trail roam
+// ge:keywords turn-ease smooth-turns jerk turn-rate people
 // ge:skill bots labs
 // ge:test tests/shooterbots_net_pilot_test.cpp
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -33,6 +40,7 @@
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
@@ -57,8 +65,65 @@ using ge::core::num::to_fixed;
 
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
 constexpr double kDt = bt::kPilotMsec / 1000.0;
-constexpr float kRunSpeed = 300;  // units/s on the ground: people running
-constexpr float kStill = 40;      // slower than this on the ground: standing
+constexpr float kRunSpeed = 300;    // units/s on the ground: people running
+constexpr float kStill = 40;        // slower than this on the ground: standing
+constexpr double kSharpTurn = 400;  // a change of turn rate over this a command is a jerk, deg/s
+
+double wrap180(double a) {
+  while (a > 180) a -= 360;
+  while (a < -180) a += 360;
+  return a;
+}
+
+// The turn steps' mean, 95th percentile and share over kSharpTurn.
+struct TurnSummary {
+  double mean = 0, p95 = 0, sharp = 0;
+  size_t n = 0;
+};
+TurnSummary summarize(std::vector<double> steps) {
+  TurnSummary t;
+  t.n = steps.size();
+  if (steps.empty()) return t;
+  std::sort(steps.begin(), steps.end());
+  double sum = 0;
+  size_t sharp = 0;
+  for (double d : steps) {
+    sum += d;
+    sharp += d > kSharpTurn ? 1 : 0;
+  }
+  t.mean = sum / static_cast<double>(steps.size());
+  t.p95 = steps[std::min(steps.size() - 1, steps.size() * 95 / 100)];
+  t.sharp = 100.0 * static_cast<double>(sharp) / static_cast<double>(steps.size());
+  return t;
+}
+
+// People's turn steps: every command of a client recording's player, the yaw rate from one
+// command's view to the next over the command's length.
+bool people_steps(const std::string& path, std::vector<double>& out, std::string& error) {
+  std::vector<uint8_t> bytes = la::read_whole(path);
+  cl::Demo d;
+  if (bytes.empty() || !cl::open_demo(std::move(bytes), d, error)) {
+    if (error.empty()) error = "cannot be read";
+    return false;
+  }
+  bool have = false;
+  double yaw = 0, rate = 0;
+  int64_t last_seq = -1;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame)
+    for (const cl::DemoCmd& c : d.state.commands) {
+      if (c.sequence >= 0 && c.sequence <= last_seq) continue;  // a command shown again
+      last_seq = std::max(last_seq, c.sequence);
+      if (c.msec <= 0) continue;
+      if (have) {
+        const double r = wrap180(c.angles.y - yaw) * 1000.0 / c.msec;
+        out.push_back(std::fabs(r - rate));
+        rate = r;
+      }
+      yaw = c.angles.y;
+      have = true;
+    }
+  return !out.empty();
+}
 
 // A net of the bots' shape with seeded weights: drives badly, runs every path.
 std::shared_ptr<const sb::Net> seeded_net() {
@@ -87,12 +152,14 @@ struct Run {
   int items = 0;
   // Standing time by who had the hands: "net", or the pilot's mode.
   std::map<std::string, double> still_by;
+  std::vector<double> turn_steps;  // |the yaw rate's change| a command, degrees/s, net driving
   sb::NetPilotStats net;
   std::string error;
 };
 
 Run run_once(const cl::LoadedMap& map, const std::string& entities, cn::TeamNav& tn,
-             std::shared_ptr<const sb::Net> net, double seconds, uint32_t seed) {
+             std::shared_ptr<const sb::Net> net, double seconds, uint32_t seed,
+             double ease_s = sb::kNetTurnEaseS) {
   Run r;
   ge::progs::Progs progs;
   if (!sv::baseline_mod(progs, r.error)) return r;
@@ -111,12 +178,21 @@ Run run_once(const cl::LoadedMap& map, const std::string& entities, cn::TeamNav&
   cn::team_fighter_setup(tn, f, s, 0, entities.c_str(), skill,
                          sb::traits_of(skill, sb::Temper::balanced), kHz, seed, "netbot");
   sb::net_pilot_init(f.bot.net, std::move(net), seed);
+  f.bot.net.turn_ease_s = ease_s;
+  bool was_net = false;
+  double last_yaw = 0, last_rate = 0;
   sh::Packet packet;
   sh::MoveCmd recent[3] = {};
   const int frames = static_cast<int>(seconds * kHz);
   sh::Vec3f last = s.sv.edicts[1].origin;
   for (int frame = 0; frame < frames; frame++) {
     const sh::MoveCmd cmd = bt::fighter_command(f, s, 0, bt::kPilotMsec);
+    const bool net_now = f.bot.net.driving;
+    const double rate = wrap180(cmd.angles.y - last_yaw) / kDt;
+    if (net_now && was_net) r.turn_steps.push_back(std::fabs(rate - last_rate));
+    was_net = net_now;
+    last_yaw = cmd.angles.y;
+    last_rate = rate;
     recent[0] = recent[1];
     recent[1] = recent[2];
     recent[2] = cmd;
@@ -231,7 +307,8 @@ void run(gl::Lab& lab) {
   const std::string entity_text = map->spec.entities;
   const Run pilot = run_once(*map, entity_text, tn, nullptr, seconds, seed);
   const Run driven = run_once(*map, entity_text, tn, net, seconds, seed);
-  for (const Run* r : {&pilot, &driven})
+  const Run snapped = run_once(*map, entity_text, tn, net, seconds, seed, 0.0);
+  for (const Run* r : {&pilot, &driven, &snapped})
     if (!r->error.empty()) {
       lab.fail("se-botnet: a run on " + name + ": " + r->error,
                "next: run the se-bhop lab to see the fighter alone; skill: bots");
@@ -262,6 +339,30 @@ void run(gl::Lab& lab) {
   for (const auto& [k, v] : by)
     still.rows.push_back({k, to_fixed(v.first, 1), to_fixed(v.second, 1)});
   lab.table(still);
+  gl::LabTable turns{"how the turn rate changes from one command to the next on " + name +
+                         " (degrees/s; a jerk: over " + to_fixed(kSharpTurn, 0) + ")",
+                     {"hands", "commands", "mean change", "95th percentile", "jerks %"},
+                     {}};
+  const auto turn_row = [&](const std::string& who, const TurnSummary& ts) {
+    turns.rows.push_back(
+        {who, std::to_string(ts.n), to_fixed(ts.mean, 0), to_fixed(ts.p95, 0), to_fixed(ts.sharp, 1)});
+  };
+  const TurnSummary eased = summarize(driven.turn_steps), snap = summarize(snapped.turn_steps);
+  turn_row("the net, turn snapped to each pick", snap);
+  turn_row("the net, turn eased over " + to_fixed(sb::kNetTurnEaseS * 1000, 0) + " ms", eased);
+  if (!lab.arg("people").empty()) {
+    std::vector<double> steps;
+    if (!people_steps(lab.arg("people"), steps, error)) {
+      lab.fail("se-botnet: the recording " + lab.arg("people") + ": " + error,
+               "next: pass --people=<a QuakeWorld client recording, .qwd>");
+      return;
+    }
+    turn_row("people (" + std::filesystem::path(lab.arg("people")).filename().string() + ")",
+             summarize(std::move(steps)));
+  }
+  lab.table(turns);
+  lab.metric("net.turn-change-mean", eased.mean, "deg/s");
+  lab.metric("net.turn-jerks", eased.sharp, "percent");
   lab.metric("pilot.walked", pilot.path, "units");
   lab.metric("net.walked", driven.path, "units");
   lab.metric("net.driven-share",
@@ -326,6 +427,8 @@ const gl::LabSpec kSpec{
         {"net", "", "a .genet the trainer wrote (empty: seeded weights written in code)"},
         {"seconds", "60", "each run's length, s"},
         {"seed", "1", "the server's and the bot's seed"},
+        {"people", "",
+         "a client recording (.qwd) whose player's turns are tabled beside the net's"},
     },
     "--seconds=8",
     run,

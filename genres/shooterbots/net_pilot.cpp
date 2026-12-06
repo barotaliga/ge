@@ -85,6 +85,8 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     p.yaw = yaw;
     p.pitch = pitch;
     p.held_left = 0;
+    p.yaw_rate = 0;
+    p.pitch_rate = 0;
   }
   // The stall: over each window, the bot got hardly anywhere from where it began (standing, or
   // circling in one place) while the route still runs on.
@@ -123,9 +125,13 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     p.stats.decisions++;
   }
   p.held_left--;
-  p.yaw = wrap(p.yaw + static_cast<float>(p.held.yaw_rate * dt));
+  // The ease: a first-order step toward the pick, its share dt / (ease + dt) (no exponential).
+  const double share = p.turn_ease_s > 0 ? dt / (p.turn_ease_s + dt) : 1.0;
+  p.yaw_rate += (p.held.yaw_rate - p.yaw_rate) * share;
+  p.pitch_rate += (p.held.pitch_rate - p.pitch_rate) * share;
+  p.yaw = wrap(p.yaw + static_cast<float>(p.yaw_rate * dt));
   p.pitch =
-      std::clamp(static_cast<float>(p.pitch + p.held.pitch_rate * dt), kNetPitchLow, kNetPitchHigh);
+      std::clamp(static_cast<float>(p.pitch + p.pitch_rate * dt), kNetPitchLow, kNetPitchHigh);
   cmd.angles = {p.pitch, p.yaw, 0};
   cmd.forward = static_cast<int16_t>(kNetKey * static_cast<float>(p.held.forward));
   cmd.side = static_cast<int16_t>(kNetKey * static_cast<float>(p.held.side));
