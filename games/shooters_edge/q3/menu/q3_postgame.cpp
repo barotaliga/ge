@@ -307,6 +307,8 @@ Q3PostgameScreen q3_postgame_open(Q3Report report, std::vector<Q3Award> awards) 
   s.report = std::move(report);
   s.awards = std::move(awards);
   s.focus = s.report.place() == 1 ? Q3PostgameButton::next : Q3PostgameButton::replay;
+  // The win's tune or the loss's, round and round while the screen is up.
+  s.music = s.report.place() == 1 ? "music music/win.wav" : "music music/loss.wav";
   return s;
 }
 
@@ -586,6 +588,7 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
 
 bool update_up(void* screen, const ui::MenuInput& in, double dt) {
   Up& up = *static_cast<Up*>(screen);
+  if (!up.screen.music.empty()) up.console->insert(std::exchange(up.screen.music, {}) + "\n");
   const bool open = q3_postgame_step(up.screen, in, dt, up.frame);
   for (const std::string& line : std::exchange(up.screen.lines, {}))
     up.console->insert(line + "\n");
