@@ -110,8 +110,9 @@ class Q3GameScreen final : public GameScreen {
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
-  int32_t team_said_ = 0;  // the view's count of team lines as last taken
-  int32_t fights_ = 0;     // the view's "FIGHT!" count as last drawn
+  int32_t team_said_ = 0;              // the view's count of team lines as last taken
+  std::vector<hud::Q3HudMate> mates_;  // the view's team mates as the HUD reads them
+  int32_t fights_ = 0;                 // the view's "FIGHT!" count as last drawn
   // The zoom's ease (q3/defs/q3_view.hpp): the player's lens it leaves and the one it heads for
   // (degrees across), and when on the recording's clock (s; below 0: no change seen yet).
   mutable double lens_from_ = 0, lens_to_ = 0, lens_at_ = -1;

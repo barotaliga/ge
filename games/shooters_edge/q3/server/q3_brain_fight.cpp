@@ -56,8 +56,9 @@ const Q3BotEntity* seen_entity(const Q3Brains& br, int32_t n) {
   return e != nullptr && e->seen ? e : nullptr;
 }
 
+// Out of sight under invisibility; a flag shows its carrier all the same.
 bool hidden(const Q3BotEntity& e) {
-  return (e.state.powerups & (1 << gc::kQ3PowerInvisibility)) != 0;
+  return (e.state.powerups & (1 << gc::kQ3PowerInvisibility)) != 0 && !q3_brain_carries_flag(e);
 }
 bool shooting(const Q3BotEntity& e) { return (e.state.flags & gc::kQ3EfFiring) != 0; }
 bool talking(const Q3BotEntity& e) { return (e.state.flags & gc::kQ3EfTalk) != 0; }
@@ -221,8 +222,10 @@ bool q3_brain_find_enemy(Q3Brains& br, Q3Mind& m, int32_t current) {
   m.health_seen = now_health;
   float current_far = 0;
   if (current >= 0) {
-    if (const Q3BotEntity* c = q3_brain_entity(br, current))
+    if (const Q3BotEntity* c = q3_brain_entity(br, current)) {
+      if (q3_brain_carries_flag(*c)) return false;  // a flag carrier is kept to the end
       current_far = sq_len(c->state.origin - m.origin);
+    }
   }
   const float now = q3_brain_now(br);
   const float reach = sq(900 + alert * 4000);
@@ -235,7 +238,7 @@ bool q3_brain_find_enemy(Q3Brains& br, Q3Mind& m, int32_t current) {
     if (br.teleport_at > now - 3 && sq_len(e->state.origin - br.teleport_spot) < sq(70))
       continue;  // just out of a teleporter: let it land
     const float far = sq_len(e->state.origin - m.origin);
-    if (current >= 0 && far > current_far) continue;
+    if (current >= 0 && far > current_far && !q3_brain_carries_flag(*e)) continue;
     if (far > reach || q3_brain_same_team(br, m, n)) continue;
     const bool noticed = current < 0 && (hurt || shooting(*e));
     const float fov = noticed ? 360 : 90 + std::min(far, sq(810)) / (810 * 9);
@@ -273,8 +276,30 @@ float q3_brain_keenness(Q3Brains& br, const Q3Mind& m) {
   return best;
 }
 
-bool q3_brain_wants_retreat(Q3Brains& br, const Q3Mind& m) { return q3_brain_keenness(br, m) < 50; }
-bool q3_brain_wants_chase(Q3Brains& br, const Q3Mind& m) { return q3_brain_keenness(br, m) > 50; }
+namespace {
+bool enemy_carries_flag(const Q3Brains& br, const Q3Mind& m) {
+  const Q3BotEntity* e = m.enemy >= 0 ? q3_brain_entity(br, m.enemy) : nullptr;
+  return e != nullptr && q3_brain_carries_flag(*e);
+}
+}  // namespace
+
+// A flag carrier runs for home and never chases; an enemy carrying a flag is fought and chased;
+// a bot on its way to the enemy's flag does not stop to fight; else keenness decides.
+bool q3_brain_wants_retreat(Q3Brains& br, const Q3Mind& m) {
+  const bool flags = q3_brain_flag_game(br);
+  if (flags && q3_brain_carrying_flag(m)) return true;
+  if (enemy_carries_flag(br, m)) return false;
+  if (m.task.task == Q3Task::get_flag) return true;
+  return q3_brain_keenness(br, m) < 50;
+}
+bool q3_brain_wants_chase(Q3Brains& br, const Q3Mind& m) {
+  if (q3_brain_flag_game(br)) {
+    if (q3_brain_carrying_flag(m)) return false;
+    if (enemy_carries_flag(br, m)) return true;
+  }
+  if (m.task.task == Q3Task::get_flag) return false;
+  return q3_brain_keenness(br, m) > 50;
+}
 
 bool q3_brain_wants_rocket_jump(Q3Brains& br, const Q3Mind& m) {
   if (!br.rocket_jumps || q3_brain_held(br, m, br.keen_power_slot) > 0) return false;
@@ -447,7 +472,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const float far = sq_len(to);
   const Q3BrainArm* arm = q3_brain_arm(br, m.weapon);
   if (arm != nullptr && arm->close && far > sq(60)) return;
-  if (!q3_brain_in_view(m.view, far < sq(100) ? 120 : 50, gc::q3_to_angles(to))) return;
+  if (!q3_brain_in_view(m.view, far < sq(100) ? 120.0f : 50.0f, gc::q3_to_angles(to))) return;
   const sh::Vec3f none{};
   const gc::Q3Trace clear =
       q3_brain_trace(br, m.eye, none, none, m.aim_at, m.client, gc::kQ3Solid | gc::kQ3PlayerClip);

@@ -78,7 +78,7 @@ void run(gl::Lab& lab) {
   sv::Q3ServerOptions opt;
   opt.seed = 11;
   opt.clients_take_view = true;  // as the window's server holds a view
-  opt.read = lb::pack_reader(lab.arg("pack"));
+  opt.read = lb::packs_reader(lab.arg("pack"), lab.arg("files"));
   sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
   r.console("fraglimit 0");
   r.console("timelimit 0");
@@ -121,11 +121,18 @@ void run(gl::Lab& lab) {
   const int frames = static_cast<int>(seconds * 1000 / bt::kPilotMsec);
   std::vector<Watch> watch(sh::kMaxClients);
   std::vector<std::string> said;  // the chat lines, as the first bot heard them, with the time
+  // Every line once, however many players it went to (a whisper goes to two, a team line to the
+  // team, the rest to all).
   const auto listen = [&]() {
-    for (const sv::Q3ClientText& text : s.sent)
-      if (!seated.empty() && text.client == seated.front() && text.text.rfind("chat ", 0) == 0)
-        said.push_back(fixed(s.time_ms * 0.001, 1) + " s  " +
-                       sv::q3_clean_text(sv::q3_split_words(text.text).back()));
+    const size_t before = said.size();
+    for (const sv::Q3ClientText& text : s.sent) {
+      if (text.text.rfind("chat ", 0) != 0 && text.text.rfind("tchat ", 0) != 0) continue;
+      const std::string line = fixed(s.time_ms * 0.001, 1) + " s  " +
+                               sv::q3_clean_text(sv::q3_split_words(text.text).back());
+      if (std::find(said.begin() + static_cast<std::ptrdiff_t>(before), said.end(), line) ==
+          said.end())
+        said.push_back(line);
+    }
     s.sent.clear();
   };
   for (int frame = 0; frame < frames; frame++) {
@@ -161,8 +168,12 @@ void run(gl::Lab& lab) {
 
   std::vector<std::string> head{"bot", "score", "deaths", "units run", "firing"};
   for (const MoodRow& m : kMoods) head.emplace_back(m.name);
-  gl::LabTable table{"Quake III Arena's own bots after " + fixed(seconds, 0) +
-                         " s of free for all on " + spec.name,
+  const bool teams = s.game.set.game_type >= gc::kQ3GameTeam;
+  head.emplace_back("task");
+  gl::LabTable table{"Quake III Arena's own bots after " + fixed(seconds, 0) + " s of " +
+                         (teams ? "a team game (type " + std::to_string(s.game.set.game_type) + ")"
+                                : std::string("free for all")) +
+                         " on " + spec.name,
                      head,
                      {}};
   int minds = 0, still = 0;
@@ -185,6 +196,15 @@ void run(gl::Lab& lab) {
       share[k] += w.moods[k];
     }
     fighting += w.moods[2] + w.moods[3] + w.moods[4];
+    std::string task = "-";
+    if (s.brains && s.brains->minds[static_cast<size_t>(slot)]) {
+      sv::Q3Mind& m = *s.brains->minds[static_cast<size_t>(slot)];
+      std::string word;
+      sv::q3_brain_task_line(*s.brains, m, task, word);
+      if (!word.empty()) task += " " + sv::q3_clean_text(word);
+      if (teams && m.leader == sv::q3_brain_shown_name(*s.brains, slot)) task += " (leads)";
+    }
+    row.push_back(task);
     table.rows.push_back(row);
     lab.metric("bot." + name + ".score", points, "frags");
     lab.metric("bot." + name + ".deaths", w.deaths, "deaths");
@@ -198,6 +218,10 @@ void run(gl::Lab& lab) {
   lab.metric("firing", firing, "frames");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
+  if (teams) {
+    lab.metric("team.red", s.game.level.team_scores[gc::kQ3TeamRed], "points");
+    lab.metric("team.blue", s.game.level.team_scores[gc::kQ3TeamBlue], "points");
+  }
   gl::LabTable chat{"what the bots said", {"line"}, {}};
   for (const std::string& line : said) chat.rows.push_back({line});
   lab.table(chat);
@@ -231,10 +255,12 @@ void run(gl::Lab& lab) {
   // What the bots said, a line each, when anything was said.
   if (!said.empty()) {
     constexpr int kLineH = 16;
-    gl::Picture lines = gl::create_picture(900, 44 + kLineH * static_cast<int>(said.size()),
-                                           gl::Rgba{16, 20, 28, 255});
+    constexpr size_t kMostLines = 60;  // the rest are in the table
+    const size_t shown = std::min(said.size(), kMostLines);
+    gl::Picture lines =
+        gl::create_picture(900, 44 + kLineH * static_cast<int>(shown), gl::Rgba{16, 20, 28, 255});
     gl::draw_text(lines, 10, 10, "WHAT THE BOTS SAID", gl::Rgba{230, 230, 230, 255}, 2);
-    for (size_t i = 0; i < said.size(); ++i)
+    for (size_t i = 0; i < shown; ++i)
       gl::draw_text(lines, 10, 44 + static_cast<int>(i) * kLineH, said[i].substr(0, 108),
                     gl::Rgba{200, 220, 200, 255}, 1);
     lab.shot({"chat",
@@ -293,6 +319,7 @@ const gl::LabSpec kSpec{
     "as they do through a mod's rules?",
     {{"seconds", "60", "seconds of free for all"},
      {"pack", "", "a pack of the game's (pak0.pk3) to read --map and the bot folder from"},
+     {"files", "", "the game's later packs over --pack, a comma apart, the last winning"},
      {"map", "q3dm17", "the map played"},
      {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"},
      {"set", "", "server settings set first, a semicolon apart (bot_fastchat 1)"}},

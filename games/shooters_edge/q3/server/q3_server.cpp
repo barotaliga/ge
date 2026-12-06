@@ -1272,7 +1272,7 @@ gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
   for (int k = 0; k < 3; ++k) out.angles[k] = (view[k] - hand.spent[k]) & kTurnMask;
   if (cmd.buttons & sh::kButtonAttack) out.buttons |= gc::kQ3ButtonAttack;
   if (cmd.buttons & sh::kButtonUse) out.buttons |= gc::kQ3ButtonUseHoldable;
-  if (hand.talking) out.buttons |= gc::kQ3ButtonTalk;
+  out.buttons |= hand.buttons;
   out.weapon = hand.choice.wanted;
   out.forward_move = axis(cmd.forward);
   out.right_move = axis(cmd.side);
