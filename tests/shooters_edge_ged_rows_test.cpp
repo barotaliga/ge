@@ -114,34 +114,39 @@ std::vector<uint8_t> recording(bool with_commands) {
 
 }  // namespace
 
+// What the made-up recording should read as, side by side with what it did: one line a fact.
+static std::string summary(const cl::GedRowRead& read) {
+  std::string out = "map " + read.map + ", frames " + std::to_string(read.frames) + ", commands " +
+                    std::to_string(read.commands) + ", paired " + std::to_string(read.paired) +
+                    ", players " + std::to_string(read.players.size());
+  for (const cl::GedPlayerTrack& p : read.players)
+    out += "; slot " + std::to_string(p.slot) + ": " + std::to_string(p.track.segments) +
+           " segments, " + std::to_string(p.track.samples.size()) + " samples";
+  return out;
+}
+
 TEST(every_players_commands_start_from_his_place_in_the_frame_before) {
   const gs::ServerGame game = made_up_game();
   cl::GedRowGame g{&game, place, 2};
   cl::GedRowRead read;
   std::string error;
-  const std::vector<uint8_t> file = recording(true);
-  CHECK_MSG(cl::ged_row_tracks(file, g, read, error), error.c_str());
-  CHECK((read.map) == (std::string("hall")));
-  CHECK((read.frames) == (int64_t{40}));
-  CHECK((read.commands) == (int64_t{80}));
-  // Slot 0 alone: the dead slot gives none.
-  CHECK((read.players.size()) == (size_t{1}));
-  const cl::GedPlayerTrack& p = read.players.front();
-  CHECK((p.slot) == (0));
-  // Frame 1's commands have the keyframe's place but no velocity yet; the teleport's frame's
-  // commands start a new segment from frame 20's place, which has no velocity either.
-  CHECK((p.track.segments) == (2));
-  CHECK((p.track.samples.size()) == (size_t{38}));
-  CHECK((read.paired) == (int64_t{38}));
-  const cl::RowSample& s = p.track.samples[4];  // frame 6's commands, from frame 5's place
-  CHECK(std::abs(s.origin.x - 5 * 32.0f) < 1e-3f);
-  CHECK(std::abs(s.velocity.x - 320.0f) < 1e-2f);
-  CHECK((s.action.forward) == (1));
-  CHECK((s.action.side) == (0));
-  CHECK(s.action.attack);  // frame 6 is even: attack held
-  CHECK(!p.track.samples[5].action.attack);
-  CHECK(!s.action.jump);
-  CHECK((p.track.samples.back().segment) == (1));
+  CHECK_MSG(cl::ged_row_tracks(recording(true), g, read, error), error.c_str());
+  // Slot 1 is dead throughout and gives nothing. Frame 1's commands have the keyframe's place but
+  // no velocity yet; the teleport's frame's commands start a new segment from frame 20's place,
+  // which has no velocity either: 40 frames, 38 samples in 2 segments.
+  const std::string want =
+      "map hall, frames 40, commands 80, paired 38, players 1; slot 0: 2 segments, 38 samples";
+  CHECK_MSG(summary(read) == want, summary(read).c_str());
+  if (read.players.empty()) return;
+  const cl::RowTrack& track = read.players[0].track;
+  // Frame 6's commands, from frame 5's place: 5 steps of 32 units at 320 units/s, the forward
+  // key, attack held on even frames only, never a jump; the last sample is in the second segment.
+  const cl::RowSample& six = track.samples[4];
+  const float off = std::abs(six.origin.x - 160.0f) + std::abs(six.velocity.x - 320.0f) / 100;
+  CHECK(off < 1e-3f);
+  const ge::shooterbots::NetAction& hands = six.action;
+  CHECK(hands.forward == 1 && hands.side == 0 && hands.attack && !hands.jump);
+  CHECK(!track.samples[5].action.attack && track.samples.back().segment == 1);
 }
 
 TEST(a_recording_without_the_commands_track_is_refused) {
