@@ -49,8 +49,9 @@ places the pieces.
    the install is then found, listed by `games` and told by its release, and neither taken in nor
    opened until the game row is there (`plays`). Classic enhance reads a palette game's packs
    merged, and a full-colour game's install in place through its search path (`Source::files`:
-   no pack is copied, the pictures come from `map_textures`); a stage that has no full-colour
-   half yet says so in its note and is skipped (M93b: textures first). A kind of file the game lacks is a kind with no ending, a
+   no pack is copied, the pictures come from `map_textures`); every stage has its full-colour
+   half (the 46 maps rebaked, the WAVs, the model skins into `skins/`, the 2D pictures with their
+   alpha), so the game's own client needs only the readers. A kind of file the game lacks is a kind with no ending, a
    named file it lacks is "".
 2. The known releases: every file's SHA-256 in `known_sets.hpp`, recorded from a real install;
    a pack that looks like a repack may be another release.

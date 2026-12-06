@@ -27,6 +27,7 @@
 #include "assets/gltf.hpp"
 #include "assets/pcx.hpp"
 #include "assets/sha256.hpp"
+#include "assets/tga.hpp"
 #include "brush/read.hpp"
 #include "brush/rebake.hpp"
 #include "brush/wal.hpp"
@@ -37,6 +38,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
@@ -385,6 +387,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   opts.sounds.extend = 0;
   opts.lightmaps.samples = 8;
   opts.lightmaps.bounces = 1;
+  opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   CHECK(report.stages.size() == 6);
@@ -471,14 +474,43 @@ TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_an
   CHECK(liquid);
 }
 
-TEST(pipeline_enhances_a_full_colour_install_s_textures_read_in_place) {
+TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   const fs::path game = fs::temp_directory_path() / "shooters_edge_classicenhance_q3_install";
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_q3_cache";
   ge::test::clear_dir(game);
   ge::test::clear_dir(root);
   std::string error;
-  const auto files = ge::classic::content::q3_set_fixture(error);
+  auto files = ge::classic::content::q3_set_fixture(error);
   CHECK_MSG(!files.empty(), error);
+  // A sound two folders down at the game's 22 050 Hz, and a file named like one that is not.
+  {
+    ce::Pcm hum;
+    hum.rate = 22050;
+    for (int i = 0; i < 4000; i++) hum.samples.push_back(float((i % 50) - 25) / 50.0f);
+    files.push_back({"sound/world/deep/hum.wav", ce::write_wav(hum)});
+    files.push_back({"sound/misc/notes.wav", {'n', 'o', 't', 'e', 's'}});
+  }
+  // A model's skin, a glyph sheet with soft edges, a crosshair, and a picture that does not read.
+  const auto picture = [](int w, int h, bool soft) {
+    ge::assets::Image img{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4)};
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        uint8_t* p = &img.rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
+        p[0] = uint8_t(40 + 7 * x);
+        p[1] = uint8_t(60 + 5 * y);
+        p[2] = 120;
+        p[3] = soft ? uint8_t(64 * ((x + y) % 4)) : uint8_t(255);
+      }
+    }
+    return img;
+  };
+  files.push_back(
+      {"models/players/fixture/body.tga", ge::assets::encode_tga(picture(16, 16, false))});
+  files.push_back(
+      {"models/players/fixture/shine.tga", ge::assets::encode_tga(picture(8, 8, true))});
+  files.push_back({"gfx/2d/bigchars.tga", ge::assets::encode_tga(picture(32, 32, true))});
+  files.push_back({"gfx/2d/crosshaira.tga", ge::assets::encode_tga(picture(8, 8, true))});
+  files.push_back({"gfx/2d/broken.tga", {'b', 'a', 'd'}});
   fs::create_directories(game / "baseq3");
   {
     const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(files);
@@ -501,14 +533,70 @@ TEST(pipeline_enhances_a_full_colour_install_s_textures_read_in_place) {
 
   ce::RunOptions opts;
   opts.textures.scale = 2;
+  opts.lightmaps.samples = 8;
+  opts.lightmaps.bounces = 1;
+  opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   CHECK(report.stages.size() == 6);
   CHECK(report.stages[0].ran && report.stages[1].ran && report.stages[1].files > 0);
-  for (size_t i = 2; i < report.stages.size(); i++)
-    CHECK_MSG(
-        !report.stages[i].ran && report.stages[i].note.find("full-colour") != std::string::npos,
-        report.stages[i].note);
+  // The map's light rebaked over its 46 faces and patches, a place for every vertex.
+  CHECK_MSG(report.stages[2].ran && report.stages[2].files == 1, report.stages[2].note);
+  {
+    std::ifstream f(report.dir / "lightmaps" / "halls.gerb", std::ios::binary);
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
+                                     std::istreambuf_iterator<char>());
+    ge::brush::Rebaked baked;
+    CHECK_MSG(ge::brush::read_rebaked(bytes, &baked, &error), error);
+    CHECK(baked.width > 0 && !baked.lm.empty() && baked.bounce.size() == baked.rgb9e5.size());
+  }
+  // The sound at 48 kHz under its own path; the file that is no sound left as it is.
+  CHECK_MSG(report.stages[3].ran && report.stages[3].files == 2, report.stages[3].note);
+  CHECK(report.stages[3].note.find("1 that do not read") != std::string::npos);
+  {
+    std::ifstream f(report.dir / "sounds" / "world" / "deep" / "hum.wav", std::ios::binary);
+    const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
+    ce::Pcm got;
+    CHECK_MSG(ce::read_wav(bytes, &got, &error), error);
+    CHECK(got.rate == 48000);
+  }
+  // The model's skin enhanced the textures' way, under the skins' folder by its path.
+  CHECK_MSG(
+      report.stages[4].ran && report.stages[4].note.find(" model skins at ") != std::string::npos,
+      report.stages[4].note);
+  {
+    const fs::path at =
+        report.dir / "skins" / ge::classic::safe_name("models/players/fixture/body");
+    const auto albedo = ge::lab::read_png((at / "albedo.png").string());
+    CHECK(albedo.has_value() && albedo->width == 16 * opts.models.skin_scale);
+    CHECK(read_text(report.dir / "skins" / "index.txt").find("models/players/fixture/body ") !=
+          std::string::npos);
+    // An opaque skin has no alpha of its own; one that blends by its alpha keeps it, upscaled.
+    CHECK(!fs::exists(at / "alpha.png"));
+    const auto alpha =
+        ge::lab::read_png((report.dir / "skins" /
+                           ge::classic::safe_name("models/players/fixture/shine") / "alpha.png")
+                              .string());
+    CHECK(alpha.has_value() && alpha->width == 8 * opts.models.skin_scale);
+  }
+  // The 2D pictures at the textures' scale, their soft alpha kept, read back by name; the one
+  // that does not read left out.
+  CHECK_MSG(report.stages[5].ran && report.stages[5].note.find("2 pictures") == 0,
+            report.stages[5].note);
+  CHECK(report.stages[5].note.find("1 that do not read") != std::string::npos);
+  {
+    ge::assets::Image sheet;
+    CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/bigchars", 32, 32, &sheet) == 2);
+    bool partial = false;
+    for (size_t i = 3; i < sheet.rgba.size(); i += 4)
+      partial = partial || (sheet.rgba[i] > 0 && sheet.rgba[i] < 255);
+    CHECK(partial);
+    ge::assets::Image cross;
+    CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/crosshaira", 8, 8, &cross) == 2);
+    CHECK(!fs::exists(report.dir / "pictures" / "enhanced" / "gfx" / "2d" / "broken.png"));
+  }
+  // The game finds this cache by its own search path, as it finds every game's.
+  CHECK(ge::classic::content_cache(*src.files, root) == report.dir);
   // The packs stay in the install: nothing of theirs is copied into the cache.
   CHECK(!fs::exists(report.dir / "pack"));
   CHECK(read_text(report.dir / "source.txt").find(src.pack_sha256) != std::string::npos);
@@ -520,9 +608,13 @@ TEST(pipeline_enhances_a_full_colour_install_s_textures_read_in_place) {
     if (albedo) CHECK(albedo->width == t.width * 2 && albedo->height == t.height * 2);
     CHECK(index.find(t.name + " ") != std::string::npos);
   }
-  // A rerun finds the textures current.
+  // A rerun finds the textures and the light current.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(!report.stages[1].ran && report.stages[1].note == "up to date");
+  CHECK(!report.stages[2].ran && report.stages[2].note == "up to date");
+  CHECK(!report.stages[3].ran && report.stages[3].note == "up to date");
+  CHECK(!report.stages[4].ran && report.stages[4].note == "up to date");
+  CHECK(!report.stages[5].ran && report.stages[5].note == "up to date");
   ge::test::clear_dir(game);
   ge::test::clear_dir(root);
 }

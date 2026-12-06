@@ -87,6 +87,9 @@ Particle puff(const double p[3], double size, double grow, double grey, double o
   q.albedo = float(grey);
   q.opacity = float(opacity);
   for (int k = 0; k < 3; ++k) q.tint[k] = tint[k];
+  // The air's eddies carry it off the line it was laid on: a trail of smoke wanders and tears
+  // as it rises, never a straight column.
+  q.swirl = float(rnd(r, 0.25, 0.6));
   return q;
 }
 
@@ -639,6 +642,7 @@ void trail(const double from[3], const double to[3], uint32_t seed, bool rocket,
       e.fall = -0.1f;
       e.size = float(rnd(r, 0.05, 0.09));
       e.streak = 0;
+      e.glow = 1.0f;  // a lick of flame: soft from its middle out, never a bead
       out->push_back(e);
       // Puffs of every size, some thick, some thin, spreading at their own rates: a trail of
       // smoke, not a tube.

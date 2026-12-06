@@ -669,7 +669,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.skill.2 | `Bring It On` | skill 2 | done | BRING IT ON sets `g_spSkill 2` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.skill.3 | `Hurt Me Plenty` | skill 3 | done | HURT ME PLENTY sets `g_spSkill 3` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.skill.4 | `Hardcore` | skill 4 | done | HARDCORE sets `g_spSkill 4` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
-| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`); its own sound is not played |
+| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`) with its own sound, `misc/nightmare.wav` (`Entry::sound`, played by `GameMenu::take_hosted_sounds`; tests/shooters_edge_q3_menu_test.cpp) |
 | menu.skill.picture | the skill's picture | a face a skill, changing with the row | done | the skill's mark (`level_complete<n>`) under the words (`games/shooters_edge/q3/menu/q3_look.cpp`) |
 | menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | done | BACK, and FIGHT as the packs' picture: `menu_own fight` starts the arena `ui_spSelection` names at `g_spSkill` (`q3_selected_level`, `games/shooters_edge/q3/menu/q3_postgame.cpp`) |
 | menu.servers.page | `ARENA SERVERS` | the server browser | done | `games/shooters_edge/menu/servers_page.cpp` (in the game's small letters on black, `docs/goals/M74g.md`; the game's own frames are left) |

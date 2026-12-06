@@ -35,6 +35,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "assets/image.hpp"
@@ -65,6 +66,10 @@ assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Pa
 // The picture upscaled `options.scale` times (above): (width × scale) × (height × scale) RGBA,
 // sRGB, the see-through texels at alpha 0 carrying their neighbours' colours.
 assets::Image enhance_picture(const PackPicture& picture, const classic::Palette& palette,
+                              const EnhanceOptions& options = {});
+// A full-colour picture (`rgba`, alpha 0 see-through) upscaled the same way; `glyph_sheet`: a
+// font sheet of 16 x 16 cells, each enhanced on its own so no glyph bleeds into the next.
+assets::Image enhance_picture(const assets::Image& rgba, std::string_view name, bool glyph_sheet,
                               const EnhanceOptions& options = {});
 
 }  // namespace ge::classicenhance
