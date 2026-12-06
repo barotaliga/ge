@@ -609,17 +609,11 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   }
   d.vertices = r::make_buffer(device, "bsp.vertices", scene.vertices.size() * sizeof(DrawVertex),
                               wgpu::BufferUsage::Vertex);
-  if (scene.marks.empty()) {
-    device.queue.WriteBuffer(d.vertices, 0, scene.vertices.data(),
-                             scene.vertices.size() * sizeof(DrawVertex));
-  } else {
-    // A face that shines or reflects carries it in its vertices' kind (draw_data.hpp's
-    // kKindFinish).
-    std::vector<DrawVertex> marked = scene.vertices;
-    for (size_t i = 0; i < marked.size() && i < scene.marks.size(); ++i)
-      marked[i].kind |= scene.marks[i];
-    device.queue.WriteBuffer(d.vertices, 0, marked.data(), marked.size() * sizeof(DrawVertex));
-  }
+  // A face that shines or reflects carries it in its vertices' kind (draw_data.hpp's kKindFinish).
+  std::vector<DrawVertex> marked = scene.vertices;
+  for (size_t i = 0; i < marked.size() && i < scene.marks.size(); ++i)
+    marked[i].kind |= scene.marks[i];
+  device.queue.WriteBuffer(d.vertices, 0, marked.data(), marked.size() * sizeof(DrawVertex));
   d.indices = r::make_buffer(device, "bsp.indices", std::max<size_t>(sorted.size(), 3) * 4,
                              wgpu::BufferUsage::Index | wgpu::BufferUsage::Storage);
   if (!sorted.empty()) device.queue.WriteBuffer(d.indices, 0, sorted.data(), sorted.size() * 4);
