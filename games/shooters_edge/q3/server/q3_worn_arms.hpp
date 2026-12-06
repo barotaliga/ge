@@ -21,9 +21,11 @@
 // sounds on the wire (a nail flies as a plasma ball), the muzzle a shot starts from and the
 // damage power. A grenade comes off a wall by its own game's rule (`bounce`).
 //
-// ge:summary Another game's weapons by Quake III Arena's weapon number: rows, hit set, clocks
+// ge:summary Another game's weapons by Quake III Arena's weapon number: rows, hit set, clocks,
+// ge:summary shots
 // ge:keywords q3 remix cr_items sv_wear worn-arms wear quake-weapons weapon-rows hit-set
-// ge:keywords worn-clock axe nailgun super-shotgun quake2-weapons blaster chaingun hyperblaster
+// ge:keywords worn-clock worn-shot
+// ge:keywords axe nailgun super-shotgun quake2-weapons blaster chaingun hyperblaster
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_remix_q3_q1_arms_test.cpp
 // ge:test tests/shooters_edge_remix_q3_q2_arms_test.cpp
@@ -36,6 +38,7 @@
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -119,6 +122,61 @@ inline constexpr Q3Wear kQ3WearsQuake2 = q3_wear_bouncing(
 constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
   return static_cast<ge::classic::Q2ArmId>(static_cast<int>(row.fire) -
                                            static_cast<int>(profiles::kFireQ2First));
+}
+
+// What a worn weapon's shot is to someone aiming it (a bot): how fast it flies (0: it hits at
+// once), whether it falls, its fuse, the hit it deals and the radius its blast reaches (0: none).
+// The numbers are the ones the shot is fired with (q3_weapons.cpp).
+struct Q3WornShot {
+  float speed = 0, radius = 0, fuse = 0;
+  int32_t damage = 0;
+  bool falls = false;
+};
+
+// A blast reaches this much farther than the damage at its middle (Quake's rule).
+inline constexpr int32_t kQ3WornQ1BlastReach = 40;
+
+constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
+  namespace gc = ge::classic;
+  using profiles::Fire;
+  const auto whole = [](float v) { return static_cast<int32_t>(v); };
+  if (profiles::fire_is_q2(row.fire)) {
+    const gc::Q2ArmId id = q3_worn_q2_id(row);
+    const int32_t hit = gc::kQ2Arms[static_cast<int>(id)].damage_dm;
+    switch (id) {
+      case gc::Q2ArmId::blaster:
+      case gc::Q2ArmId::hyperblaster:
+        return {.speed = gc::kQ2BoltSpeed, .damage = hit};
+      case gc::Q2ArmId::grenade_launcher:
+        return {.speed = gc::kQ2GrenadeSpeed,
+                .radius = gc::kQ2GrenadeRadius,
+                .fuse = gc::kQ2GrenadeFuse,
+                .damage = hit,
+                .falls = true};
+      case gc::Q2ArmId::rocket_launcher:
+        return {.speed = gc::kQ2RocketSpeed, .radius = gc::kQ2RocketRadius, .damage = hit};
+      case gc::Q2ArmId::bfg:
+        return {.speed = gc::kQ2BfgSpeed, .radius = gc::kQ2BfgRadius, .damage = hit};
+      default:
+        return {.damage = hit};
+    }
+  }
+  switch (row.fire) {
+    case Fire::spike:
+      return {.speed = gc::kQ1SpikeSpeed, .damage = whole(row.damage)};
+    case Fire::grenade:
+      return {.speed = gc::kQ1GrenadeSpeed,
+              .radius = gc::kQ1GrenadeSplash + kQ3WornQ1BlastReach,
+              .fuse = gc::kQ1GrenadeFuse,
+              .damage = whole(gc::kQ1GrenadeSplash),
+              .falls = true};
+    case Fire::rocket:
+      return {.speed = gc::kQ1RocketSpeed,
+              .radius = gc::kQ1RocketSplash + kQ3WornQ1BlastReach,
+              .damage = whole(gc::kQ1RocketHit)};
+    default:
+      return {.damage = whole(row.damage * static_cast<float>(row.count))};
+  }
 }
 
 // The wear `sv_wear` names, or null (the game's own weapons).
