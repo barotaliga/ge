@@ -108,7 +108,8 @@ constexpr int kQ3TeamChatWidth = 80;  // letters a line holds; a longer one runs
 struct Q3HudSwitches {
   bool draw_2d = true, status = true, icons = true, icons_3d = true;
   bool timer = false, attacker = true, ammo_warning = true, rewards = true;
-  int fps = 0;  // the frame rate to print, 0 for none
+  bool snapshot = false;  // the newest snapshot's time, number and the commands read
+  int fps = 0;            // the frame rate to print, 0 for none
   int crosshair = 4;
   float crosshair_size = 24;
   int crosshair_x = 0, crosshair_y = 0;
@@ -123,6 +124,8 @@ struct Q3HudSwitches {
 struct Q3HudInput {
   int time = 0;         // ms: the client's clock, the one every time below is on
   int level_start = 0;  // ms: when the match's clock read 0:00
+  // The newest snapshot: its server time, the message it came in, and the server commands read.
+  int snapshot_time = 0, snapshot_message = 0, server_commands = 0;
   // The player.
   int client = 0;
   int health = 0, armour = 0;

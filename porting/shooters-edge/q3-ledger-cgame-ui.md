@@ -34,7 +34,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawstatus | `cg_drawStatus 1` | whether the status bar is drawn | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawtimer | `cg_drawTimer 0` | the match clock at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawfps | `cg_drawFPS 0` | the frame rate at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_drawsnapshot | `cg_drawSnapshot 0` | a line with the snapshot's time, its number and the server commands' count | missing | rank 3: no such line |
+| cvar.cg_drawsnapshot | `cg_drawSnapshot 0` | a line with the snapshot's time, its number and the server commands' count | done | `cg_drawSnapshot 1` prints `time:<server time> snap:<message> cmd:<commands read>` at the upper right above the frame rate (games/shooters_edge/q3/hud/q3_hud.cpp `upper_right`, tests/shooters_edge_q3_hud_test.cpp) |
 | cvar.cg_draw3dicons | `cg_draw3dIcons 1` | the status bar's figures as turning models (0: flat icons) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawicons | `cg_drawIcons 1` | whether the HUD's icons are drawn at all | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawammowarning | `cg_drawAmmoWarning 1` | the words when ammunition runs low or out | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
