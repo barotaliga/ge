@@ -7,6 +7,7 @@
 // ge:summary Tests Quake III Arena's menu table: its pages, game options, dimming, in-game page
 // ge:keywords test q3-menu menu setup game-options in-game-page team-page dimmed
 // ge:skill ui testing
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -295,8 +296,14 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
     list += "{ map q3dm" + std::to_string(i) + " type \"single ffa\" fraglimit " +
             std::to_string(10 + i) + " bots \"ranger phobos\" }\n";
   list += "{ map q3ctf1 type ctf }\n{ map q3tourney6 special final type single }\n";
+  // One bot list naming Ranger's figure in a skin the files lack (its head falls back to the
+  // figure's first skin), and the heads the files hold.
+  const std::string bots = "{ name Ranger model ranger/red }\n";
   const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
-      {"scripts/arenas.txt", std::vector<uint8_t>(list.begin(), list.end())}};
+      {"scripts/arenas.txt", std::vector<uint8_t>(list.begin(), list.end())},
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"models/players/ranger/icon_default.tga", {0}},
+      {"models/players/sarge/icon_krusade.tga", {0}}};
   std::vector<uint8_t> pak;
   std::string error;
   CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
@@ -304,6 +311,10 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
 
   World w;
+  w.con.cvars().add({.name = "name", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "model", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("name", "^1Vis^7or", ge::console::Source::local);
+  w.con.cvars().set("model", "sarge/krusade", ge::console::Source::local);
   w.command("map");
   w.command("sv");
   w.command("hostspmap");
@@ -348,6 +359,13 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The arena's bots by head (Phobos is in no list: no head), the player by name and head.
+  using Heads = std::vector<std::pair<std::string, std::string>>;
+  const Heads heads = {{"models/players/ranger/icon_default", "RANGER"}, {"", "PHOBOS"}};
+  CHECK(sm::q3_levels_shown().opponents == heads);
+  CHECK(sm::q3_levels_shown().player_head == "models/players/sarge/icon_krusade");
+  CHECK(item(m, "single", "player")->text == "Visor");
+  CHECK(item(m, "single", "player")->opens == "setup");
   // The look's marks: the third arena won at skill 1, then at 4 too; the medals counted.
   w.con.cvars().add({.name = "g_spScores4", .kind = ge::console::CvarKind::text});
   w.con.cvars().add({.name = "g_spAwards", .kind = ge::console::CvarKind::text});
@@ -358,14 +376,26 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(sm::q3_levels_shown().won_at == std::vector<int>({0, 0, 4, 0}));
   CHECK(sm::q3_levels_shown().medals[1] == 3 && sm::q3_levels_shown().medals[4] == 200);
   CHECK(sm::q3_medal_count(1).empty() && sm::q3_medal_count(2500) == "2k");
-  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+  // FIGHT asks the bots' skill first: DIFFICULTY lights the skill kept, a pick lights another,
+  // and its FIGHT starts the arena picked (`menu_own fight` reads `ui_spSelection`).
+  CHECK(item(m, "single", "fight")->opens == "skill");
+  CHECK(m.page("skill") != nullptr && m.page("skill")->title == "DIFFICULTY");
+  w.con.cvars().add({.name = "g_spSkill", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("g_spSkill", "2", ge::console::Source::local);
+  m.open("skill");
+  sm::refresh(m, host);
+  CHECK(item(m, "skill", "skill2")->on && !item(m, "skill", "skill4")->on);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "skill4"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.con.cvars().find("g_spSkill")->value == "4");
+  CHECK(item(m, "skill", "skill4")->on && !item(m, "skill", "skill2")->on);
+  w.command("menu_own");
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "fight"}, m,
                         host) == sm::Outcome::close);
-  // A single-player arena on this machine's own server, at the skill picked.
-  CHECK(w.ran.size() == 1 && w.ran[0].starts_with("hostspmap q3dm3 g_gametype 2 g_dowarmup 0 "));
+  CHECK(w.ran == std::vector<std::string>({"menu_own fight"}));
 
   // RESET asks first; YES starts the ladder over and goes back to the levels.
   CHECK(item(m, "single", "reset") != nullptr && item(m, "single", "reset")->opens == "spreset");
-  w.command("menu_own");
   w.command("popmenu");
   w.ran.clear();
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "spreset", .item = "yes"}, m,
@@ -436,4 +466,47 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
   sm::refresh(m, bare);
   CHECK(bot->disabled && item(m, "addbots", "accept")->disabled);
+}
+
+// GAME SERVER's limits follow the game type: a flag game ends on captures, a team game has
+// friendly fire, and START hands on only the rows the type plays by.
+TEST(game_server_offers_the_limits_of_the_game_type_picked) {
+  World w;
+  w.command("sv");
+  w.command("map");
+  ge::console::Cvars server(true);
+  for (const char* name :
+       {"fraglimit", "timelimit", "capturelimit", "g_friendlyfire", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  server.find("capturelimit")->value = "8";
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .server = &server, .maps = {"q3ctf1"}, .table = &sm::q3_menu()};
+  g.show(host, "host");
+  Menu& m = g.main();
+  // A free for all: frags end it; no captures, no teammates.
+  CHECK(!item(m, "host", "fraglimit")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled && item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->text == "CAPTURE LIMIT");
+  CHECK(item(m, "host", "capturelimit")->choice == 5);  // the server's eight
+  // A team deathmatch: friendly fire too.
+  m.page("host")->find("g_gametype")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(!item(m, "host", "fraglimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled);
+  // Capture the flag: captures in place of frags.
+  m.page("host")->find("g_gametype")->choice = 3;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(item(m, "host", "fraglimit")->disabled);
+  CHECK(!item(m, "host", "capturelimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  m.page("host")->find("g_friendlyfire")->on = true;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host) ==
+        sm::Outcome::close);
+  const auto ran = [&](std::string_view line) {
+    return std::find(w.ran.begin(), w.ran.end(), line) != w.ran.end();
+  };
+  CHECK(ran("sv g_gametype 4") && ran("sv capturelimit 8") && ran("sv g_friendlyfire 1"));
+  CHECK(!ran("sv fraglimit 0"));
+  CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }

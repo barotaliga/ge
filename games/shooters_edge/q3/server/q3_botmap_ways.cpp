@@ -15,11 +15,15 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_item_roles.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
 
 namespace shooters_edge::server {
 
@@ -230,19 +234,6 @@ struct Brushy {
   sh::Vec3f mins, maxs, middle;
 };
 
-sh::Vec3f vec_of(const std::string& text) {
-  sh::Vec3f v{};
-  const char* at = text.c_str();
-  float* parts[3] = {&v.x, &v.y, &v.z};
-  for (float* part : parts) {
-    char* next = nullptr;
-    *part = std::strtof(at, &next);
-    if (next == at) break;
-    at = next;
-  }
-  return v;
-}
-
 // The level direction of a yaw in degrees (east is 0, counter-clockwise from above).
 sh::Vec3f heading_of(float yaw) {
   const double turn = static_cast<double>(yaw) * (ge::core::kPi / 180.0);
@@ -370,6 +361,22 @@ struct Build {
     return p.z - down.end.z <= ph.max_barrier;
   }
 
+  // Whether a foreseen move ends in lava or slime: entered on the way, or a pool too shallow for
+  // a frame's fall to be seen in, under where it comes down.
+  bool burns(const Q3AasMove& move) const {
+    if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return true;
+    return (holds_at(aas, {move.end.x, move.end.y, move.end.z + 1}) & (kQ3AasLava | kQ3AasSlime)) !=
+           0;
+  }
+
+  // Whether a body thrown as `ask` says comes down in lava or slime.
+  bool runs_into_harm(const Q3AasMoveAsk& ask) {
+    Q3AasMove move;
+    ++out.foresights;
+    q3_aas_predict(aas, nullptr, world, ph, ask, move);
+    return burns(move);
+  }
+
   void jump(int32_t i, int32_t j, float far, float high) {
     const Spot &p = at(i), &q = at(j);
     if (!p.grounded || !q.grounded || !p.stands || !q.stands || apart(p, q, far, false)) return;
@@ -444,6 +451,13 @@ struct Build {
       for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, move.end, back, 10))
         lands = lands || c.area == j;
       if (!lands) continue;
+      // A bot's legs are not a pilot's: a jump or a drop whose arc runs over lava or slime must
+      // keep clear of it at a fifth less or a quarter more speed too, or a bot that misjudges it
+      // burns.
+      for (const float off : {0.8f, 1.25f}) {
+        ask.velocity = heading * (speed * off);
+        if (runs_into_harm(ask)) return;
+      }
       const float drop = from.z - to.z;
       const int32_t cost =
           kind == Q3Travel::walk_off_ledge && drop > sh::length(level(to - from))
@@ -487,7 +501,7 @@ struct Build {
   void teleporter(const Brushy& t, const br::Entity& dest) {
     const std::vector<int32_t> from = marked_in(t, kQ3AasTeleporter);
     if (from.empty()) return;
-    sh::Vec3f lands = vec_of(dest.get("origin"));
+    sh::Vec3f lands = q3_botmap_point(dest.get("origin"));
     int32_t to = q3_aas_area_at(aas, lands);
     const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
                                    (kQ3AasTeleporter | kQ3AasJumpPad));
@@ -618,26 +632,6 @@ int32_t liquid_contents(void* context, sh::Vec3f point) {
          ((holds & kQ3AasLava) ? gc::kQ3Lava : 0);
 }
 
-// Every area in one cluster, those with ways out numbered first.
-void one_cluster(Q3Aas& aas, Q3BotWays& out) {
-  int32_t next = 0;
-  for (const bool with_ways : {true, false})
-    for (size_t i = 1; i < aas.settings.size(); ++i) {
-      Q3AasAreaSettings& s = aas.settings[i];
-      if ((s.way_count > 0) != with_ways) continue;
-      s.cluster = 1;
-      s.cluster_area = next++;
-      out.way_areas += with_ways;
-    }
-  aas.clusters.resize(1);
-  Q3AasCluster c;
-  c.area_count = next;
-  c.way_area_count = out.way_areas;
-  aas.clusters.push_back(c);
-}
-
-}  // namespace
-
 // The entity whose targetname is `name`, or none.
 const br::Entity* named(const br::Map& map, const std::string& name) {
   if (name.empty()) return nullptr;
@@ -666,7 +660,7 @@ void triggers(Build& b, const br::Map& map) {
     Brushy t;
     if (cls == "trigger_push") {
       const br::Entity* aim = named(map, e.get("target"));
-      if (aim != nullptr && box_of(map, e, t)) b.jump_pad(t, vec_of(aim->get("origin")));
+      if (aim != nullptr && box_of(map, e, t)) b.jump_pad(t, q3_botmap_point(aim->get("origin")));
       continue;
     }
     std::string target;
@@ -685,8 +679,38 @@ void triggers(Build& b, const br::Map& map) {
   }
 }
 
+// The solids a blast's line and an item's drop meet: the map's own brushes.
+void solid_trace(void* context, sh::Vec3f from, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f to,
+                 int32_t /*pass*/, int32_t mask, Q3AasWorldHit& hit) {
+  auto& tracer = *static_cast<br::BrushTracer*>(context);
+  const float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
+  const float lo[3] = {mins.x, mins.y, mins.z}, hi[3] = {maxs.x, maxs.y, maxs.z};
+  const br::Trace t = tracer.trace(a, b, lo, hi, mask);
+  hit.start_solid = t.start_solid;
+  hit.all_solid = t.all_solid;
+  hit.fraction = t.fraction;
+  hit.end = t.fraction >= 1 ? to : sh::Vec3f{t.end[0], t.end[1], t.end[2]};
+  hit.entity = t.fraction < 1 ? 0 : kQ3AasNoEntity;
+}
+
+int32_t solid_contents(void* context, sh::Vec3f point) {
+  const float p[3] = {point.x, point.y, point.z};
+  return static_cast<br::BrushTracer*>(context)->contents(p);
+}
+
+// The ways the movers found, each kept unless its pair is joined already.
+void keep(Build& b, const std::vector<Q3BotWayMade>& found) {
+  for (const Q3BotWayMade& m : found) {
+    std::vector<Q3AasWay>& from = b.ways[static_cast<size_t>(m.from)];
+    from.push_back(m.way);
+    ++b.out.by_kind[static_cast<size_t>(m.way.kind & kQ3TravelKindMask)];
+  }
+}
+
+}  // namespace
+
 void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& settings,
-                    Q3BotWays& out) {
+                    const Q3BotBlastGear& gear, Q3BotWays& out) {
   out = {};
   Build b{aas, settings, q3_aas_physics_from(settings), {}, spots_of(aas), {}, out};
   b.world.context = &aas;
@@ -709,8 +733,23 @@ void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& 
       b.jump(i, j, far, high);
     }
   }
+  br::BrushTracer tracer(map);
+  Q3AasWorld solids;
+  solids.context = &tracer;
+  solids.contents = solid_contents;
+  solids.trace = solid_trace;
+  const Q3BotMoverAsk ask{aas, b.ph, b.world, solids, b.ways, far};
+  std::vector<Q3BotWayMade> found;
+  out.foresights += q3_botmap_blast_jumps(ask, aas, map, gear, found);
+  keep(b, found);
   for (int32_t i = 1; i < count; ++i) b.ledges(i);
   triggers(b, map);
+  found.clear();
+  q3_botmap_lifts(ask, map, found);
+  keep(b, found);
+  found.clear();
+  q3_botmap_bobbing(ask, map, found);
+  keep(b, found);
   aas.ways.assign(1, Q3AasWay{});
   for (int32_t i = 1; i < count; ++i) {
     Q3AasAreaSettings& s = aas.settings[static_cast<size_t>(i)];
@@ -719,7 +758,12 @@ void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& 
     for (const Q3AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
   }
   out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
-  one_cluster(aas, out);
+  q3_botmap_clusters(aas, out.clusters);
+  out.way_areas = out.clusters.way_areas;
+}
+
+Q3BotBlastGear q3_bot_blast_gear() {
+  return {&gc::kQ3GameItems, static_cast<float>(gc::q3_missile(gc::kQ3RocketLauncher).radius)};
 }
 
 }  // namespace shooters_edge::server

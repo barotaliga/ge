@@ -2,13 +2,16 @@
 // every map at `scale` times the size; a flat colour stays that colour, flat in height and facing
 // straight out; a hard vertical edge stays hard (no texel half way across it a texel away) and its
 // normal map leans across it, not along it; the picture tiles (its first and last columns agree as
-// a neighbour's would); fullbright texels and only they glow; a sky gets an albedo alone; and the
-// result is the same bits every run.
+// a neighbour's would); fullbright texels and only they glow; a sky gets an albedo alone; the
+// grain never turns a near-black texel into a coloured speck; and the result is the same bits
+// every run.
 //
 // ge:summary Tests the texture enhancer: sizes, flat areas, hard edges, tiling, glow, determinism
 // ge:keywords test classicenhance texture upscale normal height roughness emissive tile edge
 // ge:skill classicenhance testing
+#include <algorithm>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
@@ -155,4 +158,28 @@ TEST(texture_same_bits_every_run) {
   ce::EnhanceOptions two;
   two.scale = 2;
   CHECK(ce::enhance_texture("rock_noise", noise, 32, 32, palette(), two).albedo.width == 64);
+}
+
+TEST(texture_grain_never_turns_a_near_black_texel_into_a_coloured_speck) {
+  // A full-colour picture whose dark texels keep a trace of red, (3, 0, 0), beside a lit grey: the
+  // grain must brighten or darken them as grey, never blow the trace up into a red speck.
+  const int w = 32, h = 32;
+  ge::assets::Image rgba{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, 255)};
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      uint8_t* t = &rgba.rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
+      const bool dark = ((x / 3) + (y / 3)) % 2 == 0;
+      t[0] = dark ? 3 : 120;
+      t[1] = t[2] = dark ? 0 : 118;
+    }
+  }
+  ce::EnhanceOptions o;
+  o.scale = 2;
+  const ce::Enhanced e = ce::enhance_texture("grain", ce::Material::metal, rgba, {}, o);
+  int specks = 0;
+  for (size_t i = 0; i < e.albedo.rgba.size(); i += 4) {
+    const int r = e.albedo.rgba[i], g = e.albedo.rgba[i + 1], b = e.albedo.rgba[i + 2];
+    if (std::min({r, g, b}) < 10 && std::max({r, g, b}) - std::min({r, g, b}) > 24) specks++;
+  }
+  CHECK_MSG(specks == 0, std::to_string(specks) + " coloured specks");
 }

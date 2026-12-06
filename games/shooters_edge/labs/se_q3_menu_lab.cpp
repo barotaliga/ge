@@ -26,6 +26,7 @@
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
+#include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
@@ -160,9 +161,11 @@ const Scene kScenes[] = {
      "CHOOSE LEVEL, A TIER'S ARENAS",
      "The single-player arenas by tier: the tier, the arena picked among its four pictures, the "
      "score it is played to, who waits there, FIGHT, SKIRMISH, RESET; an arena won marked with "
-     "the skill it was won at, the medals won so far under the maps.",
+     "the skill it was won at, the medals won so far under the maps; the arena's bots by head "
+     "under "
+     "the rows, the player's head and name below them.",
      "The third arena is under the selection picture and marked 3; five medals under the maps, the "
-     "gauntlet not won."},
+     "gauntlet not won; Orbb and Hunter by head, Sarge's head beside UnnamedPlayer."},
     {"single-denied",
      {"single"},
      "tier",
@@ -171,6 +174,15 @@ const Scene kScenes[] = {
      "CHOOSE LEVEL, A TIER NOT YET OPEN",
      "A tier past the first arena not yet won: ACCESS DENIED, no pictures, FIGHT dim.",
      "The ARENA row reads ACCESS DENIED; FIGHT, FRAG LIMIT and OPPONENTS are dim."},
+    {"skill",
+     {"single", "skill"},
+     "fight",
+     false,
+     false,
+     "DIFFICULTY",
+     "The bots' skill for the arena picked: five words, the one picked white, its mark under them; "
+     "FIGHT across from BACK.",
+     "HURT ME PLENTY is white and the others red, the skill 3 mark under them, FIGHT lit."},
     {"spreset",
      {"single", "spreset"},
      "no",
@@ -188,6 +200,15 @@ const Scene kScenes[] = {
      "The rows in the left half; to their right the four maps that hold the picked one, each "
      "picture over its name (the packs' picture of an unknown map where they hold none).",
      "The second map is under the selection picture, its name yellow; MAP is the focused row."},
+    {"hostctf",
+     {"multi", "host"},
+     "capturelimit",
+     false,
+     false,
+     "GAME SERVER, A FLAG GAME'S LIMITS",
+     "Capture the flag picked: CAPTURE LIMIT stands lit where FRAG LIMIT is dimmed, and "
+     "FRIENDLY FIRE is offered as in every team game.",
+     "FRAG LIMIT is dim; CAPTURE LIMIT reads 8 and is focused; FRIENDLY FIRE is lit."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -267,6 +288,19 @@ void run(gl::Lab& lab) {
         map->choices = {"q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5", "q3dm6"};
         map->choice = 1;
       }
+    // The hosting page's game type and the limits it plays by, as `fill_host` leaves them: a
+    // free for all's, or a flag game's in its own scene.
+    if (ui::Page* host = menu.page("host"); host != nullptr) {
+      const bool flags = std::string_view(s.id) == "hostctf";
+      if (ui::Item* type = host->find("g_gametype"); type != nullptr) type->choice = flags ? 3 : 0;
+      if (ui::Item* frags = host->find("fraglimit"); frags != nullptr) frags->disabled = flags;
+      if (ui::Item* captures = host->find("capturelimit"); captures != nullptr) {
+        captures->disabled = !flags;
+        captures->choice = 5;
+      }
+      if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
+        friendly->disabled = !flags;
+    }
     // CHOOSE LEVEL's rows, as the arena lists fill them.
     if (ui::Page* single = menu.page("single"); single != nullptr) {
       const auto set = [&](const char* id, std::vector<std::string> words, int choice, bool dim) {
@@ -287,9 +321,26 @@ void run(gl::Lab& lab) {
       if (ui::Item* fight = single->find("fight"); fight != nullptr) fight->disabled = shut;
       // The ladder's record as the page's fill keeps it: two arenas won (at skills 1 and 3), the
       // medals counted so far.
+      // The arena's bots by the figures the packs' lists give them, and the player as Sarge.
+      const auto head = [&](std::string_view look) {
+        return have_pack ? sm::q3_head_picture(files, look) : std::string();
+      };
+      std::vector<std::pair<std::string, std::string>> foes;
+      if (!shut)
+        for (const char* who : {"Orbb", "Hunter"})
+          foes.emplace_back(head(have_pack ? sm::q3_bot_model(files, who) : std::string()), who);
+      for (auto& [pic, name] : foes)
+        for (char& c : name) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
       sm::q3_levels_shown() = {.won_at = shut ? std::vector<int>{} : std::vector<int>{1, 0, 3, 0},
-                               .medals = {1, 4, 2, 0, 200, 1}};
+                               .medals = {1, 4, 2, 0, 200, 1},
+                               .opponents = std::move(foes),
+                               .player_head = head("sarge")};
+      if (ui::Item* player = single->find("player"); player != nullptr)
+        player->text = "UnnamedPlayer";
     }
+    // DIFFICULTY's rows, as the page's fill lights the skill `g_spSkill` holds.
+    if (ui::Page* skill = menu.page("skill"); skill != nullptr)
+      for (ui::Item& it : skill->items) it.on = it.id == "skill3";
     // ADD BOTS's rows, as the packs' bot lists fill them.
     if (ui::Page* add = menu.page("addbots"); add != nullptr) {
       if (ui::Item* bot = add->find("bot"); bot != nullptr) {

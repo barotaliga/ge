@@ -96,6 +96,29 @@ constexpr Entry kHostGameType = {.page = "host",
                                  .target = Target::server,
                                  .choices = kGameTypes};
 
+// A flag game's capture limit: the game's eight, or a few on either side.
+constexpr Choice kCaptureLimits[] = {{"NONE", "0"}, {"1", "1"},   {"2", "2"},   {"3", "3"},
+                                     {"5", "5"},    {"8", "8"},   {"10", "10"}, {"15", "15"},
+                                     {"20", "20"},  {"25", "25"}, {"50", "50"}, {"100", "100"}};
+// The hosting page's rows of the game's own after TIME LIMIT: CAPTURE LIMIT in a flag game in
+// place of FRAG LIMIT, FRIENDLY FIRE in a team game (`fill_host` dims each in the other games).
+constexpr Entry kHostCaptures = {
+    .page = "host",
+    .id = "capturelimit",
+    .text = "CAPTURE LIMIT",
+    .kind = ItemKind::choice,
+    .hint = "The match ends when a team has taken the flag this often.",
+    .needs = "capturelimit",
+    .target = Target::server,
+    .choices = kCaptureLimits};
+constexpr Entry kHostFriendly = {.page = "host",
+                                 .id = "g_friendlyfire",
+                                 .text = "FRIENDLY FIRE",
+                                 .kind = ItemKind::toggle,
+                                 .hint = "Whether a teammate's shots hurt.",
+                                 .needs = "g_friendlyfire",
+                                 .target = Target::server};
+
 // MULTIPLAYER's door to the page a server's address is typed on.
 constexpr Entry kSpecify = {.page = "multi",
                             .id = "specify",
@@ -334,13 +357,49 @@ constexpr Entry kQ3[] = {
     {.page = "single",
      .id = "fight",
      .text = "FIGHT",
-     .hint = "Enter the arena.",
-     .line = "hostspmap {map} g_gametype 2 g_dowarmup 0 g_spSkill $g_spSkill",
-     .needs = "map",
-     .closes = true},
+     .hint = "Pick the bots' skill, then enter the arena.",
+     .opens = "skill"},
     row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
     row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
+    // The player's head and name under the rows (`fill_levels` names it), a way to the player's
+    // page.
+    row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
     leave("single"),
+    // DIFFICULTY: the bots' skill for the arena CHOOSE LEVEL picked (`g_spSkill`, the one kept
+    // white), then FIGHT starts it (`menu_own fight` reads the arena from `ui_spSelection`).
+    {.page = "skill",
+     .id = "skill1",
+     .text = "I CAN WIN",
+     .hint = "The bots at their gentlest.",
+     .line = "g_spSkill 1"},
+    {.page = "skill",
+     .id = "skill2",
+     .text = "BRING IT ON",
+     .hint = "The bots a little sharper.",
+     .line = "g_spSkill 2"},
+    {.page = "skill",
+     .id = "skill3",
+     .text = "HURT ME PLENTY",
+     .hint = "The bots at their usual.",
+     .line = "g_spSkill 3"},
+    {.page = "skill",
+     .id = "skill4",
+     .text = "HARDCORE",
+     .hint = "The bots quick and keen.",
+     .line = "g_spSkill 4"},
+    {.page = "skill",
+     .id = "skill5",
+     .text = "NIGHTMARE!",
+     .hint = "The bots at their deadliest.",
+     .line = "g_spSkill 5"},
+    {.page = "skill",
+     .id = "fight",
+     .text = "FIGHT",
+     .hint = "Enter the arena.",
+     .line = "menu_own fight",
+     .needs = "menu_own",
+     .closes = true},
+    leave("skill"),
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
      .id = "ask",
@@ -431,6 +490,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"main", ""},
     {"single", "CHOOSE LEVEL"},
     {"spreset", "RESET GAME?"},
+    {"skill", "DIFFICULTY"},
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
@@ -498,6 +558,15 @@ std::string words_of(const Host& host, const std::string& name) {
   if (host.console == nullptr) return {};
   const ge::console::Cvar* v = host.console->cvars().find(name);
   return v != nullptr ? v->value : std::string();
+}
+
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
 }
 
 // CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the
@@ -591,6 +660,28 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
       shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
 
+  // The arena's bots by head, and the player by name and head.
+  shown.opponents.clear();
+  if (arena != nullptr)
+    for (size_t at = 0; at < arena->bots.size();) {
+      const size_t from = arena->bots.find_first_not_of(" \t", at);
+      if (from == std::string::npos) break;
+      at = std::min(arena->bots.find_first_of(" \t", from), arena->bots.size());
+      std::string who = arena->bots.substr(from, at - from);
+      std::string head;
+      if (host.files != nullptr)
+        head = q3_head_picture(*host.files,
+                               q3_bot_model(*host.files, who, setting(host, "g_botsfile")));
+      for (char& c : who) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+      shown.opponents.emplace_back(std::move(head), std::move(who));
+    }
+  shown.player_head =
+      host.files != nullptr ? q3_head_picture(*host.files, words_of(host, "model")) : std::string();
+  if (ge::ui::Item* player = page.find("player")) {
+    const std::string name = server::q3_clean_text(words_of(host, "name"));
+    player->text = name.empty() ? std::string("PLAYER") : name;
+  }
+
   if (ge::ui::Item* score = page.find("score")) {
     score->disabled = arena == nullptr;
     offer(score, {arena == nullptr       ? std::string("NONE")
@@ -609,15 +700,6 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
         arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
 }
 
-// A setting of the window's server, else the client's ("" when neither has it).
-std::string setting(const Host& host, std::string_view name) {
-  if (host.server != nullptr)
-    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
-  return {};
-}
-
 // ADD BOTS's rows: the bots the packs' lists name (`g_botsFile`'s list first), and the sides: RED
 // and BLUE in a team game, else FREE alone.
 void fill_add_bots(const Host& host, ge::ui::Page& page) {
@@ -634,10 +716,42 @@ void fill_add_bots(const Host& host, ge::ui::Page& page) {
       accept->disabled = accept->disabled || bot->disabled;
 }
 
+// The game type GAME SERVER's row shows, by the number the rules read (0 while it has none).
+int host_game(const ge::ui::Page& page) {
+  const ge::ui::Item* type = page.find("g_gametype");
+  if (type == nullptr || type->choice < 0 ||
+      static_cast<size_t>(type->choice) >= std::size(kGameTypes))
+    return 0;
+  return kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
+}
+
+// GAME SERVER's limits by the game type picked: a flag game ends on captures, not frags, and only
+// a team game has friendly fire.
+void fill_host(const Host& host, ge::ui::Page& page) {
+  if (page.id != "host") return;
+  const int game = host_game(page);
+  const auto dim = [&](std::string_view id, bool plays) {
+    if (ge::ui::Item* it = page.find(id)) it->disabled = !plays || !host_knows(host, id);
+  };
+  dim("fraglimit", game != 4);
+  dim("capturelimit", game == 4);
+  dim("g_friendlyfire", game >= 3);
+}
+
+// DIFFICULTY's rows: the skill `g_spSkill` holds (1 to 5) kept lit, the others not.
+void fill_skill(const Host& host, ge::ui::Page& page) {
+  if (page.id != "skill") return;
+  const int skill = std::clamp(server::q3_read_int(words_of(host, "g_spSkill")), 1, kQ3Skills);
+  for (int k = 1; k <= kQ3Skills; k++)
+    if (ge::ui::Item* it = page.find("skill" + std::to_string(k))) it->on = k == skill;
+}
+
 // Every page the game fills from its own files.
 void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_levels(host, page);
+  fill_skill(host, page);
   fill_add_bots(host, page);
+  fill_host(host, page);
 }
 
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
@@ -646,11 +760,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
 bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& page) {
   const std::vector<Q3Arena>& arenas = arenas_of(host);
   if (arenas.empty()) return true;
-  const ge::ui::Item* type = page.find("g_gametype");
-  int game = 0;
-  if (type != nullptr && type->choice >= 0 &&
-      static_cast<size_t>(type->choice) < std::size(kGameTypes))
-    game = kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
+  const int game = host_game(page);
   for (const Q3Arena& arena : arenas)
     if (arena.map == map) return q3_arena_plays(arena, game);
   return game == 0;
@@ -671,6 +781,12 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
+      if (e.page == "host" && e.id == "timelimit") {
+        out.push_back(e);
+        out.push_back(kHostCaptures);
+        out.push_back(kHostFriendly);
+        continue;
+      }
       // The game has no episodes: the map is picked by its picture.
       if (e.page == "host" && (e.id == "episode" || e.id == "level")) continue;
       // MULTIPLAYER: the server named by its address, after the browser's row.

@@ -198,6 +198,7 @@ void new_level(Demo& d, Play& p) {
   const net::Q3GameState& g = p.reader.stream.game;
   s.levels++;
   s.title = g.strings[size_t(kQ3CsMessage)];
+  s.cdname = g.strings[size_t(kQ3CsMusic)];  // its music line: an intro and a loop
   read_server_info(s, g.strings[size_t(net::kQ3CsServerInfo)]);
   s.models.assign(size_t(kQ3NamedModels), std::string());
   s.sounds.assign(size_t(kQ3NamedSounds), std::string());
@@ -318,6 +319,7 @@ void take_command(Demo& d, Play& p, std::string text) {
     const std::string& value = p.reader.stream.game.strings[size_t(index)];
     if (index == net::kQ3CsServerInfo) read_server_info(s, value);
     if (index == kQ3CsMessage) s.title = value;
+    if (index == kQ3CsMusic) s.cdname = value;
     if (index > kQ3CsModels && index < kQ3CsModels + kQ3NamedModels)
       s.models[size_t(index - kQ3CsModels)] = value;
     if (index > kQ3CsSounds && index < kQ3CsSounds + kQ3NamedSounds)
@@ -342,7 +344,7 @@ void take_command(Demo& d, Play& p, std::string text) {
   const std::string rest = words.size() > 1 ? words[1] : std::string();
   if (words[0] == "print")
     s.prints.push_back({2, rest});
-  else if (words[0] == "chat" || words[0] == "tchat")
+  else if (words[0] == "tchat" || (words[0] == "chat" && !q3_play_switches().team_chats_only))
     s.prints.push_back({3, rest + "\n"});
   if (words[0] == "tchat")
     p.team_lines[size_t(p.team_said++ % kQ3TeamSaidKept)] = rest;
@@ -427,6 +429,10 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
   if (p.hosted) return;                 // the mod's client game starts its own
+  if (!q3_play_switches().footsteps &&
+      (h.event == gc::kQ3EvFootstep || h.event == gc::kQ3EvFootstepMetal ||
+       h.event == gc::kQ3EvFootSplash || h.event == gc::kQ3EvFootWade || h.event == gc::kQ3EvSwim))
+    return;  // steps and strokes not heard
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -577,6 +583,8 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->stream = &stream;
   view->player = stream.newest.player;
   view->server_time = stream.newest.server_time;
+  view->snapshot_message = stream.newest.message;
+  view->server_commands = stream.command_sequence;
   view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;
   view->game_type = net::q3_number(info_get(info, "g_gametype"));
   view->frag_limit = net::q3_number(info_get(info, "fraglimit"));
@@ -720,6 +728,7 @@ void read_snapshot(Demo& d, Play& p) {
       left.client = e.client, left.other = e.other_entity, left.count = e.time;
       left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
       left.viewer = me.client;
+      left.rail_ms = q3_play_switches().rail_ms;
       if (e.client >= 0 && e.client < int32_t(kSlots))
         left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);

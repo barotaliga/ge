@@ -115,7 +115,9 @@ constexpr int32_t kQ3TeamSaidKept = 8;
 struct Q3DemoView final : DemoModuleView {
   ge::classic::Q3PlayerState player = {};
   int32_t server_time = 0;  // ms
-  bool held_back = false;   // the newest snapshot waited for the player's rate
+  // The newest snapshot's message and the server commands read up to now.
+  int32_t snapshot_message = 0, server_commands = 0;
+  bool held_back = false;  // the newest snapshot waited for the player's rate
   int32_t game_type = 0, frag_limit = 0, capture_limit = 0;
   int32_t leader = -9999, runner_up = -9999;  // the two scores sent (red's and blue's)
   int32_t level_start = 0;                    // ms: the match clock's zero
@@ -154,7 +156,8 @@ void q3_view_between(const DemoModuleView& from, const DemoModuleView& to, float
 const Q3DemoView* q3_demo_view(const DemoState& ds);
 
 // The config strings a client's game reads, past the two every game of the protocol has.
-inline constexpr int kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288, kQ3CsPlayers = 544;
+inline constexpr int kQ3CsMusic = 2, kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288,
+                     kQ3CsPlayers = 544;
 // The match's words: the warm-up, the two scores, a vote (when, what, yes, no), the clock's zero
 // and the flags' states.
 inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,
