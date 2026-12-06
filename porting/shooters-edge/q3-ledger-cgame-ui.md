@@ -224,7 +224,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
 | sc.unknown | any other word | prints "Unknown client game command: <word>" | missing | rank 3: an unknown word is dropped silently |
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
-| cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | missing | rank 2: a level's music is never started by the client |
+| cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
 | cs.message | config string 3 | the level's long name (shown while loading) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the title) |
 | cs.motd | config string 4 | the server's message of the day (shown while connecting) | missing | rank 3: not shown |
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
@@ -488,7 +488,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.ent.ride | riding a mover | a thing standing on a moving platform is carried with it between snapshots | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | vis.splash.wake | a figure in water | a ring on the surface round a figure wading or swimming | missing | rank 3: no ring |
 | vis.spawn | a spawn or teleport flash | the teleport's model rising round the place for half a second | done | `games/shooters_edge/q3/client/q3_effect_meshes.cpp` |
-| vis.music | the level's music | the level's track played from its start, looping | missing | rank 2: not started (see `cs.music`) |
+| vis.music | the level's music | the level's track played from its start, looping | done | the intro once, then the loop round and round (games/shooters_edge/client/take_in.cpp, lab se-q3-music) |
 
 ## Player figures and the view
 
@@ -656,22 +656,22 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.sp.tier | `Tier <n>` and the two arrows | steps through the training level, seven tiers of four arenas and the final | done | the TIER row: TRAINING, TIER 1 to 7 and FINAL from the ladder (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder`) |
 | menu.sp.levels | the four arena pictures | each arena's picture and map name, the one picked framed; an arena won shows the skill it was won at | done | the picked tier's pictures beside the rows, the one picked framed, each won marked with its skill (`level_complete<n>`; `q3_won_at`, `Q3LevelsShown`, `games/shooters_edge/q3/menu/q3_look.cpp`) |
 | menu.sp.denied | `ACCESS DENIED` | over a tier not yet opened | done | a tier past the first arena not yet won reads ACCESS DENIED, with no arena and no FIGHT (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_current_level`); the look draws no pictures then |
-| menu.sp.bots | the opponents | the picked arena's bots by head and name | done | the OPPONENTS row, by name (`games/shooters_edge/q3/menu/q3_pages.cpp`); their heads are not drawn |
+| menu.sp.bots | the opponents | the picked arena's bots by head and name | done | the OPPONENTS row, and each bot's head (by the figure its bot list gives, `q3_bot_model`, `q3_head_picture`; a black square with `?` when none) with its name under the rows (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3/menu/q3_look.cpp`) |
 | menu.sp.arena-name | `<map>: <long name>` | the picked arena's names | done | the ARENA row, its picture and name beside the rows (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3/menu/q3_look.cpp`) |
-| menu.sp.player | the player's head and name | a click opens PLAYER SETTINGS | missing | rank 2: with the page |
+| menu.sp.player | the player's head and name | a click opens PLAYER SETTINGS | done | the head by `model` (its skin's picture, else the figure's first) with `name` beside it, cleaned of colours, under the bots; a door to PLAYER SETTINGS by mouse or keys (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3/menu/q3_look.cpp`) |
 | menu.sp.awards | the six award counts | each medal with how many the player has earned (in `k` and `m` when large); a click plays its call | done | the medals won so far under the maps with their counts (`q3_medal_count`, `games/shooters_edge/q3/menu/q3_look.cpp`); a click on one plays nothing |
 | menu.sp.back | `BACK` | to the main page | done | BACK (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.sp.reset | `RESET` | asks `RESET GAME?` with the warning "WARNING: This resets all of the single player game variables. Do this only if you want to start over from the beginning." | done | RESET opens RESET GAME? with the warning; YES runs `menu_own newgame` (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder_command`) |
 | menu.sp.custom | `SKIRMISH` (the custom button) | opens GAME SERVER for a match against bots of the player's choosing | done | P (SINGLE PLAYER opens the hosting page) |
-| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | done | FIGHT starts the arena at `g_spSkill` (`hostspmap`, `games/shooters_edge/q3/menu/q3_pages.cpp`); the skill is picked on SETUP, not on a DIFFICULTY page |
-| menu.skill.page | `DIFFICULTY` | the bots' skill for the arena | missing | rank 2: no such page; ours picks SKILL on the hosting page in Quake's four words |
-| menu.skill.1 | `I Can Win` | skill 1 | missing | rank 2: with the page |
-| menu.skill.2 | `Bring It On` | skill 2 | missing | rank 2: with the page |
-| menu.skill.3 | `Hurt Me Plenty` | skill 3 | missing | rank 2: with the page |
-| menu.skill.4 | `Hardcore` | skill 4 | missing | rank 2: with the page |
-| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | missing | rank 2: with the page |
-| menu.skill.picture | the skill's picture | a face a skill, changing with the row | missing | rank 3: with the page |
-| menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | missing | rank 2: with the page |
+| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | done | FIGHT opens DIFFICULTY for the arena picked (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.page | `DIFFICULTY` | the bots' skill for the arena | done | DIFFICULTY, opened by CHOOSE LEVEL's FIGHT, its words in the cut frame, the skill `g_spSkill` holds in white (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_skill`; `q3/menu/q3_look.cpp`) |
+| menu.skill.1 | `I Can Win` | skill 1 | done | I CAN WIN sets `g_spSkill 1` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.2 | `Bring It On` | skill 2 | done | BRING IT ON sets `g_spSkill 2` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.3 | `Hurt Me Plenty` | skill 3 | done | HURT ME PLENTY sets `g_spSkill 3` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.4 | `Hardcore` | skill 4 | done | HARDCORE sets `g_spSkill 4` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`); its own sound is not played |
+| menu.skill.picture | the skill's picture | a face a skill, changing with the row | done | the skill's mark (`level_complete<n>`) under the words (`games/shooters_edge/q3/menu/q3_look.cpp`) |
+| menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | done | BACK, and FIGHT as the packs' picture: `menu_own fight` starts the arena `ui_spSelection` names at `g_spSkill` (`q3_selected_level`, `games/shooters_edge/q3/menu/q3_postgame.cpp`) |
 | menu.servers.page | `ARENA SERVERS` | the server browser | done | `games/shooters_edge/menu/servers_page.cpp` (in the game's small letters on black, `docs/goals/M74g.md`; the game's own frames are left) |
 | menu.servers.master | `Servers:` `Local` / `Internet` / `Favorites` | which list is shown | missing | rank 3: ours lists all three sources at once (`sb_lan`, `sb_masters`, `sb_servers`); no row picks one |
 | menu.servers.gametype | `Game Type:` `All` / `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the list held to one game type | done | `games/shooters_edge/menu/servers_page.cpp` (`sb_mode`, the M key) |

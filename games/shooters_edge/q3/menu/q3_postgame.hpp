@@ -115,6 +115,9 @@ int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const st
 int q3_current_level(const Q3Ladder& ladder, std::span<const std::string> scores);
 // The tier CHOOSE LEVEL shows `level` in: -1 the training, the tiers' count the final.
 int q3_tier_of(const Q3Ladder& ladder, int level);
+// The level `ui_spSelection` names (the tier times four plus the arena's place in it; the training
+// is -4): the training, a tier's arena or the final; -1 when it names none of the ladder's.
+int q3_selected_level(const Q3Ladder& ladder, std::string_view selection);
 
 // THE LADDER'S OWN COMMANDS, which change the record kept between sessions (each the setting's
 // text after): `newgame` forgets every place, medal and film; `iamacheater` marks each of

@@ -3,7 +3,7 @@
 // fits, space only a ducked box fits under the slab, solid inside the slab and nothing outside the
 // walls; a mover's and a pusher's volumes are kept as marks, never walls; the brush reader's
 // fixture of rooms builds in both the family that keeps brushes and the one that keeps cells, its
-// start standing in the open.
+// start standing in the open; two rooms are parted at their doorway into routing clusters.
 //
 // ge:summary Tests a bot map's space built from a map: standing, ducked-only, solid, outside, marks
 // ge:keywords q3 bot-map aas-build botmap q3_botmap_space test presence crawlway m83c
@@ -17,6 +17,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
@@ -209,7 +210,7 @@ sv::Q3Aas ledge_room(float rise) {
   sv::Q3BotAreas areas;
   CHECK(sv::q3_botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -237,6 +238,74 @@ TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
   CHECK(way_kind(wall, {64, 128, 30}, {192, 128, 126}) == 0);
   CHECK(way_kind(wall, {192, 128, 126}, {64, 128, 30}) == kind(sv::Q3Travel::walk_off_ledge));
   CHECK(wall.clusters.size() == 2 && wall.clusters[1].way_area_count > 0);
+}
+
+// A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
+// (when given) as brush model 1; its ways built.
+sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
+                          const std::vector<br::WorldBrush>& model, sv::Q3BotWays& ways) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 272, 272, 0), box(-16, -16, 512, 272, 272, 528),
+      box(-16, -16, 0, 0, 272, 512),   box(256, -16, 0, 272, 272, 512),
+      box(0, -16, 0, 256, 0, 512),     box(0, 256, 0, 256, 272, 512),
+      box(160, 0, 0, 256, 256, 160),
+  };
+  w.models.push_back(world);
+  if (!model.empty()) w.models.push_back(model);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "48 128 24"}};
+  w.entities = {spawn};
+  for (br::Entity& e : entities) w.entities.push_back(std::move(e));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+br::Entity entity_of(std::vector<std::pair<std::string, std::string>> pairs) {
+  br::Entity e;
+  e.pairs = std::move(pairs);
+  return e;
+}
+
+// A rocket launcher on a ledge too high to jump: a blast jump goes up; with no item, none does.
+TEST(a_blast_jump_goes_up_to_a_weapon_on_a_high_ledge) {
+  const auto kind = [](sv::Q3Travel t) { return static_cast<int32_t>(t); };
+  sv::Q3BotWays ways;
+  const sv::Q3Aas a = high_ledge_room(
+      {entity_of({{"classname", "weapon_rocketlauncher"}, {"origin", "208 128 184"}})}, {}, ways);
+  CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::rocket_jump)] > 0);
+  CHECK(way_kind(a, {48, 128, 30}, {208, 128, 190}) == kind(sv::Q3Travel::rocket_jump));
+  const int32_t goal = sv::q3_aas_area_at(a, {208, 128, 190});
+  CHECK(goal > 0 && (a.settings[static_cast<size_t>(goal)].flags & sv::kQ3AasBlastGoal) != 0);
+  sv::Q3BotWays bare;
+  const sv::Q3Aas b = high_ledge_room({}, {}, bare);
+  CHECK(bare.by_kind[static_cast<size_t>(sv::Q3Travel::rocket_jump)] == 0);
+  CHECK(way_kind(b, {48, 128, 30}, {208, 128, 190}) == 0);
+}
+
+// A lift beside the ledge, its top level with it: the ride goes from beside its foot up onto the
+// ledge, and the way names the lift's model and its travel.
+TEST(a_lift_carries_from_beside_its_foot_onto_the_ledge) {
+  sv::Q3BotWays ways;
+  const sv::Q3Aas a =
+      high_ledge_room({entity_of({{"classname", "func_plat"}, {"model", "*1"}, {"height", "152"}})},
+                      {box(96, 96, 152, 160, 160, 160)}, ways);
+  CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::elevator)] > 0);
+  bool rides = false;
+  for (const sv::Q3AasWay& w : a.ways)
+    if (sv::q3_travel_of(w) == sv::Q3Travel::elevator) {
+      rides = rides || (w.face == 1 && w.edge == 152 && w.end.z > 160 && w.start.z < 60);
+    }
+  CHECK(rides);
 }
 
 // A tall room with a platform at its far end, a jump pad aimed onto the platform and a teleporter
@@ -289,7 +358,7 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
   sv::Q3BotAreas areas;
   CHECK(sv::q3_botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
   const sv::Q3Aas& a = areas.aas;
   const auto kind = [](sv::Q3Travel t) { return static_cast<int32_t>(t); };
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
@@ -299,3 +368,70 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
 }
 
 }  // namespace
+
+// Two rooms side by side with pillars in each, a wall between them with one doorway through it;
+// its ways built.
+sv::Q3Aas two_rooms(sv::Q3BotWays& ways) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 544, 272, 0), box(-16, -16, 192, 544, 272, 208),
+      box(-16, -16, 0, 0, 272, 192),   box(528, -16, 0, 544, 272, 192),
+      box(0, -16, 0, 528, 0, 192),     box(0, 256, 0, 528, 272, 192),
+      box(256, 0, 0, 272, 96, 192),    box(256, 160, 0, 272, 256, 192),
+      box(256, 96, 96, 272, 160, 192),
+  };
+  // Pillars in both rooms, so each room's floor is cut into areas enough to be worth a cluster.
+  for (const float x : {48.0f, 176.0f, 320.0f, 448.0f})
+    for (const float y : {48.0f, 176.0f}) world.push_back(box(x, y, 0, x + 32, y + 32, 192));
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+// The doorway parts the rooms into two clusters, and a route still runs from one to the other.
+TEST(a_doorway_parts_two_rooms_into_clusters_a_route_crosses) {
+  sv::Q3BotWays ways;
+  const sv::Q3Aas a = two_rooms(ways);
+  CHECK(ways.clusters.portals > 0);
+  CHECK(ways.clusters.clusters >= 2);
+  const int32_t here = sv::q3_aas_area_at(a, {64, 128, 30});
+  const int32_t there = sv::q3_aas_area_at(a, {464, 128, 30});
+  const int32_t door = sv::q3_aas_area_at(a, {264, 128, 30});
+  CHECK(here > 0 && there > 0 && door > 0);
+  const int32_t c_here = a.settings[static_cast<size_t>(here)].cluster;
+  const int32_t c_there = a.settings[static_cast<size_t>(there)].cluster;
+  CHECK(c_here > 0 && c_there > 0 && c_here != c_there);
+  CHECK(a.settings[static_cast<size_t>(door)].cluster < 0);
+  // Every portal parts two clusters and is listed by both.
+  for (size_t p = 1; p < a.portals.size(); ++p) {
+    const sv::Q3AasPortal& portal = a.portals[p];
+    CHECK(portal.front > 0 && portal.back > 0 && portal.front != portal.back);
+    for (const int32_t c : {portal.front, portal.back}) {
+      const sv::Q3AasCluster& k = a.clusters[static_cast<size_t>(c)];
+      bool listed = false;
+      for (int32_t i = 0; i < k.portal_count; ++i)
+        listed |= a.portal_index[(static_cast<size_t>(k.first_portal) + static_cast<size_t>(i))] ==
+                  static_cast<int32_t>(p);
+      CHECK(listed);
+    }
+  }
+  sv::Q3AasRoutes routes = sv::q3_aas_routes(a);
+  int32_t time = 0, way = 0;
+  const ge::shooter::Vec3f from{64, 128, 30}, back{464, 128, 30};
+  CHECK(sv::q3_aas_route(routes, here, &from, there, sv::q3tfl::kDefault, time, way));
+  CHECK(time > 0 && way > 0);
+  CHECK(sv::q3_aas_route(routes, there, &back, here, sv::q3tfl::kDefault, time, way));
+  CHECK(time > 0 && way > 0);
+}

@@ -26,10 +26,12 @@
 // - **Jump pads**: from each jump pad area of a pusher's box to where its push (as the game aims
 //   it at its target) throws a body, foreseen through any pad it lands on again; a pad that throws
 //   nearly straight up also reaches every floor above it a body can steer onto at under 150.
-// - **Never from a jump pad or a teleporter** into an ordinary area otherwise. Lifts, bobbing
-//   platforms, weapon jumps and ladders are the next step.
-// - **One cluster** holds every area for now: the areas with ways out numbered first, so the
-//   routing works on the built map before clusters and portals (phase 4) split it.
+// - **Never from a jump pad or a teleporter** into an ordinary area otherwise.
+// - **Lifts, bobbing platforms and blast jumps** come from q3_botmap_movers.hpp, with the gear a
+//   blast jump needs passed in (`q3_bot_blast_gear` gives Quake III Arena's own). Ladders are the
+//   next step.
+// - **Clusters** last: the areas cut at their doorways into the routing's clusters
+//   (q3_botmap_clusters.hpp).
 //
 // The areas are taken in order and the candidates by a grid of their boxes in a fixed order, so
 // the ways are the same on every machine.
@@ -48,6 +50,8 @@
 #include "brush/map.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
+#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
 
 namespace shooters_edge::server {
 
@@ -55,11 +59,15 @@ struct Q3BotWays {
   std::array<int32_t, kQ3TravelKinds> by_kind{};  // the ways made, by their Q3Travel
   int32_t ways = 0, way_areas = 0;                // all the ways; the areas with a way out
   int32_t pairs = 0, foresights = 0;              // area pairs looked at; jumps foreseen
+  Q3BotClusters clusters;                         // the routing's clusters cut at doorways
 };
 
 // The ways between the areas of `aas` (built with no ways from `map`), stored in it, and every
-// area put in one cluster; `settings` give the bots' movement numbers.
+// area put in a cluster (q3_botmap_clusters.hpp); `settings` give the bots' movement numbers,
+// `gear` what a blast jump aims for and how hard the blast lifts (q3_botmap_movers.hpp).
 void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& settings,
-                    Q3BotWays& out);
+                    const Q3BotBlastGear& gear, Q3BotWays& out);
+// Quake III Arena's own gear: its items' parts and its rocket's blast.
+Q3BotBlastGear q3_bot_blast_gear();
 
 }  // namespace shooters_edge::server
