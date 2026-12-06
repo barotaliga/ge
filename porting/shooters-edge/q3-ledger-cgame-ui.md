@@ -78,7 +78,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_thirdperson | `cg_thirdPerson 0` | the player seen from behind | missing | rank 3: our `cam_thirdperson`; this name is unknown, and the game's own dead-body view from behind is not played |
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | missing | rank 2: no team chat box (see `hud.teamchat`) |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | missing | rank 3: as `cg_teamChatTime`; off by default in the original too |
-| cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | missing | rank 2: not registered (menu row dim); every figure wears its own |
+| cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | done | games/shooters_edge/q3/client/q3_cvars.cpp, q3_demo_play.cpp (`wear_figures`; the watched player's figure stands for the viewer's own `model`) |
 | cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | missing | rank 2: no overlay is drawn (see `hud.teamoverlay`); not registered (menu row dim) |
@@ -144,8 +144,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_browsershowempty | `ui_browserShowEmpty 1` | empty servers shown | missing | rank 3: ours is `sb_hideempty`; this name is unknown |
 | cvar.server1-16 | `server1` to `server16` `""` | the favourite servers' addresses | missing | rank 3: ours is `sb_servers`; these names are unknown |
 | cvar.ui_cdkeychecked | `ui_cdkeychecked` | whether the CD key was asked for at the first start | not-taken | our design: no CD key |
-| cvar.color1 | `color1` | the player's first colour (a rail's core), set by PLAYER SETTINGS' Effects | missing | rank 2: no setting; a player's own rail is one fixed colour to others (verify what is sent) |
-| cvar.handicap | `handicap 100` | the player's handicap, set by PLAYER SETTINGS | missing | rank 2: no setting (the menu's row is dim) |
+| cvar.color1 | `color1` | the player's first colour (a rail's core), set by PLAYER SETTINGS' Effects | done | games/shooters_edge/q3/client/q3_cvars.cpp, sent by q3/net/q3_remote.cpp |
+| cvar.handicap | `handicap 100` | the player's handicap, set by PLAYER SETTINGS | done | games/shooters_edge/q3/client/q3_cvars.cpp, sent by q3/net/q3_remote.cpp; the menu row in q3/menu/q3_pages.cpp |
 
 ## Client-game console commands
 
@@ -499,7 +499,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.files | a figure's files | the body, the head (its own, or a shared head by a `*` name), the skin files, the animation table, the icon | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
 | fig.default | a figure the files lack | the default figure (sarge) stands in; in a team game in the team's skin | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
 | fig.teamskin | team skins | in a team game every figure wears its side's red or blue skin | done | `games/shooters_edge/classic/content/q3_figure_files.cpp` |
-| fig.forcemodel | forced figures | everyone drawn as the player's own figure (`cg_forceModel`) | missing | rank 2: no such switch |
+| fig.forcemodel | forced figures | everyone drawn as the player's own figure (`cg_forceModel`) | done | games/shooters_edge/q3/client/q3_demo_play.cpp (`wear_figures`) |
 | fig.deferred | put-off figures | a newcomer wears another's figure until a quiet moment | done | `games/shooters_edge/q3/client/q3_things.hpp` (`stood_in`, the world read again later) |
 | fig.table.clips | the animation table | 25 clips in the game's order (three deaths and their rests, gesture, two attacks, drop, raise, two stands; crouched walk, walk, run, back, swim, jump, land, the two backwards, idle, crouched idle, turn), six team gestures, and the made-up ones (walking back, the flag's three) | done | `games/shooters_edge/q3/defs/q3_figure.cpp` |
 | fig.table.words | the table's settings | `footsteps`, `headoffset`, `sex`, `fixedlegs`, `fixedtorso` | done | `games/shooters_edge/q3/defs/q3_figure.cpp` |

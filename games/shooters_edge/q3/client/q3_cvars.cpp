@@ -274,6 +274,16 @@ constexpr ViewFeelRow kViewFeelRows[] = {
 };
 
 void add_q3_view_cvars(con::Cvars& v) {
+  q3_force_figures() = false;
+  v.bind({.name = "cg_forceModel",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether every player is drawn as one figure: yours, or the team figure in "
+                  "each team's colours in a team game.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: each as he chose (the default); 1: all as one",
+          .related = "model"},
+         &q3_force_figures());
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
@@ -287,6 +297,11 @@ void add_q3_view_cvars(con::Cvars& v) {
             .related = "cg_bobpitch cg_runpitch"},
            &field);
   }
+}
+
+bool& q3_force_figures() {
+  static bool force = false;
+  return force;
 }
 
 Q3HeldButtons& q3_held_buttons() {

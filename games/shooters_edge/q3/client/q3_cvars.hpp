@@ -61,6 +61,9 @@ struct Q3HeldButtons {
 };
 Q3HeldButtons& q3_held_buttons();
 
+// `cg_forceModel`: every player drawn as one figure (q3_demo_play.cpp's reader writes it).
+bool& q3_force_figures();
+
 // The game's spellings of keys ours names otherwise (console/binds.hpp's GameKeyNames): `joy1`
 // to `joy12` the pad's buttons (a b x y, the bumpers, back and start, the sticks, the triggers),
 // `aux1` to `aux4` its hat (up, right, down, left), and `0x` with two hex digits the key with
