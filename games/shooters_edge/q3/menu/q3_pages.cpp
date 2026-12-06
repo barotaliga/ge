@@ -340,6 +340,9 @@ constexpr Entry kQ3[] = {
      .closes = true},
     row(Door{"single", "skirmish", "SKIRMISH", "host", "A match by your own rules.", "sv"}),
     row(Door{"single", "reset", "RESET", "spreset", "Start the ladder over."}),
+    // The player's head and name under the rows (`fill_levels` names it), a way to the player's
+    // page.
+    row(Door{"single", "player", "PLAYER", "setup", "Your name, handicap and figure."}),
     leave("single"),
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
@@ -500,6 +503,15 @@ std::string words_of(const Host& host, const std::string& name) {
   return v != nullptr ? v->value : std::string();
 }
 
+// A setting of the window's server, else the client's ("" when neither has it).
+std::string setting(const Host& host, std::string_view name) {
+  if (host.server != nullptr)
+    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
+  if (host.console != nullptr)
+    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  return {};
+}
+
 // CHOOSE LEVEL's rows from the ladder (q3_postgame.hpp): the training, the tiers of four and the
 // final, the picked tier's arenas the packs hold, and the picked arena's score and opponents.
 // It first opens on `ui_spSelection` when set, else on the first level not yet won; a tier past
@@ -591,6 +603,28 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
       shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
 
+  // The arena's bots by head, and the player by name and head.
+  shown.opponents.clear();
+  if (arena != nullptr)
+    for (size_t at = 0; at < arena->bots.size();) {
+      const size_t from = arena->bots.find_first_not_of(" \t", at);
+      if (from == std::string::npos) break;
+      at = std::min(arena->bots.find_first_of(" \t", from), arena->bots.size());
+      std::string who = arena->bots.substr(from, at - from);
+      std::string head;
+      if (host.files != nullptr)
+        head = q3_head_picture(*host.files,
+                               q3_bot_model(*host.files, who, setting(host, "g_botsfile")));
+      for (char& c : who) c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+      shown.opponents.emplace_back(std::move(head), std::move(who));
+    }
+  shown.player_head =
+      host.files != nullptr ? q3_head_picture(*host.files, words_of(host, "model")) : std::string();
+  if (ge::ui::Item* player = page.find("player")) {
+    const std::string name = server::q3_clean_text(words_of(host, "name"));
+    player->text = name.empty() ? std::string("PLAYER") : name;
+  }
+
   if (ge::ui::Item* score = page.find("score")) {
     score->disabled = arena == nullptr;
     offer(score, {arena == nullptr       ? std::string("NONE")
@@ -607,15 +641,6 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   if (ge::ui::Item* fight = page.find("fight"))  // its line starts the arena on this machine
     fight->disabled =
         arena == nullptr || host.console == nullptr || !host.console->has_command("hostspmap");
-}
-
-// A setting of the window's server, else the client's ("" when neither has it).
-std::string setting(const Host& host, std::string_view name) {
-  if (host.server != nullptr)
-    if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
-  return {};
 }
 
 // ADD BOTS's rows: the bots the packs' lists name (`g_botsFile`'s list first), and the sides: RED
