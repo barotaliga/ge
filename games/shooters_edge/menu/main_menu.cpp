@@ -1511,6 +1511,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       fill_maps(*page, *map, host);
       tie_levels(*page, host, "map");
     }
+    if (const auto fill = table_of(host).fill) fill(host, *page);  // the game's rows by its type
     return Outcome::none;
   }
   if (e.kind == ge::ui::EventKind::changed && e.page == "setup" &&

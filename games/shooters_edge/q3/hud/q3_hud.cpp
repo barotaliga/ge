@@ -359,6 +359,9 @@ void upper_right(Board& b) {
     b.say_right(line, top + 2, 5);
     top += kBig + 4;
   };
+  if (in.on.snapshot)
+    row("time:" + std::to_string(in.snapshot_time) + " snap:" +
+        std::to_string(in.snapshot_message) + " cmd:" + std::to_string(in.server_commands));
   if (in.on.fps > 0) row(std::to_string(in.on.fps) + "fps");
   if (in.on.timer) {
     const int seconds = (in.time - in.level_start) / 1000;

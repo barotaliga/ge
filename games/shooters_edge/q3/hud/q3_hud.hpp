@@ -108,7 +108,8 @@ constexpr int kQ3TeamChatWidth = 80;  // letters a line holds; a longer one runs
 struct Q3HudSwitches {
   bool draw_2d = true, status = true, icons = true, icons_3d = true;
   bool timer = false, attacker = true, ammo_warning = true, rewards = true;
-  int fps = 0;  // the frame rate to print, 0 for none
+  bool snapshot = false;  // the newest snapshot's time, number and the commands read
+  int fps = 0;            // the frame rate to print, 0 for none
   int crosshair = 4;
   float crosshair_size = 24;
   int crosshair_x = 0, crosshair_y = 0;
@@ -149,6 +150,8 @@ struct Q3HudInput {
   int red_flag = -1, blue_flag = -1;  // a flag's state 0..2, else none shown
   int warm_up = 0;  // 0 playing, below 0 waiting for players, else ms: when the match starts
   int vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
+  // The newest snapshot: its server time, the message it came in, and the server commands read.
+  int snapshot_time = 0, snapshot_message = 0, server_commands = 0;
   std::string_view vote_text;
   int team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;  // the player's team's, as above
   std::string_view team_vote_text;
