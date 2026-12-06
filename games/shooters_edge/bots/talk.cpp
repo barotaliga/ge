@@ -329,7 +329,7 @@ void read_rest(const std::vector<std::string_view>& w, Said& out) {
         if (x == k) return true;
     return false;
   };
-  std::string items, others;  // the item words; the other words, joined
+  std::string others;  // the words that are not items, joined
   int n_items = 0, n_others = 0;
   for (std::string_view x : w) {
     if (item_word(x)) {
