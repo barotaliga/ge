@@ -70,7 +70,7 @@ TEST(a_hosted_match_records_itself_from_its_start_to_its_scores) {
   CHECK(r.m.running);
   r.frame(false, true, 100 + cl::kMatchEndHoldS + 0.1);
   CHECK(!r.m.running && r.closed == 1);
-  CHECK(fs::exists(r.dir / "duel_window_vs_bot_000.geds"));
+  CHECK(fs::exists(r.dir / "duel_window_vs_bot.geds"));
 }
 
 TEST(a_hosted_match_cut_short_waits_for_match_save) {
@@ -80,9 +80,9 @@ TEST(a_hosted_match_cut_short_waits_for_match_save) {
   r.frame(false, false, 1);
   r.frame(true, false, 5);  // back to the warmup after 4 s: under match_auto_minlength
   CHECK(!r.m.running && r.m.waiting);
-  CHECK(!fs::exists(r.dir / "duel_window_vs_bot_000.geds"));
+  CHECK(!fs::exists(r.dir / "duel_window_vs_bot.geds"));
   const std::vector<std::string> said = cl::match_auto_save(r.m);
-  CHECK(!said.empty() && fs::exists(r.dir / "duel_window_vs_bot_000.geds"));
+  CHECK(!said.empty() && fs::exists(r.dir / "duel_window_vs_bot.geds"));
   CHECK(cl::match_auto_save(r.m).empty());  // nothing waits any more
 }
 
