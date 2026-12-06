@@ -22,6 +22,7 @@
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
@@ -323,6 +324,22 @@ TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
   CHECK(beeps() == 0);  // the vote over, and blue's called
   view = cl::q3_demo_view(s);
   CHECK(view != nullptr && view->vote_since == 0 && view->team_vote_since == 9150);
+}
+
+TEST(forced_figures_wear_the_team_figure_in_their_own_skins_and_come_off_again) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{"cs 548 \"n\\Bo\\t\\2\\model\\doom/blue\""}, {}, {}}), d, error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
+  cl::q3_force_figures() = true;  // a team game: the team figure, each in his own skin
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "sarge" && s.skins[4] == "blue");
+  CHECK(s.figures[2] == "sarge" && s.skins[2].empty());
+  cl::q3_force_figures() = false;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
 }
 
 TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
