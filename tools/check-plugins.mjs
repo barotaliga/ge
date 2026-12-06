@@ -23,6 +23,11 @@
 //     which remix reads from another game);
 //   - A GAME'S LOWER LAYER: games/<game>/classic/ and every games/<game>/<id>/defs/ include
 //     nothing else of the game.
+//   - ONE MODULE SHAPE (warnings for now, row M93e): every classic game's folder
+//     games/shooters_edge/<id>/ (one with a defs/) is held to docs/porting-games.md § One shape for
+//     every game: its LICENSE.md, its folders, a `<id>_module.cpp` in each folder that registers
+//     rows, its cvars files, its menu on the `OwnLook` seam, its classic-enhance effects file, its
+//     recordings' conversion and TV in net/. `--shape-table` prints the seams by game as a table.
 //
 // ge:summary Checks the plugin contract: names, skills, declared dependencies, no cycles
 // ge:keywords plugin plugins check depends include direction engine-plugin-game ge_add_genre
@@ -228,6 +233,42 @@ for (const f of files("games")) {
   }
 }
 
+// ONE MODULE SHAPE: what each classic game's module holds, by the pattern each area follows
+// (docs/porting-games.md § One shape for every game). Warnings until every game passes (M93e).
+const SE = "games/shooters_edge";
+const ls = (p) => (existsSync(join(ROOT, p)) ? readdirSync(join(ROOT, p)) : []);
+const SHAPE = [
+  ["licence", "a LICENSE.md of its own", (id) => ls(`${SE}/${id}`).includes("LICENSE.md")],
+  ...["defs", "net", "server", "client", "hud", "menu", "bots"].map((d) => [
+    `${d}/`, `its ${d}/ folder`, (id) => ls(`${SE}/${id}/${d}`).length > 0]),
+  ...["net", "server", "client", "bots"].map((d) => [
+    `${d} rows`, `${d}/${"<id>"}_module.cpp registering the folder's rows`,
+    (id) => ls(`${SE}/${id}/${d}`).some((f) => f.startsWith(`${id}_`) && f.endsWith("_module.cpp"))]),
+  ["cvars", "client/<id>_cvars.cpp", (id) => ls(`${SE}/${id}/client`).includes(`${id}_cvars.cpp`)],
+  ["net cvars", "<id>_net_cvars.cpp apart from the other cvars",
+    (id) => ["client", "net"].some((d) => ls(`${SE}/${id}/${d}`).includes(`${id}_net_cvars.cpp`))],
+  ["OwnLook", "a menu/ page drawn through the OwnLook seam (menu/own_look.hpp)",
+    (id) => ls(`${SE}/${id}/menu`).some((f) => readFileSync(join(ROOT, SE, id, "menu", f), "utf8").includes("OwnLook"))],
+  ["enhance fx", "client/<id>_enhance_fx.hpp (the game's own enhanced effects)",
+    (id) => ls(`${SE}/${id}/client`).includes(`${id}_enhance_fx.hpp`)],
+  ["TV in net/", "recordings' conversion and TV in net/, none in client/",
+    (id) => !ls(`${SE}/${id}/client`).some((f) => /_demo_convert|_tv[._]/.test(f))],
+];
+const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
+const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
+if (process.argv.includes("--shape-table")) {
+  console.log(`| Seam | ${games.map((g) => `\`${g}\``).join(" | ")} |`);
+  console.log(`| --- |${games.map(() => " --- |").join("")}`);
+  SHAPE.forEach(([name], i) => console.log(`| ${name} | ${shape.map((r) => (r[i] ? "yes" : "**no**")).join(" | ")} |`));
+  process.exit(0);
+}
+let shapeWarnings = 0;
+games.forEach((id, g) => SHAPE.forEach(([, what], i) => {
+  if (shape[g][i]) return;
+  shapeWarnings++;
+  console.warn(`warn  check-plugins: ${SE}/${id} lacks ${what.replaceAll("<id>", id)} (docs/porting-games.md § One shape for every game; row M93)`);
+}));
+
 // The engine never reaches up into a plugin.
 for (const f of files("engine")) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;
@@ -240,4 +281,4 @@ if (errors.length) {
   for (const e of errors) console.error(`check-plugins: ${e}`);
   process.exit(1);
 }
-console.log(`check-plugins: ok (${plugins.size} plugins)`);
+console.log(`check-plugins: ok (${plugins.size} plugins; ${shapeWarnings} module-shape warning(s), --shape-table for the table)`);
