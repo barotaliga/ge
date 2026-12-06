@@ -25,7 +25,11 @@
 //   screenshot is ever written over another. A template (`scr_template`, `quakeXXX`) names it
 //   instead: the first free number in its X's, the time's name once every number is taken.
 // - THE REPORT: each file written, or why it was not, comes back from `poll` on the game's thread
-//   as a line for its console.
+//   as a line for its console. `screenshot silent` (`request_silent`) says nothing when the file
+//   is written, only when it is not (a script or a key that takes many).
+// - A LEVELSHOT (`levelshot`, `request_levelshot`): the map's picture for the menus, the frame
+//   scaled to `kLevelshotWidth` wide (its shape kept) and written as `levelshots/<map>.jpg` beside
+//   the screenshots folder, over the map's last one: one picture a map, the newest.
 //
 // ge:summary Screenshots: the key's request, the settings, the frame packed and written off-thread
 // ge:keywords screenshot f12 print-screen png still picture frame worker no-stall request due
@@ -33,7 +37,8 @@
 // ge:keywords add_screenshot_cvars add_screenshot_command still_options jpeg-quality scr_folder
 // ge:keywords scr_template scr_compression screenshot_template_name name-template
 // ge:keywords named-screenshot screenshot-name grab take_grab remote-screenshot screenshotpng
-// ge:keywords screenshotjpg screenshottga
+// ge:keywords screenshotjpg screenshottga screenshot-silent request_silent levelshot
+// ge:keywords request_levelshot add_levelshot_command map-picture levelshots-folder
 // ge:skill replay
 // ge:test tests/capture_screenshot_test.cpp
 #pragma once
@@ -43,6 +48,7 @@
 #include <cstdint>
 #include <ctime>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <span>
 #include <string>
@@ -82,6 +88,10 @@ void add_screenshot_command(console::Console& console, Screenshots& writer, std:
 // screenshotjpg, screenshotpng and screenshottga: the next frame in that format, named or not.
 void add_screenshot_format_commands(console::Console& console, Screenshots& writer);
 
+// The console's `levelshot`: the map `map_name` answers ("" none loaded) pictured for the menus.
+void add_levelshot_command(console::Console& console, Screenshots& writer,
+                           std::function<std::string()> map_name);
+
 // `<prefix>-YYYY-MM-DD-HHMMSS` for the local time `t`.
 std::string screenshot_stem(std::string_view prefix, const std::tm& t);
 
@@ -93,6 +103,7 @@ std::string screenshot_template_name(std::string_view tpl, int n);
 class Screenshots {
  public:
   static constexpr int kMaxQueued = 4;  // pictures waiting for the worker before one is refused
+  static constexpr int kLevelshotWidth = 512;  // a levelshot's width; its height keeps the shape
 
   // Screenshots written to `dir` (made when the first is written) as `<prefix>-<time>.<ext>`, in
   // the format `settings` names when each is handed in (the defaults when null; it must outlive
@@ -120,6 +131,17 @@ class Screenshots {
   // it; a folder in the name is made. False, with the reason in `why`, for a name that leaves the
   // folder (`..`, a path from the root) or is empty.
   bool request(std::string name, std::string* why);
+  // The next picture's file written without a line in `poll` (a fault is still said).
+  void request_silent() {
+    request();
+    silent_ = true;
+  }
+  // The map `map`'s levelshot from the next frame: `<folder's parent>/levelshots/<map>.jpg`,
+  // scaled, over the last one. False, with the reason in `why`, for a map name that leaves the
+  // folder or is empty.
+  bool request_levelshot(std::string map, std::string* why);
+  // The levelshot's path for `map` (beside the screenshots folder).
+  std::string levelshot_path(std::string_view map) const;
   // The next picture asked for in `format` (png, jpg, tga) and, above 0, at `quality`, whatever
   // the settings say (screenshotpng, screenshotjpg).
   void request_format(std::string format, int quality = 0) {
@@ -159,7 +181,9 @@ class Screenshots {
     uint32_t width = 0, height = 0;
     std::vector<uint8_t> rgba;
     StillOptions options;
-    std::string note;  // why the format is not the one asked for
+    std::string note;     // why the format is not the one asked for
+    bool silent = false;  // no line when written
+    int fit_width = 0;    // above 0: scaled to this width, its shape kept (a levelshot)
   };
   // What one copy back writes: the names asked before it (none: by the time), whether a file and
   // a grab were asked for, and the picture's own format.
@@ -168,6 +192,8 @@ class Screenshots {
     bool file = false, grab = false;
     std::string format;
     int quality = 0;
+    bool silent = false;
+    std::string level;  // a levelshot of this map ("": none)
   };
   void work();
   std::string next_path(std::string_view ext, const std::string& named, const std::string& tpl);
@@ -188,6 +214,8 @@ class Screenshots {
   std::vector<std::string> asked_names_;
   std::string asked_format_;  // the next picture's own format ("": the settings')
   int asked_quality_ = 0;
+  bool silent_ = false;              // the next picture's file written without a line
+  std::string asked_level_;          // the map whose levelshot the next frame is ("": none)
   std::deque<Taken> taken_;          // the copies `due` started, oldest first, each one's own asks
   std::vector<std::string> handed_;  // the paths handed to the worker, written or not yet
   std::string last_stem_;            // the second the last name was taken in, and its count

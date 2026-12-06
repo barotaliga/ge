@@ -416,6 +416,12 @@ smallest. On Fall Line's 1440p frame at quality 90 (the `screenshot` lab with `-
 | AVIF | 181 KB | 4.8% | 43.4 dB |
 | HEIC | 262 KB | 7.0% | 43.9 dB |
 
+`screenshot silent [name]` writes the picture and says nothing once it is written (a script, or a
+key that takes many; a fault is still said). `levelshot` keeps the map's picture for the menus:
+the next frame scaled to 512 wide, its shape kept, written as `levelshots/<map>.jpg` beside the
+screenshots folder and over the map's last one, so each map has one, the newest
+(`capture::add_levelshot_command`, given the game's map name).
+
 THE FRAME IS NEVER HELD for it (`capture/screenshot.hpp`). The key asks for the next frame;
 once that frame is drawn and before it is presented the window's one call a frame
 (`render/screenshot_copy.hpp`'s `ScreenshotCopy::frame`) copies it into a ring of two readbacks
