@@ -19,14 +19,18 @@
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "assets/image.hpp"
+#include "hud/net_graph.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
@@ -333,6 +337,52 @@ void boards(gl::Lab& lab, client::Q3HudArt& art, bool have_pack,
   lab.metric("lagometer.drawn", static_cast<double>(ops.size()), "count");
 }
 
+// THE SAME RECORDING AS A GAME JOINED AND BEING RECORDED: the window's frame-time graph
+// (`timegraph 1`) along the bottom and the game's `RECORDING <name>: <n>k` line at
+// the top, drawn by the game's screen itself as the window draws it.
+void joined_and_recorded(gl::Lab& lab, std::span<const uint8_t> bytes, client::Q3HudArt& art,
+                         int until,
+                         const std::vector<std::pair<std::string, std::string>>& inputs) {
+  client::Demo demo;
+  std::string error;
+  if (!client::open_demo({bytes.begin(), bytes.end()}, demo, error)) return;
+  client::Screen2D shared;
+  shared.time_graph = true;
+  client::JoinedRecord record;
+  record.path = [] { return std::string("demos/demo0007.dm_68"); };
+  int64_t written = 0;
+  record.bytes = [&written] { return written; };
+  shared.joined_record = &record;
+  const auto screen = client::make_q3_screen({.shared_2d = &shared});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  q3.art.files = art.files, q3.art.materials = art.materials;
+  ge::hud::NetHistory joined{};
+  ui::DrawList dl;
+  for (int frame = 1; client::next_frame(demo, error) == client::DemoRead::frame; ++frame) {
+    // Frames of 11 to 17 ms, a hitch of 40 every 50th; a snapshot each, 40 to 70 ms late.
+    const int hitches = frame / 50;
+    const double t = frame * 0.0145 + (frame % 5) * 0.0015 + hitches * 0.025;
+    ge::hud::net_arrived(joined, 40.0 + (frame * 7 % 31));
+    written = static_cast<int64_t>(frame) * 160;
+    dl.begin(640, 480);
+    if (!screen->draw_recorded(dl, demo.state, &joined, 0, t, 640, 480, "")) return;
+    if (frame < until) continue;
+    ui::Image target = ui::make_image(640, 480, ui::Color{0.09F, 0.1F, 0.12F, 1});
+    ui::render(dl, target);
+    gl::Picture pic;
+    pic.width = target.width, pic.height = target.height, pic.rgba = std::move(target.rgba);
+    lab.shot(
+        {"recording-joined", "A GAME JOINED, RECORDED, WITH TIMEGRAPH 1",
+         "The recording's frame shown as a game joined: the lagometer at the lower right, "
+         "the frame-time graph along the bottom (timegraph), and the game's line naming the "
+         "recording being written and its size at the top.",
+         "RECORDING demo0007: <n>k centred at the top, a column a frame along the bottom", inputs},
+        pic, gl::Det::measured);
+    lab.metric("recording.graph_columns", static_cast<double>(q3.graph.graph->count), "count");
+    return;
+  }
+}
+
 // THE PACKS' OWN RECORDING through the game's own screen (q3/client/q3_game_screen.hpp), as the
 // window plays it: read frame by frame, each frame shown to the screen, and the HUD the screen
 // laid out drawn at three moments of the match.
@@ -408,6 +458,7 @@ void recording(gl::Lab& lab, const cl::content::SearchPath& files, client::Q3Hud
     ++shot;
   }
   lab.table(std::move(table), gl::Det::measured);
+  joined_and_recorded(lab, bytes, art, frames / 2, inputs);
 }
 
 void run(gl::Lab& lab) {
