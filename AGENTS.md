@@ -84,7 +84,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   the engine's own terms: "rounds halves toward +inf", "held bit-exact by
   `tests/golden/core_num.txt`". The link from an engine file to its reference is a row in
   `porting/map.md`; porting procedure and research go elsewhere in `porting/`. `make
-  agents-check` scans every tracked file outside `porting/`, the `port` skill and
+  agents-check` scans every tracked file outside `porting/`, the `port-module` skill and
   `tests/golden/` and fails on a reference name (`tools/agents-index.mjs`, `LEGACY`). The games
   Shooter's Edge plays are not references: call them by name (Quake, QuakeWorld, Quake II; `q1`,
   `qw`, `q2` in code), never "the sequel" (`docs/shooters-edge.md` § The games' names).
@@ -465,7 +465,7 @@ characters.
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
 | `games/shooters_edge/web/` | Shooter's Edge's web viewer (`shooters_edge_viewer`, the `web` preset): the packs and a demo fetched from a hub, the match played on the page's canvas | `net` |
 | `tests/` | `<topic>_test.cpp`, one executable each; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |
-| `porting/` | The WORKING AREA (above): the porting guide, the porting map, the golden-table generators. Deleted when porting ends | `port` |
+| `porting/` | The WORKING AREA (above): the porting guide, the porting map, the golden-table generators. Deleted when porting ends | `port-module` |
 | `tools/` | The repository's checks and scripts: `check-agents.sh`, `agents-index.mjs` (the `ge:` tags, `docs/index.md`, `make find`), `skill-lessons.mjs`, `precheck.sh`, `change-scope.mjs`, `lint.sh` | `write-code` |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `Makefile`, `.github/workflows/` | The build and CI | `build` |
 
@@ -536,7 +536,8 @@ and the directories agree.
 | `commit` | To end every session: the gates, the commit, the push, the PR, driving it to green, merging |
 | `skill-reflection` | At the start and end of a session: read and record a skill's lessons |
 | `determinism` | Anything in `engine/core`, any floating-point or RNG question, a golden failure |
-| `port` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
+| `port-module` | Carrying a module over from its reference source (the working area's skill: `porting/`) |
+| `port-game` | Bringing a whole classic game in, or moving one to the shape every game shares: the target area by area, the steps in order, the source a session may read, the skill each step loads |
 | `clean-room` | GPL source for code in an MPL directory, or source not compatible with GPL-2.0-or-later anywhere (the Quake 4 SDK): a reader in a separate session writes the facts, you never read, build or recall the source |
 | `lift` | Moving or rewriting code from one directory into another (a game's or a plugin's code lifted into a plugin or the engine, code brought in from outside): the licence gate, the clean-room lift for GPL code bound for MPL, the similarity gate and the GPL audit (`make gpl-audit`) |
 | `classic-compare` | Checking ours against the original Quake or Quake II black-box: the same scenario staged in the original's agent tools and in ours (`se-original`), pictures, monster places and moves compared; proved by running both, the original's GPL source read to explain a difference |

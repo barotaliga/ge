@@ -38,8 +38,8 @@ const KEYWORD_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
 // THE WORKING AREA: porting-time material, deleted when porting ends. Only here (and in the
 // golden data, whose first line may record the environment that wrote it) may the reference
-// code be named. `.agents/skills/port/` is the working area's skill.
-const WORKING = ["porting/", ".agents/skills/port/", "tests/golden/"];
+// code be named. `.agents/skills/port-module/` is the working area's skill.
+const WORKING = ["porting/", ".agents/skills/port-module/", "tests/golden/"];
 const PORTING_MAP = "porting/map.md";
 const RETIRED = "ora" + "cle"; // the old tag that named a file's reference
 // What the rest of the tree must not say. Each pattern is spelled so it does not match itself.
