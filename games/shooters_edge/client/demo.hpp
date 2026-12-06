@@ -344,7 +344,8 @@ struct DemoState {
   double time = 0;   // the demo's clock, s
   sh::Vec3f eye;     // the view's eye, units
   sh::Vec3f angles;  // the view's angles, degrees
-  sh::Vec3f kick;    // Quake II: the server's kick angles on the view, degrees
+  sh::Vec3f kick;    // the game's own motion on the view (Quake II: its server's; Quake III Arena:
+                     // its client's), degrees
   // Quake II: the server's sway on the held weapon, degrees (pitch down, yaw left, roll right side
   // down), and its place off the hand, units along the world's axes.
   sh::Vec3f gun_angles, gun_offset;

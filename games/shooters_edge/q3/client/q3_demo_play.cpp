@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
@@ -28,6 +29,7 @@
 #include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::client {
@@ -63,6 +65,9 @@ struct Play final : DemoModuleState {
   // The watched player's last hard landing: when (0 never) and how far it dips the view.
   int32_t landed = 0;
   float land_dip = 0;
+  // The last blow's kick on the view, and the state's count of blows as last read.
+  gc::Q3Blow blow;
+  int32_t damage_seen = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
   // The announcer's: how the watched player (`stood_for`, -1 none yet) stood a frame ago, and
   // what has been said this level.
@@ -457,6 +462,21 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   return view;
 }
 
+// The view's motion on the watched player at `time` (q3/defs/q3_view.hpp), its view at `angles`.
+gc::Q3ViewMotion motion_of(const Play& p, const gc::Q3PlayerState& me, ge::shooter::Vec3f angles,
+                           int32_t time) {
+  gc::Q3ViewIn in;
+  in.velocity = {me.velocity[0], me.velocity[1], me.velocity[2]};
+  in.view_angles = angles;
+  in.bob_cycle = me.bob_cycle;
+  in.crouched = (me.move_flags & gc::kQ3MfDucked) != 0;
+  in.dead = me.stats[gc::kQ3StatHealth] <= 0;
+  in.dead_yaw = float(me.stats[gc::kQ3StatDeadYaw]);
+  in.blow = p.blow;
+  in.now_ms = time;
+  return gc::q3_view_motion(in, q3_view_feel());
+}
+
 void read_snapshot(Demo& d, Play& p) {
   DemoState& s = d.state;
   const net::Q3ServerStream& stream = p.reader.stream;
@@ -488,6 +508,17 @@ void read_snapshot(Demo& d, Play& p) {
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
   if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   announce(s, p, me, snap.server_time);
+  // A new blow kicks the view; the stride, the run and the blow move it, the dead view lies.
+  if (me.damage_event != p.damage_seen && me.damage_count > 0)
+    p.blow = gc::q3_blow(me.damage_yaw, me.damage_pitch, me.damage_count,
+                         me.stats[gc::kQ3StatHealth], s.angles, snap.server_time);
+  p.damage_seen = me.damage_event;
+  s.kick = {};
+  if (!s.intermission) {
+    const gc::Q3ViewMotion m = motion_of(p, me, s.angles, snap.server_time);
+    s.kick = m.angles;
+    s.eye.z += m.lift;
+  }
 
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
@@ -686,6 +717,16 @@ float q3_land_eye(const Demo& d, int32_t time_ms) {
   if (d.state.format != DemoFormat::q3 || !d.module_state.state) return 0;
   const auto& p = *static_cast<const Play*>(d.module_state.state.get());
   return p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
+}
+
+ge::shooter::Vec3f q3_view_kick(const Demo& d, const gc::Q3PlayerState& me,
+                                ge::shooter::Vec3f angles, int32_t time_ms, float& lift) {
+  lift = 0;
+  if (d.state.format != DemoFormat::q3 || !d.module_state.state) return {};
+  const auto& p = *static_cast<const Play*>(d.module_state.state.get());
+  const gc::Q3ViewMotion m = motion_of(p, me, angles, time_ms);
+  lift = m.lift;
+  return m.angles;
 }
 
 const net::Q3ServerStream* q3_demo_stream(const Demo& d) {

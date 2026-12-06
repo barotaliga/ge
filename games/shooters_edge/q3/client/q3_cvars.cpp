@@ -246,6 +246,36 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
 }
 
+ge::classic::Q3ViewFeel& q3_view_feel() {
+  static ge::classic::Q3ViewFeel feel;
+  return feel;
+}
+
+void add_q3_view_cvars(con::Cvars& v) {
+  ge::classic::Q3ViewFeel& feel = q3_view_feel();
+  feel = {};
+  const auto feel_row = [&](const char* name, const char* fallback, uint32_t flags,
+                            const char* help, float* field) {
+    v.bind({.name = name,
+            .fallback = fallback,
+            .flags = flags,
+            .help = help,
+            .values = "0: none; more tips it further",
+            .related = "cg_bobpitch cg_runpitch"},
+           field);
+  };
+  feel_row("cg_runpitch", "0.002", con::kArchive,
+           "How far your view tips down as you run forward, by your speed.", &feel.run_pitch);
+  feel_row("cg_runroll", "0.005", con::kArchive,
+           "How far your view leans as you run sideways, by your speed.", &feel.run_roll);
+  feel_row("cg_bobup", "0.005", con::kCheat,
+           "How far your eye rises with each stride, by your speed (a cheat).", &feel.bob_up);
+  feel_row("cg_bobpitch", "0.002", con::kArchive,
+           "How far your view nods with each stride, by your speed.", &feel.bob_pitch);
+  feel_row("cg_bobroll", "0.002", con::kArchive,
+           "How far your view rocks side to side with each stride, by your speed.", &feel.bob_roll);
+}
+
 Q3HeldButtons& q3_held_buttons() {
   static Q3HeldButtons held;
   return held;
@@ -459,6 +489,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // or a setting), else said to everyone, as the game says a bare line in a match.
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
+  add_q3_view_cvars(c.cvars());
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the
