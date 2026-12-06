@@ -725,37 +725,51 @@ bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
     error = "the cache folder " + h.cache + " cannot be made; give --cache=<a folder>";
     return false;
   }
-  std::vector<std::string> taken;
+  std::vector<std::string>& mine = h.shelf_of[l.source.named];
+  std::vector<std::string> taken;  // every id but this source's own, which come again the same
   taken.reserve(node.shelf.size());
-  for (const ge::tv::NamedPlaylist& p : node.shelf) taken.push_back(p.id);
+  for (const ge::tv::NamedPlaylist& p : node.shelf)
+    if (std::find(mine.begin(), mine.end(), p.id) == mine.end()) taken.push_back(p.id);
   std::vector<ge::tv::NamedPlaylist> lists = source_playlists(l, taken);
+  h.added = 0;
   for (const SourceRecording& r : l.recordings) {
     node.remote.insert(r.key);
-    h.recordings.emplace(r.key, r);
+    if (h.recordings.emplace(r.key, r).second) h.added++;
   }
   for (ge::tv::NamedPlaylist& p : lists) {
-    if (node.shelf.size() >= ge::tv::kMostShelf) {
+    const auto at = std::find_if(node.shelf.begin(), node.shelf.end(),
+                                 [&](const ge::tv::NamedPlaylist& o) { return o.id == p.id; });
+    const bool again = at != node.shelf.end();
+    if (again && at->list.entries.size() == p.list.entries.size() &&
+        ge::tv::playlist_entries_bytes(at->list) == ge::tv::playlist_entries_bytes(p.list))
+      continue;  // the same as before
+    if (!again && node.shelf.size() >= ge::tv::kMostShelf) {
       log.push_back(l.source.named + ": " + p.title + " left out, a node keeps at most " +
                     std::to_string(ge::tv::kMostShelf) + " playlists");
       continue;
     }
     if (p.list.entries.size() > ge::tv::kShelfInline) {
-      const std::string text = "list\n" + l.source.named + "\n" + p.id;
-      p.entries_key = ge::mod::sha256_hex(text.data(), text.size());
       const std::vector<uint8_t> bytes = ge::tv::playlist_entries_bytes(p.list);
-      const std::filesystem::path at = std::filesystem::path(h.cache) / (p.entries_key + ".list");
-      if (!write_file(at, bytes)) {
+      p.entries_key = ge::mod::sha256_hex(bytes.data(), bytes.size());
+      const std::filesystem::path file = std::filesystem::path(h.cache) / (p.entries_key + ".list");
+      if (!write_file(file, bytes)) {
         error = "the cache folder " + h.cache + " cannot be written; give --cache=<a folder>";
         return false;
       }
       std::erase_if(node.library,
                     [&](const ge::tv::LibraryFile& f) { return f.sha256 == p.entries_key; });
-      hold(node, p.entries_key, p.id + ".list", at, bytes.size());
+      hold(node, p.entries_key, p.id + ".list", file, bytes.size());
     }
     const size_t n = p.list.entries.size();
     log.push_back("playlist " + p.id + ": " + p.title + ", " + std::to_string(n) +
-                  (n == 1 ? " recording from " : " recordings from ") + l.source.named);
-    node.shelf.push_back(std::move(p));
+                  (n == 1 ? " recording from " : " recordings from ") + l.source.named +
+                  (again ? " (renewed)" : ""));
+    if (again) {
+      *at = std::move(p);
+    } else {
+      mine.push_back(p.id);
+      node.shelf.push_back(std::move(p));
+    }
   }
   return true;
 }

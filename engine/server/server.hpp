@@ -407,6 +407,11 @@ struct ServerGame {
   // line the server prints ("": none). May be null.
   std::string (*recorded)(void* game, const ServerConfig& config,
                           const std::string& path) = nullptr;
+  // A recording the game wrote and closed itself (a player's own demo, a match in a classic
+  // format), packed as a version 2 replay file (.ged) at `path`: true once per file, polled after
+  // every frame until false. The core sends each to `sv_demo_master` like its own recordings
+  // (demo_master.hpp) and leaves the file where it is. Null: the game writes none of its own.
+  bool (*recording_done)(void* game, std::string& path) = nullptr;
 
   // THE MATCH'S PHASE now (match.hpp: warmup, countdown, match, intermission), read after every
   // frame: the core keeps it and each change (`Server::phase`, `phase_changes`), the status record

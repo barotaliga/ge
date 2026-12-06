@@ -136,3 +136,41 @@ TEST(a_finished_recording_reaches_the_hubs_archive) {
   CHECK(m.fetch.status == 200 && demo_master_waiting(m).empty());
   gh::http_close(h.http);
 }
+
+namespace {
+
+struct FakeGame {
+  std::vector<std::string> closed;  // the files the game closed, oldest first
+};
+
+bool fake_done(void* game, std::string& path) {
+  auto& g = *static_cast<FakeGame*>(game);
+  if (g.closed.empty()) return false;
+  path = g.closed.front();
+  g.closed.erase(g.closed.begin());
+  return true;
+}
+
+}  // namespace
+
+TEST(a_games_own_recordings_join_the_outbox) {
+  const fs::path root = fs::temp_directory_path() / "ge-server-demo-master-take";
+  fs::remove_all(root);
+  FakeGame g;
+  g.closed = {write(root / "a.ged", demo(11, true)).string(),
+              write(root / "b.ged", demo(12, true)).string()};
+  std::vector<std::string> lines;
+  // No hub set: taken and left alone, so the game's queue empties.
+  DemoMaster off;
+  CHECK(demo_master_take(off, fake_done, &g, lines) == 2 && g.closed.empty());
+  CHECK(demo_master_waiting(off).empty());
+  // A hub set: each one in the outbox by its hash; at most `most` a call.
+  DemoMaster m;
+  demo_master_set(m, "203.0.113.7:28080", root / "base", lines);
+  g.closed = {(root / "a.ged").string(), (root / "b.ged").string(), (root / "a.ged").string()};
+  CHECK(demo_master_take(m, fake_done, &g, lines, 2) == 2 && g.closed.size() == 1);
+  CHECK(demo_master_take(m, fake_done, &g, lines) == 1);
+  CHECK(demo_master_waiting(m).size() == 2);  // the same file twice is one upload
+  CHECK(demo_master_take(m, nullptr, &g, lines) == 0);
+  CHECK(fs::exists(root / "a.ged"));  // the game's own file stays where it is
+}
