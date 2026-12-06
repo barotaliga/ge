@@ -87,6 +87,10 @@ class Binds {
   void set(BindMode mode, const std::string& key, std::string_view command);
   bool remove(BindMode mode, const std::string& key);
   void clear();  // every mode
+  // `unbindall`: every bind of the player's modes gone, but the console's own keys stay (every
+  // bind of the console mode, and any key bound to `toggleconsole`), so a config that starts with
+  // `unbindall` never leaves the player without a way to open the console.
+  void unbind_all();
   // The binds as they stand become the defaults (THE DEFAULTS, above).
   void keep_defaults() { defaults_ = tables_; }
   // Every bind that differs from the defaults, by mode and key: changed, added or unbound.
