@@ -53,10 +53,11 @@ inline constexpr double kNetTurnEaseS = 0.05;  // the turn rate's ease toward a 
 inline constexpr float kNetPitchLow = -70, kNetPitchHigh = 80;  // the view's pitch kept in, degrees
 
 struct NetPilotStats {
-  int64_t commands = 0;    // asked
-  int64_t driven = 0;      // of them, driven by the net
-  int64_t decisions = 0;   // the net run
-  int32_t hand_backs = 0;  // stalls the pilot took over from
+  int64_t commands = 0;     // asked
+  int64_t driven = 0;       // of them, driven by the net
+  int64_t decisions = 0;    // the net run
+  int32_t hand_backs = 0;   // stalls the pilot took over from
+  int64_t weapon_asks = 0;  // the weapon asked of it (`net_pilot_weapon`)
 };
 
 struct NetPilot {
@@ -77,6 +78,7 @@ struct NetPilot {
   Vec3f stall_at;         // and where the bot stood then
   double back_until = 0;  // the pilot's until then
   NetMatch match;         // the match round the bot, as its game tells it (unknown: not told)
+  NetArms arms;           // what the bot carries, as its game tells it (unknown: not told)
   NetPilotStats stats;
 };
 
@@ -97,5 +99,13 @@ bool net_pilot_mode(PilotMode m);
 bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f velocity,
                     std::span<const Vec3f> path, float yaw, float pitch, bool pilot_turn, int msec,
                     MoveCmd& cmd);
+
+// THE WEAPON (`net_pilot_weapon`): the weapon slot the net's fire head would fire with here,
+// among those in `ready` (bit k for slot k, 1..8: carried and loaded), 0 when it names none. Run
+// whether or not the net has the keys (a fight's aim is the fighter's, its weapon may be the
+// net's); the held keys and the turn are untouched. The goals are the route's as for the keys
+// (none: here).
+int net_pilot_weapon(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f velocity,
+                     std::span<const Vec3f> path, float yaw, float pitch, uint32_t ready);
 
 }  // namespace ge::shooterbots

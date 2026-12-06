@@ -30,8 +30,10 @@
 //   reads as a stroke, the way a camera's shutter sees spray) at least `size` m long, thinned by
 //   its length so a fast grain is no brighter than a slow one, faded in over its first tenth and
 //   out over its last third, GROWN by `grow` m a second of its age (a puff spreading as it thins:
-//   its opacity falls by its width), and SOFTENED where it nears what is behind it (the depth,
-//   read). It is
+//   its opacity falls by its width; one that spreads at 0.01 m/s or more is a PUFF, drawn as a
+//   round billow torn at its rim by its own noise and turning slowly, never streaked and never in
+//   the pool's shape, so smoke shows no edge of its quad), and SOFTENED where it nears what is
+//   behind it (the depth, read). It is
 //   lit as the instances are, by the sun past the ground's horizon and the shadow maps and by the
 //   sky, with a forward lobe so spray seen into a low sun is silver, its `tint` the colour of what
 //   it reflects (blood red, dust tan; white for snow), and hazed. Blended
@@ -85,7 +87,7 @@ struct Particle {
   float kelvin;
   float cool_s;                        // its heat's (its colour's) fall, e-folding s
   float tint[3] = {1.0f, 1.0f, 1.0f};  // the colour its albedo reflects (1, 1, 1: grey)
-  float grow = 0;                      // m across it gains a second (a puff of smoke spreading)
+  float grow = 0;                      // m across it gains a second (>= 0.01: a puff, a billow)
   // A FLOOR of its own (world y, m: the floor under where a game threw it, in a world the pool has
   // no ground for): coming down on it, it hops back up at `bounce` of its speed (the rest of its
   // way along the floor slowed by kFloorSlide) while it falls faster than kFloorRest m/s, else it
@@ -129,10 +131,11 @@ void collide_particle(Particle& p, const float at[3], const float normal[3]);
 // How many hops `p` makes at most: kMaxHops, or one more for about a third (particle_types.wgsl's).
 float max_hops(const Particle& p);
 
-// A particle's shape on its quad (a streak's quad stretched along its way): a soft capsule, full
-// on its axis and gone at its rim and ends (the engine's own); a soft round dot, falling straight
-// from its middle to nothing at its rim; a hard square, the middle 5/8 of its quad at 60 %; a
-// sharp round dot, a flat disc at 60 % with a narrow soft rim. A game's classic specks name one.
+// A particle's shape on its quad (a streak's quad stretched along its way): a soft stadium, full
+// on its axis and gone at its rim, round at its ends and a round dot when not streaked (the
+// engine's own); a soft round dot, falling straight from its middle to nothing at its rim; a hard
+// square, the middle 5/8 of its quad at 60 %; a sharp round dot, a flat disc at 60 % with a narrow
+// soft rim. A game's classic specks name one.
 enum class ParticleShape : uint8_t { capsule, soft_dot, square, sharp_dot };
 
 struct ParticleSettings {

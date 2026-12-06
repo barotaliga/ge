@@ -35,6 +35,38 @@ float turn(float from, float to) {
 
 int sign_of(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 
+// The QuakeWorld item bit of each weapon slot 1..8 (axe, shotgun ... lightning gun).
+constexpr int32_t kSlotItem[9] = {0, 4096, 1, 2, 4, 8, 16, 32, 64};
+
+// The weapon slot an item bit names (0: none).
+int slot_of_item(int32_t item) {
+  for (int k = 1; k <= 8; ++k)
+    if (item == kSlotItem[k]) return k;
+  return 0;
+}
+
+// The weapon a fired command used: a weapon impulse in the same command switches first (a
+// switch takes no time), else the one in hand; -1 when the recording does not say.
+int fire_slot(int impulse, const int32_t (&stats)[kStatCount]) {
+  if (impulse >= 1 && impulse <= 8) return impulse;
+  const int k = slot_of_item(stats[kStatActiveWeapon]);
+  return k > 0 ? k : -1;
+}
+
+sb::NetArms arms_of(const int32_t (&stats)[kStatCount]) {
+  sb::NetArms a;
+  a.known = true;
+  for (int k = 2; k <= 8; ++k)
+    if ((stats[kStatItems] & kSlotItem[k]) != 0) a.owned |= static_cast<uint8_t>(1u << (k - 2));
+  a.shells = stats[kStatShells];
+  a.nails = stats[kStatNails];
+  a.rockets = stats[kStatRockets];
+  a.cells = stats[kStatCells];
+  a.health = stats[kStatHealth];
+  a.armour = stats[kStatArmour];
+  return a;
+}
+
 void put_u32(std::vector<uint8_t>& b, uint32_t v) {
   for (int i = 0; i < 4; ++i) b.push_back(static_cast<uint8_t>(v >> (8 * i)));
 }
@@ -199,7 +231,8 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
         const float dt = static_cast<float>(c.msec) * 0.001f;
         m.action.forward = sign_of(c.forward);
         m.action.side = sign_of(c.side);
-        m.action.attack = (c.buttons & 1) != 0;
+        m.action.fire = (c.buttons & 1) != 0 ? fire_slot(c.impulse, s.stats) : 0;
+        m.arms = arms_of(s.stats);
         m.action.jump = (c.buttons & 2) != 0;
         m.action.yaw_rate = turn(last_angles.y, c.angles.y) / dt;
         m.action.pitch_rate = turn(last_angles.x, c.angles.x) / dt;
@@ -253,6 +286,7 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         self.goal_near = v[near].origin;
         self.goal_far = v[far].origin;
         self.match = v[i].match;
+        self.arms = v[i].arms;
         const size_t at = out.views.size();
         out.views.resize(at + static_cast<size_t>(sb::kNetInputs));
         sb::net_view(world, self, std::span<float>(out.views).subspan(at));

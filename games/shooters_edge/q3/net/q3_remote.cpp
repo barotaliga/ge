@@ -350,6 +350,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
 
 void q3_remote_stop(Remote& r) {
   Q3Remote& q = q3_remote(r);
+  if (r.pure_files != nullptr) *r.pure_files = false;
   if (!q.join) return;
   q3_client_disconnect(q.join->end, int32_t(r.now_us / 1000));
   q3_join_flush(*q.join, r.now_us);
@@ -478,6 +479,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.solids.reset();
       q.predict = Q3Predict{};
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
+      // A server that checks packs: the window's loose files are passed over but for its kinds.
+      if (r.pure_files != nullptr) *r.pure_files = q3_info_value(system, "sv_pure") == "1";
       // The server's cheat switch is the window's while joined: off holds every cheat setting
       // at its default (let go when the join ends), on lets them move as on a level of one's own.
       if (r.ignore.con != nullptr) {
@@ -609,6 +612,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (news) said.push_back(line);
   }
   if (gone) {
+    if (r.pure_files != nullptr) *r.pure_files = false;
     const std::string& words = dropped.empty() ? refused : dropped;
     r.why = words.empty() ? "the connection was lost" : words;
     remote_disconnect(r);

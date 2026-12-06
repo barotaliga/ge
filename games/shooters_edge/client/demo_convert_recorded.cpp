@@ -93,7 +93,7 @@ bool chain_ok(std::span<const uint8_t> b, size_t at, int size, int count) {
     } else if (type == 1) {
       if (at + 4 > b.size()) return true;
       const uint32_t len = u32_at(b, at);
-      if (len < 8 || len > kMostPacket) return false;
+      if (!client_packet_ok(b, at + 4, len, kMostPacket)) return false;
       at += 4 + len;
     } else {
       return false;
@@ -524,7 +524,7 @@ struct ClientToMultiview final : ConvertStream {
       } else if (type == 1) {
         if (at + 4 > b.size()) break;
         const uint32_t len = u32_at(b, at);
-        if (len < 8 || len > kMostPacket) {
+        if (!client_packet_ok(b, at + 4, len, kMostPacket)) {
           error = "the packet length " + std::to_string(len) + " at byte " + std::to_string(pos) +
                   " is not a packet's: the file is damaged";
           return false;

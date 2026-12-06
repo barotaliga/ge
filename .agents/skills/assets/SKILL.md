@@ -1,6 +1,6 @@
 ---
 name: assets
-description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository."
+description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository; limp bodies at death (engine/ragdoll: shapes fitted to a mesh, the body, the blow, the world's sweep, the skin, the `ragdoll` lab)."
 ---
 
 # Assets
@@ -170,6 +170,21 @@ make lab LAB=models ARGS="--model=kits/skier/assets/skier/skier.glb"   # then LO
 A held weapon (first person, with hands and a fire clip) is built over its own kit and staged in
 its own lab: load the `held-weapons` skill. Its texture is kept whole by the loader
 (`LoadOptions::keep_textures`), not baked into parts.
+
+## Limp bodies: `engine/ragdoll`
+
+A creature that dies can fall as a body instead of playing a death animation (`docs/ragdoll.md`,
+row M94). The game hands the engine its mesh as drawn at death, its frame and velocity, and the
+killing blow (a point and an impulse on a body of mass 1); `fit_shape`, `make_body`, `strike`,
+`bind_skin`, then `step_body` at the fixed step with the game's sweep and `pose_skin` to draw.
+
+- Every rule is a distance between points (bones, joint ranges, hinges, tone), so the step is
+  exact arithmetic and a square root: never add an angle or a matrix to the step.
+- A body that rests too soon or slides forever is `Settings::friction_per_s` and `sleep_*`; a
+  body that stands like a statue is `tone` against `slack_s`. Sweep them in the `ragdoll` lab
+  (`make ge ARGS="lab sweep ragdoll ..."`), never by guessing.
+- Run `tests/ragdoll_body_test` and the `ragdoll` lab before and after any change; the golden
+  moves with any change to the step, so say why in the PR.
 
 ## Images: PNG and PCX
 

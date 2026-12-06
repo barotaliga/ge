@@ -6,6 +6,7 @@
 #include "shooters_edge/client/burning.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "brush/survey.hpp"
 #include "shooter/server.hpp"
@@ -31,14 +32,19 @@ void step_burning(Burning& s, const br::Map& map, std::span<const Placed> placed
   s.births.clear();
   s.stirs.clear();
   s.fell_in.clear();
-  if (s.last_s < 0 || t_s < s.last_s) s.bodies.clear();  // the first frame, or a seek back
+  if (s.last_s < 0 || t_s < s.last_s) {  // the first frame, or a seek back
+    s.bodies.clear();
+    s.natives.clear();
+  }
   const double dt = std::min(std::max(t_s - s.last_s, 0.0), kMostStep);
   s.last_s = t_s;
   if (!on) {
     s.bodies.clear();
+    s.natives.clear();
     return;
   }
   for (auto& [e, b] : s.bodies) b.seen = false;
+  std::unordered_map<int, bool> natives;
   const gr::BodyBurnLook& look = gr::body_burn_look();
   for (const Placed& p : placed) {
     if (p.entity <= 0) continue;  // a static never burns
@@ -54,6 +60,11 @@ void step_burning(Burning& s, const br::Map& map, std::span<const Placed> placed
       if (c == br::Cell::lava) hot += 1.0 / samples;
       if (c == br::Cell::slime) acid += 1.0 / samples;
     }
+    // Already in it the first time it is seen: it lives there, and the liquid never burns it.
+    const auto known = s.natives.find(p.entity);
+    const bool native = known != s.natives.end() ? known->second : (hot > 0 || acid > 0);
+    natives.emplace(p.entity, native);
+    if (native) continue;
     auto found = s.bodies.find(p.entity);
     if (found == s.bodies.end()) {
       if (hot <= 0 && acid <= 0) continue;  // nothing to start
@@ -90,6 +101,7 @@ void step_burning(Burning& s, const br::Map& map, std::span<const Placed> placed
     }
     b.hot = in_lava;
   }
+  s.natives = std::move(natives);  // the ones gone from the list forgotten (their numbers reused)
   // Gone from the list, or out and cold: dropped.
   std::erase_if(s.bodies, [](const auto& kv) {
     return !kv.second.seen || gr::body_burn_cold(kv.second.scorch);

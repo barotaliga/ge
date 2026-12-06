@@ -316,21 +316,16 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
       *error = std::string(p.what) + "'s install at '" + root.string() + "' does not open: " + why;
       return false;
     }
-    // Every pack in the base folder, in name order, digested one at a time (never all held).
-    std::vector<fs::path> packs;
-    std::error_code ec;
-    for (const auto& e : fs::directory_iterator(base, ec)) {
-      if (e.is_regular_file() && lower(e.path().extension().string()) == p.pack_ext)
-        packs.push_back(e.path());
-    }
-    std::sort(packs.begin(), packs.end());
+    // Keyed as the game finds its cache (cached.hpp's `content_cache`): the base folder's
+    // numbered packs the search path holds, each by its SHA-256.
     std::vector<std::string> digests;
-    for (const fs::path& at : packs) {
-      std::vector<uint8_t> bytes;
-      if (!read_file(at, &bytes, error)) return false;
-      digests.push_back(assets::sha256_hex(bytes));
-      if (at == first) out->pack_sha256 = digests.back();
+    for (const std::span<const uint8_t> pack : classic::content::content_packs(*files))
+      digests.push_back(assets::sha256_hex(pack));
+    if (digests.empty()) {
+      *error = std::string(p.what) + "'s install at '" + root.string() + "' has no pack to read";
+      return false;
     }
+    out->pack_sha256 = digests.front();
     out->profile = &p;
     out->route = Route::folder;
     out->path = first.string();

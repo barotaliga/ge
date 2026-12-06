@@ -190,6 +190,40 @@ uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, 
   return k;
 }
 
+uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uint32_t h,
+                     assets::Image* out, assets::Image* glow) {
+  if (dir.empty() || path.empty() || path.find("..") != std::string_view::npos) return 0;
+  std::string stem(path);
+  if (const size_t dot = stem.rfind('.');
+      dot != std::string::npos && stem.find('/', dot) == std::string::npos)
+    stem.resize(dot);
+  const fs::path at = dir / "skins" / safe_name(stem);
+  std::error_code ec;
+  if (!fs::exists(at / "albedo.png", ec)) return 0;
+  std::optional<lab::Picture> p = lab::read_png((at / "albedo.png").string());
+  if (!p) return 0;
+  const uint32_t k = scale_of(*p, w, h);
+  if (k == 0) return 0;
+  std::optional<lab::Picture> alpha;
+  if (fs::exists(at / "alpha.png", ec)) alpha = lab::read_png((at / "alpha.png").string());
+  const bool fits = alpha && alpha->width == p->width && alpha->height == p->height;
+  if (glow != nullptr) {
+    glow->width = p->width;
+    glow->height = p->height;
+    glow->rgba.assign(p->rgba.size(), 0);
+  }
+  for (size_t i = 0; i + 3 < p->rgba.size(); i += 4) {
+    if (glow != nullptr) {
+      const uint8_t g = p->rgba[i + 3];
+      glow->rgba[i] = glow->rgba[i + 1] = glow->rgba[i + 2] = g;
+      glow->rgba[i + 3] = 255;
+    }
+    p->rgba[i + 3] = fits ? alpha->rgba[i] : uint8_t{255};
+  }
+  *out = {p->width, p->height, std::move(p->rgba)};
+  return k;
+}
+
 bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_t>* wav) {
   if (dir.empty() || name.empty() || name.find("..") != std::string_view::npos ||
       name.front() == '/')

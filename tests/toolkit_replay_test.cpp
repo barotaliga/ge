@@ -178,6 +178,7 @@ std::vector<uint8_t> inputs_file(bool with_track) {
   if (with_track) {
     rp::CommandLayout layout;
     layout.buttons = "attack jump";
+    layout.weapons = "axe shotgun";
     rp::commands_meta(layout, h.meta);
     h.tracks.push_back({2, rp::TrackKind::commands, rp::TrackCodec::zstd, "commands"});
   }
@@ -193,6 +194,8 @@ std::vector<uint8_t> inputs_file(bool with_track) {
       a.msec = 50;
       a.buttons = f < 10 ? 1U : 0U;  // attack held a quarter of the time
       a.view[1] = static_cast<float>(f);
+      a.weapon = 2;
+      a.fired = f < 10 && f % 2 == 0 ? 2U : 0U;  // the shotgun every other command of attack
       b.player = 3;
       b.msec = 50;
       b.buttons = 2U;
@@ -237,13 +240,15 @@ TEST(inputs_lists_each_players_commands_and_writes_every_one_as_a_line) {
         o.text.find("jump 100%") != std::string::npos);
   CHECK(o.result.find("\"commands\":80") != std::string::npos);
   CHECK(o.result.find("\"turned_degrees\":39") != std::string::npos);
+  CHECK(o.text.find("fired shotgun 5") != std::string::npos);
+  CHECK(o.result.find("\"fired\":{\"shotgun\":5}") != std::string::npos);
 
   const std::string tsv = (dir / "out" / "p3.tsv").generic_string();
   const Outcome one = inputs(file, {{"player", "3"}, {"out", tsv}});
   CHECK(exit_of(one) == 0 && one.written.size() == 1);
   const std::string text = slurp(tsv);
   CHECK(std::count(text.begin(), text.end(), '\n') == 41);  // the heading and 40 commands
-  CHECK(text.find("match\t50\t3\t50\t2\t0\t0\t0\t320\t0\t0\t0\t0\t0\n") != std::string::npos);
+  CHECK(text.find("match\t50\t3\t50\t2\t0\t0\t0\t320\t0\t0\t0\t0\t0\t0\t0\n") != std::string::npos);
 }
 
 TEST(inputs_reads_a_series_and_names_a_recording_without_the_track) {

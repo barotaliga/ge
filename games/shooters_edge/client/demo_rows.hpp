@@ -73,6 +73,7 @@ struct RowSample {
   float yaw = 0, pitch = 0;
   ge::shooterbots::NetAction action;
   ge::shooterbots::NetMatch match;
+  ge::shooterbots::NetArms arms;  // what he carries (not known from a server recording yet)
   int segment = 0;
 };
 

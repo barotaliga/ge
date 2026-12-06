@@ -246,6 +246,24 @@ TEST(a_padded_command_struct_is_found_and_read_the_same) {
   check_path(read_all(cl::write_client_demo(s, 28), cl::DemoFormat::client), s);
 }
 
+// Some clients record the server's short replies before the connection: a packet record of 5
+// bytes, -1 and the reply's letter. It is skipped; a short packet that is not out of band is
+// damage.
+TEST(a_short_out_of_band_packet_before_the_recording_is_skipped) {
+  const cl::DemoScript s = script();
+  const std::vector<uint8_t> plain = cl::write_client_demo(s);
+  std::vector<uint8_t> bytes = {0, 0, 0, 0, 1, 5, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 'j'};
+  bytes.insert(bytes.end(), plain.begin(), plain.end());
+  check_path(read_all(bytes, cl::DemoFormat::client), s);
+
+  bytes[9] = 0x01;  // a sequenced packet of 5 bytes
+  cl::Demo d;
+  std::string error;
+  const bool opened = cl::open_demo(bytes, d, error);
+  CHECK(!opened || cl::next_frame(d, error) == cl::DemoRead::error);
+  CHECK_MSG(error.find("packet length 5") != std::string::npos || !opened, error);
+}
+
 TEST(a_damaged_demo_is_refused_with_its_place) {
   std::vector<uint8_t> bytes = cl::write_single_demo(script());
   bytes[3 + 16 + 1 + 4 + 1] = 0x99;  // the level start's protocol number

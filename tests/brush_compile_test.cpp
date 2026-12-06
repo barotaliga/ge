@@ -5,7 +5,8 @@
 // refused as a leak naming the start; a map with no entity is refused; a brush entity is a model
 // of its own; a pillar in the room splits the open space and shadows the wall behind it. Built as
 // version 38, the room keeps its brushes (a clip brush and a pool among them), and a box swept
-// through them stops short of the wall, at the clip brush only for the player's mask.
+// through them stops short of the wall, at the clip brush only for the player's mask. Two faces
+// joined across an edge they share keep both of its ends where they are corners.
 //
 // ge:summary Test: the map compiler: a sealed room compiles and reads, leaks refused, hulls, light
 // ge:keywords test map-compiler compile_map leak hull light model brush-entity
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "brush/compile/compile.hpp"
+#include "brush/compile/geom.hpp"
 #include "brush/compile/plan.hpp"
 #include "brush/compile/svg.hpp"
 #include "brush/read.hpp"
@@ -339,6 +341,21 @@ TEST(subtract_box_from_box) {
   // Apart: untouched.
   const mc::Brush far = mc::box_brush({400, 0, 0}, {500, 100, 100}, "room");
   CHECK(mc::subtract(outer, far).size() == 1);
+}
+
+// A rectangle and a triangle on its edge join into four corners: the shared edge's two ends, one
+// a corner and one in a straight line with the triangle's side.
+TEST(merge_keeps_both_ends_of_the_shared_edge) {
+  const mc::Winding tri = {{119, -755, 0}, {135, -755, 0}, {135, -747, 0}};
+  const mc::Winding rect = {{135, -755, 0}, {119, -755, 0}, {119, -830, 0}, {135, -830, 0}};
+  for (const bool swap : {false, true}) {
+    mc::Winding m;
+    CHECK(mc::merge_convex(swap ? rect : tri, swap ? tri : rect, {0, 0, 1}, &m));
+    CHECK(m.size() == 4);
+    bool corner = false;  // the shared edge's end that is a corner of the union
+    for (const mc::V3& v : m) corner = corner || (v[0] == 119 && v[1] == -755);
+    CHECK(corner);
+  }
 }
 
 TEST(svg_floor_plan) {

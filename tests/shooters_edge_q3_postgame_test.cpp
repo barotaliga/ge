@@ -190,6 +190,11 @@ TEST(the_screen_shows_the_stand_then_each_award_then_the_buttons) {
   mn::Q3PostgameScreen s = mn::q3_postgame_open(std::move(r), std::move(awards));
   s.next_line = "map a5";
   CHECK(s.focus == mn::Q3PostgameButton::replay);  // not won: REPLAY has the focus
+  CHECK(s.music == "music music/loss.wav");        // and the loss's tune
+  mn::Q3Report first;
+  first.you = 4;
+  first.placings = {{.client = 4, .rank = 0, .score = 20, .name = "Ed"}};
+  CHECK(mn::q3_postgame_open(first, {}).music == "music music/win.wav");  // a win's tune
   const ge::ui::MenuInput none, enter{.accept = true};
   CHECK(mn::q3_postgame_step(s, enter, 0.5, frame()) && s.phase == 1);  // too soon for keys
   CHECK(mn::q3_postgame_step(s, none, 0.6, frame()) && s.sounds.size() == 1);
