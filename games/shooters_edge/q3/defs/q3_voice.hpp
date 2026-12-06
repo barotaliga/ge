@@ -19,6 +19,13 @@
 // the server's word for when: "prepare" as a count down is set, "three", "two", "one" as its last
 // seconds start, "fight" as it ends.
 //
+// A TEAM CALL is what the server calls out to every player at once (a flag captured, returned or
+// taken, a team that scored, took the lead or drew level): `q3_team_call_words` says it to one
+// listener by their side. A capture or a return is "your team" or "the opponent"; a flag taken is
+// "the enemy has your flag" or "your team has the enemy flag", said to neither the one who took it
+// nor anyone off the two teams; the flag's own words only in a game of capture the flag. Each
+// call holds the line three quarters of a second, as the lead does.
+//
 // ONE WORD AT A TIME. An award holds the line three seconds (its medal's time on the screen), a
 // word about the lead or the frags left three quarters of a second; the rest wait for nothing.
 // `q3_line_speak` keeps the line: a word that holds starts when the line is free, the others at
@@ -28,6 +35,8 @@
 // ge:keywords q3 announcer voice q3_voice award impressive excellent humiliation defend assist
 // ge:keywords lead-change frag-limit time-limit sudden-death count-down prepare fight
 // ge:keywords announcer-line q3_line_speak cr_announcer cr_awards remix-voice
+// ge:keywords team-call q3_team_call_words flag-captured flag-returned flag-taken red-scores
+// ge:keywords blue-leads teams-tied
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_q3_announcer_test.cpp
 #pragma once
@@ -101,6 +110,15 @@ struct Q3CountDown {
 // `starts` is the server's word now, `time_ms` the frame's time on the same clock.
 void q3_count_down_words(int32_t starts, int32_t time_ms, Q3CountDown& kept,
                          std::vector<Q3Word>& out);
+
+// One team call as one listener hears it.
+struct Q3TeamCallAsk {
+  int32_t call = 0;  // what the server called out (q3_defs.hpp's `Q3TeamCall`)
+  int32_t team = 0;  // the listener's side (q3_defs.hpp's `Q3Team`)
+  bool red_flag = false, blue_flag = false, neutral_flag = false;  // the flags the listener holds
+  bool flags = false;                                              // a game of capture the flag
+};
+void q3_team_call_words(const Q3TeamCallAsk& ask, std::vector<Q3Word>& out);
 
 // The announcer's line over any cue with a `hold_ms`: the words waiting their turn, and the time
 // it is free from. `fresh` joins the line (a word past its length is dropped); what starts at

@@ -3,9 +3,11 @@
 // clients record their own games from before they connect while the server writes one file for
 // each; with nothing lost, every packet's bytes in the server's file are the bytes in the client's
 // own, in the same order, and so are the commands; each file plays to its end in the demo reader.
-// Over a link that loses packets the server's file holds more packets than the client's (what was
-// lost on the way) and still as many commands as were sent, the lost ones taken from the next
-// packet.
+// Our client sends its clock (kGeClock), so the whole file is the client's own byte for byte, times
+// too, and over a link that loses packets the lost ones are left out as the client never had them.
+// A classic client sends none: over a lossy link its file holds more packets than the client's
+// (what was lost on the way) and still as many commands as were sent, the lost ones taken from
+// the next packet.
 //
 // ge:summary Tests: the server's per-player recordings against the clients' own, byte for byte
 // ge:keywords test sv_demo_pov pov client-recording byte-identical commands packets lost
@@ -85,6 +87,7 @@ struct Session {
   cn::ClientRecorder own[kClients];
   cn::PovRecorder pov;
   int64_t now = 0;
+  bool classic = false;  // clients that name none of the game's own set: no clock
 
   bool run(const gn::LinkConditions& link) {
     std::string error;
@@ -103,7 +106,7 @@ struct Session {
     cn::ServerConfig cfg;
     rules = sv::qc_runner_over(*qc);
     if (!cn::qw_start(server, rules, st, cfg, error)) return false;
-    server.pov = &pov;
+    cn::pov_attach(server, &pov);
     for (int i = 0; i < kClients; i++) {
       gn::open_sim_transport(ct[i], net,
                              gn::sim_address(static_cast<uint32_t>(i + 1), cn::kPortClient));
@@ -111,6 +114,7 @@ struct Session {
       cc.name = "p" + std::to_string(i);
       cc.qport = static_cast<uint16_t>(100 + i);
       cc.seed = i + 1;
+      if (classic) cc.ask[cn::ExtFamily::ge] = 0;
       cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
       cn::record_start(own[i], false);  // before anything in band has come
       c[i].record = &own[i];
@@ -122,6 +126,11 @@ struct Session {
       for (cn::QwClientEnd& k : c) cn::client_tick(k, now);
     }
     for (int i = 0; i < kClients; i++) cn::record_stop(own[i]);
+    for (int f = 0; f < 20; f++) {  // their last moves (and the clock in them) on the way in
+      now += 13000;
+      gn::sim_advance(net, now);
+      cn::qw_frame(server, now);
+    }
     cn::qw_shutdown(server, "server shutdown\n");
     return pov.finished.size() == kClients;
   }
@@ -155,8 +164,13 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
     const Records its = records_of(f->bytes);
     CHECK(mine.whole && its.whole);
     CHECK_MSG(mine.packets.size() > 200, "client packets: " + std::to_string(mine.packets.size()));
-    // The server's file goes on to the goodbye, after the client stopped recording.
-    CHECK(its.packets.size() >= mine.packets.size());
+    // With the client's clock: the whole file, times included, is the client's own.
+    CHECK(f->clocked);
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
+    CHECK(f->lost == 0 && f->late == 0);
+    CHECK(its.packets.size() == mine.packets.size());
     size_t same = 0;
     for (size_t k = 0; k < mine.packets.size() && k < its.packets.size(); k++)
       same += mine.packets[k] == its.packets[k] ? 1 : 0;
@@ -185,10 +199,29 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
   (void)slot_of;
 }
 
-TEST(over_a_lossy_link_the_server_s_file_keeps_every_command_sent) {
+TEST(over_a_lossy_link_the_client_s_clock_leaves_out_what_never_came) {
   gn::LinkConditions bad;
   bad.loss = 0.05;
   auto s = std::make_unique<Session>();
+  CHECK(s->run(bad));
+  for (int i = 0; i < kClients; i++) {
+    const cn::PovFile* f = nullptr;
+    for (const cn::PovFile& p : s->pov.finished)
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+    CHECK(f != nullptr);
+    if (f == nullptr) continue;
+    CHECK_MSG(f->lost > 10, "lost: " + std::to_string(f->lost));
+    CHECK_MSG(f->bytes == s->own[i].bytes, "files differ: " + std::to_string(f->bytes.size()) +
+                                               " bytes against the client's " +
+                                               std::to_string(s->own[i].bytes.size()));
+  }
+}
+
+TEST(over_a_lossy_link_a_classic_client_s_file_keeps_every_command_sent) {
+  gn::LinkConditions bad;
+  bad.loss = 0.05;
+  auto s = std::make_unique<Session>();
+  s->classic = true;
   CHECK(s->run(bad));
   for (int i = 0; i < kClients; i++) {
     const cn::PovFile* f = nullptr;

@@ -1,8 +1,8 @@
 // Quake III Arena's announcer (games/shooters_edge/q3/client/q3_announcer.hpp): what the watched
 // player's own numbers say from one frame to the next, as cues at the listener's head.
 //
-// ge:summary Tests the announcer: hits, awards, flipped bits, the lead, time and frags left
-// ge:keywords q3 announcer q3_announce test hit award lead frag-limit time-limit
+// ge:summary Tests the announcer: hits, awards, the lead, time and frags left, team calls
+// ge:keywords q3 announcer q3_announce test hit award lead frag-limit time-limit team-call
 // ge:skill shooter audio
 #include <string>
 #include <string_view>
@@ -182,6 +182,82 @@ TEST(awards_are_spoken_one_after_another_and_a_beep_waits_for_nothing) {
                           cl::kQ3AwardHoldMs});
   line.free_at = 90000;
   CHECK(at(1000).empty() && line.waiting.empty());
+}
+
+std::vector<std::string> called(const cl::Q3TeamCallAsk& ask) {
+  std::vector<cl::Q3SoundCue> cues;
+  cl::q3_team_call(ask, cues);
+  std::vector<std::string> names;
+  for (const cl::Q3SoundCue& cue : cues) {
+    CHECK(cue.from == cl::Q3CueFrom::listener && cue.channel == cl::kQ3ChanAnnouncer);
+    CHECK(cue.hold_ms == cl::kQ3WordHoldMs);
+    names.push_back(cue.name);
+  }
+  return names;
+}
+
+TEST(a_capture_or_a_return_is_called_by_the_listeners_side) {
+  cl::Q3TeamCallAsk ask;
+  ask.flags = true;
+  ask.call = gc::kQ3CallBlueCapture;
+  ask.team = gc::kQ3TeamBlue;
+  CHECK(called(ask) == Names{"teamplay/flagcapture_yourteam.wav"});
+  ask.team = gc::kQ3TeamRed;
+  CHECK(called(ask) == Names{"teamplay/flagcapture_opponent.wav"});
+  ask.team = gc::kQ3TeamSpectator;  // off both teams: the other side's call
+  CHECK(called(ask) == Names{"teamplay/flagcapture_opponent.wav"});
+  // A return names whose flag came home after the side's call; only a game of flags says it.
+  ask.call = gc::kQ3CallRedReturn;
+  ask.team = gc::kQ3TeamRed;
+  CHECK(
+      (called(ask) == Names{"teamplay/flagreturn_yourteam.wav", "teamplay/voc_blue_returned.wav"}));
+  ask.call = gc::kQ3CallBlueReturn;
+  CHECK(
+      (called(ask) == Names{"teamplay/flagreturn_opponent.wav", "teamplay/voc_red_returned.wav"}));
+  ask.flags = false;
+  CHECK(called(ask) == Names{"teamplay/flagreturn_opponent.wav"});
+}
+
+TEST(a_flag_taken_is_told_to_both_sides_but_not_to_its_carrier) {
+  cl::Q3TeamCallAsk ask;
+  ask.flags = true;
+  ask.call = gc::kQ3CallRedTaken;  // red took blue's flag
+  ask.team = gc::kQ3TeamBlue;
+  CHECK(called(ask) == Names{"teamplay/voc_enemy_flag.wav"});
+  ask.team = gc::kQ3TeamRed;
+  CHECK(called(ask) == Names{"teamplay/voc_team_flag.wav"});
+  ask.blue_flag = true;  // the one who took it hears their own word, not this
+  CHECK(called(ask).empty());
+  // A blue player holding red's flag still hears that blue's was taken.
+  ask = {};
+  ask.flags = true;
+  ask.call = gc::kQ3CallRedTaken;
+  ask.team = gc::kQ3TeamBlue;
+  ask.red_flag = true;
+  CHECK(called(ask) == Names{"teamplay/voc_enemy_flag.wav"});
+  ask.call = gc::kQ3CallBlueTaken;
+  CHECK(called(ask).empty());
+  ask.team = gc::kQ3TeamSpectator;
+  ask.red_flag = false;
+  CHECK(called(ask).empty());
+  ask.team = gc::kQ3TeamRed;
+  ask.flags = false;  // no flag's words outside a game of flags
+  CHECK(called(ask).empty());
+}
+
+TEST(the_score_the_lead_and_a_draw_are_called_to_everyone) {
+  cl::Q3TeamCallAsk ask;
+  const auto of = [&](int32_t call) {
+    ask.call = call;
+    return called(ask);
+  };
+  CHECK(of(gc::kQ3CallRedScored) == Names{"teamplay/voc_red_scores.wav"});
+  CHECK(of(gc::kQ3CallBlueScored) == Names{"teamplay/voc_blue_scores.wav"});
+  CHECK(of(gc::kQ3CallRedTookLead) == Names{"feedback/redleads.wav"});
+  CHECK(of(gc::kQ3CallBlueTookLead) == Names{"feedback/blueleads.wav"});
+  CHECK(of(gc::kQ3CallTeamsTied) == Names{"feedback/teamstied.wav"});
+  CHECK(of(gc::kQ3CallRedObeliskAttacked).empty());
+  CHECK(of(gc::kQ3CallKamikaze).empty());
 }
 
 }  // namespace

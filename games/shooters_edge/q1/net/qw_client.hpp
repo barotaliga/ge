@@ -415,6 +415,13 @@ struct QwClientEnd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // `record` is; `level_from` its byte where the newest level's server data begins.
   ClientRecorder* level_record = nullptr;
   size_t level_from = 0;
+  // The client's clock for the server's copy of its recording (kGeClock, qw_pov_record.hpp): each
+  // packet taken in and command made, by its own clock, sent with every move until the server has
+  // a packet that carried it. Kept from the first packet: the bit is known only in the signon.
+  std::vector<ClockNote> clock_notes;
+  std::vector<uint32_t> clock_sent;  // each note's first packet (0: not sent yet)
+  std::vector<uint32_t> clock_seq;   // each note's whole sequence
+  uint16_t clock_first = 0;          // the oldest note's number
 
   // Counts.
   int64_t svc_counts[256] = {};

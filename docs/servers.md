@@ -491,6 +491,11 @@ first start, the key its match reports are signed with). Setting `sv_demo_master
 the hub's operator adds to their list: the public key and a name. No password or token is ever
 sent or stored: the operator allows the key, and taking it off the list stops the server.
 
+A recording the game writes itself (a player's own demo, a match in a classic format) goes the
+same way once the game packs it as a version 2 replay file: the game answers
+`ServerGame::recording_done` with its path, once per file, and the server polls it after every
+frame (`demo_master_take`).
+
 The upload sends its claim first (the key, the time, the size and the hash, signed) and the body
 only once the hub has said `100 Continue`, so a hub that does not list the key, is over this
 server's caps or already keeps the file costs the server no upload. Kept or already kept: the file

@@ -9,7 +9,8 @@
 // its sides, its map and its mode at its start.
 //
 // ge:summary Tests: the match's phases in the server core and every match recorded by itself
-// ge:keywords test phase-events autorecord match_record_stem demo-name sv_autorecord match-record playback status-phase
+// ge:keywords test phase-events autorecord match_record_stem demo-name sv_autorecord
+// ge:keywords match-record playback status-phase
 // ge:skill replay net testing
 #include <filesystem>
 #include <fstream>

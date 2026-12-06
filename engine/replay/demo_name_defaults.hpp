@@ -6,7 +6,7 @@
 //
 // ge:summary The demo name templates' defaults and help text, for any settings struct to hold
 // ge:keywords demo-name demo_name_pov demo_name_multiview recording-name template defaults
-// ge:keywords kDemoNamePov kDemoNameMultiview demo-file-name
+// ge:keywords demo-file-name name-template-default
 // ge:skill replay console
 // ge:test tests/replay_demo_name_test.cpp
 #pragma once

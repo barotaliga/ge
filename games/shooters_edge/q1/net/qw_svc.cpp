@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_qw_messages_test.cpp
 #include "shooters_edge/q1/net/qw_svc.hpp"
 
+#include <algorithm>
+
 #include "core/num_text.hpp"
 
 namespace shooters_edge::net {
@@ -511,6 +513,8 @@ const char* clc_name(uint8_t id) {
       return "upload";
     case clc::voice:
       return "voice";
+    case clc::ge_clock:
+      return "ge_clock";
     default:
       return nullptr;
   }
@@ -568,6 +572,23 @@ bool write_clc(gn::Writer& w, const ClcMsg& m) {
       write_short(w, static_cast<int>(m.data.size()));
       gn::write_bytes(w, m.data.data(), m.data.size());
       return true;
+    case clc::ge_clock: {
+      // number u16, count u8, then each note: u16 (bit 15 a packet, bit 14 a command's bytes
+      // follow, the sequence's low 14 bits below), the time as a 32-bit float, exactly as a
+      // recording keeps it, and the command against an empty one when its bytes follow.
+      write_byte(w, m.id);
+      write_short(w, m.clock_first);
+      const size_t n = std::min<size_t>(m.clock.size(), 255);
+      write_byte(w, static_cast<int>(n));
+      for (size_t i = 0; i < n; i++) {
+        const ClockNote& c = m.clock[i];
+        const bool cmd = c.has_cmd && !c.packet;
+        write_short(w, (c.packet ? 0x8000 : 0) | (cmd ? 0x4000 : 0) | (c.seq & 0x3fff));
+        write_float(w, c.time);
+        if (cmd) write_delta_usercmd(w, sh::MoveCmd{}, c.cmd);
+      }
+      return true;
+    }
     default:
       return false;
   }
@@ -613,6 +634,20 @@ bool read_clc(gn::Reader& r, ClcMsg& m, std::string& error) {
       const auto n = static_cast<size_t>(read_short(r) & 0xffff);
       const uint8_t* p = gn::read_view(r, n);
       if (p) m.data.assign(p, p + n);
+      break;
+    }
+    case clc::ge_clock: {
+      m.clock_first = static_cast<uint16_t>(read_short(r) & 0xffff);
+      const int n = read_byte(r);
+      m.clock.resize(static_cast<size_t>(n));
+      for (ClockNote& c : m.clock) {
+        const int k = read_short(r) & 0xffff;
+        c.packet = (k & 0x8000) != 0;
+        c.has_cmd = (k & 0x4000) != 0;
+        c.seq = static_cast<uint16_t>(k & 0x3fff);
+        c.time = read_float(r);
+        if (c.has_cmd) c.cmd = read_delta_usercmd(r, sh::MoveCmd{});
+      }
       break;
     }
     default:

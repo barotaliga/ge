@@ -212,7 +212,8 @@ bool playlist_tv_shelf(const std::string& folder, ge::tv::Node& node, std::vecto
 }
 
 bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& hold,
-                         ge::tv::Node& node, std::vector<std::string>& log, std::string& error) {
+                         ge::tv::Node& node, std::vector<std::string>& log, std::string& error,
+                         std::vector<SourceWatch>* watching) {
   size_t listed = 0;
   for (const std::string& named : sources) {
     DemoSource source;
@@ -243,6 +244,11 @@ bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& ho
     log.push_back(named + ": " + std::to_string(l.recordings.size()) + " recordings (" + l.title +
                   ")");
     if (!source_hold_add(hold, node, l, log, error)) return false;
+    if (watching != nullptr) {
+      SourceWatch w;
+      w.source = l.source;
+      watching->push_back(std::move(w));
+    }
     listed++;
   }
   if (listed == 0) {
@@ -266,7 +272,7 @@ bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::st
     return false;
   p.sources.cache = config.cache;
   if (!config.sources.empty() &&
-      !playlist_tv_sources(config.sources, p.sources, p.host.tv, p.log, error))
+      !playlist_tv_sources(config.sources, p.sources, p.host.tv, p.log, error, &p.watching))
     return false;
   if (list.empty() && config.shelf.empty() && config.sources.empty()) {
     error =
@@ -297,8 +303,42 @@ void playlist_tv_start(PlaylistTv& p, const PlaylistTvConfig& config, int64_t un
     ge::tv::tv_host_list(p.host, config.masters, kListedVersion, config.seed + 1);
 }
 
+void playlist_tv_refresh(PlaylistTv& p, double now_s) {
+  if (p.config.source_refresh_s <= 0) return;
+  for (SourceWatch& w : p.watching) {
+    if (!w.listing_now) {
+      if (w.next_s == 0) w.next_s = now_s + p.config.source_refresh_s;
+      if (now_s < w.next_s) continue;
+      SourceOptions options;
+      options.http = p.sources.http;
+      w.listing = {};
+      source_list_start(w.listing, w.source, options, now_s);
+      w.listing_now = true;
+    }
+    if (!source_list_step(w.listing, now_s)) continue;
+    w.listing_now = false;
+    w.next_s = now_s + p.config.source_refresh_s;
+    const std::string& named = w.source.named;
+    if (w.listing.state != SourceState::done) {
+      p.log.push_back(named + ": listed again, " + w.listing.error + "; kept as it was");
+      continue;
+    }
+    std::string error;
+    if (!source_hold_add(p.sources, p.host.tv, w.listing, p.log, error)) {
+      error.insert(0, named + ": ");
+      p.log.push_back(error);
+      continue;
+    }
+    if (p.sources.added > 0)
+      p.log.push_back(named + ": listed again, " + std::to_string(p.sources.added) +
+                      " new recordings");
+    w.listing = {};  // its recordings live on in the hold
+  }
+}
+
 void playlist_tv_update(PlaylistTv& p, int64_t now_us) {
   ge::tv::tv_host_update(p.host, now_us);
+  playlist_tv_refresh(p, static_cast<double>(now_us) / 1e6);
   if (!p.host.tv.remote.empty())
     source_hold_step(p.sources, p.host.tv, static_cast<double>(now_us) / 1e6, p.log);
   const ge::tv::PlaylistAt at = ge::tv::playlist_at(p.host.tv.playlist, now_us / 1000);

@@ -1019,6 +1019,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
     match_frame();
     demo_master_set(demo_master, c.demo_master, game_dir, master_lines);
+    demo_master_take(demo_master, game.recording_done, s.state, master_lines);
     demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
                        wall_unix_us() / 1000000, master_lines);
     master_say();

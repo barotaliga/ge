@@ -217,4 +217,17 @@ void demo_master_update(DemoMaster& m, double now_s, int64_t unix_s,
   }
 }
 
+int demo_master_take(DemoMaster& m, bool (*done)(void* game, std::string& path), void* game,
+                     std::vector<std::string>& lines, int most) {
+  if (done == nullptr || game == nullptr) return 0;
+  int n = 0;
+  std::string path;
+  while (n < most && done(game, path)) {
+    demo_master_add(m, path, lines);
+    path.clear();
+    n++;
+  }
+  return n;
+}
+
 }  // namespace ge::server
