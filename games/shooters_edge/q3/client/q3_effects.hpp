@@ -50,6 +50,7 @@ struct Q3EffectAsk {
   // The colour numbers the entity's player chose (a rail's core and its ring): bit 0 red,
   // bit 1 green, bit 2 blue.
   int32_t colour = 7, colour2 = 7;
+  int32_t rail_ms = 400;  // how long a rail's line stays (`cg_railTrailTime`)
 };
 
 // An effect while it lives.

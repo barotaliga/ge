@@ -140,6 +140,8 @@ std::string_view q3_reward_icon(int kind) {
 }
 
 bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
+  m.seen_at = time;
+  m.attacker = ps.persistant[cl::kQ3PersAttacker];
   rewards(m, ps, time);
   const int ammo_now = ammo_state(ps);
   const bool warned = ammo_now != m.low_ammo && ammo_now != 0;
@@ -259,6 +261,13 @@ void q3_hud_aim(Q3HudMemory& m, int client, int time) {
   if (client < 0) return;
   m.aimed_at = client, m.aimed_since = time;
 }
+
+int q3_hud_target(const Q3HudMemory& m) {
+  constexpr int kNamedForMs = 1000;
+  return m.aimed_at >= 0 && m.seen_at - m.aimed_since <= kNamedForMs ? m.aimed_at : -1;
+}
+
+int q3_hud_last_attacker(const Q3HudMemory& m) { return m.attacker_since != 0 ? m.attacker : -1; }
 
 int q3_hud_clock(Q3HudClock& c, int time, double t_s) {
   if (c.came_s < 0 || time < c.snapshot || time - c.snapshot > 1000) {  // the first, or a cut
