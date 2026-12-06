@@ -25,7 +25,7 @@ std::string fixed(double v, int places) {
 }
 
 std::string size_text(uint64_t bytes) {
-  if (bytes >= 1024u * 1024u)
+  if (bytes >= uint64_t{1024} * 1024)
     return fixed(static_cast<double>(bytes) / (1024.0 * 1024.0), 1) + " MB";
   if (bytes >= 1024u) return fixed(static_cast<double>(bytes) / 1024.0, 1) + " KB";
   return std::to_string(bytes) + " B";

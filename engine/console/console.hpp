@@ -77,6 +77,13 @@ struct Origin {
   int line = 0;
 };
 
+// The origin the program's own command line's lines carry.
+inline constexpr std::string_view kCommandLine = "command line";
+// Whether a line is the operator's own words (typed here, or the program's command line), which
+// may name any file; a line from a cfg or a server names files only inside the game's folders
+// (core/safe_path.hpp: `exec`, `cfg_save`).
+bool operators_words(Source source, const Origin& from);
+
 struct Args {
   std::vector<std::string> words;  // words[0] the command's name
   std::string raw;                 // the whole command as run (after expansion)

@@ -1,8 +1,10 @@
-// A FILE NAME THAT STAYS INSIDE ITS FOLDER. Any name a player, a config, a server or a download
-// hands the engine to read or write under a folder (`exec`, `cfg_save`, a recording's folder, a
-// file a server offers) passes `stays_inside` first: no root (`/etc`, `\\host`), no drive (`C:`),
-// no `..` part, with `/` and `\` both read as separators on every platform, so a name written for
-// one system cannot climb out on another. An empty name and `.` parts are harmless and pass.
+// A FILE NAME THAT STAYS INSIDE ITS FOLDER. Any name a config, a server or a download hands the
+// engine to read or write under a folder (`exec` and `cfg_save` from a cfg or a server's line, a
+// recording's folder, a file a server offers) passes `stays_inside` first; the operator's own
+// typed lines and command line may name any file (console.hpp's `operators_words`): no root
+// (`/etc`, `\\host`), no drive (`C:`), no `..` part, with `/` and `\` both read as separators on
+// every platform, so a name written for one system cannot climb out on another. An empty name and
+// `.` parts are harmless and pass.
 //
 //   if (!core::stays_inside(name)) refuse: "name a file inside the game's folder";
 //

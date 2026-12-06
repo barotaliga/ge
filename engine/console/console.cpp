@@ -626,6 +626,10 @@ void Console::with_files(Reader read, const std::function<void()>& run) {
   config_ = std::move(config);
 }
 
+bool operators_words(Source source, const Origin& from) {
+  return source != Source::server && (from.file.empty() || from.file == kCommandLine);
+}
+
 bool Console::read_file(std::string_view name, std::string& text) const {
   if (!config_.empty() && name == kConfigFile) {
     std::ifstream in(config_, std::ios::binary);
@@ -635,7 +639,6 @@ bool Console::read_file(std::string_view name, std::string& text) const {
     text = ss.str();
     return true;
   }
-  if (!core::stays_inside(name)) return false;  // a root, a drive or a `..`: outside the folders
   if (reader_) return reader_(name, text);
   std::vector<std::filesystem::path> dirs = search_;
   if (dirs.empty()) dirs.emplace_back(".");
@@ -659,7 +662,6 @@ bool Console::write_file(std::string_view name, std::string_view text) const {
     out << text;
     return static_cast<bool>(out);
   }
-  if (!core::stays_inside(name)) return false;  // a root, a drive or a `..`: outside the folders
   if (writer_) return writer_(name, text);
   const std::filesystem::path dir = search_.empty() ? std::filesystem::path(".") : search_[0];
   std::error_code ec;
@@ -675,7 +677,7 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
   std::string file(name);
   if (std::filesystem::path(file).extension().empty()) file += ".cfg";
   std::string text;
-  const bool inside = core::stays_inside(file);
+  const bool inside = operators_words(source, from) || core::stays_inside(file);
   if (!inside || !read_file(file, text)) {
     Args where;
     where.where = from;
@@ -744,7 +746,7 @@ int Console::append_command_line(const std::vector<std::string>& args) {
   std::string cur;
   auto flush = [&] {
     if (!cur.empty()) {
-      append(cur, Source::local, Origin{"command line", 0});
+      append(cur, Source::local, Origin{std::string(kCommandLine), 0});
       ++n;
     }
     cur.clear();

@@ -330,7 +330,7 @@ void register_builtin_commands(Console& con) {
         const auto mine = [&game](std::string_view s) { return s == game; };
         const auto others = [&game](std::string_view s) { return s != game; };
         const auto pretty = [&c](const std::string& text) { return saved_pretty(c, text); };
-        if (!core::stays_inside(file)) {
+        if (!operators_words(a.source, a.where) && !core::stays_inside(file)) {
           c.error("couldn't write " + file + ": the name leads out of the game's folders",
                   "name a file inside them, without a drive, a leading / or ..");
           return;

@@ -1,5 +1,6 @@
 // Tests: a file name that stays inside its folder (engine/core/safe_path.hpp), and the console's
-// exec and cfg_save refusing one that does not. Plain names and folders inside pass; a root, a
+// exec and cfg_save refusing one that does not when a cfg or a server names it (the operator's own
+// typed lines and command line may name any file). Plain names and folders inside pass; a root, a
 // share, a drive and any `..` part are refused whichever separator they use.
 //
 // ge:summary Tests: safe file names: roots, drives and .. refused; exec and cfg_save refuse them
@@ -25,22 +26,32 @@ TEST(a_name_inside_its_folder_passes_and_one_that_climbs_does_not) {
     CHECK_MSG(!stays_inside(bad), bad);
 }
 
-TEST(exec_and_cfg_save_refuse_a_name_that_leaves_the_folder) {
+TEST(exec_and_cfg_save_refuse_a_cfgs_or_a_servers_name_that_leaves_the_folder) {
+  namespace gc = ge::console;
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_safe_path_test";
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir / "inside");
   std::ofstream(dir / "outside.cfg") << "set climbed 1\n";
-  ge::console::Console con;
+  std::ofstream(dir / "inside" / "climb.cfg") << "exec ../outside\ncfg_save ../written\n";
+  gc::Console con;
   con.set_search_path({dir / "inside"});
-  CHECK(!con.exec_file("../outside"));
-  con.execute("cfg_save ../written");
+  // A cfg's lines, and a server's, stay inside (a server may not run cfg_save at all).
+  CHECK(con.exec_file("climb"));
   con.run();
+  CHECK(!con.exec_file("../outside", gc::Source::server));
   CHECK(!std::filesystem::exists(dir / "written.cfg"));
-  CHECK(con.problems().size() == 2);
-  for (const ge::console::Problem& p : con.problems())
+  CHECK(con.cvars().find("climbed") == nullptr);
+  CHECK_MSG(con.problems().size() == 3, std::to_string(con.problems().size()));
+  for (const gc::Problem& p : con.problems())
     CHECK_MSG(p.what.find("leads out of the game's folders") != std::string::npos, p.what);
   con.execute("cfg_save fine");
   con.run();
   CHECK(std::filesystem::exists(dir / "inside" / "fine.cfg"));
+  // The operator's own words (typed, or the program's command line) may name any file.
+  CHECK(con.exec_file((dir / "outside.cfg").string(), gc::Source::local,
+                      gc::Origin{std::string(gc::kCommandLine), 0}));
+  CHECK(gc::operators_words(gc::Source::local, {}));
+  CHECK(!gc::operators_words(gc::Source::local, {"autoexec.cfg", 1}));
+  CHECK(!gc::operators_words(gc::Source::server, {}));
   std::filesystem::remove_all(dir);
 }

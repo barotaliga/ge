@@ -291,13 +291,13 @@ struct ServerGame {
   uint16_t default_port = 27500;
   uint16_t discovery_port = 0;    // the game's fixed LAN discovery port (0: no LAN answers)
   int max_clients = kMaxClients;  // the most `sv_maxclients` may be (at most kMaxClients)
-  const char* default_map = "";
-  // The name in the browser and the lobby while nothing sets `sv_hostname` (null: "server").
-  const char* default_hostname = nullptr;
-  const char* base_dir = "base";  // the base game directory, whose server.cfg is read first
   // The core's `timescale` and `fixedtime` (loop/game_speed.hpp, cheats): a dedicated server waits
   // its frames at the game's speed. Off: the game has none, or names them itself.
   bool game_speed = false;
+  const char* default_map = "";
+  // The name in the browser and the lobby while nothing sets `sv_hostname` (null: "server").
+  const char* default_hostname = nullptr;
+  const char* base_dir = "base";    // the base game directory, whose server.cfg is read first
   const GameRule* rules = nullptr;  // the game's own rules, `rule_count` of them
   int rule_count = 0;
   const SettingName* names = nullptr;  // the game's names for the core's settings, `name_count`

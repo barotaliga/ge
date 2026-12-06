@@ -4,6 +4,8 @@
 // ge:summary Tests for errors in a row: the fourth close behind the last is fatal
 // ge:keywords test error-storm drop-error fatal errors-in-a-row
 // ge:skill testing net
+#include <cstdint>
+
 #include "check.hpp"
 #include "server/error_storm.hpp"
 
@@ -11,7 +13,7 @@ namespace gs = ge::server;
 
 TEST(errors_spread_out_never_make_a_storm) {
   gs::ErrorStorm s;
-  for (int i = 0; i < 20; ++i) CHECK(!gs::error_storm(s, i * 150'000));
+  for (int i = 0; i < 20; ++i) CHECK(!gs::error_storm(s, int64_t{i} * 150'000));
 }
 
 TEST(the_fourth_close_behind_the_last_is_fatal_and_the_count_starts_again) {

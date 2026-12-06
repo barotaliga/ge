@@ -6,6 +6,7 @@
 // ge:summary Tests for the renderer's debug views: the cvars, r_speeds and the list commands
 // ge:keywords test debug-views r_showtris r_speeds imagelist modellist asset-lists
 // ge:skill testing render
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -86,7 +87,7 @@ TEST(the_lists_print_sorted_rows_filtered_with_the_total_last) {
   gr::AssetLists lists;
   lists.images = [] {
     return std::vector<gr::AssetRow>{{"walls/brick", 2048, "32x16 rgba"},
-                                     {"sky/clouds", 3u * 1024u * 1024u, "1024x1024 rgba"},
+                                     {"sky/clouds", uint64_t{3} * 1024 * 1024, "1024x1024 rgba"},
                                      {"walls/metal", 1024, ""}};
   };
   gr::add_asset_list_commands(con, lists);
