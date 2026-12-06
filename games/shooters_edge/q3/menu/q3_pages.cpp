@@ -20,7 +20,11 @@
 // - ESCAPE in an arena opens the in-game page `game` (`MenuTable::in_level`): start (the side
 //   joined), bots added and removed, setup, the server's settings, the arena restarted or left.
 // - ADD BOTS picks a bot by name from the packs' bot lists, its skill in the game's five words and
-//   its side in a team game; ACCEPT adds it and the page stays for the next.
+//   its side in a team game; ACCEPT adds it and the page stays for the next. The bot joins the
+//   server this machine started (`hostline`): a window plays its own matches on that server.
+// - REMOVE BOTS picks a bot of the match joined by name; DELETE sends it away (`kickbot`). TEAM
+//   ORDERS picks Everyone or a bot of the player's side, then an order of the game type, said in
+//   team chat (`teamorder`). Both read the match as the game's screen keeps it (q3_roster.hpp).
 // - GAME SERVER (the hosting page) asks the game type in the game's four (free for all,
 //   tournament, team deathmatch, capture the flag) in place of Quake's rows for deathmatch or
 //   cooperative, teamplay and the monsters' skill.
@@ -36,6 +40,7 @@
 // ge:keywords hosting-page game-type g_gametype handicap crosshair simple-items marks brass
 // ge:keywords dynamic-lights fast-sky bots restart specify-server address port connect
 // ge:keywords choose-level single-player tiers training final fight skirmish add-bots bot-skill
+// ge:keywords remove-bots team-orders kickbot teamorder
 // ge:skill ui console
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include <algorithm>
@@ -44,6 +49,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
@@ -316,14 +322,11 @@ constexpr Entry kQ3[] = {
 
     // ESCAPE in an arena.
     row(Door{"game", "start", "START", "team", "Pick your side and play.", "team"}),
-    row(Door{"game", "addbot", "ADD BOTS", "addbots", "Bots join the arena, by name.", "addbot"}),
-    row(Order{"game", "kickbots", "REMOVE BOTS", "kick allbots", "kick",
-              "Every bot leaves the arena."}),
-    {.page = "game",
-     .id = "orders",
-     .text = "TEAM ORDERS",
-     .hint = "Tell your team's bots what to do.",
-     .needs = "teamorders"},
+    row(Door{"game", "addbot", "ADD BOTS", "addbots", "Bots join the arena, by name.", "hostline"}),
+    row(Door{"game", "removebots", "REMOVE BOTS", "removebots", "Bots leave the arena, by name.",
+             "kickbot"}),
+    row(Door{"game", "orders", "TEAM ORDERS", "orders", "Tell your team's bots what to do.",
+             "teamorder"}),
     row(Door{"game", "options", "SETUP", "options", "You, your keys, the picture and the game."}),
     row(Door{"game", "server", "SERVER INFO", "server", "The rules of this match.", "sv"}),
     row(Order{"game", "restart", "RESTART ARENA", "map_restart", "map_restart",
@@ -469,9 +472,45 @@ constexpr Entry kQ3[] = {
      .id = "accept",
      .text = "ACCEPT",
      .hint = "The bot joins the arena.",
-     .line = "addbot {bot} {skill} {side}",
-     .needs = "addbot"},
+     .line = "hostline addbot {bot} {skill} {side}",
+     .needs = "hostline"},
     leave("addbots"),
+
+    // REMOVE BOTS: a bot of the match by name; DELETE sends it away and the page stays for the
+    // next (`fill_remove_bots` fills the names from the match joined).
+    {.page = "removebots",
+     .id = "bot",
+     .text = "BOT",
+     .kind = ItemKind::choice,
+     .hint = "The bot that leaves."},
+    {.page = "removebots",
+     .id = "delete",
+     .text = "DELETE",
+     .hint = "The bot leaves the arena.",
+     .line = "kickbot {bot}",
+     .needs = "kickbot"},
+    leave("removebots"),
+
+    // TEAM ORDERS: Everyone or one of the team's bots, then the order, said in team chat
+    // (`fill_orders` fills both rows from the match joined).
+    {.page = "orders",
+     .id = "who",
+     .text = "WHO",
+     .kind = ItemKind::choice,
+     .hint = "Everyone on your team, or one of its bots."},
+    {.page = "orders",
+     .id = "order",
+     .text = "ORDER",
+     .kind = ItemKind::choice,
+     .hint = "What they are to do."},
+    {.page = "orders",
+     .id = "give",
+     .text = "GIVE ORDER",
+     .hint = "Said to your team.",
+     .line = "teamorder {who} {order}",
+     .needs = "teamorder",
+     .closes = true},
+    leave("orders"),
 
     // START: the side joined.
     row(Order{"team", "red", "JOIN RED", "team red", "team", "Play for the red team."}),
@@ -508,6 +547,8 @@ constexpr PageTitle kQ3Pages[] = {
     {"quit", "EXIT GAME"},
     {"team", "START"},
     {"addbots", "ADD BOTS"},
+    {"removebots", "REMOVE BOTS"},
+    {"orders", "TEAM ORDERS"},
     {"game", ""},
 };
 
@@ -716,6 +757,39 @@ void fill_add_bots(const Host& host, ge::ui::Page& page) {
       accept->disabled = accept->disabled || bot->disabled;
 }
 
+// REMOVE BOTS's rows: the bots of the match joined, by label (q3/hud/q3_roster.hpp).
+void fill_remove_bots(ge::ui::Page& page) {
+  if (page.id != "removebots") return;
+  ge::ui::Item* bot = page.find("bot");
+  offer(bot, hud::q3_roster_bots(hud::q3_roster()));
+  if (ge::ui::Item* del = page.find("delete"); del != nullptr && bot != nullptr)
+    del->disabled = del->disabled || bot->disabled;
+}
+
+// TEAM ORDERS's rows: Everyone and the bots on the player's side, and the orders of the game type.
+void fill_orders(ge::ui::Page& page) {
+  if (page.id != "orders") return;
+  const hud::Q3Roster& roster = hud::q3_roster();
+  std::vector<std::string> who{"Everyone"};
+  for (std::string& bot : hud::q3_roster_bots(roster, hud::q3_roster_own_team(roster)))
+    who.push_back(std::move(bot));
+  offer(page.find("who"), std::move(who));
+  offer(page.find("order"), hud::q3_order_names(roster.game_type));
+}
+
+// The in-game page: TEAM ORDERS only in a team game the player plays in, REMOVE BOTS only with a
+// bot in the match.
+void fill_in_game(ge::ui::Page& page) {
+  if (page.id != "game") return;
+  const hud::Q3Roster& roster = hud::q3_roster();
+  constexpr int kTeamGame = 3, kWatching = 3;
+  if (ge::ui::Item* orders = page.find("orders"))
+    orders->disabled = orders->disabled || roster.game_type < kTeamGame ||
+                       hud::q3_roster_own_team(roster) == kWatching;
+  if (ge::ui::Item* remove = page.find("removebots"))
+    remove->disabled = remove->disabled || hud::q3_roster_bots(roster).empty();
+}
+
 // The game type GAME SERVER's row shows, by the number the rules read (0 while it has none).
 int host_game(const ge::ui::Page& page) {
   const ge::ui::Item* type = page.find("g_gametype");
@@ -751,6 +825,9 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_levels(host, page);
   fill_skill(host, page);
   fill_add_bots(host, page);
+  fill_remove_bots(page);
+  fill_orders(page);
+  fill_in_game(page);
   fill_host(host, page);
 }
 
