@@ -447,7 +447,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const float far = sq_len(to);
   const Q3BrainArm* arm = q3_brain_arm(br, m.weapon);
   if (arm != nullptr && arm->close && far > sq(60)) return;
-  if (!q3_brain_in_view(m.view, far < sq(100) ? 120 : 50, gc::q3_to_angles(to))) return;
+  if (!q3_brain_in_view(m.view, far < sq(100) ? 120.0f : 50.0f, gc::q3_to_angles(to))) return;
   const sh::Vec3f none{};
   const gc::Q3Trace clear =
       q3_brain_trace(br, m.eye, none, none, m.aim_at, m.client, gc::kQ3Solid | gc::kQ3PlayerClip);

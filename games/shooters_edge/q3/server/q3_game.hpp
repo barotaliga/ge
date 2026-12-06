@@ -305,6 +305,7 @@ struct Q3Game {
   // What the rules ask of the server since it last looked: texts for clients, lines for its own
   // console (a restart, a vote's command), clients to drop, lines to print.
   std::vector<Q3ClientText> out;
+  size_t out_heard = 0;  // the texts of `out` the bots' brains have heard (q3_brain_hear)
   std::vector<std::string> console;
   std::vector<Q3ClientText> drops;
   std::string printed;

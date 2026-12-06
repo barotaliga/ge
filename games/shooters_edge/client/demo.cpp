@@ -218,6 +218,7 @@ DemoRead next_client(Demo& d, std::string& error) {
         c.up = i16(at + 20);
         c.buttons = b[at + 22];
         c.impulse = b[at + 23];
+        if (d.outgoing >= 0) c.sequence = d.outgoing++;
         d.state.commands.push_back(c);
       }
       at += static_cast<size_t>(d.cmd_size);
@@ -226,7 +227,9 @@ DemoRead next_client(Demo& d, std::string& error) {
         d.state.angles = {f32_at(b, at), f32_at(b, at + 4), f32_at(b, at + 8)};
       d.pos = at + 12;
     } else if (type == 2) {
+      // The sequences: the outgoing one the next command's packet takes, then the incoming one.
       if (at + 8 > b.size()) return DemoRead::end;
+      d.outgoing = u32_at(b, at) & 0x7FFFFFFFu;
       d.pos = at + 8;
     } else if (type == 1) {
       if (at + 4 > b.size()) return DemoRead::end;
@@ -242,6 +245,7 @@ DemoRead next_client(Demo& d, std::string& error) {
       const uint32_t seq = u32_at(b, at);
       if (seq == 0xFFFFFFFFu) continue;  // out of band: no messages for the game
       d.incoming = seq & 0x7FFFFFFFu;
+      d.state.acked = u32_at(b, at + 4) & 0x7FFFFFFFu;
       DemoMsg m{std::span<const uint8_t>(b).subspan(at + 8, static_cast<size_t>(len) - 8)};
       if (!read_client_messages(d, m, error)) {
         error += " (in the packet" + at_offset(rec) + ")";

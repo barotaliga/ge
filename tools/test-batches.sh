@@ -6,6 +6,11 @@
 #
 #   tools/test-batches.sh <preset> <batch-size> [wrapper...]
 #   tools/test-batches.sh debug 150 xvfb-run -a    # each ctest run under the wrapper
+#   TEST_BATCHES_SKIP='^labs_smoke_' tools/test-batches.sh debug 200   # the labs' smoke run elsewhere
+#
+# TEST_BATCHES_SKIP is a regex of the leftover tests (those no batch named) that this run leaves
+# out because another job runs them: CI's debug row hands its labs' smoke slices to two jobs of
+# their own (.github/workflows/ci.yml), which a single job could not fit in its time limit.
 #
 # Exits non-zero when any build or any test failed; every batch runs either way, so one round
 # names every failure.
@@ -45,7 +50,13 @@ for ((i = 0; i < ${#exes[@]}; i += size)); do
 done
 
 rest=()
-for t in "${all_tests[@]}"; do [[ -n "${is_exe[$t]:-}" ]] || rest+=("$t"); done
+skip="${TEST_BATCHES_SKIP:-}"
+for t in "${all_tests[@]}"; do
+  [[ -n "${is_exe[$t]:-}" ]] && continue
+  if [[ -n "$skip" && "$t" =~ $skip ]]; then continue; fi
+  rest+=("$t")
+done
+if [[ -n "$skip" ]]; then echo "test-batches: leaving out the leftover tests matching $skip (another job runs them)"; fi
 if ((${#rest[@]} > 0)); then
   echo "test-batches: the ${#rest[@]} tests no batch named"
   regex="^($(IFS='|'; echo "${rest[*]}"))\$"
