@@ -634,27 +634,6 @@ void hide_launcher(Fighter& f, const Stats& st, bool seen_now, double t, ai::Why
   }
 }
 
-// What a trained net's view is told it carries (net_view.hpp `NetArms`): the weapons by their
-// number (2..8), the arsenal's first four ammunitions (shells, nails, rockets, cells), its health
-// and armour.
-sb::NetArms net_arms(const Fighter& f, const Stats& st) {
-  sb::NetArms a;
-  a.known = true;
-  for (const BotWeapon& w : f.arsenal->weapons)
-    if (w.number >= 2 && w.number <= sb::kNetWeaponSlots && (st.items & w.bit) != 0)
-      a.owned |= static_cast<uint8_t>(1u << (w.number - 2));
-  const auto count = [&](int i) {
-    return i < f.arsenal->ammo_count ? static_cast<int>(st.ammo[i]) : 0;
-  };
-  a.shells = count(0);
-  a.nails = count(1);
-  a.rockets = count(2);
-  a.cells = count(3);
-  a.health = static_cast<int>(st.health);
-  a.armour = static_cast<int>(st.armor);
-  return a;
-}
-
 void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st, ai::Why* why) {
   const double t = s.sv.time;
   const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
@@ -668,16 +647,11 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   watch_bridges(f, s, me);
   const sh::Vec3f eye{self.origin.x, self.origin.y, self.origin.z + f.bot.senses.set.view_height};
   // (net) The weapon a trained net at the hands would fire with here, among those loaded.
-  f.net_slot = 0;
-  if (f.bot.net.net && f.bot.pilot.world != nullptr) {
-    uint32_t ready = 0;
-    for (const BotWeapon& w : f.arsenal->weapons)
-      if (w.number >= 1 && w.number <= sb::kNetWeaponSlots && loaded(st, w))
-        ready |= 1u << w.number;
-    f.net_slot = sb::net_pilot_weapon(f.bot.net, *f.bot.pilot.world, self.origin, self.velocity,
-                                      sb::pilot_path(f.bot.pilot.pilot, self.origin), f.bot.yaw,
-                                      f.bot.pitch, ready);
-  }
+  f.net_slot = f.bot.net.net && f.bot.pilot.world != nullptr
+                   ? sb::net_pilot_weapon(f.bot.net, *f.bot.pilot.world, self.origin, self.velocity,
+                                          sb::pilot_path(f.bot.pilot.pilot, self.origin), f.bot.yaw,
+                                          f.bot.pitch, net_ready(st))
+                   : 0;
 
   // Where it can get to from here, worked out once a second (a teleporter or a drop is one way).
   if (f.reach_at < 0 || t - f.reach_at >= 1) {
@@ -1406,7 +1380,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   const int me = slot + 1;
   const Stats st = read_stats(s, me, *f.arsenal);
   const double t = s.sv.time;
-  f.bot.net.arms = net_arms(f, st);
+  f.bot.net.arms = net_arms(st);
   f.bot.pilot.grenade_ready = st.weapon == f.arsenal->lob;  // a grenade jump fires with it in hand
   // A rocket out of a pit with this; under `rjready` ready to fire too (its refire over).
   f.bot.pilot.rocket_ready =
