@@ -88,6 +88,7 @@ struct Play final : DemoModuleState {
   // The team's lines said so far, and the last few of them (line n at n's place in the ring).
   int32_t team_said = 0;
   std::array<std::string, kQ3TeamSaidKept> team_lines;
+  std::vector<Q3TeamMate> mates;  // as the last `tinfo` told
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -219,6 +220,23 @@ void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
   }
 }
 
+// The team mates the server tells of: a count, then six numbers a mate. A short line keeps the
+// mates it holds whole.
+void read_mates(Play& p, const std::vector<std::string>& words) {
+  const auto number = [&words](size_t i) {
+    return i < words.size() ? int32_t(net::q3_number(words[i])) : 0;
+  };
+  const size_t told = size_t(std::clamp(number(1), 0, int32_t(kQ3TeamMatesMost)));
+  p.mates.clear();
+  for (size_t i = 0; i < told && 2 + i * 6 + 5 < words.size(); ++i) {
+    const size_t at = 2 + i * 6;
+    const int32_t client = number(at);
+    if (client < 0 || client >= gc::kQ3MaxClients) continue;
+    p.mates.push_back({client, number(at + 1), number(at + 2), number(at + 3), number(at + 4),
+                       number(at + 5)});
+  }
+}
+
 // Which of a team vote's two string sets the recording's player reads: 0 red's, 1 blue's, -1
 // none (off a team, or watching).
 int own_vote_side(const net::Q3GameState& g) {
@@ -279,6 +297,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     s.centre = rest;
   else if (words[0] == "scores")
     read_scores(s, p, words);
+  else if (words[0] == "tinfo")
+    read_mates(p, words);
 }
 
 // A sound's file kept for as long as the program runs, so a started sound may name it. Two
@@ -492,6 +512,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->killer = p.killer;
   view->team_said = p.team_said;
   view->team_lines = p.team_lines;
+  view->mates = p.mates;
   view->killed_at = p.killed_at;
   const std::vector<std::string>& words = stream.game.strings;
   const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
@@ -511,6 +532,9 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->vote_yes = number(kQ3CsVoteYes);
   view->vote_no = number(kQ3CsVoteNo);
   view->vote_text = words[size_t(kQ3CsVoteText)];
+  view->places.assign(size_t(kQ3LocationsMost), std::string());
+  for (size_t i = 1; i < size_t(kQ3LocationsMost); ++i)
+    view->places[i] = words[size_t(kQ3CsLocations) + i];
   if (const int side = own_vote_side(stream.game); side >= 0) {
     view->team_vote_since = number(kQ3CsTeamVoteTime + side);
     view->team_vote_yes = number(kQ3CsTeamVoteYes + side);

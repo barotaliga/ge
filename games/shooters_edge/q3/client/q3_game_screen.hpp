@@ -107,6 +107,7 @@ class Q3GameScreen final : public GameScreen {
   std::string fragged_by_;
   std::string last_centre_;
   int32_t team_said_ = 0;  // the view's count of team lines as last taken
+  std::vector<hud::Q3HudMate> mates_;  // the view's team mates as the HUD reads them
 };
 
 // Quake III Arena's row's make_screen.

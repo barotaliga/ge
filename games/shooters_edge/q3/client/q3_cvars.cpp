@@ -104,6 +104,10 @@ constexpr Whole kWholes[] = {
     {"cg_teamchatheight", "0", "How many of the team's last lines the team chat box holds.",
      "0: no box (the default); 1..8: that many lines over the status bar in a team game", 0,
      hud::kQ3TeamChatMost, &hud::Q3HudSwitches::team_chat_lines},
+    {"cg_drawteamoverlay", "0",
+     "Where your team mates' names, places, health, armour and weapons are listed in a team game.",
+     "0: nowhere (the default); 1: upper right; 2: lower right; 3: lower left", 0, 3,
+     &hud::Q3HudSwitches::team_overlay},
 };
 struct Measure {
   const char* name;

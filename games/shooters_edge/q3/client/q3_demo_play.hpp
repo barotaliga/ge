@@ -17,7 +17,8 @@
 //                 (games/shooters_edge/q3/defs/q3_trajectory.hpp), its frame, flags and looping
 //                 sound
 //   lines         `print` and `chat` and `tchat` as prints, `cp` as the centre message; the
-//                 last `tchat` lines kept for the team chat box too
+//                 last `tchat` lines kept for the team chat box too; `tinfo` as the team mates'
+//                 places, health, armour, weapons and powers
 //   sounds        an entity's sound events (a named sound at it; one heard everywhere)
 //   its own view  the whole player state and the match's words, for the game's own HUD
 //                 (`Q3DemoView`, the state's `module_view`)
@@ -102,6 +103,13 @@ struct Q3PlayerCard {
   int32_t team = 0, bot_skill = 0, handicap = 100, wins = 0, losses = 0;
 };
 
+// A team mate as the server last told of him (`tinfo`): his slot, the number of the place he is
+// at (a name among the level's places), his health, armour, weapon and powers (a bit a power).
+struct Q3TeamMate {
+  int32_t client = 0, place = 0, health = 0, armour = 0, weapon = 0, powers = 0;
+};
+constexpr size_t kQ3TeamMatesMost = 32;  // the mates a `tinfo` is read for at most
+
 // How many of the team's last lines a view carries.
 constexpr int32_t kQ3TeamSaidKept = 8;
 struct Q3DemoView final : DemoModuleView {
@@ -132,6 +140,10 @@ struct Q3DemoView final : DemoModuleView {
   // `team_lines[n % kQ3TeamSaidKept]`.
   int32_t team_said = 0;
   std::array<std::string, kQ3TeamSaidKept> team_lines;
+  // The player's team mates as last told (in the server's order) and the names of the level's
+  // places by number (0 and an unnamed one empty).
+  std::vector<Q3TeamMate> mates;
+  std::vector<std::string> places;
 };
 // The module's `view_between`: `to`'s view with its scene glided back towards `from`'s
 // (q3_scene.hpp's `q3_scene_glide`); the rest is `to`'s.
@@ -148,6 +160,7 @@ inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsV
                      kQ3CsVoteText = 9, kQ3CsVoteYes = 10, kQ3CsVoteNo = 11, kQ3CsLevelStart = 21,
                      kQ3CsFlagStatus = 23;
 // A team's vote: two strings of each kind, red's then blue's.
+inline constexpr int kQ3CsLocations = kQ3CsPlayers + 64, kQ3LocationsMost = 64;
 inline constexpr int kQ3CsTeamVoteTime = 12, kQ3CsTeamVoteText = 14, kQ3CsTeamVoteYes = 16,
                      kQ3CsTeamVoteNo = 18;
 inline constexpr int kQ3NamedModels = 256, kQ3NamedSounds = 256;

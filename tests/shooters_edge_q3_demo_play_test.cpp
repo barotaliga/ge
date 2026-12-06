@@ -319,6 +319,25 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   CHECK(view->team_lines[size_t(3 % cl::kQ3TeamSaidKept)] == "(Bo): 2");
 }
 
+TEST(the_team_mates_told_of_and_the_levels_places_are_read) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(voted({{"cs 609 \"Red Base\"", "tinfo 2  3 1 85 30 2 2  7 0 -5 0 9 0"},
+                             {"tinfo 3  4 1 50 50 3 0"}}),
+                      d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+  CHECK(view != nullptr && view->mates.size() == 2 && view->places.size() == 64);
+  CHECK(view->places[1] == "Red Base" && view->places[2].empty());
+  CHECK(view->mates[0].client == 3 && view->mates[0].place == 1 && view->mates[0].health == 85);
+  CHECK(view->mates[0].armour == 30 && view->mates[0].weapon == 2 && view->mates[0].powers == 2);
+  CHECK(view->mates[1].client == 7 && view->mates[1].health == -5 && view->mates[1].weapon == 9);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  view = cl::q3_demo_view(d.state);
+  // A line telling of three that holds one: the one it holds.
+  CHECK(view != nullptr && view->mates.size() == 1 && view->mates[0].client == 4);
+}
+
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   cl::Demo d;
   std::string error;
