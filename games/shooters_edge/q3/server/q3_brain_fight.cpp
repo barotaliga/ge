@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_q3_brain_test.cpp
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
@@ -581,6 +582,23 @@ Q3BotMoveResult q3_brain_attack_move(Q3Brains& br, Q3Mind& m) {
   return none;
 }
 
+// HELD ITEMS: used in a fight once hurt enough, by the bot folder's rows.
+
+void q3_brain_use_held(Q3Brains& br, Q3Mind& m) {
+  const int32_t health = q3_brain_held(br, m, br.health_slot);
+  const int32_t flags =
+      (1 << gc::kQ3PowerRedFlag) | (1 << gc::kQ3PowerBlueFlag) | (1 << gc::kQ3PowerNeutralFlag);
+  bool carrying = false;
+  for (size_t p = 0; p < std::size(m.ps.powerups); ++p)
+    carrying = carrying || (((1 << p) & flags) != 0 && m.ps.powerups[p] != 0);
+  for (size_t k = 0; k < br.arms.held.size() && k < br.held_slots.size(); ++k) {
+    const Q3BrainHeld& h = br.arms.held[k];
+    if (health >= h.below || q3_brain_held(br, m, br.held_slots[k]) <= 0) continue;
+    if (h.not_with_flag && carrying) continue;
+    q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
+  }
+}
+
 // GETTING UNSTUCK.
 
 namespace {
@@ -606,9 +624,15 @@ void drop_goal_when_stuck(Q3Mind& m, float now) {
   }
 }
 
+// Whether entity `n` is a brush model of the map (a door, a gate, a platform).
+bool brush_thing(const Q3Brains& br, int32_t n) {
+  return n > 0 && n < br.game->level.entity_count && br.game->ents[n].in_use &&
+         br.game->ents[n].r.brush_model;
+}
+
 }  // namespace
 
-void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r) {
+void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, bool may_open) {
   const float now = q3_brain_now(br);
   if (!r.blocked) {
     m.unblocked_at = now;
@@ -625,6 +649,11 @@ void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r) {
     r.failure = false;
     return;
   }
+  // A door or a gate: opened by what opens it; walked round as well while standing on something
+  // or off the routes.
+  if (may_open && brush_thing(br, r.blocker) && q3_brain_open_for(br, m, r.blocker) &&
+      (r.flags & q3mr::kOnObstacle) == 0 && q3_brain_area_has_ways(br, m.area))
+    return;
   // Sidestep round what is in the way; if that side is shut too, back off the other way.
   const bool left = (m.bits & q3mind::kAvoidRight) != 0;
   const sh::Vec3f aside = left ? sh::Vec3f{-ahead.y, ahead.x, 0} : sh::Vec3f{ahead.y, -ahead.x, 0};

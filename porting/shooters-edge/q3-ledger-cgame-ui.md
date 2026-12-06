@@ -162,7 +162,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.prevskin | `prevskin` | the test model's skin before | missing | rank 3: no such command |
 | cmd.viewpos | `viewpos` | prints the map, the eye's place and the yaw: `(x y z) : yaw` | done | `games/shooters_edge/client/place_seen.cpp` (the same meaning in our words) |
 | cmd.+scores | `+scores` / `-scores` | the scoreboard while held; asks the server for scores when the last are two seconds old | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+scores` runs our `+showscores`; the screen asks a joined server for its scores every two seconds (`games/shooters_edge/q3/client/q3_game_screen.cpp`) |
-| cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | missing | rank 2: narrows to `cg_zoomfov` and slows the mouse by the lens's share, but at once, not over 150 ms (`genres/shooter/controls.cpp`) |
+| cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | done | `genres/shooter/controls.cpp` (the lens and the slower mouse), the 150 ms ease `games/shooters_edge/q3/client/q3_game_screen.cpp` (`q3_zoom_lens`; the mouse slows at once, and a new `fov` typed eases too) |
 | cmd.sizeup | `sizeup` | the view ten larger | missing | rank 3: ours moves `viewsize` between HUD looks (`games/shooters_edge/hud/layout.cpp`); the view is not resized |
 | cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
@@ -531,7 +531,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | view.land | the landing dip | the eye dips after a fall and comes back over 450 ms | done | T, `q3_land_dip` (`q3/defs/q3_held.hpp`): a snapshot's eye (`q3_demo_play.cpp`) and the eye run ahead (`q3_land_eye`, `q3/net/q3_remote.cpp`); the held weapon dips a quarter more |
 | view.duck | crouching | the eye's height change is spread over 100 ms | missing | rank 3: verify: the eye steps to the new height |
 | view.dead | the view when dead | the eye lies low, rolled over, turned toward the killer | done | rolled 40, looking 15 up, turned to the state's dead yaw (`q3_view_motion`) |
-| view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | missing | rank 2: as `cmd.+zoom`: the lens and the slower mouse are there, the 150 ms ease is not |
+| view.zoom | the zoom | the field of view narrows to `cg_zoomfov` over 150 ms and the mouse slows by the same share | done | as `cmd.+zoom` |
 | view.fov.fixed | a server's fixed field of view | a server flag holds every client at 90 degrees | missing | rank 3: not held |
 | view.underwater | the view under water | the field of view wavers slowly | missing | rank 3: not played |
 | view.thirdperson | third person | the eye behind the figure by `cg_thirdPersonRange` and angle, kept out of walls | missing | rank 3: our own chase camera does it under our names (`cam_thirdperson`) |

@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "core/prng.hpp"
@@ -39,6 +40,7 @@ enum class Q3Mood : uint8_t {
   chasing,
   retreating,
   grabbing,  // a near goal in the middle of a fight
+  opening,   // to a button, a trigger or a spot to shoot from, so a door opens
 };
 
 // What the brain knows of a weapon in the bot folder's list, by its number there.
@@ -106,6 +108,19 @@ inline constexpr int32_t kStrafeRight = 1, kAttacked = 2, kAvoidRight = 16, kVie
                          kSuicidal = 64;
 }
 
+// A way opened by a button, a trigger or a shot: where to go, what to shoot, and the routing
+// areas of the door shut while it goes (the door is in the way until it opens).
+struct Q3Opener {
+  Q3BotGoal goal;  // the button, the trigger or the spot to shoot from; `entity` the thing itself
+  bool shoot = false;
+  ge::shooter::Vec3f target;    // where to shoot
+  ge::shooter::Vec3f thing_at;  // where the thing stood when the bot set off (moved: done)
+  int32_t weapon = 0;
+  std::vector<int32_t> shut;
+  bool is_shut = false;
+  float give_up_at = 0, set_off_at = 0;
+};
+
 struct Q3Mind {
   int32_t client = 0;
   int32_t character = 0;
@@ -151,6 +166,11 @@ struct Q3Mind {
   int32_t killed = -1;  // the last player it killed
   int32_t health_seen = 0, health_last_thought = 0, hits_last_thought = 0;
   std::vector<int32_t> events_seen;  // per entity: the event time last read
+  // The ways it is opening, the last on top, and those it went for lately (entity, given up).
+  std::vector<Q3Opener> openers;
+  std::vector<std::pair<int32_t, float>> opened;
+  int32_t foreseen_goal_area = 0;  // the goal its route was last looked along for doors
+  float foreseen_at = -100;
 };
 
 struct Q3Brains {
@@ -170,6 +190,7 @@ struct Q3Brains {
   // Inventory slots the item list does not name, from the bot folder's inventory header.
   int32_t health_slot = -1, armor_slot = -1, enemy_far_slot = -1, enemy_up_slot = -1,
           suit_slot = -1, keen_power_slot = -1;
+  std::vector<int32_t> held_slots;  // by `arms.held`
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
   ge::core::Rng rng = ge::core::make_rng(0x0b7a1);
 };
@@ -221,7 +242,25 @@ bool q3_brain_wants_rocket_jump(Q3Brains& br, const Q3Mind& m);
 void q3_brain_aim(Q3Brains& br, Q3Mind& m);
 void q3_brain_trigger(Q3Brains& br, Q3Mind& m);
 Q3BotMoveResult q3_brain_attack_move(Q3Brains& br, Q3Mind& m);
-void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r);
+// Walking round what is in the way; with `may_open`, a door or a gate is opened first.
+void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, bool may_open);
 ge::shooter::Vec3f q3_brain_roam(Q3Brains& br, const Q3Mind& m);
+// A held item used when hurt in a fight.
+void q3_brain_use_held(Q3Brains& br, Q3Mind& m);
+
+// Doors and buttons (q3_brain_doors.cpp).
+// Sets off to open what entity `blocker` (a door, a gate) needs; true when it has an opener on its
+// stack for it, now or already.
+bool q3_brain_open_for(Q3Brains& br, Q3Mind& m, int32_t blocker);
+// Looks along the route to `goal` (when the goal changed, else every six seconds) for a door
+// that has to be opened first; true when it set off to open one.
+bool q3_brain_foresee_doors(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal);
+// Takes the top opener off the stack (it was opened or given up), its door's areas opened again.
+void q3_brain_drop_opener(Q3Brains& br, Q3Mind& m);
+void q3_brain_drop_openers(Q3Brains& br, Q3Mind& m);
+// Whether the bot map's area `area` has ways out (a bot there is on the routes).
+bool q3_brain_area_has_ways(const Q3Brains& br, int32_t area);
+// The weapon to shoot a button with (0: none loaded).
+int32_t q3_brain_opening_weapon(const Q3Brains& br, const Q3Mind& m);
 
 }  // namespace shooters_edge::server
