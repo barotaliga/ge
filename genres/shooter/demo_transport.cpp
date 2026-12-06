@@ -118,10 +118,13 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                 (p.track < 0 ? " (the lowest slot playing)" : ""));
       });
   console.set_command_related("demo_track", "autotrack");
-  console.add_command("demo_pause", "demo_pause: Pauses or plays the demo playing.",
-                      [&p](Con& c, const CArgs&) {
-                        p.paused = !p.paused;
-                        c.print(p.paused ? "demo paused" : "demo playing");
+  console.add_command("demo_pause",
+                      "demo_pause [0|1]: Pauses or plays the demo playing; 1 holds it, 0 plays it.",
+                      [&p](Con& c, const CArgs& a) {
+                        const bool was = p.paused;
+                        p.paused = a.size() > 1 ? a[1] != "0" : !p.paused;
+                        if (a.size() < 2 || p.paused != was)
+                          c.print(p.paused ? "demo paused" : "demo playing");
                       });
   console.set_command_related("demo_pause", "demo_speed demo_seek");
   console.add_command(

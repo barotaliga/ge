@@ -48,7 +48,9 @@ ROWS_MAGIC_PLAIN = b"GEROWS1\0"  # the older plain form, still read
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
-MATCH_INPUTS = {6: (108, 118)}
+MATCH_INPUTS = {6: (108, 118), 7: (108, 118)}
+# A pick a recording does not tell (the weapon fired with, from a server recording): no loss, no score.
+UNKNOWN = 255
 
 
 def read_rows(path):
@@ -188,22 +190,27 @@ def main():
     def loss_of(scores, y):
         total = 0.0
         for h in range(len(sizes)):
-            total = total + torch.nn.functional.cross_entropy(scores[:, starts[h] : starts[h + 1]], y[:, h])
+            known = y[:, h] != UNKNOWN
+            if known.any():
+                total = total + torch.nn.functional.cross_entropy(scores[known, starts[h] : starts[h + 1]], y[known, h])
         return total
 
     def agreement():
         net.eval()
         right = torch.zeros(len(sizes), device=device)
+        told = torch.zeros(len(sizes), device=device)
         with torch.no_grad():
             for i in range(0, len(x_held), 65536):
                 scores = net(x_held[i : i + 65536])
                 for h in range(len(sizes)):
                     pick = scores[:, starts[h] : starts[h + 1]].argmax(dim=1)
-                    right[h] += (pick == y_held[i : i + 65536, h]).sum()
+                    y = y_held[i : i + 65536, h]
+                    right[h] += (pick == y).sum()
+                    told[h] += (y != UNKNOWN).sum()
         net.train()
-        return (right / len(x_held)).tolist()
+        return (right / told.clamp(min=1)).tolist()
 
-    names = ["move", "jump", "attack", "yaw", "pitch"]
+    names = ["move", "jump", "fire", "yaw", "pitch"]
     began = time.time()
     for epoch in range(args.epochs):
         order = torch.randperm(len(x_train))

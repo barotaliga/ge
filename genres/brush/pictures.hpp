@@ -51,6 +51,17 @@ struct MapPicture {
   float opacity = -1;
   bool hidden = false;
   std::vector<uint8_t> glow;
+  // `shine`: one byte a texel of `rgba` (empty: none) where its material shines or reflects
+  // (material_face.hpp's MaterialFace::shine and ::reflection): the highlight and the reflection
+  // are laid times this, 255 their whole colour. Never with `glow`.
+  // - `reflection`: the picture laid by the view's reflection (RGBA8, `reflection_width` x
+  //   `reflection_height`; empty: none), `reflection_name` its file, lit by the map's light when
+  //   `reflection_lit`.
+  std::vector<uint8_t> shine;
+  std::string reflection_name;
+  std::vector<uint8_t> reflection;
+  uint32_t reflection_width = 0, reflection_height = 0;
+  bool reflection_lit = false;
 };
 
 // Every texture's pictures in a 29 or BSP2 map file; none for another family.

@@ -145,6 +145,84 @@ TEST(damage_is_refused_with_the_place_and_nothing_half_read) {
   CHECK(error.find("player slot") != std::string::npos);
 }
 
+// `hands` with weapons: a pick puts the weapon in hand, and fire held shoots it every few commands.
+std::vector<rp::PlayerCommand> armed(uint32_t seed, int players, int count) {
+  std::vector<rp::PlayerCommand> out = hands(seed, players, count);
+  std::vector<uint32_t> in_hand(static_cast<size_t>(players), 0);
+  for (size_t i = 0; i < out.size(); i++) {
+    rp::PlayerCommand& c = out[i];
+    if (c.select > 0) in_hand[c.player] = static_cast<uint32_t>(c.select);
+    c.weapon = in_hand[c.player];
+    c.fired = (c.buttons & 1U) != 0 && i % 5 == 0 && c.weapon != 0 ? c.weapon : 0;
+  }
+  return out;
+}
+
+TEST(the_weapon_in_hand_and_the_shots_come_back_and_carry_over_in_run_order) {
+  const std::vector<rp::PlayerCommand> all = armed(21, 3, 2000);
+  int shots = 0, switches = 0;
+  for (size_t i = 1; i < all.size(); i++) {
+    shots += all[i].fired != 0 ? 1 : 0;
+    switches += all[i].weapon != all[i - 1].weapon ? 1 : 0;
+  }
+  CHECK(shots > 20 && switches > 10);
+  // Chunks of eleven: a player often has several commands in one, a switch between them.
+  rp::CommandState ws, rs;
+  std::vector<rp::PlayerCommand> got;
+  std::string error;
+  for (size_t at = 0; at < all.size(); at += 11) {
+    std::vector<uint8_t> chunk;
+    rp::commands_chunk(ws, std::span(all).subspan(at, std::min<size_t>(11, all.size() - at)),
+                       chunk);
+    CHECK_MSG(rp::read_commands(rs, chunk, got, error), error);
+  }
+  CHECK(got == all);
+}
+
+TEST(a_chunk_with_no_weapons_is_the_bytes_it_always_was_and_an_old_chunk_reads) {
+  rp::PlayerCommand a;
+  a.buttons = 3;
+  a.view[1] = 90.0F;
+  rp::CommandState ws;
+  std::vector<uint8_t> chunk;
+  const rp::PlayerCommand one[] = {a};
+  rp::commands_chunk(ws, one, chunk);
+  // The count, the player, the mask, the buttons, the yaw's five bytes: no weapons section.
+  CHECK(chunk.size() == 9);
+  rp::CommandState rs;
+  rs.last.resize(1);
+  rs.seen.resize(1);
+  rs.last[0].weapon = 4;  // a weapon from an earlier chunk of the block carries over
+  std::vector<rp::PlayerCommand> got;
+  std::string error;
+  CHECK(rp::read_commands(rs, chunk, got, error));
+  CHECK(got.size() == 1 && got[0].weapon == 4 && got[0].fired == 0);
+}
+
+TEST(a_damaged_weapons_section_is_refused_and_nothing_half_read) {
+  const std::vector<rp::PlayerCommand> all = armed(5, 2, 40);
+  rp::CommandState ws;
+  std::vector<uint8_t> chunk;
+  rp::commands_chunk(ws, all, chunk);
+  std::vector<rp::PlayerCommand> got(1);
+  std::string error;
+  // More entries than commands, or bytes after the section (whichever this chunk ends with).
+  std::vector<uint8_t> bad = chunk;
+  bad.push_back(0x7f);
+  rp::CommandState rs;
+  CHECK(!rp::read_commands(rs, bad, got, error));
+  CHECK(error.find("weapons section") != std::string::npos && got.size() == 1);
+  rp::PlayerCommand b;
+  const rp::PlayerCommand two[] = {b, b};
+  rp::CommandState ws2, rs2;
+  std::vector<uint8_t> small;
+  rp::commands_chunk(ws2, two, small);
+  small.insert(small.end(), {1, 5, rp::kCmdFired, 2});  // entry for command 5 of 2
+  got.assign(1, {});
+  CHECK(!rp::read_commands(rs2, small, got, error));
+  CHECK(error.find("names command 5") != std::string::npos && got.size() == 1);
+}
+
 TEST(the_layout_goes_through_a_headers_meta_and_names_the_buttons) {
   rp::CommandLayout l;
   l.by = "client";
@@ -156,6 +234,14 @@ TEST(the_layout_goes_through_a_headers_meta_and_names_the_buttons) {
   CHECK(back.by == "client" && back.buttons == l.buttons && back.view == l.view);
   CHECK(rp::button_name(back, 0) == "attack" && rp::button_name(back, 2) == "use");
   CHECK(rp::button_name(back, 3).empty());
+  // No weapons named: no meta word; named: each by its number from 1.
+  CHECK(back.weapons.empty() && meta.size() == 5);
+  l.weapons = "axe shotgun rockets";
+  rp::Meta armed_meta;
+  rp::commands_meta(l, armed_meta);
+  CHECK(rp::commands_layout(armed_meta, back));
+  CHECK(rp::weapon_name(back, 1) == "axe" && rp::weapon_name(back, 3) == "rockets");
+  CHECK(rp::weapon_name(back, 0).empty() && rp::weapon_name(back, 4).empty());
   CHECK(!rp::commands_layout({{"map", "ring"}}, back));
 }
 

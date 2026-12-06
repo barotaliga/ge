@@ -30,8 +30,10 @@ std::string lower(std::string s) {
 constexpr int kPad = 4;
 
 // One cell of `img` (the whole picture, or a glyph's cell) upscaled into `out` at (x0, y0) × scale.
+// `graded`: the alpha is kept as the picture has it (a full-colour picture's soft edges), filtered
+// to the new size; else any alpha is opaque and the mask is steepened back to a hard edge.
 void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std::string_view name,
-                  const EnhanceOptions& o, int scale, assets::Image* out) {
+                  const EnhanceOptions& o, int scale, bool graded, assets::Image* out) {
   const auto at = [&](int x, int y) {
     return (size_t(y0 + y) * size_t(img.width) + size_t(x0 + x)) * 4;
   };
@@ -43,10 +45,11 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
     for (int x = 0; x < cw; x++) {
       const size_t i = size_t(y) * size_t(cw) + size_t(x);
       for (int c = 0; c < 3; c++) rgb[i * 3 + size_t(c)] = img.rgba[at(x, y) + size_t(c)];
-      filled[i] = alpha[i] = img.rgba[at(x, y) + 3] != 0 ? 1 : 0;
+      alpha[i] = img.rgba[at(x, y) + 3];
+      filled[i] = alpha[i] != 0 ? 1 : 0;
     }
   }
-  if (std::find(alpha.begin(), alpha.end(), 1) == alpha.end()) return;  // all see-through
+  if (std::find(filled.begin(), filled.end(), 1) == filled.end()) return;  // all see-through
   for (bool grew = true; grew;) {
     grew = false;
     std::vector<uint8_t> next = filled;
@@ -92,7 +95,8 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
   const auto mask = [&](int x, int y) {
     x = std::clamp(x, 0, cw - 1);
     y = std::clamp(y, 0, ch - 1);
-    return float(alpha[size_t(y) * size_t(cw) + size_t(x)]);
+    const uint8_t v = alpha[size_t(y) * size_t(cw) + size_t(x)];
+    return graded ? float(v) / 255.0f : float(v != 0);
   };
   for (int oy = 0; oy < ch * scale; oy++) {
     const float sy = (float(oy) + 0.5f) / float(scale) - 0.5f;
@@ -104,7 +108,7 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
       const float fx = sx - float(ix);
       const float a = (1 - fy) * ((1 - fx) * mask(ix, iy) + fx * mask(ix + 1, iy)) +
                       fy * ((1 - fx) * mask(ix, iy + 1) + fx * mask(ix + 1, iy + 1));
-      const float s = std::clamp((a - 0.5f) * steep + 0.5f, 0.0f, 1.0f);
+      const float s = graded ? a : std::clamp((a - 0.5f) * steep + 0.5f, 0.0f, 1.0f);
       const size_t from =
           (size_t(oy + kPad * scale) * size_t(big.width) + size_t(ox + kPad * scale)) * 4;
       const size_t to =
@@ -113,6 +117,23 @@ void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std:
       out->rgba[to + 3] = uint8_t(std::lround(s * 255.0f));
     }
   }
+}
+
+// The picture upscaled whole, or a glyph sheet a cell of its 16 x 16 at a time.
+assets::Image enhance_cells(const assets::Image& img, std::string_view name, bool glyph_sheet,
+                            bool graded, const EnhanceOptions& o) {
+  const int scale = std::clamp(o.scale, 1, 8);
+  if (img.width <= 0 || img.height <= 0) return {};
+  assets::Image out{img.width * scale, img.height * scale,
+                    std::vector<uint8_t>(img.rgba.size() * size_t(scale) * size_t(scale), 0)};
+  // A glyph sheet a cell of its 16 x 16 at a time; any other picture whole.
+  const bool sheet = glyph_sheet && img.width % 16 == 0 && img.height % 16 == 0;
+  const int cw = sheet ? img.width / 16 : img.width, ch = sheet ? img.height / 16 : img.height;
+  for (int y = 0; y + ch <= img.height; y += ch) {
+    for (int x = 0; x + cw <= img.width; x += cw)
+      enhance_cell(img, x, y, cw, ch, name, o, scale, graded, &out);
+  }
+  return out;
 }
 
 }  // namespace
@@ -199,19 +220,14 @@ assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Pa
 
 assets::Image enhance_picture(const PackPicture& p, const classic::Palette& palette,
                               const EnhanceOptions& o) {
-  const int scale = std::clamp(o.scale, 1, 8);
-  const assets::Image img = picture_rgba(p.picture, palette, p.transparent);
-  if (img.width <= 0 || img.height <= 0) return {};
-  assets::Image out{img.width * scale, img.height * scale,
-                    std::vector<uint8_t>(img.rgba.size() * size_t(scale) * size_t(scale), 0)};
-  // The font sheet a glyph at a time; any other picture whole.
-  const bool sheet = p.name == "conchars" && img.width == kSheetSide && img.height == kSheetSide;
-  const int cw = sheet ? kSheetSide / 16 : img.width, ch = sheet ? kSheetSide / 16 : img.height;
-  for (int y = 0; y + ch <= img.height; y += ch) {
-    for (int x = 0; x + cw <= img.width; x += cw)
-      enhance_cell(img, x, y, cw, ch, p.name, o, scale, &out);
-  }
-  return out;
+  const bool sheet =
+      p.name == "conchars" && p.picture.width == kSheetSide && p.picture.height == kSheetSide;
+  return enhance_cells(picture_rgba(p.picture, palette, p.transparent), p.name, sheet, false, o);
+}
+
+assets::Image enhance_picture(const assets::Image& img, std::string_view name, bool glyph_sheet,
+                              const EnhanceOptions& o) {
+  return enhance_cells(img, name, glyph_sheet, true, o);
 }
 
 }  // namespace ge::classicenhance
