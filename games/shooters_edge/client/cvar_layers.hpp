@@ -75,6 +75,7 @@ struct GameBindings {
   const SearchPath* files = nullptr;
   ge::hud::CrosshairSettings* crosshair = nullptr;  // Quake II's own `crosshair`
   ge::shooter::MouseFeel* mouse = nullptr;          // Quake II's own `m_accel` (per frame)
+  double* zoom_lens = nullptr;   // Quake III Arena's `cg_zoomfov` (the controls' zoom_lens)
   int* crouch = nullptr;         // Quake II's `cl_predict_crouch` (the eye's height predicted)
   bool* show_misses = nullptr;   // Quake II's `cl_showmiss` (each prediction miss printed)
   int* shownet = nullptr;        // Quake II's `cl_shownet` (each message's size printed)

@@ -26,6 +26,7 @@
 #include "shooters_edge/client/client_module.hpp"
 
 #include "core/num_text.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -126,7 +127,8 @@ void add_first(con::Console& c, const GameBindings& b) {
   if (b.no_glow != nullptr) *b.no_glow = false;
   if (b.q2fx != nullptr) *b.q2fx = {};  // Quake II's effect switches set aside
   if (b.q3fx != nullptr) *b.q3fx = {};  // and Quake III Arena's
-  if (b.music != nullptr) {             // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
+  if (b.zoom_lens != nullptr) *b.zoom_lens = ge::shooter::kZoomFov;  // its zoomed lens too
+  if (b.music != nullptr) {  // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
     b.music->enabled = true;
     b.music->shuffle = false;
     b.music->menu_track = 0;

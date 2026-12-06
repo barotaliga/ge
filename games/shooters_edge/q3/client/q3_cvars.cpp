@@ -272,10 +272,15 @@ void add_q3_config_names(con::Console& c) {
     if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
   };
   static constexpr std::pair<std::string_view, std::string_view> kSpellings[] = {
-      {"cl_freelook", "freelook"},        {"rconpassword", "rcon_password"},
-      {"r_fullscreen", "vid_fullscreen"}, {"r_swapinterval", "vid_vsync"},
-      {"r_dynamiclight", "r_dynamic"},    {"s_volume", "volume"},
-      {"s_musicvolume", "bgmvolume"},     {"com_maxfps", "cl_maxfps"}};
+      {"cl_freelook", "freelook"},
+      {"rconpassword", "rcon_password"},
+      {"r_fullscreen", "vid_fullscreen"},
+      {"r_swapinterval", "vid_vsync"},
+      {"r_dynamiclight", "r_dynamic"},
+      {"s_volume", "volume"},
+      {"s_musicvolume", "bgmvolume"},
+      {"com_maxfps", "cl_maxfps"},
+      {"cg_fov", "fov"}};
   for (const auto& p : kSpellings)
     spelled(p.first, p.second, [&v, &p] { v.add_synonym(p.first, p.second); });
   // The game's brightness runs the other way to ours: higher is brighter, 1 over our gamma.
@@ -459,6 +464,17 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // or a setting), else said to everyone, as the game says a bare line in a match.
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
+  // The lens +zoom narrows to (ours keeps its own in every other game).
+  if (b.zoom_lens != nullptr)
+    c.cvars().bind({.name = "cg_zoomfov",
+                    .fallback = "22.5",
+                    .flags = con::kArchive,
+                    .help = "How narrow your view gets while the zoom key is held, in degrees.",
+                    .min = 1,
+                    .max = 160,
+                    .values = "1..160: 22.5 the default",
+                    .related = "+zoom cg_fov"},
+                   b.zoom_lens);
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the
