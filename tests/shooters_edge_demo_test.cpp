@@ -247,7 +247,8 @@ TEST(a_padded_command_struct_is_found_and_read_the_same) {
 }
 
 // Some clients record the server's short replies before the connection: a packet record of 5
-// bytes, -1 and the reply's letter. It is skipped; a short packet that is not out of band is damage.
+// bytes, -1 and the reply's letter. It is skipped; a short packet that is not out of band is
+// damage.
 TEST(a_short_out_of_band_packet_before_the_recording_is_skipped) {
   const cl::DemoScript s = script();
   const std::vector<uint8_t> plain = cl::write_client_demo(s);

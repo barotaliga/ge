@@ -96,8 +96,7 @@ enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q
 // out-of-band one (its first 4 bytes -1) of 4 bytes or more: some clients record the server's
 // short replies before the connection, 5 bytes. A body past the bytes held is judged by its length
 // alone (a file cut short or still arriving).
-inline bool client_packet_ok(std::span<const uint8_t> b, size_t body, uint32_t len,
-                             uint32_t most) {
+inline bool client_packet_ok(std::span<const uint8_t> b, size_t body, uint32_t len, uint32_t most) {
   if (len > most || len < 4) return false;
   if (len >= 8) return true;
   return body + 4 > b.size() ||

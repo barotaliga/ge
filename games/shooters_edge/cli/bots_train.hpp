@@ -35,8 +35,9 @@
 // What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
 // modes' recordings (`duel` is 1on1, `team` any team size). A recording's mode is told by the
 // server's `teamplay` and the players named in its first minute: with teams, the most one team had
-// (`4on4`); without, two or fewer is `1on1`, more `ffa`. A recording left out by them is not marked trained, so a later run with other filters
-// still finds it. The old share is drawn again each day (`--seed`, default the day's number).
+// (`4on4`); without, two or fewer is `1on1`, more `ffa`. A recording left out by them is not marked
+// trained, so a later run with other filters still finds it. The old share is drawn again each day
+// (`--seed`, default the day's number).
 // `--no-train` writes the rows and the store's lines alone; the trainer is found beside the
 // source tree (`--trainer` names it, `--python` the interpreter) and its own flags are passed on
 // (`--epochs`, `--width`, `--depth`, `--device`).

@@ -609,11 +609,18 @@ int cmd_train(gc::Ctx& ctx) {
         counts[map].rows_new += set.rows();
       }
       for (const auto& [map, set] : per_map)
-        progress(f, std::string(map).append(" ").append(mode).append(", ")
-                        .append(std::to_string(set.rows())).append(" rows (")
-                        .append(to_fixed(std::chrono::duration<double>(
-                                             std::chrono::steady_clock::now() - began).count(), 1))
-                        .append(" s)"));
+        progress(
+            f,
+            std::string(map)
+                .append(" ")
+                .append(mode)
+                .append(", ")
+                .append(std::to_string(set.rows()))
+                .append(" rows (")
+                .append(to_fixed(
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(),
+                    1))
+                .append(" s)"));
       // Kept as pending at once, so a run cut short (or a training that fails) reads it no more.
       std::string lines;
       for (size_t i = first_new; i < added.size(); ++i) lines += line_of(added[i]);

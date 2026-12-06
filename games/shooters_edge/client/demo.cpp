@@ -235,7 +235,7 @@ DemoRead next_client(Demo& d, std::string& error) {
       if (at + 4 > b.size()) return DemoRead::end;
       const int32_t len = static_cast<int32_t>(u32_at(b, at));
       if (len < 0 || !client_packet_ok(b, at + 4, static_cast<uint32_t>(len),
-                                         static_cast<uint32_t>(kMostMessage))) {
+                                       static_cast<uint32_t>(kMostMessage))) {
         error = "the packet length " + std::to_string(len) + at_offset(rec) +
                 " is not a packet's: the file is damaged, or not a client recording";
         return DemoRead::error;
