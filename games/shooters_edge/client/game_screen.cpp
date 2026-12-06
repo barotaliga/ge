@@ -40,6 +40,13 @@ double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, doubl
   return fallback;
 }
 
+bool draw_screens_loading(const GameScreens& screens, ge::ui::DrawList& dl, std::string_view game,
+                          std::string_view map, int width, int height) {
+  for (const auto& s : screens)
+    if (s->draw_loading(dl, game, map, width, height)) return true;
+  return false;
+}
+
 GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, const DemoState& ds,
                               const ge::hud::NetHistory* lag, int unanswered, double t, int width,
                               int height, std::string_view centre,
