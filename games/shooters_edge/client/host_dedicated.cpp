@@ -79,9 +79,11 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     if (host.only || single) {  // the map asked for is the match wanted: the server changes to it
       std::string why;
       bool told = true;
-      for (const auto& [name, value] : rules)
-        told = told &&
-               gs::hosted_command(host.state, host.port, "set " + name + " \"" + value + "\"", why);
+      for (const auto& [name, value] : rules) {
+        std::string line = "set ";
+        line.append(name).append(" \"").append(value).append("\"");
+        told = told && gs::hosted_command(host.state, host.port, line, why);
+      }
       if (!told ||
           !gs::hosted_command(host.state, host.port, std::string(word) + " " + a[1], why)) {
         c.print("Your server did not take the map: " + why + ".");
