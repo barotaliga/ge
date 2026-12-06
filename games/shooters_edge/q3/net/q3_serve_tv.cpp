@@ -24,7 +24,26 @@ void watch_view(const void* w, int player, std::vector<uint8_t>& out) {
   q3_tv_view(*static_cast<const Q3TvState*>(w), player, out);
 }
 
+// A slot's place off the kept match: the player's own state, velocity included; a spectator is
+// not in, a dead player (or one held still) not alive.
+void watch_place(const void* w, int slot, sv::WatchPlace& out) {
+  const Q3TvState& m = *static_cast<const Q3TvState*>(w);
+  if (slot < 0 || slot >= static_cast<int>(m.players.size())) return;
+  const Q3TvPlayer& p = m.players[static_cast<size_t>(slot)];
+  if (!p.present) return;
+  const gc::Q3PlayerState& ps = p.state;
+  out.in = ps.move_type != gc::kQ3MoveSpectator && ps.move_type != gc::kQ3MoveNoclip;
+  out.alive = out.in && ps.move_type == gc::kQ3MoveNormal && ps.stats[gc::kQ3StatHealth] > 0;
+  out.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+  out.velocity = {ps.velocity[0], ps.velocity[1], ps.velocity[2]};
+  out.has_velocity = true;
+  out.pitch = ps.view_angles[0];
+  out.yaw = ps.view_angles[1];
+}
+
 }  // namespace
+
+sv::WatchPlaceFn q3_watch_place() { return watch_place; }
 
 void q3_tv_capture(const Q3Serve& serve, Q3TvState& out) {
   out.server_time = serve.time;
