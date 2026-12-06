@@ -135,7 +135,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.g_spscores | `g_spScores1` to `g_spScores5` `""` | the ladder's best places a skill | done | archived text settings of the window (`q3/client/q3_cvars.cpp`), kept by the end page (see `sp.scores`) |
 | cvar.g_spawards | `g_spAwards ""` | the awards counted | done | an archived text setting of the window (`q3/client/q3_cvars.cpp`), counted on by the end page (see `sp.awards`) |
 | cvar.g_spvideos | `g_spVideos ""` | the films seen | missing | rank 3: see `sp.videos` |
-| cvar.g_spskill | `g_spSkill 2` | the ladder's skill | missing | rank 2: see `sp.skill` |
+| cvar.g_spskill | `g_spSkill 2` | the ladder's skill | done | see `sp.skill` |
 | cvar.ui_spselection | `ui_spSelection ""` | the arena picked | missing | rank 3: see `sp.selection` |
 | cvar.ui_browsermaster | `ui_browserMaster 0` | the browser's list: local, internet, favourites | missing | rank 3: see `menu.servers.master` |
 | cvar.ui_browsergametype | `ui_browserGameType 0` | the browser's game type filter | missing | rank 3: ours is `sb_mode`; this name is unknown |
