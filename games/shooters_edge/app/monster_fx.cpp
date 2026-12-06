@@ -120,6 +120,9 @@ Particle puff(const double p[3], double size, double grow, double grey, double o
   q.albedo = float(grey);
   q.opacity = float(opacity);
   for (int k = 0; k < 3; ++k) q.tint[k] = tint[k];
+  // The air's eddies carry it off the line it was laid on: a trail of smoke wanders and tears
+  // as it rises, never a straight column.
+  q.swirl = float(rnd(r, 0.25, 0.6));
   return q;
 }
 
@@ -159,7 +162,7 @@ gr::MuzzleLook make_flame_bolt(bool lava) {
   l.life_s = 0.06;
   l.core_k = lava ? 2100 : 2300;
   l.cool_k = lava ? 1300 : 1500;
-  l.glow = lava ? 0.18 : 0.05;
+  l.glow = lava ? 0.06 : 0.05;
   l.flash = 0;
   l.billows = 1.0;
   l.fray = 0.6;
@@ -353,6 +356,7 @@ void monster_trail(MonsterShot k, const double from[3], const double to[3], uint
         e.fall = -0.15f;
         e.streak = 0.0f;
         e.size = float(rnd(r, 0.04, 0.08));
+        e.glow = 1.0f;  // a lick of flame: soft from its middle out, never a bead
         out->push_back(e);
         out->push_back(puff(p, rnd(r, 0.05, 0.1), rnd(r, 0.2, 0.5), 0.25, rnd(r, 0.1, 0.3),
                             rnd(r, 0.6, 1.2), kSmoke, r));
@@ -392,6 +396,7 @@ void monster_trail(MonsterShot k, const double from[3], const double to[3], uint
         e.size = float(rnd(r, 0.07, 0.12));
         e.fall = -0.1f;
         e.streak = 0;
+        e.glow = 1.0f;  // a lick of flame: soft from its middle out, never a bead
         out->push_back(e);
         Particle s = puff(p, rnd(r, 0.12, 0.25), rnd(r, 0.4, 1.0), 0.25, rnd(r, 0.25, 0.55),
                           rnd(r, 1.2, 2.4), kSmoke, r);
@@ -461,8 +466,10 @@ void monster_head(MonsterShot k, const double p[3], const double dir[3], double 
       level = 3.5;
       break;
     case MonsterShot::lava:
+      // A molten ball, not a lamp: a dull core, its flame and the smoke round it the fire.
       core = kFireHot;
-      core_m = 0.25;
+      core_m = 0.15;
+      level = 1.2;
       break;
     case MonsterShot::laser:
       core = kLaserHot;
@@ -518,8 +525,8 @@ bool monster_glow(MonsterShot k, const double p[3], const double dir[3], uint32_
       reach = 4.5;
       break;
     case MonsterShot::lava:
-      level = 2.2;
-      reach = 7.5;
+      level = 1.0;
+      reach = 6;
       break;
     case MonsterShot::laser:
       rgb = kLaser;
