@@ -120,7 +120,15 @@ std::vector<std::string_view> words_of(std::string_view s) {
     while (i < s.size() && s[i] != ' ' && s[i] != ',' && s[i] != '!' && s[i] != '.' &&
            s[i] != '\t' && s[i] != '"')
       i++;
-    if (i > from) w.push_back(s.substr(from, i - from));
+    std::string_view x = s.substr(from, i - from);
+    // Decoration round a word (">help<", "(rl)", "ra!?", "*quad*") is not part of it.
+    const auto deco = [](char c) {
+      return c == '<' || c == '>' || c == '(' || c == ')' || c == '*' || c == '?' || c == '=' ||
+             c == '+' || c == '#' || c == '|' || c == '\'' || c == ';' || c == '_';
+    };
+    while (!x.empty() && deco(x.front())) x.remove_prefix(1);
+    while (!x.empty() && (deco(x.back()) || x.back() == ':' || x.back() == '-')) x.remove_suffix(1);
+    if (!x.empty()) w.push_back(x);
   }
   return w;
 }
@@ -270,10 +278,139 @@ std::string say_text(const Said& s) {
     }
     case SayKind::trap:
       return "trap" + at;
+    case SayKind::ask:
+      return "status?" + (s.item.empty() ? std::string() : " check " + s.item);
+    case SayKind::up:
+      return s.item + " up" + at;
     case SayKind::timer:
       break;
   }
   return s.item + " in " + std::to_string(s.secs);
+}
+
+// Seconds written into a timing line: "10sec", "10s", "<-10sec", "10-20secs" (the first); -1 none.
+int secs_word(std::string_view x) {
+  while (!x.empty() && (x.front() == '-' || x.front() == '<')) x.remove_prefix(1);
+  size_t d = 0;
+  while (d < x.size() && std::isdigit(static_cast<unsigned char>(x[d])) != 0) d++;
+  if (d == 0 || d > 3) return -1;
+  std::string_view tail = x.substr(d);
+  if (!tail.empty() && tail.front() == '-') {  // a range: "10-20secs"
+    size_t e = 1;
+    while (e < tail.size() && std::isdigit(static_cast<unsigned char>(tail[e])) != 0) e++;
+    tail = tail.substr(e);
+  }
+  if (tail == "s" || tail == "sec" || tail == "secs" || tail == "seconds") return to_int(x.substr(0, d));
+  return -1;
+}
+
+// A few words that may name a place: none shorter than three letters, none of the chatter.
+bool place_like(const std::vector<std::string_view>& w) {
+  static constexpr std::array<std::string_view, 16> kChatter = {
+      "lol", "nice", "thx", "thanks", "sorry", "wtf", "haha", "omg",
+      "yes", "no", "hello", "bye", "lag", "ggs", "noob", "wow"};
+  for (std::string_view x : w) {
+    if (x == "at" || x == "the" || x == "-" || x == "in" || x == "on") continue;
+    if (x.size() < 3) return false;
+    for (std::string_view c : kChatter)
+      if (x == c) return false;
+  }
+  return true;
+}
+
+// THE LONG TAIL: a line none of the rules above read, given the meaning its words carry most
+// often in recorded matches (37,284 team lines): a status with a place is a report, "died at X"
+// lost there, "status?" and "check pent" an ask, "rl up" and "armour available" an item up,
+// "incoming" an enemy, an item named alone a point at it, a few plain words a place.
+void read_rest(const std::vector<std::string_view>& w, Said& out) {
+  const auto has = [&](std::initializer_list<std::string_view> ks) {
+    for (std::string_view x : w)
+      for (std::string_view k : ks)
+        if (x == k) return true;
+    return false;
+  };
+  std::string items, others;  // the item words; the other words, joined
+  int n_items = 0, n_others = 0;
+  for (std::string_view x : w) {
+    if (item_word(x)) {
+      if (out.item.empty()) out.item = std::string(as_item(x));
+      n_items++;
+    } else if (x != "at" && x != "the" && x != "-" && x != "a" && !is_digits(x)) {
+      others += (others.empty() ? "" : " ") + std::string(x);
+      n_others++;
+    }
+  }
+  for (std::string_view x : w)
+    if (const int v = secs_word(x); v >= 0 && !out.item.empty()) {
+      out.kind = SayKind::timer;
+      out.secs = v;
+      return;
+    }
+  for (size_t i = 0; i + 1 < w.size(); i++)  // "pent in 1min"
+    if (w[i] == "in" && w[i + 1].size() > 3 && w[i + 1].substr(w[i + 1].size() - 3) == "min" &&
+        is_digits(w[i + 1].substr(0, w[i + 1].size() - 3)) && !out.item.empty()) {
+      out.kind = SayKind::timer;
+      out.secs = 60 * to_int(w[i + 1].substr(0, w[i + 1].size() - 3));
+      return;
+    }
+  const bool status = out.status.health >= 0 || out.status.armor >= 0 || out.status.ammo >= 0;
+  if (out.enemies >= 0) {  // "dm4 ra e:1": enemies counted at a place
+    out.kind = SayKind::enemy;
+    if (out.loc.empty()) out.loc = !out.item.empty() ? out.item : others;
+    out.item.clear();
+  } else if (has({"secure", "secured", "cleared", "clear", "ok", "fine", "locked"}) &&
+             (n_items > 0 || !out.loc.empty() || (n_others >= 2 && n_others <= 4))) {
+    out.kind = SayKind::safe;  // "ya secured", "ok [mega]", "ok tele": the speaker holds it safely
+    if (out.loc.empty()) {
+      std::string where;
+      for (std::string_view x : w)
+        if (x != "ok" && x != "secure" && x != "secured" && x != "cleared" && x != "clear" &&
+            x != "fine" && x != "locked" && x != "i" && x != "just")
+          where += (where.empty() ? "" : " ") + std::string(x);
+      out.loc = where;
+    }
+  } else if (has({"waiting", "awaiting", "wait"}) && (n_items > 0 || !out.loc.empty())) {
+    out.kind = SayKind::report;
+    if (out.loc.empty()) out.loc = out.item;
+    out.item.clear();
+  } else if (has({"cancel", "cant", "unable", "nevermind", "nvm"})) {
+    out.kind = SayKind::ack;  // a call taken back
+  } else if (status) {
+    out.kind = SayKind::report;
+    if (out.loc.empty()) out.loc = others.empty() ? out.item : others;
+    out.item.clear();
+  } else if (has({"died", "dead", "killed", "rip"})) {
+    out.kind = SayKind::lost;
+    std::string where;  // the words after "at" ("died at window high - 2")
+    bool at = false;
+    for (std::string_view x : w) {
+      if (x == "at") {
+        at = true;
+      } else if (at && !is_digits(x) && x != "-") {
+        where += (where.empty() ? "" : " ") + std::string(as_item(x).empty() ? x : as_item(x));
+      }
+    }
+    if (out.loc.empty()) out.loc = where;
+    out.item.clear();
+  } else if (has({"status", "check", "where", "who", "report", "anyone", "stat"})) {
+    out.kind = SayKind::ask;
+  } else if (has({"up", "available", "soon", "spawn", "spawned", "spawning", "respawn", "back"}) &&
+             !out.item.empty()) {
+    out.kind = SayKind::up;
+  } else if (has({"incoming", "inc", "threat", "discharge", "nme", "e"})) {
+    out.kind = SayKind::enemy;
+    if (out.loc.empty()) out.loc = !out.item.empty() ? out.item : others;
+    out.item.clear();
+  } else if (has({"need", "needs", "hurt", "low", "weak"})) {
+    out.kind = SayKind::help;
+  } else if (n_items > 0 && n_others <= 1) {
+    out.kind = SayKind::point;
+  } else if (n_items == 0 && n_others >= 1 && n_others <= 3 && out.loc.empty() && place_like(w)) {
+    out.kind = SayKind::report;
+    out.loc = others;
+  } else if (!out.loc.empty()) {
+    out.kind = SayKind::report;
+  }
 }
 
 Said parse_say(std::string_view text) {
@@ -296,8 +433,16 @@ Said parse_say(std::string_view text) {
     size_t e = b;
     while (e < t.size() && t[e] != ' ') e++;
     out.loc = t.substr(b, e - b);
+    while (!out.loc.empty() && (out.loc.back() == '!' || out.loc.back() == '.' || out.loc.back() == '?'))
+      out.loc.pop_back();
     t.erase(at, e - at);
   }
+  // A slash joining words ("pent/eyes", "water/lg", "/mega") is a space; between numbers it
+  // is a status's ("0/100/rl:5").
+  for (size_t i = 0; i < t.size(); i++)
+    if (t[i] == '/' && i + 1 < t.size() && std::isalpha(static_cast<unsigned char>(t[i + 1])) != 0 &&
+        (i == 0 || std::isdigit(static_cast<unsigned char>(t[i - 1])) == 0))
+      t[i] = ' ';
   const std::vector<std::string_view> all = words_of(t);
   // The status words out, the rest kept in order.
   std::vector<std::string_view> w;
@@ -377,7 +522,7 @@ Said parse_say(std::string_view text) {
   }
   if (has({"trap"})) {
     out.kind = SayKind::trap;
-  } else if (has({"took", "got"})) {
+  } else if (has({"took", "got", "picked", "taken"})) {
     out.kind = SayKind::took;
   } else if (has({"safe"})) {
     out.kind = SayKind::safe;
@@ -441,6 +586,14 @@ Said parse_say(std::string_view text) {
   } else if (status_only && (out.status.health >= 0 || out.status.armor >= 0)) {
     out.kind = SayKind::report;
   }
+  for (std::string_view x : all)  // "e:1": one enemy there
+    if (x.size() >= 3 && x[0] == 'e' && x[1] == ':' && is_digits(x.substr(2))) out.enemies = to_int(x.substr(2));
+  if (out.kind == SayKind::none) read_rest(w, out);
+  // A count of enemies at the end ("help ya 2", "died at tele - 1").
+  if ((out.kind == SayKind::help || out.kind == SayKind::lost || out.kind == SayKind::enemy) &&
+      !w.empty() && is_digits(w.back()) && w.back().size() == 1)
+    out.enemies = to_int(w.back());
+
   return out;
 }
 

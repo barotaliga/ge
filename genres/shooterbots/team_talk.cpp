@@ -46,6 +46,10 @@ const char* say_kind_name(SayKind k) {
       return "ack";
     case SayKind::trap:
       return "trap";
+    case SayKind::ask:
+      return "ask";
+    case SayKind::up:
+      return "up";
     case SayKind::timer:
       break;
   }

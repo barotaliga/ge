@@ -88,6 +88,27 @@ TEST(a_status_bind_gives_armor_health_weapon_and_ammo) {
   CHECK(bt::parse_say("x dare: y150/100 rl:10  at quad").loc == "quad");
 }
 
+// The long tail of recorded matches' lines, each read as what it most often means.
+TEST(the_long_tail_reads_as_meant) {
+  bt::Said d = bt::parse_say(" drz: died at window high - 2");
+  CHECK(d.kind == bt::SayKind::lost && d.loc == "window high" && d.enemies == 2);
+  CHECK(bt::parse_say("x peki: status?").kind == bt::SayKind::ask);
+  const bt::Said c = bt::parse_say(" Check Pent/Eyes ");
+  CHECK(c.kind == bt::SayKind::ask && c.item == "pent");
+  const bt::Said u = bt::parse_say("RL up!");
+  CHECK(u.kind == bt::SayKind::up && u.item == "rl");
+  CHECK(bt::parse_say(">HURT BAD<").kind == bt::SayKind::help);
+  const bt::Said e = bt::parse_say("tc  dm4 ya  e:2");
+  CHECK(e.kind == bt::SayKind::enemy && e.enemies == 2);
+  const bt::Said t = bt::parse_say("golo:     PENTA <-10sec");
+  CHECK(t.kind == bt::SayKind::timer && t.item == "pent" && t.secs == 10);
+  CHECK(bt::parse_say("kan:  PENTA IN 1MIN").secs == 60);
+  const bt::Said r = bt::parse_say(" drz: 0/100/sg:24  rl");
+  CHECK(r.kind == bt::SayKind::report && r.loc == "rl" && r.status.ammo == 24);
+  CHECK(bt::parse_say(" geno ya secured").kind == bt::SayKind::safe);
+  CHECK(bt::parse_say("Quad #1 picked up.q").kind == bt::SayKind::took);
+}
+
 TEST(a_team_line_splits_into_speaker_and_text) {
   std::string name, text;
   CHECK(bt::split_team_line("(red2): safe [ra] ra:200 h:100 rl\n", name, text));
