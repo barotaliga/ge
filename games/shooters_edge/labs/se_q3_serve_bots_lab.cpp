@@ -144,7 +144,19 @@ void run(gl::Lab& lab) {
     asked.push_back(words.substr(0, comma));
     words = comma == std::string::npos ? std::string() : words.substr(comma + 1);
   }
-  const ge::brush::Map* map = r.serve().sight.map;
+  // Console lines typed as the client comes in, and at the turn: ';' between them.
+  const auto lines_of = [](std::string text) {
+    std::vector<std::string> out;
+    while (!text.empty()) {
+      const size_t semi = text.find(';');
+      out.push_back(text.substr(0, semi));
+      text = semi == std::string::npos ? std::string() : text.substr(semi + 1);
+    }
+    return out;
+  };
+  const std::vector<std::string> typed = lines_of(lab.arg("type"));
+  const std::vector<std::string> typed_later = lines_of(lab.arg("type-later"));
+  bool ended = false;
   gl::LineChart ch;
   ch.frame = {"Players in the served match on " + c.map,
               "a network client, " + std::to_string(asked.size()) +
@@ -171,12 +183,18 @@ void run(gl::Lab& lab) {
       started = true;
       for (const std::string& words : asked) r.type("addbot " + words);
       r.type("bot_minplayers " + std::to_string(most));
+      for (const std::string& line : typed) r.type(line);
       ch.marks.push_back({t, "client in"});
     }
     if (started && !turned && t >= turn_at) {
       turned = true;
       r.type("bot_minplayers " + std::to_string(fewer));
+      for (const std::string& line : typed_later) r.type(line);
       ch.marks.push_back({t, "set to " + std::to_string(fewer)});
+    }
+    if (const bool over = r.serve().game->level.intermission_time != 0; over != ended) {
+      ended = over;
+      table.rows.push_back({fixed(t, 1), "", "", over ? "the match ended" : "a match began"});
     }
     int n = 0;
     for (int slot = 0; slot < 8; slot++) {
@@ -221,7 +239,8 @@ void run(gl::Lab& lab) {
             "the line stepping up to the setting, then down to the new one",
             {{"peak", std::to_string(peak)}, {"last", std::to_string(last)}}},
            gl::to_picture(gl::line_chart(ch).plot));
-  if (map != nullptr) {
+  // The level playing at the end: a map change replaces the one the run began on.
+  if (const ge::brush::Map* map = r.serve().sight.map; map != nullptr) {
     lb::Plan plan = lb::plan_of(*map);
     for (int slot = 0; slot < 8; slot++) {
       const auto& p = paths[size_t(slot)];
@@ -239,6 +258,18 @@ void run(gl::Lab& lab) {
          {}},
         plan.picture);
   }
+  {
+    const Q3Serve& s = r.serve();
+    std::string scores = "scores at the end (timelimit " + std::to_string(s.game->set.time_limit) +
+                         ", fraglimit " + std::to_string(s.game->set.frag_limit) + "):";
+    for (int slot = 0; slot < 8; slot++)
+      if (s.game->clients[slot].pers.connected == sv::Q3Connected::yes)
+        scores += " " + sv::q3_clean_text(sv::q3_info_get(s.game->user_info[slot], "name")) + " " +
+                  std::to_string(s.game->clients[slot].ps.persistant[gc::kQ3PersScore]);
+    lab.note(scores);
+  }
+  for (const std::string& line : r.printed)  // a map with no bot map: the shared bots play
+    if (line.find("without its own mind") != std::string::npos) lab.note(line);
   for (const std::string& line : r.printed)
     if (line.find("could not join") != std::string::npos ||
         line.find("No bot") != std::string::npos)
@@ -246,7 +277,7 @@ void run(gl::Lab& lab) {
   if (r.join->end.stage != Q3ClientStage::active)
     lab.fail("the network client never played on the server",
              "Read q3_dedicated.cpp's pass and q3_serve_bots_before. Skill: net.");
-  if (peak != std::max(most, 1 + int(asked.size())))
+  if (typed.empty() && peak != std::max(most, 1 + int(asked.size())))
     lab.fail("the match peaked at " + std::to_string(peak) + " players, not " +
                  std::to_string(std::max(most, 1 + int(asked.size()))),
              "Read q3_bot_wish (q3/server/q3_bot_fill.cpp) and q3_serve_bots_after. Skill: bots.");
@@ -269,7 +300,9 @@ const gl::LabSpec kSpec{
      {"fewer", "2", "bot_minplayers after"},
      {"addbot", "", "bots added by name first, comma separated: \"rook 5,gull 3\""},
      {"root", "", "a folder holding the game's baseq3 with its packs (none: the hall)"},
-     {"map", "q3dm17", "the map played with --root"}},
+     {"map", "q3dm17", "the map played with --root"},
+     {"type", "", "console lines typed as the client comes in, ';' between: \"spmap q3dm1\""},
+     {"type-later", "", "console lines typed with the turn to --fewer: \"timelimit 1\""}},
     "--seconds=60",
     run,
 };

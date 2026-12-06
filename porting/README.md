@@ -22,7 +22,7 @@ golden`, which regenerates the committed tables in `tests/golden/`.
 | `ledger-count.mjs` | Every ledger's counts from its rows, by section and the missing rows by rank (`make ledger`); no ledger keeps a total by hand |
 
 **When porting ends**: confirm no file outside `porting/` and the `port` skill names
-anything in here but `make golden`, delete `porting/` and `.agents/skills/port/`, drop the
+anything in here but `make golden`, delete `porting/` and `.agents/skills/port-module/`, drop the
 `port` rows from AGENTS.md and `.agents/skills/README.md`, and remove `porting/` and the
 `port` skill from `WORKING` in `tools/agents-index.mjs`. The golden tables stay: they are
 the engine's own record of its bits.
