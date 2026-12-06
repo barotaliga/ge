@@ -526,7 +526,9 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
       // A palette game's pack holds only sounds its engine plays: one that does not read is
       // damage. A full-colour game's folders also hold files its engine never loads.
       if (!src.full_colour()) {
-        *error = path + ": " + why;
+        *error = path;
+        *error += ": ";
+        *error += why;
         return false;
       }
       unread++;
