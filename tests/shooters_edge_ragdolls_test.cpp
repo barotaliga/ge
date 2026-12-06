@@ -61,8 +61,8 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds) {
   gr::MorphPose standing;
   Run out;
   const int frames = int(seconds * 60);
-  for (int i = 0; i <= frames; i++) {
-    const double t = i / 60.0;
+  for (int n = 0; n <= frames; n++) {
+    const double t = n / 60.0;
     cl::begin_ragdolls(r, t);
     cl::RagdollIn in;
     in.entity = 5;
