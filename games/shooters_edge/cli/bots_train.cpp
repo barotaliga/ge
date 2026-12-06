@@ -331,7 +331,7 @@ std::string line_of(const Entry& e) {
 // archive in the item as `<archive>!<member>`, a recording inside a fetched zip `<zip>#<entry>`
 // after it; a local one by its absolute path.
 std::string label_of(const fs::path& f) {
-  const std::string s = f.generic_string();
+  std::string s = f.generic_string();
   if (s.rfind(kArchivePrefix, 0) == 0) return s;
   std::error_code ec;
   return fs::absolute(f, ec).string();
@@ -431,6 +431,7 @@ int cmd_train(gc::Ctx& ctx) {
     ArchiveFile file;
   };
   std::vector<Source> sources;
+  sources.reserve(files.size());
   for (const fs::path& f : files) sources.push_back({f, {}, {}});
   for (const std::string& word : items) {  // <item> or <item>/<folder>
     const std::string item = word.substr(0, word.find('/'));
@@ -438,8 +439,10 @@ int cmd_train(gc::Ctx& ctx) {
     std::vector<ArchiveFile> index;
     std::string error;
     if (!archive_index(item, net, index, error))
-      return gc::refuse(ctx, 1, "the archive item " + item + " cannot be read: " + error,
-                        "check the item's name on archive.org, or pass --proxy=<host:port>");
+      return gc::refuse(
+          ctx, 1,
+          std::string("the archive item ").append(item).append(" cannot be read: ").append(error),
+          "check the item's name on archive.org, or pass --proxy=<host:port>");
     size_t in_folder = 0;
     for (ArchiveFile& a : index) {
       if (!archive_in_folder(a, folder)) continue;
@@ -447,7 +450,11 @@ int cmd_train(gc::Ctx& ctx) {
       if (fetched.count(fetched_name(item, a)) == 0) sources.push_back({{}, item, std::move(a)});
     }
     if (in_folder == 0 && !folder.empty())
-      return gc::refuse(ctx, 1, "the archive item " + item + " has no recordings under " + folder,
+      return gc::refuse(ctx, 1,
+                        std::string("the archive item ")
+                            .append(item)
+                            .append(" has no recordings under ")
+                            .append(folder),
                         "check the folder's path on the item's archive.org page (case counts)");
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
@@ -493,9 +500,12 @@ int cmd_train(gc::Ctx& ctx) {
         continue;
       }
       std::string keys;
-      for (const ArchiveRecording& r : inside) keys += (keys.empty() ? "" : ",") + key_of(r.bytes);
+      for (const ArchiveRecording& r : inside) {
+        if (!keys.empty()) keys += ',';
+        keys += key_of(r.bytes);
+      }
       append_lines(store / "archive.tsv", "# the archive's files fetched: item/name\tkeys\n",
-                   fetched_as + "\t" + keys + "\n");
+                   std::string(fetched_as).append("\t").append(keys).append("\n"));
       if (inside.empty())
         skip(where, "holds no client recording (.qwd) or server recording (.ged)");
     } else {
@@ -558,7 +568,6 @@ int cmd_train(gc::Ctx& ctx) {
       // Kept as pending at once, so a run cut short (or a training that fails) reads it no more.
       std::string lines;
       for (size_t i = first_new; i < added.size(); ++i) lines += line_of(added[i]);
-      first_new = added.size();
       if (!lines.empty() && !append_lines(store / "pending.tsv", kStoreHead, lines))
         return gc::refuse(ctx, 1, "cannot write " + (store / "pending.tsv").string(),
                           "pass --store=<a folder you may write>");

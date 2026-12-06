@@ -184,7 +184,7 @@ bool recordings_in(const std::string& name, std::vector<uint8_t> bytes,
     ArchiveRecording r;
     r.name = name + "#" + e.name;
     if (!ge::vfs::zip_unpack(bytes, e, &r.bytes, &error)) {
-      error = r.name + ": " + error;
+      error = std::string(r.name).append(": ").append(error);
       return false;
     }
     out.push_back(std::move(r));
