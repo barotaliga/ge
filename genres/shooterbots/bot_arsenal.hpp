@@ -27,6 +27,7 @@
 #include "shooter/rules_world.hpp"
 #include "shooterbots/item_tables.hpp"
 #include "shooterbots/map_book.hpp"
+#include "shooterbots/net_view.hpp"
 #include "shooterbots/team_talk.hpp"
 
 namespace ge::shooterbots {
@@ -149,6 +150,12 @@ bool loaded(const Stats& st, const BotWeapon& w);
 // The farthest any weapon carried and loaded fires (`BotWeapon::range`; 0 none): a blade's alone
 // is a reach of 72 units (`outreach`).
 float loaded_reach(const Stats& st);
+// What a trained net's view is told the player carries (net_view.hpp `NetArms`): the weapons by
+// their number (2..8), the arsenal's first four ammunitions (shells, nails, rockets, cells), health
+// and armour.
+NetArms net_arms(const Stats& st);
+// The weapon numbers 1..8 carried and loaded, bit k for number k (`net_pilot_weapon`'s `ready`).
+uint32_t net_ready(const Stats& st);
 // How good the weapon is at range `d` (higher better). With `far` (the campaign's bots, against
 // monsters) each falls off where it stops hitting: the spikers' slow nails past 600 units (a
 // walker steps out of a nail's way in its flight), the plain scatter's spread past 600 and 1000,

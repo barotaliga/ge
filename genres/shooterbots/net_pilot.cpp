@@ -67,6 +67,31 @@ bool net_pilot_mode(PilotMode m) {
   return m == PilotMode::walk || m == PilotMode::strafe || m == PilotMode::hop;
 }
 
+int net_pilot_weapon(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f velocity,
+                     std::span<const Vec3f> path, float yaw, float pitch, uint32_t ready) {
+  if (!p.net || (ready & 0x1feu) == 0) return 0;
+  NetSelf self;
+  self.origin = origin;
+  self.velocity = velocity;
+  self.yaw = yaw;
+  self.pitch = pitch;
+  if (!net_goals(path, origin, self.goal_near, self.goal_far))
+    self.goal_near = self.goal_far = origin;
+  self.match = p.match;
+  self.arms = p.arms;
+  net_view(world, self, p.view);
+  net_run(*p.net, p.view, p.scores, p.scratch);
+  // The fire head sits after the move's nine scores and the jump's two; its pick 0 holds.
+  const std::span<const float> fire = std::span<const float>(p.scores).subspan(11, kNetFirePicks);
+  int best = 0;
+  for (int k = 1; k <= kNetWeaponSlots; ++k)
+    if ((ready >> k & 1u) != 0 &&
+        (best == 0 || fire[static_cast<size_t>(k)] > fire[static_cast<size_t>(best)]))
+      best = k;
+  p.stats.weapon_asks++;
+  return best;
+}
+
 bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f velocity,
                     std::span<const Vec3f> path, float yaw, float pitch, bool pilot_turn, int msec,
                     MoveCmd& cmd) {
@@ -118,6 +143,7 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     self.goal_near = near;
     self.goal_far = far;
     self.match = p.match;
+    self.arms = p.arms;
     net_view(world, self, p.view);
     net_run(*p.net, p.view, p.scores, p.scratch);
     p.held = net_draw(p.scores, p.rng);

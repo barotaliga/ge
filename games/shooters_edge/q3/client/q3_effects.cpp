@@ -17,7 +17,7 @@ namespace {
 
 namespace gc = ge::classic;
 
-constexpr int32_t kBurstMs = 600, kRailMs = 400, kBloodMs = 500, kFlashMs = 500;
+constexpr int32_t kBurstMs = 600, kBloodMs = 500, kFlashMs = 500;
 constexpr int32_t kGibsMs = 5000, kPlumMs = 4000;
 constexpr int32_t kNoMark = 255;  // a rail's direction byte on a surface that takes none
 
@@ -111,7 +111,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
         burst(ask.weapon, ask, now_ms, live);
       break;
     case gc::kQ3EvRailTrail: {
-      Q3LiveEffect line = born(Q3EffectKind::rail, ask, now_ms, kRailMs);
+      Q3LiveEffect line = born(Q3EffectKind::rail, ask, now_ms, std::max(ask.rail_ms, 1));
       line.shown.at = ask.far, line.shown.to = ask.at;
       line.shown.owner = ask.client, line.shown.weapon = gc::kQ3Railgun;
       line.shown.colour = rgb(ask.colour), line.shown.colour2 = rgb(ask.colour2);
