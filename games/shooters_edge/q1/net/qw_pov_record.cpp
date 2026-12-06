@@ -139,6 +139,16 @@ void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo
   pov_attach(s, s.pov_kept.get());
 }
 
+bool qw_pov_take(QwServer* s, std::string& path) {
+  return s != nullptr && s->pov != nullptr && client::demo_done_take(s->pov->done, path);
+}
+
+void qw_pov_lines(QwServer& s, std::vector<std::string>& out) {
+  if (s.pov == nullptr) return;
+  for (std::string& line : s.pov->errors) out.push_back(std::move(line));
+  s.pov->errors.clear();
+}
+
 void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet, size_t n,
               std::span<const uint8_t> extra) {
   PovSeat* seat = seat_for(r, s, slot);
@@ -296,9 +306,14 @@ void pov_end(PovRecorder& r, int slot) {
   std::ofstream out(path, std::ios::binary);
   out.write(reinterpret_cast<const char*>(f.bytes.data()),
             static_cast<std::streamsize>(f.bytes.size()));
-  if (!out)
+  out.close();
+  if (!out) {
     r.errors.push_back(path.string() +
                        ": could not be written; check the folder's space and rights");
+    return;
+  }
+  if (std::string line; !client::demo_done_close(r.done, path.string(), line))
+    r.errors.push_back(line);
 }
 
 }  // namespace shooters_edge::net

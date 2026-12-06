@@ -45,6 +45,7 @@
 #include "core/deflate.hpp"
 #include "net/tcp_socket.hpp"
 #include "shooters_edge/classic/protocol/addr_list.hpp"
+#include "shooters_edge/client/demo_done.hpp"
 #include "shooters_edge/q2/server/q2_mvd2_live.hpp"
 
 namespace shooters_edge::net {
@@ -130,6 +131,9 @@ struct Q2Mvd {  // NOLINT(clang-analyzer-optin.performance.Padding): one a serve
   // The local recording.
   std::FILE* file = nullptr;
   std::string path;
+  // Each recording closed, packed as `.ged` beside it for the demo master
+  // (ServerGame::recording_done).
+  shooters_edge::client::DemoDone done;
   bool gzip = false;
   ge::core::DeflateStream gz;
   int64_t written = 0, frames = 0;
