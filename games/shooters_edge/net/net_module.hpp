@@ -166,6 +166,10 @@ struct NetModule {
   // it exports none.
   int (*demo_export)(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
                      std::string& error) = nullptr;
+  // A release build's own defaults for its dedicated server, set before the server is made: the
+  // community's masters a public server reports to. The shipped program calls it; a debug build,
+  // a test and a lab never do, so their servers report nowhere. Null: none.
+  void (*release_defaults)() = nullptr;
 };
 
 // The module's state on `r` (NetModule::remote_new), made on the first ask.
