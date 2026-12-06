@@ -40,7 +40,7 @@ Touches touches_of(const Q3Aas& aas) {
   for (size_t a = 1; a < n && a < aas.settings.size(); ++a) {
     const Q3AasAreaSettings& s = aas.settings[a];
     for (int32_t w = 0; w < s.way_count; ++w) {
-      const int32_t to = aas.ways[static_cast<size_t>(s.first_way + w)].area;
+      const int32_t to = aas.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(w))].area;
       if (to <= 0 || static_cast<size_t>(to) >= n) continue;
       t.out[a].push_back(to);
       t.in[static_cast<size_t>(to)].push_back(static_cast<int32_t>(a));
@@ -58,7 +58,8 @@ template <class Visit>
 void open_faces(const Q3Aas& aas, int32_t area, Visit&& visit) {
   const Q3AasArea& a = aas.areas[static_cast<size_t>(area)];
   for (int32_t i = 0; i < a.face_count; ++i) {
-    const int32_t f = std::abs(aas.face_index[static_cast<size_t>(a.first_face + i)]);
+    const int32_t f =
+        std::abs(aas.face_index[(static_cast<size_t>(a.first_face) + static_cast<size_t>(i))]);
     const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
     if ((face.flags & kQ3AasFaceSolid) != 0) continue;
     const int32_t beyond = face.front == area ? face.back : face.front;
@@ -89,7 +90,8 @@ bool joined(const Q3Aas& aas, const std::vector<int32_t>& areas) {
 void edges_of(const Q3Aas& aas, int32_t face, std::vector<int32_t>& out) {
   const Q3AasFace& f = aas.faces[static_cast<size_t>(face)];
   for (int32_t e = 0; e < f.edge_count; ++e)
-    out.push_back(std::abs(aas.edge_index[static_cast<size_t>(f.first_edge + e)]));
+    out.push_back(
+        std::abs(aas.edge_index[(static_cast<size_t>(f.first_edge) + static_cast<size_t>(e))]));
 }
 
 // The areas a doorway at `area` is made of, or none when there is no doorway there.
@@ -366,7 +368,7 @@ void store(Q3Aas& aas, const Touches& t, const std::vector<int32_t>& cluster, in
       Q3AasCluster& k = aas.clusters[static_cast<size_t>(c)];
       for (int32_t i = 0; i < k.portal_count; ++i) {
         Q3AasPortal& p = aas.portals[static_cast<size_t>(
-            aas.portal_index[static_cast<size_t>(k.first_portal + i)])];
+            aas.portal_index[(static_cast<size_t>(k.first_portal) + static_cast<size_t>(i))])];
         if (has_ways(p.area) != with_ways) continue;
         p.cluster_area[p.front == c ? 0 : 1] = k.area_count++;
       }

@@ -422,8 +422,8 @@ TEST(a_doorway_parts_two_rooms_into_clusters_a_route_crosses) {
       const sv::Q3AasCluster& k = a.clusters[static_cast<size_t>(c)];
       bool listed = false;
       for (int32_t i = 0; i < k.portal_count; ++i)
-        listed |=
-            a.portal_index[static_cast<size_t>(k.first_portal + i)] == static_cast<int32_t>(p);
+        listed |= a.portal_index[(static_cast<size_t>(k.first_portal) + static_cast<size_t>(i))] ==
+                  static_cast<int32_t>(p);
       CHECK(listed);
     }
   }
