@@ -1,7 +1,7 @@
 // Quake III Arena's announcer (games/shooters_edge/q3/client/q3_announcer.hpp): what the watched
 // player's own numbers say from one frame to the next, as cues at the listener's head.
 //
-// ge:summary Tests the announcer: hits, awards, flipped bits, the lead, time and frags left, team calls
+// ge:summary Tests the announcer: hits, awards, the lead, time and frags left, team calls
 // ge:keywords q3 announcer q3_announce test hit award lead frag-limit time-limit team-call
 // ge:skill shooter audio
 #include <string>
