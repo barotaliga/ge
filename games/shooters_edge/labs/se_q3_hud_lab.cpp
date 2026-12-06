@@ -17,7 +17,8 @@
 //
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
-// ge:keywords backdrop outlined-places enhanced-cache q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
+// ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
+// ge:keywords enhanced-cache
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
