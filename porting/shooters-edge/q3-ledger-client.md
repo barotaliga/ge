@@ -90,7 +90,7 @@ file system's have their own tables below).
 | cvar.cl_downloadcount | `cl_downloadCount` | Bytes fetched so far, for the connect screen | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (only the game writes it), written by `games/shooters_edge/q3/net/q3_remote.cpp` as blocks come |
 | cvar.cl_downloadtime | `cl_downloadTime` | When the fetch began, for the connect screen's rate | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp` (only the game writes it), written by `games/shooters_edge/q3/net/q3_remote.cpp` (the game clock's milliseconds when the fetch began) |
 | cvar.com_errormessage | `com_errorMessage` | The last drop's reason, shown by the menu after a drop | missing | rank 3: ours keeps it for the `lasterror` command (`engine/console/console_more.cpp`); verify: the menu shows it after a drop |
-| cvar.ui_singleplayeractive | `ui_singlePlayerActive 0` | Set to 0 by connect, reconnect and disconnect: leaves the single-player ladder | missing | rank 3: none: no ladder (the menus' reader has it) |
+| cvar.ui_singleplayeractive | `ui_singlePlayerActive 0` | Set to 0 by connect, reconnect and disconnect: leaves the single-player ladder | not-taken | our design: in Quake III Arena nothing on the client sets it or reads it (only the Team Arena menus do); the window's server holds it, `ui_singlePlayerActive` on the dedicated server (cvar.ui_singleplayeractive in the server ledger) |
 | cvar.sv_killserver | `sv_killserver 1` | Set by connect and by playing a demo: ends the local server first | done | joining or playing a demo ends the window's own game (`games/shooters_edge/q1/net/qw_remote.cpp`, `games/shooters_edge/client/demo_playback.cpp`); no setting by the name |
 
 ## Client commands

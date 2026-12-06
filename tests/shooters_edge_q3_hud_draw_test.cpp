@@ -1,16 +1,25 @@
 // Tests: Quake III Arena's HUD drawn (games/shooters_edge/q3/client/q3_hud_draw.cpp): the field
 // stretched over the screen each way by its own factor, a picture tinted, a fill, a figure drawn
 // as its flat picture, a head the files lack, a line cut letter by letter from the
-// sheet, and names the files lack.
+// sheet, names the files lack, and classic-enhance's copy read in the pack's place only while its
+// cache is named.
 //
 // ge:summary Tests: Quake III Arena's HUD list drawn: stretch, tint, fills, letters off the sheet
-// ge:keywords test q3 hud draw_q3_hud q3_hud_picture letters stretch fallback
+// ge:keywords test q3 hud draw_q3_hud q3_hud_picture letters stretch fallback enhanced cache
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
+#include <filesystem>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "assets/tga.hpp"
 #include "check.hpp"
+#include "lab/png.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
+#include "temp_dir.hpp"
+#include "vfs/zip.hpp"
 
 namespace {
 
@@ -116,6 +125,53 @@ TEST(a_line_is_cut_from_the_sheet_a_letter_a_cell_sixteen_a_row) {
   none.begin(640, 480);
   client::draw_q3_hud(none, bare, ops, 640, 480);
   CHECK(none.size() == 0);
+}
+
+TEST(the_enhanced_sheet_is_read_in_the_packs_place_and_cut_at_the_same_shares) {
+  namespace fs = std::filesystem;
+  // The pack's sheet: 16 x 16, a letter a texel, grey.
+  ge::assets::Image small{16, 16, std::vector<uint8_t>(size_t{16} * 16 * 4, 90)};
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files{
+      {"gfx/2d/bigchars.tga", ge::assets::encode_tga(small)}};
+  ge::classic::content::SearchPath path;
+  std::string error;
+  CHECK_MSG(
+      ge::classic::content::add_archive(path, "pak0.pk3", ge::vfs::write_stored_zip(files), error),
+      error);
+  // Its enhanced copy at 4x, white.
+  const fs::path cache = fs::temp_directory_path() / "shooters_edge_q3_hud_enhanced";
+  ge::test::clear_dir(cache);
+  fs::create_directories(cache / "pictures" / "enhanced" / "gfx" / "2d");
+  CHECK(
+      ge::lab::write_png((cache / "pictures" / "enhanced" / "gfx" / "2d" / "bigchars.png").string(),
+                         {64, 64, std::vector<uint8_t>(size_t{64} * 64 * 4, 250)}));
+  std::vector<hud::Q3HudOp> ops{op(Kind::text, 100, 50, 16, 16)};
+  ops[0].text = "A";
+  const auto drawn = [&](client::Q3HudArt& art) {
+    ui::DrawList dl;
+    dl.begin(640, 480);
+    client::draw_q3_hud(dl, art, ops, 640, 480);
+    CHECK(dl.size() == 1);
+    return std::pair{dl.cmds()[0].box.image->width, dl.cmds()[0].box.uv};
+  };
+  client::Q3HudArt own;  // no cache named (r_quality 0): the pack's, as the original draws it
+  own.files = &path;
+  const auto [own_width, own_uv] = drawn(own);
+  CHECK(own_width == 16 && own_uv.x == 1 && own_uv.y == 4 && own_uv.w == 1);
+  CHECK(client::q3_hud_picture(own, "gfx/2d/bigchars")->image.rgba[0] == 90);
+  client::Q3HudArt enhanced;
+  enhanced.files = &path;
+  enhanced.cache = cache;
+  const auto [big_width, big_uv] = drawn(enhanced);
+  CHECK(big_width == 64 && big_uv.x == 4 && big_uv.y == 16 && big_uv.w == 4);
+  CHECK(client::q3_hud_picture(enhanced, "gfx/2d/bigchars")->image.rgba[0] == 250);
+  // A cache without the picture, or with one of a size no multiple fits: the pack's own.
+  ge::test::clear_dir(cache);
+  client::Q3HudArt missing;
+  missing.files = &path;
+  missing.cache = cache;
+  CHECK(drawn(missing).first == 16);
+  ge::test::clear_dir(cache);
 }
 
 }  // namespace

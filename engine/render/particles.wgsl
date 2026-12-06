@@ -1,6 +1,8 @@
 // THE PARTICLES DRAWN (render/particles.hpp): one quad a slot, instanced. A live particle is a
 // streak along its motion over `streak` s, at least `size` long and `size` wide, laid in the plane
-// facing the eye; a dead one folds to a point off the screen. Lit as the instances are (the sun
+// facing the eye; a dead one folds to a point off the screen. A PUFF (one that spreads: smoke,
+// mist, dust) is never streaked and never takes the pool's shape: a round billow torn at its rim by
+// its own noise, turning slowly (`puff_cover`), so no edge of its quad ever shows. Lit as the instances are (the sun
 // past the ground's horizon and the shadow maps, the sky, the lamps) with a forward lobe toward the
 // sun and each lamp,
 // hazed, faded in and out over its life, thinned by its length, and softened against the depth
@@ -33,7 +35,15 @@ struct VertexOut {
   @location(4) @interpolate(flat) tint: vec3f,  // the colour its albedo reflects
   @location(5) @interpolate(flat) shine: vec3f, // an unlit speck's own light, whites (0: lit)
   @location(6) @interpolate(flat) glow: f32,    // its soft glow's share (Particle::glow)
+  // A PUFF of smoke (Particle::grow at least kPuffGrow): x 1, y its turn now (radians), zw its own
+  // place in the billows' noise. x 0: a speck, drawn in the pool's shape.
+  @location(7) @interpolate(flat) puff: vec4f,
 }
+
+// A particle that spreads at least this fast, m/s, is a PUFF (smoke, mist, steam, dust): drawn
+// as a billow (`puff_cover`), never in the pool's shape nor streaked. Slower (a speck marked to be
+// lit by the room) keeps the pool's shape.
+const kPuffGrow = 0.01;
 
 const kCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                                  vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
@@ -48,12 +58,17 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   }
   let c = kCorners[vid];
   // A puff spreads as it ages, thinning as it grows (by its width: a puff is deeper as it spreads).
-  let size = p.size + p.grow * p.age;
-  let spread = p.size / max(size, 1e-4);
+  let grown = p.size + p.grow * p.age;
+  let spread = p.size / max(grown, 1e-4);
+  // A PUFF (spreading at kPuffGrow or more): its quad a little wider than the puff, which is gone
+  // well inside its rim.
+  let puffed = p.grow >= kPuffGrow;
+  let size = grown * select(1.0, 1.3, puffed);
   let rel = p.p - frame.eye.xyz;
   let to_eye = -normalize(rel);
   // The streak: the motion over the shutter, laid flat in the plane facing the eye.
-  let motion = p.v * p.streak;
+  // A puff of smoke is never streaked: it is a billow, not a mark of its motion.
+  let motion = p.v * select(p.streak, 0.0, puffed);
   let flat_motion = motion - dot(motion, to_eye) * to_eye;
   let len = length(flat_motion);
   var along = vec3f(0.0);
@@ -77,6 +92,14 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   // A streak spreads the same grain over its length: thinner the longer it is.
   let thin = size / max(len, size);
   out.look = vec4f(p.albedo, p.opacity * fade * spread, thin, size);
+  out.puff = vec4f(0.0);
+  if (puffed) {
+    // Its own turn and place in the noise from its slot; it turns slowly as it spreads, one way or
+    // the other.
+    let h = puff_hash(iid);
+    let spin = (h.z - 0.5) * 1.2;
+    out.puff = vec4f(1.0, h.x * 6.2831853 + spin * p.age, h.y * 97.0, h.z * 61.0);
+  }
   out.tint = p.tint;
   out.glow = clamp(p.glow, 0.0, 1.0);
   out.kelvin = 0.0;
@@ -119,10 +142,10 @@ fn forward_lobe(c: f32, g: f32) -> f32 {
 }
 
 // How much of the particle covers `q` on its quad (-1..1 each way) in its shape (ParticleShape):
-// the soft capsule, full on its axis and gone at its rim and its ends; the soft dot, falling
+// the soft stadium, full on its axis and gone at its rim, round at its ends; the soft dot, falling
 // straight to nothing at 15/16 of the way out; the square, the middle 5/8 at 60 %; the sharp dot,
 // 60 % out to 13/16, its rim falling four times as steeply.
-fn shape_cover(q: vec2f) -> f32 {
+fn shape_cover(q: vec2f, thin: f32) -> f32 {
   let r = length(q);
   switch (pp.info.y) {
     case 1u: {
@@ -135,11 +158,61 @@ fn shape_cover(q: vec2f) -> f32 {
       return clamp(4.0 * (0.9375 - r) / 0.9375, 0.0, 0.6);
     }
     default: {
-      let across = 1.0 - q.y * q.y;
-      let ends = 1.0 - smoothstep(0.6, 1.0, abs(q.x));
-      return across * ends;
+      // A stadium: the distance, in half widths, from the line down its middle, so a speck too
+      // slow to streak is a round dot and a streak has round ends; never a square's corners.
+      let w = 1.0 / max(thin, 1e-3);
+      let d = length(vec2f(max(abs(q.x) * w - (w - 1.0), 0.0), q.y));
+      return clamp(1.0 - d * d, 0.0, 1.0);
     }
   }
+}
+
+// A slot's three numbers in 0..1 (a puff's turn and its place in the noise).
+fn puff_hash(i: u32) -> vec3f {
+  var x = i * 747796405u + 2891336453u;
+  x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+  let a = (x >> 22u) ^ x;
+  let b = a * 1664525u + 1013904223u;
+  let c = b * 1664525u + 1013904223u;
+  return vec3f(f32(a & 0xffffu), f32(b & 0xffffu), f32(c & 0xffffu)) / 65535.0;
+}
+
+fn puff_lattice(p: vec2i) -> f32 {
+  var x = (u32(p.x) * 1597334677u) ^ (u32(p.y) * 3812015801u);
+  x = (x ^ (x >> 16u)) * 2246822519u;
+  x = x ^ (x >> 13u);
+  return f32(x & 0xffffu) / 65535.0;
+}
+
+// Smooth value noise, 0..1.
+fn puff_noise(p: vec2f) -> f32 {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = puff_lattice(i);
+  let b = puff_lattice(i + vec2i(1, 0));
+  let c = puff_lattice(i + vec2i(0, 1));
+  let d = puff_lattice(i + vec2i(1, 1));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// A PUFF OF SMOKE's cover and shade at `q` on its quad: no edge of the quad anywhere in it. Round
+// at heart, its rim torn by billows (three octaves of noise at its own place, turned with it), thick
+// in its lumps and thin between them, and gone well inside the quad, so overlapping puffs build a
+// ragged, lumpy cloud and never a straight-edged band. y: the light on it, its lumps' tops lit and
+// the hollows between them in their shade.
+fn puff_cover(q: vec2f, puff: vec4f) -> vec2f {
+  let cs = vec2f(cos(puff.y), sin(puff.y));
+  let w = vec2f(q.x * cs.x - q.y * cs.y, q.x * cs.y + q.y * cs.x);
+  let o = puff.zw;
+  let n = 0.5 * puff_noise(w * 1.7 + o) + 0.3 * puff_noise(w * 3.6 + o * 1.3) +
+          0.2 * puff_noise(w * 7.5 + o * 0.7);
+  let r = length(q);
+  let edge = r + (0.5 - n) * 0.7;
+  let body = 1.0 - smoothstep(0.25, 0.85, edge);
+  let lump = smoothstep(0.2, 0.8, n);
+  let cover = body * (0.45 + 0.55 * lump) * (1.0 - smoothstep(0.8, 1.0, r));
+  return vec2f(cover, 0.7 + 0.5 * lump);
 }
 
 // A soft glow's cover: round (an ellipse along a streak), full only at its middle, falling as the
@@ -151,7 +224,13 @@ fn glow_cover(q: vec2f) -> f32 {
 
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
-  let cover = mix(shape_cover(in.quad), glow_cover(in.quad), in.glow);
+  var cover = mix(shape_cover(in.quad, in.look.z), glow_cover(in.quad), in.glow);
+  var shade = 1.0;
+  if (in.puff.x > 0.5) {
+    let pc = puff_cover(in.quad, in.puff);
+    cover = pc.x;
+    shade = pc.y;
+  }
   var a = in.look.y * in.look.z * cover;
   // Softened where it nears what is behind it.
   let d = textureLoad(scene_depth, vec2i(in.position.xy), 0);
@@ -172,7 +251,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   // bright as the snow it came off facing the sun.
   let lobe = mix(1.0, forward_lobe(dot(-to_eye, frame.sun.xyz), 0.6), 0.6);
   let shining = any(in.shine > vec3f(0.0));
-  let albedo = select(in.look.x * in.tint, vec3f(0.0), shining);
+  let albedo = select(in.look.x * in.tint * shade, vec3f(0.0), shining);
   var c = in.shine * white_luminance() +
           albedo / PI * (sun_light(y, xz) * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
   // The lamps lit through the cloud the same way: a headlamp's beam in the spray, a floodlight's

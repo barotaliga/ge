@@ -100,8 +100,9 @@ struct Game {
   bool flood_protect = true;
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
   int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
-  bool beat_asked = false;  // `heartbeat`: the masters told at the next pass
-  bool kill = false;        // sv_killserver: everyone is let go at the next pass
+  bool beat_asked = false;     // `heartbeat`: the masters told at the next pass
+  bool kill = false;           // sv_killserver: everyone is let go at the next pass
+  bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
   bool show_packets = false, show_drop = false;  // showpackets, showdrop
   int32_t pad_packets = 0;                       // sv_padpackets
   bool pure_said = false;  // the console was told why the packs are not checked
@@ -373,6 +374,7 @@ bool run_own(Game& g, std::string_view line) {
   }
   if (q3_same_word(word, "killserver")) {
     empty_server(g, "killserver");
+    g.cvars.set("ui_singleplayeractive", "0", con::Source::code);  // the server is shut down
     return true;
   }
   const bool whole_info = q3_same_word(word, "systeminfo") || q3_same_word(word, "serverinfo");
@@ -639,6 +641,7 @@ void pass(Game& g, int64_t now_us) {
   told.private_password = g.reserved_password;
   told.show_packets = g.show_packets;
   told.show_drop = g.show_drop;
+  told.single_player_active = g.single_player;
   g.serve.config.keywords = g.keywords;
   g.serve.host.end.game_folder = g.mod;
   g.serve.host.end.config.pad_packets = g.pad_packets;
@@ -907,6 +910,15 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .values = "0: nothing (the default); 1: empty the server now",
                  .related = "sv_timeout"},
                 &g->kill);
+  g->cvars.bind({.name = "ui_singleplayeractive",
+                 .fallback = "0",
+                 .help = "1 while the single-player ladder plays on this server: it answers no "
+                         "challenge and no info ask, so it is never found or joined from outside.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: an ordinary server (the default); 1: the ladder's own; killserver "
+                           "sets it back to 0",
+                 .related = "g_gametype killserver"},
+                &g->single_player);
   g->cvars.bind({.name = "sv_padpackets",
                  .fallback = "0",
                  .flags = con::kServer,

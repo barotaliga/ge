@@ -163,3 +163,18 @@ TEST(a_press_no_bind_takes_is_told_once) {
   c.key("y", true);
   CHECK(told.size() == 4);
 }
+
+// `unbindall` clears the player's keys but leaves the console's own: every console-mode bind, and
+// a key that opens the console in any mode, so a config starting with it never locks the console.
+TEST(unbindall_keeps_the_consoles_own_keys) {
+  Console c;
+  c.execute(
+      "bind ` toggleconsole; bind w +forward; bind -console ` toggleconsole; "
+      "bind -console pgup \"echo up\"; bind -menu escape menu_back");
+  c.execute("unbindall");
+  CHECK(c.binds().get(BindMode::game, "`") == "toggleconsole");
+  CHECK(c.binds().get(BindMode::game, "w").empty());
+  CHECK(c.binds().get(BindMode::menu, "escape").empty());
+  CHECK(c.binds().get(BindMode::console, "`") == "toggleconsole");
+  CHECK(c.binds().get(BindMode::console, "pgup") == "echo up");
+}

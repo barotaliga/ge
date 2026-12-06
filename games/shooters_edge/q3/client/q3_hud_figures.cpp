@@ -14,6 +14,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/q3_figure_files.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 
 namespace shooters_edge::client {
 
@@ -159,6 +160,12 @@ const ge::ui::Image* material_picture(Q3HudFigures& figures, Q3HudArt& art,
     if (it == art.pictures.end()) {
       Q3HudPicture read;
       if (auto opened = content::open_picture(*art.files, name)) {
+        // The enhanced skin in its place (q3_hud_draw.hpp's `cache`): a figure's uvs are shares
+        // of its picture, so a finer one wraps it the same.
+        ge::assets::Image big;
+        if (!art.cache.empty() &&
+            ge::classic::cached_skin(art.cache, name, opened->width, opened->height, &big) > 0)
+          *opened = std::move(big);
         read.image.width = opened->width, read.image.height = opened->height;
         read.image.rgba = std::move(opened->rgba);
       }

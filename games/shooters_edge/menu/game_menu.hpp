@@ -222,8 +222,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   }
   // A mod's own menus run in place of the pages.
   bool hosted() const { return hosted_ != nullptr; }
-  // The sounds a mod's own menus or the game's own screen started since the last call
-  // (hosted_menus.hpp, own_screen.hpp); none after.
+  // The sounds a picked row (Entry::sound), a mod's own menus or the game's own screen started
+  // since the last call (hosted_menus.hpp, own_screen.hpp); none after.
   std::vector<std::string> take_hosted_sounds();
   // The game's own screen is up (own_screen.hpp).
   bool own_screen_up() const { return own_screen_ != nullptr; }
@@ -267,6 +267,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::deque<ge::ui::MenuInput> pressed_;
   bool open_ = false;
   ge::ui::MenuCue cue_ = ge::ui::MenuCue::none;  // the sound not yet taken
+  std::vector<std::string> picked_sounds_;       // the picked rows' own sounds, not yet taken
   void cue(ge::ui::MenuCue c) { cue_ = ge::ui::louder(cue_, c); }
   bool toggle_ = false;
   bool settle_ = false;

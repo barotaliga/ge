@@ -739,7 +739,7 @@ void GameMenu::dress_quit(const Host& host) {
   }
 }
 std::vector<std::string> GameMenu::take_hosted_sounds() {
-  std::vector<std::string> names;
+  std::vector<std::string> names = std::exchange(picked_sounds_, {});
   if (hosted_ && game_table(*table_).hosted->take_sounds != nullptr)
     game_table(*table_).hosted->take_sounds(hosted_.get(), names);
   if (own_screen_ && game_table(*table_).own_screen->take_sounds != nullptr)
@@ -877,6 +877,10 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
+    if (e.kind == ui::EventKind::activated)
+      if (const Entry* row = find_entry(e.page, e.item, table_of(host));
+          row != nullptr && !row->sound.empty())
+        picked_sounds_.emplace_back(row->sound);
     switch (apply_event(e, main_, host)) {
       case Outcome::close:
       case Outcome::back_at_root:
