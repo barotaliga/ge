@@ -1351,10 +1351,8 @@ int run_main(int argc, char** argv) {
         if (!measured) {
           cl::start_begin(game_start, con_view, console, t,
                           cl::start_pack_lines(cl::archive_paths(files), basedir));
-          on_title = on_title || from_menu;
-          if (from_menu && start_attract())
-            next_map.clear();
-          else if (from_menu && next_map.empty())  // no title demo nor map: the main menu
+          on_title = on_title || from_menu;  // a title demo, else no map: the main menu
+          if (from_menu && (start_attract() ? (next_map.clear(), false) : next_map.empty()))
             game_menu.show(menu_host);
         }
       } else {
