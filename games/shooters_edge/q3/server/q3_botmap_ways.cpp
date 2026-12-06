@@ -609,24 +609,6 @@ int32_t liquid_contents(void* context, sh::Vec3f point) {
          ((holds & kQ3AasLava) ? gc::kQ3Lava : 0);
 }
 
-// Every area in one cluster, those with ways out numbered first.
-void one_cluster(Q3Aas& aas, Q3BotWays& out) {
-  int32_t next = 0;
-  for (const bool with_ways : {true, false})
-    for (size_t i = 1; i < aas.settings.size(); ++i) {
-      Q3AasAreaSettings& s = aas.settings[i];
-      if ((s.way_count > 0) != with_ways) continue;
-      s.cluster = 1;
-      s.cluster_area = next++;
-      out.way_areas += with_ways;
-    }
-  aas.clusters.resize(1);
-  Q3AasCluster c;
-  c.area_count = next;
-  c.way_area_count = out.way_areas;
-  aas.clusters.push_back(c);
-}
-
 // The entity whose targetname is `name`, or none.
 const br::Entity* named(const br::Map& map, const std::string& name) {
   if (name.empty()) return nullptr;
@@ -753,7 +735,8 @@ void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& 
     for (const Q3AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
   }
   out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
-  one_cluster(aas, out);
+  q3_botmap_clusters(aas, out.clusters);
+  out.way_areas = out.clusters.way_areas;
 }
 
 Q3BotBlastGear q3_bot_blast_gear() {

@@ -30,6 +30,7 @@
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
+#include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
@@ -289,6 +290,47 @@ void report_ways(gl::Lab& lab, const sv::Q3BotWays& b, const sv::Q3Aas* shipped,
   lab.table(t);
 }
 
+// The routing's clusters built, beside the shipped bot map's.
+void report_clusters(gl::Lab& lab, const sv::Q3BotClusters& b, const sv::Q3Aas* shipped,
+                     const std::string& id) {
+  int64_t ship_largest = 0;
+  if (shipped != nullptr)
+    for (size_t c = 1; c < shipped->clusters.size(); ++c)
+      ship_largest = std::max<int64_t>(ship_largest, shipped->clusters[c].way_area_count);
+  gl::LabTable t{"the routing's clusters built (" + id + ") beside the shipped ones",
+                 {"what", "built", "shipped"},
+                 {}};
+  const auto row = [&](const std::string& what, int64_t made, int64_t had, bool both) {
+    t.rows.push_back({what, std::to_string(made), shipped && both ? std::to_string(had) : "-"});
+    lab.metric(id + "." + what, static_cast<double>(made), "count");
+  };
+  row("clusters", b.clusters, shipped ? static_cast<int64_t>(shipped->clusters.size()) - 1 : 0,
+      true);
+  row("portals", b.portals, shipped ? static_cast<int64_t>(shipped->portals.size()) - 1 : 0, true);
+  row("doorways-found", b.doorways, 0, false);
+  row("doorways-given-back", b.given_back, 0, false);
+  row("largest-cluster", b.largest, ship_largest, true);
+  row("table-cost", b.cost, shipped ? sv::q3_botmap_cluster_cost(*shipped) : 0, true);
+  lab.table(t);
+}
+
+// The floor areas, each in its cluster's colour; doorways white.
+std::vector<Fill> cluster_floors(const sv::Q3Aas& a) {
+  std::vector<Fill> out = area_floors(a);
+  size_t k = 0;
+  for (size_t f = 1; f < a.faces.size(); ++f) {
+    const sv::Q3AasFace& face = a.faces[f];
+    if ((face.flags & sv::kQ3AasFaceGround) == 0) continue;
+    const int32_t c = a.settings[static_cast<size_t>(face.front)].cluster;
+    const auto hue = static_cast<uint32_t>(c) * 2654435761u;
+    out[k++].colour = c < 0 ? gl::Rgba{255, 255, 255, 255}
+                            : gl::Rgba{static_cast<uint8_t>(60 + (hue >> 8) % 170),
+                                       static_cast<uint8_t>(60 + (hue >> 16) % 170),
+                                       static_cast<uint8_t>(60 + (hue >> 24) % 170), 255};
+  }
+  return out;
+}
+
 // Each way drawn from its start to its end over the floors, in its kind's colour.
 void draw_ways(lb::Plan& plan, const sv::Q3Aas& a) {
   for (size_t w = 1; w < a.ways.size(); ++w) {
@@ -334,6 +376,7 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   sv::Q3BotWays ways;
   sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
   report_ways(lab, ways, nullptr, std::string(id) + ".ways");
+  report_clusters(lab, ways.clusters, nullptr, std::string(id) + ".clusters");
 }
 
 void run(gl::Lab& lab) {
@@ -462,6 +505,16 @@ void run(gl::Lab& lab) {
     return;
   }
   report_ways(lab, ways, has_shipped ? &shipped : nullptr, "ways");
+  report_clusters(lab, ways.clusters, has_shipped ? &shipped : nullptr, "clusters");
+  lb::Plan clusters_plan = lb::plan_of(map);
+  draw_fills(clusters_plan, cluster_floors(stored));
+  lab.shot({"clusters",
+            "THE BUILT BOT MAP'S ROUTING CLUSTERS ON " + name + ", FROM ABOVE",
+            "The floor areas built from the map file, each in its routing cluster's colour, "
+            "lighter the higher; the doorways that part two clusters (the portals) white.",
+            "rooms in colours of their own, white slabs in the doorways between them",
+            {{"map", name}}},
+           clusters_plan.picture);
   if (const std::string keep = lab.arg("write-aas"); !keep.empty()) {
     const std::vector<uint8_t> file = sv::q3_aas_bytes(stored);
     std::ofstream o(keep, std::ios::binary);
@@ -505,6 +558,14 @@ void run(gl::Lab& lab) {
             "the same floors covered as in the built picture",
             {{"map", name}}},
            shipped_plan.picture);
+  lb::Plan shipped_clusters = lb::plan_of(map);
+  draw_fills(shipped_clusters, cluster_floors(shipped));
+  lab.shot({"shipped-clusters",
+            "THE SHIPPED BOT MAP'S ROUTING CLUSTERS ON " + name + ", FROM ABOVE",
+            "The clusters and portals of the bot map the pack ships, drawn as the built ones are.",
+            "set it beside the built clusters' picture",
+            {{"map", name}}},
+           shipped_clusters.picture);
 }
 
 const gl::LabSpec kSpec{
