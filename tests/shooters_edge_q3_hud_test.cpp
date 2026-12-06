@@ -385,6 +385,38 @@ TEST(a_team_vote_sits_under_the_vote) {
   CHECK(!has(ops, Kind::text, "VOTE(26):leader Visor yes:3 no:0"));
 }
 
+TEST(the_team_chat_box_shows_the_newest_lines_in_their_time_over_the_bar) {
+  auto in = plain();
+  in.game_type = 3;
+  in.team = 2;
+  const std::vector<hud::Q3ChatLine> said{
+      {"(Ann): one", 5000}, {"(Bo): two", 6500}, {"(Cy): three", 9000}, {"(Di): four", 9500}};
+  in.team_chat = said;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));  // off by default
+  in.on.team_chat_lines = 3;
+  const auto ops = lay(in);
+  // "one" is past the newest three; "two" is past its three seconds.
+  CHECK(!has(ops, Kind::text, "(Ann): one") && !has(ops, Kind::text, "(Bo): two"));
+  const Op* newest = find(ops, Kind::text, "(Di): four");
+  CHECK(newest->x == 8 && newest->y == 412 && newest->w == 8 && newest->h == 8 && !newest->shadow);
+  CHECK(find(ops, Kind::text, "(Cy): three")->y == 404);
+  int bands = 0;
+  for (const Op& op : ops)
+    if (op.kind == Kind::picture && op.name == "gfx/2d/colorbar.tga" && op.h == 16) {
+      CHECK(op.x == 0 && op.y == 404 && op.w == 640);
+      CHECK((op.tint == hud::Q3Tint{0, 0, 1, 0.33F}));
+      ++bands;
+    }
+  CHECK(bands == 1);
+  // Dead, the box stays; watching, or outside a team game, there is none.
+  in.health = 0;
+  CHECK(has(lay(in), Kind::text, "(Di): four"));
+  in.watching = true;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
+  in.watching = false, in.game_type = 0;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
+}
+
 TEST(following_names_the_player_watched_in_place_of_the_warm_up) {
   auto in = plain();
   in.faces.resize(4);

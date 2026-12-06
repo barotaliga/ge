@@ -98,6 +98,12 @@ constexpr Whole kWholes[] = {
      "How far below the middle the crosshair is drawn, in units of the field.",
      "0: the middle (the default); a number: that far down, up when negative", -kQ3FieldHeight / 2,
      kQ3FieldHeight / 2, &hud::Q3HudSwitches::crosshair_y},
+    {"cg_teamchattime", "3000", "How long a line stays in the team chat box, in milliseconds.",
+     "3000: the default; a number: that long; 0: no box", 0, 600000,
+     &hud::Q3HudSwitches::team_chat_ms},
+    {"cg_teamchatheight", "0", "How many of the team's last lines the team chat box holds.",
+     "0: no box (the default); 1..8: that many lines over the status bar in a team game", 0,
+     hud::kQ3TeamChatMost, &hud::Q3HudSwitches::team_chat_lines},
 };
 struct Measure {
   const char* name;
@@ -534,6 +540,20 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                     .values = "1..160: 22.5 the default",
                     .related = "+zoom cg_fov"},
                    &b.controls->zoom_lens);
+  // The game's `weapon <n>`: that weapon taken in hand when it is carried (the join's hand checks),
+  // one number and no list; numbers past the BFG (a mod's) are let be. Ours, a list chosen from
+  // by the other games' rules, is set aside while this game is loaded.
+  if (b.controls != nullptr && !c.has_command("weapon_pick"))
+    c.add_command("weapon_pick", "weapon_pick <n>: Takes weapon n in hand when you carry it.",
+                  [controls = b.controls](con::Console& k, const con::Args& a) {
+                    double n = 0;
+                    if (a.size() != 2 || !con::parse_number(a[1], n)) {
+                      k.print("Give one weapon's number, 1 to 9.");
+                      return;
+                    }
+                    if (n >= 1 && n <= 9) controls->buttons.impulse = static_cast<int>(n);
+                  });
+  c.add_command_own("weapon", "weapon_pick");
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the

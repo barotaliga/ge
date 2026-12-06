@@ -342,6 +342,23 @@ TEST(forced_figures_wear_the_team_figure_in_their_own_skins_and_come_off_again) 
   CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
 }
 
+TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
+  cl::Demo d;
+  std::string error;
+  std::vector<std::string> many;
+  many.reserve(10);
+  for (int i = 0; i < 10; ++i) many.push_back("tchat \"(Bo): " + std::to_string(i) + "\"");
+  CHECK(cl::open_demo(commanded({{"tchat \"(Ann): left\"", "chat \"Cy: hi\""}, many}), d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+  CHECK(view != nullptr && view->team_said == 1 && view->team_lines[0] == "(Ann): left");
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  view = cl::q3_demo_view(d.state);
+  CHECK(view != nullptr && view->team_said == 11);
+  CHECK(view->team_lines[size_t(10 % cl::kQ3TeamSaidKept)] == "(Bo): 9");
+  CHECK(view->team_lines[size_t(3 % cl::kQ3TeamSaidKept)] == "(Bo): 2");
+}
+
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   cl::Demo d;
   std::string error;
