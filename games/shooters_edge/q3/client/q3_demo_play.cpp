@@ -235,6 +235,27 @@ void restart(DemoState& s, Play& p) {
   s.started.push_back(fight);
 }
 
+// Which of a team vote's two string sets the recording's player reads: 0 red's, 1 blue's, -1
+// none (off a team, or watching).
+int own_vote_side(const net::Q3GameState& g) {
+  if (g.client < 0 || g.client >= 64) return -1;  // the players' strings
+  const int team =
+      net::q3_number(info_get(g.strings[size_t(kQ3CsPlayers) + size_t(g.client)], "t"));
+  return team == gc::kQ3TeamRed ? 0 : team == gc::kQ3TeamBlue ? 1 : -1;
+}
+
+// A vote's line beeps each time its time or one of its counts changes while it stands; a team's
+// only for its own players.
+bool vote_beeps(const net::Q3GameState& g, int index) {
+  int since = -1;
+  if (index == kQ3CsVoteTime || index == kQ3CsVoteYes || index == kQ3CsVoteNo)
+    since = kQ3CsVoteTime;
+  else if (const int side = own_vote_side(g); side >= 0)
+    for (const int first : {kQ3CsTeamVoteTime, kQ3CsTeamVoteYes, kQ3CsTeamVoteNo})
+      if (index == first + side) since = kQ3CsTeamVoteTime + side;
+  return since >= 0 && net::q3_number(g.strings[size_t(since)]) != 0;
+}
+
 void take_command(Demo& d, Play& p, std::string text) {
   DemoState& s = d.state;
   const int index = net::q3_take_string_command(p.reader.stream.game, p.long_string, text);
@@ -248,6 +269,16 @@ void take_command(Demo& d, Play& p, std::string text) {
       s.sounds[size_t(index - kQ3CsSounds)] = listed_sound(value);
     if (index >= kQ3CsPlayers && size_t(index - kQ3CsPlayers) < kSlots)
       read_player(s, size_t(index - kQ3CsPlayers), value);
+    // The mod's client game beeps for itself.
+    if (!p.hosted && vote_beeps(p.reader.stream.game, index)) {
+      DemoSound beep;
+      beep.entity = p.reader.stream.game.client;
+      beep.origin = s.eye;
+      beep.attenuation = 0.0f;
+      beep.channel = kQ3ChanLocal;
+      beep.name = "player/talk.wav";
+      s.started.push_back(beep);
+    }
     return;
   }
   std::vector<std::string> words;
@@ -495,6 +526,12 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->vote_no = number(kQ3CsVoteNo);
   view->vote_text = words[size_t(kQ3CsVoteText)];
   view->fights = p.fights;
+  if (const int side = own_vote_side(stream.game); side >= 0) {
+    view->team_vote_since = number(kQ3CsTeamVoteTime + side);
+    view->team_vote_yes = number(kQ3CsTeamVoteYes + side);
+    view->team_vote_no = number(kQ3CsTeamVoteNo + side);
+    view->team_vote_text = words[size_t(kQ3CsTeamVoteText) + size_t(side)];
+  }
   // The flags' states are two digits, red's then blue's.
   const std::string& flags = words[size_t(kQ3CsFlagStatus)];
   if (flags.size() >= 2) {

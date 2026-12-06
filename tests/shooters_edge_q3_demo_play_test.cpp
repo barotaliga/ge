@@ -292,6 +292,39 @@ TEST(a_match_restarted_with_no_warm_up_is_fought_at_once) {
   CHECK(cl::q3_demo_view(s)->fights == 1 && heard_times(s, "feedback/fight.wav") == 0);
 }
 
+TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{},
+                             {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
+                             {"cs 10 \"1\"", "cs 17 \"4\""},
+                             {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
+                             {"cs 8 \"\"", "cs 13 \"9200\""}}),
+                      d, error));
+  const cl::DemoState& s = d.state;
+  const auto beeps = [&] {
+    int n = 0;
+    for (const cl::DemoSound& x : s.started)
+      if (x.name != nullptr && std::string_view(x.name) == "player/talk.wav") ++n;
+    return n;
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame && beeps() == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK_MSG(beeps() == 1, std::to_string(beeps()));  // called: the time; its words do not beep
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 1);  // a yes; blue's count is not this red player's
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 2);  // red's vote called, then its first yes
+  const cl::Q3DemoView* view = cl::q3_demo_view(s);
+  CHECK(view != nullptr && view->vote_since == 8900 && view->vote_yes == 1);
+  CHECK(view->team_vote_since == 9150 && view->team_vote_text == "leader Cy");
+  CHECK(view->team_vote_yes == 2 && view->team_vote_no == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 0);  // the vote over, and blue's called
+  view = cl::q3_demo_view(s);
+  CHECK(view != nullptr && view->vote_since == 0 && view->team_vote_since == 9150);
+}
+
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   cl::Demo d;
   std::string error;

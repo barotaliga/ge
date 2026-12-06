@@ -230,11 +230,11 @@ The words the client's game answers itself, then the words it only registers for
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.scores1 | config string 6 | the leading score (red's in a team game) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.scores2 | config string 7 | the next score (blue's) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| cs.vote_time | config string 8 | when a vote was called; a new one beeps | missing | rank 3: the vote line is drawn (`q3/hud/q3_hud.cpp`); the beep on a new vote is missing |
+| cs.vote_time | config string 8 | when a vote was called; a new one beeps | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the beep: its time or a count changed while a vote stands) |
 | cs.vote_string | config string 9 | what the vote is for | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | cs.vote_yes | config string 10 | votes for | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.vote_no | config string 11 | votes against | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| cs.teamvote | config strings 12 to 19 | a team vote's time, text, yes and no, one set a team | missing | rank 2: not read; no team vote line |
+| cs.teamvote | config strings 12 to 19 | a team vote's time, text, yes and no, one set a team | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`: the player's own team's set read, its beep as the vote's |
 | cs.level_start | config string 21 | the match clock's zero | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | cs.intermission | config string 22 | the level has ended (the announcer falls silent) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (told by the player's move type instead) |
 | cs.flagstatus | config string 23 | each flag at base, taken or dropped | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
@@ -332,8 +332,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.holdable | the item held for use | its icon at the right edge, mid height | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.reward | a reward's medals | up to ten medals in a row (one and a count from ten on) for three seconds, each reward waiting its turn with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_hud_feed.cpp`, `q3_announcer.cpp` |
 | hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | missing | rank 2: no box; team lines go to the console alone |
-| hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | missing | rank 3: the line is drawn (`q3/hud/q3_hud.cpp`); no beep |
-| hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | missing | rank 2: not drawn |
+| hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | done | `games/shooters_edge/q3/hud/q3_hud.cpp`; the beep `games/shooters_edge/q3/client/q3_demo_play.cpp` |
+| hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
 | hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | missing | rank 2: not drawn (`cg_drawTeamOverlay`, `tinfo`) |
@@ -348,7 +348,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.ll.teamoverlay | the team overlay, lower left | the same list above the pickup | missing | rank 2: not drawn |
 | hud.ll.pickup | the item just picked up | its icon and name fading over three seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.spectator | a watcher's words | `SPECTATOR`, and `waiting to play` in a tournament or `press ESC and use the JOIN menu to play` in a team game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.follow | watching another player | `following` and the player's name in giant letters at the top | missing | rank 2: not drawn |
+| hud.follow | watching another player | `following` and the player's name in giant letters at the top | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (in place of the warm-up's lines, as the game draws it) |
 | hud.warmup.waiting | `Waiting for players` | in the warm-up before enough have joined | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.warmup.title | the match's title | `<a> vs <b>` in a tournament, else `Free For All`, `Team Deathmatch` or `Capture the Flag` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.warmup.count | `Starts in: <n>` | the count down, larger in its last three seconds, each with its call | done | `games/shooters_edge/q3/hud/q3_hud.cpp`, `q3/client/q3_announcer.cpp` |

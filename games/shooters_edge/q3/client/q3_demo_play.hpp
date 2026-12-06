@@ -113,6 +113,9 @@ struct Q3DemoView final : DemoModuleView {
   int32_t vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string vote_text;
   int32_t fights = 0;  // the match restarted in place with no warm-up, "FIGHT!" this many times
+  // The vote among the player's own team, as the vote above (none off a team).
+  int32_t team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;
+  std::string team_vote_text;
   std::vector<Q3ScoreLine> scores;  // the last scores sent
   int32_t red_score = 0, blue_score = 0;
   std::array<Q3PlayerCard, 64> cards{};  // by client number
@@ -138,6 +141,9 @@ inline constexpr int kQ3CsMessage = 3, kQ3CsModels = 32, kQ3CsSounds = 288, kQ3C
 inline constexpr int kQ3CsWarmUp = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7, kQ3CsVoteTime = 8,
                      kQ3CsVoteText = 9, kQ3CsVoteYes = 10, kQ3CsVoteNo = 11, kQ3CsLevelStart = 21,
                      kQ3CsFlagStatus = 23;
+// A team's vote: two strings of each kind, red's then blue's.
+inline constexpr int kQ3CsTeamVoteTime = 12, kQ3CsTeamVoteText = 14, kQ3CsTeamVoteYes = 16,
+                     kQ3CsTeamVoteNo = 18;
 inline constexpr int kQ3NamedModels = 256, kQ3NamedSounds = 256;
 inline constexpr int32_t kQ3SolidBrush = 0xffffff;  // an entity's `solid`: its model is the map's
 

@@ -18,6 +18,7 @@
 #include "console/lex.hpp"
 #include "console/words.hpp"
 #include "core/output.hpp"
+#include "core/safe_path.hpp"
 
 namespace ge::console {
 
@@ -625,6 +626,10 @@ void Console::with_files(Reader read, const std::function<void()>& run) {
   config_ = std::move(config);
 }
 
+bool operators_words(Source source, const Origin& from) {
+  return source != Source::server && (from.file.empty() || from.file == kCommandLine);
+}
+
 bool Console::read_file(std::string_view name, std::string& text) const {
   if (!config_.empty() && name == kConfigFile) {
     std::ifstream in(config_, std::ios::binary);
@@ -672,14 +677,19 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
   std::string file(name);
   if (std::filesystem::path(file).extension().empty()) file += ".cfg";
   std::string text;
-  if (!read_file(file, text)) {
+  const bool inside = operators_words(source, from) || core::stays_inside(file);
+  if (!inside || !read_file(file, text)) {
     Args where;
     where.where = from;
     const Args* outer = current_;
     if (current_ == nullptr) current_ = &where;
-    error("couldn't exec " + file + ": not found",
-          search_.empty() ? "check the name; files are read from the current directory"
-                          : "check the name; files are read from " + search_[0].string());
+    if (!inside)
+      error("couldn't exec " + file + ": the name leads out of the game's folders",
+            "name a file inside them, without a drive, a leading / or ..");
+    else
+      error("couldn't exec " + file + ": not found",
+            search_.empty() ? "check the name; files are read from the current directory"
+                            : "check the name; files are read from " + search_[0].string());
     current_ = outer;
     return false;
   }
@@ -736,7 +746,7 @@ int Console::append_command_line(const std::vector<std::string>& args) {
   std::string cur;
   auto flush = [&] {
     if (!cur.empty()) {
-      append(cur, Source::local, Origin{"command line", 0});
+      append(cur, Source::local, Origin{std::string(kCommandLine), 0});
       ++n;
     }
     cur.clear();

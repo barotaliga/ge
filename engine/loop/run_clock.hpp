@@ -43,6 +43,16 @@ inline RunClock create_run_clock(double hz, double max_frame = kMaxFrameSeconds)
   return RunClock{hz, 1.0 / hz, max_frame};
 }
 
+// Hand the clock `seconds` of time already clamped (and scaled: loop/game_speed.hpp); returns
+// the whole steps it now holds, the fraction kept. No pause check: the caller's.
+inline int take(RunClock& c, double seconds) {
+  c.acc += seconds;
+  const double steps = std::floor(c.acc * c.hz + 1e-9);
+  c.acc -= steps * c.dt;
+  if (c.acc < 0) c.acc = 0;
+  return steps == steps ? static_cast<int>(steps) : 0;
+}
+
 // Hand the clock `elapsed` seconds of wall time since the last frame; returns how many fixed
 // steps to take now (0 while paused). A NaN `elapsed` poisons the accumulator, and every
 // later frame takes 0 steps.
@@ -50,11 +60,7 @@ inline int frame(RunClock& c, double elapsed) {
   if (c.paused) return 0;
   const double taken = core::num::min(core::num::max(0.0, elapsed), c.max_frame);
   c.dropped += core::num::max(0.0, elapsed) - taken;
-  c.acc += taken;
-  const double steps = std::floor(c.acc * c.hz + 1e-9);
-  c.acc -= steps * c.dt;
-  if (c.acc < 0) c.acc = 0;
-  return steps == steps ? static_cast<int>(steps) : 0;
+  return take(c, taken);
 }
 
 // The fraction of a step left after the last frame, 0..1: the renderer's interpolation weight,
