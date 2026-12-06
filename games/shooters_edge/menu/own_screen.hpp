@@ -1,13 +1,13 @@
 // A GAME'S OWN SCREEN IN THE MENU: a screen the game module draws itself and that has the menu's
 // keys while it is up (`MenuTable::own_screen`; Quake III Arena's report after a single-player
-// arena). `menu_game <words>` on the console opens it, made from those words; the menu is up while
+// arena). `menu_own <words>` on the console opens it, made from those words; the menu is up while
 // it is, every frame's input is handed to it and it draws itself over the world (the level stays
 // drawn under it). The console lines it runs go through the player's console, as typed; the sounds
 // it starts are played as the menu's own clicks. Once it says it closed, the menu is down. A game
 // whose table has none says so and opens nothing.
 //
-// ge:summary A game's own screen in the menu, opened by menu_game with the words it is made from
-// ge:keywords menu own-screen menu_game game-screen hooks open update draw take_sounds postgame
+// ge:summary A game's own screen in the menu, opened by menu_own with the words it is made from
+// ge:keywords menu own-screen menu_own game-screen hooks open update draw take_sounds postgame
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
@@ -27,7 +27,7 @@ namespace shooters_edge::menu {
 struct OwnScreenOpen {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's (null: none loaded)
   ge::console::Console* console = nullptr;                  // the player's
-  std::string_view words;                                   // what `menu_game` was given
+  std::string_view words;                                   // what `menu_own` was given
 };
 
 struct OwnScreen {

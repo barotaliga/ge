@@ -400,7 +400,8 @@ void run(gl::Lab& lab) {
     };
     for (const Moment& m : moments) {
       sm::Q3PostgameScreen screen = sm::q3_postgame_open(report, awards);
-      for (double clock = 0; clock < m.at; clock += 0.05) {
+      const int steps = static_cast<int>(m.at / 0.05);
+      for (int k = 0; k < steps; k++) {
         sm::q3_postgame_step(screen, {}, 0.05, frame);
         screen.sounds.clear();
       }

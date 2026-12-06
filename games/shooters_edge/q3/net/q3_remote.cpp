@@ -176,7 +176,7 @@ std::string q3_report_line(std::string_view report, std::string_view map,
     return out + '"';
   };
   const std::vector<std::string_view> words = server::q3_split_words(report);
-  std::string line = "menu_game";
+  std::string line = "menu_own";
   for (const std::string_view w : words) line += " " + std::string(w);
   line += quoted(map);
   const int32_t listed = words.size() > 1 ? server::q3_read_int(words[1]) : 0;

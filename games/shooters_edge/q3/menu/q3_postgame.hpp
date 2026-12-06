@@ -5,7 +5,7 @@
 //
 // - **The words** (`q3_report_read`): the report as the server sent it, then the level's map and
 //   each placed player's name in quotes, so the screen needs nothing else of the match. The
-//   joined window's console runs `menu_game` with them (q3/net/q3_remote.hpp's `q3_report_line`,
+//   joined window's console runs `menu_own` with them (q3/net/q3_remote.hpp's `q3_report_line`,
 //   menu/own_screen.hpp).
 // - **What it earned** (`q3_report_awards`): accuracy at half the shots or better; each impressive,
 //   excellent and gauntlet kill counted; a medal for every hundred frags reached over all arenas
@@ -29,7 +29,7 @@
 //
 // ge:summary Quake III Arena's screen after a single-player arena: the report, awards, the buttons
 // ge:keywords q3 single-player postgame report awards medals accuracy impressive excellent
-// ge:keywords gauntlet frags perfect g_spScores g_spAwards ui_spScoreboard podium-names ladder
+// ge:keywords gauntlet frags perfect g_spscores g_spawards ui_spscoreboard podium-names ladder
 // ge:keywords tier next-level replay menu abort_podium q3_report_read q3_postgame_screen
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_postgame_test.cpp
@@ -77,7 +77,7 @@ struct Q3Report {
   int place() const;
 };
 
-// `menu_game`'s words read; false when they are not a report.
+// `menu_own`'s words read; false when they are not a report.
 bool q3_report_read(std::string_view words, Q3Report& out);
 
 struct Q3Award {
@@ -108,18 +108,18 @@ int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const st
 enum class Q3PostgameButton : uint8_t { menu, replay, next };
 
 struct Q3PostgameScreen {
-  Q3Report report;
-  std::vector<Q3Award> awards;
-  bool scoreboard = true;   // ui_spScoreboard
-  std::string next_line;    // the console line NEXT runs ("" none: it does nothing)
-  std::string replay_line;  // and REPLAY
-  int phase = 1;            // 1 the stand, 2 the awards, 3 the buttons
   double clock = 0, phase_from = 0, keys_from = 1.5;  // s since it opened
-  bool winner_said = false;
   size_t awards_said = 0;
-  Q3PostgameButton focus = Q3PostgameButton::replay;
+  std::vector<Q3Award> awards;
   std::vector<std::string> sounds;  // started, by their names in the sound folder; taken
   std::vector<std::string> lines;   // console lines to run; taken
+  std::string next_line;            // the console line NEXT runs ("" none: it does nothing)
+  std::string replay_line;          // and REPLAY
+  Q3Report report;
+  int phase = 1;           // 1 the stand, 2 the awards, 3 the buttons
+  bool scoreboard = true;  // ui_spScoreboard
+  bool winner_said = false;
+  Q3PostgameButton focus = Q3PostgameButton::replay;
   bool closed = false;
 };
 Q3PostgameScreen q3_postgame_open(Q3Report report, std::vector<Q3Award> awards);
@@ -137,7 +137,7 @@ Q3PostgameArt q3_postgame_art(const FindFile& find);
 void q3_postgame_draw(const Q3PostgameScreen& s, const Q3PostgameArt& art, ge::ui::DrawList& list,
                       const OwnLookFrame& frame);
 
-// The hooks Quake III Arena's menu table carries for `menu_game`.
+// The hooks Quake III Arena's menu table carries for `menu_own`.
 const OwnScreen& q3_postgame_screen();
 
 }  // namespace shooters_edge::menu

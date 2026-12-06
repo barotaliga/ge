@@ -40,7 +40,7 @@
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
-// that page), `menu_game` (the game's own screen, own_screen.hpp) and `enhance`; the cvars
+// that page), `menu_own` (the game's own screen, own_screen.hpp) and `enhance`; the cvars
 // `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1: a game loaded is enhanced in the
 // background at once). The game runs on under the menu; the keys go to it.
 //
@@ -51,7 +51,7 @@
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
-// ge:keywords menu_game own-screen
+// ge:keywords menu_own own-screen
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
@@ -248,7 +248,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void show_demos();
   void update_demos(const ge::ui::MenuInput& in, Host& host);
   void show_games();
-  void open_own_screen();  // `menu_game`'s words made into the game's own screen
+  void open_own_screen();  // `menu_own`'s words made into the game's own screen
   void update_games(const ge::ui::MenuInput& in, Host& host);
 
   ge::console::Console* con_ = nullptr;
@@ -292,7 +292,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
   std::shared_ptr<void> hosted_;      // a mod's own menus started (hosted_menus.hpp), or null
   std::shared_ptr<void> own_screen_;  // the game's own screen up (own_screen.hpp), or null
-  std::string own_words_;             // `menu_game`'s words, for the next frame to open it with
+  std::string own_words_;             // `menu_own`'s words, for the next frame to open it with
   bool own_asked_ = false;
   bool use_script_ = true;      // menu_script
   std::string waiting_page_;    // the page of the key row waiting

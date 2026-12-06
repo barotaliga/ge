@@ -133,7 +133,7 @@ struct MenuTable {
   // The game's own menu code, run in place of these pages when the loaded mod carries it
   // (hosted_menus.hpp); null: the pages always show.
   const struct HostedMenus* hosted = nullptr;
-  // A screen of the game's own that `menu_game <words>` opens (own_screen.hpp; its report after a
+  // A screen of the game's own that `menu_own <words>` opens (own_screen.hpp; its report after a
   // single-player level); null: none.
   const struct OwnScreen* own_screen = nullptr;
   // Whether the hosting page offers `map` with its rows as they stand (a game whose maps are

@@ -205,8 +205,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       "menu_games: Opens the main menu at SELECT GAME, the classic games and their installs.",
       opener("games"));
   con.set_command_related("menu_games", "games");
-  con.add_command("menu_game",
-                  "menu_game <words>: Opens the loaded game's own screen, made from those words "
+  con.add_command("menu_own",
+                  "menu_own <words>: Opens the loaded game's own screen, made from those words "
                   "(Quake III Arena's report after a single-player arena).",
                   [this](Con&, const CArgs& a) {
                     own_words_ = a.rest(0);

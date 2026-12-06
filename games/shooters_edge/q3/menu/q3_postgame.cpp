@@ -1,7 +1,7 @@
 // Quake III Arena's screen after a single-player arena: q3_postgame.hpp.
 //
 // ge:summary Quake III Arena's screen after a single-player arena: the report, awards, the buttons
-// ge:keywords q3 single-player postgame report awards medals g_spScores g_spAwards ladder
+// ge:keywords q3 single-player postgame report awards medals g_spscores g_spawards ladder
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_postgame_test.cpp
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
@@ -32,8 +32,13 @@ constexpr MedalLook kMedalLooks[kQ3MedalKinds] = {
     {"menu/medals/medal_frags", "feedback/frags.wav", "Frags"},
     {"menu/medals/medal_victory", "feedback/perfect.wav", "Perfect"},
 };
-// Where each medal of the row along the top stands, in the order they were earned.
-constexpr float kMedalColumns[kQ3MedalKinds] = {144, 448, 88, 504, 32, 560};
+// Where each medal of the row along the top stands, in the order they were earned: alternately
+// left and right of the middle, each pair a step further out than the last.
+constexpr float kMedalLeft = 144, kMedalRight = 448, kMedalStep = 56;
+constexpr float medal_column(size_t n) {
+  const float out = kMedalStep * float(n / 2);
+  return n % 2 == 0 ? kMedalLeft - out : kMedalRight + out;
+}
 constexpr float kMedalTop = 64, kMedalSide = 48;
 constexpr int kAccuracyFloor = 50;  // percent of the shots that hit to earn the accuracy medal
 constexpr int kFragsStep = 100;     // a frags medal for each hundred over every arena
@@ -348,7 +353,7 @@ void draw_medals(const Q3Pen& pen, const Q3PostgameScreen& s, const Q3PostgameAr
                  size_t count) {
   for (size_t n = 0; n < count && n < s.awards.size() && n < kQ3MedalKinds; n++) {
     const Q3Award& a = s.awards[n];
-    const float x = kMedalColumns[n];
+    const float x = medal_column(n);
     pen.picture(art.find(kMedalLooks[medal_index(a.medal)].picture),
                 {x, kMedalTop, kMedalSide, kMedalSide});
     if (a.medal != Q3Medal::accuracy && a.amount == 1) continue;

@@ -4,7 +4,7 @@
 // and the level NEXT plays, and the screen's steps: the stand, the awards one by one, the buttons.
 //
 // ge:summary Tests: Quake III Arena's screen after a single-player arena: report, awards, ladder
-// ge:keywords test q3 single-player postgame report awards ladder tier next-level g_spScores
+// ge:keywords test q3 single-player postgame report awards ladder tier next-level g_spscores
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_postgame_test.cpp
 #include <string>
@@ -29,9 +29,9 @@ mn::Q3Report read_back(const std::string& report) {
   const std::string line = shooters_edge::net::q3_report_line(report, "lvl7", [&names](int client) {
     return client >= 0 && size_t(client) < names.size() ? names[size_t(client)] : "";
   });
-  CHECK(line.starts_with("menu_game postgame "));
+  CHECK(line.starts_with("menu_own postgame "));
   mn::Q3Report r;
-  CHECK(mn::q3_report_read(line.substr(std::string("menu_game ").size()), r));
+  CHECK(mn::q3_report_read(line.substr(std::string("menu_own ").size()), r));
   return r;
 }
 
@@ -163,7 +163,6 @@ TEST(the_screen_shows_the_stand_then_each_award_then_the_buttons) {
 }
 
 TEST(a_key_cuts_the_stand_short_and_menu_leaves_for_the_levels) {
-  std::string tally;
   mn::Q3PostgameScreen s = mn::q3_postgame_open(read_back(three_players(0, 0, 0)), {});
   const ge::ui::MenuInput key{.back = true}, enter{.accept = true};
   mn::q3_postgame_step(s, key, 2.0, frame());

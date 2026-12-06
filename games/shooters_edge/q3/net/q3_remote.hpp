@@ -133,7 +133,7 @@ std::string q3_remote_foot(const Q3Remote& q, double& progress);
 std::string q3_user_info(const ClientConfig& cfg);
 
 // The console line that shows a single-player report (`postgame ...`, as the server sent it):
-// `menu_game` with the report, then the level's `map` and each placed player's name, each in
+// `menu_own` with the report, then the level's `map` and each placed player's name, each in
 // quotes (`name_of` a client's name), so the screen needs nothing else of the match
 // (q3/menu/q3_postgame.hpp reads it back).
 std::string q3_report_line(std::string_view report, std::string_view map,
