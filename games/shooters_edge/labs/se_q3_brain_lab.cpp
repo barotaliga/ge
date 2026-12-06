@@ -46,7 +46,7 @@ struct MoodRow {
   const char* name;
   gl::Rgba colour;
 };
-constexpr std::array<MoodRow, 7> kMoods{{
+constexpr std::array<MoodRow, 8> kMoods{{
     {sv::Q3Mood::seeking, "seek", {90, 160, 230, 255}},
     {sv::Q3Mood::seeking_near, "near item", {120, 200, 160, 255}},
     {sv::Q3Mood::fighting, "fight", {230, 90, 80, 255}},
@@ -54,6 +54,7 @@ constexpr std::array<MoodRow, 7> kMoods{{
     {sv::Q3Mood::retreating, "retreat", {170, 120, 220, 255}},
     {sv::Q3Mood::grabbing, "grab", {200, 200, 90, 255}},
     {sv::Q3Mood::opening, "open door", {90, 210, 220, 255}},
+    {sv::Q3Mood::standing, "type", {235, 235, 235, 255}},
 }};
 
 struct Watch {
@@ -81,6 +82,11 @@ void run(gl::Lab& lab) {
   sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
   r.console("fraglimit 0");
   r.console("timelimit 0");
+  for (std::string_view rest = lab.arg("set"); !rest.empty();) {  // settings, a semicolon apart
+    const size_t cut = std::min(rest.find(';'), rest.size());
+    r.console(std::string(rest.substr(0, cut)));
+    rest.remove_prefix(std::min(cut + 1, rest.size()));
+  }
   std::string error;
   if (!r.start(spec, error)) {
     lab.fail("Quake III Arena's rules did not start " + spec.name + ": " + error,
@@ -114,10 +120,19 @@ void run(gl::Lab& lab) {
   const double seconds = lab.arg_num("seconds");
   const int frames = static_cast<int>(seconds * 1000 / bt::kPilotMsec);
   std::vector<Watch> watch(sh::kMaxClients);
+  std::vector<std::string> said;  // the chat lines, as the first bot heard them, with the time
+  const auto listen = [&]() {
+    for (const sv::Q3ClientText& text : s.sent)
+      if (!seated.empty() && text.client == seated.front() && text.text.rfind("chat ", 0) == 0)
+        said.push_back(fixed(s.time_ms * 0.001, 1) + " s  " +
+                       sv::q3_clean_text(sv::q3_split_words(text.text).back()));
+    s.sent.clear();
+  };
   for (int frame = 0; frame < frames; frame++) {
     std::vector<sh::Packet> packets;
     bt::bot_seats_packets(seats, r, bt::kPilotMsec, packets);
     r.frame(packets.data(), static_cast<int>(packets.size()));
+    listen();
     for (const int slot : seated) {
       Watch& w = watch[static_cast<size_t>(slot)];
       const gc::Q3PlayerState& ps = s.game.clients[slot].ps;
@@ -182,6 +197,10 @@ void run(gl::Lab& lab) {
   lab.metric("score", score, "frags");
   lab.metric("firing", firing, "frames");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
+  lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
+  gl::LabTable chat{"what the bots said", {"line"}, {}};
+  for (const std::string& line : said) chat.rows.push_back({line});
+  lab.table(chat);
   gl::LabTable console{"the server's console, the last 12 lines", {"line"}, {}};
   for (size_t i = s.console.size() > 12 ? s.console.size() - 12 : 0; i < s.console.size(); ++i)
     console.rows.push_back({s.console[i]});
@@ -208,6 +227,24 @@ void run(gl::Lab& lab) {
             "seeking all match long",
             {{"in battle", fixed(alive > 0 ? 100 * fighting / alive : 0, 0) + "%"}}},
            bars);
+
+  // What the bots said, a line each, when anything was said.
+  if (!said.empty()) {
+    constexpr int kLineH = 16;
+    gl::Picture lines = gl::create_picture(900, 44 + kLineH * static_cast<int>(said.size()),
+                                           gl::Rgba{16, 20, 28, 255});
+    gl::draw_text(lines, 10, 10, "WHAT THE BOTS SAID", gl::Rgba{230, 230, 230, 255}, 2);
+    for (size_t i = 0; i < said.size(); ++i)
+      gl::draw_text(lines, 10, 44 + static_cast<int>(i) * kLineH, said[i].substr(0, 108),
+                    gl::Rgba{200, 220, 200, 255}, 1);
+    lab.shot({"chat",
+              "WHAT THE BOTS SAID",
+              "Every chat line of the match with its time, from the characters' chat files.",
+              "a line now and then: on a kill or a death, when hit; no line said again "
+              "within 20 seconds",
+              {{"lines", std::to_string(said.size())}}},
+             lines);
+  }
 
   lb::Plan plan = lb::plan_of(*spec.brushes);
   for (size_t i = 0; i < seated.size(); ++i) {
@@ -257,7 +294,8 @@ const gl::LabSpec kSpec{
     {{"seconds", "60", "seconds of free for all"},
      {"pack", "", "a pack of the game's (pak0.pk3) to read --map and the bot folder from"},
      {"map", "q3dm17", "the map played"},
-     {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"}},
+     {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"},
+     {"set", "", "server settings set first, a semicolon apart (bot_fastchat 1)"}},
     "--seconds=5",
     run,
 };

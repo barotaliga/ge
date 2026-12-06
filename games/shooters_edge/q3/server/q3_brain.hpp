@@ -32,6 +32,12 @@
 //   by the button, the trigger or the shot that opens it, found through the map's targets (by
 //   relays and delays too); a door that must be shot is shot. The doors' areas are shut to its
 //   routing while it goes, and it gives up after the walk's time plus five seconds.
+// - **Chat** (`bot_nochat`, `bot_fastchat`): the character's chat file has lines for joining and
+//   leaving, a map's start and end, a kill, a death, being hit, hitting, and now and then nothing
+//   in particular; each is said by the character's chance for it, at most every 25 seconds, never
+//   with an enemy in sight, in a tournament or a team game, nor alone in the game. It stands for
+//   two seconds typing (the talk balloon up), then says it. What other players say it hears, and
+//   by its chance to reply it may answer through the reply book.
 //
 // ge:summary Quake III Arena's own bot brain on the game's own rules, seated by the shared seats
 // ge:keywords q3 bot-brain q3-bots own-bots ai-nodes seek-goal battle-fight battle-chase
@@ -67,6 +73,21 @@ struct Q3BrainArm {
   bool poor = false;    // a bot holding it feels poorly armed
   bool jumps = false;   // a bot with 3 rounds or more may blast-jump with it
   int32_t opens = 0;    // its turn when a button or a door must be shot (0: never; 1 first)
+  // In chat: the obituary numbers its kills carry, its name in a line (empty: `weapon`), and the
+  // ending of the chat file's kinds its kills and deaths have of their own ("rail": `kill_rail`,
+  // `death_rail`; empty: none).
+  std::vector<int32_t> means;
+  std::string said, boast;
+};
+
+// A death no weapon deals, in chat: its obituary number and the chat file's kind for the line
+// the dead says (and the killer's, when the killer has one); `by_place`: said even when it was
+// its own doing (the water, the lava, the fall), else such a death is a suicide's line.
+struct Q3BrainFate {
+  int32_t means = 0;
+  std::string death, kill;
+  bool by_place = false;
+  bool names_killer = false;  // the line names the killer, not an opponent at random
 };
 
 // An item held to use later, as the brain uses it: in a fight, once its health is below
@@ -82,6 +103,9 @@ struct Q3BrainArms {
   // The class name of the power that makes a bot keen whatever it holds.
   std::string keen_power;
   std::vector<Q3BrainHeld> held;
+  std::vector<Q3BrainFate> fates;
+  // The class names of the powers a bot never starts to chat with.
+  std::vector<std::string> busy_powers;
 };
 
 // Quake III Arena's own rows.
@@ -96,6 +120,9 @@ ge::shooter::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec,
                                     const ge::shooter::Vec3f* turned);
 // The bot in `slot` gone (the match's brains may have gone before it).
 void q3_brain_leave(const std::weak_ptr<Q3Brains>& brains, int slot);
+// What the rules sent the players since the brains last looked (`Q3Game::out`), heard by the
+// bots' minds: chat lines and printed lines go on their consoles.
+void q3_brain_hear(Q3Server& s);
 // The match's brains (null before the first mind).
 std::weak_ptr<Q3Brains> q3_brains_of(const Q3Server& s);
 

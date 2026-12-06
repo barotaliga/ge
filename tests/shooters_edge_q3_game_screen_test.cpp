@@ -146,6 +146,38 @@ TEST(a_centre_message_is_remembered_once_and_the_memory_starts_over_with_the_rec
   CHECK(q3.memory.centre == "Fight!" && q3.memory.centre_since == 2600);
 }
 
+TEST(the_team_s_new_lines_go_into_the_box_by_its_settings) {
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  ge::console::Cvars v;
+  client::add_q3_hud_cvars(v, q3);
+  CHECK(q3.on.team_chat_lines == 0 && q3.on.team_chat_ms == 3000);
+  v.set("cg_teamChatHeight", "4", ge::console::Source::local);
+  v.set("cg_teamChatTime", "5000", ge::console::Source::local);
+  CHECK(q3.on.team_chat_lines == 4 && q3.on.team_chat_ms == 5000);
+  const auto said = [](int time, int32_t count) {
+    client::DemoState ds = frame(time);
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    view->game_type = 3;
+    view->team_said = count;
+    for (int32_t n = 0; n < count; ++n)
+      view->team_lines[size_t(n % client::kQ3TeamSaidKept)] = "line " + std::to_string(n);
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  screen->draw_recorded(dl, said(5000, 2), nullptr, 0, 0, 640, 480, "");
+  CHECK(q3.memory.team_chat.empty());  // what was said before the screen came is not news
+  screen->draw_recorded(dl, said(5100, 3), nullptr, 0, 0, 640, 480, "");
+  CHECK(q3.memory.team_chat.size() == 1 && q3.memory.team_chat[0].text == "line 2");
+  CHECK(q3.memory.team_chat[0].since == 5100 && says(q3.ops, "line 2"));
+  screen->draw_recorded(dl, said(5200, 6), nullptr, 0, 0, 640, 480, "");
+  CHECK(q3.memory.team_chat.size() == 4 && q3.memory.team_chat[3].text == "line 5");
+  screen->draw_recorded(dl, said(11000, 6), nullptr, 0, 0, 640, 480, "");
+  CHECK(!says(q3.ops, "line 5"));  // past its five seconds
+}
+
 TEST(the_board_comes_up_by_the_key_names_the_killer_after_a_death_and_fades_when_let_go) {
   const auto screen = client::make_q3_screen({});
   auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
@@ -486,6 +518,28 @@ TEST(the_games_lens_and_its_zoom_set_ours) {
   CHECK(zoom == 40);
   c.execute("cg_zoomfov 500\n");  // held to the game's widest
   CHECK(zoom == 160);
+}
+
+TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
+  ge::console::Console c;
+  int shared_runs = 0;
+  c.add_command("weapon", "ours",
+                [&](ge::console::Console&, const ge::console::Args&) { ++shared_runs; });
+  ge::shooter::Controls controls;
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.controls = &controls;
+  client::add_q3_cvars(c, values, b);
+  c.execute("weapon 9\n");  // the BFG: past the other games' eight
+  CHECK(controls.buttons.impulse == 9 && shared_runs == 0);
+  controls.buttons.impulse = 0;
+  c.execute("weapon 12\n");  // a mod's weapon: let be
+  c.execute("weapon\n");
+  CHECK(controls.buttons.impulse == 0 && shared_runs == 0);
+  c.drop_layer("game:q3");  // another game: ours again
+  c.execute("weapon 3\n");
+  CHECK(shared_runs == 1);
 }
 
 TEST(the_games_brightness_mode_and_key_names_set_ours) {
