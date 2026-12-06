@@ -13,6 +13,7 @@
 
 #include "brush/read.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
 namespace shooters_edge::labs {
@@ -50,14 +51,23 @@ std::function<bool(std::string_view, std::string&)> pack_reader(const std::strin
     bool tried = false;
     std::vector<uint8_t> bytes;
     ge::vfs::Zip zip;
+    ge::vfs::Pak pak;  // a classic pack, when the file is one
   };
   auto pack = std::make_shared<Pack>();
   return [pack, path](std::string_view name, std::string& out) {
     std::string error;
     if (!pack->tried) {
       pack->tried = true;
-      if (!read_whole(path, pack->bytes) || !ge::vfs::read_zip(pack->bytes, &pack->zip, &error))
+      if (!read_whole(path, pack->bytes)) return false;
+      if (!ge::vfs::read_zip(pack->bytes, &pack->zip, &error)) {
         pack->zip = {};
+        if (!ge::vfs::read_pak(pack->bytes, &pack->pak, &error)) pack->pak = {};
+      }
+    }
+    if (const ge::vfs::PakEntry* e = ge::vfs::pak_find(pack->pak, name); e != nullptr) {
+      const std::span<const uint8_t> file = ge::vfs::pak_file(pack->bytes, *e);
+      out.assign(file.begin(), file.end());
+      return true;
     }
     for (const ge::vfs::ZipEntry& entry : pack->zip.entries) {
       if (entry.name != name) continue;
@@ -84,33 +94,25 @@ bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
     spec.brushes = std::shared_ptr<const br::Map>(hall, &hall->map);
     return true;
   }
-  std::vector<uint8_t> pack, bytes;
-  ge::vfs::Zip zip;
-  if (!read_whole(pack_path, pack) || !ge::vfs::read_zip(pack, &zip, &error)) {
-    lab.fail(
-        "the pack " + pack_path + " does not read" + (error.empty() ? std::string() : ": " + error),
-        "next: pass --pack=<the game's pak0.pk3>");
+  // The map from the pack, or from the packs under it (`--files`, a classic game's later packs).
+  const std::string entry_name = "maps/" + name + ".bsp";
+  std::string file;
+  if (!packs_reader(pack_path, lab.arg("files"))(entry_name, file)) {
+    lab.fail("the packs hold no " + entry_name,
+             "next: pass --pack=<the game's first pack> (and --files=<its later packs>) and "
+             "--map=<a map in them, such as q3dm17>");
     return false;
   }
-  const std::string entry_name = "maps/" + name + ".bsp";
-  for (const ge::vfs::ZipEntry& entry : zip.entries) {
-    if (entry.name != entry_name) continue;
-    auto map = std::make_shared<br::Map>();
-    if (!ge::vfs::zip_unpack(pack, entry, &bytes, &error) ||
-        !br::read_bsp(bytes, map.get(), &error)) {
-      std::string what = entry_name;
-      what += " does not read: ";
-      what += error;
-      lab.fail(what, "next: check the pack against its checksum. Skill: brush.");
-      return false;
-    }
-    spec.name = name;
-    spec.brushes = map;
-    return true;
+  auto map = std::make_shared<br::Map>();
+  const std::vector<uint8_t> bytes(file.begin(), file.end());
+  if (!br::read_bsp(bytes, map.get(), &error)) {
+    lab.fail(entry_name + " does not read: " + error,
+             "next: check the pack against its checksum. Skill: brush.");
+    return false;
   }
-  lab.fail("the pack holds no " + entry_name,
-           "next: pass --map=<a map of that pack, such as q3dm17>");
-  return false;
+  spec.name = name;
+  spec.brushes = map;
+  return true;
 }
 
 Plan plan_of(const br::Map& map) {
