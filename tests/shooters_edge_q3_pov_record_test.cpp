@@ -20,6 +20,7 @@
 #include "check.hpp"
 #include "hub/upload.hpp"
 #include "net/sim_network.hpp"
+#include "server/pov_record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
@@ -89,9 +90,11 @@ TEST(each_player_s_file_from_the_server_is_his_own_whole_and_reaches_the_demo_ma
   c.root = base.string();
   c.map = "hall";
   c.maxclients = 4;
-  c.created["sv_demo_pov"] = "1";
   std::string error;
   CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
+  // sv_demo_pov 1: the server core turns the game's writer on, into baseq3/demos/pov
+  const std::string said = gs::pov_sync(server, 1, base / "baseq3");
+  CHECK_MSG(said.find("every player's own recording goes to") != std::string::npos, said);
   std::unique_ptr<Q3Join> joins[2];
   for (int i = 0; i < 2; i++) {
     gn::open_sim_transport(ports[i], net, gn::sim_address(uint32_t(i + 1), kPortQ3));

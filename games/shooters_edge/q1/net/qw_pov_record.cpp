@@ -147,24 +147,38 @@ bool split(const QwClient& c, std::span<const uint8_t> payload,
 
 }  // namespace
 
-void qw_pov_open(QwServer& s, const std::string& folder, const std::string& demo_dir,
-                 const std::string& name_template) {
-  if (s.cfg.demo_pov == 0) return;
-  s.pov_kept = std::make_shared<PovRecorder>();
+bool qw_pov_set(QwServer& s, bool on, const std::string& dir, const std::string& name_template) {
+  if (!on) {
+    if (s.pov != nullptr)  // each open file ended, kept for the demo master
+      for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, s, j);
+    pov_attach(s, nullptr);
+    return true;
+  }
+  if (!s.pov_kept) s.pov_kept = std::make_shared<PovRecorder>();
   s.pov_kept->name_template = name_template;
-  if (!folder.empty())
-    s.pov_kept->dir = (std::filesystem::path(folder) / demo_dir / "pov").string();
+  s.pov_kept->dir = dir;
   pov_attach(s, s.pov_kept.get());
+  return true;
 }
 
+namespace {
+
+PovRecorder* recorder(const QwServer& s) {
+  return s.pov != nullptr ? s.pov : s.pov_kept.get();  // off: the files it finished are still due
+}
+
+}  // namespace
+
 bool qw_pov_take(QwServer* s, std::string& path) {
-  return s != nullptr && s->pov != nullptr && client::demo_done_take(s->pov->done, path);
+  PovRecorder* r = s != nullptr ? recorder(*s) : nullptr;
+  return r != nullptr && client::demo_done_take(r->done, path);
 }
 
 void qw_pov_lines(QwServer& s, std::vector<std::string>& out) {
-  if (s.pov == nullptr) return;
-  for (std::string& line : s.pov->errors) out.push_back(std::move(line));
-  s.pov->errors.clear();
+  PovRecorder* r = recorder(s);
+  if (r == nullptr) return;
+  for (std::string& line : r->errors) out.push_back(std::move(line));
+  r->errors.clear();
 }
 
 void pov_sent(PovRecorder& r, const QwServer& s, int slot, const uint8_t* packet, size_t n,

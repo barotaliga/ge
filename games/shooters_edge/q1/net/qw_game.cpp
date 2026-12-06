@@ -1669,7 +1669,6 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
                 game.cfg.web.rate_kb > 0 ? std::to_string(game.cfg.web.rate_kb).c_str() : "no cap");
   }
   if (!qw_start(*game.qw, game.rules, port, game.cfg, error)) return false;
-  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir, game.settings.demo_name_pov);
   load_bans(*game.qw);
   game.qw->game_command = game_words;
   game.qw->game_command_after = stats_after;
@@ -1975,6 +1974,10 @@ gs::ServerGame make() {
     if (const auto& m = *static_cast<const Game*>(p); m.qw && !m.coop) qw_tv_commands(*m.qw, o);
   };
   g.command_buttons = sv::kLoopButtons;
+  g.demo_pov = [](void* p, bool on, const std::string& folder, std::string&) {
+    Game& m = *static_cast<Game*>(p);
+    return !m.qw || qw_pov_set(*m.qw, on, folder, m.settings.demo_name_pov);
+  };
   g.recording_done = [](void* p, std::string& f) {
     return qw_pov_take(static_cast<Game*>(p)->qw.get(), f);
   };

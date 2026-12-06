@@ -728,20 +728,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .related = "sv_maxclients"},
                 &g->fps);
   g->log.folder = c.root + "/" + std::string(g->content->base_dir);
-  g->pov.files.dir = g->log.folder + "/" + c.demo_dir + "/pov";
   g->pov.files.name_template = c.demo_name_pov;
   g->pov.map_name = [held = g.get()] { return held->serve.map_name; };
   g->pov.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };
-  g->cvars.bind({.name = "sv_demo_pov",
-                 .fallback = "0",
-                 .flags = con::kServer,
-                 .help = "Whether the server writes every player's own client recording, as if "
-                         "each had typed record as he joined.",
-                 .kind = con::CvarKind::boolean,
-                 .values = "0: off (the default); 1: one recording a player, from his game state "
-                           "to his last message, in the demo folder's pov folder",
-                 .related = "sv_demo_dir"},
-                &g->pov.on);
   g->cvars.bind({.name = "g_log",
                  .fallback = "games.log",
                  .flags = con::kServer,
@@ -1294,6 +1283,13 @@ const gs::ServerGame& make() {
     s.match_report = match_report;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
       return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
+    };
+    s.demo_pov = [](void* g, bool on, const std::string& folder, std::string&) {
+      Q3PovRecorder& r = of(g).pov;  // sv_demo_pov, the core's
+      if (!on) q3_pov_end_all(r);
+      r.on = on;
+      r.files.dir = folder;
+      return true;
     };
     s.recording_done = [](void* g, std::string& path) {  // every player's own, packed
       return q3_pov_take(of(g).pov, path);
