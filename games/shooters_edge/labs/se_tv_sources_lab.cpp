@@ -22,6 +22,8 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -134,6 +136,77 @@ gl::Picture overlay_picture(const cl::TvProgram& p, const cl::Timedemo& t, doubl
   pic.height = img.height;
   pic.rgba = img.rgba;
   return pic;
+}
+
+// A hub's demo list as its JSON answers it: `counts[i]` demos from server i.
+std::string hub_list(const std::vector<std::pair<std::string, int>>& counts) {
+  std::string demos;
+  for (size_t s = 0; s < counts.size(); s++) {
+    for (int i = 0; i < counts[s].second; i++) {
+      char sha[65];
+      uint64_t name = 1469598103934665603u;  // FNV-1a of the server's name: its own hashes
+      for (const char c : counts[s].first) name = (name ^ static_cast<uint8_t>(c)) * 1099511628211u;
+      std::snprintf(sha, sizeof sha, "%016llx%048d", static_cast<unsigned long long>(name), i);
+      if (!demos.empty()) demos += ",";
+      demos += R"({"sha256":")" + std::string(sha) + R"(","map":"dm2","mode":"4on4","server":")" +
+               counts[s].first + R"(","start":)" + std::to_string(1796500000 + i * 900) +
+               R"(,"size":100,"file":"/d/)" + std::string(sha) + R"(.ged","kind":"demo"})";
+    }
+  }
+  return R"({"page":1,"pages":1,"demos":[)" + demos + "]}";
+}
+
+// A night of a hub's source listed again each hour (setv --source-refresh): servers send matches,
+// a new one joins, one goes quiet; what the shelf holds after each listing.
+void refresh_night(gl::Lab& lab) {
+  const std::filesystem::path cache =
+      std::filesystem::temp_directory_path() / "ge-lab-se-tv-sources-refresh";
+  std::filesystem::remove_all(cache);
+  cl::SourceHold hold;
+  hold.cache = cache.string();
+  tv::Node node;
+  std::vector<std::string> log;
+  std::string error;
+  const std::vector<std::vector<std::pair<std::string, int>>> hours = {
+      {{"night-arena", 3}, {"tower-duels", 2}},
+      {{"night-arena", 7}, {"tower-duels", 2}},
+      {{"night-arena", 12}, {"tower-duels", 5}, {"fjord-ctf", 4}},
+      {{"night-arena", 12}, {"fjord-ctf", 9}},
+      {{"night-arena", 12}, {"fjord-ctf", 9}},
+  };
+  gl::LabTable t{"a hub listed again each hour",
+                 {"hour", "listed", "new", "playlists", "renewed", "on the shelf"},
+                 {}};
+  int64_t new_total = 0;
+  for (size_t h = 0; h < hours.size(); h++) {
+    cl::SourceListing l;
+    int pages = 0;
+    cl::read_demo_source("hub:hub.example.org", &l.source);
+    if (!cl::source_read_hub(l, hub_list(hours[h]), pages) ||
+        !cl::source_hold_add(hold, node, l, log, error)) {
+      lab.fail("the hub's list did not read or join the shelf: " + l.error + error,
+               "next: read client/tv_demo_source.cpp's source_hold_add");
+      return;
+    }
+    int renewed = 0;
+    for (const std::string& line : log) renewed += line.find("(renewed)") != std::string::npos;
+    log.clear();
+    std::string shelf;
+    for (const tv::NamedPlaylist& p : node.shelf)
+      shelf += (shelf.empty() ? "" : ", ") + p.id + " " + std::to_string(tv::named_count(p));
+    t.rows.push_back({std::to_string(h + 1), std::to_string(l.recordings.size()),
+                      std::to_string(hold.added), std::to_string(node.shelf.size()),
+                      std::to_string(renewed), shelf});
+    new_total += hold.added;
+  }
+  lab.table(t);
+  lab.metric("refresh.recordings", static_cast<double>(hold.recordings.size()), "count");
+  lab.metric("refresh.playlists", static_cast<double>(node.shelf.size()), "count");
+  if (hold.recordings.size() != 26 || node.shelf.size() != 3 || new_total != 26)
+    lab.fail("a night of listings kept " + std::to_string(hold.recordings.size()) +
+                 " recordings in " + std::to_string(node.shelf.size()) + " playlists, not 26 in 3",
+             "next: read client/tv_demo_source.cpp's source_hold_add");
+  std::filesystem::remove_all(cache);
 }
 
 void run(gl::Lab& lab) {
@@ -355,6 +428,7 @@ void run(gl::Lab& lab) {
     lab.note("played " + played);
   if (!live) gn::file_server_close(server);
   std::filesystem::remove_all(cache);
+  refresh_night(lab);
 }
 
 const gl::LabSpec kSpec{
@@ -365,7 +439,8 @@ const gl::LabSpec kSpec{
     "client/tv_program.hpp (a long playlist fetched when picked)",
     "replay",
     "Does a TV node pointed at a demo source list it by ranges, offer its folders as playlists, "
-    "and fetch a recording a viewer picks so that it plays?",
+    "fetch a recording a viewer picks so that it plays, and, listing a hub again, add what is "
+    "new without taking anything away?",
     {
         {"source", "",
          "a demo source to list (archive:<item>, github:<owner>/<repo>); empty: an item written "

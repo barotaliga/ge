@@ -21,11 +21,13 @@
 //
 //   DemoMaster m;  demo_master_set(m, config.demo_master, game_dir, lines)   // at start, on change
 //   on a recording's close: demo_master_add(m, path, lines)
+//   after every frame: demo_master_take(m, game.recording_done, state, lines)   // the game's own
 //   every frame: demo_master_update(m, wall_s, unix_s, lines)
 //
 // ge:summary A server's recordings sent to a demo master: the outbox, the signed upload, retries
 // ge:keywords demo-master sv_demo_master upload outbox demo-outbox server-key retry backoff
 // ge:keywords demo_master_set demo_master_add demo_master_update upload-url
+// ge:keywords demo_master_take recording_done
 // ge:skill net replay
 // ge:test tests/server_demo_master_test.cpp
 #pragma once
@@ -78,5 +80,10 @@ void demo_master_update(DemoMaster& m, double now_s, int64_t unix_s,
 
 // The files waiting in the outbox, oldest first.
 std::vector<std::filesystem::path> demo_master_waiting(const DemoMaster& m);
+// The recordings a game closed itself (ServerGame::recording_done), polled until it has no more
+// or `most` came, each added as by demo_master_add; how many came. With no hub set they are
+// taken and left alone, so a game's queue never grows.
+int demo_master_take(DemoMaster& m, bool (*done)(void* game, std::string& path), void* game,
+                     std::vector<std::string>& lines, int most = 64);
 
 }  // namespace ge::server

@@ -17,6 +17,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
+#include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 
@@ -240,6 +241,18 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     return false;
   }
   draw_q3_cgame_frame(dl, hosted_figures_, art, q3_cgame_module(*hosted_), hosted_frame_);
+  // The sounds it started, heard in place of ours (q3_hosted_sounds.hpp).
+  std::vector<Q3HostedSound> started;
+  const Q3ScreenModule* named = q3_cgame_module(*hosted_);
+  for (const Q3CgameSound& c : hosted_frame_.sounds) {
+    Q3HostedSound h;
+    if (named != nullptr) h.name = q3screen::name_of(*named, Q3CgameName::sound, c.sound);
+    if (h.name.empty()) continue;
+    h.entity = c.entity, h.channel = c.channel;
+    h.local = c.local, h.placed = c.placed, h.origin = c.origin;
+    started.push_back(std::move(h));
+  }
+  q3_hosted_sounds_give(view.stream, started);
   return true;
 }
 
@@ -289,6 +302,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     materials_read_ = true;
   }
   if (draw_hosted(dl, *view, width, height)) return true;
+  q3_hosted_sounds_end(view->stream);  // our HUD: our sounds
   draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
   ++fps_frames_;

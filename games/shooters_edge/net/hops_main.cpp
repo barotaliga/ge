@@ -40,7 +40,7 @@
 //        --source=<archive:<item>, github:<owner>/<repo> or hub:<address>> (with them or alone,
 //        again for more):
 //        the recordings there as playlists to browse, each fetched when first picked and kept in
-//        --cache=<folder> (client/tv_demo_source.hpp)
+//        --cache=<folder> [--source-refresh=<s>] (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=15] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
@@ -158,7 +158,9 @@ void usage() {
         "      playlists to browse, one a folder (a server), a large Dzip or zip there read by its "
         "directory\n"
         "      alone; each recording is fetched when a viewer first picks it and kept in\n"
-        "      --cache=<folder> (the system's temporary folder by default)\n"
+        "      --cache=<folder> (the system's temporary folder by default);\n"
+        "      --source-refresh=<seconds> lists each source again so often (10 to 86400; off\n"
+        "      by default): new recordings join their playlists, none is taken away\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
         "      [--password=<pw>] [--delay=15] [--name=tv]\n"
         "  setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]: a\n"
@@ -220,6 +222,7 @@ struct Options {
   std::string playlists;  // setv --playlists: a folder of playlist files viewers browse
   std::vector<std::string> sources;  // setv --source: demo sources whose recordings they browse
   std::string cache;                 // setv --cache: where those recordings are kept
+  double source_refresh_s = 0;       // setv --source-refresh: each source listed again so often
 };
 
 int fail(const std::string& what, const std::string& next) {
@@ -445,6 +448,11 @@ int run(int argc, char** argv) {
       }
     } else if (kHop == Hop::tv && flag(a, "cache", v)) {
       o.cache = v;
+    } else if (kHop == Hop::tv && flag(a, "source-refresh", v)) {
+      o.source_refresh_s = std::atof(v.c_str());
+      if (o.source_refresh_s < 10 || o.source_refresh_s > 86400)
+        return fail("--source-refresh=" + v + " is not 10 to 86400 seconds",
+                    "--source-refresh=<seconds, such as 300>");
     } else if (kHop == Hop::tv && flag(a, "web", v)) {
       o.web = std::atoi(v.c_str());
       if (o.web <= 0 || o.web > 65535)
@@ -608,6 +616,7 @@ int run(int argc, char** argv) {
     shooters_edge::client::PlaylistTvConfig pc;
     pc.shelf = o.playlists;
     pc.sources = o.sources;
+    pc.source_refresh_s = o.source_refresh_s;
     pc.cache = !o.cache.empty() ? o.cache
                                 : (std::filesystem::temp_directory_path() / "setv-cache").string();
     h.playlist.sources.http.user_agent = "shooters-edge-tv";

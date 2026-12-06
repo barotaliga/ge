@@ -17,6 +17,7 @@
 // ge:summary setv --playlist: a list of recordings of any format broadcast on one shared clock
 // ge:keywords setv playlist tv-node broadcast clock demo-mode channel recordings library measure
 // ge:keywords playlist_tv_open playlist_tv_update playlist_tv_load websocket master
+// ge:keywords playlist_tv_refresh source-refresh
 // ge:skill net replay
 // ge:test tests/shooters_edge_tv_program_test.cpp
 #pragma once
@@ -45,6 +46,17 @@ struct PlaylistTvConfig {
   // recordings viewers browse as playlists, each fetched when first picked and kept in `cache`.
   std::vector<std::string> sources;
   std::string cache;
+  // Each source listed again this often while the node runs (0: only at start): what is new joins
+  // its playlists (tv_demo_source.hpp: source_hold_add), nothing is taken away.
+  double source_refresh_s = 0;
+};
+
+// A source being listed again (PlaylistTvConfig::source_refresh_s).
+struct SourceWatch {
+  DemoSource source;
+  SourceListing listing;
+  bool listing_now = false;
+  double next_s = 0;  // when the next listing starts (the node's clock, seconds)
 };
 
 struct PlaylistTv {
@@ -53,9 +65,10 @@ struct PlaylistTv {
   ge::tv::TvHost host;
   ge::tv::TvWeb web;
   bool has_web = false;
-  int on_air = -1;               // the entry last said to be on the air
-  SourceHold sources;            // the demo sources' recordings, fetched on demand
-  std::vector<std::string> log;  // what happened, in the operator's words, oldest first
+  int on_air = -1;                    // the entry last said to be on the air
+  SourceHold sources;                 // the demo sources' recordings, fetched on demand
+  std::vector<SourceWatch> watching;  // the sources listed at start, listed again on a period
+  std::vector<std::string> log;       // what happened, in the operator's words, oldest first
 };
 
 // One recording measured: opened as the demo player opens it and read to its end. False with the
@@ -73,9 +86,11 @@ bool playlist_tv_shelf(const std::string& folder, ge::tv::Node& node, std::vecto
                        std::string& error);
 // Each demo source listed (this waits on the web: an item's metadata, an archive's directory) and
 // its playlists put on `node`'s shelf, its recordings in `hold`. A source that does not list is
-// said in `log` and left out. False when none of them lists.
+// said in `log` and left out. False when none of them lists. Each that lists is added to
+// `watching` (when given) to be listed again.
 bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& hold,
-                         ge::tv::Node& node, std::vector<std::string>& log, std::string& error);
+                         ge::tv::Node& node, std::vector<std::string>& log, std::string& error,
+                         std::vector<SourceWatch>* watching = nullptr);
 // The node bound at `bind` (and the WebSocket's port on the same host), the list loaded (`list`
 // may be "" when `config.shelf` or `config.sources` name playlists to browse: then nothing is on
 // the air), the round
@@ -87,6 +102,9 @@ bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::st
 void playlist_tv_start(PlaylistTv& p, const PlaylistTvConfig& config, int64_t unix_ms);
 // One frame: the node's viewers and the masters; a new entry on the air said in the log.
 void playlist_tv_update(PlaylistTv& p, int64_t now_us);
+// The sources listed again once `config.source_refresh_s` has passed since the last time
+// (`now_s` the node's clock, seconds), a step at a time: called by playlist_tv_update.
+void playlist_tv_refresh(PlaylistTv& p, double now_s);
 // The node's line for the operator's status: what is on the air, its viewers, the bytes sent.
 std::string playlist_tv_status(const PlaylistTv& p);
 // The masters told it is gone, the sockets closed.
