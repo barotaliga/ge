@@ -1,6 +1,7 @@
 // The console's further built-ins, the ones Quake II's players type: _echo (options for escapes,
 // no line end), text (a line run next), complete (a name forwarded to the game), setu and sets
-// (a setting made part of the user or server info), resetall, writeconfig (the binds, aliases and
+// (a setting made part of the user or server info), resetall, cfg_reset (every setting and key
+// back to its default, saved), writeconfig (the binds, aliases and
 // settings a player picks, to a file of their own) and lasterror. docs/console.md lists
 // each with its syntax.
 //
@@ -8,7 +9,8 @@
 // ge:summary writeconfig
 // ge:keywords console builtins echo-escapes underscore-echo text complete forwarded setu sets
 // ge:keywords userinfo
-// ge:keywords serverinfo resetall writeconfig lasterror last-error userinfo
+// ge:keywords serverinfo resetall cfg_reset reset-everything writeconfig lasterror last-error
+// ge:keywords userinfo
 // ge:skill console
 // ge:test tests/console_more_test.cpp
 #include <algorithm>
@@ -325,6 +327,29 @@ void register_more_commands(Console& con) {
                     }
                   });
   con.set_command_related("resetall", "reset");
+  // Everything a player changed, back as the game shipped it, and kept so: every setting, every
+  // key, and config.cfg written again (a saved config would otherwise bring the old values back).
+  con.add_command("cfg_reset",
+                  "cfg_reset: Puts every setting and every key back to its default and saves "
+                  "config.cfg so. Your aliases stay.",
+                  [](Console& c, const Args& a) {
+                    int put_back = 0;
+                    for (Cvar* v : c.cvars().sorted()) {
+                      if ((v->flags & kReadOnly) != 0 || v->name == "game") continue;
+                      if (v->is_default()) continue;
+                      const std::string why =
+                          set_result_text(c.cvars().reset(*v, a.source), v->name);
+                      if (why.empty())
+                        ++put_back;
+                      else
+                        c.print(why);
+                    }
+                    const bool keys = c.binds().restore_defaults();
+                    c.print(std::to_string(put_back) + (put_back == 1 ? " setting" : " settings") +
+                            " put back to default" + (keys ? ", and every key." : "."));
+                    c.execute("cfg_save");
+                  });
+  con.set_command_related("cfg_reset", "resetall cfg_save reset");
   con.add_command(
       "writemanual",
       "writemanual <file>: Writes every setting, command and flag for the reference manual.",

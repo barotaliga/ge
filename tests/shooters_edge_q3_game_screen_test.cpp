@@ -445,6 +445,15 @@ TEST(the_games_brightness_mode_and_key_names_set_ours) {
   CHECK(!ge::console::normalize_key("0x01", key));
   c.execute("bind JOY8 +attack\n");
   CHECK(c.binds().get(ge::console::BindMode::game, "pad_start") == "+attack");
+  // A press no bind takes: the game speaks only of its hat's buttons, in its own names.
+  std::vector<std::string> said;
+  c.set_sink([&said](std::string_view line) { said.emplace_back(line); });
+  c.key("pad_left", true);
+  c.key("pad_left", false);
+  c.key("f5", true);
+  c.key("pad_a", true);
+  CHECK(said.size() == 1 && said[0] == "AUX4 is unbound, use controls menu to set.");
+  CHECK(client::q3_unbound_line("ctrl+pad_up") == "AUX1 is unbound, use controls menu to set.");
   ge::console::set_game_key_names(nullptr);  // the next game's names are its own
   CHECK(!ge::console::normalize_key("joy1", key));
 }

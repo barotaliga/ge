@@ -21,6 +21,15 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 
 float clamp2(float v) { return v < -2 ? -2.0f : v > 2 ? 2.0f : v; }
 
+// A liquid by its harm: none 0, water 1/3, slime 2/3, lava 1.
+float liquid(const sh::MoveWorld& world, sh::Vec3f p) {
+  const int c = sh::water_contents(world, p);
+  return c == sh::kContentsWater   ? 1.0f / 3
+         : c == sh::kContentsSlime ? 2.0f / 3
+         : c == sh::kContentsLava  ? 1.0f
+                                   : 0.0f;
+}
+
 // The level unit vector `deg` degrees counter-clockwise from +x.
 sh::Vec3f heading(double deg) {
   return {static_cast<float>(ge::core::libm::cos(deg * kRadians)),
@@ -121,6 +130,32 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
     out[n++] = clamp2(sh::dot(to, left) / 512.0f);
     out[n++] = clamp2(to.z / 512.0f);
   }
+  // The ground round him, map coordinates nowhere (net_view.hpp's 52..105).
+  const sh::HullTrace up = sh::player_trace(world, self.origin, self.origin + sh::Vec3f{0, 0, 128});
+  out[n++] = up.startsolid ? 0.0f : up.fraction;
+  const bool on = floor.fraction < 1 && !floor.startsolid;
+  out[n++] = on ? sh::dot(floor.plane.normal, ahead) : 0.0f;
+  out[n++] = on ? sh::dot(floor.plane.normal, left) : 0.0f;
+  out[n++] = liquid(world, self.origin - sh::Vec3f{0, 0, 20});
+  // Each cell's box is let down from as high as his head room allows (no more than 64), so a low
+  // ceiling over him does not read as a wall ahead.
+  const float top = up.startsolid ? 0.0f : std::min(64.0f, up.fraction * 128 - 1);
+  constexpr int kMid = kNetGridSide / 2;
+  for (int row = 0; row < kNetGridSide; ++row)
+    for (int col = 0; col < kNetGridSide; ++col) {
+      const float fwd = kNetGridStep * static_cast<float>(row - 1);
+      const float side = kNetGridStep * static_cast<float>(kMid - col);
+      const sh::Vec3f at = self.origin + ahead * fwd + left * side + sh::Vec3f{0, 0, top};
+      const sh::HullTrace cell =
+          sh::player_trace(world, at, at - sh::Vec3f{0, 0, top + kNetGridDepth});
+      if (cell.startsolid) {
+        out[n++] = 1.5f;
+        out[n++] = 0;
+        continue;
+      }
+      out[n++] = (cell.endpos.z - self.origin.z) / 64.0f;
+      out[n++] = liquid(world, cell.endpos - sh::Vec3f{0, 0, 20});
+    }
 }
 
 NetLabels net_labels(const NetAction& a) {
