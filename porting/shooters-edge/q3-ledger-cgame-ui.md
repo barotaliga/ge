@@ -224,7 +224,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.clientlevelshot | `clientLevelShot` | the HUD is left off for the map picture about to be taken | missing | rank 3: not read |
 | sc.unknown | any other word | prints "Unknown client game command: <word>" | missing | rank 3: an unknown word is dropped silently |
 | cs.serverinfo | config string 0 | the game type, the limits, the map's name, the server's flags (fixed FOV, no footsteps), max clients, the team names | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`read_server_info`, the limits and game type in `own_view`) |
-| cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | missing | rank 2: a level's music is never started by the client |
+| cs.music | config string 2 | the level's music: an intro track and a loop, started when the level begins and when it changes | done | read into the recording's and the join's music line (games/shooters_edge/q3/client/q3_demo_play.cpp), played by `play_music_line` (games/shooters_edge/client/take_in.cpp) |
 | cs.message | config string 3 | the level's long name (shown while loading) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (the title) |
 | cs.motd | config string 4 | the server's message of the day (shown while connecting) | missing | rank 3: not shown |
 | cs.warmup | config string 5 | the warm-up: waiting, or the moment the match starts | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
@@ -488,7 +488,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.ent.ride | riding a mover | a thing standing on a moving platform is carried with it between snapshots | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | vis.splash.wake | a figure in water | a ring on the surface round a figure wading or swimming | missing | rank 3: no ring |
 | vis.spawn | a spawn or teleport flash | the teleport's model rising round the place for half a second | done | `games/shooters_edge/q3/client/q3_effect_meshes.cpp` |
-| vis.music | the level's music | the level's track played from its start, looping | missing | rank 2: not started (see `cs.music`) |
+| vis.music | the level's music | the level's track played from its start, looping | done | the intro once, then the loop round and round (games/shooters_edge/client/take_in.cpp, lab se-q3-music) |
 
 ## Player figures and the view
 

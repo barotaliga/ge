@@ -14,6 +14,7 @@
 #include "core/num_text.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/q3/client/q3_music.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "shooters_edge/q3/defs/q3_video_modes.hpp"
@@ -568,6 +569,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   add_q3_view_cvars(c.cvars());
+  // Its music from its packs: `music <file> [loop]` and the level's music line (q3_music.hpp).
+  if (b.music != nullptr) add_q3_music(c, *b.music, b.files);
   // Its mouse acceleration (cl_mouseAccel): the counts over the frame's whole milliseconds.
   if (b.controls != nullptr) b.controls->mouse.rule = ge::shooter::AccelRule::per_whole_ms;
   // The lens +zoom narrows to (ours keeps its own in every other game).
