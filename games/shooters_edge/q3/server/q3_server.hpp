@@ -71,6 +71,9 @@ struct Q3ServerOptions {
   // The game's files in a folder by their ending (empty: none listed): the `.bot` and `.arena`
   // files beside the bots' and the arenas' lists.
   Q3FileList list = {};
+  // The game's own folder on disk, where the bot maps built from map files are kept (empty: none
+  // kept, q3/server/q3_botmap.hpp).
+  std::string folder = {};
 };
 
 // What the game's client keeps of a player between commands, kept here for every client that

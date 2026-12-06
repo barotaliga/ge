@@ -59,6 +59,9 @@ struct Q3ModBots {
   // WHAT THE HOST LENDS: the game's files by path, the world's lines and contents through the
   // match's entities, the brush models' boxes, a bot's console command, a printed line.
   std::function<bool(const std::string& path, std::string& bytes)> read;
+  // The folder bot maps built from map files are kept in between matches (q3_botmap.hpp; empty:
+  // a map with no bot map that fits it is built again at every start).
+  std::string keep_folder;
   Q3AasWorld world;
   Q3AasEntityClip clip = nullptr;  // one entity's model, for the bot map's lines
   void* clip_world = nullptr;
