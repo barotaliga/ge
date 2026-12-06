@@ -46,13 +46,14 @@ struct MoodRow {
   const char* name;
   gl::Rgba colour;
 };
-constexpr std::array<MoodRow, 6> kMoods{{
+constexpr std::array<MoodRow, 7> kMoods{{
     {sv::Q3Mood::seeking, "seek", {90, 160, 230, 255}},
     {sv::Q3Mood::seeking_near, "near item", {120, 200, 160, 255}},
     {sv::Q3Mood::fighting, "fight", {230, 90, 80, 255}},
     {sv::Q3Mood::chasing, "chase", {240, 170, 60, 255}},
     {sv::Q3Mood::retreating, "retreat", {170, 120, 220, 255}},
     {sv::Q3Mood::grabbing, "grab", {200, 200, 90, 255}},
+    {sv::Q3Mood::opening, "open door", {90, 210, 220, 255}},
 }};
 
 struct Watch {

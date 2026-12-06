@@ -133,6 +133,7 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
   frame.sent_ms = now_ms;
   frame.acknowledged_ms = -1;
   frame.bytes = int32_t(message.size());
+  if (end.on_sent) end.on_sent(int(&slot - end.slots.data()), next_sequence(slot), message);
   std::vector<uint8_t> copy(message.begin(), message.end());
   if (slot.channel.sending_pieces) {
     slot.waiting.push_back(std::move(copy));
@@ -295,6 +296,7 @@ void apply_info(Q3ServerSlot& slot) {
 
 void event(Q3ServerEnd& end, Q3ServerEvent::Kind kind, int slot, std::string text = {},
            const Q3Command& move = {}) {
+  if (kind == Q3ServerEvent::Kind::dropped && end.on_gone) end.on_gone(slot);
   end.events.push_back({kind, slot, std::move(text), move});
 }
 

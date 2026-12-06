@@ -4,6 +4,7 @@
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
+// ge:keywords opening-weapon held-items
 // ge:skill bots shooter
 #include <memory>
 #include <set>
@@ -120,6 +121,28 @@ TEST(what_a_bot_holds_makes_it_keen_to_fight_or_run) {
   give(br.health_slot, 30);
   give(br.keen_power_slot, 1);  // the power: keen whatever else
   CHECK(sv::q3_brain_keenness(br, m) == 70);
+}
+
+// A button is shot with the first loaded weapon in the rows' opening order; none loaded: none.
+TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
+  std::unique_ptr<Armed> a = armed();
+  auto give = [&a](int slot, int count) { a->m.inventory[static_cast<size_t>(slot)] = count; };
+  auto number = [&a](const std::string& weapon) {
+    for (size_t n = 0; n < a->br.known.size(); ++n)
+      if (a->br.known[n].row->weapon == weapon) return static_cast<int32_t>(n);
+    return -1;
+  };
+  CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == 0);
+  give(a->held("Railgun"), 1);
+  CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == 0);  // no slugs
+  give(a->ammo("Railgun"), 5);
+  CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == number("Railgun"));
+  give(a->held("Machinegun"), 1);
+  give(a->ammo("Machinegun"), 50);
+  CHECK(sv::q3_brain_opening_weapon(a->br, a->m) == number("Machinegun"));
+  int held = 0;
+  for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
+  CHECK(held == 2);
 }
 
 std::shared_ptr<sv::Q3ScenarioHall> g_hall;

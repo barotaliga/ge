@@ -154,8 +154,10 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int ban_mode = 1;
   std::string ban_file;
   std::function<int64_t()> unix_time;
-  double timeout = 90;     // s of silence before a client is dropped
-  double zombie_time = 2;  // s a dropped slot stays a zombie after the client's last packet
+  int demo_pov = 0;           // sv_demo_pov: every player's own recording (q2_pov_record.hpp)
+  std::string demo_name_pov;  // its files' names ("": the default template)
+  double timeout = 90;        // s of silence before a client is dropped
+  double zombie_time = 2;     // s a dropped slot stays a zombie after the client's last packet
   // sv_ghosttime: s a slot that passed the challenge may stay silent before it is freed (0: never).
   double ghost_time = 6;
   // sv_nodelta: 1 sends whole frames whenever asked; 0 drops a client that asks for more than 64.
@@ -405,6 +407,8 @@ inline bool q2_held(const Q2NetClient& c) {
   return c.stage == Q2Slot::signon || c.stage == Q2Slot::active;
 }
 
+struct Q2PovRecorder;
+
 struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a server
   Q2NetConfig cfg;
   // The match's phase as its lobby says it (q2_match.hpp's q2_match_status, set each match frame;
@@ -420,9 +424,10 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   Q2NativeEntsServer native_ents;  // the entities as snapshots to the clients it carries
   std::vector<Q2NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   Q2NetClient clients[sh::kMaxClients];
-  Q2Mvd mvd;               // the multiview recorder (sv_mvd)
-  int64_t mvd_frame = -1;  // the rules frame last recorded
-  bool mvd_level = true;   // a level waits for its game state
+  Q2Mvd mvd;                           // the multiview recorder (sv_mvd)
+  std::shared_ptr<Q2PovRecorder> pov;  // every player's own recording (sv_demo_pov)
+  int64_t mvd_frame = -1;              // the rules frame last recorded
+  bool mvd_level = true;               // a level waits for its game state
   // The challenges (shooters_edge/classic/protocol/challenges.hpp), each used once.
   ge::classic::ChallengeBook challenges;
   uint32_t next_challenge = 0;

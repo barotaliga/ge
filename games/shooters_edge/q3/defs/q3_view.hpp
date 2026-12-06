@@ -67,4 +67,8 @@ struct Q3ViewMotion {
 
 Q3ViewMotion q3_view_motion(const Q3ViewIn& in, const Q3ViewFeel& feel);
 
+// The lens as it eases from `from` to `to` (degrees across) `since` seconds after the zoom key
+// went down or up: a straight line over 0.15 s, `to` from then on (and before a change is seen).
+double q3_zoom_lens(double from, double to, double since);
+
 }  // namespace ge::classic
