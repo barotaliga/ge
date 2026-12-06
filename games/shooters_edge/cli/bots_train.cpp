@@ -132,20 +132,49 @@ std::vector<fs::path> gather(const std::vector<std::string>& words, std::string&
   return out;
 }
 
-// The recording's mode: `team` when the server plays teams, else `duel` when no more than two
-// players were in the game over its first minute, else `ffa`.
+// The recording's mode: `<n>on<n>` when the server plays teams (n the most players one team had
+// over the recording's first minute), else `1on1` when no more than two players were in the game,
+// else `ffa`. A player is a named slot that is not a spectator: every slot's userinfo reaches every
+// client, so the players out of sight are counted too.
 std::string mode_of(const cl::Demo& opened) {
   cl::Demo d = opened;
   std::string error;
-  size_t most = 0;
-  while (cl::next_frame(d, error) == cl::DemoRead::frame && d.state.time < kModeProbeS) {
+  size_t most = 0, team_most = 0;
+  double first = -1;  // the recording's clock is the server's: the minute counts from its start
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    if (first < 0) first = d.state.time;
+    if (d.state.time - first >= kModeProbeS) break;
+    std::map<std::string, size_t> per_team;
     size_t n = 0;
-    for (const cl::DemoEntity& p : d.state.players) n += p.present ? 1 : 0;
+    for (size_t k = 0; k < d.state.names.size(); k++) {
+      if (d.state.names[k].empty() || d.state.spectator[k]) continue;
+      n++;
+      team_most = std::max(team_most, ++per_team[lower(d.state.teams[k])]);
+    }
     most = std::max(most, n);
   }
   for (const auto& [k, v] : d.state.serverinfo)
-    if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0) return "team";
-  return most <= 2 ? "duel" : "ffa";
+    if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0 && team_most > 0)
+      return std::to_string(team_most) + "on" + std::to_string(team_most);
+  return most <= 2 ? "1on1" : "ffa";
+}
+
+// Whether a recording of `mode` is one `--modes` asks for: its own word, `duel` for `1on1`, `team`
+// for any team size (and a store's lines written before the sizes: `duel`, `team`).
+bool mode_wanted(const std::set<std::string>& wanted, const std::string& mode) {
+  if (wanted.empty() || wanted.count(mode) != 0) return true;
+  const bool duel = mode == "1on1" || mode == "duel";
+  const bool team = mode == "team" || mode.find("on") != std::string::npos;
+  return (duel && (wanted.count("duel") != 0 || wanted.count("1on1") != 0)) ||
+         (team && !duel && wanted.count("team") != 0);
+}
+
+// A `--modes` word: `1on1`, `<n>on<n>`, `ffa`, or `duel` and `team`.
+bool mode_word(const std::string& m) {
+  if (m == "duel" || m == "team" || m == "ffa") return true;
+  const size_t on = m.find("on");
+  return on != std::string::npos && on > 0 && m.substr(0, on) == m.substr(on + 2) &&
+         m.find_first_not_of("0123456789", 0) == on && std::atoi(m.c_str()) > 0;
 }
 
 // One recording's samples: a client recording's player, or every player of a QuakeWorld server's
@@ -165,7 +194,7 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
       return false;
     }
     for (cl::GedPlayerTrack& p : read.players) tracks.push_back(std::move(p.track));
-    mode = read.players.size() <= 2 ? "duel" : "ffa";
+    mode = read.players.size() <= 2 ? "1on1" : "ffa";
     return true;
   }
   cl::Demo demo;
@@ -397,9 +426,9 @@ int cmd_train(gc::Ctx& ctx) {
   const std::set<std::string> maps_only = list_flag(ctx, "maps"),
                               modes_only = list_flag(ctx, "modes");
   for (const std::string& m : modes_only)
-    if (m != "duel" && m != "team" && m != "ffa")
+    if (!mode_word(m))
       return gc::refuse(ctx, 2, "there is no mode " + m,
-                        "pass --modes=duel,team,ffa (any of them)");
+                        "pass --modes=1on1,2on2,4on4,ffa (any of them; duel and team as well)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);
@@ -526,7 +555,7 @@ int cmd_train(gc::Ctx& ctx) {
         skip(f, error);
         continue;
       }
-      if (!modes_only.empty() && modes_only.count(mode) == 0) {
+      if (!mode_wanted(modes_only, mode)) {
         filtered++;
         continue;
       }
@@ -586,7 +615,7 @@ int cmd_train(gc::Ctx& ctx) {
   int lost = 0;
   for (const Entry& e : trained) {
     if (!maps_only.empty() && maps_only.count(e.map) == 0) continue;
-    if (!modes_only.empty() && modes_only.count(e.mode) == 0) continue;
+    if (!mode_wanted(modes_only, e.mode)) continue;
     MapCount& c = counts[e.map];
     c.recordings_old++;
     if (e.rows == 0 || !drawn(e.key, e.map, seed, share)) continue;
@@ -742,7 +771,7 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"out", "<file.genet>", "where the net goes (default: <store>/bot.genet)"},
         {"old", "<share>", "the share of the store's older recordings trained again (default 0.2)"},
         {"maps", "<a,b>", "only these maps"},
-        {"modes", "<duel,team,ffa>", "only these modes"},
+        {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
         {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},

@@ -91,6 +91,19 @@ namespace sh = ge::shooter;
 // (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
 enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3 };
 
+// Whether a client recording's packet record of `len` bytes, its body starting at `body` in `b`,
+// is a packet: a sequenced one's 8 bytes of sequences and its messages, up to `most`, or an
+// out-of-band one (its first 4 bytes -1) of 4 bytes or more: some clients record the server's
+// short replies before the connection, 5 bytes. A body past the bytes held is judged by its length
+// alone (a file cut short or still arriving).
+inline bool client_packet_ok(std::span<const uint8_t> b, size_t body, uint32_t len,
+                             uint32_t most) {
+  if (len > most || len < 4) return false;
+  if (len >= 8) return true;
+  return body + 4 > b.size() ||
+         (b[body] == 0xFF && b[body + 1] == 0xFF && b[body + 2] == 0xFF && b[body + 3] == 0xFF);
+}
+
 // The voice formats' header (see above).
 inline constexpr uint8_t kVoiceMagic[4] = {'G', 'E', 'V', 'R'};
 inline constexpr size_t kVoiceHeader = 8;
