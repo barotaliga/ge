@@ -307,6 +307,30 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
+  if (h.event ==
+      gc::kQ3EvGlobalTeamSound) {  // said on the announcer's line, by the listener's side
+    const net::Q3PlayerState& me = p.reader.stream.newest.player;
+    const std::string& info = p.reader.stream.game.strings[size_t(net::kQ3CsServerInfo)];
+    Q3TeamCallAsk ask;
+    ask.call = h.parm;
+    ask.team = me.persistant[gc::kQ3PersTeam];
+    ask.red_flag = me.powerups[gc::kQ3PowerRedFlag] != 0;
+    ask.blue_flag = me.powerups[gc::kQ3PowerBlueFlag] != 0;
+    ask.neutral_flag = me.powerups[gc::kQ3PowerNeutralFlag] != 0;
+    ask.flags = net::q3_number(info_get(info, "g_gametype")) == gc::kQ3GameCaptureTheFlag;
+    std::vector<Q3SoundCue> said, now;
+    q3_team_call(ask, said);
+    q3_speak(p.line, std::move(said), time, now);
+    sound.entity = me.client;
+    sound.origin = s.eye;
+    sound.attenuation = 0.0f;
+    for (const Q3SoundCue& cue : now) {
+      sound.name = kept_name(cue.name);
+      sound.channel = cue.channel;
+      s.started.push_back(sound);
+    }
+    return;
+  }
   if (h.event == gc::kQ3EvGeneralSound || h.event == gc::kQ3EvGlobalSound) {
     if (h.parm <= 0 || h.parm >= kQ3NamedSounds) return;
     sound.sound = h.parm;

@@ -282,17 +282,17 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.grenade-bounce | a grenade bounces | one of two bounce sounds | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.general-sound | a level's sound on an entity | the named sound on the voice channel (a `*` name in the figure's voice) | missing | rank 3: the named sound is played (`q3_demo_play.cpp`); a `*` name is not looked up in the figure's voice (verify) |
 | ev.global-sound | a level's sound for everyone | the named sound at full strength at the listener | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| ev.global-team-sound.red-capture | red captures | "your team" or "the enemy" capture call by the listener's side | missing | rank 2: no team sound event is read |
-| ev.global-team-sound.blue-capture | blue captures | the same for blue | missing | rank 2: as above |
-| ev.global-team-sound.red-return | the blue flag is returned | the return call for the listener's side, then "blue flag returned" | missing | rank 2: as above |
-| ev.global-team-sound.blue-return | the red flag is returned | the return call, then "red flag returned" | missing | rank 2: as above |
-| ev.global-team-sound.red-taken | red takes the blue flag | "the enemy has your flag" or "your team has the enemy flag", silent for the carrier | missing | rank 2: as above |
-| ev.global-team-sound.blue-taken | blue takes the red flag | the same the other way | missing | rank 2: as above |
-| ev.global-team-sound.red-scores | red scores | "red scores" | missing | rank 2: as above |
-| ev.global-team-sound.blue-scores | blue scores | "blue scores" | missing | rank 2: as above |
-| ev.global-team-sound.red-lead | red takes the lead | "red leads" | missing | rank 2: as above |
-| ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | missing | rank 2: as above |
-| ev.global-team-sound.tied | the teams are tied | "teams are tied" | missing | rank 2: as above |
+| ev.global-team-sound.red-capture | red captures | "your team" or "the enemy" capture call by the listener's side | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-capture | blue captures | the same for blue | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-return | the blue flag is returned | the return call for the listener's side, then "blue flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-return | the red flag is returned | the return call, then "red flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-taken | red takes the blue flag | "the enemy has your flag" or "your team has the enemy flag", silent for the carrier | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-taken | blue takes the red flag | the same the other way | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-scores | red scores | "red scores" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-scores | blue scores | "blue scores" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.red-lead | red takes the lead | "red leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.blue-lead | blue takes the lead | "blue leads" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ev.global-team-sound.tied | the teams are tied | "teams are tied" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 | ev.bullet-hit-flesh | a bullet strikes a player | blood at the place; a tracer from the muzzle by chance | missing | rank 3: the blood is drawn (`q3_effects.cpp`); no tracer |
 | ev.bullet-hit-wall | a bullet strikes a wall | the bullet's flash and mark, a ricochet sound, a tracer by chance, a splash where the shot crossed a water surface | missing | rank 3: the flash, the mark and the ricochet are there (`q3_effects.cpp`, `q3_marks.cpp`, `q3_event_sounds.cpp`); no tracer, no bubble trail and no splash |
 | ev.missile-hit | a missile strikes a player | blood; a rocket and a grenade burst as on a wall | done | `games/shooters_edge/q3/client/q3_effects.cpp`, `q3_event_sounds.cpp` |
@@ -578,14 +578,14 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ann.noammo | the low-ammunition click | when the warning changes state | missing | rank 3: not played |
 | ann.talk | the chat beep | with each chat line | done | `games/shooters_edge/client/chat_lines.cpp` (the shared chat's sound) |
 | ann.wearoff | a power running out | a beep each of its last five seconds | missing | rank 3: not played |
-| ann.red-leads | "red leads" | by the team sound event | missing | rank 2: see `ev.global-team-sound.red-lead` |
-| ann.blue-leads | "blue leads" | by the team sound event | missing | rank 2: as above |
-| ann.teams-tied | "teams are tied" | by the team sound event | missing | rank 2: as above |
-| ann.red-scores | "red scores" | by the team sound event | missing | rank 2: as above |
-| ann.blue-scores | "blue scores" | by the team sound event | missing | rank 2: as above |
-| ann.flag-captured | a flag captured | the fanfare for the listener's side or the other | missing | rank 2: as above |
-| ann.flag-returned | a flag returned | the return sound and "red flag returned" or "blue flag returned" | missing | rank 2: as above |
-| ann.flag-taken | a flag taken | "the enemy has your flag" or "your team has the enemy flag" | missing | rank 2: as above |
+| ann.red-leads | "red leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.blue-leads | "blue leads" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.teams-tied | "teams are tied" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.red-scores | "red scores" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.blue-scores | "blue scores" | by the team sound event | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-captured | a flag captured | the fanfare for the listener's side or the other | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-returned | a flag returned | the return sound and "red flag returned" or "blue flag returned" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
+| ann.flag-taken | a flag taken | "the enemy has your flag" or "your team has the enemy flag" | done | `q3_team_call_words` (q3/defs/q3_voice.cpp) by the listener's side and flags held, on the announcer's line (q3_demo_play.cpp `take_event`) |
 
 ## Printed messages, quoted exactly
 
