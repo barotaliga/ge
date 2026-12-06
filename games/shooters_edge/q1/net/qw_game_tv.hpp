@@ -27,6 +27,7 @@
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/server/commands_ran.hpp"
+#include "shooters_edge/server/watch_place.hpp"
 
 namespace shooters_edge::net {
 
@@ -50,5 +51,8 @@ void qw_tv_stop(QwTv& tv, QwServer& s);
 // The watch hooks filled in: a kept match per watcher, a player's view off it; and what is kept
 // of a finished recording (`recorded`: sv_hotspots).
 void qw_watch_hooks(ge::server::ServerGame& g);
+// A player's place in a watcher's kept match (server/watch_place.hpp): his origin and view as
+// the stream carries them, alive while not dead and his health stat over 0; no velocity kept.
+shooters_edge::server::WatchPlaceFn qw_watch_place();
 
 }  // namespace shooters_edge::net
