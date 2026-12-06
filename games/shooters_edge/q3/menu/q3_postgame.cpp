@@ -251,6 +251,10 @@ int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const st
              : -1;
 }
 
+std::string q3_arena_line(std::string_view map) {
+  return "hostspmap " + std::string(map) + " g_gametype 2 g_dowarmup 0 g_spSkill $g_spSkill";
+}
+
 Q3PostgameScreen q3_postgame_open(Q3Report report, std::vector<Q3Award> awards) {
   Q3PostgameScreen s;
   s.report = std::move(report);
@@ -472,7 +476,7 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
   up->screen.replay_line = "hostline map_restart 0";
   if (level >= 0)
     if (const int next = q3_next_level(ladder, level, won, scores); next >= 0)
-      up->screen.next_line = "map " + ladder.levels[size_t(next)]->map;
+      up->screen.next_line = q3_arena_line(ladder.levels[size_t(next)]->map);
   const ge::classic::content::SearchPath* files = o.files;
   up->art = q3_postgame_art([files](std::string_view path, std::vector<uint8_t>& store) {
     store.clear();

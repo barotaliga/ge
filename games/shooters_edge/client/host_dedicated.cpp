@@ -36,7 +36,9 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
     } else if (name == "sv_bots") {
       ask.bots = std::atoi(value.c_str());
     } else {
-      ask.cfg.append(name).append(" \"").append(value).append("\"\n");
+      // `set`, not the bare name: a rule may be the game's own, made only once its rules load,
+      // after the cfg has run.
+      ask.cfg.append("set ").append(name).append(" \"").append(value).append("\"\n");
     }
   }
   return ask;
@@ -56,61 +58,88 @@ void add_window_dedicated(ge::console::Console& con, const std::string& prefs,
   add_dedicated_commands(con, host);
 }
 
-void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host) {
+namespace {
+
+// The match `a` names (a map, then rules and values) started on this machine's own server, or the
+// running one changed to it, and joined. `word` is the server's word for the map: `map`, or the
+// single-player game's (`spmap`). A running server is told each rule (`set`) before the word; a
+// new one is started with them, so a caller starting the single-player game names its rules too.
+void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::console::Args& a,
+                std::string_view word) {
   const std::string here = "127.0.0.1:" + std::to_string(host.port);
+  if (a.size() < 2 || a.size() % 2 != 0) {
+    c.print("Name a map, then each rule and its value.");
+    return;
+  }
+  std::vector<std::pair<std::string, std::string>> rules;
+  for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
+  const bool single = word != "map";
+  gs::Hosted was;
+  if (gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was)) {
+    if (host.only || single) {  // the map asked for is the match wanted: the server changes to it
+      std::string why;
+      bool told = true;
+      for (const auto& [name, value] : rules)
+        told = told &&
+               gs::hosted_command(host.state, host.port, "set " + name + " \"" + value + "\"", why);
+      if (!told ||
+          !gs::hosted_command(host.state, host.port, std::string(word) + " " + a[1], why)) {
+        c.print("Your server did not take the map: " + why + ".");
+        return;
+      }
+      c.print("Your server on port " + std::to_string(host.port) + " changes to " + a[1] + ".");
+      c.insert("connect " + here + "\n");
+      return;
+    }
+    c.print("Your server is already running on port " + std::to_string(host.port) +
+            ": joining it. Stop it from the host page to start another.");
+    c.insert("connect " + here + "\n");
+    return;
+  }
+  if (!std::filesystem::exists(host.program) && (host.only || single)) {
+    c.print(
+        "The game's server is not installed beside the game, so the match cannot be started "
+        "here.");
+    return;
+  }
+  if (!std::filesystem::exists(host.program)) {
+    c.print(
+        "The dedicated server is not installed beside the game, so the match is hosted here "
+        "instead.");
+    c.insert("map " + a[1] + "\n");
+    return;
+  }
+  gs::Hosted h;
+  std::string why;
+  if (!gs::spawn_server(dedicated_ask(host, a[1], rules), h, why)) {
+    c.print("The server could not be started: " + why + ".");
+    return;
+  }
+  c.print("Started your server on port " + std::to_string(host.port) +
+          ". It keeps running when you quit; friends join this machine on that port.");
+  c.insert("connect " + here + "\n");
+}
+
+}  // namespace
+
+void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host) {
   con.add_command(
       "hostdedicated",
       "hostdedicated <map> [<setting> <value>]...: Starts this game's own server program on this "
       "machine with those settings, and joins it.",
-      [host, here](ge::console::Console& c, const ge::console::Args& a) {
-        if (a.size() < 2 || a.size() % 2 != 0) {
-          c.print("Name a map, then each rule and its value.");
-          return;
-        }
-        gs::Hosted was;
-        if (gs::hosted_read(gs::hosted_path(host.state, host.port), was) && gs::hosted_alive(was)) {
-          if (host.only) {  // the map asked for is the match wanted: the server changes to it
-            std::string why;
-            if (!gs::hosted_command(host.state, host.port, "map " + a[1], why)) {
-              c.print("Your server did not take the map: " + why + ".");
-              return;
-            }
-            c.print("Your server on port " + std::to_string(host.port) + " changes to " + a[1] +
-                    ".");
-            c.insert("connect " + here + "\n");
-            return;
-          }
-          c.print("Your server is already running on port " + std::to_string(host.port) +
-                  ": joining it. Stop it from the host page to start another.");
-          c.insert("connect " + here + "\n");
-          return;
-        }
-        if (!std::filesystem::exists(host.program) && host.only) {
-          c.print(
-              "The game's server is not installed beside the game, so the match cannot be "
-              "started here.");
-          return;
-        }
-        if (!std::filesystem::exists(host.program)) {
-          c.print(
-              "The dedicated server is not installed beside the game, so the match is hosted "
-              "here instead.");
-          c.insert("map " + a[1] + "\n");
-          return;
-        }
-        std::vector<std::pair<std::string, std::string>> rules;
-        for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
-        gs::Hosted h;
-        std::string why;
-        if (!gs::spawn_server(dedicated_ask(host, a[1], rules), h, why)) {
-          c.print("The server could not be started: " + why + ".");
-          return;
-        }
-        c.print("Started your server on port " + std::to_string(host.port) +
-                ". It keeps running when you quit; friends join this machine on that port.");
-        c.insert("connect " + here + "\n");
+      [host](ge::console::Console& c, const ge::console::Args& a) {
+        host_match(c, host, a, "map");
       });
+  if (host.only)
+    con.add_command(
+        "hostspmap",
+        "hostspmap <map> [<setting> <value>]...: Starts a single-player arena on this game's own "
+        "server on this machine, and joins it.",
+        [host](ge::console::Console& c, const ge::console::Args& a) {
+          host_match(c, host, a, "spmap");
+        });
   con.set_command_related("hostdedicated", "stopdedicated");
+  if (host.only) con.set_command_related("hostspmap", "hostdedicated hostline");
   con.add_command(
       "stopdedicated", "stopdedicated: Stops the server this computer started from the host page.",
       [host](ge::console::Console& c, const ge::console::Args&) {

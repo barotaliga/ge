@@ -1216,4 +1216,12 @@ TEST(a_lossy_network_costs_repeats_not_commands) {
   CHECK(lossy.clients[0].thrown >= clean.clients[0].thrown);
 }
 
+// A single-player server is this machine's player's alone: only an address of this machine is it.
+TEST(this_machine_is_loopback_alone) {
+  CHECK(cn::q3_this_machine(gn::ipv4(127, 0, 0, 1, 27960)));
+  CHECK(cn::q3_this_machine(gn::ipv4(127, 1, 2, 3, 27960)));
+  CHECK(!cn::q3_this_machine(gn::ipv4(10, 0, 0, 7, 27961)));
+  CHECK(!cn::q3_this_machine(gn::ipv4(192, 168, 1, 127, 27961)));
+}
+
 }  // namespace
