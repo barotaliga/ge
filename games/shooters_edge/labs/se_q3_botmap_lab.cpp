@@ -27,8 +27,10 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
+#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
 namespace {
 
@@ -238,6 +240,68 @@ void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored
   lab.table(t);
 }
 
+// The ways' kinds the lab names, with a colour each on the ways' picture.
+struct WayKind {
+  sv::Q3Travel kind;
+  const char* name;
+  gl::Rgba colour;
+};
+constexpr WayKind kWayKinds[] = {
+    {sv::Q3Travel::walk, "walk", {150, 150, 150, 255}},
+    {sv::Q3Travel::barrier_jump, "barrier-jump", {250, 200, 60, 255}},
+    {sv::Q3Travel::jump, "jump", {240, 96, 80, 255}},
+    {sv::Q3Travel::walk_off_ledge, "walk-off-ledge", {80, 160, 250, 255}},
+    {sv::Q3Travel::swim, "swim", {90, 220, 220, 255}},
+    {sv::Q3Travel::water_jump, "water-jump", {120, 220, 130, 255}},
+    {sv::Q3Travel::ladder, "ladder", {200, 200, 200, 255}},
+    {sv::Q3Travel::teleport, "teleport", {220, 120, 240, 255}},
+    {sv::Q3Travel::jump_pad, "jump-pad", {250, 150, 60, 255}},
+    {sv::Q3Travel::elevator, "elevator", {200, 160, 120, 255}},
+    {sv::Q3Travel::func_bob, "func-bob", {160, 120, 200, 255}},
+    {sv::Q3Travel::rocket_jump, "rocket-jump", {255, 60, 160, 255}},
+};
+
+// The ways built, by kind, beside the shipped bot map's.
+void report_ways(gl::Lab& lab, const sv::Q3BotWays& b, const sv::Q3Aas* shipped,
+                 const std::string& id) {
+  std::array<int64_t, sv::kQ3TravelKinds> ship{};
+  int64_t ship_areas = 0;
+  if (shipped != nullptr) {
+    for (size_t w = 1; w < shipped->ways.size(); ++w)
+      ++ship[static_cast<size_t>(sv::q3_travel_of(shipped->ways[w]))];
+    for (size_t a = 1; a < shipped->settings.size(); ++a)
+      ship_areas += shipped->settings[a].way_count > 0;
+  }
+  gl::LabTable t{"the ways built (" + id + "), by kind, beside the shipped ones",
+                 {"kind", "built", "shipped"},
+                 {}};
+  const auto row = [&](const std::string& what, int64_t made, int64_t had) {
+    t.rows.push_back({what, std::to_string(made), shipped ? std::to_string(had) : "-"});
+    lab.metric(id + "." + what, static_cast<double>(made), "count");
+  };
+  for (const WayKind& k : kWayKinds)
+    row(k.name, b.by_kind[static_cast<size_t>(k.kind)], ship[static_cast<size_t>(k.kind)]);
+  row("ways", b.ways, shipped ? static_cast<int64_t>(shipped->ways.size()) - 1 : 0);
+  row("way-areas", b.way_areas, ship_areas);
+  row("pairs", b.pairs, 0);
+  row("foresights", b.foresights, 0);
+  lab.table(t);
+}
+
+// Each way drawn from its start to its end over the floors, in its kind's colour.
+void draw_ways(lb::Plan& plan, const sv::Q3Aas& a) {
+  for (size_t w = 1; w < a.ways.size(); ++w) {
+    const sv::Q3AasWay& way = a.ways[w];
+    gl::Rgba colour{255, 255, 255, 255};
+    for (const WayKind& k : kWayKinds)
+      if (k.kind == sv::q3_travel_of(way)) colour = k.colour;
+    if (sv::q3_travel_of(way) == sv::Q3Travel::walk) continue;
+    gl::draw_line(plan.picture, plan.px(way.start.x), plan.py(way.start.y), plan.px(way.end.x),
+                  plan.py(way.end.y), colour);
+    gl::fill_disc(plan.picture, plan.px(way.end.x), plan.py(way.end.y), 1.5, colour);
+  }
+}
+
 // Built from the fixture of rooms in one family: the smoke run.
 void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   std::vector<uint8_t> bytes;
@@ -266,6 +330,9 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
     return;
   }
   report_areas(lab, built, stored, nullptr, std::string(id) + ".areas");
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(stored, sv::q3_bot_settings(), ways);
+  report_ways(lab, ways, nullptr, std::string(id) + ".ways");
 }
 
 void run(gl::Lab& lab) {
@@ -381,7 +448,40 @@ void run(gl::Lab& lab) {
             "floors cut where they meet a drop, wide areas on open floors",
             {{"map", name}}},
            areas_plan.picture);
+  sv::Q3BotWays ways;
+  const auto ways_began = std::chrono::steady_clock::now();
+  sv::q3_botmap_ways(stored, sv::q3_bot_settings(), ways);
+  lab.metric("ways-seconds",
+             std::chrono::duration<double>(std::chrono::steady_clock::now() - ways_began).count(),
+             "s", gl::Det::measured);
+  sv::Q3Aas again;
+  if (!sv::q3_aas_read(sv::q3_aas_bytes(stored), again, error)) {
+    lab.fail("the bot map with its ways built for " + name + " does not read back: " + error,
+             "next: read q3/server/q3_botmap_ways.cpp. Skill: bots.");
+    return;
+  }
+  report_ways(lab, ways, has_shipped ? &shipped : nullptr, "ways");
+  lb::Plan ways_plan = lb::plan_of(map);
+  draw_fills(ways_plan, area_floors(stored));
+  draw_ways(ways_plan, stored);
+  lab.shot({"ways",
+            "THE BUILT BOT MAP'S WAYS ON " + name + ", FROM ABOVE",
+            "Every way but a plain walk, drawn from where it starts to where it ends (the dot): "
+            "jumps red, drops off a ledge blue, barrier jumps yellow, swims cyan, water jumps "
+            "green, over the built floor areas.",
+            "drops off every ledge, jumps across the gaps a player jumps, no line through a wall",
+            {{"map", name}}},
+           ways_plan.picture);
   if (!has_shipped) return;
+  lb::Plan shipped_ways = lb::plan_of(map);
+  draw_fills(shipped_ways, area_floors(shipped));
+  draw_ways(shipped_ways, shipped);
+  lab.shot({"shipped-ways",
+            "THE SHIPPED BOT MAP'S WAYS ON " + name + ", FROM ABOVE",
+            "The ways in the bot map the pack ships, drawn as the built ones are.",
+            "the same jumps and drops as in the built picture",
+            {{"map", name}}},
+           shipped_ways.picture);
   lb::Plan shipped_plan = lb::plan_of(map);
   draw_fills(shipped_plan, area_floors(shipped));
   lab.shot({"shipped-areas",
