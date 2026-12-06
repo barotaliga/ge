@@ -21,6 +21,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <utility>
 
@@ -435,6 +436,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
                                            : GameWordRun::refused;
     });
   }
+  add_command_names(con, game);  // the game's spellings of the core's commands (cvar_restart)
   // THE RECORDING: the stream's bytes written as each block closes, so a server stopped hard
   // keeps every whole second before it; the same bytes feed the server's own TV (spectators.hpp).
   Recording rec;
@@ -949,6 +951,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       sync_created(con, c, game, s.state);
     }
     s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
+    s.config.speed = c.speed;          // the status record's `timescale` (server_public_status)
     if (const std::string said =
             pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
         !said.empty())
@@ -1449,6 +1452,25 @@ void add_game_words(console::Console& con, const ServerGame& game,
     if (w.also != nullptr && con.commands().count(w.also) == 0)
       con.add_command_synonym(w.also, w.name);
   }
+}
+
+int add_command_names(console::Console& con, const ServerGame& game) {
+  const std::string& pass = con.manual().pass;
+  const console::CvarLayer layer(con.cvars(),
+                                 pass.empty() ? "game" : "game:" + pass.substr(0, pass.find(',')));
+  std::set<std::string> taken;  // the console's synonyms, a game word's `also` among them
+  for (auto& [name, target] : con.command_synonyms()) taken.insert(name);
+  int added = 0;
+  for (int i = 0; i < game.command_name_count; i++) {
+    const CommandName& n = game.command_names[i];
+    if (con.commands().count(n.name) != 0 || taken.count(n.name) != 0 ||
+        con.commands().count(n.command) == 0)
+      continue;
+    con.add_command_synonym(n.name, n.command);
+    taken.insert(n.name);
+    added++;
+  }
+  return added;
 }
 
 }  // namespace ge::server

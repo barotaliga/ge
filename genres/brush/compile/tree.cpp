@@ -480,46 +480,6 @@ void make_faces(const std::vector<BrushSides>& brushes, const std::vector<TexInf
   }
 }
 
-namespace {
-
-// The union of two convex windings sharing an edge (a's i→i+1 is b's j+1→j), if convex.
-bool try_merge(const Winding& a, const Winding& b, const V3& n, Winding* out) {
-  const size_t na = a.size(), nb = b.size();
-  const auto same = [](const V3& x, const V3& y) {
-    return std::fabs(x[0] - y[0]) < 0.01 && std::fabs(x[1] - y[1]) < 0.01 &&
-           std::fabs(x[2] - y[2]) < 0.01;
-  };
-  for (size_t i = 0; i < na; ++i) {
-    const V3& a0 = a[i];
-    const V3& a1 = a[(i + 1) % na];
-    for (size_t j = 0; j < nb; ++j) {
-      if (!same(b[j], a1) || !same(b[(j + 1) % nb], a0)) continue;
-      // a from a1 round to a0, then b from a0 (b[j+1]) round to a1 (b[j]), less the shared ends.
-      Winding m;
-      for (size_t k = 1; k < na; ++k) m.push_back(a[(i + k) % na]);  // a1 .. a0
-      for (size_t k = 2; k < nb; ++k) m.push_back(b[(j + k) % nb]);  // past a0 .. before a1
-      // Convex and with no corner in a straight line kept.
-      Winding c;
-      const size_t nm = m.size();
-      for (size_t k = 0; k < nm; ++k) {
-        const V3& p0 = m[(k + nm - 1) % nm];
-        const V3& p1 = m[k];
-        const V3& p2 = m[(k + 1) % nm];
-        const double turn = dot(cross(sub(p1, p0), sub(p2, p1)), n);
-        const double l = length(sub(p1, p0)) * length(sub(p2, p1));
-        if (turn < -1e-6 * l) return false;
-        if (turn > 1e-6 * l) c.push_back(p1);
-      }
-      if (c.size() < 3) return false;
-      *out = std::move(c);
-      return true;
-    }
-  }
-  return false;
-}
-
-}  // namespace
-
 void merge_faces(Tree* tree, const Planes& planes) {
   std::vector<std::vector<int>> by_node(tree->nodes.size());
   for (size_t i = 0; i < tree->faces.size(); ++i) {
@@ -542,7 +502,7 @@ void merge_faces(Tree* tree, const Planes& planes) {
           V3 n = planes.canonical(fi.plane).n;
           if (fi.back) n = mul(n, -1);
           Winding m;
-          if (!try_merge(fi.w, fj.w, n, &m)) continue;
+          if (!merge_convex(fi.w, fj.w, n, &m)) continue;
           fi.w = std::move(m);
           for (int l : fj.leaves) {
             if (std::find(fi.leaves.begin(), fi.leaves.end(), l) == fi.leaves.end()) {

@@ -21,6 +21,7 @@
 
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
@@ -74,6 +75,7 @@ class Q3GameScreen final : public GameScreen {
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
   int scores_asked = 0;           // times a joined server was asked for its scores
   int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
+  ScreenGraph graph;              // timegraph and debuggraph along the bottom (screen_2d.hpp)
 
  private:
   static constexpr int kScoresEveryMs = 2000;
@@ -119,6 +121,10 @@ class Q3GameScreen final : public GameScreen {
 };
 
 // Quake III Arena's row's make_screen.
+// While a game joined is recorded (`r`'s file not ""): the game's line naming the file and its
+// size, `RECORDING <name>: <n>k`, in small letters centred at the top of its 640 x 480 screen.
+void q3_recording_line(const JoinedRecord* r, std::vector<hud::Q3HudOp>& ops);
+
 std::unique_ptr<GameScreen> make_q3_screen(const ScreenSetup& setup);
 
 }  // namespace shooters_edge::client

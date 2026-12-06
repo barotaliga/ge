@@ -1,8 +1,9 @@
 # Porting classic games, system by system
 
-For whoever brings the next classic game into Shooter's Edge (the third classic game, the arena
-game of the 46 map family; or Quake of the sector family, whose maps are a flat plan of
-sectors and whose figures are pictures). Each page here takes one SYSTEM of a game (its maps, its
+For whoever brings the next classic game into Shooter's Edge (a game of the brush families after
+Quake III Arena, or a game of the sector family, whose maps are a flat plan of sectors and whose
+figures are pictures). Start with the `port-game` skill: it walks the whole port and routes each
+step to the skill and the page that own it. Each page here takes one SYSTEM of a game (its maps, its
 picture, its network, its server, a small feature such as the weapons seen in other players'
 hands) and says, for that system alone:
 
@@ -21,8 +22,10 @@ The pages do not repeat the rules they stand on; they link them:
 
 | Page | What it settles |
 | --- | --- |
+| `port-game` skill | THE ENTRY POINT: a port from its first file to its last, each step routed to its skill and page |
+| [`docs/porting-games.md`](../porting-games.md) § One shape for every game | THE TARGET SHAPE: each area's pattern taken from the game that does it best, and where Quake, Quake II and Quake III Arena stand against it (M93) |
 | [`docs/porting-games.md`](../porting-games.md) | THE LAYER RULES: the five layers, where a piece and a setting go, one name one meaning, the bot split, do not over-generalize, improvements offered to every game, extend lift alias (a game's community programs), remix, installs, downloads, Quake II's lessons |
-| [`docs/shooters-edge.md`](../shooters-edge.md) § A third classic game: the checklist | THE ORDER of a port's thirteen steps; § The game adapter: the adapter's calls game by game |
+| [`docs/shooters-edge.md`](../shooters-edge.md) § Adding a classic game: the checklist | THE ORDER of a port's steps, each naming its best example; § The game adapter: the adapter's calls game by game |
 | [`docs/porting-sprite-games.md`](../porting-sprite-games.md) | The sector family's research: the map converted to 3D, sprites, its risks |
 | `port-from-ledger` and `gap-analysis` skills | Building from the game's checklist ledger, writing one for a new game first, and the occasional audit of it |
 | `clean-room` and `lift` skills | Who may read which source for which code (§ Who reads the source): read directly for code of the same licence tier, through a reader in another session for everything else |

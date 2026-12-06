@@ -348,7 +348,16 @@ void add_q3_config_names(con::Console& c) {
       {"s_volume", "volume"},
       {"s_musicvolume", "bgmvolume"},
       {"com_maxfps", "cl_maxfps"},
-      {"cg_fov", "fov"}};
+      {"cg_fov", "fov"},
+      {"cl_mouseaccel", "m_accel"},  // read by the game's own rule (add_q3_cvars)
+      {"s_initsound", "s_enable"},
+      {"con_notifytime", "con_notify_time"},
+      // the graph along the bottom of the screen (client/screen_2d.hpp)
+      {"timegraph", "scr_timegraph"},
+      {"debuggraph", "scr_debuggraph"},
+      {"graphheight", "scr_debuggraph_height"},
+      {"graphscale", "scr_debuggraph_scale"},
+      {"graphshift", "scr_debuggraph_shift"}};
   for (const auto& p : kSpellings)
     spelled(p.first, p.second, [&v, &p] { v.add_synonym(p.first, p.second); });
   // The game's brightness runs the other way to ours: higher is brighter, 1 over our gamma.
@@ -370,6 +379,16 @@ void add_q3_config_names(con::Console& c) {
            .values = "0.001..100: that speed, higher turns faster (5 the default)",
            .overlap = con::Overlap::same,
            .related = "m_yaw m_pitch m_accel +zoom"});
+  // A line at the top of the screen stays the game's three seconds.
+  if (v.find("con_notify_time") != nullptr)
+    v.add({.name = "con_notify_time",
+           .fallback = "3",
+           .flags = con::kArchive,
+           .help = "How long a line stays at the top of the screen, in seconds.",
+           .min = 0,
+           .max = 60,
+           .values = "0..60: that many seconds (3 the default)",
+           .overlap = con::Overlap::same});
   // The walls' detail as the game keeps it: one step down from the full detail by default.
   if (v.find("r_picmip") != nullptr)
     v.add({.name = "r_picmip",
@@ -533,6 +552,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.console_view != nullptr) b.console_view->game_chat = 2;
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   add_q3_view_cvars(c.cvars());
+  // Its mouse acceleration (cl_mouseAccel): the counts over the frame's whole milliseconds.
+  if (b.controls != nullptr) b.controls->mouse.rule = ge::shooter::AccelRule::per_whole_ms;
   // The lens +zoom narrows to (ours keeps its own in every other game).
   if (b.controls != nullptr)
     c.cvars().bind({.name = "cg_zoomfov",

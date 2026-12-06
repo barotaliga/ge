@@ -13,6 +13,7 @@
 // ge:keywords cg_drawtimer cg_drawfps cg_drawattacker cg_drawammowarning cg_drawrewards
 // ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy
 // ge:keywords q3_key_spelling joy1 aux1 hex-key-name r_mode r_gamma r_intensity modelist
+// ge:keywords cl_mouseaccel s_initsound con_notifytime timegraph debuggraph graphheight
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #pragma once
@@ -45,10 +46,11 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // Quake III Arena's row's add_cvars.
 // The names a config written for the game uses, while it is the game loaded: its spellings of
 // settings ours has (`cl_freelook`, `rconpassword`, `r_fullscreen`, `r_swapinterval`,
-// `r_dynamiclight`, `s_volume`, `s_musicvolume`, `com_maxfps`), the mouse's speed at the game's
-// default, what a join tells a server of the player (`snaps`, `handicap`, `color1`, `color2`),
-// `vstr` (a setting's value run as commands), `+scores` (the scoreboard's key), `+button2` (the
-// held item's use) and `+button3` (the gesture).
+// `r_dynamiclight`, `s_volume`, `s_musicvolume`, `com_maxfps`, `cl_mouseAccel`, `s_initsound`,
+// `con_notifytime`, the debug graph's `timegraph`, `debuggraph` and `graph*`), the mouse's speed at
+// the game's default, what a join tells a server of the player (`snaps`, `handicap`, `color1`,
+// `color2`), `vstr` (a setting's value run as commands), `+scores` (the scoreboard's key),
+// `+button2` (the held item's use) and `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
 
 // The game's numbered buttons the window holds, bit n for `+button<n>` (3 the gesture, 4 the

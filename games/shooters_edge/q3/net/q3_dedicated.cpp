@@ -1,6 +1,7 @@
 // ge:summary Quake III Arena's dedicated server: the served match as the server core's game
 // ge:keywords q3 dedicated server-game map-change nextmap maprotation clientkick settings status
 // ge:keywords devmap spmap spdevmap sv_cheats kick sv_lanforcerate say path fdir whereis
+// ge:keywords vminfo vmprofile
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -8,9 +9,11 @@
 #include "shooters_edge/q3/net/q3_serve_tv.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -37,6 +40,7 @@
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
+#include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
@@ -48,6 +52,7 @@ namespace con = ge::console;
 namespace sv = shooters_edge::server;
 
 constexpr int64_t kPassUs = 5000;  // the core's frame: how often the port is read
+bool ship_masters = false;         // q3_ship_masters: sv_master1..3 default to the community's
 constexpr const char* kFirstMap = "q3dm1";
 
 // What the core registers for this game: who may join. The rules' own settings are the game's
@@ -117,8 +122,19 @@ struct Game {
   // rules seat theirs themselves.
   Q3ServeBots bots;
   bool own_bots = false;
-  Q3PovRecorder pov;  // sv_demo_pov: every player's own recording (q3_pov_record.hpp)
+  Q3PovRecorder pov;              // sv_demo_pov: every player's own recording (q3_pov_record.hpp)
+  std::vector<std::string> read;  // the files the rules read since the level began (its packs)
 };
+
+// The game's files as the rules and their bots read them, each name read kept for the level's
+// packs (`tell_packs`).
+std::function<bool(std::string_view, std::string&)> recorded_reader(Game& g) {
+  return [&g, files = gc::content::file_reader(g.files)](std::string_view name, std::string& out) {
+    if (!files(name, out)) return false;
+    if (std::find(g.read.begin(), g.read.end(), name) == g.read.end()) g.read.emplace_back(name);
+    return true;
+  };
+}
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
 const Game& of(const void* g) { return *static_cast<const Game*>(g); }
@@ -177,7 +193,7 @@ void told_state(Game& g) {
 void tell_packs(Game& g, const std::string& map) {
   Q3PackList& list = g.serve.host.end.packs;
   list.packs = q3_packs_mounted(g.files.vfs);
-  q3_packs_want(list.packs, g.files.vfs, map);
+  q3_packs_want_read(list.packs, g.files.vfs, map, g.read, g.content->base_dir);
   list.sends = g.sends;
   list.pure = g.pure && q3_packs_checkable(list.packs);
   if (g.pure && !list.pure && !g.pure_said) {
@@ -199,9 +215,14 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.serve.host.end.game_folder = g.mod;
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
+  g.read.clear();  // the level's packs are those it reads from here on
   tell_packs(g, fresh->name);
   g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
+  if (!g.read.empty()) {  // what the rules read as the level began: told with the level
+    tell_packs(g, fresh->name);
+    q3_serve_settings_told(g.serve);
+  }
   g.level = std::move(fresh);
   told_state(g);
   g.maps_served++;
@@ -224,8 +245,13 @@ void same_map(Game& g) {
   g.cvars.apply_latched();
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
   g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
+  g.read.clear();
   tell_packs(g, g.level->name);
   if (q3_serve_start(g.serve, *g.level)) g.said.push_back("Serving the map " + g.level->name + ".");
+  if (!g.read.empty()) {
+    tell_packs(g, g.level->name);
+    q3_serve_settings_told(g.serve);
+  }
   g.maps_served++;
 }
 
@@ -336,6 +362,13 @@ bool run_own(Game& g, std::string_view line) {
     std::string out;
     gc::content::fs_command(g.files, asked, out);
     say_lines(g, out);
+    return true;
+  }
+  if (q3_same_word(word, "vminfo") || q3_same_word(word, "vmprofile")) {  // q3_vm_words.hpp
+    sv::Q3ModuleCore* module = g.serve.game ? sv::q3_mod_core(*g.serve.game) : nullptr;
+    for (std::string& row : q3_same_word(word, "vminfo") ? sv::q3_vm_info("qagame", module)
+                                                         : sv::q3_vm_profile("qagame", module))
+      g.said.push_back(std::move(row));
     return true;
   }
   if (q3_same_word(word, "killserver")) {
@@ -620,9 +653,10 @@ void pass(Game& g, int64_t now_us) {
     empty_server(g, "Server was killed.");
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
-  if (g.own_bots) q3_serve_bots_before(g.bots, g.serve, now_us);
+  const bool bots_think = g.own_bots && !g.serve.resting;  // resting, no brain runs either
+  if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
-  if (g.own_bots) {
+  if (bots_think) {
     q3_serve_bots_after(g.bots, g.serve);
     for (std::string& line : std::exchange(g.bots.said, {})) g.said.push_back(std::move(line));
   }
@@ -684,7 +718,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       gc::content::mod_file(g->files, "vm/qagame.qvm", g->content->base_dir, rules)) {
     sv::Q3ModHost host;
     host.cvars = &g->cvars;
-    host.read = gc::content::file_reader(g->files);
+    host.read = recorded_reader(*g);
     host.list = [files = &g->files](std::string_view dir, std::string_view ext) {
       std::string folder = std::string(dir);
       while (!folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.pop_back();
@@ -712,7 +746,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     }
     g->said.push_back("The mod's own rules play.");
   } else {
-    q3_serve_bots_open(g->bots, g->serve, g->cvars, gc::content::file_reader(g->files),
+    q3_serve_bots_open(g->bots, g->serve, g->cvars, recorded_reader(*g),
                        [files = &g->files](std::string_view dir, std::string_view ext) {
                          return gc::content::files_as_listed(*files, dir, ext);
                        });
@@ -904,6 +938,13 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                 .kind = con::CvarKind::boolean,
                 .values = "written by the server",
                 .related = "sv_running"});
+  g->cvars.add({.name = "com_errormessage",
+                .fallback = "",
+                .flags = con::kServer | con::kReadOnly,
+                .help = "The last error that dropped the match's players.",
+                .kind = con::CvarKind::text,
+                .values = "written by the server",
+                .related = "lasterror"});
   g->cvars.bind({.name = "showpackets",
                  .fallback = "0",
                  .flags = con::kServer,
@@ -923,15 +964,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};
-    g->cvars.bind({.name = kNames[i],
-                   .fallback = "",
-                   .flags = con::kServer,
-                   .help = "A master server this server tells it is up, so server lists find it.",
-                   .kind = con::CvarKind::text,
-                   .values = "\"\": none (the default); else a host name or an address, with a "
-                             "port when it is not 27950",
-                   .related = "sv_hostname"},
-                  &g->masters[i]);
+    g->cvars.bind(
+        {.name = kNames[i],
+         .fallback =
+             i < std::size(kQ3CommunityMasters) && ship_masters ? kQ3CommunityMasters[i] : "",
+         .flags = con::kServer,
+         .help = "A master server this server tells it is up, so server lists find it.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": none (a debug build's default; a release build's first three "
+                   "are the community's masters); else a host name or an address, with "
+                   "a port when it is not 27950",
+         .related = "sv_hostname"},
+        &g->masters[i]);
   }
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
@@ -986,7 +1030,17 @@ void frame(void* game) {
   pass(g, g.clock_us);
 }
 
-int seated(const void* game) { return seats_taken(of(game)); }
+// Players and bots: the bots (the server's own and a mod's) sit in slots no client holds.
+int seated(const void* game) {
+  const Game& g = of(game);
+  return seats_taken(g) + std::popcount(g.serve.host.end.bots);
+}
+
+// The people: every connected client is one (a bot holds no client's slot).
+int people(const void* game) { return seats_taken(of(game)); }
+
+// ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
+void rest(void* game, bool resting) { of(game).serve.resting = resting; }
 
 // `sv_maxclients` taken at a map change: the end's slots, the rules' count and the server info.
 bool set_seats(void* game, int seats, std::string& error) {
@@ -1196,6 +1250,7 @@ std::string drop_error(void* game) {
   Game& g = of(game);
   if (g.serve.fault.empty() || g.serve.fault == g.fault_told) return {};
   g.fault_told = g.serve.fault;
+  g.cvars.set("com_errormessage", g.fault_told, con::Source::code);  // the last one, kept
   return g.fault_told;
 }
 
@@ -1242,6 +1297,10 @@ const gs::ServerGame& make() {
     s.frame_seconds = frame_seconds;
     s.frame = frame;
     s.seated = seated;
+    s.people = people;
+    s.rest = rest;
+    // The core's `timescale` and `fixedtime` (cheats): the server's frames at the game's speed.
+    s.game_speed = true;
     s.set_seats = set_seats;
     s.hash = hash;
     s.console_lines = console_lines;
@@ -1301,6 +1360,12 @@ const gs::ServerGame& make() {
 }
 
 }  // namespace
+
+// The masters the community's server lists read (UDP 27950), as the players' browsers ask them.
+const char* const kQ3CommunityMasters[3] = {"master.quake3arena.com", "master.ioquake3.org",
+                                            "dpmaster.deathmask.net"};
+
+void q3_ship_masters(bool on) { ship_masters = on; }
 
 const gs::ServerGame& q3_dedicated_game() { return make(); }
 

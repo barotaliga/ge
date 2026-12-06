@@ -32,6 +32,8 @@ struct BspMap;
 
 namespace shooters_edge::client {
 
+struct JoinedRecord;
+
 struct Screen2D {
   int draw2d = 2;  // scr_draw2d: 0 nothing, 1 all but the status bar, 2 all, 3 no scoreboard
   // scr_timegraph each frame's time in ms; scr_debuggraph the graph drawn though nothing feeds it;
@@ -43,6 +45,9 @@ struct Screen2D {
   // The world of the frame watched, kept up to date by the window (null: none read): a game's
   // screen asks it whether a line of sight is clear.
   const server::BspMap* world = nullptr;
+  // The recording of a game joined (listen_record.hpp; null: none can be made): a game's screen
+  // that names it while it is written asks it for the file and its size.
+  const JoinedRecord* joined_record = nullptr;
 };
 
 // scr_draw2d, scr_timegraph, scr_debuggraph, scr_debuggraph_height, scr_debuggraph_scale and
