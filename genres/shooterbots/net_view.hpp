@@ -27,10 +27,12 @@
 //   106    his height over the floor below him (his box traced `kNetFallReach` down), over 512:
 //          0 standing, 4 when no floor is that near (a long fall, a blast jump's top)
 //   107    how deep he is in liquid: 0 dry, 1/3 to his feet, 2/3 to his waist, 1 over his eyes
-//   108..115 THE MATCH (`NetMatch`; every value 0 when the recording does not say): the mode one
+//   108..117 THE MATCH (`NetMatch`; every value 0 when the recording does not say): the mode one
 //          of four (duel, 2on2, 4on4 for three or more a side, ffa), his side's score less the
 //          best other side's over 20 (held to +-2) and 1 when known, the time left over 1200 s
-//          (held to 0..1) and 1 when known
+//          (held to 0..1) and 1 when known, then HIS OWN place among every player (some play to be
+//          first whatever the team does): his rank from 0 (first) to 1 (last), and his frags less
+//          the best other player's over 20 (held to +-2), both 0 unless the lead is known
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
 // THE MATCH is there because people play a duel, a 2on2, a 4on4 and a free-for-all differently,
@@ -57,11 +59,11 @@
 //
 // Pure, deterministic (floats, core's libm), allocation-free.
 //
-// ge:summary The trained bot's view and answer: 116 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 118 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
 // ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth
-// ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
+// ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left rank
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -81,7 +83,7 @@ inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
 inline constexpr int kNetGridSide = 5;
 inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
-inline constexpr int kNetMatchInputs = 8;
+inline constexpr int kNetMatchInputs = 10;
 inline constexpr int kNetInputs =
     6 + kNetRays + 2 * kNetDrops + 6 + 4 + 2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs;
 inline constexpr float kNetFallReach = 2048;
@@ -106,6 +108,9 @@ struct NetMatch {
   bool scored = false;  // `lead` is known
   int lead = 0;         // his side's score less the best other side's
   double left_s = -1;   // the time left, s (below 0: not known)
+  int rank = 0;         // his own place by frags among every player, 0 first (with `scored`)
+  int players = 0;      // how many play (with `scored`)
+  int own_lead = 0;     // his frags less the best other player's (with `scored`)
 };
 
 // A mode's name (`duel`, `2on2`, `4on4`, `ffa`, `unknown`), and the mode named so (false: none).

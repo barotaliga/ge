@@ -196,10 +196,10 @@ TEST(the_view_on_an_open_floor) {
   CHECK(std::fabs(v[high]) < 1e-3f && v[high + 1] == 0);
   CHECK(high + 2 + sb::kNetMatchInputs == size_t{sb::kNetInputs});
   for (int k = 0; k < sb::kNetMatchInputs; ++k) CHECK(v[high + 2 + static_cast<size_t>(k)] == 0);
-  // A duel he leads by 5 with ten minutes left.
-  self.match = {sb::NetMode::duel, true, 5, 600};
+  // A duel he leads by 5 with ten minutes left: first of two, 5 ahead of the other.
+  self.match = {sb::NetMode::duel, true, 5, 600, 0, 2, 5};
   sb::net_view(f.world, self, v);
-  const std::vector<float> want = {1, 0, 0, 0, 0.25f, 1, 0.5f, 1};
+  const std::vector<float> want = {1, 0, 0, 0, 0.25f, 1, 0.5f, 1, 0, 0.25f};
   for (size_t k = 0; k < want.size(); ++k) CHECK(std::fabs(v[high + 2 + k] - want[k]) < 1e-6f);
   // In the air nothing is under him; he is 176 units over the floor.
   self.origin = {0, 0, 200};

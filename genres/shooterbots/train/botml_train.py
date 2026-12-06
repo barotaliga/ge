@@ -19,7 +19,7 @@ Needs numpy and PyTorch. `--device auto` takes a GPU when there is one (Apple's 
 neighbours in time are held out with it) is never trained on, and each epoch prints every head's
 share of those rows where the net's pick is the person's.
 
-THE MATCH INPUTS (view 6's 108..115: the mode, the lead, the time left; net_view.hpp) are kept in
+THE MATCH INPUTS (view 6's 108..117: the mode, the lead, the time left, his own rank; net_view.hpp) are kept in
 the rows but left out of training unless `--match` asks for them: on the first 93 recordings a net
 that saw them did worse on recordings it never trained on (they pick out a recording more than they
 teach a way to move), so they wait for many more recordings and the heads that decide what to do
@@ -46,7 +46,7 @@ ROWS_MAGIC = b"GEROWS1\0"
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
-MATCH_INPUTS = {6: (108, 116)}
+MATCH_INPUTS = {6: (108, 118)}
 
 
 def read_rows(path):

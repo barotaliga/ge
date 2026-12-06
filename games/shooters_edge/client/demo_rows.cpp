@@ -97,6 +97,19 @@ sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
       }
     m.scored = true;
     m.lead = sides[mine].second - best;
+    // His own place among every player: how many have more frags, and the best other's.
+    const int own = s.frags[static_cast<size_t>(slot)];
+    int top = 0;
+    bool other = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (s.names[i].empty() || (i < s.spectator.size() && s.spectator[i])) continue;
+      m.players++;
+      if (static_cast<int>(i) == slot) continue;
+      if (s.frags[i] > own) m.rank++;
+      if (!other || s.frags[i] > top) top = s.frags[i];
+      other = true;
+    }
+    m.own_lead = own - top;
   }
   // The clock.
   const double limit = 60.0 * std::atof(info(s, "timelimit").c_str());

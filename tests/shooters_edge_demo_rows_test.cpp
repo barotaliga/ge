@@ -120,6 +120,8 @@ TEST(the_match_round_a_player_from_the_scores_and_the_servers_clock) {
   sb::NetMatch m = cl::match_of(s, 2, clock);
   // Two a side: a 2on2; blue's 9 against red's 14; no time before the match begins.
   CHECK(m.mode == sb::NetMode::two && m.scored && m.lead == -5 && m.left_s < 0);
+  // He has 6: second of four players (only a's 10 above him), 4 behind the best other.
+  CHECK(m.rank == 1 && m.players == 4 && m.own_lead == -4);
   // It begins: 20 minutes left at 10 s; at 70 s, 19 minutes.
   s.serverinfo[2].second = "20 min left";
   s.time = 10;

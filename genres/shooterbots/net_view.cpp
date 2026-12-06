@@ -166,7 +166,7 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
     depth++;
   }
   out[n++] = static_cast<float>(depth) / 3.0f;
-  // The match (108..115).
+  // The match (108..117).
   const NetMatch& m = self.match;
   for (const NetMode mode : {NetMode::duel, NetMode::two, NetMode::four, NetMode::ffa})
     out[n++] = m.mode == mode ? 1.0f : 0.0f;
@@ -175,6 +175,9 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
   const bool timed = m.left_s >= 0;
   out[n++] = timed ? static_cast<float>(std::min(m.left_s / 1200.0, 1.0)) : 0.0f;
   out[n++] = timed ? 1.0f : 0.0f;
+  const bool ranked = m.scored && m.players >= 2;
+  out[n++] = ranked ? static_cast<float>(m.rank) / static_cast<float>(m.players - 1) : 0.0f;
+  out[n++] = m.scored ? clamp2(static_cast<float>(m.own_lead) / 20.0f) : 0.0f;
 }
 
 const char* net_mode_name(NetMode mode) {
