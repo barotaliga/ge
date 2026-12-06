@@ -171,6 +171,9 @@ struct ClientModule {
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
+  // ITS PRINTS IN THE CONSOLE (demo_heard.cpp): a line its server printed as the console shows it
+  // (the game's own colour marks taken out); null: as it came.
+  std::string (*print_shown)(std::string_view line) = nullptr;
   // ITS DEATH LINES for the frag feed (hud_overlays.hpp): what its servers print when a player
   // dies, as templates (%1 the victim, %2 the killer), for a game whose profile has no words.
   void (*obituaries)(ge::shooter::ObituaryBook& book) = nullptr;

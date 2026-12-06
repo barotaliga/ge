@@ -957,6 +957,12 @@ void remote_disconnect(Remote& r) {
   r.active = false;
 }
 
+void remote_leave_game(Remote& r, bool game_was_open) {
+  remote_disconnect(r);
+  r.left = false;  // the new game opens its own title, not a left server's
+  if (game_was_open) r.asked.clear();
+}
+
 void remote_mic(Remote& r, std::span<const float> samples) {
   if (!r.active || r.nq) return;
   if (r.joined != nullptr ? !r.joined->remote_live_mic(r)

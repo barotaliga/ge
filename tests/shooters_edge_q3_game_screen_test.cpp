@@ -437,10 +437,16 @@ TEST(the_games_own_spellings_of_the_recording_commands_run_ours) {
   early.execute("stoprecord");
   CHECK(stopped == 1);
   // A bare line typed in the console is said unless its first word is a command or a setting.
-  ge::console::ConsoleView view(early);
+  // (Never every line to the team: con_chat 2, not the view's game_chat.)
+  ge::console::Console typed;
+  ge::console::ConsoleView view(typed);
+  CHECK(view.chat_mode() == 0);
+  {
+    ge::console::CvarLayer game(typed.cvars(), "q3");
+    client::add_q3_cvars(typed, values, client::GameBindings{.console_view = &view});
+  }
   CHECK(view.game_chat == -1);
-  client::add_q3_cvars(early, values, client::GameBindings{.console_view = &view});
-  CHECK(view.game_chat == 2);
+  CHECK_MSG(view.chat_mode() == 2, std::to_string(view.chat_mode()));
 }
 
 TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {

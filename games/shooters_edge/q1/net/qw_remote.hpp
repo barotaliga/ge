@@ -442,6 +442,10 @@ void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
 void remote_teleporters(Remote& r, const ge::brush::Map* level);
 // Leaves: the server told (a disconnect, three times), the socket closed, the state cleared.
 void remote_disconnect(Remote& r);
+// Another game loaded in the window: the server joined plays the game left, so the window leaves
+// it; with `game_was_open` its join is never asked again in the new game's protocol (only a join
+// asked before any game opened is: remote_join_outlived_its_game).
+void remote_leave_game(Remote& r, bool game_was_open);
 // One window frame of `wall_s` s: the ticks due run (each sending `r.hands` with `r.view`), every
 // packet read, the drawn state brought up to the newest. `said` takes the stages reached; what
 // every frame read carried (prints, sounds started and stopped, voice, a centre message) is kept

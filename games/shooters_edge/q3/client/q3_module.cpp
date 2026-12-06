@@ -7,6 +7,8 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #include <span>
+#include <string>
+#include <string_view>
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -16,6 +18,7 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
+#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -34,6 +37,9 @@ FrameThings frame_things(const DemoState& s) {
   return {.q3 = &view->scene, .figures = s.figures, .skins = s.skins};
 }
 
+// A print's line without the game's colour marks (`^2`), which the console does not draw.
+std::string q3_print_shown(std::string_view line) { return server::q3_clean_text(line); }
+
 }  // namespace
 
 extern const ClientModule q3_client_module;
@@ -48,6 +54,7 @@ const ClientModule q3_client_module{
     .view_between = &q3_view_between,
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
+    .print_shown = &q3_print_shown,
     .obituaries = &q3_obituaries,
 };
 

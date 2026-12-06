@@ -1024,7 +1024,8 @@ int run_main(int argc, char** argv) {
     first_pictures = {};
     world.reset();
     world_current = false;
-    cl::listen_stop(listen);
+    cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
+    sn::remote_leave_game(remote, menu_host.game_open);   // its server plays the game left
     files = std::move(fresh);
     menu_sounds.forget();  // the new game's own clicks
     args.basedir = basedir;
@@ -1350,10 +1351,11 @@ int run_main(int argc, char** argv) {
         if (!measured) {
           cl::start_begin(game_start, con_view, console, t,
                           cl::start_pack_lines(cl::archive_paths(files), basedir));
-          if (from_menu) {
-            on_title = true;
-            if (start_attract()) next_map.clear();
-          }
+          on_title = on_title || from_menu;
+          if (from_menu && start_attract())
+            next_map.clear();
+          else if (from_menu && next_map.empty())  // no title demo nor map: the main menu
+            game_menu.show(menu_host);
         }
       } else {
         con_view.set_full(false);
@@ -1458,7 +1460,7 @@ int run_main(int argc, char** argv) {
     }
     // A game started: its console let go once its recording is seen or its map is in.
     cl::start_step(game_start, con_view, t,
-                   (attract && bench.active && demo_shown) || listen.map != nullptr);
+                   (attract && bench.active && demo_shown) || listen.map || game_menu.open());
     // The microphone: opened the first time a voice key is held where voice is carried (a server
     // joined, or the window's own match), read every frame into it; the key names who hears it.
     const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
