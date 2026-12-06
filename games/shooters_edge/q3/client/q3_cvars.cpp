@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include "console/binds.hpp"
 #include "core/num_text.hpp"
@@ -645,6 +646,23 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                     if (n >= 1 && n <= 9) controls->buttons.impulse = static_cast<int>(n);
                   });
   c.add_command_own("weapon", "weapon_pick");
+  // The game's `sizeup` and `sizedown` step its own view size (`cg_viewsize`, held to 30..100),
+  // not the status bars' `viewsize` the other games' step.
+  for (const auto& [word, own, step] :
+       {std::tuple<const char*, const char*, int>{"sizeup", "view_bigger", 10},
+        {"sizedown", "view_smaller", -10}}) {
+    if (!c.has_command(own))
+      c.add_command(own,
+                    std::string(own) + ": Makes the view of the arena " +
+                        (step > 0 ? "bigger" : "smaller") + " by 10.",
+                    [step](con::Console& k, const con::Args&) {
+                      if (const con::Cvar* size = k.cvars().find("cg_viewsize"))
+                        k.cvars().set("cg_viewsize",
+                                      std::to_string(static_cast<int>(size->number) + step),
+                                      con::Source::local);
+                    });
+    c.add_command_own(word, own);
+  }
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the

@@ -608,6 +608,26 @@ TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
   CHECK(shared_runs == 1);
 }
 
+// The game's sizeup and sizedown step its own view size, held to 30..100; the other games' step
+// the status bars' size again once it is gone.
+TEST(sizeup_and_sizedown_step_the_games_own_view_size) {
+  ge::console::Console c;
+  int shared_runs = 0;
+  c.add_command("sizeup", "ours",
+                [&](ge::console::Console&, const ge::console::Args&) { ++shared_runs; });
+  c.cvars().set_layer("game:q3");
+  c.cvars().add({.name = "cg_viewsize", .fallback = "100", .min = 30, .max = 100});
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("sizedown\nsizedown\n");
+  CHECK(c.cvars().find("cg_viewsize")->value == "80");
+  c.execute("sizeup\nsizeup\nsizeup\n");
+  CHECK(c.cvars().find("cg_viewsize")->value == "100" && shared_runs == 0);
+  c.drop_layer("game:q3");
+  c.execute("sizeup\n");
+  CHECK(shared_runs == 1);
+}
+
 TEST(the_games_brightness_mode_and_key_names_set_ours) {
   ge::console::Console c;
   ge::console::Cvars& v = c.cvars();
