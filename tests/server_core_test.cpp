@@ -440,3 +440,21 @@ TEST(a_created_setting_changed_on_the_console_reaches_the_running_game) {
   CHECK(goal_of(game, s) == "70");
   server_close(s);
 }
+
+// A game that takes the core's game speed has timescale and fixedtime on its server, as cheats
+// bound to the config; one that does not (it has none, or names them itself) has neither.
+TEST(a_game_takes_the_cores_game_speed_by_asking) {
+  ServerGame game = sample_game();
+  ServerConfig c;
+  ge::console::Cvars plain(true);
+  add_server_cvars(plain, c, game);
+  CHECK(plain.find("timescale") == nullptr && plain.find("fixedtime") == nullptr);
+  game.game_speed = true;
+  ServerConfig fast;
+  ge::console::Cvars cv(true);
+  add_server_cvars(cv, fast, game);
+  CHECK(cv.find("timescale") != nullptr && cv.find("fixedtime") != nullptr);
+  cv.set("sv_cheats", "1", ge::console::Source::local);
+  cv.set("timescale", "2", ge::console::Source::local);
+  CHECK(fast.speed.timescale == 2 && ge::loop::wall_seconds(fast.speed, 0.1) == 0.05);
+}

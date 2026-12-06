@@ -409,6 +409,7 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        "Text put after the name of every recording the server makes, before its extension.",
        CvarKind::text, -kAny, kAny, "\"\": none (the default); TEXT: that text", &c.demo_suffix);
   const std::string pov_name = c.demo_name_pov, multiview_name = c.demo_name_multiview;
+  if (game.game_speed) loop::add_game_speed_cvars(cvars, c.speed, cn::kServer);
   bind("demo_name_pov", pov_name, cn::kServer, replay::kDemoNamePovHelp, CvarKind::text, -kAny,
        kAny, replay::kDemoNameValues, &c.demo_name_pov);
   bind("demo_name_multiview", multiview_name, cn::kServer, replay::kDemoNameMultiviewHelp,

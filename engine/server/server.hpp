@@ -62,6 +62,7 @@
 
 #include "account/join_service.hpp"
 #include "console/cvar.hpp"
+#include "loop/game_speed.hpp"
 #include "net/hosting.hpp"
 #include "net/master.hpp"
 #include "net/node.hpp"
@@ -106,6 +107,9 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // every player's (each match's under sv_autorecord).
   std::string demo_name_pov{replay::kDemoNamePov};              // demo_name_pov
   std::string demo_name_multiview{replay::kDemoNameMultiview};  // demo_name_multiview
+  // `timescale`, `fixedtime` (loop/game_speed.hpp), for a game whose ServerGame::game_speed is set:
+  // a dedicated server's frames waited for at the game's speed.
+  loop::GameSpeed speed;
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
@@ -289,7 +293,10 @@ struct ServerGame {
   const char* default_map = "";
   // The name in the browser and the lobby while nothing sets `sv_hostname` (null: "server").
   const char* default_hostname = nullptr;
-  const char* base_dir = "base";    // the base game directory, whose server.cfg is read first
+  const char* base_dir = "base";  // the base game directory, whose server.cfg is read first
+  // The core's `timescale` and `fixedtime` (loop/game_speed.hpp, cheats): a dedicated server waits
+  // its frames at the game's speed. Off: the game has none, or names them itself.
+  bool game_speed = false;
   const GameRule* rules = nullptr;  // the game's own rules, `rule_count` of them
   int rule_count = 0;
   const SettingName* names = nullptr;  // the game's names for the core's settings, `name_count`
