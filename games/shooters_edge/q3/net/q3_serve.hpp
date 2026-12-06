@@ -82,6 +82,9 @@ struct Q3Serve {
   server::Q3Collide collide;
   Q3Sight sight;
   bool running = false;
+  // ONLY BOTS LEFT (the core's `sv_bots_rest`): the level's clock stands and no frame of the
+  // rules runs; the port is still read, so the next person's connection is taken.
+  bool resting = false;
   std::string map_name;
   std::string entities;     // the level's entity text, for a restart
   int32_t time = 0;         // the level clock, ms

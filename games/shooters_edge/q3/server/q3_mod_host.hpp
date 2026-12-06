@@ -69,5 +69,8 @@ void q3_mod_frame(Q3Game& g, int32_t time);
 // A bot the module seated, let go by the server (a kick): it leaves as the module's own drop
 // makes it leave, `why` told to everyone.
 void q3_mod_drop_bot(Q3Game& g, int32_t n, std::string_view why);
+// The hosted module's machine and what it was lent, for the server's `vminfo` and `vmprofile`
+// (q3_vm_words.hpp); null while our own rules play.
+Q3ModuleCore* q3_mod_core(Q3Game& g);
 
 }  // namespace shooters_edge::server

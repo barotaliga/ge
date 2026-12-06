@@ -1068,8 +1068,10 @@ TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
   const fs::path here = game_folder("ge_q3_remote_without_cl");
   write_pack(there / "baseq3" / "yard.pk3", yard_pack());
   write_pack(here / "baseq3" / "yard.pk3", yard_pack());
-  // The server's own extra: looks and words, nothing the level is read from.
-  write_pack(there / "baseq3" / "zextra.pk3", stored_zip({{"scripts/extra.txt", {'x', '\n'}}}));
+  // The server's own later copy of the level: the pack it reads the level from, so every player is
+  // asked for it, though the player's own yard.pk3 holds the same level.
+  write_pack(there / "baseq3" / "zextra.pk3",
+             stored_zip({{"maps/yard.bsp", floor_bsp()}, {"scripts/extra.txt", {'x', '\n'}}}));
   Session s;
   s.map = "yard";
   s.window_base = here;
@@ -1100,7 +1102,8 @@ TEST(with_downloads_off_packs_the_game_lacks_are_named_when_the_level_is_at_hand
   const fs::path here = game_folder("ge_q3_remote_lacked_cl");
   write_pack(there / "baseq3" / "yard.pk3", yard_pack());
   write_pack(here / "baseq3" / "yard.pk3", yard_pack());
-  write_pack(there / "baseq3" / "zextra.pk3", stored_zip({{"scripts/extra.txt", {'x', '\n'}}}));
+  write_pack(there / "baseq3" / "zextra.pk3",
+             stored_zip({{"maps/yard.bsp", floor_bsp()}, {"scripts/extra.txt", {'x', '\n'}}}));
   Session s;
   s.map = "yard";
   s.window_base = here;

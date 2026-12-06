@@ -780,4 +780,6 @@ void q3_mod_frame(Q3Game& g, int32_t time) {
   enter(m, kFrame, time);
 }
 
+Q3ModuleCore* q3_mod_core(Q3Game& g) { return g.module.get(); }
+
 }  // namespace shooters_edge::server

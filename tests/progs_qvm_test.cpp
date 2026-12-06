@@ -6,7 +6,8 @@
 // guard faults with its frames (division by zero and overflow, a load or store outside memory,
 // the program stack's overflow by recursion, a computed jump into another function, a fault raised
 // by the host); and the loader refuses each rule it states. With GE_QVM_FILE set to a real module
-// (a match mod's qwprogs.qvm) it loads that too and prints its size, memory and CRC.
+// (a match mod's qwprogs.qvm) it loads that too and prints its size, memory and CRC. The profile
+// counts each function's instructions while on.
 //
 // ge:summary Tests: the compiled-module VM's loader, load-time rules, opcodes, calls, faults
 // ge:keywords test qvm compiled-module syscall reentry verifier fault opcode cvfi shifts crc16
@@ -346,6 +347,33 @@ TEST(the_sample_module_runs_its_three_exports) {
   CHECK(qvm_call(vm, kQvmSampleDiv, 84, 2) == 42);
   CHECK(qvm_call(vm, kQvmSampleDiv, 1, 0) == 0);
   CHECK(vm.fault.find("division by zero") == 0);
+}
+
+TEST(the_profile_counts_each_functions_instructions_while_on) {
+  // entry: f(5) with f(p) = p + 1, as above but with no system call.
+  Module m;
+  m.op(kOpEnter, 16).op(kOpConst, 5).op(kOpArg, 8);
+  const int32_t call_f = m.here();
+  m.op(kOpConst, 0).op(kOpCall).op(kOpLeave, 16).op(kOpPush).op(kOpLeave, 16);
+  const int32_t f = m.here();
+  m.op(kOpEnter, 12).op(kOpLocal, 20).op(kOpLoad4).op(kOpConst, 1).op(kOpAdd);
+  m.op(kOpLeave, 12).op(kOpPush).op(kOpLeave, 12);
+  m.patch(call_f, f);
+  Qvm vm;
+  CHECK(load(m, vm));
+  CHECK(qvm_call(vm, 0) == 6);
+  CHECK(vm.profile.empty() && qvm_profile_rows(vm).empty());  // off: nothing counted
+  qvm_profile(vm, true);
+  CHECK(qvm_call(vm, 0) == 6 && qvm_call(vm, 0) == 6);
+  const std::vector<QvmProfileRow> rows = qvm_profile_rows(vm);
+  CHECK(rows.size() == 2);
+  // Six instructions each a call (the LEAVE that ends a call runs, its PUSH LEAVE never): a tie,
+  // the lower index first.
+  CHECK(rows[0].fn == 0 && rows[0].instructions == 12);
+  CHECK(rows[1].fn == f && rows[1].instructions == 12);
+  CHECK(rows[0].instructions + rows[1].instructions == vm.instructions - 12);  // the first call
+  qvm_profile(vm, false);
+  CHECK(qvm_profile_rows(vm).empty());
 }
 
 TEST(a_real_module_loads_when_given) {
