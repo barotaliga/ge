@@ -1,5 +1,5 @@
 ---
-name: port
+name: port-module
 description: "WORKING skill, deleted with porting/ when porting ends. Use when porting any game5 or oss-game-framework TypeScript module to C++ in gameengine2. The bottom-up procedure: find the oracle file, map layout and types, write the golden generator, port, prove it correct (bit parity optional), record the milestone."
 ---
 
