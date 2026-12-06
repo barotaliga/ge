@@ -623,6 +623,40 @@ TEST(the_dedicated_servers_console_is_told_of_masters_connects_and_packs_asked_f
   ge::test::clear_dir(root);
 }
 
+// A release build's server reports to the community's masters by default; any other (a debug
+// build, a test, a lab) to none. The setting is read without a frame, so nothing is looked up.
+TEST(a_shipped_release_server_defaults_to_the_community_masters_and_others_to_none) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_masters";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  const auto told = [&c](bool shipped) {
+    q3_ship_masters(shipped);
+    Table t;
+    std::string out;
+    if (!t.open(c)) return out;
+    for (const char* name : {"sv_master1", "sv_master2", "sv_master3", "sv_master4"}) {
+      CHECK(t.type(name));
+      std::vector<std::string> lines;
+      q3_dedicated_game().console_lines(t.server.state, lines);
+      for (const std::string& l : lines) out += l + "\n";
+    }
+    q3_ship_masters(false);
+    gs::server_close(t.server);
+    return out;
+  };
+  const std::string plain = told(false);
+  for (const char* host : kQ3CommunityMasters)
+    CHECK_MSG(plain.find(host) == std::string::npos, plain);
+  const std::string shipped = told(true);
+  for (const char* host : kQ3CommunityMasters)
+    CHECK_MSG(shipped.find(host) != std::string::npos, shipped);
+  CHECK(std::size(kQ3CommunityMasters) == 3);
+  ge::test::clear_dir(root);
+}
+
 // The dedicated server's console speaks to the players as `console:`, and lists the files the
 // game reads: the search path, a folder, a filter, and where one file is.
 TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {

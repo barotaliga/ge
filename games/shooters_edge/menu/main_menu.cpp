@@ -1173,6 +1173,9 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
       it.entry = std::string(e.starts);
       it.prominent = e.page == "host" && e.id == "start";
       for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
+      for (size_t i = 0; e.kind == ItemKind::choice && !e.starts.empty() && i < e.choices.size();
+           i++)
+        if (e.choices[i].text == e.starts) it.choice = static_cast<int>(i);
       if (!e.bind.empty()) {  // a key row: its keys are its one choice
         it.kind = ItemKind::choice;
         it.choices = {"???"};
@@ -1618,8 +1621,12 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       if (picks && (typed->disabled || typed->choice < 0 ||
                     static_cast<size_t>(typed->choice) >= typed->choices.size()))
         return Outcome::none;
-      const std::string& words =
-          picks ? typed->choices[static_cast<size_t>(typed->choice)] : typed->entry;
+      // A choice of the table's own (its words and values) writes the value picked.
+      const Entry* fixed = picks ? find_entry(e.page, typed->id, table_of(host)) : nullptr;
+      const std::string words = fixed != nullptr && !fixed->choices.empty()
+                                    ? item_text(*fixed, *typed)
+                                : picks ? typed->choices[static_cast<size_t>(typed->choice)]
+                                        : typed->entry;
       if (words.empty()) return Outcome::none;
       line += rest.substr(0, open);
       for (const char c : words)  // one console word: nothing that ends or splits a line

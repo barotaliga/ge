@@ -52,6 +52,7 @@ namespace con = ge::console;
 namespace sv = shooters_edge::server;
 
 constexpr int64_t kPassUs = 5000;  // the core's frame: how often the port is read
+bool ship_masters = false;         // q3_ship_masters: sv_master1..3 default to the community's
 constexpr const char* kFirstMap = "q3dm1";
 
 // What the core registers for this game: who may join. The rules' own settings are the game's
@@ -963,15 +964,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   for (size_t i = 0; i < std::size(g->masters); i++) {
     static constexpr const char* kNames[] = {"sv_master1", "sv_master2", "sv_master3", "sv_master4",
                                              "sv_master5"};
-    g->cvars.bind({.name = kNames[i],
-                   .fallback = "",
-                   .flags = con::kServer,
-                   .help = "A master server this server tells it is up, so server lists find it.",
-                   .kind = con::CvarKind::text,
-                   .values = "\"\": none (the default); else a host name or an address, with a "
-                             "port when it is not 27950",
-                   .related = "sv_hostname"},
-                  &g->masters[i]);
+    g->cvars.bind(
+        {.name = kNames[i],
+         .fallback =
+             i < std::size(kQ3CommunityMasters) && ship_masters ? kQ3CommunityMasters[i] : "",
+         .flags = con::kServer,
+         .help = "A master server this server tells it is up, so server lists find it.",
+         .kind = con::CvarKind::text,
+         .values = "\"\": none (a debug build's default; a release build's first three "
+                   "are the community's masters); else a host name or an address, with "
+                   "a port when it is not 27950",
+         .related = "sv_hostname"},
+        &g->masters[i]);
   }
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
@@ -1356,6 +1360,12 @@ const gs::ServerGame& make() {
 }
 
 }  // namespace
+
+// The masters the community's server lists read (UDP 27950), as the players' browsers ask them.
+const char* const kQ3CommunityMasters[3] = {"master.quake3arena.com", "master.ioquake3.org",
+                                            "dpmaster.deathmask.net"};
+
+void q3_ship_masters(bool on) { ship_masters = on; }
 
 const gs::ServerGame& q3_dedicated_game() { return make(); }
 
