@@ -443,6 +443,14 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     t.run(3);
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
   }
+  // The ladder's own server: hidden from challenges and info asks until killserver.
+  CHECK(!t.serve().host.end.config.single_player_active);
+  CHECK(t.type("ui_singlePlayerActive 1"));
+  t.run(1);
+  CHECK(t.serve().host.end.config.single_player_active);
+  CHECK(t.type("killserver"));
+  t.run(1);
+  CHECK(!t.serve().host.end.config.single_player_active);
   gs::server_close(t.server);  // its files let go first: a system may refuse to remove open ones
   ge::test::clear_dir(root);
 }

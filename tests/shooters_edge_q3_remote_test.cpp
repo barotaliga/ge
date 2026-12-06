@@ -183,6 +183,7 @@ struct Session {
               why);
     remote.game = [] { return net_module("q3"); };
     if (with_packs) remote.packs_from = &files.vfs;
+    if (with_packs) remote.pure_files = &files.pure;
     ClientConfig cfg;
     cfg.name = "Windower";
     if (!hops) {
@@ -253,6 +254,7 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   CHECK(q.join->end.stage == Q3ClientStage::active);
   CHECK(joined_end(s.remote) != nullptr && joined_end(s.remote)->stage == ClientStage::active);
   CHECK(serve.host.end.unpure == 0);
+  CHECK(s.files.pure);  // joined to a server that checks packs: loose files held to its kinds
   // The level told once, then frames; the drawn state is the reader's.
   const shooters_edge::client::DemoState& st = s.remote.demo.state;
   CHECK_MSG(s.new_levels == 1 && s.frames > 20, std::to_string(s.frames));
@@ -334,6 +336,7 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   // Leaving frees the place.
   remote_disconnect(s.remote);
   CHECK(!s.remote.active && q3_remote(s.remote).join == nullptr);
+  CHECK(!s.files.pure);
   s.run(1);
   CHECK_MSG(serve.host.end.slots[0].state <= Q3SlotState::zombie,
             q3_slot_state_name(serve.host.end.slots[0].state));

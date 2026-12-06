@@ -235,6 +235,7 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
         return std::vector<uint8_t>(got.begin(), got.end());
       };
   remote.packs_from = &files.vfs;
+  remote.pure_files = &files.pure;
   remote.keep_pack = [&files](const std::string& name, std::span<const uint8_t> bytes,
                               std::string& why) {
     return keep_fetched_pack(files, name, bytes, why);

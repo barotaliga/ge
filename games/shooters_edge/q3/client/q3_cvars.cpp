@@ -747,6 +747,15 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
     }
   add_q3_roster_commands(c);
   add_q3_net_cvars(c);
+  // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
+  c.cvars().add({.name = "cl_freezeDemo",
+                 .fallback = "0",
+                 .help = "1 holds the demo playing on its frame; 0 lets it play on.",
+                 .values = "0 (the default) or 1",
+                 .related = "demo_pause timescale"});
+  c.cvars().on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
+    if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
+  });
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),
   // and whether the screen after an arena lists the placings.

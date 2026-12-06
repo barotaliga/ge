@@ -19,6 +19,7 @@
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
+#include "shooter/demo_transport.hpp"
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -324,6 +325,23 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   c.execute("timegraph 1; debuggraph 1; graphheight 48; graphscale 2; graphshift -4\n");
   CHECK(shared.time_graph && shared.debug_graph && shared.graph_height == 48);
   CHECK(shared.graph_scale == 2 && shared.graph_shift == -4);
+}
+
+TEST(the_games_demo_freeze_holds_the_demo_playing) {
+  ge::console::Console c;
+  ge::shooter::DemoTransport t;
+  ge::shooter::add_demo_transport(c, t, {});
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("cl_freezeDemo 1\n");
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 1; demo_pause 1\n");  // held already: still held
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 0\n");
+  CHECK(!t.paused);
+  c.execute("demo_pause\n");  // ours alone still turns it over
+  CHECK(t.paused);
 }
 
 TEST(the_graph_along_the_bottom_is_drawn_over_the_games_screen) {
