@@ -217,6 +217,11 @@ struct Q3ServerEnd {
   std::vector<Challenge> challenges;
   ge::core::Rng rng{1};
   std::vector<Q3ServerEvent> events;
+  // Every message to a client as it goes on the channel, before it is masked (its sequence, its
+  // bytes), and a client's connection ended: every player's own recording (q3_pov_record.hpp).
+  // Unset: none. Set after `q3_server_start`, which clears them.
+  std::function<void(int slot, int32_t sequence, std::span<const uint8_t> message)> on_sent;
+  std::function<void(int slot)> on_gone;
 
   // A browser's asks (q3_browse.hpp): what is not in the server info, and the answers' bucket.
   std::string game_folder;

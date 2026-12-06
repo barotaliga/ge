@@ -4,10 +4,12 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_pov_record.hpp"
 #include "shooters_edge/q3/net/q3_serve_tv.hpp"
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <memory>
 #include <span>
@@ -115,6 +117,7 @@ struct Game {
   // rules seat theirs themselves.
   Q3ServeBots bots;
   bool own_bots = false;
+  Q3PovRecorder pov;  // sv_demo_pov: every player's own recording (q3_pov_record.hpp)
 };
 
 Game& of(void* g) { return *static_cast<Game*>(g); }
@@ -639,6 +642,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
     return false;
   }
   g.open = true;
+  q3_pov_attach(g.pov, g.serve.host.end);  // sv_demo_pov
   std::unique_ptr<Q3ServeLevel> first = std::move(g.level);
   if (!serve_level(g, std::move(first))) {
     error = "Quake III Arena's rules cannot play the map " + g.level->name + ": " + g.serve.fault +
@@ -724,6 +728,20 @@ void* create(const gs::ServerConfig& c, std::string& error) {
                  .related = "sv_maxclients"},
                 &g->fps);
   g->log.folder = c.root + "/" + std::string(g->content->base_dir);
+  g->pov.files.dir = g->log.folder + "/" + c.demo_dir + "/pov";
+  g->pov.files.name_template = c.demo_name_pov;
+  g->pov.map_name = [held = g.get()] { return held->serve.map_name; };
+  g->pov.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };
+  g->cvars.bind({.name = "sv_demo_pov",
+                 .fallback = "0",
+                 .flags = con::kServer,
+                 .help = "Whether the server writes every player's own client recording, as if "
+                         "each had typed record as he joined.",
+                 .kind = con::CvarKind::boolean,
+                 .values = "0: off (the default); 1: one recording a player, from his game state "
+                           "to his last message, in the demo folder's pov folder",
+                 .related = "sv_demo_dir"},
+                &g->pov.on);
   g->cvars.bind({.name = "g_log",
                  .fallback = "games.log",
                  .flags = con::kServer,
@@ -1181,6 +1199,8 @@ void console_lines(void* game, std::vector<std::string>& out) {
   Game& g = of(game);
   for (std::string& line : g.said) out.push_back(std::move(line));
   g.said.clear();
+  for (std::string& line : g.pov.files.errors) out.push_back(std::move(line));  // sv_demo_pov
+  g.pov.files.errors.clear();
 }
 
 std::string drop_error(void* game) {
@@ -1274,6 +1294,9 @@ const gs::ServerGame& make() {
     s.match_report = match_report;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
       return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
+    };
+    s.recording_done = [](void* g, std::string& path) {  // every player's own, packed
+      return q3_pov_take(of(g).pov, path);
     };
     q3_watch_hooks(s);
     return s;

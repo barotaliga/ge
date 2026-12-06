@@ -32,6 +32,7 @@
 #include "shooters_edge/q2/net/q2_mvd_dummy.hpp"
 #include "shooters_edge/q2/net/q2_net_download.hpp"
 #include "shooters_edge/q2/net/q2_net_server_parts.hpp"
+#include "shooters_edge/q2/net/q2_pov_record.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -148,6 +149,9 @@ void transmit(Q2NetServer& s, Q2NetClient& c, const uint8_t* data, size_t size) 
   uint8_t out[kMaxPacket];
   const size_t n = channel_transmit(c.ch, data, size, s.now, out);
   send_to(s, c.address, out, n);
+  // His own recording (sv_demo_pov): the payload after the header's two words.
+  if (s.pov && &c >= s.clients && &c < s.clients + sh::kMaxClients && n >= 8)
+    q2_pov_sent(s, static_cast<int>(&c - s.clients), {out + 8, n - 8});
   if (c.packet_dup > 0) c.last_out.assign(out, out + n);
   c.sent = s.now;
 }
@@ -183,6 +187,7 @@ void drop(Q2NetServer& s, int slot, const std::string& why, bool logged) {
   const uint8_t bye[] = {kSvcDisconnect};
   channel_reliable(c.ch, bye, sizeof bye);
   transmit(s, c, nullptr, 0);
+  q2_pov_end(s, slot);
   // A zombie until `zombie_time` after its last packet: the disconnect resent, nothing read.
   c.stage = Q2Slot::zombie;
   c.downloading = false;
@@ -1492,6 +1497,7 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
   s.force_reconnect = cfg.force_reconnect;
   s.mvd.cfg = cfg.mvd;
   s.mvd.unix_time = cfg.unix_time;
+  q2_pov_open(s);
   s.written_frame = frame_of(s);
   if (s.game != nullptr && cfg.antilag > 0) {
     s.game->lag_place = &lag_place;
@@ -1849,6 +1855,7 @@ void q2_net_shutdown(Q2NetServer& s, const std::string& text, bool reconnect) {
     for (Q2NetClient& c : s.clients)
       if (q2_held(c)) transmit(s, c, b.data(), b.size());
   for (int i = 0; i < sh::kMaxClients; i++) {
+    q2_pov_end(s, i);
     if ((**s.rules).clients[i].active && q2_held(s.clients[i])) s.rules->drop(i);
     s.clients[i] = Q2NetClient{};
   }
