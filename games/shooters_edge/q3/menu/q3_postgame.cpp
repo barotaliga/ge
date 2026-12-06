@@ -247,6 +247,15 @@ int q3_tier_of(const Q3Ladder& ladder, int level) {
   return std::min(level / kQ3TierSize, ladder.tiers);
 }
 
+int q3_selected_level(const Q3Ladder& ladder, std::string_view selection) {
+  if (selection.empty()) return -1;
+  const int n = sv::q3_read_int(selection);
+  const int set = n < 0 ? -1 : n / kQ3TierSize;
+  if (set < 0) return ladder.training;
+  if (set >= ladder.tiers) return set == ladder.tiers ? ladder.final : -1;
+  return set * kQ3TierSize + n % kQ3TierSize;
+}
+
 bool q3_ladder_command(std::string_view word, Q3Record& record, int levels) {
   if (word == "newgame") {
     record = {};
@@ -487,7 +496,8 @@ std::string setting(ge::console::Console& c, const std::string& name) {
 }
 
 // `menu_own newgame`, `iamacheater` or `iamamonkey`: the ladder's record changed and kept;
-// false for any other words.
+// `menu_own fight`: the arena `ui_spSelection` names started at `g_spSkill`; false for any other
+// words.
 bool ladder_word(const OwnScreenOpen& o) {
   ge::console::Console& c = *o.console;
   Q3Record record;
@@ -497,7 +507,19 @@ bool ladder_word(const OwnScreenOpen& o) {
   record.videos = setting(c, "g_spVideos");
   const std::vector<Q3Arena> arenas =
       o.files != nullptr ? read_q3_arenas(o.files->vfs) : std::vector<Q3Arena>{};
-  const auto levels = static_cast<int>(q3_ladder(arenas).levels.size());
+  const Q3Ladder ladder = q3_ladder(arenas);
+  if (o.words == "fight") {  // DIFFICULTY's FIGHT: the arena picked, at the skill picked
+    const int level = q3_selected_level(ladder, setting(c, "ui_spSelection"));
+    if (level < 0 || static_cast<size_t>(level) >= ladder.levels.size()) {
+      c.print("No arena is picked on CHOOSE LEVEL.");
+      return true;
+    }
+    const int skill = std::clamp(sv::q3_read_int(setting(c, "g_spSkill")), 1, kQ3Skills);
+    c.execute("hostspmap " + ladder.levels[static_cast<size_t>(level)]->map +
+              " g_gametype 2 g_dowarmup 0 g_spSkill " + std::to_string(skill));
+    return true;
+  }
+  const auto levels = static_cast<int>(ladder.levels.size());
   if (!q3_ladder_command(o.words, record, levels)) return false;
   const auto keep = [&c](const std::string& name, const std::string& value) {
     if (c.cvars().find(name) != nullptr) c.cvars().set(name, value, ge::console::Source::local);

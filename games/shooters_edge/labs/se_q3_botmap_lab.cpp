@@ -332,7 +332,7 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   }
   report_areas(lab, built, stored, nullptr, std::string(id) + ".areas");
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
   report_ways(lab, ways, nullptr, std::string(id) + ".ways");
 }
 
@@ -451,7 +451,7 @@ void run(gl::Lab& lab) {
            areas_plan.picture);
   sv::Q3BotWays ways;
   const auto ways_began = std::chrono::steady_clock::now();
-  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), ways);
+  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
   lab.metric("ways-seconds",
              std::chrono::duration<double>(std::chrono::steady_clock::now() - ways_began).count(),
              "s", gl::Det::measured);
@@ -480,8 +480,10 @@ void run(gl::Lab& lab) {
             "THE BUILT BOT MAP'S WAYS ON " + name + ", FROM ABOVE",
             "Every way but a plain walk, drawn from where it starts to where it ends (the dot): "
             "jumps red, drops off a ledge blue, barrier jumps yellow, swims cyan, water jumps "
-            "green, over the built floor areas.",
-            "drops off every ledge, jumps across the gaps a player jumps, no line through a wall",
+            "green, teleports violet, jump pads orange, rocket jumps pink, lifts tan, bobbing "
+            "platforms purple, over the built floor areas.",
+            "drops off every ledge, jumps across the gaps a player jumps, rocket jumps up to the "
+            "big items, no line through a wall",
             {{"map", name}}},
            ways_plan.picture);
   if (!has_shipped) return;

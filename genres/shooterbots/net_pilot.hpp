@@ -8,7 +8,9 @@
 //
 // THE HANDS (`net_pilot_step`): every `kNetDecide` commands (about `kNetTurnS`) the net is run on
 // the bot's view and its picks DRAWN by their odds (`net_draw`, off the bot's own seed), then held
-// between, as a person's keys are; the view turns by the drawn rate every command. Jump is the
+// between, as a person's keys are; the view turns at a rate EASED toward the drawn one (over about
+// `kNetTurnEaseS`, so a new decision bends the turn rather than snapping it, as a hand on a mouse
+// does; `NetPilot::turn_ease_s` 0 snaps). Jump is the
 // net's; attack never is (what is fired at, and when, stays the fighter's).
 //
 // THE PILOT'S TURN (`net_pilot_wants`): the net drives only while the pilot walks, strafes or hops
@@ -42,11 +44,12 @@
 
 namespace ge::shooterbots {
 
-inline constexpr int kNetDecide = 8;         // commands a decision is held (13 ms each)
-inline constexpr double kNetStallS = 1.5;    // a stall is judged over this long, s
-inline constexpr float kNetStallUnits = 64;  // moved less than this in it: a stall
-inline constexpr double kNetBackS = 2.0;     // the pilot's after a stall, s
-inline constexpr float kNetKey = 400;        // a key's axis, as a client's run key sends
+inline constexpr int kNetDecide = 8;           // commands a decision is held (13 ms each)
+inline constexpr double kNetStallS = 1.5;      // a stall is judged over this long, s
+inline constexpr float kNetStallUnits = 64;    // moved less than this in it: a stall
+inline constexpr double kNetBackS = 2.0;       // the pilot's after a stall, s
+inline constexpr float kNetKey = 400;          // a key's axis, as a client's run key sends
+inline constexpr double kNetTurnEaseS = 0.05;  // the turn rate's ease toward a new pick, s
 inline constexpr float kNetPitchLow = -70, kNetPitchHigh = 80;  // the view's pitch kept in, degrees
 
 struct NetPilotStats {
@@ -63,8 +66,10 @@ struct NetPilot {
   std::array<float, kNetOutputs> scores{};
   core::Rng rng{1};
   NetAction held;
-  int held_left = 0;     // commands the held action still runs
-  bool driving = false;  // the last command was the net's
+  int held_left = 0;  // commands the held action still runs
+  double turn_ease_s = kNetTurnEaseS;
+  double yaw_rate = 0, pitch_rate = 0;  // the turn now, eased toward the held one, degrees/s
+  bool driving = false;                 // the last command was the net's
   float yaw = 0, pitch = 0;
   double clock = 0;       // the commands' own time, s
   bool stalling = false;  // a stall's window is open

@@ -198,6 +198,7 @@ void new_level(Demo& d, Play& p) {
   const net::Q3GameState& g = p.reader.stream.game;
   s.levels++;
   s.title = g.strings[size_t(kQ3CsMessage)];
+  s.cdname = g.strings[size_t(kQ3CsMusic)];  // its music line: an intro and a loop
   read_server_info(s, g.strings[size_t(net::kQ3CsServerInfo)]);
   s.models.assign(size_t(kQ3NamedModels), std::string());
   s.sounds.assign(size_t(kQ3NamedSounds), std::string());
@@ -318,6 +319,7 @@ void take_command(Demo& d, Play& p, std::string text) {
     const std::string& value = p.reader.stream.game.strings[size_t(index)];
     if (index == net::kQ3CsServerInfo) read_server_info(s, value);
     if (index == kQ3CsMessage) s.title = value;
+    if (index == kQ3CsMusic) s.cdname = value;
     if (index > kQ3CsModels && index < kQ3CsModels + kQ3NamedModels)
       s.models[size_t(index - kQ3CsModels)] = value;
     if (index > kQ3CsSounds && index < kQ3CsSounds + kQ3NamedSounds)

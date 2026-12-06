@@ -39,10 +39,12 @@ import argparse
 import struct
 import sys
 import time
+import zlib
 
 import numpy as np
 
-ROWS_MAGIC = b"GEROWS1\0"
+ROWS_MAGIC = b"GEROWS2\0"
+ROWS_MAGIC_PLAIN = b"GEROWS1\0"  # the older plain form, still read
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
@@ -50,18 +52,34 @@ MATCH_INPUTS = {6: (108, 118)}
 
 
 def read_rows(path):
-    """The rows file at `path`: (view version, head sizes, views float32 [n, inputs], picks uint8
-    [n, heads])."""
+    """The rows file at `path`: (view version, head sizes, rows with fields "view" float32
+    [n, inputs] and "pick" uint8 [n, heads]). GEROWS2 (blocks packed column by column, the views
+    as halves) is read whole into memory; the older GEROWS1 (plain floats) is mapped."""
     with open(path, "rb") as f:
-        head = f.read(20)
-        if len(head) < 20 or head[:8] != ROWS_MAGIC:
-            sys.exit(f"{path}: not a rows file (no GEROWS1). Next: write it with the se-botml lab's --rows")
-        version, inputs, heads = struct.unpack("<III", head[8:20])
-        sizes = struct.unpack(f"<{heads}I", f.read(4 * heads))
-        offset = 20 + 4 * heads
+        data = f.read()
+    if len(data) < 20 or data[:8] not in (ROWS_MAGIC, ROWS_MAGIC_PLAIN):
+        sys.exit(f"{path}: not a rows file (no GEROWS2). Next: write it with secli bots train")
+    version, inputs, heads = struct.unpack("<III", data[8:20])
+    sizes = struct.unpack(f"<{heads}I", data[20 : 20 + 4 * heads])
+    at = 20 + 4 * heads
     row = np.dtype([("view", "<f4", (inputs,)), ("pick", "u1", (heads,))])
-    data = np.memmap(path, dtype=row, mode="r", offset=offset)
-    return version, tuple(sizes), data
+    if data[:8] == ROWS_MAGIC_PLAIN:
+        return version, tuple(sizes), np.frombuffer(data, dtype=row, offset=at)
+    blocks = []
+    while at < len(data):
+        count, size = struct.unpack_from("<II", data, at)
+        at += 8
+        plain = zlib.decompress(data[at : at + size], -15)
+        at += size
+        if len(plain) != count * (2 * inputs + heads):
+            sys.exit(f"{path}: a block does not unpack whole. Next: write the file again")
+        planes = np.frombuffer(plain, dtype=np.uint8, count=2 * inputs * count).reshape(inputs, 2, count)
+        halves = (planes[:, 0, :].astype(np.uint16) | (planes[:, 1, :].astype(np.uint16) << 8)).view("<f2")
+        block = np.empty(count, dtype=row)
+        block["view"] = halves.T.astype(np.float32)
+        block["pick"] = np.frombuffer(plain, dtype=np.uint8, offset=2 * inputs * count).reshape(heads, count).T
+        blocks.append(block)
+    return version, tuple(sizes), np.concatenate(blocks) if blocks else np.empty(0, dtype=row)
 
 
 def write_net(path, version, inputs, layers):

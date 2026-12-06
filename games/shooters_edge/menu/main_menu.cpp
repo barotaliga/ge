@@ -1634,6 +1634,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       rest.remove_prefix(shut + 1);
     }
     con.execute(line);
+    // A page that stays up shows what its line changed: the game's own rows filled again.
+    if (!entry->closes)
+      if (const auto fill = table_of(host).fill) fill(host, *page);
   }
   return entry->closes ? Outcome::close : Outcome::none;
 }

@@ -53,6 +53,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <map>
@@ -123,6 +124,9 @@ struct Q3MenuArt {
   FindFile files;
   mutable std::map<std::string, ge::ui::Image, std::less<>> shots;
   const ge::ui::Image* shot(std::string_view map) const;
+  // Any other picture by its path (no extension needed), read and kept the same way: the heads.
+  mutable std::map<std::string, ge::ui::Image, std::less<>> loose_pictures;
+  const ge::ui::Image* loose(std::string_view path) const;
 
   bool ready() const { return words.ready() && !small.empty(); }
   const ge::ui::Image* find(std::string_view name) const {
@@ -136,6 +140,9 @@ struct Q3MenuArt {
 struct Q3LevelsShown {
   std::vector<int> won_at;      // by the ARENA row's choice: the skill it was won at, 0 not won
   std::array<int, 6> medals{};  // g_spAwards' counts, the frags rounded down to a hundred
+  // The picked arena's bots: each one's head picture (no extension; "" none known) and name.
+  std::vector<std::pair<std::string, std::string>> opponents;
+  std::string player_head;  // the player's head picture by `model`, no extension
 };
 Q3LevelsShown& q3_levels_shown();
 // A medal's count as the level page writes it under its picture: "" for one, thousands as `k`
@@ -159,6 +166,8 @@ struct Q3Layout {
   float middle = 320;  // rows: the screen column the labels end left of and the values start at
   bool maps = false;   // rows: the page a match's map is picked on, its pictures beside the rows
   int back = -1;       // the item drawn as the way back's picture; -1: none
+  int player = -1;     // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
+  int fight = -1;      // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
