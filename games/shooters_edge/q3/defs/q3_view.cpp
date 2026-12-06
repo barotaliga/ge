@@ -79,4 +79,10 @@ Q3ViewMotion q3_view_motion(const Q3ViewIn& in, const Q3ViewFeel& feel) {
   return m;
 }
 
+double q3_zoom_lens(double from, double to, double since) {
+  constexpr double kEaseS = 0.15;
+  if (since < 0 || since >= kEaseS) return to;
+  return from + (to - from) * (since / kEaseS);
+}
+
 }  // namespace ge::classic

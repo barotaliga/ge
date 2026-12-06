@@ -106,6 +106,9 @@ class Q3GameScreen final : public GameScreen {
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
+  // The zoom's ease (q3/defs/q3_view.hpp): the player's lens it leaves and the one it heads for
+  // (degrees across), and when on the recording's clock (s; below 0: no change seen yet).
+  mutable double lens_from_ = 0, lens_to_ = 0, lens_at_ = -1;
 };
 
 // Quake III Arena's row's make_screen.
