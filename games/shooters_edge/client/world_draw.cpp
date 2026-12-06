@@ -1307,9 +1307,13 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     f.models.fullbright = f.picture->fullbright_skins;
     // r_models_smooth: the models shaded smooth across their facets where the textures are
     // filtered.
+    // v_ragdoll: the dead fall limp in the map's world, pushed by the blows (ragdolls.hpp).
+    const RagdollWorld limp{.hull = fx.hull,
+                            .blows = fx.blows,
+                            .gravity_m = kGravityUnits * ge::brush::kUnitM};
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
-                   &f.burning, fx.bloodied);
+                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
