@@ -350,6 +350,7 @@ int32_t q3_brain_item_slot(const Q3Brains& br, std::string_view class_name);
 int32_t q3_brain_fights_like(const Q3ShotLook& shot, std::span<const Q3ShotLook> folder);
 void q3_brain_know_arms(Q3Brains& br);
 void q3_brain_wear(Q3Brains& br);
+void q3_brain_wear_physics(Q3Brains& br);  // after the map's library is made
 int32_t q3_brain_best_weapon(const Q3Brains& br, const Q3Mind& m);
 // The number a bot folder's header defines `name` as (-1: it defines none).
 int32_t q3_brain_header_number(std::string_view header, std::string_view name);
