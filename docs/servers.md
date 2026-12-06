@@ -251,6 +251,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
 | `demo_name_multiview`, `demo_name_pov` | the name of a recording of every player (each `sv_autorecord` match: `{date}_{versus}_{map}_{mode}_multiview`) and of one player's view (`{date}_{versus}_{map}_{mode}_pov-{player}`), {words} filled from the match (`docs/replays.md` § A recording's name) | server |
 | `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
+| `sv_demo_master` | the hub every finished recording is sent to, signed with the server's own key (§ Sent to a demo master); empty: none (the default) | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
 | `sv_admin` | how to reach the server's owner, shown in its info | server info |
 | `sv_timeout` | seconds a client may go unheard before it is dropped (65): a dead link, not an idle player | server |
@@ -474,6 +475,29 @@ jumped and spent their time: `genres/shooterbots/hotspots.hpp`), so the file gro
 time and the server's bots learn each map from the games played there. The file is the server's
 own and is never packed with the game; a recording it already names adds nothing. `secli hotspots
 build <recordings> --out=<game folder>/hotspots` adds older recordings to the same files.
+
+### Sent to a demo master
+
+`engine/server/demo_master.hpp`. With `sv_demo_master` set to a hub's web address
+(`https://hub.example.org`, or `203.0.113.7:28080` for plain HTTP), every recording the server
+finishes (`sv_autorecord`'s matches and `serverrecord`'s) is sent to that hub's archive, so a
+community's servers fill one place with their demos (docs/hub.md § The demo master). The recording
+is copied at once into `demo-outbox/` in the game's folder, named by its SHA-256, so a series that
+later takes it in, a cleared folder or a restart loses nothing; one file goes at a time, oldest
+first, and the outbox keeps at most 2 GB.
+
+Each upload is signed with the server's own key, `server.key` in the game's folder (made at the
+first start, the key its match reports are signed with). Setting `sv_demo_master` prints the line
+the hub's operator adds to their list: the public key and a name. No password or token is ever
+sent or stored: the operator allows the key, and taking it off the list stops the server.
+
+The upload sends its claim first (the key, the time, the size and the hash, signed) and the body
+only once the hub has said `100 Continue`, so a hub that does not list the key, is over this
+server's caps or already keeps the file costs the server no upload. Kept or already kept: the file
+leaves the outbox. Too large or not a whole recording: it moves to `demo-outbox/refused/` with the
+hub's reason and is never sent again. Anything else (the hub away or busy, over a cap, the key not
+listed yet, the clock off by more than five minutes): tried again after the hub's `Retry-After`,
+else after 30 s doubling to an hour.
 
 ## Votes: the players change a setting for one map
 

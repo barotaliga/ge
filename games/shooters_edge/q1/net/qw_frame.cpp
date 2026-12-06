@@ -25,6 +25,7 @@
 #include "shooter/team_overlay.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
+#include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 
@@ -590,10 +591,12 @@ void send_frames(QwServer& s) {
   GE_ZONE("net.send");
   uint8_t payload[kMaxMsgLen];
   uint8_t packet[kMaxPacket];
+  uint8_t pov_extra[kMaxMsgLen];  // a carried client's players and entities for sv_demo_pov
   std::vector<EntityState> ents;
   for (int j = 0; j < sh::kMaxClients; j++) {
     QwClient& c = s.clients[j];
     if (c.state == ConnState::free || !c.heard) continue;
+    size_t pov_extra_size = 0;
     if (!channel_can_packet(c.ch, s.now)) {
       c.chokecount++;
       c.ch.choked++;
@@ -639,6 +642,10 @@ void send_frames(QwServer& s) {
         write_svc(w, moved, ctx_of(c));
       }
       const bool carried = s.tunnel && gn::tunnel_carried(*s.tunnel, c.address);
+      // His own recording (sv_demo_pov) gets what the node carried as his program adds it: every
+      // player he sees and the whole list of entities.
+      gn::Writer pov_w = gn::make_writer(pov_extra, sizeof pov_extra);
+      const bool pov_carried = s.pov != nullptr && carried;
       for (int k = 0; k < sh::kMaxClients; k++) {
         if (!s.clients[k].rules_active || s.clients[k].spectator) continue;
         if (!s.game->sv.clients[static_cast<size_t>(k)].active) continue;
@@ -649,7 +656,13 @@ void send_frames(QwServer& s) {
           continue;
         // Through the node the other players come on the snapshots (qw_native_ents.hpp); his own
         // and the one he tracks stay here, in step with the moves his prediction starts from.
-        if (carried && k != j && k != c.track) continue;
+        if (carried && k != j && k != c.track) {
+          if (pov_carried) {
+            gn::write_u8(pov_w, svc::playerinfo);
+            write_playerinfo(pov_w, player_state(s, k, j), c.ext);
+          }
+          continue;
+        }
         write_byte(w, svc::playerinfo);
         write_playerinfo(w, player_state(s, k, j), c.ext);
       }
@@ -659,6 +672,13 @@ void send_frames(QwServer& s) {
         ents.clear();
       else
         visible_entities(s, j, ents);
+      if (pov_carried) {
+        std::vector<EntityState> seen;
+        visible_entities(s, j, seen);
+        gn::write_u8(pov_w, svc::packetentities);
+        write_packet_entities(pov_w, nullptr, seen, s.baselines, c.ext);
+        pov_extra_size = pov_w.overflow ? 0 : pov_w.size;
+      }
       const std::vector<EntityState>* from = nullptr;
       if (c.delta_byte >= 0) {
         const uint32_t full = seq - ((seq - static_cast<uint32_t>(c.delta_byte)) & 0xffu);
@@ -687,6 +707,7 @@ void send_frames(QwServer& s) {
       f.entities = false;
     }
     const size_t n = channel_transmit(c.ch, payload, w.size, s.now, packet);
+    if (s.pov != nullptr) pov_sent(*s.pov, s, j, packet, n, {pov_extra, pov_extra_size});
     for (int k = 0; k < c.ch.copies; k++)
       gn::transport_send(*s.transport, c.address, packet, n, static_cast<int64_t>(s.now * 1e6));
     s.counts.datagrams_out += c.ch.copies;

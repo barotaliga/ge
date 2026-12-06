@@ -57,6 +57,7 @@ constexpr uint8_t kSvcGeBack = 119;        // the game's own: an item taken and 
 constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, the ammunition
 constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
 constexpr uint8_t kSvcGeMatch = 116;       // the game's own: the match's phase (net/ge_ext.hpp)
+constexpr uint8_t kSvcGeScores = 115;      // the game's own: every player's frags (net/ge_ext.hpp)
 constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
 constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)
 constexpr size_t kLogKept = 512;
@@ -1082,6 +1083,21 @@ void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>
 
 }  // namespace
 
+std::vector<uint8_t> q2_scores_message(const Q2NetServer& s) {
+  std::vector<uint8_t> out(1, 0);
+  if (s.game == nullptr) return out;
+  for (int k = 0; k < sh::kMaxClients; k++) {
+    const Q2NetClient& c = s.clients[k];
+    if (c.stage != Q2Slot::active || c.spectator) continue;
+    const auto frags = static_cast<int16_t>(s.game->players[size_t(k)].frags);
+    out.push_back(static_cast<uint8_t>(k));
+    out.push_back(static_cast<uint8_t>(static_cast<uint16_t>(frags) & 255));
+    out.push_back(static_cast<uint8_t>(static_cast<uint16_t>(frags) >> 8));
+    out[0]++;
+  }
+  return out;
+}
+
 std::vector<uint8_t> q2_arsenal_message(const sv::SqBody& body) {
   std::vector<uint8_t> out;
   out.reserve(5 + 2 * (sv::kSqAmmoKinds - 1));
@@ -1324,6 +1340,14 @@ void send_frames(Q2NetServer& s) {
       rel.insert(rel.end(), s.match_status.begin(), s.match_status.end());
       rel.push_back(0);
       c.match_sent = s.match_status;
+    }
+    if (c.told_scores && s.game != nullptr) {  // every player's frags, when they changed
+      std::vector<uint8_t> m = q2_scores_message(s);
+      if (m != c.scores_sent) {
+        rel.push_back(kSvcGeScores);
+        rel.insert(rel.end(), m.begin(), m.end());
+        c.scores_sent = std::move(m);
+      }
     }
     if (c.told_back) write_items_back(s, c, rel);
     if (c.told_arsenal && s.game != nullptr) {  // the weapons held and the ammunition, when changed

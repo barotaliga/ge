@@ -4,7 +4,8 @@
 // and the player's half of the snapshot.
 //
 // ge:summary Tests: Quake III Arena's HUD feed: remembered moments, item names, the state's half
-// ge:keywords test q3 hud feed q3_hud_see q3_hud_fill q3_hud_names low-ammo pickup damage-side
+// ge:keywords q3_hud_clock test q3 hud feed q3_hud_see q3_hud_fill q3_hud_names low-ammo pickup
+// ge:keywords damage-side
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #include "check.hpp"
@@ -183,6 +184,17 @@ TEST(the_player_under_the_crosshair_is_kept_with_when_and_nobody_changes_nothing
   client::q3_hud_aim(m, 5, 1600);
   client::q3_hud_fill(m, armed(), 1600, in);
   CHECK(in.aimed_at == 5 && in.aimed_since == 1600);
+}
+
+TEST(the_hud_clock_runs_between_snapshots_and_never_back) {
+  client::Q3HudClock c;
+  CHECK(client::q3_hud_clock(c, 1000, 10.0) == 1000);
+  CHECK(client::q3_hud_clock(c, 1050, 10.05) == 1050);  // a snapshot 50 ms on
+  CHECK(client::q3_hud_clock(c, 1050, 10.07) == 1070);  // 20 ms of the window later
+  CHECK(client::q3_hud_clock(c, 1050, 10.30) == 1100);  // never past one gap ahead
+  CHECK(client::q3_hud_clock(c, 1100, 10.31) == 1100);  // the next one late: held, not back
+  CHECK(client::q3_hud_clock(c, 1100, 10.33) == 1120);
+  CHECK(client::q3_hud_clock(c, 200, 10.40) == 200);  // a new level starts it over
 }
 
 }  // namespace

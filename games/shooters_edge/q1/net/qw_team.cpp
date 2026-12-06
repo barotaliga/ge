@@ -43,6 +43,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_mirror.hpp"
+#include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_team_nav.hpp"
@@ -106,6 +107,7 @@ uint64_t fold_f(uint64_t h, float f) {
 
 struct Seat {
   bt::Fighter fighter;
+  ClientRecorder own;  // with `pov`: his client's own recording
   bool ready = false;  // the fighter initialised on its slot
   bool alive = false;
   int team = 0, index = 0;
@@ -191,6 +193,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
     lan.latency_ms = opt.latency_ms;
     lan.jitter_ms = opt.latency_ms / 10;
   }
+  lan.loss = opt.loss;
   gn::SimNetwork net = gn::make_sim_network(opt.seed, lan);
   gn::Transport st;
   gn::open_sim_transport(st, net, gn::sim_address(0, kPortServer));
@@ -204,6 +207,8 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
     mvd_start(mvd, false, opt.packed ? cl::kDefaultPackLevel : 0);
     server->mvd = &mvd;
   }
+  PovRecorder pov;
+  if (opt.pov) server->pov = &pov;
 
   // The players: a client each, a fighter at its controls once its slot is in the game.
   int n = 0;
@@ -286,6 +291,10 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
           return cmd;
         };
         client_start(*c, ct[static_cast<size_t>(k)], gn::sim_address(0, kPortServer), cc, 0);
+        if (opt.pov) {  // before anything in band has come
+          record_start(seat.own, false);
+          c->record = &seat.own;
+        }
       }
     }
   }
@@ -926,6 +935,19 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
   if (opt.record) {
     mvd_stop(mvd);
     r.mvd = std::move(mvd.bytes);
+  }
+  if (opt.pov) {  // the clients stop recording, then the server lets them go
+    for (int k = 0; k < n; k++) record_stop(seats[static_cast<size_t>(k)].own);
+    qw_shutdown(*server, "server shutdown\n");
+    for (int k = 0; k < n; k++) {
+      TeamMatchReport::PovPair pair;
+      pair.name = r.players[static_cast<size_t>(k)].name;
+      pair.client = std::move(seats[static_cast<size_t>(k)].own.bytes);
+      for (PovFile& f : pov.finished)
+        if (f.slot == clients[static_cast<size_t>(k)].playernum) pair.server = std::move(f.bytes);
+      r.pov.push_back(std::move(pair));
+    }
+    server->pov = nullptr;
   }
   r.seconds = s.sv.time;
   for (int k = 0; k < n; k++) {

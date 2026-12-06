@@ -56,6 +56,9 @@ struct Stage {
   std::unique_ptr<sc::WorldThings> things;
   sc::FxFrame fx;
   ba::MaterialView eye;
+  // The materials' clock: the scene's own unless `own_clock`, when `eye.seconds` is kept as set
+  // (a game joined draws on the window's clock, not the game's).
+  bool own_clock = false;
   ge::classic::look::Picture picture;  // the player's settings a frame is drawn with
 
   bool open() {
@@ -113,6 +116,7 @@ struct Stage {
 
   sc::ThingsDrawn frame(const sc::Q3Scene& s) {
     fx.q3 = &s;
+    if (!own_clock) eye.seconds = float(s.time_ms) * 0.001f;
     sc::ThingsFrame f;
     f.fx = &fx;
     f.map = walled ? &hall : &map;

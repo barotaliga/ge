@@ -198,6 +198,33 @@ gl::LineChart chart_of(const sv::ModMatchReport& r, size_t top, const std::vecto
   return c;
 }
 
+// The same count down heard on a match server joined (or in its demo): no start time on the
+// wire, only the centre print it sends each second ("Countdown: 6" in its colours), read by
+// `demo_voice_standing`.
+std::vector<Heard> count_down_joined() {
+  std::vector<Heard> out;
+  cl::RemixVoice voice;
+  cl::DemoVoiceClock clock;
+  cl::DemoState ds;
+  ds.protocol = 28;
+  ds.map = "dm2";
+  ds.levels = 1;
+  ds.names[0] = "player";
+  constexpr int kStartsTenths = 160;
+  for (int tenth = 100; tenth <= kStartsTenths + 1; tenth++) {
+    ds.time = tenth / 10.0;
+    const int left = (kStartsTenths - tenth) / 10;
+    ds.centre = tenth % 10 == 0 && left > 0
+                    ? "^Countdown^: " + std::to_string(left) + "\n\nDeathmatch 1\n"
+                    : std::string();
+    std::vector<gc::Q3Word> words;
+    cl::remix_voice_frame(voice, cl::demo_voice_standing(ds, clock), true, words);
+    for (const gc::Q3Word& w : words)
+      out.push_back({ds.time - kStartsTenths / 10.0, word_of(w.file)});
+  }
+  return out;
+}
+
 void draw(gl::Lab& lab, const sv::ModMatchReport& r, size_t top, const std::vector<Heard>& first,
           const std::vector<Heard>& watched, const Inputs& in) {
   la::shoot(lab, "voice-watched", gl::line_chart(chart_of(r, top, watched, true)),
@@ -338,6 +365,20 @@ void run(gl::Lab& lab) {
     fight = fight || h.word == "fight";
   }
   lab.table(cd);
+  const std::vector<Heard> joined = count_down_joined();
+  gl::LabTable cj{"the same count down on a match server joined, from its centre prints",
+                  {"time to the match (s)", "word"},
+                  {}};
+  bool joined_fight = false;
+  for (const Heard& h : joined) {
+    cj.rows.push_back({to_fixed(h.at, 1), h.word});
+    joined_fight = joined_fight || h.word == "fight";
+  }
+  lab.table(cj);
+  lab.metric("voice.joined-count-down-words", static_cast<double>(joined.size()), "count");
+  if (!joined_fight)
+    lab.fail("se-remix-voice: the count down heard from a server's centre prints never said fight",
+             "next: run tests/shooters_edge_remix_voice_test.cpp's centre print case");
   lab.metric("voice.words", total, "count");
   lab.metric("voice.lead-words", leads, "count");
   lab.metric("voice.excellent-words", medals, "count");

@@ -8,26 +8,35 @@
 // the one slot asked for. A slot the target has no place for, or whose view holds no frame, is
 // left out.
 //
+// THE PLAYER'S COMMANDS: a replay file whose commands track holds the players' commands (a server's
+// recording with sv_demo_inputs 1) gives each exported client recording its player's own commands,
+// each at its time among the packets, as his program records them (`with_commands`); a recording
+// of several levels keeps them on the first level's file only, where the track's clock and the
+// level's are one.
+//
 // THE NAMES: `<map>_p<slot>_<name>.<ext>`, the name in letters a file takes (left out where the
 // recording names no one).
 //
 // ge:summary Every player's single-view recording written out of a multiview recording
 // ge:keywords demo-export export_views every-player single-view multiview mvd qwd dem dm2 pov
-// ge:keywords demos-export exported-view
+// ge:keywords demos-export exported-view with_commands commands-track dem-cmd
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_export_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "replay/commands.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::client {
 
 struct ExportedView {
-  std::string name;  // a file name for it
+  int64_t commands = 0;  // the player's commands put in from the commands track
+  std::string name;      // a file name for it
   std::string map;
   int level = 0;            // its place among the recording's levels, from 0
   int player = -1;          // the slot whose view it is
@@ -45,6 +54,13 @@ bool export_target(DemoFormat from, DemoFormat& to);
 // holds one view only, or nobody (or not `pov`) plays in it.
 bool export_views(const std::vector<uint8_t>& recording, int pov, DemoFormat to,
                   std::vector<ExportedView>& out, std::string& error);
+
+// A client recording `qwd` with `player`'s commands of `track` put among its records by time (a
+// command at the track's time t ms goes before the first record later than t / 1000 s), in place of
+// the commands the conversion made up (moves off the velocity, no buttons). Returns the commands
+// put in; 0, with `qwd` left as it is, when the track has none of his or `qwd` does not read whole.
+int64_t with_commands(std::vector<uint8_t>& qwd, std::span<const ge::replay::TimedCommand> track,
+                      int player);
 
 // What `export_views` writes `recording` as when the caller names no format: its source's
 // format in `from`. False with `error` when it does not open.
