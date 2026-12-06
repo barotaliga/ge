@@ -25,6 +25,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -217,6 +218,22 @@ const Scene kScenes[] = {
      "ADD BOTS, IN AN ARENA",
      "A bot of the packs' lists by name, its skill in the game's five words, its side, ACCEPT.",
      "BOT is focused and names a bot of the lists; SKILL reads BRING IT ON; TEAM reads FREE."},
+    {"removebots",
+     {"game", "removebots"},
+     "bot",
+     true,
+     false,
+     "REMOVE BOTS, IN AN ARENA",
+     "The bots of the match joined by name, two of one name told apart, and DELETE.",
+     "BOT is focused and reads SARGE; DELETE is lit under it."},
+    {"orders",
+     {"game", "orders"},
+     "order",
+     true,
+     false,
+     "TEAM ORDERS, IN A FLAG GAME",
+     "Everyone or one of the team's bots, then an order of the flag game, said in team chat.",
+     "WHO reads Everyone; ORDER is focused and reads DEFEND THE BASE; GIVE ORDER is lit."},
 };
 
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
@@ -349,6 +366,22 @@ void run(gl::Lab& lab) {
         bot->choice = 0;
       }
       if (ui::Item* side = add->find("side"); side != nullptr) side->choices = {"FREE"};
+    }
+    // REMOVE BOTS's and TEAM ORDERS's rows, as the match joined fills them.
+    if (ui::Page* remove = menu.page("removebots"); remove != nullptr)
+      if (ui::Item* bot = remove->find("bot"); bot != nullptr) {
+        bot->choices = {"Sarge", "Sarge#2", "Anarki"};
+        bot->choice = 0;
+      }
+    if (ui::Page* orders = menu.page("orders"); orders != nullptr) {
+      if (ui::Item* who = orders->find("who"); who != nullptr) {
+        who->choices = {"Everyone", "Sarge", "Anarki"};
+        who->choice = 0;
+      }
+      if (ui::Item* order = orders->find("order"); order != nullptr) {
+        order->choices = shooters_edge::hud::q3_order_names(4);
+        order->choice = 1;
+      }
     }
     if (s.focus[0] != 0)
       menu.focus(s.focus);
