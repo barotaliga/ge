@@ -39,7 +39,9 @@ float f32_at(const std::vector<uint8_t>& b, size_t at) {
   return f;
 }
 
-// The single format's first line: the music track as an optional sign and digits, a newline.
+// The single format's first line: the music track as an optional sign and digits, a newline; and
+// the first block's length after it a block's (when its 4 bytes are there). A client recording
+// whose first record's time reads as a digit and a newline (552.16 s: '4', '\n') is not one.
 size_t single_header(const std::vector<uint8_t>& b) {
   size_t i = 0;
   while (i < b.size() && i < 16 && b[i] == ' ') i++;
@@ -47,6 +49,10 @@ size_t single_header(const std::vector<uint8_t>& b) {
   const size_t digits = i;
   while (i < b.size() && i < 16 && b[i] >= '0' && b[i] <= '9') i++;
   if (i == digits || i >= b.size() || b[i] != '\n') return 0;
+  if (i + 5 <= b.size()) {
+    const uint32_t len = u32_at(b, i + 1);
+    if (len == 0 || len > kMostMessage) return 0;
+  }
   return i + 1;
 }
 

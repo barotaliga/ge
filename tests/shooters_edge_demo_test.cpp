@@ -264,6 +264,61 @@ TEST(a_short_out_of_band_packet_before_the_recording_is_skipped) {
   CHECK_MSG(error.find("packet length 5") != std::string::npos || !opened, error);
 }
 
+TEST(protocol_25_and_24_recordings_read_back_frame_for_frame) {
+  const cl::DemoScript s = script();
+  for (const int protocol : {25, 24}) {
+    const Read r = read_all(cl::write_client_demo(s, 24, protocol), cl::DemoFormat::client);
+    check_path(r, s);
+    CHECK(r.last.protocol == protocol);
+    CHECK(r.last.models.size() == 4 && r.last.models[1] == "maps/halls.bsp");
+    CHECK(r.last.sounds.size() >= 2 && r.last.sounds[1] == "weapons/rocket1i.wav");
+  }
+}
+
+// The first record of a client recording: its time (4), type (1), length (4), sequences (8).
+constexpr size_t kFirstBody = 4 + 1 + 4 + 8;
+
+// `bytes` with `extra` put into the first packet at `at` bytes into its messages, its length grown.
+std::vector<uint8_t> into_first_packet(std::vector<uint8_t> bytes, size_t at,
+                                       const std::vector<uint8_t>& extra) {
+  uint32_t len = 0;
+  std::memcpy(&len, bytes.data() + 5, 4);
+  len += static_cast<uint32_t>(extra.size());
+  std::memcpy(bytes.data() + 5, &len, 4);
+  bytes.insert(bytes.begin() + static_cast<std::ptrdiff_t>(kFirstBody + at), extra.begin(),
+               extra.end());
+  return bytes;
+}
+
+TEST(an_extensions_tag_with_its_first_byte_lost_is_read_as_the_tag) {
+  // Some recorders wrote the tag's first byte as the protocol's (28); the flags after it (the
+  // chunked downloads only) change nothing in a recording.
+  const cl::DemoScript s = script();
+  const std::vector<uint8_t> bytes =
+      into_first_packet(cl::write_client_demo(s), 1, {0x1C, 'T', 'E', 'X', 0x00, 0x00, 0x00, 0x20});
+  check_path(read_all(bytes, cl::DemoFormat::client), s);
+}
+
+TEST(a_proxys_voice_frame_is_skipped) {
+  const cl::DemoScript s = script();
+  const std::vector<uint8_t> plain = cl::write_client_demo(s);
+  uint32_t len = 0;
+  std::memcpy(&len, plain.data() + 5, 4);
+  std::vector<uint8_t> voice(35, 0x5A);
+  voice[0] = 83;  // the message, a sequence byte, 33 bytes of speech
+  check_path(read_all(into_first_packet(plain, len - 8, voice), cl::DemoFormat::client), s);
+}
+
+TEST(a_client_recording_whose_first_time_reads_as_a_music_line_is_a_client_recording) {
+  // A time of about 552.16 s is the bytes '4', '\n', ...: the single-player demo's first line,
+  // but the block length after it is no block's.
+  const cl::DemoScript s = script();
+  std::vector<uint8_t> bytes = cl::write_client_demo(s);
+  const uint8_t t[4] = {0x34, 0x0A, 0x0A, 0x44};
+  std::memcpy(bytes.data(), t, 4);
+  check_path(read_all(bytes, cl::DemoFormat::client), s);
+}
+
 TEST(a_damaged_demo_is_refused_with_its_place) {
   std::vector<uint8_t> bytes = cl::write_single_demo(script());
   bytes[3 + 16 + 1 + 4 + 1] = 0x99;  // the level start's protocol number
