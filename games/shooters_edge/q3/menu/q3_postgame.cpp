@@ -270,6 +270,17 @@ int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const st
              : -1;
 }
 
+std::vector<std::string> q3_tier_film(const Q3Ladder& ladder, int won, std::string& videos) {
+  if (won < 0) return {};
+  const std::string key = "tier" + std::to_string(won + 1);
+  if (sv::q3_read_int(sv::q3_info_get(videos, key)) != 0) return {};
+  sv::q3_info_set(videos, key, "1");
+  const int last = ladder.tiers + (ladder.final >= 0 ? 1 : 0);
+  if (won == last) return {"disconnect", "cinematic end.roq"};
+  return {"disconnect", "set ui_spSelection " + std::to_string(won * kQ3TierSize), "levelselect",
+          "cinematic " + key + ".roq"};
+}
+
 std::string q3_arena_line(std::string_view map) {
   return "hostspmap " + std::string(map) + " g_gametype 2 g_dowarmup 0 g_spSkill $g_spSkill";
 }
@@ -313,6 +324,11 @@ bool q3_postgame_step(Q3PostgameScreen& s, const ui::MenuInput& in, double dt,
       for (; s.awards_said <= shown && s.awards_said < s.awards.size(); s.awards_said++)
         s.sounds.emplace_back(kMedalLooks[medal_index(s.awards[s.awards_said].medal)].sound);
     }
+  }
+  if (s.phase == 3 && !s.film_lines.empty()) {  // a tier closed: its film, not the buttons
+    for (std::string& line : std::exchange(s.film_lines, {})) s.lines.push_back(std::move(line));
+    s.closed = true;
+    return false;
   }
   if (s.phase != 3 || !keys) return true;
   const Button* under = in.pointer_moved || in.click ? button_under(in, frame) : nullptr;
@@ -520,6 +536,10 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
   up->screen = q3_postgame_open(std::move(report), std::move(awards));
   up->screen.scoreboard = setting(c, "ui_spScoreboard") != "0";
   up->screen.replay_line = "hostline map_restart 0";
+  std::string videos = setting(c, "g_spVideos");
+  up->screen.film_lines = q3_tier_film(ladder, won, videos);
+  if (!up->screen.film_lines.empty() && c.cvars().find("g_spVideos") != nullptr)
+    c.cvars().set("g_spVideos", videos, ge::console::Source::local);
   if (level >= 0)
     if (const int next = q3_next_level(ladder, level, won, scores); next >= 0)
       up->screen.next_line = q3_arena_line(ladder.levels[size_t(next)]->map);

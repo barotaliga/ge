@@ -17,21 +17,22 @@
 //   its levels was won at some skill (`q3_tier_won`); NEXT plays the following level, the first
 //   tier's first after the training, never past the furthest level not yet won.
 // - **The screen** (`Q3PostgameScreen`): the first three's names on the stand all along. For 5 s
-// the
-//   stand alone, the winner's announcement after 1 s (a key goes on, and cuts the stand short on
-//   the server: `abort_podium`). Then each award for 2 s, its name fading over it and its medal
-//   joining the row along the top with its count (at least 5 s in all; a key goes on). Then the
-//   row of medals and three buttons along the bottom: MENU (the level picker), REPLAY (the arena
-//   again) and NEXT (the following level); NEXT has the focus after a win, else REPLAY. Keys count
-//   only 1.5 s after it opens and 0.25 s after each step on; ESCAPE does nothing on the buttons.
-//   With `ui_spScoreboard` the placings run down the top right three at a time, turning every
-//   1.5 s when there are more than three.
+//   the stand alone, the winner's announcement after 1 s (a key goes on, and cuts the stand short
+//   on the server: `abort_podium`). Then each award for 2 s, its name fading over it and its
+//   medal joining the row along the top with its count (at least 5 s in all; a key goes on). Then
+//   the row of medals and three buttons along the bottom: MENU (the level picker), REPLAY (the
+//   arena again) and NEXT (the following level); NEXT has the focus after a win, else REPLAY.
+//   Keys count only 1.5 s after it opens and 0.25 s after each step on; ESCAPE does nothing on
+//   the buttons. A win that closes a tier plays its film in place of the buttons, the first time
+//   (`q3_tier_film`). With `ui_spScoreboard` the placings run down the top right three at a
+//   time, turning every 1.5 s when there are more than three.
 //
 // ge:summary Quake III Arena's screen after a single-player arena: the report, awards, the buttons
 // ge:keywords q3 single-player postgame report awards medals accuracy impressive excellent
 // ge:keywords gauntlet frags perfect g_spscores g_spawards ui_spscoreboard podium-names ladder
 // ge:keywords tier next-level replay menu abort_podium q3_report_read q3_postgame_screen
 // ge:keywords newgame iamacheater iamamonkey g_spvideos access-denied q3_current_level
+// ge:keywords tier-film cinematic end-film q3_tier_film
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_postgame_test.cpp
 #pragma once
@@ -124,6 +125,12 @@ struct Q3Record {
 // `word` run on `record`; false when it is none of the three.
 bool q3_ladder_command(std::string_view word, Q3Record& record, int levels);
 
+// THE TIER'S FILM after a win that closed tier `won` (q3_tier_won), once ever: `videos`
+// (g_spVideos) marked `tier<won + 1>` and the lines that leave the arena and play it, then
+// CHOOSE LEVEL open on the tier after (`tier<n>.roq`); the closing film (`end.roq`) after the
+// last tier. None when it was seen or nothing was closed.
+std::vector<std::string> q3_tier_film(const Q3Ladder& ladder, int won, std::string& videos);
+
 // The line that starts `map` as a single-player arena on this machine's own server at the skill
 // picked (`g_spSkill`), and joins it: CHOOSE LEVEL's FIGHT and the screen's NEXT.
 std::string q3_arena_line(std::string_view map);
@@ -138,6 +145,8 @@ struct Q3PostgameScreen {
   std::vector<std::string> lines;   // console lines to run; taken
   std::string next_line;            // the console line NEXT runs ("" none: it does nothing)
   std::string replay_line;          // and REPLAY
+  // Run in place of the buttons once the awards are done (a tier's film); empty: the buttons.
+  std::vector<std::string> film_lines;
   Q3Report report;
   int phase = 1;           // 1 the stand, 2 the awards, 3 the buttons
   bool scoreboard = true;  // ui_spScoreboard

@@ -499,11 +499,16 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   ge::ui::Item* tier = page.find("tier");
   ge::ui::Item* map = page.find("map");
   if (tier == nullptr || map == nullptr) return;
-  const bool first = tier->choices.empty() || tier->disabled;  // no ladder shown yet
+  // Picked afresh when no ladder was shown yet, or `ui_spSelection` changed since this page kept
+  // it (a tier's film opens the levels on the tier after; a reset empties it).
+  static std::string kept_last;
+  const std::string asked = words_of(host, "ui_spSelection");
+  const bool first =
+      tier->choices.empty() || tier->disabled || (asked != kept_last && !kept_last.empty());
   int want_set = open,
       want_arena = current >= 0 && current != ladder.training ? current % kQ3TierSize : 0;
-  if (const std::string picked = words_of(host, "ui_spSelection"); first && !picked.empty()) {
-    const int n = server::q3_read_int(picked);
+  if (first && !asked.empty()) {
+    const int n = server::q3_read_int(asked);
     want_set = n < 0 ? -1 : n / kQ3TierSize;
     want_arena = n < 0 ? 0 : n % kQ3TierSize;
   }
@@ -530,8 +535,9 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   if (picked != nullptr && host.console != nullptr &&
       host.console->cvars().find("ui_spSelection") != nullptr) {
     const std::string kept = std::to_string(picked->set * kQ3TierSize + (shut ? 0 : map->choice));
-    if (words_of(host, "ui_spSelection") != kept)
+    if (asked != kept)
       host.console->cvars().set("ui_spSelection", kept, ge::console::Source::local);
+    kept_last = kept;
   }
 
   if (ge::ui::Item* score = page.find("score")) {

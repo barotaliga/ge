@@ -210,6 +210,31 @@ TEST(a_key_cuts_the_stand_short_and_menu_leaves_for_the_levels) {
   CHECK(s.lines.size() == 3 && s.lines[1] == "disconnect" && s.lines[2] == "menu_singleplayer");
 }
 
+// A win that closes a tier plays its film once, then the levels on the tier after; the final's
+// win plays the closing film.
+TEST(a_tier_won_plays_its_film_once_in_place_of_the_buttons) {
+  const std::vector<mn::Q3Arena> list = arenas();
+  const mn::Q3Ladder l = mn::q3_ladder(list);
+  std::string videos;
+  CHECK(mn::q3_tier_film(l, -1, videos).empty() && videos.empty());
+  const std::vector<std::string> after_training = mn::q3_tier_film(l, 0, videos);
+  CHECK(after_training == std::vector<std::string>({"disconnect", "set ui_spSelection 0",
+                                                    "levelselect", "cinematic tier1.roq"}));
+  CHECK(mn::q3_tier_film(l, 0, videos).empty());  // seen
+  CHECK(mn::q3_tier_film(l, 2, videos).back() == "cinematic tier3.roq");
+  CHECK(mn::q3_tier_film(l, 2, videos).empty());
+  CHECK(mn::q3_tier_film(l, 3, videos) ==
+        std::vector<std::string>({"disconnect", "cinematic end.roq"}));  // the final: tier 3
+
+  mn::Q3PostgameScreen s = mn::q3_postgame_open(read_back(three_players(0, 0, 0)), {});
+  s.film_lines = {"disconnect", "cinematic tier2.roq"};
+  const ge::ui::MenuInput key{.back = true};
+  mn::q3_postgame_step(s, key, 2.0, frame());  // the stand cut short
+  mn::q3_postgame_step(s, key, 0.3, frame());  // the awards too
+  CHECK(!mn::q3_postgame_step(s, {}, 0.1, frame()) && s.closed);
+  CHECK(s.lines.size() == 3 && s.lines[1] == "disconnect" && s.lines[2] == "cinematic tier2.roq");
+}
+
 TEST(a_pointer_on_a_button_takes_the_focus_and_a_click_presses_it) {
   mn::Q3PostgameScreen s = mn::q3_postgame_open(read_back(three_players(0, 0, 0)), {});
   s.replay_line = "again";

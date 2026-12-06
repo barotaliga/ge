@@ -899,7 +899,7 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.postgame.menu | `MENU` | back to the level select | done | `disconnect` then the single-player page (`Q3PostgameButton::menu`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.again | `REPLAY` | the same arena again | done | the match restarted on the window's server (`hostline map_restart 0`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp, client/host_dedicated.cpp) |
 | sp.postgame.next | `NEXT` | the next arena, or the tier's film and the next tier when the tier is won | done | the following level by the ladder (`q3_ladder`, `q3_tier_won`, `q3_next_level`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp); the tier's film is `sp.tiervideo` |
-| sp.tiervideo | a tier's film | played once when its tier is won; the closing film after the final | missing | rank 3: no film player |
+| sp.tiervideo | a tier's film | played once when its tier is won; the closing film after the final | done | after the awards of a win that closed a tier, its film once (`g_spVideos`), then CHOOSE LEVEL on the tier after; `end.roq` after the final (`q3_tier_film`, `games/shooters_edge/q3/menu/q3_postgame.cpp`) |
 | sp.intermission-view | the winner's circle | the eye circles the podium while the awards are presented | missing | rank 3: not played |
 | sp.cheat.unlock | `iamacheater` | every tier opened | done | `iamacheater` (`q3/client/q3_cvars.cpp`, `q3_ladder_command`) |
 | sp.cheat.medals | `iamamonkey` | a hundred of every award | done | `iamamonkey` (`q3/client/q3_cvars.cpp`, `q3_ladder_command`) |
