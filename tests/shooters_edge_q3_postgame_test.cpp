@@ -138,6 +138,16 @@ TEST(a_tier_is_won_once_each_of_its_levels_is_and_next_stays_within_reach) {
   CHECK(mn::q3_next_level(l, 3, -1, fresh) == 0);
 }
 
+// DIFFICULTY's FIGHT starts the level CHOOSE LEVEL kept in `ui_spSelection`.
+TEST(the_selection_names_the_training_a_tiers_arena_or_the_final) {
+  const std::vector<mn::Q3Arena> list = arenas();
+  const mn::Q3Ladder l = mn::q3_ladder(list);
+  CHECK(mn::q3_selected_level(l, "-4") == l.training);
+  CHECK(mn::q3_selected_level(l, "0") == 0 && mn::q3_selected_level(l, "6") == 6);
+  CHECK(mn::q3_selected_level(l, "8") == l.final);
+  CHECK(mn::q3_selected_level(l, "12") == -1 && mn::q3_selected_level(l, "") == -1);
+}
+
 // The level select opens on the first level not won; the tiers past its tier are shut.
 TEST(the_current_level_is_the_first_not_won_and_its_tier_the_last_open) {
   const std::vector<mn::Q3Arena> list = arenas();

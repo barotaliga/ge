@@ -295,8 +295,14 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
     list += "{ map q3dm" + std::to_string(i) + " type \"single ffa\" fraglimit " +
             std::to_string(10 + i) + " bots \"ranger phobos\" }\n";
   list += "{ map q3ctf1 type ctf }\n{ map q3tourney6 special final type single }\n";
+  // One bot list naming Ranger's figure in a skin the files lack (its head falls back to the
+  // figure's first skin), and the heads the files hold.
+  const std::string bots = "{ name Ranger model ranger/red }\n";
   const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
-      {"scripts/arenas.txt", std::vector<uint8_t>(list.begin(), list.end())}};
+      {"scripts/arenas.txt", std::vector<uint8_t>(list.begin(), list.end())},
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"models/players/ranger/icon_default.tga", {0}},
+      {"models/players/sarge/icon_krusade.tga", {0}}};
   std::vector<uint8_t> pak;
   std::string error;
   CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
@@ -304,6 +310,10 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
 
   World w;
+  w.con.cvars().add({.name = "name", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "model", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("name", "^1Vis^7or", ge::console::Source::local);
+  w.con.cvars().set("model", "sarge/krusade", ge::console::Source::local);
   w.command("map");
   w.command("sv");
   w.command("hostspmap");
@@ -348,6 +358,13 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The arena's bots by head (Phobos is in no list: no head), the player by name and head.
+  using Heads = std::vector<std::pair<std::string, std::string>>;
+  const Heads heads = {{"models/players/ranger/icon_default", "RANGER"}, {"", "PHOBOS"}};
+  CHECK(sm::q3_levels_shown().opponents == heads);
+  CHECK(sm::q3_levels_shown().player_head == "models/players/sarge/icon_krusade");
+  CHECK(item(m, "single", "player")->text == "Visor");
+  CHECK(item(m, "single", "player")->opens == "setup");
   // The look's marks: the third arena won at skill 1, then at 4 too; the medals counted.
   w.con.cvars().add({.name = "g_spScores4", .kind = ge::console::CvarKind::text});
   w.con.cvars().add({.name = "g_spAwards", .kind = ge::console::CvarKind::text});
@@ -358,14 +375,26 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(sm::q3_levels_shown().won_at == std::vector<int>({0, 0, 4, 0}));
   CHECK(sm::q3_levels_shown().medals[1] == 3 && sm::q3_levels_shown().medals[4] == 200);
   CHECK(sm::q3_medal_count(1).empty() && sm::q3_medal_count(2500) == "2k");
-  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+  // FIGHT asks the bots' skill first: DIFFICULTY lights the skill kept, a pick lights another,
+  // and its FIGHT starts the arena picked (`menu_own fight` reads `ui_spSelection`).
+  CHECK(item(m, "single", "fight")->opens == "skill");
+  CHECK(m.page("skill") != nullptr && m.page("skill")->title == "DIFFICULTY");
+  w.con.cvars().add({.name = "g_spSkill", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("g_spSkill", "2", ge::console::Source::local);
+  m.open("skill");
+  sm::refresh(m, host);
+  CHECK(item(m, "skill", "skill2")->on && !item(m, "skill", "skill4")->on);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "skill4"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.con.cvars().find("g_spSkill")->value == "4");
+  CHECK(item(m, "skill", "skill4")->on && !item(m, "skill", "skill2")->on);
+  w.command("menu_own");
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "fight"}, m,
                         host) == sm::Outcome::close);
-  // A single-player arena on this machine's own server, at the skill picked.
-  CHECK(w.ran.size() == 1 && w.ran[0].starts_with("hostspmap q3dm3 g_gametype 2 g_dowarmup 0 "));
+  CHECK(w.ran == std::vector<std::string>({"menu_own fight"}));
 
   // RESET asks first; YES starts the ladder over and goes back to the levels.
   CHECK(item(m, "single", "reset") != nullptr && item(m, "single", "reset")->opens == "spreset");
-  w.command("menu_own");
   w.command("popmenu");
   w.ran.clear();
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "spreset", .item = "yes"}, m,
