@@ -294,6 +294,32 @@ void add_q3_view_cvars(con::Cvars& v) {
           .values = "0: each as he chose (the default); 1: all as one",
           .related = "model"},
          &q3_force_figures());
+  Q3PlaySwitches& play = q3_play_switches();
+  play = {};
+  v.bind({.name = "cg_railTrailTime",
+          .fallback = "400",
+          .flags = con::kArchive,
+          .help = "How long a railgun's line stays in the air, in milliseconds.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .values = "0: gone at once; 400 (the default); more stays longer",
+          .related = "color1 color2"},
+         &play.rail_ms);
+  v.bind({.name = "cg_footsteps",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "Whether players' steps are heard, and their splashes and strokes in water.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: silent (a cheat); 1: heard (the default)"},
+         &play.footsteps);
+  v.bind({.name = "cg_teamChatsOnly",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether only your team's lines are printed: everyone else's chat is dropped.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: everyone's (the default); 1: your team's alone",
+          .related = "cg_teamChatTime"},
+         &play.team_chats_only);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
@@ -312,6 +338,11 @@ void add_q3_view_cvars(con::Cvars& v) {
 bool& q3_force_figures() {
   static bool force = false;
   return force;
+}
+
+Q3PlaySwitches& q3_play_switches() {
+  static Q3PlaySwitches on;
+  return on;
 }
 
 Q3HeldButtons& q3_held_buttons() {
@@ -367,6 +398,13 @@ void add_q3_config_names(con::Console& c) {
       "r_ignorehwgamma", "vid_hwgamma",
       [&] { v.add_mapped_synonym("r_ignorehwgamma", "vid_hwgamma", {{"0", "1"}, {"1", "0"}}); },
       true);
+  // Its server list's switches show what ours hides: 1 is ours at 0.
+  for (const auto& [theirs, ours] :
+       {std::pair<std::string_view, std::string_view>{"ui_browsershowfull", "sb_hidefull"},
+        {"ui_browsershowempty", "sb_hideempty"}})
+    spelled(
+        theirs, ours,
+        [&v, theirs, ours] { v.add_mapped_synonym(theirs, ours, {{"0", "1"}, {"1", "0"}}); }, true);
   // The mouse starts at the game's own speed.
   if (v.find("sensitivity") != nullptr)
     v.add({.name = "sensitivity",

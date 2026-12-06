@@ -39,7 +39,8 @@ void add_q3_hud_cvars(ge::console::Cvars& v, Q3GameScreen& screen);
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
-// `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars`.
+// `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars` with the reader's
+// switches (`Q3PlaySwitches`).
 ge::classic::Q3ViewFeel& q3_view_feel();
 void add_q3_view_cvars(ge::console::Cvars& v);
 
@@ -47,10 +48,11 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // The names a config written for the game uses, while it is the game loaded: its spellings of
 // settings ours has (`cl_freelook`, `rconpassword`, `r_fullscreen`, `r_swapinterval`,
 // `r_dynamiclight`, `s_volume`, `s_musicvolume`, `com_maxfps`, `cl_mouseAccel`, `s_initsound`,
-// `con_notifytime`, the debug graph's `timegraph`, `debuggraph` and `graph*`), the mouse's speed at
-// the game's default, what a join tells a server of the player (`snaps`, `handicap`, `color1`,
-// `color2`), `vstr` (a setting's value run as commands), `+scores` (the scoreboard's key),
-// `+button2` (the held item's use) and `+button3` (the gesture).
+// `con_notifytime`, the debug graph's `timegraph`, `debuggraph` and `graph*`, the server list's
+// `ui_browserShowFull` and `ui_browserShowEmpty`), the mouse's speed at the game's default, what a
+// join tells a server of the player (`snaps`, `handicap`, `color1`, `color2`), `vstr` (a setting's
+// value run as commands), `+scores` (the scoreboard's key), `+button2` (the held item's use) and
+// `+button3` (the gesture).
 void add_q3_config_names(ge::console::Console& c);
 
 // The game's numbered buttons the window holds, bit n for `+button<n>` (3 the gesture, 4 the
@@ -65,6 +67,15 @@ Q3HeldButtons& q3_held_buttons();
 
 // `cg_forceModel`: every player drawn as one figure (q3_demo_play.cpp's reader writes it).
 bool& q3_force_figures();
+
+// What the match's reader leaves out or keeps longer, as the player sets it (q3_demo_play.cpp):
+// `cg_railTrailTime`, `cg_footsteps`, `cg_teamChatsOnly`. One for the program.
+struct Q3PlaySwitches {
+  int32_t rail_ms = 400;         // how long a rail's line stays
+  bool footsteps = true;         // steps, splashes and strokes heard
+  bool team_chats_only = false;  // only the team's lines printed
+};
+Q3PlaySwitches& q3_play_switches();
 
 // The game's spellings of keys ours names otherwise (console/binds.hpp's GameKeyNames): `joy1`
 // to `joy12` the pad's buttons (a b x y, the bumpers, back and start, the sticks, the triggers),

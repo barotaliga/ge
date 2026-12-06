@@ -50,7 +50,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | missing | rank 3: fixed at 400 (`games/shooters_edge/q3/client/q3_effects.cpp`) |
+| cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | done | `cg_railTrailTime` (400) is how long the rail's line lives (`Q3PlaySwitches`, q3/client/q3_cvars.cpp; q3_effects.cpp; tests/shooters_edge_q3_effects_test.cpp) |
 | cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: along the view, a cheat |
 | cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | as `cg_gunX`: to the left |
 | cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | as `cg_gunX` |
@@ -69,7 +69,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | missing | rank 3: our `cl_predict` does it; this name is unknown |
 | cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
-| cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | missing | rank 3: always heard; no setting |
+| cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | missing | rank 3: no tracers are drawn at all (see `fx.mg.tracer`) |
 | cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | missing | rank 3: as `cg_tracerchance` |
 | cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | missing | rank 3: as `cg_tracerchance` |
@@ -85,7 +85,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
 | cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | missing | rank 3: no setting |
 | cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | missing | rank 3: no setting |
+| cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | done | `cg_teamChatsOnly` (0): 1 drops every `chat` line, the team's `tchat` still printed (q3_demo_play.cpp) |
 | cvar.cg_novoicechats | `cg_noVoiceChats 0` | voice chats not played (Team Arena's voices; the base game has none) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cvar.cg_novoicetext | `cg_noVoiceText 0` | voice chats' text not printed (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
 | cvar.com_buildscript | `com_buildScript 0` | a release build's switch: load every file and fail on a missing one | not-taken | our design: no meaning in our program (a 1999 build step) |
@@ -140,8 +140,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_browsermaster | `ui_browserMaster 0` | the browser's list: local, internet, favourites | missing | rank 3: see `menu.servers.master` |
 | cvar.ui_browsergametype | `ui_browserGameType 0` | the browser's game type filter | missing | rank 3: ours is `sb_mode`; this name is unknown |
 | cvar.ui_browsersortkey | `ui_browserSortKey 4` | the browser's order (4: by ping) | missing | rank 3: ours is `sb_sortservers`; this name is unknown |
-| cvar.ui_browsershowfull | `ui_browserShowFull 1` | full servers shown | missing | rank 3: ours is `sb_hidefull`; this name is unknown |
-| cvar.ui_browsershowempty | `ui_browserShowEmpty 1` | empty servers shown | missing | rank 3: ours is `sb_hideempty`; this name is unknown |
+| cvar.ui_browsershowfull | `ui_browserShowFull 1` | full servers shown | done | the game's spelling of `sb_hidefull`, the other way round (q3_cvars.cpp `add_q3_config_names`; tests/shooters_edge_q3_game_screen_test.cpp) |
+| cvar.ui_browsershowempty | `ui_browserShowEmpty 1` | empty servers shown | done | the game's spelling of `sb_hideempty`, the other way round (as `ui_browserShowFull`) |
 | cvar.server1-16 | `server1` to `server16` `""` | the favourite servers' addresses | missing | rank 3: ours is `sb_servers`; these names are unknown |
 | cvar.ui_cdkeychecked | `ui_cdkeychecked` | whether the CD key was asked for at the first start | not-taken | our design: no CD key |
 | cvar.color1 | `color1` | the player's first colour (a rail's core), set by PLAYER SETTINGS' Effects | done | games/shooters_edge/q3/client/q3_cvars.cpp, sent by q3/net/q3_remote.cpp |
@@ -211,7 +211,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.cp | `cp <text>` | a centred message, at three tenths of the screen's height in big letters | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | sc.cs | `cs <n> <text>` | a config string changed: the client reads it again (the rows below) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | sc.print | `print <text>` | a line in the console and the notify lines | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| sc.chat | `chat <text>` | a chat line printed with the talk beep (dropped under `cg_teamChatsOnly`) | missing | rank 3: the line is printed and beeps by the shared chat settings; the `cg_teamChatsOnly` drop is missing |
+| sc.chat | `chat <text>` | a chat line printed with the talk beep (dropped under `cg_teamChatsOnly`) | done | the line is printed and beeps by the shared chat settings; `cg_teamChatsOnly` drops it (q3_demo_play.cpp) |
 | sc.tchat | `tchat <text>` | a team chat line: printed, beeped, and added to the team chat box | done | games/shooters_edge/q3/client/q3_demo_play.cpp, q3_game_screen.cpp |
 | sc.vchat | `vchat ...` | a voice chat to all (does nothing in the base game) | not-taken | our design: no meaning in our program: the base game drops it too (only Team Arena's code plays voice chats) |
 | sc.vtchat | `vtchat ...` | a voice chat to the team (does nothing in the base game) | not-taken | our design: as `vchat` |

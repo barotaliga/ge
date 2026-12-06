@@ -618,11 +618,19 @@ TEST(the_games_brightness_mode_and_key_names_set_ours) {
          &hwgamma);
   v.add({.name = "vid_fullscreen", .fallback = "0"});
   v.add({.name = "vid_geometry", .fallback = "1280x720", .kind = ge::console::CvarKind::text});
+  bool hide_full = false, hide_empty = false;
+  v.bind({.name = "sb_hidefull", .fallback = "0", .kind = ge::console::CvarKind::boolean},
+         &hide_full);
+  v.bind({.name = "sb_hideempty", .fallback = "0", .kind = ge::console::CvarKind::boolean},
+         &hide_empty);
   v.set_layer("game:q3");
   client::add_q3_config_names(c);
   // Its brightness runs the other way to ours; its switch away from the gamma ramp is ours at 0.
   c.execute("seta r_gamma 2; seta r_ignorehwgamma 1\n");
   CHECK(gamma == 0.5 && !hwgamma);
+  // Its server list shows what ours hides.
+  c.execute("seta ui_browserShowFull 0; seta ui_browserShowEmpty 1\n");
+  CHECK(hide_full && !hide_empty);
   client::GameCvarValues values;
   client::GameBindings b;
   b.light_intensity = &light;
@@ -686,4 +694,18 @@ TEST(a_snapshot_held_back_for_the_rate_is_marked_on_the_lag_graph_once) {
   ge::hud::net_arrived(joined, 43.0);
   screen->draw_recorded(dl, held(5150), &joined, 0, 1.17, 640, 480, "");
   CHECK(m.snapshot_count == 4 && !m.held_back[3]);
+}
+
+// The reader's switches: the rail's line, the steps heard, only the team's chat printed.
+TEST(the_readers_switches_follow_their_settings) {
+  ge::console::Cvars v;
+  client::add_q3_view_cvars(v);
+  const client::Q3PlaySwitches& on = client::q3_play_switches();
+  CHECK(on.rail_ms == 400 && on.footsteps && !on.team_chats_only);
+  v.set("cg_railTrailTime", "1500", ge::console::Source::local);
+  v.set("cg_teamChatsOnly", "1", ge::console::Source::local);
+  CHECK(on.rail_ms == 1500 && on.team_chats_only);
+  CHECK(v.find("cg_footsteps") != nullptr);
+  v.set("cg_railTrailTime", "400", ge::console::Source::local);
+  v.set("cg_teamChatsOnly", "0", ge::console::Source::local);
 }

@@ -342,7 +342,7 @@ void take_command(Demo& d, Play& p, std::string text) {
   const std::string rest = words.size() > 1 ? words[1] : std::string();
   if (words[0] == "print")
     s.prints.push_back({2, rest});
-  else if (words[0] == "chat" || words[0] == "tchat")
+  else if (words[0] == "tchat" || (words[0] == "chat" && !q3_play_switches().team_chats_only))
     s.prints.push_back({3, rest + "\n"});
   if (words[0] == "tchat")
     p.team_lines[size_t(p.team_said++ % kQ3TeamSaidKept)] = rest;
@@ -427,6 +427,10 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
   if (p.hosted) return;                 // the mod's client game starts its own
+  if (!q3_play_switches().footsteps &&
+      (h.event == gc::kQ3EvFootstep || h.event == gc::kQ3EvFootstepMetal ||
+       h.event == gc::kQ3EvFootSplash || h.event == gc::kQ3EvFootWade || h.event == gc::kQ3EvSwim))
+    return;  // steps and strokes not heard
   DemoSound sound;
   sound.entity = h.entity;
   sound.origin = h.at;
@@ -720,6 +724,7 @@ void read_snapshot(Demo& d, Play& p) {
       left.client = e.client, left.other = e.other_entity, left.count = e.time;
       left.at = at, left.far = {e.origin2[0], e.origin2[1], e.origin2[2]};
       left.viewer = me.client;
+      left.rail_ms = q3_play_switches().rail_ms;
       if (e.client >= 0 && e.client < int32_t(kSlots))
         left.colour = s.top[size_t(e.client)], left.colour2 = s.bottom[size_t(e.client)];
       q3_effects_start(left, snap.server_time, p.effects);
