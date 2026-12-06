@@ -81,3 +81,29 @@ TEST(a_recording_without_commands_gets_no_track) {
   CHECK(!cl::demo_commands(nothing, layout, frames));
   CHECK(frames.empty());
 }
+
+// Each command carries the packet sequence it rode, counted on from the recording's sequences
+// record, and each frame the sequence its packet acknowledged: what pairs a frame with the
+// commands it shows (the se-keys lab).
+TEST(commands_and_frames_carry_the_sequences_that_pair_them) {
+  const std::vector<cl::DemoCmd> own = own_commands(walk());
+  CHECK(own.size() >= 600);
+  bool rising = own.front().sequence >= 0;
+  for (size_t i = 1; i < own.size(); i++)
+    rising = rising && own[i].sequence == own[i - 1].sequence + 1;
+  CHECK(rising);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(walk(), d, error), error);
+  int64_t last = -1;
+  int frames = 0;
+  bool acks_rise = true;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    if (d.state.commands.empty()) continue;
+    acks_rise = acks_rise && d.state.acked > last;
+    last = d.state.acked;
+    frames++;
+  }
+  CHECK(frames >= 600);
+  CHECK(acks_rise);
+}
