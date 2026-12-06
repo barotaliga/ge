@@ -15,15 +15,21 @@
 // - **Its filling** (optional): rules that keep a count of players themselves (Quake III Arena's
 //   `bot_minplayers`) say whether they want bots at all (`wanted`) and ask a frame for bots more or
 //   fewer (`wish`); whoever seats the bots adds and lets them go.
+// - **Its own bots' brain** (optional): a game whose players expect its own bots (Quake III
+//   Arena's) makes a seated bot's mind itself (`brain`) and the seats ask that mind for the bot's
+//   command each frame in place of the shared fighter's; the seating stays the seats'. A module
+//   that cannot make one for a bot (no bot map for the map, say) answers null and the shared
+//   fighter plays it.
 //
 // ge:summary The bots' module table: each built game's arsenal, nav move and seat view
 // ge:keywords bot-module module-table se_games modular-build bot_module bot_modules seat_view
-// ge:keywords nav_move arsenal bot-call addbot-words bot-wish fill-server
+// ge:keywords nav_move arsenal bot-call addbot-words bot-wish fill-server own-brain bot-brain
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -59,6 +65,15 @@ struct SeatView {
   const int16_t* delta = nullptr;  // the angles the rules add, in 65536ths of a turn (null: none)
 };
 
+// A seated bot's own mind, kept by its seat.
+struct BotBrain {
+  virtual ~BotBrain() = default;
+  // The bot's command for the next `msec` ms, its angles the whole view it wants; `turned`: the
+  // view its rules turned it to this frame (a spawn spot's, a teleporter's), null when none.
+  virtual ge::shooter::MoveCmd think(const server::RulesRunner& rules, int slot, int msec,
+                                     const ge::shooter::Vec3f* turned) = 0;
+};
+
 struct BotModule {
   const char* id;  // the game module's id ("q2")
   // Whether `rules` are its own.
@@ -78,6 +93,10 @@ struct BotModule {
   // Whether its rules want bots seated on their own (null: never), and what they ask this frame.
   bool (*wanted)(const server::RulesRunner& rules) = nullptr;
   void (*wish)(const server::RulesRunner& rules, BotWish& out) = nullptr;
+  // The mind of a bot seated in `slot` as `call` asked for it (null, or a null answer: the shared
+  // fighter plays it).
+  std::unique_ptr<BotBrain> (*brain)(const server::RulesRunner& rules, int slot,
+                                     const BotCall& call) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

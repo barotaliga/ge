@@ -100,4 +100,12 @@ int32_t q3_mod_bots_call(Q3ModBots& b, ge::progs::Qvm& vm, const int32_t* a);
 // Whether the library is set up and has its map.
 inline bool q3_mod_bots_ready(const Q3ModBots& b) { return b.set_up && b.ready; }
 
+// THE SAME LIBRARY FOR THE GAME'S OWN RULES (q3_brain.hpp), step by step as a module's calls take
+// it, each answering the library's error number (0: done): set up from the bot folder, a map's
+// bot map read, a frame begun at `time` (seconds), entity `n` handed over (null: taken out).
+int32_t q3_bots_set_up(Q3ModBots& b);
+int32_t q3_bots_load_map(Q3ModBots& b, const std::string& name);
+void q3_bots_start_frame(Q3ModBots& b, float time);
+int32_t q3_bots_hand_over(Q3ModBots& b, int32_t n, const Q3BotEntityState* s);
+
 }  // namespace shooters_edge::server
