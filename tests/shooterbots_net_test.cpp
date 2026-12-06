@@ -113,27 +113,33 @@ TEST(a_command_becomes_five_picks) {
   CHECK(l.pick[0] == 6 && l.pick[1] == 1 && l.pick[2] == 0);  // ahead and left: 3 x 2 + 0
   CHECK(l.pick[3] == 9 && sb::net_yaw_bin(9) == 120);
   CHECK(l.pick[4] == 2);
+  // Fire: held is 0, a weapon slot is its pick, a weapon not told is left out of training.
+  a.fire = 7;
+  CHECK(sb::net_labels(a).pick[2] == 7);
+  a.fire = -1;
+  CHECK(sb::net_labels(a).pick[2] == sb::kNetPickUnknown);
 }
 
 TEST(scores_become_a_command_with_a_smooth_turn) {
   std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
-  s[6] = 5;        // move: ahead and left
-  s[10] = 5;       // jump: yes
-  s[11] = 5;       // attack: no
-  s[13 + 9] = 30;  // yaw: 120 a second, far above its neighbours
+  s[6] = 5;   // move: ahead and left
+  s[10] = 5;  // jump: yes
+  s[11] = 5;  // fire: hold
+  constexpr size_t kYaw = 11 + sb::kNetFirePicks;
+  s[kYaw + 9] = 30;  // yaw: 120 a second, far above its neighbours
   sb::NetAction a = sb::net_action(s);
-  CHECK(a.forward == 1 && a.side == -1 && a.jump && !a.attack);
+  CHECK(a.forward == 1 && a.side == -1 && a.jump && a.fire == 0);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
   CHECK(a.pitch_rate == 0);
   // Two bins beside each other equally sure: the turn is between them, never across zero.
-  s[13 + 9] = 30;
-  s[13 + 11] = 30;  // 240
+  s[kYaw + 9] = 30;
+  s[kYaw + 11] = 30;  // 240
   a = sb::net_action(s);
   CHECK(a.yaw_rate > 120 && a.yaw_rate < 240);
   // A left and a right equally sure: one of them, not their mean.
-  std::fill(s.begin() + 13, s.begin() + 13 + sb::kNetYawBins, 0.0f);
-  s[13 + 9] = 30;
-  s[13 + 10] = 30;  // -120
+  std::fill(s.begin() + kYaw, s.begin() + kYaw + sb::kNetYawBins, 0.0f);
+  s[kYaw + 9] = 30;
+  s[kYaw + 10] = 30;  // -120
   a = sb::net_action(s);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
 }
@@ -194,8 +200,16 @@ TEST(the_view_on_an_open_floor) {
   // Standing and dry; the match not told: every match input 0.
   const size_t high = ground + 4 + 2 * size_t{sb::kNetGridSide} * sb::kNetGridSide;
   CHECK(std::fabs(v[high]) < 1e-3f && v[high + 1] == 0);
-  CHECK(high + 2 + sb::kNetMatchInputs == size_t{sb::kNetInputs});
+  const size_t arms = high + 2 + sb::kNetMatchInputs;
+  CHECK(arms + sb::kNetArmsInputs == size_t{sb::kNetInputs});
   for (int k = 0; k < sb::kNetMatchInputs; ++k) CHECK(v[high + 2 + static_cast<size_t>(k)] == 0);
+  for (int k = 0; k < sb::kNetArmsInputs; ++k) CHECK(v[arms + static_cast<size_t>(k)] == 0);
+  // His arms told: the shotgun and the rocket launcher, 25 shells, 250 rockets (held to 2).
+  self.arms = {true, static_cast<uint8_t>(1u << 0 | 1u << 5), 25, 0, 250, 0, 100, 50};
+  sb::net_view(f.world, self, v);
+  const std::vector<float> carried = {1, 1, 0, 0, 0, 0, 1, 0, 0.25f, 0, 2, 0, 1, 0.5f};
+  for (size_t k = 0; k < carried.size(); ++k) CHECK(std::fabs(v[arms + k] - carried[k]) < 1e-6f);
+  self.arms = {};
   // A duel he leads by 5 with ten minutes left: first of two, 5 ahead of the other.
   self.match = {sb::NetMode::duel, true, 5, 600, 0, 2, 5};
   sb::net_view(f.world, self, v);

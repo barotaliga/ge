@@ -174,13 +174,18 @@ std::vector<Scene> scenes(bool flat) {
     ps.powerups[cl::kQ3PowerRedFlag] = 0x7fffffff;
     client::q3_hud_see(m, ps, 300000);
     hud::Q3HudInput& in =
-        stage("flags", "A FLAG GAME", "On the blue team carrying the red flag, a vote under way.",
+        stage("flags", "A FLAG GAME",
+              "On the blue team carrying the red flag, a vote under way, the snapshot told "
+              "(cg_drawSnapshot).",
               "the bar on blue, the flag beside the head, both teams' scores with their flags' "
-              "states over them and the capture limit, the vote's line at the left",
+              "states over them and the capture limit, the vote's line at the left, the "
+              "snapshot's time, number and commands at the upper right",
               ps, m, 300000);
     in.game_type = 4;
     in.leader = 3, in.runner_up = 5, in.capture_limit = 8;
     in.red_flag = 1, in.blue_flag = 0;
+    in.on.snapshot = true;
+    in.snapshot_time = 300000, in.snapshot_message = 4211, in.server_commands = 57;
     in.vote_since = 291000, in.vote_text = "map q3ctf2", in.vote_yes = 3, in.vote_no = 1;
   }
   {
