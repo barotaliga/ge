@@ -96,8 +96,8 @@ entry is a whole `.ged`, unchanged, so splitting a series gives back the very fi
 `engine/replay/commands.hpp`. A recording that holds where every player was says what happened; the
 `commands` track says what each player pressed to make it happen: for every command the game ran,
 the player's slot, how long the command lasted, the buttons held (a bit each), the view's three
-angles, the move asked for (forward, right, up) and what it chose (a weapon, an impulse). A
-player's own machine adds the pointer's raw counts during the command, which no server sees. A keys
+angles, the move asked for (forward, right, up), what it chose (a weapon, an impulse), the weapon
+in the player's hands as it ran and the weapon it fired, if any. A player's own machine adds the pointer's raw counts during the command, which no server sees. A keys
 overlay, a referee and anyone who studies how a player moves read it, and so does a bot that
 learns from people: a recording made by a server holds every player's exact hands, not one's.
 
@@ -106,13 +106,21 @@ learns from people: a recording made by a server holds every player's exact hand
   still costs two bytes a command. Angles and moves are 32-bit floats kept bit for bit (written
   as their bits XORed with the bits before, a short number for a small turn): they are the
   game's own numbers, in its own degrees and units.
+- **Weapons** ride in a section after a chunk's commands: an entry for each command that changed
+  the weapon in hand or fired one, so a chunk with neither costs nothing more and reads the same
+  as a chunk written before the section existed. The weapon in hand carries over like the
+  buttons; a shot belongs to its command alone. The header's `command_weapons` names the weapons
+  by the game's numbers from 1 up. A bot that learns from people reads the weapon behind every
+  shot here, not guessed from the choice a command made.
 - **A block reads on its own.** The writer and the reader both forget every player's last command
   where a block ends, so a seek, a late viewer and a cut file lose nothing.
 - **The header says how to read it** in four meta words: `commands` (`server`: every player as
   the server ran them; `client`: the recorder's own), `command_buttons` (the bits' names from
-  bit 0 up), `command_view` and `command_move` (the units, in words). No game code is needed.
+  bit 0 up), `command_view` and `command_move` (the units, in words), and `command_weapons` where
+  the game records weapons. No game code is needed.
 - **A server records it** when its game hands its commands over (`ServerGame::tv_commands`: the
-  commands it ran in the last frame) and `sv_demo_inputs` is 1, the default. A track the header
+  commands it ran in the last frame, with `weapon` and `fired` filled where it knows them) and
+  `sv_demo_inputs` is 1, the default. A track the header
   does not list is not in the file, so a reader takes chunks by their track and passes by one it
   does not know.
 - **Reading one**: `<game>_cli replay inputs <file.ged|file.geds>` lists each player's commands,

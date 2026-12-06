@@ -86,6 +86,7 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
     layout.buttons = s.game->command_buttons;
     if (s.game->command_view != nullptr) layout.view = s.game->command_view;
     if (s.game->command_move != nullptr) layout.move = s.game->command_move;
+    if (s.game->command_weapons != nullptr) layout.weapons = s.game->command_weapons;
     replay::commands_meta(layout, h.meta);
     h.tracks.push_back(
         {kRecordCommandsTrack, replay::TrackKind::commands, replay::TrackCodec::zstd, "commands"});

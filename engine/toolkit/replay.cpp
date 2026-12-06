@@ -260,8 +260,9 @@ Outcome run_merge(const Call& call) {
 // One player's commands in a file, summed for the table.
 struct InputSum {
   int64_t commands = 0, msec = 0, first_ms = -1, last_ms = 0;
-  double turned = 0.0;    // degrees of yaw and pitch, every change added up
-  int64_t held[32] = {};  // commands with each button held
+  double turned = 0.0;                // degrees of yaw and pitch, every change added up
+  int64_t held[32] = {};              // commands with each button held
+  std::map<uint32_t, int64_t> shots;  // commands that fired, by weapon
   float yaw = 0.0F, pitch = 0.0F;
 };
 
@@ -295,7 +296,7 @@ Outcome run_inputs(const Call& call) {
   const std::string out_path = flag_value(call, "out");
   std::string tsv =
       "entry\ttime_ms\tplayer\tmsec\tbuttons\tpitch\tyaw\troll\tforward\tright\tup\t"
-      "select\tmouse_x\tmouse_y\n";
+      "select\tmouse_x\tmouse_y\tweapon\tfired\n";
   int with = 0;
   int64_t total = 0;
   o.result = "{\"entries\":[";
@@ -321,22 +322,24 @@ Outcome run_inputs(const Call& call) {
       p.commands++;
       p.msec += c.msec;
       for (int b = 0; b < 32; b++) p.held[b] += (c.buttons >> b) & 1U;
+      if (c.fired != 0) p.shots[c.fired]++;
       if (!out_path.empty()) {
         char line[320];
-        std::snprintf(line, sizeof line,
-                      "%s\t%lld\t%u\t%u\t%u\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%d\t%d\t%d\n",
-                      entries[e].name.c_str(), static_cast<long long>(t.time_ms), c.player, c.msec,
-                      c.buttons, static_cast<double>(c.view[0]), static_cast<double>(c.view[1]),
-                      static_cast<double>(c.view[2]), static_cast<double>(c.move[0]),
-                      static_cast<double>(c.move[1]), static_cast<double>(c.move[2]), c.select,
-                      c.mouse[0], c.mouse[1]);
+        std::snprintf(
+            line, sizeof line,
+            "%s\t%lld\t%u\t%u\t%u\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%d\t%d\t%d\t%u\t%u\n",
+            entries[e].name.c_str(), static_cast<long long>(t.time_ms), c.player, c.msec, c.buttons,
+            static_cast<double>(c.view[0]), static_cast<double>(c.view[1]),
+            static_cast<double>(c.view[2]), static_cast<double>(c.move[0]),
+            static_cast<double>(c.move[1]), static_cast<double>(c.move[2]), c.select, c.mouse[0],
+            c.mouse[1], c.weapon, c.fired);
         tsv += line;
       }
     }
     with += has ? 1 : 0;
     o.result += cat({e ? "," : "", "{\"entry\":", json_text(entries[e].name),
                      ",\"by\":", json_text(layout.by), ",\"buttons\":", json_text(layout.buttons),
-                     ",\"players\":["});
+                     ",\"weapons\":", json_text(layout.weapons), ",\"players\":["});
     if (has)
       o.text += cat({entries[e].name, "  recorded by the ", layout.by,
                      "  buttons: ", layout.buttons.empty() ? "(unnamed)" : layout.buttons, "\n"});
@@ -361,13 +364,20 @@ Outcome run_inputs(const Call& call) {
         held_json +=
             cat({held_json.empty() ? "" : ",", json_text(name), ":", std::to_string(p.held[b])});
       }
+      std::string shots_json;
+      for (const auto& [weapon, n] : p.shots) {
+        std::string name = replay::weapon_name(layout, weapon);
+        if (name.empty()) name = "weapon" + std::to_string(weapon);
+        o.text += cat({shots_json.empty() ? "  fired" : ",", " ", name, " ", std::to_string(n)});
+        shots_json += cat({shots_json.empty() ? "" : ",", json_text(name), ":", std::to_string(n)});
+      }
       o.text += "\n";
       o.result += cat(
           {first ? "" : ",", "{\"player\":", std::to_string(slot),
            ",\"commands\":", std::to_string(p.commands), ",\"msec\":", std::to_string(p.msec),
            ",\"from_ms\":", std::to_string(p.first_ms), ",\"to_ms\":", std::to_string(p.last_ms),
            ",\"turned_degrees\":", std::to_string(static_cast<int64_t>(p.turned)), ",\"held\":{",
-           held_json, "}}"});
+           held_json, "},\"fired\":{", shots_json, "}}"});
       first = false;
     }
     o.result += "]}";
@@ -405,7 +415,8 @@ constexpr Flag kInputsFlags[] = {
     {"player", "<slot>", "one player's commands, by slot number (default: every player's)"},
     {"out", "<file.tsv>",
      "every command written as a line of tab-separated text: entry, time, player, msec, buttons, "
-     "pitch, yaw, roll, forward, right, up, select, mouse x and y"}};
+     "pitch, yaw, roll, forward, right, up, select, mouse x and y, the weapon in hand and the "
+     "weapon fired (0: none)"}};
 
 constexpr Flag kMergeFlags[] = {{"title", "<text>", "the series' title, for a list"}};
 
@@ -430,7 +441,8 @@ constexpr Row kRows[] = {
      "demo-merge"},
     {"replay inputs", "<file>", 1, 1, "see",
      "what every player pressed in a replay file (.ged) or a demo series (.geds): a line a player "
-     "with its commands, their rate, how far the view turned and how often each button was held; "
+     "with its commands, their rate, how far the view turned, how often each button was held and "
+     "the shots by weapon; "
      "--out writes every command as a line for another program",
      kInputsFlags, "replay inputs clanfight.geds --player=3 --out=razor.tsv", "game-cli",
      run_inputs},

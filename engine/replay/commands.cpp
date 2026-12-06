@@ -4,7 +4,7 @@
 // ge:summary The commands track defined: chunks written and read, the layout's meta, a file's
 // ge:summary commands
 // ge:keywords commands chunk mask delta varint player-input commands_chunk read_commands
-// ge:keywords stream_commands commands_meta
+// ge:keywords stream_commands commands_meta weapons-section weapon-fired
 // ge:skill replay
 // ge:test tests/replay_commands_test.cpp
 #include "replay/commands.hpp"
@@ -110,6 +110,18 @@ PlayerCommand& slot(CommandState& s, uint32_t player) {
   return s.last[player];
 }
 
+// Word `n` (from 0) of a list of words with spaces between ("" past its end).
+std::string word(const std::string& list, size_t n) {
+  size_t at = 0;
+  for (size_t i = 0; at < list.size(); i++) {
+    size_t end = list.find(' ', at);
+    if (end == std::string::npos) end = list.size();
+    if (i == n) return list.substr(at, end - at);
+    at = end + 1;
+  }
+  return {};
+}
+
 std::string get(const Meta& m, std::string_view key) {
   std::string out;
   for (const auto& [k, v] : m)
@@ -128,7 +140,10 @@ void commands_chunk(CommandState& s, std::span<const PlayerCommand> commands,
                     std::vector<uint8_t>& out) {
   put_u(out, commands.size());
   Changes ch{0, s.scratch};
-  for (const PlayerCommand& c : commands) {
+  s.weapons.clear();
+  uint64_t entries = 0, next = 0;
+  for (size_t i = 0; i < commands.size(); i++) {
+    const PlayerCommand& c = commands[i];
     PlayerCommand& before = slot(s, c.player);
     ch.mask = 0;
     ch.body.clear();
@@ -143,9 +158,23 @@ void commands_chunk(CommandState& s, std::span<const PlayerCommand> commands,
     put_u(out, c.player);
     out.push_back(ch.mask);
     out.insert(out.end(), ch.body.begin(), ch.body.end());
+    // The weapons section's entry, gathered for the chunk's end.
+    const uint8_t arms = static_cast<uint8_t>((c.weapon != before.weapon ? kCmdWeapon : 0) |
+                                              (c.fired != 0 ? kCmdFired : 0));
+    if (arms != 0) {
+      put_u(s.weapons, i - next);
+      s.weapons.push_back(arms);
+      if (arms & kCmdWeapon) put_u(s.weapons, c.weapon);
+      if (arms & kCmdFired) put_u(s.weapons, c.fired);
+      next = i + 1;
+      entries++;
+    }
     before = c;
     s.seen[c.player] = 1;
   }
+  if (entries == 0) return;
+  put_u(out, entries);
+  out.insert(out.end(), s.weapons.begin(), s.weapons.end());
 }
 
 bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<PlayerCommand>& out,
@@ -174,6 +203,7 @@ bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<
     c.player = static_cast<uint32_t>(player);
     c.select = 0;
     c.mouse[0] = c.mouse[1] = 0;
+    c.fired = 0;
     if (mask & kCmdMsec) c.msec = static_cast<uint32_t>(r.u());
     if (mask & kCmdButtons) c.buttons = static_cast<uint32_t>(r.u());
     if (mask & kCmdPitch) c.view[0] = r.f(c.view[0]);
@@ -196,6 +226,54 @@ bool read_commands(CommandState& s, std::span<const uint8_t> chunk, std::vector<
     s.seen[player] = 1;
     out.push_back(c);
   }
+  // The weapons section, when the chunk has one: each entry sets its command's weapon or shot.
+  s.had.assign(count, 0);
+  if (r.at < chunk.size()) {
+    const uint64_t entries = r.u();
+    if (r.bad || entries > count) {
+      out.resize(before);
+      error = "a commands chunk's weapons section is damaged (" + std::to_string(entries) +
+              " entries for " + std::to_string(count) + " commands)";
+      return false;
+    }
+    uint64_t next = 0;
+    for (uint64_t e = 0; e < entries; e++) {
+      const uint64_t index = next + r.u();
+      const uint8_t arms = r.byte();
+      if (r.bad || index >= count) {
+        out.resize(before);
+        error = r.bad
+                    ? "a commands chunk's weapons section is cut short at entry " +
+                          std::to_string(e) + " of " + std::to_string(entries)
+                    : "a commands chunk's weapons entry " + std::to_string(e) + " names command " +
+                          std::to_string(index) + " of " + std::to_string(count);
+        return false;
+      }
+      PlayerCommand& c = out[before + index];
+      if (arms & kCmdWeapon) {
+        c.weapon = static_cast<uint32_t>(r.u());
+        s.had[index] = 1;
+      }
+      if (arms & kCmdFired) c.fired = static_cast<uint32_t>(r.u());
+      next = index + 1;
+    }
+    if (r.bad || r.at != chunk.size()) {
+      out.resize(before);
+      error = "a commands chunk's weapons section is " +
+              std::string(r.bad ? "cut short" : "followed by bytes it does not account for");
+      return false;
+    }
+  }
+  // The weapon carried over in run order: a command with none written holds its player's last.
+  // (The commands above copied each player's weapon from before the chunk, which no command
+  // changes until here.)
+  for (uint64_t i = 0; i < count; i++) {
+    PlayerCommand& c = out[before + i];
+    if (s.had[i])
+      s.last[c.player].weapon = c.weapon;
+    else
+      c.weapon = s.last[c.player].weapon;
+  }
   return true;
 }
 
@@ -204,6 +282,7 @@ void commands_meta(const CommandLayout& layout, Meta& meta) {
   meta.emplace_back(kCommandButtons, layout.buttons);
   meta.emplace_back(kCommandView, layout.view);
   meta.emplace_back(kCommandMove, layout.move);
+  if (!layout.weapons.empty()) meta.emplace_back(kCommandWeapons, layout.weapons);
 }
 
 bool commands_layout(const Meta& meta, CommandLayout& out) {
@@ -212,18 +291,16 @@ bool commands_layout(const Meta& meta, CommandLayout& out) {
   out.buttons = get(meta, kCommandButtons);
   out.view = get(meta, kCommandView);
   out.move = get(meta, kCommandMove);
+  out.weapons = get(meta, kCommandWeapons);
   return true;
 }
 
 std::string button_name(const CommandLayout& layout, int bit) {
-  size_t at = 0;
-  for (int i = 0; at < layout.buttons.size(); i++) {
-    size_t end = layout.buttons.find(' ', at);
-    if (end == std::string::npos) end = layout.buttons.size();
-    if (i == bit) return layout.buttons.substr(at, end - at);
-    at = end + 1;
-  }
-  return {};
+  return bit < 0 ? std::string() : word(layout.buttons, static_cast<size_t>(bit));
+}
+
+std::string weapon_name(const CommandLayout& layout, uint32_t number) {
+  return number == 0 ? std::string() : word(layout.weapons, number - 1);
 }
 
 bool stream_commands(std::span<const uint8_t> file, CommandLayout& layout,
