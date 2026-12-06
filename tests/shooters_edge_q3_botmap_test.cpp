@@ -17,6 +17,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 
 namespace {
@@ -114,6 +116,72 @@ TEST(the_fixture_of_rooms_builds_from_brushes_and_from_cells) {
     CHECK(s.standing > 0);
     CHECK(s.seeds > s.buried_seeds);
   }
+}
+
+// The areas of the crawl room: stored, read back, and every probe's area fits what the space did.
+TEST(the_crawl_rooms_areas_are_stored_and_read_back) {
+  const br::Map map = crawl_room();
+  sv::Q3BotSpace s;
+  std::string error;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 1234, areas, error));
+  CHECK(areas.areas > 0 && areas.areas <= areas.leaves);
+  CHECK(areas.grounded > 0 && areas.floors > 0);
+  const std::vector<uint8_t> bytes = sv::q3_aas_bytes(areas.aas);
+  sv::Q3Aas back;
+  CHECK(sv::q3_aas_read(bytes, back, error));
+  CHECK(back.map_checksum == 1234);
+  CHECK(back.areas.size() == areas.aas.areas.size());
+  const auto presence_at = [&](float x, float y, float z) {
+    const int32_t a = sv::q3_aas_area_at(back, {x, y, z});
+    return a == 0 ? 0 : back.settings[static_cast<size_t>(a)].presence;
+  };
+  CHECK(presence_at(64, 128, 24.5f) == kBoth);
+  CHECK(presence_at(64, 128, 97) == sv::kQ3AasPresenceCrouch);
+  CHECK(presence_at(192, 128, 28) == sv::kQ3AasPresenceCrouch);
+  CHECK(presence_at(192, 128, 80) == 0);
+  CHECK(presence_at(-100, 128, 60) == 0);
+  // Standing on the floor: the area is on the ground and its floor face is under the probe.
+  const int32_t floor_area = sv::q3_aas_area_at(back, {64, 128, 24.5f});
+  CHECK((back.settings[static_cast<size_t>(floor_area)].flags & sv::kQ3AasGrounded) != 0);
+  CHECK(sv::q3_aas_ground_face(back, floor_area, {64, 128, 24.5f}) > 0);
+  // The jump pad's area holds the pad.
+  const int32_t pad = sv::q3_aas_area_at(back, {32, 32, 28});
+  CHECK((back.settings[static_cast<size_t>(pad)].contents & sv::kQ3AasJumpPad) != 0);
+}
+
+// A step up: the floor beside the step and the floor on it are different areas, and the air over
+// the lower floor never shares an area with the upper floor.
+TEST(a_floor_is_never_beside_a_drop_in_one_area) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 272, 272, 0), box(-16, -16, 256, 272, 272, 272),
+      box(-16, -16, 0, 0, 272, 256),   box(256, -16, 0, 272, 272, 256),
+      box(0, -16, 0, 256, 0, 256),     box(0, 256, 0, 256, 272, 256),
+      box(128, 0, 0, 256, 256, 64),
+  };
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  const sv::Q3Aas& a = areas.aas;
+  const int32_t low = sv::q3_aas_area_at(a, {64, 128, 30});
+  const int32_t high = sv::q3_aas_area_at(a, {192, 128, 94});
+  const int32_t over_low = sv::q3_aas_area_at(a, {64, 128, 120});
+  CHECK(low > 0 && high > 0 && over_low > 0);
+  CHECK(low != high);
+  CHECK(over_low != high);
+  CHECK(sv::q3_aas_ground_face(a, high, {192, 128, 94}) > 0);
 }
 
 }  // namespace
