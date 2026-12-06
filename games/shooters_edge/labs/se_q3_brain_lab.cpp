@@ -76,7 +76,7 @@ void run(gl::Lab& lab) {
   sv::MapSpec spec;
   if (!lb::match_map(lab, spec)) return;
   sv::Q3ServerOptions opt;
-  opt.seed = 11;
+  opt.seed = static_cast<uint32_t>(lab.arg_num("seed"));
   opt.clients_take_view = true;  // as the window's server holds a view
   opt.read = lb::packs_reader(lab.arg("pack"), lab.arg("files"));
   sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
@@ -177,7 +177,7 @@ void run(gl::Lab& lab) {
                      head,
                      {}};
   int minds = 0, still = 0;
-  double score = 0, firing = 0, fighting = 0, alive = 0;
+  double score = 0, firing = 0, fighting = 0, alive = 0, shots = 0, hits = 0;
   std::array<double, kMoods.size()> share{};
   for (const int slot : seated) {
     const Watch& w = watch[static_cast<size_t>(slot)];
@@ -186,6 +186,8 @@ void run(gl::Lab& lab) {
     minds += seats.bots[static_cast<size_t>(slot)]->brain ? 1 : 0;
     score += points;
     firing += w.firing;
+    shots += s.game.clients[slot].accuracy_shots;
+    hits += s.game.clients[slot].accuracy_hits;
     alive += w.frames;
     if (w.run < 200) still++;
     std::vector<std::string> row{name, std::to_string(points), std::to_string(w.deaths),
@@ -216,6 +218,7 @@ void run(gl::Lab& lab) {
   lab.metric("own-minds", minds, "bots");
   lab.metric("score", score, "frags");
   lab.metric("firing", firing, "frames");
+  lab.metric("hit-share", shots > 0 ? hits / shots : 0, "share");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
   if (s.brains) {
@@ -326,7 +329,8 @@ const gl::LabSpec kSpec{
      {"files", "", "the game's later packs over --pack, a comma apart, the last winning"},
      {"map", "q3dm17", "the map played"},
      {"addbot", "sarge 3,doom 3,xaero 3", "bots asked for, as addbot takes them"},
-     {"set", "", "server settings set first, a semicolon apart (bot_fastchat 1)"}},
+     {"set", "", "server settings set first, a semicolon apart (bot_fastchat 1)"},
+     {"seed", "11", "the match's seed"}},
     "--seconds=5",
     run,
 };

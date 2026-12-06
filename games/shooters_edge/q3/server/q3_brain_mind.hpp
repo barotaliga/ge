@@ -29,6 +29,7 @@
 namespace shooters_edge::server {
 
 struct Q3Game;
+struct Q3Wear;
 
 namespace gc = ge::classic;
 
@@ -259,6 +260,10 @@ struct Q3Crusher {
 struct Q3Brains {
   Q3ModBots lib;
   Q3Game* game = nullptr;  // the match, as of the last call
+  // Another game's weapons in the slots (sv_wear) the weapon list was last made for (null: none),
+  // and the bot folder's own list it is made from.
+  const Q3Wear* worn = nullptr;
+  Q3BotWeaponList folder_weapons;
   bool lent = false, broken = false;
   uint32_t map_start = 0;  // the server's map start the bot map was read for (0: none yet)
   bool map_ok = false;
