@@ -22,8 +22,10 @@ namespace {
 
 constexpr int32_t kMostSwitches = 50;
 constexpr float kLongGoalSeconds = 20;
-constexpr float kNearRange = 150;   // hundredths of a second a near goal may cost
-constexpr float kChaseMost = 10;    // seconds a chase lasts
+constexpr float kNearRange = 150;      // hundredths of a second a near goal may cost
+constexpr float kDefenderRange = 400;  // the same for a bot defending a place
+constexpr float kCarrierRange = 50;    // and for one carrying a flag home
+constexpr float kChaseMost = 10;       // seconds a chase lasts
 constexpr float kLostAfter = 4;     // seconds out of sight before a retreat gives up on the enemy
 constexpr float kOpenerAgain = 10;  // seconds the opener below gets once the top one is done
 constexpr float kOpenerAim = 20;    // degrees off its target a button is shot within
@@ -91,12 +93,16 @@ void choose_ways(Q3Brains& br, Q3Mind& m, bool jumps) {
   const int32_t here = q3_brain_contents(br, feet);
   if ((here & (gc::kQ3Lava | gc::kQ3Slime)) != 0) m.allowed |= q3tfl::kLava | q3tfl::kSlime;
   if (jumps && q3_brain_wants_rocket_jump(br, m)) m.allowed |= q3tfl::kRocketJump;
+  if (m.mood != Q3Mood::fighting) q3_brain_map_script(br, m);
 }
 
 Q3BotLib& lib(Q3Brains& br) { return *br.lib.lib; }
 
-// Whether the mind is where `goal` is: touching it, an item seen gone, or over it in its area.
+// Whether the mind is where `goal` is: touching it, an item seen gone, or over it in its area;
+// air breathed, for the water's surface.
 bool reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
+  if ((goal.flags & q3gfl::kAir) != 0)
+    return q3_bot_touching_goal(m.origin, goal) || q3_brain_got_air(br, m);
   if (q3_bot_touching_goal(m.origin, goal)) {
     if ((goal.flags & (q3gfl::kItem | q3gfl::kDropped)) == q3gfl::kItem)
       q3_bot_avoid_goal(m.goals, br.lib.items, goal.number, -1, q3_brain_now(br));
@@ -111,9 +117,17 @@ bool reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   return over && !q3_aas_swimming(br.lib.world, m.origin);
 }
 
-// The long goal: kept until reached or twenty seconds pass, then the item the weights want most.
-// False when there is none to go to.
-bool long_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
+// The long goal: the team task's when it has one (false: it stays where it is); else kept until
+// reached or twenty seconds pass, then the item the weights want most (false: none to go to).
+bool long_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& goal) {
+  switch (q3_brain_task_goal(br, m, retreat, goal)) {
+    case Q3TaskGoal::go:
+      return true;
+    case Q3TaskGoal::stay:
+      return false;
+    case Q3TaskGoal::items:
+      break;
+  }
   const float now = q3_brain_now(br);
   if (!q3_bot_top_goal(m.goals, goal)) {
     m.long_until = 0;
@@ -132,10 +146,12 @@ bool long_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   return q3_bot_top_goal(m.goals, goal);
 }
 
-// A near item worth the detour from `keep`, pushed over it when there is one.
-bool near_goal(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep) {
-  if (!q3_bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed,
-                               keep, kNearRange))
+// Air when it needs some, else a near item worth the detour from `keep` (at most `range`
+// hundredths of a second), pushed over it when there is one.
+bool near_goal(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float range = kNearRange) {
+  if (!q3_brain_go_for_air(br, m, keep, range) &&
+      !q3_bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed,
+                               keep, range))
     return false;
   q3_bot_reset_last_avoid_way(m.move);
   return true;
@@ -228,13 +244,18 @@ bool seek(Q3Brains& br, Q3Mind& m) {
   if (chat_stand(br, m, Q3ChatCause::idle)) return false;
   choose_ways(br, m, true);
   if (spotted(br, m, Q3Mood::retreating)) return false;
+  q3_brain_team_goals(br, m, false);
   Q3BotGoal goal;
-  if (!long_goal(br, m, goal)) return true;
+  if (!long_goal(br, m, false, goal)) return true;
   const float now = q3_brain_now(br);
   if (m.check_at < now) {
     m.check_at = now + 0.5f;
-    if (near_goal(br, m, &goal)) {
-      m.near_until = now + 4 + kNearRange * 0.01f;
+    q3_brain_wants_camp(br, m);
+    const float range = q3_brain_carrying_flag(m)       ? kCarrierRange
+                        : m.task.task == Q3Task::defend ? kDefenderRange
+                                                        : kNearRange;
+    if (near_goal(br, m, &goal, range)) {
+      m.near_until = now + 4 + range * 0.01f;
       enter(br, m, Q3Mood::seeking_near);
       return false;
     }
@@ -439,15 +460,17 @@ bool retreat(Q3Brains& br, Q3Mind& m) {
     to_fight(br, m, false);
     return false;
   }
+  q3_brain_team_goals(br, m, true);
   Q3BotGoal goal;
-  if (!long_goal(br, m, goal)) {  // nowhere to run: fight to the end
+  if (!long_goal(br, m, true, goal)) {  // nowhere to run: fight to the end
     to_fight(br, m, true);
     return false;
   }
   if (m.check_at < now) {
     m.check_at = now + 1;
-    if (near_goal(br, m, &goal)) {
-      m.near_until = now + kNearRange / 100 + 1;
+    const float range = q3_brain_carrying_flag(m) ? kCarrierRange : kNearRange;
+    if (near_goal(br, m, &goal, range)) {
+      m.near_until = now + range / 100 + 1;
       enter(br, m, Q3Mood::grabbing);
       return false;
     }
@@ -692,6 +715,16 @@ void q3_brain_reset(Q3Mind& m) {
   m.enemy_last_area = 0;
   m.long_until = m.near_until = m.check_at = m.chase_from = 0;
   m.bits &= ~q3mind::kSuicidal;
+}
+
+bool q3_brain_reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
+  return reached(br, m, goal);
+}
+void q3_brain_look_along(Q3Mind& m, sh::Vec3f dir) { look_along(m, dir); }
+void q3_brain_seek_near(Q3Brains& br, Q3Mind& m, float seconds) {
+  q3_bot_reset_last_avoid_way(m.move);
+  m.near_until = q3_brain_now(br) + seconds;
+  enter(br, m, Q3Mood::seeking_near);
 }
 
 }  // namespace shooters_edge::server

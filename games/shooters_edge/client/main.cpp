@@ -531,6 +531,7 @@ int run_main(int argc, char** argv) {
     return 1;
   }
   ge::ui::DrawList overlay;
+  cl::MapLoad loader;  // the next world made behind the window
   // The title with the spinner in its corner: the first frame, and a map's frames with no world.
   // The title's night with the menu over it; `lobby` puts the lobby's screen between them.
   const auto title_frame = [&](double t, double dt, std::string_view caption, double since,
@@ -545,9 +546,7 @@ int run_main(int argc, char** argv) {
     if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
-    if (!caption.empty())
-      ge::hud::draw_spinner(overlay, ge::hud::frame_for(w, h, se::hud_style()), se::hud_style(), t,
-                            caption, t - since);
+    cl::draw_title_loading(overlay, loader, game_cvars.screens, caption, t - since, t, w, h);
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;
     cl::draw_world(*device, *title, cl::title_view(t), {}, nullptr, dt, overlay, target);
@@ -702,7 +701,6 @@ int run_main(int argc, char** argv) {
   }
   cl::WorldDrawPtr world;      // the map's, made behind the window (client/map_load.hpp)
   bool world_current = false;  // the world is the server's map's (not the last map's)
-  cl::MapLoad loader;
   const auto load_listen_world = [&](double at) {
     cl::load_world(loader, files, *listen.map, picture, listen.server->models, adapter, at,
                    listen.server->vwep);
@@ -1967,7 +1965,7 @@ int run_main(int argc, char** argv) {
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
-    cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t);  // the next world made
+    cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
     wgpu::TextureView target = acquire_frame();
     if (!target) continue;
     cl::apply_view_from(view_from, view,

@@ -46,6 +46,7 @@
 // ge:test tests/shooters_edge_q3_brain_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -73,6 +74,7 @@ struct Q3BrainArm {
   bool poor = false;    // a bot holding it feels poorly armed
   bool jumps = false;   // a bot with 3 rounds or more may blast-jump with it
   int32_t opens = 0;    // its turn when a button or a door must be shot (0: never; 1 first)
+  bool camps = false;   // a bot with 10 rounds or more for it may go and camp
   // In chat: the obituary numbers its kills carry, its name in a line (empty: `weapon`), and the
   // ending of the chat file's kinds its kills and deaths have of their own ("rail": `kill_rail`,
   // `death_rail`; empty: none).
@@ -106,6 +108,8 @@ struct Q3BrainArms {
   std::vector<Q3BrainFate> fates;
   // The class names of the powers a bot never starts to chat with.
   std::vector<std::string> busy_powers;
+  // A capture-the-flag game's flags by their names in the item list, the red team's first.
+  std::array<std::string, 2> flags;
 };
 
 // Quake III Arena's own rows.

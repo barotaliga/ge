@@ -27,6 +27,7 @@
 #include "progs/file.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
@@ -234,14 +235,12 @@ TEST(over_a_lossy_link_a_classic_client_s_file_keeps_every_command_sent) {
 }
 
 TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
+  CHECK(cn::qw_game().demo_pov != nullptr);  // the server core's sv_demo_pov drives it
   cn::QwServer s;
-  s.cfg.demo_pov = 0;
-  cn::qw_pov_open(s, "/tmp", "demos");
   CHECK(s.pov == nullptr);  // off: nothing
   const std::filesystem::path root = std::filesystem::temp_directory_path() / "ge_pov_test_folder";
   std::filesystem::remove_all(root);
-  s.cfg.demo_pov = 1;
-  cn::qw_pov_open(s, root.string(), "demos");
+  cn::qw_pov_set(s, true, (root / "demos" / "pov").string());
   CHECK(s.pov != nullptr && s.pov->dir == (root / "demos" / "pov").string());
   if (s.pov == nullptr) return;
   // A connection's file, ended: on disk under demo_name_pov, the teams as they stand.
@@ -281,6 +280,14 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   }
   CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann.qwd"));
   CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann_2.qwd"));
+  // Turned off with a file open: that file ends there, and every file is still due to the master.
+  cn::pov_sent(*s.pov, s, 5, packet, sizeof packet);
+  cn::qw_pov_set(s, false, "");
+  CHECK(s.pov == nullptr);
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_bob.qwd"));
+  int due = 0;
+  for (std::string p; cn::qw_pov_take(&s, p);) due++;
+  CHECK_MSG(due == 4, std::to_string(due));
   std::filesystem::remove_all(root);
 }
 

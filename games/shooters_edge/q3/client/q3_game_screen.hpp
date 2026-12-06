@@ -26,6 +26,7 @@
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_feed.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/q3/client/q3_loading.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
 #include "shooters_edge/q3/server/q3_map_level.hpp"
@@ -53,6 +54,8 @@ class Q3GameScreen final : public GameScreen {
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
+  bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
+                    int height) override;
   int view_size() const override { return view_share; }
   // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
   // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
@@ -61,6 +64,7 @@ class Q3GameScreen final : public GameScreen {
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
+  Q3Loading loading;              // the loading screen's picture of the level
   Q3HudFigures figures;           // its figures turned as models, each drawn when it changes
   Q3HudMemory memory;             // the moments remembered
   hud::Q3HudSwitches on;          // what the player turned on
@@ -106,8 +110,9 @@ class Q3GameScreen final : public GameScreen {
   int killed_at_ = 0;  // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
-  int32_t team_said_ = 0;  // the view's count of team lines as last taken
-  int32_t fights_ = 0;     // the view's "FIGHT!" count as last drawn
+  int32_t team_said_ = 0;              // the view's count of team lines as last taken
+  std::vector<hud::Q3HudMate> mates_;  // the view's team mates as the HUD reads them
+  int32_t fights_ = 0;                 // the view's "FIGHT!" count as last drawn
   // The zoom's ease (q3/defs/q3_view.hpp): the player's lens it leaves and the one it heads for
   // (degrees across), and when on the recording's clock (s; below 0: no change seen yet).
   mutable double lens_from_ = 0, lens_to_ = 0, lens_at_ = -1;

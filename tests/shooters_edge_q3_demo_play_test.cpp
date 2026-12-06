@@ -22,6 +22,7 @@
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
+#include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
@@ -325,6 +326,22 @@ TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
   CHECK(view != nullptr && view->vote_since == 0 && view->team_vote_since == 9150);
 }
 
+TEST(forced_figures_wear_the_team_figure_in_their_own_skins_and_come_off_again) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{"cs 548 \"n\\Bo\\t\\2\\model\\doom/blue\""}, {}, {}}), d, error));
+  const cl::DemoState& s = d.state;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
+  cl::q3_force_figures() = true;  // a team game: the team figure, each in his own skin
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "sarge" && s.skins[4] == "blue");
+  CHECK(s.figures[2] == "sarge" && s.skins[2].empty());
+  cl::q3_force_figures() = false;
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(s.figures[4] == "doom" && s.skins[4] == "blue" && s.figures[2] == "keel");
+}
+
 TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   cl::Demo d;
   std::string error;
@@ -340,6 +357,26 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   CHECK(view != nullptr && view->team_said == 11);
   CHECK(view->team_lines[size_t(10 % cl::kQ3TeamSaidKept)] == "(Bo): 9");
   CHECK(view->team_lines[size_t(3 % cl::kQ3TeamSaidKept)] == "(Bo): 2");
+}
+
+TEST(the_team_mates_told_of_and_the_levels_places_are_read) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{"cs 609 \"Red Base\"", "tinfo 2  3 1 85 30 2 2  7 0 -5 0 9 0"},
+                                 {"tinfo 3  4 1 50 50 3 0"}}),
+                      d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+  CHECK(view != nullptr && view->mates.size() == 2 && view->places.size() == 64);
+  if (view == nullptr || view->mates.size() != 2 || view->places.size() != 64) return;
+  CHECK(view->places[1] == "Red Base" && view->places[2].empty());
+  CHECK(view->mates[0].client == 3 && view->mates[0].place == 1 && view->mates[0].health == 85);
+  CHECK(view->mates[0].armour == 30 && view->mates[0].weapon == 2 && view->mates[0].powers == 2);
+  CHECK(view->mates[1].client == 7 && view->mates[1].health == -5 && view->mates[1].weapon == 9);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  view = cl::q3_demo_view(d.state);
+  // A line telling of three that holds one: the one it holds.
+  CHECK(view != nullptr && view->mates.size() == 1 && view->mates[0].client == 4);
 }
 
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {

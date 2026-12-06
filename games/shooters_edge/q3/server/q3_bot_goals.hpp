@@ -50,6 +50,8 @@ namespace shooters_edge::server {
 // A goal's flags (bits).
 namespace q3gfl {
 inline constexpr int32_t kItem = 1, kRoam = 2, kDropped = 4;
+// A brain's own: the water's surface, when it went for air (the library sets none of its own).
+inline constexpr int32_t kAir = 128;
 }  // namespace q3gfl
 // A level item's flags (bits).
 namespace q3ifl {

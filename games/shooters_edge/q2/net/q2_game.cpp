@@ -197,13 +197,6 @@ constexpr gs::GameRule kRules[] = {
      "An address every newcomer is first sent to and must come back from, with a setting it must "
      "bring back; from the next map.",
      nullptr, "empty: none (the default); an address: clients reconnect to it first", false},
-    {"sv_demo_pov",
-     "Whether the server writes every player's own client recording, as if each had typed record "
-     "as he joined.",
-     nullptr,
-     "0: off (the default); 1: one recording a player, from his first packet to his last, in the "
-     "demo folder's pov folder",
-     true, "sv_mvd"},
     {"sv_maxmsglen",
      "The largest packet a player whose game speaks the newer protocols may ask for, in bytes.",
      nullptr, "0: what the player asks; 512..4086: at most that many (1390 the default)", false},
@@ -1674,6 +1667,11 @@ const gs::ServerGame& make() {
     s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
     s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;
+    s.demo_pov = [](void* game, bool on, const std::string& folder, std::string&) {
+      Game& gm = *static_cast<Game*>(game);
+      if (gm.net) q2_pov_set(*gm.net, on, folder);  // sv_demo_pov, the core's
+      return true;
+    };
     s.recording_done = [](void* game, std::string& path) {  // the game's own recordings, packed
       Game& gm = *static_cast<Game*>(game);
       return gm.net && (shooters_edge::client::demo_done_take(gm.net->mvd.done, path) ||

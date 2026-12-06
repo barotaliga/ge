@@ -22,16 +22,21 @@ void put_u32(std::vector<uint8_t>& b, uint32_t v) {
 
 }  // namespace
 
-void q2_pov_open(Q2NetServer& s) {
-  if (s.cfg.demo_pov == 0) return;
-  s.pov = std::make_shared<Q2PovRecorder>();
+void q2_pov_set(Q2NetServer& s, bool on, const std::string& dir) {
+  if (!on) {
+    if (s.pov)  // each open file ended; the recorder stays for the files still due
+      for (int i = 0; i < sh::kMaxClients; i++) q2_pov_end(s, i);
+    if (s.pov) s.pov->on = false;
+    return;
+  }
+  if (!s.pov) s.pov = std::make_shared<Q2PovRecorder>();
+  s.pov->on = true;
   s.pov->files.name_template = s.cfg.demo_name_pov;
-  if (!s.cfg.mvd.demos.empty())
-    s.pov->files.dir = (std::filesystem::path(s.cfg.mvd.demos) / "pov").string();
+  s.pov->files.dir = dir;
 }
 
 void q2_pov_sent(Q2NetServer& s, int slot, std::span<const uint8_t> payload) {
-  if (!s.pov) return;
+  if (!s.pov || !s.pov->on) return;
   const Q2NetClient& c = s.clients[slot];
   Q2PovSeat& seat = s.pov->seats[slot];
   if (seat.on && seat.userid != c.userid) q2_pov_end(s, slot);

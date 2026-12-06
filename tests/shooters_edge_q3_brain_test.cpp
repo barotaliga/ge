@@ -1,15 +1,19 @@
 // Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
 // bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
-// the game's bot folder handed to the shared bots.
+// the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
+// taken up again and the line for what a bot is doing; a map's own rules for its crusher.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
-// ge:keywords opening-weapon held-items bot-chat easy-name
+// ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
+// ge:keywords map-script crusher-button
 // ge:skill bots shooter
 #include <memory>
 #include <set>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -19,10 +23,12 @@
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
 namespace sh = ge::shooter;
+namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
 namespace cl = shooters_edge::client;
@@ -47,6 +53,10 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   }
   CHECK(keen == 7);
   CHECK(jumps == 1 && close == 1);
+  int camps = 0;
+  for (const sv::Q3BrainArm& a : arms.arms) camps += a.camps ? 1 : 0;
+  CHECK(camps == 3);
+  CHECK(!arms.flags[0].empty() && !arms.flags[1].empty() && arms.flags[0] != arms.flags[1]);
 }
 
 // Each obituary number belongs to one weapon row or one death no weapon deals; a weapon's own
@@ -153,6 +163,56 @@ TEST(what_a_bot_holds_makes_it_keen_to_fight_or_run) {
   CHECK(sv::q3_brain_keenness(br, m) == 70);
 }
 
+// A flag game's leader: both flags home, the half nearest the base defends and the farthest take
+// the flag; the team holding the enemy's flag guards home and keeps near its carrier; one mate
+// alone gets no order.
+TEST(a_flag_games_leader_splits_its_team_by_the_flags) {
+  using R = sv::Q3FlagRole;
+  using Plan = std::vector<std::pair<int32_t, R>>;
+  CHECK(sv::q3_brain_flag_plan({4}, -1, false, false, false).empty());
+  CHECK((sv::q3_brain_flag_plan({1, 2}, -1, false, false, false) ==
+         Plan{{1, R::defend}, {2, R::take}}));
+  CHECK((sv::q3_brain_flag_plan({1, 2, 3, 4}, -1, false, false, false) ==
+         Plan{{1, R::defend}, {2, R::defend}, {4, R::take}, {3, R::take}}));
+  CHECK((sv::q3_brain_flag_plan({1, 2, 3}, -1, false, false, true) ==
+         Plan{{1, R::defend}, {2, R::take}, {3, R::take}}));
+  // The team holds the enemy's flag (its carrier 3 among them): home guarded, the carrier kept
+  // near.
+  const Plan held = sv::q3_brain_flag_plan({1, 2, 3, 4, 5}, 3, false, true, false);
+  int escorts = 0;
+  for (const auto& [mate, role] : held) {
+    CHECK(mate != 3);
+    escorts += role == R::escort ? 1 : 0;
+  }
+  CHECK(escorts > 0);
+  // Both flags away with no carrier known: someone goes for each.
+  CHECK((sv::q3_brain_flag_plan({1, 2}, -1, true, true, false) == Plan{{1, R::take}}));
+}
+
+// An ordered task is remembered and taken up again with five minutes on it; the line for what a
+// bot does names the task.
+TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  std::string kind, word;
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "roaming" && word.empty());
+  CHECK(!sv::q3_brain_last_order(br, m));
+  sv::q3_brain_set_task(br, m, sv::Q3Task::camp_order, 3, true, 600);
+  CHECK(m.task.ordered && m.task.asker == 3 && m.task.until == 600);
+  m.last_order = m.task;
+  sv::q3_brain_set_task(br, m, sv::Q3Task::get_flag, -1, false, 60);
+  CHECK(!m.task.ordered && m.task.asker == m.client);
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "capturingflag");
+  m.task = {};
+  CHECK(sv::q3_brain_last_order(br, m));
+  CHECK(m.task.task == sv::Q3Task::camp_order && m.task.ordered && m.task.until == 300);
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "camping");
+}
+
 // A button is shot with the first loaded weapon in the rows' opening order; none loaded: none.
 TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   std::unique_ptr<Armed> a = armed();
@@ -173,6 +233,31 @@ TEST(a_button_is_shot_with_the_first_loaded_weapon_in_order) {
   int held = 0;
   for (const sv::Q3BrainHeld& h : a->br.arms.held) held += !h.item.empty() && h.below > 0 ? 1 : 0;
   CHECK(held == 2);
+}
+
+// A map's own rules are found by its name in any case; a crusher's button is shot from outside its
+// box while an enemy stands under it, never with a team mate there too.
+TEST(a_crusher_is_set_off_on_an_enemy_under_it_and_never_on_a_mate) {
+  CHECK(sv::q3_map_script("nomap") == nullptr);
+  const sv::Q3MapScript* plain = sv::q3_map_script("MPQ3TOURNEY6");
+  const sv::Q3MapScript* own = sv::q3_map_script("q3tourney6");
+  CHECK(plain != nullptr && own != nullptr);
+  if (plain == nullptr || own == nullptr) return;
+  CHECK(plain->no_bobbing && !plain->crusher);
+  CHECK(own->no_bobbing && own->crusher);
+  sv::Q3Crusher c;
+  c.lo = {700, 200, 670};
+  c.hi = {960, 470, 760};
+  c.found = true;
+  const sh::Vec3f outside{300, 350, 900}, below{800, 300, 600}, beside{1000, 300, 600};
+  const sv::Q3Body enemy{below, false}, mate{below, true}, away{beside, false};
+  const std::vector<sv::Q3Body> one{enemy}, both{enemy, mate}, far{away};
+  CHECK(sv::q3_map_crusher_wanted(c, outside, one));
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, both));
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, far));
+  CHECK(!sv::q3_map_crusher_wanted(c, below, one));  // never from under it
+  c.found = false;
+  CHECK(!sv::q3_map_crusher_wanted(c, outside, one));
 }
 
 std::shared_ptr<sv::Q3ScenarioHall> g_hall;
@@ -198,6 +283,56 @@ sv::RulesRunner hall_rules(sv::MapSpec& spec) {
 // Without the game's bot folder no mind is made: the seat says why, a think stands still looking
 // where it was turned, the bot is played by the shared bots and says so, and a mind left after its
 // brains are gone is let go quietly.
+// Another game's weapon in a slot is fought as the folder weapon whose shot it is nearest: a
+// nail as the plasma gun, pellets as the shotgun, a cut as the gauntlet, a lobbed grenade as the
+// grenade launcher, a big slow ball as the rocket launcher.
+TEST(a_worn_weapon_is_fought_like_the_weapon_whose_shot_is_nearest) {
+  constexpr int32_t kCut = 0, kBullet = 1, kPellets = 2, kGrenade = 3, kRocket = 4, kBeam = 5,
+                    kRail = 6, kPlasma = 7;
+  const sv::Q3ShotLook folder[] = {
+      {.damage = 50, .close = true},
+      {.damage = 8},
+      {.damage = 110, .scatters = true},
+      {.speed = 700, .radius = 160, .damage = 120, .lobbed = true},
+      {.speed = 900, .radius = 120, .damage = 100},
+      {.damage = 24},
+      {.damage = 100},
+      {.speed = 2000, .radius = 20, .damage = 20},
+      {.radius = 100, .damage = 40},
+  };
+  const auto like = [&folder](const sv::Q3Wear* wear, int weapon) {
+    const sv::Q3WornShot shot = sv::q3_worn_shot(*wear->arm[weapon]);
+    return sv::q3_brain_fights_like({.speed = shot.speed,
+                                     .radius = shot.radius,
+                                     .damage = shot.damage,
+                                     .scatters = shot.pellets > 1,
+                                     .lobbed = shot.falls,
+                                     .close = shot.melee},
+                                    folder);
+  };
+  const sv::Q3Wear* q1 = sv::q3_wear("q1");
+  const sv::Q3Wear* q2 = sv::q3_wear("q2");
+  CHECK(q1 != nullptr && q2 != nullptr);
+  if (q1 == nullptr || q2 == nullptr) return;
+  CHECK(like(q1, gc::kQ3Gauntlet) == kCut);        // the axe
+  CHECK(like(q1, gc::kQ3Machinegun) == kPellets);  // the shotgun
+  CHECK(like(q1, gc::kQ3Shotgun) == kPellets);     // the super shotgun
+  CHECK(like(q1, gc::kQ3GrenadeLauncher) == kGrenade);
+  CHECK(like(q1, gc::kQ3RocketLauncher) == kRocket);
+  CHECK(like(q1, gc::kQ3LightningGun) == kBeam);
+  CHECK(like(q1, gc::kQ3Railgun) == kPlasma);    // the super nailgun
+  CHECK(like(q1, gc::kQ3PlasmaGun) == kPlasma);  // the nailgun
+  CHECK(like(q2, gc::kQ3Gauntlet) == kPlasma);   // the blaster
+  CHECK(like(q2, gc::kQ3Machinegun) == kBullet);
+  CHECK(like(q2, gc::kQ3Shotgun) == kPellets);
+  CHECK(like(q2, gc::kQ3LightningGun) == kBullet);  // the chaingun
+  CHECK(like(q2, gc::kQ3Railgun) == kRail);
+  CHECK(like(q2, gc::kQ3PlasmaGun) == kPlasma);  // the hyperblaster
+  CHECK(like(q2, gc::kQ3Bfg) == kRocket);
+  CHECK(sv::q3_brain_fights_like({.damage = 20, .close = true}, std::span(folder).subspan(1)) ==
+        -1);
+}
+
 TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   sv::MapSpec spec;
   sv::RulesRunner r = hall_rules(spec);
