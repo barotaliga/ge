@@ -25,6 +25,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
@@ -200,6 +201,15 @@ const Scene kScenes[] = {
      "The rows in the left half; to their right the four maps that hold the picked one, each "
      "picture over its name (the packs' picture of an unknown map where they hold none).",
      "The second map is under the selection picture, its name yellow; MAP is the focused row."},
+    {"hostctf",
+     {"multi", "host"},
+     "capturelimit",
+     false,
+     false,
+     "GAME SERVER, A FLAG GAME'S LIMITS",
+     "Capture the flag picked: CAPTURE LIMIT stands lit where FRAG LIMIT is dimmed, and "
+     "FRIENDLY FIRE is offered as in every team game.",
+     "FRAG LIMIT is dim; CAPTURE LIMIT reads 8 and is focused; FRIENDLY FIRE is lit."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -208,6 +218,22 @@ const Scene kScenes[] = {
      "ADD BOTS, IN AN ARENA",
      "A bot of the packs' lists by name, its skill in the game's five words, its side, ACCEPT.",
      "BOT is focused and names a bot of the lists; SKILL reads BRING IT ON; TEAM reads FREE."},
+    {"removebots",
+     {"game", "removebots"},
+     "bot",
+     true,
+     false,
+     "REMOVE BOTS, IN AN ARENA",
+     "The bots of the match joined by name, two of one name told apart, and DELETE.",
+     "BOT is focused and reads SARGE; DELETE is lit under it."},
+    {"orders",
+     {"game", "orders"},
+     "order",
+     true,
+     false,
+     "TEAM ORDERS, IN A FLAG GAME",
+     "Everyone or one of the team's bots, then an order of the flag game, said in team chat.",
+     "WHO reads Everyone; ORDER is focused and reads DEFEND THE BASE; GIVE ORDER is lit."},
 };
 
 gl::Picture draw(const sm::Q3MenuArt& art, const ui::Menu& menu, const sm::OwnLookFrame& frame,
@@ -279,6 +305,19 @@ void run(gl::Lab& lab) {
         map->choices = {"q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5", "q3dm6"};
         map->choice = 1;
       }
+    // The hosting page's game type and the limits it plays by, as `fill_host` leaves them: a
+    // free for all's, or a flag game's in its own scene.
+    if (ui::Page* host = menu.page("host"); host != nullptr) {
+      const bool flags = std::string_view(s.id) == "hostctf";
+      if (ui::Item* type = host->find("g_gametype"); type != nullptr) type->choice = flags ? 3 : 0;
+      if (ui::Item* frags = host->find("fraglimit"); frags != nullptr) frags->disabled = flags;
+      if (ui::Item* captures = host->find("capturelimit"); captures != nullptr) {
+        captures->disabled = !flags;
+        captures->choice = 5;
+      }
+      if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
+        friendly->disabled = !flags;
+    }
     // CHOOSE LEVEL's rows, as the arena lists fill them.
     if (ui::Page* single = menu.page("single"); single != nullptr) {
       const auto set = [&](const char* id, std::vector<std::string> words, int choice, bool dim) {
@@ -327,6 +366,22 @@ void run(gl::Lab& lab) {
         bot->choice = 0;
       }
       if (ui::Item* side = add->find("side"); side != nullptr) side->choices = {"FREE"};
+    }
+    // REMOVE BOTS's and TEAM ORDERS's rows, as the match joined fills them.
+    if (ui::Page* remove = menu.page("removebots"); remove != nullptr)
+      if (ui::Item* bot = remove->find("bot"); bot != nullptr) {
+        bot->choices = {"Sarge", "Sarge#2", "Anarki"};
+        bot->choice = 0;
+      }
+    if (ui::Page* orders = menu.page("orders"); orders != nullptr) {
+      if (ui::Item* who = orders->find("who"); who != nullptr) {
+        who->choices = {"Everyone", "Sarge", "Anarki"};
+        who->choice = 0;
+      }
+      if (ui::Item* order = orders->find("order"); order != nullptr) {
+        order->choices = shooters_edge::hud::q3_order_names(4);
+        order->choice = 1;
+      }
     }
     if (s.focus[0] != 0)
       menu.focus(s.focus);

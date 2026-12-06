@@ -64,6 +64,12 @@ TEST(each_event_leaves_its_own) {
   q3_effects_start(ask, 0, live);
   CHECK(live.size() == 1);
   live.clear();
+  // The player's cg_railTrailTime keeps the line longer.
+  ask.rail_ms = 1500;
+  q3_effects_start(ask, 0, live);
+  CHECK(live.size() == 1 && live[0].life_ms == 1500);
+  live.clear();
+  ask.rail_ms = 400;
   // A missile in a body: blood, and the burst for a rocket but not for plasma.
   // The blood is of the one struck: a missile names them as its other entity, a bullet in
   // its parameter; anything that is no player is nobody's.

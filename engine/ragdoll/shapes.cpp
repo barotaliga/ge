@@ -1,0 +1,231 @@
+// The built-in shapes' tables and the fit of a shape to a mesh: the box laid over the mesh's extent
+// in the creature's frame, then two passes drawing each joint halfway to the points nearest it.
+//
+// ge:summary The built-in ragdoll shapes' tables and fit_shape's box and nearest-point passes
+// ge:keywords ragdoll shape biped quadruped chain lump fit fit_shape joints bones thickness
+// ge:skill assets
+// ge:test tests/ragdoll_body_test.cpp
+#include "ragdoll/shapes.hpp"
+
+#include <limits>
+
+#include "detail/vec.hpp"
+
+namespace ge::ragdoll {
+
+namespace {
+
+using core::Vec3;
+using detail::add;
+using detail::cross;
+using detail::dot;
+using detail::mad;
+using detail::mul;
+using detail::sub;
+
+// A body of a pelvis, a spine and a neck, two legs hung off the pelvis by short hip bones and two
+// arms off the top of the spine by collarbones: the joint table is laid out the same for a biped
+// and a quadruped, so their bones and limits are too.
+Shape limbed(const char* name, const std::array<JointDef, 15>& joints, bool hinges) {
+  Shape s;
+  s.name = name;
+  s.joints = 15;
+  for (int32_t i = 0; i < 15; ++i) s.joint[i] = joints[i];
+  // pelvis 0, chest 1, head 2, hip l/r 3 6, knee 4 7, foot 5 8, shoulder 9 12, elbow 10 13,
+  // hand 11 14.
+  const BoneDef bones[] = {
+      {0, 1, 0.26},   {1, 2, 0.08},  {0, 3, 0.04},   {3, 4, 0.10},   {4, 5, 0.055},
+      {0, 6, 0.04},   {6, 7, 0.10},  {7, 8, 0.055},  {1, 9, 0.03},   {9, 10, 0.03},
+      {10, 11, 0.02}, {1, 12, 0.03}, {12, 13, 0.03}, {13, 14, 0.02},
+  };
+  s.bones = 14;
+  for (int32_t i = 0; i < 14; ++i) s.bone[i] = bones[i];
+  const int8_t knee = hinges ? 1 : 0, elbow = hinges ? -1 : 0;
+  const LimitDef limits[] = {
+      {110, 180, 0, 1, 0},       // the neck on the spine
+      {-1, -1, 0, 2, 0},         // the hips held to the spine
+      {-1, -1, 0, 5, 0},         //
+      {45, 165, 2, 3, 0},        // a thigh on its hip
+      {35, 180, 3, 4, knee},     // a knee
+      {45, 165, 5, 6, 0},        //
+      {35, 180, 6, 7, knee},     //
+      {-1, -1, 0, 8, 0},         // the collarbones held to the spine
+      {-1, -1, 0, 11, 0},        //
+      {30, 175, 8, 9, 0},        // an upper arm on its collarbone
+      {25, 180, 9, 10, elbow},   // an elbow
+      {30, 175, 11, 12, 0},      //
+      {25, 180, 12, 13, elbow},  //
+  };
+  s.limits = 13;
+  for (int32_t i = 0; i < 13; ++i) s.limit[i] = limits[i];
+  return s;
+}
+
+Shape make_biped() {
+  return limbed("biped",
+                {{{"pelvis", 0, 0.50, 0},
+                  {"chest", 0, 0.74, 0},
+                  {"head", 0, 0.93, 0},
+                  {"hip_l", -0.10, 0.48, 0},
+                  {"knee_l", -0.11, 0.26, 0.02},
+                  {"foot_l", -0.11, 0.03, 0},
+                  {"hip_r", 0.10, 0.48, 0},
+                  {"knee_r", 0.11, 0.26, 0.02},
+                  {"foot_r", 0.11, 0.03, 0},
+                  {"shoulder_l", -0.20, 0.77, 0},
+                  {"elbow_l", -0.30, 0.60, 0},
+                  {"hand_l", -0.33, 0.45, 0.05},
+                  {"shoulder_r", 0.20, 0.77, 0},
+                  {"elbow_r", 0.30, 0.60, 0},
+                  {"hand_r", 0.33, 0.45, 0.05}}},
+                true);
+}
+
+Shape make_quadruped() {
+  return limbed("quadruped",
+                {{{"pelvis", 0, 0.62, -0.35},
+                  {"chest", 0, 0.65, 0.25},
+                  {"head", 0, 0.85, 0.46},
+                  {"hip_l", -0.18, 0.60, -0.35},
+                  {"knee_l", -0.18, 0.32, -0.38},
+                  {"foot_l", -0.18, 0.02, -0.35},
+                  {"hip_r", 0.18, 0.60, -0.35},
+                  {"knee_r", 0.18, 0.32, -0.38},
+                  {"foot_r", 0.18, 0.02, -0.35},
+                  {"shoulder_l", -0.18, 0.62, 0.25},
+                  {"elbow_l", -0.18, 0.32, 0.27},
+                  {"paw_l", -0.18, 0.02, 0.27},
+                  {"shoulder_r", 0.18, 0.62, 0.25},
+                  {"elbow_r", 0.18, 0.32, 0.27},
+                  {"paw_r", 0.18, 0.02, 0.27}}},
+                false);
+}
+
+Shape make_chain() {
+  Shape s;
+  s.name = "chain";
+  s.joints = 5;
+  const char* names[] = {"tail", "back", "middle", "front", "nose"};
+  for (int32_t i = 0; i < 5; ++i) s.joint[i] = {names[i], 0, 0.5, -0.45 + 0.225 * i};
+  s.bones = 4;
+  for (int32_t i = 0; i < 4; ++i)
+    s.bone[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(i + 1), 0.25};
+  s.limits = 3;
+  for (int32_t i = 0; i < 3; ++i)
+    s.limit[i] = {120, 180, static_cast<uint8_t>(i), static_cast<uint8_t>(i + 1), 0};
+  return s;
+}
+
+Shape make_lump() {
+  Shape s;
+  s.name = "lump";
+  s.joints = 2;
+  s.joint[0] = {"back", 0, 0.5, -0.35};
+  s.joint[1] = {"front", 0, 0.5, 0.35};
+  s.bones = 1;
+  s.bone[0] = {0, 1, 1};
+  return s;
+}
+
+// The distance from `p` to the segment a..b.
+double segment_distance(const Vec3& p, const Vec3& a, const Vec3& b) {
+  const Vec3 ab = sub(b, a);
+  const double l2 = dot(ab, ab);
+  double t = l2 > 0 ? dot(sub(p, a), ab) / l2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return detail::length(sub(p, mad(a, ab, t)));
+}
+
+}  // namespace
+
+const Shape& biped() {
+  static const Shape s = make_biped();
+  return s;
+}
+const Shape& quadruped() {
+  static const Shape s = make_quadruped();
+  return s;
+}
+const Shape& chain() {
+  static const Shape s = make_chain();
+  return s;
+}
+const Shape& lump() {
+  static const Shape s = make_lump();
+  return s;
+}
+
+const Shape* shape_by_name(std::string_view name) {
+  for (const Shape* s : {&biped(), &quadruped(), &chain(), &lump()})
+    if (name == s->name) return s;
+  return nullptr;
+}
+
+Fit fit_shape(const Shape& shape, std::span<const Vec3> points, const Frame& frame) {
+  Fit f;
+  f.up = frame.up;
+  f.forward = frame.forward;
+  const Vec3 right = cross(frame.up, frame.forward);
+  constexpr double kBig = std::numeric_limits<double>::max();
+  double lo[3] = {kBig, kBig, kBig}, hi[3] = {-kBig, -kBig, -kBig};
+  for (const Vec3& p : points) {
+    const Vec3 d = sub(p, frame.origin);
+    const double c[3] = {dot(d, right), dot(d, frame.up), dot(d, frame.forward)};
+    for (int k = 0; k < 3; ++k) {
+      lo[k] = c[k] < lo[k] ? c[k] : lo[k];
+      hi[k] = c[k] > hi[k] ? c[k] : hi[k];
+    }
+  }
+  if (points.empty()) {
+    lo[0] = -0.5, lo[1] = 0, lo[2] = -0.5;
+    hi[0] = 0.5, hi[1] = 1, hi[2] = 0.5;
+  }
+  f.height = hi[1] - lo[1] > 0 ? hi[1] - lo[1] : 1;
+  for (int32_t j = 0; j < shape.joints; ++j) {
+    const JointDef& d = shape.joint[j];
+    Vec3 w = frame.origin;
+    w = mad(w, right, lo[0] + (d.x + 0.5) * (hi[0] - lo[0]));
+    w = mad(w, frame.up, lo[1] + d.y * (hi[1] - lo[1]));
+    w = mad(w, frame.forward, lo[2] + (d.z + 0.5) * (hi[2] - lo[2]));
+    f.joint[j] = w;
+  }
+  // Two passes: each joint halfway to the middle of the points nearest it.
+  for (int pass = 0; pass < 2; ++pass) {
+    std::array<Vec3, kMaxJoints> sum{};
+    std::array<int32_t, kMaxJoints> n{};
+    for (const Vec3& p : points) {
+      int32_t best = 0;
+      double best_d = kBig;
+      for (int32_t j = 0; j < shape.joints; ++j) {
+        const Vec3 d = sub(p, f.joint[j]);
+        const double dd = dot(d, d);
+        if (dd < best_d) best_d = dd, best = j;
+      }
+      sum[best] = add(sum[best], p);
+      ++n[best];
+    }
+    for (int32_t j = 0; j < shape.joints; ++j)
+      if (n[j] > 0) f.joint[j] = mul(add(f.joint[j], mul(sum[j], 1.0 / n[j])), 0.5);
+  }
+  // Each bone's thickness: the mean distance from its axis of the points nearest it.
+  std::array<double, kMaxBones> sum{};
+  std::array<int32_t, kMaxBones> n{};
+  for (const Vec3& p : points) {
+    int32_t best = 0;
+    double best_d = kBig;
+    for (int32_t b = 0; b < shape.bones; ++b) {
+      const double d = segment_distance(p, f.joint[shape.bone[b].a], f.joint[shape.bone[b].b]);
+      if (d < best_d) best_d = d, best = b;
+    }
+    sum[best] += best_d;
+    ++n[best];
+  }
+  for (int32_t b = 0; b < shape.bones; ++b) {
+    double t = n[b] > 0 ? sum[b] / n[b] : 0.05 * f.height;
+    t = t < 0.02 * f.height ? 0.02 * f.height : t > 0.3 * f.height ? 0.3 * f.height : t;
+    f.thickness[b] = t;
+  }
+  return f;
+}
+
+}  // namespace ge::ragdoll

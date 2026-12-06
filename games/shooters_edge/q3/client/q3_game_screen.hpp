@@ -29,6 +29,7 @@
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/client/q3_loading.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
 #include "shooters_edge/q3/server/q3_map_level.hpp"
 
@@ -42,6 +43,10 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 // The match's half of the HUD's input from a frame: the game's kind and limits, the scores, the
 // clock's zero, the warm-up, the flags, the vote, and every player's name, head and picture.
 void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in);
+
+// Who is in a joined match, for the in-game pages (q3/hud/q3_roster.hpp): every player with a
+// name, by slot, side and bot skill, the window's own slot and the game type.
+void q3_roster_of(const DemoState& ds, const Q3DemoView& view, hud::Q3Roster& roster);
 
 // cg_viewsize under 100 (`share`): the border round the smaller view (screen_2d.hpp's view_rect)
 // tiled with the game's gfx/2d/backtile, a tile 64 pixels square from the window's top left.
