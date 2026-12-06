@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <bitset>
+#include <cstdio>
 #include <cstdlib>
 
 #include "net/address.hpp"
@@ -90,6 +91,9 @@ void write_own_strings(Q3Serve& s, bool tell) {
   system += "\\pmove_msec\\" + std::to_string(set.pmove_msec);
   // Another game's weapons in the slots: a client runs their clocks in its own prediction.
   if (set.wear != nullptr) system += "\\sv_wear\\" + std::string(set.wear->id);
+  char speed[32];
+  std::snprintf(speed, sizeof speed, "%g", s.timescale);
+  system += "\\timescale\\" + std::string(speed);
   if (tell) {
     // A player whose entity is flagged against it is not told the server info's changes.
     uint64_t not_to = 0;
