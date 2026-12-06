@@ -75,7 +75,26 @@ void watch_view(const void* w, int player, std::vector<uint8_t>& out) {
     out = watch.views[static_cast<size_t>(player)];
 }
 
+int16_t short_at(const std::vector<uint8_t>& v, size_t at) {
+  return static_cast<int16_t>(static_cast<uint16_t>(v[at] | (v[at + 1] << 8)));
+}
+
+// A slot's place off its view's bytes: origin in eighths at 1, view angles at 7, health at 20.
+void watch_place(const void* w, int slot, shooters_edge::server::WatchPlace& out) {
+  const Watch& watch = *static_cast<const Watch*>(w);
+  if (slot < 0 || slot >= kQ2ViewSlots) return;
+  const std::vector<uint8_t>& v = watch.views[static_cast<size_t>(slot)];
+  if (v.size() < kViewBytes || v[0] != 1) return;
+  out.in = true;
+  out.origin = {short_at(v, 1) / 8.0f, short_at(v, 3) / 8.0f, short_at(v, 5) / 8.0f};
+  out.pitch = static_cast<float>(short_at(v, 7)) * (360.0f / 65536.0f);
+  out.yaw = static_cast<float>(short_at(v, 9)) * (360.0f / 65536.0f);
+  out.alive = short_at(v, 20) > 0;
+}
+
 }  // namespace
+
+shooters_edge::server::WatchPlaceFn q2_watch_place() { return watch_place; }
 
 void q2_player_view(const sv::RulesCommon& c, int slot, std::vector<uint8_t>& out) {
   const sv::RulesWorld& world = c.world;

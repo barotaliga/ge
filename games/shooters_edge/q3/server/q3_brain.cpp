@@ -293,6 +293,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
     q3_bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
     br.map_ok = q3_bots_load_map(br.lib, s.game.set.map_name) == 0;
   }
+  q3_brain_wear_physics(br);
   br.frame_ms = -1;
   for (auto& m : br.minds)
     if (m) {

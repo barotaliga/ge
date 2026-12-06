@@ -28,6 +28,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/server/watch_place.hpp"
 
 namespace shooters_edge::net {
 
@@ -47,5 +48,8 @@ void q3_serve_tv_keyframe(Q3ServeTv& tv, Q3Serve& serve, std::vector<uint8_t>& o
 void q3_serve_player_view(const Q3Serve& serve, int player, std::vector<uint8_t>& out);
 // The watch hooks filled in: a kept state per watcher, a player's view off it.
 void q3_watch_hooks(ge::server::ServerGame& g);
+// A player's place off a watcher's kept match (server/watch_place.hpp): his own state's origin,
+// velocity and view; alive while he moves normally with health over 0.
+shooters_edge::server::WatchPlaceFn q3_watch_place();
 
 }  // namespace shooters_edge::net
