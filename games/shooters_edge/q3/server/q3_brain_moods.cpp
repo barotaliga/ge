@@ -93,12 +93,16 @@ void choose_ways(Q3Brains& br, Q3Mind& m, bool jumps) {
   const int32_t here = q3_brain_contents(br, feet);
   if ((here & (gc::kQ3Lava | gc::kQ3Slime)) != 0) m.allowed |= q3tfl::kLava | q3tfl::kSlime;
   if (jumps && q3_brain_wants_rocket_jump(br, m)) m.allowed |= q3tfl::kRocketJump;
+  if (m.mood != Q3Mood::fighting) q3_brain_map_script(br, m);
 }
 
 Q3BotLib& lib(Q3Brains& br) { return *br.lib.lib; }
 
-// Whether the mind is where `goal` is: touching it, an item seen gone, or over it in its area.
+// Whether the mind is where `goal` is: touching it, an item seen gone, or over it in its area;
+// air breathed, for the water's surface.
 bool reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
+  if ((goal.flags & q3gfl::kAir) != 0)
+    return q3_bot_touching_goal(m.origin, goal) || q3_brain_got_air(br, m);
   if (q3_bot_touching_goal(m.origin, goal)) {
     if ((goal.flags & (q3gfl::kItem | q3gfl::kDropped)) == q3gfl::kItem)
       q3_bot_avoid_goal(m.goals, br.lib.items, goal.number, -1, q3_brain_now(br));
@@ -142,10 +146,11 @@ bool long_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& goal) {
   return q3_bot_top_goal(m.goals, goal);
 }
 
-// A near item worth the detour from `keep` (at most `range` hundredths of a second), pushed over it
-// when there is one.
+// Air when it needs some, else a near item worth the detour from `keep` (at most `range`
+// hundredths of a second), pushed over it when there is one.
 bool near_goal(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float range = kNearRange) {
-  if (!q3_bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed,
+  if (!q3_brain_go_for_air(br, m, keep, range) &&
+      !q3_bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed,
                                keep, range))
     return false;
   q3_bot_reset_last_avoid_way(m.move);
@@ -716,5 +721,10 @@ bool q3_brain_reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   return reached(br, m, goal);
 }
 void q3_brain_look_along(Q3Mind& m, sh::Vec3f dir) { look_along(m, dir); }
+void q3_brain_seek_near(Q3Brains& br, Q3Mind& m, float seconds) {
+  q3_bot_reset_last_avoid_way(m.move);
+  m.near_until = q3_brain_now(br) + seconds;
+  enter(br, m, Q3Mood::seeking_near);
+}
 
 }  // namespace shooters_edge::server

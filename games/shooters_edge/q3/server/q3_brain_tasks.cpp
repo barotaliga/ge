@@ -58,6 +58,8 @@ constexpr float kHelpNear = 100, kDefendNear = 70, kDefendAway = 350, kCampNear 
 constexpr int32_t kCampTravelMost = 150;  // hundredths of a second to the nearest camp spot
 constexpr int32_t kCampRounds = 10;
 constexpr float kKeenEnough = 50, kCamperLeast = 0.1f, kCamperAlways = 0.99f, kFacingDot = 0.7f;
+constexpr float kAirRange = 400;  // hundredths of a second a bot kept near swims for air
+constexpr float kAirSeconds = 8;  // and how long it may take
 
 float now_of(const Q3Brains& br) { return q3_brain_now(br); }
 
@@ -201,6 +203,11 @@ Q3TaskGoal accompany(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
         q3_brain_look_along(m, to_mate);
       else
         look_around(br, m);
+      // Kept near under water: up for air, then back.
+      if (m.mood == Q3Mood::seeking && q3_brain_go_for_air(br, m, &m.task.goal, kAirRange)) {
+        q3_brain_seek_near(br, m, kAirSeconds);
+        return Q3TaskGoal::stay;
+      }
       q3_bot_reset_avoid_ways(m.move);
       return Q3TaskGoal::stay;
     }
