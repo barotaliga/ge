@@ -169,12 +169,16 @@ RulesRunner q3_runner(std::unique_ptr<Q3Server> s);
 // The rules behind a runner, or null when the runner runs another game's.
 Q3Server* q3_of(const RulesRunner& r);
 
-// The bots the server's files list (`g_botsFile`'s list, else the game's own), and whether bots
-// may be added (`bot_enable`).
+// The bots the server's files list (`g_botsFile`'s list, else the game's own), and whether the
+// shared bots may be added (`bot_enable`; never under a mod's own rules, which seat their own).
 std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s);
 bool q3_bots_enabled(const Q3Server& s);
 // A bot seated in `slot` under `name`, joining with `info`'s pairs (its skill, handicap, model).
 void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info);
+// A slot for a bot a mod's own rules add (`Q3ModHost::seat_bot`): the first free one the host
+// lets them take too, held as theirs (`ClientInfo::own_bot`); -1 when none is. And one given back.
+int32_t q3_take_bot_slot(Q3Server& s);
+void q3_give_back_bot_slot(Q3Server& s, int slot);
 
 // The shared command as the game's own, for player `slot` (see the header).
 gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd);

@@ -38,12 +38,15 @@ namespace sv = shooters_edge::server;
 constexpr int32_t kEnts = 1024, kEntSize = 528, kEntCount = 16, kMarker = 9;
 constexpr int32_t kClients = kEnts + 64 * kEntSize, kClientSize = 600;
 constexpr int32_t kDataEnd = kClients + 64 * kClientSize;
-constexpr int32_t kInUse = 520, kClass = 524, kConnectedAt = 468, kTrTime = 16;
+constexpr int32_t kInUse = 520, kClass = 524, kConnectedAt = 468, kTrTime = 16, kFlags = 8,
+                  kSvFlags = 424, kBroadcast = 0x20;
 
 struct Texts {
-  int32_t hello, hall, marker, full, scripts, bot;
+  int32_t hello, hall, marker, full, scripts, bot, hello_bots, thought;
 };
 constexpr int32_t kListAt = kDataEnd + 8192, kListSize = 14;  // where a folder is listed
+// Its bot's slot, the line its player was sent and its command (all zero).
+constexpr int32_t kBotAt = kListAt + 64, kHeardAt = kListAt + 128, kCommandAt = kListAt + 256;
 
 // A call to the server's call `n` with the arguments already placed.
 void call(gp::QvmAsm& m, int32_t n) { m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop); }
@@ -58,8 +61,14 @@ std::vector<uint8_t> test_module() {
     m.lit.push_back('\0');
     return at;
   };
-  const Texts t{text("the test mod's rules are here\n"), text("Mod Hall"), text("mod_marker"),
-                text("No room for you here."),           text("scripts"),  text(".bot")};
+  const Texts t{text("the test mod's rules are here\n"),
+                text("Mod Hall"),
+                text("mod_marker"),
+                text("No room for you here."),
+                text("scripts"),
+                text(".bot"),
+                text("hello bots\n"),
+                text("the bot thought\n")};
   m.bss = 65536;
   const int32_t marker = kEnts + kMarker * kEntSize;
   const auto when = [&](int32_t command) {  // the branch past this command's part, to patch
@@ -83,6 +92,7 @@ std::vector<uint8_t> test_module() {
   m.op(gp::kOpConst, marker).op(gp::kOpConst, kMarker).op(gp::kOpStore4);
   m.op(gp::kOpConst, marker + kInUse).op(gp::kOpConst, 1).op(gp::kOpStore4);
   m.op(gp::kOpConst, marker + kClass).op(gp::kOpConst, t.marker).op(gp::kOpStore4);
+  m.op(gp::kOpConst, marker + kSvFlags).op(gp::kOpConst, kBroadcast).op(gp::kOpStore4);
   m.op(gp::kOpConst, marker).op(gp::kOpArg, 8);
   call(m, 30);
   give(0);
@@ -96,6 +106,29 @@ std::vector<uint8_t> test_module() {
   m.patch(not_second, m.here());
   m.op(gp::kOpLocal, 44).op(gp::kOpLoad4).op(gp::kOpConst, kClientSize).op(gp::kOpMuli);
   m.op(gp::kOpConst, kClients + kConnectedAt).op(gp::kOpAdd).op(gp::kOpConst, 2).op(gp::kOpStore4);
+  give(0);
+  m.patch(skip, m.here());
+  // A player's command: a line printed.
+  skip = when(7);
+  m.op(gp::kOpConst, t.thought).op(gp::kOpArg, 8);
+  call(m, 0);
+  give(0);
+  m.patch(skip, m.here());
+  // The bots' frame: the line its bot's player was sent printed, its command run, and the first
+  // entity it is shown written into the marker's flags.
+  skip = when(10);
+  m.op(gp::kOpConst, kBotAt).op(gp::kOpLoad4).op(gp::kOpArg, 8);
+  m.op(gp::kOpConst, kHeardAt).op(gp::kOpArg, 12).op(gp::kOpConst, 64).op(gp::kOpArg, 16);
+  call(m, 210);
+  m.op(gp::kOpConst, kHeardAt).op(gp::kOpArg, 8);
+  call(m, 0);
+  m.op(gp::kOpConst, kBotAt).op(gp::kOpLoad4).op(gp::kOpArg, 8);
+  m.op(gp::kOpConst, kCommandAt).op(gp::kOpArg, 12);
+  call(m, 211);
+  m.op(gp::kOpConst, marker + kFlags);
+  m.op(gp::kOpConst, kBotAt).op(gp::kOpLoad4).op(gp::kOpArg, 8);
+  m.op(gp::kOpConst, 0).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, -(209 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
   give(0);
   m.patch(skip, m.here());
   // A frame: the level time written into the entity.
@@ -113,6 +146,10 @@ std::vector<uint8_t> test_module() {
     m.op(gp::kOpConst, at).op(gp::kOpArg, 8);
     call(m, 0);
   }
+  // Then a bot asked for, its slot kept, and a line sent to everyone.
+  m.op(gp::kOpConst, kBotAt).op(gp::kOpConst, -(34 + 1)).op(gp::kOpCall).op(gp::kOpStore4);
+  m.op(gp::kOpConst, -1).op(gp::kOpArg, 8).op(gp::kOpConst, t.hello_bots).op(gp::kOpArg, 12);
+  call(m, 17);
   give(1);
   m.patch(skip, m.here());
   // A player's typed line: a call the server does not have.
@@ -192,7 +229,35 @@ TEST(the_module_starts_the_map_and_its_world_is_the_rules_record) {
   CHECK(e.r.linked);
   CHECK(e.s.pos.time == s.time_ms);  // the settling frames' last time
   CHECK(!g.ents[kMarker + 1].in_use);
-  CHECK(s.cvars.find("bot_enable") != nullptr && s.cvars.find("bot_enable")->value == "0");
+  CHECK(s.cvars.find("bot_enable") != nullptr && s.cvars.find("bot_enable")->value == "1");
+}
+
+// A bot the module adds: seated in the server's first free slot, sent the module's lines, its
+// command run as its player's, shown what a client would be, let in again by a new map as a bot,
+// and let go by a kick.
+TEST(a_bot_the_module_adds_sits_hears_thinks_sees_and_leaves) {
+  sv::RulesRunner r = sv::q3_runner(sv::make_q3_server({}));
+  sv::Q3Server& s = *sv::q3_of(r);
+  sv::Q3ModHost host = lend(s);
+  host.seat_bot = [&s] { return sv::q3_take_bot_slot(s); };
+  host.free_bot = [&s](int32_t slot) { sv::q3_give_back_bot_slot(s, slot); };
+  std::string error;
+  CHECK_MSG(sv::q3_mod_take(s.game, test_module(), std::move(host), error), error);
+  CHECK_MSG(r.start(hall_spec(), error), error);
+  CHECK(!said(r, "hello bots"));
+  const std::vector<std::string_view> words = {"addbot"};
+  CHECK(sv::q3_console_typed(s.game, words));
+  CHECK(s.clients[0].active && s.clients[0].bot && s.clients[0].own_bot);
+  for (const int32_t from = s.time_ms; s.time_ms == from;) r.frame(nullptr, 0);
+  CHECK(said(r, "hello bots"));
+  CHECK(said(r, "the bot thought"));
+  CHECK_MSG(s.game.ents[kMarker].s.flags == kMarker, std::to_string(s.game.ents[kMarker].s.flags));
+  CHECK_MSG(r.start(hall_spec(), error), error);  // a new map: the bot comes along as a bot
+  CHECK(s.clients[0].own_bot);
+  CHECK(s.game.clients[0].pers.connected == sv::Q3Connected::yes);
+  CHECK(r.console("kick all"));
+  CHECK(!s.clients[0].active && !s.clients[0].own_bot);
+  CHECK(sv::q3_take_bot_slot(s) == 0);  // the slot is free again
 }
 
 TEST(the_module_lets_players_in_or_refuses_them_in_its_own_words) {

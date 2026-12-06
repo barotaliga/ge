@@ -118,6 +118,10 @@ int q3_entities_in_box(const Q3Space& space, const Q3Ent* ents, sh::Vec3f mins, 
 gc::Q3Trace q3_trace(const Q3Space& space, const Q3Ent* ents, sh::Vec3f start, sh::Vec3f mins,
                      sh::Vec3f maxs, sh::Vec3f end, int32_t pass, int32_t mask);
 int32_t q3_point_contents(const Q3Space& space, const Q3Ent* ents, sh::Vec3f point, int32_t pass);
+// The box from `start` to `end` against entity `e` alone (its brushes in its own frame, or its
+// box); nothing stops it when `e` holds none of `mask`.
+gc::Q3Trace q3_clip_to_entity(const Q3Space& space, const Q3Ent& e, sh::Vec3f start, sh::Vec3f end,
+                              sh::Vec3f mins, sh::Vec3f maxs, int32_t mask);
 bool q3_contact(const Q3Space& space, sh::Vec3f mins, sh::Vec3f maxs, const Q3Ent& e);
 // Whether the map lets `a` and `b` see each other (`Q3Collide::sees`).
 inline bool q3_sees(const Q3Space& space, sh::Vec3f a, sh::Vec3f b) {

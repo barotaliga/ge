@@ -16,9 +16,13 @@
 //   clients live, drops, commands to clients, numbered texts, user info, the server's info, the
 //   entity text token by token, and the world: traces, contents, links, the entities in a box,
 //   contact, inline models, sight (the map's own visibility), doors' portals, a client's last
-//   command, a snapped vector. The bots' library is absent: its calls answer 0 and `bot_enable`
-//   is 0 by default, so a module plays without bots. Any other number stops the match with the
-//   call's number named.
+//   command, a snapped vector. Any other number stops the match with the call's number named.
+// - **Its bots** (`bot_enable` on, the default): the bots' library (q3_mod_bots.hpp) answers its
+//   brains; a bot it adds sits in a slot the host gives it (`Q3ModHost::seat_bot`) and keeps it
+//   until the module, or a kick, lets it go; every line its player is sent waits for its brain (64
+//   at most); it is shown every linked entity a client would be sent from its eye; its command
+//   runs as its player's at once, and its words as its player's console command. The bots think
+//   before each frame of the match, and a new map lets them in again as bots.
 // - **The mirror** (after every call into the module): each entity's wire state, its server
 //   part, whether it is in use and its class; each client's player state; the module's texts and
 //   lines moved into `Q3Game`'s outputs (`config`, `config_changed`, `out`, `drops`, `printed`,
@@ -30,6 +34,7 @@
 // ge:summary A mod's own Quake III Arena game module (qagame.qvm) run as the match's rules
 // ge:keywords q3 q3-mod-host qagame mod game-module compiled-module system-call mirror
 // ge:keywords q3_mod_take module-host trap locate-game-data entity-token bot_enable
+// ge:keywords seat_bot free_bot bot-frame bot-snapshot bot-server-commands q3_mod_drop_bot
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #pragma once
@@ -61,5 +66,8 @@ void q3_mod_think(Q3Game& g, int32_t n, const gc::Q3Command& cmd);
 void q3_mod_typed(Q3Game& g, int32_t n, std::span<const std::string_view> words);
 bool q3_mod_console(Q3Game& g, std::span<const std::string_view> words);
 void q3_mod_frame(Q3Game& g, int32_t time);
+// A bot the module seated, let go by the server (a kick): it leaves as the module's own drop
+// makes it leave, `why` told to everyone.
+void q3_mod_drop_bot(Q3Game& g, int32_t n, std::string_view why);
 
 }  // namespace shooters_edge::server
