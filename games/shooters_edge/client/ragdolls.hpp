@@ -8,7 +8,8 @@
 //   figure first seen further into its death, or past the bodies a model keeps
 //   (`kRagdollBodies`), dies as the game animates it. A body is dropped when its entity is gone,
 //   wears another model (gibbed) or leaves its death frames (a player respawned).
-// - THE BLOWS (`LimpBlow`): every round that drew blood and every explosion of the last second, kept by
+// - THE BLOWS (`LimpBlow`): every round that drew blood and every explosion of the last second,
+// kept by
 //   the effects (world_fx.hpp). At its death a body takes those near it; while it lies, each new
 //   one near it, so a corpse shot again moves again.
 // - THE WORLD: the map's point hull (Quake's family), a ball the size of each bone swept through
@@ -20,7 +21,7 @@
 //
 // ge:summary Shooter's Edge's limp bodies at death (v_ragdoll): who falls, the blows, the drawing
 // ge:keywords ragdoll ragdolls v_ragdoll limp-body corpse death blow knockback spare-frames
-// ge:keywords ragdoll_shape_of death_steps ragdoll_pose LimpBlow
+// ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow
 // ge:skill shooter morph
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
@@ -56,7 +57,8 @@ inline constexpr double kBlowKeepS = 1;  // how long the effects keep a blow
 inline constexpr double kGravityUnits = 800;
 
 // The blow a round of kind `by` (`count` pellets or drops) gives, at `at` along `dir` (world).
-LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3], double t);
+LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
+                    double t);
 // An explosion's blow at `at` (world m).
 LimpBlow blast_blow(const double at[3], double t);
 
@@ -79,9 +81,9 @@ struct RagdollIn {
   // The CPU copy of the morph model's frames (what shadows and wounds read): its spare frame is
   // written with the GPU's.
   ge::render::MorphModel* mesh = nullptr;
-  uint64_t base = 0;                             // the model's first vertex in the morph buffer
-  const ge::render::MorphPose* pose = nullptr;   // as the animation draws it this frame
-  const ge::render::MorphPose* last = nullptr;   // as it was drawn a frame ago; null: none
+  uint64_t base = 0;                            // the model's first vertex in the morph buffer
+  const ge::render::MorphPose* pose = nullptr;  // as the animation draws it this frame
+  const ge::render::MorphPose* last = nullptr;  // as it was drawn a frame ago; null: none
 };
 
 struct RagdollWorld {

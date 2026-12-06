@@ -1406,7 +1406,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         break;
       }
       case EffectKind::blood: {
-        note_blow(l, s, e, p, eye_map, t);  // what pushes a limp body (v_ragdoll)
+        note_blow(l, s, e, p, eye_map, t);             // what pushes a limp body (v_ragdoll)
         const bool arc = e.code == 13 && !l.campaign;  // a match's beam's blood
         // A program's own burst (a campaign's `particle`): its count of drops thrown along its
         // way at 15 times it, units a second; a match's blood: 20 hanging drops a count.

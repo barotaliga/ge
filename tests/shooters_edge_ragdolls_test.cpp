@@ -90,7 +90,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds) {
 }  // namespace
 
 TEST(death_steps_count_each_run_of_death_frames) {
-  const std::vector<std::string> names = {"stand1", "death1", "death2", "death3",
+  const std::vector<std::string> names = {"stand1",  "death1",  "death2", "death3",
                                           "deathc1", "deathc2", "run1"};
   const std::vector<uint8_t> steps = cl::death_steps(names);
   const std::vector<uint8_t> want = {0, 1, 2, 3, 1, 2, 0};

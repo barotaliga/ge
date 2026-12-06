@@ -28,12 +28,12 @@ using ge::detail::sub;
 
 namespace {
 
-constexpr double kRoundReachM = 1.0;   // a round's blow reaches a body this near where it struck
-constexpr double kBlastReachM = 4.0;   // an explosion's push: a rocket's splash and a bit
-constexpr double kBlastSpeed = 9.0;    // m/s at the blast's heart
-constexpr double kBlastLift = 0.5;     // the push's share turned upward (the floor throws it up)
-constexpr double kBornBlowsS = 0.5;    // a body just dead takes the blows of this long before
-constexpr double kMaxSpeed = 8.0;      // m/s: the most a figure's own way lends its body
+constexpr double kRoundReachM = 1.0;     // a round's blow reaches a body this near where it struck
+constexpr double kBlastReachM = 4.0;     // an explosion's push: a rocket's splash and a bit
+constexpr double kBlastSpeed = 9.0;      // m/s at the blast's heart
+constexpr double kBlastLift = 0.5;       // the push's share turned upward (the floor throws it up)
+constexpr double kBornBlowsS = 0.5;      // a body just dead takes the blows of this long before
+constexpr double kMaxSpeed = 8.0;        // m/s: the most a figure's own way lends its body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
 constexpr double kLiftOutM = 0.3;  // how far under a surface a point is brought back up from
@@ -91,8 +91,8 @@ rg::Contact sweep(void* ctx, const Vec3& from, const Vec3& to, double radius) {
   const double floor = w->ground_y + radius;
   if (to.y >= floor || from.y < floor - radius) return c;  // above it, or already under it
   // Where the way down crosses the ground, unless the map stopped it first.
-  const double share = from.y - to.y > 1e-9 ? std::clamp((from.y - floor) / (from.y - to.y), 0.0, 1.0)
-                                            : 0.0;
+  const double share =
+      from.y - to.y > 1e-9 ? std::clamp((from.y - floor) / (from.y - to.y), 0.0, 1.0) : 0.0;
   const Vec3 at = add(from, mul(sub(to, from), share));
   if (c.hit && length(sub(c.at, from)) <= length(sub(at, from))) return c;
   c.hit = true;
@@ -199,7 +199,7 @@ std::string stem(std::string_view name) {
 }  // namespace
 
 LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
-                double t) {
+                    double t) {
   LimpBlow b;
   for (int k = 0; k < 3; k++) {
     b.at[k] = at[k];
@@ -250,9 +250,9 @@ const rg::Shape* ragdoll_shape_of(std::string_view path) {
     const rg::Shape& (*shape)();
   };
   static constexpr Row kRows[] = {
-      {"progs/player.mdl", rg::biped},  {"progs/soldier.mdl", rg::biped},
+      {"progs/player.mdl", rg::biped},   {"progs/soldier.mdl", rg::biped},
       {"progs/enforcer.mdl", rg::biped}, {"progs/knight.mdl", rg::biped},
-      {"progs/hknight.mdl", rg::biped}, {"progs/ogre.mdl", rg::biped},
+      {"progs/hknight.mdl", rg::biped},  {"progs/ogre.mdl", rg::biped},
       {"progs/shambler.mdl", rg::biped}, {"progs/demon.mdl", rg::biped},
       {"progs/dog.mdl", rg::quadruped},  {"progs/fish.mdl", rg::chain},
       {"progs/wizard.mdl", rg::lump},    {"progs/shalrath.mdl", rg::lump},
@@ -342,10 +342,10 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     // Its own way at death, from where it was drawn a frame ago.
     Vec3 velocity{0, 0, 0};
     if (in.last != nullptr && r.dt > 1e-4 && r.dt < 0.25) {
-      velocity = mul(Vec3{p.position[0] - in.last->position[0],
-                          p.position[1] - in.last->position[1],
-                          p.position[2] - in.last->position[2]},
-                     1 / r.dt);
+      velocity =
+          mul(Vec3{p.position[0] - in.last->position[0], p.position[1] - in.last->position[1],
+                   p.position[2] - in.last->position[2]},
+              1 / r.dt);
       const double s = length(velocity);
       if (s > kMaxSpeed) velocity = mul(velocity, kMaxSpeed / s);
     }
