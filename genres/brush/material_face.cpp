@@ -30,6 +30,13 @@ Lays lays(const Stage& s) {
   return Lays::by_alpha;
 }
 
+// A stage that multiplies its picture into the light under it and adds that light again by the
+// material's highlight (MaterialFace::shine).
+bool shines(const Stage& s) {
+  return s.alpha == AlphaFrom::specular_light && s.src == Factor::dst_colour &&
+         s.dst == Factor::src_alpha;
+}
+
 // The layer's own picture file, laid by the surface's coordinates; null for any other layer.
 const Picture* own_picture(const Layer& layer) {
   if (layer.lightmap || layer.frames.empty()) return nullptr;
@@ -45,12 +52,35 @@ const Picture* own_picture(const Stage& stage) {
   return nullptr;
 }
 
+// The layer's picture file laid by the view's reflection; null for any other layer.
+const Picture* reflected_picture(const Layer& layer) {
+  if (layer.lightmap || layer.frames.empty() || layer.coords != CoordsFrom::environment)
+    return nullptr;
+  const Picture& p = layer.frames[0];
+  return p.kind == PictureKind::file && !p.name.empty() ? &p : nullptr;
+}
+
 bool has_lightmap(const Stage& stage) {
   for (const Layer& layer : stage.layers) {
     if (layer.lightmap) return true;
     if (!layer.frames.empty() && layer.frames[0].kind == PictureKind::lightmap) return true;
   }
   return false;
+}
+
+// One layer's texel `in` laid on the texel `to` made so far (the first sets it, alpha and all).
+void lay(const FaceLayer& layer, bool first, const uint8_t* in, uint8_t* to) {
+  if (first || layer.join == FaceJoin::over) {
+    for (int k = 0; k < 3; ++k) to[k] = in[k];
+    if (first) to[3] = in[3];
+  } else if (layer.join == FaceJoin::by_alpha) {
+    for (int k = 0; k < 3; ++k)
+      to[k] = uint8_t((int(in[k]) * in[3] + int(to[k]) * (255 - in[3]) + 127) / 255);
+  } else if (layer.join == FaceJoin::multiplied) {
+    for (int k = 0; k < 3; ++k) to[k] = uint8_t((int(to[k]) * in[k] + 127) / 255);
+  } else {
+    for (int k = 0; k < 3; ++k) to[k] = uint8_t(std::min(255, int(to[k]) + int(in[k])));
+  }
 }
 
 bool keeps(AlphaTest test, uint8_t alpha) {
@@ -220,6 +250,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   };
   int sized_by = moves(stage_at(base)) ? -1 : base;
   std::vector<FaceLayer> layers{layer_of(stage_at(base), FaceJoin::over)};
+  layers[0].shines = shines(stage_at(base));
   // A first stage of two pictures: the second multiplied into the first, or added (a glow).
   if (const Layer& second = stage_at(base).layers[1];
       own_picture(stage_at(base).layers[0]) != nullptr && own_picture(second) != nullptr) {
@@ -227,6 +258,37 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
       layers.push_back(layer_from(second, FaceJoin::multiplied));
     else if (m.combine == Combine::add && second.moves.empty())
       f.glow = own_picture(second)->name;
+  }
+  // The reflection: the first added stage laid by the view's reflection, kept when every stage
+  // after it that is not more light multiplies it.
+  int reflect_at = -1;
+  for (int i = base + 1; i < drawn && reflect_at < 0; ++i) {
+    const Stage& stage = stage_at(i);
+    if (lays(stage) != Lays::added || stage.detail || stage.colour == ColourFrom::wave ||
+        stage.colour == ColourFrom::entity || stage.colour == ColourFrom::one_minus_entity)
+      continue;
+    for (const Layer& layer : stage.layers)
+      if (const Picture* p = reflected_picture(layer); p != nullptr && reflect_at < 0) {
+        reflect_at = i;
+        f.reflection = p->name;
+      }
+  }
+  bool multiplied_after = false;
+  for (int i = reflect_at + 1; reflect_at >= 0 && i < drawn; ++i) {
+    const Stage& stage = stage_at(i);
+    const Lays how = lays(stage);
+    if (how == Lays::added || stage.detail) continue;
+    if (how != Lays::multiplied) {
+      multiplied_after = false;
+      break;
+    }
+    multiplied_after = true;
+    f.reflection_lit = f.reflection_lit || has_lightmap(stage);
+  }
+  if (!multiplied_after) {
+    f.reflection.clear();
+    f.reflection_lit = false;
+    reflect_at = -1;
   }
   for (int i = base + 1; i < drawn; ++i) {
     const Stage& stage = stage_at(i);
@@ -241,11 +303,14 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
       continue;
     layers.push_back(
         layer_of(stage, how == Lays::by_alpha ? FaceJoin::by_alpha : FaceJoin::multiplied));
+    layers.back().shines = shines(stage) && !layers.front().shines;
+    layers.back().over_reflection = reflect_at >= 0 && i > reflect_at;
     if (sized_by < 0 && !moves(stage)) {
       sized_by = i;
       f.picture = layers.back().picture;
     }
   }
+  for (const FaceLayer& layer : layers) f.shine = f.shine || layer.shines;
   if (layers.size() > 1) {
     // Every layer's repeats are counted across the sizing one.
     float across[2] = {1, 1};
@@ -298,6 +363,11 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
   assets::Image img;
   if (face.picture.empty() || !read_whole(pictures, face.picture, &img)) return out;
   const size_t texels = size_t(img.width) * size_t(img.height);
+  // The shine's brightness: the face's pictures with the shining one taken as grey by its alpha
+  // (the highlight's share it lets through), its light's share.
+  std::vector<uint8_t> rest;
+  const bool reflects = !face.reflection.empty();
+  if ((face.shine || reflects) && face.glow.empty()) rest.assign(texels * 4, 255);
   if (!face.layers.empty()) {
     // The layers laid in order into a picture of the sizing one's size; the first gives the alpha.
     std::vector<uint8_t> made(texels * 4, 255);
@@ -312,23 +382,22 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
           const int fx =
               wrapped((double(x) + 0.5) / img.width * double(layer.repeats[0]), from.width);
           const uint8_t* in = &from.rgba[(size_t(fy) * size_t(from.width) + size_t(fx)) * 4];
-          uint8_t* to = &made[(size_t(y) * size_t(img.width) + size_t(x)) * 4];
-          if (first || layer.join == FaceJoin::over) {
-            for (int k = 0; k < 3; ++k) to[k] = in[k];
-            if (first) to[3] = in[3];
-          } else if (layer.join == FaceJoin::by_alpha) {
-            for (int k = 0; k < 3; ++k)
-              to[k] = uint8_t((int(in[k]) * in[3] + int(to[k]) * (255 - in[3]) + 127) / 255);
-          } else if (layer.join == FaceJoin::multiplied) {
-            for (int k = 0; k < 3; ++k) to[k] = uint8_t((int(to[k]) * in[k] + 127) / 255);
-          } else {
-            for (int k = 0; k < 3; ++k) to[k] = uint8_t(std::min(255, int(to[k]) + int(in[k])));
-          }
+          const size_t at = (size_t(y) * size_t(img.width) + size_t(x)) * 4;
+          // the reflection's: only the layers over it; the shine's: all but its own
+          if (reflects && !rest.empty() && layer.over_reflection) lay(layer, false, in, &rest[at]);
+          // the shining picture lends only its alpha, which is how much of the highlight shows
+          const uint8_t mask[4] = {in[3], in[3], in[3], 255};
+          if (!reflects && !rest.empty()) lay(layer, first, layer.shines ? mask : in, &rest[at]);
+          lay(layer, first, in, &made[at]);
         }
       }
       first = false;
     }
     if (!first) img.rgba = std::move(made);
+  } else if (face.shine && !rest.empty()) {
+    // its only picture is the shining one: its alpha alone
+    for (size_t i = 0; i < texels; ++i)
+      rest[i * 4] = rest[i * 4 + 1] = rest[i * 4 + 2] = img.rgba[i * 4 + 3];
   }
   if (face.kind == FaceKind::window) {
     // A picture whose alpha is nearly all clear or solid is a grate: cut by it. Else a pane.
@@ -370,6 +439,25 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
         out.glow[size_t(y) * size_t(img.width) + size_t(x)] = std::max({add[0], add[1], add[2]});
       }
     }
+  }
+  if (!rest.empty() && reflects) {
+    assets::Image env;
+    if (read_whole(pictures, face.reflection, &env) && env.width > 0 && env.height > 0) {
+      out.reflection_name = face.reflection;
+      out.reflection_width = uint32_t(env.width);
+      out.reflection_height = uint32_t(env.height);
+      out.reflection = std::move(env.rgba);
+      out.reflection_lit = face.reflection_lit;
+    } else if (!face.shine) {
+      rest.clear();
+    }
+  }
+  if (!rest.empty()) {
+    out.shine.assign(texels, 0);
+    for (size_t i = 0; i < texels; ++i)
+      out.shine[i] = uint8_t(
+          (int(rest[i * 4]) * 77 + int(rest[i * 4 + 1]) * 150 + int(rest[i * 4 + 2]) * 29 + 128) >>
+          8);
   }
   out.rgba_width = uint32_t(img.width);
   out.rgba_height = uint32_t(img.height);
