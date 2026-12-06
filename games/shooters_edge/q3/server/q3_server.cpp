@@ -24,6 +24,7 @@
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
+#include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
@@ -72,6 +73,18 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "players.",
          .values = "0: no filling (the default); a count of players",
          .related = "g_spSkill"});
+  c.add({.name = "bot_nochat",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots keep from chatting.",
+         .values = "0: they chat (the default); 1: they never do",
+         .related = "bot_fastchat"});
+  c.add({.name = "bot_fastchat",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots say every line they may, whatever their character.",
+         .values = "0: by their character's chances (the default); 1: every time",
+         .related = "bot_nochat"});
   c.add({.name = "g_spSkill",
          .fallback = "2",
          .flags = con::kServer | con::kLatch,
@@ -621,10 +634,12 @@ void run_asked(Q3Server& s, std::string_view line) {
 
 // Everything the rules left for their server since it last looked.
 void drain(Q3Server& s) {
+  q3_brain_hear(s);
   if (!s.own) return;  // a borrowed match's owner carries what the rules ask
   Q3Game& g = s.game;
   for (Q3ClientText& text : g.out) pass_on(s, std::move(text));
   g.out.clear();
+  g.out_heard = 0;
   while (s.console_read < g.console.size()) {
     const std::string asked = g.console[s.console_read++];
     run_asked(s, asked);  // a vote's line may hold several, a semicolon between
@@ -1257,6 +1272,7 @@ gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
   for (int k = 0; k < 3; ++k) out.angles[k] = (view[k] - hand.spent[k]) & kTurnMask;
   if (cmd.buttons & sh::kButtonAttack) out.buttons |= gc::kQ3ButtonAttack;
   if (cmd.buttons & sh::kButtonUse) out.buttons |= gc::kQ3ButtonUseHoldable;
+  out.buttons |= hand.buttons;
   out.weapon = hand.choice.wanted;
   out.forward_move = axis(cmd.forward);
   out.right_move = axis(cmd.side);

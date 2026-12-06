@@ -69,6 +69,7 @@ struct Q3HudMemory {
   ge::core::Rng random = ge::core::make_rng(1);
   std::string centre;
   int centre_since = 0, centre_y = 144, centre_cell = 16;
+  std::vector<hud::Q3ChatLine> team_chat;  // the team chat box's lines, oldest first
 };
 
 // The moments in `ps`, the state at `time`, against the one seen before. True when ammunition
@@ -88,6 +89,11 @@ struct Q3HudClock {
 int q3_hud_clock(Q3HudClock& c, int time, double t_s);
 // A message for the middle of the screen, from now.
 void q3_hud_centre(Q3HudMemory& m, std::string_view text, int time, int y = 144, int cell = 16);
+// A line said to the team at `time`, into the team chat box: run onto further lines at the box's
+// width (broken after the last whole word that fits, the next line in the colour the last one
+// ended in), the box keeping its newest `lines` (at most `hud::kQ3TeamChatMost`). With no lines
+// or no time asked for, the box is emptied instead.
+void q3_hud_team_chat(Q3HudMemory& m, std::string_view text, int time, int lines, int ms);
 
 // The item table's names and pictures for every slot of `in` (once; they never change).
 void q3_hud_names(hud::Q3HudInput& in);

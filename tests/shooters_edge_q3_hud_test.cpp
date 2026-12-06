@@ -385,6 +385,88 @@ TEST(a_team_vote_sits_under_the_vote) {
   CHECK(!has(ops, Kind::text, "VOTE(26):leader Visor yes:3 no:0"));
 }
 
+TEST(the_team_chat_box_shows_the_newest_lines_in_their_time_over_the_bar) {
+  auto in = plain();
+  in.game_type = 3;
+  in.team = 2;
+  const std::vector<hud::Q3ChatLine> said{
+      {"(Ann): one", 5000}, {"(Bo): two", 6500}, {"(Cy): three", 9000}, {"(Di): four", 9500}};
+  in.team_chat = said;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));  // off by default
+  in.on.team_chat_lines = 3;
+  const auto ops = lay(in);
+  // "one" is past the newest three; "two" is past its three seconds.
+  CHECK(!has(ops, Kind::text, "(Ann): one") && !has(ops, Kind::text, "(Bo): two"));
+  const Op* newest = find(ops, Kind::text, "(Di): four");
+  CHECK(newest->x == 8 && newest->y == 412 && newest->w == 8 && newest->h == 8 && !newest->shadow);
+  CHECK(find(ops, Kind::text, "(Cy): three")->y == 404);
+  int bands = 0;
+  for (const Op& op : ops)
+    if (op.kind == Kind::picture && op.name == "gfx/2d/colorbar.tga" && op.h == 16) {
+      CHECK(op.x == 0 && op.y == 404 && op.w == 640);
+      CHECK((op.tint == hud::Q3Tint{0, 0, 1, 0.33F}));
+      ++bands;
+    }
+  CHECK(bands == 1);
+  // Dead, the box stays; watching, or outside a team game, there is none.
+  in.health = 0;
+  CHECK(has(lay(in), Kind::text, "(Di): four"));
+  in.watching = true;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
+  in.watching = false, in.game_type = 0;
+  CHECK(!has(lay(in), Kind::text, "(Di): four"));
+}
+
+TEST(the_team_overlay_lists_the_mates_in_the_corner_asked_for) {
+  auto in = plain();
+  in.game_type = 3;
+  in.team = 1;
+  in.faces.resize(6);
+  in.faces[2] = {"^1Ann", "", "", true, 1};
+  in.faces[4] = {"Bo the much too long", "", "", true, 1};
+  in.faces[5] = {"Cy", "", "", true, 2};  // the other side: never listed
+  in.power_icon[1] = "icons/quad";
+  const std::vector<hud::Q3HudMate> mates{
+      {2, 1, 85, 30, 2, 1 << 1}, {4, 7, 0, 0, 9, 0}, {5, 1, 100, 0, 2, 0}};
+  const std::vector<std::string> places{"", "Red Base", "a much longer place name"};
+  in.mates = mates;
+  in.places = places;
+  CHECK(!has(lay(in), Kind::text, "^1Ann"));  // off by default
+  in.on.team_overlay = 1;
+  auto ops = lay(in);
+  // Names 12 letters at most, places 16: the band is (12 + 16 + 11) cells wide.
+  const float w = (12 + 16 + 11) * 8;
+  const Op* ann = find(ops, Kind::text, "^1Ann");
+  CHECK(ann->x == 640 - w + 8 && ann->y == 0 && ann->w == 8 && !ann->shadow);
+  CHECK(find(ops, Kind::text, "Bo the much ")->y == 8);
+  CHECK(!has(ops, Kind::text, "Cy"));
+  CHECK(find(ops, Kind::text, "Red Base")->x == 640 - w + 16 + 12 * 8);
+  CHECK(has(ops, Kind::text, "unknown"));  // place 7 has no name
+  const Op* standing = find(ops, Kind::text, " 85  30");
+  CHECK(standing->x == 640 - w + 24 + 28 * 8);
+  CHECK((find(ops, Kind::text, "  0   0")->tint == hud::Q3Tint{0, 0, 0, 1}));  // dead: black
+  bool weapon_shown = false;  // among the bar's own pictures, the small one
+  for (const Op& op : ops)
+    weapon_shown =
+        weapon_shown || (op.kind == Kind::picture && op.name == "icons/iconw_machinegun" &&
+                         op.w == 8 && op.x == standing->x + 24 && op.y == 0);
+  CHECK(weapon_shown);
+  CHECK(has(ops, Kind::picture, "gfx/2d/defer"));  // a weapon with no icon
+  const Op* quad = find(ops, Kind::picture, "icons/quad");
+  CHECK(quad->x == 640 - w && quad->y == 0 && quad->w == 8);
+  // Lower left, it ends above the bar and the pickup sits over it.
+  in.on.team_overlay = 3;
+  in.pickup_since = in.time - 100;
+  in.pickup_icon = "icons/iconr_red";
+  ops = lay(in);
+  CHECK(find(ops, Kind::text, "^1Ann")->x == 8 && find(ops, Kind::text, "^1Ann")->y == 432 - 16);
+  CHECK(find(ops, Kind::picture, "icons/iconr_red")->y == 432 - 16 - 48);
+  CHECK(find(ops, Kind::picture, "icons/quad")->x == w - 8);
+  // Off a team there is none.
+  in.team = 3;
+  CHECK(!has(lay(in), Kind::text, "^1Ann"));
+}
+
 TEST(following_names_the_player_watched_in_place_of_the_warm_up) {
   auto in = plain();
   in.faces.resize(4);

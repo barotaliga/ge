@@ -86,6 +86,11 @@ struct Play final : DemoModuleState {
   // The `fired` a scene has shown new, and that scene's clock.
   std::array<int32_t, gc::kQ3MaxEntities> flashed{}, flashed_at{};
   std::array<int32_t, gc::kQ3MaxEntities> returned{};  // ms: when an item came back; 0 never
+  bool forced = false;  // the figures were last written as `cg_forceModel` has them
+  // The team's lines said so far, and the last few of them (line n at n's place in the ring).
+  int32_t team_said = 0;
+  std::array<std::string, kQ3TeamSaidKept> team_lines;
+  std::vector<Q3TeamMate> mates;  // as the last `tinfo` told
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
 };
 
@@ -138,6 +143,39 @@ void read_player(DemoState& s, size_t slot, const std::string& info) {
   s.skins[slot] = slash == std::string::npos ? std::string() : look.substr(slash + 1);
   s.top[slot] = net::q3_number(info_get(info, "c1"));
   s.bottom[slot] = net::q3_number(info_get(info, "c2"));
+}
+
+// `cg_forceModel`: every player worn as one figure, so no other figure need be read. In a team
+// game that is the game's team figure in the skin each player's own look names (his team's); else
+// the watched player's own figure and skin. Off again, each wears his own.
+void wear_figures(DemoState& s, Play& p) {
+  const bool force = q3_force_figures();
+  if (!force && !p.forced) return;
+  p.forced = force;
+  const std::vector<std::string>& told = p.reader.stream.game.strings;
+  const auto look_of = [&told](size_t slot) {
+    return info_get(told[size_t(kQ3CsPlayers) + slot], "model");
+  };
+  const bool teams =
+      net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >= gc::kQ3GameTeam;
+  const size_t own = size_t(p.reader.stream.game.client);
+  const std::string own_look = own < kSlots ? look_of(own) : std::string();
+  for (size_t slot = 0; slot < kSlots; slot++) {
+    if (s.names[slot].empty()) continue;
+    const std::string look = look_of(slot);
+    const size_t slash = look.find('/');
+    std::string figure = look.substr(0, slash);
+    std::string skin = slash == std::string::npos ? std::string() : look.substr(slash + 1);
+    if (force && teams) {
+      figure = "sarge";
+    } else if (force) {
+      const size_t own_slash = own_look.find('/');
+      figure = own_look.substr(0, own_slash);
+      skin = own_slash == std::string::npos ? std::string() : own_look.substr(own_slash + 1);
+    }
+    s.figures[slot] = figure;
+    s.skins[slot] = skin;
+  }
 }
 
 void read_server_info(DemoState& s, const std::string& info) {
@@ -217,6 +255,23 @@ void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
   }
 }
 
+// The team mates the server tells of: a count, then six numbers a mate. A short line keeps the
+// mates it holds whole.
+void read_mates(Play& p, const std::vector<std::string>& words) {
+  const auto number = [&words](size_t i) {
+    return i < words.size() ? int32_t(net::q3_number(words[i])) : 0;
+  };
+  const size_t told = size_t(std::clamp(number(1), 0, int32_t(kQ3TeamMatesMost)));
+  p.mates.clear();
+  for (size_t i = 0; i < told && 2 + i * 6 + 5 < words.size(); ++i) {
+    const size_t at = 2 + i * 6;
+    const int32_t client = number(at);
+    if (client < 0 || client >= gc::kQ3MaxClients) continue;
+    p.mates.push_back(
+        {client, number(at + 1), number(at + 2), number(at + 3), number(at + 4), number(at + 5)});
+  }
+}
+
 // The match starts again in place: what the last one left on the walls and in the air is gone,
 // the announcer may warn of the limits again, and with no warm-up to come it is fought at once.
 void restart(DemoState& s, Play& p) {
@@ -289,10 +344,14 @@ void take_command(Demo& d, Play& p, std::string text) {
     s.prints.push_back({2, rest});
   else if (words[0] == "chat" || words[0] == "tchat")
     s.prints.push_back({3, rest + "\n"});
+  if (words[0] == "tchat")
+    p.team_lines[size_t(p.team_said++ % kQ3TeamSaidKept)] = rest;
   else if (words[0] == "cp")
     s.centre = rest;
   else if (words[0] == "scores")
     read_scores(s, p, words);
+  else if (words[0] == "tinfo")
+    read_mates(p, words);
   else if (words[0] == "map_restart")
     restart(s, p);
 }
@@ -506,6 +565,9 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->red_score = p.team_scores[0];
   view->blue_score = p.team_scores[1];
   view->killer = p.killer;
+  view->team_said = p.team_said;
+  view->team_lines = p.team_lines;
+  view->mates = p.mates;
   view->killed_at = p.killed_at;
   const std::vector<std::string>& words = stream.game.strings;
   const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
@@ -525,6 +587,9 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->vote_yes = number(kQ3CsVoteYes);
   view->vote_no = number(kQ3CsVoteNo);
   view->vote_text = words[size_t(kQ3CsVoteText)];
+  view->places.assign(size_t(kQ3LocationsMost), std::string());
+  for (size_t i = 1; i < size_t(kQ3LocationsMost); ++i)
+    view->places[i] = words[size_t(kQ3CsLocations) + i];
   view->fights = p.fights;
   if (const int side = own_vote_side(stream.game); side >= 0) {
     view->team_vote_since = number(kQ3CsTeamVoteTime + side);
@@ -860,6 +925,7 @@ DemoRead next_q3(Demo& d, std::string& error) {
     if (!news.snapshot_valid || d.state.levels == 0) continue;
     if (p->reader.stream.newest.flags & net::kQ3SnapNotActive) continue;
     read_snapshot(d, *p);
+    wear_figures(d.state, *p);
     return DemoRead::frame;
   }
 }

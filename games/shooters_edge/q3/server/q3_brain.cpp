@@ -9,21 +9,73 @@
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_brain_test.cpp
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
+#include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
+
+namespace {
+
+// What the chat says of each weapon's kills, and of the deaths no weapon deals.
+void chat_rows(Q3BrainArms& a) {
+  const auto names = [&a](std::string_view weapon, const std::vector<int32_t>& means,
+                          const std::string& said, const std::string& boast) {
+    for (Q3BrainArm& r : a.arms)
+      if (r.weapon == weapon) {
+        r.means = means;
+        r.said = said;
+        r.boast = boast;
+      }
+  };
+  names("Gauntlet", {gc::kQ3MeansGauntlet}, "", "gauntlet");
+  names("Machinegun", {gc::kQ3MeansMachinegun}, "", "");
+  names("Shotgun", {gc::kQ3MeansShotgun}, "", "");
+  names("Grenade Launcher", {gc::kQ3MeansGrenade, gc::kQ3MeansGrenadeSplash}, "", "");
+  names("Rocket Launcher", {gc::kQ3MeansRocket, gc::kQ3MeansRocketSplash}, "", "");
+  names("Lightning Gun", {gc::kQ3MeansLightning}, "", "");
+  names("Railgun", {gc::kQ3MeansRailgun}, "", "rail");
+  names("Plasma Gun", {gc::kQ3MeansPlasma, gc::kQ3MeansPlasmaSplash}, "Plasmagun", "");
+  names("BFG10K", {gc::kQ3MeansBfg, gc::kQ3MeansBfgSplash}, "", "bfg");
+  const auto place = [&a](int32_t means, std::string death) {
+    Q3BrainFate& f = a.fates.emplace_back();
+    f.means = means;
+    f.death = std::move(death);
+    f.by_place = true;
+  };
+  place(gc::kQ3MeansWater, "death_drown");
+  place(gc::kQ3MeansSlime, "death_slime");
+  place(gc::kQ3MeansLava, "death_lava");
+  place(gc::kQ3MeansFalling, "death_cratered");
+  for (const int32_t own : {gc::kQ3MeansCrush, gc::kQ3MeansSuicide, gc::kQ3MeansTargetLaser,
+                            gc::kQ3MeansTriggerHurt, gc::kQ3MeansUnknown}) {
+    Q3BrainFate& f = a.fates.emplace_back();
+    f.means = own;
+    f.death = "death_suicide";
+  }
+  Q3BrainFate& telefrag = a.fates.emplace_back();
+  telefrag.means = gc::kQ3MeansTelefrag;
+  telefrag.death = "death_telefrag";
+  telefrag.kill = "kill_telefrag";
+  telefrag.names_killer = true;
+  a.busy_powers = {"item_quad", "item_haste", "item_invis", "item_regen", "item_flight"};
+}
+
+}  // namespace
 
 Q3BrainArms q3_brain_arms() {
   Q3BrainArms a;
@@ -62,6 +114,7 @@ Q3BrainArms q3_brain_arms() {
   rl.lobbed = rl.jumps = true;
   rl.keen_above = 5;
   rl.keenness = 90;
+  rl.camps = true;
   Q3BrainArm& lg = row("Lightning Gun", "weapon_lightning", "ammo_lightning");
   lg.opens = 4;
   lg.accuracy = kTraitAccuracyLightning;
@@ -74,6 +127,7 @@ Q3BrainArms q3_brain_arms() {
   rg.line = true;
   rg.keen_above = 5;
   rg.keenness = 95;
+  rg.camps = true;
   Q3BrainArm& pg = row("Plasma Gun", "weapon_plasmagun", "ammo_cells");
   pg.opens = 3;
   pg.accuracy = kTraitAccuracyPlasma;
@@ -87,6 +141,10 @@ Q3BrainArms q3_brain_arms() {
   bfg.lobbed = true;
   bfg.keen_above = 7;
   bfg.keenness = 100;
+  bfg.camps = true;
+  a.flags[0] = "Red Flag";
+  a.flags[1] = "Blue Flag";
+  chat_rows(a);
   return a;
 }
 
@@ -95,6 +153,7 @@ namespace {
 constexpr int32_t kInventorySlots = 256;
 constexpr int32_t kThinkMs = 100, kThinkMostMs = 200;
 constexpr float kItemsEvery = 0.3f;  // seconds between looks at the level's items
+constexpr float kGreetWithin = 8;    // seconds after joining in which a bot may still greet
 
 // WHAT THE LIBRARY IS LENT: the match's world through its entities.
 
@@ -158,8 +217,9 @@ void lend(Q3Brains& br, const Q3Server& s) {
   br.lent = true;
 }
 
-// The inventory slot the bot folder's inventory header gives `name` (-1: none).
-int32_t header_slot(std::string_view header, std::string_view name) {
+}  // namespace
+
+int32_t q3_brain_header_number(std::string_view header, std::string_view name) {
   size_t at = 0;
   while ((at = header.find(name, at)) != std::string_view::npos) {
     const bool starts = at > 0 && (header[at - 1] == ' ' || header[at - 1] == '\t');
@@ -173,6 +233,8 @@ int32_t header_slot(std::string_view header, std::string_view name) {
   return -1;
 }
 
+namespace {
+
 int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
   for (const Q3BotItemKind& k : br.lib.items.kinds)
     if (k.classname == class_name) return k.slot;
@@ -184,14 +246,19 @@ int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
 bool learn_folder(Q3Brains& br) {
   std::string header;
   if (!br.lib.read || !br.lib.read("botfiles/inv.h", header)) return false;
-  br.health_slot = header_slot(header, "INVENTORY_HEALTH");
-  br.armor_slot = header_slot(header, "INVENTORY_ARMOR");
-  br.suit_slot = header_slot(header, "INVENTORY_ENVIRONMENTSUIT");
-  br.enemy_far_slot = header_slot(header, "ENEMY_HORIZONTAL_DIST");
-  br.enemy_up_slot = header_slot(header, "ENEMY_HEIGHT");
+  br.health_slot = q3_brain_header_number(header, "INVENTORY_HEALTH");
+  br.armor_slot = q3_brain_header_number(header, "INVENTORY_ARMOR");
+  br.suit_slot = q3_brain_header_number(header, "INVENTORY_ENVIRONMENTSUIT");
+  br.enemy_far_slot = q3_brain_header_number(header, "ENEMY_HORIZONTAL_DIST");
+  br.enemy_up_slot = q3_brain_header_number(header, "ENEMY_HEIGHT");
   br.keen_power_slot = item_slot(br, br.arms.keen_power);
   br.held_slots.clear();
   for (const Q3BrainHeld& h : br.arms.held) br.held_slots.push_back(item_slot(br, h.item));
+  br.busy_slots.clear();
+  for (const std::string& power : br.arms.busy_powers)
+    br.busy_slots.push_back(item_slot(br, power));
+  br.chat_known = q3_brain_learn_chat(br);
+  q3_brain_learn_team(br);
   br.known.assign(br.lib.weapons.weapons.size(), Q3ArmKnown{});
   for (size_t n = 0; n < br.lib.weapons.weapons.size(); ++n) {
     const Q3BotWeapon& w = br.lib.weapons.weapons[n];
@@ -343,15 +410,23 @@ void read_events(Q3Brains& br, Q3Mind& m) {
     switch (event) {
       case gc::kQ3EvObituary: {
         const int32_t target = s.other_entity, attacker = s.other_entity2;
-        if (target == m.client) break;
-        if (attacker == m.client) {
+        if (target == m.client) {  // its own death, for what it says of it
+          m.death_means = s.event_parm;
+          m.killed_by = attacker;
+          m.own_death =
+              attacker == target || attacker == gc::kQ3EntityNone || attacker == gc::kQ3EntityWorld;
+        } else if (attacker == m.client) {
           m.killed = target;
           m.killed_enemy_at = now;
+          m.kill_means = s.event_parm;
         } else if (attacker == m.enemy && target == attacker) {
           m.enemy_suicide = true;
         }
         break;
       }
+      case gc::kQ3EvGlobalTeamSound:
+        if (q3_brain_flag_game(br)) q3_brain_flag_call(br, m, s.event_parm);
+        break;
       case gc::kQ3EvPlayerTeleportIn:
         br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
         br.teleport_at = now;
@@ -382,6 +457,17 @@ void read_air(Q3Brains& br, Q3Mind& m) {
   m.air_at = q3_brain_now(br);
 }
 
+// Settled in, it joins the team its call named, or in a team game the one the rules would pick
+// (a tournament seats its players itself).
+void join_team(Q3Brains& br, const Q3Mind& m) {
+  const Q3Game& g = *br.game;
+  if (g.set.game_type == gc::kQ3GameTournament || !br.lib.command) return;
+  std::string team = q3_info_get(g.user_info[m.client], "team");
+  if (team.empty() && g.set.game_type >= gc::kQ3GameTeam)
+    team = q3_pick_team(g, m.client) == gc::kQ3TeamRed ? "red" : "blue";
+  if (!team.empty()) br.lib.command(m.client, "team " + team);
+}
+
 // ONE THOUGHT.
 
 void thought(Q3Brains& br, Q3Mind& m, float seconds) {
@@ -396,6 +482,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
   m.area = q3_brain_area(br, m.origin);
   if (m.setup_count > 0) {  // the first thoughts after it joins only look
     if (--m.setup_count > 0) return;
+    join_team(br, m);
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
     m.hits_last_thought = m.ps.persistant[gc::kQ3PersHits];
@@ -411,6 +498,21 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
     read_holdings(br, m);
     read_events(br, m);
     read_air(br, m);
+  }
+  const float now = q3_brain_now(br);
+  if (q3_brain_read_heard(br, m)) {  // it stands to type its answer
+    m.stand_until = now + q3_brain_chat_seconds();
+    m.mood = Q3Mood::standing;
+    m.entered_at = now;
+  }
+  if (!paused && m.mood != Q3Mood::watching) q3_brain_team(br, m);
+  if (!m.greeted && m.joined_at > now - kGreetWithin) {
+    if (q3_brain_chat(br, m, Q3ChatCause::joined)) {
+      m.stand_until = now + q3_brain_chat_seconds();
+      m.mood = Q3Mood::standing;
+      m.entered_at = now;
+    }
+    m.greeted = true;
   }
   q3_brain_moods(br, m);
   m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
@@ -482,6 +584,21 @@ int16_t push(float units) { return static_cast<int16_t>(std::clamp(units, -400.0
 
 // The command the hands make: the view, the move along the view's axes at up to 400 units, the
 // buttons; a respawn press is let go every other frame so it counts.
+// The game's buttons the hands hold that the move command does not carry.
+int32_t q3_brain_buttons(int32_t act) {
+  constexpr std::array<std::pair<int32_t, int32_t>, 5> kButtons = {{
+      {q3act::kTalk, gc::kQ3ButtonTalk},
+      {q3act::kGesture, gc::kQ3ButtonGesture},
+      {q3act::kAffirmative, gc::kQ3ButtonAffirmative},
+      {q3act::kNegative, gc::kQ3ButtonNegative},
+      {q3act::kGetFlag, gc::kQ3ButtonGetFlag},
+  }};
+  int32_t buttons = 0;
+  for (const auto& [action, button] : kButtons)
+    if ((act & action) != 0) buttons |= button;
+  return buttons;
+}
+
 sh::MoveCmd command_of(Q3Mind& m, Q3BotHands& h, int msec) {
   sh::MoveCmd cmd;
   cmd.msec = static_cast<uint8_t>(std::clamp(msec, 0, 255));
@@ -642,6 +759,10 @@ bool q3_brain_seat(Q3Server& s, int slot, const std::string& character, float sk
   m->events_seen.assign(gc::kQ3MaxEntities, 0);
   m->walker = q3_brain_trait(br, *m, kTraitWalker);
   m->entered_at = q3_brain_now(br);
+  if (!q3_brain_chat_seat(br, *m, why)) {
+    q3_bot_free_character(br.lib.characters, m->character);
+    return false;
+  }
   if (br.minds[static_cast<size_t>(slot)])
     q3_bot_free_character(br.lib.characters, br.minds[static_cast<size_t>(slot)]->character);
   br.minds[static_cast<size_t>(slot)] = std::move(m);
@@ -668,6 +789,10 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   if (!ready(br, s)) return idle;
   const ge::console::Cvar* jumps = q3_settings_of(s).find("bot_rocketjump");
   br.rocket_jumps = jumps == nullptr || jumps->number != 0;
+  const ge::console::Cvar* quiet = q3_settings_of(s).find("bot_nochat");
+  const ge::console::Cvar* fast = q3_settings_of(s).find("bot_fastchat");
+  br.no_chat = quiet != nullptr && quiet->number != 0;
+  br.fast_chat = fast != nullptr && fast->number != 0;
   const int32_t every = think_ms(s);
   if (br.frame_ms != s.time_ms) {  // the first bot this frame begins the library's
     const int32_t elapsed = br.frame_ms < 0 ? every : s.time_ms - br.frame_ms;
@@ -689,6 +814,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   turn_view(br, *m, static_cast<float>(elapsed) * 0.001f);
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(slot)];
   hands.view = m->view;
+  s.hands[slot].buttons = q3_brain_buttons(hands.actions);
   return command_of(*m, hands, msec);
 }
 
@@ -697,6 +823,8 @@ void q3_brain_leave(const std::weak_ptr<Q3Brains>& brains, int slot) {
   if (!br || slot < 0 || slot >= gc::kQ3MaxClients || !br->minds[static_cast<size_t>(slot)]) return;
   Q3Mind& m = *br->minds[static_cast<size_t>(slot)];
   if (br->lib.lib) q3_brain_drop_openers(*br, m);
+  if (br->lib.lib && q3_brain_chat(*br, m, Q3ChatCause::leaving)) q3_brain_say(*br, m);
+  q3_bot_clear_console(br->lib.chat, m.chat);
   q3_bot_free_character(br->lib.characters, m.character);
   br->minds[static_cast<size_t>(slot)].reset();
 }

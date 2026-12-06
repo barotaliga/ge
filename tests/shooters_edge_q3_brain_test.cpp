@@ -1,14 +1,17 @@
-// Quake III Arena's own bot brain: the weapon rows it weighs, its field of view, how keen what it
-// holds makes it to fight, and a seat without the game's bot folder handed to the shared bots.
+// Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
+// bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
+// the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
+// taken up again and the line for what a bot is doing.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
-// ge:keywords opening-weapon held-items
+// ge:keywords opening-weapon held-items bot-chat easy-name flag-plan team-tasks last-order
 // ge:skill bots shooter
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -46,6 +49,39 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   }
   CHECK(keen == 7);
   CHECK(jumps == 1 && close == 1);
+  int camps = 0;
+  for (const sv::Q3BrainArm& a : arms.arms) camps += a.camps ? 1 : 0;
+  CHECK(camps == 3);
+  CHECK(!arms.flags[0].empty() && !arms.flags[1].empty() && arms.flags[0] != arms.flags[1]);
+}
+
+// Each obituary number belongs to one weapon row or one death no weapon deals; a weapon's own
+// lines are named by an ending, and only a death that names its killer has a killer's line.
+TEST(every_way_to_die_has_one_row_for_chat) {
+  const sv::Q3BrainArms arms = sv::q3_brain_arms();
+  std::set<int32_t> means;
+  int boasts = 0;
+  for (const sv::Q3BrainArm& a : arms.arms) {
+    CHECK_MSG(!a.means.empty(), a.weapon);
+    for (const int32_t n : a.means) CHECK(means.insert(n).second);
+    boasts += a.boast.empty() ? 0 : 1;
+  }
+  for (const sv::Q3BrainFate& f : arms.fates) {
+    CHECK(means.insert(f.means).second);
+    CHECK(f.death.rfind("death_", 0) == 0);
+    CHECK(f.kill.empty() || f.names_killer);
+  }
+  CHECK(boasts == 3);
+  CHECK(arms.busy_powers.size() == 5);
+}
+
+// A name as bots speak it: lower case, no spaces, no clan tag, no leading "Mr", letters, digits
+// and underscores only.
+TEST(a_players_name_is_spoken_plainly) {
+  CHECK(sv::q3_brain_easy_name("Sarge") == "sarge");
+  CHECK(sv::q3_brain_easy_name("[XYZ] Big Dog") == "bigdog");
+  CHECK(sv::q3_brain_easy_name("]x[Zed") == "zed");
+  CHECK(sv::q3_brain_easy_name("Mr. Pants_2!") == "pants_2");
 }
 
 // Seen within half the field each way, round the circle's seam too.
@@ -121,6 +157,56 @@ TEST(what_a_bot_holds_makes_it_keen_to_fight_or_run) {
   give(br.health_slot, 30);
   give(br.keen_power_slot, 1);  // the power: keen whatever else
   CHECK(sv::q3_brain_keenness(br, m) == 70);
+}
+
+// A flag game's leader: both flags home, the half nearest the base defends and the farthest take
+// the flag; the team holding the enemy's flag guards home and keeps near its carrier; one mate
+// alone gets no order.
+TEST(a_flag_games_leader_splits_its_team_by_the_flags) {
+  using R = sv::Q3FlagRole;
+  using Plan = std::vector<std::pair<int32_t, R>>;
+  CHECK(sv::q3_brain_flag_plan({4}, -1, false, false, false).empty());
+  CHECK((sv::q3_brain_flag_plan({1, 2}, -1, false, false, false) ==
+         Plan{{1, R::defend}, {2, R::take}}));
+  CHECK((sv::q3_brain_flag_plan({1, 2, 3, 4}, -1, false, false, false) ==
+         Plan{{1, R::defend}, {2, R::defend}, {4, R::take}, {3, R::take}}));
+  CHECK((sv::q3_brain_flag_plan({1, 2, 3}, -1, false, false, true) ==
+         Plan{{1, R::defend}, {2, R::take}, {3, R::take}}));
+  // The team holds the enemy's flag (its carrier 3 among them): home guarded, the carrier kept
+  // near.
+  const Plan held = sv::q3_brain_flag_plan({1, 2, 3, 4, 5}, 3, false, true, false);
+  int escorts = 0;
+  for (const auto& [mate, role] : held) {
+    CHECK(mate != 3);
+    escorts += role == R::escort ? 1 : 0;
+  }
+  CHECK(escorts > 0);
+  // Both flags away with no carrier known: someone goes for each.
+  CHECK((sv::q3_brain_flag_plan({1, 2}, -1, true, true, false) == Plan{{1, R::take}}));
+}
+
+// An ordered task is remembered and taken up again with five minutes on it; the line for what a
+// bot does names the task.
+TEST(a_bot_takes_its_last_order_up_again_and_says_what_it_does) {
+  std::unique_ptr<Armed> a = armed();
+  sv::Q3Brains& br = a->br;
+  sv::Q3Mind& m = a->m;
+  std::string kind, word;
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "roaming" && word.empty());
+  CHECK(!sv::q3_brain_last_order(br, m));
+  sv::q3_brain_set_task(br, m, sv::Q3Task::camp_order, 3, true, 600);
+  CHECK(m.task.ordered && m.task.asker == 3 && m.task.until == 600);
+  m.last_order = m.task;
+  sv::q3_brain_set_task(br, m, sv::Q3Task::get_flag, -1, false, 60);
+  CHECK(!m.task.ordered && m.task.asker == m.client);
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "capturingflag");
+  m.task = {};
+  CHECK(sv::q3_brain_last_order(br, m));
+  CHECK(m.task.task == sv::Q3Task::camp_order && m.task.ordered && m.task.until == 300);
+  sv::q3_brain_task_line(br, m, kind, word);
+  CHECK(kind == "camping");
 }
 
 // A button is shot with the first loaded weapon in the rows' opening order; none loaded: none.

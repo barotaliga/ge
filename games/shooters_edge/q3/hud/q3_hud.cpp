@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/defs/q3_awards.hpp"
@@ -274,9 +276,85 @@ bool following(Board& b) {
 }
 
 // THE UPPER RIGHT, each row handing the next its top.
+// The first `most` letters of `text`, its colour marks kept.
+std::string first_letters(std::string_view text, int most) {
+  std::string out;
+  int letters = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '^' && i + 1 < text.size() && text[i + 1] != '^') {
+      out += text.substr(i, 2);
+      ++i;
+    } else if (letters < most) {
+      out += text[i];
+      ++letters;
+    }
+  }
+  return out;
+}
+
+// The team overlay when the player put it at `corner`: its rows from `y` down when `downwards`,
+// else ending at `y`; the band against the right edge when `right`. Answers where the corner's
+// next rows go: under it, or over it.
+float team_overlay(Board& b, int corner, float y, bool right, bool downwards) {
+  const Q3HudInput& in = b.in;
+  if (in.on.team_overlay != corner || in.game_type < 3 || (in.team != 1 && in.team != 2)) return y;
+  constexpr float kCell = 8;
+  constexpr int kNameMost = 12, kPlaceMost = 16, kRowsMost = 8;
+  std::vector<std::pair<const Q3HudMate*, const Q3HudFace*>> rows;
+  int name_width = 0, place_width = 0;
+  for (size_t i = 0; i < std::min<size_t>(in.mates.size(), kRowsMost); ++i) {
+    const Q3HudFace* who = b.face(in.mates[i].client);
+    if (who == nullptr || who->name.empty() || who->team != in.team) continue;
+    rows.emplace_back(&in.mates[i], who);
+    name_width = std::max(name_width, q3_hud_text_length(who->name));
+  }
+  if (rows.empty()) return y;
+  name_width = std::min(name_width, kNameMost);
+  for (size_t i = 1; i < in.places.size(); ++i)
+    place_width = std::max(place_width, q3_hud_text_length(in.places[i]));
+  place_width = std::min(place_width, kPlaceMost);
+  const float w = static_cast<float>(name_width + place_width + 11) * kCell;
+  const float h = static_cast<float>(rows.size()) * kCell;
+  const float x = right ? kRight - w : 0;
+  float row_y = downwards ? y : y - h;
+  const float next = downwards ? y + h : y - h;
+  b.picture("gfx/2d/colorbar.tga", x, row_y, w, h,
+            in.team == 1 ? Q3Tint{1, 0, 0, 0.33F} : Q3Tint{0, 0, 1, 0.33F});
+  const float names_w = static_cast<float>(name_width) * kCell;
+  const float places_w = static_cast<float>(place_width) * kCell;
+  for (const auto& [mate, who] : rows) {
+    b.say(first_letters(who->name, kNameMost), x + kCell, row_y, kCell, kCell, kWhite, false);
+    if (place_width > 0) {
+      const size_t at = static_cast<size_t>(mate->place);
+      std::string_view place = at < in.places.size() ? std::string_view(in.places[at]) : "";
+      if (place.empty()) place = "unknown";
+      b.say(first_letters(place, kPlaceMost), x + 2 * kCell + names_w, row_y, kCell, kCell, kWhite,
+            false);
+    }
+    char standing[16];
+    std::snprintf(standing, sizeof standing, "%3i %3i", mate->health, mate->armour);
+    float at_x = x + 3 * kCell + names_w + places_w;
+    b.say(standing, at_x, row_y, kCell, kCell, q3_health_tint(mate->health, mate->armour), false);
+    at_x += 3 * kCell;  // the weapon's icon sits in the gap between the two numbers
+    const std::string_view icon = slot(in.weapon_icon, mate->weapon);
+    b.picture(icon.empty() ? std::string_view("gfx/2d/defer") : icon, at_x, row_y, kCell, kCell);
+    // The powers from the band's outer end inwards.
+    float power_x = right ? x : x + w - kCell;
+    for (int p = 0; p < kQ3HudSlots; ++p) {
+      const std::string_view power = slot(in.power_icon, p);
+      if (((mate->powers >> p) & 1) == 0 || power.empty()) continue;
+      b.picture(power, power_x, row_y, kCell, kCell);
+      power_x += right ? -kCell : kCell;
+    }
+    row_y += kCell;
+  }
+  return next;
+}
+
 void upper_right(Board& b) {
   const Q3HudInput& in = b.in;
-  float top = 0;
+  float top = team_overlay(b, 1, 0, true, true);
+
   const auto row = [&](const std::string& line) {
     b.say_right(line, top + 2, 5);
     top += kBig + 4;
@@ -388,11 +466,11 @@ void powers(Board& b, float bottom) {
   }
 }
 
-void pickup(Board& b) {
+void pickup(Board& b, float bottom) {
   const Q3HudInput& in = b.in;
   const float seen = fade(in.time, in.pickup_since, kQ3PickupShownMs);
   if (seen <= 0 || !b.alive()) return;
-  const float y = kBarY - kIcon;
+  const float y = bottom - kIcon;
   b.picture(in.pickup_icon, 8, y, kIcon, kIcon, with_alpha(kWhite, seen));
   b.say(in.pickup_name, kIcon + 16, y + (kIcon - kBig) / 2, kBig, kBig);
 }
@@ -527,6 +605,27 @@ void reward(Board& b) {
   if (l.count_shown) b.say(count, l.count_x, l.count_y, l.letter_w, l.letter_h, tint);
 }
 
+// The team chat box: the newest lines still in their time, the newest lowest, over a band the
+// field's width tinted faintly by the player's team (green off one).
+void team_chat(Board& b) {
+  const Q3HudInput& in = b.in;
+  const int room = std::min(in.on.team_chat_lines, kQ3TeamChatMost);
+  if (room <= 0 || in.game_type < 3) return;
+  constexpr float kCell = 8, kFloor = 420;
+  const size_t total = in.team_chat.size();
+  size_t first = total - std::min(total, static_cast<size_t>(room));
+  while (first < total && in.time - in.team_chat[first].since > in.on.team_chat_ms) ++first;
+  if (first == total) return;
+  const float h = static_cast<float>(total - first) * kCell;
+  const Q3Tint band = in.team == 1   ? Q3Tint{1, 0, 0, 0.33F}
+                      : in.team == 2 ? Q3Tint{0, 0, 1, 0.33F}
+                                     : Q3Tint{0, 1, 0, 0.33F};
+  b.picture("gfx/2d/colorbar.tga", 0, kFloor - h, kQ3FieldWidth, h, band);
+  for (size_t i = first; i < total; ++i)
+    b.say(in.team_chat[i].text, kCell, kFloor - static_cast<float>(total - i) * kCell, kCell, kCell,
+          kWhite, false);
+}
+
 // The blow's blood: a splash on the view toward where it came from, as large as its kick, fading
 // over half a second. It hangs eight units before the eye, so on the field of a 90 degree view an
 // eye unit is 40 of the field's.
@@ -562,11 +661,12 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
     reward(b);
   }
+  if (!in.watching) team_chat(b);
   vote(b, "VOTE", in.vote_since, in.vote_text, in.vote_yes, in.vote_no, 58);
   vote(b, "TEAMVOTE", in.team_vote_since, in.team_vote_text, in.team_vote_yes, in.team_vote_no, 90);
   upper_right(b);
-  powers(b, scores(b, kBarY));
-  pickup(b);
+  powers(b, scores(b, team_overlay(b, 2, kBarY, true, false)));
+  pickup(b, team_overlay(b, 3, kBarY, false, false));
   if (!following(b)) warm_up(b);
   if (!in.scores_up) centre_message(b);
 }

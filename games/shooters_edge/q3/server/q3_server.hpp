@@ -88,6 +88,7 @@ struct Q3Hand {
   bool forced = false;
   int32_t forced_angles[3] = {};
   int16_t delta[3] = {};  // the rules' delta angles as a seated bot takes them off
+  int32_t buttons = 0;  // game buttons a seated bot's brain holds besides its move (talk, gesture)
 };
 
 struct Q3Server : RulesCommon {
