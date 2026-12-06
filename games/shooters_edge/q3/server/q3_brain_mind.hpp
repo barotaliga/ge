@@ -53,6 +53,17 @@ enum class Q3Mood : uint8_t {
 struct Q3ArmKnown {
   const Q3BrainArm* row = nullptr;         // null: a weapon no row names
   int32_t held_slot = -1, ammo_slot = -1;  // in the inventory (-1: none)
+  // The folder weapon whose weights and row it is fought with: itself, or for another game's
+  // weapon in the slot, the one whose shot is nearest (q3_brain_worn.cpp).
+  int32_t like = -1;
+};
+
+// A shot as the brain compares them: how fast it flies (0: at once), its blast's radius (0: none),
+// its whole hit, and whether it scatters pellets, is lobbed or only cuts up close.
+struct Q3ShotLook {
+  float speed = 0, radius = 0;
+  int32_t damage = 0;
+  bool scatters = false, lobbed = false, close = false;
 };
 
 // The traits of a character file, in its numbering.
@@ -330,6 +341,16 @@ const Q3BrainArm* q3_brain_arm(const Q3Brains& br, int32_t number);
 // The enemy's distance across and height, in the inventory.
 void q3_brain_measure_enemy(Q3Brains& br, Q3Mind& m, int32_t enemy);
 int32_t q3_brain_held(const Q3Brains& br, const Q3Mind& m, int32_t slot);
+// The inventory slot of the item of `class_name` (-1: the item list has none).
+int32_t q3_brain_item_slot(const Q3Brains& br, std::string_view class_name);
+
+// Another game's weapons in the slots (q3_brain_worn.cpp): the folder weapon a shot is nearest
+// (-1: none fits), what each weapon is fought as (`Q3Brains::known`), the worn shots laid over the
+// folder's list as a map starts, and the weapon to fight with by the weights.
+int32_t q3_brain_fights_like(const Q3ShotLook& shot, std::span<const Q3ShotLook> folder);
+void q3_brain_know_arms(Q3Brains& br);
+void q3_brain_wear(Q3Brains& br);
+int32_t q3_brain_best_weapon(const Q3Brains& br, const Q3Mind& m);
 // The number a bot folder's header defines `name` as (-1: it defines none).
 int32_t q3_brain_header_number(std::string_view header, std::string_view name);
 

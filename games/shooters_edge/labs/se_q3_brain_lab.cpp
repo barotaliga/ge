@@ -119,6 +119,7 @@ void run(gl::Lab& lab) {
 
   const double seconds = lab.arg_num("seconds");
   const int frames = static_cast<int>(seconds * 1000 / bt::kPilotMsec);
+  std::array<double, gc::kQ3WeaponCount> firing_with{};  // frames fired, by weapon number
   std::vector<Watch> watch(sh::kMaxClients);
   std::vector<std::string> said;  // the chat lines, as the first bot heard them, with the time
   // Every line once, however many players it went to (a whisper goes to two, a team line to the
@@ -158,7 +159,11 @@ void run(gl::Lab& lab) {
       w.last = at;
       if (!alive) continue;
       w.frames++;
-      if ((s.game.ents[slot].s.flags & gc::kQ3EfFiring) != 0) w.firing++;
+      if ((s.game.ents[slot].s.flags & gc::kQ3EfFiring) != 0) {
+        w.firing++;
+        const int32_t held = s.game.ents[slot].s.weapon;
+        if (held > 0 && held < gc::kQ3WeaponCount) firing_with[static_cast<size_t>(held)]++;
+      }
       if (s.brains && s.brains->minds[static_cast<size_t>(slot)])
         for (size_t k = 0; k < kMoods.size(); ++k)
           if (s.brains->minds[static_cast<size_t>(slot)]->mood == kMoods[k].mood) w.moods[k]++;
@@ -219,6 +224,10 @@ void run(gl::Lab& lab) {
   lab.metric("score", score, "frags");
   lab.metric("firing", firing, "frames");
   lab.metric("hit-share", shots > 0 ? hits / shots : 0, "share");
+  for (int32_t n = 1; n < gc::kQ3WeaponCount; ++n)  // frames fired by weapon number
+    if (firing_with[static_cast<size_t>(n)] > 0)
+      lab.metric("firing.weapon" + std::to_string(n), firing_with[static_cast<size_t>(n)],
+                 "frames");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
   if (s.brains) {

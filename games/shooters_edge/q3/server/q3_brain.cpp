@@ -24,7 +24,6 @@
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_text.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -234,12 +233,16 @@ int32_t q3_brain_header_number(std::string_view header, std::string_view name) {
   return -1;
 }
 
-namespace {
-
-int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
+int32_t q3_brain_item_slot(const Q3Brains& br, std::string_view class_name) {
   for (const Q3BotItemKind& k : br.lib.items.kinds)
     if (k.classname == class_name) return k.slot;
   return -1;
+}
+
+namespace {
+
+int32_t item_slot(const Q3Brains& br, std::string_view class_name) {
+  return q3_brain_item_slot(br, class_name);
 }
 
 // What the brain needs of the bot folder beyond the library's own: the inventory's other slots,
@@ -260,43 +263,10 @@ bool learn_folder(Q3Brains& br) {
     br.busy_slots.push_back(item_slot(br, power));
   br.chat_known = q3_brain_learn_chat(br);
   q3_brain_learn_team(br);
-  br.known.assign(br.lib.weapons.weapons.size(), Q3ArmKnown{});
-  for (size_t n = 0; n < br.lib.weapons.weapons.size(); ++n) {
-    const Q3BotWeapon& w = br.lib.weapons.weapons[n];
-    if (!w.valid) continue;
-    for (const Q3BrainArm& row : br.arms.arms)
-      if (row.weapon == w.name) {
-        br.known[n].row = &row;
-        br.known[n].held_slot = item_slot(br, row.held);
-        br.known[n].ammo_slot = row.ammo.empty() ? -1 : item_slot(br, row.ammo);
-      }
-  }
+  br.folder_weapons = br.lib.weapons;
+  q3_brain_know_arms(br);
   const auto in = [](int32_t slot) { return slot >= 0 && slot < kInventorySlots; };
   return in(br.health_slot) && in(br.armor_slot) && in(br.enemy_far_slot) && in(br.enemy_up_slot);
-}
-
-// Another game's weapons in the slots (sv_wear, read as a map starts): each worn slot's shot over
-// the folder's own, so the bot leads a slow shot and keeps clear of its own blast. The names stay
-// the slots', so the weights and the inventory read as before.
-void wear_weapons(Q3Brains& br) {
-  const Q3Wear* wear = br.game->set.wear;
-  if (wear == br.worn) return;
-  br.worn = wear;
-  br.lib.weapons = br.folder_weapons;
-  if (wear == nullptr) return;
-  for (Q3BotWeapon& w : br.lib.weapons.weapons) {
-    if (!w.valid || w.number <= 0 || w.number >= gc::kQ3WeaponCount) continue;
-    const profiles::WeaponRow* row = wear->arm[w.number];
-    if (row == nullptr) continue;
-    const Q3WornShot shot = q3_worn_shot(*row);
-    w.speed = shot.speed;
-    w.fired.damage = shot.damage;
-    w.fired.radius = shot.radius;
-    w.fired.fuse = shot.fuse;
-    w.fired.gravity = shot.falls ? 1.0f : 0.0f;
-    w.fired.damage_kind = shot.radius > 0 ? (w.fired.damage_kind | kQ3BotSplashes)
-                                          : (w.fired.damage_kind & ~kQ3BotSplashes);
-  }
 }
 
 // Ready for the match's map: set up once, the bot map read when a map starts (a restart of the
@@ -310,13 +280,12 @@ bool ready(Q3Brains& br, Q3Server& s) {
       br.broken = true;
       return false;
     }
-    br.folder_weapons = br.lib.weapons;
   }
   if (br.map_start == s.starts) return br.map_ok;
   const bool same_map = br.map_start != 0 && br.lib.loaded && br.lib.lib &&
                         s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
-  wear_weapons(br);
+  q3_brain_wear(br);
   for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
     if (m && br.lib.lib) q3_brain_drop_openers(br, *m);
   if (!same_map) {
@@ -733,7 +702,7 @@ const Q3BrainArm* q3_brain_arm(const Q3Brains& br, int32_t number) {
 
 void q3_brain_choose_weapon(Q3Brains& br, Q3Mind& m) {
   if (m.ps.weapon_state != gc::kQ3WeaponRaising && m.ps.weapon_state != gc::kQ3WeaponDropping) {
-    const int32_t best = q3_bot_best_weapon(m.weapons, br.lib.weapons, m.inventory);
+    const int32_t best = q3_brain_best_weapon(br, m);
     if (best != m.weapon) m.weapon_changed_at = q3_brain_now(br);
     m.weapon = best;
   }
