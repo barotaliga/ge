@@ -520,9 +520,9 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   // The clock that passed is kept whole: a caller's passes of a millisecond and a bit each must
   // not lose the bit.
   const int64_t frame_us = int64_t(serve.config.frame_ms) * 1000;
-  serve.residual_us += passed_us;
+  if (!serve.resting) serve.residual_us += passed_us;  // resting, the clock stands
   bool stepped = false;
-  while (serve.running && serve.residual_us >= frame_us) {
+  while (serve.running && !serve.resting && serve.residual_us >= frame_us) {
     serve.residual_us -= frame_us;
     run_frame(serve, serve.config.frame_ms);
     if (serve.restart_at != 0 && serve.time > serve.restart_at) q3_serve_restart(serve);

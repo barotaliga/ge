@@ -9,6 +9,7 @@
 // ge:test tests/progs_qvm_test.cpp
 #include "progs/qvm.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -420,6 +421,7 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
   int32_t pc = 0;
   uint64_t ran = 0;
   int32_t result = 0;
+  uint64_t* const counts = vm.profile.size() == vm.code.size() ? vm.profile.data() : nullptr;
 
   // A checked address: false (and the fault) when `size` bytes at `addr` leave the memory.
   auto check = [&](int32_t addr, uint32_t size, int32_t at_pc) {
@@ -436,6 +438,7 @@ int32_t qvm_call(Qvm& vm, int32_t command, int32_t a0, int32_t a1, int32_t a2) {
     const int32_t here = pc;
     const QvmInstr& in = code[pc++];
     ++ran;
+    if (counts != nullptr) ++counts[in.fn];
     switch (in.op) {
       case kOpUndef:
       case kOpIgnore:
@@ -696,6 +699,19 @@ done:
   vm.start_stack = saved_start;
   --vm.depth;
   return vm.fault.empty() ? result : 0;
+}
+
+void qvm_profile(Qvm& vm, bool on) { vm.profile.assign(on ? vm.code.size() : 0, 0); }
+
+std::vector<QvmProfileRow> qvm_profile_rows(const Qvm& vm) {
+  std::vector<QvmProfileRow> rows;
+  if (vm.profile.size() != vm.code.size()) return rows;
+  for (size_t i = 0; i < vm.profile.size(); ++i)
+    if (vm.profile[i] != 0) rows.push_back({static_cast<int32_t>(i), vm.profile[i]});
+  std::sort(rows.begin(), rows.end(), [](const QvmProfileRow& a, const QvmProfileRow& b) {
+    return a.instructions != b.instructions ? a.instructions > b.instructions : a.fn < b.fn;
+  });
+  return rows;
 }
 
 }  // namespace ge::progs
