@@ -286,7 +286,8 @@ TEST(specify_joins_the_server_at_the_address_typed) {
   CHECK(w.ran.size() == 1 && w.ran[0] == "connect arena.example:27960");
 }
 
-// CHOOSE LEVEL: the single-player arenas by tier, FIGHT starts the one picked to its score.
+// CHOOSE LEVEL: the single-player arenas by tier, a tier past the first level not yet won shut,
+// FIGHT starts the one picked to its score.
 TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   std::string list = "{ map q3dm0 special training type single fraglimit 5 bots crash }\n";
   for (int i = 1; i <= 5; i++)
@@ -305,6 +306,9 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   w.command("map");
   w.command("sv");
   w.command("hostspmap");
+  // The ladder's record: nothing won yet (the training is level 4, after the tier's four).
+  w.con.cvars().add({.name = "g_spScores1", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "ui_spSelection", .kind = ge::console::CvarKind::text});
   sm::GameMenu g;
   g.add_cvars(w.con);
   g.set_table(sm::q3_menu());
@@ -315,24 +319,48 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   Item* map = m.page("single")->find("map");
   CHECK(tier != nullptr && map != nullptr);
   if (tier == nullptr || map == nullptr) return;
-  CHECK(tier->choices == std::vector<std::string>({"TRAINING", "TIER 1", "TIER 2", "FINAL"}));
+  // Whole tiers only: the fifth arena of a tier not filled is left out.
+  CHECK(tier->choices == std::vector<std::string>({"TRAINING", "TIER 1", "FINAL"}));
+  CHECK(tier->choice == 0);  // it opens on the first level not won: the training
   CHECK(map->choices == std::vector<std::string>({"q3dm0"}));
   CHECK(item(m, "single", "score")->choices[0] == "5");
-  CHECK(item(m, "single", "bots")->choices[0] == "CRASH" && item(m, "single", "bots")->disabled);
+  CHECK(item(m, "single", "bots")->choices[0] == "CRASH" && !item(m, "single", "bots")->disabled);
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "-4");
 
-  // The next tier: its four arenas, the first picked; then its third.
+  // The tier after it is shut until the training is won.
   tier->choice = 1;
+  sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "tier"}, m, host);
+  CHECK(map->choices == std::vector<std::string>({"ACCESS DENIED"}) && map->disabled);
+  CHECK(item(m, "single", "fight")->disabled);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran.empty());
+
+  // The training won: the tier opens, its four arenas, the first picked; then its third.
+  w.con.cvars().set("g_spScores1", "\\l4\\1", ge::console::Source::local);
   CHECK(sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "tier"}, m, host) ==
         sm::Outcome::none);
+  CHECK(!item(m, "single", "fight")->disabled);
   CHECK(map->choices == std::vector<std::string>({"q3dm1", "q3dm2", "q3dm3", "q3dm4"}));
   map->choice = 2;
   sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "map"}, m, host);
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
                         host) == sm::Outcome::close);
   // A single-player arena on this machine's own server, at the skill picked.
   CHECK(w.ran.size() == 1 && w.ran[0].starts_with("hostspmap q3dm3 g_gametype 2 g_dowarmup 0 "));
+
+  // RESET asks first; YES starts the ladder over and goes back to the levels.
+  CHECK(item(m, "single", "reset") != nullptr && item(m, "single", "reset")->opens == "spreset");
+  w.command("menu_own");
+  w.command("popmenu");
+  w.ran.clear();
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "spreset", .item = "yes"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"menu_own newgame", "popmenu"}));
+  w.ran.clear();
 
   // With no arena lists the page offers none and FIGHT waits.
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};

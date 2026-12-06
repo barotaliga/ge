@@ -652,18 +652,18 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.confirm | the yes/no question | a framed question with `YES` / `NO`, Y and N keys, an optional warning under it | done | P (`quit` page), S (ours asks on a page of its own) |
 | menu.confirm.ok | the one-button box | a framed message with `OK` (`Insert the CD`, `Bad CD Key`) | not-taken | our design: no CD and no CD key; the player's own packs are read |
 | menu.credits | the credits | the makers' names on the way out, a key press quits | missing | rank 3: not shown; EXIT quits |
-| menu.sp.page | `CHOOSE LEVEL` | the single-player game's level select | missing | rank 2: no such page |
-| menu.sp.tier | `Tier <n>` and the two arrows | steps through the training level, seven tiers of four arenas and the final | missing | rank 2: with the page |
+| menu.sp.page | `CHOOSE LEVEL` | the single-player game's level select | done | CHOOSE LEVEL, the single-player page (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_levels`) |
+| menu.sp.tier | `Tier <n>` and the two arrows | steps through the training level, seven tiers of four arenas and the final | done | the TIER row: TRAINING, TIER 1 to 7 and FINAL from the ladder (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder`) |
 | menu.sp.levels | the four arena pictures | each arena's picture and map name, the one picked framed; an arena won shows the skill it was won at | missing | rank 2: with the page |
-| menu.sp.denied | `ACCESS DENIED` | over a tier not yet opened | missing | rank 2: with the page |
-| menu.sp.bots | the opponents | the picked arena's bots by head and name | missing | rank 2: with the page |
-| menu.sp.arena-name | `<map>: <long name>` | the picked arena's names | missing | rank 2: with the page |
+| menu.sp.denied | `ACCESS DENIED` | over a tier not yet opened | done | a tier past the first arena not yet won reads ACCESS DENIED, with no arena and no FIGHT (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_current_level`); the look draws no pictures then |
+| menu.sp.bots | the opponents | the picked arena's bots by head and name | done | the OPPONENTS row, by name (`games/shooters_edge/q3/menu/q3_pages.cpp`); their heads are not drawn |
+| menu.sp.arena-name | `<map>: <long name>` | the picked arena's names | done | the ARENA row, its picture and name beside the rows (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3/menu/q3_look.cpp`) |
 | menu.sp.player | the player's head and name | a click opens PLAYER SETTINGS | missing | rank 2: with the page |
 | menu.sp.awards | the six award counts | each medal with how many the player has earned (in `k` and `m` when large); a click plays its call | missing | rank 2: with the page |
-| menu.sp.back | `BACK` | to the main page | missing | rank 2: with the page |
-| menu.sp.reset | `RESET` | asks `RESET GAME?` with the warning "WARNING: This resets all of the single player game variables. Do this only if you want to start over from the beginning." | missing | rank 2: with the page |
+| menu.sp.back | `BACK` | to the main page | done | BACK (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| menu.sp.reset | `RESET` | asks `RESET GAME?` with the warning "WARNING: This resets all of the single player game variables. Do this only if you want to start over from the beginning." | done | RESET opens RESET GAME? with the warning; YES runs `menu_own newgame` (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder_command`) |
 | menu.sp.custom | `SKIRMISH` (the custom button) | opens GAME SERVER for a match against bots of the player's choosing | done | P (SINGLE PLAYER opens the hosting page) |
-| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | missing | rank 2: with the page |
+| menu.sp.fight | `FIGHT` | opens DIFFICULTY for the picked arena | done | FIGHT starts the arena at `g_spSkill` (`hostspmap`, `games/shooters_edge/q3/menu/q3_pages.cpp`); the skill is picked on SETUP, not on a DIFFICULTY page |
 | menu.skill.page | `DIFFICULTY` | the bots' skill for the arena | missing | rank 2: no such page; ours picks SKILL on the hosting page in Quake's four words |
 | menu.skill.1 | `I Can Win` | skill 1 | missing | rank 2: with the page |
 | menu.skill.2 | `Bring It On` | skill 2 | missing | rank 2: with the page |
@@ -881,17 +881,17 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| sp.arenas | the arenas' list | read from the packs' arena files: each map's long name, bots, frag limit, game types and place in the ladder | missing | rank 2: the single-player ladder is not built; a match against bots is hosted by hand (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
+| sp.arenas | the arenas' list | read from the packs' arena files: each map's long name, bots, frag limit, game types and place in the ladder | done | `games/shooters_edge/q3/menu/q3_arenas.cpp` (`read_q3_arenas`) |
 | sp.bots | the bots' list | read from the packs' bot files: each bot's name, figure and character | missing | rank 2: verify: not read by the menus (the server's bots are the server reader's rows) |
-| sp.tiers | the ladder | a training arena, seven tiers of four arenas, and the final arena | missing | rank 2: no ladder |
-| sp.unlock | tiers opened | a tier opens when every arena of the tier before is won; `ACCESS DENIED` until then | missing | rank 2: no ladder |
+| sp.tiers | the ladder | a training arena, seven tiers of four arenas, and the final arena | done | `q3_ladder` (`games/shooters_edge/q3/menu/q3_postgame.cpp`): whole tiers of four, the training, the final |
+| sp.unlock | tiers opened | a tier opens when every arena of the tier before is won; `ACCESS DENIED` until then | done | `q3_current_level`, `q3_tier_of` (`q3/menu/q3_postgame.cpp`), read by CHOOSE LEVEL (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | sp.skill | `g_spSkill 2` | the skill picked for the ladder, 1 to 5 | done | an archived setting of the window, 1 to 5, handed to the server with the arena (`q3/client/q3_cvars.cpp`, `q3_arena_line`) |
 | sp.start | an arena started | the map as a single-player match: the arena's bots join one by one, the frag limit is the arena's | done | CHOOSE LEVEL's FIGHT and the end page's NEXT run `hostspmap <map>`: `spmap` on this machine's own server at `g_spSkill`, which takes this machine's player alone (`q3_this_machine`, q3/net/q3_net_server.cpp; client/host_dedicated.cpp) |
 | sp.scores | `g_spScores1` to `g_spScores5` | the best place reached on each arena, kept a skill | done | the place kept for the level at the skill played when better, `l<level>` (`q3_keep_place`, `q3_best_place`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.awards | `g_spAwards` | the six awards counted over every match: accuracy, impressive, excellent, gauntlet, frags, perfect | done | each award counted on, `a<medal>`, frags by the running total (`q3_report_awards`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
-| sp.videos | `g_spVideos` | which tier films have been shown | missing | rank 3: nothing kept |
-| sp.selection | `ui_spSelection` | the arena the level select opens on | missing | rank 3: no level select |
-| sp.reset | the game reset | every score, award and film forgotten | missing | rank 3: nothing to reset |
+| sp.videos | `g_spVideos` | which tier films have been shown | done | `g_spVideos`, kept between sessions (`q3/client/q3_cvars.cpp`); set by `iamacheater`, the films themselves are `sp.tiervideo` |
+| sp.selection | `ui_spSelection` | the arena the level select opens on | done | `ui_spSelection`, read as CHOOSE LEVEL first opens and kept as a tier or arena is picked (`games/shooters_edge/q3/menu/q3_pages.cpp`; `q3/client/q3_cvars.cpp`) |
+| sp.reset | the game reset | every score, award and film forgotten | done | `menu_own newgame` (`q3_ladder_command`): `g_spScores1-5`, `g_spAwards`, `g_spVideos` emptied |
 | sp.postgame.page | the end of a single-player match | the podium with the first three, the match's places listed `#<n>: <name> <score>` with `(tie)` | done | the stand with the first three named over the level, the places `#<n>: <name> <score>` three at a time with `(tie)` under `ui_spScoreboard` (`Q3PostgameScreen`, `q3_postgame_draw`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp; lab se-q3-menu `postgame-*`) |
 | sp.postgame.awards | the awards presented | each award earned shown for two seconds by name (`Accuracy`, `Impressive`, `Excellent`, `Gauntlet`, `Frags`, `Perfect`) with its call and its count or percent | done | each award two seconds by name, its medal joining the row along the top with its count or percent, its call played (`q3_postgame_step`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.rules | what earns an award | accuracy at 50 percent or better; each impressive, excellent and gauntlet counted; frags by the hundred; perfect for a win with no death | done | `q3_report_awards` (games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
@@ -901,9 +901,9 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.postgame.next | `NEXT` | the next arena, or the tier's film and the next tier when the tier is won | done | the following level by the ladder (`q3_ladder`, `q3_tier_won`, `q3_next_level`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp); the tier's film is `sp.tiervideo` |
 | sp.tiervideo | a tier's film | played once when its tier is won; the closing film after the final | missing | rank 3: no film player |
 | sp.intermission-view | the winner's circle | the eye circles the podium while the awards are presented | missing | rank 3: not played |
-| sp.cheat.unlock | `iamacheater` | every tier opened | missing | rank 3: no such command |
-| sp.cheat.medals | `iamamonkey` | a hundred of every award | missing | rank 3: no such command |
-| sp.cmd.levelselect | `levelselect` | opens the level select | missing | rank 3: no such command |
+| sp.cheat.unlock | `iamacheater` | every tier opened | done | `iamacheater` (`q3/client/q3_cvars.cpp`, `q3_ladder_command`) |
+| sp.cheat.medals | `iamamonkey` | a hundred of every award | done | `iamamonkey` (`q3/client/q3_cvars.cpp`, `q3_ladder_command`) |
+| sp.cmd.levelselect | `levelselect` | opens the level select | done | `levelselect` opens CHOOSE LEVEL (`q3/client/q3_cvars.cpp`) |
 | sp.cmd.postgame | `postgame <numbers>` | sent by the rules at a single-player match's end: opens the end page with the match's numbers | done | sent only to the player on the server's own machine (q3/net/q3_serve.cpp), read by the client (q3/client/q3_demo_play.cpp) and opened as `menu_own` (q3_report_line in q3/net/q3_remote.cpp, menu/own_screen.hpp) |
 | sp.cmd.ui-cache | `ui_cache` | loads every menu picture ahead | not-taken | our design: no meaning in our program (a loading aid of the original's menus) |
 | sp.cmd.ui-cinematics | `ui_cinematics` | opens CINEMATICS | missing | rank 3: no such command |

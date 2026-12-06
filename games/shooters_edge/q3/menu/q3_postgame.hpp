@@ -31,6 +31,7 @@
 // ge:keywords q3 single-player postgame report awards medals accuracy impressive excellent
 // ge:keywords gauntlet frags perfect g_spscores g_spawards ui_spscoreboard podium-names ladder
 // ge:keywords tier next-level replay menu abort_podium q3_report_read q3_postgame_screen
+// ge:keywords newgame iamacheater iamamonkey g_spvideos access-denied q3_current_level
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_postgame_test.cpp
 #pragma once
@@ -59,6 +60,7 @@ inline constexpr int kQ3TiedRank = 0x4000;  // a rank shared with another player
 inline constexpr size_t kQ3MostPlacings = 8;
 inline constexpr int kQ3TierSize = 4;
 inline constexpr int kQ3Skills = 5;
+inline constexpr int kQ3Films = 8;  // the tiers' films: seven tiers and the final
 
 struct Q3Placing {
   int client = 0;
@@ -104,6 +106,23 @@ Q3Ladder q3_ladder(const std::vector<Q3Arena>& arenas);
 int q3_tier_won(const Q3Ladder& ladder, int level, std::span<const std::string> scores);
 // The level NEXT plays after `level`, where `won` is what winning it closed.
 int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const std::string> scores);
+// The first level not yet won at any skill: the training, then the tiers in order, then the
+// final; -1 when every one was won and there is no final. CHOOSE LEVEL opens there, and every
+// tier past this level's is shut (`ACCESS DENIED`).
+int q3_current_level(const Q3Ladder& ladder, std::span<const std::string> scores);
+// The tier CHOOSE LEVEL shows `level` in: -1 the training, the tiers' count the final.
+int q3_tier_of(const Q3Ladder& ladder, int level);
+
+// THE LADDER'S OWN COMMANDS, which change the record kept between sessions (each the setting's
+// text after): `newgame` forgets every place, medal and film; `iamacheater` marks each of
+// `levels` won at the first skill and every film seen; `iamamonkey` puts a hundred on every medal.
+struct Q3Record {
+  std::array<std::string, kQ3Skills> scores;  // g_spScores1 to g_spScores5
+  std::string awards;                         // g_spAwards
+  std::string videos;                         // g_spVideos
+};
+// `word` run on `record`; false when it is none of the three.
+bool q3_ladder_command(std::string_view word, Q3Record& record, int levels);
 
 // The line that starts `map` as a single-player arena on this machine's own server at the skill
 // picked (`g_spSkill`), and joins it: CHOOSE LEVEL's FIGHT and the screen's NEXT.

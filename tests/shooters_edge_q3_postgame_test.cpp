@@ -138,6 +138,38 @@ TEST(a_tier_is_won_once_each_of_its_levels_is_and_next_stays_within_reach) {
   CHECK(mn::q3_next_level(l, 3, -1, fresh) == 0);
 }
 
+// The level select opens on the first level not won; the tiers past its tier are shut.
+TEST(the_current_level_is_the_first_not_won_and_its_tier_the_last_open) {
+  const std::vector<mn::Q3Arena> list = arenas();
+  const mn::Q3Ladder l = mn::q3_ladder(list);
+  std::vector<std::string> skills(5);
+  CHECK(mn::q3_current_level(l, skills) == l.training);
+  CHECK(mn::q3_tier_of(l, l.training) == -1 && mn::q3_tier_of(l, l.final) == 2);
+  mn::q3_keep_place(skills[0], l.training, 1);
+  mn::q3_keep_place(skills[2], 0, 2);  // second is not a win
+  CHECK(mn::q3_current_level(l, skills) == 0);
+  for (int n = 0; n < 5; n++) mn::q3_keep_place(skills[3], n, 1);
+  CHECK(mn::q3_current_level(l, skills) == 5 && mn::q3_tier_of(l, 5) == 1);
+  for (int n = 5; n < 8; n++) mn::q3_keep_place(skills[3], n, 1);
+  CHECK(mn::q3_current_level(l, skills) == l.final);
+}
+
+// newgame forgets the record; iamacheater wins every level at the first skill and sees every
+// film; iamamonkey puts a hundred on every medal.
+TEST(the_ladders_commands_change_the_record) {
+  mn::Q3Record r;
+  CHECK(!mn::q3_ladder_command("postgame", r, 10));
+  CHECK(mn::q3_ladder_command("iamacheater", r, 3));
+  for (int n = 0; n < 3; n++) CHECK(mn::q3_best_place(r.scores, n) == 1);
+  CHECK(mn::q3_best_place(r.scores, 3) == 0);
+  CHECK(r.videos.find("\\tier8\\1") != std::string::npos);
+  CHECK(mn::q3_ladder_command("iamamonkey", r, 3));
+  CHECK(r.awards.find("\\a0\\100") != std::string::npos &&
+        r.awards.find("\\a5\\100") != std::string::npos);
+  CHECK(mn::q3_ladder_command("newgame", r, 3));
+  CHECK(r.scores[0].empty() && r.awards.empty() && r.videos.empty());
+}
+
 shooters_edge::menu::OwnLookFrame frame() { return {.width = 640, .height = 480}; }
 
 TEST(the_screen_shows_the_stand_then_each_award_then_the_buttons) {

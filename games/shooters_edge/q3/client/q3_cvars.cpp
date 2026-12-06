@@ -610,6 +610,31 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .help = "The medals you won in the single-player arenas, counted by the game.",
                  .kind = con::CvarKind::text,
                  .related = "g_spScores1"});
+  c.cvars().add({.name = "g_spVideos",
+                 .fallback = "",
+                 .flags = con::kArchive,
+                 .help = "The tiers whose film you have seen, kept by the game.",
+                 .kind = con::CvarKind::text,
+                 .related = "g_spScores1"});
+  c.cvars().add({.name = "ui_spSelection",
+                 .fallback = "",
+                 .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "
+                         "the tier; empty, the first arena not yet won.",
+                 .kind = con::CvarKind::text,
+                 .related = "levelselect"});
+  // The ladder's commands: the level select opened, and its record changed through the menu's
+  // own screen (q3/menu/q3_postgame.hpp's `q3_ladder_command`).
+  const auto order = [&c](const std::string& name, const std::string& help,
+                          const std::string& line) {
+    if (c.has_command(name)) return;
+    c.add_command(name, help, [line](con::Console& k, const con::Args&) { k.execute(line); });
+  };
+  order("levelselect", "levelselect: Opens CHOOSE LEVEL, the single-player arenas.",
+        "pushmenu single");
+  order("iamacheater", "iamacheater: Opens every single-player level at the first skill.",
+        "menu_own iamacheater");
+  order("iamamonkey", "iamamonkey: Gives you a hundred of every single-player medal.",
+        "menu_own iamamonkey");
   c.cvars().add({.name = "ui_spScoreboard",
                  .fallback = "1",
                  .flags = con::kArchive,
