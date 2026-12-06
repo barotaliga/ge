@@ -361,6 +361,22 @@ struct Build {
     return p.z - down.end.z <= ph.max_barrier;
   }
 
+  // Whether a foreseen move ends in lava or slime: entered on the way, or a pool too shallow for
+  // a frame's fall to be seen in, under where it comes down.
+  bool burns(const Q3AasMove& move) const {
+    if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return true;
+    return (holds_at(aas, {move.end.x, move.end.y, move.end.z + 1}) & (kQ3AasLava | kQ3AasSlime)) !=
+           0;
+  }
+
+  // Whether a body thrown as `ask` says comes down in lava or slime.
+  bool runs_into_harm(const Q3AasMoveAsk& ask) {
+    Q3AasMove move;
+    ++out.foresights;
+    q3_aas_predict(aas, nullptr, world, ph, ask, move);
+    return burns(move);
+  }
+
   void jump(int32_t i, int32_t j, float far, float high) {
     const Spot &p = at(i), &q = at(j);
     if (!p.grounded || !q.grounded || !p.stands || !q.stands || apart(p, q, far, false)) return;
@@ -435,6 +451,13 @@ struct Build {
       for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, move.end, back, 10))
         lands = lands || c.area == j;
       if (!lands) continue;
+      // A bot's legs are not a pilot's: a jump or a drop whose arc runs over lava or slime must
+      // keep clear of it at a fifth less or a quarter more speed too, or a bot that misjudges it
+      // burns.
+      for (const float off : {0.8f, 1.25f}) {
+        ask.velocity = heading * (speed * off);
+        if (runs_into_harm(ask)) return;
+      }
       const float drop = from.z - to.z;
       const int32_t cost =
           kind == Q3Travel::walk_off_ledge && drop > sh::length(level(to - from))
@@ -609,24 +632,6 @@ int32_t liquid_contents(void* context, sh::Vec3f point) {
          ((holds & kQ3AasLava) ? gc::kQ3Lava : 0);
 }
 
-// Every area in one cluster, those with ways out numbered first.
-void one_cluster(Q3Aas& aas, Q3BotWays& out) {
-  int32_t next = 0;
-  for (const bool with_ways : {true, false})
-    for (size_t i = 1; i < aas.settings.size(); ++i) {
-      Q3AasAreaSettings& s = aas.settings[i];
-      if ((s.way_count > 0) != with_ways) continue;
-      s.cluster = 1;
-      s.cluster_area = next++;
-      out.way_areas += with_ways;
-    }
-  aas.clusters.resize(1);
-  Q3AasCluster c;
-  c.area_count = next;
-  c.way_area_count = out.way_areas;
-  aas.clusters.push_back(c);
-}
-
 // The entity whose targetname is `name`, or none.
 const br::Entity* named(const br::Map& map, const std::string& name) {
   if (name.empty()) return nullptr;
@@ -753,7 +758,8 @@ void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& 
     for (const Q3AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
   }
   out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
-  one_cluster(aas, out);
+  q3_botmap_clusters(aas, out.clusters);
+  out.way_areas = out.clusters.way_areas;
 }
 
 Q3BotBlastGear q3_bot_blast_gear() {

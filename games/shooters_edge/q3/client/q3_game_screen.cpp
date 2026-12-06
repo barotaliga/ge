@@ -37,6 +37,9 @@ extern const ClientModule q3_client_module;
 
 void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in) {
   in.level_start = view.level_start;
+  in.snapshot_time = view.server_time;
+  in.snapshot_message = view.snapshot_message;
+  in.server_commands = view.server_commands;
   in.game_type = view.game_type;
   in.leader = view.leader;
   in.runner_up = view.runner_up;

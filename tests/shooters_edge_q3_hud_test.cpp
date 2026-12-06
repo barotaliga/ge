@@ -231,6 +231,25 @@ TEST(the_upper_right_stacks_the_frame_rate_the_clock_and_the_attacker) {
   CHECK(!has(lay(in), Kind::text, "Visor"));
 }
 
+// The snapshot's line stands above the frame rate when both are on.
+TEST(the_snapshot_line_tells_its_time_number_and_commands_first) {
+  auto in = plain();
+  in.on.fps = 125;
+  in.on.snapshot = true;
+  in.snapshot_time = 51250, in.snapshot_message = 812, in.server_commands = 37;
+  const auto ops = lay(in);
+  const std::string line = "time:51250 snap:812 cmd:37";
+  const Op* snap = find(ops, Kind::text, line);
+  const Op* fps = find(ops, Kind::text, "125fps");
+  CHECK(snap != nullptr && fps != nullptr);
+  if (snap != nullptr && fps != nullptr) {
+    CHECK(snap->y == 2 && snap->x == 635 - static_cast<float>(line.size()) * 16);
+    CHECK(fps->y == 22);
+  }
+  in.on.snapshot = false;
+  CHECK(!has(lay(in), Kind::text, line));
+}
+
 TEST(the_scores_row_frames_the_player_s_own_and_prints_the_limit_left_of_them) {
   auto in = plain();
   in.score = 7;

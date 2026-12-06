@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <utility>
 
 #include "console/clock_macros.hpp"
@@ -745,22 +746,33 @@ std::vector<std::string> highlight_lines(const DemoPlayback& p, bool all) {
 
 void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced) {
   using Con = ge::console::Console;
-  console.add_command("timedemo",
-                      "timedemo <demo>: Plays a demo as fast as it can and reports the frame rate.",
-                      [&ask](Con& c, const ge::console::Args& a) {
-                        if (a.size() < 2)
-                          c.print("timedemo: name a demo (timedemo demo1)");
-                        else
-                          ask = expand_home(a[1]);
-                      });
+  // `timedemo 1` times the demos `playdemo` plays after it, until `timedemo 0`; a name times that
+  // one.
+  auto timed = std::make_shared<bool>(false);
+  console.add_command(
+      "timedemo",
+      "timedemo <demo>: Plays a demo as fast as it can and reports the frame rate. "
+      "timedemo 1: every demo played after it is timed, until timedemo 0.",
+      [&ask, &paced, timed](Con& c, const ge::console::Args& a) {
+        if (a.size() < 2)
+          c.print(std::string("timedemo is ") + (*timed ? "1" : "0") +
+                  ". Name a demo to time it (timedemo demo1), or 1 to time every demo played.");
+        else if (a[1] == "0" || a[1] == "1")
+          *timed = a[1] == "1";
+        else {
+          ask = expand_home(a[1]);
+          paced = false;
+        }
+      });
   console.set_command_related("timedemo", "playdemo");
-  console.add_command("playdemo", "playdemo <demo>: Plays a demo at its own pace.",
-                      [&ask, &paced](Con& c, const ge::console::Args& a) {
+  console.add_command("playdemo",
+                      "playdemo <demo>: Plays a demo at its own pace (timed after timedemo 1).",
+                      [&ask, &paced, timed](Con& c, const ge::console::Args& a) {
                         if (a.size() < 2) {
                           c.print("playdemo: name a demo (playdemo demo1, playdemo match.mvd)");
                         } else {
                           ask = expand_home(a[1]);
-                          paced = true;
+                          paced = !*timed;
                         }
                       });
   console.set_command_related("playdemo", "stopdemo timedemo demos");

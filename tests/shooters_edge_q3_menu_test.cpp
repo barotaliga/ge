@@ -7,6 +7,7 @@
 // ge:summary Tests Quake III Arena's menu table: its pages, game options, dimming, in-game page
 // ge:keywords test q3-menu menu setup game-options in-game-page team-page dimmed
 // ge:skill ui testing
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -465,4 +466,47 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
   sm::refresh(m, bare);
   CHECK(bot->disabled && item(m, "addbots", "accept")->disabled);
+}
+
+// GAME SERVER's limits follow the game type: a flag game ends on captures, a team game has
+// friendly fire, and START hands on only the rows the type plays by.
+TEST(game_server_offers_the_limits_of_the_game_type_picked) {
+  World w;
+  w.command("sv");
+  w.command("map");
+  ge::console::Cvars server(true);
+  for (const char* name :
+       {"fraglimit", "timelimit", "capturelimit", "g_friendlyfire", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  server.find("capturelimit")->value = "8";
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .server = &server, .maps = {"q3ctf1"}, .table = &sm::q3_menu()};
+  g.show(host, "host");
+  Menu& m = g.main();
+  // A free for all: frags end it; no captures, no teammates.
+  CHECK(!item(m, "host", "fraglimit")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled && item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->text == "CAPTURE LIMIT");
+  CHECK(item(m, "host", "capturelimit")->choice == 5);  // the server's eight
+  // A team deathmatch: friendly fire too.
+  m.page("host")->find("g_gametype")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(!item(m, "host", "fraglimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled);
+  // Capture the flag: captures in place of frags.
+  m.page("host")->find("g_gametype")->choice = 3;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(item(m, "host", "fraglimit")->disabled);
+  CHECK(!item(m, "host", "capturelimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  m.page("host")->find("g_friendlyfire")->on = true;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host) ==
+        sm::Outcome::close);
+  const auto ran = [&](std::string_view line) {
+    return std::find(w.ran.begin(), w.ran.end(), line) != w.ran.end();
+  };
+  CHECK(ran("sv g_gametype 4") && ran("sv capturelimit 8") && ran("sv g_friendlyfire 1"));
+  CHECK(!ran("sv fraglimit 0"));
+  CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }

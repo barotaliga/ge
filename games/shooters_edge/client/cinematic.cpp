@@ -65,6 +65,14 @@ void close(Cinematic& c, ge::audio::Synth& synth) {
   c.picture = {};
 }
 
+// The game's two closing films (the demo's and the final arena's) keep their last picture up
+// whatever word they were asked with, until a key: what follows them is the player's choice.
+bool always_holds(std::string_view name) {
+  std::string low(name);
+  for (char& ch : low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  return low == "demoend.roq" || low == "end.roq";
+}
+
 // The chain's next file opened; false when it cannot be (said why) and is passed over.
 bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, double t) {
   const size_t plus = c.left.find('+');
@@ -74,7 +82,7 @@ bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, d
   const size_t word = c.entry.find(' ');
   const std::string name = c.entry.substr(0, word);
   const std::string how = word == std::string::npos ? std::string() : c.entry.substr(word + 1);
-  c.hold = how == "1", c.loop = how == "2";
+  c.hold = how == "1" || always_holds(name), c.loop = how == "2";
   c.at_end = false;
   const bool still = name.size() > 4 && name.ends_with(".pcx");
   const std::string path = (still ? "pics/" : "video/") + name;
