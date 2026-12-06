@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "console/binds.hpp"
+#include "core/num_text.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
@@ -251,29 +252,41 @@ ge::classic::Q3ViewFeel& q3_view_feel() {
   return feel;
 }
 
+// The view's motion settings: each one's field in `Q3ViewFeel` (its default there too), whether
+// it is a cheat, and what it does.
+struct ViewFeelRow {
+  const char* name;
+  float ge::classic::Q3ViewFeel::*field;
+  bool cheat;
+  const char* help;
+};
+constexpr ViewFeelRow kViewFeelRows[] = {
+    {"cg_bobpitch", &ge::classic::Q3ViewFeel::bob_pitch, false,
+     "How far your view nods with each stride, by your speed."},
+    {"cg_bobroll", &ge::classic::Q3ViewFeel::bob_roll, false,
+     "How far your view rocks side to side with each stride, by your speed."},
+    {"cg_bobup", &ge::classic::Q3ViewFeel::bob_up, true,
+     "How far your eye rises with each stride, by your speed (a cheat)."},
+    {"cg_runpitch", &ge::classic::Q3ViewFeel::run_pitch, false,
+     "How far your view tips down as you run forward, by your speed."},
+    {"cg_runroll", &ge::classic::Q3ViewFeel::run_roll, false,
+     "How far your view leans as you run sideways, by your speed."},
+};
+
 void add_q3_view_cvars(con::Cvars& v) {
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
-  const auto feel_row = [&](const char* name, const char* fallback, uint32_t flags,
-                            const char* help, float* field) {
-    v.bind({.name = name,
+  for (const ViewFeelRow& row : kViewFeelRows) {
+    float& field = feel.*row.field;
+    const std::string fallback = ge::core::num::to_fixed(double(field), 3);
+    v.bind({.name = row.name,
             .fallback = fallback,
-            .flags = flags,
-            .help = help,
-            .values = "0: none; more tips it further",
+            .flags = row.cheat ? con::kCheat : con::kArchive,
+            .help = row.help,
+            .values = "0: still; larger moves the view further",
             .related = "cg_bobpitch cg_runpitch"},
-           field);
-  };
-  feel_row("cg_runpitch", "0.002", con::kArchive,
-           "How far your view tips down as you run forward, by your speed.", &feel.run_pitch);
-  feel_row("cg_runroll", "0.005", con::kArchive,
-           "How far your view leans as you run sideways, by your speed.", &feel.run_roll);
-  feel_row("cg_bobup", "0.005", con::kCheat,
-           "How far your eye rises with each stride, by your speed (a cheat).", &feel.bob_up);
-  feel_row("cg_bobpitch", "0.002", con::kArchive,
-           "How far your view nods with each stride, by your speed.", &feel.bob_pitch);
-  feel_row("cg_bobroll", "0.002", con::kArchive,
-           "How far your view rocks side to side with each stride, by your speed.", &feel.bob_roll);
+           &field);
+  }
 }
 
 Q3HeldButtons& q3_held_buttons() {
