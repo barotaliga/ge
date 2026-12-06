@@ -1,7 +1,7 @@
 // engine/render/marks.hpp: a blast on the floor presses its scorch there and one off a wall's face
 // presses it on the face and not on the floor, a blast in the open air leaves none; the burns
-// carry each triangle of every live mark into its kind's and variant's cell of the atlas, a fresh
-// scorch's embers at their hottest and cooled after, its soot left; the atlas is the decals'
+// carry each triangle of every live mark into its kind's and variant's cell of the atlas, a
+// scorch as soot that never glows; the atlas is the decals'
 // masks at the marks' size and the beams pass made for it has room for a pool's burns; a glowing
 // mark pressed on a wall lights the room while it glows, a big one brighter and further, glows
 // side by side join into one light, and none is left once they have cooled.
@@ -75,7 +75,7 @@ TEST(a_blast_presses_its_scorch_on_the_surface_it_went_off_against) {
   CHECK(on_face);
 }
 
-TEST(the_burns_put_each_mark_in_its_cell_and_its_embers_cool) {
+TEST(the_burns_put_each_mark_in_its_cell_as_soot) {
   const gd::TriMesh m = yard();
   const gd::Receivers rec = gd::bin_receivers(m, 2);
   gd::DecalPool pool = gd::make_pool(4);
@@ -94,8 +94,9 @@ TEST(the_burns_put_each_mark_in_its_cell_and_its_embers_cool) {
     CHECK(v.v >= -1e-6f && v.v <= 1.0f / gd::kDecalKinds + 1e-6f);  // the scorch's row
     CHECK(v.relief == 0 && v.light[0] == 1);
   }
-  CHECK(fresh[0].ember > 0.5f * r::kHotEmberCd && fresh[0].ember <= r::kHotEmberCd * 1.001f);
-  CHECK(cold[0].ember == 0 && cold[0].soot > 0);  // the embers out, the soot left
+  // Soot from the start and after, never a glow of its own (the blast's light lights the floor).
+  CHECK(fresh[0].ember == 0 && fresh[0].soot > 0);
+  CHECK(cold[0].ember == 0 && cold[0].soot > 0);
 }
 
 TEST(the_atlas_and_the_pass_settings_fit_the_marks) {
