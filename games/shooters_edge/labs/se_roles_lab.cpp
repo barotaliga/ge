@@ -8,6 +8,7 @@
 // ge:skill shooterbots labs
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
@@ -392,6 +393,69 @@ void run(gl::Lab& lab) {
   lab.metric("said-held", stays > 0 ? static_cast<double>(typed[1][0]) / stays : 0, "share");
   lab.metric("said-near", stays > 0 ? static_cast<double>(typed[1][0] + typed[1][1]) / stays : 0,
              "share");
+  // WHERE-TO-GO ROWS (`--rows`): every 0.5 s, each player's view of the key areas by kind and
+  // the area kind he holds 10 s later, the example a "where to hold or go" head learns from. All
+  // map-independent: by kind, never by place. Columns: map, player, t, then per kind (ra ya rl lg
+  // quad pent ring mh) the distance to its nearest one over 2048 (2: none on the map), the
+  // teammates holding one over 4 and whether he is within its radius; his own held kind (0..7,
+  // 8 roaming), his team's plan (0 free, 1 take, 2 camp) and its first area's kind (8 none), then
+  // the label: the kind held 10 s on (8 roaming).
+  if (const std::string rows_path = lab.arg("rows"); !rows_path.empty()) {
+    static const char* const kKinds[] = {"ra", "ya", "rl", "lg", "quad", "pent", "ring", "mh"};
+    const auto kind_index = [&](int area) {
+      if (area < 0) return 8;
+      const std::string k = kind_of(areas[static_cast<size_t>(area)].name);
+      for (int i = 0; i < 8; i++)
+        if (k == kKinds[i]) return i;
+      return 8;
+    };
+    std::FILE* f = std::fopen(rows_path.c_str(), "a");
+    if (f == nullptr) {
+      lab.fail("se-roles: cannot write " + rows_path, "next: pass --rows=<a writable file>");
+      return;
+    }
+    int written = 0;
+    for (const Player& p : players)
+      for (size_t i = 0; i < p.track.size(); i += 5) {  // the track is sampled every 0.1 s
+        const double now = p.track[i].t;
+        const int later = role_at(p, now + 10);
+        if (later == -2 || p.roles[i] == -2) continue;
+        const sh::Vec3f o = p.track[i].origin;
+        std::string row = map + "\t" + p.name + "\t" + to_fixed(now, 1);
+        std::vector<sb::HeldArea> team;
+        int holding[9] = {};
+        for (const Player& q : players)
+          if (q.team == p.team) {
+            const int r = role_at(q, now);
+            if (r == -2) continue;
+            team.push_back(r);
+            if (&q != &p) holding[kind_index(r)]++;
+          }
+        for (int k = 0; k < 8; k++) {
+          float best = -1;
+          bool within = false;
+          for (const sb::KeyArea& a : areas) {
+            if (kind_of(a.name) != kKinds[k]) continue;
+            const float d = sh::length(o - a.centre);
+            if (best < 0 || d < best) best = d;
+            within = within || d <= a.radius;
+          }
+          row += "\t" + to_fixed(best < 0 ? 2.0 : best / 2048.0, 3) + "\t" +
+                 to_fixed(holding[k] / 4.0, 2) + "\t" + (within ? "1" : "0");
+        }
+        const sb::TeamPlan plan = sb::team_strategy(team, static_cast<int>(areas.size()));
+        const int strategy = plan.strategy == sb::Strategy::take   ? 1
+                             : plan.strategy == sb::Strategy::camp ? 2
+                                                                   : 0;
+        row += "\t" + std::to_string(kind_index(p.roles[i])) + "\t" + std::to_string(strategy) +
+               "\t" + std::to_string(kind_index(plan.area)) + "\t" +
+               std::to_string(kind_index(later)) + "\n";
+        std::fputs(row.c_str(), f);
+        written++;
+      }
+    std::fclose(f);
+    lab.metric("rows", written, "count");
+  }
   lab.metric("players", static_cast<double>(players.size()), "count");
   lab.metric("held-share", seen_total > 0 ? static_cast<double>(held_total) / seen_total : 0,
              "share");
@@ -487,6 +551,7 @@ const gl::LabSpec kSpec{
         {"share", "0.5", "the share of that time within an area that holds it"},
         {"speed", "0", "and the average speed there under which it is held, units/s (0: any)"},
         {"radius", "512", "an area's radius around its item, units"},
+        {"rows", "", "append each player's where-to-go rows to this file (tab-separated)"},
     },
     "",
     run,
