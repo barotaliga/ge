@@ -8,7 +8,8 @@
 //                                      and which known set their files are (known_sets.hpp)
 //   manifest <path>                    the packs' files as a known set's rows, sorted by path
 //   run <path> [--cache=<dir>] [--only=<stage,...>] [--force] [--scale=<n>] [--limit=<n>]
-//       [--round=<n>] [--upscaler=network|kernel] [--weights=<file>] [--device=auto|gpu|cpu]
+//       [--maps=<a,b>] [--round=<n>] [--upscaler=network|kernel] [--weights=<file>]
+//       [--device=auto|gpu|cpu]
 //                                      verify, then run the stages into the cache
 //
 // The textures (and the models' skins) are upscaled by the trained network (upscaler.hpp) at 4×:
@@ -67,7 +68,7 @@ constexpr const char* kHelp =
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
     "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
     "[--force] "
-    "[--scale=<1..8>] [--limit=<n>] [--round=<0..4>] [--upscaler=network|kernel] "
+    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--round=<0..4>] [--upscaler=network|kernel] "
     "[--weights=<file>] [--device=auto|gpu|cpu]\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
@@ -137,6 +138,7 @@ struct Flags {
   int scale = 4;
   int round = 0;
   uint32_t limit = 0;
+  std::string maps;  // --maps=a,b: only those maps (a full-colour game's textures and light)
 };
 
 bool parse(int argc, char** argv, Flags* f, std::string* error) {
@@ -179,6 +181,8 @@ bool parse(int argc, char** argv, Flags* f, std::string* error) {
       }
     } else if (value("limit", &v)) {
       f->limit = uint32_t(std::strtoul(v.c_str(), nullptr, 10));
+    } else if (value("maps", &v)) {
+      f->maps = v;
     } else if (a.rfind("--", 0) == 0) {
       *error = "unknown flag " + a + "; `classicenhance help` lists them";
       return false;
@@ -355,6 +359,11 @@ static int run_main(int argc, char** argv) {
   opts.models.skin_scale = f.scale;
   opts.models.round = f.round;
   opts.texture_limit = f.limit;
+  for (size_t at = 0; at < f.maps.size();) {
+    const size_t comma = std::min(f.maps.find(',', at), f.maps.size());
+    if (comma > at) opts.maps.push_back(f.maps.substr(at, comma - at));
+    at = comma + 1;
+  }
   for (size_t at = 0; at < f.only.size();) {
     const size_t comma = std::min(f.only.find(',', at), f.only.size());
     Stage s;

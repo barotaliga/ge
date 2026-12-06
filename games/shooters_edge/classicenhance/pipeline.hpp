@@ -23,6 +23,15 @@
 //    upscaled the textures' way (`enhance_picture`, at the textures' scale and by their upscaler)
 //    under `pictures/enhanced/<name>.png`, with `pictures/index.txt`.
 //
+// **A full-colour game** (no palette in its row: Quake III Arena) is read in place through its
+// search path (`Source::files`); no pack is copied. Its textures are its maps' face pictures
+// (`files_textures`); its lightmaps rebake its 46 maps; its sounds are every WAV under the sounds'
+// folder; its models stage enhances every picture under the models' folder (the skins its models
+// name) into `skins/<safe name>/` the textures' way, with `skins/index.txt`; its pictures stage
+// upscales every picture under the pictures' folder with its alpha as drawn into
+// `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name), a glyph sheet a
+// cell at a time.
+//
 // **A release with remade sounds** (a known set marked `remade_sounds`, known_sets.hpp: the
 // remaster, whose sounds are 44.1 kHz 16-bit): its sounds stage writes nothing and records a key
 // of its own, the packs' sounds left as they are. Its textures and models are the original's
@@ -94,6 +103,9 @@ struct RunOptions {
   std::vector<Stage> only;  // empty: every stage
   // At most this many textures (0: all), for a quick look; recorded in the stage's key.
   uint32_t texture_limit = 0;
+  // Only these maps (by name, e.g. "q3dm17"; empty: every map) for the textures and the light of
+  // a full-colour game, for a quick look at one map; recorded in the stages' keys.
+  std::vector<std::string> maps;
   // The SHA-256 of the trained upscaler's weights to read from the cache's weights folder
   // (`open_cached_upscaler`) when `textures.network` is unset and the scale is 4: an EnhanceJob
   // (progress.hpp) opens them on its own thread and upscales by them, else by the kernel. Nothing
@@ -145,8 +157,9 @@ bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
 // A full-colour game's textures (Quake III Arena's): every map the search path holds, each
 // texture the one picture its faces show (content/open.hpp's `map_textures`), hidden and
 // never-drawn ones left out, once each by name, maps in `map_names` order; false with the reason.
+// `maps` (not empty) keeps only those maps.
 bool files_textures(const classic::content::SearchPath& files,
                     const classic::content::Profile& profile, std::vector<PackTexture>* out,
-                    std::string* error);
+                    std::string* error, std::span<const std::string> maps = {});
 
 }  // namespace ge::classicenhance
