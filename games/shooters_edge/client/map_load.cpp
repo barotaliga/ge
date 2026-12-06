@@ -111,6 +111,7 @@ void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
   if (l.world.valid()) l.dropped.push_back(std::move(l.world));
   l.compiling.reset();
   l.warming.reset();  // a world made again replaces one still warming
+  l.game = game.game->id;
   if (l.what.empty() || l.what != map.name) {
     l.what = map.name;
     l.since_s = now_s;
@@ -269,8 +270,10 @@ void cancel_load(MapLoad& l) {
 }
 
 void draw_loading(ge::ui::DrawList& dl, const MapLoad& load, const Listen& l,
-                  const shooters_edge::menu::ClassicArt& art, int w, int h, double now_s) {
+                  const shooters_edge::menu::ClassicArt& art, int w, int h, double now_s,
+                  const GameScreens* screens) {
   if (!busy(load)) return;
+  if (screens != nullptr) draw_level_picture(dl, load, *screens, w, h);
   if (l.campaign_host && !load.plaque_gone && art.find("loading") != nullptr) {
     shooters_edge::menu::draw_plaque(dl, art, w, h, "loading");
     return;
@@ -278,6 +281,19 @@ void draw_loading(ge::ui::DrawList& dl, const MapLoad& load, const Listen& l,
   const ge::hud::Style style = shooters_edge::hud::hud_style();
   ge::hud::draw_spinner(dl, ge::hud::frame_for(w, h, style), style, now_s, load_caption(load),
                         now_s - load.since_s);
+}
+
+bool draw_level_picture(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                        int w, int h) {
+  return new_level_loading(load) && draw_screens_loading(screens, dl, load.game, load.what, w, h);
+}
+
+void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                        std::string_view caption, double for_s, double now_s, int w, int h) {
+  draw_level_picture(dl, load, screens, w, h);
+  if (caption.empty()) return;
+  const ge::hud::Style style = shooters_edge::hud::hud_style();
+  ge::hud::draw_spinner(dl, ge::hud::frame_for(w, h, style), style, now_s, caption, for_s);
 }
 
 }  // namespace shooters_edge::client

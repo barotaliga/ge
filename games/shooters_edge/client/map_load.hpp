@@ -17,6 +17,7 @@
 // ge:summary A map loaded behind the window: read and decoded on a thread, compiled while drawing
 // ge:keywords map-load background-load async loading spinner load_map load_world step_load
 // ge:keywords cancel_load take_load freeze hitch title warm-up no-visibility no_visibility
+// ge:keywords level-picture loading-picture draw_level_picture draw_title_loading new_level_loading
 // ge:skill render shooter
 #pragma once
 
@@ -37,6 +38,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_line.hpp"
 #include "shooters_edge/client/remix.hpp"
@@ -63,6 +65,7 @@ struct MapLoad {
   std::string what;    // the map loading, for the spinner's caption ("" none)
   double since_s = 0;  // the window's clock when it began
   std::string shown;   // the map of the world last handed over ("" none yet)
+  std::string game;    // the id of the game whose world is loading (its adapter's)
   std::chrono::steady_clock::time_point began;  // the same, for the line a world's arrival says
   std::future<MapRead> map;
   std::future<WorldReadDone> world;
@@ -109,9 +112,19 @@ bool console_load_line(const MapLoad& load, LoadLine& line, ge::console::Console
 void release_load_line(const MapLoad& load, LoadLine& line, ge::console::ConsoleView& view,
                        bool keep, bool elsewhere = false);
 // What a load in flight shows over the frame: a single-player game in its pack's pictures the
-// loading plaque (gfx/loading) for up to kPlaqueMostS; anything else the spinner and its caption.
+// loading plaque (gfx/loading) for up to kPlaqueMostS; anything else the spinner and its caption,
+// over the game's own picture of a new level (`draw_level_picture`) when `screens` has one.
 void draw_loading(ge::ui::DrawList& dl, const MapLoad& load, const Listen& l,
-                  const shooters_edge::menu::ClassicArt& art, int w, int h, double now_s);
+                  const shooters_edge::menu::ClassicArt& art, int w, int h, double now_s,
+                  const GameScreens* screens = nullptr);
+// While a new level loads (`new_level_loading`), the loading game's own picture of it from its
+// screen (game_screen.hpp's `draw_loading`) over the whole `w` by `h` screen; false: none.
+bool draw_level_picture(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                        int w, int h);
+// The title's frames while a world loads with none shown: the game's picture of the new level,
+// then the spinner with `caption` ("": none) turning `for_s` seconds at `now_s`.
+void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                        std::string_view caption, double for_s, double now_s, int w, int h);
 
 // Step 1: `name` read from `files` on a thread.
 void load_map(MapLoad& load, const SearchPath& files, const std::string& name, double now_s);

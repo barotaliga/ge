@@ -40,7 +40,7 @@ TEST(the_grain_lays_twice_over_the_picture_and_full_stays_full) {
   const ui::Image shot = grey(4, 4, 100);
   const ui::Image half = grey(8, 8, 128);  // a middle grey leaves the picture almost as it is
   const ui::Image out = client::q3_loading_compose(shot, &half, 20, 10);
-  CHECK(out.width == 20 && out.height == 10 && out.rgba.size() == 20 * 10 * 4);
+  CHECK(out.width == 20 && out.height == 10 && out.rgba.size() == size_t{20} * 10 * 4);
   CHECK(red_at(out, 7, 3) == 100 && out.rgba[3] == 255);
   const ui::Image light = grey(8, 8, 200);
   CHECK(red_at(client::q3_loading_compose(shot, &light, 20, 10), 0, 0) == 157);
