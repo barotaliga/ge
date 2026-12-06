@@ -105,8 +105,7 @@ struct Game {
   // sv_map_repo (genres/shooter/map_repo.hpp): a map the server lacks fetched before the change,
   // which waits on it; `repo_over` (below): whether that change ends the match.
   ge::shooter::MapRepoHost repo;
-  // The lobby and the bots (sv_lobby, sv_bots; null: neither). Without sv_lobby it stays in its
-  // match: the bots play every map as it comes.
+  // The lobby and the bots (sv_lobby, sv_bots; null: neither); without sv_lobby, one long match.
   std::unique_ptr<cl::Room> room;
   // A game module's companions outside deathmatch (`addbot` on its own rules; null: none ever).
   std::unique_ptr<cl::Companions> mates;
@@ -732,8 +731,7 @@ void aid_vote_apply(Game& g, const gs::AidKind& kind, const gs::VoteChange& c) {
   qw_grant(*g.qw, kind, userid, grant, error);
 }
 
-// `vote kick <player>` and `vote map <name>`: acts, not settings, so nothing is put back at the
-// map's end.
+// `vote kick <player>` and `vote map <name>`: acts, not settings: nothing put back at map's end.
 bool act_vote_check(const Game& g, std::string_view name, std::string_view value,
                     gs::VoteCheck& out) {
   const std::string text(value);
@@ -1001,9 +999,8 @@ void vote_map_over(Game& g) {
 // deathmatch) keep it in their own server, so a level change starts the next map on the same
 // server rather than a new one; the players stay seated through it. A lobby's game and a map
 // without brushes make new rules as before.
-// The companions follow the game onto the next level of its campaign (the same rules):
-// they stay seated and are made afresh on the new map's nav. New rules (a new game, deathmatch)
-// send them away, as a map no companion can walk does.
+// The companions follow onto the campaign's next level (seated, made afresh on its nav); new
+// rules (a new game, deathmatch) send them away, as a map no companion can walk does.
 void mates_follow(Game& g, bool same_rules) {
   if (!g.mates || g.mates->size() == 0) return;
   cl::Companions& p = *g.mates;
@@ -1108,8 +1105,7 @@ double rule_number(const Game& g, const char* name) {
   return v ? v->number : 0;
 }
 
-// The match's tally after the rules' frame: it counts a deathmatch's players, in a lobby's match
-// alone when the server has one (tally.hpp).
+// The match's tally after the rules' frame: a deathmatch's players (a lobby's alone; tally.hpp).
 void tally(Game& g) {
   std::array<uint64_t, sh::kMaxClients> accounts{};
   if (g.login)
@@ -1673,7 +1669,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
                 game.cfg.web.rate_kb > 0 ? std::to_string(game.cfg.web.rate_kb).c_str() : "no cap");
   }
   if (!qw_start(*game.qw, game.rules, port, game.cfg, error)) return false;
-  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir);  // sv_demo_pov
+  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir, game.settings.demo_name_pov);
   load_bans(*game.qw);
   game.qw->game_command = game_words;
   game.qw->game_command_after = stats_after;
@@ -1749,6 +1745,7 @@ void console_lines(void* g, std::vector<std::string>& out) {
   for (; game.told < now.console.size(); game.told++) out.push_back(now.console[game.told]);
   for (std::string& line : game.masters_said) out.push_back(std::move(line));
   game.masters_said.clear();
+  if (game.qw) qw_pov_lines(*game.qw, out);
 }
 
 // A server console line the core does not know: the rules' own (`map`, a mod's words).
@@ -1978,6 +1975,9 @@ gs::ServerGame make() {
     if (const auto& m = *static_cast<const Game*>(p); m.qw && !m.coop) qw_tv_commands(*m.qw, o);
   };
   g.command_buttons = sv::kLoopButtons;
+  g.recording_done = [](void* p, std::string& f) {
+    return qw_pov_take(static_cast<Game*>(p)->qw.get(), f);
+  };
   g.player_view = player_view;
   qw_watch_hooks(g);
   return g;

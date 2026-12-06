@@ -131,6 +131,8 @@ struct Played {
   // Every eighth frame's entities from above, by what they are.
   std::vector<double> eye_x, eye_y, player_x, player_y, item_x, item_y, mover_x, mover_y, other_x,
       other_y;
+  // The first seconds' view in motion: what the game lays on the watched player's angles.
+  std::vector<double> view_time, view_pitch, view_roll;
 };
 
 uint64_t fold_frame(uint64_t h, const cl::DemoState& s) {
@@ -239,6 +241,11 @@ Played play(const Recording& rec, int64_t snapshots) {
       for (const cl::Q3SceneEffect& e : view->scene.effects)
         if (e.fresh) out.effects++, out.effect_kinds[size_t(e.kind) % out.effect_kinds.size()]++;
     int present = 0;
+    if (constexpr double kViewSeconds = 8; s.time - first <= kViewSeconds) {
+      out.view_time.push_back(s.time - first);
+      out.view_pitch.push_back(double(s.kick.x));
+      out.view_roll.push_back(double(s.kick.z));
+    }
     const bool drawn = out.frames % 8 == 0;
     if (drawn) out.eye_x.push_back(double(s.eye.x)), out.eye_y.push_back(double(s.eye.y));
     for (size_t i = 0; i < s.entities.size(); i++) {
@@ -505,6 +512,26 @@ void run(gl::Lab& lab) {
                 "items as fixed dots, players along the floors, missiles in straight runs",
                 {{"recording", rec.name}}},
                gl::to_picture(gl::line_chart(world).plot), det);
+    }
+    if (k == (own ? 1u : 0u) && !played.view_time.empty()) {
+      gl::LineChart view;
+      view.frame = {"THE WATCHED PLAYER'S VIEW IN MOTION",
+                    rec.name + ": the first seconds, every snapshot", "seconds into the recording",
+                    "degrees laid on the view"};
+      view.spikes = false;
+      view.traces = {{"pitch (the stride's nod, the run's tip, a blow's kick)", played.view_time,
+                      played.view_pitch},
+                     {"roll (the stride's rock, a strafe's lean, a blow)", played.view_time,
+                      played.view_roll}};
+      lab.shot({"view",
+                view.frame.title,
+                "What the game lays on the watched player's angles each snapshot: the stride "
+                "nods and rocks the view side to side, running tips it, a blow kicks it out and "
+                "back, and a death lays it on its side.",
+                "the pitch nodding with each step and the roll rocking from foot to foot while "
+                "running",
+                {{"recording", rec.name}}},
+               gl::to_picture(gl::line_chart(view).plot), det);
     }
     if (own && k == 1u) {  // a real match: the scripted one has no one else running
       const Glide newest = glide(rec, false), glided = glide(rec, true);

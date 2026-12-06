@@ -144,21 +144,22 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
 
   ge::camera::FirstPersonRow row = row_in;
   // Quake II's server sends its own bob, tilts and kicks (its kick angles, laid on below) and its
-  // own eye height: the rig adds what a map of it played here adds (the idle sway, the landing
-  // dip, v_viewheight's lift), as present.cpp does for its rules' view.
-  const bool q2 = drawn.format == DemoFormat::q2;
-  if (q2) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
+  // own eye height, and Quake III Arena's module works out its own the same way from the player's
+  // state: the rig adds what a map of it played here adds (the idle sway, the landing dip,
+  // v_viewheight's lift), as present.cpp does for its rules' view.
+  const bool own_motion = drawn.format == DemoFormat::q2 || drawn.format == DemoFormat::q3;
+  if (own_motion) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
   const DemoEntity* me = drawn.format == DemoFormat::single
                              ? nullptr
                              : &drawn.players[static_cast<size_t>(drawn.player)];
   const bool gib = me != nullptr && me->gib;
   const bool dead = me != nullptr ? me->dead && !gib : drawn.stats[kStatHealth] <= 0;
-  const double over = q2     ? drawn.view_height
-                      : gib  ? kGibEyeUnits
-                      : dead ? kDeadEyeUnits
-                             : drawn.view_height;
+  const double over = own_motion ? drawn.view_height
+                      : gib      ? kGibEyeUnits
+                      : dead     ? kDeadEyeUnits
+                                 : drawn.view_height;
   row.eye_stand_m = row.eye_crouch_m = (over - ge::shooter::kPlayerMins.z) * ge::brush::kUnitM;
-  if (e.view != nullptr && e.view->viewheight_m > 0 && !gib && !dead && !q2)  // v_eyeheight
+  if (e.view != nullptr && e.view->viewheight_m > 0 && !gib && !dead && !own_motion)  // v_eyeheight
     row.eye_stand_m = e.view->viewheight_m;
 
   if (read.blows_taken < e.blows_seen) e.blows_seen = read.blows_taken;  // the demo opened again
@@ -219,13 +220,13 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
       pose.roll += k.angles[2] * kDeg;
     }
   }
-  if (q2 && (e.view_kick == nullptr || *e.view_kick)) {  // its server's kick angles (cl_kickangles)
+  if (own_motion && (e.view_kick == nullptr || *e.view_kick)) {  // the game's kick (cl_kickangles)
     const sh::Vec3f k = drawn.kick, a = drawn.angles;
     pose.yaw += engine_heading(a.y + k.y) - engine_heading(a.y);
     pose.pitch += engine_pitch(a.x + k.x) - engine_pitch(a.x);
     pose.roll += k.z * kDeg;
   }
-  if ((dead || gib) && !q2) pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
+  if ((dead || gib) && !own_motion) pose.roll = kDeadRollDeg * kDeg;  // lying on the floor
   ge::render::FrameView view;
   ge::camera::to_frame_view(pose, view);
   view.fov_y = fov_y;

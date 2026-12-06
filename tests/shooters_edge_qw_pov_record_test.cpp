@@ -14,11 +14,14 @@
 // ge:skill net shooter testing
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "hub/upload.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
@@ -132,7 +135,7 @@ struct Session {
       cn::qw_frame(server, now);
     }
     cn::qw_shutdown(server, "server shutdown\n");
-    return pov.finished.size() == kClients;
+    return pov.files == kClients;
   }
 
   const cn::PovFile* file_of(int slot) const {
@@ -157,7 +160,7 @@ TEST(with_nothing_lost_the_server_s_file_holds_the_client_s_own_packets_and_comm
     // The client's slot, from the files' names: the server named each after its player.
     const cn::PovFile* f = nullptr;
     for (const cn::PovFile& p : s->pov.finished)
-      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
     CHECK_MSG(f != nullptr, "no file for p" + std::to_string(i));
     if (f == nullptr) continue;
     const Records mine = records_of(s->own[i].bytes);
@@ -207,7 +210,7 @@ TEST(over_a_lossy_link_the_client_s_clock_leaves_out_what_never_came) {
   for (int i = 0; i < kClients; i++) {
     const cn::PovFile* f = nullptr;
     for (const cn::PovFile& p : s->pov.finished)
-      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
     CHECK(f != nullptr);
     if (f == nullptr) continue;
     CHECK_MSG(f->lost > 10, "lost: " + std::to_string(f->lost));
@@ -226,7 +229,7 @@ TEST(over_a_lossy_link_a_classic_client_s_file_keeps_every_command_sent) {
   for (int i = 0; i < kClients; i++) {
     const cn::PovFile* f = nullptr;
     for (const cn::PovFile& p : s->pov.finished)
-      if (p.name.find("_p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
+      if (p.name.find("_pov-p" + std::to_string(i) + ".qwd") != std::string::npos) f = &p;
     if (f == nullptr) continue;
     const Records mine = records_of(s->own[i].bytes);
     const Records its = records_of(f->bytes);
@@ -248,14 +251,81 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   cn::qw_pov_open(s, root.string(), "demos");
   CHECK(s.pov != nullptr && s.pov->dir == (root / "demos" / "pov").string());
   if (s.pov == nullptr) return;
-  // A connection's file, ended: on disk under its name.
-  s.clients[3].state = cn::ConnState::connected;
-  s.clients[3].name = "Mr. Fixit";
-  s.clients[3].userid = 9;
+  // A connection's file, ended: on disk under demo_name_pov, the teams as they stand.
+  s.cfg.unix_time = [] { return int64_t{902491200}; };  // 1998-08-07 12:00 UTC
+  s.serverinfo = "\\teamplay\\2";
+  const char* const people[][2] = {
+      {"Mr. Fixit", "red"}, {"ann", "red"}, {"bob", "blue"}, {"cid", "blue"}};
+  for (int k = 0; k < 4; k++) {
+    cn::QwClient& c = s.clients[3 + k];
+    c.state = cn::ConnState::connected;
+    c.name = people[k][0];
+    c.userinfo = std::string("\\team\\") + people[k][1];
+    c.userid = 9 + k;
+  }
+  s.clients[7].state = cn::ConnState::connected;  // a spectator: on no side
+  s.clients[7].name = "eye";
+  s.clients[7].spectator = true;
   const uint8_t packet[10] = {1, 0, 0, 0, 0, 0, 0, 0, cn::svc::nop, cn::svc::nop};
   cn::pov_sent(*s.pov, s, 3, packet, sizeof packet);
-  cn::pov_end(*s.pov, 3);
+  cn::pov_end(*s.pov, s, 3);
   CHECK(s.pov->files == 1 && s.pov->errors.empty());
-  CHECK(std::filesystem::exists(root / "demos" / "pov" / "map_Mr_Fixit.qwd"));
+  std::vector<std::string> names;
+  for (const auto& e : std::filesystem::directory_iterator(root / "demos" / "pov"))
+    if (e.path().extension() == ".qwd")  // the .ged beside it is the demo master's (M89b)
+      names.push_back(e.path().filename().string());
+  // The date is the server's local one: 1998-08-07, or a day either side far from UTC.
+  const std::string tail = "_red_vs_blue_2on2_pov-Mr._Fixit.qwd";
+  CHECK_MSG(names.size() == 1 && names[0].rfind("1998-08-0", 0) == 0 &&
+                names[0].size() == 10 + tail.size() && names[0].compare(10, tail.size(), tail) == 0,
+            names.empty() ? std::string() : names[0]);
+  // The server's own template, and a taken name numbered.
+  s.pov->name_template = "{mode}_{player}";
+  for (int k = 0; k < 2; k++) {
+    cn::pov_sent(*s.pov, s, 4, packet, sizeof packet);
+    cn::pov_end(*s.pov, s, 4);
+    s.clients[4].userid++;
+  }
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann.qwd"));
+  CHECK(std::filesystem::exists(root / "demos" / "pov" / "2on2_ann_2.qwd"));
   std::filesystem::remove_all(root);
+}
+
+TEST(each_player_s_file_is_packed_for_the_demo_master_and_answered_once) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_pov_test_master";
+  std::filesystem::remove_all(dir);
+  Session s;
+  s.pov.dir = dir.string();
+  CHECK(s.run(gn::LinkConditions{}));
+  CHECK_MSG(s.pov.errors.empty(), s.pov.errors.empty() ? "" : s.pov.errors.front());
+  std::vector<std::string> paths;
+  for (std::string p; cn::qw_pov_take(&s.server, p);) paths.push_back(p);
+  CHECK_MSG(paths.size() == kClients, std::to_string(paths.size()));
+  std::string again;
+  CHECK(!cn::qw_pov_take(&s.server, again));  // each one once
+  for (const std::string& p : paths) {
+    CHECK_MSG(std::filesystem::path(p).extension() == ".ged", p);
+    std::filesystem::path qwd = p;
+    CHECK_MSG(std::filesystem::exists(qwd.replace_extension(".qwd")), qwd.string());
+    std::ifstream f(p, std::ios::binary);
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), {});
+    std::string error;
+    CHECK_MSG(ge::hub::upload_whole(bytes, error), error);
+  }
+  std::filesystem::remove_all(dir);
+}
+
+TEST(a_file_that_does_not_unpack_is_skipped_with_one_line) {
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_pov_test_refused";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  const std::string path = (dir / "broken.qwd.gz").string();
+  std::ofstream(path, std::ios::binary) << "not gzip";
+  shooters_edge::client::DemoDone done;
+  std::string line;
+  CHECK(!shooters_edge::client::demo_done_close(done, path, line));
+  CHECK_MSG(line.rfind("Demo master: skipped " + path + ": ", 0) == 0, line);
+  CHECK(done.refused == 1 && done.ready.empty());
+  CHECK(!std::filesystem::exists(dir / "broken.ged"));
+  std::filesystem::remove_all(dir);
 }
