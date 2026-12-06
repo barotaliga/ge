@@ -7,13 +7,15 @@
 //
 //   hostdedicated <map> [<setting> <value>]...  started (or, already running, joined) and joined
 //   stopdedicated                                the one this machine started on the port, stopped
+//   hostspmap <map> [<setting> <value>]...      the same for a single-player arena (`spmap`), in
+//                                                a game whose matches are its own server's alone
 //   hostline <line>                              a line run on that one's console
 //
 // The words printed are a player's: what happened and what to do, never a command's syntax.
 //
 // ge:summary The host page's dedicated server: sesv started with the page's rules, joined, stopped
 // ge:keywords hostdedicated stopdedicated host-page dedicated-server spawn sesv new-game join
-// ge:keywords state-folder prefs-cli hostline
+// ge:keywords state-folder prefs-cli hostline hostspmap single-player-arena
 // ge:skill net ui
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #pragma once

@@ -19,6 +19,16 @@
 //   the next `kNetTurnS` of the segment (a mouse moves in bursts: one command's turn is mostly
 //   none, which teaches a net never to turn). A segment shorter than `kRowLeastS` gives none.
 //
+// THE MATCH each sample carries (`match_of`, the view's 108..115): the mode from who plays (the
+// server's `teamplay`, then the sides' sizes: one a side a duel, two a 2on2, three or more a
+// 4on4; no teams, two players a duel and more a free-for-all), the lead from the frags (his team's
+// sum less the best other team's; his own less the best other player's), his own rank among every
+// player by frags (ties share the better place) and his frags less the best other player's, the
+// time left from the
+// server's `timelimit` and its match clock: the `status` key (`Countdown`, `Standby`: the match
+// has not begun, no time; `N min left`: the match runs, started N minutes short of the limit when
+// that key first said so), and with no `status` key at all the level's first frame as the start.
+//
 // THE ROWS FILE (`.gerows`, little-endian; the trainer reads it):
 //   8 bytes  the magic "GEROWS1\0"
 //   u32      the view's version, u32 inputs, u32 heads, then a u32 size a head
@@ -54,6 +64,7 @@ struct RowSample {
   ge::shooter::Vec3f origin, velocity;
   float yaw = 0, pitch = 0;
   ge::shooterbots::NetAction action;
+  ge::shooterbots::NetMatch match;
   int segment = 0;
 };
 
@@ -69,6 +80,16 @@ struct RowRead {
   int64_t frames = 0, commands = 0;
   double seconds = 0;
 };
+
+// The match clock `match_of` keeps over one level.
+struct MatchClock {
+  double start = -1;    // when the match began on the recording's clock (below 0: not yet)
+  double level_t = -1;  // the level's first frame
+  std::string status;   // the `status` key last seen
+};
+
+// The match round `slot` in the frame `s` holds.
+ge::shooterbots::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock);
 
 struct RowSet {
   std::vector<float> views;    // `kNetInputs` a row

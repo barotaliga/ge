@@ -745,18 +745,27 @@ void q3_server_rcon_answer(Q3ServerEnd& end, const Address& to, std::string_view
   if (!packet.empty() || !sent) flush();
 }
 
+bool q3_this_machine(const Address& a) {
+  if (a.family == ge::net::Family::ipv4) return a.bytes[0] == 127;
+  if (a.family != ge::net::Family::ipv6) return false;
+  for (int i = 0; i < 15; i++)
+    if (a.bytes[i] != 0) return false;
+  return a.bytes[15] == 1;
+}
+
 void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const uint8_t> datagram,
                        int32_t now_ms) {
   if (q3_is_out_of_band(datagram)) {
     Q3OobPacket packet;
     if (!q3_read_oob(datagram, packet)) return;
-    // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join.
+    // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join;
+    // the person on this machine, who started it, plays it.
     const bool single =
         server::q3_read_int(q3_info_value(end.game.strings[kQ3CsServerInfo], "g_gametype")) ==
         ge::classic::kQ3GameSinglePlayer;
     const bool hidden = single || end.config.single_player_active;
     if (q3_same_word(packet.command(), "getchallenge")) {
-      if (hidden) return;
+      if (hidden && !q3_this_machine(from)) return;
       std::string asked(packet.word(1));
       if (!packet.word(2).empty()) asked += " " + std::string(packet.word(2));
       answer_challenge(end, from, asked, now_ms);

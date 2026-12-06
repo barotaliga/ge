@@ -121,6 +121,7 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
     self.pitch = pitch;
     self.goal_near = v[near].origin;
     self.goal_far = v[far].origin;
+    self.match = v[std::min(at, last)].match;
     sb::net_view(world, self, view);
     sb::net_run(net, view, scores, scratch);
     if (steps % kDecide == 0) a = drawn ? sb::net_draw(scores, rng) : sb::net_action(scores);
