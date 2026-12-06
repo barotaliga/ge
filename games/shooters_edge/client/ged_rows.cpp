@@ -175,7 +175,7 @@ bool ged_row_tracks(std::span<const uint8_t> file, const GedRowGame& g, GedRowRe
           m.yaw = p.place.yaw;
           m.action.forward = p.forward;
           m.action.side = p.side;
-          m.action.attack = p.attack;
+          m.action.fire = p.attack ? -1 : 0;  // the weapon is not told yet
           m.action.jump = p.jump;
           m.segment = track.segments - 1;
           track.samples.push_back(m);

@@ -556,8 +556,16 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
   };
   const std::span<const BotWeapon> weapons = f.arsenal->weapons;
   const auto name = [&](int32_t i) { return weapons[static_cast<size_t>(i)].name; };
-  const int32_t w = ai::pick_best(static_cast<int32_t>(weapons.size()), score, why, "weapon", name,
-                                  "the best loaded at the range");
+  int32_t w = ai::pick_best(static_cast<int32_t>(weapons.size()), score, why, "weapon", name,
+                            "the best loaded at the range");
+  // A trained net at the hands (net_pilot.hpp) names the weapon people fire with here: taken
+  // when this bot may fire it (loaded, and a blast only while one is allowed).
+  for (int32_t i = 0; f.net_slot > 0 && i < static_cast<int32_t>(weapons.size()); ++i)
+    if (weapons[static_cast<size_t>(i)].number == f.net_slot && score(i) > 0) {
+      w = i;
+      if (why) why->choose(name(i), "the trained net's weapon here");
+      break;
+    }
   if (w >= 0) {
     const BotWeapon& best = weapons[static_cast<size_t>(w)];
     // (`rlback`) The launcher, best with him past the blast's reach: asked for at once, and a
@@ -638,6 +646,12 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const int32_t no_route_item = no_route ? f.goal_item : -1;
   watch_bridges(f, s, me);
   const sh::Vec3f eye{self.origin.x, self.origin.y, self.origin.z + f.bot.senses.set.view_height};
+  // (net) The weapon a trained net at the hands would fire with here, among those loaded.
+  f.net_slot = f.bot.net.net && f.bot.pilot.world != nullptr
+                   ? sb::net_pilot_weapon(f.bot.net, *f.bot.pilot.world, self.origin, self.velocity,
+                                          sb::pilot_path(f.bot.pilot.pilot, self.origin), f.bot.yaw,
+                                          f.bot.pitch, net_ready(st))
+                   : 0;
 
   // Where it can get to from here, worked out once a second (a teleporter or a drop is one way).
   if (f.reach_at < 0 || t - f.reach_at >= 1) {
@@ -1366,6 +1380,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   const int me = slot + 1;
   const Stats st = read_stats(s, me, *f.arsenal);
   const double t = s.sv.time;
+  f.bot.net.arms = net_arms(st);
   f.bot.pilot.grenade_ready = st.weapon == f.arsenal->lob;  // a grenade jump fires with it in hand
   // A rocket out of a pit with this; under `rjready` ready to fire too (its refire over).
   f.bot.pilot.rocket_ready =
