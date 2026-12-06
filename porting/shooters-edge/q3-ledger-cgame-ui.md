@@ -639,7 +639,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | menu.main.banner | the main page's banner | the flaming logo's model over the rows, the emblem behind | done | `games/shooters_edge/q3/menu/q3_banner.cpp`, L |
-| menu.main.singleplayer | `SINGLE PLAYER` | opens CHOOSE LEVEL, the tiers of the single-player game | missing | rank 2: ours opens the hosting page for a match against bots (P); there is no CHOOSE LEVEL page |
+| menu.main.singleplayer | `SINGLE PLAYER` | opens CHOOSE LEVEL, the tiers of the single-player game | done | SINGLE PLAYER opens CHOOSE LEVEL, the tiers from the packs' arena lists (q3/menu/q3_pages.cpp page `single`, q3_arenas.hpp; re-checked 12-06) |
 | menu.main.multiplayer | `MULTIPLAYER` | opens ARENA SERVERS | done | P, `games/shooters_edge/menu/servers_page.cpp` (through our JOIN A GAME / NEW GAME page) |
 | menu.main.setup | `SETUP` | opens SETUP | done | P |
 | menu.main.demos | `DEMOS` | opens DEMOS | done | P, `games/shooters_edge/menu/demos_page.cpp` |
@@ -689,7 +689,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.servers.status | the status line | `<n> of <m> Arena Servers.`, `Scanning For Servers.`, `No Response From Master Server.`, `No Servers Found.`, `hit refresh to update`, `Press SPACE to stop` | missing | rank 3: ours says the same states in its own footer words; SPACE does not stop a refresh (verify) |
 | menu.servers.maxping | the ping limit | servers above `cl_maxPing` are left out | done | `games/shooters_edge/menu/servers_page.cpp` (`sb_maxping`, `sb_hidehighping`) |
 | menu.servers.back | `BACK` | to the main page | done | `games/shooters_edge/menu/servers_page.cpp` |
-| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | missing | rank 2: no such page; `connect <address>` in the console |
+| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | done | MULTIPLAYER's SPECIFY opens SPECIFY SERVER (q3_pages.cpp `kSpecify`, #2010; re-checked 12-06) |
 | menu.servers.refresh | `REFRESH` | asks the list again | done | `games/shooters_edge/menu/servers_page.cpp` (the R key) |
 | menu.servers.create | `CREATE` | opens GAME SERVER | done | S (NEW GAME on the multiplayer page) |
 | menu.servers.fight | `FIGHT` | joins the picked server | done | `games/shooters_edge/menu/servers_page.cpp` (ENTER) |
@@ -697,13 +697,13 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.servers.favorites | the sixteen favourites | kept in `server1` to `server16` | missing | rank 3: ours keeps them in `sb_servers`; the game's sixteen settings are not read |
 | menu.servers.punkbuster | `Punkbuster:` `Disabled` / `Enabled` | with `Enable Punkbuster?` / `Disable Punkbuster?` and "PunkBuster will be disabled the next time Quake III Arena is started." | not-taken | our design: PunkBuster's service has no meaning in our program |
 | menu.servers.motd | the page's foot line | `Visit www.quake3world.com - News, Community, Events, Files` | not-taken | our design: an advertisement for a site of 2001; no meaning in our program |
-| menu.specify.page | `SPECIFY SERVER` | a server joined by its address | missing | rank 2: no such page |
-| menu.specify.address | `Address:` | the host's name or number | missing | rank 2: with the page |
-| menu.specify.port | `Port:` | the port, 27960 to start with | missing | rank 2: with the page |
-| menu.specify.buttons | `BACK` / `FIGHT` | back, or the join | missing | rank 2: with the page |
+| menu.specify.page | `SPECIFY SERVER` | a server joined by its address | done | page `specify` (#2010) |
+| menu.specify.address | `Address:` | the host's name or number | done | ADDRESS, a typed row (#2010) |
+| menu.specify.port | `Port:` | the port, 27960 to start with | done | PORT, a typed row starting at 27960 (#2010) |
+| menu.specify.buttons | `BACK` / `FIGHT` | back, or the join | done | BACK, and FIGHT runs `connect <address>:<port>` (#2010) |
 | menu.create.page | `GAME SERVER` (the map pick) | a match hosted: the game type and the map | done | S (the hosting page, titled GAME SERVER by P) |
 | menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | done | the hosting page's GAME TYPE row offers the four types by `g_gametype` (0, 1, 3, 4) in place of Quake's (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); the map list is not held to the type's maps |
-| menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | missing | rank 2: ours picks the MAP from a list of names; no pictures, and the list is not held to the game type |
+| menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | done | the look draws four map pictures beside GAME SERVER's rows, the picked one framed (q3_look.cpp, #2015; re-checked 12-06) |
 | menu.create.buttons | `BACK` / `NEXT` | back, or on to the server's options | missing | rank 3: ours has one page with START |
 | menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: ours picks FRAG LIMIT from a list of eleven; not kept per game type |
 | menu.create.capturelimit | `Capture Limit:` | 0 to 100 in a flag game (`ui_ctf_capturelimit` 8) | done | CAPTURE LIMIT picks `capturelimit` from a list (NONE to 100), offered in CAPTURE THE FLAG in place of FRAG LIMIT (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`, tests/shooters_edge_q3_menu_test.cpp); not kept per game type |
@@ -732,7 +732,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
 | menu.player.name | `Name` | typed in the page, colour codes shown | missing | rank 2: ours shows the name and sends the player to the console to type it (P) |
-| menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | missing | rank 2: dim: no `handicap` setting is registered |
+| menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | done | HANDICAP row over the registered `handicap` setting (q3_pages.cpp, q3_cvars.cpp; re-checked 12-06) |
 | menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | missing | rank 2: no such row and no `color1` setting |
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
@@ -820,7 +820,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |
 | menu.prefs.sky | `High Quality Sky:` | `r_fastsky` turned over | done | P, `games/shooters_edge/classic/app/look.cpp` |
 | menu.prefs.sync | `Sync Every Frame:` | `r_finish` | missing | rank 3: dim: the setting is not registered |
-| menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | missing | rank 2: dim: the setting is not registered |
+| menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | done | FORCE PLAYER MODELS over `cg_forceModel` (q3_pages.cpp, q3_cvars.cpp, #2144; re-checked 12-06) |
 | menu.prefs.teamoverlay | `Draw Team Overlay:` `off` / `upper right` / `lower right` / `lower left` | `cg_drawTeamOverlay` | done | games/shooters_edge/q3/menu/q3_pages.cpp |
 | menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | missing | rank 3: dim: the setting is not registered; a pack a server names is always fetched (`games/shooters_edge/q3/net/q3_remote.hpp`) |
 | menu.prefs.back | `BACK` | back | done | P |
