@@ -4,18 +4,25 @@
 // what it fires replaces the folder's shot as a map starts, and it is weighed and fought with as
 // the folder weapon it fights most like: the one whose shot is nearest (hits at once or flies, has
 // a blast, scatters pellets, is lobbed, cuts up close; then hit, speed and blast's size), its
-// weights read with that weapon's inventory slots showing the worn slot's.
+// weights read with that weapon's inventory slots showing the worn slot's. Another game's body
+// (`sv_physics`, `cr_physics`) runs at its own speed: the library's top speeds, by which it judges
+// a jump's run-up and foresees its moves, follow it. Its ground, air and water numbers are not
+// handed over: the library foresees by the arena's own rule of them, and Quake's numbers under that
+// rule played worse.
 //
 // ge:summary Quake III Arena's bot brain with worn weapons: their shots, and the weapon each
 // ge:summary fights like for its weights and traits
 // ge:keywords q3 bot-brain sv-wear cr-bots worn-arms fights-like weapon-weights lent-weights
-// ge:keywords worn-shot remix-weapons
+// ge:keywords worn-shot remix-weapons sv-physics cr-physics worn-physics
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_brain_test.cpp
 #include <array>
 #include <span>
 #include <vector>
 
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_aas_move.hpp"
+#include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -133,6 +140,19 @@ void q3_brain_wear(Q3Brains& br) {
                                             : (w.fired.damage_kind & ~kQ3BotSplashes);
     }
   q3_brain_know_arms(br);
+}
+
+void q3_brain_wear_physics(Q3Brains& br) {
+  if (!br.lib.lib) return;
+  Q3AasPhysics p = q3_aas_physics_from(br.lib.settings);
+  const Q3Settings& set = br.game->set;
+  if (set.worn_speed > 0) {  // another game's speed
+    const float faster = set.worn_speed / static_cast<float>(gc::kQ3DefaultSpeed);
+    p.max_walk *= faster;
+    p.max_crouch *= faster;
+    p.max_swim *= faster * set.feel.swim_scale / gc::kQ3SwimScale;
+  }
+  br.lib.lib->physics = p;
 }
 
 int32_t q3_brain_best_weapon(const Q3Brains& br, const Q3Mind& m) {
