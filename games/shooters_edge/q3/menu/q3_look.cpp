@@ -58,6 +58,11 @@ constexpr std::string_view kPictures[] = {"frame2_l",      "frame1_r",      "bac
                                           "cut_frame",     "switch_on",     "switch_off", "slider2",
                                           "sliderbutt_0",  "sliderbutt_1",  "refresh_0",  "fight_0",
                                           "arrows_vert_0", "maps_selected", "unknownmap"};
+// CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
+constexpr int kSkills = 5;
+constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
+                                        "medal_gauntlet", "medal_frags",      "medal_victory"};
+constexpr float kMedalSize = 40, kMedalPitch = 44, kMedalsTop = 352;
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -375,6 +380,17 @@ constexpr std::pair<std::string_view, std::string_view> kListTitles[] = {
 
 }  // namespace
 
+Q3LevelsShown& q3_levels_shown() {
+  static Q3LevelsShown shown;
+  return shown;
+}
+
+std::string q3_medal_count(int n) {
+  if (n >= 1000000) return std::to_string(n / 1000000) + "m";
+  if (n >= 1000) return std::to_string(n / 1000) + "k";
+  return n == 1 ? std::string() : std::to_string(n);
+}
+
 const ui::Image* Q3MenuArt::shot(std::string_view map) const {
   auto at = shots.find(map);
   if (at == shots.end()) {
@@ -406,6 +422,14 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find) {
     art->logo = std::move(*logo);
   for (const std::string_view name : kPictures)
     if (std::optional<ui::Image> img = picture(find, "menu/art/" + std::string(name) + ".tga"))
+      art->pictures.emplace(name, std::move(*img));
+  for (int k = 1; k <= kSkills; ++k) {
+    const std::string name = "level_complete" + std::to_string(k);
+    if (std::optional<ui::Image> img = picture(find, "menu/art/" + name + ".tga"))
+      art->pictures.emplace(name, std::move(*img));
+  }
+  for (const std::string_view name : kMedals)
+    if (std::optional<ui::Image> img = picture(find, "menu/medals/" + std::string(name) + ".tga"))
       art->pictures.emplace(name, std::move(*img));
   art->flames = banner_of(find);
   art->files = find;
@@ -641,6 +665,26 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       const std::string_view shown = std::string_view(name).substr(0, 16);
       pen.small(art.small, shown, x + (kMapW - small_width(shown)) / 2, y + kMapH + 4,
                 i == picked ? kYellow : kOrange);
+      // CHOOSE LEVEL: an arena won shows the skill it was won at.
+      if (const std::vector<int>& won = q3_levels_shown().won_at;
+          page.id == "single" && static_cast<size_t>(i) < won.size() && won[size_t(i)] >= 1)
+        pen.picture(art.find("level_complete" + std::to_string(won[size_t(i)])),
+                    {x, y, kMapW, kMapH});
+    }
+  }
+  // CHOOSE LEVEL: the medals won so far in a row under the maps, each with its count.
+  if (layout.maps && page.id == "single") {
+    const std::array<int, 6>& medals = q3_levels_shown().medals;
+    const auto earned = static_cast<float>(
+        std::count_if(medals.begin(), medals.end(), [](int n) { return n > 0; }));
+    float x = kMapsLeft + (kMapsPitchX + kMapW - earned * kMedalPitch) / 2;
+    for (size_t m = 0; m < medals.size(); ++m) {
+      if (medals[m] <= 0) continue;
+      pen.picture(art.find(kMedals[m]), {x, kMedalsTop, kMedalSize, kMedalSize});
+      const std::string count = q3_medal_count(medals[m]);
+      pen.small(art.small, count, x + (kMedalSize - small_width(count)) / 2,
+                kMedalsTop + kMedalSize + 2, kYellow);
+      x += kMedalPitch;
     }
   }
 

@@ -701,8 +701,9 @@ fn teleport(world: vec3f, n: vec3f, eye_dir: vec3f, t: f32) -> vec3f {
   return c * (0.85 + 0.15 * sin(1.7 * t));
 }
 
-// The dynamic lights on the lightmaps' light (the classic's and v2's lightmaps): each falls off
-// in a straight line from its middle to nothing at its radius, whichever way the face faces. One
+// The classic looks' dynamic lights on the lightmaps' light (the modern look's are
+// `modern_dynamic_light`): each falls off in a straight line from its middle to nothing at its
+// radius, whichever way the face faces. One
 // with a cube (`info.x` its first layer, `info.y` the cube's far: a moving caster over the
 // lightmaps, bsp_draw.cpp's dynamic_cubes) lights only what its walls let it see. One marked
 // `info.w` adds a share of `own`, the light the face holds already (DynamicLight::of_wall): a
@@ -724,6 +725,44 @@ fn dynamic_light(p: vec3f, own: vec3f) -> vec3f {
     }
     if (l.info.x >= 0.0 && f > 0.0) {
       let q = p - l.pos.xyz;
+      f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
+    }
+    e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
+  }
+  return e;
+}
+
+// The modern look's dynamic lights: real light, not the classic straight line. Each falls off as
+// the square of the distance from it (eased within kDlightCoreM of its middle, so it never grows
+// without end), matches the classic's middle light at kDlightMatchM, and is let down smoothly to
+// nothing at its reach; a face takes it by how squarely it faces the light (a floor under a blast
+// bright, the far walls of a long room dim). A light with a cube lights only what its walls let
+// it see; one marked `info.w` adds a share of `own`, as the classic's does.
+const kDlightCoreM = 0.6;
+const kDlightMatchM = 3.0;
+fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f) -> vec3f {
+  var e = vec3f();
+  let count = u32(bsp.info.z);
+  for (var i = 0u; i < count; i++) {
+    let l = lights[i];
+    if (l.info.z < 0.5) {
+      continue;
+    }
+    let q = p - l.pos.xyz;
+    let d = length(q);
+    let reach = max(l.pos.w, 1e-3);
+    if (d >= reach) {
+      continue;
+    }
+    let facing = max(dot(n, -q / max(d, 1e-4)), 0.0);
+    let x = d / reach;
+    let edge = clamp(1.0 - x * x * x * x, 0.0, 1.0);
+    // The classic's light at kDlightMatchM, so a light keeps its strength where it matters most.
+    let at_match = max(1.0 - kDlightMatchM / reach, 0.0);
+    let core2 = kDlightCoreM * kDlightCoreM;
+    var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
+            facing;
+    if (l.info.x >= 0.0 && f > 0.0) {
       f *= world_lit(q / max(d, 1e-4), d / max(l.info.y, 1e-3) - 0.004, i32(l.info.x));
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
@@ -2137,7 +2176,8 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
     e *= lightmap_shadow(in.world + ng * 0.03, flat_normal(f.k.dpx, f.k.dpy, ng), e,
                          disc_spin(in.clip.xy));
   }
-  e = floor_light(e * directional_scale(d, nd, ng0), bsp.info3.x);
+  e = e * directional_scale(d, nd, ng0) + modern_dynamic_light(in.world, nd, e);
+  e = floor_light(e, bsp.info3.x);
   out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow, 1.0);
   return out;
 }
@@ -2148,11 +2188,12 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   let n = f.ng;
   let white = f.k.white;
   let own = lightmap(in.lm, in.styles);
-  var lit = own + dynamic_light(in.world, own);
+  var lit = own;
   if (bsp.detail.w > 0.5 && !second_view()) {
     lit *= lightmap_shadow(in.world + n * 0.03, flat_normal(f.k.dpx, f.k.dpy, n), lit,
                            disc_spin(in.clip.xy));
   }
+  lit += modern_dynamic_light(in.world, n, own);
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
   let wl = weathered(in.world, n, f.albedo, f.k.eye_dir);

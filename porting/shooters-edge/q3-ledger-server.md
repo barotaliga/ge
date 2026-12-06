@@ -45,7 +45,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_zombietime` | `sv_zombietime 2` (T) | Seconds a dropped client's slot is kept for its last message | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`zombie_ms`) |
 | `cvar.nextmap` | `nextmap ""` (T) | The command run when a match ends; set to `map_restart 0` at every map start | done | games/shooters_edge/q3/server/q3_server.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_allowdownload` | `sv_allowDownload 0` (S) | Whether a client may fetch a pack it lacks from the server | done | games/shooters_edge/q3/net/q3_dedicated.cpp: 0 by default as the game ships it; told in the server info (games/shooters_edge/q3/net/q3_serve.cpp) |
-| `cvar.sv_master1` | `sv_master1 master.quake3arena.com` | The first master the server beats to | missing | decided 2026-12-05: default to our own master, not the original's; rank 3: the setting is there (games/shooters_edge/q3/net/q3_dedicated.cpp) but empty by default: no master unless named |
+| `cvar.sv_master1` | `sv_master1 master.quake3arena.com` | The first master the server beats to | done | decided 2026-12-06 (Niclas): as QuakeWorld's (M92), a release build's sesv defaults sv_master1..3 to the community's masters (master.quake3arena.com, master.ioquake3.org, dpmaster.deathmask.net), a debug build, a test and a lab to none; games/shooters_edge/q3/net/q3_dedicated.cpp (`q3_ship_masters`), games/shooters_edge/server/bin/main.cpp |
 | `cvar.sv_master2` | `sv_master2 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master3` | `sv_master3 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_master4` | `sv_master4 ""` (A) | Another master | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -186,7 +186,7 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | `cmd.seta` | `seta <variable> <value>` | Sets it and marks it to be saved | done | engine/console/console_builtins.cpp |
 | `cmd.reset` | `reset <variable>` | Puts a setting back to its default | done | engine/console/console_builtins.cpp |
 | `cmd.cvarlist` | `cvarlist [match]` | Lists settings with flag letters S U R I A L C, then the totals | done | engine/console/console_builtins.cpp |
-| `cmd.cvar_restart` | `cvar_restart` | Puts every setting back to its default and forgets those a user made | missing | rank 3: ours: `resetall` (engine/console/console_more.cpp); this name is not a synonym |
+| `cmd.cvar_restart` | `cvar_restart` | Puts every setting back to its default and forgets those a user made | done | the core's `resetall` under the game's spelling (`ServerGame::command_names`, games/shooters_edge/q3/net/q3_dedicated.cpp) |
 | `cmd.cvar-print` | `<variable>` alone | Prints `"name" is:"value" default:"value"` and a latched value | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cmd.cvar-set` | `<variable> <value>` | Sets it; refusals: `is read only.`, `is write protected.`, `is cheat protected.`, `will be changed upon restarting.` | done | engine/console/cvar.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (our words) |
 | `cmd.path` | `path` | Prints the search path: each pack with its file count and whether it is on the pure list, each folder, the open handles | done | the dedicated server's console lists the search path, the source searched first at the top (games/shooters_edge/q3/net/q3_dedicated.cpp) |
@@ -337,7 +337,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.system.sv_paknames` | `sv_pakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.sv_referencedpaks` | `sv_referencedPaks` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | missing | lift to the engine: row M85 (clean room); rank 3: not told; a client reads 1 |
+| `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | done | the core's game speed told (`ServerGame::speed`) into the system info when it moves (games/shooters_edge/q3/net/q3_serve.cpp, q3_dedicated.cpp); the TV face carries it |
 | `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp; the game's own client switches to the folder and fetches its packs |
 | `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | games/shooters_edge/q3/net/q3_browse.cpp |
 | `info.getinfo.protocol` | `protocol` | `infoResponse`: 68 | done | games/shooters_edge/q3/net/q3_browse.cpp |

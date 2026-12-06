@@ -85,6 +85,8 @@ struct Q3Serve {
   // ONLY BOTS LEFT (the core's `sv_bots_rest`): the level's clock stands and no frame of the
   // rules runs; the port is still read, so the next person's connection is taken.
   bool resting = false;
+  // The game's speed (the core's `timescale`), told in the system info: a client's clock follows.
+  double timescale = 1;
   std::string map_name;
   std::string entities;     // the level's entity text, for a restart
   int32_t time = 0;         // the level clock, ms

@@ -20,6 +20,7 @@
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -286,7 +287,8 @@ TEST(specify_joins_the_server_at_the_address_typed) {
   CHECK(w.ran.size() == 1 && w.ran[0] == "connect arena.example:27960");
 }
 
-// CHOOSE LEVEL: the single-player arenas by tier, FIGHT starts the one picked to its score.
+// CHOOSE LEVEL: the single-player arenas by tier, a tier past the first level not yet won shut,
+// FIGHT starts the one picked to its score.
 TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   std::string list = "{ map q3dm0 special training type single fraglimit 5 bots crash }\n";
   for (int i = 1; i <= 5; i++)
@@ -305,6 +307,9 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   w.command("map");
   w.command("sv");
   w.command("hostspmap");
+  // The ladder's record: nothing won yet (the training is level 4, after the tier's four).
+  w.con.cvars().add({.name = "g_spScores1", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "ui_spSelection", .kind = ge::console::CvarKind::text});
   sm::GameMenu g;
   g.add_cvars(w.con);
   g.set_table(sm::q3_menu());
@@ -315,24 +320,58 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   Item* map = m.page("single")->find("map");
   CHECK(tier != nullptr && map != nullptr);
   if (tier == nullptr || map == nullptr) return;
-  CHECK(tier->choices == std::vector<std::string>({"TRAINING", "TIER 1", "TIER 2", "FINAL"}));
+  // Whole tiers only: the fifth arena of a tier not filled is left out.
+  CHECK(tier->choices == std::vector<std::string>({"TRAINING", "TIER 1", "FINAL"}));
+  CHECK(tier->choice == 0);  // it opens on the first level not won: the training
   CHECK(map->choices == std::vector<std::string>({"q3dm0"}));
   CHECK(item(m, "single", "score")->choices[0] == "5");
-  CHECK(item(m, "single", "bots")->choices[0] == "CRASH" && item(m, "single", "bots")->disabled);
+  CHECK(item(m, "single", "bots")->choices[0] == "CRASH" && !item(m, "single", "bots")->disabled);
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "-4");
 
-  // The next tier: its four arenas, the first picked; then its third.
+  // The tier after it is shut until the training is won.
   tier->choice = 1;
+  sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "tier"}, m, host);
+  CHECK(map->choices == std::vector<std::string>({"ACCESS DENIED"}) && map->disabled);
+  CHECK(item(m, "single", "fight")->disabled);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran.empty());
+
+  // The training won: the tier opens, its four arenas, the first picked; then its third.
+  w.con.cvars().set("g_spScores1", "\\l4\\1", ge::console::Source::local);
   CHECK(sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "tier"}, m, host) ==
         sm::Outcome::none);
+  CHECK(!item(m, "single", "fight")->disabled);
   CHECK(map->choices == std::vector<std::string>({"q3dm1", "q3dm2", "q3dm3", "q3dm4"}));
   map->choice = 2;
   sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "map"}, m, host);
   CHECK(item(m, "single", "score")->choices[0] == "13");
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
+  CHECK(w.con.cvars().find("ui_spSelection")->value == "2");
+  // The look's marks: the third arena won at skill 1, then at 4 too; the medals counted.
+  w.con.cvars().add({.name = "g_spScores4", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "g_spAwards", .kind = ge::console::CvarKind::text});
+  w.con.cvars().set("g_spScores1", "\\l4\\1\\l2\\1", ge::console::Source::local);
+  w.con.cvars().set("g_spScores4", "\\l2\\1", ge::console::Source::local);
+  w.con.cvars().set("g_spAwards", "\\a1\\3\\a4\\250", ge::console::Source::local);
+  sm::apply_event({.kind = EventKind::changed, .page = "single", .item = "map"}, m, host);
+  CHECK(sm::q3_levels_shown().won_at == std::vector<int>({0, 0, 4, 0}));
+  CHECK(sm::q3_levels_shown().medals[1] == 3 && sm::q3_levels_shown().medals[4] == 200);
+  CHECK(sm::q3_medal_count(1).empty() && sm::q3_medal_count(2500) == "2k");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
                         host) == sm::Outcome::close);
   // A single-player arena on this machine's own server, at the skill picked.
   CHECK(w.ran.size() == 1 && w.ran[0].starts_with("hostspmap q3dm3 g_gametype 2 g_dowarmup 0 "));
+
+  // RESET asks first; YES starts the ladder over and goes back to the levels.
+  CHECK(item(m, "single", "reset") != nullptr && item(m, "single", "reset")->opens == "spreset");
+  w.command("menu_own");
+  w.command("popmenu");
+  w.ran.clear();
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "spreset", .item = "yes"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"menu_own newgame", "popmenu"}));
+  w.ran.clear();
 
   // With no arena lists the page offers none and FIGHT waits.
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
@@ -342,4 +381,59 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
                         bare) == sm::Outcome::none);
   CHECK(w.ran.empty());
+}
+
+// ADD BOTS: a bot by name from the packs' lists, its skill in the game's words and its side; ACCEPT
+// adds it and the page stays.
+TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
+  const std::string bots = "{ name Sarge aifile bots/sarge_c.c }\n{ name \"anarki\" }\n";
+  const std::string more = "{ name Klesk }\n{ name SARGE }\n";
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"scripts/extra.bot", std::vector<uint8_t>(more.begin(), more.end())}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+
+  World w;
+  w.command("addbot");
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
+  host.in_level = true;
+  g.update({}, true, host, 0.016);
+  CHECK(!item(g.main(), "game", "addbot")->disabled);
+  CHECK(item(g.main(), "game", "addbot")->opens == "addbots");
+  g.show(host, "addbots");
+  Menu& m = g.main();
+  Item* bot = m.page("addbots")->find("bot");
+  CHECK(bot != nullptr);
+  if (bot == nullptr) return;
+  CHECK(bot->choices == std::vector<std::string>({"anarki", "Klesk", "Sarge"}));
+  CHECK(item(m, "addbots", "skill")
+            ->choices[static_cast<size_t>(item(m, "addbots", "skill")->choice)] == "BRING IT ON");
+  CHECK(item(m, "addbots", "side")->choices == std::vector<std::string>({"FREE"}));
+  CHECK(!item(m, "addbots", "side")->disabled);
+  // A game with no teams: the bot joins free; ACCEPT adds it and the page stays.
+  bot->choice = 1;
+  m.page("addbots")->find("skill")->choice = 4;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 FREE"}));
+  w.ran.clear();
+  // A team game offers the two sides.
+  w.con.cvars().add({.name = "g_gametype", .fallback = "3"});
+  sm::refresh(m, host);
+  CHECK(item(m, "addbots", "side")->choices == std::vector<std::string>({"RED", "BLUE"}));
+  m.page("addbots")->find("side")->choice = 1;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 BLUE"}));
+  // With no lists the page has no bot to add.
+  sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
+  sm::refresh(m, bare);
+  CHECK(bot->disabled && item(m, "addbots", "accept")->disabled);
 }
