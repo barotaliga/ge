@@ -710,6 +710,17 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
     case SayKind::trap:
       f.trap_told = t;  // the floor trap's floor away: off it and its teleporters a while
       break;
+    case SayKind::up: {  // "rl up": the item is there to take now (or about to be)
+      const int32_t i = item_named(f, s.item, nullptr);
+      if (i >= 0) {
+        ItemSpot& it = f.items[static_cast<size_t>(i)];
+        it.timed = true;
+        it.back_at = t;
+      }
+      break;
+    }
+    case SayKind::ask:  // a mate asks for a report: nothing learnt about the map
+      break;
     case SayKind::help:
       if (has_place) {
         mn.help_at = p;
