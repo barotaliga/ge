@@ -58,6 +58,7 @@
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_download.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/q2/net/q2_pov_record.hpp"
 #include "shooters_edge/q2/net/q2_votes.hpp"
 #include "shooters_edge/q2/server/q2_mapfix.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
@@ -196,6 +197,13 @@ constexpr gs::GameRule kRules[] = {
      "An address every newcomer is first sent to and must come back from, with a setting it must "
      "bring back; from the next map.",
      nullptr, "empty: none (the default); an address: clients reconnect to it first", false},
+    {"sv_demo_pov",
+     "Whether the server writes every player's own client recording, as if each had typed record "
+     "as he joined.",
+     nullptr,
+     "0: off (the default); 1: one recording a player, from his first packet to his last, in the "
+     "demo folder's pov folder",
+     true, "sv_mvd"},
     {"sv_maxmsglen",
      "The largest packet a player whose game speaks the newer protocols may ask for, in bytes.",
      nullptr, "0: what the player asks; 512..4086: at most that many (1390 the default)", false},
@@ -663,6 +671,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     return cl::load_remixed_map(game->files, wanted, &game->remix, why) != nullptr;
   };
   g->cfg.hostname = c.hostname;
+  g->cfg.demo_name_pov = c.demo_name_pov;  // sv_demo_pov's files' names
   g->cfg.version = kProgramVersion;
   g->cfg.game_dir = mod;
   g->cfg.admin_info = c.admin_info;
@@ -1594,6 +1603,10 @@ void console_lines(void* g, std::vector<std::string>& out) {
   std::vector<std::string>& endpoint = game.net ? game.net->log : game.said;
   for (std::string& line : endpoint) out.push_back(std::move(line));
   endpoint.clear();
+  if (game.net && game.net->pov) {  // every player's own recording: files it could not write
+    for (std::string& line : game.net->pov->files.errors) out.push_back(std::move(line));
+    game.net->pov->files.errors.clear();
+  }
   if (!game.rules) return;
   const sv::RulesCommon& now = *game.rules;
   if (&now != game.told_rules || game.told > now.console.size()) {
@@ -1661,9 +1674,10 @@ const gs::ServerGame& make() {
     s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
     s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;
-    s.recording_done = [](void* game, std::string& path) {  // a local multiview recording, packed
+    s.recording_done = [](void* game, std::string& path) {  // the game's own recordings, packed
       Game& gm = *static_cast<Game*>(game);
-      return gm.net && shooters_edge::client::demo_done_take(gm.net->mvd.done, path);
+      return gm.net && (shooters_edge::client::demo_done_take(gm.net->mvd.done, path) ||
+                        q2_pov_take(*gm.net, path));
     };
     s.phase = phase;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
