@@ -1,10 +1,11 @@
-// Quake III Arena's own bot brain: the weapon rows it weighs, its field of view, how keen what it
-// holds makes it to fight, and a seat without the game's bot folder handed to the shared bots.
+// Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
+// bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
+// the game's bot folder handed to the shared bots.
 // The brain on a real map plays in the `se-q3-brain` lab (the game's paks are not in the tree).
 //
 // ge:summary Tests Quake III Arena's bot brain: arm rows, field of view, keenness, no bot folder
 // ge:keywords q3 bot-brain brain-arms keenness field-of-view q3_brain_seat own-brain
-// ge:keywords opening-weapon held-items
+// ge:keywords opening-weapon held-items bot-chat easy-name
 // ge:skill bots shooter
 #include <memory>
 #include <set>
@@ -46,6 +47,35 @@ TEST(the_brains_weapon_rows_name_what_they_weigh) {
   }
   CHECK(keen == 7);
   CHECK(jumps == 1 && close == 1);
+}
+
+// Each obituary number belongs to one weapon row or one death no weapon deals; a weapon's own
+// lines are named by an ending, and only a death that names its killer has a killer's line.
+TEST(every_way_to_die_has_one_row_for_chat) {
+  const sv::Q3BrainArms arms = sv::q3_brain_arms();
+  std::set<int32_t> means;
+  int boasts = 0;
+  for (const sv::Q3BrainArm& a : arms.arms) {
+    CHECK_MSG(!a.means.empty(), a.weapon);
+    for (const int32_t n : a.means) CHECK(means.insert(n).second);
+    boasts += a.boast.empty() ? 0 : 1;
+  }
+  for (const sv::Q3BrainFate& f : arms.fates) {
+    CHECK(means.insert(f.means).second);
+    CHECK(f.death.rfind("death_", 0) == 0);
+    CHECK(f.kill.empty() || f.names_killer);
+  }
+  CHECK(boasts == 3);
+  CHECK(arms.busy_powers.size() == 5);
+}
+
+// A name as bots speak it: lower case, no spaces, no clan tag, no leading "Mr", letters, digits
+// and underscores only.
+TEST(a_players_name_is_spoken_plainly) {
+  CHECK(sv::q3_brain_easy_name("Sarge") == "sarge");
+  CHECK(sv::q3_brain_easy_name("[XYZ] Big Dog") == "bigdog");
+  CHECK(sv::q3_brain_easy_name("]x[Zed") == "zed");
+  CHECK(sv::q3_brain_easy_name("Mr. Pants_2!") == "pants_2");
 }
 
 // Seen within half the field each way, round the circle's seam too.
