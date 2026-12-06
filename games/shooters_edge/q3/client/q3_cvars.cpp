@@ -443,6 +443,16 @@ std::string q3_key_spelling(std::string_view part) {
   return con::normalize_key(name, ours) ? ours : std::string();
 }
 
+std::string q3_unbound_line(std::string_view key) {
+  key = key.substr(
+      key.rfind('+') == std::string_view::npos || key.size() == 1 ? 0 : key.rfind('+') + 1);
+  static constexpr std::string_view kHat[] = {"pad_up", "pad_right", "pad_down", "pad_left"};
+  for (size_t i = 0; i < std::size(kHat); ++i)
+    if (key == kHat[i])
+      return "AUX" + std::to_string(i + 1) + " is unbound, use controls menu to set.";
+  return {};
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
@@ -451,6 +461,12 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
+  // The game's line for a press no bind takes, said only for its higher numbered buttons (the
+  // pad's hat, by the game's AUX names); our keys of lower numbers stay silent, as its do.
+  c.on_unbound_key([&c](std::string_view key, con::BindMode mode) {
+    if (mode != con::BindMode::game) return;
+    if (const std::string said = q3_unbound_line(key); !said.empty()) c.print(said);
+  });
   // The window's size by the game's own mode numbers (r_mode, r_customwidth, modelist).
   ge::classic::add_classic_mode_settings(c, {.table = ge::classic::kQ3VideoModes});
   // The textures' brightness: the game multiplies their colours, ours the light they are lit by,
