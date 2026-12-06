@@ -545,7 +545,8 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
   if (!t.rows.empty() && prefix == "reach") lab.table(t);
   lab.metric(prefix + ".places", static_cast<double>(places.size()), "count");
   lab.metric(prefix + ".unplaced", unplaced, "count");
-  lab.metric(prefix + ".routed-share", pairs > 0 ? static_cast<double>(routed) / pairs : 1, "ratio");
+  lab.metric(prefix + ".routed-share", pairs > 0 ? static_cast<double>(routed) / pairs : 1,
+             "ratio");
   lab.metric(prefix + ".cut-places", cut, "count");
   lab.metric(prefix + ".mean-time", routed > 0 ? sum / routed : 0, "hundredths");
 }
