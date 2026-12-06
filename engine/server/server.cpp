@@ -17,6 +17,7 @@
 #include "account/join_service.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
+#include "loop/game_speed.hpp"
 #include "net/packet.hpp"
 #include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"

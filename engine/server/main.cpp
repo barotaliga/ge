@@ -35,6 +35,7 @@
 #include "console/clock_macros.hpp"
 #include "console/commands_file.hpp"
 #include "core/num.hpp"
+#include "loop/game_speed.hpp"
 #include "net/address.hpp"
 #include "net/net_commands.hpp"
 #include "net/packet_log.hpp"

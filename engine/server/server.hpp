@@ -62,7 +62,7 @@
 
 #include "account/join_service.hpp"
 #include "console/cvar.hpp"
-#include "loop/game_speed.hpp"
+#include "loop/game_speed_value.hpp"
 #include "net/hosting.hpp"
 #include "net/master.hpp"
 #include "net/node.hpp"

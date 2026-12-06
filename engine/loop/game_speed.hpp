@@ -32,17 +32,10 @@
 
 #include "console/cvar.hpp"
 #include "core/num.hpp"
+#include "loop/game_speed_value.hpp"
 #include "loop/run_clock.hpp"
 
 namespace ge::loop {
-
-inline constexpr double kMinTimescale = 0.01, kMaxTimescale = 100;
-inline constexpr int32_t kMaxFixedMs = 1000;
-
-struct GameSpeed {
-  double timescale = 1;  // `timescale`: game time per second of the wall's
-  int32_t fixed_ms = 0;  // `fixedtime`: game time a frame, ms (0: off)
-};
 
 // The scale in force: `timescale` held to its range (a NaN or an unset 0 reads as 1).
 inline double scale(const GameSpeed& g) {
