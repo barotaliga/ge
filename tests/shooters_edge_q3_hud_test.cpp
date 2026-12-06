@@ -374,6 +374,34 @@ TEST(a_blows_blood_lies_toward_it_as_large_as_its_kick_and_fades) {
   CHECK(!has(lay(in), Kind::picture, "viewBloodBlend"));
 }
 
+TEST(a_team_vote_sits_under_the_vote) {
+  auto in = plain();
+  in.team_vote_since = in.time - 3200;
+  in.team_vote_text = "leader Visor";
+  in.team_vote_yes = 3;
+  const auto ops = lay(in);
+  const Op* line = find(ops, Kind::text, "TEAMVOTE(26):leader Visor yes:3 no:0");
+  CHECK(line->x == 0 && line->y == 90 && line->w == 8 && line->h == 16 && !line->shadow);
+  CHECK(!has(ops, Kind::text, "VOTE(26):leader Visor yes:3 no:0"));
+}
+
+TEST(following_names_the_player_watched_in_place_of_the_warm_up) {
+  auto in = plain();
+  in.faces.resize(4);
+  in.faces[3] = {"^4Doom", "", "", true};
+  in.client = 3;
+  in.warm_up = -1;
+  CHECK(has(lay(in), Kind::text, "Waiting for players"));
+  in.following = true;
+  const auto ops = lay(in);
+  CHECK(!has(ops, Kind::text, "Waiting for players"));
+  const Op* over = find(ops, Kind::text, "following");
+  CHECK(over->x == 320 - 9 * 8 && over->y == 24 && over->w == 16 && over->shadow);
+  const Op* name = find(ops, Kind::text, "^4Doom");
+  CHECK(name->x == 320 - 2 * 32 && name->y == 40 && name->w == 32 && name->h == 48);
+  CHECK(name->one_colour && name->shadow);
+}
+
 TEST(the_dead_the_watching_the_intermission_and_the_switches_drop_their_parts) {
   auto in = plain();
   in.health = 0;

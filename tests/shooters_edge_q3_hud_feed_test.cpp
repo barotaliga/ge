@@ -148,7 +148,10 @@ TEST(the_names_come_from_the_item_table_and_the_state_fills_the_player_s_half) {
   CHECK(in.ammo[cl::kQ3Machinegun] == 100 && in.firing && in.team == 2 && in.score == 9);
   CHECK(in.flag == 1 && in.attacker == 5 && in.holdable_icon == "icons/medkit");
   CHECK(in.centre == "Fight!" && in.centre_since == 1000 && in.centre_y == 144);
-  CHECK(!in.watching && !in.intermission);
+  CHECK(!in.watching && !in.intermission && !in.following);
+  ps.move_flags |= cl::kQ3MfFollow;  // a spectator's eyes on this player
+  client::q3_hud_fill(m, ps, 1000, in);
+  CHECK(in.following && !in.watching);
   ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamSpectator;
   ps.move_type = cl::kQ3MoveIntermission;
   client::q3_hud_fill(m, ps, 1000, in);

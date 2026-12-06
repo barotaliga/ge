@@ -20,6 +20,14 @@
 //     oldest among equals), and is dropped instead when it would be quieter still;
 //   * a sound that does not loop and is out of earshot when played is never started.
 //
+// THE DOPPLER SHIFT (`set_doppler`, off until a game sets a speed of sound): a source closing on
+// the listener sounds higher, one leaving lower, by `(c + d * v_listener.u) / (c + d * v_source.u)`
+// where u is the way from the listener to the source, c the speed of sound in world units a second
+// and d the strength (`s_doppler`: 1 real, 0 off), held to half and twice the pitch. The
+// velocities are the game's (`Emit::vel`, `move`, `Listener::vel`), never guessed from places.
+// STEREO SEPARATION (`set_width`, `s_separation`) is the pan's width: 0 is mono, 1 a source to the
+// right only in the right ear.
+//
 // The listener's own entity (`Listener::entity`) is heard at its volume, centred, wherever its
 // sources are: a player's own gun is not to one side of his head.
 //
@@ -28,6 +36,8 @@
 // ge:summary Sounds in a world: hear (distance gain, pan) and Channels (entity channels, stealing)
 // ge:keywords spatial 3d positional listener attenuation distance pan channel
 // ge:keywords channel-limit steal replace entity loop source move update hear heard
+// ge:keywords doppler doppler_ratio s_doppler s_separation stereo-separation set_width
+// ge:keywords set_doppler spatial-settings add_spatial_cvars sound-speed
 // ge:skill audio
 // ge:test tests/audio_channels_test.cpp
 #pragma once
@@ -37,6 +47,7 @@
 
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
+#include "console/cvar.hpp"
 #include "core/quat.hpp"
 
 namespace ge::audio {
@@ -44,6 +55,7 @@ namespace ge::audio {
 struct Listener {
   core::Vec3 at{0, 0, 0};
   core::Vec3 right{1, 0, 0};  // unit length
+  core::Vec3 vel{0, 0, 0};    // world units a second (the Doppler shift)
   int entity = -1;            // whose sounds are the listener's own (-1: nobody's)
 };
 
@@ -57,11 +69,27 @@ struct Heard {
 Heard hear(const Listener& listener, core::Vec3 at, float volume, float attenuation,
            float width = 1);
 
+// The Doppler ratio of a source at `at` moving at `vel` (world units a second) for `listener`:
+// the pitch's multiplier, 1 when `strength` or `sound_speed` is 0 or the source is on the
+// listener, held to 0.5..2.
+float doppler_ratio(const Listener& listener, core::Vec3 at, core::Vec3 vel, float strength,
+                    float sound_speed);
+
+// The player's spatial sound settings, read each frame by a game that applies them to its channels
+// (`set_width`, `set_doppler`): `s_separation` and `s_doppler` (`add_spatial_cvars`).
+struct SpatialSettings {
+  float separation = 1;  // the pan's width: 0 mono, 1 full
+  float doppler = 0;     // the Doppler shift's strength: 0 off, 1 real
+};
+// Both settings bound to `s`, a player's (kArchive).
+void add_spatial_cvars(console::Cvars& cvars, SpatialSettings& s);
+
 // A sound in the world, as a game plays it.
 struct Emit {
   int entity = -1;  // who made it (-1: the world, never replaced)
   int channel = 0;  // the entity's channel: != 0 replaces, 0 stacks
   core::Vec3 at{0, 0, 0};
+  core::Vec3 vel{0, 0, 0};  // world units a second (the Doppler shift; 0: still)
   float volume = 1;
   float attenuation = 0.001f;  // per world unit
   float pitch = 1;
@@ -78,7 +106,15 @@ class Channels {
   // id when it was out of earshot or quieter than every slot.
   SampleId play(const Pcm& pcm, const Emit& emit);
   // Move every sound `entity` is making (a rocket's flight, a player running while he fires).
-  void move(int entity, core::Vec3 at);
+  void move(int entity, core::Vec3 at, core::Vec3 vel = {0, 0, 0});
+  // The pan's width from now on (`s_separation`: 0 mono, 1 full).
+  void set_width(float width) { width_ = width; }
+  // The Doppler shift from the next update: `strength` (`s_doppler`, 0 off) at `sound_speed` world
+  // units a second (0: off; a game whose unit is an inch says 13 500).
+  void set_doppler(float strength, float sound_speed) {
+    doppler_ = strength;
+    sound_speed_ = sound_speed;
+  }
   // Stop what `entity` plays on `channel` (0: everything it plays).
   void stop(int entity, int channel = 0, float fade_s = 0.02f);
   // The listener this frame: every sounding slot is heard again and steered over `glide_s`,
@@ -94,7 +130,9 @@ class Channels {
     int entity = -1;
     int channel = 0;
     core::Vec3 at{0, 0, 0};
+    core::Vec3 vel{0, 0, 0};
     float volume = 1, attenuation = 0;
+    float shift = 1;  // the Doppler ratio last sent
     bool loops = false;
     uint64_t order = 0;
     Heard heard;
@@ -107,6 +145,7 @@ class Channels {
   Synth& synth_;
   int bus_;
   float width_;
+  float doppler_ = 0, sound_speed_ = 0;
   Listener listener_;
   std::vector<Slot> slots_;
   uint64_t order_ = 0;

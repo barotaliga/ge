@@ -245,6 +245,7 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, hu
             : ps.powerups[cl::kQ3PowerNeutralFlag] != 0 ? 3
                                                         : 0;
   in.watching = in.team == cl::kQ3TeamSpectator;
+  in.following = (ps.move_flags & cl::kQ3MfFollow) != 0;
   in.intermission =
       ps.move_type == cl::kQ3MoveIntermission || ps.move_type == cl::kQ3MoveSoloIntermission;
   const int held = ps.stats[cl::kQ3StatHoldable];

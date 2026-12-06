@@ -250,14 +250,27 @@ void weapon_bar(Board& b) {
     b.say_centred(name, row_y - 22, kBig, kBig, tint).one_colour = true;
 }
 
-void vote(Board& b) {
+// A vote under way at the upper left, `title` naming whose: the seconds left, what, the counts.
+void vote(Board& b, std::string_view title, int since, std::string_view what, int yes, int no,
+          float y) {
+  if (since == 0) return;
+  const int left = std::max(0, (kVoteMs - (b.in.time - since)) / 1000);
+  std::string line(title);
+  line += "(" + std::to_string(left) + "):";
+  line += what;
+  line += " yes:" + std::to_string(yes) + " no:" + std::to_string(no);
+  b.say(line, 0, y, 8, kBig, kWhite, false);
+}
+
+// Watching another player: "following" over their name in the largest letters, at the top.
+bool following(Board& b) {
   const Q3HudInput& in = b.in;
-  if (in.vote_since == 0) return;
-  const int left = std::max(0, (kVoteMs - (in.time - in.vote_since)) / 1000);
-  std::string line = "VOTE(" + std::to_string(left) + "):";
-  line += in.vote_text;
-  line += " yes:" + std::to_string(in.vote_yes) + " no:" + std::to_string(in.vote_no);
-  b.say(line, 0, 58, 8, kBig, kWhite, false);
+  if (!in.following) return false;
+  b.say_centred("following", 24, kBig, kBig);
+  const Q3HudFace* who = b.face(in.client);
+  b.say_centred(who != nullptr ? std::string_view(who->name) : std::string_view(), 40, 32, 48)
+      .one_colour = true;
+  return true;
 }
 
 // THE UPPER RIGHT, each row handing the next its top.
@@ -549,11 +562,12 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
     reward(b);
   }
-  vote(b);
+  vote(b, "VOTE", in.vote_since, in.vote_text, in.vote_yes, in.vote_no, 58);
+  vote(b, "TEAMVOTE", in.team_vote_since, in.team_vote_text, in.team_vote_yes, in.team_vote_no, 90);
   upper_right(b);
   powers(b, scores(b, kBarY));
   pickup(b);
-  warm_up(b);
+  if (!following(b)) warm_up(b);
   if (!in.scores_up) centre_message(b);
 }
 

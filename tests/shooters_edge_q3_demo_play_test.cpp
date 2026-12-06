@@ -236,6 +236,73 @@ std::vector<uint8_t> written() {
   return file;
 }
 
+// A recording made by a red player while votes run: each snapshot's message carries `said[k]`.
+std::vector<uint8_t> voted(const std::vector<std::vector<std::string>>& said) {
+  std::vector<uint8_t> file;
+  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  cn::Q3GameState game;
+  game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm7\\g_gametype\\3";
+  game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\5";
+  game.strings[size_t(cl::kQ3CsPlayers) + 2] = "n\\Cy\\t\\1\\model\\keel";
+  game.client = 2;
+  int32_t sequence = 4;
+  {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    cn::q3_write_game_state(w, game);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
+  }
+  cn::Q3PlayerState me = {};
+  me.client = 2;
+  me.stats[gc::kQ3StatHealth] = 100;
+  int32_t command = 0;
+  for (size_t k = 0; k < said.size(); k++, sequence++) {
+    cn::Q3BitWriter w{buffer};
+    w.write_long(0);
+    for (const std::string& line : said[k]) cn::q3_write_server_command(w, ++command, line);
+    cn::Q3SnapshotOut to{9000 + int32_t(k) * 100, 0, {}, &me, {}};
+    cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
+    w.write_byte(cn::kQ3SvcEnd);
+    cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
+  }
+  cl::q3_demo_end(file);
+  return file;
+}
+
+TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(voted({{},
+                             {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
+                             {"cs 10 \"1\"", "cs 17 \"4\""},
+                             {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
+                             {"cs 8 \"\"", "cs 13 \"9200\""}}),
+                      d, error));
+  const cl::DemoState& s = d.state;
+  const auto beeps = [&] {
+    int n = 0;
+    for (const cl::DemoSound& x : s.started)
+      if (x.name != nullptr && std::string_view(x.name) == "player/talk.wav") ++n;
+    return n;
+  };
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame && beeps() == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK_MSG(beeps() == 1, std::to_string(beeps()));  // called: the time; its words do not beep
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 1);  // a yes; blue's count is not this red player's
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 2);  // red's vote called, then its first yes
+  const cl::Q3DemoView* view = cl::q3_demo_view(s);
+  CHECK(view != nullptr && view->vote_since == 8900 && view->vote_yes == 1);
+  CHECK(view->team_vote_since == 9150 && view->team_vote_text == "leader Cy");
+  CHECK(view->team_vote_yes == 2 && view->team_vote_no == 0);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  CHECK(beeps() == 0);  // the vote over, and blue's called
+  view = cl::q3_demo_view(s);
+  CHECK(view != nullptr && view->vote_since == 0 && view->team_vote_since == 9150);
+}
+
 TEST(players_scores_lines_sounds_and_the_maps_own_models_are_read) {
   cl::Demo d;
   std::string error;

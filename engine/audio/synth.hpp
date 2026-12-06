@@ -173,6 +173,9 @@ class Synth {
   SampleId sample(const Pcm& pcm, const SamplePlay& play, int bus = 0);
   // Steer a sampled voice: its gain and pan reached on the one-pole `glide_s`.
   void sample_set(SampleId id, float gain, float pan, float glide_s = 0.02f);
+  // Its rate `ratio` times the one it began with (its play's pitch kept under it): a Doppler
+  // shift, at once, never glided.
+  void sample_pitch(SampleId id, float ratio);
   // Fade it out over `fade_s` and free its slot.
   void sample_stop(SampleId id, float fade_s = 0.01f);
   // Every sampled voice faded out over `fade_s` (a player's `stopsound`) but those on `keep_bus`

@@ -124,6 +124,9 @@ struct Q3HudInput {
   int warm_up = 0;  // 0 playing, below 0 waiting for players, else ms: when the match starts
   int vote_since = 0, vote_yes = 0, vote_no = 0;  // ms: when a vote was called, 0 none
   std::string_view vote_text;
+  int team_vote_since = 0, team_vote_yes = 0, team_vote_no = 0;  // the player's team's, as above
+  std::string_view team_vote_text;
+  bool following = false;        // watching through `client`'s eyes
   std::vector<Q3HudFace> faces;  // by client number
   // What the client itself remembers (ms on the same clock, 0 for never).
   int select_since = 0, selected = 0;  // the weapon bar
