@@ -6,6 +6,8 @@
 // ge:test tests/server_demo_folder_test.cpp
 #include "server/demo_folder.hpp"
 
+#include "core/safe_path.hpp"
+
 #include <algorithm>
 #include <system_error>
 #include <vector>
@@ -42,10 +44,7 @@ DemoFolder demo_folder(const ServerConfig& c) {
 
 bool demo_dir(const fs::path& game_dir, const DemoFolder& f, fs::path& out, std::string& said) {
   const fs::path rel(f.dir);
-  bool climbs = rel.is_absolute() || rel.has_root_name() || rel.has_root_directory();
-  for (const fs::path& part : rel)
-    if (part == "..") climbs = true;
-  if (climbs) {
+  if (!core::stays_inside(f.dir)) {
     said = "sv_demo_dir \"" + f.dir +
            "\" leaves the game's folder: name a folder inside it, such as demos";
     return false;

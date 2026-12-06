@@ -39,6 +39,7 @@ void begin_sample(SampleVoice& s, const Pcm& pcm, const SamplePlay& play, uint32
   const double step = static_cast<double>(pcm.rate) * pitch / kRate * 4294967296.0;
   s.step = static_cast<uint64_t>(core::num::round(step));
   if (s.step < 1) s.step = 1;
+  s.base_step = s.step;
   const bool whole = play.loop == Loop::whole;
   if (whole || (play.loop == Loop::file && pcm.loops())) {
     s.loop_start = whole ? 0 : pcm.loop_start;
