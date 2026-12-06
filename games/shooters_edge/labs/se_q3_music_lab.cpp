@@ -6,7 +6,7 @@
 // `--pack` the player's own packs and a line of theirs (`--line`) are played (a private page only:
 // nothing of them is committed). The first seconds are written as a WAV beside the report.
 //
-// ge:summary Lab: Quake III Arena's music from its packs, an intro then a loop, rendered and charted
+// ge:summary Lab: Quake III Arena's music from its packs, intro then loop, rendered and charted
 // ge:keywords lab se-q3-music q3 music music-line intro loop wav flac kept cache loudness
 // ge:skill classic audio labs
 // ge:test tests/shooters_edge_q3_music_test.cpp
@@ -25,6 +25,7 @@
 #include "audio/voice.hpp"
 #include "audio/wav.hpp"
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/plot.hpp"
@@ -51,7 +52,7 @@ std::vector<uint8_t> glide(double from, double to, double seconds) {
   for (int i = 0; i < n; ++i) {
     const double f = from + (to - from) * i / n;
     phase += f / 22050;
-    const float v = 0.3f * static_cast<float>(std::sin(phase * 6.283185307179586));
+    const float v = 0.3f * static_cast<float>(ge::core::libm::sin(phase * 6.283185307179586));
     s.push_back(v);
     s.push_back(v * 0.5f);
   }
@@ -88,8 +89,11 @@ void run(gl::Lab& lab) {
       std::ifstream in(path, std::ios::binary);
       std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
       if (bytes.empty() || !cl::add_archive(files, path, std::move(bytes), error)) {
-        lab.fail("se-q3-music: the pack " + path + " was not read: " + error,
-                 "Pass --pack=<the game's .pk3 files, comma-separated>. Skill: classic.");
+        std::string what = "se-q3-music: the pack ";
+        what += path;
+        what += " was not read: ";
+        what += error;
+        lab.fail(what, "Pass --pack=<the game's .pk3 files, comma-separated>. Skill: classic.");
         return;
       }
     }

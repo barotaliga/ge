@@ -106,7 +106,7 @@ void add_q3_music(con::Console& c, ge::audio::MusicConsole& m, const SearchPath*
                       k.print("music <musicfile> [loopfile]");
                       return;
                     }
-                    const std::string intro = a[1];
+                    const std::string& intro = a[1];
                     const std::string loop = a.size() == 3 ? a[2] : a[1];
                     if (files != nullptr) {
                       for (const std::string& name : {intro, loop}) {
