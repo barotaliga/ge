@@ -199,8 +199,9 @@ bool playback_pause_word(DemoPlayback& p, const Timedemo& bench, const std::stri
 // game joined or a timed run) the wall's `dt` at the demo's speed, 0 while it is held (paused, or
 // behind the menu), so its effects, fire and held weapon freeze with it; else the wall's `dt`.
 double playback_fx_step(DemoPlayback& p, bool demo, double dt);
-// `timedemo <demo>` (into `ask`) and `playdemo <demo>` (into `ask`, with `paced` set); the window
-// starts what they ask for at its next frame. Both must outlive `console`.
+// `timedemo <demo>` (into `ask`) and `playdemo <demo>` (into `ask`, with `paced` set unless
+// `timedemo 1` was given: then every demo played is timed until `timedemo 0`); the window starts
+// what they ask for at its next frame. Both must outlive `console`.
 void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced);
 
 // The demo `t` just started: scanned for its highlights. False with the reason (the demo still
