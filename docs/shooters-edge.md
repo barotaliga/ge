@@ -1345,14 +1345,21 @@ client who joins enters the campaign and is carried from map to map with his par
 is (every client signs on again on each next map), and the ninth player is refused as the server
 being full.
 
-### A third classic game: the checklist
+### Adding a classic game: the checklist
 
-Quake II was carried in by these steps, in this order, and a third classic game follows them.
-Each step names where Quake II's work lives, so the third's is a file of its own beside it. Every
-step lands with its test and its lab. The game's source is read directly for code in the GPL
-directories of its own tier, and through the clean room for anything bound for the engine
-(§ Licensing and the clean room).
+Every classic game is carried in by these steps, in this order. No earlier game is the template:
+each step names the best example of its area (`docs/porting-games.md` § One shape for every game),
+and the new game's file is a file of its own in its module beside that example's. Every step lands
+with its test and its lab. The game's source is read directly for code in the GPL directories of
+its own tier, and through the clean room for anything bound for the engine (§ Licensing and the
+clean room). The `port-game` skill walks these steps and routes each to the skill that owns it.
 
+0. **The ledger and the module.** The game's ledger, in four halves (client, client game and
+   menus, rules, server), before its first line of code (`port-from-ledger` skill;
+   `porting/shooters-edge/q3-ledger-*.md`). Then its folder `games/shooters_edge/<id>/` with its
+   `LICENSE.md` and `defs/`, its id among the modules the build knows
+   (`games/shooters_edge/CMakeLists.txt`, `SE_GAMES`), and a one-game build target beside
+   `make quake3` (`Makefile`'s `ONE_GAMES`).
 1. **The content row** (`games/shooters_edge/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
@@ -1362,41 +1369,54 @@ directories of its own tier, and through the clean room for anything bound for t
    `client/load_order.hpp`): the folder checked against the row, the game told apart from the
    other rows, its files ranked as its own client ranks them (packs over loose files or under,
    a root archive), its startup configs in its order, and its `default.cfg` from its packs.
-3. **The readers** under the adapter: the map family into `genres/brush`'s one view (the 46
-   family is read already), the model and sprite families into `genres/morph`'s one form, the
-   picture formats into `ge::ui::Image`. A damaged file is refused with what is wrong.
-4. **The adapter** (`client/game_adapter.hpp`, a file of the game's own beside
-   `q2/client/q2_adapter.cpp`, the shared helpers in `client/adapter_parts.hpp`): every call in
-   the table above. The window, the console, the menus and the labs ask through it alone.
-5. **The window plays a map**: the map drawn with its light, the move (a profile's own or the
-   arena's), its sky, liquids and fog. Lab: the game's own, as `se-q2` walks Quake II's maps.
-6. **Models and their animation** (`client/world_models.cpp`, `client/model_lerp.hpp`; the
-   Quake II's poses in `q2/server/q2_poses.hpp`): items turn, players and monsters pose, the held
-   weapons fire. Labs as `se-q2-models` and `se-q2-weapon-fx`.
-7. **Pictures and sounds**: the status bar (Quake II's is a layout program,
-   `q2/hud/q2_layout.hpp` and `q2/client/q2_bar.hpp`), the console font and background, the
-   menus in the game's own art, its sounds by name. Lab as `se-q2-hud`.
-8. **Classic-enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row, each
-   stage's count checked against the packs (a stage that reports zero is a gap, not a pass: the
-   Quake II's textures were outside its maps, its models all shared one file name, its palette was
-   a picture). Then the window draws every stage's output under the same classic-enhance switches.
-9. **Its rules** (Quake II's in `server/q2_*.hpp`: items, combat, the map's movers and
-   targets, monsters, the campaign, the help screens), as C++ on the rules runner, never QC of our
-   own; played by bots with a golden digest. Labs as `se-q2-fight` and `se-q2-coop`.
-10. **Its bots** (`genres/shooter`'s pilot and routes on the game's map; the companion,
-    `shooterbots/companion.hpp`). Lab as `se-q2-bots`.
-11. **Its recordings and its network** (`q2/client/q2_demo_dm2.cpp`, `q2/net/q2_game.hpp`,
-    `q2/net/q2_client.hpp`, `q2/net/q2_net_server.hpp`): its demos played, converted (M18w) and
-    sent to TV; our client joins its servers and its clients join ours, measured black-box
-    against an unmodified client.
-12. **Remix** (§ Classic remix): its weapons, items, models and maps offered to the other games,
-    shown only when both full games are loaded.
-13. **The live map** (M62, `docs/tv.md` § The live map): the overview's drawing is the engine's
-    (`engine/overview`: the floors shaded, the liquids a layer, the roofs, a mesh drawn as a
-    figure), a map family's floors the brush plugin's (`genres/brush/app/overview_floors.hpp`)
-    and a model's frame the morph plugin's (`genres/morph/overview_mesh.hpp`). The game brings
-    only an adapter: its items and their respawn times, its players' colours, its demo's
-    entities. A new map or model family adds its reader's overview call beside the others.
+3. **The readers** under the adapter: the map family into `genres/brush`'s one view, the model
+   and sprite families into `genres/morph`'s one form, the picture formats into `ge::ui::Image`.
+   A damaged file is refused with what is wrong.
+4. **The adapter** (`client/game_adapter.hpp`; the game's own file as `q3/client/q3_adapter.cpp`,
+   the shared helpers in `client/adapter_parts.hpp`): every call in the table above. The window,
+   the console, the menus and the labs ask through it alone.
+5. **Its move and physics** in `defs/`, its own copy named by its settings
+   (`q1/defs/q1_move`, `q1_physics`; `docs/porting-games.md` § Own, do not borrow), held by a
+   golden over recorded steps.
+6. **The window plays a map**: the map drawn with its light at quality 0 pixel-matched to the
+   original, the modern look at 1 to 10, `vid_ref` (`docs/porting/picture.md` § The quality
+   setting); its sky, liquids and fog. Labs as `se-q3-world` and the game's `se-original`
+   comparison.
+7. **Models and their animation** (`client/world_models.cpp`, `client/model_lerp.hpp`): items
+   turn, players and monsters pose, the held weapons fire. Labs as `se-q2-models` and
+   `se-q2-weapon-fx`.
+8. **Its settings** in its module (`q3/client/q3_cvars`, `q3_net_cvars`): every name that meets a
+   lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning).
+9. **Its HUD, menus, pictures and sounds**: the status bar and scoreboard in `hud/`
+   (`q3/hud/q3_hud`), its pages and look in `menu/` through the `OwnLook` seam
+   (`q3/menu/q3_look`), the console font and background, its sounds by name. Labs as
+   `se-q3-hud` and `se-q3-menu`.
+10. **Classic enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row,
+   each stage's count checked against the packs (a stage that reports zero is a gap, not a pass:
+   Quake II's textures were outside its maps, its models all shared one file name, its palette
+   was a picture), its own enhanced effects in a file of its module (`q2/client/q2_enhance_fx`).
+   Then the window draws every stage's output under the same classic-enhance switches.
+11. **Its rules** in its `server/` (`q3/server/q3_rules.hpp`; monsters as tables in `defs/`, as
+   `q2/defs`), as C++ on the rules runner, never QC of our own; played by bots with a golden
+   digest. Labs as `se-q3-fight` and `se-q2-coop`.
+12. **Mods hosted**: every kind of module the original loaded (the rules' program; the client's
+   HUD and menus where the game had them: `q3/client/q3_cgame_host`, `q3_hosted_menus`).
+13. **Its bots** in `bots/`, the game's own, behind the game seam remix runs them through
+   (`q3/bots`). Labs as `se-q3-bots`.
+14. **Its recordings and its network**: readers and playback in `client/` (`q3/client/q3_demo_*`),
+   the protocol, conversion and TV in `net/` (`q3/net/q3_net_client`, `q3_net_server`,
+   `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client
+   joins its servers and its clients join ours, measured black-box against an unmodified client
+   (`se-q3-interop`).
+15. **Remix** (§ Classic remix): every `cr_` part both ways, by role through `defs/`: its maps,
+   weapons, items, figures, physics, announcer and bots offered to the other games and theirs
+   to it, shown only when both full games are loaded.
+16. **The live map** (M62, `docs/tv.md` § The live map): the overview's drawing is the engine's
+   (`engine/overview`: the floors shaded, the liquids a layer, the roofs, a mesh drawn as a
+   figure), a map family's floors the brush plugin's (`genres/brush/app/overview_floors.hpp`)
+   and a model's frame the morph plugin's (`genres/morph/overview_mesh.hpp`). The game brings
+   only an adapter: its items and their respawn times, its players' colours, its demo's
+   entities. A new map or model family adds its reader's overview call beside the others.
 
 ## Licensing and the clean room
 

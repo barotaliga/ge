@@ -250,7 +250,7 @@ so an agent or an owner can answer "why is this server set like this" without re
 | `sv_demo_inputs` | 1 (the default): the server's recordings and its TV broadcast keep what every player pressed, command by command (buttons, view angles, moves; `docs/tv.md` § Players' input); 0: none, for a server whose players' exact input is nobody else's business | server |
 | `sv_hotspots` | 1: each match the server records is read into its map's hot spots when it ends: `hotspots/<map>.hot` in the game's folder on disk, grown one match at a time and read by the server's bots (§ Every match kept); needs `sv_autorecord`; a game's rule, never voted on | game |
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
-| `timescale`, `fixedtime` | cheats, for a game that takes the core's game speed (`ServerGame::game_speed`): a dedicated server waits its frames at `timescale` times real time; `fixedtime` is a client's (`engine/loop/game_speed.hpp`) | server, cheat |
+| `timescale`, `fixedtime` | cheats, for a game that takes the core's game speed (`ServerGame::game_speed`): a dedicated server waits its frames at `timescale` times real time; `fixedtime` is a client's (`engine/loop/game_speed.hpp`); the game is told both through `ServerGame::speed` (after `create` and at each change), and the status record carries `timescale` while it is not 1 | server, cheat |
 | `demo_name_multiview`, `demo_name_pov` | the name of a recording of every player (each `sv_autorecord` match: `{date}_{versus}_{map}_{mode}_multiview`) and of one player's view (`{date}_{versus}_{map}_{mode}_pov-{player}`), {words} filled from the match (`docs/replays.md` § A recording's name) | server |
 | `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
 | `sv_demo_master` | the hub every finished recording is sent to, signed with the server's own key (§ Sent to a demo master); empty: none (the default) | server |
@@ -287,6 +287,10 @@ do not clash with each other, only with ours:
 | `sv_admin` | `sv_admininfo` | |
 | `sv_country`, `sv_city`, `sv_coords` | `countrycode`, `city`, `coords` | |
 | `sv_publicaddr` | `hostport` | |
+
+A game's spellings of the core's console COMMANDS are listed the same way in
+`ServerGame::command_names` (`CommandName`, `add_command_names`): each is a synonym in the game's
+layer, so Quake III Arena's `cvar_restart` runs the core's `resetall`.
 
 **Every classic server setting under our names** (M58). The classic server program's own
 settings are sorted into three: ported under our names with the classic name as a synonym, covered

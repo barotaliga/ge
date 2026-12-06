@@ -392,7 +392,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
          .kind = con::CvarKind::boolean,
          .values = "0: config.cfg alone; 1: autoexec.cfg and postexec.cfg after it (the default)"});
   // Its `m_accel` adds the frame's counts times the setting (held within 0..1), no time in it.
-  if (b.controls != nullptr) b.controls->mouse.per_frame = true;
+  if (b.controls != nullptr) b.controls->mouse.rule = ge::shooter::AccelRule::per_frame;
   if (b.crosshair != nullptr) {
     b.crosshair->pictures = true;
     v.bind({.name = "crosshair",

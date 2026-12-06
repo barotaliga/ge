@@ -253,7 +253,7 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("gender")->value == "male" && v.find("gender_auto")->value == "1");
   CHECK(cl::auto_gender("Female/athena") == "female" && cl::auto_gender("cyborg/oni911") == "male");
   CHECK(cl::auto_gender("crakhor/x") == "none" && cl::auto_gender("crackhor") == "female");
-  CHECK(w.controls.mouse.per_frame);            // its own m_accel
+  CHECK(w.controls.mouse.rule == ge::shooter::AccelRule::per_frame);  // its own m_accel
   v.set("cl_nolerp", "1", con::Source::local);  // our r_lerpmove the other way round
   CHECK(v.find("cl_lerp")->value == "0" && !w.picture.lerp_move);
   v.set("cl_nolerp", "0", con::Source::local);
@@ -284,7 +284,7 @@ TEST(each_games_fov_and_move_speeds) {
                          .menu = &w.menu});
   CHECK(v.find("cl_forwardspeed")->value == "400");
   CHECK(v.find("rate")->value == "2500");  // Quake's default again
-  CHECK(!w.controls.mouse.per_frame && v.find("hand") == nullptr);
+  CHECK(w.controls.mouse.rule == ge::shooter::AccelRule::per_ms && v.find("hand") == nullptr);
   v.set("cl_nopred", "1", con::Source::local);  // Quake's spelling: its 1 is our cl_predict 0
   CHECK(v.find("cl_predict")->value == "0");
   CHECK(v.synonym("cl_nolerp") != nullptr);                  // Quake's own spelling of the same
