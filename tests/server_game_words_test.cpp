@@ -87,3 +87,44 @@ TEST(a_games_words_are_its_own_layers_in_the_manual) {
   CHECK(halt);
   CHECK(echo_ours);
 }
+
+constexpr gs::CommandName kCommandNames[] = {
+    {"cvar_restart", "resetall"},
+    {"halt", "resetall"},         // the game's own word has the name already: it stays
+    {"warp", "no_such_command"},  // a command the core lacks: skipped
+};
+
+// A game's spellings of the core's commands run the core's command, listed under it, and go with
+// the game's layer; a name taken already and a command the core lacks are skipped.
+TEST(a_games_spelling_of_a_core_command_runs_the_cores) {
+  cn::Console con(true);
+  con.set_manual({.program = {"sv", "Server", {}, {}},
+                  .games = {{"ring", "Ring", {}, {}}},
+                  .pass = "ring",
+                  .flags = {}});
+  gs::ServerGame g = game();
+  g.command_names = kCommandNames;
+  g.command_name_count = 3;
+  gs::add_game_words(con, g, [](const std::string&) { return gs::GameWordRun::taken; });
+  CHECK(gs::add_command_names(con, g) == 1);
+  CHECK(con.commands().count("warp") == 0);
+  float x = 0;
+  con.cvars().bind({.name = "ring_speed", .fallback = "1"}, &x);
+  con.execute("ring_speed 5");
+  CHECK(x == 5);
+  con.execute("cvar_restart");
+  CHECK(x == 1);
+  bool listed = false, halt_ours = false;
+  for (const cn::ManualEntry& e : cn::describe(con, "sv", "ring")) {
+    if (e.kind == cn::ManualKind::command_synonym && e.name == "cvar_restart")
+      listed = e.target == "resetall";
+    if (e.kind == cn::ManualKind::command_synonym && e.name == "halt")
+      halt_ours = e.target == "stop_ring";
+  }
+  CHECK(listed);
+  CHECK(halt_ours);
+  con.drop_layer("game:ring");  // the spelling goes with the game's layer
+  bool still = false;
+  for (const auto& [name, target] : con.command_synonyms()) still = still || name == "cvar_restart";
+  CHECK(!still);
+}
