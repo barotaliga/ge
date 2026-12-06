@@ -79,8 +79,12 @@ MouseTurn feel_mouse(MouseFeel& f, double dx, double dy, double sensitivity, dou
   t.sensitivity = sensitivity;
   if (sensitivity < 0.5 || f.accel <= 0) return t;     // the old saves' degrees a count: never
   const double length = std::sqrt(dx * dx + dy * dy);  // the raw counts, not the filtered
-  if (f.per_frame) {
+  if (f.rule == AccelRule::per_frame) {
     t.sensitivity = sensitivity + length * std::min(f.accel, 1.0);
+    return t;
+  }
+  if (f.rule == AccelRule::per_whole_ms) {
+    t.sensitivity = sensitivity + length / std::max(std::round(dt * 1000), 1.0) * f.accel;
     return t;
   }
   const double ms = std::max(dt * 1000 - 1, 1.0);

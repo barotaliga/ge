@@ -45,11 +45,22 @@ TEST(acceleration_adds_sensitivity_by_speed) {
 
 TEST(q2_acceleration_is_per_frame) {
   sh::MouseFeel f;
-  f.per_frame = true;
+  f.rule = sh::AccelRule::per_frame;
   f.accel = 0.1;
   CHECK(sh::feel_mouse(f, 30, 40, 3, 0.5).sensitivity == 3 + 50 * 0.1);
   f.accel = 5;  // held at 1
   CHECK(sh::feel_mouse(f, 3, 4, 3, 0.5).sensitivity == 8);
+}
+
+TEST(q3_acceleration_is_per_whole_millisecond) {
+  sh::MouseFeel f;
+  f.rule = sh::AccelRule::per_whole_ms;
+  f.accel = 0.5;
+  f.accel_senscap = 4;  // not read by this rule
+  CHECK(sh::feel_mouse(f, 30, 40, 3, 0.010).sensitivity == 3 + 50.0 / 10 * 0.5);
+  CHECK(sh::feel_mouse(f, 30, 40, 3, 0.0002).sensitivity == 3 + 50 * 0.5);  // one ms at least
+  f.accel = 0;
+  CHECK(sh::feel_mouse(f, 30, 40, 3, 0.010).sensitivity == 3);
 }
 
 TEST(the_settings_bind) {

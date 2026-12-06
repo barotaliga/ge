@@ -10,12 +10,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <iterator>
 #include <utility>
 
 #include "camera/pose.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
@@ -299,6 +301,23 @@ bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
   return true;
 }
 
+void q3_recording_line(const JoinedRecord* r, std::vector<hud::Q3HudOp>& ops) {
+  if (r == nullptr || !r->path) return;
+  const std::string path = r->path();
+  if (path.empty()) return;
+  const int64_t bytes = r->bytes ? r->bytes() : 0;
+  hud::Q3HudOp op;
+  op.kind = hud::Q3HudOp::Kind::text;
+  op.text = "RECORDING " + std::filesystem::path(path).stem().string() + ": " +
+            std::to_string(bytes / 1024) + "k";
+  // Small letters, centred on the screen's top, a shadow under them, in white whatever its marks.
+  op.w = op.h = 8;
+  op.x = 320 - static_cast<float>(op.text.size()) * 4;
+  op.y = 20;
+  op.shadow = op.one_colour = true;
+  ops.push_back(std::move(op));
+}
+
 bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
                                  int width, int height, std::string_view centre,
@@ -355,7 +374,16 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     art.materials = &materials_.book;
     materials_read_ = true;
   }
-  if (draw_hosted(dl, *view, width, height)) return true;
+  // Over whichever HUD is drawn, as the game's client draws them after its client game: the line
+  // naming the recording being written, and the graph along the bottom (timegraph, debuggraph).
+  const auto engine_lines = [&] {
+    std::vector<hud::Q3HudOp> lines;
+    if (lag != nullptr && shared_2d_ != nullptr)
+      q3_recording_line(shared_2d_->joined_record, lines);
+    if (!lines.empty()) draw_q3_hud(dl, art, lines, width, height, nullptr);
+    draw_screen_graph(dl, graph, shared_2d_, t, width, height, std::max(1, height / 480));
+  };
+  if (draw_hosted(dl, *view, width, height)) return engine_lines(), true;
   q3_hosted_sounds_end(view->stream);  // our HUD: our sounds
   draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
@@ -402,7 +430,10 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   board.fragged_by = fragged_by_;
   board.icons = in.on.icons, board.icons_3d = in.on.icons_3d;
   board.flag_model = in.flag_model, board.flag_icon = in.flag_icon;
-  const bool show_board = draw2d != 3;  // 3: no scoreboard
+  // 3: no scoreboard. A single-player arena's end shows the winners' stand and the menu's own
+  // screen over it, not the board.
+  const bool solo_end = in.intermission && in.game_type == ge::classic::kQ3GameSinglePlayer;
+  const bool show_board = draw2d != 3 && !solo_end;
   std::vector<hud::Q3HudOp> board_ops;
   const bool board_up = show_board && hud::q3_scoreboard_layout(board, board_ops);
   if (!board_up && !(board.key || board.forced)) {
@@ -412,7 +443,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.scores_up = board.key && show_board;
   if (board_up) in.centre = {};  // no centred message under the board
   hud::q3_hud_layout(in, ops);
-  if (lag != nullptr) {  // a game joined: the graph, and the notice when nothing answers
+  if (lag != nullptr && !in.intermission) {  // a game joined: the graph, and the notice when
+                                             // nothing answers; the level's end draws neither
     hud::Q3LagInput li;
     li.time = static_cast<int>(std::lround(t * 1000.0));
     li.graph = show_lag;
@@ -423,6 +455,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   ops.insert(ops.end(), std::make_move_iterator(board_ops.begin()),
              std::make_move_iterator(board_ops.end()));
   draw_q3_hud(dl, art, ops, width, height, &figures);
+  engine_lines();
   return true;
 }
 

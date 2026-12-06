@@ -652,6 +652,15 @@ the mode:
   A player who wants the per-kind patterns sets `match_format_<kind>` (empty by default), which
   then names that kind of match with its %-codes; a taken name still becomes `_2`, `_3`...
 
+## Timedemo (M85)
+
+`timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame
+shows the recording's next frame, not the wall clock's share of it, so every machine draws the same
+frames and the time they took is the measurement. The first frame after loading starts the clock and
+is not counted; at the end the console says "<frames> frames, <seconds> seconds: <fps> fps"
+(`engine/replay/timedemo.hpp`: `TimeDemo`, `timedemo_line`, `add_timedemo_cvar`). A game steps its
+own playback by a recorded frame while `TimeDemo::active()`.
+
 ## Spectating by inputs (M23f)
 
 The deterministic engine has a far cheaper broadcast than video: stream the INPUTS. A player's

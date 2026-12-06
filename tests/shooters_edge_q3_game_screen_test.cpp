@@ -19,8 +19,11 @@
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
+#include "shooter/mouse_feel.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
@@ -258,6 +261,69 @@ TEST(a_server_joined_is_asked_for_its_scores_while_the_board_is_wanted_every_two
   q3.key_down = false;
   draw(9500, &joined);
   CHECK(words.size() == 2);  // let go
+}
+
+TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  ge::shooter::Controls controls;
+  ge::shooter::add_mouse_cvars(v, controls.mouse);
+  int sound = 1;
+  v.bind({.name = "s_enable", .fallback = "1", .kind = ge::console::CvarKind::integer, .max = 2},
+         &sound);
+  double notify = 4;
+  v.bind({.name = "con_notify_time", .fallback = "4", .min = 0, .max = 60}, &notify);
+  client::Screen2D shared;
+  client::add_screen_2d_cvars(v, shared);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  client::GameCvarValues values;
+  client::GameBindings b;
+  b.controls = &controls;
+  client::add_q3_cvars(c, values, b);
+  // Its acceleration read its own way: the counts over the frame's whole milliseconds.
+  CHECK(controls.mouse.rule == ge::shooter::AccelRule::per_whole_ms);
+  CHECK(notify == 3);  // a line at the top stays its three seconds
+  c.execute("seta cl_mouseAccel 0.25; seta s_initsound 0; seta con_notifytime 6\n");
+  CHECK(controls.mouse.accel == 0.25 && sound == 0 && notify == 6);
+  c.execute("timegraph 1; debuggraph 1; graphheight 48; graphscale 2; graphshift -4\n");
+  CHECK(shared.time_graph && shared.debug_graph && shared.graph_height == 48);
+  CHECK(shared.graph_scale == 2 && shared.graph_shift == -4);
+}
+
+TEST(the_graph_along_the_bottom_is_drawn_over_the_games_screen) {
+  client::Screen2D shared;
+  const auto screen = client::make_q3_screen({.shared_2d = &shared});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
+  const auto drawn = [&screen](double t) {
+    ui::DrawList dl;
+    dl.begin(640, 480);
+    screen->draw_recorded(dl, frame(5000), nullptr, 0, t, 640, 480, "");
+    return dl.size();
+  };
+  const size_t plain = drawn(1.0);
+  shared.time_graph = true;
+  drawn(1.0);
+  CHECK(drawn(1.02) > plain);  // a column a frame, the last 20 ms tall
+  CHECK(q3.graph.graph->count == 1 && q3.graph.at == 1.02);
+  shared.draw2d = 0;  // nothing over the view
+  CHECK(drawn(1.04) <= plain);
+}
+
+TEST(a_game_joined_being_recorded_is_named_at_the_top_with_its_size) {
+  std::vector<hud::Q3HudOp> ops;
+  client::JoinedRecord r;
+  client::q3_recording_line(&r, ops);  // nothing to ask
+  std::string path;
+  r.path = [&path] { return path; };
+  r.bytes = [] { return int64_t{5000}; };
+  client::q3_recording_line(&r, ops);  // not recording
+  CHECK(ops.empty());
+  path = "/games/q3/baseq3/demos/demo0003.dm_68";
+  client::q3_recording_line(&r, ops);
+  CHECK(ops.size() == 1 && ops[0].text == "RECORDING demo0003: 4k");
+  CHECK(ops[0].kind == hud::Q3HudOp::Kind::text && ops[0].w == 8 && ops[0].h == 8);
+  CHECK(ops[0].x == 320 - 22 * 4 && ops[0].y == 20 && ops[0].shadow && ops[0].one_colour);
 }
 
 TEST(a_game_joined_draws_its_lag_graph_from_the_joins_packets_and_a_recording_none) {
