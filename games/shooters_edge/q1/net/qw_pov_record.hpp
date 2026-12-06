@@ -132,5 +132,4 @@ void pov_attach(QwServer& s, PovRecorder* r);
 // named from `name_template` with the sides on `s` now.
 void pov_end(PovRecorder& r, const QwServer& s, int slot);
 
-
 }  // namespace shooters_edge::net
