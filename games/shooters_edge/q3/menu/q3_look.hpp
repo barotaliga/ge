@@ -42,7 +42,7 @@
 // ge:keywords q3-menu quake-iii-arena menu look own-look proportional letters cut sheet banner
 // ge:keywords glow pulse small-letters slider hint 640x480 logo frames back-picture cut-frame
 // ge:keywords switch lamp track knob rights-line arena-page server-browser arena-servers buttons
-// ge:keywords game-server map-pictures levelshots
+// ge:keywords game-server map-pictures levelshots q3pen q3_screen
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #pragma once
@@ -50,6 +50,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -130,6 +131,10 @@ struct Q3MenuArt {
   }
 };
 
+// A picture of the packs by its path through `find`: one named as a .tga may be a .jpg, and one
+// named with no ending either; none when the files lack it or it does not read.
+std::optional<ge::ui::Image> q3_picture(const FindFile& find, std::string_view path);
+
 // The look's pictures through `find`; null when the capitals or the small letters are missing or
 // do not cut.
 std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find);
@@ -146,6 +151,29 @@ struct Q3Layout {
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);
+
+// The 640 x 480 screen in the window `frame` names: as tall as the window fits, centred.
+Q3Layout q3_screen(const OwnLookFrame& frame);
+inline constexpr float kQ3SmallW = 8, kQ3SmallH = 16;  // a small letter on the 640 x 480 screen
+
+// Drawing on a layout's 640 x 480 screen, in screen px, in the look's letters and pictures.
+struct Q3Pen {
+  ge::ui::DrawList& dl;
+  const Q3Layout& l;
+
+  ge::ui::Rect at(float x, float y, float w, float h) const;  // a screen box in window px
+  void cut(const ge::ui::Image& img, const ge::ui::Rect& from, const ge::ui::Rect& to,
+           ge::ui::Color c) const;
+  // `text` in a sheet's letters from (x, y), `size` screen px a sheet px.
+  void words(const Q3Letters& f, std::string_view text, float x, float y, float size,
+             ge::ui::Color c) const;
+  void picture(const ge::ui::Image* img, const ge::ui::Rect& to,
+               ge::ui::Color c = ge::ui::hex(0xffffff)) const;
+  // One small letter by its code, and a line of them, each kQ3SmallW wide.
+  void sign(const ge::ui::Image& small, int code, float x, float y, ge::ui::Color c) const;
+  void small(const ge::ui::Image& img, std::string_view text, float x, float y,
+             ge::ui::Color c) const;
+};
 void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& art,
              const Q3Layout& layout, const OwnLookFrame& frame);
 

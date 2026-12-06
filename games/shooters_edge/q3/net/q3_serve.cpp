@@ -147,7 +147,28 @@ void ask_restart(Q3Serve& s, const std::vector<std::string>& words) {
   s.game->config_changed.push_back(sv::kQ3CsWarmup);
 }
 
-// The rules' console lines: a restart is run here, the rest wait for the owner.
+// Whether `a` is this machine itself (127.0.0.0/8, or ::1).
+bool this_machine(const ge::net::Address& a) {
+  if (a.family == ge::net::Family::ipv4) return a.bytes[0] == 127;
+  if (a.family != ge::net::Family::ipv6) return false;
+  for (int i = 0; i < 15; i++)
+    if (a.bytes[i] != 0) return false;
+  return a.bytes[15] == 1;
+}
+
+// The single-player report goes to the person it is about when they play on this machine: the
+// window that started this server shows it.
+void tell_report(Q3Serve& s, const std::string& line, const std::vector<std::string>& words) {
+  if (words.size() < 3) return;
+  const int32_t me = std::atoi(words[2].c_str());
+  if (me < 0 || size_t(me) >= s.host.end.slots.size()) return;
+  const Q3ServerSlot& slot = s.host.end.slots[size_t(me)];
+  if (slot.state >= Q3SlotState::connected && this_machine(slot.address))
+    q3_server_command(s.host.end, me, line);
+}
+
+// The rules' console lines: a restart is run here, the report goes to its player's window, the
+// rest wait for the owner.
 void run_console(Q3Serve& s) {
   std::vector<std::string> lines = std::move(s.game->console);
   s.game->console.clear();
@@ -156,6 +177,8 @@ void run_console(Q3Serve& s) {
     q3_words(line, words);
     if (!words.empty() && q3_same_word(words[0], "map_restart")) {
       if (s.running) ask_restart(s, words);
+    } else if (!words.empty() && q3_same_word(words[0], "postgame")) {
+      tell_report(s, line, words);
     } else {
       s.asked.push_back(std::move(line));
     }

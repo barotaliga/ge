@@ -354,6 +354,8 @@ void take_command(Demo& d, Play& p, std::string text) {
     read_mates(p, words);
   else if (words[0] == "map_restart")
     restart(s, p);
+  else if (words[0] == "postgame")  // the single-player report, for the window's console
+    d.stuffed.push_back(text);
 }
 
 // A sound's file kept for as long as the program runs, so a started sound may name it. Two

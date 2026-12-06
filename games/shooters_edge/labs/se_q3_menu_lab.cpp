@@ -1,7 +1,8 @@
 // The se-q3-menu lab: Quake III Arena's menu in its own look (q3/menu/q3_look.hpp), one picture a
 // page: the root under its flaming banner (with SELECT GAME and as the game built alone has it), a
 // page of doors between the frames, the page ESCAPE opens in an arena, and pages of settings in the
-// small letters with a switch, a choice and a slider focused in turn.
+// small letters with a switch, a choice and a slider focused in turn; and the screen after a
+// single-player arena (q3_postgame.hpp) at the stand, an award shown and its buttons.
 //
 // With `--pack` the letters, frames, emblem and banner are the player's own. With none the look is
 // drawn from its stand-in sheets (plain blocks for letters), so the layout reads with nothing
@@ -10,7 +11,7 @@
 //
 // ge:summary The se-q3-menu lab: Quake III Arena's menu pages drawn in the game's own look
 // ge:keywords lab se-q3-menu q3 menu own-look root banner flames doors frames arena-page settings
-// ge:keywords small-letters switch slider pk3 fixture server-browser arena-servers
+// ge:keywords small-letters switch slider pk3 fixture server-browser arena-servers postgame
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <cstdio>
@@ -26,6 +27,7 @@
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "shooters_edge/q3/menu/q3_postgame.hpp"
 #include "ui/raster.hpp"
 #include "vfs/search.hpp"
 
@@ -357,6 +359,73 @@ void run(gl::Lab& lab) {
               inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("servers.rows", static_cast<double>(servers.rows().size()), "count");
+  }
+  // THE SCREEN AFTER A SINGLE-PLAYER ARENA (q3_postgame.hpp): a report of the lab's own, the
+  // person second of four, at three moments: the stand, an award shown, the buttons.
+  {
+    sm::Q3Report report;
+    if (!sm::q3_report_read("postgame 4 3 62 2 1 0 31 0 1 0 15 3 1 12 0 2 9 2 3 4 \"q3dm7\" "
+                            "\"Hunter\" \"You\" \"Sarge\" \"Bitterman\"",
+                            report)) {
+      lab.fail("se-q3-menu: the lab's own report did not read",
+               "next: read q3_report_read (q3/menu/q3_postgame.cpp). Skill: ui.");
+      return;
+    }
+    std::string tally = "\\a4\\90";  // 90 frags before this arena: this one passes a hundred
+    std::vector<sm::Q3Award> awards = sm::q3_report_awards(report, tally);
+    const size_t earned = awards.size();
+    sm::Q3PostgameArt pg = sm::q3_postgame_art(find);
+    const sm::OwnLookFrame frame{width, height, t, true, false};
+    const ui::Image* backdrop = art->shot("q3dm7");
+    struct Moment {
+      const char* id;
+      const char* title;
+      double at;  // seconds the screen has been up
+      const char* says;
+      const char* shows;
+    };
+    const Moment moments[] = {
+        {"postgame-stand", "THE STAND: THE FIRST THREE'S NAMES", 2.0,
+         "The first three's names under the stand, the winner a line above the other two, and "
+         "the placings three at a time along the top right.",
+         "three names low on the screen; three placings top right"},
+        {"postgame-award", "AN AWARD SHOWN", 5.0 + 2.0 * 1 + 0.4,
+         "The second award's name fading over the row of medals, each medal's count under it in "
+         "yellow.",
+         "a name across the top; two medals with their counts"},
+        {"postgame-buttons", "MENU, REPLAY AND NEXT", 14.0,
+         "Every medal earned along the top, the three buttons along the bottom, REPLAY lit: the "
+         "person did not win.",
+         "medals along the top; three buttons, the middle one lit"},
+    };
+    for (const Moment& m : moments) {
+      sm::Q3PostgameScreen screen = sm::q3_postgame_open(report, awards);
+      const int steps = static_cast<int>(m.at / 0.05);
+      for (int k = 0; k < steps; k++) {
+        sm::q3_postgame_step(screen, {}, 0.05, frame);
+        screen.sounds.clear();
+      }
+      ui::DrawList page;
+      page.begin(width, height);
+      if (backdrop != nullptr) {
+        ui::Box b;
+        b.rect = {0, 0, static_cast<float>(width), static_cast<float>(height)};
+        b.fill = ui::solid(ui::Color{0.45f, 0.45f, 0.45f, 1});
+        b.image = backdrop;
+        b.uv = {0, 0, static_cast<float>(backdrop->width), static_cast<float>(backdrop->height)};
+        b.feather = 0;
+        page.box(b);
+      }
+      sm::q3_postgame_draw(screen, pg, page, frame);
+      ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+      ui::render(page, under);
+      gl::Picture shot;
+      shot.width = under.width, shot.height = under.height;
+      shot.rgba = std::move(under.rgba);
+      lab.shot({m.id, m.title, m.says, m.shows, inputs}, shot,
+               have_pack ? gl::Det::measured : gl::Det::deterministic);
+    }
+    lab.metric("postgame.awards", static_cast<double>(earned), "count");
   }
   lab.table(std::move(table), gl::Det::deterministic);
 }
