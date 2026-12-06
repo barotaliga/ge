@@ -16,6 +16,7 @@ TEST(every_kind_reads_back_as_written) {
   st.armor = 150;
   st.health = 100;
   st.weapon = "rl";
+  st.ammo = 25;
   const bt::SayKind kinds[] = {bt::SayKind::report, bt::SayKind::took,        bt::SayKind::safe,
                                bt::SayKind::lost,   bt::SayKind::help,        bt::SayKind::coming,
                                bt::SayKind::point,  bt::SayKind::enemy,       bt::SayKind::have,
@@ -42,7 +43,7 @@ TEST(every_kind_reads_back_as_written) {
       CHECK_MSG(r.item == "ra", text);
     if (k == bt::SayKind::safe || k == bt::SayKind::report)
       CHECK_MSG(r.status.armor == 150 && r.status.health == 100 && r.status.weapon == "rl" &&
-                    r.status.armor_kind == "ra",
+                    r.status.ammo == 25 && r.status.armor_kind == "ra",
                 text);
   }
 }
@@ -64,6 +65,48 @@ TEST(what_people_type_reads_as_meant) {
   CHECK(bt::parse_say("gg").kind == bt::SayKind::none);
   const bt::Said a = bt::parse_say("push ya [gl]");
   CHECK(a.kind == bt::SayKind::attack && a.item == "ya" && a.loc == "gl");
+}
+
+// The status binds of recorded matches: armor, its kind, health, the weapon and its ammunition,
+// each read whichever way the bind glues them ("rl:91" is a launcher's 91 rockets, not armor).
+TEST(a_status_bind_gives_armor_health_weapon_and_ammo) {
+  const auto read = [](const char* text) { return bt::parse_say(text).status; };
+  bt::SayStatus s = read("0/36/rl:91  RA");
+  CHECK(s.armor == 0 && s.health == 36 && s.weapon == "rl" && s.ammo == 91);
+  s = read("200r/142/rl:15  [top]");
+  CHECK(s.armor == 200 && s.armor_kind == "ra" && s.health == 142 && s.ammo == 15);
+  s = read("r111/78rl:0 window QUAD");
+  CHECK(s.armor == 111 && s.armor_kind == "ra" && s.health == 78 && s.weapon == "rl" &&
+        s.ammo == 0);
+  s = read("x dare: y150/100 ssg:89  at rl");
+  CHECK(s.armor == 150 && s.armor_kind == "ya" && s.health == 100 && s.weapon == "ssg" &&
+        s.ammo == 89);
+  s = read("safe RA rl:10");
+  CHECK(s.armor == -1 && s.health == -1 && s.weapon == "rl" && s.ammo == 10);
+  s = read("ra:150 h:100");
+  CHECK(s.armor == 150 && s.armor_kind == "ra" && s.health == 100 && s.ammo == -1);
+  CHECK(bt::parse_say("x dare: y150/100 rl:10  at quad").loc == "quad");
+}
+
+// The long tail of recorded matches' lines, each read as what it most often means.
+TEST(the_long_tail_reads_as_meant) {
+  bt::Said d = bt::parse_say(" drz: died at window high - 2");
+  CHECK(d.kind == bt::SayKind::lost && d.loc == "window high" && d.enemies == 2);
+  CHECK(bt::parse_say("x peki: status?").kind == bt::SayKind::ask);
+  const bt::Said c = bt::parse_say(" Check Pent/Eyes ");
+  CHECK(c.kind == bt::SayKind::ask && c.item == "pent");
+  const bt::Said u = bt::parse_say("RL up!");
+  CHECK(u.kind == bt::SayKind::up && u.item == "rl");
+  CHECK(bt::parse_say(">HURT BAD<").kind == bt::SayKind::help);
+  const bt::Said e = bt::parse_say("tc  dm4 ya  e:2");
+  CHECK(e.kind == bt::SayKind::enemy && e.enemies == 2);
+  const bt::Said t = bt::parse_say("golo:     PENTA <-10sec");
+  CHECK(t.kind == bt::SayKind::timer && t.item == "pent" && t.secs == 10);
+  CHECK(bt::parse_say("kan:  PENTA IN 1MIN").secs == 60);
+  const bt::Said r = bt::parse_say(" drz: 0/100/sg:24  rl");
+  CHECK(r.kind == bt::SayKind::report && r.loc == "rl" && r.status.ammo == 24);
+  CHECK(bt::parse_say(" geno ya secured").kind == bt::SayKind::safe);
+  CHECK(bt::parse_say("Quad #1 picked up.q").kind == bt::SayKind::took);
 }
 
 TEST(a_team_line_splits_into_speaker_and_text) {
