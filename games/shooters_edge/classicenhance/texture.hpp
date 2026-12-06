@@ -94,6 +94,11 @@ struct Enhanced {
 Enhanced enhance_texture(std::string_view name, Material material, std::span<const uint8_t> indexed,
                          int width, int height, const classic::Palette& palette,
                          const EnhanceOptions& options = {});
+// The same for a full-colour game's texture (Quake III Arena's): `rgba`'s colours (its alpha
+// ignored: the game cuts its faces by the stored picture) and `glow`, one byte a texel (empty:
+// none), over 127 where the texel lights itself.
+Enhanced enhance_texture(std::string_view name, Material material, const assets::Image& rgba,
+                         std::span<const uint8_t> glow, const EnhanceOptions& options = {});
 // The same with the material `material_of(name)` gives.
 Enhanced enhance_texture(std::string_view name, std::span<const uint8_t> indexed, int width,
                          int height, const classic::Palette& palette,

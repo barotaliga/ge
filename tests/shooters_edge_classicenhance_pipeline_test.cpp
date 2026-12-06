@@ -7,11 +7,13 @@
 // verified is refused before anything is written; every stage reports its start, its items and its
 // end, a cancel stops the stage running, a rerun resumes it from its journal, and the job runs on
 // its thread. A release whose sounds are remade keeps them as the packs hold them, every other
-// stage run as for any pack.
+// stage run as for any pack. A full-colour game's install (Quake III Arena's fixture set as its
+// first pack) is read in place: its maps' pictures enhanced, the other stages left for later.
 //
 // ge:summary Tests the pipeline's stages, cache layout, reruns and refusals on a fixture pack
 // ge:keywords test classicenhance pipeline cache stages rerun skip force lightmaps textures sounds
 // ge:keywords models sprites replaced glb pictures wad remade-sounds remaster left-alone
+// ge:keywords full-colour q3 pk3 files_textures read-in-place
 // ge:skill classicenhance testing
 #include <atomic>
 #include <chrono>
@@ -33,6 +35,7 @@
 #include "lab/png.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/content/q3_set_fixture.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
@@ -41,6 +44,7 @@
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
+#include "vfs/zip.hpp"
 
 namespace ce = ge::classicenhance;
 namespace fs = std::filesystem;
@@ -465,4 +469,60 @@ TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_an
     }
   }
   CHECK(liquid);
+}
+
+TEST(pipeline_enhances_a_full_colour_install_s_textures_read_in_place) {
+  const fs::path game = fs::temp_directory_path() / "shooters_edge_classicenhance_q3_install";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_q3_cache";
+  ge::test::clear_dir(game);
+  ge::test::clear_dir(root);
+  std::string error;
+  const auto files = ge::classic::content::q3_set_fixture(error);
+  CHECK_MSG(!files.empty(), error);
+  fs::create_directories(game / "baseq3");
+  {
+    const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(files);
+    std::ofstream(game / "baseq3" / "pak0.pk3", std::ios::binary)
+        .write(reinterpret_cast<const char*>(zip.data()), std::streamsize(zip.size()));
+  }
+  ce::Source src;
+  CHECK_MSG(ce::open_source(game.string(), &src, &error), error);
+  CHECK(src.full_colour() && std::string(src.profile->id) == "q3");
+  CHECK(!src.pack_sha256.empty() && !src.set_sha256.empty() && src.pack.empty());
+
+  std::vector<ce::PackTexture> textures;
+  CHECK_MSG(ce::files_textures(*src.files, *src.profile, &textures, &error), error);
+  CHECK(!textures.empty());
+  for (const ce::PackTexture& t : textures) {
+    CHECK(t.indexed.empty() && t.map == ge::classic::content::kFixtureMap);
+    CHECK(t.rgba.width == t.width && t.rgba.height == t.height && t.width > 0);
+    CHECK(t.rgba.rgba.size() == size_t(t.width) * size_t(t.height) * 4);
+  }
+
+  ce::RunOptions opts;
+  opts.textures.scale = 2;
+  ce::RunReport report;
+  CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
+  CHECK(report.stages.size() == 6);
+  CHECK(report.stages[0].ran && report.stages[1].ran && report.stages[1].files > 0);
+  for (size_t i = 2; i < report.stages.size(); i++)
+    CHECK_MSG(
+        !report.stages[i].ran && report.stages[i].note.find("full-colour") != std::string::npos,
+        report.stages[i].note);
+  // The packs stay in the install: nothing of theirs is copied into the cache.
+  CHECK(!fs::exists(report.dir / "pack"));
+  CHECK(read_text(report.dir / "source.txt").find(src.pack_sha256) != std::string::npos);
+  const std::string index = read_text(report.dir / "textures" / "index.txt");
+  for (const ce::PackTexture& t : textures) {
+    const fs::path at = report.dir / "textures" / ge::classic::safe_name(t.name);
+    const auto albedo = ge::lab::read_png((at / "albedo.png").string());
+    CHECK_MSG(albedo.has_value(), t.name);
+    if (albedo) CHECK(albedo->width == t.width * 2 && albedo->height == t.height * 2);
+    CHECK(index.find(t.name + " ") != std::string::npos);
+  }
+  // A rerun finds the textures current.
+  CHECK(ce::run_pipeline(src, root, opts, &report, &error));
+  CHECK(!report.stages[1].ran && report.stages[1].note == "up to date");
+  ge::test::clear_dir(game);
+  ge::test::clear_dir(root);
 }

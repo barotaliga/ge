@@ -58,11 +58,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/known_sets.hpp"
 
@@ -117,6 +119,11 @@ struct Source {
   // A mission pack's folder was given: its packs follow the base game's in `later` (the base game
   // found beside its folder), so the cache is the pack laid over the base game.
   const classic::content::MissionPack* mission = nullptr;
+  // A full-colour game (no palette: Quake III Arena) is read through its install's search path,
+  // every pack mounted as the game mounts them, never copied or merged: `files` is set, `pack` and
+  // `merged` stay empty, `pack_sha256` is the first pack's digest and `set_sha256` every pack's.
+  std::shared_ptr<classic::content::SearchPath> files;
+  bool full_colour() const { return files != nullptr; }
   // What the pipeline reads: the first pack alone, or every pack merged.
   const std::vector<uint8_t>& content() const { return merged.empty() ? pack : merged; }
 };

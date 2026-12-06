@@ -19,6 +19,8 @@
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/pictures.hpp"
@@ -193,6 +195,20 @@ bool run_pack(const Source& src, const fs::path& dir, Reports& rep, StageResult&
               std::string* error) {
   rep.started(1);
   const std::string first = classic::content::pack_name(*src.profile, 0);
+  if (src.full_colour()) {
+    // A full-colour game's packs stay in its install: the search path reads them there.
+    const std::string text = "route " + std::string(route_name(src.route)) + "\npath " + src.path +
+                             "\npack-sha256 " + src.pack_sha256 + "\nset-sha256 " + src.set_sha256 +
+                             "\ngame " + std::string(src.profile->what) + "\n";
+    if (!classic::write_text(dir / "NOTICE.txt", kNotice) ||
+        !classic::write_text(dir / "source.txt", text)) {
+      *error = "cannot write into " + dir.string() + "; check the cache folder is writable";
+      return false;
+    }
+    r.files = 2;
+    r.note = std::string(src.profile->what) + "'s packs, read in place: " + kUnverified;
+    return rep.item(first, error);
+  }
   bool copied = classic::write_whole(dir / "pack" / first, src.pack);
   for (const LaterPack& p : src.later)
     copied = copied && classic::write_whole(dir / "pack" / p.name, p.bytes);
@@ -232,7 +248,9 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
                   StageResult& r, std::string* error) {
   classic::Palette palette;
   std::vector<PackTexture> textures;
-  if (!pack_textures(src.content(), &palette, &textures, error, *src.profile)) return false;
+  if (src.full_colour() ? !files_textures(*src.files, *src.profile, &textures, error)
+                        : !pack_textures(src.content(), &palette, &textures, error, *src.profile))
+    return false;
   if (o.texture_limit > 0 && textures.size() > o.texture_limit) textures.resize(o.texture_limit);
   rep.started(textures.size());
   std::string index = "# name folder width height material glows (first map)\n";
@@ -248,8 +266,11 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
       if (!rep.item(t.name, error)) return false;
       continue;
     }
-    const Enhanced e = enhance_texture(t.name, material_of(t.name, t.marks, src.profile->words),
-                                       t.indexed, t.width, t.height, palette, o.textures);
+    const Material material = material_of(t.name, t.marks, src.profile->words);
+    const Enhanced e =
+        t.indexed.empty()
+            ? enhance_texture(t.name, material, t.rgba, t.glow, o.textures)
+            : enhance_texture(t.name, material, t.indexed, t.width, t.height, palette, o.textures);
     const uint32_t files_before = r.files;
     const std::string folder = classic::safe_name(t.name);
     const fs::path at = dir / "textures" / folder;
@@ -285,7 +306,8 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
     index += line + "\n";
     rep.keep(t.name, std::to_string(r.files - files_before) + " " + line);
     if (o.progress) {
-      const assets::Image source = classic::to_rgba(t.indexed, t.width, t.height, palette);
+      const assets::Image source =
+          t.indexed.empty() ? t.rgba : classic::to_rgba(t.indexed, t.width, t.height, palette);
       if (!rep.item(t.name, error, &source, &e.albedo)) return false;
     } else if (!rep.item(t.name, error)) {
       return false;
@@ -526,7 +548,7 @@ bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palett
       const TextureMarks marks{.sky = t.sky, .liquid = t.liquid != brush::Liquid::none};
       if (!t.indexed.empty()) {
         seen.insert(t.name);
-        out->push_back({t.name, map_name, int(t.width), int(t.height), t.indexed, marks});
+        out->push_back({t.name, map_name, int(t.width), int(t.height), t.indexed, marks, {}, {}});
         continue;
       }
       // Its own wall texture file (Quake II's). A sky face shows the sky box, never this.
@@ -541,8 +563,46 @@ bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palett
       }
       seen.insert(t.name);
       const size_t texels = size_t(pic.width) * size_t(pic.height);
-      out->push_back({t.name, map_name, int(pic.width), int(pic.height),
-                      std::vector<uint8_t>(pic.level[0], pic.level[0] + texels), marks});
+      out->push_back({t.name,
+                      map_name,
+                      int(pic.width),
+                      int(pic.height),
+                      std::vector<uint8_t>(pic.level[0], pic.level[0] + texels),
+                      marks,
+                      {},
+                      {}});
+    }
+  }
+  return true;
+}
+
+bool files_textures(const classic::content::SearchPath& files,
+                    const classic::content::Profile& profile, std::vector<PackTexture>* out,
+                    std::string* error) {
+  out->clear();
+  std::set<std::string> seen;
+  for (const std::string& map : classic::content::map_names(files, profile)) {
+    std::vector<uint8_t> map_store;
+    const std::span<const uint8_t> file = classic::content::find_file(
+        files, classic::content::asset_path(profile.maps, map), map_store);
+    if (file.empty()) {
+      *error = "map '" + map + "' is listed but does not read; check the packs are whole";
+      return false;
+    }
+    std::vector<uint8_t> store;
+    for (brush::MapPicture& pic : classic::content::map_textures(files, map, file, store)) {
+      if (pic.hidden || pic.rgba.empty() || never_drawn(pic.name) || seen.count(pic.name) != 0)
+        continue;
+      seen.insert(pic.name);
+      PackTexture t;
+      t.name = pic.name;
+      t.map = map;
+      t.width = int(pic.rgba_width);
+      t.height = int(pic.rgba_height);
+      t.marks = marks_by_name(pic.name);
+      t.rgba = {t.width, t.height, std::move(pic.rgba)};
+      t.glow = std::move(pic.glow);
+      out->push_back(std::move(t));
     }
   }
   return true;
@@ -584,6 +644,10 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     };
     if (!asked) {
       skip("not asked for");
+      continue;
+    }
+    if (source.full_colour() && s != Stage::pack && s != Stage::textures) {
+      skip("not yet for a full-colour game: its textures are enhanced, this stage is not");
       continue;
     }
     if (!opts.force && classic::recorded_key(report->dir, stage_name(s)) == key) {
