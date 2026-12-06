@@ -50,6 +50,10 @@ struct Q3ModHost {
   // the folder, in name order; none when not set.
   std::function<std::vector<std::string>(std::string_view dir, std::string_view ext)> list;
   int32_t date_seconds = 0;  // the wall clock the module is told, in seconds since 1970
+  // A game module's own bots: the slot a new one sits in, taken on the host's side too (-1: none
+  // free; unset: no bot may sit), and a bot's slot given back.
+  std::function<int32_t()> seat_bot;
+  std::function<void(int32_t slot)> free_bot;
 };
 
 namespace q3vm {

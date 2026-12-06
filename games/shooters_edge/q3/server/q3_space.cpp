@@ -317,6 +317,20 @@ gc::Q3Trace q3_trace(const Q3Space& space, const Q3Ent* ents, sh::Vec3f start, s
   return sofar;
 }
 
+gc::Q3Trace q3_clip_to_entity(const Q3Space& space, const Q3Ent& e, sh::Vec3f start, sh::Vec3f end,
+                              sh::Vec3f mins, sh::Vec3f maxs, int32_t mask) {
+  if (!(e.r.contents & mask)) {
+    gc::Q3Trace none{};
+    none.fraction = 1;
+    none.end = end;
+    none.entity = gc::kQ3EntityNone;
+    return none;
+  }
+  gc::Q3Trace t = finish(clip_to(space, e, start, end, mins, maxs, mask), start, end);
+  t.entity = t.fraction < 1 || t.start_solid ? e.s.number : gc::kQ3EntityNone;
+  return t;
+}
+
 int32_t q3_point_contents(const Q3Space& space, const Q3Ent* ents, sh::Vec3f point, int32_t pass) {
   const Q3Collide& map = space.map;
   int32_t contents = map.contents(map.ctx, point, 0, {}, {});

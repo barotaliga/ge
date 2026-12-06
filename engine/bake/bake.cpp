@@ -154,7 +154,8 @@ void direct_at(const Scene& scene, const Bvh& bvh, const Luxel& l, const Frame& 
       for (int k = 0; k < 3; k++) to[k] /= dist;
       cosn = dot3(to, f.n);
       if (cosn <= 0) continue;
-      double fall = cosn / (dist * dist + light.radius * light.radius);
+      const double near = std::max(light.radius, light.core);
+      double fall = cosn / (dist * dist + near * near);
       if (light.reach > 0) {
         const double q = dist / light.reach, w = 1 - q * q * q * q;
         fall *= w * w;

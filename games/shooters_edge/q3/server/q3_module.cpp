@@ -42,6 +42,9 @@ RulesRunner make_rules(const ModuleRules& opt) {
     host.cvars = &s->cvars;
     host.read = opt.read;
     host.folder = opt.folder;
+    Q3Server* held = s.get();  // its bots sit in the server's slots
+    host.seat_bot = [held] { return q3_take_bot_slot(*held); };
+    host.free_bot = [held](int32_t slot) { q3_give_back_bot_slot(*held, slot); };
     std::string error;
     if (!q3_mod_take(s->game, opt.module, std::move(host), error))
       s->console.push_back("The mod's own rules could not be loaded (" + error +
