@@ -296,10 +296,10 @@ TEST(a_vote_beeps_as_it_moves_and_the_players_own_teams_vote_is_shown) {
   cl::Demo d;
   std::string error;
   CHECK(cl::open_demo(commanded({{},
-                             {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
-                             {"cs 10 \"1\"", "cs 17 \"4\""},
-                             {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
-                             {"cs 8 \"\"", "cs 13 \"9200\""}}),
+                                 {"cs 8 \"8900\"", "cs 9 \"g_gametype 0\""},
+                                 {"cs 10 \"1\"", "cs 17 \"4\""},
+                                 {"cs 12 \"9150\"", "cs 14 \"leader Cy\"", "cs 16 \"2\""},
+                                 {"cs 8 \"\"", "cs 13 \"9200\""}}),
                       d, error));
   const cl::DemoState& s = d.state;
   const auto beeps = [&] {
