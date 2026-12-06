@@ -1669,7 +1669,6 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
                 game.cfg.web.rate_kb > 0 ? std::to_string(game.cfg.web.rate_kb).c_str() : "no cap");
   }
   if (!qw_start(*game.qw, game.rules, port, game.cfg, error)) return false;
-  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir, game.settings.demo_name_pov);
   load_bans(*game.qw);
   game.qw->game_command = game_words;
   game.qw->game_command_after = stats_after;
@@ -1843,6 +1842,8 @@ std::string status(const void* g) {
 
 // ---- A listen server's calls (cl::ListenHost) ----
 
+Game& of(void* g) { return *static_cast<Game*>(g); }
+
 bool host_words(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
   const bool taken = room_words(&game, 0, line);
@@ -1854,13 +1855,11 @@ bool host_words(void* g, const std::string& line) {
 }
 
 bool host_admin(void* g, const std::string& line, std::string& out) {
-  Game& game = *static_cast<Game*>(g);
-  return game.qw && qw_admin(*game.qw, line, out);
+  return of(g).qw && qw_admin(*of(g).qw, line, out);
 }
 
 void host_move(void* g, const sh::Packet& p) {
-  Game& game = *static_cast<Game*>(g);
-  if (game.qw) game.qw->local_moves.push_back(p);
+  if (of(g).qw) of(g).qw->local_moves.push_back(p);
 }
 
 bool host_change(void* g, std::shared_ptr<cl::LoadedMap> map, std::string& error) {
@@ -1873,8 +1872,7 @@ bool host_change(void* g, std::shared_ptr<cl::LoadedMap> map, std::string& error
 }
 
 void host_info(void* g, const std::string& key, const std::string& value) {
-  Game& game = *static_cast<Game*>(g);
-  if (game.qw) qw_set_info(*game.qw, 0, key, value);
+  if (of(g).qw) qw_set_info(*of(g).qw, 0, key, value);
 }
 
 // The window's player talking: his voice message relayed by the endpoint as a client's.
@@ -1891,8 +1889,7 @@ void host_speak(void* g, int gen, int seq, const std::vector<uint8_t>& data) {
 
 // The window's player's string command (a chat line, his voice's target), as a client's.
 void host_command(void* g, const std::string& line) {
-  Game& game = *static_cast<Game*>(g);
-  if (game.qw) string_command(*game.qw, 0, line);
+  if (of(g).qw) string_command(*of(g).qw, 0, line);
 }
 
 void host_bind(Game& g) {
@@ -1975,9 +1972,10 @@ gs::ServerGame make() {
     if (const auto& m = *static_cast<const Game*>(p); m.qw && !m.coop) qw_tv_commands(*m.qw, o);
   };
   g.command_buttons = sv::kLoopButtons;
-  g.recording_done = [](void* p, std::string& f) {
-    return qw_pov_take(static_cast<Game*>(p)->qw.get(), f);
+  g.demo_pov = [](void* p, bool on, const std::string& folder, std::string&) {
+    return !of(p).qw || qw_pov_set(*of(p).qw, on, folder, of(p).settings.demo_name_pov);
   };
+  g.recording_done = [](void* p, std::string& f) { return qw_pov_take(of(p).qw.get(), f); };
   g.player_view = player_view;
   qw_watch_hooks(g);
   return g;

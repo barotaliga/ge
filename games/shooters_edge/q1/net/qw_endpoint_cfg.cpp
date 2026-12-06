@@ -127,13 +127,6 @@ constexpr gs::GameRule kEndpointRules[] = {
      "0: refused; 1: seated as a spectator unless its user info's svf has bit 2; 2: seated as a "
      "spectator only if its svf has bit 1 (the default)",
      true, "sv_maxclients"},
-    {"sv_demo_pov",
-     "Whether the server writes every player's own client recording, as if each had typed record "
-     "as he joined.",
-     nullptr,
-     "0: off (the default); 1: one recording a player, from his first packet to his last, in the "
-     "demo folder's pov folder",
-     true, "sv_demo_dir sv_autorecord sv_demo_inputs"},
     {"sv_reconnectwait",
      "The seconds a slot must have been connected before its address may connect again.", nullptr,
      "0: no wait (the default); 1..N: that many seconds", true, "sv_maxclients"},
@@ -405,7 +398,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_flag(c, "sv_coords_float", cfg.float_coords, error) ||
       !endpoint_int(c, "sv_entities_max", 512, 2048, entities_max, error) ||
       !endpoint_int(c, "sv_reconnectwait", 0, 3600, reconnect_wait, error) ||
-      !endpoint_int(c, "sv_demo_pov", 0, 1, cfg.demo_pov, error) || !info_flood(c, cfg, error))
+      !info_flood(c, cfg, error))
     return false;
   if (const auto n = c.rules.find("sv_defaultname"); n != c.rules.end() && !n->second.empty()) {
     if (sanitize_name(n->second, "") != n->second) {
