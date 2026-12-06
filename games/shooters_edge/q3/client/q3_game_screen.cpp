@@ -13,6 +13,7 @@
 #include <iterator>
 #include <utility>
 
+#include "camera/pose.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -254,6 +255,20 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     started.push_back(std::move(h));
   }
   q3_hosted_sounds_give(view.stream, started);
+  return true;
+}
+
+bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, int width,
+                              int height, double& out) const {
+  (void)own, (void)recording, (void)width, (void)height;
+  const Q3DemoView* view = q3_demo_view(ds);
+  if (view == nullptr || view->stream == nullptr) return false;
+  constexpr int32_t kFixedLens = 16;  // the server's rule bit that fixes everyone's lens
+  constexpr double kHeldLensDeg = 90, kDeg = 3.14159265358979323846 / 180;
+  const std::string& info = view->stream->game.strings[size_t(net::kQ3CsServerInfo)];
+  const bool fixed = (net::q3_number(net::q3_info_value(info, "dmflags")) & kFixedLens) != 0;
+  if (!fixed && !ds.intermission) return false;
+  out = ge::camera::fov_y_of(kHeldLensDeg * kDeg, 4.0 / 3.0);
   return true;
 }
 

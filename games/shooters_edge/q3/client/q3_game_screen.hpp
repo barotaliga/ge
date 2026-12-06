@@ -54,6 +54,10 @@ class Q3GameScreen final : public GameScreen {
                      const ge::hud::CrosshairSettings* crosshair) override;
   void scores_key(bool held) override { key_down = held; }
   int view_size() const override { return view_share; }
+  // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
+  // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
+  bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
+                  double& out) const override;
 
   bool key_down = false;          // the scores key is down (the window's, or a test's)
   Q3HudArt art;                   // pictures as they are first asked for
