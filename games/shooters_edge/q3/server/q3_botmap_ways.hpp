@@ -29,7 +29,8 @@
 // The areas are taken in order and the candidates by a grid of their boxes in a fixed order, so
 // the ways are the same on every machine.
 //
-// ge:summary A bot map's ways built from its areas: swim, walk, step, barrier, water jump, ledges, jumps
+// ge:summary A bot map's ways built from its areas: swim, walk, step, barrier jump,
+// ge:summary water jump, ledges and jumps
 // ge:keywords q3 bot-map aas-build botmap ways reachability walk-off-ledge barrier-jump water-jump
 // ge:keywords jump travel-time q3_botmap_ways m83c
 // ge:skill bots shooter

@@ -219,7 +219,7 @@ int32_t way_kind(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f
   if (i <= 0 || j <= 0) return -1;
   const sv::Q3AasAreaSettings& s = a.settings[static_cast<size_t>(i)];
   for (int32_t k = 0; k < s.way_count; ++k) {
-    const sv::Q3AasWay& w = a.ways[static_cast<size_t>(s.first_way + k)];
+    const sv::Q3AasWay& w = a.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))];
     if (w.area == j) return static_cast<int32_t>(sv::q3_travel_of(w));
   }
   return 0;

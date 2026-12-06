@@ -1,6 +1,7 @@
 // The ways between a built bot map's areas (q3_botmap_ways.hpp says what is made and why).
 //
-// ge:summary A bot map's ways built from its areas: swim, walk, step, barrier, water jump, ledges, jumps
+// ge:summary A bot map's ways built from its areas: swim, walk, step, barrier jump,
+// ge:summary water jump, ledges and jumps
 // ge:keywords q3 bot-map aas-build botmap ways reachability travel-time
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
@@ -54,10 +55,14 @@ sh::Vec3f level(sh::Vec3f v) { return {v.x, v.y, 0}; }
 void rims_of(const Q3Aas& aas, const Q3AasFace& face, std::vector<Rim>& into) {
   sh::Vec3f mid{};
   for (int32_t k = 0; k < face.edge_count; ++k)
-    mid = mid + corner(aas, aas.edge_index[static_cast<size_t>(face.first_edge + k)], 0);
+    mid =
+        mid +
+        corner(aas, aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))],
+               0);
   mid = mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
   for (int32_t k = 0; k < face.edge_count; ++k) {
-    const int32_t signed_edge = aas.edge_index[static_cast<size_t>(face.first_edge + k)];
+    const int32_t signed_edge =
+        aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))];
     Rim r{corner(aas, signed_edge, 0), corner(aas, signed_edge, 1), {}, std::abs(signed_edge)};
     const sh::Vec3f along = level(r.b - r.a);
     r.out = {along.y, -along.x, 0};
@@ -82,7 +87,8 @@ std::vector<Spot> spots_of(const Q3Aas& aas) {
     p.maxs = aas.areas[i].maxs;
     const Q3AasArea& area = aas.areas[i];
     for (int32_t k = 0; k < area.face_count; ++k) {
-      const int32_t signed_face = aas.face_index[static_cast<size_t>(area.first_face + k)];
+      const int32_t signed_face =
+          aas.face_index[(static_cast<size_t>(area.first_face) + static_cast<size_t>(k))];
       const Q3AasFace& face = aas.faces[static_cast<size_t>(std::abs(signed_face))];
       if (face.flags & kQ3AasFaceGround) {
         rims_of(aas, face, p.floors);
@@ -108,7 +114,9 @@ struct Grid {
     out.clear();
     for (int32_t y = cell(p.mins.y - reach, lo_y, ny); y <= cell(p.maxs.y + reach, lo_y, ny); ++y)
       for (int32_t x = cell(p.mins.x - reach, lo_x, nx); x <= cell(p.maxs.x + reach, lo_x, nx); ++x)
-        for (const int32_t a : cells[static_cast<size_t>(y * nx + x)]) out.push_back(a);
+        for (const int32_t a :
+             cells[(static_cast<size_t>(y) * static_cast<size_t>(nx) + static_cast<size_t>(x))])
+          out.push_back(a);
     std::sort(out.begin(), out.end());
     out.erase(std::unique(out.begin(), out.end()), out.end());
   }
@@ -133,7 +141,8 @@ Grid grid_of(const std::vector<Spot>& spots) {
          y <= g.cell(spots[i].maxs.y, g.lo_y, g.ny); ++y)
       for (int32_t x = g.cell(spots[i].mins.x, g.lo_x, g.nx);
            x <= g.cell(spots[i].maxs.x, g.lo_x, g.nx); ++x)
-        g.cells[static_cast<size_t>(y * g.nx + x)].push_back(static_cast<int32_t>(i));
+        g.cells[(static_cast<size_t>(y) * static_cast<size_t>(g.nx) + static_cast<size_t>(x))]
+            .push_back(static_cast<int32_t>(i));
   return g;
 }
 
@@ -244,12 +253,17 @@ struct Build {
     if (!p.swims || !q.swims || !q.stands || apart(p, q, kNear, true)) return false;
     const Q3AasArea& area = aas.areas[static_cast<size_t>(i)];
     for (int32_t k = 0; k < area.face_count; ++k) {
-      const int32_t f = std::abs(aas.face_index[static_cast<size_t>(area.first_face + k)]);
+      const int32_t f =
+          std::abs(aas.face_index[(static_cast<size_t>(area.first_face) + static_cast<size_t>(k))]);
       const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
       if (face.front != j && face.back != j) continue;
       sh::Vec3f mid{};
       for (int32_t e = 0; e < face.edge_count; ++e)
-        mid = mid + corner(aas, aas.edge_index[static_cast<size_t>(face.first_edge + e)], 0);
+        mid =
+            mid +
+            corner(aas,
+                   aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(e))],
+                   0);
       mid = mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
       const sh::Vec3f n = aas.planes[static_cast<size_t>(face.plane)].normal;
       add(i, j, Q3Travel::swim, mid, face.front == j ? mid + n * kIn : mid - n * kIn, 0, f, 1);

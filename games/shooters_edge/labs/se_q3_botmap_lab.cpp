@@ -242,23 +242,23 @@ void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored
 
 // The ways' kinds the lab names, with a colour each on the ways' picture.
 struct WayKind {
-  sv::Q3Travel kind;
   const char* name;
+  sv::Q3Travel kind;
   gl::Rgba colour;
 };
 constexpr WayKind kWayKinds[] = {
-    {sv::Q3Travel::walk, "walk", {150, 150, 150, 255}},
-    {sv::Q3Travel::barrier_jump, "barrier-jump", {250, 200, 60, 255}},
-    {sv::Q3Travel::jump, "jump", {240, 96, 80, 255}},
-    {sv::Q3Travel::walk_off_ledge, "walk-off-ledge", {80, 160, 250, 255}},
-    {sv::Q3Travel::swim, "swim", {90, 220, 220, 255}},
-    {sv::Q3Travel::water_jump, "water-jump", {120, 220, 130, 255}},
-    {sv::Q3Travel::ladder, "ladder", {200, 200, 200, 255}},
-    {sv::Q3Travel::teleport, "teleport", {220, 120, 240, 255}},
-    {sv::Q3Travel::jump_pad, "jump-pad", {250, 150, 60, 255}},
-    {sv::Q3Travel::elevator, "elevator", {200, 160, 120, 255}},
-    {sv::Q3Travel::func_bob, "func-bob", {160, 120, 200, 255}},
-    {sv::Q3Travel::rocket_jump, "rocket-jump", {255, 60, 160, 255}},
+    {"walk", sv::Q3Travel::walk, {150, 150, 150, 255}},
+    {"barrier-jump", sv::Q3Travel::barrier_jump, {250, 200, 60, 255}},
+    {"jump", sv::Q3Travel::jump, {240, 96, 80, 255}},
+    {"walk-off-ledge", sv::Q3Travel::walk_off_ledge, {80, 160, 250, 255}},
+    {"swim", sv::Q3Travel::swim, {90, 220, 220, 255}},
+    {"water-jump", sv::Q3Travel::water_jump, {120, 220, 130, 255}},
+    {"ladder", sv::Q3Travel::ladder, {200, 200, 200, 255}},
+    {"teleport", sv::Q3Travel::teleport, {220, 120, 240, 255}},
+    {"jump-pad", sv::Q3Travel::jump_pad, {250, 150, 60, 255}},
+    {"elevator", sv::Q3Travel::elevator, {200, 160, 120, 255}},
+    {"func-bob", sv::Q3Travel::func_bob, {160, 120, 200, 255}},
+    {"rocket-jump", sv::Q3Travel::rocket_jump, {255, 60, 160, 255}},
 };
 
 // The ways built, by kind, beside the shipped bot map's.
