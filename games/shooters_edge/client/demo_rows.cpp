@@ -9,7 +9,10 @@
 // ge:test tests/shooters_edge_demo_rows_test.cpp
 #include "shooters_edge/client/demo_rows.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
+#include <map>
 
 namespace shooters_edge::client {
 
@@ -32,7 +35,88 @@ void put_u32(std::vector<uint8_t>& b, uint32_t v) {
   for (int i = 0; i < 4; ++i) b.push_back(static_cast<uint8_t>(v >> (8 * i)));
 }
 
+// A server info key's value, any case of its name ("" when absent); `has` says whether it was.
+std::string info(const DemoState& s, std::string_view key, bool* has = nullptr) {
+  for (const auto& [k, v] : s.serverinfo) {
+    if (k.size() != key.size()) continue;
+    bool same = true;
+    for (size_t i = 0; i < k.size() && same; ++i) same = (k[i] | 0x20) == (key[i] | 0x20);
+    if (same) {
+      if (has != nullptr) *has = true;
+      return v;
+    }
+  }
+  if (has != nullptr) *has = false;
+  return {};
+}
+
+// `N min left` read as N (false for any other status).
+bool minutes_left(const std::string& status, int& n) {
+  const char* p = status.c_str();
+  char* end = nullptr;
+  const long v = std::strtol(p, &end, 10);
+  if (end == p || std::string_view(end).substr(0, 9) != " min left") return false;
+  n = static_cast<int>(v);
+  return true;
+}
+
 }  // namespace
+
+sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
+  sb::NetMatch m;
+  if (clock.level_t < 0) clock.level_t = s.time;
+  const bool teams = std::atoi(info(s, "teamplay").c_str()) != 0;
+  // Each side's players and score: a team's name, or each player alone.
+  std::map<std::string, std::pair<int, int>> sides;  // side -> (players, score)
+  std::string mine;
+  const size_t n = std::min(s.names.size(), s.frags.size());
+  for (size_t i = 0; i < n; ++i) {
+    if (s.names[i].empty() || (i < s.spectator.size() && s.spectator[i])) continue;
+    const std::string side = teams ? "t:" + s.teams[i] : "p:" + std::to_string(i);
+    auto& [players, score] = sides[side];
+    players++;
+    score += s.frags[i];
+    if (static_cast<int>(i) == slot) mine = side;
+  }
+  int most = 0, players = 0;
+  for (const auto& [side, v] : sides) {
+    most = std::max(most, v.first);
+    players += v.first;
+  }
+  if (teams && sides.size() >= 2)
+    m.mode = most <= 1 ? sb::NetMode::duel : most == 2 ? sb::NetMode::two : sb::NetMode::four;
+  else if (!teams && players >= 2)
+    m.mode = players == 2 ? sb::NetMode::duel : sb::NetMode::ffa;
+  if (!mine.empty() && sides.size() >= 2) {
+    int best = 0;
+    bool any = false;
+    for (const auto& [side, v] : sides)
+      if (side != mine && (!any || v.second > best)) {
+        best = v.second;
+        any = true;
+      }
+    m.scored = true;
+    m.lead = sides[mine].second - best;
+  }
+  // The clock.
+  const double limit = 60.0 * std::atof(info(s, "timelimit").c_str());
+  bool has_status = false;
+  const std::string status = info(s, "status", &has_status);
+  int left_min = 0;
+  if (has_status) {
+    if (minutes_left(status, left_min)) {
+      // First seen running: it began N minutes short of the limit (a minute's change just now).
+      if (clock.start < 0) clock.start = s.time - std::max(0.0, limit - 60.0 * left_min);
+    } else {
+      clock.start = -1;  // before the match (or after it)
+    }
+    clock.status = status;
+  } else if (clock.start < 0) {
+    clock.start = clock.level_t;
+  }
+  if (limit > 0 && clock.start >= 0) m.left_s = std::max(0.0, limit - (s.time - clock.start));
+  return m;
+}
 
 bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   out = {};
@@ -46,6 +130,8 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   Demo d = opened;
   int levels = -1;
   bool have_frame = false, have_cmd = false, cut = true;
+  MatchClock clock;
+  sb::NetMatch match;
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -62,6 +148,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_frame = false;
       have_cmd = false;
       cut = true;
+      clock = {};
     }
     RowTrack& track = out.tracks.back();
     if (track.map.empty()) track.map = s.map;
@@ -93,12 +180,14 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
         m.action.jump = (c.buttons & 2) != 0;
         m.action.yaw_rate = turn(last_angles.y, c.angles.y) / dt;
         m.action.pitch_rate = turn(last_angles.x, c.angles.x) / dt;
+        m.match = match;
         m.segment = track.segments - 1;
         track.samples.push_back(m);
       }
       last_angles = c.angles;
       have_cmd = true;
     }
+    match = match_of(s, s.player, clock);
     if (!playing) {
       cut = true;
       have_frame = false;
@@ -140,6 +229,7 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         self.pitch = v[i].pitch;
         self.goal_near = v[near].origin;
         self.goal_far = v[far].origin;
+        self.match = v[i].match;
         const size_t at = out.views.size();
         out.views.resize(at + static_cast<size_t>(sb::kNetInputs));
         sb::net_view(world, self, std::span<float>(out.views).subspan(at));

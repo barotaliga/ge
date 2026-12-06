@@ -6,6 +6,7 @@
 // ge:summary Tests: a client recording's commands, its samples and rows, the rows file, refusal
 // ge:keywords test demo rows training-rows demo_row_tracks rows_of_track gerows commands
 // ge:skill shooterbots replay testing
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -99,4 +100,49 @@ TEST(another_format_is_refused) {
   cl::RowRead r;
   CHECK(!cl::demo_row_tracks(d, r, error));
   CHECK(error.find("client recording") != std::string::npos);
+}
+
+TEST(the_match_round_a_player_from_the_scores_and_the_servers_clock) {
+  cl::DemoState s;
+  s.serverinfo = {{"teamplay", "2"}, {"timelimit", "20"}, {"status", "Countdown"}};
+  const char* names[] = {"a", "b", "c", "d"};
+  const char* teams[] = {"red", "red", "blue", "blue"};
+  const int frags[] = {10, 4, 6, 3};
+  for (size_t i = 0; i < 4; ++i) {
+    s.names[i] = names[i];
+    s.teams[i] = teams[i];
+    s.frags[i] = frags[i];
+  }
+  s.names[5] = "watcher";
+  s.spectator[5] = true;
+  cl::MatchClock clock;
+  s.time = 3;
+  sb::NetMatch m = cl::match_of(s, 2, clock);
+  // Two a side: a 2on2; blue's 9 against red's 14; no time before the match begins.
+  CHECK(m.mode == sb::NetMode::two && m.scored && m.lead == -5 && m.left_s < 0);
+  // It begins: 20 minutes left at 10 s; at 70 s, 19 minutes.
+  s.serverinfo[2].second = "20 min left";
+  s.time = 10;
+  m = cl::match_of(s, 2, clock);
+  CHECK(std::abs(m.left_s - 1200) < 1e-9);
+  s.serverinfo[2].second = "19 min left";
+  s.time = 70;
+  m = cl::match_of(s, 0, clock);
+  CHECK(std::abs(m.left_s - 1140) < 1e-9 && m.lead == 5);
+  // No teams, two players: a duel, his frags against the other's; no status key: the level's start.
+  cl::DemoState d;
+  d.serverinfo = {{"timelimit", "10"}};
+  d.names[0] = "x";
+  d.names[1] = "y";
+  d.frags[0] = 2;
+  d.frags[1] = 7;
+  cl::MatchClock c2;
+  d.time = 1;
+  cl::match_of(d, 0, c2);
+  d.time = 61;
+  m = cl::match_of(d, 0, c2);
+  CHECK(m.mode == sb::NetMode::duel && m.lead == -5 && std::abs(m.left_s - 540) < 1e-9);
+  // Three or more players with no teams: a free-for-all.
+  d.names[2] = "z";
+  CHECK(cl::match_of(d, 0, c2).mode == sb::NetMode::ffa);
 }
