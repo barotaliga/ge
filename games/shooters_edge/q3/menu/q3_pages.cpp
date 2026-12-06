@@ -94,6 +94,29 @@ constexpr Entry kHostGameType = {.page = "host",
                                  .target = Target::server,
                                  .choices = kGameTypes};
 
+// A flag game's capture limit: the game's eight, or a few on either side.
+constexpr Choice kCaptureLimits[] = {{"NONE", "0"}, {"1", "1"},   {"2", "2"},   {"3", "3"},
+                                     {"5", "5"},    {"8", "8"},   {"10", "10"}, {"15", "15"},
+                                     {"20", "20"},  {"25", "25"}, {"50", "50"}, {"100", "100"}};
+// The hosting page's rows of the game's own after TIME LIMIT: CAPTURE LIMIT in a flag game in
+// place of FRAG LIMIT, FRIENDLY FIRE in a team game (`fill_host` dims each in the other games).
+constexpr Entry kHostCaptures = {
+    .page = "host",
+    .id = "capturelimit",
+    .text = "CAPTURE LIMIT",
+    .kind = ItemKind::choice,
+    .hint = "The match ends when a team has taken the flag this often.",
+    .needs = "capturelimit",
+    .target = Target::server,
+    .choices = kCaptureLimits};
+constexpr Entry kHostFriendly = {.page = "host",
+                                 .id = "g_friendlyfire",
+                                 .text = "FRIENDLY FIRE",
+                                 .kind = ItemKind::toggle,
+                                 .hint = "Whether a teammate's shots hurt.",
+                                 .needs = "g_friendlyfire",
+                                 .target = Target::server};
+
 // MULTIPLAYER's door to the page a server's address is typed on.
 constexpr Entry kSpecify = {.page = "multi",
                             .id = "specify",
@@ -551,9 +574,32 @@ void fill_add_bots(const Host& host, ge::ui::Page& page) {
 }
 
 // Every page the game fills from its own files.
+// The game type GAME SERVER's row shows, by the number the rules read (0 while it has none).
+int host_game(const ge::ui::Page& page) {
+  const ge::ui::Item* type = page.find("g_gametype");
+  if (type == nullptr || type->choice < 0 ||
+      static_cast<size_t>(type->choice) >= std::size(kGameTypes))
+    return 0;
+  return kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
+}
+
+// GAME SERVER's limits by the game type picked: a flag game ends on captures, not frags, and only
+// a team game has friendly fire.
+void fill_host(const Host& host, ge::ui::Page& page) {
+  if (page.id != "host") return;
+  const int game = host_game(page);
+  const auto dim = [&](std::string_view id, bool plays) {
+    if (ge::ui::Item* it = page.find(id)) it->disabled = !plays || !host_knows(host, id);
+  };
+  dim("fraglimit", game != 4);
+  dim("capturelimit", game == 4);
+  dim("g_friendlyfire", game >= 3);
+}
+
 void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_levels(host, page);
   fill_add_bots(host, page);
+  fill_host(host, page);
 }
 
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
@@ -562,11 +608,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
 bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& page) {
   const std::vector<Q3Arena>& arenas = arenas_of(host);
   if (arenas.empty()) return true;
-  const ge::ui::Item* type = page.find("g_gametype");
-  int game = 0;
-  if (type != nullptr && type->choice >= 0 &&
-      static_cast<size_t>(type->choice) < std::size(kGameTypes))
-    game = kGameTypes[static_cast<size_t>(type->choice)].value[0] - '0';
+  const int game = host_game(page);
   for (const Q3Arena& arena : arenas)
     if (arena.map == map) return q3_arena_plays(arena, game);
   return game == 0;
@@ -587,6 +629,12 @@ const MenuTable& q3_menu() {
         continue;
       }
       if (e.page == "host" && (e.id == "teamplay" || e.id == "skill")) continue;
+      if (e.page == "host" && e.id == "timelimit") {
+        out.push_back(e);
+        out.push_back(kHostCaptures);
+        out.push_back(kHostFriendly);
+        continue;
+      }
       // The game has no episodes: the map is picked by its picture.
       if (e.page == "host" && (e.id == "episode" || e.id == "level")) continue;
       // MULTIPLAYER: the server named by its address, after the browser's row.
