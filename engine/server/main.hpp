@@ -73,6 +73,10 @@ enum class GameWordRun : uint8_t { taken, refused, no_game };
 // A refused line or one with no game prints what happened.
 void add_game_words(console::Console& console, const ServerGame& game,
                     std::function<GameWordRun(const std::string& line)> run);
+// The game's spellings of the core's commands (ServerGame::command_names) as synonyms on `console`
+// in the game's own layer, as add_game_words places its words; returns how many were added (a name
+// the console has already, or a command it lacks, is skipped).
+int add_command_names(console::Console& console, const ServerGame& game);
 
 // THE CREATED SETTINGS (`ServerConfig::created`: what `set` made that nothing registered, a mod's
 // or the game's rules' own) brought up to the console's. A game reads them once, at `create`;
