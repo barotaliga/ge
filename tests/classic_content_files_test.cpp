@@ -102,6 +102,33 @@ TEST(the_base_folder_layers_its_packs_and_loose_files) {
   ge::test::clear_dir(root);
 }
 
+TEST(a_pure_join_reads_only_configs_menus_recordings_and_journals_outside_the_packs) {
+  const fs::path root = make_tree();
+  const fs::path base = root / std::string(ge::classic::content::q1_profile().base_dir);
+  write(base / "sound" / "x.wav", bytes_of("loose"));
+  write(base / "sound" / "new.wav", bytes_of("loose new"));
+  write(base / "autoexec.CFG", bytes_of("bind x"));
+  write(base / "demos" / "duel.dm_68", bytes_of("rec"));
+  cl::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), std::string(base.filename().string()), sp, error),
+            error);
+  CHECK(text_of(sp, "sound/x.wav") == "loose");  // the loose file wins as it always does
+  sp.pure = true;
+  CHECK(text_of(sp, "sound/x.wav") == "later");  // the packs' copy instead
+  CHECK(text_of(sp, "sound/new.wav").empty());   // none in a pack: none at all
+  CHECK(text_of(sp, "readme.txt").empty());
+  CHECK(text_of(sp, "autoexec.cfg") == "bind x");
+  CHECK(text_of(sp, "demos/duel.dm_68") == "rec");
+  sp.pure = false;
+  CHECK(text_of(sp, "sound/new.wav") == "loose new");
+  for (const char* yes : {"q3config.cfg", "ui/main.MENU", "ui/x.game", "journal.dat", "a.dm_66"})
+    CHECK_MSG(ge::classic::content::pure_loose_kind(yes), yes);
+  for (const char* no : {"maps/a.bsp", "a.dm_", "a.dm_6x", "cfg", "x.cfg/y", "vm/ui.qvm"})
+    CHECK_MSG(!ge::classic::content::pure_loose_kind(no), no);
+  ge::test::clear_dir(root);
+}
+
 TEST(q2_s_folders_rank_their_packs_over_their_loose_files) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const fs::path root = fs::temp_directory_path() / "ge_se_files_q2";
