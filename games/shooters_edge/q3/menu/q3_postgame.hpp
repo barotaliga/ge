@@ -150,6 +150,7 @@ struct Q3PostgameScreen {
   std::vector<std::string> lines;   // console lines to run; taken
   std::string next_line;            // the console line NEXT runs ("" none: it does nothing)
   std::string replay_line;          // and REPLAY
+  std::string music;  // the console line of the result's tune ("music music/win.wav"); taken
   // Run in place of the buttons once the awards are done (a tier's film); empty: the buttons.
   std::vector<std::string> film_lines;
   Q3Report report;
