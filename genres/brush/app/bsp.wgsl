@@ -77,7 +77,8 @@ struct Bsp {
   // the bump's depth from the textures' luminance, m (r_bump); the pack's sky; the parallax's
   // reach, m; the relief's highlights' strength
   info4: vec4f,
-  // the sky faces' pixels times these (bsp_fix.wgsl's veil)
+  // the sky faces' pixels times these (bsp_fix.wgsl's veil); w the light a stage drawn at its full
+  // colour shows at, the lightmaps' units (draw_data.hpp's Scene::full_light)
   veil: vec4f,
   // the weather on (1), the rain falling now (0 .. 1), the fall's spread, the glowing texels' share
   // under the real-time lights (Options::glow)
@@ -280,6 +281,12 @@ struct Frag {
   face: u32,
   // the GL look's ripple, worked out at the corner (texels; `gl_ripple`)
   ripple: vec2f,
+  // its kind's marks above the kind (draw_data.hpp's kKindFinish, shifted down 8): 1 the texel's
+  // alpha is the finish's brightness, not a glow; 2 the face shines; 4 its reflection is lit by
+  // the map's light; from bit 3 up, its reflection's picture's place in `frames` plus 1
+  marks: u32,
+  // the material's highlight where its face shines (`highlight`), from its corners
+  highlight: f32,
 };
 
 struct ModernIo {
@@ -292,6 +299,7 @@ struct ModernIo {
   @location(5) @interpolate(flat) kind: u32,
   @location(6) lm2: vec2f,
   @location(7) @interpolate(flat) styles: u32,
+  @location(8) highlight: f32,
 };
 
 struct GlIo {
@@ -321,15 +329,18 @@ struct SoftIo {
 };
 
 fn modern_frag(i: ModernIo) -> Frag {
-  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, 0u, vec2f());
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind & 0xffu, i.lm2, i.styles, 0u,
+              vec2f(), i.kind >> 8u, i.highlight);
 }
 
 fn gl_frag(i: GlIo) -> Frag {
-  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, 0u, i.ripple);
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind & 0xffu, i.lm2, i.styles, 0u,
+              i.ripple, i.kind >> 8u, 0.0);
 }
 
 fn soft_frag(i: SoftIo) -> Frag {
-  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind, i.lm2, i.styles, i.face, vec2f());
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind & 0xffu, i.lm2, i.styles, i.face,
+              vec2f(), i.kind >> 8u, 0.0);
 }
 
 // THE GL LOOK'S RIPPLE at a corner whose texels are `st`, at time `t`: each axis pushed by a sine
@@ -424,7 +435,11 @@ fn vertex(v: VsIn, vi: u32) -> Frag {
 @vertex
 fn vs_modern(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
   let o = vertex(v, vi);
-  return ModernIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles);
+  var lit = 0.0;
+  if (((v.kind >> 8u) & 2u) != 0u) {
+    lit = highlight(o.world, o.nrm);
+  }
+  return ModernIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, lit);
 }
 
 // The GL look's: the ripple of a liquid's corner with it, when the scene has the look's grid.
@@ -1843,6 +1858,7 @@ fn facing(in: Frag, eye_dir: vec3f) -> vec3f {
 struct Paint {
   albedo: vec3f,
   glow: f32,
+  finish: f32,  // the finish's brightness (Frag::marks), 0 none
 };
 
 fn painted(in: Frag, tx: vec4f) -> Paint {
@@ -1850,6 +1866,11 @@ fn painted(in: Frag, tx: vec4f) -> Paint {
   p.albedo = tx.rgb;
   // A glowing texel's share (alpha 1 a glowing one; filtering blends it with its neighbours).
   p.glow = smoothstep(0.1, 0.9, tx.a);
+  p.finish = 0.0;
+  if ((in.marks & 1u) != 0u) {
+    p.finish = tx.a;
+    p.glow = 0.0;
+  }
   // r_drawflat: a solid face in its one colour, a floor's or a wall's, under the same light.
   if (in.kind == kSolid) {
     p.albedo = repainted(p.albedo);
@@ -1858,6 +1879,7 @@ fn painted(in: Frag, tx: vec4f) -> Paint {
     if (fc.w > 0.5) {
       p.albedo = fc.rgb;
       p.glow = 0.0;
+      p.finish = 0.0;
     }
   }
   return p;
@@ -1879,6 +1901,51 @@ fn plain_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
   return texel(st, in.rect, max(k.lod, bsp.detail.x));
 }
 
+// THE FINISH (Frag::marks): what its material lays over the face's picture, times the finish's
+// brightness (the texel's alpha), each a pixel on the texel's own normal:
+// - the highlight (`highlight`, worked out at the face's corners as the material does), times the
+//   face's light `e`;
+// - the reflection: its picture read where the eye's ray mirrored in the face points (the middle
+//   of the picture straight back at the eye), under `e` when the map's light lights it, else at
+//   full light (a face with no lightmap's).
+// Each is laid as a face's colour is (`lit_face`), in the display's values.
+fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
+  if ((in.marks & 1u) == 0u) {
+    return vec3f();
+  }
+  var c = vec3f();
+  let to_eye = -f.k.eye_dir;
+  if ((in.marks & 2u) != 0u) {
+    // The highlight and the face are one sum that cannot pass full light: past it, the face
+    // gains nothing.
+    let s = linear_to_srgb(f.albedo);
+    let cap = vec3f(bsp.veil.w) / max(e, vec3f(1e-4));
+    let lit = min(s + vec3f(f.finish * in.highlight), max(cap, s));
+    c += max(lit_face(srgb_to_linear(lit), e) - lit_face(f.albedo, e), vec3f(0.0));
+  }
+  let frame = in.marks >> 3u;
+  if (frame != 0u && frame <= arrayLength(&frames)) {
+    let rect = frames[frame - 1u];
+    let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
+    let seen = texel(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0.0).rgb;
+    let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
+    // unlit, it shows as a face the map left at full light does
+    c += lit_face(laid, select(vec3f(bsp.veil.w), e, (in.marks & 4u) != 0u));
+  }
+  return c;
+}
+
+// The material's highlight at `p` on normal `n`: its one fixed light (kShineLight, the engine's
+// metres) mirrored in the face toward the eye, to the fourth power.
+const kShineLight = vec3f(-24.0, 2.4, 49.5);
+fn highlight(p: vec3f, n: vec3f) -> f32 {
+  let to_light = normalize(kShineLight - p);
+  let mirrored = n * (2.0 * dot(n, to_light)) - to_light;
+  let toward = max(dot(mirrored, normalize(frame.eye.xyz - p)), 0.0);
+  let squared = toward * toward;
+  return squared * squared;
+}
+
 // ── THE MODERN LOOK ──────────────────────────────────────────────────────────────────────────
 
 // A modern face up to its light: `done` when the pixel is final already (the sky, a teleporter,
@@ -1896,6 +1963,7 @@ struct ModernFace {
   relief: bool,
   albedo: vec3f,
   glow: f32,
+  finish: f32,  // Paint::finish
 };
 
 fn modern_face(in: Frag) -> ModernFace {
@@ -1993,6 +2061,7 @@ fn modern_face(in: Frag) -> ModernFace {
   f.relief = relief;
   f.albedo = p.albedo;
   f.glow = p.glow;
+  f.finish = p.finish;
   return f;
 }
 
@@ -2148,6 +2217,7 @@ fn real_time(in: Frag, f: ModernFace, wl: Weathered) -> FsOut {
   c += wl.sheen;
   c += room_in_face(in.world, ng, eye_dir, gloss_rough, relief);
   c += albedo * white * glow * bsp.weather.w;
+  c += finish_lit(in, f, e) * white;
   out.colour = vec4f(c, 1.0);
   // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
   // never a NaN for the bloom to spread over the frame.
@@ -2178,7 +2248,9 @@ fn rebaked(in: Frag, f: ModernFace) -> FsOut {
   }
   e = e * directional_scale(d, nd, ng0) + modern_dynamic_light(in.world, nd, e);
   e = floor_light(e, bsp.info3.x);
-  out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow, 1.0);
+  out.colour = vec4f(lit_face(f.albedo, e) * white + f.albedo * white * f.glow +
+                         finish_lit(in, f, e) * white,
+                     1.0);
   return out;
 }
 
@@ -2198,7 +2270,8 @@ fn lightmapped(in: Frag, f: ModernFace) -> FsOut {
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
   let wl = weathered(in.world, n, f.albedo, f.k.eye_dir);
   out.colour = vec4f(lit_face(wl.albedo, lit + wl.flash) * white + wl.sheen +
-                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief),
+                         room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief) +
+                         finish_lit(in, f, lit) * white,
                      1.0);
   return out;
 }
