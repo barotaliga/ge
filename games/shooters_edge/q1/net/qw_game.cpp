@@ -1669,7 +1669,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
                 game.cfg.web.rate_kb > 0 ? std::to_string(game.cfg.web.rate_kb).c_str() : "no cap");
   }
   if (!qw_start(*game.qw, game.rules, port, game.cfg, error)) return false;
-  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir);  // sv_demo_pov
+  qw_pov_open(*game.qw, game.files.folder, game.settings.demo_dir, game.settings.demo_name_pov);
   load_bans(*game.qw);
   game.qw->game_command = game_words;
   game.qw->game_command_after = stats_after;

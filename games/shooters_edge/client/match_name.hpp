@@ -1,5 +1,8 @@
-// A MATCH'S NAME for its recording (`easyrecord`, the automatic recording of a match joined): a
-// pattern per kind of match (`match_format_<kind>`) whose %-codes the match's facts fill.
+// A MATCH'S NAME for its recording (`easyrecord`, the automatic recording of a match joined): the
+// engine's template `demo_name_pov` (engine/replay/demo_name.hpp:
+// `{date}_{versus}_{map}_pov-{player}`, 1998-08-07_clan9_vs_deathrow_e1m2_pov-niko) filled from the
+// match's facts, unless the player set a pattern for the kind of match (`match_format_<kind>`,
+// empty by default) whose %-codes the facts fill instead.
 //
 // - **The kind**, the first that fits: no players: empty; game folder `qw` and the server info's
 //   `race` naming the map: race; one player: solo; a Team Fortress game: tf duel with two players,
@@ -21,12 +24,12 @@
 //   (below space, space, `\ / ? * : < > " |`) becomes `_`, a run of them one `_`; then the whole
 //   name the same way except that spaces stay and `/` makes folders (a `\` turns into `/`, a
 //   leading `/` goes).
-// - **The file**: `<name>_NNN.<ext>`, NNN the first of 000..999 whose name is free in each
+// - **The file**: `<name>.<ext>`, or `<name>_2`, `<name>_3`... the first whose name is free in each
 //   extension asked about.
 //
 // ge:summary A match's recording name: its kind, the match_format_ patterns and their codes
 // ge:keywords match-name match_format match_name easyrecord matchname matchtype duel 2on2 4on4
-// ge:keywords tdm ffa coop race arena auto-record file-number
+// ge:keywords tdm ffa coop race arena auto-record file-number demo_name_pov demo-name-template
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_match_name_test.cpp
 #pragma once
@@ -38,6 +41,10 @@
 #include <vector>
 
 #include "console/console.hpp"
+
+namespace ge::replay {
+struct DemoNameFacts;  // replay/demo_name.hpp
+}
 
 namespace shooters_edge::client {
 
@@ -70,11 +77,14 @@ std::string match_format_setting(std::string_view type);
 std::string expand_match_name(std::string_view pattern, const MatchFacts& f, const MatchWords& w);
 // A name's characters made fit for a file (above): `path` keeps spaces and folders.
 std::string clean_match_text(std::string_view text, bool path);
+// The facts as the engine's template reads them: the sides are the teams (or each player with
+// teamplay 0), the pov is you (`match_name_nick` when set), the mode the kind's word.
+ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords& w);
 // The match's whole name: its kind's pattern (`pattern_of` the setting's value) filled and cleaned.
 std::string match_name(const MatchFacts& f, const MatchWords& w,
                        const std::function<std::string(const std::string& setting)>& pattern_of);
-// `<name>_NNN` with the first number free in `folder` for every one of `exts` ("" when all 1000
-// are taken).
+// `<name>`, else `<name>_2`, `<name>_3`..., the first free in `folder` for every one of `exts` (""
+// when even `<name>_999` is taken).
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
                             const std::vector<std::string>& exts);
 // `<stem>` and a number of `digits` digits, the first free in `folder` for every one of `exts`
@@ -82,9 +92,9 @@ std::string free_match_file(const std::filesystem::path& folder, const std::stri
 std::string free_numbered_file(const std::filesystem::path& folder, const std::string& stem,
                                int digits, const std::vector<std::string>& exts);
 
-// The patterns (`match_format_*`), the words (`match_name_*`) and the automatic recording's
-// settings (`match_auto_record`, `match_auto_minlength`, `match_auto_spectating`), in the classic
-// layer.
+// The engine's templates (`demo_name_pov`, `demo_name_multiview`), the patterns (`match_format_*`),
+// the words (`match_name_*`) and the automatic recording's settings (`match_auto_record`,
+// `match_auto_minlength`, `match_auto_spectating`), in the classic layer.
 void add_match_cvars(ge::console::Console& con);
 // The words as the settings hold them.
 MatchWords match_words(const ge::console::Cvars& cvars);
