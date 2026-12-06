@@ -218,6 +218,10 @@ void run(gl::Lab& lab) {
   lab.metric("firing", firing, "frames");
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
   lab.metric("chat-lines", static_cast<double>(said.size()), "lines");
+  if (s.brains) {
+    lab.metric("air-goals", s.brains->air_goals, "goals");
+    lab.metric("crusher-shots", s.brains->crusher_shots, "frames");
+  }
   if (teams) {
     lab.metric("team.red", s.game.level.team_scores[gc::kQ3TeamRed], "points");
     lab.metric("team.blue", s.game.level.team_scores[gc::kQ3TeamBlue], "points");

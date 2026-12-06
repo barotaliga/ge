@@ -382,7 +382,11 @@ jobs:
           GE_GPU_REQUIRE: "1"
           HALF: ${{ matrix.half }}
         run: |
-          ninja -C build/debug labs
+          # Every program, not the labs alone: a lab starts some beside it (server-launch runs the
+          # sample server). No test executable: the tests job builds those.
+          ninja -C build/debug -t targets all | awk -F': ' \
+            '$2 ~ /^(C|CXX)_COMPILER|_LIBRARY_LINKER/ { print $1 } $2 ~ /_EXECUTABLE_LINKER/ && $1 !~ /^tests\// { print $1 }' |
+            grep -v '^/' | xargs ninja -C build/debug
           mapfile -t slices < <(ctest --preset debug -N -R '^labs_smoke_[0-9]+$' | sed -n 's/^ *Test *#[0-9]*: *//p')
           if [ "${#slices[@]}" -eq 0 ]; then echo "::error::no labs_smoke_N case is registered; tests/CMakeLists.txt names them"; exit 1; fi
           pick=()
