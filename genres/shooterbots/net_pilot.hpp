@@ -71,6 +71,7 @@ struct NetPilot {
   double stall_from = 0;  // when it began
   Vec3f stall_at;         // and where the bot stood then
   double back_until = 0;  // the pilot's until then
+  NetMatch match;         // the match round the bot, as its game tells it (unknown: not told)
   NetPilotStats stats;
 };
 

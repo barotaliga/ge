@@ -37,6 +37,10 @@
 // A message too long for one datagram goes in pieces, the rest at the rate's pace; nothing else
 // is sent on that channel until the last is out.
 //
+// SINGLE PLAYER. A server running the single-player game (or with `ui_singlePlayerActive` on)
+// hands a challenge only to this machine (`q3_this_machine`): the person who started it plays,
+// nobody else finds or joins it.
+//
 // A CLIENT'S MESSAGE (q3_client_message.hpp) is unmasked, its commands taken in order (a gap is a
 // broken link), its moves read with the key both ends work out, the first move of a primed
 // client putting it in the game. Moves already had, by their time, are skipped.
@@ -46,6 +50,7 @@
 // ge:keywords q3 server-end q3serverend handshake challenge connect slot zombie primed active
 // ge:keywords gamestate snapshot delta-base reliable server-command usercmd events rate snaps
 // ge:keywords q3_server_receive q3_server_snapshot q3_server_command q3_server_drop protocol-68
+// ge:keywords single-player-local q3_this_machine
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_net_test.cpp
 #pragma once
@@ -279,6 +284,8 @@ void q3_server_restart(Q3ServerEnd& end, int32_t server_id);
 Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end);
 
 // One datagram from `from` at the server's clock `now_ms`.
+// Whether `a` is this machine itself (127.0.0.0/8, or ::1).
+bool q3_this_machine(const ge::net::Address& a);
 void q3_server_receive(Q3ServerEnd& end, const ge::net::Address& from,
                        std::span<const uint8_t> datagram, int32_t now_ms);
 // Once a server frame: pieces still to go out, the empty snapshots of clients not active, slots

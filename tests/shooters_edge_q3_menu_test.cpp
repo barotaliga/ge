@@ -304,6 +304,7 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   World w;
   w.command("map");
   w.command("sv");
+  w.command("hostspmap");
   sm::GameMenu g;
   g.add_cvars(w.con);
   g.set_table(sm::q3_menu());
@@ -330,7 +331,8 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   CHECK(item(m, "single", "bots")->choices[0] == "RANGER PHOBOS");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "single", .item = "fight"}, m,
                         host) == sm::Outcome::close);
-  CHECK(w.ran == std::vector<std::string>({"sv g_gametype 0", "sv fraglimit 13", "map q3dm3"}));
+  // A single-player arena on this machine's own server, at the skill picked.
+  CHECK(w.ran.size() == 1 && w.ran[0].starts_with("hostspmap q3dm3 g_gametype 2 g_dowarmup 0 "));
 
   // With no arena lists the page offers none and FIGHT waits.
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};

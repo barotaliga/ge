@@ -111,6 +111,36 @@ void q3_packs_want(std::vector<Q3Pack>& packs, const ge::vfs::SearchPath& files,
   }
 }
 
+bool q3_pack_read_counts(std::string_view name) {
+  std::string low(name);
+  for (char& c : low) c = char(std::tolower(uint8_t(c)));
+  // Read out of every pack by every server and client alike, so no pack is needed for them.
+  for (const std::string_view end :
+       {".shader", ".txt", ".cfg", ".config", ".bot", ".arena", ".menu"})
+    if (low.ends_with(end)) return false;
+  return low.find("levelshots") == std::string::npos;
+}
+
+void q3_packs_want_read(std::vector<Q3Pack>& packs, const ge::vfs::SearchPath& files,
+                        std::string_view map, std::span<const std::string> read,
+                        std::string_view base) {
+  const auto pack_of = [&files](std::string_view name) -> std::string {
+    const ge::vfs::FileRef* at = ge::vfs::find(files, name);
+    if (at == nullptr || files.sources[at->source].kind != ge::vfs::SourceKind::zip) return {};
+    return pack_name(files.sources[at->source]);
+  };
+  std::vector<std::string> used{pack_of("maps/" + std::string(map) + ".bsp"),
+                                pack_of("vm/qagame.qvm"), pack_of("vm/cgame.qvm"),
+                                pack_of("vm/ui.qvm")};
+  for (const std::string& name : read)
+    if (q3_pack_read_counts(name)) used.push_back(pack_of(name));
+  for (Q3Pack& p : packs) {
+    const std::string_view folder = std::string_view(p.name).substr(0, p.name.find('/'));
+    p.wanted = !ge::vfs::same_name(folder, base) ||
+               std::find(used.begin(), used.end(), p.name) != used.end();
+  }
+}
+
 bool q3_packs_checkable(std::span<const Q3Pack> packs) {
   bool game = false, menus = false;
   for (const Q3Pack& p : packs) game = game || p.client_game, menus = menus || p.menus;

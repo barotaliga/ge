@@ -1,7 +1,8 @@
 // The trained bot's view made from a place in a map, a command as picks, scores as a command
 // (net_view.hpp).
 //
-// ge:summary net_view's rays and floor drops, net_labels' nearest bins, net_action's smooth rates
+// ge:summary net_view's rays, floor drops, fall height, liquid depth and the match;
+// ge:summary net_labels' nearest bins, net_action's smooth rates
 // ge:keywords net-view net_view net_labels net_action rays floor-drop bins softmax
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
@@ -156,6 +157,54 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
       out[n++] = (cell.endpos.z - self.origin.z) / 64.0f;
       out[n++] = liquid(world, cell.endpos - sh::Vec3f{0, 0, 20});
     }
+  // How high he is and how deep he is in (106..107).
+  const sh::HullTrace fall =
+      sh::player_trace(world, self.origin, self.origin - sh::Vec3f{0, 0, kNetFallReach});
+  out[n++] = fall.startsolid ? 0.0f : fall.fraction * kNetFallReach / 512.0f;
+  int depth = 0;
+  for (const float z : {-23.0f, 0.0f, 22.0f}) {  // his feet, his waist, his eyes
+    if (liquid(world, self.origin + sh::Vec3f{0, 0, z}) <= 0) break;
+    depth++;
+  }
+  out[n++] = static_cast<float>(depth) / 3.0f;
+  // The match (108..117).
+  const NetMatch& m = self.match;
+  for (const NetMode mode : {NetMode::duel, NetMode::two, NetMode::four, NetMode::ffa})
+    out[n++] = m.mode == mode ? 1.0f : 0.0f;
+  out[n++] = m.scored ? clamp2(static_cast<float>(m.lead) / 20.0f) : 0.0f;
+  out[n++] = m.scored ? 1.0f : 0.0f;
+  const bool timed = m.left_s >= 0;
+  out[n++] = timed ? static_cast<float>(std::min(m.left_s / 1200.0, 1.0)) : 0.0f;
+  out[n++] = timed ? 1.0f : 0.0f;
+  const bool ranked = m.scored && m.players >= 2;
+  out[n++] = ranked ? static_cast<float>(m.rank) / static_cast<float>(m.players - 1) : 0.0f;
+  out[n++] = m.scored ? clamp2(static_cast<float>(m.own_lead) / 20.0f) : 0.0f;
+}
+
+const char* net_mode_name(NetMode mode) {
+  switch (mode) {
+    case NetMode::duel:
+      return "duel";
+    case NetMode::two:
+      return "2on2";
+    case NetMode::four:
+      return "4on4";
+    case NetMode::ffa:
+      return "ffa";
+    case NetMode::unknown:
+      break;
+  }
+  return "unknown";
+}
+
+bool net_mode_of(std::string_view name, NetMode& out) {
+  for (const NetMode m :
+       {NetMode::duel, NetMode::two, NetMode::four, NetMode::ffa, NetMode::unknown})
+    if (name == net_mode_name(m)) {
+      out = m;
+      return true;
+    }
+  return false;
 }
 
 NetLabels net_labels(const NetAction& a) {
