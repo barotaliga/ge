@@ -61,6 +61,11 @@ Q3HeldButtons& q3_held_buttons();
 // that number; "" for one ours has no key for (the further joystick and auxiliary buttons).
 std::string q3_key_spelling(std::string_view part);
 
+// The game's line for a press of `key` (ours, normalized) that no bind takes, or "" where the game
+// says nothing: it speaks only of its buttons numbered from 200 up, of ours the pad's hat (AUX1 to
+// AUX4).
+std::string q3_unbound_line(std::string_view key);
+
 void add_q3_cvars(ge::console::Console& c, GameCvarValues& v, const GameBindings& b);
 
 }  // namespace shooters_edge::client

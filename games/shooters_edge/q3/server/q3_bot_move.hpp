@@ -34,16 +34,11 @@
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/q3/server/q3_bot_world.hpp"
 
 namespace shooters_edge::server {
 
 // What an inline model of the map is to the bots, from its entity's class.
-enum class Q3BotModelKind : uint8_t { other = 0, plat = 1, bob = 2, door = 3, still = 4 };
-struct Q3BotModel {
-  sh::Vec3f mins, maxs;  // the model's own bounds
-  Q3BotModelKind kind = Q3BotModelKind::other;
-};
-
 // The bot library's state over one map, shared by every bot on it.
 struct Q3BotLib {
   const Q3Aas* aas = nullptr;
@@ -51,12 +46,8 @@ struct Q3BotLib {
   Q3AasLinks links;
   Q3AasWorld world;
   Q3AasPhysics physics;
-  std::vector<Q3BotModel> models;  // by inline model number
-  // Where the mover of inline model `model` stands now; false when there is none.
-  bool (*mover_origin)(void* context, int32_t model, sh::Vec3f& origin) = nullptr;
-  // The inline model an entity is drawn with (0 or less: none).
-  int32_t (*entity_model)(void* context, int32_t entity) = nullptr;
-  float time = 0;  // the bot library's clock, seconds
+  Q3BotEntities entities;  // the brush models and the entities the game hands over
+  float time = 0;          // the bot library's clock, seconds
   // The server's step, barrier and gravity, and the weapons of a weapon jump (from the settings).
   float step = 0, barrier = 0, gravity = 0;
   int32_t rocket_weapon = 0, bfg_weapon = 0;
@@ -64,9 +55,12 @@ struct Q3BotLib {
   std::vector<Q3BotHands> hands;  // per client
 };
 
-// The bot library over `aas` (which must outlive it), with as many bots as the settings'
-// `maxclients`.
-Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings);
+// The bot library over `aas` (which must outlive it) and the map's brush models, with as many
+// bots as the settings' `maxclients` and entities as their `maxentities`.
+Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
+                    std::vector<Q3BotModel> models = {});
+// Begins a frame at clock `time` (seconds): the world's entities are handed over after it.
+void q3_bot_start_frame(Q3BotLib& lib, float time);
 
 // Move flags (bits): set by the game each frame (on the ground, teleported, water jump, walk,
 // grapple pull) or by the moving itself.
@@ -148,6 +142,9 @@ bool q3_bot_move_in_direction(Q3BotLib& lib, Q3BotMoveState& ms, sh::Vec3f dir, 
 int32_t q3_bot_way_area(const Q3BotLib& lib, sh::Vec3f origin);
 // The same, also asked at the floor below the point when `at_floor` (a bot on an entity).
 int32_t q3_bot_way_area_at_floor(const Q3BotLib& lib, sh::Vec3f origin, bool at_floor);
+// The area of a body of entity `entity` at `origin` by what it stands on: on a lift or a bobbing
+// platform, the area its way leads to; on another entity, the area under it.
+int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t entity);
 // A point `ahead` units along the bot's route to look at; false without a way or goal.
 bool q3_bot_view_target(Q3BotLib& lib, const Q3BotMoveState& ms, const Q3BotGoal* goal,
                         int32_t allowed, float ahead, sh::Vec3f& target);

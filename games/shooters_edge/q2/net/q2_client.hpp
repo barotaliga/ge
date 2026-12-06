@@ -155,6 +155,9 @@ struct Q2ClientConfig {
   // `ask_match`: asks our server for its match's phase (`*ge_ext` bit 65536, svc 116), so a match
   // there is recorded on its own as on QuakeWorld's (client/match_auto.hpp).
   bool ask_match = false;
+  // `ask_scores`: asks our server for every player's frags (`*ge_ext` bit 131072, svc 115), so the
+  // announcer tells the lead (client/remix_voice.hpp).
+  bool ask_scores = false;
   // `ask_map_pack`: asks our server to name the map pack its map is played out of (`*ge_ext` bit
   // 32768, the stuffed `mappack <path>`): a map the game lacks is then fetched as that one file,
   // over HTTP first, in place of the map and each of its files. A pack that does not come or does

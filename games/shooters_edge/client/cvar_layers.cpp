@@ -499,6 +499,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     if (game.id != s->module->id) s->set_aside();
   v.rules_view = RulesView{};
   con::set_game_key_names(nullptr);  // a game's own key names, set again by its module's cvars
+  c.on_unbound_key(nullptr);         // and its line for a key no bind takes
   for (const GameRows& row : kGameCvars)
     if (row.game == game.id) row.add(c, bound);
   if (const ClientModule* m = client_module(game.id); m != nullptr && m->add_cvars != nullptr)

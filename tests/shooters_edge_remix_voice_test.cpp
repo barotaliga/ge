@@ -98,6 +98,65 @@ TEST(a_demo_or_a_joined_server_tells_the_voice_its_player_s_standing) {
   CHECK(!cl::demo_voice_standing(cl::DemoState{}, clock).in_game);
 }
 
+// Quake II on our server tells every player's frags, so the lead is known there; the railgun in
+// hand and its slugs judge impressive.
+TEST(a_joined_quake_ii_server_tells_the_lead_and_the_railgun) {
+  cl::DemoState q2;
+  q2.protocol = 34;
+  q2.map = "q2dm1";
+  q2.levels = 1;
+  q2.player = 0;
+  q2.names[0] = "me", q2.names[1] = "them";
+  q2.frags[0] = 4, q2.frags[1] = 6;
+  q2.q2_stats[14] = 4;
+  q2.scores_told = true;
+  q2.models = {"", "models/weapons/v_rail/tris.md2"};
+  q2.stats[cl::kStatWeapon] = 1;
+  q2.stats[cl::kStatAmmo] = 10;
+  q2.hits = 3;
+  cl::DemoVoiceClock clock;
+  const cl::VoiceStanding s = cl::demo_voice_standing(q2, clock);
+  CHECK(s.score == 4 && s.others && s.best_other == 6);
+  CHECK(s.precise && s.precise_rounds == 10 && s.hits == 3);
+}
+
+// A match server's count down, printed in the centre each second, is said as Quake III Arena
+// counts down: prepare, three, two, one, fight; one stopped by a break says no fight.
+TEST(a_match_server_s_count_down_is_heard_from_its_centre_prints) {
+  cl::DemoState ds;
+  ds.protocol = 28;
+  ds.map = "dm2";
+  ds.levels = 1;
+  ds.names[0] = "me";
+  cl::DemoVoiceClock clock;
+  cl::RemixVoice v;
+  Names said;
+  for (int tenth = 0; tenth <= 70; tenth++) {
+    ds.time = 100 + tenth / 10.0;
+    const int left = 5 - tenth / 10;
+    ds.centre = tenth % 10 == 0 && left > 0 ? "\x83"
+                                              "Countdown"
+                                              "\x83"
+                                              ": " +
+                                                  std::to_string(left) + "\n\nDeathmatch 1\n"
+                                            : "";
+    std::vector<gc::Q3Word> words;
+    cl::remix_voice_frame(v, cl::demo_voice_standing(ds, clock), true, words);
+    for (const gc::Q3Word& w : words) said.push_back(std::string(w.file));
+  }
+  CHECK(said == Names({"feedback/prepare.wav", "feedback/three.wav", "feedback/two.wav",
+                       "feedback/one.wav", "feedback/fight.wav"}));
+
+  cl::DemoVoiceClock stopped;
+  ds.centre = "Countdown: 9";
+  ds.time = 200;
+  CHECK(cl::demo_voice_standing(ds, stopped).warm_up);
+  ds.centre.clear();
+  ds.time = 204;
+  const cl::VoiceStanding after = cl::demo_voice_standing(ds, stopped);
+  CHECK(!after.warm_up && after.starts_ms == -1);
+}
+
 }  // namespace
 
 // The lobby's count down: "prepare" as it is set, each of its last three seconds, "fight" as the

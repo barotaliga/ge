@@ -48,14 +48,16 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // fetches whole in place of the map and each of its files; the match's phase on Quake II's server
 // (bit 65536), svc id 116 with the phase in the words QuakeWorld's `status` says it (Standby,
 // Countdown, In progress, End; "" with no lobby) at the start and as it changes, so our client
-// records a match on its own there as on QuakeWorld's (client/match_auto.hpp); the client's
-// clock on the QuakeWorld server (bit 131072), offered only while the server writes every player's
-// own recording (q1/net/qw_pov_record.hpp): our client honours it unasked and sends clc id 84
-// with each move, the times it received each packet and made each command by its own clock.
+// records a match on its own there as on QuakeWorld's (client/match_auto.hpp); every player's frags
+// on Quake II's server (bit 131072), svc id 115 with each player's slot and frags as they change,
+// so our client's announcer tells the lead there as on QuakeWorld's (client/remix_voice.hpp); the
+// client's clock on the QuakeWorld server (bit 262144), offered only while the server writes every
+// player's own recording (q1/net/qw_pov_record.hpp): our client honours it unasked and sends clc id
+// 84 with each move, the times it received each packet and made each command by its own clock.
 constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
                    kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
                    kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
                    kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384, kGeMapPack = 32768,
-                   kGeMatchPhase = 65536, kGeClock = 131072;
+                   kGeMatchPhase = 65536, kGeScores = 131072, kGeClock = 262144;
 
 }  // namespace shooters_edge::net
