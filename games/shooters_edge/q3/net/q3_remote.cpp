@@ -187,6 +187,10 @@ bool q3_remote_user_info(Remote& r) {
   for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous", "team_model",
                           "team_headmodel", "cg_predictItems", "teamtask", "sex"})
     tell(key, r.setting(key));
+  // The team overlay wants the mates' places and health sent; without it they need not be.
+  const std::string overlay = std::atoi(r.setting("cg_drawteamoverlay").c_str()) > 0 ? "1" : "0";
+  tell("teamoverlay", overlay);
+  if (r.told && r.setting("teamoverlay") != overlay) r.told("teamoverlay", overlay);
   // And every user info setting the player made, a mod's own keys among them.
   if (r.made_user_info)
     for (const auto& [key, value] : r.made_user_info()) tell(key.c_str(), value);

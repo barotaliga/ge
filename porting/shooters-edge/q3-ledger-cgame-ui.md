@@ -81,8 +81,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | missing | rank 2: not registered (menu row dim); every figure wears its own |
 | cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
-| cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | missing | rank 2: no overlay is drawn (see `hud.teamoverlay`); not registered (menu row dim) |
-| cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | missing | rank 2: never told, so a server sends no team information |
+| cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | done | games/shooters_edge/q3/client/q3_cvars.cpp |
+| cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
 | cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | missing | rank 3: no setting |
 | cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | missing | rank 3: no setting |
@@ -217,7 +217,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.vtchat | `vtchat ...` | a voice chat to the team (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.vtell | `vtell ...` | a voice chat to one player (does nothing in the base game) | not-taken | our design: as `vchat` |
 | sc.scores | `scores <count> <red> <blue> <14 numbers a player>` | the scoreboard's lines: client, score, ping, minutes, flags, the powers held, accuracy, the five award counts, perfect, captures | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (client, score, ping, minutes and the powers are kept; the board draws those) |
-| sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | missing | rank 2: not read; no team overlay |
+| sc.tinfo | `tinfo <count> <6 numbers a mate>` | team mates' place, health, armour, weapon and powers for the team overlay | done | games/shooters_edge/q3/client/q3_demo_play.cpp |
 | sc.map_restart | `map_restart` | the match starts again in place: local effects cleared, "FIGHT!" centred with the fight call, the scores' request reset | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` (`restart`: effects cleared, the limits' warnings said again, the fight called), `q3_game_screen.cpp` (the centred line) |
 | sc.remapshader | `remapShader <old> <new> <offset>` | one material drawn in another's place from now on | missing | rank 3: not read |
 | sc.loaddefered | `loaddefered` | load the figures put off | missing | rank 3: not read |
@@ -336,16 +336,16 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
 | hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
-| hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | missing | rank 2: not drawn (`cg_drawTeamOverlay`, `tinfo`) |
+| hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | missing | rank 3: not drawn |
 | hud.ur.fps | the frame rate | `<n>fps` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.timer | the match clock | minutes and seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.ur.attacker | the last attacker | their head and name for ten seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.lr.teamoverlay | the team overlay, lower right | the same list above the scores | missing | rank 2: not drawn |
+| hud.lr.teamoverlay | the team overlay, lower right | the same list above the scores | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.lr.scores | the two scores and the limit | the leader's and the next (or the teams'), the player's own framed, the limit beside; the flags' states over them in a flag game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.lr.powerups | the powers running | each with its seconds left, the soonest lowest, blinking in the last five seconds and swelling when just gained | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.powerup.wearoff | a power running out | a beep each of the last five seconds | missing | rank 3: no beep |
-| hud.ll.teamoverlay | the team overlay, lower left | the same list above the pickup | missing | rank 2: not drawn |
+| hud.ll.teamoverlay | the team overlay, lower left | the same list above the pickup | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.ll.pickup | the item just picked up | its icon and name fading over three seconds | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.spectator | a watcher's words | `SPECTATOR`, and `waiting to play` in a tournament or `press ESC and use the JOIN menu to play` in a team game | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
 | hud.follow | watching another player | `following` and the player's name in giant letters at the top | done | `games/shooters_edge/q3/hud/q3_hud.cpp` (in place of the warm-up's lines, as the game draws it) |
@@ -821,7 +821,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.sky | `High Quality Sky:` | `r_fastsky` turned over | done | P, `games/shooters_edge/classic/app/look.cpp` |
 | menu.prefs.sync | `Sync Every Frame:` | `r_finish` | missing | rank 3: dim: the setting is not registered |
 | menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | missing | rank 2: dim: the setting is not registered |
-| menu.prefs.teamoverlay | `Draw Team Overlay:` `off` / `upper right` / `lower right` / `lower left` | `cg_drawTeamOverlay` | missing | rank 2: dim: the setting is not registered |
+| menu.prefs.teamoverlay | `Draw Team Overlay:` `off` / `upper right` / `lower right` / `lower left` | `cg_drawTeamOverlay` | done | games/shooters_edge/q3/menu/q3_pages.cpp |
 | menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | missing | rank 3: dim: the setting is not registered; a pack a server names is always fetched (`games/shooters_edge/q3/net/q3_remote.hpp`) |
 | menu.prefs.back | `BACK` | back | done | P |
 | menu.cdkey.page | `CD KEY` | `CD Key:` typed, with `Please enter your CD Key`, `The CD Key appears to be valid, thank you`, `The CD Key is not valid` | not-taken | our design: no CD key; the player's own packs are read |
