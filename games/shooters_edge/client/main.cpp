@@ -439,6 +439,7 @@ int run_main(int argc, char** argv) {
   const auto hud_look = [&] { return se::hud_style(cl::hud_art_of(files, classic_art, free_art)); };
   cl::ListenRecorder recorder;  // `record` and `stop` (listen_record.hpp)
   cl::add_record_commands(console, recorder, listen, files, playback.record, &remote.joined_record);
+  game_cvars.screen_2d.joined_record = &remote.joined_record;  // a screen's RECORDING line
   remote.joined_record.screenshot = [&shots](const std::string& n, std::string& why) {
     return shots.request(n, &why);
   };

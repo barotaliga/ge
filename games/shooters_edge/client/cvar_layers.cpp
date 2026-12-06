@@ -106,12 +106,11 @@ void add_first(con::Console& c, const GameBindings& b) {
     b.crosshair->shade[0] = b.crosshair->shade[1] = b.crosshair->shade[2] = 1;
     b.crosshair->by_health = false;
   }
-  if (b.controls != nullptr) b.controls->mouse.per_frame = false;  // m_accel: counts a millisecond
-  if (b.show_misses != nullptr) *b.show_misses = false;            // Quake II's cl_showmiss
-  if (b.shownet != nullptr) *b.shownet = 0;                        // and cl_shownet
-  if (b.showpackets != nullptr) *b.showpackets = false;            // and cl_showpackets
-  if (b.items_still != nullptr) *b.items_still = false;            // and cl_nobob
-  if (b.model_shadows != nullptr) *b.model_shadows = 0;            // and gl_shadows
+  if (b.show_misses != nullptr) *b.show_misses = false;  // Quake II's cl_showmiss
+  if (b.shownet != nullptr) *b.shownet = 0;              // and cl_shownet
+  if (b.showpackets != nullptr) *b.showpackets = false;  // and cl_showpackets
+  if (b.items_still != nullptr) *b.items_still = false;  // and cl_nobob
+  if (b.model_shadows != nullptr) *b.model_shadows = 0;  // and gl_shadows
   if (b.menu != nullptr) {  // and ui_scale, ui_sortservers, ui_pingrate: the menus by the window
     b.menu->menu_scale() = 0;
     b.menu->servers().game_sort = shooters_edge::menu::ServersPage::kNoGameSort;
@@ -493,6 +492,8 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
       before(line);
     });
   }
+  if (b.controls != nullptr)  // m_accel counts a millisecond unless the game reads it otherwise
+    b.controls->mouse.rule = ge::shooter::AccelRule::per_ms;
   GameBindings bound = b;
   // Every other game's own screen settings, and the rules' view, back to their defaults: the
   // loaded game's own (if it has them) are bound again below.
