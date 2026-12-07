@@ -376,7 +376,7 @@ void curves(gl::Lab& lab, const br::Map& map) {
   lab.metric("curves.outside", outside, "count");
   if (passed > 0)
     lab.fail(std::to_string(passed) + " of the map's curved walls let a move through",
-             "next: sweep them with `ge map trace` and read genres/brush/trace.hpp. Skill: brush.");
+             "next: sweep them with `ge map trace` and read kits/brush/trace.hpp. Skill: brush.");
 }
 
 // What a scripted player keeps between steps.

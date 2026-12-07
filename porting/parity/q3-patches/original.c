@@ -4,7 +4,7 @@
 // around Quake III Arena's own patch code (`renderer/tr_curve.c`, included whole), it reads a
 // map file, cuts every curved patch into the grid the game draws (`R_SubdividePatchToGrid`, the
 // vertex colours as stored) and prints each grid in the lines `brush grid --out` prints
-// (genres/brush/tool.cpp), so the two are held to each other by text: a float is its 32 bits.
+// (kits/brush/tool.cpp), so the two are held to each other by text: a float is its 32 bits.
 //
 //   original <map.bsp> [<subdivisions>] [alone]  > theirs.txt
 //

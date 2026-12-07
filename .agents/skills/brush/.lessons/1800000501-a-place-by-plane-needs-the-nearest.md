@@ -1,7 +1,7 @@
 ---
 title: A lab that hands a renderer every entity of the map must pick as the game would among those in sight
 date: 2026-12-03
-scope: genres/brush/app/material_portal.cpp
+scope: kits/brush/app/material_portal.cpp
 concepts: [portal, mirror, place-at, portal-place, sight, snapshot, entity-list]
 ---
 

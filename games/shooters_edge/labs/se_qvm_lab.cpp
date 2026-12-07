@@ -370,7 +370,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "games/shooters_edge/server (the module server: qvm_server, qvm_calls) and "
-    "games/shooters_edge/sim/qvm_program over genres/progs' compiled-module VM, driving the "
+    "games/shooters_edge/sim/qvm_program over kits/progs' compiled-module VM, driving the "
     "hand-assembled test mod or a mod folder's qwprogs.qvm",
     "progs",
     "Does a mod shipped as a compiled module run a match on the module server: its game data "

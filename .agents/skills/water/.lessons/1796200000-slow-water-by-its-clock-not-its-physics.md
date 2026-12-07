@@ -1,7 +1,7 @@
 ---
 title: Slow a water by its own clock (WaterDraw::pace), and keep the wakes on the real one
 date: 2026-11-11
-scope: engine/render/water.cpp, engine/render/wgsl/water_body.wgsl, genres/brush/app/bsp_liquids.cpp
+scope: engine/render/water.cpp, engine/render/wgsl/water_body.wgsl, kits/brush/app/bsp_liquids.cpp
 concepts: [water, pace, time, waves, stir, gusts, wakes, classic, pool, water-speed]
 ---
 

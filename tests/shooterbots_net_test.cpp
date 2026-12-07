@@ -1,4 +1,4 @@
-// The bots' small net (genres/shooterbots/net.hpp) and what it sees and answers (net_view.hpp):
+// The bots' small net (kits/shooterbots/net.hpp) and what it sees and answers (net_view.hpp):
 // the weights file written and read back, a run's bits, a damaged file refused with what is
 // wrong, the turn bins, a command as picks and scores as a command, and the view on an open floor.
 //

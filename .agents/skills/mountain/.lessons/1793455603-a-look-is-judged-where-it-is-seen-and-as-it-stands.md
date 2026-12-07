@@ -1,7 +1,7 @@
 ---
 title: A material is judged where the sun is on what the camera looks at, and a unit mesh's faces as the instance stands them
 date: 2026-10-22
-scope: games/fall_line/app/views.cpp, genres/mountain/app/trees.cpp
+scope: games/fall_line/app/views.cpp, kits/mountain/app/trees.cpp
 concepts: [snow, material, close-view, sunlit, judging, trees, unit-mesh, instance-scale, aspect, snow-by-facing]
 ---
 

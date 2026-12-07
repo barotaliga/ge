@@ -10,7 +10,7 @@
 // `--sweep` swings a held weapon's aim across the wall while it fires and holds it still after
 // (the bolt's burnt line, then the wall melting where it stays).
 //
-// The default map is the fixture halls (genres/brush's sample, a deathmatch spot facing the far
+// The default map is the fixture halls (kits/brush's sample, a deathmatch spot facing the far
 // wall, two torches), so its pictures may go anywhere. `--game=<folder>` (a game folder of packs,
 // `--map=<name>`) draws the player's own maps with the packs' own weapons in hand, for PRIVATE
 // pictures only. The births each look

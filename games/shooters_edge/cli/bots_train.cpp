@@ -55,7 +55,7 @@ using ge::core::json_obj;
 using ge::core::json_str;
 using ge::core::num::to_fixed;
 
-constexpr const char* kTrainer = "genres/shooterbots/train/botml_train.py";
+constexpr const char* kTrainer = "kits/shooterbots/train/botml_train.py";
 constexpr double kModeProbeS = 60;  // the players are counted over the recording's first minute
 
 bool read_bytes(const fs::path& f, std::vector<uint8_t>& out) {

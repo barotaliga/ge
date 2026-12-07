@@ -1,7 +1,7 @@
 ---
 title: A weather that varies over the map gets a placed overload, and the placeless one keeps its bits
 date: 2026-10-30
-scope: genres/mountain/air/air.hpp, games/fall_line/app/frame.cpp, games/fall_line/hud/snapshot.cpp
+scope: kits/mountain/air/air.hpp, games/fall_line/app/frame.cpp, games/fall_line/hud/snapshot.cpp
 concepts: [air, wind-at, fall-at, storm, determinism, digest, overload]
 ---
 

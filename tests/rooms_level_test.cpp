@@ -18,7 +18,7 @@ namespace {
 namespace rm = ge::rooms;
 
 std::string halls_text() {
-  std::ifstream in(ge::test::root_path("genres/rooms/levels/halls.gelv.txt"));
+  std::ifstream in(ge::test::root_path("kits/rooms/levels/halls.gelv.txt"));
   std::stringstream s;
   s << in.rdbuf();
   return s.str();

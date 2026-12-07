@@ -1,7 +1,7 @@
 ---
 title: The software look's mip reads the texture axes as stored, not the texels along the face
 date: 2026-12-02
-scope: genres/brush/app/bsp_draw.cpp, genres/brush/map.hpp, genres/brush/app/bsp.wgsl
+scope: kits/brush/app/bsp_draw.cpp, kits/brush/map.hpp, kits/brush/app/bsp.wgsl
 concepts: [software-look, mip, sloped-face, texture-axes, soft-span, face-ids]
 ---
 

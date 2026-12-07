@@ -1,7 +1,7 @@
 ---
 title: A mark's picture has a hand; prove the square's frame with a picture that is not the same both ways up
 date: 2026-12-04
-scope: genres/brush/mark_cut.cpp, games/shooters_edge/q3/client/q3_marks.cpp
+scope: kits/brush/mark_cut.cpp, games/shooters_edge/q3/client/q3_marks.cpp
 concepts: [mark-cut, mark-square, across, down, mirrored, shadow, blob-shadow, pixel-match]
 ---
 

@@ -90,10 +90,10 @@ that differ from `origin/main`'s run (each run's `digest.tsv` is the list it rea
 1. **Name the question.** One sentence that a run of this lab answers. If you need two
    sentences, you need two labs (or one lab with a `--scenario` table).
 2. **Find its place.** `<module>/labs/<name>_lab.cpp`, beside the subject: `engine/lab/labs/`
-   for an engine subsystem (named `<dir>_<name>_lab.cpp`), `genres/<name>/labs/` for a
+   for an engine subsystem (named `<dir>_<name>_lab.cpp`), `genres/<name>/labs/` or `kits/<name>/labs/` for a
    plugin's, and `games/<name>/labs/` for a game's. A lab that needs the game (the bot, the
    modes) belongs to the game. CMake picks the file up; there is nothing to register.
-3. **Write the spec and `run`.** Copy the nearest lab (`genres/mountain/labs/level_lab.cpp` for a picture
+3. **Write the spec and `run`.** Copy the nearest lab (`kits/mountain/labs/level_lab.cpp` for a picture
    over seeds, `analyze_lab.cpp` beside it for a sweep with a table, `mapgen_cost_lab.cpp` for a bench,
    `loop_run_clock_lab.cpp` for an engine module), then:
    - flags with honest defaults, and a `smoke` that runs in seconds on a debug build;
@@ -170,7 +170,7 @@ one of those names is shadowed, so name it something else (`--timings`).
 
 **Registration lives in the executable.** `GE_LAB(spec)` registers from a static constructor, and the
 linker drops an unreferenced object from a static library, so a lab in a library vanishes with no
-error. Lab files and the helpers they share live in `engine/lab/labs/`, `genres/*/labs/` or
+error. Lab files and the helpers they share live in `engine/lab/labs/`, `genres/*/labs/`, `kits/*/labs/` or
 `games/*/labs/`, globbed into `labs`; re-run `cmake --preset` after adding one.
 
 **Reading a run back** takes its shots from that run's `report.json`, never the directory listing:

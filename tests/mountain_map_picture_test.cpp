@@ -1,4 +1,4 @@
-// The map drawn from above (genres/mountain/picture): the whole map is the window over the whole
+// The map drawn from above (kits/mountain/picture): the whole map is the window over the whole
 // map pixel for pixel, a window round a point puts that point at the picture's centre, and a
 // window off the map's edge draws without reading past it.
 //

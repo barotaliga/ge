@@ -30,11 +30,11 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 
 | Benefit | System | Now in |
 | --- | --- | --- |
-| Coloured light | picture | `genres/brush/app/bsp_draw.hpp` for any family with RGB lightmaps |
+| Coloured light | picture | `kits/brush/app/bsp_draw.hpp` for any family with RGB lightmaps |
 | A power's shell, an item's pulse | picture | `r_powershells`, `r_itempulse`; on in Quake II, off in Quake |
 | The landing dip | movement | `engine/camera` (`v_landdip`) |
 | Collision exact to the authored brush | maps | the one trace (`MoveWorld`'s `brushes`) |
-| Weapons seen in other players' hands | models | `genres/morph/carry.hpp`; Quake's figure gets one built from its pack |
+| Weapons seen in other players' hands | models | `kits/morph/carry.hpp`; Quake's figure gets one built from its pack |
 | Entity loop sounds | sound | the shared beds |
 | Its fork's server settings: VIP slots, idle drops, speed-skew kicks, rename limits | server | `engine/server` |
 | Footsteps | sound | Quake II; Quake in remix only (it ships no step sounds) |
@@ -98,7 +98,7 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 | Movement | NONE: its facts first | NONE |
 | Network | NONE: its protocol | NONE: lockstep exists in `engine/net` |
 | Server | READY: the core and every shared rule | READY: the core |
-| Rules and mods | PART: its mods' compiled modules run (`genres/progs/qvm.hpp`, `server/qvm_server.hpp`); our rules NONE | NONE |
+| Rules and mods | PART: its mods' compiled kits run (`kits/progs/qvm.hpp`, `server/qvm_server.hpp`); our rules NONE | NONE |
 | Client | PART: the adapter's column is written (`docs/shooters-edge.md` § The game adapter) | NONE |
 | Settings | PART: one name's meaning settled (`cg_shadows`); no census | NONE |
 | Demos and TV | READY: the shared transport, TV, replay file v2; its format NONE | as the third |

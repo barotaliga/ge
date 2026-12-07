@@ -1,7 +1,7 @@
 ---
 title: A lift under added light compounds over layers, so its gain stays low
 date: 2026-12-04
-scope: genres/brush/app/material_scene.hpp, genres/brush/app/material.wgsl
+scope: kits/brush/app/material_scene.hpp, kits/brush/app/material.wgsl
 concepts: [modern-look, additive-over-lit-wall, over-parts, lift, gain, stacked-layers, float-target]
 ---
 

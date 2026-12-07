@@ -1,4 +1,4 @@
-// The match strategy a side followed (genres/shooterbots/match_strategy.hpp): control kept is hold,
+// The match strategy a side followed (kits/shooterbots/match_strategy.hpp): control kept is hold,
 // control won back is retake, control lacked is trade or give by the frags taken, and the last
 // minute of a recording has no label.
 //

@@ -1,7 +1,7 @@
 ---
 title: A modern compiler's light has a fall-off kind and a cone; read as a straight omni light it whites out the rooms
 date: 2026-11-04
-scope: genres/brush/lights.cpp, genres/brush/app/bsp_draw.cpp, genres/brush/app/bsp.wgsl
+scope: kits/brush/lights.cpp, kits/brush/app/bsp_draw.cpp, kits/brush/app/bsp.wgsl
 concepts: [light-entity, delay, falloff, inverse-square, spotlight, mangle, cone, color-key, overexposed, remastered]
 ---
 

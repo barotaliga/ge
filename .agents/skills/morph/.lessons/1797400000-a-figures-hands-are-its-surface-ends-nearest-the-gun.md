@@ -1,7 +1,7 @@
 ---
 title: A figure's hands are the ends of its surface nearest the gun, measured along the surface
 date: 2026-11-19
-scope: genres/morph/carry.cpp, games/shooters_edge/classic/vweps.cpp
+scope: kits/morph/carry.cpp, games/shooters_edge/classic/vweps.cpp
 concepts: [hands, surface-ends, geodesic, dijkstra, grip, underside, carried-by, vwep]
 ---
 

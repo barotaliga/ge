@@ -1,5 +1,5 @@
 // LAB `se-client`: THE `shooters_edge` WINDOW'S FRAME WITHOUT A WINDOW. The fixture halls
-// (genres/brush) in a pack on the client's search path, the baseline mod as a listen server, the
+// (kits/brush) in a pack on the client's search path, the baseline mod as a listen server, the
 // player spawned on a rocket launcher; he takes it, steps into the hall, looks straight down,
 // jumps and fires at the floor in the same frame: a ROCKET JUMP. The frame is drawn as the window
 // draws it (client/world_draw.hpp, the first-person eyes of client/present.hpp, the effects of

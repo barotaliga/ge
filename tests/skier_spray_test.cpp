@@ -1,4 +1,4 @@
-// genres/skier/app/spray.hpp: what a skier throws. The first frame throws nothing (the pen is
+// kits/skier/app/spray.hpp: what a skier throws. The first frame throws nothing (the pen is
 // placed); a straight run on a flat ski on the piste throws nothing; a skid throws a sheet the way
 // the skis slide and a brake one on ahead of him; a carve throws a curl out of the turn off the
 // outside ski's tail; loose snow throws fines that drift and a cloud that hangs; a landing after a

@@ -1,4 +1,4 @@
-// genres/brush/app/light_grid.hpp's light grid (`bin_light_grid`): every light whose reach takes
+// kits/brush/app/light_grid.hpp's light grid (`bin_light_grid`): every light whose reach takes
 // in a point is listed in that point's cell, the lists keep the lights' order, the grid sits round
 // the eye, and lists past their cap turn the grid off (every pixel then reads every light).
 //

@@ -1,6 +1,6 @@
 // THE CLASSIC PACK'S HELD WEAPONS, put into the engine's view-model layer (engine/viewmodel): the
 // first-person models the pack carries (`progs/v_*.mdl`) read by the classic model reader
-// (genres/morph) and turned into a `viewmodel::HeldModel`, placed the way Quake places
+// (kits/morph) and turned into a `viewmodel::HeldModel`, placed the way Quake places
 // them, and lit by the map the player stands in.
 //
 // - **The form** (`held_from_morph`): every frame, metres, in the held frame (+x right, +y up, +z

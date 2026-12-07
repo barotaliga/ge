@@ -982,7 +982,7 @@ const gl::LabSpec kSpec{
     "se-moves",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/hops.hpp (read_hops) on a recorded game's players over a real map "
+    "kits/shooterbots/hops.hpp (read_hops) on a recorded game's players over a real map "
     "(games/shooters_edge/labs/move_study.hpp, wire_view.hpp)",
     "shooter",
     "How does a player move through a real map: how often does he jump, does he chain his hops on "

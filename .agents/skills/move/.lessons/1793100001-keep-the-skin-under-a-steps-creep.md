@@ -1,7 +1,7 @@
 ---
 title: A world's skin larger than one step's creep from rest leaves a walker stuck at a low sill
 date: 2026-10-24
-scope: genres/move/step.cpp, genres/move/mesh_world.hpp, genres/rooms/clip.cpp
+scope: kits/move/step.cpp, kits/move/mesh_world.hpp, kits/rooms/clip.cpp
 concepts: [skin, step-up, riser, sill, creep, walker, stuck, trace]
 ---
 

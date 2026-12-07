@@ -1,4 +1,4 @@
-// Tests: the map compiler (genres/brush/compile). A hollow box room with a player start and a
+// Tests: the map compiler (kits/brush/compile). A hollow box room with a player start and a
 // light compiles to a version 29 map our reader takes: one open leaf, six faces (the walls'
 // inner sides, merged), lightmaps brighter near the light than in the far corner, and clip hulls
 // in which the player's box stands on the floor 24 units up. A room with a hole in its wall is

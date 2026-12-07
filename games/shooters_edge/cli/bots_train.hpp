@@ -1,7 +1,7 @@
 // `secli bots train`: THE BOTS' NET TRAINED AGAIN ON NEW RECORDINGS, a store kept between runs so a
 // daily job (cron) adds each day's games to what the net already learnt (docs/goals/M82.md § M82d;
-// the rows client/demo_rows.hpp, the trainer genres/shooterbots/train/botml_train.py, the net
-// genres/shooterbots/net.hpp, the server's `sv_botnet` bots/bot_net.hpp).
+// the rows client/demo_rows.hpp, the trainer kits/shooterbots/train/botml_train.py, the net
+// kits/shooterbots/net.hpp, the server's `sv_botnet` bots/bot_net.hpp).
 //
 //   bots train <recording|folder>...   every recording named or found under a folder that the store
 //       has not trained on yet is read into training rows (a client recording, its player's; or a

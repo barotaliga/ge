@@ -1,10 +1,10 @@
 ---
 name: skier
-description: "Use for genres/skier in gameengine2: the skier on the snow any skiing game links. The snow under a pair of skis (sink, base friction, plough, grip, brake), what a skier can do (limits: edge, carve curvature, corner and terminal speed), one step of the skier (step_skier: the contact impulse, the carve and the pivot, the tuck and the push, the jump, flight, landing, trunks, wipeout), XX---
+description: "Use for kits/skier in gameengine2: the skier on the snow any skiing game links. The snow under a pair of skis (sink, base friction, plough, grip, brake), what a skier can do (limits: edge, carve curvature, corner and terminal speed), one step of the skier (step_skier: the contact impulse, the carve and the pivot, the tuck and the push, the jump, flight, landing, trunks, wipeout), XX---
 
 # The skier plugin
 
-`genres/skier/` (`ge_skier`, namespace `ge::skier`) is a skier and his pair of skis on a
+`kits/skier/` (`ge_skier`, namespace `ge::skier`) is a skier and his pair of skis on a
 generated (or hand-built) mountain's snow. It depends on the core and on `mountain`, whose
 `Level` it skis (`ge_add_genre(skier ENGINE core PLUGINS mountain)`); it never learns which
 game rides it, so the modes, the course's rules, the bot and the field stay in the game.
@@ -25,7 +25,7 @@ game rides it, so the modes, the course's rules, the bot and the field stay in t
 | `skier/swim.hpp` | THE DRESSED SKIER IN THE WATER (M24d): `dressed_skier()`, the engine's swimmer (`water::SwimSpec`, the `water` skill) filled with his jacket, trousers, boots, helmet, gloves and base layers, each garment's mass, density, soak and trapped air. Its test: `tests/skier_swim_test.cpp`; its lab: `skier-swim` |
 | `skier/pilot.hpp/.cpp` | THE SKIER'S PILOT every bot on skis flies (M16c): `lay_pilot_plan` (the curvature along the game's line and an offset line, the speed off `carve_speed` eased to every lip, carried back so each slowing is braked for) and `skier_pilot` (pure pursuit of a `PilotRider`'s lane, further by late hands' lead; the brake over the plan at his pace, the tuck under it), its `line` and `speed` decisions on an `ai::Why` (the `bots` skill). Its test: `tests/skier_pilot_test.cpp` on the slope |
 
-Its app half, `genres/skier/app/` (`ge_skier_app`, no GPU), is the skier as seen and heard:
+Its app half, `kits/skier/app/` (`ge_skier_app`, no GPU), is the skier as seen and heard:
 `rig.hpp` (the skeleton the skier model is built on), `rig_pose.hpp` (the POSER: `RigPoser` places every rig joint from a `SkierState` each frame, the lean through two lags so its rate never steps, each ski rolled about its widest edge line so it never cuts the snow, the legs and arms by two-bone IK with the pelvis lowered by a smooth maximum of the legs, the pole tips trailing at a fixed height; `bind_rig` and `rig_locals` turn a pose into the model's locals), `figure.hpp` (the placeholder figure), the beds (`wind_bed.hpp`, `snow_bed.hpp`, `ride_bed.hpp`,
 the `audio` skill) and `tracks.hpp`: the PRINTS a skier's skis lay each frame, two capsules a
 stance apart from the pen (where they last touched) to where they touch now; the outside ski of a

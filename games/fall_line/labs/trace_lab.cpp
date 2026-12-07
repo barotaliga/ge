@@ -131,7 +131,7 @@ const gl::LabSpec kSpec{
     "trace",
     gl::LabKind::drive,
     "game:fall_line",
-    "games/fall_line/sim (the player's skier through step) and genres/skier",
+    "games/fall_line/sim (the player's skier through step) and kits/skier",
     "debug",
     "What did the player's skier do, step by step, down one seed, and where did it jump?",
     {

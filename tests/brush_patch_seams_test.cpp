@@ -1,4 +1,4 @@
-// Tests: patches of one group made to meet (genres/brush/patch_seams.hpp) and the line a grid
+// Tests: patches of one group made to meet (kits/brush/patch_seams.hpp) and the line a grid
 // takes for it (`patch_mesh_insert`). A line goes in between two neighbours as their mean, but
 // the one point given; a grid gets a line where another's border has a point between two of its
 // own, walking forwards or backwards, with the level of the line it closes on; a border folded

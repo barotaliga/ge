@@ -282,14 +282,14 @@ reads it back instead of building it again.
 - **The key** names everything the content depends on: the game's words for the setup (the map's
   kind, seed and generator version) and the STAMP of the code that builds it. `ge_source_stamp`
   (`cmake/SourceStamp.cmake`) hashes every source file under the directories named
-  (`genres/mountain` and `engine/core` for Fall Line's maps) into a constant, rebuilt when any
+  (`kits/mountain` and `engine/core` for Fall Line's maps) into a constant, rebuilt when any
   of them changes. Changed generator code is a new key, so it never reads a stale map.
 - **An entry** is a save file of kind `content`, named by the key's hash. Its meta holds the whole
   key, which is checked, and one chunk holds the value.
 - **A cache is a cache:** a miss, a damaged entry, another key behind the same name, or a chunk
   newer than this build reads makes `get` answer false. The caller builds the content and `put`s
   it, and a bad entry is removed. A full disk costs only the next load's speed.
-- **The map described:** `genres/mountain/mapgen/level_io.hpp` describes every type a `Level`
+- **The map described:** `kits/mountain/mapgen/level_io.hpp` describes every type a `Level`
   holds. That covers the ski area's runs, lifts, courses and routes, a race course with the map
   it was set over, and a ski jump's venue surface. `tests/mountain_level_io_test.cpp` holds the
   round trip to the map's digest and to the same bytes written again.

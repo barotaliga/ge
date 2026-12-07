@@ -1,5 +1,5 @@
 // A TRAINED NET FOR A SERVER'S BOTS (`sv_botnet`; shooterbots/net_pilot.hpp): a server's owner
-// names a weights file the offline trainer wrote (genres/shooterbots/train) and every bot the
+// names a weights file the offline trainer wrote (kits/shooterbots/train) and every bot the
 // server seats moves along its routes with the net's hands, as the people it was trained on move.
 //
 // - THE RULE (`kBotNetRules`): `sv_botnet`, a game's rule beside its others; the rules never see

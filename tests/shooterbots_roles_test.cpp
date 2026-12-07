@@ -1,4 +1,4 @@
-// Players' roles and the team's plan (genres/shooterbots/roles.hpp): a player waiting slowly at
+// Players' roles and the team's plan (kits/shooterbots/roles.hpp): a player waiting slowly at
 // an area holds it, one running through it or barely seen does not, and members' roles add up to
 // camp, take or free.
 //

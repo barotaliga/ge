@@ -21,7 +21,7 @@ places the pieces.
 | Classic plugin | `games/shooters_edge/classic/content/files.hpp` | A classic game's search path: base folder, a mod folder over it, packs and pk3s |
 | Classic plugin | `games/shooters_edge/classic/content/load_order.hpp` | Each game's load order: its files' ranks, its startup configs in order |
 | Classic plugin | `games/shooters_edge/classic/content/open.hpp` | The open calls every game shares: models by kind, sounds, map textures, maps, a full-colour picture by the kind its name ends in (`open_picture`); each takes the game's content row |
-| Brush plugin | `genres/brush/jpeg.hpp` | The JPEG reader: sequential Huffman pictures to RGBA with fixed numbers, so a texel is the same byte on every machine |
+| Brush plugin | `kits/brush/jpeg.hpp` | The JPEG reader: sequential Huffman pictures to RGBA with fixed numbers, so a texel is the same byte on every machine |
 | Classic plugin | `games/shooters_edge/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
 | Classic plugin | `games/shooters_edge/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
 | Classic plugin | `games/shooters_edge/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
@@ -74,7 +74,7 @@ places the pieces.
 | --- | --- | --- |
 | A file a client lacks is fetched from a server that has it | Quake's community servers | `downloads.hpp`, each protocol's messages |
 | Zips beside packs, a mod's folder over the base | Quake's later clients; Quake III Arena | `engine/vfs/search.hpp` |
-| A true-colour picture by name, TGA or JPEG, PNG and PCX read the same way | Quake III Arena | `open.hpp`'s `open_picture`, `genres/brush/jpeg.hpp` |
+| A true-colour picture by name, TGA or JPEG, PNG and PCX read the same way | Quake III Arena | `open.hpp`'s `open_picture`, `kits/brush/jpeg.hpp` |
 | A stand-in PNG or TGA by a texture's, skin's or picture's name, alpha and all | Quake's later clients | the shared adapter calls |
 | The game's own picture files at any whole multiple of the original size | Quake's later clients | `pictures` (one density per set) |
 
@@ -84,7 +84,7 @@ places the pieces.
 | Played from wherever the player keeps it, a disc needed for music | copied into `data/<id>/` once; music ripped to FLAC once |
 | One config per game, a setting re-made in each | one config for the series (`settings.md`) |
 | A pack's `default.cfg` taking the player's keys | the pack's startup configs run before the player's, its move keys left |
-| A JPEG's texels differing by a level or two between machines and decoders | one reader with fixed numbers (`genres/brush/jpeg.hpp`), held to golden bytes |
+| A JPEG's texels differing by a level or two between machines and decoders | one reader with fixed numbers (`kits/brush/jpeg.hpp`), held to golden bytes |
 | A TGA saved from the top drawn upside down, a grey JPEG overrunning its buffer | the TGA's own row order is honoured; a grey JPEG reads as grey |
 
 ## Gaps
@@ -104,7 +104,7 @@ places the pieces.
   the table) and is drawn through the classic picture's materials; `open_model` still reads
   only the pictures that are files.
 - The engine keeps two JPEG readers: screenshots' (`engine/capture/jpeg.hpp`, integer transform,
-  no restart intervals) and the textures' (`genres/brush/jpeg.hpp`). One reader for both in
+  no restart intervals) and the textures' (`kits/brush/jpeg.hpp`). One reader for both in
   `engine/assets` is a lift row of its own (a clean-room rewrite: the brush plugin's is GPL).
 
 ## Labs and tests

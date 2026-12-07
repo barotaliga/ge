@@ -8,8 +8,8 @@ description: "Use for games/fall_line/sim (Fall Line's own simulation): create_g
 `games/fall_line/sim/` is Fall Line's own simulation:
 headless, deterministic and platform-free. It may include only `engine/core`, `engine/loop`,
 the plugins it links and itself. What another game of the genre would reuse goes in a plugin
-instead (the `plugins` skill): the generator is `genres/mountain` (the `mountain` skill), the
-tape and standings `genres/racing`, and the skier on the snow `genres/skier` (the `skier`
+instead (the `plugins` skill): the generator is `kits/mountain` (the `mountain` skill), the
+tape and standings `genres/racing`, and the skier on the snow `kits/skier` (the `skier`
 skill: `step_skier`, the snow, the limits a bot plans on, the ride scenarios).
 
 ## What it is
@@ -36,12 +36,12 @@ tests):
 | `army_meet.hpp/.cpp` | HIM AGAINST THE ARMY ON THE SNOW (M15d2): `meet_army` (called from `step` after `step_army`): each army snowmobile's hull he is held out of, its crew knocked off it (`knock_off`, the men lying in `SoldierMode::down`) and a soldier on foot run down, each a `hit_soldier` offence; thrown himself at a hard closing speed. The theft of an empty machine is `sled_ride.cpp`'s (`GameState::stolen`, `ridden`, `sled_holds`) |
 | `play.hpp/.cpp` | `PlaySession`: an agent at the controls over JSON lines (`hello`, `observe`, `act`, `tape`, `end`); THE PROTOCOL is stated once in its header |
 
-The generator is `genres/mountain` (the `mountain` skill); a map is a pure function of its
-seed. The skier on the snow is `genres/skier` (the `skier` skill).
+The generator is `kits/mountain` (the `mountain` skill); a map is a pure function of its
+seed. The skier on the snow is `kits/skier` (the `skier` skill).
 
 ## Order of work
 
-1. The skier on the snow: `genres/skier` (M5a, done).
+1. The skier on the snow: `kits/skier` (M5a, done).
 2. The run: the state, the course, the step, the bot, `simulate` and the `sim` lab (M5b, done).
 3. The field and an agent at the controls: rivals on one grid, skier against skier, the
    standings off `genres/racing`, and the `play` lab over stdio (M5c, done).
@@ -50,7 +50,7 @@ seed. The skier on the snow is `genres/skier` (the `skier` skill).
    tricks stay behind the developer switch, kept and not grown.
 5. The wanted level (M15a, done): the hunt's state and rules, scripted pursuers in the `wanted`
    lab until the army's pilots (M15c–M15e) write them.
-6. The lifts (M13a2, done): the carriers off `genres/mountain/lifts`, boarding in the load
+6. The lifts (M13a2, done): the carriers off `kits/mountain/lifts`, boarding in the load
    zone, the ride, let go at the top (`lift_ride.hpp`); the bot's outing (`outing.hpp`).
 7. The army on foot (M15c, done): the troop model, the lifts' squads, the ground waves' column,
    the chase, the stand-off and the arrest; the `army` lab.
@@ -110,7 +110,7 @@ seed. The skier on the snow is `genres/skier` (the `skier` skill).
   lifts planned at create (`GameState::lifts`).
 - **A lift that has him carries him** (`lift_ride.hpp`): his skis, the run under them and the
   run's own resets wait while he is on it, and the bot's hands are off. The carriers are the
-  mountain plugin's (`genres/mountain/lifts/lift_loop.hpp`), a pure function of the clock;
+  mountain plugin's (`kits/mountain/lifts/lift_loop.hpp`), a pure function of the clock;
   the ride stores only which carrier has him, never where it is.
 - **The state digest has parts**: `state_hash` folds eight parts in order (skiers, sleds, heli,
   para, crowd, wanted, army, gunfire), and `state_parts` hashes each on its own as one golden
@@ -186,7 +186,7 @@ has no snowmobile spot, so a race sends no machines.
 on seed 38 (v10) with only the paramotors sent (`four`, `five`, `home`): the paramotors table,
 every rig's path round him and every rig's height over the snow. A rig brought down by the snow
 or a crown, a roster not filled, no round fired at four stars or a rig still out after `home`
-fails it. A change to `army_para*.cpp`, its numbers or `genres/paramotor` moves
+fails it. A change to `army_para*.cpp`, its numbers or `kits/paramotor` moves
 `tests/golden/fall_line_army_para.txt` (`GE_GOLDEN_WRITE=1
 build/release/tests/fall_line_army_para_test`), `fall_line_gunfire.txt`, `fall_line_wanted.txt`
 and the `army-para` digest: put the paramotors table before and after in the PR. The rigs are the

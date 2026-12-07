@@ -29,7 +29,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `genres/morph/carry.hpp`, `games/shooters_edge/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
+| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `kits/morph/carry.hpp`, `games/shooters_edge/classic/vweps.hpp`, `client/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
 | Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
 | An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
 | A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/shooters_edge/q2/defs/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
@@ -48,7 +48,7 @@ one game had and another did not is on in its own game and off in the others
 | --- | --- | --- | --- | --- |
 | Place names (`loc_dist`) | `games/shooters_edge/classic/locs.hpp`, `client/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
 | Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | both | on |
-| What team messages mean, for bots and people | `genres/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
+| What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat_ignore.hpp` | its chat lines, hooked into its remote path | both | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `q1/net/qw_talk.hpp` | its protocol ids, what a team is | both on our servers | off |
 
@@ -67,7 +67,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `genres/brush/app/overview_floors.hpp`, `genres/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities | both | on TV and demos |
+| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/brush/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities | both | on TV and demos |
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |

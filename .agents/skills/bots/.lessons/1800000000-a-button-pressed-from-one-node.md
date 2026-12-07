@@ -1,7 +1,7 @@
 ---
 title: A button kept to one press node strands him when that node goes out of reach, and moving it in the 100% run sends him round loops
 date: 2026-11-29
-scope: genres/shooterbots/buttons.cpp, genres/shooterbots/way_parts.cpp
+scope: kits/shooterbots/buttons.cpp, kits/shooterbots/way_parts.cpp
 concepts: [button-node, press-nodes, way-button-nodes, kpressnear, e1m1, r2m5, one-way-door]
 ---
 

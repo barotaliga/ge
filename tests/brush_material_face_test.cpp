@@ -1,4 +1,4 @@
-// A material read as one face (genres/brush/material_face.hpp): the stage that paints the
+// A material read as one face (kits/brush/material_face.hpp): the stage that paints the
 // surface is its picture whether the lightmap is drawn before it or after, a reflection under a
 // blended picture leaves the face whole, an alpha test makes a cutout, a blended first stage a
 // window, stages that only add light and a decal are hidden, as is a surface the map does not

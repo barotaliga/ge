@@ -155,7 +155,7 @@ bool load_program(gl::Lab& lab, Loaded& out) {
   if (!pg::load_progs(bytes.data(), bytes.size(), out.progs, error, pg::every_form())) {
     lab.fail("se-campaign: the program was refused: " + error,
              "next: read the refusal; a crc of another form needs that form's table "
-             "(genres/progs/layout.hpp)");
+             "(kits/progs/layout.hpp)");
     return false;
   }
   return true;
@@ -899,7 +899,7 @@ const gl::LabSpec kSpec{
     "se-campaign",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "genres/progs' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
+    "kits/progs' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
     "server's mod server running a single-player program: the mirror, the builtins of that form",
     "progs",
     "Does a single-player program load through its own layout table, and does the server give it "

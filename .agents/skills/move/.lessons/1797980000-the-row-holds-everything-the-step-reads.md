@@ -1,7 +1,7 @@
 ---
 title: A body sent over the network must carry every field the step reads, and the hand must read the prediction
 date: 2026-11-21
-scope: genres/move
+scope: kits/move
 concepts: [prediction, wire, pack-body, quantize, replicate, misprediction, lab, correction]
 ---
 

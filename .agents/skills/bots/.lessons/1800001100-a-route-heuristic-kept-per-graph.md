@@ -1,7 +1,7 @@
 ---
 title: A route's heuristic speed is kept per graph, and checked in debug builds
 date: 2026-12-01
-scope: genres/shooterbots/nav.cpp
+scope: kits/shooterbots/nav.cpp
 concepts: [nav-route, nav-fastest, heuristic, route-s, perf, se-load, cache]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A lossy picture's decoder is part of its format: fix the numbers, then prove the bytes
 date: 2026-12-02
-scope: genres/brush/jpeg.cpp
+scope: kits/brush/jpeg.cpp
 concepts: [jpeg, decode-jpeg, inverse-transform, chroma-filter, golden-bytes, parity, similarity]
 ---
 

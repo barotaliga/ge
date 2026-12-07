@@ -1,7 +1,7 @@
 // LAB `se-hotspots`: A MAP'S HOT SPOTS FROM RECORDED GAMES, as `secli hotspots build` makes them
 // (docs/goals/M80.md): every demo in `--dir` (or `--file`; by default scripted matches written in
 // code on the fixture halls) read into its map's hot spot file (client/demo_hotspots.hpp,
-// genres/shooterbots/hotspots.hpp) and drawn over the live map's plate (livemap/hot_map.hpp).
+// kits/shooterbots/hotspots.hpp) and drawn over the live map's plate (livemap/hot_map.hpp).
 //
 // What it shows, a map: the counts (hits, kills, hurts, deaths, deaths in a liquid, rocket
 // jumps, the seconds players spent); the hottest danger and attack spots as a table (place,
@@ -246,7 +246,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::picture,
     "game:shooters_edge",
     "games/shooters_edge/client/demo_hotspots.hpp over recordings, "
-    "genres/shooterbots/hotspots.hpp, "
+    "kits/shooterbots/hotspots.hpp, "
     "games/shooters_edge/livemap/hot_map.hpp",
     "bots",
     "Where on a map do players deal and take damage, die and rocket jump, read off recorded "

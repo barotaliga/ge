@@ -1,7 +1,7 @@
 ---
 title: A small particle needs a pixel's width and the reactive mask, collides with the last frame's depth, and each flake goes its own way
 date: 2026-10-22
-scope: engine/render/particles_sim.wgsl, engine/render/particles.wgsl, engine/render/precip.wgsl, genres/mountain/app/snow.wgsl, engine/render/bloom.hpp, engine/render/wgsl/warp.wgsl, engine/render/morph.cpp, games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_fx.cpp, games/shooters_edge/labs/gpu_se_models_lab.cpp
+scope: engine/render/particles_sim.wgsl, engine/render/particles.wgsl, engine/render/precip.wgsl, kits/mountain/app/snow.wgsl, engine/render/bloom.hpp, engine/render/wgsl/warp.wgsl, engine/render/morph.cpp, games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_fx.cpp, games/shooters_edge/labs/gpu_se_models_lab.cpp
 concepts: [particles, spray, snowfall, sub-pixel, glitter, reactive, bloom, collision, depth-buffer, soft-particles, warp, dissolve, ash, spawn, fx-clock]
 ---
 

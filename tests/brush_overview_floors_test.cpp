@@ -1,4 +1,4 @@
-// The brush plugin's map from above (genres/brush/app/overview_floors.hpp): a room's floor with
+// The brush plugin's map from above (kits/brush/app/overview_floors.hpp): a room's floor with
 // two beams crossing overhead and a wide walkway beside them. Asked to look under beams, the
 // columns under the beams (and under the square where they cross) show the floor, the walkway
 // stays; not asked, the beams are the highest floor as before.

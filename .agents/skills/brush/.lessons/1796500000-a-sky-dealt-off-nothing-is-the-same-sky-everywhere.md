@@ -1,7 +1,7 @@
 ---
 title: A classic sky's day was dealt off seed 0, so every map had the same clouds; deal it off the map's name
 date: 2026-11-05
-scope: genres/brush/app/bsp_sky.cpp, games/shooters_edge/client/world_draw.cpp
+scope: kits/brush/app/bsp_sky.cpp, games/shooters_edge/client/world_draw.cpp
 concepts: [sky, clouds, pick-sky, night-over, seed, sv-hour, cloud-stack, warp, patch, cover]
 ---
 

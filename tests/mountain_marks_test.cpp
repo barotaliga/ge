@@ -1,4 +1,4 @@
-// genres/mountain/air/marks.hpp: a clear, calm night leaves frost on a car's roof by dawn that the
+// kits/mountain/air/marks.hpp: a clear, calm night leaves frost on a car's roof by dawn that the
 // morning's sun takes by noon, and an overcast or windy night leaves next to none; freezing rain
 // (a snow line picked high over a cold valley) glazes a road within the hour, plain snow and a
 // thawing road never do; lake ice grows by the root of the winter's days, thicker higher up, and

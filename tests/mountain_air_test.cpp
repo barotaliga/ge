@@ -1,4 +1,4 @@
-// genres/mountain/air/air.hpp: the wind never blows up the mountain, whatever bearing R19 dealt
+// kits/mountain/air/air.hpp: the wind never blows up the mountain, whatever bearing R19 dealt
 // and however it veers, and the fold is continuous; its speed breathes about the dealt mean and
 // its gust stays in 0..1; a sky that does not snow lets nothing fall; a fall stays in 0..1, a
 // flurry comes and goes to nothing while a steady fall barely wavers; the visual range is 45 m at

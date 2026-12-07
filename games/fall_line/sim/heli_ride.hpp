@@ -1,4 +1,4 @@
-// THE FREE RIDE'S HELICOPTER: a light helicopter (`genres/helicopter`) waiting on its pad on the
+// THE FREE RIDE'S HELICOPTER: a light helicopter (`kits/helicopter`) waiting on its pad on the
 // valley floor, the player's way up the mountain to anywhere the lifts never reach.
 //
 // - THE PAD (`heli_pad`): a level patch of open snow as near the village as one lies, the

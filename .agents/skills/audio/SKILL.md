@@ -119,7 +119,7 @@ after (`perf` skill).
 
 ## Fall Line's sound (where each piece is)
 
-- **The beds** (`genres/skier/app/`): `wind_bed` (rush, roar, whistle, flutter, buffet off the
+- **The beds** (`kits/skier/app/`): `wind_bed` (rush, roar, whistle, flutter, buffet off the
   air, the tuck and a crosswind), `snow_bed` (hiss, powder hush, edge tear, chatter, skid rasp
   off the packed share, the edge, the skid and the pair), `ride_bed` (the skier's state turned
   into both voices and steered on two racks). Pure functions of the moment; the rack steers.

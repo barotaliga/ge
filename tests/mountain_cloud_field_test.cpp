@@ -1,4 +1,4 @@
-// genres/mountain/app/cloud_field.hpp: a clear sky and a fog stand no layers and every lid one
+// kits/mountain/app/cloud_field.hpp: a clear sky and a fog stand no layers and every lid one
 // full sheet; a lid picked by hand turns the weather to a deck; each broken sky its own (heaps
 // under high streaks; taller heaps under a rippled sheet; streaks over a veil), each within its
 // bands over the valley floor; the same map deals the same sky and another seed another; the wind

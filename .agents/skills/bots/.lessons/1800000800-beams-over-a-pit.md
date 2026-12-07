@@ -1,7 +1,7 @@
 ---
 title: A narrow walk over a deep pit is a beam, walked at half pace with the look held at its corners
 date: 2026-11-30
-scope: genres/shooterbots/nav_harm.cpp
+scope: kits/shooterbots/nav_harm.cpp
 concepts: [beam, narrow-walkway, nav-mark-beams, lipwalk, brinkline, sidebrink, e1m6, zombie, e1m3]
 ---
 

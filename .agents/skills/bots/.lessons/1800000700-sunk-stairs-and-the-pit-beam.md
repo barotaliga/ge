@@ -1,7 +1,7 @@
 ---
 title: A stair of doors that sink for good is floor where they sink to, and e1m6's pit is crossed on a beam
 date: 2026-11-30
-scope: genres/shooterbots/map_nav.cpp
+scope: kits/shooterbots/map_nav.cpp
 concepts: [sunk-step, sunk-stair, sinking-stair, pillar, e1m6, e1m3, mover, beam, trap-pit]
 ---
 

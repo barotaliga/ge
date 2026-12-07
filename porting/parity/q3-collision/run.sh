@@ -2,7 +2,7 @@
 # Copyright (C) 2026 the gameengine2 authors (GPL-2.0-or-later)
 #
 # THE 46 COLLISION PARITY CHECK (a working-area tool, porting/README.md): every query original.c
-# makes on a map, answered by Quake III Arena's own collision code and by genres/brush's tracer
+# makes on a map, answered by Quake III Arena's own collision code and by kits/brush's tracer
 # (`brush trace`), and the two answer files held to each other by text: every float by its bits.
 # Also every curved patch's solid (planes, facets, borders).
 # One place is asked about by hand: `original <map.bsp> <cases> --near <x> <y> <z> <reach>` (built

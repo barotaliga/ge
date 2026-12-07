@@ -7,7 +7,7 @@
 //   qc trace <progs> --function=<name> [...]       every call with arguments and return
 //   qc profile <progs> --function=<name> [...]     statements and calls per function
 //
-// The bodies are the progs plugin's `qc` tool (genres/progs/tool.hpp), which the engine does not
+// The bodies are the progs plugin's `qc` tool (kits/progs/tool.hpp), which the engine does not
 // link, so each row names the tool "qc" and runs it through `Call::tool`: `ge` builds the game
 // repo's `progs` executable and hands it the words; a game's CLI that links the plugin calls the
 // tool in its own process. The tool answers with its text, then `@qc finding`, `@qc summary` and
