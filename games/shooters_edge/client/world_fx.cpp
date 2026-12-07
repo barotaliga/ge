@@ -1137,6 +1137,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     const uint8_t kind = ge::classic::q2_blast_kind(code);
+    s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
     const bool no_specks = ge::classic::q2_no_blast_specks(s.on.q2, kind);
     const bool no_ball = ge::classic::q2_no_blast_ball(s.on.q2, kind);
     if (s.on.explosions) {
@@ -1405,6 +1406,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
         break;
       }
       case EffectKind::blood: {
+        note_blow(l, s, e, p, eye_map, t);             // what pushes a limp body (v_ragdoll)
         const bool arc = e.code == 13 && !l.campaign;  // a match's beam's blood
         // A program's own burst (a campaign's `particle`): its count of drops thrown along its
         // way at 15 times it, units a second; a match's blood: 20 hanging drops a count.
@@ -1821,6 +1823,15 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   if (l.own > 0) glow(mine, p.origin);
 
   step_screen(l, s, dt, out);
+  // The limp bodies' world: the blows still pushing, the map's point hull (Quake's family).
+  std::erase_if(s.blows, [t](const LimpBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
+  out.blows = s.blows;
+  out.hull = nullptr;
+  if (l.map != nullptr && !l.map->bsp.world.models.empty() &&
+      (l.map->bsp.map.family == ge::brush::Family::v29 ||
+       l.map->bsp.map.family == ge::brush::Family::bsp2) &&
+      l.map->bsp.world.models[0].hulls[0].nodes != nullptr)
+    out.hull = &l.map->bsp.world.models[0].hulls[0];
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {
