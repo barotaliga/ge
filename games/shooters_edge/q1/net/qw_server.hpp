@@ -468,6 +468,9 @@ struct QwServer {
   int64_t lag_rewinds = 0;
   MultiviewRecorder* mvd = nullptr;         // a multiview recording running (qw_record.hpp)
   std::vector<MultiviewRecorder*> streams;  // the relays' live streams (qw_qtv.hpp)
+  // Each player's refire end as the recording's commands track last saw it: a rise is a shot
+  // (qw_game_tv.cpp `qw_tv_commands`).
+  float tv_refire[sh::kMaxClients] = {};
   PovRecorder* pov = nullptr;  // every player's own recording (sv_demo_pov, qw_pov_record.hpp)
   std::shared_ptr<PovRecorder>
       pov_kept;  // the one `qw_pov_set` made (kept when off: its files still due)
