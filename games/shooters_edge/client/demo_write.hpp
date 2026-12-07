@@ -36,6 +36,9 @@ struct DemoScript {
   int rockets = 25;
   // Multiview: lines the server stuffed to everyone, each after its frame's record (frame, line).
   std::vector<std::pair<size_t, std::string>> stuffed;
+  // Client recording: lines printed at the chat level after a frame (frame, line), as
+  // "(name): text\n" a team line.
+  std::vector<std::pair<size_t, std::string>> printed;
 };
 
 // The single-player demo: the music track line, a signon block, a block a frame, a disconnect.

@@ -201,7 +201,8 @@ TEST(the_view_on_an_open_floor) {
   const size_t high = ground + 4 + 2 * size_t{sb::kNetGridSide} * sb::kNetGridSide;
   CHECK(std::fabs(v[high]) < 1e-3f && v[high + 1] == 0);
   const size_t arms = high + 2 + sb::kNetMatchInputs;
-  CHECK(arms + sb::kNetArmsInputs + sb::kNetTalkInputs == size_t{sb::kNetInputs});
+  CHECK(arms + sb::kNetArmsInputs + sb::kNetTalkInputs + sb::kNetSpotInputs ==
+        size_t{sb::kNetInputs});
   for (int k = 0; k < sb::kNetMatchInputs; ++k) CHECK(v[high + 2 + static_cast<size_t>(k)] == 0);
   for (int k = 0; k < sb::kNetArmsInputs; ++k) CHECK(v[arms + static_cast<size_t>(k)] == 0);
   // His arms told: the shotgun and the rocket launcher, 25 shells, 250 rockets (held to 2).

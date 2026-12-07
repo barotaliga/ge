@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/nav.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/demo_write.hpp"
@@ -51,6 +52,29 @@ TEST(a_client_recordings_commands_are_exposed_frame_by_frame) {
   CHECK(frames >= 600);
   CHECK(commands >= 600);
   CHECK(angles_match);
+}
+
+TEST(a_mates_place_is_found_by_a_word_of_the_maps_loc_names) {
+  // A mate sees an enemy "at bridge stairs"; the map's .loc file names the place
+  // "bridge-low": one word of the phrase is a part of the name, found only with the file.
+  cl::DemoScript script = cl::loop_script("halls", {256, 192, 24}, 120, 200);
+  script.printed.push_back({100, "(mate): enemy at bridge stairs\n"});
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(cl::write_client_demo(script), d, error), error.c_str());
+  cl::RowRead without;
+  CHECK_MSG(cl::demo_row_tracks(d, without, error), error.c_str());
+  CHECK(without.lines == 1 && without.lines_placed == 1 && without.lines_found == 0);
+  int asked = 0;
+  const cl::RowLocs locs = [&](const std::string& map, ge::shooter::Locs& out) {
+    ++asked;
+    CHECK(map == "halls");
+    ge::classic::parse_locs("4096 1536 192 bridge$loc_name_separatorlow\n", out);
+  };
+  cl::RowRead with;
+  CHECK_MSG(cl::demo_row_tracks(d, with, error, locs), error.c_str());
+  CHECK(asked == 1);
+  CHECK(with.lines == 1 && with.lines_found == 1);
 }
 
 TEST(a_scripted_walk_reads_into_samples_and_rows) {

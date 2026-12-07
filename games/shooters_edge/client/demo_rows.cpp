@@ -10,6 +10,7 @@
 #include "shooters_edge/client/demo_rows.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -77,7 +78,8 @@ struct NamedSpot {
   bool item = false;
 };
 
-std::vector<NamedSpot> named_spots(const DemoState& s, const std::vector<DemoEntity>& baselines) {
+std::vector<NamedSpot> named_spots(const DemoState& s, const std::vector<DemoEntity>& baselines,
+                                   const sh::Locs& filed) {
   std::vector<NamedSpot> out;
   for (const DemoEntity& e : baselines) {
     if (e.model <= 0 || static_cast<size_t>(e.model) >= s.models.size()) continue;
@@ -89,6 +91,7 @@ std::vector<NamedSpot> named_spots(const DemoState& s, const std::vector<DemoEnt
       }
   }
   for (const sh::Loc& l : s.places.points) out.push_back({l.name, l.at, false});
+  for (const sh::Loc& l : filed.points) out.push_back({l.name, l.at, false});
   return out;
 }
 
@@ -103,9 +106,27 @@ std::string fold_word(std::string_view w) {
   return out;
 }
 
+// The words of a name or a phrase, folded (`fold_word`), split where it is not a letter or digit
+// ("bridge-low" "bridge" "low").
+std::vector<std::string> words_of(std::string_view text) {
+  std::vector<std::string> out;
+  std::string w;
+  for (const char c : std::string(text) + " ") {
+    const std::string f = fold_word(std::string_view(&c, 1));
+    if (!f.empty()) {
+      w += f;
+    } else if (!w.empty()) {
+      out.push_back(w);
+      w.clear();
+    }
+  }
+  return out;
+}
+
 // Where the place a line names is: its place word (else its item word) as a place name the
-// recording carries, else as an item, else an item's word it begins with ("rawater": the red
-// armour's place); of several, the one nearest `near`. False when none is found.
+// recording carries (or the map's `.loc` file), else as an item, else an item's word it begins
+// with ("rawater": the red armour's place), else one of its words as one part of a place's name
+// or an item ("on bridge": "bridge-low"); of several, the one nearest `near`. False when none is.
 bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
                      const sh::Vec3f& near, sh::Vec3f& out) {
   const std::string word = fold_word(said.loc.empty() ? said.item : said.loc);
@@ -141,7 +162,21 @@ bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
     for (const NamedSpot& n : spots)
       if (n.item && n.name.size() > item.size() && word.compare(0, n.name.size(), n.name) == 0)
         item = n.name;
-  return !item.empty() && nearest([&](const NamedSpot& n) { return n.item && n.name == item; });
+  if (!item.empty() && nearest([&](const NamedSpot& n) { return n.item && n.name == item; }))
+    return true;
+  // One word of a longer phrase ("on bridge", "geno rl") as one part of a place's name ("bridge"
+  // of "bridge-low") or as an item; the last word first (people put the place last).
+  const std::vector<std::string> said_words = words_of(said.loc.empty() ? said.item : said.loc);
+  for (auto w = said_words.rbegin(); w != said_words.rend(); ++w) {
+    if (nearest([&](const NamedSpot& n) {
+          if (n.item) return n.name == *w;
+          for (const std::string& part : words_of(n.name))
+            if (part == *w) return true;
+          return false;
+        }))
+      return true;
+  }
+  return false;
 }
 
 // The team lines of a frame (prints at the chat level, "(name): text") his mates said, heard
@@ -299,7 +334,7 @@ sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
   return m;
 }
 
-bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
+bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error, const RowLocs& locs) {
   out = {};
   if (opened.state.format != DemoFormat::client) {
     error =
@@ -316,6 +351,8 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   sb::NetTalk talk;
   std::vector<NamedSpot> spots;  // the level's named places, once its items are known
   size_t spotted = 0;  // the baselines the spots were made from (they come over several frames)
+  sh::Locs filed;      // the level's `.loc` file's places (`locs`)
+  std::string filed_map;
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -337,8 +374,14 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       spots.clear();
       spotted = 0;
     }
+    if (locs && !s.map.empty() && s.map != filed_map) {
+      filed = {};
+      filed_map = s.map;
+      locs(s.map, filed);
+      spotted = SIZE_MAX;  // the spots again, with the file's places
+    }
     if (d.baselines.size() != spotted && !s.models.empty()) {
-      spots = named_spots(s, d.baselines);
+      spots = named_spots(s, d.baselines, filed);
       spotted = d.baselines.size();
     }
     RowTrack& track = out.tracks.back();

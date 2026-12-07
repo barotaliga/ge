@@ -40,6 +40,7 @@
 #include "shooter/pmove.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/demo_write.hpp"
@@ -230,6 +231,21 @@ void run(gl::Lab& lab) {
   }
 
   Maps maps{lab.arg("basedir"), lab.arg("game"), {}};
+  // `--locs`: a folder of `<map>.loc` files, the places mates name (else the install's `locs/`).
+  const std::string locs_dir = lab.arg("locs");
+  const cl::RowLocs locs = [&](const std::string& map, ge::shooter::Locs& out) {
+    std::vector<std::string> tries;
+    if (!locs_dir.empty()) tries.push_back(locs_dir + "/" + map + ".loc");
+    if (!maps.basedir.empty())
+      tries.push_back(maps.basedir + "/" + maps.game + "/locs/" + map + ".loc");
+    for (const std::string& path : tries) {
+      const std::vector<uint8_t> text = la::read_whole(path);
+      if (text.empty()) continue;
+      ge::classic::parse_locs(
+          std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out);
+      return;
+    }
+  };
   std::map<std::string, MapTally> tally;
   std::vector<Stretch> stretches;
   sb::NetScratch scratch;
@@ -255,7 +271,7 @@ void run(gl::Lab& lab) {
       continue;
     }
     cl::RowRead rr;
-    if (!cl::demo_row_tracks(d, rr, error)) {
+    if (!cl::demo_row_tracks(d, rr, error, locs)) {
       if (broken++ < 3) lab.note(std::string("skipped ").append(name).append(": ").append(error));
       continue;
     }
@@ -482,6 +498,8 @@ const gl::LabSpec kSpec{
          "a folder holding the game folder the recordings' maps are read from (empty: the "
          "fixture halls)"},
         {"game", "id1", "the game folder under --basedir"},
+        {"locs", "",
+         "a folder of <map>.loc files naming the maps' places (empty: <basedir>/<game>/locs)"},
         {"rows", "", "a path: the rows written as a rows file for the trainer"},
         {"net", "", "a .genet file: held against the rows and put at the controls"},
         {"drives", "6", "with --net: the longest stretches driven"},

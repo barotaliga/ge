@@ -51,6 +51,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -90,7 +91,8 @@ struct RowRead {
   int64_t frames = 0, commands = 0;
   double seconds = 0;
   // His mates' team lines heard, those that say something of a place (`net_spot_of`), and those
-  // whose place was found on the map (an item the recording shows, a place name it carries).
+  // whose place was found on the map (an item the recording shows, a place name it carries or the
+  // map's `.loc` file names: `RowLocs`).
   int64_t lines = 0, lines_placed = 0, lines_found = 0;
 };
 
@@ -110,9 +112,14 @@ struct RowSet {
   int64_t rows() const { return static_cast<int64_t>(picks.size()) / ge::shooterbots::kNetHeads; }
 };
 
+// A map's place names from outside the recording (its `.loc` file: the game's `locs/<map>.loc`, or
+// a folder of them), added to `out`; the reader asks once a level. Empty: the recording's alone.
+using RowLocs = std::function<void(const std::string& map, ge::shooter::Locs& out)>;
+
 // `opened` (a client recording as `open_demo` left it) read to its end. False with the reason
 // and the next step when it is another format or a frame does not read.
-bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error);
+bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error,
+                     const RowLocs& locs = {});
 // `track`'s rows in `world` (its map's), added to `out`.
 void rows_of_track(const ge::shooter::MoveWorld& world, const RowTrack& track, RowSet& out);
 // The rows file's header, and `rows` as its rows.
