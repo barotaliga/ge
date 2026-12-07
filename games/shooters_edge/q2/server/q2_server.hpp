@@ -387,6 +387,10 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   // frame that presses attack, else at the frame's end (`stepped` says which).
   SqHand hand;
   bool stepped = false;
+  // The shots made so far and the weapon that made the last (SqWeapon), for the recording's
+  // commands track: a count that rose since it was last read is a shot on that frame.
+  uint32_t shots_made = 0;
+  int shot_weapon = -1;
   int killer = -1;  // the slot that killed him last; his own for a suicide, -1 the world
   // The powerups in use (level time each ends; 0 none), the silencer's shots left, power armour
   // switched on, and the body's state the frame reads: his air, the next drowning blow and its

@@ -1359,6 +1359,10 @@ const gs::ServerGame& make() {
       const Q3Serve& serve = of(state).serve;
       out.insert(out.end(), serve.commands.begin(), serve.commands.end());
     };
+    // The weapons a command names (`PlayerCommand::weapon`, `fired`), numbered as the game's own.
+    s.command_weapons =
+        "gauntlet machinegun shotgun grenade_launcher rocket_launcher lightning railgun plasma "
+        "bfg grappling_hook";
     s.command_buttons =
         "attack talk use_holdable gesture walking affirmative negative get_flag guard_base "
         "patrol follow_me any";

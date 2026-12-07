@@ -210,8 +210,15 @@ void arrived(Q3Serve& s, int n, const gc::Q3Command& cmd) {
   c.move[1] = cmd.right_move;
   c.move[2] = cmd.up_move;
   c.select = cmd.weapon;
-  s.commands.push_back(c);
+  // The move runs now: the weapon in hand after it, and a shot when it fired (its fire event).
+  const gc::Q3PlayerState& ps = s.game->clients[n].ps;
+  const int32_t before = ps.event_sequence;
   sv::q3_client_command_arrived(*s.game, n, cmd);
+  c.weapon = ps.weapon > 0 ? uint32_t(ps.weapon) : 0u;
+  for (int32_t k = before; k < ps.event_sequence && k - before < gc::kQ3MaxPlayerEvents; k++)
+    if ((ps.events[k % gc::kQ3MaxPlayerEvents] & ~gc::kQ3EventBits) == gc::kQ3EvFireWeapon)
+      c.fired = c.weapon;
+  s.commands.push_back(c);
 }
 
 void take_events(Q3Serve& s) {
