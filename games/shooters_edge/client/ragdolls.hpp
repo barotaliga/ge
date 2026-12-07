@@ -1,0 +1,135 @@
+// THE DEAD FALL LIMP (v_ragdoll): a monster or a player that starts to die is drawn as a limp body
+// (engine/ragdoll) instead of its death animation. The body takes the pose, place and speed the
+// figure had on the frame its death began, the blows that killed it (a round's way and weight, a
+// blast's push from where it went off), and falls in the map's world under the game's gravity.
+//
+// - WHO FALLS: a model of the table (`ragdoll_shape_of`: each figure's shape by its file) whose
+//   frame turns to one of the first two frames of a death run (app/figure_frames.hpp's kinds). A
+//   figure first seen further into its death, or past the bodies a model keeps
+//   (`kRagdollBodies`), dies as the game animates it. A body is dropped when its entity is gone,
+//   wears another model (gibbed) or leaves its death frames (a player respawned).
+// - THE BLOWS (`LimpBlow`): every round that drew blood and every explosion of the last second,
+// kept by
+//   the effects (world_fx.hpp). At its death a body takes those near it; while it lies, each new
+//   one near it, so a corpse shot again moves again.
+// - THE WORLD: the map's point hull (Quake's family), a ball the size of each bone swept through
+//   it; one that died on something that moves (a lift, a bridge: no map under its feet) lies on a
+//   level ground at its feet's height. A map of another family has no ragdolls yet.
+// - DRAWN: each model that can fall carries spare frames after its own (`kRagdollFrames`, two a
+//   body: this frame's pose and the last frame's, for the motion the temporal resolve reads), its
+//   vertices written each frame the body moves, posed in the world about the place it died.
+//
+// ge:summary Shooter's Edge's limp bodies at death (v_ragdoll): who falls, the blows, the drawing
+// ge:keywords ragdoll ragdolls v_ragdoll limp-body corpse death blow knockback spare-frames
+// ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow
+// ge:skill shooter morph
+// ge:test tests/shooters_edge_ragdolls_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "gpu/device.hpp"
+#include "ragdoll/body.hpp"
+#include "ragdoll/shapes.hpp"
+#include "ragdoll/skin.hpp"
+#include "render/morph.hpp"
+#include "shooter/hull.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
+
+namespace shooters_edge::client {
+
+// A blow the world took: a round into a body or an explosion, world m.
+struct LimpBlow {
+  double at[3] = {0, 0, 0};
+  double dir[3] = {0, 0, 0};  // unit, the round's way; a blast's: none (pushes away from `at`)
+  double speed = 0;           // m/s it gives a whole body it strikes full on
+  double reach = 0;           // m: a body further than this from `at` takes none
+  double t = 0;               // when, the effects' clock
+  bool blast = false;         // falls off with distance, pushes away and up
+};
+inline constexpr double kBlowKeepS = 1;  // how long the effects keep a blow
+// The classic games' gravity, units/s^2 (their sv_gravity's default), the bodies' own.
+inline constexpr double kGravityUnits = 800;
+
+// The blow a round of kind `by` (`count` pellets or drops) gives, at `at` along `dir` (world).
+LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
+                    double t);
+// An explosion's blow at `at` (world m).
+LimpBlow blast_blow(const double at[3], double t);
+
+// The shape a figure falls as, by its model's file; null: it keeps its death animation.
+const ge::ragdoll::Shape* ragdoll_shape_of(std::string_view path);
+// For each frame (by its name), its place in a run of death frames: 1 the first, 2 the second...;
+// 0 not a death frame.
+std::vector<uint8_t> death_steps(std::span<const std::string> names);
+
+inline constexpr uint32_t kRagdollBodies = 8;  // falling at once, a model
+inline constexpr uint32_t kRagdollFrames = 2 * kRagdollBodies;
+
+// One figure this frame, as the model drawing knows it.
+struct RagdollIn {
+  int entity = 0, modelindex = 0;
+  uint32_t model = 0;  // the morph model drawn (a skin of the kind)
+  uint32_t spare = 0;  // that model's first spare frame
+  uint8_t step = 0;    // the death step of the frame it is going to (death_steps)
+  const ge::ragdoll::Shape* shape = nullptr;
+  // The CPU copy of the morph model's frames (what shadows and wounds read): its spare frame is
+  // written with the GPU's.
+  ge::render::MorphModel* mesh = nullptr;
+  uint64_t base = 0;                            // the model's first vertex in the morph buffer
+  const ge::render::MorphPose* pose = nullptr;  // as the animation draws it this frame
+  const ge::render::MorphPose* last = nullptr;  // as it was drawn a frame ago; null: none
+};
+
+struct RagdollWorld {
+  const ge::shooter::Hull* hull = nullptr;  // the map's point hull (Quake's family); null: none
+  std::span<const LimpBlow> blows;
+  double gravity_m = 20;  // m/s^2 (kGravityUnits in metres)
+};
+
+struct Ragdoll {
+  int entity = 0, modelindex = 0;
+  uint32_t model = 0, slot = 0;
+  ge::ragdoll::Body body;
+  ge::ragdoll::Skin skin;
+  double place[3] = {0, 0, 0};  // the world point the frames are written about
+  double born_t = 0, blows_t = 0;
+  int64_t steps = 0;
+  uint32_t flip = 0;      // the spare frame written last, 0 or 1
+  uint32_t written = 0;   // frames written since it last moved (asleep: none past two)
+  float normal_sign = 1;  // the triangles' winding toward the outside
+  // Died on something that moves (no map under its feet): it lies on a level ground at this height.
+  bool ground = false;
+  double ground_y = 0;
+  uint64_t seen = 0;
+};
+
+struct Ragdolls {
+  std::vector<Ragdoll> bodies;
+  std::unordered_map<uint32_t, uint32_t> used;  // a morph model's slots taken, a bit each
+  uint64_t frame = 0;
+  double t = 0, dt = 0;  // this frame's clock and the step from the last
+  // Scratch.
+  std::vector<ge::core::Vec3> verts, normals;
+  std::vector<uint32_t> packed;
+};
+
+// A new frame: the bodies not drawn last frame are dropped.
+void begin_ragdolls(Ragdolls& r, double t);
+// Whether `entity` lies as a limp body (as of the last frame drawn).
+bool ragdoll_falling(const Ragdolls& r, int entity);
+// Every body dropped (a new map, ragdolls off).
+void clear_ragdolls(Ragdolls& r);
+// The figure `in` this frame: falling, its body stepped to `t`, its pose written into one of its
+// spare frames of `morph`, and `pose` set to draw it (that frame, about the place it died). False:
+// drawn as the game animates it.
+bool ragdoll_pose(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
+                  const RagdollWorld& world, const RagdollIn& in, double t,
+                  ge::render::MorphPose& pose);
+
+}  // namespace shooters_edge::client

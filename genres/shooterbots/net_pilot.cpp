@@ -79,6 +79,8 @@ int net_pilot_weapon(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f ve
     self.goal_near = self.goal_far = origin;
   self.match = p.match;
   self.arms = p.arms;
+  self.talk = p.talk;
+  self.now = p.now;
   net_view(world, self, p.view);
   net_run(*p.net, p.view, p.scores, p.scratch);
   // The fire head sits after the move's nine scores and the jump's two; its pick 0 holds.
@@ -144,6 +146,8 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     self.goal_far = far;
     self.match = p.match;
     self.arms = p.arms;
+    self.talk = p.talk;
+    self.now = p.now;
     net_view(world, self, p.view);
     net_run(*p.net, p.view, p.scores, p.scratch);
     p.held = net_draw(p.scores, p.rng);

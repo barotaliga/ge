@@ -365,7 +365,9 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
   int32_t v = m.i32();
   for (int i = 0; i < 8 && !m.bad; i++, v = m.i32()) {
     const uint32_t tag = static_cast<uint32_t>(v);
-    if (tag == kFamilyFte)
+    // Some 2007 recorders wrote the extensions' tag with its first byte lost; the other three
+    // bytes and the flags after it are the tag's own.
+    if (tag == kFamilyFte || (tag & 0xFFFFFF00u) == (kFamilyFte & 0xFFFFFF00u))
       d.ext_fte = static_cast<uint32_t>(m.i32());
     else if (tag == kFamilyMvd)
       d.ext_mvd = static_cast<uint32_t>(m.i32());
@@ -375,10 +377,12 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
       break;
   }
   s.protocol = v;
-  // 26 differs from 28 only in the command inside a player's info; 27 is read as 28.
-  if (v < 26 || v > 28) {
+  // 26 differs from 28 only in the command inside a player's info, 25 also in the sound and model
+  // lists (no start before the names, no next chunk after), 24 also has no movement settings in
+  // its server data; 27 is read as 28.
+  if (v < 24 || v > 28) {
     error = "the server data names protocol " + std::to_string(v) +
-            ", and only protocol 26 to 28 recordings can be played";
+            ", and only protocol 24 to 28 recordings can be played";
     return false;
   }
   m.i32();  // the spawn count
@@ -392,8 +396,8 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
     d.recorder_watches = (slot & 128) != 0;
     d.unmatched_since = -1;
   }
-  s.title = m.str();       // the level's title
-  m.skip(size_t{10} * 4);  // the movement settings
+  s.title = m.str();                    // the level's title
+  if (v >= 25) m.skip(size_t{10} * 4);  // the movement settings
   s.levels++;
   s.light_styles = {};
   s.places = {};
@@ -418,13 +422,15 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
   return true;
 }
 
-void name_list(DemoMsg& m, std::vector<std::string>& list, bool wide_start) {
-  size_t at = static_cast<size_t>(wide_start ? m.u16() : m.u8()) + 1;
+// A precache list's chunk: where it starts, the names, where the next chunk starts (0: the last).
+// Before protocol 26 (`whole`) the list came in one piece: the names alone, from 1.
+void name_list(DemoMsg& m, std::vector<std::string>& list, bool wide_start, bool whole) {
+  size_t at = whole ? 1 : static_cast<size_t>(wide_start ? m.u16() : m.u8()) + 1;
   for (std::string name = m.str(); !name.empty() && !m.bad; name = m.str(), at++) {
     if (list.size() <= at) list.resize(at + 1);
     list[at] = name;
   }
-  m.u8();  // where the next chunk starts, or 0
+  if (!whole) m.u8();
 }
 
 bool temp_entity(DemoMsg& m, const Wire& w, DemoState& s, std::string& error) {
@@ -743,7 +749,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         break;  // nails with their numbers
       case 45:
       case 60:  // modellist (60: a 16-bit start)
-        name_list(m, s.models, id == 60);
+        name_list(m, s.models, id == 60, s.protocol < 26);
         if (s.models.size() > 1 && s.map.empty()) s.map = map_of_model(s.models[1]);
         {
           const auto pm = std::find(s.models.begin(), s.models.end(), "progs/player.mdl");
@@ -752,7 +758,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         break;
       case 46:
       case 56:
-        name_list(m, s.sounds, id == 56);
+        name_list(m, s.sounds, id == 56, s.protocol < 26);
         break;
       case 47:
       case 48:
@@ -795,6 +801,9 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         if (read_voice(m, v)) s.voice.push_back(std::move(v));
         break;
       }
+      case 83:       // a proxy's voice frame (recordings made through one, about 2001): a sequence
+        m.skip(34);  // byte and 33 bytes of compressed speech, not played
+        break;
       case 78:
         m.u8();
         m.str();

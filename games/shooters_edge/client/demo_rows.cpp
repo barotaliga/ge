@@ -17,6 +17,8 @@
 
 #include "core/deflate.hpp"
 #include "core/inflate.hpp"
+#include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/client/demo_caption.hpp"
 
 namespace shooters_edge::client {
 
@@ -51,6 +53,25 @@ int fire_slot(int impulse, const int32_t (&stats)[kStatCount]) {
   if (impulse >= 1 && impulse <= 8) return impulse;
   const int k = slot_of_item(stats[kStatActiveWeapon]);
   return k > 0 ? k : -1;
+}
+
+// The team lines of a frame (prints at the chat level, "(name): text") his mates said, heard
+// into `talk` at the frame's time; his own are what he decided, not what he was told.
+void hear_team(const DemoState& s, const std::string& me, sb::NetTalk& talk) {
+  for (const DemoPrint& p : s.prints) {
+    if (p.level != 3) continue;
+    const std::string text = plain_text(p.text);
+    size_t at = 0;
+    while (at < text.size()) {
+      const size_t end = std::min(text.find('\n', at), text.size());
+      std::string name, said;
+      if (shooters_edge::bots::split_team_line(std::string_view(text).substr(at, end - at), name,
+                                               said) &&
+          name != me)
+        sb::net_hear(talk, shooters_edge::bots::parse_say(said), s.time);
+      at = end + 1;
+    }
+  }
 }
 
 sb::NetArms arms_of(const int32_t (&stats)[kStatCount]) {
@@ -187,6 +208,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   bool have_frame = false, have_cmd = false, cut = true;
   MatchClock clock;
   sb::NetMatch match;
+  sb::NetTalk talk;
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -204,6 +226,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_cmd = false;
       cut = true;
       clock = {};
+      talk = {};
     }
     RowTrack& track = out.tracks.back();
     if (track.map.empty()) track.map = s.map;
@@ -237,6 +260,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
         m.action.yaw_rate = turn(last_angles.y, c.angles.y) / dt;
         m.action.pitch_rate = turn(last_angles.x, c.angles.x) / dt;
         m.match = match;
+        m.talk = talk;
         m.segment = track.segments - 1;
         track.samples.push_back(m);
       }
@@ -244,6 +268,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_cmd = true;
     }
     match = match_of(s, s.player, clock);
+    hear_team(s, plain_text(out.player), talk);
     if (!playing) {
       cut = true;
       have_frame = false;
@@ -287,6 +312,8 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         self.goal_far = v[far].origin;
         self.match = v[i].match;
         self.arms = v[i].arms;
+        self.talk = v[i].talk;
+        self.now = v[i].t;
         const size_t at = out.views.size();
         out.views.resize(at + static_cast<size_t>(sb::kNetInputs));
         sb::net_view(world, self, std::span<float>(out.views).subspan(at));

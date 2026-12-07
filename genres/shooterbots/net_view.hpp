@@ -31,6 +31,8 @@
 //          (last) and his frags less the best other player's over 20 (some play to be first)
 //   118..131 HIS ARMS (`NetArms`, 0 when not known): known, the weapons he carries (slots 2..8,
 //          the axe always), shells, nails, rockets, cells and his health and armour over 100
+//   132..156 HIS TEAM'S WORDS (`NetTalk`, `net_hear`): a mate's last status, alarm (danger, enemy,
+//          safe, coming), timer (an item's seconds left) and plan (take, camp, free), each by age
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
 // THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
@@ -46,12 +48,12 @@
 // takes each head's best (a rate the mean of its best bin and its two neighbours), `net_draw` draws
 // each by its odds. Pure, deterministic (floats, core's libm), allocation-free.
 //
-// ge:summary The trained bot's view and answer: 132 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 157 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
 // ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
 // ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
-// ge:keywords fire weapon-choice arms ammo
+// ge:keywords fire weapon-choice arms ammo teamsay team-words net_hear
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -63,19 +65,23 @@
 
 #include "core/prng.hpp"
 #include "shooter/world.hpp"
+#include "shooterbots/team_talk.hpp"
 
 namespace ge::shooterbots {
 
-inline constexpr uint32_t kNetViewVersion = 7;
+inline constexpr uint32_t kNetViewVersion = 8;
 inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
 inline constexpr int kNetGridSide = 5;
 inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
 inline constexpr int kNetMatchInputs = 10;
 inline constexpr int kNetArmsInputs = 14;
+inline constexpr int kNetTalkInputs = 25;
 inline constexpr int kNetInputs = 6 + kNetRays + 2 * kNetDrops + 6 + 4 +
                                   2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs +
-                                  kNetArmsInputs;
+                                  kNetArmsInputs + kNetTalkInputs;
+// How long a mate's words count, s: a status or an alarm, a plan, a timer.
+inline constexpr double kNetTalkFreshS = 30, kNetPlanFreshS = 60, kNetTimerFreshS = 120;
 inline constexpr float kNetFallReach = 2048;
 inline constexpr float kNetRayReach = 768;
 inline constexpr float kNetDropNear = 64, kNetDropFar = 192, kNetDropReach = 256;
@@ -119,12 +125,31 @@ struct NetArms {
   int shells = 0, nails = 0, rockets = 0, cells = 0, health = 0, armour = 0;
 };
 
+// What his team last said, as `net_hear` keeps it (times on the caller's clock; below 0 never).
+struct NetTalk {
+  enum class Alarm : uint8_t { none, danger, enemy, safe, coming };
+  enum class Timed : uint8_t { other, quad, pent, armour, mega };
+  double status_t = -1, alarm_t = -1, timer_t = -1, plan_t = -1;
+  int health = -1, armour = -1, ammo = -1, secs = -1, enemies = -1;
+  bool rl = false, lg = false, quad_on = false, power = false;
+  Alarm alarm = Alarm::none;
+  Timed timed = Timed::other;
+  Strategy plan = Strategy::none;
+};
+
+// A mate's line, read (`TeamWords::parse_say`), kept in `talk` as said at `t`. A status rides any
+// line that carries one (a report, a call for help); the kinds that say nothing the view reads
+// are let go.
+void net_hear(NetTalk& talk, const Said& said, double t);
+
 struct NetSelf {
   shooter::Vec3f origin, velocity;  // units, units/s
   float yaw = 0, pitch = 0;         // the view, degrees
   shooter::Vec3f goal_near, goal_far;
   NetMatch match;
   NetArms arms;
+  NetTalk talk;
+  double now = 0;  // the clock `talk`'s times are on
 };
 
 // What hands do in one command.

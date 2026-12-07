@@ -186,6 +186,97 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
     out[n++] = a.known && (a.owned >> (slot - 2) & 1u) != 0 ? 1.0f : 0.0f;
   for (const int v : {a.shells, a.nails, a.rockets, a.cells, a.health, a.armour})
     out[n++] = a.known ? std::min(static_cast<float>(v) / 100.0f, 2.0f) : 0.0f;
+  // His team's words (132..156): each part by its age, 0 once stale or never said.
+  const NetTalk& k = self.talk;
+  const auto fresh = [&](double at, double within) { return at >= 0 && self.now - at < within; };
+  const auto age = [&](double at, double within) {
+    return static_cast<float>((self.now - at) / within);
+  };
+  const auto per100 = [](int v) {
+    return v >= 0 ? std::min(static_cast<float>(v) / 100.0f, 2.0f) : 0.0f;
+  };
+  const bool status = fresh(k.status_t, kNetTalkFreshS);
+  out[n++] = status ? 1.0f : 0.0f;
+  out[n++] = status ? age(k.status_t, kNetTalkFreshS) : 0.0f;
+  out[n++] = status ? per100(k.health) : 0.0f;
+  out[n++] = status ? per100(k.armour) : 0.0f;
+  out[n++] = status && k.rl ? 1.0f : 0.0f;
+  out[n++] = status && k.lg ? 1.0f : 0.0f;
+  out[n++] = status ? per100(k.ammo) : 0.0f;
+  out[n++] = status && k.quad_on ? 1.0f : 0.0f;
+  const bool alarm = fresh(k.alarm_t, kNetTalkFreshS) && k.alarm != NetTalk::Alarm::none;
+  out[n++] = alarm ? 1.0f : 0.0f;
+  out[n++] = alarm ? age(k.alarm_t, kNetTalkFreshS) : 0.0f;
+  for (const NetTalk::Alarm kind : {NetTalk::Alarm::danger, NetTalk::Alarm::enemy,
+                                    NetTalk::Alarm::safe, NetTalk::Alarm::coming})
+    out[n++] = alarm && k.alarm == kind ? 1.0f : 0.0f;
+  out[n++] = alarm && k.enemies >= 0 ? std::min(static_cast<float>(k.enemies) / 4.0f, 2.0f) : 0.0f;
+  out[n++] = alarm && k.power ? 1.0f : 0.0f;
+  // A timer: the seconds left now (an item due back a little ago still counts), over 60.
+  const double due = k.secs - (self.now - k.timer_t);
+  const bool timer = fresh(k.timer_t, kNetTimerFreshS) && k.secs >= 0 && due > -10;
+  out[n++] = timer ? 1.0f : 0.0f;
+  out[n++] = timer ? std::clamp(static_cast<float>(due / 60.0), -1.0f, 2.0f) : 0.0f;
+  for (const NetTalk::Timed kind :
+       {NetTalk::Timed::quad, NetTalk::Timed::pent, NetTalk::Timed::armour, NetTalk::Timed::mega})
+    out[n++] = timer && k.timed == kind ? 1.0f : 0.0f;
+  const bool plan = fresh(k.plan_t, kNetPlanFreshS);
+  for (const Strategy kind : {Strategy::take, Strategy::camp, Strategy::free})
+    out[n++] = plan && k.plan == kind ? 1.0f : 0.0f;
+}
+
+void net_hear(NetTalk& talk, const Said& said, double t) {
+  const SayStatus& st = said.status;
+  if (said.kind == SayKind::report || st.health >= 0 || st.armor >= 0 || !st.weapon.empty()) {
+    talk.status_t = t;
+    talk.health = st.health;
+    talk.armour = st.armor;
+    talk.ammo = st.ammo;
+    talk.rl = st.weapon == "rl";
+    talk.lg = st.weapon == "lg";
+    talk.quad_on = st.quad;
+  }
+  NetTalk::Alarm alarm = NetTalk::Alarm::none;
+  switch (said.kind) {
+    case SayKind::help:
+    case SayKind::lost:
+    case SayKind::trap:
+      alarm = NetTalk::Alarm::danger;
+      break;
+    case SayKind::enemy:
+    case SayKind::enemy_power:
+      alarm = NetTalk::Alarm::enemy;
+      break;
+    case SayKind::safe:
+    case SayKind::took:
+      alarm = NetTalk::Alarm::safe;
+      break;
+    case SayKind::coming:
+      alarm = NetTalk::Alarm::coming;
+      break;
+    default:
+      break;
+  }
+  if (alarm != NetTalk::Alarm::none) {
+    talk.alarm_t = t;
+    talk.alarm = alarm;
+    talk.enemies = said.enemies;
+    talk.power = said.kind == SayKind::enemy_power;
+  }
+  if (said.kind == SayKind::timer && said.secs >= 0) {
+    talk.timer_t = t;
+    talk.secs = said.secs;
+    const std::string& i = said.item;
+    talk.timed = i == "quad"                           ? NetTalk::Timed::quad
+                 : i == "pent"                         ? NetTalk::Timed::pent
+                 : i == "ra" || i == "ya" || i == "ga" ? NetTalk::Timed::armour
+                 : i == "mh"                           ? NetTalk::Timed::mega
+                                                       : NetTalk::Timed::other;
+  }
+  if (said.kind == SayKind::plan && said.strategy != Strategy::none) {
+    talk.plan_t = t;
+    talk.plan = said.strategy;
+  }
 }
 
 const char* net_mode_name(NetMode mode) {

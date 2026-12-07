@@ -45,6 +45,28 @@ std::string fitted(const Font& f, float size, const std::string& text, float wid
   return text.substr(0, f.fit(text, size, std::max(0.0f, width - dots))) + "...";
 }
 
+// INLINE COLOUR CODES: `^` and a digit in a line's text set the colour of what follows it (0 black,
+// 1 red, 2 green, 3 yellow, 4 blue, 5 cyan, 6 magenta, 7 white, 8 orange, 9 grey); the code itself
+// is not drawn. Before the first code the line's own colour holds. Returns the width drawn.
+float coloured_text(DrawList& list, const Font& font, float size, float x, float baseline,
+                    std::string_view text, Color base) {
+  static constexpr std::array<uint32_t, 10> kCodes{0x000000, 0xff0000, 0x00ff00, 0xffff00,
+                                                   0x0000ff, 0x00ffff, 0xff00ff, 0xffffff,
+                                                   0xff8000, 0x808080};
+  const float x0 = x;
+  Color colour = base;
+  size_t from = 0;
+  for (size_t i = 0; i + 1 < text.size(); ++i) {
+    if (text[i] != '^' || text[i + 1] < '0' || text[i + 1] > '9') continue;
+    if (i > from) x += list.text(font, size, x, baseline, text.substr(from, i - from), colour);
+    colour = hex(kCodes[static_cast<size_t>(text[i + 1] - '0')], base.a);
+    from = i + 2;
+    ++i;
+  }
+  if (from < text.size()) x += list.text(font, size, x, baseline, text.substr(from), colour);
+  return x - x0;
+}
+
 // The cursor at `x` on the row from `top` (`row` tall, the text's baseline at `base`): the font's
 // box glyph when it has one (ConsoleStyle::cursor_glyph), else a thin bar.
 void draw_cursor(DrawList& list, const Font& font, int glyph, float size, float x, float top,
@@ -197,8 +219,8 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
         const std::string piece = l->text.substr(from, to - from);
         const float tw = font.advance(piece, text);
         list.rect({margin - 4 * s, y, tw + 8 * s, row}, style.notify_band, 3 * s);
-        list.text(font, text, margin, y + (row + ascent) * 0.5f - 1 * s, piece,
-                  style.kinds[static_cast<size_t>(l->kind)]);
+        coloured_text(list, font, text, margin, y + (row + ascent) * 0.5f - 1 * s, piece,
+                      style.kinds[static_cast<size_t>(l->kind)]);
         y += row;
       }
     }
@@ -301,8 +323,8 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
       if (l->n != sel_b.line || sel_b.column > r.to) x1 += 0.5f * font.advance("M", text);
       if (x1 > x0) list.rect({x0, y, x1 - x0, row}, style.selection);
     }
-    list.text(font, text, margin + sx, y + ascent, std::string(piece),
-              style.kinds[static_cast<size_t>(l->kind)]);
+    coloured_text(list, font, text, margin + sx, y + ascent, piece,
+                  style.kinds[static_cast<size_t>(l->kind)]);
     y += row;
   }
 
