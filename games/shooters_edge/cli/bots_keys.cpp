@@ -3,6 +3,7 @@
 // ge:summary The bots keys command: games paired by name, keys rows a game, the keys trainer run
 // ge:keywords secli bots-keys keys-rows pairing keys_games trainer report
 // ge:skill agent-interface shooterbots bots
+// ge:test tests/shooters_edge_mvd_keys_test.cpp
 #include "shooters_edge/cli/bots_keys.hpp"
 
 #include <algorithm>

@@ -42,6 +42,7 @@
 // ge:keywords pair_truth keys_view guess_track keys-rows simulation-search usercmd m82f bot-ml
 // ge:keywords hidden-keys stretch confidence
 // ge:skill shooterbots bots replay
+// ge:test tests/shooters_edge_mvd_keys_test.cpp
 #pragma once
 
 #include <array>

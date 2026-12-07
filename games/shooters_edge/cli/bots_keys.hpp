@@ -27,6 +27,7 @@
 // ge:keywords secli bots-keys keys-model mvd multiview qwd pairing keys-rows reverse-training
 // ge:keywords key-recovery held-out-games bot-ml
 // ge:skill agent-interface shooterbots bots
+// ge:test tests/shooters_edge_mvd_keys_test.cpp
 #pragma once
 
 #include <functional>

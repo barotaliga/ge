@@ -7,6 +7,7 @@
 // ge:summary mvd_keys' passes: tracks off a multiview, a client recording paired, the search, rows
 // ge:keywords mvd multiview keys-model pairing clock-offset quantized-origin search softmax
 // ge:skill shooterbots bots replay
+// ge:test tests/shooters_edge_mvd_keys_test.cpp
 #include "shooters_edge/client/mvd_keys.hpp"
 
 #include <algorithm>
