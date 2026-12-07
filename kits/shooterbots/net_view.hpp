@@ -134,7 +134,7 @@ struct NetTalk {
   bool rl = false, lg = false, quad_on = false, power = false;
   Alarm alarm = Alarm::none;
   Timed timed = Timed::other;
-  Strategy plan = Strategy::none;
+  Plan plan = Plan::none;
 };
 
 // A mate's line, read (`TeamWords::parse_say`), kept in `talk` as said at `t`. A status rides any

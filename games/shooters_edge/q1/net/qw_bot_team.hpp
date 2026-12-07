@@ -26,7 +26,7 @@
 // <name=v/...>`, `<trait> <1..10>`, `features <-name,+name,...>` (shooterbots/features.hpp); a
 // setting sets the bot up again on its next tick, its map knowledge started over), `status`, and
 // sends anything else to the server as a console line
-// (`ready`, `break`, `say hi`, `team red`). The team's STRATEGY (bots/talk.hpp `Strategy`):
+// (`ready`, `break`, `say hi`, `team red`). The team's STRATEGY (bots/talk.hpp `Plan`):
 // `plan <words>` (`plan lets take quad`, `plan camp ra and rl`, `plan free play`) is said by the
 // team's leader as typed and taken up by every bot that reads it (a person's plan line too);
 // `leader <N>` makes bot N the one who says it.
@@ -145,8 +145,7 @@ struct BotTeam {
   bool plan_said = false;  // the map plan's lines in the log
   int maps = 0;            // maps loaded
 
-  int leader =
-      0;  // the seat whose words set the team's strategy: its most experienced at the start
+  int leader = 0;  // the seat whose words set the team's plan: its most experienced at the start
   int64_t now_us = 0, ticks = 0;
   std::vector<std::string> log;  // what the process prints: the server's lines once, the console's
   size_t log_read = 0;           // the caller's place in `log`

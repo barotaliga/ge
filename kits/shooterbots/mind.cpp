@@ -556,15 +556,15 @@ bool mind_take_plan(Fighter& f, const Said& said, double t) {
   if (said.kind != SayKind::plan) return false;
   Mind& mn = f.mind;
   int32_t items[2] = {-1, -1};
-  if (said.strategy != Strategy::free) {
+  if (said.plan != Plan::free) {
     items[0] = item_named(f, said.item, nullptr);
     items[1] = said.item2.empty() ? -1 : item_named(f, said.item2, nullptr);
     if (items[0] < 0) return false;
   }
-  mn.strategy = said.strategy;
-  mn.strategy_items[0] = items[0];
-  mn.strategy_items[1] = items[1];
-  mn.strategy_t = t;
+  mn.plan = said.plan;
+  mn.plan_items[0] = items[0];
+  mn.plan_items[1] = items[1];
+  mn.plan_t = t;
   mn.claim = -1;  // claimed again off the plan at the next plan
   mn.claimed_said = false;
   return true;
@@ -1083,18 +1083,18 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   }
   // An aggressive player holds nothing: he goes where the frags are.
   if (r == Role::free && mn.claim >= 0 && !ge::shooterbots::selfish(f.traits)) r = Role::hold;
-  // The team's strategy over its own plan (above): take an item together, or camp one or two.
-  if (mn.strategy == Strategy::take && t - mn.strategy_t >= kTake_s) mn.strategy = Strategy::none;
-  if (mn.strategy == Strategy::camp && t - mn.strategy_t >= kCamp_s) mn.strategy = Strategy::none;
-  if (mn.strategy == Strategy::free) mn.strategy = Strategy::none;
-  if (mn.strategy != Strategy::none && !quad_mine && r != Role::carry) {
-    int32_t mine = mn.strategy_items[0];
-    if (mn.strategy == Strategy::camp && mn.strategy_items[1] >= 0) {
+  // the team's plan over its own plan (above): take an item together, or camp one or two.
+  if (mn.plan == Plan::take && t - mn.plan_t >= kTake_s) mn.plan = Plan::none;
+  if (mn.plan == Plan::camp && t - mn.plan_t >= kCamp_s) mn.plan = Plan::none;
+  if (mn.plan == Plan::free) mn.plan = Plan::none;
+  if (mn.plan != Plan::none && !quad_mine && r != Role::carry) {
+    int32_t mine = mn.plan_items[0];
+    if (mn.plan == Plan::camp && mn.plan_items[1] >= 0) {
       // Split by the roster's slot order: the first, third ... take the first item.
       int order = 0;
       for (const Fighter* m : f.team->members)
         if (m->slot >= 0 && m->slot < me - 1) order++;
-      if (order % 2 == 1) mine = mn.strategy_items[1];
+      if (order % 2 == 1) mine = mn.plan_items[1];
     }
     if (mine >= 0 && reachable(f, mine)) {
       if (mn.claim != mine) {
@@ -1228,7 +1228,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     why->fact("rush_ahead", rush_ahead);
     why->fact("rush_held", rush_held ? 1 : 0);
     why->fact("claim", mn.claim);
-    why->fact("strategy", static_cast<int>(mn.strategy));
+    why->fact("plan", static_cast<int>(mn.plan));
     const double due_in = q >= 0 ? due_of(f, q, t) - t : 1e30;
     const char* because = r == Role::carry ? "the quad is its own"
                           : r == Role::rush
