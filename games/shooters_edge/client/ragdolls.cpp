@@ -37,14 +37,20 @@ constexpr double kBlastLift = 0.5;    // the push's share turned upward (the flo
 constexpr double kBornBlowsS = 0.5;   // a body just dead takes the blows of this long before
 constexpr double kWayWindowS = 0.15;  // s: a figure's way is measured over this, or longer
 constexpr double kMaxSpeed = 8.0;     // m/s: the most a figure's own way lends its body
-// Once down, a body comes to rest soon and stays there rather than creeping and rocking on: after
-// kSettleAfterS on the ground its points lose kSettlePerS of their speed a second, it rests once
-// none is faster than kRestSpeed for kRestS, and at the latest kRestLatestS after it landed.
-constexpr double kSettleAfterS = 0.25;
-constexpr double kSettlePerS = 6.0;
-constexpr double kRestSpeed = 0.12;  // m/s
-constexpr double kRestS = 0.2;
-constexpr double kRestLatestS = 2.0;
+// A body is dense and soft: it lands dead, without a bounce, and its flesh soaks up the fall. From
+// the moment it lies on the ground (touching it, and no part higher than kLyingHigh of its height
+// above it) the motion of its parts against each other dies by kAbsorbPerS a
+// second (no rocking, no wobble); the body as a whole slides on only while ground friction
+// (kGripG of gravity) has not yet eaten the speed it came down with, so a fast fall slides a little
+// and a slow one stops where it lands. It rests once no point is faster than kRestSpeed for
+// kRestS, and at the latest kRestLatestS after it landed.
+constexpr double kAbsorbPerS = 10.0;
+constexpr double kGripG = 0.8;
+constexpr double kLyingHigh =
+    0.5;  // lying: no point higher above the ground than this share of its height
+constexpr double kRestSpeed = 0.15;  // m/s
+constexpr double kRestS = 0.1;
+constexpr double kRestLatestS = 1.0;
 constexpr double kGroundUp = 0.5;  // a surface whose normal is at least this far up holds a body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
@@ -322,26 +328,49 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   return b;
 }
 
-// After a step: a body on the ground loses its speed and comes to rest (the k-constants above).
+// After a step: a body that has touched ground soaks up its fall and comes to rest (the constants
+// above).
 void settle(Ragdoll& b) {
   rg::Body& body = b.body;
   const double dt = body.s.dt_s;
+  const auto n = body.points;
+  if (n <= 0) return;
   bool down = false;
-  for (int32_t i = 0; i < body.points && !down; i++) down = body.touch_n[size_t(i)].y >= kGroundUp;
-  b.ground_s = down ? b.ground_s + dt : b.ground_s;
-  if (b.ground_s < kSettleAfterS) return;
-  const double keep = std::max(0.0, 1 - kSettlePerS * dt);
-  double fastest = 0;
-  for (int32_t i = 0; i < body.points; i++) {
+  double ground = 0, top = 0;
+  for (int32_t i = 0; i < n; i++) {
     const auto k = size_t(i);
-    const Vec3 v = mul(sub(body.at[k], body.last[k]), keep);
+    top = i == 0 ? body.at[k].y : std::max(top, body.at[k].y);
+    if (body.touch_n[k].y < kGroundUp) continue;
+    ground = down ? std::min(ground, body.touch_at[k].y) : body.touch_at[k].y;
+    down = true;
+  }
+  const bool lying = down && top - ground < kLyingHigh * body.height;
+  if (!lying && b.ground_s == 0) return;  // still standing or falling: the body has not landed
+  b.ground_s += dt;
+  Vec3 mean{0, 0, 0};
+  for (int32_t i = 0; i < n; i++) mean = add(mean, sub(body.at[size_t(i)], body.last[size_t(i)]));
+  mean = mul(mean, 1.0 / n);
+  // The whole body's slide along the ground loses kGripG of gravity's speed a second while it lies.
+  Vec3 slide = mean;
+  if (down) {
+    const Vec3 flat{mean.x, 0, mean.z};
+    const double way = length(flat);
+    const double lose = kGripG * -body.s.gravity.y * dt * dt;
+    const Vec3 kept = way > lose ? mul(flat, (way - lose) / way) : Vec3{0, 0, 0};
+    slide = Vec3{kept.x, mean.y, kept.z};
+  }
+  const double keep = std::max(0.0, 1 - kAbsorbPerS * dt);
+  double fastest = 0;
+  for (int32_t i = 0; i < n; i++) {
+    const auto k = size_t(i);
+    const Vec3 v = add(slide, mul(sub(sub(body.at[k], body.last[k]), mean), keep));
     body.last[k] = sub(body.at[k], v);
     fastest = std::max(fastest, length(v) / dt);
   }
   b.rest_s = fastest < kRestSpeed ? b.rest_s + dt : 0;
   if (b.rest_s >= kRestS || b.ground_s >= kRestLatestS) {
     body.asleep = true;
-    for (int32_t i = 0; i < body.points; i++) body.last[size_t(i)] = body.at[size_t(i)];
+    for (int32_t i = 0; i < n; i++) body.last[size_t(i)] = body.at[size_t(i)];
   }
 }
 

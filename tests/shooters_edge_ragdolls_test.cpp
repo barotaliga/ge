@@ -52,7 +52,9 @@ gr::MorphModel column_figure() {
 struct Run {
   double top = 0, low = 0, x = 0;  // the body's highest and lowest point, its middle across
   bool fell = false;
-  double still_at = -1;  // when the body went to rest (s after its death); -1 never
+  double still_at = -1;   // when the body went to rest (s after its death); -1 never
+  double landed_at = -1;  // when it lay on the ground
+  double rise = 0;        // how far its middle came up again after that (a bounce), m
 };
 
 // The figure dies standing at the origin on a floor (the hull's box below y 0) and is drawn for
@@ -72,6 +74,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
   if (at != nullptr)
     for (int k = 0; k < 3; k++) standing.position[k] = at[k];
   Run out;
+  double lowest = 0;
   const int frames = int(seconds * 60);
   for (int n = 0; n <= frames; n++) {
     const double t = n / 60.0;
@@ -87,6 +90,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
     gr::MorphPose pose;
     out.fell = cl::ragdoll_pose(nullptr, nullptr, r, world, in, t, pose);
     if (!out.fell) return out;
+    if (out.landed_at < 0 && !r.bodies.empty() && r.bodies[0].ground_s > 0) out.landed_at = t;
     if (out.still_at < 0 && !r.bodies.empty() && r.bodies[0].body.asleep) out.still_at = t;
     const std::vector<float>& f = mesh.positions[pose.frame_a];
     out.top = -1e9;
@@ -98,6 +102,15 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
       out.x += pose.position[0] + f[i];
     }
     out.x /= double(f.size()) / 3;
+    double mid = 0;
+    for (size_t i = 1; i < f.size(); i += 3) mid += pose.position[1] + f[i];
+    mid /= double(f.size()) / 3;
+    if (out.landed_at >= 0 && t > out.landed_at) {
+      lowest = std::min(lowest, mid);
+      out.rise = std::max(out.rise, mid - lowest);
+    } else {
+      lowest = mid;
+    }
   }
   return out;
 }
@@ -138,7 +151,8 @@ TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
 }
 
 TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {
-  // Niclas, 2026-12-07: the bodies stop moving soon after they hit the ground.
+  // Niclas, 2026-12-07: the bodies stop moving soon after they hit the ground; a body is dense and
+  // soft, so it lands dead (no bounce) and its flesh soaks up the fall.
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error));
@@ -156,7 +170,11 @@ TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {
   brush_shot.at[2] = middle[2];
   const Run runs[4] = {fall({}, 5), fall({shot}, 5), fall({}, 5, &brushes, middle),
                        fall({brush_shot}, 5, &brushes, middle)};
-  for (const Run& run : runs) CHECK(run.still_at > 0 && run.still_at < 2.0);
+  for (const Run& run : runs) {
+    CHECK(run.landed_at > 0 && run.still_at > run.landed_at);
+    CHECK(run.still_at - run.landed_at < 1.0);
+    CHECK(run.rise < 0.03);
+  }
 }
 
 TEST(on_a_map_of_brushes_the_body_falls_onto_the_floor_and_not_through_it) {
