@@ -136,10 +136,10 @@ std::vector<fs::path> gather(const std::vector<std::string>& words, std::string&
 }
 
 // The recording's mode: `<n>on<n>` when the server plays teams (n the most players one team had
-// over the recording's first minute), else `1on1` when no more than two players were in the game,
-// else `ffa`. A player is a named slot that is not a spectator: every slot's userinfo reaches every
-// client, so the players out of sight are counted too.
-std::string mode_of(const cl::Demo& opened) {
+// over the recording's first minute), else `solo` when one player was in the game (a trick or a run
+// alone), `1on1` when two, else `ffa`. A player is a named slot that is not a spectator: every
+// slot's userinfo reaches every client, so the players out of sight are counted too.
+std::string mode_of(const cl::Demo& opened, std::string& game) {
   cl::Demo d = opened;
   std::string error;
   size_t most = 0, team_most = 0;
@@ -156,10 +156,11 @@ std::string mode_of(const cl::Demo& opened) {
     }
     most = std::max(most, n);
   }
+  game = lower(d.state.game);  // the server data's, read with the first frame
   for (const auto& [k, v] : d.state.serverinfo)
     if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0 && team_most > 0)
       return std::to_string(team_most) + "on" + std::to_string(team_most);
-  return most <= 2 ? "1on1" : "ffa";
+  return most <= 1 ? "solo" : most == 2 ? "1on1" : "ffa";
 }
 
 // Whether a recording of `mode` is one `--modes` asks for: its own word, `duel` for `1on1`, `team`
@@ -172,18 +173,30 @@ bool mode_wanted(const std::set<std::string>& wanted, const std::string& mode) {
          (team && !duel && wanted.count("team") != 0);
 }
 
+// Whether a recording of the game folder `game` is one `--games` and `--skip-games` let in: in
+// `--games` when it is given, and not in `--skip-games`. A recording that does not say its folder
+// ("") passes `--skip-games` alone.
+bool game_wanted(const std::set<std::string>& only, const std::set<std::string>& skip,
+                 const std::string& game) {
+  if (!only.empty() && only.count(game) == 0) return false;
+  return skip.count(game) == 0;
+}
+
 // A `--modes` word: `1on1`, `<n>on<n>`, `ffa`, or `duel` and `team`.
 bool mode_word(const std::string& m) {
-  if (m == "duel" || m == "team" || m == "ffa") return true;
+  if (m == "duel" || m == "team" || m == "ffa" || m == "solo") return true;
   const size_t on = m.find("on");
   return on != std::string::npos && on > 0 && m.substr(0, on) == m.substr(on + 2) &&
          m.find_first_not_of("0123456789", 0) == on && std::atoi(m.c_str()) > 0;
 }
 
 // One recording's samples: a client recording's player, or every player of a QuakeWorld server's
-// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says.
+// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says;
+// `game` the game folder the server ran (`fortress`, `ctf`, `arena`; `qw` for deathmatch on most
+// servers), lower case, "" when the recording does not say.
 bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
-               std::string& error) {
+               std::string& game, std::string& error) {
+  game.clear();
   ge::replay::StreamReader r;
   ge::replay::CommandLayout layout;
   std::string ignored;
@@ -211,7 +224,7 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
         "(only those keep players' keys today)";
     return false;
   }
-  mode = mode_of(demo);
+  mode = mode_of(demo, game);
   cl::RowRead read;
   if (!cl::demo_row_tracks(demo, read, error)) return false;
   tracks = std::move(read.tracks);
@@ -332,6 +345,7 @@ struct Maps {
 struct Entry {
   std::string key, map, mode, added, file;
   int64_t rows = 0;
+  std::string game;  // the server's game folder ("": not said, or a line from before it was kept)
 };
 
 std::vector<Entry> read_trained(const fs::path& file) {
@@ -345,7 +359,8 @@ std::vector<Entry> read_trained(const fs::path& file) {
     std::string rows;
     if (std::getline(s, e.key, '\t') && std::getline(s, e.map, '\t') &&
         std::getline(s, e.mode, '\t') && std::getline(s, rows, '\t') &&
-        std::getline(s, e.added, '\t') && std::getline(s, e.file)) {
+        std::getline(s, e.added, '\t') && std::getline(s, e.file, '\t')) {
+      std::getline(s, e.game);  // the last column, absent from older stores' lines
       e.rows = std::atoll(rows.c_str());
       out.push_back(std::move(e));
     }
@@ -418,11 +433,11 @@ std::string quoted(const std::string& s) {
 
 constexpr const char* kArchivePrefix = "archive:";
 constexpr const char* kStoreHead =
-    "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\n";
+    "# the bots' training store (secli bots train): key\tmap\tmode\trows\tadded\tfile\tgame\n";
 
 std::string line_of(const Entry& e) {
   return e.key + "\t" + e.map + "\t" + e.mode + "\t" + std::to_string(e.rows) + "\t" + e.added +
-         "\t" + e.file + "\n";
+         "\t" + e.file + "\t" + e.game + "\n";
 }
 
 // A recording's line in the store: an archive file as `archive:<item>/<file>`, a member of an
@@ -493,11 +508,14 @@ int cmd_train(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, "there is no file or folder " + missing,
                       "secli demos (lists the game folder's recordings)");
   const std::set<std::string> maps_only = list_flag(ctx, "maps"),
-                              modes_only = list_flag(ctx, "modes");
+                              modes_only = list_flag(ctx, "modes"),
+                              games_only = list_flag(ctx, "games"),
+                              games_skip = list_flag(ctx, "skip-games");
   for (const std::string& m : modes_only)
     if (!mode_word(m))
-      return gc::refuse(ctx, 2, "there is no mode " + m,
-                        "pass --modes=1on1,2on2,4on4,ffa (any of them; duel and team as well)");
+      return gc::refuse(
+          ctx, 2, "there is no mode " + m,
+          "pass --modes=1on1,2on2,4on4,ffa (any of them; duel, team and solo as well)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);
@@ -628,15 +646,20 @@ int cmd_train(gc::Ctx& ctx) {
       }
       read_new++;
       const auto began = std::chrono::steady_clock::now();
-      std::string error, mode;
+      std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
-      if (!tracks_of(std::move(bytes), tracks, mode, error)) {
+      if (!tracks_of(std::move(bytes), tracks, mode, game, error)) {
         skip(f, error);
         continue;
       }
       if (!mode_wanted(modes_only, mode)) {
         filtered++;
         progress(f, "left out, its mode is " + mode);
+        continue;
+      }
+      if (!game_wanted(games_only, games_skip, game)) {
+        filtered++;
+        progress(f, "left out, its game folder is " + (game.empty() ? "unknown" : game));
         continue;
       }
       std::map<std::string, cl::RowSet> per_map;
@@ -659,7 +682,7 @@ int cmd_train(gc::Ctx& ctx) {
       }
       for (const auto& [map, set] : per_map) {
         if (set.rows() == 0) {  // marked read, so it is not read again tomorrow
-          added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0});
+          added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), 0, game});
           continue;
         }
         const fs::path dir = rows_root / map, file = dir / (key + ".gerows");
@@ -673,7 +696,7 @@ int cmd_train(gc::Ctx& ctx) {
           return gc::refuse(ctx, 1, "cannot write " + file.string(),
                             "free disk space in the store");
         rows_files.push_back(file.string());
-        added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), set.rows()});
+        added.push_back({key, map, mode, utc("%Y-%m-%d"), label_of(f), set.rows(), game});
         counts[map].recordings_new++;
         counts[map].rows_new += set.rows();
       }
@@ -712,16 +735,17 @@ int cmd_train(gc::Ctx& ctx) {
   for (const Entry& e : trained) {
     if (!maps_only.empty() && maps_only.count(e.map) == 0) continue;
     if (!mode_wanted(modes_only, e.mode)) continue;
+    if (!game_wanted(games_only, games_skip, e.game)) continue;
     MapCount& c = counts[e.map];
     c.recordings_old++;
     if (e.rows == 0 || !drawn(e.key, e.map, seed, share)) continue;
     const fs::path file = rows_root / e.map / (e.key + ".gerows");
     if (!fs::is_regular_file(file, ec)) {
       std::vector<uint8_t> bytes;
-      std::string error, mode;
+      std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
-      const bool opened =
-          read_recording(e.file, net, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
+      const bool opened = read_recording(e.file, net, bytes) &&
+                          tracks_of(std::move(bytes), tracks, mode, game, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
         lost++;
@@ -875,6 +899,11 @@ std::vector<gc::CommandFlags> bots_train_flags() {
          "folders (and their subfolders) searched for a map the install lacks: <name>.bsp, or "
          "an archive named for it (.pak, .pk3, .zip, .7z, .rar, .lzh, .tar.gz, ...)"},
         {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
+        {"games", "<a,b>",
+         "only recordings whose server ran one of these game folders (qw, team, kteams: "
+         "deathmatch)"},
+        {"skip-games", "<a,b>",
+         "leave out recordings of these game folders (ctf, fortress, arena, frogbots ...)"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
         {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},

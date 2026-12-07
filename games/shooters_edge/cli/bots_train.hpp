@@ -32,23 +32,22 @@
 // (default the https_proxy setting). A recording's key is a hash of its bytes, so a file renamed or
 // copied twice is read once.
 //
-// THE MAPS come from the game's install (`--fs_basedir_q1`, or the install the game is set up
-// with): its search path's `maps/<name>.bsp`. `--map-dirs=<dir,dir>` names folders (searched with
-// their subfolders) for a map the install lacks: `<name>.bsp`, or an archive or packing of any
-// kind the engine reads named for it (`.pak`, `.pk3`, `.zip`, `.7z`, `.rar`, `.lzh`, `.tar.gz`,
-// `.bsp.gz` ...) holding `maps/<name>.bsp` (or the .bsp anywhere in it): a collection of maps as
-// it was downloaded. A
-// recording skipped for a missing map is not marked read, so a later run with the map finds it.
+// THE MAPS: the install's `maps/<name>.bsp` (`--fs_basedir_q1`); `--map-dirs=<dir,dir>` searches
+// folders and subfolders for one it lacks: `<name>.bsp`, or any archive the engine reads named for
+// it (`.pak`, `.pk3`, `.zip`, `.7z`, `.rar`, `.tar.gz`, `.bsp.gz` ...). A recording skipped for a
+// missing map is not marked read, so a later run with the map finds it.
 //
-// What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
-// modes' recordings (`duel` is 1on1, `team` any team size). A recording's mode is told by the
-// server's `teamplay` and the players named in its first minute: with teams, the most one team had
-// (`4on4`); without, two or fewer is `1on1`, more `ffa`. A recording left out by them is not marked
-// trained, so a later run with other filters still finds it. The old share is drawn again each day
-// (`--seed`, default the day's number).
+// WHAT IS READ: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
+// modes (`duel` 1on1, `team` any team size), told by `teamplay` and the players named in the first
+// minute: with teams the most one team had (`4on4`); else one is `solo` (a run alone), two `1on1`,
+// more `ffa`. `--games=<a,b>` keeps, `--skip-games=<a,b>` leaves out, the server's game folders
+// (ctf, fortress, arena and bots' frogbots have teams or two players too; deathmatch runs `qw`,
+// `team`, `kteams`); the folder is the store's last column (an older line has none: `--games`
+// leaves it out of the old share, `--skip-games` lets it in). A recording left out is not marked
+// trained, so other filters find it later. The old share is drawn again each day (`--seed`).
 // `--no-train` writes the rows and the store's lines alone; the trainer is found beside the
-// source tree (`--trainer` names it, `--python` the interpreter) and its own flags are passed on
-// (`--epochs`, `--width`, `--depth`, `--device`).
+// source tree (`--trainer`, `--python`) and its flags are passed on (`--epochs`, `--width`,
+// `--depth`, `--device`).
 // Each recording prints a line on stderr as it is read (its map, mode, rows and time, or why it was
 // skipped or left out), so a long run shows where it is; the answer stays on stdout.
 //
