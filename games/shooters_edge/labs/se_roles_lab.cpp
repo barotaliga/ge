@@ -5,10 +5,13 @@
 //
 // ge:summary Lab: players' roles (an area held, or roaming) and each team's plan off a recording
 // ge:keywords lab roles holding area-held team-plan camp take free multiview timeline m82h
+// ge:keywords item-clock strategy-rows
 // ge:skill shooterbots labs
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -18,6 +21,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/match_strategy.hpp"
+#include "shooterbots/net_view.hpp"
 #include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
 #include "shooters_edge/bots/talk.hpp"
@@ -148,10 +152,49 @@ void team_lines(const std::vector<cl::DemoPrint>& prints, double now, std::vecto
   }
 }
 
+// The timed items whose clocks a strategy row carries, in its column order.
+constexpr const char* kClockKinds[] = {"quad", "pent", "ra", "ya", "mh"};
+constexpr size_t kClocks = std::size(kClockKinds);
+
+// The timed items' clocks at a moment: for each kind, the seconds since the map's last one of
+// that kind was taken (0 while one stands, -1 when the map has none), off the recording's own
+// entities: an item stands while an entity with a model is on its spot.
+struct ItemClock {
+  double t = 0;
+  std::array<float, kClocks> gone{};
+};
+
+// Is an entity with a model standing on the key area's spot (the item, dropped to the floor)?
+bool item_stands(const cl::DemoState& s, const sb::KeyArea& a) {
+  for (const cl::DemoEntity& e : s.entities) {
+    if (!e.present || e.model == 0) continue;
+    const float dx = e.origin.x - a.centre.x, dy = e.origin.y - a.centre.y;
+    const float dz = e.origin.z - a.centre.z;
+    if (dx * dx + dy * dy < 24 * 24 && dz < 16 && dz > -64) return true;
+  }
+  return false;
+}
+
 bool from_recording(const std::string& path, const std::string& basedir, const std::string& game,
                     std::vector<Player>& players, std::vector<sb::KeyArea>& areas, std::string& map,
-                    std::vector<Line>& lines, std::string& error) {
+                    std::vector<Line>& lines, std::vector<ItemClock>& clocks, std::string& error) {
   map.clear();
+  cl::SearchPath files;
+  if (!cl::open_game_dir(basedir, game, files, error)) return false;
+  // The map's key areas, once its name is known (the first frame); each one's time taken.
+  const auto load_areas = [&](const std::string& name) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bsp = cl::find_file(files, "maps/" + name + ".bsp", store);
+    std::unique_ptr<cl::LoadedMap> loaded =
+        bsp.empty() ? nullptr : cl::map_from_bytes(bsp, name, error);
+    if (!loaded) {
+      error = "no maps/" + name + ".bsp under " + basedir + (error.empty() ? "" : ": " + error);
+      return false;
+    }
+    areas = key_areas(loaded->spec.entities);
+    return true;
+  };
+  std::vector<double> taken;  // by area: when its item went (-1 standing)
   std::vector<uint8_t> bytes = la::read_whole(path);
   if (bytes.empty()) {
     error = "cannot read " + path;
@@ -168,13 +211,31 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
     const cl::TimedemoStep st = cl::timedemo_step(t, error);
     if (st == cl::TimedemoStep::error) return false;
     if (st == cl::TimedemoStep::end) break;
-    if (map.empty()) map = s.map;
+    if (map.empty() && !s.map.empty()) {
+      map = s.map;
+      if (!load_areas(map)) return false;
+      taken.assign(areas.size(), -1);
+    }
     if (s.map != map) break;  // the first level only
     const double now = t.timeline.t;
     team_lines(t.heard.prints, now, lines);
     t.heard.clear();
     if (now < next || s.intermission || s.paused) continue;
     next = now + 0.1;
+    ItemClock clock{now, {}};
+    clock.gone.fill(-1);
+    for (size_t a = 0; a < areas.size(); a++) {
+      const bool stands = item_stands(s, areas[a]);
+      if (stands) taken[a] = -1;
+      if (!stands && taken[a] < 0) taken[a] = now;
+      const std::string kind = kind_of(areas[a].name);
+      for (size_t c = 0; c < kClocks; c++) {
+        if (kind != kClockKinds[c]) continue;
+        const float gone = stands ? 0.0f : static_cast<float>(now - taken[a]);
+        clock.gone[c] = clock.gone[c] < 0 ? gone : std::min(clock.gone[c], gone);
+      }
+    }
+    clocks.push_back(clock);
     for (size_t k = 0; k < s.players.size() && k < 32; k++) {
       const cl::DemoEntity& p = s.players[k];
       if (!p.present || s.spectator[k] || p.dead || s.names[k].empty()) continue;
@@ -194,17 +255,10 @@ bool from_recording(const std::string& path, const std::string& basedir, const s
       players[static_cast<size_t>(index[k])].frags.push_back(s.frags[k]);
     }
   }
-  cl::SearchPath files;
-  if (!cl::open_game_dir(basedir, game, files, error)) return false;
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> bsp = cl::find_file(files, "maps/" + map + ".bsp", store);
-  std::unique_ptr<cl::LoadedMap> loaded =
-      bsp.empty() ? nullptr : cl::map_from_bytes(bsp, map, error);
-  if (!loaded) {
-    error = "no maps/" + map + ".bsp under " + basedir + (error.empty() ? "" : ": " + error);
+  if (map.empty()) {
+    error = path + " holds no level";
     return false;
   }
-  areas = key_areas(loaded->spec.entities);
   return true;
 }
 
@@ -223,10 +277,11 @@ void run(gl::Lab& lab) {
   std::vector<sb::KeyArea> areas;
   std::string map = "made-up", error;
   std::vector<Line> lines;
+  std::vector<ItemClock> clocks;
   if (demo.empty()) {
     made_up(players, areas);
   } else if (!from_recording(demo, lab.arg("basedir"), lab.arg("game"), players, areas, map, lines,
-                             error)) {
+                             clocks, error)) {
     lab.fail("se-roles: " + error,
              "next: pass --demo=<a multiview recording> --basedir=<the folder holding id1>");
     return;
@@ -379,8 +434,18 @@ void run(gl::Lab& lab) {
     // STRATEGY ROWS (`--strategy-rows`): every labelled moment of each side, what a strategy head
     // would see then and the label. Columns: map, side, t, the side's size, time left (to the
     // recording's end) in s, its lead in frags, its control, its plan (0 free, 1 take, 2 camp), the
-    // label (0 hold, 1 retake, 2 trade, 3 give).
+    // label (0 hold, 1 retake, 2 trade, 3 give); then what its members last typed, as the bot's
+    // view keeps it (`net_hear`): the alarm (0 none or stale past 30 s, 1 danger, 2 enemy, 3 safe,
+    // 4 coming), the status's health and armour (-1 none or stale), the seconds since the side
+    // last typed (-1 never); then the timed items' clocks off the recording (`ItemClock`: quad,
+    // pent, ra, ya, mh, each the seconds since taken, 0 standing, -1 none on the map). Typed
+    // timers are left out: 52 of 37,284 real team lines are one.
     if (const std::string path = lab.arg("strategy-rows"); !path.empty()) {
+      const auto side_of = [&](const std::string& speaker) -> int {
+        for (const Player& p : players)
+          if (p.name == speaker) return p.team == teams[0] ? 0 : 1;
+        return -1;
+      };
       std::FILE* f = std::fopen(path.c_str(), "a");
       if (f == nullptr) {
         lab.fail("se-roles: cannot write " + path, "next: pass --strategy-rows=<a writable file>");
@@ -389,15 +454,38 @@ void run(gl::Lab& lab) {
       for (size_t ti = 0; ti < 2; ti++) {
         int size = 0;
         for (const Player& p : players) size += p.team == teams[ti] ? 1 : 0;
+        sb::NetTalk talk;
+        double last_line = -1;
+        size_t next_line = 0;
         for (size_t i = 0; i < strategies[ti].size(); i++) {
-          if (strategies[ti][i] == sb::MatchStrategy::none) continue;
           const sb::SideMoment& m = sides[ti][i];
+          for (; next_line < lines.size() && lines[next_line].t <= m.t; next_line++) {
+            const Line& l = lines[next_line];
+            if (side_of(l.speaker) != static_cast<int>(ti)) continue;
+            sb::net_hear(talk, shooters_edge::bots::parse_say(l.text), l.t);
+            last_line = l.t;
+          }
+          if (strategies[ti][i] == sb::MatchStrategy::none) continue;
           const sb::Plan plan = i < by_team[ti].size() ? by_team[ti][i].plan : sb::Plan::free;
           const int plan_kind = plan == sb::Plan::take ? 1 : plan == sb::Plan::camp ? 2 : 0;
-          std::fprintf(f, "%s\t%s\t%s\t%d\t%s\t%d\t%s\t%d\t%d\n", map.c_str(), teams[ti].c_str(),
-                       to_fixed(m.t, 1).c_str(), size, to_fixed(end - m.t, 1).c_str(),
-                       m.frags - sides[1 - ti][i].frags, to_fixed(m.control, 3).c_str(), plan_kind,
-                       static_cast<int>(strategies[ti][i]));
+          const auto fresh = [&](double at, double within) { return at >= 0 && m.t - at < within; };
+          const int alarm =
+              fresh(talk.alarm_t, sb::kNetTalkFreshS) ? static_cast<int>(talk.alarm) : 0;
+          const bool status = fresh(talk.status_t, sb::kNetTalkFreshS);
+          std::fprintf(
+              f, "%s\t%s\t%s\t%d\t%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s", map.c_str(),
+              teams[ti].c_str(), to_fixed(m.t, 1).c_str(), size, to_fixed(end - m.t, 1).c_str(),
+              m.frags - sides[1 - ti][i].frags, to_fixed(m.control, 3).c_str(), plan_kind,
+              static_cast<int>(strategies[ti][i]), alarm, status ? talk.health : -1,
+              status ? talk.armour : -1, to_fixed(last_line < 0 ? -1 : m.t - last_line, 1).c_str());
+          // The clocks at the moment: the last kept at or before it.
+          const auto at = std::upper_bound(clocks.begin(), clocks.end(), m.t,
+                                           [](double v, const ItemClock& c) { return v < c.t; });
+          for (size_t c = 0; c < kClocks; c++) {
+            const float gone = at == clocks.begin() ? -1.0f : std::prev(at)->gone[c];
+            std::fprintf(f, "\t%s", to_fixed(static_cast<double>(gone), 1).c_str());
+          }
+          std::fputc('\n', f);
         }
       }
       std::fclose(f);
