@@ -62,13 +62,13 @@
       "why": "struct: our own rules-package interface, designed here: a C table of function pointers taking the host's context, as mod_api.hpp's; versioned, fixed by the packages built against it. Declarations only"
     },
     {
-      "file": "genres/brush/app/sky_box.hpp",
+      "file": "kits/brush/app/sky_box.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the header says in words which of a sky box's six pictures faces which way, by the suffixes the content files carry (rt, bk, lf, ft, up, dn) and the map keys that name a sky. The content's own file names and keys, stated so an agent can find them; declarations and comments only"
     },
     {
-      "file": "genres/brush/material_text.cpp",
+      "file": "kits/brush/material_text.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "names: the words `brush material --out` prints for an enumeration's values (blend factors, wave forms, texture-coordinate sources, deforms). They are the material script format's own keywords, printed so a line can be read against the script it came from; a table of strings, the printing is our code"
@@ -98,7 +98,7 @@
       "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
-      "file": "genres/progs/stdlib.cpp",
+      "file": "kits/progs/stdlib.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the standard builtins' numbers in the table by number: the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. Data under the origin's copyright line; the builtins are our functions"
@@ -155,7 +155,7 @@
       "file": "tests/progs_stdlib_test.cpp",
       "name": "TEST",
       "level": "warn",
-      "why": "numbers: the test calls the standard builtins by their numbers (genres/progs/stdlib.cpp, listed above), as a program's bytecode does. The interface's numbers, in a test of ours"
+      "why": "numbers: the test calls the standard builtins by their numbers (kits/progs/stdlib.cpp, listed above), as a program's bytecode does. The interface's numbers, in a test of ours"
     },
     {
       "file": "tests/shooters_edge_q2_look_test.cpp",
@@ -212,19 +212,19 @@
       "why": "numbers: the classic font's glyph codes a team message's `$` escapes stand for (the coloured dots, the brackets, the gold digits). The font's own layout fixes each code: another number draws another glyph. A table of data; reading the escapes is our code"
     },
     {
-      "file": "genres/brush/srgb.hpp",
+      "file": "kits/brush/srgb.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4) as IEC 61966-2-1 gives them, in the one table every caller of ours reads. A public standard's numbers; the tables built from them are our code"
     },
     {
-      "file": "genres/brush/app/bsp_sky.cpp",
+      "file": "kits/brush/app/bsp_sky.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the night sky's cloud layers as rows of our own design (a layer's least cover and its spread, its patchiness, warp and cell size, and the share of nights each kind takes): shares in tenths and twentieths that another table of small round decimals happens to hold four of. The layers are the engine's own clouds; no routine, structure or name is shared"
     },
     {
-      "file": "genres/shooterbots/aim.cpp",
+      "file": "kits/shooterbots/aim.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kAim, our bots' aiming hand at four skills (the wander in degrees and its rate, the settle time, the damping, the slew in degrees a second): tuning numbers of our own, measured against people's play, in round steps that another table happens to hold four of. The hand they feed is the engine's (engine/ai); no routine, structure or name is shared"

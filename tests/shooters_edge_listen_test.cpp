@@ -1,5 +1,5 @@
 // Tests: the listen server the `shooters_edge` window runs, driven headless. The baseline mod
-// compiled from the sources built into the game; the fixture map (genres/brush) found in a pack
+// compiled from the sources built into the game; the fixture map (kits/brush) found in a pack
 // through the search path (a later pack overrides an earlier one); the player spawned in its hall
 // on a rocket launcher, who walks, jumps, and then ROCKET-JUMPS: looking straight down, he jumps
 // and fires at the floor in the same frame and rises far higher than his jump alone takes him,

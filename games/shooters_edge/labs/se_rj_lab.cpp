@@ -900,7 +900,7 @@ const gl::LabSpec kSpec{
     "se-rj",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/rocket_jumps.hpp over many demos (games/shooters_edge/labs/se_rj_lab.cpp, "
+    "kits/shooterbots/rocket_jumps.hpp over many demos (games/shooters_edge/labs/se_rj_lab.cpp, "
     "client/demo_scan.hpp, wire_view.hpp)",
     "bots",
     "How do people rocket jump, read off their recorded games: which kinds, at which pitch, run "

@@ -8,7 +8,7 @@
 //   - a game module, games/<game>/<id>/ with a LICENSE.md of its own, less its defs/ (which
 //     other modules may read): Quake II's, Quake III Arena's;
 //   - a game, games/<game>/ (its shared code, a module's defs/, a folder with no LICENSE.md);
-//   - a plugin, genres/<name>/; an engine module, engine/<module>/;
+//   - a plugin, genres/<name>/ or kits/<name>/; an engine module, engine/<module>/;
 //   - a test, tests/<topic>_test.cpp, alone; another C++ file in tests/ (a rig), alone;
 //   - test data (tests/golden/, tests/digests/): nothing to compile.
 // The change is NARROW when every changed file a build reads is C++ source in one of those; then
@@ -43,7 +43,7 @@ const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 const PROSE = /^(docs\/|\.agents\/|\.changes\/|porting\/.*\.md$|[^/]*\.md$|LICENSE$|\.gitignore$)/;
 const CXX = /\.(cpp|hpp|h)$/;
 // Offline programs no build, test or package reads: the bots' net trainer (PyTorch, run by hand).
-const OFFLINE = /^genres\/shooterbots\/train\//;
+const OFFLINE = /^kits\/shooterbots\/train\//;
 
 // The unit a changed file belongs to: {unit, kind} or {wide: why}. `isModule(dir)` says whether a
 // directory holds a LICENSE.md of its own.
@@ -62,9 +62,9 @@ export function unitOf(path, isModule) {
     if (parts.length > 3 && parts[3] !== "defs" && isModule(module)) return { kind: "module", unit: module };
     return { kind: "game", unit: parts.slice(0, 2).join("/") };
   }
-  if ((parts[0] === "genres" || parts[0] === "engine") && parts.length > 2)
-    return { kind: parts[0] === "genres" ? "plugin" : "engine", unit: parts.slice(0, 2).join("/") };
-  return { wide: `${path} is outside engine/, genres/, games/ and tests/` };
+  if ((parts[0] === "genres" || parts[0] === "kits" || parts[0] === "engine") && parts.length > 2)
+    return { kind: parts[0] === "engine" ? "engine" : "plugin", unit: parts.slice(0, 2).join("/") };
+  return { wide: `${path} is outside engine/, genres/, kits/, games/ and tests/` };
 }
 
 // Whether a file is one of a unit's own: under its directory (a module's defs/ are the game's).
@@ -157,7 +157,7 @@ function changedSince(base) {
 
 function treeTexts() {
   const texts = new Map();
-  for (const f of lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "engine", "genres", "games", "tests"))) {
+  for (const f of lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "engine", "genres", "kits", "games", "tests"))) {
     if (!/\.(cpp|hpp|h|inc|inl|c|cc)$/.test(f) || !existsSync(join(ROOT, f))) continue;
     texts.set(f, readFileSync(join(ROOT, f), "utf8"));
   }
@@ -178,12 +178,12 @@ function selftest() {
   eq(unit("games/shooters_edge/q1/server/a.cpp"), "games/shooters_edge", "a folder with no LICENSE.md is the game's");
   eq(unit("games/shooters_edge/q3/LICENSE.md"), "wide", "a module's licence changes the build");
   eq(unit("engine/core/math.hpp"), "engine/core", "an engine module");
-  eq(unit("genres/brush/read.cpp"), "genres/brush", "a plugin");
+  eq(unit("kits/brush/read.cpp"), "kits/brush", "a plugin");
   eq(unit("tests/core_math_test.cpp"), "tests/core_math_test.cpp", "a test");
   eq(unit("tests/main.cpp"), "wide", "the tests' runner");
   eq(unit("tests/golden/core_num.txt"), "tests/golden/core_num.txt", "test data");
   eq(unit("docs/goals/M65.md"), "none", "prose");
-  eq(unit("genres/shooterbots/train/botml_train.py"), "none", "the offline trainer");
+  eq(unit("kits/shooterbots/train/botml_train.py"), "none", "the offline trainer");
   eq(unit("cmake/Fp.cmake"), "wide", "a build file");
   eq(unit("engine/render/sky.wgsl"), "wide", "a shader");
   eq(

@@ -1,5 +1,5 @@
 // The `se-roles` lab: who held what in a recorded team match, and the team's plan over time
-// (genres/shooterbots/roles.hpp): every player's track read off a multiview recording, the map's
+// (kits/shooterbots/roles.hpp): every player's track read off a multiview recording, the map's
 // key items as the areas, each player's role every 0.5 s and each team's strategy, as a table and a
 // timeline. With no recording it runs a made-up match of two teams (the smoke).
 //
@@ -539,7 +539,7 @@ const gl::LabSpec kSpec{
     "se-roles",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
+    "kits/shooterbots/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
     "bots",
     "Who held which key area in a recorded team match, and what was each team's plan (take, camp "
     "or free) over time, read off the players' tracks alone?",

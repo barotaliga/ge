@@ -1,4 +1,4 @@
-// genres/skier/app/tracks.hpp: the prints a skier's skis lay. The first frame lays nothing (the
+// kits/skier/app/tracks.hpp: the prints a skier's skis lay. The first frame lays nothing (the
 // pen goes down), the next two capsules a stance apart from where the skis were to where they
 // are; the outside ski of a turn the deeper, a carve narrower and a skid wider and shallower than
 // a flat ski running straight; a scuff on the piste and a furrow in loose snow; nothing in the

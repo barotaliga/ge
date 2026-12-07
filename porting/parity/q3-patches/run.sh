@@ -3,7 +3,7 @@
 #
 # THE PATCH GRID CHECK (a working-area tool, porting/README.md): every curved patch of a set of
 # maps cut into its drawn grid by Quake III Arena's own patch code (original.c), then run through
-# the game's own stitching and shared-detail passes, and the same by genres/brush's (`brush
+# the game's own stitching and shared-detail passes, and the same by kits/brush's (`brush
 # grid`), each grid printed as text by both (its size, every line's level
 # of detail, every vertex's place, coordinates, normal and colour, a float as its 32 bits) and the
 # two texts held to each other.

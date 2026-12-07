@@ -1,7 +1,7 @@
 ---
 title: A sweep's monster differences are the random numbers; a dark area in the original is a lightmap question first
 date: 2026-11-30
-scope: games/shooters_edge/, genres/brush/
+scope: games/shooters_edge/, kits/brush/
 concepts: [sweep, random, nextthink, mission-pack, unlit-face, lightofs, se-original, original]
 ---
 

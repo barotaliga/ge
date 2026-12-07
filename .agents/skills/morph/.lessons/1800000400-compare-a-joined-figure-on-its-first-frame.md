@@ -1,7 +1,7 @@
 ---
 title: Hold a figure of joined parts to its game on a frozen first frame before any clock runs
 date: 2026-12-03
-scope: genres/morph/tags.cpp
+scope: kits/morph/tags.cpp
 concepts: [tags, joined-parts, figure, third-person, first-frame, q3-look, level-of-detail, skin-file, stale-object]
 ---
 

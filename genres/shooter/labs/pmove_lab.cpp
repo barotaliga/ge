@@ -208,7 +208,7 @@ void row_table(gl::Lab& lab, const sh::Recording& rec) {
                      std::to_string(r.step.failed) + " step lines, " +
                      std::to_string(r.run.failed) + " run lines)",
                  "next: run tests/shooter_row_recording_test.cpp and read the scenario's first "
-                 "line out; the row is genres/shooter/row.cpp over genres/move/step.cpp");
+                 "line out; the row is genres/shooter/row.cpp over kits/move/step.cpp");
       }
     }
     table.rows.push_back(
@@ -243,7 +243,7 @@ void row_table(gl::Lab& lab, const sh::Recording& rec) {
   chart.traces = {step, run, runv};
   chart.rules = {static_cast<double>(sh::kPositionTolerance)};
   shoot(lab, "row", gl::line_chart(chart),
-        "The first-person mover (genres/move, engine/water/swim) on the classic rows "
+        "The first-person mover (kits/move, engine/water/swim) on the classic rows "
         "(genres/shooter/row.hpp), over the same brush worlds: each covered scenario's worst "
         "one-command position error from the recorded state, and its whole run's worst position "
         "and velocity (divided by 5) errors. The dashed rule at 0.01 is both tolerances, the "

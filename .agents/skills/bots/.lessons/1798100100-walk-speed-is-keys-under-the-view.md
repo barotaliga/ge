@@ -1,7 +1,7 @@
 ---
 title: A walk's speed past 320 is keys under the view; a give-up keyed by the exact link never fires
 date: 2026-11-19
-scope: genres/shooterbots/pilot.cpp, genres/shooterbots/pilot_jump.cpp, genres/shooterbots/look_ahead.cpp, genres/shooterbots/keyboard.cpp
+scope: kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_jump.cpp, kits/shooterbots/look_ahead.cpp, kits/shooterbots/keyboard.cpp
 concepts: [walkmash, mashstart, mashany, giveup, stairbump, walk-speed, ground-strafe, curve-keys, key-set, run-ups, kin, look-ahead]
 ---
 

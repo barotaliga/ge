@@ -1,7 +1,7 @@
 ---
 title: A subsystem with no picture of its own gets one by asking it a question a pixel
 date: 2026-12-02
-scope: genres/brush/labs/collision_view.cpp, genres/brush/labs/bsp_lab.cpp
+scope: kits/brush/labs/collision_view.cpp, kits/brush/labs/bsp_lab.cpp
 concepts: [lab, picture, collision, trace, query, height-map, rules]
 ---
 

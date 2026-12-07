@@ -10,8 +10,8 @@
 // filling in to solid.
 //
 // With `--pak` (a pack holding the map, its models and `gfx/palette.lmp`) it is the pack's own
-// map (`--map`, default e1m1); without one, the fixture halls (genres/brush) with the fixture
-// model (genres/morph) under the names the mod asks for (`--models=iqm`: the test limb as a
+// map (`--map`, default e1m1); without one, the fixture halls (kits/brush) with the fixture
+// model (kits/morph) under the names the mod asks for (`--models=iqm`: the test limb as a
 // skeletal model instead, assets/iqm.hpp), so the loader and the passes run on any machine. The
 // models loaded by kind and the things placed by kind are deterministic metrics; the pictures are
 // measured (each adapter rasterises its own way).

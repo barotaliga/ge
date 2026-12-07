@@ -1,7 +1,7 @@
 ---
 title: A material grows grass by its surface word; read its floors off the built meshes, not the planes
 date: 2026-10-29
-scope: genres/rooms/grass.cpp, genres/rooms/labs/blades.hpp, tests/rooms_grass_test.cpp
+scope: kits/rooms/grass.cpp, kits/rooms/labs/blades.hpp, tests/rooms_grass_test.cpp
 concepts: [grass, surface, material, floor, cover, brush, room, clone, texmap, lab]
 ---
 

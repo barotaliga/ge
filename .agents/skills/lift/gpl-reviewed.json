@@ -608,13 +608,13 @@
       "why": "skeleton: a switch from our own bone names to our own body parts"
     },
     {
-      "file": "genres/mountain/labs/gpu_forest_lab.cpp",
+      "file": "kits/mountain/labs/gpu_forest_lab.cpp",
       "name": "draw_tree",
       "level": "warn",
       "why": "struct: a mesh's triangles sorted by depth and painted back to front: the painter's algorithm over our own mesh data"
     },
     {
-      "file": "genres/mountain/mapgen/packed.cpp",
+      "file": "kits/mountain/mapgen/packed.cpp",
       "name": "sextet",
       "level": "warn",
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
@@ -626,13 +626,13 @@
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
     },
     {
-      "file": "genres/skier/anatomy.hpp",
+      "file": "kits/skier/anatomy.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: our own enum of body parts and its per-part tables: numbers chosen here"
     },
     {
-      "file": "genres/skier/ragdoll.cpp",
+      "file": "kits/skier/ragdoll.cpp",
       "name": "shift",
       "level": "warn",
       "why": "struct: a position-based constraint's mass-weighted share between our own ragdoll points: dot products written by component"

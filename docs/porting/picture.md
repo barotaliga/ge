@@ -42,8 +42,8 @@ without it:
 | --- | --- | --- |
 | Engine | `engine/render/` (`frame.hpp`, `lights.hpp`, `shadows.hpp`, `sky.hpp`, `water.hpp`, `liquid.hpp`, `fog.hpp`, `bloom.hpp`, `post.hpp`, `grade.hpp`, `taa.hpp`, `particles.hpp`, `explosion.hpp`, `beam.hpp`, `muzzle.hpp`, `flame.hpp`, `body_burn.hpp`, `mirror.hpp`, `underwater.hpp`, `precip.hpp`) | Every mechanism: the pass table, real-time lights and shadows, the sky and clouds, water and liquids, fog, bloom and the palette grade, particles, blasts, beams, flames (`docs/rendering.md`) |
 | Engine | `engine/detail/decals.hpp`, `hits.hpp`, `surfaces.hpp` | Decals that age (scorch, bullet holes, blood), the marks a fight leaves, a surface's stuff from its texture's name |
-| Brush plugin | `genres/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
-| Brush plugin | `genres/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
+| Brush plugin | `kits/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
+| Brush plugin | `kits/brush/app/bsp_sky.hpp`, `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_weather.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
 | Classic plugin | `games/shooters_edge/classic/app/look.hpp` | THE TWO LOOKS: `r_look`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
 | Classic enhance | `games/shooters_edge/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
 | Classic enhance | `games/shooters_edge/classicenhance/texture.hpp`, `upscaler.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures upscaled with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
@@ -84,7 +84,7 @@ without it:
 
 `vid_ref soft` (the classic look's default; `games/shooters_edge/classic/app/look.hpp`) draws the world as the
 games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
-`genres/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
+`kits/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
 `draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
 data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `colormap`, `light_step`,
 `light_brightest`).
@@ -126,7 +126,7 @@ data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `col
 ## The 3D-card look (`vid_ref gl`)
 
 `vid_ref gl` (Quake II's own name for the switch, taken for every game) draws the classic look as the
-games' 3D-card renderers did (`Options::gl_*` in `genres/brush/app/bsp_draw.hpp`, `gl_filtered`
+games' 3D-card renderers did (`Options::gl_*` in `kits/brush/app/bsp_draw.hpp`, `gl_filtered`
 in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gain`,
 `gl_light_cap`):
 

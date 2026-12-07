@@ -1,4 +1,4 @@
-// genres/mountain/app/weather_look.hpp: a clear sky changes nothing; each lid covers the whole
+// kits/mountain/app/weather_look.hpp: a clear sky changes nothing; each lid covers the whole
 // dome and lets an eighth of the sun or less through, a storm least; a broken sky or a veil
 // covers part of it and keeps most of the sun; a fall closes the view to its own visual range and
 // hides the deck overhead, and takes its share off the sun; a valley fog closes the view the more

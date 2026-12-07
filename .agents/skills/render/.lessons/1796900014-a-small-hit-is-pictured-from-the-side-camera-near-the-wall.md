@@ -1,7 +1,7 @@
 ---
 title: Debris off a classic wall shines in that face's own lightmap, in its full hue, judged from se-weapon-fx's side camera
 date: 2026-11-10
-scope: games/shooters_edge/app/weapon_fx.cpp, games/shooters_edge/client/world_fx.cpp, genres/brush/light_probe.hpp
+scope: games/shooters_edge/app/weapon_fx.cpp, games/shooters_edge/client/world_fx.cpp, kits/brush/light_probe.hpp
 concepts: [impact, debris, chunks, dirt, side-along, particle-shine, lightmap-at, real-map, e1m1]
 ---
 

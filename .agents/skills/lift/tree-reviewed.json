@@ -5,7 +5,7 @@
       "file": "engine/camera/cvars.cpp",
       "name": "add_camera_cvars",
       "level": "fail",
-      "why": "struct, translation: ours is the older side (2026-10-24; genres/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct, translation: ours is the older side (2026-10-24; kits/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/lab/labs/server_record_lab.cpp",
@@ -83,7 +83,7 @@
       "file": "engine/viewmodel/light.cpp",
       "name": "to_view_point",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-28; genres/rooms/cave.cpp build_cave, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-28; kits/rooms/cave.cpp build_cave, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/net/session_wire.hpp",
@@ -95,19 +95,19 @@
       "file": "engine/viewmodel/raster.cpp",
       "name": "clip_near",
       "level": "fail",
-      "why": "struct: ours is the older side (2026-10-28; genres/brush/labs/textured_view.cpp draw_textured, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side (2026-10-28; kits/brush/labs/textured_view.cpp draw_textured, 2026-10-29): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "genres/skier/assets/skier/data.cpp",
+      "file": "kits/skier/assets/skier/data.cpp",
       "name": "make",
       "level": "fail",
       "why": "struct, translation: ours is the older side (2026-10-22; games/shooters_edge/assets/view_data.cpp make, 2026-10-31): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "genres/mountain/app/cloud_field.cpp",
+      "file": "kits/mountain/app/cloud_field.cpp",
       "name": "deal_layer",
       "level": "fail",
-      "why": "struct: ours is the older side: genres/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct: ours is the older side: kits/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     }
   ]
 }

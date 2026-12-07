@@ -1,4 +1,4 @@
-// THE SNOWMOBILE, HELD: every scenario (genres/snowmobile/scenarios.cpp) run twice to the same
+// THE SNOWMOBILE, HELD: every scenario (kits/snowmobile/scenarios.cpp) run twice to the same
 // bits, its trajectory's digest and its key numbers held by tests/golden/snowmobile_scenarios.txt,
 // and each scenario that has one right answer held to it: the class's top speed on the groomer,
 // the belt sat 20-30 cm into powder at rest and planing up as it gathers speed, the climb up a 24
@@ -72,7 +72,7 @@ double way_at(const sm::SledRun& r, double t) {
 
 std::string look(const char* id) {
   return std::string("; run `make lab LAB=sled ARGS=--scenario=") + id +
-         "` and read genres/snowmobile/body.cpp (skill: snowmobile)";
+         "` and read kits/snowmobile/body.cpp (skill: snowmobile)";
 }
 
 }  // namespace
@@ -92,7 +92,7 @@ TEST(every_scenario_rides_the_same_twice_and_keeps_its_golden) {
     const sm::SledRun b = sm::run_sled_scenario(sc);
     CHECK_MSG(a.digest == b.digest, std::string(sc.id) +
                                         ": the same scenario ridden twice differs; something in "
-                                        "genres/snowmobile keeps state between runs (skill: "
+                                        "kits/snowmobile keeps state between runs (skill: "
                                         "determinism)");
     got.push_back(row_of(sc, a));
     const size_t i = got.size() - 1;
@@ -191,5 +191,5 @@ TEST(the_bot_rides_up_the_slope_and_round_a_trunk_in_its_way) {
                 std::to_string(climb.closest) + " m" + look("pilot-climb"));
   const auto trees = ride("pilot-trees");
   CHECK_MSG(trees.hits == 0 && trees.closest < 10 && trees.thrown == sm::Thrown::none,
-            "pilot-trees: hit the trunk or missed its aim; read genres/snowmobile/pilot.cpp");
+            "pilot-trees: hit the trunk or missed its aim; read kits/snowmobile/pilot.cpp");
 }

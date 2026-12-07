@@ -1,7 +1,7 @@
 ---
 title: A fall into harm is staged by place and guarded along the flight; a trap is judged by who falls
 date: 2026-11-10
-scope: genres/shooterbots/brink.cpp, genres/shooterbots/look_ahead.cpp, genres/shooterbots/floor_trap.cpp, genres/shooterbots/keyboard.cpp, genres/shooterbots/fighter.cpp, games/shooters_edge/labs/se_reach_lab.cpp, games/shooters_edge/labs/se_team_lab.cpp
+scope: kits/shooterbots/brink.cpp, kits/shooterbots/look_ahead.cpp, kits/shooterbots/floor_trap.cpp, kits/shooterbots/keyboard.cpp, kits/shooterbots/fighter.cpp, games/shooters_edge/labs/se_reach_lab.cpp, games/shooters_edge/labs/se_team_lab.cpp
 concepts: [brink, brinkfall, brinkkeys, lava, falls, staging, walk, air-brake, wall-slide, keyboard-lag, floor-trap, side-metrics, client-fed, dm2]
 ---
 

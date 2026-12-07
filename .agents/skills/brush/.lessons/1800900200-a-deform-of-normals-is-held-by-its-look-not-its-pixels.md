@@ -1,7 +1,7 @@
 ---
 title: A deform that only leans normals is held by its look, not by its pixels
 date: 2026-12-04
-scope: genres/brush/app/material.wgsl, genres/brush/app/material_scene.cpp
+scope: kits/brush/app/material.wgsl, kits/brush/app/material_scene.cpp
 concepts: [deform-normals, drift, value-noise, environment-map, facets, pixel-share-unmoved, staged-things-in-a-scored-view]
 ---
 

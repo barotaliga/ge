@@ -448,7 +448,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.bfg.flash | BFG flash | the flash model and a pink-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.hook.missile | the grappling hook | a rocket's model as the hook, an orange light, a bolt of lightning from the holder to it once farther than 64 units | missing | rank 3: the hook and its light are drawn (T); the line to it is left (`docs/goals/M74g.md` § Left) |
 | fx.hook.sounds | grappling hook sounds | the fist's hum, the whirr while firing, a rocket's launch | done | S |
-| fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `genres/brush/mark_cut.hpp` |
+| fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `kits/brush/mark_cut.hpp` |
 | fx.blood.hit | blood where a body is struck | a red burst for half a second | done | E |
 | fx.gibs.trail | a piece's blood | drips behind a flying piece, a stain where it first strikes | done | `q3_gibs.cpp`, E |
 | fx.gibs.sound | a piece's bounce | one of three wet sounds the first time a piece strikes | missing | rank 3: no bounce sound |

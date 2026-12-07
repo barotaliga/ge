@@ -1,7 +1,7 @@
 ---
 title: A run's stamp holds an invariant for each mask it writes, and is done only when the junctions sheet reads clean
 date: 2026-10-21
-scope: genres/mountain/mapgen/network_stamp.cpp
+scope: kits/mountain/mapgen/network_stamp.cpp
 concepts: [stamp-run, junction, junctions, corridor, packed, invariant, merge, lab]
 ---
 

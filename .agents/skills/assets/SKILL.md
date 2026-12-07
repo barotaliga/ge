@@ -128,7 +128,7 @@ sees it. The reference file's keys are in `engine/lab/model_compare.hpp`. The lo
 
 A model the game ships is BUILT, never hand-exported: a Blender Python builder makes it off the
 game's own data, `ge asset build` runs it headless, and the `.glb` is committed beside a stamp
-(`engine/assets/manifest.hpp` states the rules; `genres/skier/assets/skier/` is the worked
+(`engine/assets/manifest.hpp` states the rules; `kits/skier/assets/skier/` is the worked
 example).
 
 ```
@@ -144,13 +144,13 @@ example).
 make ge ARGS="asset list"                 # every asset, its weight against its budget, fresh?
 GE_BLENDER=python3.13 PYTHONPATH=~/.cache/bpy make ge ARGS="asset build skier"
 make ge ARGS="asset check"                # what the assets_check test checks
-make lab LAB=models ARGS="--model=genres/skier/assets/skier/skier.glb"   # then LOOK
+make lab LAB=models ARGS="--model=kits/skier/assets/skier/skier.glb"   # then LOOK
 ```
 
 - **The data is the point.** A builder reads every number it shares with the code (a skeleton's
   joints, a ski's length and sidecut) from its data set, never a copy typed into the script, so
   a change in the code makes the model stale and `assets_check` fails until it is rebuilt. The
-  skier's skeleton is `genres/skier/app/rig.hpp`; `tests/skier_rig_test.cpp` holds the built
+  skier's skeleton is `kits/skier/app/rig.hpp`; `tests/skier_rig_test.cpp` holds the built
   model's joints to it.
 - **Blender in the container** is the bpy module: `python3.13 -m pip install --target
   ~/.cache/bpy bpy==5.2.2` (about 1 GB, 20 s), then `GE_BLENDER=python3.13
@@ -221,5 +221,5 @@ every model under its manifest's `budget-kib`; raising a budget is a decision th
 | `engine/lab/model_view.hpp`, `model_sheets.hpp` | The CPU model view and the sheets every model lab shows |
 | `engine/lab/model_compare.hpp` | Reference sheets: the file's keys, photographs beside the model |
 | `engine/lab/labs/assets_model_views_lab.cpp` | The `model-views` lab |
-| `genres/skier/labs/skier_views_lab.cpp` | The `skier-views` lab: the game's stances |
+| `kits/skier/labs/skier_views_lab.cpp` | The `skier-views` lab: the game's stances |
 | `cmake/Cgltf.cmake` | The cgltf pin |

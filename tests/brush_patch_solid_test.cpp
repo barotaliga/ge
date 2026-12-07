@@ -1,4 +1,4 @@
-// Tests: a curved patch as a solid (genres/brush/patch_solid.hpp). A flat patch is one facet of
+// Tests: a curved patch as a solid (kits/brush/patch_solid.hpp). A flat patch is one facet of
 // four borders, its bevels and its back; an arch is cut where it curves more than 16 units from
 // the chord and every facet's borders close round it; a tube whose first and last columns meet
 // wraps; a patch past a limit or holding a point that is not a number is refused with the reason;

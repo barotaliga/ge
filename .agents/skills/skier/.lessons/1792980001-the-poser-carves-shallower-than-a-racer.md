@@ -1,7 +1,7 @@
 ---
 title: Beside race photographs, the poser's carve reads shallower than a racer's
 date: 2026-10-23
-scope: genres/skier/app/rig_pose.cpp, genres/skier/labs/skier_views_lab.cpp
+scope: kits/skier/app/rig_pose.cpp, kits/skier/labs/skier_views_lab.cpp
 concepts: [poser, carve, lean, angulation, reference, photographs, stance]
 ---
 

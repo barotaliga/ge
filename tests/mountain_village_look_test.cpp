@@ -1,4 +1,4 @@
-// genres/mountain/app/village_look.hpp: every vehicle kind has a mesh the size of its measures
+// kits/mountain/app/village_look.hpp: every vehicle kind has a mesh the size of its measures
 // with a smaller far LOD; the streets' mesh covers each carriageway and sidewalk cell once, faces
 // up, a hand's breadth over the snow; the materials are a set a paint; a vehicle is turned to its
 // heading and hidden off the map; a frost whitens the cars and rimes their glass, a glaze darkens

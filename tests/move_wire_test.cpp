@@ -1,4 +1,4 @@
-// A moving body on the wire (genres/move/wire.hpp), held to M28d's promises: everything a step
+// A moving body on the wire (kits/move/wire.hpp), held to M28d's promises: everything a step
 // reads survives the body's row, so a body rebuilt from it steps as the one it was packed from; the
 // row on a network's grid is a fixed point; the command's bytes say the same thing twice; a long
 // command is split in equal pieces under the cap, the count settled by its length alone.
@@ -67,7 +67,7 @@ TEST(every_field_a_step_reads_survives_the_bodys_row) {
     // The ground's height is rebuilt from its plan (a last bit on a ramp), nothing else moves.
     CHECK_MSG(r.worst < 1e-6, std::string(sc.id) + ": a body rebuilt from its row stepped " +
                                   std::to_string(r.worst) + " L away; next: a field the step " +
-                                  "reads is missing from pack_body (genres/move/wire.cpp)");
+                                  "reads is missing from pack_body (kits/move/wire.cpp)");
     CHECK(r.steps > 0);
     runs++;
   }

@@ -1,4 +1,4 @@
-// genres/skier/app/breath.hpp: a skier's breath shows only where the air shows one; he breathes
+// kits/skier/app/breath.hpp: a skier's breath shows only where the air shows one; he breathes
 // out for the first part of each breath, in puffs at his mouth (lower in a tuck), blown ahead of
 // his face and carried on with him; the colder the air the thicker and the longer the puffs hang;
 // a racer at speed breathes faster (as long out as in: as many puffs); a pen breathes the same

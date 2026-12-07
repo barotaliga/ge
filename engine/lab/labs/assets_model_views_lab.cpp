@@ -37,7 +37,7 @@ using ge::lab::Shape;
 
 // A built asset's model: <root>/<name>/<name>.glb under any plugin's or game's assets.
 std::string asset_path(const std::string& name) {
-  for (const char* top : {"genres", "games"}) {
+  for (const char* top : {"genres", "kits", "games"}) {
     std::error_code ec;
     for (const fs::directory_entry& e : fs::directory_iterator(top, ec)) {
       const fs::path p = e.path() / "assets" / name / (name + ".glb");
@@ -72,7 +72,8 @@ void run(ge::lab::Lab& lab) {
   if (path.empty() && !asset.empty()) {
     path = asset_path(asset);
     if (path.empty()) {
-      lab.fail("no built asset named '" + asset + "' under genres/*/assets or games/*/assets",
+      lab.fail("no built asset named '" + asset +
+                   "' under genres/*/assets, kits/*/assets or games/*/assets",
                "next: `ge asset list` names them; run from the repository's root (skill: assets).");
       return;
     }
@@ -217,7 +218,7 @@ const ge::lab::LabSpec kSpec{
     "photographs of the real thing?",
     {
         {"model", "", "a .glb or .gltf (default: the test model through a .glb)"},
-        {"asset", "", "a built asset by name (genres/*/assets/<name>/<name>.glb)"},
+        {"asset", "", "a built asset by name (kits/*/assets/<name>/<name>.glb)"},
         {"size", "256", "a panel's side, px"},
         {"frames", "6", "a clip strip's frames"},
         {"detail", "", "comma-separated joints to look at close (default: the leaves' parents)"},

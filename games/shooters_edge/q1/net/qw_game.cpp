@@ -1972,6 +1972,7 @@ gs::ServerGame make() {
     if (const auto& m = *static_cast<const Game*>(p); m.qw && !m.coop) qw_tv_commands(*m.qw, o);
   };
   g.command_buttons = sv::kLoopButtons;
+  g.command_weapons = kQwCommandWeapons;
   g.demo_pov = [](void* p, bool on, const std::string& folder, std::string&) {
     return !of(p).qw || qw_pov_set(*of(p).qw, on, folder, of(p).settings.demo_name_pov);
   };

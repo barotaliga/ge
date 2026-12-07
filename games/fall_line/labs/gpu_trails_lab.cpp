@@ -1,4 +1,4 @@
-// LAB `trails`: the tracks (genres/mountain/app/trails.hpp, laid by skier/app/tracks.hpp) in
+// LAB `trails`: the tracks (kits/mountain/app/trails.hpp, laid by skier/app/tracks.hpp) in
 // Fall Line's frame. The bot skis a seed's map with --rivals beside him for --until seconds, every
 // racer laying his tracks at 60 frames a second, and three places are shot and measured:
 //
@@ -363,7 +363,7 @@ void run(ge::lab::Lab& lab) {
     lab.metric("rival.track-depth", deepest * 1000, "mm", Det::measured);
     if (deepest <= 0) {
       lab.fail("the rival's track is not in the fine map where the player comes down it",
-               "Check the redraw from the history in genres/mountain/app/trails.cpp "
+               "Check the redraw from the history in kits/mountain/app/trails.cpp "
                "(prepare_trails, the buckets). Skill: mountain.");
     }
   }
@@ -381,8 +381,8 @@ void run(ge::lab::Lab& lab) {
     if (sh.id == "turn" && !(o.depth > in.depth)) {
       lab.fail("the outside groove is not the deeper through the turn (" +
                    fixed(o.depth * 1000, 1) + " mm against " + fixed(in.depth * 1000, 1) + ")",
-               "Check ski_load and ski_prints in genres/skier/app/tracks.cpp, then the stamp's "
-               "cross-section in genres/mountain/app/trails.wgsl. Skill: skier.");
+               "Check ski_load and ski_prints in kits/skier/app/tracks.cpp, then the stamp's "
+               "cross-section in kits/mountain/app/trails.wgsl. Skill: skier.");
     }
   }
   lab.metric("gpu-errors", device->errors.load(), "count");
@@ -401,7 +401,7 @@ const ge::lab::LabSpec kSpec{
     "trails",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "genres/mountain/app/trails.hpp (the trail map) and genres/skier/app/tracks.hpp (the prints) "
+    "kits/mountain/app/trails.hpp (the trail map) and kits/skier/app/tracks.hpp (the prints) "
     "in Fall Line's frame",
     "mountain",
     "Do the tracks open and deepen on the outside ski through a turn, and is a rival's track still "

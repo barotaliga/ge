@@ -1,5 +1,6 @@
-// `secli hotspots`: A MAP'S HOT SPOT FILE MADE FROM RECORDED GAMES (genres/shooterbots/hotspots.hpp
-// the file, client/demo_hotspots.hpp the reading, livemap/hot_map.hpp the pictures).
+// `secli hotspots`: A MAP'S HOT SPOT FILE MADE FROM RECORDED GAMES
+// (kits/shooterbots/hotspots.hpp the file, client/demo_hotspots.hpp the reading,
+// livemap/hot_map.hpp the pictures).
 //
 //   hotspots build <recording|folder>...   every recording named or found under a folder (any
 //       format the demo reader opens, packed or archived) read; one `<map>.hot` a map written in

@@ -42,7 +42,7 @@ cxx="$(node -e '
 san=()
 case "$cxx" in *-fsanitize=*) san=(-fsanitize=address,undefined) ;; esac
 c++ "${san[@]}" "$out/recorder.o" -Wl,--start-group "$build/games/shooters_edge/classic/libge_classic.a" \
-  "$build/genres/brush/libge_brush.a" "$build/genres/progs/libge_progs.a" \
+  "$build/kits/brush/libge_brush.a" "$build/kits/progs/libge_progs.a" \
   "$build/genres/shooter/libge_shooter.a" "$build/libge_core.a" -Wl,--end-group \
   -o "$out/q3_arms_recorder"
 "$out/q3_arms_recorder" "$out/harness.qvm" "$root/tests/golden/classic_q3_arms.txt" "${flags[@]}"

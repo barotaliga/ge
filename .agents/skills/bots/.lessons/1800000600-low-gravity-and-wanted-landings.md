@@ -1,7 +1,7 @@
 ---
 title: The boxed-in search flies at the server's gravity, tries the plan's out-of-reach steps first, and runs while doors are hoped open
 date: 2026-11-30
-scope: genres/shooterbots/nav_breakout.cpp, genres/shooterbots/way_parts.cpp, genres/shooterbots/way_through.cpp
+scope: kits/shooterbots/nav_breakout.cpp, kits/shooterbots/way_parts.cpp, kits/shooterbots/way_through.cpp
 concepts: [boxed-in, break-out, low-gravity, e1m8, hopeful, wanted-landings, give-up-clock]
 ---
 

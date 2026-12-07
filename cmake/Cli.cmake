@@ -30,7 +30,7 @@ function(ge_add_cli)
   set(root "${PROJECT_SOURCE_DIR}")
   file(GLOB_RECURSE embedded CONFIGURE_DEPENDS LIST_DIRECTORIES false
     "${root}/consumer-skills/*/SKILL.md" "${root}/scaffold/*" "${root}/templates/*"
-    "${root}/genres/*/CMakeLists.txt" "${root}/engine/assets/blender/*.py")
+    "${root}/genres/*/CMakeLists.txt" "${root}/kits/*/CMakeLists.txt" "${root}/engine/assets/blender/*.py")
   set(script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/EmbedFiles.cmake")
   set(gen "${PROJECT_BINARY_DIR}/gen/cli/embedded_files.cpp")
   add_custom_command(OUTPUT "${gen}"

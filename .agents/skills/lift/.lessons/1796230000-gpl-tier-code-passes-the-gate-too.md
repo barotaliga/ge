@@ -1,7 +1,7 @@
 ---
 title: Code written from GPL source for a GPL directory is held to the similarity gate too, and passes by its structure
 date: 2026-12-02
-scope: genres/brush/crossing.hpp, genres/brush/patch_solid.cpp, tools/similarity.mjs
+scope: kits/brush/crossing.hpp, kits/brush/patch_solid.cpp, tools/similarity.mjs
 concepts: [similarity, gpl, rewrite, structure, struct-score, parity, tiles]
 ---
 

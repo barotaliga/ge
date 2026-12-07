@@ -1,7 +1,7 @@
 ---
 title: A staged material for a one-picture renderer: read the stages once on the CPU, and lay what is still into the picture
 date: 2026-12-03
-scope: genres/brush/material_face.cpp
+scope: kits/brush/material_face.cpp
 concepts: [material-face, modern-look, one-picture, stages, layers, cutout, window, vertex-light, luxel-block, light-atlas, q3-look]
 ---
 

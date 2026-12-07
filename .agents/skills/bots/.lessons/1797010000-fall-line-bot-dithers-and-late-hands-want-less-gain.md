@@ -1,7 +1,7 @@
 ---
 title: A skier bot's speed rule dithers where no result shows it, and late hands want a longer look, not a prediction
 date: 2026-10-22
-scope: games/fall_line/sim/bot.cpp, games/fall_line/sim/hands.cpp, genres/skier/pilot.cpp, engine/ai/hands.hpp, engine/ai/human.cpp, engine/play/human.cpp
+scope: games/fall_line/sim/bot.cpp, games/fall_line/sim/hands.cpp, kits/skier/pilot.cpp, engine/ai/hands.hpp, engine/ai/human.cpp, engine/play/human.cpp
 concepts: [dither, flips, bang-bang, hands, delay, limit-cycle, look-ahead, humanness, hold, lag, bands, pilot, refactor, digest]
 ---
 
@@ -16,6 +16,6 @@ concepts: [dither, flips, bang-bang, hands, delay, limit-cycle, look-ahead, huma
   time-weighted median of part-way holds; a trigger part-way is passing through, so the hold and
   saturation bands are the stick's alone; an axis whose wanted never moves has no lag (NaN, not 0).
   Run a new metric on hands that should pass and on a constant input before writing its band.
-- Moving the bot into `genres/skier/pilot.hpp` kept every digest: the game's API stayed a thin
+- Moving the bot into `kits/skier/pilot.hpp` kept every digest: the game's API stayed a thin
   layer over it (`BotPlan` derives from `PilotPlan`), float operations kept their order, the
   game-only parts hand the pilot plain data. A moved bot owes an empty digest diff.

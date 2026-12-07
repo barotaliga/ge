@@ -1,7 +1,7 @@
 ---
 title: Never create mesh vertices (or draw, or append) inside a call's argument list
 date: 2026-10-23
-scope: genres/rooms/build.cpp
+scope: kits/rooms/build.cpp
 concepts: [evaluation-order, unspecified-behaviour, lazy-vertex, quad, golden, compiler, merge-queue]
 ---
 

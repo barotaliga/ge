@@ -1,4 +1,4 @@
-// The CPU blend of a third-family model (genres/morph/blend.hpp): on one frame the frame's own
+// The CPU blend of a third-family model (kits/morph/blend.hpp): on one frame the frame's own
 // places and its packed normals opened; between two, places and directions blended by how much
 // of the older frame shows, the directions brought near unit length; frames outside the model
 // read its first; and the quick inverse root within a fifth of a percent.

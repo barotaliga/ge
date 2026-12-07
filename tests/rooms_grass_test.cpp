@@ -1,4 +1,4 @@
-// A room level's grass (genres/rooms/grass.hpp): a material's surface names grass with a recipe
+// A room level's grass (kits/rooms/grass.hpp): a material's surface names grass with a recipe
 // and nothing else does, the vault sample grows grass on its grass floor's top and nowhere else
 // (not its sides, not its foot, not the flagstone), materials of one recipe share a kind and a
 // recipe that does not read is a fault naming the material, a grown room's floors grow and its
@@ -103,7 +103,7 @@ uint64_t blades_digest(const std::vector<gr::Blade>& blades) {
 }
 
 rm::LevelGrass vault_grass() {
-  const rm::Level level = load("genres/rooms/levels/vault.gelv.txt");
+  const rm::Level level = load("kits/rooms/levels/vault.gelv.txt");
   rm::LevelGrass g = rm::level_grass(level);
   rm::grow_on_brushes(g, rm::build_brushes(level, 1));
   return g;
@@ -128,7 +128,7 @@ TEST(a_surface_names_grass_with_a_recipe_and_nothing_else_does) {
 }
 
 TEST(the_vault_grows_grass_on_its_grass_floor_and_nowhere_else) {
-  const rm::Level level = load("genres/rooms/levels/vault.gelv.txt");
+  const rm::Level level = load("kits/rooms/levels/vault.gelv.txt");
   const size_t grass = material_named(level, "grass");
   rm::LevelGrass g = rm::level_grass(level);
   CHECK(g.faults.empty());
@@ -152,7 +152,7 @@ TEST(the_vault_grows_grass_on_its_grass_floor_and_nowhere_else) {
 }
 
 TEST(one_recipe_is_one_kind_and_a_bad_recipe_is_a_fault) {
-  rm::Level level = load("genres/rooms/levels/vault.gelv.txt");
+  rm::Level level = load("kits/rooms/levels/vault.gelv.txt");
   level.materials[material_named(level, "floor")].surface = "grass meadow height=0.6 density=300";
   level.materials[material_named(level, "wood")].surface = "grass lawn";
   level.materials[material_named(level, "wall")].surface = "grass bogus";
@@ -177,7 +177,7 @@ TEST(one_recipe_is_one_kind_and_a_bad_recipe_is_a_fault) {
 }
 
 TEST(a_grown_rooms_floors_grow_and_its_walls_and_ceilings_do_not) {
-  rm::Level level = load("genres/rooms/levels/halls.gelv.txt");
+  rm::Level level = load("kits/rooms/levels/halls.gelv.txt");
   const size_t flags = material_named(level, "flags");
   const size_t gravel = material_named(level, "gravel");
   level.materials[flags].surface = "grass lawn";
@@ -240,7 +240,7 @@ TEST(the_same_level_grows_the_same_blades_held_by_the_golden) {
   const rm::LevelGrass b = vault_grass();
   const std::vector<gr::Blade> blades = gr::scatter_all(a.cover);
   CHECK(blades_digest(blades) == blades_digest(gr::scatter_all(b.cover)));
-  rm::Level halls = load("genres/rooms/levels/halls.gelv.txt");
+  rm::Level halls = load("kits/rooms/levels/halls.gelv.txt");
   halls.materials[material_named(halls, "gravel")].surface = "grass tussock";
   rm::LevelGrass h1 = rm::level_grass(halls);
   rm::LevelGrass h4 = rm::level_grass(halls);

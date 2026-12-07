@@ -1,7 +1,7 @@
 // WHAT CLIENTS AND THE CONSOLE TELL THE MOD SERVER, and the hooks that answer: client commands,
 // chat, info changes, console lines and pausing.
 //
-// A CLIENT COMMAND (`client_command`): the line's words (the words of tokenize, genres/progs/
+// A CLIENT COMMAND (`client_command`): the line's words (the words of tokenize, kits/progs/
 // text.hpp) are put in the program's word list (so argc and argv read them) and the first is
 // matched against the server's own commands. One the server marks as not overridable (new,
 // modellist, soundlist, prespawn, spawn, begin, drop, pings, setinfo, serverinfo, download,

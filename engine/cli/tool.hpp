@@ -1,6 +1,7 @@
-// `ge tool`: a plugin's own command-line tool (genres/<name>/tool/, built by cmake/Genres.cmake
-// into the executable `<name>` beside the labs) built and run with the arguments after `--`.
-// With no name, the tools the repo's plugins carry. A tool prints one JSON object on stdout,
+// `ge tool`: a plugin's own command-line tool (genres/<name>/tool/ or kits/<name>/tool/, built
+// by cmake/Genres.cmake into the executable `<name>` beside the labs) built and run with the
+// arguments after `--`. With no name, the tools the repo's plugins carry. A tool prints one JSON
+// object on stdout,
 // `{"ok": true|false, "error": "...", ...}`, and exits 0, 1 (refused or failed: the error is a
 // finding) or 2 (a usage error); the object is the answer's result.
 //
@@ -17,7 +18,8 @@
 
 namespace ge::cli {
 
-// The plugins under `repo` that carry a tool (genres/<name>/tool/ with a source), sorted.
+// The plugins under `repo` that carry a tool (genres/<name>/tool/ or kits/<name>/tool/ with a
+// source), sorted.
 std::vector<std::string> plugin_tools(const fs::path& repo);
 // The outcome of tool `name` that exited `code` printing `output`.
 Outcome tool_answer(const std::string& name, int code, const std::string& output);

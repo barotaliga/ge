@@ -1,4 +1,4 @@
-// genres/brush/app/material_show.hpp: on a device (the software adapter here and on CI) a picture
+// kits/brush/app/material_show.hpp: on a device (the software adapter here and on CI) a picture
 // shown in a surface of its own size comes out byte for byte with no display bits, each channel
 // doubled and stopped at its top with one, and brighter in the middle under a gamma above 1, with
 // no validation error.

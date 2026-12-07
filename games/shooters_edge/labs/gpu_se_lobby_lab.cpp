@@ -1,4 +1,4 @@
-// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (genres/brush) with four
+// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (kits/brush) with four
 // deathmatch spots, the baseline mod as a listen server with the lobby on (client/lobby_room.hpp),
 // the player and two bots seated; the frame drawn as the window draws it at four moments: the
 // LOBBY'S SCREEN (hud/lobby_page.hpp over the main menu's night, client/title.hpp: the player not

@@ -1,5 +1,5 @@
 // LAB `q3-look`: A QUAKE III ARENA MAP DRAWN BY ITS MATERIALS, HELD TO THE GAME'S OWN PICTURE
-// (genres/brush/app/material_scene.hpp, material_draw.hpp): the classic picture, quality 0. A
+// (kits/brush/app/material_scene.hpp, material_draw.hpp): the classic picture, quality 0. A
 // map of the player's install is read, its materials found, and the map drawn from a list of
 // eyes. With `--orig`, a folder of the game's own frames from those eyes (each a PNG with the
 // eye, angles, fields of view and game time beside it as JSON), every view is scored against
@@ -307,7 +307,7 @@ void run(gl::Lab& lab) {
   ba::create_material_draw(d, pipelines, draw, scene, w, h, room);
   if (!pipelines.finish(d)) {
     lab.fail("q3-look: the material pipelines did not build",
-             "Read the gpu: lines above (genres/brush/app/material.wgsl). Skill: render.");
+             "Read the gpu: lines above (kits/brush/app/material.wgsl). Skill: render.");
     return;
   }
   // The modern side: the same map as the BSP renderer's scene, in the engine's frame.
@@ -609,7 +609,7 @@ const gl::LabSpec kSpec{
     "q3-look",
     gl::LabKind::picture,
     "plugin:classic",
-    "genres/brush/app/material_draw.hpp",
+    "kits/brush/app/material_draw.hpp",
     "classic",
     "Does a Quake III Arena map drawn by its materials match the game's own frame from the same "
     "eye, pixel for pixel?",

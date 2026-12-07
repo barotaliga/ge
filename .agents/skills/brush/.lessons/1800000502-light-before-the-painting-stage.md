@@ -1,7 +1,7 @@
 ---
 title: A material's light added BEFORE the stage that paints it is lost by a face read from the painting stage on
 date: 2026-12-03
-scope: genres/brush/material_face.cpp
+scope: kits/brush/material_face.cpp
 concepts: [material-face, light-under, light-stages, cutout, window, additive, stage-order, played-over]
 ---
 

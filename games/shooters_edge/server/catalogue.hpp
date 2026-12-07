@@ -1,6 +1,6 @@
 // THE BUILTIN CATALOGUE: every builtin a multiplayer mod may call, by number, and the extensions
 // the server answers `checkextension` for, as one table. A row is a number, a name, the function
-// (the game's, or the plugin's standard one from genres/progs/stdlib.hpp when null), and the
+// (the game's, or the plugin's standard one from kits/progs/stdlib.hpp when null), and the
 // extension that groups it ("" for the standard numbers 1..82). `install_catalogue` puts the
 // standard rows into the VM's table and registers each extension (its builtins, fields and hooks)
 // in the server's registry, which installs the rest.
@@ -65,7 +65,7 @@ namespace shooters_edge::server {
 struct CatalogueRow {
   int number;
   const char* name;
-  pg::Builtin fn;         // null: genres/progs/stdlib.hpp's builtin of this number
+  pg::Builtin fn;         // null: kits/progs/stdlib.hpp's builtin of this number
   const char* extension;  // "" for a standard number
 };
 

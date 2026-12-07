@@ -1,4 +1,4 @@
-// SHOOTER'S EDGE'S BOTS: the plugin's bots (genres/shooterbots: the fighter, its mind and its
+// SHOOTER'S EDGE'S BOTS: the plugin's bots (kits/shooterbots: the fighter, its mind and its
 // map) in view of the game's own bot files by their own names, and the game's arsenals they read:
 // Quake's and its mission packs' weapons, items, sounds, words and maps (`BotArsenal`).
 //

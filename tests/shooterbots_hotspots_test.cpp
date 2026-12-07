@@ -1,4 +1,4 @@
-// A map's hot spots (genres/shooterbots/hotspots.hpp): the file written and read back the same, a
+// A map's hot spots (kits/shooterbots/hotspots.hpp): the file written and read back the same, a
 // bad line refused with its number, a recording merged once, the layers' points and weights, a
 // thousand dots merged into the places they came from with the heaviest first, the time spent per
 // cube and the rate it gives a spot, and the camping spot told by kills and speed.

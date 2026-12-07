@@ -1,4 +1,4 @@
-// genres/brush/app/light_pick.hpp's frame lights: the drawn set by the view's cone (lights behind
+// kits/brush/app/light_pick.hpp's frame lights: the drawn set by the view's cone (lights behind
 // the eye left out, none by distance), the map's lights alone cast, nearest reach first; the cube
 // slots kept by their lights, new ones faded in from dark, a light waiting for its cube dark, a
 // slot in use this frame never taken from its light; a dynamic light that asks casting up to the

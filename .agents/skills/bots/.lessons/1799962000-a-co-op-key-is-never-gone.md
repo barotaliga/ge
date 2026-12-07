@@ -1,7 +1,7 @@
 ---
 title: A co-op key stays in the world; take it when touched where it lies now, and the view gives an item no bounds
 date: 2026-11-29
-scope: genres/shooterbots/way_through.cpp, genres/shooterbots/party.cpp
+scope: kits/shooterbots/way_through.cpp, kits/shooterbots/party.cpp
 concepts: [co-op, key, way-through, key-step, lift, plat, party, lift-turns, base3, item-bounds]
 ---
 

@@ -80,7 +80,7 @@ const char* kHead = "material stone rgb=128,128,128 size=64,64\n\n";
 }  // namespace
 
 TEST(the_vaults_trigger_opens_its_door_and_a_body_in_the_doorway_holds_it) {
-  const rm::Level level = load("genres/rooms/levels/vault.gelv.txt");
+  const rm::Level level = load("kits/rooms/levels/vault.gelv.txt");
   rm::Movers m = movers_of(level);
   CHECK(m.movers.size() == 1);
   CHECK(m.triggers.size() == 1);

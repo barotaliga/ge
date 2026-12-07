@@ -232,7 +232,7 @@ void run(gl::Lab& lab) {
 
   if (rows.empty())
     lab.fail("vmprofile counted nothing while the mod's rules played",
-             "Read qvm_profile in genres/progs/qvm.cpp and q3_vm_profile in "
+             "Read qvm_profile in kits/progs/qvm.cpp and q3_vm_profile in "
              "q3/server/q3_vm_words.cpp. Skill: progs.");
 }
 
