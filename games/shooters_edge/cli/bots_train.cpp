@@ -32,11 +32,13 @@
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/cli/archive_source.hpp"
+#include "shooters_edge/cli/bots_keys.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/ged_rows.hpp"
+#include "shooters_edge/client/mvd_keys.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_game_tv.hpp"
 #include "vfs/map_pack.hpp"
@@ -182,8 +184,10 @@ bool mode_word(const std::string& m) {
 
 // One recording's samples: a client recording's player, or every player of a QuakeWorld server's
 // own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says.
+// A multiview recording's players go to `multiview` (their keys guessed later, by the keys model:
+// `guess_tracks`); with no `multiview` it is refused.
 bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
-               std::string& error) {
+               std::string& error, std::vector<cl::MvTrack>* multiview = nullptr) {
   ge::replay::StreamReader r;
   ge::replay::CommandLayout layout;
   std::string ignored;
@@ -205,10 +209,20 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
     error = "not a recording: " + error;
     return false;
   }
+  if (demo.state.format == cl::DemoFormat::multiview) {
+    if (multiview == nullptr) {
+      error =
+          "a multiview recording holds no commands: its players' keys are guessed by a keys "
+          "model (pass --keys=<model>, secli bots keys trains one)";
+      return false;
+    }
+    mode = mode_of(demo);
+    return cl::mvd_tracks(demo, *multiview, error);
+  }
   if (demo.state.format != cl::DemoFormat::client) {
     error =
-        "neither a client recording nor a server's own recording with its commands track "
-        "(only those keep players' keys today)";
+        "neither a client recording, a server's own recording with its commands track nor a "
+        "multiview recording (only those give players' keys)";
     return false;
   }
   mode = mode_of(demo);
@@ -327,6 +341,32 @@ struct Maps {
     return nullptr;
   }
 };
+
+// The keys model (`--keys`) and how sure a guess must be to make a row (`--keys-least`).
+struct KeysGuess {
+  sb::Net net;
+  float least = 0.5f;
+  sh::MoveSettings settings;
+};
+
+// A multiview recording's players' tracks, their keys guessed by the model, as row tracks; a track
+// whose map is missing is left out with its reason in `error` (the rest still guessed).
+void guess_tracks(Maps& maps, const KeysGuess& keys, const std::vector<cl::MvTrack>& multiview,
+                  std::vector<cl::RowTrack>& tracks, std::string& error) {
+  for (const cl::MvTrack& t : multiview) {
+    std::string why;
+    const sh::MoveWorld* world = maps.get(t.map, why);
+    if (world == nullptr) {
+      error = "its map " + t.map + ": " + why;
+      continue;
+    }
+    cl::RowTrack row;
+    if (cl::guess_track(*world, keys.settings, keys.net, t, row, why))
+      tracks.push_back(std::move(row));
+    else
+      error = why;
+  }
+}
 
 // A line of trained.tsv.
 struct Entry {
@@ -477,6 +517,17 @@ struct MapCount {
   int64_t rows_new = 0, rows_old = 0;
 };
 
+int cmd_keys(gc::Ctx& ctx) {
+  Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
+  const fs::path botml = find_trainer(ctx);
+  const std::string trainer = ctx.has("trainer") ? ctx.flag("trainer")
+                              : botml.empty()    ? std::string()
+                                                 : (botml.parent_path() / "keys_train.py").string();
+  return run_bots_keys(
+      ctx, [&](const std::string& name, std::string& error) { return maps.get(name, error); },
+      trainer);
+}
+
 int cmd_train(gc::Ctx& ctx) {
   if (ctx.words.empty())
     return gc::refuse(ctx, 2, "bots train takes recordings or folders of them",
@@ -556,6 +607,20 @@ int cmd_train(gc::Ctx& ctx) {
                         "check the folder's path on the item's archive.org page (case counts)");
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
+  std::unique_ptr<KeysGuess> guess;
+  if (ctx.has("keys")) {
+    guess = std::make_unique<KeysGuess>();
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!read_bytes(ctx.flag("keys"), bytes) || !sb::read_net(bytes, guess->net, error) ||
+        guess->net.view_version != cl::kKeysViewVersion)
+      return gc::refuse(ctx, 1,
+                        "--keys=" + ctx.flag("keys") + " is not a keys model of this build" +
+                            (error.empty() ? std::string() : ": " + error),
+                        "train one with secli bots keys <folder of games recorded both ways>");
+    guess->least = static_cast<float>(std::atof(ctx.flag("keys-least", "0.5").c_str()));
+  }
+  const float least = guess ? guess->least : 0.0f;
 
   Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
   std::map<std::string, MapCount> counts;
@@ -630,9 +695,17 @@ int cmd_train(gc::Ctx& ctx) {
       const auto began = std::chrono::steady_clock::now();
       std::string error, mode;
       std::vector<cl::RowTrack> tracks;
-      if (!tracks_of(std::move(bytes), tracks, mode, error)) {
+      std::vector<cl::MvTrack> multiview;
+      if (!tracks_of(std::move(bytes), tracks, mode, error, guess ? &multiview : nullptr)) {
         skip(f, error);
         continue;
+      }
+      if (!multiview.empty()) {
+        guess_tracks(maps, *guess, multiview, tracks, error);
+        if (tracks.empty()) {
+          skip(f, error);
+          continue;
+        }
       }
       if (!mode_wanted(modes_only, mode)) {
         filtered++;
@@ -651,7 +724,7 @@ int cmd_train(gc::Ctx& ctx) {
           skip(f, std::string("its map ").append(map).append(": ").append(error));
           continue;
         }
-        cl::rows_of_track(*world, track, per_map[map]);
+        cl::rows_of_track(*world, track, per_map[map], least);
       }
       if (!kept) {
         filtered++;
@@ -720,8 +793,11 @@ int cmd_train(gc::Ctx& ctx) {
       std::vector<uint8_t> bytes;
       std::string error, mode;
       std::vector<cl::RowTrack> tracks;
+      std::vector<cl::MvTrack> multiview;
       const bool opened =
-          read_recording(e.file, net, bytes) && tracks_of(std::move(bytes), tracks, mode, error);
+          read_recording(e.file, net, bytes) &&
+          tracks_of(std::move(bytes), tracks, mode, error, guess ? &multiview : nullptr);
+      if (opened && !multiview.empty()) guess_tracks(maps, *guess, multiview, tracks, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
         lost++;
@@ -729,7 +805,7 @@ int cmd_train(gc::Ctx& ctx) {
       }
       cl::RowSet set;
       for (const cl::RowTrack& track : tracks)
-        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set);
+        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set, least);
       fs::create_directories(file.parent_path(), ec);
       std::vector<uint8_t> out = cl::rows_header();
       cl::append_rows(set, out);
@@ -861,6 +937,10 @@ std::vector<gc::Command> bots_train_commands() {
        "new recordings read into the bots' training store and the net trained again on them and "
        "a share of the older ones",
        "bots train demos/new --store=bottrain --old=0.2", "shooters_edge", cmd_train},
+      {"bots keys", "<folder>...",
+       "the keys model trained on games recorded both as a multiview and by their players, so "
+       "bots train --keys reads every player of a multiview recording",
+       "bots keys demos/paired --out=keys.genet", "shooters_edge", cmd_keys},
   };
 }
 
@@ -881,6 +961,29 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"proxy", "<host:port>", "the web proxy for archive: items (default: https_proxy)"},
         {"fresh", "", "train from nothing, not on from the store's last net"},
         {"trainer", "<file.py>", "the trainer (default: the source tree's)"},
+        {"python", "<exe>", "the interpreter that runs it (default: python3)"},
+        {"epochs", "<n>", "passed to the trainer"},
+        {"width", "<n>", "passed to the trainer"},
+        {"depth", "<n>", "passed to the trainer"},
+        {"batch", "<n>", "passed to the trainer"},
+        {"lr", "<rate>", "passed to the trainer"},
+        {"device", "<auto|cpu|mps|cuda>", "passed to the trainer"},
+        {"keys", "<model.genet>",
+         "a keys model (bots keys): multiview recordings (.mvd) are read too, every player's "
+         "keys guessed"},
+        {"keys-least", "<odds>",
+         "a guessed command makes a row only when the model is this sure (default 0.5)"}}},
+      {"bots keys",
+       {{"out", "<file.genet>", "where the keys model goes (default: keys.genet)"},
+        {"rows", "<dir>", "the keys rows, a file a game (default: keys-rows)"},
+        {"fresh", "", "read every game again, its rows file there or not"},
+        {"every", "<n>", "keep every n-th stretch (default 2)"},
+        {"most", "<n>", "read at most this many games"},
+        {"held", "<share>", "the share of games held out and scored (default 0.2)"},
+        {"all", "", "once scored, train the model on every game"},
+        {"no-train", "", "the rows alone"},
+        {"map-dirs", "<dir,dir>", "folders searched for a map the install lacks"},
+        {"trainer", "<file.py>", "the keys trainer (default: the source tree's)"},
         {"python", "<exe>", "the interpreter that runs it (default: python3)"},
         {"epochs", "<n>", "passed to the trainer"},
         {"width", "<n>", "passed to the trainer"},

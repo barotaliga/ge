@@ -470,7 +470,8 @@ endif()
 if(TARGET ge_gamecli)
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp
-                                           cli/bots_train.cpp cli/archive_source.cpp)
+                                           cli/bots_train.cpp cli/bots_keys.cpp
+                                           cli/archive_source.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_brush_cli ge_progs_cli
                                                      shooters_edge_classic shooters_edge_sim)
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).
