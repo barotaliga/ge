@@ -49,6 +49,10 @@ SqStep fight_hand_step(Q2Server& s, int slot, bool attack, bool infinite, int sw
   const uint32_t draw = ge::classic::q2_pause_draw(static_cast<uint32_t>(s.frame_number),
                                                    static_cast<uint32_t>(slot));
   const SqStep step = sq_hand_step(p.hand, p.body, attack, s.level_time, infinite, swap, draw);
+  if (step.shots > 0) {
+    p.shots_made += static_cast<uint32_t>(step.shots);
+    p.shot_weapon = weapon;
+  }
   const int k = sq_hand_sound(weapon, was, was_firing, p.hand);
   if (k >= 0)
     hand_sound(s, slot, kSqHandSound[k].sample, kSqHandSound[k].channel,
