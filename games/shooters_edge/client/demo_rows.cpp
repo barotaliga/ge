@@ -126,13 +126,22 @@ bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
   if (nearest([&](const NamedSpot& n) { return !n.item && fold_word(n.name) == word; }))
     return true;
   if (nearest([&](const NamedSpot& n) { return n.item && n.name == word; })) return true;
-  size_t longest = 0;
-  for (const NamedSpot& n : spots)
-    if (n.item && n.name.size() > longest && word.compare(0, n.name.size(), n.name) == 0)
-      longest = n.name.size();
-  return longest > 0 && nearest([&](const NamedSpot& n) {
-           return n.item && n.name.size() == longest && word.compare(0, longest, n.name) == 0;
-         });
+  // An item's word the place begins with ("rawater": the red armour's), or one of the longer
+  // words people use for an item ("megamid": the mega's).
+  struct Alias {
+    std::string_view said, item;
+  };
+  static constexpr Alias kAliases[] = {{"mega", "mh"},    {"red", "ra"},       {"yellow", "ya"},
+                                       {"green", "ga"},   {"lightning", "lg"}, {"rocket", "rl"},
+                                       {"launcher", "rl"}};
+  std::string item;
+  for (const Alias& a : kAliases)
+    if (word.compare(0, a.said.size(), a.said) == 0) item = a.item;
+  if (item.empty())
+    for (const NamedSpot& n : spots)
+      if (n.item && n.name.size() > item.size() && word.compare(0, n.name.size(), n.name) == 0)
+        item = n.name;
+  return !item.empty() && nearest([&](const NamedSpot& n) { return n.item && n.name == item; });
 }
 
 // The team lines of a frame (prints at the chat level, "(name): text") his mates said, heard
@@ -306,7 +315,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   sb::NetMatch match;
   sb::NetTalk talk;
   std::vector<NamedSpot> spots;  // the level's named places, once its items are known
-  bool spotted = false;
+  size_t spotted = 0;  // the baselines the spots were made from (they come over several frames)
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -326,11 +335,11 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       clock = {};
       talk = {};
       spots.clear();
-      spotted = false;
+      spotted = 0;
     }
-    if (!spotted && !d.baselines.empty() && !s.models.empty()) {
+    if (d.baselines.size() != spotted && !s.models.empty()) {
       spots = named_spots(s, d.baselines);
-      spotted = true;
+      spotted = d.baselines.size();
     }
     RowTrack& track = out.tracks.back();
     if (track.map.empty()) track.map = s.map;

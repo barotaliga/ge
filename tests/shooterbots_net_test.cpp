@@ -305,7 +305,7 @@ TEST(the_places_mates_name_reach_the_view_where_they_are_from_him) {
   sb::net_hear(self.talk, report, 105, nullptr);
   self.now = 106;
   sb::net_view(f.world, self, v);
-  const std::vector<float> want = {1, 1, 0,  0, 0, 1, 0, 0, 0, 2.0f / 30,   // ra lost, ahead
+  const std::vector<float> want = {1, 1, 0,     0, 0, 1, 0, 0, 0, 2.0f / 30,   // ra lost, ahead
                                    1, 0, -0.5f, 0, 1, 0, 0, 0, 0, 4.0f / 30};  // mega ours, right
   for (size_t k = 0; k < want.size(); ++k) CHECK(std::fabs(v[spots + k] - want[k]) < 1e-5f);
   for (size_t k = want.size(); k < size_t{sb::kNetSpotInputs}; ++k) CHECK(v[spots + k] == 0);
