@@ -137,8 +137,8 @@ std::vector<fs::path> gather(const std::vector<std::string>& words, std::string&
 
 // The recording's mode: `<n>on<n>` when the server plays teams (n the most players one team had
 // over the recording's first minute), else `solo` when one player was in the game (a trick or a run
-// alone), `1on1` when two, else `ffa`. A player is a named slot that is not a spectator: every slot's userinfo reaches every
-// client, so the players out of sight are counted too.
+// alone), `1on1` when two, else `ffa`. A player is a named slot that is not a spectator: every
+// slot's userinfo reaches every client, so the players out of sight are counted too.
 std::string mode_of(const cl::Demo& opened, std::string& game) {
   cl::Demo d = opened;
   std::string error;
@@ -513,8 +513,9 @@ int cmd_train(gc::Ctx& ctx) {
                               games_skip = list_flag(ctx, "skip-games");
   for (const std::string& m : modes_only)
     if (!mode_word(m))
-      return gc::refuse(ctx, 2, "there is no mode " + m,
-                        "pass --modes=1on1,2on2,4on4,ffa (any of them; duel, team and solo as well)");
+      return gc::refuse(
+          ctx, 2, "there is no mode " + m,
+          "pass --modes=1on1,2on2,4on4,ffa (any of them; duel, team and solo as well)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);
