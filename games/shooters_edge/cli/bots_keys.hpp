@@ -23,7 +23,7 @@
 // (the keys trainer; default beside the bots' trainer), `--epochs`, `--width`, `--depth`,
 // `--device` as `bots train`'s.
 //
-// ge:summary secli bots keys: the keys model trained on games recorded as a multiview and a client's
+// ge:summary secli bots keys: the keys model trained on games recorded as multiview and client's
 // ge:keywords secli bots-keys keys-model mvd multiview qwd pairing keys-rows reverse-training
 // ge:keywords key-recovery held-out-games bot-ml
 // ge:skill agent-interface shooterbots bots

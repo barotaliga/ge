@@ -19,6 +19,7 @@
 // ge:skill shooterbots labs
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -196,7 +197,8 @@ void run(gl::Lab& lab) {
     stretches++;
     cmds += t.cmds;
     one_cmd += t.cmds == 1;
-    const int dt_ms = static_cast<int>((track.frames[i + 1].t - track.frames[i].t) * 1000 + 0.5);
+    const int dt_ms =
+        static_cast<int>(std::lround((track.frames[i + 1].t - track.frames[i].t) * 1000));
     ms_off += std::abs(dt_ms - t.msec) > 2;
     yaw_off += turn(track.frames[i + 1].angles.y, t.angles.y);
     pitch_off += turn(track.frames[i + 1].angles.x, t.angles.x);

@@ -6,9 +6,8 @@
 //   bots train <recording|folder>...   every recording named or found under a folder that the store
 //       has not trained on yet is read into training rows (a client recording, its player's; or a
 //       QuakeWorld server's own recording with its commands track, every player's: the formats
-//       that keep players' commands; with `--keys=<keys model>`, a multiview recording too, every
-//       player's keys guessed by the model, `bots_keys.hpp`, a guess making a row only when the
-//       model is `--keys-least` sure, default 0.5), each map's rows kept in the store; then the
+//       that keep players' commands; `--keys=<model>`: a multiview's players too, keys guessed,
+//       bots_keys.hpp, a row at `--keys-least` sure), each map's rows kept in the store; then the
 //       trainer goes on from the store's last net (of this view; `--fresh` starts from nothing)
 //       over all of the new rows and a share of the old (`--old`, default 0.2: rehearsal, so the
 //       net does not forget older games) and writes the net. Going on is what makes the share
@@ -57,7 +56,7 @@
 // ge:summary secli bots train: new recordings into the bots' training store, the net trained again
 // ge:keywords secli bots-train bot-ml training-store trained-tsv rows rehearsal old-share cron
 // ge:keywords daily-training genet gerows recordings maps modes behaviour-cloning internet-archive
-// ge:keywords mvd multiview keys-model keys-least
+// ge:keywords mvd multiview keys-model
 // ge:skill agent-interface shooterbots bots
 // ge:test tests/shooters_edge_cli_bots_train_test.cpp
 #pragma once
