@@ -17,7 +17,7 @@
 //
 // Pure and deterministic.
 //
-// ge:summary The match strategy a side followed (hold, retake, trade, give) labelled off the next minute
+// ge:summary A side's match strategy (hold, retake, trade, give) read off its next minute
 // ge:keywords match-strategy strategy-label hold retake trade give control frags side m82h
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_match_strategy_test.cpp
