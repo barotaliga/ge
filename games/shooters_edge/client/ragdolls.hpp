@@ -12,16 +12,19 @@
 // kept by
 //   the effects (world_fx.hpp). At its death a body takes those near it; while it lies, each new
 //   one near it, so a corpse shot again moves again.
-// - THE WORLD: the map's point hull (Quake's family), a ball the size of each bone swept through
-//   it; one that died on something that moves (a lift, a bridge: no map under its feet) lies on a
-//   level ground at its feet's height. A map of another family has no ragdolls yet.
+// - THE WORLD: the map's point hull (Quake's family) or its brushes (Quake II's and Quake III
+//   Arena's, with each game's mask), a ball the size of each bone swept through it; one that died
+//   on something that moves (a lift, a bridge: no map under its feet) lies on a level ground at its
+//   feet's height.
 // - DRAWN: each model that can fall carries spare frames after its own (`kRagdollFrames`, two a
 //   body: this frame's pose and the last frame's, for the motion the temporal resolve reads), its
-//   vertices written each frame the body moves, posed in the world about the place it died.
+//   vertices written each frame the body moves, posed in the world about the place it died. A
+//   figure worked out on the CPU each frame (Quake III Arena's three parts) gives its vertices
+//   instead (`ragdoll_points`) and is drawn from the ones the body gives back.
 //
 // ge:summary Shooter's Edge's limp bodies at death (v_ragdoll): who falls, the blows, the drawing
 // ge:keywords ragdoll ragdolls v_ragdoll limp-body corpse death blow knockback spare-frames
-// ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow
+// ge:keywords ragdoll_shape_of death_steps ragdoll_pose limp-blow ragdoll_points limp-points q3
 // ge:skill shooter morph
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
@@ -38,6 +41,7 @@
 #include "ragdoll/shapes.hpp"
 #include "ragdoll/skin.hpp"
 #include "render/morph.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 
@@ -89,11 +93,15 @@ struct RagdollIn {
   const ge::render::MorphPose* pose = nullptr;  // as the animation draws it this frame
 };
 
+// The contents of Quake II's brushes a limb cannot pass: solid and windows.
+inline constexpr uint32_t kLimpBrushMask = ge::shooter::kSqSolid | ge::shooter::kSqWindow;
+
 struct RagdollWorld {
   // What the limbs sweep through, one of the two (null both: no map, no ragdolls): the map's point
   // hull (Quake's family), or its brushes (Quake II's family).
   const ge::shooter::Hull* hull = nullptr;
   ge::brush::BrushTracer* brushes = nullptr;
+  uint32_t brush_mask = kLimpBrushMask;  // the brushes' contents a limb cannot pass
   std::span<const LimpBlow> blows;
   double gravity_m = 20;  // m/s^2 (kGravityUnits in metres)
 };
@@ -146,5 +154,26 @@ void clear_ragdolls(Ragdolls& r);
 bool ragdoll_pose(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
                   const RagdollWorld& world, const RagdollIn& in, double t,
                   ge::render::MorphPose& pose);
+
+// A figure whose mesh is worked out on the CPU each frame (Quake III's legs, torso and head
+// together), as it stands this frame.
+struct LimpPoints {
+  int entity = 0;
+  uint32_t key = 0;  // what it wears: a body is dropped when this changes
+  uint8_t step = 0;  // as RagdollIn's: 1 or 2 its death has just begun, 0 alive
+  const ge::ragdoll::Shape* shape = nullptr;
+  std::span<const ge::core::Vec3> verts;  // world m, as the animation stands it
+  std::span<const uint32_t> tris;         // into `verts`
+  ge::core::Vec3 origin{0, 0, 0}, up{0, 1, 0}, forward{1, 0, 0};  // world m, unit
+  // The game's own speed of the figure (the killing blow's push in it, so the blows before its
+  // death are not given again), m/s; else measured.
+  bool has_velocity = false;
+  ge::core::Vec3 velocity{0, 0, 0};
+};
+
+// The figure `in` this frame: falling, its body stepped to `t`, and `verts` and `normals` (world
+// m, `in.verts`' order) set to draw it. False: drawn as the game animates it.
+bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in, double t,
+                    std::vector<ge::core::Vec3>& verts, std::vector<ge::core::Vec3>& normals);
 
 }  // namespace shooters_edge::client

@@ -28,12 +28,14 @@
 //   (shooters_edge/q3/defs/q3_figure.hpp's `q3_place_figure`); with a shell
 //   (`Q3FigureOnFrame::shell`, a power-up's glow) each part is added once more right after itself,
 //   every surface drawn with the shell's material, and once more for each of `more_shells`. With
-//   `material` set every part is drawn with that material alone.
+//   `material` set every part is drawn with that material alone. A limp body
+//   (`Q3FigureOnFrame::limp_positions`, v_ragdoll) is drawn from its points at full detail,
+//   `q3_figure_points` giving them as the animation stands the figure.
 //
 // ge:summary Quake III models as CPU-built meshes of the classic picture: blended, lit, skinned
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
 // ge:keywords entity-light light-grid detail-level lod skin-file classic-picture quality-0
-// ge:keywords moving-light power-up-shell shell
+// ge:keywords moving-light power-up-shell shell q3_figure_points limp-body ragdoll
 // ge:skill classic brush morph render
 // ge:test tests/classic_q3_model_meshes_test.cpp
 #pragma once
@@ -124,6 +126,10 @@ struct Q3ModelOnFrame {
   float clock_from = 0;   // its materials' clock counts from here, seconds
   uint8_t shown = 0;      // `PlacedMesh::shown`
   int32_t material = -1;  // 0 or more: every surface is drawn with this material instead
+  // The full model's vertices and their directions as given (three floats each, in `place`'s
+  // space), drawn in place of its frames at the full level of detail; null: its frames.
+  const float* positions = nullptr;
+  const float* directions = nullptr;
 };
 
 void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid,
@@ -169,6 +175,9 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   // 0 or more: every surface of every part is drawn with this material in place of its own
   // (a figure all but unseen), and no shell over it.
   int32_t material = -1;
+  // A limp body (v_ragdoll): every part's full-detail vertices where they lie in the world, map
+  // units, in `q3_figure_points`' order, and their directions; empty: posed by the animation.
+  std::span<const float> limp_positions, limp_directions;
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for
@@ -178,5 +187,12 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
                              const content::Q3FigureFiles& figure, const Q3FigureLook& figure_look,
                              const Q3FigurePose& pose, const std::array<float, 3>& origin,
                              const Q3FigureOnFrame& on);
+
+// The figure's full-detail vertices in the world (map units, three floats each) as `pose` stands
+// it at `origin`: the legs', the torso's, then the head's, and its triangles into them, counter-
+// clockwise seen from outside. Empty when a part has no model.
+void q3_figure_points(const content::Q3FigureFiles& figure, const Q3FigurePose& pose,
+                      const std::array<float, 3>& origin, std::vector<float>& positions,
+                      std::vector<uint32_t>& tris, morph::Blended& scratch);
 
 }  // namespace ge::classic::app
