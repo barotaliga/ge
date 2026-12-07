@@ -20,6 +20,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "brush/map.hpp"
 #include "brush/read.hpp"
@@ -866,13 +867,37 @@ int cmd_train(gc::Ctx& ctx) {
     }
     std::string command = quoted(ctx.flag("python", "python3")) + " " + quoted(trainer.string()) +
                           " " + quoted("@" + list.string()) + " --out " + quoted(net_file.string());
-    const std::string from = ctx.has("fresh") ? std::string() : last_net(store);
-    if (!from.empty()) command += " --init " + quoted(from);
+    std::string from = ctx.has("fresh") ? std::string() : last_net(store);
+    // A net goes on only at its own size: `--width` or `--depth` other than the last net's starts
+    // a net of that size from nothing (the trainer would keep the last net's size and drop them).
+    std::string resized;
+    if (!from.empty()) {
+      std::vector<uint8_t> bytes;
+      sb::Net last;
+      std::string error;
+      if (read_bytes(from, bytes) && sb::read_net(bytes, last, error) && !last.layers.empty()) {
+        const long long width = last.layers.front().outputs;
+        const long long depth = static_cast<long long>(last.layers.size()) - 1;
+        const long long want_width =
+            ctx.has("width") ? std::atoll(ctx.flag("width").c_str()) : width;
+        const long long want_depth =
+            ctx.has("depth") ? std::atoll(ctx.flag("depth").c_str()) : depth;
+        if (want_width != width || want_depth != depth) {
+          resized = ", from nothing: the store's last net is " + std::to_string(width) +
+                    " wide and " + std::to_string(depth) + " deep, this one " +
+                    std::to_string(want_width) + " and " + std::to_string(want_depth);
+          from.clear();
+        }
+      }
+    }
+    if (!from.empty()) command += " --init " + quoted(std::as_const(from));
     for (const char* f : {"epochs", "width", "depth", "device", "batch", "lr"})
       if (ctx.has(f)) command += std::string(" --") + f + " " + quoted(ctx.flag(f));
     std::fprintf(stderr, "training on %zu rows files (%lld rows)%s\n", rows_files.size(),
                  static_cast<long long>(rows_total),
-                 from.empty() ? ", from nothing" : (", going on from " + from).c_str());
+                 !resized.empty() ? resized.c_str()
+                 : from.empty()   ? ", from nothing"
+                                  : (", going on from " + from).c_str());
     std::fflush(stdout);
     std::fflush(stderr);
     if (std::system(command.c_str()) != 0 || !fs::is_regular_file(net_file, ec))
