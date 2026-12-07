@@ -43,7 +43,7 @@
 // What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
 // modes' recordings (`duel` is 1on1, `team` any team size). A recording's mode is told by the
 // server's `teamplay` and the players named in its first minute: with teams, the most one team had
-// (`4on4`); without, two or fewer is `1on1`, more `ffa`. `--games=<a,b>` keeps the recordings
+// (`4on4`); without, one is `solo` (a trick or a run alone), two `1on1`, more `ffa`. `--games=<a,b>` keeps the recordings
 // whose server ran one of those game folders and `--skip-games=<a,b>` leaves those out: other
 // games than deathmatch have teams or two players too (`ctf`, `fortress`, `arena`, and bots'
 // recordings such as `frogbots`), while deathmatch servers mostly run `qw`, `team` or `kteams`.

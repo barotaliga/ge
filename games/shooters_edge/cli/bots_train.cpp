@@ -136,8 +136,8 @@ std::vector<fs::path> gather(const std::vector<std::string>& words, std::string&
 }
 
 // The recording's mode: `<n>on<n>` when the server plays teams (n the most players one team had
-// over the recording's first minute), else `1on1` when no more than two players were in the game,
-// else `ffa`. A player is a named slot that is not a spectator: every slot's userinfo reaches every
+// over the recording's first minute), else `solo` when one player was in the game (a trick or a run
+// alone), `1on1` when two, else `ffa`. A player is a named slot that is not a spectator: every slot's userinfo reaches every
 // client, so the players out of sight are counted too.
 std::string mode_of(const cl::Demo& opened, std::string& game) {
   cl::Demo d = opened;
@@ -160,7 +160,7 @@ std::string mode_of(const cl::Demo& opened, std::string& game) {
   for (const auto& [k, v] : d.state.serverinfo)
     if (lower(k) == "teamplay" && std::atoi(v.c_str()) != 0 && team_most > 0)
       return std::to_string(team_most) + "on" + std::to_string(team_most);
-  return most <= 2 ? "1on1" : "ffa";
+  return most <= 1 ? "solo" : most == 2 ? "1on1" : "ffa";
 }
 
 // Whether a recording of `mode` is one `--modes` asks for: its own word, `duel` for `1on1`, `team`
@@ -184,7 +184,7 @@ bool game_wanted(const std::set<std::string>& only, const std::set<std::string>&
 
 // A `--modes` word: `1on1`, `<n>on<n>`, `ffa`, or `duel` and `team`.
 bool mode_word(const std::string& m) {
-  if (m == "duel" || m == "team" || m == "ffa") return true;
+  if (m == "duel" || m == "team" || m == "ffa" || m == "solo") return true;
   const size_t on = m.find("on");
   return on != std::string::npos && on > 0 && m.substr(0, on) == m.substr(on + 2) &&
          m.find_first_not_of("0123456789", 0) == on && std::atoi(m.c_str()) > 0;
@@ -514,7 +514,7 @@ int cmd_train(gc::Ctx& ctx) {
   for (const std::string& m : modes_only)
     if (!mode_word(m))
       return gc::refuse(ctx, 2, "there is no mode " + m,
-                        "pass --modes=1on1,2on2,4on4,ffa (any of them; duel and team as well)");
+                        "pass --modes=1on1,2on2,4on4,ffa (any of them; duel, team and solo as well)");
   const double share = std::clamp(std::atof(ctx.flag("old", "0.2").c_str()), 0.0, 1.0);
   const fs::path store = ctx.flag("store", "bottrain");
   const std::string version = "v" + std::to_string(sb::kNetViewVersion);

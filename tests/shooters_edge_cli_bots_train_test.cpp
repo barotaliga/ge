@@ -248,4 +248,8 @@ TEST(missing_folders_and_unknown_modes_are_refused) {
   CHECK(run({"bots", "train", (root / "demos").string(), "--modes=ctf"}, out, root) == 2);
   CHECK(run({"bots", "train", (root / "demos").string(), "--modes=4on3"}, out, root) == 2);
   CHECK_MSG(out.find("1on1,2on2,4on4,ffa") != std::string::npos, out);
+  CHECK(run({"bots", "train", (root / "demos").string(), "--modes=solo,1on1", "--no-train",
+             "--store=" + (root / "s").string()},
+            out, root) == 0);  // the fixture's one player reads as solo
+  CHECK_MSG(out.find("halls") != std::string::npos, out);
 }
