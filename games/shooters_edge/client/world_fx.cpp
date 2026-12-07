@@ -13,6 +13,7 @@
 
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "camera/pose.hpp"
 #include "core/math.hpp"
 #include "core/prng.hpp"
@@ -1823,15 +1824,25 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   if (l.own > 0) glow(mine, p.origin);
 
   step_screen(l, s, dt, out);
-  // The limp bodies' world: the blows still pushing, the map's point hull (Quake's family).
+  // The limp bodies' world: the blows still pushing, and the map's point hull (Quake's family) or
+  // its brushes (Quake II's).
   std::erase_if(s.blows, [t](const LimpBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
   out.blows = s.blows;
   out.hull = nullptr;
-  if (l.map != nullptr && !l.map->bsp.world.models.empty() &&
-      (l.map->bsp.map.family == ge::brush::Family::v29 ||
-       l.map->bsp.map.family == ge::brush::Family::bsp2) &&
-      l.map->bsp.world.models[0].hulls[0].nodes != nullptr)
-    out.hull = &l.map->bsp.world.models[0].hulls[0];
+  out.brushes = nullptr;
+  if (l.map != nullptr) {
+    const ge::brush::Family family = l.map->bsp.map.family;
+    if (family == ge::brush::Family::v29 || family == ge::brush::Family::bsp2) {
+      if (!l.map->bsp.world.models.empty() && l.map->bsp.world.models[0].hulls[0].nodes != nullptr)
+        out.hull = &l.map->bsp.world.models[0].hulls[0];
+    } else if (family == ge::brush::Family::v38) {
+      if (s.ragdoll_map != &l.map->bsp.map || s.ragdoll_brushes == nullptr) {
+        s.ragdoll_brushes = std::make_shared<ge::brush::BrushTracer>(l.map->bsp.map);
+        s.ragdoll_map = &l.map->bsp.map;
+      }
+      out.brushes = s.ragdoll_brushes.get();
+    }
+  }
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {

@@ -41,6 +41,10 @@
 #include "shooter/hull.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 
+namespace ge::brush {
+class BrushTracer;
+}  // namespace ge::brush
+
 namespace shooters_edge::client {
 
 // A blow the world took: a round into a body or an explosion, world m.
@@ -83,11 +87,13 @@ struct RagdollIn {
   ge::render::MorphModel* mesh = nullptr;
   uint64_t base = 0;                            // the model's first vertex in the morph buffer
   const ge::render::MorphPose* pose = nullptr;  // as the animation draws it this frame
-  const ge::render::MorphPose* last = nullptr;  // as it was drawn a frame ago; null: none
 };
 
 struct RagdollWorld {
-  const ge::shooter::Hull* hull = nullptr;  // the map's point hull (Quake's family); null: none
+  // What the limbs sweep through, one of the two (null both: no map, no ragdolls): the map's point
+  // hull (Quake's family), or its brushes (Quake II's family).
+  const ge::shooter::Hull* hull = nullptr;
+  ge::brush::BrushTracer* brushes = nullptr;
   std::span<const LimpBlow> blows;
   double gravity_m = 20;  // m/s^2 (kGravityUnits in metres)
 };
@@ -109,8 +115,17 @@ struct Ragdoll {
   uint64_t seen = 0;
 };
 
+// A figure's way while it lives, measured over a few frames: the speed its body starts with.
+struct FigureWay {
+  double at[3] = {0, 0, 0};  // where it was when last measured
+  double t = 0;
+  ge::core::Vec3 velocity{0, 0, 0};  // m/s
+  uint64_t seen = 0;
+};
+
 struct Ragdolls {
   std::vector<Ragdoll> bodies;
+  std::unordered_map<int, FigureWay> ways;      // every figure of a kind that falls, by entity
   std::unordered_map<uint32_t, uint32_t> used;  // a morph model's slots taken, a bit each
   uint64_t frame = 0;
   double t = 0, dt = 0;  // this frame's clock and the step from the last
