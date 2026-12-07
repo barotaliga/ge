@@ -30,13 +30,13 @@ using ge::detail::sub;
 
 namespace {
 
-constexpr double kRoundReachM = 1.0;     // a round's blow reaches a body this near where it struck
-constexpr double kBlastReachM = 4.0;     // an explosion's push: a rocket's splash and a bit
-constexpr double kBlastSpeed = 9.0;      // m/s at the blast's heart
-constexpr double kBlastLift = 0.5;       // the push's share turned upward (the floor throws it up)
-constexpr double kBornBlowsS = 0.5;      // a body just dead takes the blows of this long before
-constexpr double kWayWindowS = 0.15;     // s: a figure's way is measured over this, or longer
-constexpr double kMaxSpeed = 8.0;        // m/s: the most a figure's own way lends its body
+constexpr double kRoundReachM = 1.0;  // a round's blow reaches a body this near where it struck
+constexpr double kBlastReachM = 4.0;  // an explosion's push: a rocket's splash and a bit
+constexpr double kBlastSpeed = 9.0;   // m/s at the blast's heart
+constexpr double kBlastLift = 0.5;    // the push's share turned upward (the floor throws it up)
+constexpr double kBornBlowsS = 0.5;   // a body just dead takes the blows of this long before
+constexpr double kWayWindowS = 0.15;  // s: a figure's way is measured over this, or longer
+constexpr double kMaxSpeed = 8.0;     // m/s: the most a figure's own way lends its body
 // Once down, a body comes to rest soon and stays there rather than creeping and rocking on: after
 // kSettleAfterS on the ground its points lose kSettlePerS of their speed a second, it rests once
 // none is faster than kRestSpeed for kRestS, and at the latest kRestLatestS after it landed.

@@ -194,8 +194,9 @@ void run(gl::Lab& lab) {
     drawn[k] = cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture,
                                      {}, error, models, cl::q3_adapter());
     if (!drawn[k]) {
-      lab.fail("se-q3-deaths: no world of " + map_name + ": " + error,
-               "Read the gpu: lines above. Skill: render.");
+      std::string what = "se-q3-deaths: no world of ";
+      what.append(map_name).append(": ").append(error);
+      lab.fail(what, "Read the gpu: lines above. Skill: render.");
       return;
     }
   }
