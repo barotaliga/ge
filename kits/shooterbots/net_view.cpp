@@ -223,9 +223,61 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
   const bool plan = fresh(k.plan_t, kNetPlanFreshS);
   for (const Plan kind : {Plan::take, Plan::camp, Plan::free})
     out[n++] = plan && k.plan == kind ? 1.0f : 0.0f;
+  // The places his team named (157..196), newest first, each where it is from him.
+  for (const NetTalk::Named& s : k.spots) {
+    const bool said = fresh(s.t, kNetTalkFreshS);
+    const sh::Vec3f to = s.at - self.origin;
+    out[n++] = said ? 1.0f : 0.0f;
+    out[n++] = said ? clamp2(sh::dot(to, ahead) / 1024.0f) : 0.0f;
+    out[n++] = said ? clamp2(sh::dot(to, left) / 1024.0f) : 0.0f;
+    out[n++] = said ? clamp2(to.z / 1024.0f) : 0.0f;
+    for (const NetTalk::Spot kind : {NetTalk::Spot::ours, NetTalk::Spot::lost, NetTalk::Spot::enemy,
+                                     NetTalk::Spot::help, NetTalk::Spot::coming})
+      out[n++] = said && s.spot == kind ? 1.0f : 0.0f;
+    out[n++] = said ? age(s.t, kNetTalkFreshS) : 0.0f;
+  }
 }
 
-void net_hear(NetTalk& talk, const Said& said, double t) {
+bool net_spot_of(const Said& said, NetTalk::Spot& out) {
+  switch (said.kind) {
+    case SayKind::safe:
+    case SayKind::took:
+    case SayKind::report:
+      out = NetTalk::Spot::ours;
+      return true;
+    case SayKind::lost:
+      out = NetTalk::Spot::lost;
+      return true;
+    case SayKind::enemy:
+    case SayKind::enemy_power:
+      out = NetTalk::Spot::enemy;
+      return true;
+    case SayKind::help:
+      out = NetTalk::Spot::help;
+      return true;
+    case SayKind::coming:
+      out = NetTalk::Spot::coming;
+      return true;
+    default:
+      return false;
+  }
+}
+
+void net_hear(NetTalk& talk, const Said& said, double t, const sh::Vec3f* at) {
+  NetTalk::Spot spot = NetTalk::Spot::ours;
+  if (at != nullptr && net_spot_of(said, spot)) {
+    // The newest first; the same place said again moves up (a place within 128 units is one).
+    size_t last = talk.spots.size() - 1;
+    for (size_t i = 0; i < talk.spots.size(); ++i) {
+      const sh::Vec3f d = talk.spots[i].at - *at;
+      if (talk.spots[i].t >= 0 && sh::dot(d, d) < 128.0f * 128.0f) {
+        last = i;
+        break;
+      }
+    }
+    for (size_t i = last; i > 0; --i) talk.spots[i] = talk.spots[i - 1];
+    talk.spots[0] = {*at, t, spot};
+  }
   const SayStatus& st = said.status;
   if (said.kind == SayKind::report || st.health >= 0 || st.armor >= 0 || !st.weapon.empty()) {
     talk.status_t = t;

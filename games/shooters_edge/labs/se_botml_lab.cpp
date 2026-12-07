@@ -236,6 +236,7 @@ void run(gl::Lab& lab) {
   if (have_net) sb::net_prepare(net, scratch);
   int read = 0, broken = 0, other = 0, no_map = 0;
   int64_t commands = 0;
+  int64_t lines = 0, lines_placed = 0, lines_found = 0;  // mates' team lines and their places
   const size_t count = written ? 1 : paths.size();
   for (size_t i = 0; i < count; ++i) {
     cl::Demo d;
@@ -260,6 +261,9 @@ void run(gl::Lab& lab) {
     }
     ++read;
     commands += rr.commands;
+    lines += rr.lines;
+    lines_placed += rr.lines_placed;
+    lines_found += rr.lines_found;
     for (const cl::RowTrack& track : rr.tracks) {
       if (track.samples.empty()) continue;
       la::StudyMap* m = maps.get(track.map, error);
@@ -361,6 +365,11 @@ void run(gl::Lab& lab) {
   lab.table(mt);
   lab.metric("rows.recordings", read, "count");
   lab.metric("rows.commands", static_cast<double>(commands), "count");
+  // Mates' team lines heard, those that say something of a place, and those whose place the
+  // recording let us find on the map (an item it shows, a place name it carries).
+  lab.metric("rows.team-lines", static_cast<double>(lines), "count");
+  lab.metric("rows.team-lines-placed", static_cast<double>(lines_placed), "count");
+  lab.metric("rows.team-lines-found", static_cast<double>(lines_found), "count");
   lab.metric("rows.rows", static_cast<double>(all_rows), "count");
   lab.metric("rows.maps", static_cast<double>(tally.size()), "count");
   if (other + broken + no_map > 0)

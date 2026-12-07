@@ -55,9 +55,91 @@ int fire_slot(int impulse, const int32_t (&stats)[kStatCount]) {
   return k > 0 ? k : -1;
 }
 
+// The places a recording shows by name: its items where they stand (by model, from their
+// baselines) and the place names it carries (`//loc` lines). An item's word is the one people
+// type for it (parse_say's: "ra", "mh", "quad").
+struct ItemModel {
+  std::string_view word, model;
+  int skin;  // -1 any
+};
+constexpr ItemModel kItemModels[] = {
+    {"quad", "progs/quaddama.mdl", -1}, {"pent", "progs/invulner.mdl", -1},
+    {"ring", "progs/invisibl.mdl", -1}, {"ga", "progs/armor.mdl", 0},
+    {"ya", "progs/armor.mdl", 1},       {"ra", "progs/armor.mdl", 2},
+    {"rl", "progs/g_rock2.mdl", -1},    {"lg", "progs/g_light.mdl", -1},
+    {"gl", "progs/g_rock.mdl", -1},     {"sng", "progs/g_nail2.mdl", -1},
+    {"ng", "progs/g_nail.mdl", -1},     {"ssg", "progs/g_shot.mdl", -1},
+    {"mh", "maps/b_bh100.bsp", -1}};
+
+struct NamedSpot {
+  std::string name;
+  sh::Vec3f at;
+  bool item = false;
+};
+
+std::vector<NamedSpot> named_spots(const DemoState& s, const std::vector<DemoEntity>& baselines) {
+  std::vector<NamedSpot> out;
+  for (const DemoEntity& e : baselines) {
+    if (e.model <= 0 || static_cast<size_t>(e.model) >= s.models.size()) continue;
+    const std::string& model = s.models[static_cast<size_t>(e.model)];
+    for (const ItemModel& m : kItemModels)
+      if (model == m.model && (m.skin < 0 || m.skin == e.skin)) {
+        out.push_back({std::string(m.word), e.origin, true});
+        break;
+      }
+  }
+  for (const sh::Loc& l : s.places.points) out.push_back({l.name, l.at, false});
+  return out;
+}
+
+// Lower case, letters and digits only ("RA-water" "rawater").
+std::string fold_word(std::string_view w) {
+  std::string out;
+  for (const char c : w)
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+      out += c;
+    else if (c >= 'A' && c <= 'Z')
+      out += static_cast<char>(c - 'A' + 'a');
+  return out;
+}
+
+// Where the place a line names is: its place word (else its item word) as a place name the
+// recording carries, else as an item, else an item's word it begins with ("rawater": the red
+// armour's place); of several, the one nearest `near`. False when none is found.
+bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
+                     const sh::Vec3f& near, sh::Vec3f& out) {
+  const std::string word = fold_word(said.loc.empty() ? said.item : said.loc);
+  if (word.empty()) return false;
+  const auto nearest = [&](auto&& match) {
+    float best = -1;
+    for (const NamedSpot& n : spots) {
+      if (!match(n)) continue;
+      const sh::Vec3f d = n.at - near;
+      const float dd = sh::dot(d, d);
+      if (best < 0 || dd < best) {
+        best = dd;
+        out = n.at;
+      }
+    }
+    return best >= 0;
+  };
+  if (nearest([&](const NamedSpot& n) { return !n.item && fold_word(n.name) == word; }))
+    return true;
+  if (nearest([&](const NamedSpot& n) { return n.item && n.name == word; })) return true;
+  size_t longest = 0;
+  for (const NamedSpot& n : spots)
+    if (n.item && n.name.size() > longest && word.compare(0, n.name.size(), n.name) == 0)
+      longest = n.name.size();
+  return longest > 0 && nearest([&](const NamedSpot& n) {
+           return n.item && n.name.size() == longest && word.compare(0, longest, n.name) == 0;
+         });
+}
+
 // The team lines of a frame (prints at the chat level, "(name): text") his mates said, heard
-// into `talk` at the frame's time; his own are what he decided, not what he was told.
-void hear_team(const DemoState& s, const std::string& me, sb::NetTalk& talk) {
+// into `talk` at the frame's time; his own are what he decided, not what he was told. A line's
+// place is looked for near the speaker when the recording shows him, else near the player.
+void hear_team(const DemoState& s, const std::string& me, const std::vector<NamedSpot>& spots,
+               sb::NetTalk& talk, RowRead& count) {
   for (const DemoPrint& p : s.prints) {
     if (p.level != 3) continue;
     const std::string text = plain_text(p.text);
@@ -67,8 +149,22 @@ void hear_team(const DemoState& s, const std::string& me, sb::NetTalk& talk) {
       std::string name, said;
       if (shooters_edge::bots::split_team_line(std::string_view(text).substr(at, end - at), name,
                                                said) &&
-          name != me)
-        sb::net_hear(talk, shooters_edge::bots::parse_say(said), s.time);
+          name != me) {
+        const sb::Said line = shooters_edge::bots::parse_say(said);
+        sh::Vec3f near = s.player >= 0 && static_cast<size_t>(s.player) < s.players.size()
+                             ? s.players[static_cast<size_t>(s.player)].origin
+                             : sh::Vec3f{};
+        for (size_t k = 0; k < s.players.size() && k < s.names.size(); ++k)
+          if (s.players[k].present && plain_text(s.names[k]) == name) near = s.players[k].origin;
+        sb::NetTalk::Spot spot;
+        sh::Vec3f place;
+        const bool placed = sb::net_spot_of(line, spot) && !(line.loc.empty() && line.item.empty());
+        const bool found = placed && find_said_place(spots, line, near, place);
+        ++count.lines;
+        count.lines_placed += placed ? 1 : 0;
+        count.lines_found += found ? 1 : 0;
+        sb::net_hear(talk, line, s.time, found ? &place : nullptr);
+      }
       at = end + 1;
     }
   }
@@ -209,6 +305,8 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
   MatchClock clock;
   sb::NetMatch match;
   sb::NetTalk talk;
+  std::vector<NamedSpot> spots;  // the level's named places, once its items are known
+  bool spotted = false;
   sh::Vec3f origin, velocity, last_angles;
   double frame_t = 0;
   for (;;) {
@@ -227,6 +325,12 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       cut = true;
       clock = {};
       talk = {};
+      spots.clear();
+      spotted = false;
+    }
+    if (!spotted && !d.baselines.empty() && !s.models.empty()) {
+      spots = named_spots(s, d.baselines);
+      spotted = true;
     }
     RowTrack& track = out.tracks.back();
     if (track.map.empty()) track.map = s.map;
@@ -268,7 +372,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error) {
       have_cmd = true;
     }
     match = match_of(s, s.player, clock);
-    hear_team(s, plain_text(out.player), talk);
+    hear_team(s, plain_text(out.player), spots, talk, out);
     if (!playing) {
       cut = true;
       have_frame = false;

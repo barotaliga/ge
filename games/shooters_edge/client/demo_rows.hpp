@@ -89,6 +89,9 @@ struct RowRead {
   std::string player;            // the recording player's name
   int64_t frames = 0, commands = 0;
   double seconds = 0;
+  // His mates' team lines heard, those that say something of a place (`net_spot_of`), and those
+  // whose place was found on the map (an item the recording shows, a place name it carries).
+  int64_t lines = 0, lines_placed = 0, lines_found = 0;
 };
 
 // The match clock `match_of` keeps over one level.

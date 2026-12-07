@@ -244,7 +244,7 @@ TEST(a_mates_words_reach_the_view_by_their_age) {
   self.goal_near = {0, 256, 24};
   self.goal_far = {0, 1000, 24};
   std::vector<float> v(static_cast<size_t>(sb::kNetInputs), -9.0f);
-  const size_t talk = size_t{sb::kNetInputs} - sb::kNetTalkInputs;
+  const size_t talk = size_t{sb::kNetInputs} - sb::kNetSpotInputs - sb::kNetTalkInputs;
   sb::net_view(f.world, self, v);
   for (int k = 0; k < sb::kNetTalkInputs; ++k) CHECK(v[talk + static_cast<size_t>(k)] == 0);
   // At 100 s: a report (rl, 150 health, 100 red armour, 40 rockets), help with two enemies,
@@ -278,4 +278,35 @@ TEST(a_mates_words_reach_the_view_by_their_age) {
   sb::net_view(f.world, self, v);
   for (size_t k = 0; k < 22; ++k) CHECK(v[talk + k] == 0);
   CHECK(v[talk + 23] == 1);
+}
+
+TEST(the_places_mates_name_reach_the_view_where_they_are_from_him) {
+  const OpenFloor f;
+  sb::NetSelf self;
+  self.origin = {0, 0, 24};
+  self.yaw = 90;  // facing +y
+  std::vector<float> v(static_cast<size_t>(sb::kNetInputs), -9.0f);
+  const size_t spots = size_t{sb::kNetInputs} - sb::kNetSpotInputs;
+  // "lost ra" (the red armour's place, 1024 ahead) at 100 s, then "mega safe" (512 to his right)
+  // at 102 s, then "lost ra" again at 104 s: it moves up and the mega's place follows.
+  sb::Said lost;
+  lost.kind = sb::SayKind::lost;
+  lost.item = "ra";
+  const ge::shooter::Vec3f ra{0, 1024, 24}, mega{512, 0, 24};
+  sb::net_hear(self.talk, lost, 100, &ra);
+  sb::Said safe;
+  safe.kind = sb::SayKind::safe;
+  safe.item = "mh";
+  sb::net_hear(self.talk, safe, 102, &mega);
+  sb::net_hear(self.talk, lost, 104, &ra);
+  // A status alone names no place: nothing moves.
+  sb::Said report;
+  report.kind = sb::SayKind::help;
+  sb::net_hear(self.talk, report, 105, nullptr);
+  self.now = 106;
+  sb::net_view(f.world, self, v);
+  const std::vector<float> want = {1, 1, 0,  0, 0, 1, 0, 0, 0, 2.0f / 30,   // ra lost, ahead
+                                   1, 0, -0.5f, 0, 1, 0, 0, 0, 0, 4.0f / 30};  // mega ours, right
+  for (size_t k = 0; k < want.size(); ++k) CHECK(std::fabs(v[spots + k] - want[k]) < 1e-5f);
+  for (size_t k = want.size(); k < size_t{sb::kNetSpotInputs}; ++k) CHECK(v[spots + k] == 0);
 }
