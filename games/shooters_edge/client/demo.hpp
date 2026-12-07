@@ -620,6 +620,10 @@ struct Demo {
   // own stats (the stats records write them; the tracked one's are copied to `state.stats`).
   int track = -1;
   std::vector<std::array<int32_t, kStatCount>> player_stats;
+  // The multiview format: every record sent to some player is read, whoever it was for, so every
+  // player's own updates are seen (a player's place goes only to those who could see him); for a
+  // pass over every player (mvd_keys.hpp), never for a view.
+  bool every_player = false;
   // The client format: the recording's own slot, whether it was a spectator's, and since when no
   // player has matched its view (-1: one matches). A SPECTATOR'S recording that tracked a player
   // (its server data's slot with bit 7) rides that player: the file does not name him, so each
