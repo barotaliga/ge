@@ -1,0 +1,417 @@
+// LAB `se-q2-deaths`: QUAKE II'S MONSTERS FALLING DEAD, ANIMATED BESIDE LIMP. On the window's
+// listen server, for each kind in `--kinds` its first monster with a clear way to it is found on
+// one of its maps and the player stood `--range` units off it, kept alive. A second later the
+// monster is shot dead from where the player stands: its blood thrown where the round went in and
+// the killing blow along the round's way, as the server sends both for a hitscan kill. Its death
+// is filmed from beside the line between them, the dying animation (`v_ragdoll 0`) beside the limp
+// body (`v_ragdoll 1`, client/ragdolls.hpp: the limbs swept through the map's brushes): a GIF and
+// a sheet of moments.
+//
+// With `--game=<folder>` (the folder holding Quake II's base folder) it is the player's own maps,
+// for PRIVATE pictures only. Without it, the lab has nothing to film and says so: the limp body
+// over a map of brushes is held by tests/shooters_edge_ragdolls_test.cpp.
+//
+// Run: `make lab LAB=se-q2-deaths ARGS="--game=<folder> --kinds=soldier,infantry"`.
+//
+// ge:summary Lab: Quake II's monsters shot dead, the dying animation filmed beside the limp body
+// ge:keywords se-q2-deaths ragdoll v_ragdoll limp-body death quake2 monster gif side-view
+// ge:skill shooter labs assets
+// ge:test tests/shooters_edge_ragdolls_test.cpp
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/trace.hpp"
+#include "camera/pose.hpp"
+#include "camera/to_view.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
+#include "core/num_text.hpp"
+#include "gpu/device.hpp"
+#include "gpu/target.hpp"
+#include "lab/gif.hpp"
+#include "lab/lab.hpp"
+#include "lab/labs/explosion_scene.hpp"
+#include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q2/server/q2_event.hpp"
+#include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_server.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace gl = ge::lab;
+namespace pf = shooters_edge::profiles;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+namespace es = ge::lab::explosion_scene;
+
+constexpr int kLooks = 2;
+const char* const kLookNames[kLooks] = {"animated", "limp"};
+constexpr double kTic = 0.013;
+constexpr double kKillAtS = 0.4;  // after the staging: the shot that kills it
+
+struct Kind {
+  const char* name;
+  const char* classname;
+  const char* maps;  // looked for on these, the first with one in the open
+};
+constexpr Kind kKinds[] = {
+    {"soldier", "monster_soldier", "base1,base2,base3,train,bunk1"},
+    {"infantry", "monster_infantry", "base1,base2,base3,train"},
+    {"gunner", "monster_gunner", "base2,base3,train,bunk1"},
+    {"berserker", "monster_berserk", "jail1,jail2,jail4,ware1"},
+    {"parasite", "monster_parasite", "base3,train,jail2,ware2,fact2"},
+    {"gladiator", "monster_gladiator", "jail1,jail2,mine1,mine2"},
+};
+
+void pack(int32_t v[3], sh::Vec3f p) {
+  const float c[3] = {p.x, p.y, p.z};
+  for (int k = 0; k < 3; k++) v[k] = static_cast<int16_t>(std::lround(c[k] * 8));
+}
+
+struct Setup {
+  const cl::SearchPath* files = nullptr;
+  const cl::GameAdapter* adapter = nullptr;
+  ge::gpu::Device* device = nullptr;
+  shooters_edge::look::Picture looks[kLooks];
+  float range = 192;
+  double seconds = 2.5;
+  uint32_t w = 400, h = 250;
+  std::string map;  // --map, over each kind's own
+};
+
+struct Staged {
+  cl::Listen l;
+  int monster = -1;  // its entity in the server's list
+  sh::Vec3f stand, at;
+  float yaw = 0, pitch = 0;
+};
+
+const ge::progs::Progs& progs() {
+  static const ge::progs::Progs p = [] {
+    ge::progs::Progs q;
+    std::string why;
+    cl::baseline_progs(q, why);
+    return q;
+  }();
+  return p;
+}
+
+// Nothing solid between two points (map units), neither of them inside a wall.
+bool clear_line(const cl::Listen& l, sh::Vec3f a, sh::Vec3f b) {
+  ge::brush::BrushTracer tracer(l.map->bsp.map);
+  const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
+  const ge::brush::Trace t = tracer.trace(from, to, zero, zero, sh::kSqSolid);
+  return t.fraction >= 1 && !t.start_solid && !t.all_solid;
+}
+
+// Where the player stands: `range` units off the monster along the first clear way, turning out
+// from the one it faces; his yaw toward it.
+bool stand_off(const cl::Listen& l, sh::Vec3f at, float facing, float range, sh::Vec3f& out,
+               float& yaw) {
+  for (const int turn : {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6}) {
+    const double a = (facing + turn * 30.0) * 3.14159265358979 / 180;
+    const float dx = static_cast<float>(ge::core::libm::cos(a)),
+                dy = static_cast<float>(ge::core::libm::sin(a));
+    const sh::Vec3f p = {at.x + dx * range, at.y + dy * range, at.z};
+    bool clear = true;
+    for (const float z : {0.f, 24.f, -16.f})
+      clear = clear && clear_line(l, {at.x, at.y, at.z + z}, {p.x, p.y, p.z + z});
+    if (!clear) continue;
+    out = p;
+    yaw = static_cast<float>(facing + turn * 30.0 + 180);
+    return true;
+  }
+  return false;
+}
+
+void hold(Staged& g) {
+  sv::Q2Server* s = sv::q2_of(*g.l.rules);
+  sv::Q2Player& p = s->players[0];
+  pack(p.move.origin, g.stand);
+  for (int32_t& v : p.move.velocity) v = 0;
+  p.body.health = 100;
+}
+
+bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_name, Staged& g,
+           bool quiet) {
+  std::string error;
+  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, map_name, error);
+  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  opt.console = {"deathmatch 0"};
+  if (!map || !cl::listen_start(g.l, progs(), std::move(map), opt, error)) {
+    lab.note(std::string("se-q2-deaths: ") + k.name + ": " + error);
+    return false;
+  }
+  for (int i = 0; i < 20; i++) cl::listen_frame(g.l, {});
+  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  if (sq == nullptr) return false;
+  for (const sv::Q2Monster& m : sq->monsters) {
+    const sv::Q2Entity& e = sq->entities[size_t(m.entity)];
+    if (m.dead || m.waiting || e.classname != k.classname) continue;
+    for (const float share : {1.f, 0.75f, 0.5f})
+      if (stand_off(g.l, e.origin, e.angles.y, s.range * share, g.stand, g.yaw)) {
+        g.monster = m.entity;
+        g.at = e.origin;
+        break;
+      }
+    if (g.monster >= 0) break;
+  }
+  if (g.monster < 0) {
+    if (!quiet) lab.note(std::string("se-q2-deaths: ") + map_name + " has no " + k.name);
+    return false;
+  }
+  const float range = static_cast<float>(ge::core::hypot(g.stand.x - g.at.x, g.stand.y - g.at.y));
+  g.pitch = -static_cast<float>(ge::core::libm::atan2(g.at.z - (g.stand.z + 22), range) * 180.0 /
+                                3.14159265358979);
+  g.l.view = {g.pitch, g.yaw, 0};
+  return true;
+}
+
+// The shot that kills it: the round's blood where it went in (as a hitscan kill sends it) and a
+// blow past its health along the round's way, not enough to throw it apart.
+void kill(Staged& g) {
+  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  const sh::Vec3f me = sq->entities[size_t(g.monster)].origin;
+  const sh::Vec3f eye = {g.stand.x, g.stand.y, g.stand.z + 22};
+  const sh::Vec3f in = {me.x, me.y, me.z + 8};
+  sh::Vec3f way = in - eye;
+  way = way * (1 / std::max(1e-3f, sh::length(way)));
+  sv::NetEvent ev;
+  ev.kind = sv::EventKind::point_effect;
+  ev.to = 0xffffffffu;  // every client
+  ev.origin = in;
+  ev.values[0] = -way.x;
+  ev.values[1] = -way.y;
+  ev.values[2] = -way.z;
+  ev.text = "te_blood";
+  sv::event(*sq, std::move(ev));
+  const int health = sq->entities[size_t(g.monster)].health;
+  sv::map_damage(*sq, g.monster, 0, health + 10, way, false, &in);
+}
+
+// From the side of the line between the player and the monster, a little up, with room round it.
+ge::camera::Pose side_camera(const Staged& g) {
+  const sh::Vec3f eye = {g.stand.x, g.stand.y, g.stand.z + 22};
+  const sh::Vec3f mid = {(eye.x + g.at.x) * 0.5f, (eye.y + g.at.y) * 0.5f, g.at.z};
+  float dx = g.at.x - eye.x, dy = g.at.y - eye.y;
+  const float len = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+  dx /= len;
+  dy /= len;
+  const float sx = -dy, sy = dx;
+  sh::Vec3f cam = eye;
+  bool found = false;
+  for (const float side : {112.f, 96.f, 144.f, 64.f})
+    for (const float up : {40.f, 64.f, 16.f})
+      for (const float sign : {1.f, -1.f}) {
+        if (found) break;
+        const sh::Vec3f c = {mid.x + sx * side * sign, mid.y + sy * side * sign, mid.z + up};
+        if (clear_line(g.l, c, g.at) && clear_line(g.l, c, mid) &&
+            clear_line(g.l, c, c + sh::Vec3f{0, 0, -16})) {
+          cam = c;
+          found = true;
+        }
+      }
+  const sh::Vec3f look = found ? sh::Vec3f{g.at.x, g.at.y, g.at.z - 8} : g.at;
+  const double ex = look.x - cam.x, ey = look.y - cam.y, ez = look.z - cam.z;
+  ge::camera::Pose pose;
+  pose.eye = cl::engine_point(cam);
+  pose.yaw = cl::engine_heading(
+      static_cast<float>(ge::core::libm::atan2(ey, ex) * 180 / 3.14159265358979));
+  pose.pitch = cl::engine_pitch(static_cast<float>(
+      -ge::core::libm::atan2(ez, std::sqrt(ex * ex + ey * ey)) * 180 / 3.14159265358979));
+  pose.fov_y = 1.15;
+  return pose;
+}
+
+void film(gl::Lab& lab, const Setup& s, const Kind& k) {
+  Staged g;
+  std::string map_name;
+  const std::string maps = s.map.empty() ? k.maps : s.map;
+  for (size_t a = 0; a < maps.size() && g.monster < 0;) {
+    const size_t b = std::min(maps.find(',', a), maps.size());
+    map_name = maps.substr(a, b - a);
+    a = b + 1;
+    if (!stage(lab, s, k, map_name, g, a < maps.size())) cl::listen_stop(g.l);
+  }
+  if (g.monster < 0) return;
+  std::string error;
+  cl::WorldDrawPtr drawn[kLooks];
+  for (int v = 0; v < kLooks; ++v) {
+    drawn[v] = cl::create_world_draw(*s.device, *s.files, *g.l.map, s.w, s.h,
+                                     wgpu::TextureFormat::RGBA8Unorm, s.looks[v], {}, error,
+                                     {g.l.server->models, {}, {}}, *s.adapter);
+    if (!drawn[v]) {
+      lab.note("se-q2-deaths: no pictures: " + error);
+      cl::listen_stop(g.l);
+      return;
+    }
+  }
+  ge::gpu::Target out = ge::gpu::create_target(*s.device, "se-q2-deaths.final", s.w, s.h);
+  cl::ViewState shown;
+  cl::FxState state[kLooks];
+  cl::FxFrame frame[kLooks];
+  sh::MoveCmd cmd;
+  cmd.msec = 13;
+  cmd.angles = {g.pitch, g.yaw, 0};
+  ge::camera::Pose cam;
+  const int kill_at = int(kKillAtS / kTic);
+  const int start = kill_at - int(0.2 / kTic);
+  const int end = kill_at + int(s.seconds / kTic);
+  double t = 0, next_draw = -1;
+  std::vector<gl::Picture> gif;
+  std::vector<std::vector<gl::Picture>> moments;
+  for (int i = 0; i <= end; i++) {
+    if (i == kill_at) kill(g);
+    hold(g);
+    cl::listen_frame(g.l, cmd);
+    t += kTic;
+    cl::frame_view(g.l, shown, 1, t, kTic);
+    for (int v = 0; v < kLooks; ++v) {
+      state[v].on = cl::fx_switches(s.looks[v]);
+      state[v].models = &cl::world_models(*drawn[v]);
+      cl::step_fx(g.l, shown, state[v], t, kTic, frame[v]);
+    }
+    if (i < start) continue;
+    if (i == start) {  // framed where it stands now: awake, it may have walked
+      g.at = sv::q2_of(*g.l.rules)->entities[size_t(g.monster)].origin;
+      cam = side_camera(g);
+    }
+    if (next_draw < 0) next_draw = t;
+    std::vector<gl::Picture> row;
+    ge::render::FrameView view = cl::frame_view(g.l, shown, 0, t, 0);
+    ge::camera::to_frame_view(cam, view);
+    view.time_s = t;
+    for (int v = 0; v < kLooks; ++v) {
+      for (double& c : frame[v].blend) c = 0;
+      for (double& c : frame[v].blend_dry) c = 0;
+      cl::draw_world(*s.device, *drawn[v], view, frame[v], nullptr, kTic, {}, out.view);
+      if (t + 1e-9 < next_draw) continue;
+      const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
+      row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
+    }
+    if (row.size() != size_t(kLooks)) continue;
+    next_draw += 1.0 / 25;
+    std::vector<std::string> names(kLookNames, kLookNames + kLooks);
+    gif.push_back(es::sheet_of(row, names, kLooks));
+    moments.push_back(row);
+  }
+  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  lab.metric(std::string(k.name) + ".dead", sq->entities[size_t(g.monster)].health <= 0 ? 1 : 0,
+             "count", gl::Det::measured);
+  cl::listen_stop(g.l);
+  if (gif.empty()) return;
+  std::vector<gl::Picture> sheet;
+  std::vector<std::string> names;
+  const size_t n = moments.size();
+  const auto lead = size_t(0.2 * 25);
+  for (const size_t after : {size_t(0), size_t(8), size_t(20), size_t(50)}) {
+    const size_t i = std::min(n - 1, lead + after);
+    for (int v = 0; v < kLooks; ++v) {
+      sheet.push_back(moments[i][size_t(v)]);
+      names.push_back(std::string(kLookNames[v]) + "  " +
+                      ge::core::num::to_fixed(double(i) / 25 - 0.2, 2) + " s");
+    }
+  }
+  lab.shot({std::string(k.name) + ".sheet",
+            std::string("The ") + k.name + " shot dead",
+            std::string("The ") + k.name + " on " + map_name +
+                " shot dead from where the player stands, filmed from beside: its dying "
+                "animation (v_ragdoll 0) beside the limp body (v_ragdoll 1), at moments after "
+                "the shot.",
+            "the body falling the round's way and lying on the floor, not in it",
+            {{"map", map_name}}},
+           es::sheet_of(sheet, names, kLooks), gl::Det::measured);
+  lab.attach(std::string(k.name) + ".gif", gl::encode_gif_frames(gif, 4), gl::Det::measured);
+}
+
+void run(gl::Lab& lab) {
+  if (lab.arg("game").empty()) {
+    lab.note(
+        "se-q2-deaths: nothing to film without --game (the limp body over a map of brushes "
+        "is held by tests/shooters_edge_ragdolls_test.cpp)");
+    return;
+  }
+  std::string error;
+  const pf::GameProfile& game = *pf::find_game("q2");
+  const ge::classic::content::Profile& content = pf::content_of(game);
+  cl::SearchPath files;
+  if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error, content)) {
+    lab.fail(error, "Pass --game=<the folder holding " + std::string(content.base_dir) +
+                        "/pak0.pak>. Skill: shooter.");
+    return;
+  }
+  auto device = ge::gpu::create_device({.label = "se-q2-deaths", .validation = 1});
+  if (!device) {
+    lab.note("No GPU adapter on this machine: no pictures (install Mesa's Vulkan drivers).");
+    return;
+  }
+  Setup s;
+  s.files = &files;
+  s.adapter = &cl::adapter_of(game);
+  s.device = device.get();
+  s.map = lab.arg("map");
+  s.range = static_cast<float>(lab.arg_num("range"));
+  s.seconds = lab.arg_num("seconds");
+  if (const auto size = lab.arg_nums("size"); size.size() == 2 && size[0] >= 64 && size[1] >= 64) {
+    s.w = static_cast<uint32_t>(size[0]);
+    s.h = static_cast<uint32_t>(size[1]);
+  }
+  for (int v = 0; v < kLooks; ++v) {
+    s.looks[v].look = "modern";
+    s.looks[v].ce.ragdolls = v == 1;
+  }
+  const std::string list = lab.arg("kinds");
+  for (size_t a = 0; a < list.size();) {
+    const size_t b = std::min(list.find(',', a), list.size());
+    const std::string name = list.substr(a, b - a);
+    a = b + 1;
+    const Kind* k = nullptr;
+    for (const Kind& c : kKinds)
+      if (name == c.name) k = &c;
+    if (k == nullptr) {
+      lab.note("se-q2-deaths: no kind " + name +
+               " (soldier, infantry, gunner, berserker, parasite, gladiator)");
+      continue;
+    }
+    film(lab, s, *k);
+  }
+}
+
+const gl::LabSpec kSpec{
+    "se-q2-deaths",
+    gl::LabKind::picture,
+    "game:shooters_edge",
+    "Quake II's monsters shot dead: the dying animation beside the limp body (v_ragdoll, "
+    "client/ragdolls.hpp over a map's brushes)",
+    "shooter",
+    "Does a Quake II monster shot dead fall limp the way the round pushed it, and lie on the "
+    "floor? Filmed from the side on real maps, animated beside limp.",
+    {
+        {"game", "", "the folder holding Quake II's base folder; empty: nothing to film"},
+        {"map", "", "with --game: the map for every kind; empty: each kind's own"},
+        {"kinds", "soldier,infantry",
+         "with --game: the monsters by name (soldier, infantry, gunner, berserker, parasite, "
+         "gladiator)"},
+        {"range", "192", "units from the monster the player stands"},
+        {"seconds", "2.5", "seconds filmed after the shot"},
+        {"size", "400,250", "with --game: each look's width and height in pixels"},
+    },
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

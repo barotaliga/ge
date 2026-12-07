@@ -1543,7 +1543,6 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];
       in.pose = &g.now;
-      in.last = last == m.last_pose.end() ? nullptr : &last->second;
       gr::MorphPose limp;
       if (ragdoll_pose(&d, &m.morph, m.ragdolls, *ragdolls, in, t, limp)) g.now = limp;
     }

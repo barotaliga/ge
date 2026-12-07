@@ -5,9 +5,13 @@
 // ge:keywords test ragdolls v_ragdoll death_steps ragdoll_pose limp-body
 // ge:skill shooter
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -15,6 +19,7 @@
 namespace cl = shooters_edge::client;
 namespace gr = ge::render;
 namespace sh = ge::shooter;
+namespace br = ge::brush;
 
 namespace {
 
@@ -49,16 +54,21 @@ struct Run {
 };
 
 // The figure dies standing at the origin on a floor (the hull's box below y 0) and is drawn for
-// `seconds`; `blows` hit it as it dies.
-Run fall(std::vector<cl::LimpBlow> blows, double seconds) {
+// `seconds`; `blows` hit it as it dies. With `brushes` (a map of brushes) it stands at `at`
+// (engine axes, m) and its limbs sweep through that map instead.
+Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brushes = nullptr,
+         const float at[3] = nullptr) {
   const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
   const sh::Hull hull = floor.hull();
   gr::MorphModel mesh = column_figure();
   cl::Ragdolls r;
   cl::RagdollWorld world;
-  world.hull = &hull;
+  world.hull = brushes == nullptr ? &hull : nullptr;
+  world.brushes = brushes;
   world.blows = blows;
   gr::MorphPose standing;
+  if (at != nullptr)
+    for (int k = 0; k < 3; k++) standing.position[k] = at[k];
   Run out;
   const int frames = int(seconds * 60);
   for (int n = 0; n <= frames; n++) {
@@ -91,6 +101,14 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds) {
 
 }  // namespace
 
+TEST(a_run_of_death_frames_breaks_where_the_numbers_jump) {
+  // A hundred a death: 101..103 one death, 201..202 the next; 9 then 10 counts on.
+  const std::vector<std::string> names = {"death101", "death102", "death103", "death201",
+                                          "death202", "death9",   "death10"};
+  const std::vector<uint8_t> want = {1, 2, 3, 1, 2, 1, 2};
+  CHECK(cl::death_steps(names) == want);
+}
+
 TEST(death_steps_count_each_run_of_death_frames) {
   const std::vector<std::string> names = {"stand1",  "death1",  "death2", "death3",
                                           "deathc1", "deathc2", "run1"};
@@ -104,6 +122,9 @@ TEST(the_table_names_a_shape_for_the_figures_that_fall) {
   CHECK(cl::ragdoll_shape_of("progs/dog.mdl") == &ge::ragdoll::quadruped());
   CHECK(cl::ragdoll_shape_of("progs/fish.mdl") == &ge::ragdoll::chain());
   CHECK(cl::ragdoll_shape_of("progs/armor.mdl") == nullptr);
+  CHECK(cl::ragdoll_shape_of("models/monsters/soldier/tris.md2") == &ge::ragdoll::biped());
+  CHECK(cl::ragdoll_shape_of("models/monsters/parasite/tris.md2") == &ge::ragdoll::quadruped());
+  CHECK(cl::ragdoll_shape_of("players/female/tris.md2") == &ge::ragdoll::biped());
 }
 
 TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
@@ -111,6 +132,22 @@ TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
   CHECK(run.fell);
   CHECK(run.top < 0.7);    // no longer standing: 1.4 m tall at death
   CHECK(run.low > -0.05);  // not through the floor
+}
+
+TEST(on_a_map_of_brushes_the_body_falls_onto_the_floor_and_not_through_it) {
+  // The fixture's hall (version 38, the family whose maps hold brushes, not clip hulls): its floor
+  // at height 0 under the middle of the room, 256 by 192 units into it.
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error));
+  br::Map map;
+  CHECK(br::read_bsp(bytes, &map, &error));
+  br::BrushTracer brushes(map);
+  const float middle[3] = {256 * 0.025f, 0, 192 * 0.025f};
+  const Run run = fall({}, 4, &brushes, middle);
+  CHECK(run.fell);
+  CHECK(run.top < 0.7);
+  CHECK(run.low > -0.05);
 }
 
 TEST(a_blow_pushes_the_body_its_way_and_a_load_of_pellets_no_harder_than_one) {
@@ -148,4 +185,29 @@ TEST(a_body_is_dropped_when_its_death_ends) {
   CHECK(!cl::ragdoll_falling(r, 9));
   in.step = 5;  // first seen well into a death: animated as the game has it
   CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, 0.2, pose));
+}
+
+TEST(a_body_pushed_along_the_floor_stops_on_it_rather_than_sliding_on) {
+  // Pushed sideways as it dies: it lands and the floor drags it to a stop, on the point hull and
+  // on a map of brushes alike.
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error));
+  br::Map map;
+  CHECK(br::read_bsp(bytes, &map, &error));
+  br::BrushTracer brushes(map);
+  const float middle[3] = {256 * 0.025f, 0, 192 * 0.025f};
+  const double way[3] = {1, 0, 0}, at_hull[3] = {0, 1, 0}, at_brushes[3] = {6.4, 1, 4.8};
+  using By = shooters_edge::effects::BloodBy;
+  const cl::LimpBlow hull_blow = cl::round_blow(By::pellet, 6, at_hull, way, 0);
+  const cl::LimpBlow brush_blow = cl::round_blow(By::pellet, 6, at_brushes, way, 0);
+  const Run hull_2 = fall({hull_blow}, 2), hull_4 = fall({hull_blow}, 4);
+  const Run brush_2 = fall({brush_blow}, 2, &brushes, middle);
+  const Run brush_4 = fall({brush_blow}, 4, &brushes, middle);
+  std::printf("  hull %.2f m then %.2f m; brushes %.2f m then %.2f m\n", hull_2.x, hull_4.x,
+              brush_2.x - middle[0], brush_4.x - middle[0]);
+  CHECK(hull_4.x - hull_2.x < 0.1);
+  CHECK(brush_4.x - brush_2.x < 0.1);
+  CHECK(hull_4.x < 2.0);
+  CHECK(brush_4.low > -0.05);
 }

@@ -10,7 +10,9 @@
 #include <cmath>
 
 #include "brush/map.hpp"
+#include "brush/trace.hpp"
 #include "detail/vec.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 
 namespace shooters_edge::client {
@@ -33,6 +35,7 @@ constexpr double kBlastReachM = 4.0;     // an explosion's push: a rocket's spla
 constexpr double kBlastSpeed = 9.0;      // m/s at the blast's heart
 constexpr double kBlastLift = 0.5;       // the push's share turned upward (the floor throws it up)
 constexpr double kBornBlowsS = 0.5;      // a body just dead takes the blows of this long before
+constexpr double kWayWindowS = 0.15;     // s: a figure's way is measured over this, or longer
 constexpr double kMaxSpeed = 8.0;        // m/s: the most a figure's own way lends its body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
@@ -56,37 +59,73 @@ Vec3 to_world(const sh::Vec3f& q) {
 // world's hull does not hold) lies on a level GROUND at the height its feet were, met the same way.
 struct Sweep {
   const sh::Hull* hull = nullptr;
+  ge::brush::BrushTracer* brushes = nullptr;
   bool ground = false;
   double ground_y = 0;
 };
 
-rg::Contact sweep_hull(const sh::Hull* hull, const Vec3& from, const Vec3& to, double radius) {
+// A line through the map, in map units: where it stops, the plane it met (facing the start) and
+// whether it began inside a solid. The point hull and the brushes answer alike.
+struct MapLine {
+  bool start_solid = true;
+  float fraction = 1;
+  sh::Vec3f end{};
+  sh::Vec3f normal{};
+};
+
+MapLine map_line(const sh::Hull* hull, ge::brush::BrushTracer* brushes, const sh::Vec3f& a,
+                 const sh::Vec3f& b) {
+  MapLine m;
+  if (hull != nullptr) {
+    const sh::HullTrace tr = sh::trace_hull(*hull, a, b);
+    m.start_solid = tr.startsolid || tr.allsolid;
+    m.fraction = tr.fraction;
+    m.end = tr.endpos;
+    m.normal = tr.plane.normal;
+  } else if (brushes != nullptr) {
+    const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
+    const ge::brush::Trace tr = brushes->trace(from, to, zero, zero, sh::kSqSolid | sh::kSqWindow);
+    m.start_solid = tr.start_solid || tr.all_solid;
+    m.fraction = tr.fraction;
+    m.end = {tr.end[0], tr.end[1], tr.end[2]};
+    m.normal = {tr.plane.n[0], tr.plane.n[1], tr.plane.n[2]};
+  }
+  return m;
+}
+
+rg::Contact sweep_map(const Sweep& w, const Vec3& from, const Vec3& to, double radius) {
   rg::Contact c;
   const Vec3 d = sub(to, from);
   const double len = length(d);
   const Vec3 way = len > 1e-9 ? mul(d, 1 / len) : Vec3{0, -1, 0};
   const Vec3 end = add(to, mul(way, radius));
-  sh::HullTrace tr = sh::trace_hull(*hull, to_map(from), to_map(end));
-  if (tr.startsolid) {
+  MapLine tr = map_line(w.hull, w.brushes, to_map(from), to_map(end));
+  if (tr.start_solid) {
     // On or into a surface (a foot on the floor it stood on, a limb sunk into it): from above, so
     // it comes out on top.
     const Vec3 above = add(from, Vec3{0, radius + kLiftOutM, 0});
-    tr = sh::trace_hull(*hull, to_map(above), to_map(end));
+    tr = map_line(w.hull, w.brushes, to_map(above), to_map(end));
   }
-  if (tr.startsolid || tr.allsolid || tr.fraction >= 1) return c;
-  const Vec3 n = ge::detail::normalized(to_world(tr.plane.normal));
+  if (tr.start_solid || tr.fraction >= 1) {
+    // Nothing in its way, but a ball sliding along a floor moves across it, not into it: what lies
+    // within its radius straight below is touched all the same (the floor that holds it and drags
+    // on it).
+    tr = map_line(w.hull, w.brushes, to_map(to), to_map(add(to, Vec3{0, -radius, 0})));
+    if (tr.start_solid || tr.fraction >= 1) return {};
+  }
+  const Vec3 n = ge::detail::normalized(to_world(tr.normal));
   c.hit = true;
   c.normal = n;
   // `to` put back out of the plane by the radius: straight out along its normal, so the surface
   // stops the ball's way into it and adds nothing along it.
-  const double off = dot(n, sub(to, to_world(tr.endpos)));
+  const double off = dot(n, sub(to, to_world(tr.end)));
   c.at = add(to, mul(n, std::max(0.0, radius - off)));
   return c;
 }
 
 rg::Contact sweep(void* ctx, const Vec3& from, const Vec3& to, double radius) {
   const auto* w = static_cast<const Sweep*>(ctx);
-  rg::Contact c = sweep_hull(w->hull, from, to, radius);
+  rg::Contact c = sweep_map(*w, from, to, radius);
   if (!w->ground) return c;
   const double floor = w->ground_y + radius;
   if (to.y >= floor || from.y < floor - radius) return c;  // above it, or already under it
@@ -196,6 +235,38 @@ std::string stem(std::string_view name) {
   return s;
 }
 
+// The number a frame's name ends with (death7: 7, death136: 136); -1 when none.
+int64_t frame_number(std::string_view name) {
+  size_t i = name.size();
+  while (i > 0 && std::isdigit(static_cast<unsigned char>(name[i - 1])) != 0) i--;
+  if (i == name.size() || name.size() - i > 9) return -1;
+  int64_t n = 0;
+  for (size_t k = i; k < name.size(); k++) n = n * 10 + (name[k] - '0');
+  return n;
+}
+
+// A figure's way, kept while it is drawn: the speed from where it stood kWayWindowS ago (a gap
+// in the drawing, a warp: from here again), capped at kMaxSpeed.
+void track_way(Ragdolls& r, const RagdollIn& in, double t) {
+  const double* at = in.pose->position;
+  auto [it, fresh] = r.ways.try_emplace(in.entity);
+  FigureWay& w = it->second;
+  const double since = t - w.t;
+  if (fresh || w.seen + 1 < r.frame || since < 0 || since > 4 * kWayWindowS) {
+    for (int k = 0; k < 3; k++) w.at[k] = at[k];
+    w.t = t;
+    w.velocity = {0, 0, 0};
+  } else if (since >= kWayWindowS) {
+    Vec3 v{(at[0] - w.at[0]) / since, (at[1] - w.at[1]) / since, (at[2] - w.at[2]) / since};
+    const double s = length(v);
+    if (s > kMaxSpeed) v = mul(v, kMaxSpeed / s);
+    w.velocity = v;
+    for (int k = 0; k < 3; k++) w.at[k] = at[k];
+    w.t = t;
+  }
+  w.seen = r.frame;
+}
+
 }  // namespace
 
 LimpBlow round_blow(effects::BloodBy by, int count, const double at[3], const double dir[3],
@@ -250,13 +321,40 @@ const rg::Shape* ragdoll_shape_of(std::string_view path) {
     const rg::Shape& (*shape)();
   };
   static constexpr Row kRows[] = {
-      {"progs/player.mdl", rg::biped},   {"progs/soldier.mdl", rg::biped},
-      {"progs/enforcer.mdl", rg::biped}, {"progs/knight.mdl", rg::biped},
-      {"progs/hknight.mdl", rg::biped},  {"progs/ogre.mdl", rg::biped},
-      {"progs/shambler.mdl", rg::biped}, {"progs/demon.mdl", rg::biped},
-      {"progs/dog.mdl", rg::quadruped},  {"progs/fish.mdl", rg::chain},
-      {"progs/wizard.mdl", rg::lump},    {"progs/shalrath.mdl", rg::lump},
+      {"progs/player.mdl", rg::biped},
+      {"progs/soldier.mdl", rg::biped},
+      {"progs/enforcer.mdl", rg::biped},
+      {"progs/knight.mdl", rg::biped},
+      {"progs/hknight.mdl", rg::biped},
+      {"progs/ogre.mdl", rg::biped},
+      {"progs/shambler.mdl", rg::biped},
+      {"progs/demon.mdl", rg::biped},
+      {"progs/dog.mdl", rg::quadruped},
+      {"progs/fish.mdl", rg::chain},
+      {"progs/wizard.mdl", rg::lump},
+      {"progs/shalrath.mdl", rg::lump},
       {"progs/tarbaby.mdl", rg::lump},
+      // Quake II's: the players' three, the monsters on two legs, the parasite and the stalker
+      // on four, the hovering technician and icarus a lump.
+      {"players/male/tris.md2", rg::biped},
+      {"players/female/tris.md2", rg::biped},
+      {"players/cyborg/tris.md2", rg::biped},
+      {"models/monsters/soldier/tris.md2", rg::biped},
+      {"models/monsters/infantry/tris.md2", rg::biped},
+      {"models/monsters/gunner/tris.md2", rg::biped},
+      {"models/monsters/berserk/tris.md2", rg::biped},
+      {"models/monsters/gladiatr/tris.md2", rg::biped},
+      {"models/monsters/medic/tris.md2", rg::biped},
+      {"models/monsters/bitch/tris.md2", rg::biped},
+      {"models/monsters/brain/tris.md2", rg::biped},
+      {"models/monsters/tank/tris.md2", rg::biped},
+      {"models/monsters/mutant/tris.md2", rg::biped},
+      {"models/monsters/insane/tris.md2", rg::biped},
+      {"models/monsters/gekk/tris.md2", rg::biped},
+      {"models/monsters/parasite/tris.md2", rg::quadruped},
+      {"models/monsters/stalker/tris.md2", rg::quadruped},
+      {"models/monsters/float/tris.md2", rg::lump},
+      {"models/monsters/hover/tris.md2", rg::lump},
   };
   for (const Row& row : kRows)
     if (row.path == path) return &row.shape();
@@ -266,6 +364,7 @@ const rg::Shape* ragdoll_shape_of(std::string_view path) {
 std::vector<uint8_t> death_steps(std::span<const std::string> names) {
   std::vector<uint8_t> out(names.size(), 0);
   std::string last;
+  int64_t last_n = -1;
   uint8_t step = 0;
   for (size_t i = 0; i < names.size(); i++) {
     if (models::frame_kind(names[i]) != models::FrameKind::death) {
@@ -273,9 +372,14 @@ std::vector<uint8_t> death_steps(std::span<const std::string> names) {
       last.clear();
       continue;
     }
+    // A run goes on while the stem holds and the number counts up by one: death136 then death201
+    // are two deaths (a hundred a death), death9 then death10 one.
     const std::string s = stem(names[i]);
-    step = s == last && step < 255 ? uint8_t(step + 1) : uint8_t(1);
+    const int64_t n = frame_number(names[i]);
+    const bool next = s == last && (n < 0 || last_n < 0 || n == last_n + 1);
+    step = next && step < 255 ? uint8_t(step + 1) : uint8_t(1);
     last = s;
+    last_n = n;
     out[i] = step;
   }
   return out;
@@ -287,6 +391,7 @@ void begin_ragdolls(Ragdolls& r, double t) {
   r.t = t;
   for (size_t i = r.bodies.size(); i-- > 0;)
     if (r.bodies[i].seen + 1 < r.frame) drop(r, i);
+  std::erase_if(r.ways, [&r](const auto& w) { return w.second.seen + 1 < r.frame; });
 }
 
 bool ragdoll_falling(const Ragdolls& r, int entity) {
@@ -296,13 +401,16 @@ bool ragdoll_falling(const Ragdolls& r, int entity) {
 
 void clear_ragdolls(Ragdolls& r) {
   r.bodies.clear();
+  r.ways.clear();
   r.used.clear();
 }
 
 bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
                   const RagdollWorld& world, const RagdollIn& in, double t, gr::MorphPose& pose) {
-  if (in.shape == nullptr || in.mesh == nullptr || in.pose == nullptr || world.hull == nullptr)
+  if (in.shape == nullptr || in.mesh == nullptr || in.pose == nullptr ||
+      (world.hull == nullptr && world.brushes == nullptr))
     return false;
+  track_way(r, in, t);
   const uint32_t n = in.mesh->vertex_count();
   if (n == 0 || in.mesh->positions.size() < size_t(in.spare) + kRagdollFrames) return false;
   auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
@@ -339,16 +447,10 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     frame.up = ge::core::rotate(q, Vec3{0, 1, 0});
     frame.forward = ge::core::rotate(q, Vec3{1, 0, 0});  // the file's +x, the way it faces
     const rg::Fit fit = rg::fit_shape(*in.shape, r.verts, frame);
-    // Its own way at death, from where it was drawn a frame ago.
-    Vec3 velocity{0, 0, 0};
-    if (in.last != nullptr && r.dt > 1e-4 && r.dt < 0.25) {
-      velocity =
-          mul(Vec3{p.position[0] - in.last->position[0], p.position[1] - in.last->position[1],
-                   p.position[2] - in.last->position[2]},
-              1 / r.dt);
-      const double s = length(velocity);
-      if (s > kMaxSpeed) velocity = mul(velocity, kMaxSpeed / s);
-    }
+    // Its own way at death: where it went over the last kWayWindowS, not a frame's jump (a server
+    // that moves its figures ten times a second lends one frame a whole step).
+    const auto tracked = r.ways.find(in.entity);
+    const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
     rg::Settings settings;
     settings.gravity = {0, -world.gravity_m, 0};
     Ragdoll b;
@@ -367,7 +469,8 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     for (const Vec3& v : r.verts) feet = std::min(feet, v.y);
     const Vec3 below{origin.x, feet - 0.05, origin.z};
     b.ground_y = feet;
-    b.ground = !sweep_hull(world.hull, origin, add(below, Vec3{0, -0.3, 0}), 0).hit;
+    const Sweep map_only{world.hull, world.brushes, false, 0};
+    b.ground = !sweep_map(map_only, origin, add(below, Vec3{0, -0.3, 0}), 0).hit;
     b.born_t = t;
     b.blows_t = t;
     blows_on(b.body, world.blows, t - kBornBlowsS, t);
@@ -380,7 +483,7 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   // The blows since the last frame, then the steps up to now.
   blows_on(b.body, world.blows, b.blows_t, t);
   b.blows_t = std::max(b.blows_t, t);
-  Sweep ways{world.hull, b.ground, b.ground_y};
+  Sweep ways{world.hull, world.brushes, b.ground, b.ground_y};
   const rg::World hull_world{sweep, &ways};
   const int64_t due = int64_t(std::floor((t - b.born_t) / b.body.s.dt_s));
   int64_t ran = 0;
