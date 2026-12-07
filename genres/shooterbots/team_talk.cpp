@@ -1,7 +1,7 @@
 // What a team message means (team_talk.hpp): the kinds' and plans' names, for logs and labs.
 //
 // ge:summary The names of a team message's kinds and the team's plans
-// ge:keywords say_kind_name strategy_name team-talk
+// ge:keywords say_kind_name plan_name team-talk
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_talk_test.cpp
 #include "shooterbots/team_talk.hpp"
@@ -56,15 +56,15 @@ const char* say_kind_name(SayKind k) {
   return "timer";
 }
 
-const char* strategy_name(Strategy s) {
+const char* plan_name(Plan s) {
   switch (s) {
-    case Strategy::none:
+    case Plan::none:
       return "none";
-    case Strategy::take:
+    case Plan::take:
       return "take";
-    case Strategy::camp:
+    case Plan::camp:
       return "camp";
-    case Strategy::free:
+    case Plan::free:
       return "free";
   }
   return "none";

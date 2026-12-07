@@ -605,7 +605,7 @@ void bot_team_command(BotTeam& t, const std::string& line_in) {
     client_command(lead.c, "say_team \"" + words + "\"");
     if (lead.fighter && lead.mirror)
       bt::mind_take_plan(*lead.fighter, said, lead.mirror->s.sv.time);
-    say(t, "bots: " + lead.name + " leads: " + bt::strategy_name(said.strategy) + " " + said.item +
+    say(t, "bots: " + lead.name + " leads: " + bt::plan_name(said.plan) + " " + said.item +
                (said.item2.empty() ? "" : " " + said.item2));
     return;
   }

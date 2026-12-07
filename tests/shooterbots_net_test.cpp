@@ -264,7 +264,7 @@ TEST(a_mates_words_reach_the_view_by_their_age) {
   sb::net_hear(self.talk, timer, 100);
   sb::Said plan;
   plan.kind = sb::SayKind::plan;
-  plan.strategy = sb::Strategy::camp;
+  plan.plan = sb::Plan::camp;
   sb::net_hear(self.talk, plan, 100);
   self.now = 106;  // six seconds on
   sb::net_view(f.world, self, v);

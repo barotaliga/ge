@@ -9,16 +9,16 @@
 // telling a camper from a holder. Areas are the map's key items as named places ("ra", "rl",
 // "quad": a game reads them off its entities), so a role carries to any map that has the item.
 //
-// THE TEAM'S STRATEGY (`team_strategy`) at a moment, from its members' roles: two or more members
+// THE TEAM'S PLAN (`team_plan`) at a moment, from its members' roles: two or more members
 // holding two or more different areas is CAMP (the two areas held by most); most of the team
-// holding one area is TAKE (that area); else FREE. These are the strategies the bots already follow
-// when a leader types them (team_talk.hpp's `Strategy`), so a recorded team's plan and a typed one
+// holding one area is TAKE (that area); else FREE. These are the plans the bots already follow
+// when a leader types them (team_talk.hpp's `Plan`), so a recorded team's plan and a typed one
 // are one meaning.
 //
 // Pure, deterministic, allocation only for the answer.
 //
-// ge:summary Players' roles (an area held, or roaming) and the team's strategy read off tracks
-// ge:keywords roles holding camping area-held team-strategy camp take free track key-areas m82h
+// ge:summary Players' roles (an area held, or roaming) and the team's plan read off tracks
+// ge:keywords roles holding camping area-held team-plan camp take free track key-areas m82h
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_roles_test.cpp
 #pragma once
@@ -59,11 +59,11 @@ std::vector<HeldArea> player_roles(std::span<const RolePoint> track, std::span<c
                                    const RoleRules& rules = {});
 
 struct TeamPlan {
-  Strategy strategy = Strategy::free;
+  Plan plan = Plan::free;
   int area = -1, area2 = -1;  // take: area; camp: area and area2 (indices into the areas)
 };
 
-// The team's strategy from its members' roles at one moment.
-TeamPlan team_strategy(std::span<const HeldArea> members, int areas);
+// the team's plan from its members' roles at one moment.
+TeamPlan team_plan(std::span<const HeldArea> members, int areas);
 
 }  // namespace ge::shooterbots

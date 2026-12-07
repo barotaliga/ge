@@ -86,8 +86,8 @@ namespace ge::shooterbots {
 // there with him (or `kGather_s` has passed) he goes in, and the push holds until he stands on
 // the base with no enemy seen for a while, or `kPush_s` has passed.
 //
-// THE STRATEGY: a plan line (`lets take quad`, `camp ra and rl`, `free play`), from a mate bot or
-// person, read as any line is, sets the team's objectives for this player: TAKE claims the item
+// THE TEAM'S PLAN: a plan line (`lets take quad`, `camp ra and rl`, `free play`), from a mate bot
+// or person, read as any line is, sets the team's objectives for this player: TAKE claims the item
 // (the quad rushed when due) for `kTake_s`; CAMP holds the area of the first item or the second,
 // the roster split by slot order (the first, third ... the first item), until another plan; FREE
 // plays its own plan again. Taken up from someone else it says "ok" now and then, as people do.
@@ -174,11 +174,11 @@ struct Mind {  // NOLINT(clang-analyzer-optin.performance.Padding): one a bot, r
   int32_t rl_fetch = -1;
   double rl_fetch_t = -1e9;
   double retake_t = -1e9;  // when it was last believed lost
-  // THE TEAM'S STRATEGY (talk.hpp `Strategy`), as its leader last said it and this player read
+  // THE TEAM'S PLAN (talk.hpp `Plan`), as its leader last said it and this player read
   // it: the items it is about (-1: none), when it was taken up, and an "ok" owed for it.
-  Strategy strategy = Strategy::none;
-  int32_t strategy_items[2] = {-1, -1};
-  double strategy_t = -1e9;
+  Plan plan = Plan::none;
+  int32_t plan_items[2] = {-1, -1};
+  double plan_t = -1e9;
   bool ack_due = false;
   bool claimed_said = false;
   bool opened = false;       // its first plan alive is behind it (its spawn said)
@@ -188,7 +188,7 @@ struct Mind {  // NOLINT(clang-analyzer-optin.performance.Padding): one a bot, r
 struct Fighter;
 struct Stats;
 
-// The team's strategy `said` (a plan) taken up at `t`; false when it names no item this player
+// the team's plan `said` (a plan) taken up at `t`; false when it names no item this player
 // knows (a take or a camp) or is no plan.
 bool mind_take_plan(Fighter& f, const Said& said, double t);
 
