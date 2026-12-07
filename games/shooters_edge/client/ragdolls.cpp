@@ -30,13 +30,22 @@ using ge::detail::sub;
 
 namespace {
 
-constexpr double kRoundReachM = 1.0;     // a round's blow reaches a body this near where it struck
-constexpr double kBlastReachM = 4.0;     // an explosion's push: a rocket's splash and a bit
-constexpr double kBlastSpeed = 9.0;      // m/s at the blast's heart
-constexpr double kBlastLift = 0.5;       // the push's share turned upward (the floor throws it up)
-constexpr double kBornBlowsS = 0.5;      // a body just dead takes the blows of this long before
-constexpr double kWayWindowS = 0.15;     // s: a figure's way is measured over this, or longer
-constexpr double kMaxSpeed = 8.0;        // m/s: the most a figure's own way lends its body
+constexpr double kRoundReachM = 1.0;  // a round's blow reaches a body this near where it struck
+constexpr double kBlastReachM = 4.0;  // an explosion's push: a rocket's splash and a bit
+constexpr double kBlastSpeed = 9.0;   // m/s at the blast's heart
+constexpr double kBlastLift = 0.5;    // the push's share turned upward (the floor throws it up)
+constexpr double kBornBlowsS = 0.5;   // a body just dead takes the blows of this long before
+constexpr double kWayWindowS = 0.15;  // s: a figure's way is measured over this, or longer
+constexpr double kMaxSpeed = 8.0;     // m/s: the most a figure's own way lends its body
+// Once down, a body comes to rest soon and stays there rather than creeping and rocking on: after
+// kSettleAfterS on the ground its points lose kSettlePerS of their speed a second, it rests once
+// none is faster than kRestSpeed for kRestS, and at the latest kRestLatestS after it landed.
+constexpr double kSettleAfterS = 0.25;
+constexpr double kSettlePerS = 6.0;
+constexpr double kRestSpeed = 0.12;  // m/s
+constexpr double kRestS = 0.2;
+constexpr double kRestLatestS = 2.0;
+constexpr double kGroundUp = 0.5;  // a surface whose normal is at least this far up holds a body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
 constexpr double kLiftOutM = 0.3;  // how far under a surface a point is brought back up from
@@ -60,6 +69,7 @@ Vec3 to_world(const sh::Vec3f& q) {
 struct Sweep {
   const sh::Hull* hull = nullptr;
   ge::brush::BrushTracer* brushes = nullptr;
+  uint32_t mask = 0;  // the brushes' contents that stop it
   bool ground = false;
   double ground_y = 0;
 };
@@ -73,8 +83,8 @@ struct MapLine {
   sh::Vec3f normal{};
 };
 
-MapLine map_line(const sh::Hull* hull, ge::brush::BrushTracer* brushes, const sh::Vec3f& a,
-                 const sh::Vec3f& b) {
+MapLine map_line(const sh::Hull* hull, ge::brush::BrushTracer* brushes, uint32_t mask,
+                 const sh::Vec3f& a, const sh::Vec3f& b) {
   MapLine m;
   if (hull != nullptr) {
     const sh::HullTrace tr = sh::trace_hull(*hull, a, b);
@@ -84,7 +94,7 @@ MapLine map_line(const sh::Hull* hull, ge::brush::BrushTracer* brushes, const sh
     m.normal = tr.plane.normal;
   } else if (brushes != nullptr) {
     const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
-    const ge::brush::Trace tr = brushes->trace(from, to, zero, zero, sh::kSqSolid | sh::kSqWindow);
+    const ge::brush::Trace tr = brushes->trace(from, to, zero, zero, int(mask));
     m.start_solid = tr.start_solid || tr.all_solid;
     m.fraction = tr.fraction;
     m.end = {tr.end[0], tr.end[1], tr.end[2]};
@@ -99,18 +109,18 @@ rg::Contact sweep_map(const Sweep& w, const Vec3& from, const Vec3& to, double r
   const double len = length(d);
   const Vec3 way = len > 1e-9 ? mul(d, 1 / len) : Vec3{0, -1, 0};
   const Vec3 end = add(to, mul(way, radius));
-  MapLine tr = map_line(w.hull, w.brushes, to_map(from), to_map(end));
+  MapLine tr = map_line(w.hull, w.brushes, w.mask, to_map(from), to_map(end));
   if (tr.start_solid) {
     // On or into a surface (a foot on the floor it stood on, a limb sunk into it): from above, so
     // it comes out on top.
     const Vec3 above = add(from, Vec3{0, radius + kLiftOutM, 0});
-    tr = map_line(w.hull, w.brushes, to_map(above), to_map(end));
+    tr = map_line(w.hull, w.brushes, w.mask, to_map(above), to_map(end));
   }
   if (tr.start_solid || tr.fraction >= 1) {
     // Nothing in its way, but a ball sliding along a floor moves across it, not into it: what lies
     // within its radius straight below is touched all the same (the floor that holds it and drags
     // on it).
-    tr = map_line(w.hull, w.brushes, to_map(to), to_map(add(to, Vec3{0, -radius, 0})));
+    tr = map_line(w.hull, w.brushes, w.mask, to_map(to), to_map(add(to, Vec3{0, -radius, 0})));
     if (tr.start_solid || tr.fraction >= 1) return {};
   }
   const Vec3 n = ge::detail::normalized(to_world(tr.normal));
@@ -201,7 +211,8 @@ bool push_of(const LimpBlow& b, const rg::Body& body, Vec3& at, Vec3& impulse) {
 
 // The blows in (after, until] on `body`. A load of pellets comes as many blows at once: together
 // they give no more than the hardest of them alone would, shared by the size of each.
-void blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
+// How many reached it.
+size_t blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
   struct Push {
     Vec3 at, impulse;
   };
@@ -219,6 +230,7 @@ void blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, dou
   }
   const double share = total > hardest && total > 0 ? hardest / total : 1;
   for (size_t i = 0; i < n; i++) rg::strike(body, pushes[i].at, mul(pushes[i].impulse, share));
+  return n;
 }
 
 void drop(Ragdolls& r, size_t i) {
@@ -247,9 +259,8 @@ int64_t frame_number(std::string_view name) {
 
 // A figure's way, kept while it is drawn: the speed from where it stood kWayWindowS ago (a gap
 // in the drawing, a warp: from here again), capped at kMaxSpeed.
-void track_way(Ragdolls& r, const RagdollIn& in, double t) {
-  const double* at = in.pose->position;
-  auto [it, fresh] = r.ways.try_emplace(in.entity);
+void track_way(Ragdolls& r, int entity, const double at[3], double t) {
+  auto [it, fresh] = r.ways.try_emplace(entity);
   FigureWay& w = it->second;
   const double since = t - w.t;
   if (fresh || w.seen + 1 < r.frame || since < 0 || since > 4 * kWayWindowS) {
@@ -265,6 +276,95 @@ void track_way(Ragdolls& r, const RagdollIn& in, double t) {
     w.t = t;
   }
   w.seen = r.frame;
+}
+
+// What a body starts from: the figure's mesh as it stands on the frame its death began (world
+// m), the way it faces and its speed.
+struct BodyStart {
+  const rg::Shape* shape = nullptr;
+  std::span<const Vec3> verts;
+  std::span<const uint32_t> tris;
+  Vec3 origin, up, forward;
+  Vec3 velocity;  // m/s
+  // The blows of the last moments before its death still push it; not when `velocity` is the
+  // game's own, which holds them already.
+  bool born_blows = true;
+};
+
+Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
+                   std::vector<Vec3>& scratch) {
+  rg::Frame frame;
+  frame.origin = s.origin;
+  frame.up = s.up;
+  frame.forward = s.forward;
+  const rg::Fit fit = rg::fit_shape(*s.shape, s.verts, frame);
+  rg::Settings settings;
+  settings.gravity = {0, -world.gravity_m, 0};
+  Ragdoll b;
+  b.body = rg::make_body(*s.shape, fit, s.velocity, settings);
+  for (int32_t i = 0; i < b.body.points; i++)
+    b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
+  b.skin = rg::bind_skin(b.body, s.verts, {});
+  b.normal_sign = winding_sign(s.verts, s.tris, scratch);
+  b.place[0] = s.origin.x;
+  b.place[1] = s.origin.y;
+  b.place[2] = s.origin.z;
+  // Nothing of the map under its feet: it stood on something that moves; it lies at that height.
+  double feet = 1e30;
+  for (const Vec3& v : s.verts) feet = std::min(feet, v.y);
+  const Vec3 below{s.origin.x, feet - 0.05, s.origin.z};
+  b.ground_y = feet;
+  const Sweep map_only{world.hull, world.brushes, world.brush_mask, false, 0};
+  b.ground = !sweep_map(map_only, s.origin, add(below, Vec3{0, -0.3, 0}), 0).hit;
+  b.born_t = t;
+  b.blows_t = t;
+  if (s.born_blows) blows_on(b.body, world.blows, t - kBornBlowsS, t);
+  return b;
+}
+
+// After a step: a body on the ground loses its speed and comes to rest (the k-constants above).
+void settle(Ragdoll& b) {
+  rg::Body& body = b.body;
+  const double dt = body.s.dt_s;
+  bool down = false;
+  for (int32_t i = 0; i < body.points && !down; i++) down = body.touch_n[size_t(i)].y >= kGroundUp;
+  b.ground_s = down ? b.ground_s + dt : b.ground_s;
+  if (b.ground_s < kSettleAfterS) return;
+  const double keep = std::max(0.0, 1 - kSettlePerS * dt);
+  double fastest = 0;
+  for (int32_t i = 0; i < body.points; i++) {
+    const auto k = size_t(i);
+    const Vec3 v = mul(sub(body.at[k], body.last[k]), keep);
+    body.last[k] = sub(body.at[k], v);
+    fastest = std::max(fastest, length(v) / dt);
+  }
+  b.rest_s = fastest < kRestSpeed ? b.rest_s + dt : 0;
+  if (b.rest_s >= kRestS || b.ground_s >= kRestLatestS) {
+    body.asleep = true;
+    for (int32_t i = 0; i < body.points; i++) body.last[size_t(i)] = body.at[size_t(i)];
+  }
+}
+
+// The blows since the last frame, then the steps up to `t`.
+void run_body(Ragdoll& b, const RagdollWorld& world, double t) {
+  if (blows_on(b.body, world.blows, b.blows_t, t) > 0) b.ground_s = b.rest_s = 0;  // moving again
+  b.blows_t = std::max(b.blows_t, t);
+  Sweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
+  const rg::World hull_world{sweep, &ways};
+  const int64_t due = int64_t(std::floor((t - b.born_t) / b.body.s.dt_s));
+  int64_t ran = 0;
+  while (b.steps < due && ran < kMaxStepsAFrame) {
+    if (b.body.asleep) {
+      b.steps = due;
+      break;
+    }
+    rg::step_body(b.body, hull_world);
+    settle(b);
+    b.steps++;
+    ran++;
+    b.written = 0;
+  }
+  if (b.steps < due) b.steps = due;  // behind: the time is let go
 }
 
 }  // namespace
@@ -410,7 +510,7 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   if (in.shape == nullptr || in.mesh == nullptr || in.pose == nullptr ||
       (world.hull == nullptr && world.brushes == nullptr))
     return false;
-  track_way(r, in, t);
+  track_way(r, in.entity, in.pose->position, t);
   const uint32_t n = in.mesh->vertex_count();
   if (n == 0 || in.mesh->positions.size() < size_t(in.spare) + kRagdollFrames) return false;
   auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
@@ -442,62 +542,27 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
                        (fa[k + 2] + (fb[k + 2] - fa[k + 2]) * f) * p.scale};
       r.verts[v] = add(origin, ge::core::rotate(q, local));
     }
-    rg::Frame frame;
-    frame.origin = origin;
-    frame.up = ge::core::rotate(q, Vec3{0, 1, 0});
-    frame.forward = ge::core::rotate(q, Vec3{1, 0, 0});  // the file's +x, the way it faces
-    const rg::Fit fit = rg::fit_shape(*in.shape, r.verts, frame);
-    // Its own way at death: where it went over the last kWayWindowS, not a frame's jump (a server
-    // that moves its figures ten times a second lends one frame a whole step).
     const auto tracked = r.ways.find(in.entity);
     const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
-    rg::Settings settings;
-    settings.gravity = {0, -world.gravity_m, 0};
-    Ragdoll b;
+    const BodyStart start{in.shape,
+                          r.verts,
+                          in.mesh->indices,
+                          origin,
+                          ge::core::rotate(q, Vec3{0, 1, 0}),
+                          ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
+                          velocity};
+    Ragdoll b = start_body(world, start, t, r.normals);
     b.entity = in.entity;
     b.modelindex = in.modelindex;
     b.model = in.model;
     b.slot = slot;
-    b.body = rg::make_body(*in.shape, fit, velocity, settings);
-    for (int32_t i = 0; i < b.body.points; i++)
-      b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
-    b.skin = rg::bind_skin(b.body, r.verts, {});
-    b.normal_sign = winding_sign(r.verts, in.mesh->indices, r.normals);
-    for (int k = 0; k < 3; k++) b.place[k] = p.position[k];
-    // Nothing of the map under its feet: it stood on something that moves; it lies at that height.
-    double feet = 1e30;
-    for (const Vec3& v : r.verts) feet = std::min(feet, v.y);
-    const Vec3 below{origin.x, feet - 0.05, origin.z};
-    b.ground_y = feet;
-    const Sweep map_only{world.hull, world.brushes, false, 0};
-    b.ground = !sweep_map(map_only, origin, add(below, Vec3{0, -0.3, 0}), 0).hit;
-    b.born_t = t;
-    b.blows_t = t;
-    blows_on(b.body, world.blows, t - kBornBlowsS, t);
     used |= 1u << slot;
     r.bodies.push_back(std::move(b));
     found = r.bodies.end() - 1;
   }
   Ragdoll& b = *found;
   b.seen = r.frame;
-  // The blows since the last frame, then the steps up to now.
-  blows_on(b.body, world.blows, b.blows_t, t);
-  b.blows_t = std::max(b.blows_t, t);
-  Sweep ways{world.hull, world.brushes, b.ground, b.ground_y};
-  const rg::World hull_world{sweep, &ways};
-  const int64_t due = int64_t(std::floor((t - b.born_t) / b.body.s.dt_s));
-  int64_t ran = 0;
-  while (b.steps < due && ran < kMaxStepsAFrame) {
-    if (b.body.asleep) {
-      b.steps = due;
-      break;
-    }
-    rg::step_body(b.body, hull_world);
-    b.steps++;
-    ran++;
-    b.written = 0;
-  }
-  if (b.steps < due) b.steps = due;  // behind: the time is let go
+  run_body(b, world, t);
   // Its pose into a spare frame, unless both already hold it.
   if (b.written < 2) {
     b.flip ^= 1u;
@@ -523,6 +588,48 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
   pose = gr::MorphPose{};
   for (int k = 0; k < 3; k++) pose.position[k] = b.place[k];
   pose.frame_a = pose.frame_b = in.spare + b.slot * 2 + b.flip;
+  return true;
+}
+
+bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in, double t,
+                    std::vector<Vec3>& verts, std::vector<Vec3>& normals) {
+  if (in.shape == nullptr || in.verts.empty() ||
+      (world.hull == nullptr && world.brushes == nullptr))
+    return false;
+  const double origin[3] = {in.origin.x, in.origin.y, in.origin.z};
+  track_way(r, in.entity, origin, t);
+  auto found = std::find_if(r.bodies.begin(), r.bodies.end(),
+                            [&in](const Ragdoll& b) { return b.entity == in.entity; });
+  if (found != r.bodies.end() &&
+      (found->model != in.key || found->skin.verts.size() != in.verts.size() || in.step == 0)) {
+    drop(r, size_t(found - r.bodies.begin()));  // gibbed, respawned or another look
+    found = r.bodies.end();
+  }
+  if (found == r.bodies.end()) {
+    if (in.step < 1 || in.step > 2) return false;  // seen first well into its death
+    if (r.bodies.size() >= kRagdollBodies) return false;
+    Vec3 velocity{0, 0, 0};
+    if (in.has_velocity) {
+      velocity = in.velocity;
+      const double s = length(velocity);
+      if (s > kMaxSpeed) velocity = mul(velocity, kMaxSpeed / s);
+    } else if (const auto tracked = r.ways.find(in.entity); tracked != r.ways.end()) {
+      velocity = tracked->second.velocity;
+    }
+    const BodyStart start{in.shape, in.verts,   in.tris,  in.origin,
+                          in.up,    in.forward, velocity, !in.has_velocity};
+    Ragdoll b = start_body(world, start, t, r.normals);
+    b.entity = in.entity;
+    b.model = in.key;
+    r.bodies.push_back(std::move(b));
+    found = r.bodies.end() - 1;
+  }
+  Ragdoll& b = *found;
+  b.seen = r.frame;
+  run_body(b, world, t);
+  verts.resize(in.verts.size());
+  rg::pose_skin(b.body, b.skin, verts, {});
+  normals_of(verts, in.tris, b.normal_sign, normals);
   return true;
 }
 

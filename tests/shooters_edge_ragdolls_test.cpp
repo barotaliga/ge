@@ -1,10 +1,11 @@
 // Tests Shooter's Edge's limp bodies: who falls, a body falling onto a floor of the map's hull
 // and lying on it, a blow pushing it its way, the body dropped when its death ends.
 //
-// ge:summary Tests ragdolls.hpp: death steps, the shape table, a fall onto the hull, blows, drops
-// ge:keywords test ragdolls v_ragdoll death_steps ragdoll_pose limp-body
+// ge:summary Tests ragdolls.hpp: death steps, shapes, falls onto hull and brushes, blows, drops
+// ge:keywords test ragdolls v_ragdoll death_steps ragdoll_pose ragdoll_points limp-body
 // ge:skill shooter
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -51,6 +52,7 @@ gr::MorphModel column_figure() {
 struct Run {
   double top = 0, low = 0, x = 0;  // the body's highest and lowest point, its middle across
   bool fell = false;
+  double still_at = -1;  // when the body went to rest (s after its death); -1 never
 };
 
 // The figure dies standing at the origin on a floor (the hull's box below y 0) and is drawn for
@@ -85,6 +87,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
     gr::MorphPose pose;
     out.fell = cl::ragdoll_pose(nullptr, nullptr, r, world, in, t, pose);
     if (!out.fell) return out;
+    if (out.still_at < 0 && !r.bodies.empty() && r.bodies[0].body.asleep) out.still_at = t;
     const std::vector<float>& f = mesh.positions[pose.frame_a];
     out.top = -1e9;
     out.low = 1e9;
@@ -132,6 +135,28 @@ TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
   CHECK(run.fell);
   CHECK(run.top < 0.7);    // no longer standing: 1.4 m tall at death
   CHECK(run.low > -0.05);  // not through the floor
+}
+
+TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {
+  // Niclas, 2026-12-07: the bodies stop moving soon after they hit the ground.
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error));
+  br::Map map;
+  CHECK(br::read_bsp(bytes, &map, &error));
+  br::BrushTracer brushes(map);
+  const float middle[3] = {256 * 0.025f, 0, 192 * 0.025f};
+  cl::LimpBlow shot;
+  shot.dir[0] = 1;
+  shot.at[1] = 1.0;
+  shot.speed = 4;
+  shot.reach = 2;
+  cl::LimpBlow brush_shot = shot;
+  brush_shot.at[0] = middle[0];
+  brush_shot.at[2] = middle[2];
+  const Run runs[4] = {fall({}, 5), fall({shot}, 5), fall({}, 5, &brushes, middle),
+                       fall({brush_shot}, 5, &brushes, middle)};
+  for (const Run& run : runs) CHECK(run.still_at > 0 && run.still_at < 2.0);
 }
 
 TEST(on_a_map_of_brushes_the_body_falls_onto_the_floor_and_not_through_it) {
@@ -210,4 +235,92 @@ TEST(a_body_pushed_along_the_floor_stops_on_it_rather_than_sliding_on) {
   CHECK(brush_4.x - brush_2.x < 0.1);
   CHECK(hull_4.x < 2.0);
   CHECK(brush_4.low > -0.05);
+}
+
+namespace {
+
+// The column figure as a figure worked out on the CPU (LimpPoints), standing at the origin on the
+// hull's floor; its body's middle across after `seconds`, or NaN when it never fell.
+double fall_points(bool own_speed, std::vector<cl::LimpBlow> blows, double seconds) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  const gr::MorphModel mesh = column_figure();
+  std::vector<ge::core::Vec3> verts;
+  for (size_t i = 0; i + 2 < mesh.positions[0].size(); i += 3)
+    verts.push_back({mesh.positions[0][i], mesh.positions[0][i + 1], mesh.positions[0][i + 2]});
+  cl::Ragdolls r;
+  cl::RagdollWorld world;
+  world.hull = &hull;
+  world.blows = blows;
+  std::vector<ge::core::Vec3> out, normals;
+  double x = 0;
+  for (int n = 0; n <= int(seconds * 60); n++) {
+    const double t = n / 60.0;
+    cl::begin_ragdolls(r, t);
+    cl::LimpPoints in;
+    in.entity = 7;
+    in.key = 1;
+    in.step = 1;
+    in.shape = &ge::ragdoll::biped();
+    in.verts = verts;
+    in.tris = mesh.indices;
+    in.has_velocity = own_speed;
+    in.velocity = {2, 0, 0};
+    if (!cl::ragdoll_points(r, world, in, t, out, normals)) return std::nan("");
+    CHECK(out.size() == verts.size() && normals.size() == verts.size());
+    x = 0;
+    for (const ge::core::Vec3& v : out) x += v.x;
+    x /= double(out.size());
+  }
+  return x;
+}
+
+}  // namespace
+
+TEST(a_figure_worked_out_each_frame_falls_with_the_games_own_speed) {
+  // A blast just before its death on its far side, as the game's own speed already holds it.
+  cl::LimpBlow blast;
+  blast.at[0] = 1;
+  blast.at[1] = 0.5;
+  blast.speed = 9;
+  blast.reach = 4;
+  blast.blast = true;
+  const double still = fall_points(false, {}, 2);
+  const double own = fall_points(true, {blast}, 2);
+  const double blown = fall_points(false, {blast}, 2);
+  CHECK(std::abs(still) < 0.3);
+  CHECK(own > 0.5);     // carried along +x by the speed it was given
+  CHECK(blown < -0.5);  // without one, the blast before its death throws it away from it
+}
+
+TEST(a_figure_worked_out_each_frame_is_dropped_when_it_lives_again) {
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  const gr::MorphModel mesh = column_figure();
+  std::vector<ge::core::Vec3> verts;
+  for (size_t i = 0; i + 2 < mesh.positions[0].size(); i += 3)
+    verts.push_back({mesh.positions[0][i], mesh.positions[0][i + 1], mesh.positions[0][i + 2]});
+  cl::Ragdolls r;
+  cl::RagdollWorld world;
+  world.hull = &hull;
+  std::vector<ge::core::Vec3> out, normals;
+  cl::LimpPoints in;
+  in.entity = 7;
+  in.key = 1;
+  in.shape = &ge::ragdoll::biped();
+  in.verts = verts;
+  in.tris = mesh.indices;
+  cl::begin_ragdolls(r, 0);
+  CHECK(!cl::ragdoll_points(r, world, in, 0, out, normals));  // alive: as animated
+  in.step = 3;
+  CHECK(!cl::ragdoll_points(r, world, in, 0, out, normals));  // seen first well into its death
+  in.step = 1;
+  CHECK(cl::ragdoll_points(r, world, in, 0, out, normals));
+  cl::begin_ragdolls(r, 0.1);
+  in.step = 3;
+  CHECK(cl::ragdoll_points(r, world, in, 0.1, out, normals));  // still lying
+  in.step = 0;
+  cl::begin_ragdolls(r, 0.2);
+  CHECK(!cl::ragdoll_points(r, world, in, 0.2, out, normals));  // respawned
+  CHECK(!cl::ragdoll_falling(r, 7));
 }
