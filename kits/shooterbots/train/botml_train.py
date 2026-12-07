@@ -32,7 +32,7 @@ the rows but left out of training unless `--match` asks for them: on the first 9
 that saw them did worse on recordings it never trained on (they pick out a recording more than they
 teach a way to move), so they wait for many more recordings and the heads that decide what to do
 (docs/goals/M82.md). View 8's team words (132..156: what mates last said) are left out the same
-way: measured, they move the hands no better. Left out, they are zeroed in the rows and their weights are zero in the file,
+way: measured, they move the hands no better, and view 9's places they named (157..196) with them. Left out, they are zeroed in the rows and their weights are zero in the file,
 so a bot's game may fill them and the net is not moved by it.
 
 THE FILES are the C++ side's, stated there: the rows file in
@@ -58,7 +58,8 @@ ROWS_MAGIC_PLAIN = b"GEROWS1\0"  # the older plain form, still read
 NET_MAGIC = b"GENET1\0\0"
 BLOCK = 8192
 # The match inputs by the view's version: (first, last + 1).
-MATCH_INPUTS = {6: [(108, 118)], 7: [(108, 118)], 8: [(108, 118), (132, 157)]}
+MATCH_INPUTS = {6: [(108, 118)], 7: [(108, 118)], 8: [(108, 118), (132, 157)],
+                9: [(108, 118), (132, 197)]}
 # A pick a recording does not tell (the weapon fired with, from a server recording): no loss, no score.
 UNKNOWN = 255
 

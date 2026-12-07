@@ -601,13 +601,18 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
   mn.read++;
 
   const Said s = f.arsenal->talk->parse_say(text);
-  sb::net_hear(f.bot.net.talk, s, t);  // a trained net at its hands hears it as people do
   Mate& m = mate_named(f, from);
   sh::Vec3f p;
   // (`placeheard`) The place read round where the speaker was last known.
   const bool known = t - m.at_t < mate_fresh_s(f);
   const bool has_place = place_pos(f, s.loc, p, known ? &m.at : nullptr);
   const sh::Vec3f* pp = has_place ? &p : nullptr;
+  // A trained net at its hands hears it as people do: the place a line names is its place word,
+  // else its item word ("lost ra": the red armour's place lost).
+  sh::Vec3f said_at;
+  const bool said_place = has_place || place_pos(f, s.item, said_at, known ? &m.at : nullptr);
+  if (has_place) said_at = p;
+  sb::net_hear(f.bot.net.talk, s, t, said_place ? &said_at : nullptr);
   // Where the speaker is: the place his own news carries.
   switch (s.kind) {
     case SayKind::report:

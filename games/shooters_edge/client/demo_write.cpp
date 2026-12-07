@@ -285,6 +285,12 @@ std::vector<uint8_t> write_client_demo(const DemoScript& s, int cmd_size, int pr
       m.u8(3);
       for (int k = 0; k < 3; k++) m.coord(o.z);
     }
+    for (const auto& [at_frame, line] : s.printed) {
+      if (at_frame != i) continue;
+      m.u8(8);  // print, at the chat level
+      m.u8(3);
+      m.str(line);
+    }
     client_packet(file, t, ++seq, m);
   }
   Out end;

@@ -33,6 +33,8 @@
 //          the axe always), shells, nails, rockets, cells and his health and armour over 100
 //   132..156 HIS TEAM'S WORDS (`NetTalk`, `net_hear`): a mate's last status, alarm (danger, enemy,
 //          safe, coming), timer (an item's seconds left) and plan (take, camp, free), each by age
+//   157..196 THE PLACES HIS TEAM NAMED (`NetTalk::spots`, newest first): said, fresh (30 s),
+//          where from him (along yaw, left, up; /1024, +-2), ours/lost/enemy/help/coming, age
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
 // THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
@@ -48,12 +50,12 @@
 // takes each head's best (a rate the mean of its best bin and its two neighbours), `net_draw` draws
 // each by its odds. Pure, deterministic (floats, core's libm), allocation-free.
 //
-// ge:summary The trained bot's view and answer: 157 inputs from a place in a map, five output heads
+// ge:summary The trained bot's view and answer: 197 inputs from a place in a map, five output heads
 // ge:keywords net-view net_view net_labels net_action features labels heads rays floor-drop goal
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
 // ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
 // ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
-// ge:keywords fire weapon-choice arms ammo teamsay team-words net_hear
+// ge:keywords fire weapon-choice arms ammo teamsay team-words net_hear said-place net_spot_of
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
@@ -69,7 +71,7 @@
 
 namespace ge::shooterbots {
 
-inline constexpr uint32_t kNetViewVersion = 8;
+inline constexpr uint32_t kNetViewVersion = 9;
 inline constexpr int kNetRays = 24;
 inline constexpr int kNetDrops = 8;
 inline constexpr int kNetGridSide = 5;
@@ -77,9 +79,11 @@ inline constexpr float kNetGridStep = 64, kNetGridDepth = 192;
 inline constexpr int kNetMatchInputs = 10;
 inline constexpr int kNetArmsInputs = 14;
 inline constexpr int kNetTalkInputs = 25;
+inline constexpr int kNetSpots = 4;  // the places named kept (newest first)
+inline constexpr int kNetSpotInputs = kNetSpots * 10;
 inline constexpr int kNetInputs = 6 + kNetRays + 2 * kNetDrops + 6 + 4 +
                                   2 * kNetGridSide * kNetGridSide + 2 + kNetMatchInputs +
-                                  kNetArmsInputs + kNetTalkInputs;
+                                  kNetArmsInputs + kNetTalkInputs + kNetSpotInputs;
 // How long a mate's words count, s: a status or an alarm, a plan, a timer.
 inline constexpr double kNetTalkFreshS = 30, kNetPlanFreshS = 60, kNetTimerFreshS = 120;
 inline constexpr float kNetFallReach = 2048;
@@ -135,12 +139,25 @@ struct NetTalk {
   Alarm alarm = Alarm::none;
   Timed timed = Timed::other;
   Plan plan = Plan::none;
+  // A place a line named, found on the map by the caller, and what was said of it.
+  enum class Spot : uint8_t { ours, lost, enemy, help, coming };
+  struct Named {
+    shooter::Vec3f at;
+    double t = -1;  // when said (below 0: none)
+    Spot spot = Spot::ours;
+  };
+  std::array<Named, kNetSpots> spots{};  // newest first
 };
+
+// What a line says of the place it names (`ours` for safe, took and a report from there; `lost`
+// for a place lost to the enemy; ...), false when it says nothing of one (a status alone, a plan).
+bool net_spot_of(const Said& said, NetTalk::Spot& out);
 
 // A mate's line, read (`TeamWords::parse_say`), kept in `talk` as said at `t`. A status rides any
 // line that carries one (a report, a call for help); the kinds that say nothing the view reads
-// are let go.
-void net_hear(NetTalk& talk, const Said& said, double t);
+// are let go. `at`: the place the line names, found on the map by the caller (its place word,
+// else its item word); null when it names none or the map has no such place.
+void net_hear(NetTalk& talk, const Said& said, double t, const shooter::Vec3f* at = nullptr);
 
 struct NetSelf {
   shooter::Vec3f origin, velocity;  // units, units/s
