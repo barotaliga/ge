@@ -13,7 +13,7 @@
 //
 // Run: `make lab LAB=se-q2-deaths ARGS="--game=<folder> --kinds=soldier,infantry"`.
 //
-// ge:summary Lab: Quake II's monsters shot dead and filmed, their dying animation beside the limp body
+// ge:summary Lab: Quake II's monsters shot dead, the dying animation filmed beside the limp body
 // ge:keywords se-q2-deaths ragdoll v_ragdoll limp-body death quake2 monster gif side-view
 // ge:skill shooter labs assets
 // ge:test tests/shooters_edge_ragdolls_test.cpp
