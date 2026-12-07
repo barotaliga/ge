@@ -1,4 +1,4 @@
-// genres/brush/app/bsp_weather.hpp: the weather over a BSP map. Its cvars are registered with
+// kits/brush/app/bsp_weather.hpp: the weather over a BSP map. Its cvars are registered with
 // their tiers and ranges and write the values it reads; off, nothing falls and nothing is wet; a
 // rain wets the ground and fills the puddles from its first frame, a dry spell after it dries them
 // a frame at a time; snow settles and rain does not; the fall slants downwind, the more the harder

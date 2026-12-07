@@ -15,7 +15,7 @@
 // table times each tap (the shot, the way back) and counts what each weapon spent. Those are
 // deterministic metrics, the pictures measured.
 //
-// The default map is the fixture halls (genres/brush's sample), so its pictures may go anywhere.
+// The default map is the fixture halls (kits/brush's sample), so its pictures may go anywhere.
 // `--game=<folder>` (a game folder of packs, `--map=<name>`) draws the player's own maps with the
 // packs' own weapons in hand, for PRIVATE pictures only.
 //

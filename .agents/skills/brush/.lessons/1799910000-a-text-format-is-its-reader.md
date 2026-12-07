@@ -1,7 +1,7 @@
 ---
 title: A text format with no grammar is its reader: build the other reader as a harness and compare on damaged input
 date: 2026-12-02
-scope: genres/brush/material.cpp
+scope: kits/brush/material.cpp
 concepts: [material, shader-script, parity, damaged-input, mutation, text-form, leftover-state, similarity]
 ---
 

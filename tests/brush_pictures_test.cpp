@@ -1,4 +1,4 @@
-// The pictures a map carries (genres/brush/pictures.hpp): a 29 and a BSP2 map give every
+// The pictures a map carries (kits/brush/pictures.hpp): a 29 and a BSP2 map give every
 // texture's four levels, each the fixture's pattern, as views into the file; a 38 or 46 map, a
 // file too short and a record whose offset is out of the lump give no pixels.
 //

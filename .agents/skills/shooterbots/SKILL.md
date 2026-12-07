@@ -1,11 +1,11 @@
 ---
 name: shooterbots
-description: "Use for genres/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, and the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book). Load the bots skill beside it for how a bot is judged and debugged."
+description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, and the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book). Load the bots skill beside it for how a bot is judged and debugged."
 ---
 
 # The shooter's bots
 
-`genres/shooterbots/` (`ge_shooterbots`, namespace `ge::shooterbots`) holds the bots that play
+`kits/shooterbots/` (`ge_shooterbots`, namespace `ge::shooterbots`) holds the bots that play
 through the shooter kit: `ge_add_genre(shooterbots ENGINE core ai PLUGINS shooter brush)`. It
 sits above `genres/shooter` (the move, the hulls, the server's world; `brush` for a map's
 entities and brushes) and on `engine/ai` (the

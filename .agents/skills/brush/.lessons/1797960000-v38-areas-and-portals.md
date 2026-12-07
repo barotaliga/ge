@@ -1,7 +1,7 @@
 ---
 title: Version 38 areas live in two lumps beside the leaves; flood them in the brush plugin
 date: 2026-11-21
-scope: genres/brush/areas.cpp, genres/brush/read_v38.cpp
+scope: kits/brush/areas.cpp, kits/brush/read_v38.cpp
 concepts: [area, area-portal, flood-areas, v38, leaf-area]
 ---
 

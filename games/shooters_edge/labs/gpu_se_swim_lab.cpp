@@ -10,7 +10,7 @@
 // that map, for PRIVATE pictures only: the swimmer drawn as the window draws another player (its
 // models, its water, its light), from beside him a few metres off, at `--moments` moments through
 // the swim and the drift after it, the frame he shows in each caption. Without `--game` it is the
-// fixture halls (genres/brush, no water), the same run on dry land: the numbers alone (no
+// fixture halls (kits/brush, no water), the same run on dry land: the numbers alone (no
 // player model in the fixture, so no pictures), so the smoke run checks the cycles everywhere.
 //
 // The numbers (deterministic: the server's state is exact): the run cycle's frames seen while he

@@ -1,4 +1,4 @@
-// The skier's pilot (genres/skier/pilot.hpp) on the hand-built slope, with no game around it:
+// The skier's pilot (kits/skier/pilot.hpp) on the hand-built slope, with no game around it:
 // its plan eases under the kicker's speed up to the lip and never asks for more braking than it
 // planned on; flown down the piste it stays on the snow and on the piste, takes the kicker at
 // the planned speed and holds its lane; and it decides the same with its record on or off,

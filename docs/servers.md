@@ -478,7 +478,7 @@ match. Shooter's Edge's servers use it for `sv_hotspots 1`
 (`games/shooters_edge/client/hot_append.hpp`): the recording is read into the map's hot spots,
 `hotspots/<map>.hot` in the game's folder on disk, by a worker thread so the server's frame only
 reads the file's bytes (where players dealt and took damage, died, rocket
-jumped and spent their time: `genres/shooterbots/hotspots.hpp`), so the file grows by one match at a
+jumped and spent their time: `kits/shooterbots/hotspots.hpp`), so the file grows by one match at a
 time and the server's bots learn each map from the games played there. The file is the server's
 own and is never packed with the game; a recording it already names adds nothing. `secli hotspots
 build <recordings> --out=<game folder>/hotspots` adds older recordings to the same files.

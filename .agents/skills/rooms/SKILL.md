@@ -1,13 +1,13 @@
 ---
 name: rooms
-description: "Use for genres/rooms in gameengine2: the engine's own level format. Rooms, portals, solids and materials (a texture reference and a relief), the .gelv bytes and .gelv.txt text form, growing rooms from their seeds (reliefs, caves by surface nets), and the rooms lab."
+description: "Use for kits/rooms in gameengine2: the engine's own level format. Rooms, portals, solids and materials (a texture reference and a relief), the .gelv bytes and .gelv.txt text form, growing rooms from their seeds (reliefs, caves by surface nets), and the rooms lab."
 ---
 
 # The rooms plugin
 
-`genres/rooms/` (`ge_rooms`, namespace `ge::rooms`) is the engine's own level format: a level is
+`kits/rooms/` (`ge_rooms`, namespace `ge::rooms`) is the engine's own level format: a level is
 a few plain shapes and every room carries the seed its surfaces grow from. It depends on the
-engine's core, on `genres/move` and `engine/ai` for a body walking it, and on the `brush` plugin
+engine's core, on `kits/move` and `engine/ai` for a body walking it, and on the `brush` plugin
 for the classic maps it clones. The design is [`docs/levels.md`](../../../docs/levels.md); each file's header
 states its part once.
 

@@ -1,4 +1,4 @@
-// The movement knobs as cvars (genres/move/cvars.hpp), held to M28b's promises: every knob is a
+// The movement knobs as cvars (kits/move/cvars.hpp), held to M28b's promises: every knob is a
 // cvar under its owner prefix with the knob's kind, range and unit; binding moves no bit of any
 // preset's row; a cfg retunes a run to the same digest as `--set` with the same values; a
 // client's own set of a server's knob is refused while the server's info reaches the client's

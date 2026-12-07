@@ -12,8 +12,8 @@ the numbers the engine takes from that, and how a game reads it.
 | `engine/wind/lightning.hpp` | The flash schedule, flash kinds, strokes, the light over a window, the channel |
 | `engine/wind/thunder.hpp` | Thunder's arrival, envelope and cut-off at a listener, and its sound |
 | `engine/lab/labs/storm_lab.cpp` | The `storm` lab |
-| `genres/mountain/air/air.hpp` | A storm laid over a map (`storm_of`), its gust front in the map's wind and its rain in the map's fall |
-| `genres/mountain/app/storm_look.hpp` | The frame's lamps and channels chosen each frame (`storm_lights`), the towers in the sky (`storm_sky`) |
+| `kits/mountain/air/air.hpp` | A storm laid over a map (`storm_of`), its gust front in the map's wind and its rain in the map's fall |
+| `kits/mountain/app/storm_look.hpp` | The frame's lamps and channels chosen each frame (`storm_lights`), the towers in the sky (`storm_sky`) |
 | `games/fall_line/labs/gpu_storm_pass_lab.cpp` | The `storm-pass` lab |
 
 ## The cell

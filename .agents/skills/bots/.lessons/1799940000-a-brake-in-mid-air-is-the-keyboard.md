@@ -1,7 +1,7 @@
 ---
 title: A jump braked to a stop in mid-air with the pilot strafing is the keyboard's brink guard
 date: 2026-11-28
-scope: genres/shooterbots/keyboard.cpp, genres/shooterbots/pilot.cpp, genres/shooterbots/nav_harm.cpp
+scope: kits/shooterbots/keyboard.cpp, kits/shooterbots/pilot.cpp, kits/shooterbots/nav_harm.cpp
 concepts: [brink, brinkkeys, air-brake, capped-air, jump, lava, slime, keys, frames]
 ---
 

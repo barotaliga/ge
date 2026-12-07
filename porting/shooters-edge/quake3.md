@@ -21,7 +21,7 @@ references, as Q2PRO is Quake II's and ezQuake and MVDSV are QuakeWorld's.
 module is GPL-2.0-or-later, like Quake's and Quake II's. So:
 
 - **Code that lands in a GPL directory** (Quake III's module, `games/shooters_edge/q3/`, and the
-  GPL plugins: `genres/brush`, `morph`, `progs`, `shooter`, `shooterbots`, `classic`,
+  GPL plugins: `kits/brush`, `morph`, `progs`, `shooter`, `shooterbots`, `classic`,
   `classicenhance`) may be written by reading these sources directly, when the file read is
   "GPL v2 or any later version" or more permissive. Our own structure and names; code copied
   closely keeps its origin's copyright line beside ours. `node tools/clean-room.mjs licence
@@ -91,11 +91,11 @@ is the third row of that table and touches neither other game's module.
 | Layer | Quake III's pieces | Today |
 | --- | --- | --- |
 | Engine (MPL) | Whatever "lift what we lack" adds for every game: written from the clean room's facts | the server core, TV, the hub, accounts, replay file v2, the console's layers |
-| `genres/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
-| `genres/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
-| `genres/progs` (GPL) | The compiled-module VM runs its game, client game and UI modules | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
+| `kits/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
+| `kits/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
+| `kits/progs` (GPL) | The compiled-module VM runs its game, client game and UI kits | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
 | `games/shooters_edge/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
-| `genres/shooter`, `genres/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
+| `genres/shooter`, `kits/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
 | `games/shooters_edge/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |
 | Game module (`games/shooters_edge/q3/`, `shooters_edge_q3`, `SE_GAMES=q3`, GPL-2.0-or-later) | Its row of the module table: rules (its game module on the VM, our C++ rules for the arena), its net game (its own protocol for its clients; the native protocol, M18x, for ours), its demo reader (`.dm_68`, read only, as the demo names rule says), its HUD and menus, its settings in its own layer with the community configs' names as synonyms, its bots' arsenal | nothing |
 
@@ -109,7 +109,7 @@ games share moves down to a plugin before the second game uses it; and the licen
 | --- | --- | --- |
 | Reading the references | Clean room for all of them | Direct reading for GPL directories when a file is "or later" (above); clean room for the engine and for v2-only files |
 | Maps | 46 read | Read with patches tessellated; its brushes counted, not read; collision on patches and shaders missing (`docs/porting/maps.md` § Gaps) |
-| Models | Not named | The third model family read by `genres/morph`; tags not joined |
+| Models | Not named | The third model family read by `kits/morph`; tags not joined |
 | Game code | The compiled-module VM | Runs mods' server modules today (`qvm_server`); the client game and UI modules have no host yet |
 | Homes | Not named | One module row in the M60l layout (above), its own `LICENSE.md` |
 | Network | Its protocol | Ours is one native protocol for every shooter (M18x, `sv_protocol classic|native|hybrid`), so a Quake III client gets its own wire and ours the native one |
@@ -121,11 +121,11 @@ M65 was split on 2026-12-02 into rows by system, three threads working side by s
 
 | Rows | Subject | Homes |
 | --- | --- | --- |
-| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `genres/brush`, `genres/shooter`, `genres/morph`, `games/shooters_edge/classic/content` |
+| M65a, M65c to M65f | The 46 family's collision behind the one trace, shader scripts, the maps drawn, models, the content row | `kits/brush`, `genres/shooter`, `kits/morph`, `games/shooters_edge/classic/content` |
 | M65b | The wire (bit stream, Huffman code, channel, the delta field tables), the `.dm_68` reader | `games/shooters_edge/q3/net/` |
 | M65g to M65j | The module's skeleton, the move, the weapons and items, the rules in C++ | `games/shooters_edge/q3/`, `games/shooters_edge/q3/defs/q3_*.hpp` |
 
-### M65a: maps in collision (`genres/brush`, `genres/shooter/world`)
+### M65a: maps in collision (`kits/brush`, `genres/shooter/world`)
 
 **What was carried.** The original's collision (`code/qcommon/cm_load.c`, `cm_trace.c`,
 `cm_patch.c`, `cm_test.c`, read directly: GPL-2.0-or-later into a GPL-2.0-or-later plugin) as
@@ -138,7 +138,7 @@ ours asks for one), the temporary box model (the kit has its own boxes), areas a
 
 **The interface the game side uses** (agreed with the game logic thread, M65h and M65k):
 
-- `brush::TraceRules { q2, q3 }` in `genres/brush/trace.hpp`: how a move is clipped, apart from
+- `brush::TraceRules { q2, q3 }` in `kits/brush/trace.hpp`: how a move is clipped, apart from
   the file's format. `BrushTracer(map)` takes the map's own game's rules (`map_rules(family)`);
   `BrushTracer(map, rules)` and `set_rules(rules)` pick them. `set_rules` is one assignment: set
   once a match from the physics it plays (`sv_physics`, and the remix's `cr_physics`), never per
@@ -174,7 +174,7 @@ out four times; the tree is walked as pieces on a stack with one `cut`, for both
 grid is thinned as lists of lines (no in-place transpose), its cells are cut from tables of edges
 and neighbours, and one `outline` serves the facet's validation and its bevels. The proof it is
 far enough: `node tools/similarity.mjs compare --source=<the original's cm_*.c and Quake II's
-cmodel.c> --ours=genres/brush/<file>` passes on every file (0 fail; one warning, a vector length
+cmodel.c> --ours=kits/brush/<file>` passes on every file (0 fail; one warning, a vector length
 in the fixture writer). The first version of this row, written closer to the source's order,
 failed it in nine functions; the parity run above was repeated on the rewrite.
 
@@ -186,7 +186,7 @@ rounding step wide; ours sweeps a true point (no reach anywhere). No box a game 
 patches (hulls are built from brushes); the brush rules cannot run on a 29 map; no capsule.
 A brush side's `value` is not kept by the 46 fixture writer (the family has none).
 
-### M65f: the content row (`games/shooters_edge/classic/content`, `genres/brush/jpeg`)
+### M65f: the content row (`games/shooters_edge/classic/content`, `kits/brush/jpeg`)
 
 **Read for it** (GPL-2.0-or-later, for GPL-2.0-or-later code): `qcommon/files.c` (how a game
 folder is mounted), `qcommon/common.c` (the startup configs), `renderer/tr_image.c` (pictures by
@@ -205,7 +205,7 @@ becomes of a `misc_model`).
   pictures are JPEGs).
 - The JPEG decoder is built with the float transform and the plain (not merged) chroma upsampler,
   four bytes a texel. Its results depend on that choice to the last bit, so a texture's bytes are
-  part of the game's look at quality 0: `genres/brush/jpeg.hpp` reproduces them (the transform in
+  part of the game's look at quality 0: `kits/brush/jpeg.hpp` reproduces them (the transform in
   32-bit floats down the columns then along the rows, the range limit's wrap at 1024, the triangle
   chroma filter with its two rounding terms, 16-bit fixed-point colour).
 - `misc_model` is freed when the level spawns: the map's compiler drew the model into the map.
@@ -246,7 +246,7 @@ models read as missing).
 `.pak` in the folder is still mounted and `*.pk3dir` is not read (the engine's layout has no
 switch; an MPL change for another session); one JPEG reader for the engine (a lift row).
 
-### M65c: shader scripts into materials (`genres/brush/material*`, `games/shooters_edge/classic/content/materials`)
+### M65c: shader scripts into materials (`kits/brush/material*`, `games/shooters_edge/classic/content/materials`)
 
 **What was carried.** The original's script reader (`code/renderer/tr_shader.c`: `ScanAndLoadShaderFiles`,
 `FindShaderInShaderText`, `ParseShader`, `ParseStage` and its helpers, `FinishShader`,
@@ -323,7 +323,7 @@ test, 41 an animated layer, none a video. The 36 maps name 3147 materials: 1206 
 script, 1608 by a plain picture, 259 by a refused script (drawn as the default) and 74 by nothing
 (tool names such as the map compiler's own, drawn by no one).
 
-### M65d: maps drawn at quality 0 (`genres/brush`, `genres/brush/app`; open)
+### M65d: maps drawn at quality 0 (`kits/brush`, `kits/brush/app`; open)
 
 **The picture to match.** The original's agent shot (`tools/agentshot.py`, the look harness in
 `porting/parity/q3-look/`) is a hidden window with `r_fullscreen 1`, so the renderer runs as the
@@ -358,7 +358,7 @@ sides as its box, the visible side's plane; a billboard's fog number is 0 in map
 and is not checked), and the light grid (`R_LoadLightGrid`: origin and counts from the world's
 box and `gridsize`, dropped when the lump holds another count).
 
-**Step 2, the classic picture (done; the `q3-look` lab).** `genres/brush/app/material_scene`
+**Step 2, the classic picture (done; the `q3-look` lab).** `kits/brush/app/material_scene`
 is the back end's arithmetic as data a vertex shader applies, `material_draw` and
 `material.wgsl` the draw. What it reproduces, each checked against the original's frame:
 
@@ -510,7 +510,7 @@ The original's three programs (`code/game`, `code/cgame`, `code/q3_ui`, built as
 native libraries of the module (`q3/server`, `q3/client` and `q3/hud`, `q3/menu`); what `bg_*`
 shared between them becomes plain data and pure functions in `games/shooters_edge/classic` (`q3_state.hpp`,
 `q3_move.hpp`, `q3_arms.hpp`, `q3_body.hpp`), so remix and the other games' rules can read them
-without linking the module. The QVM (`genres/progs/qvm.hpp`) only hosts community mods.
+without linking the module. The QVM (`kits/progs/qvm.hpp`) only hosts community mods.
 
 **The shared records** (`games/shooters_edge/q3/defs/q3_state.hpp`, asked for by the wire's thread): `Q3Command`
 (`usercmd_t`, 24 bytes), `Q3Trajectory` (`trajectory_t`, 36), `Q3EntityState` (`entityState_t`,

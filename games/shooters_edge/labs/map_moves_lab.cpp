@@ -1,8 +1,8 @@
 // LAB `map-moves`: HOW HIGH AND HOW FAR CAN A PLAYER GET, BY EACH WAY OF MOVING, IN QUAKE?
 // The numbers a map is laid out by (the `map-design` skill), measured on the move itself rather
-// than remembered: a course of test cells is compiled by the map compiler (genres/brush/compile),
+// than remembered: a course of test cells is compiled by the map compiler (kits/brush/compile),
 // read back as the move's world, and every way up and across is flown on it by the nav's proofs
-// (genres/shooterbots/nav.hpp), which run the player's move command by command with the rules' own
+// (kits/shooterbots/nav.hpp), which run the player's move command by command with the rules' own
 // push (games/shooters_edge/rules: `blow_push` gives damage x 8 units/s, the blast takes the
 // rocket's 120 less half the distance, half of it to its own shooter and all of it to a teammate).
 //
@@ -335,7 +335,7 @@ const gl::LabSpec kSpec{
     "map-moves",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/nav.hpp's proofs (jump, rocket and grenade jumps) on a course the map "
+    "kits/shooterbots/nav.hpp's proofs (jump, rocket and grenade jumps) on a course the map "
     "compiler builds, with Quake's rules' push",
     "map-design",
     "How high and how far does a player get by each way of moving in Quake (jump, speed "

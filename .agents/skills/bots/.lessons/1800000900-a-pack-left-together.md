@@ -1,7 +1,7 @@
 ---
 title: A monster left is left with its pack, or each one hands the chase to the next
 date: 2026-11-30
-scope: genres/shooterbots/way_parts.cpp
+scope: kits/shooterbots/way_parts.cpp
 concepts: [way-leave-prey, pack, zombie, shot-spot, prey-spent, e1m3, plat, hip2m1, hipend]
 ---
 

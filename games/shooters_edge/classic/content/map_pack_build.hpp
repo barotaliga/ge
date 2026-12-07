@@ -1,5 +1,5 @@
 // A MAP PACK BUILT FROM A GAME'S FILES, for every classic game: the map and every file it names
-// (genres/brush/map_needs.hpp: its entities' sounds, models and pictures, its sky box, its
+// (kits/brush/map_needs.hpp: its entities' sounds, models and pictures, its sky box, its
 // outside wall textures, the files beside it) gathered off the search path into the files of one
 // map pack (engine/vfs/map_pack.hpp).
 //

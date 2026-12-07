@@ -1,7 +1,7 @@
 ---
 title: A content cache's key holds the stamp of the code that built it, and a round trip is checked by a run
 date: 2026-11-14
-scope: engine/save/cache.hpp, cmake/SourceStamp.cmake, genres/mountain/mapgen/level_io.hpp, games/fall_line/sim/map_cache.cpp
+scope: engine/save/cache.hpp, cmake/SourceStamp.cmake, kits/mountain/mapgen/level_io.hpp, games/fall_line/sim/map_cache.cpp
 concepts: [content-cache, cache-key, source-stamp, describe, round-trip, digest]
 ---
 

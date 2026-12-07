@@ -1,4 +1,4 @@
-// Tags and packed normals (genres/morph/tags.hpp): a tag between two frames is blended straight
+// Tags and packed normals (kits/morph/tags.hpp): a tag between two frames is blended straight
 // and its axes brought back to unit length, a frame past the last reads the last, a name the
 // model lacks answers false at rest; a child hung on a tag stands along its parent's axes and
 // turns with them, after its own turn when it has one; a packed normal opens to a unit

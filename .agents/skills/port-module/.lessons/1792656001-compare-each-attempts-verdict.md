@@ -1,7 +1,7 @@
 ---
 title: Check a carried-over generator stage by each attempt's verdict, not only by its digest
 date: 2026-10-21
-scope: genres/mountain/mapgen
+scope: kits/mountain/mapgen
 concepts: [resort-build, attempt, refusal, verdict, parity]
 ---
 

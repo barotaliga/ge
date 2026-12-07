@@ -1,7 +1,7 @@
 ---
 title: The hop's air turns only as fast as the hand strokes, and a want on the velocity never asks it to
 date: 2026-11-15
-scope: genres/shooterbots/bot.cpp, genres/shooterbots/pilot_recipes.cpp, genres/shooterbots/pilot_hop.cpp, genres/shooterbots/fighter_setup.cpp
+scope: kits/shooterbots/bot.cpp, kits/shooterbots/pilot_recipes.cpp, kits/shooterbots/pilot_hop.cpp, kits/shooterbots/fighter_setup.cpp
 concepts: [hop, airview, airturn, mouse, hand, tolerance, turn-rate, wall, starthead, startclear, trace, git]
 ---
 

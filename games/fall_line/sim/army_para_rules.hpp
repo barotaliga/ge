@@ -2,7 +2,7 @@
 // roster asks for (`WantedRoster::paramotors`), how they come in, how they hold him in sight and
 // when they fire. Every number carries its unit.
 //
-// THE RIG is the free ride's own paramotor (`genres/paramotor`): the same wing on its lines, the
+// THE RIG is the free ride's own paramotor (`kits/paramotor`): the same wing on its lines, the
 // same engine and polar, flown by the same four controls, with a soldier in the harness and a
 // rifle across his chest instead of the skier. It cruises near 55 km/h and climbs a couple of
 // metres a second on full throttle, so it cannot keep up with a man skiing hard downhill; it

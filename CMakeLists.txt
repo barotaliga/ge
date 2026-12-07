@@ -5,7 +5,7 @@
 #                ge_mod, ge_lab, ge_ai, ge_prof and ge_prof_alloc, ge_play (with engine/capture), ge_replay; and, when their layer is built,
 #                ge_platform (GE_PLATFORM), ge_gpu and ge_render (GE_GPU)
 #   ge_cli, ge   the ge command line (engine/cli, cmake/Cli.cmake)
-#   ge_<plugin>  one per genres/<plugin>/ (cmake/Genres.cmake): ge_racing, ge_mountain, ...
+#   ge_<plugin>  one per genres/<plugin>/ or kits/<plugin>/ (cmake/Genres.cmake): ge_racing, ge_mountain, ...
 #   fall_line_sim  Fall Line's simulation (games/fall_line: create_game, step, the bot)
 #   labs         the lab executable: every labs/ directory's files (engine, plugins, games)
 #   assets       the built assets listed, checked and stamped (engine/assets/tool.hpp)
@@ -104,10 +104,11 @@ foreach(module_cmake ${GE_MODULE_FILES})
 endforeach()
 ge_linked_modules(GE_MODULE_TARGETS)
 
-# The plugins: every genres/<name>/CMakeLists.txt, each one ge_add_genre(...) call. A new
-# plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
+# The plugins: every genres/<name>/CMakeLists.txt (the genres) and kits/<name>/CMakeLists.txt
+# (the kits), each one ge_add_genre(...) call. A new plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
 include(cmake/Genres.cmake)
-file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt)
+file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt
+  ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/CMakeLists.txt)
 foreach(plugin_cmake ${GE_PLUGIN_DIRS})
   get_filename_component(plugin_dir ${plugin_cmake} DIRECTORY)
   add_subdirectory(${plugin_dir})
@@ -170,12 +171,13 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # The one `labs` executable every lab is linked into (docs/labs.md).
   # A lab registers itself from a static initializer, so labs are compiled into the executable,
   # never into a static library (whose unreferenced objects the linker would drop). Any file in
-  # a `labs/` directory under engine/lab, genres/<name> or games/<name> is part of it, and it
+  # a `labs/` directory under engine/lab, genres/<name>, kits/<name> or games/<name> is part of it, and it
   # links every plugin, so a plugin's labs need no wiring. This tree's labs are never published;
   # a game builds its own `labs` executable over ge::lab.
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/lab/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
@@ -223,6 +225,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # files are compiled into the executable, which links every plugin and game.
   file(GLOB_RECURSE GE_ASSET_DATA_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/assets/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/assets/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/assets/*.cpp)
   add_executable(assets engine/assets/main.cpp ${GE_ASSET_DATA_SOURCES})
   target_link_libraries(assets PRIVATE ge_assets ge_core ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})

@@ -1,7 +1,7 @@
 ---
 title: Downstream of the reader, read a texture's marks, never its name or a family's flags
 date: 2026-11-01
-scope: genres/brush/map.hpp, genres/brush/read_v29.cpp, genres/brush/read_v38.cpp, genres/brush/read_v46.cpp, genres/brush/app/draw_data.cpp, genres/brush/rebake.cpp
+scope: kits/brush/map.hpp, kits/brush/read_v29.cpp, kits/brush/read_v38.cpp, kits/brush/read_v46.cpp, kits/brush/app/draw_data.cpp, kits/brush/rebake.cpp
 concepts: [texture-mark, sky, liquid-kind, teleport, next-frame, family, renderer, light-bake]
 ---
 
@@ -9,4 +9,4 @@ concepts: [texture-mark, sky, liquid-kind, teleport, next-frame, family, rendere
 
 The marks are not in `map_digest`, because each one follows from what is read. The v38 fixture writer sets the sky and warp flags and the `+<digit>` chain from the fixture's names, so a v38 fixture shows the marks. The sample fixture has no such names, so the golden bytes did not move.
 
-To prove a refactor like this, run the labs that reach the renderer (bsp, gpu-bsp, gpu-bsp-fog, gpu-bsp-weather, se-world, se-client, classic-climate, rooms, enhance) with `--smoke --check-digests=tests/digests`. `ge digest --affected` did not find them for a change in genres/brush.
+To prove a refactor like this, run the labs that reach the renderer (bsp, gpu-bsp, gpu-bsp-fog, gpu-bsp-weather, se-world, se-client, classic-climate, rooms, enhance) with `--smoke --check-digests=tests/digests`. `ge digest --affected` did not find them for a change in kits/brush.

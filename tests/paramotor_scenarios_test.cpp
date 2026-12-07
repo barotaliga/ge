@@ -1,4 +1,4 @@
-// THE PARAMOTOR, HELD: every scenario (genres/paramotor/scenarios.cpp) run twice to the same
+// THE PARAMOTOR, HELD: every scenario (kits/paramotor/scenarios.cpp) run twice to the same
 // bits, its trajectory's digest and its key numbers held by tests/golden/paramotor_scenarios.txt,
 // and each scenario that has one right answer held to it: the launch off the face, the glide near
 // 55 km/h and a glide near 4, the climb on full throttle, the steady banked turn, the stall, the
@@ -65,7 +65,7 @@ pm::ParaRun fly(const char* id) {
 
 std::string look(const char* id) {
   return std::string("; run `make lab LAB=para ARGS=--scenario=") + id +
-         "` and read genres/paramotor/para.cpp (skill: paramotor)";
+         "` and read kits/paramotor/para.cpp (skill: paramotor)";
 }
 
 }  // namespace
@@ -247,7 +247,7 @@ TEST(still_air_has_no_lift_and_no_eddies_and_a_wind_up_a_face_rises) {
   const pm::ParaAir up = pm::para_air_at(level, field, {0, -10}, 3, x, y, z);
   CHECK_MSG(up.lift > 1 && up.lee == 0, "a 10 m/s wind up a 17 deg face rose at " +
                                             std::to_string(up.lift) +
-                                            " m/s; read genres/paramotor/air.cpp");
+                                            " m/s; read kits/paramotor/air.cpp");
   const pm::ParaAir lee = pm::para_air_at(level, field, {0, 10}, 3, x, y, z);
   CHECK(lee.lift < 0 && lee.lee > 0.5 && lee.rough > up.rough);
 }

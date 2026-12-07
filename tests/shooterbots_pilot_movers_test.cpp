@@ -1,4 +1,4 @@
-// The pilot at a door (genres/shooterbots/pilot_movers.hpp): whether a door's leaf stands across
+// The pilot at a door (kits/shooterbots/pilot_movers.hpp): whether a door's leaf stands across
 // a way. A door sunk to within a step of the floor is walked over; one standing in the doorway is
 // in the way; a jump down off a ledge over a door sunk level with the ledge (e1m4's trap room, its
 // door lowered into the slime pit the bot jumps across) is not held by it, while a jump up past a

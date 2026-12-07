@@ -578,7 +578,7 @@ MatchScript highlight_match(const std::string& map) {
   const auto frame = [](double t) { return static_cast<size_t>(std::lround(t * 20)); };
   const size_t n = static_cast<size_t>(s.frames);
   const std::array<std::string, 4> names{"watched", "alpha", "bravo", "charlie"};
-  // On the fixture halls (genres/brush): the watched player in the hall's south-west corner
+  // On the fixture halls (kits/brush): the watched player in the hall's south-west corner
   // looking across it, two in the hall, one at the far end of the vault.
   const std::array<sh::Vec3f, 4> home{
       sh::Vec3f{40, 40, 24}, {400, 200, 24}, {430, 240, 24}, {735, 795, 24}};

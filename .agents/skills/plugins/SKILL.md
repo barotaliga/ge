@@ -1,6 +1,6 @@
 ---
 name: plugins
-description: "Use before writing or moving code in gameengine2 to decide where it lives (engine/, genres/<name>/ or games/<game>/), and to add a plugin, move code between the three, or change a plugin's dependencies. The classification test, the plugin layout, ge_add_genre, the checks, and what moving code owes."
+description: "Use before writing or moving code in gameengine2 to decide where it lives (engine/, genres/<name>/, kits/<name>/ or games/<game>/), and to add a plugin, move code between the three, or change a plugin's dependencies. The classification test, the plugin layout, ge_add_genre, the checks, and what moving code owes."
 ---
 
 # Engine, plugin or game
@@ -17,9 +17,12 @@ Ask, in order, of the file (or the part of a file) you are about to write:
 
 1. **Would a game of a different genre use it unchanged?** (a seeded stream, a heightfield, the
    run clock, an SDL window, a draw pass, the synth, the 2D layer) → `engine/<module>/`.
-2. **Would another game of the same genre or world use it unchanged?** (the control tape and
-   the standings for any racer; the mountain generator for any game on a generated ski
-   mountain; the skier's physics for any skiing game) → `genres/<name>/`.
+2. **Would another game of the same genre use it unchanged, as part of what makes the genre?**
+   (the control tape and the standings for any racer; the classic player move for any
+   shooter) → `genres/<name>/`. Only real genres live there: `shooter`, `racing`.
+   **Would some games use it unchanged, but it is not a genre?** (a map or model format, a
+   body's move, the QC VM, the bots, the mountain generator, the skier's physics) → a kit,
+   `kits/<name>/`. Both are plugins: the same contract, call and checks.
 3. **Otherwise** (the modes and their rules, the order of systems in the step, the field and the
    bot that plays this game, pinned maps, every word the player reads, the HUD, the cards, the
    game's own look) → `games/<game>/`.
@@ -38,10 +41,12 @@ mechanism's (vehicle, checkpoint, track).
 1. Pick the name: one lower-case word (`racing`, `mountain`, `skier`). It is the directory, the
    namespace `ge::<name>`, the target `ge_<name>`, the skill and the test prefix at once. It must
    not equal an `engine/` or `games/` directory.
-2. `genres/<name>/CMakeLists.txt` is one call naming every dependency:
+   Pick the root: `genres/` for a genre, `kits/` for a kit (§ Classify before the first edit).
+   Below, `<root>` is that directory.
+2. `<root>/<name>/CMakeLists.txt` is one call naming every dependency:
    `ge_add_genre(<name> ENGINE core PLUGINS racing)`. `cmake/Genres.cmake` defines it; the root
    build finds the directory by itself.
-3. Sources go in `genres/<name>/`, or in `genres/<name>/<module>/` when the plugin has more
+3. Sources go in `<root>/<name>/`, or in `<root>/<name>/<module>/` when the plugin has more
    than one module (`mountain/mapgen/`, `mountain/analysis/`), and include each other as
    `"<name>/<file>.hpp"` or `"<name>/<module>/<file>.hpp"`.
    The simulation half is held by `make libm-check` like the engine's core.
@@ -50,9 +55,9 @@ mechanism's (vehicle, checkpoint, track).
    names `<name>` first in its `ge:skill` line.
 5. Tests: `tests/<name>_<topic>_test.cpp`, goldens `tests/golden/<name>_<topic>.txt`. A test links
    the plugins its includes reach (`cmake/TestLinks.cmake`); nothing to wire.
-6. Labs: `genres/<name>/labs/` (not compiled into `ge_<name>`), registered through the lab
+6. Labs: `<root>/<name>/labs/` (not compiled into `ge_<name>`), registered through the lab
    contract (`docs/labs.md`, the `labs` skill), with `owner = "plugin:<name>"`.
-7. A presentation half (draw passes, sound beds) goes in `genres/<name>/app/`, built as its own
+7. A presentation half (draw passes, sound beds) goes in `<root>/<name>/app/`, built as its own
    `ge_<name>_app` target: name the engine targets it needs in the call's `APP` list
    (`ge_add_genre(skier ENGINE core PLUGINS mountain APP audio)`). The simulation target never
    links them, and `tools/check-plugins.mjs` holds `app/` and `labs/` includes to `APP`. A game

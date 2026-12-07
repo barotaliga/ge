@@ -1,4 +1,4 @@
-// genres/skier/app/rig_pose.hpp held to the three faults the anim lab found in the placeholder
+// kits/skier/app/rig_pose.hpp held to the three faults the anim lab found in the placeholder
 // figure, over the `turns` ride scenario at 120 Hz:
 //
 //   * NO STRETCH: every bone of the rig keeps its bind length in every frame.
@@ -140,7 +140,7 @@ TEST(a_lean_flipped_in_one_step_moves_the_body_smoothly) {
 
 const a::LoadResult& skier_model() {
   static const a::LoadResult k =
-      a::load_gltf_file(std::string(GE_SOURCE_DIR) + "/genres/skier/assets/skier/skier.glb");
+      a::load_gltf_file(std::string(GE_SOURCE_DIR) + "/kits/skier/assets/skier/skier.glb");
   return k;
 }
 

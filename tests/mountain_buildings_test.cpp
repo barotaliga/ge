@@ -1,4 +1,4 @@
-// genres/mountain/village/buildings.hpp: on the reference seeds the village stands its base's
+// kits/mountain/village/buildings.hpp: on the reference seeds the village stands its base's
 // buildings and a town; every footprint keeps off the streets, the open places, the runs and the
 // lifts and off every other building, on ground that falls no more than a plinth takes; the front
 // row turns its back on the main street; the trees on a footprint are felled; and each seed's

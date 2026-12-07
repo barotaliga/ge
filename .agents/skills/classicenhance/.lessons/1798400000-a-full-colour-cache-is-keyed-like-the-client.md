@@ -10,7 +10,7 @@ The window finds a cache by `classic::content_cache(SearchPath)`, which keys on 
 cache the window never opened, and it read about 480 MB on every run. `open_full_colour` keys on
 `content_packs` too. The pipeline test checks `content_cache(*src.files, root) == report.dir`.
 
-The rebake reads light entities the first game's way (`genres/brush/lights.hpp`: a `light` falls
+The rebake reads light entities the first game's way (`kits/brush/lights.hpp`: a `light` falls
 in a straight line over its value in units). A 46 map's entities fall off as one over the
 distance's square, at about 0.46 of their value at 128 units. Most of a 46 map's light comes from
 its shaders' surface lights and its sky's sun, which a map's entities never name. Seen from above,

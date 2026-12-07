@@ -1,7 +1,7 @@
 ---
 title: A swimmer at the top of the water is in a cell with no swim node; plan from the one under him
 date: 2026-11-26
-scope: genres/shooterbots/nav.cpp, tests/shooterbots_swim_test.cpp, games/shooters_edge/bots/coop_episode.cpp
+scope: kits/shooterbots/nav.cpp, tests/shooterbots_swim_test.cpp, games/shooters_edge/bots/coop_episode.cpp
 concepts: [swim, nav-nearest, surface, no-route, reach-from, pool, swim-node]
 ---
 

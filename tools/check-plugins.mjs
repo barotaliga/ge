@@ -1,5 +1,5 @@
 // THE PLUGIN CONTRACT's check (docs/architecture.md § Plugins; run by `make agents-check`).
-// Reads each genres/<name>/CMakeLists.txt's one `ge_add_genre(<name> ENGINE ... PLUGINS ...)`
+// Reads each genres/<name>/ and kits/<name>/CMakeLists.txt's one `ge_add_genre(<name> ENGINE ... PLUGINS ...)`
 // call (and its APP list, the engine targets the plugin's app/ half links) and holds the tree to
 // it:
 //   - the name is one lower-case word, equal to the directory, and shadows no engine/ directory;
@@ -72,10 +72,14 @@ for (const d of engineDirs) {
 }
 
 const plugins = new Map();
-for (const name of dirs("genres")) {
-  const cm = join("genres", name, "CMakeLists.txt");
+// A plugin is genres/<name>/ (a genre: shooter, racing) or kits/<name>/ (a kit).
+const PLUGIN_ROOTS = ["genres", "kits"];
+const pluginDirs = PLUGIN_ROOTS.flatMap((top) => dirs(top).map((name) => ({ name, dir: `${top}/${name}` })));
+for (const { name, dir } of pluginDirs) {
+  if (pluginDirs.filter((p) => p.name === name).length > 1 && dir.startsWith("kits/")) err(`${dir} has the same name as genres/${name}/: "${name}/x.hpp" would be ambiguous. Rename one.`);
+  const cm = join(dir, "CMakeLists.txt");
   if (!existsSync(join(ROOT, cm))) {
-    err(`genres/${name}/ has no CMakeLists.txt. Add one ge_add_genre(${name} ENGINE core) call (skill: plugins).`);
+    err(`${dir}/ has no CMakeLists.txt. Add one ge_add_genre(${name} ENGINE core) call (skill: plugins).`);
     continue;
   }
   const call = readFileSync(join(ROOT, cm), "utf8").replace(/#.*$/gm, "").match(/ge_add_genre\s*\(([^)]*)\)/);
@@ -84,7 +88,7 @@ for (const name of dirs("genres")) {
     continue;
   }
   const words = call[1].split(/\s+/).filter(Boolean);
-  const decl = { name: words[0], engine: [], plugins: [], app: [] };
+  const decl = { name: words[0], dir, engine: [], plugins: [], app: [] };
   let list = null;
   for (const w of words.slice(1)) {
     if (w === "ENGINE") list = decl.engine;
@@ -94,41 +98,41 @@ for (const name of dirs("genres")) {
     else err(`${cm}: '${w}' is outside an ENGINE, PLUGINS or APP list.`);
   }
   if (decl.name !== name) err(`${cm} declares '${decl.name}'; a plugin's name is its directory's ('${name}').`);
-  if (!/^[a-z][a-z0-9]*$/.test(name)) err(`genres/${name}: a plugin name is one lower-case word (skill: plugins).`);
-  if (engineDirs.includes(name)) err(`genres/${name} shadows engine/${name}/: "${name}/x.hpp" would be ambiguous. Rename the plugin.`);
-  if (existsSync(join(ROOT, "games", name))) err(`genres/${name} has the same name as games/${name}/. Rename the plugin.`);
+  if (!/^[a-z][a-z0-9]*$/.test(name)) err(`${dir}: a plugin name is one lower-case word (skill: plugins).`);
+  if (engineDirs.includes(name)) err(`${dir} shadows engine/${name}/: "${name}/x.hpp" would be ambiguous. Rename the plugin.`);
+  if (existsSync(join(ROOT, "games", name))) err(`${dir} has the same name as games/${name}/. Rename the plugin.`);
   plugins.set(name, decl);
 }
 
 for (const [name, decl] of plugins) {
   const engineTargets = new Set(Object.values(ENGINE_TARGET));
   for (const t of [...decl.engine, ...decl.app]) {
-    if (!engineTargets.has(t)) err(`genres/${name} lists ENGINE ${t}, which is not an engine target (${[...engineTargets].join(", ")}).`);
+    if (!engineTargets.has(t)) err(`${decl.dir} lists ENGINE ${t}, which is not an engine target (${[...engineTargets].join(", ")}).`);
   }
   for (const p of decl.plugins) {
-    if (!plugins.has(p)) err(`genres/${name} lists PLUGINS ${p}, which is not a directory in genres/.`);
+    if (!plugins.has(p)) err(`${decl.dir} lists PLUGINS ${p}, which is not a directory in genres/ or kits/.`);
   }
   if (!existsSync(join(ROOT, ".agents/skills", name, "SKILL.md"))) {
-    err(`genres/${name} has no skill: add .agents/skills/${name}/SKILL.md (skill: plugins, § Add a plugin).`);
+    err(`${decl.dir} has no skill: add .agents/skills/${name}/SKILL.md (skill: plugins, § Add a plugin).`);
   }
   const allowed = new Set([name, ...decl.plugins, ...engineDirs.filter((d) => decl.engine.includes(ENGINE_TARGET[d]))]);
   const appAllowed = new Set([...allowed, ...engineDirs.filter((d) => decl.app.includes(ENGINE_TARGET[d]))]);
-  for (const f of files(`genres/${name}`)) {
+  for (const f of files(decl.dir)) {
     if (/\.(cpp|hpp|h)$/.test(f)) {
       // A plugin's labs/ is built into the `labs` executable, not the plugin (docs/labs.md), so
       // it may also include the lab framework; its assets/ (a model's data set, engine/assets/
       // data.hpp) into the `assets` executable, so it may include the assets library.
-      const isLab = f.startsWith(`genres/${name}/labs/`);
-      const isAsset = f.startsWith(`genres/${name}/assets/`);
-      const isApp = f.startsWith(`genres/${name}/app/`);
+      const isLab = f.startsWith(`${decl.dir}/labs/`);
+      const isAsset = f.startsWith(`${decl.dir}/assets/`);
+      const isApp = f.startsWith(`${decl.dir}/app/`);
       // Its cli/ is built into ge_<name>_cli, which links the game CLI's module (engine/gamecli).
-      const isCli = f.startsWith(`genres/${name}/cli/`);
+      const isCli = f.startsWith(`${decl.dir}/cli/`);
       const may = isApp || isLab || isAsset ? appAllowed : allowed;
       for (const root of includes(f)) {
         if (!may.has(root) && !(isLab && root === "lab") && !(isAsset && root === "assets") &&
             !(isCli && root === "gamecli")) {
-          err(`${f} includes "${root}/...", which genres/${name} does not declare. Add it to ENGINE, ` +
-            `PLUGINS or (for app/) APP in genres/${name}/CMakeLists.txt if the dependency is right; a plugin never ` +
+          err(`${f} includes "${root}/...", which ${decl.dir} does not declare. Add it to ENGINE, ` +
+            `PLUGINS or (for app/) APP in ${decl.dir}/CMakeLists.txt if the dependency is right; a plugin never ` +
             `includes a game (skill: plugins).`);
         }
       }
@@ -156,11 +160,11 @@ const isGpl = (dir) => {
   const f = join(ROOT, dir, "LICENSE.md");
   return existsSync(f) && readFileSync(f, "utf8").includes("GPL-2.0-or-later");
 };
-const gplPlugins = new Set([...plugins.keys()].filter((n) => isGpl(`genres/${n}`)));
+const gplPlugins = new Set([...plugins.keys()].filter((n) => isGpl(plugins.get(n).dir)));
 for (const [name, decl] of plugins) {
   if (gplPlugins.has(name)) continue;
   for (const p of decl.plugins) {
-    if (gplPlugins.has(p)) err(`genres/${name} (MPL-2.0) lists the GPL plugin ${p}: an MPL binary would link GPL code. Move the shared part into an MPL plugin, or make genres/${name} GPL with a LICENSE.md (README § License).`);
+    if (gplPlugins.has(p)) err(`${decl.dir} (MPL-2.0) lists the GPL plugin ${p}: an MPL binary would link GPL code. Move the shared part into an MPL plugin, or make ${decl.dir} GPL with a LICENSE.md (README § License).`);
   }
 }
 for (const game of dirs("games")) {
@@ -201,13 +205,13 @@ const moduleOf = (dir) => {
 const dirOf = (f) => (f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "");
 const fullIncludes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"]+\/[^"]+)"/gm)].map((m) => m[1]);
 const resolveInclude = (from, inc) => {
-  for (const base of [dirOf(from), "engine", "genres", "games"]) {
+  for (const base of [dirOf(from), "engine", "genres", "kits", "games"]) {
     const p = base ? `${base}/${inc}` : inc;
     if (existsSync(join(ROOT, p))) return p;
   }
   return "";
 };
-for (const f of [...files("engine"), ...files("genres"), ...files("games")]) {
+for (const f of [...files("engine"), ...files("genres"), ...files("kits"), ...files("games")]) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;
   const myTier = tierOf(dirOf(f)), myModule = moduleOf(dirOf(f));
   for (const inc of fullIncludes(f)) {

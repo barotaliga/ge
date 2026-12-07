@@ -1,7 +1,7 @@
 ---
 title: Write a big set of describes from the struct's members, then read every one
 date: 2026-10-23
-scope: genres/skier/skier.hpp, games/fall_line/sim/state.hpp, engine/ai/hands.hpp
+scope: kits/skier/skier.hpp, games/fall_line/sim/state.hpp, engine/ai/hands.hpp
 concepts: [describe, hidden-friend, generate, members, skip, shared-ptr, pointer]
 ---
 

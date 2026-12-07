@@ -1,7 +1,7 @@
 ---
 title: A pipeline specialised by an override is new code to a GPU's compiler, and may fail where the full one builds
 date: 2026-12-03
-scope: genres/brush/app/bsp.wgsl, genres/brush/app/bsp_draw.cpp, engine/gpu/pipeline.hpp
+scope: kits/brush/app/bsp.wgsl, kits/brush/app/bsp_draw.cpp, engine/gpu/pipeline.hpp
 concepts: [override, constant, pipeline-variant, metal, apple-silicon, compiler-crash, dead-branches, entry-point, bisect, needs-mac]
 ---
 

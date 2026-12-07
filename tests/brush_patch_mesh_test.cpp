@@ -1,4 +1,4 @@
-// Tests: a curved patch cut into the grid it is drawn by (genres/brush/patch_mesh.hpp). A flat
+// Tests: a curved patch cut into the grid it is drawn by (kits/brush/patch_mesh.hpp). A flat
 // patch thins to its four corners; an arch is halved where it strays past the error and every
 // vertex lies on its curve; a gentle arch keeps its middle line with its level of detail; a tall
 // patch is turned; a tube's seam looks round; colours blend with the points; no grid passes the

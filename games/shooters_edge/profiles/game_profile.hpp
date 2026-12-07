@@ -14,7 +14,7 @@
 //   for is named when it is found and passed over, never read as another. For Quake the
 //   multiplayer form's own name comes first, then the one name the single-player form also uses,
 //   so a multiplayer mod that ships either name runs; a QC file of the other mode's layout (the
-//   header's CRC, genres/progs/layout.hpp) is passed over, never run in the wrong mode.
+//   header's CRC, kits/progs/layout.hpp) is passed over, never run in the wrong mode.
 // - **Demos**: the extensions a demo of this game is listed by and tried with when named without
 //   one, in order (a recording of another extension is still found by its bare name: the files'
 //   top level is searched for that name with any extension, client/timedemo.hpp), and the folder
@@ -55,7 +55,7 @@ namespace shooters_edge::profiles {
 
 // What kind of program a file is: which runner it needs.
 enum class ProgramForm : uint8_t {
-  qc,                  // QC bytecode, run by genres/progs
+  qc,                  // QC bytecode, run by kits/progs
   game_library,        // a native library exporting a game's rules (no runner yet)
   sandboxed_bytecode,  // a bytecode for a sandboxed machine of its own (no runner yet)
   cpp_mod,             // the engine's own C++ mod package (engine/mod)

@@ -163,17 +163,17 @@ TEST(a_changed_baseline_file_names_the_lab_it_moved) {
 
 TEST(a_changed_asset_reaches_the_labs_that_read_it_by_path) {
   const auto a =
-      asset_changes({"genres/skier/assets/skier/skier.glb", "genres/skier/assets/skier/build.py",
-                     "genres/skier/assets/skier/data.cpp", "engine/core/math.hpp"});
-  CHECK(a.size() == 1 && a[0].root == "genres/skier" && a[0].name == "skier");
-  CHECK(reads_asset("genres/skier/labs/anim_lab.cpp", "", a[0]));
+      asset_changes({"kits/skier/assets/skier/skier.glb", "kits/skier/assets/skier/build.py",
+                     "kits/skier/assets/skier/data.cpp", "engine/core/math.hpp"});
+  CHECK(a.size() == 1 && a[0].root == "kits/skier" && a[0].name == "skier");
+  CHECK(reads_asset("kits/skier/labs/anim_lab.cpp", "", a[0]));
   CHECK(reads_asset("games/g/labs/views_lab.cpp", "load(\"skier.glb\")", a[0]));
   CHECK(!reads_asset("games/g/labs/sled_lab.cpp", "#include \"sled.hpp\"", a[0]));
 }
 
 TEST(changed_data_reaches_the_labs_that_name_its_directory) {
-  const auto d = data_dirs({"games/g/qc/common/items.qc", "games/g/qc/README.md",
-                            "games/g/server/mod.cpp", "genres/skier/assets/skier/skier.glb",
-                            "tests/digests/glide.txt", "games/g/top.qc"});
+  const auto d =
+      data_dirs({"games/g/qc/common/items.qc", "games/g/qc/README.md", "games/g/server/mod.cpp",
+                 "kits/skier/assets/skier/skier.glb", "tests/digests/glide.txt", "games/g/top.qc"});
   CHECK((d == std::set<std::string>{"games/g/qc/", "games/g/qc/common/"}));
 }

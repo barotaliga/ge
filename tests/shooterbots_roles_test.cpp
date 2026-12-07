@@ -1,5 +1,5 @@
-// Players' roles and the team's strategy (genres/shooterbots/roles.hpp): a player waiting slowly at
-// an area holds it, one running through it or barely seen does not, and members' roles add up to
+// Players' roles and the team's strategy (kits/shooterbots/roles.hpp): a player waiting slowly
+// at an area holds it, one running through it or barely seen does not, and members' roles add up to
 // camp, take or free.
 //
 // ge:summary Tests player_roles (held, passed through, too early) and team_strategy (camp, take)

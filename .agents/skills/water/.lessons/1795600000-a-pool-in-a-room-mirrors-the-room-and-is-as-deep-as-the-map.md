@@ -1,7 +1,7 @@
 ---
 title: A pool in a room mirrors the room by a planar mirror, and its volume is as deep as the map says
 date: 2026-11-02
-scope: engine/render/water.wgsl, genres/brush/app/bsp_liquids.cpp, genres/brush/app/bsp_views.cpp
+scope: engine/render/water.wgsl, kits/brush/app/bsp_liquids.cpp, kits/brush/app/bsp_views.cpp
 concepts: [water, reflection, planar-mirror, ssr, underwater, snell-window, bsp, pool, wind, depth]
 ---
 

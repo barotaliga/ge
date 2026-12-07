@@ -1,7 +1,7 @@
 ---
 title: Prove a brush trace's tree walk against clipping every brush, bit for bit
 date: 2026-11-05
-scope: genres/brush/trace.hpp, genres/brush/trace.cpp, genres/brush/world_writer.cpp, tests/brush_trace_test.cpp
+scope: kits/brush/trace.hpp, kits/brush/trace.cpp, kits/brush/world_writer.cpp, tests/brush_trace_test.cpp
 concepts: [trace, sweep, brush, leaf-brushes, tree, brush-world, golden]
 ---
 

@@ -371,7 +371,7 @@ void run(ge::lab::Lab& lab) {
     } else {
       lab.fail("seed " + std::to_string(static_cast<long long>(seed)) +
                    " has no valley a dam closes clear of its ski area",
-               "Read find_reservoir in genres/mountain/tarn/reservoir.hpp (skill: mountain).");
+               "Read find_reservoir in kits/mountain/tarn/reservoir.hpp (skill: mountain).");
     }
   }
   if (lab.arg_num("day") > 0) built.sun.day_of_year = lab.arg_num("day");

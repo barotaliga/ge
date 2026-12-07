@@ -1,4 +1,4 @@
-// A liquid face cut on the map's grid (genres/brush/app/warp_grid.hpp): the pieces cover the
+// A liquid face cut on the map's grid (kits/brush/app/warp_grid.hpp): the pieces cover the
 // face, no piece is wider than a cell, a cut near an edge is left out, and each piece is fanned
 // from its first corner or from its middle.
 //
