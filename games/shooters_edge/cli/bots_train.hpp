@@ -43,7 +43,12 @@
 // What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
 // modes' recordings (`duel` is 1on1, `team` any team size). A recording's mode is told by the
 // server's `teamplay` and the players named in its first minute: with teams, the most one team had
-// (`4on4`); without, two or fewer is `1on1`, more `ffa`. A recording left out by them is not marked
+// (`4on4`); without, two or fewer is `1on1`, more `ffa`. `--games=<a,b>` keeps the recordings
+// whose server ran one of those game folders and `--skip-games=<a,b>` leaves those out: other
+// games than deathmatch have teams or two players too (`ctf`, `fortress`, `arena`, and bots'
+// recordings such as `frogbots`), while deathmatch servers mostly run `qw`, `team` or `kteams`.
+// The folder is kept as the store's last column; a line from before it was kept has none, so
+// `--games` leaves it out of the old share and `--skip-games` lets it in. A recording left out by them is not marked
 // trained, so a later run with other filters still finds it. The old share is drawn again each day
 // (`--seed`, default the day's number).
 // `--no-train` writes the rows and the store's lines alone; the trainer is found beside the

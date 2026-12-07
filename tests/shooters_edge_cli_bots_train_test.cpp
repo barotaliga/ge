@@ -213,6 +213,33 @@ TEST(a_map_the_install_lacks_is_found_in_map_dirs_zipped_or_loose) {
   }
 }
 
+TEST(games_and_skip_games_choose_by_the_servers_game_folder) {
+  const fs::path root = setup();  // its recordings' server ran the game folder "baseline"
+  std::string out;
+  const auto read = [&](const std::string& store, const std::string& flag) {
+    CHECK_MSG(run({"bots", "train", (root / "demos").string(), "--store=" + (root / store).string(),
+                   "--no-train", flag, "--json"},
+                  out, root) == 0,
+              out);
+  };
+  read("s1", "--games=qw,team");
+  CHECK_MSG(
+      out.find("\"new\":0") != std::string::npos && out.find("\"left_out\":1") != std::string::npos,
+      out);
+  read("s2", "--skip-games=fortress,baseline");
+  CHECK_MSG(
+      out.find("\"new\":0") != std::string::npos && out.find("\"left_out\":1") != std::string::npos,
+      out);
+  read("s3", "--games=baseline");
+  CHECK_MSG(out.find("\"new\":1") != std::string::npos, out);
+  // The store keeps the folder as its line's last column.
+  std::ifstream in(root / "s3" / "trained.tsv");
+  std::string line, last;
+  while (std::getline(in, line))
+    if (!line.empty() && line[0] != '#') last = line;
+  CHECK_MSG(last.size() > 9 && last.substr(last.size() - 9) == "\tbaseline", last);
+}
+
 TEST(missing_folders_and_unknown_modes_are_refused) {
   const fs::path root = setup();
   std::string out;
