@@ -52,6 +52,7 @@ gr::MorphModel column_figure() {
 struct Run {
   double top = 0, low = 0, x = 0;  // the body's highest and lowest point, its middle across
   bool fell = false;
+  double still_at = -1;  // when the body went to rest (s after its death); -1 never
 };
 
 // The figure dies standing at the origin on a floor (the hull's box below y 0) and is drawn for
@@ -86,6 +87,7 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
     gr::MorphPose pose;
     out.fell = cl::ragdoll_pose(nullptr, nullptr, r, world, in, t, pose);
     if (!out.fell) return out;
+    if (out.still_at < 0 && !r.bodies.empty() && r.bodies[0].body.asleep) out.still_at = t;
     const std::vector<float>& f = mesh.positions[pose.frame_a];
     out.top = -1e9;
     out.low = 1e9;
@@ -133,6 +135,28 @@ TEST(a_figure_that_dies_standing_falls_and_lies_on_the_floor) {
   CHECK(run.fell);
   CHECK(run.top < 0.7);    // no longer standing: 1.4 m tall at death
   CHECK(run.low > -0.05);  // not through the floor
+}
+
+TEST(a_body_that_lands_goes_still_soon_after_and_does_not_wobble_on) {
+  // Niclas, 2026-12-07: the bodies stop moving soon after they hit the ground.
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error));
+  br::Map map;
+  CHECK(br::read_bsp(bytes, &map, &error));
+  br::BrushTracer brushes(map);
+  const float middle[3] = {256 * 0.025f, 0, 192 * 0.025f};
+  cl::LimpBlow shot;
+  shot.dir[0] = 1;
+  shot.at[1] = 1.0;
+  shot.speed = 4;
+  shot.reach = 2;
+  cl::LimpBlow brush_shot = shot;
+  brush_shot.at[0] = middle[0];
+  brush_shot.at[2] = middle[2];
+  const Run runs[4] = {fall({}, 5), fall({shot}, 5), fall({}, 5, &brushes, middle),
+                       fall({brush_shot}, 5, &brushes, middle)};
+  for (const Run& run : runs) CHECK(run.still_at > 0 && run.still_at < 2.0);
 }
 
 TEST(on_a_map_of_brushes_the_body_falls_onto_the_floor_and_not_through_it) {

@@ -116,6 +116,8 @@ struct Ragdoll {
   int64_t steps = 0;
   uint32_t flip = 0;      // the spare frame written last, 0 or 1
   uint32_t written = 0;   // frames written since it last moved (asleep: none past two)
+  double ground_s = 0;    // how long it has lain on the ground, s of its steps
+  double rest_s = 0;      // how long it has been nearly still there
   float normal_sign = 1;  // the triangles' winding toward the outside
   // Died on something that moves (no map under its feet): it lies on a level ground at this height.
   bool ground = false;

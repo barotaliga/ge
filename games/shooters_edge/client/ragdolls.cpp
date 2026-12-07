@@ -37,6 +37,15 @@ constexpr double kBlastLift = 0.5;       // the push's share turned upward (the 
 constexpr double kBornBlowsS = 0.5;      // a body just dead takes the blows of this long before
 constexpr double kWayWindowS = 0.15;     // s: a figure's way is measured over this, or longer
 constexpr double kMaxSpeed = 8.0;        // m/s: the most a figure's own way lends its body
+// Once down, a body comes to rest soon and stays there rather than creeping and rocking on: after
+// kSettleAfterS on the ground its points lose kSettlePerS of their speed a second, it rests once
+// none is faster than kRestSpeed for kRestS, and at the latest kRestLatestS after it landed.
+constexpr double kSettleAfterS = 0.25;
+constexpr double kSettlePerS = 6.0;
+constexpr double kRestSpeed = 0.12;  // m/s
+constexpr double kRestS = 0.2;
+constexpr double kRestLatestS = 2.0;
+constexpr double kGroundUp = 0.5;  // a surface whose normal is at least this far up holds a body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
 constexpr double kLiftOutM = 0.3;  // how far under a surface a point is brought back up from
@@ -202,7 +211,8 @@ bool push_of(const LimpBlow& b, const rg::Body& body, Vec3& at, Vec3& impulse) {
 
 // The blows in (after, until] on `body`. A load of pellets comes as many blows at once: together
 // they give no more than the hardest of them alone would, shared by the size of each.
-void blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
+// How many reached it.
+size_t blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, double until) {
   struct Push {
     Vec3 at, impulse;
   };
@@ -220,6 +230,7 @@ void blows_on(rg::Body& body, std::span<const LimpBlow> blows, double after, dou
   }
   const double share = total > hardest && total > 0 ? hardest / total : 1;
   for (size_t i = 0; i < n; i++) rg::strike(body, pushes[i].at, mul(pushes[i].impulse, share));
+  return n;
 }
 
 void drop(Ragdolls& r, size_t i) {
@@ -311,9 +322,32 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   return b;
 }
 
+// After a step: a body on the ground loses its speed and comes to rest (the k-constants above).
+void settle(Ragdoll& b) {
+  rg::Body& body = b.body;
+  const double dt = body.s.dt_s;
+  bool down = false;
+  for (int32_t i = 0; i < body.points && !down; i++) down = body.touch_n[size_t(i)].y >= kGroundUp;
+  b.ground_s = down ? b.ground_s + dt : b.ground_s;
+  if (b.ground_s < kSettleAfterS) return;
+  const double keep = std::max(0.0, 1 - kSettlePerS * dt);
+  double fastest = 0;
+  for (int32_t i = 0; i < body.points; i++) {
+    const auto k = size_t(i);
+    const Vec3 v = mul(sub(body.at[k], body.last[k]), keep);
+    body.last[k] = sub(body.at[k], v);
+    fastest = std::max(fastest, length(v) / dt);
+  }
+  b.rest_s = fastest < kRestSpeed ? b.rest_s + dt : 0;
+  if (b.rest_s >= kRestS || b.ground_s >= kRestLatestS) {
+    body.asleep = true;
+    for (int32_t i = 0; i < body.points; i++) body.last[size_t(i)] = body.at[size_t(i)];
+  }
+}
+
 // The blows since the last frame, then the steps up to `t`.
 void run_body(Ragdoll& b, const RagdollWorld& world, double t) {
-  blows_on(b.body, world.blows, b.blows_t, t);
+  if (blows_on(b.body, world.blows, b.blows_t, t) > 0) b.ground_s = b.rest_s = 0;  // moving again
   b.blows_t = std::max(b.blows_t, t);
   Sweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
   const rg::World hull_world{sweep, &ways};
@@ -325,6 +359,7 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t) {
       break;
     }
     rg::step_body(b.body, hull_world);
+    settle(b);
     b.steps++;
     ran++;
     b.written = 0;
