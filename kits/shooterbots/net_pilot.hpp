@@ -78,7 +78,9 @@ struct NetPilot {
   Vec3f stall_at;         // and where the bot stood then
   double back_until = 0;  // the pilot's until then
   NetMatch match;         // the match round the bot, as its game tells it (unknown: not told)
-  NetArms arms;           // what the bot carries, as its game tells it (unknown: not told)
+  NetArms arms;
+  NetTalk talk;    // what its mates last said (`net_hear`), on the clock of `now`
+  double now = 0;  // what the bot carries, as its game tells it (unknown: not told)
   NetPilotStats stats;
 };
 
