@@ -265,6 +265,11 @@ bool minutes_left(const std::string& status, int& n) {
 
 }  // namespace
 
+sb::NetArms arms_of_stats(const int32_t (&stats)[kStatCount]) { return arms_of(stats); }
+int weapon_slot_of_stats(const int32_t (&stats)[kStatCount]) {
+  return slot_of_item(stats[kStatActiveWeapon]);
+}
+
 sb::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock) {
   sb::NetMatch m;
   if (clock.level_t < 0) clock.level_t = s.time;
@@ -440,7 +445,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error, const
   return true;
 }
 
-void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out) {
+void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out, float least) {
   const std::vector<RowSample>& v = track.samples;
   size_t begin = 0;
   while (begin < v.size()) {
@@ -454,6 +459,7 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         const sh::Vec3f flat{v[i].velocity.x, v[i].velocity.y, 0};
         if (held.forward == 0 && held.side == 0 && !held.jump && sh::length(flat) < kRowIdleSpeed)
           continue;
+        if (v[i].sure < least) continue;
         near = std::max(near, i);
         far = std::max(far, i);
         while (near + 1 < end && sh::length(v[near].origin - v[i].origin) < sb::kNetGoalNear)
@@ -533,18 +539,26 @@ float float_of_half(uint16_t h) {
   return v;
 }
 
-std::vector<uint8_t> rows_header() {
+std::vector<uint8_t> rows_header_of(uint32_t version, int inputs, std::span<const int> head_sizes) {
   std::vector<uint8_t> b = {'G', 'E', 'R', 'O', 'W', 'S', '2', 0};
-  put_u32(b, sb::kNetViewVersion);
-  put_u32(b, static_cast<uint32_t>(sb::kNetInputs));
-  put_u32(b, static_cast<uint32_t>(sb::kNetHeads));
-  for (int size : sb::kNetHeadSizes) put_u32(b, static_cast<uint32_t>(size));
+  put_u32(b, version);
+  put_u32(b, static_cast<uint32_t>(inputs));
+  put_u32(b, static_cast<uint32_t>(head_sizes.size()));
+  for (int size : head_sizes) put_u32(b, static_cast<uint32_t>(size));
   return b;
 }
 
+std::vector<uint8_t> rows_header() {
+  return rows_header_of(sb::kNetViewVersion, sb::kNetInputs, sb::kNetHeadSizes);
+}
+
 void append_rows(const RowSet& rows, std::vector<uint8_t>& file) {
-  const size_t in = static_cast<size_t>(sb::kNetInputs), heads = static_cast<size_t>(sb::kNetHeads);
-  const size_t n = static_cast<size_t>(rows.rows());
+  append_rows_of(rows, sb::kNetInputs, sb::kNetHeads, file);
+}
+
+void append_rows_of(const RowSet& rows, int inputs, int head_count, std::vector<uint8_t>& file) {
+  const size_t in = static_cast<size_t>(inputs), heads = static_cast<size_t>(head_count);
+  const size_t n = rows.picks.size() / heads;
   std::vector<uint8_t> plain;
   for (size_t first = 0; first < n; first += kRowsBlock) {
     const size_t count = std::min(n - first, static_cast<size_t>(kRowsBlock));
