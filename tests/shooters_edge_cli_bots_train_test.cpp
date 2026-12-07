@@ -24,6 +24,8 @@
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/unpack.hpp"
+#include "vfs/zip.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -173,6 +175,43 @@ TEST(training_goes_on_from_the_last_net_unless_fresh) {
   CHECK_MSG(said().find("--init " + last.string()) != std::string::npos, said());
 }
 #endif
+
+TEST(a_map_the_install_lacks_is_found_in_map_dirs_zipped_or_loose) {
+  const fs::path root = setup();
+  fs::remove(root / std::string(cc::q1_profile().base_dir) / "pak0.pak");  // the halls gone
+  std::string out;
+  CHECK(run({"bots", "train", (root / "demos").string(), "--store=" + (root / "s1").string(),
+             "--no-train"},
+            out, root) == 0);
+  CHECK_MSG(out.find("--map-dirs") != std::string::npos, out);  // the skip names the way out
+
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+            error);
+  std::vector<uint8_t> pak;
+  CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
+  // Each kind on its own: a pack, a zip pathed from the game folder, a zip with the map at its
+  // root beside a readme, and the map gzipped.
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> kinds = {
+      {"halls.pak", pak},
+      {"halls.zip",
+       ge::vfs::write_stored_zip({{"readme.txt", {'h', 'i'}}, {"maps/halls.bsp", bsp}})},
+      {"halls.zip", ge::vfs::write_stored_zip({{"readme.txt", {'h', 'i'}}, {"halls.bsp", bsp}})},
+      {"halls.bsp.gz", ge::vfs::write_gzip(bsp, "halls.bsp")},
+  };
+  for (size_t k = 0; k < kinds.size(); k++) {
+    const fs::path dir = root / ("maps" + std::to_string(k));
+    write(dir / "deathmatch" / kinds[k].first, kinds[k].second);
+    CHECK_MSG(run({"bots", "train", (root / "demos").string(),
+                   "--store=" + (root / ("s" + std::to_string(k + 2))).string(), "--no-train",
+                   "--map-dirs=" + (root / "nowhere").string() + "," + dir.string(), "--json"},
+                  out, root) == 0,
+              out);
+    CHECK_MSG(out.find("\"map\":\"halls\"") != std::string::npos, kinds[k].first + ": " + out);
+    CHECK_MSG(out.find("\"new\":1") != std::string::npos, kinds[k].first + ": " + out);
+  }
+}
 
 TEST(missing_folders_and_unknown_modes_are_refused) {
   const fs::path root = setup();

@@ -32,6 +32,14 @@
 // (default the https_proxy setting). A recording's key is a hash of its bytes, so a file renamed or
 // copied twice is read once.
 //
+// THE MAPS come from the game's install (`--fs_basedir_q1`, or the install the game is set up
+// with): its search path's `maps/<name>.bsp`. `--map-dirs=<dir,dir>` names folders (searched with
+// their subfolders) for a map the install lacks: `<name>.bsp`, or an archive or packing of any
+// kind the engine reads named for it (`.pak`, `.pk3`, `.zip`, `.7z`, `.rar`, `.lzh`, `.tar.gz`,
+// `.bsp.gz` ...) holding `maps/<name>.bsp` (or the .bsp anywhere in it): a collection of maps as
+// it was downloaded. A
+// recording skipped for a missing map is not marked read, so a later run with the map finds it.
+//
 // What is read: `--maps=<a,b>` keeps those maps' tracks, `--modes=<1on1,2on2,4on4,ffa>` those
 // modes' recordings (`duel` is 1on1, `team` any team size). A recording's mode is told by the
 // server's `teamplay` and the players named in its first minute: with teams, the most one team had
