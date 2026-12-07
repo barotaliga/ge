@@ -39,6 +39,9 @@
 #include "shooters_edge/client/ged_rows.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_game_tv.hpp"
+#include "vfs/map_pack.hpp"
+#include "vfs/search.hpp"
+#include "vfs/unpack.hpp"
 
 namespace shooters_edge::cli {
 
@@ -229,6 +232,66 @@ struct Maps {
   std::string open_error;
   std::map<std::string, std::unique_ptr<LoadedMap>> loaded;
   std::map<std::string, std::string> failed;
+  // `--map-dirs`: folders searched, with their subfolders, for a map the install lacks: its
+  // `.bsp`, or an archive or packing of any kind the engine reads named for it (`<name>.pak`,
+  // `.pk3`, `.zip`, `.7z`, `.rar`, `.lzh`, `.tar.gz`, `.bsp.gz` ...: vfs/map_pack.hpp's endings),
+  // indexed by the files' names alone, once, on the first map missing. A name found twice: the
+  // first in path order, a loose .bsp before an archive.
+  bool indexed = false;
+  std::map<std::string, fs::path> elsewhere;
+
+  void index_dirs() {
+    indexed = true;
+    std::vector<fs::path> found;
+    std::stringstream list(ctx.flag("map-dirs"));
+    for (std::string dir; std::getline(list, dir, ',');) {
+      if (dir.empty()) continue;
+      std::error_code ec;
+      for (auto it = fs::recursive_directory_iterator(
+               dir, fs::directory_options::follow_directory_symlink, ec);
+           !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec)) found.push_back(it->path());
+    }
+    std::sort(found.begin(), found.end());
+    for (const fs::path& f : found) {
+      const std::string file = f.filename().string();
+      const bool bsp = lower(f.extension().string()) == ".bsp";
+      std::string stem = bsp ? f.stem().string() : std::string(ge::vfs::map_pack_stem(file));
+      if (stem.empty()) continue;
+      if (lower(fs::path(stem).extension().string()) == ".bsp")  // `<name>.bsp.gz`
+        stem = fs::path(stem).stem().string();
+      const auto [it, added] = elsewhere.emplace(lower(stem), f);
+      if (!added && bsp && lower(it->second.extension().string()) != ".bsp") it->second = f;
+    }
+  }
+
+  // The map `name` out of `--map-dirs` (empty: not there).
+  std::vector<uint8_t> from_dirs(const std::string& name) {
+    if (!ctx.has("map-dirs")) return {};
+    if (!indexed) index_dirs();
+    const auto it = elsewhere.find(name);
+    std::vector<uint8_t> bytes;
+    if (it == elsewhere.end() || !read_bytes(it->second, bytes)) return {};
+    if (lower(it->second.extension().string()) == ".bsp") return bytes;
+    // A map pack (the map pathed from the game folder) mounted the way the game mounts one ...
+    const std::string map_file = "maps/" + name + ".bsp";
+    ge::vfs::SearchPath pack;
+    std::string error;
+    std::vector<uint8_t> out;
+    if (ge::vfs::open_map_pack(it->second.string(), bytes, map_file, &pack, &error)) {
+      const ge::vfs::FileRef* f = ge::vfs::find(pack, map_file);
+      if (f != nullptr && ge::vfs::read(pack, *f, &out, &error)) return out;
+    }
+    // ... else the one `<name>.bsp` anywhere in it, through every layer the engine peels.
+    const std::string want = name + ".bsp";
+    ge::vfs::Unpacked one;
+    const auto pick = [&](std::string_view entry) {
+      const std::string e = lower(std::string(entry));
+      return e == want || (e.size() > want.size() && e.ends_with("/" + want));
+    };
+    if (ge::vfs::unpack_one(std::move(bytes), one, error, pick)) return std::move(one.bytes);
+    return {};
+  }
 
   const sh::MoveWorld* get(const std::string& name, std::string& error) {
     if (auto it = loaded.find(name); it != loaded.end()) return &it->second->world;
@@ -241,14 +304,20 @@ struct Maps {
       game_files(ctx, "q1", files, open_error);
     }
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> bsp = open_error.empty()
-                                             ? cl::find_file(files, "maps/" + name + ".bsp", store)
-                                             : std::span<const uint8_t>();
+    std::span<const uint8_t> bsp = open_error.empty()
+                                       ? cl::find_file(files, "maps/" + name + ".bsp", store)
+                                       : std::span<const uint8_t>();
+    if (bsp.empty()) {
+      store = from_dirs(name);
+      bsp = store;
+    }
     auto m = std::make_unique<LoadedMap>();
-    if (!open_error.empty())
+    if (bsp.empty() && !open_error.empty() && !ctx.has("map-dirs"))
       error = open_error;
     else if (bsp.empty())
-      error = "the game's install holds no maps/" + name + ".bsp";
+      error = "the game's install holds no maps/" + name + ".bsp" +
+              (ctx.has("map-dirs") ? std::string(", nor does --map-dirs")
+                                   : std::string("; pass --map-dirs=<folder> holding it"));
     else if (ge::brush::read_bsp(std::vector<uint8_t>(bsp.begin(), bsp.end()), &m->map, &error) &&
              sh::bsp_world(m->map, &m->bsp, &error)) {
       sb::map_world(m->bsp.models[0], m->world);
@@ -488,7 +557,7 @@ int cmd_train(gc::Ctx& ctx) {
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
 
-  Maps maps{ctx, {}, false, {}, {}, {}};
+  Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
   std::map<std::string, MapCount> counts;
   std::vector<std::string> rows_files, skipped;
   std::vector<Entry> added;
@@ -802,6 +871,9 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"out", "<file.genet>", "where the net goes (default: <store>/bot.genet)"},
         {"old", "<share>", "the share of the store's older recordings trained again (default 0.2)"},
         {"maps", "<a,b>", "only these maps"},
+        {"map-dirs", "<dir,dir>",
+         "folders (and their subfolders) searched for a map the install lacks: <name>.bsp, or "
+         "an archive named for it (.pak, .pk3, .zip, .7z, .rar, .lzh, .tar.gz, ...)"},
         {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
