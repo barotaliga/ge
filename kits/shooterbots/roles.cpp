@@ -1,7 +1,7 @@
-// Players' roles and the team's strategy read off their tracks (roles.hpp).
+// Players' roles and the team's plan read off their tracks (roles.hpp).
 //
-// ge:summary player_roles' window over a track and team_strategy's count of members' areas
-// ge:keywords roles holding area-held team-strategy camp take free window
+// ge:summary player_roles' window over a track and team_plan's count of members' areas
+// ge:keywords roles holding area-held team-plan camp take free window
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_roles_test.cpp
 #include "shooterbots/roles.hpp"
@@ -57,7 +57,7 @@ std::vector<HeldArea> player_roles(std::span<const RolePoint> track, std::span<c
   return out;
 }
 
-TeamPlan team_strategy(std::span<const HeldArea> members, int areas) {
+TeamPlan team_plan(std::span<const HeldArea> members, int areas) {
   TeamPlan plan;
   if (members.empty() || areas <= 0) return plan;
   std::vector<int> count(static_cast<size_t>(areas), 0);
@@ -78,10 +78,10 @@ TeamPlan team_strategy(std::span<const HeldArea> members, int areas) {
       std::count_if(members.begin(), members.end(), [](HeldArea r) { return r >= 0; }));
   const int team = static_cast<int>(members.size());
   if (first >= 0 && 2 * count[static_cast<size_t>(first)] > team) {
-    plan.strategy = Strategy::take;
+    plan.plan = Plan::take;
     plan.area = first;
   } else if (holders >= 2 && second >= 0) {
-    plan.strategy = Strategy::camp;
+    plan.plan = Plan::camp;
     plan.area = first;
     plan.area2 = second;
   }

@@ -7,7 +7,7 @@
 // (Shooter's Edge's in games/shooters_edge/bots/talk.hpp).
 //
 // ge:summary What a team message means for any team shooter: its kind, item, place, status, plan
-// ge:keywords team-talk team-message said say-kind strategy say-status callout meaning
+// ge:keywords team-talk team-message said say-kind team-plan say-status callout meaning
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_talk_test.cpp
 #pragma once
@@ -36,7 +36,7 @@ enum class SayKind : uint8_t {
   over,
   timer,
   attack,
-  plan,  // the team's strategy (`Strategy`)
+  plan,  // the team's plan (`Plan`)
   pack,  // a backpack worth having lies there ("rl pack [mh]": an enemy's launcher, or one dropped)
   ack,   // "ok", "k", "np": a line taken in
   trap,  // "trap [X]": a floor trap's floor just slid away (floor_trap.hpp): off it, not into it
@@ -45,12 +45,12 @@ enum class SayKind : uint8_t {
 };
 const char* say_kind_name(SayKind k);
 
-// THE TEAM'S STRATEGY, said by its leader as a person types it and followed by every member who
+// THE TEAM'S PLAN, said by its leader as a person types it and followed by every member who
 // reads it: TAKE an item together (`lets take quad`, `all quad`, `rush ra`), CAMP one or two key
 // areas (`camp ra and rl`, `hold ra rl`, `control ra`: the team split between them), or FREE
 // (`free play`, `go free`: each his own way again).
-enum class Strategy : uint8_t { none, take, camp, free };
-const char* strategy_name(Strategy s);
+enum class Plan : uint8_t { none, take, camp, free };
+const char* plan_name(Plan s);
 
 // A player's status as a message carries it (-1: not said).
 struct SayStatus {
@@ -67,10 +67,10 @@ struct Said {
   SayStatus status;
   int secs = -1;  // a timer's seconds
   SayKind kind = SayKind::none;
-  Strategy strategy = Strategy::none;  // a plan's
-  std::string item2;                   // a plan's second item ("" none)
-  int variant = 0;                     // which of a plan's or an ack's wordings it is said in
-  int enemies = -1;                    // enemies counted at the end of a help or a death ("- 2")
+  Plan plan = Plan::none;  // a plan's
+  std::string item2;       // a plan's second item ("" none)
+  int variant = 0;         // which of a plan's or an ack's wordings it is said in
+  int enemies = -1;        // enemies counted at the end of a help or a death ("- 2")
 };
 
 // A GAME'S TEAM WORDS: how its players write a team message and read one, bots and people alike

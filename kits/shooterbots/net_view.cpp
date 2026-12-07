@@ -221,7 +221,7 @@ void net_view(const sh::MoveWorld& world, const NetSelf& self, std::span<float> 
        {NetTalk::Timed::quad, NetTalk::Timed::pent, NetTalk::Timed::armour, NetTalk::Timed::mega})
     out[n++] = timer && k.timed == kind ? 1.0f : 0.0f;
   const bool plan = fresh(k.plan_t, kNetPlanFreshS);
-  for (const Strategy kind : {Strategy::take, Strategy::camp, Strategy::free})
+  for (const Plan kind : {Plan::take, Plan::camp, Plan::free})
     out[n++] = plan && k.plan == kind ? 1.0f : 0.0f;
 }
 
@@ -273,9 +273,9 @@ void net_hear(NetTalk& talk, const Said& said, double t) {
                  : i == "mh"                           ? NetTalk::Timed::mega
                                                        : NetTalk::Timed::other;
   }
-  if (said.kind == SayKind::plan && said.strategy != Strategy::none) {
+  if (said.kind == SayKind::plan && said.plan != Plan::none) {
     talk.plan_t = t;
-    talk.plan = said.strategy;
+    talk.plan = said.plan;
   }
 }
 
