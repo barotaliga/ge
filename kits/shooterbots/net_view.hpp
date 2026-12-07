@@ -33,12 +33,8 @@
 //          the axe always), shells, nails, rockets, cells and his health and armour over 100
 //   132..156 HIS TEAM'S WORDS (`NetTalk`, `net_hear`): a mate's last status, alarm (danger, enemy,
 //          safe, coming), timer (an item's seconds left) and plan (take, camp, free), each by age
-//   157..196 THE PLACES HIS TEAM NAMED (`NetTalk::spots`, newest first, `kNetSpots` of them): a
-//          place a line names (its place word, else its item word: "lost ra" is the red armour's
-//          place lost, "mega safe" the mega's place safe, "going to ra" a mate on his way there)
-//          as the caller found it on the map; each: said and fresh (30 s), the place along his
-//          yaw, to its left and up over 1024 (+-2), what was said of it (ours: safe, took, a
-//          report from there; lost; enemy; help; coming) and its age
+//   157..196 THE PLACES HIS TEAM NAMED (`NetTalk::spots`, newest first): said, fresh (30 s),
+//          where from him (along yaw, left, up; /1024, +-2), ours/lost/enemy/help/coming, age
 // THE GROUND is why the view carries to maps it was never trained on: no input is a map's
 // coordinate, every one is the shape of the place round the player as he faces it.
 // THE MATCH: people play each mode, ahead or behind, early or late, differently; one net
@@ -59,8 +55,7 @@
 // ge:keywords hindsight yaw-rate bins bot-ml imitation behaviour-cloning training-row head-room
 // ge:keywords match-mode duel 2on2 4on4 ffa score-difference time-left
 // ge:keywords slope height-grid ledge liquid hazard map-independent fall-height liquid-depth rank
-// ge:keywords fire weapon-choice arms ammo teamsay team-words net_hear
-// ge:keywords said-place place-lost place-safe net_spot_of
+// ge:keywords fire weapon-choice arms ammo teamsay team-words net_hear said-place net_spot_of
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_test.cpp
 #pragma once
