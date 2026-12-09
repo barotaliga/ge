@@ -22,13 +22,16 @@ using detail::mul;
 using detail::normalized;
 using detail::sub;
 
+// How deep `p` lies in the bone's capsule: its distance from the axis as a share of the bone's
+// capsule radius, so a chest's flank goes to the spine and not the thin arm hanging beside it.
 double axis_distance(const Body& b, int32_t bone, const Vec3& p) {
   const Vec3 a = b.at[b.bone[bone].a], e = b.at[b.bone[bone].b];
   const Vec3 ab = sub(e, a);
   const double l2 = dot(ab, ab);
   double t = l2 > 0 ? dot(sub(p, a), ab) / l2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return length(sub(p, mad(a, ab, t)));
+  const double th = b.capsule[bone];
+  return length(sub(p, mad(a, ab, t))) / (th > 0 ? th : 1);
 }
 
 bool share_joint(const BonePoints& x, const BonePoints& y) {

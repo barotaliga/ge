@@ -26,6 +26,7 @@
 #include "ragdoll/body.hpp"
 #include "ragdoll/box_world.hpp"
 #include "ragdoll/shapes.hpp"
+#include "ragdoll/skin.hpp"
 
 namespace {
 
@@ -72,6 +73,62 @@ struct Death {
 double dist(const Vec3& a, const Vec3& b) {
   return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
                    (a.z - b.z) * (a.z - b.z));
+}
+
+// A FIGURE WITH A SKIN: a creature's mesh as a game's model has it, limbs as tubes round their
+// bones and a torso as wide as a man's chest, the arms hanging against its flanks (as most
+// figures stand), every tube's rings and the lines along it the mesh's edges. Bound to the body
+// fitted to it and posed each step, an edge's length against its length at death is the skin's
+// stretch: a vertex bound to the wrong bone (a flank to the arm beside it) is torn off its
+// neighbours as the limbs swing.
+struct Figure {
+  std::vector<Vec3> verts;
+  std::vector<std::pair<int32_t, int32_t>> edges;
+};
+
+void add_tube(Figure& f, const Vec3& a, const Vec3& b, double rx, double rz, int32_t rings) {
+  // Eight directions round the tube, written out so the lab's digest holds on every libm.
+  constexpr double kH = 0.70710678118654752;
+  constexpr double kRound[8][2] = {{1, 0},  {kH, kH},   {0, 1},  {-kH, kH},
+                                   {-1, 0}, {-kH, -kH}, {0, -1}, {kH, -kH}};
+  constexpr int32_t kAround = 8;
+  const int32_t base = static_cast<int32_t>(f.verts.size());
+  for (int32_t r = 0; r <= rings; ++r) {
+    const double t = static_cast<double>(r) / rings;
+    const Vec3 c{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+    for (int32_t k = 0; k < kAround; ++k) {
+      f.verts.push_back({c.x + rx * kRound[k][0], c.y, c.z + rz * kRound[k][1]});
+      const int32_t me = base + r * kAround + k;
+      f.edges.push_back({me, base + r * kAround + (k + 1) % kAround});
+      if (r > 0) f.edges.push_back({me, me - kAround});
+    }
+  }
+}
+
+Figure figure_mesh() {
+  Figure f;
+  const double h = kHeight;
+  add_tube(f, {0, 0.44 * h, 0}, {0, 0.80 * h, 0}, 6.0, 4.0, 6);    // the torso
+  add_tube(f, {0, 0.80 * h, 0}, {0, 0.98 * h, 0.5}, 3.2, 3.4, 3);  // the neck and head
+  for (const double s : {-1.0, 1.0}) {
+    add_tube(f, {s * 3, 0.47 * h, 0}, {s * 3.3, 0.26 * h, 0.6}, 2.6, 2.6, 4);    // a thigh
+    add_tube(f, {s * 3.3, 0.26 * h, 0.6}, {s * 3.3, 0.02 * h, 0}, 2.1, 2.1, 4);  // a shin
+    add_tube(f, {s * 8.4, 0.78 * h, 0}, {s * 8.8, 0.60 * h, 0}, 1.9, 1.9, 3);    // an upper arm
+    add_tube(f, {s * 8.8, 0.60 * h, 0}, {s * 9.2, 0.44 * h, 1.2}, 1.6, 1.6, 3);  // a forearm
+  }
+  return f;
+}
+
+// The worst stretch of any edge of `posed` against `bound`, as a share.
+double skin_stretch(const Figure& f, const std::vector<Vec3>& posed) {
+  double worst = 0;
+  for (const auto& [i, j] : f.edges) {
+    const double l0 = dist(f.verts[i], f.verts[j]);
+    if (l0 <= 0) continue;
+    const double e = std::fabs(dist(posed[i], posed[j]) / l0 - 1);
+    worst = e > worst ? e : worst;
+  }
+  return worst;
 }
 
 // The body's kinetic energy a unit of mass, units^2/s^2: its points' speeds over the last step,
@@ -134,6 +191,13 @@ void run(gl::Lab& lab) {
   energy_chart.log_y = true;
   energy_chart.spikes = false;
   energy_chart.rules = {kQuiet};
+  // The skins at rest: each death a column, from the side (z across, y up) above and from above
+  // (z across, x down) below, 2 px a unit round the skin's middle.
+  constexpr int kCell = 240, kCellH = 200;
+  constexpr double kSkinScale = 2;
+  const int columns = static_cast<int>(sizeof deaths / sizeof deaths[0]);
+  gl::Picture skins = gl::create_picture(kCell * columns, 2 * kCellH, {24, 26, 30});
+  int column = 0;
   for (const Death& d : deaths) {
     gr::BoxWorld w;
     if (d.step) {
@@ -149,8 +213,17 @@ void run(gl::Lab& lab) {
     len.reserve(b.bones);
     for (int32_t i = 0; i < b.bones; ++i) len.push_back(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]));
     const Vec3 c0 = gr::centre_of(b);
-    gr::strike(b, {d.at_share.x * kWidth, d.at_share.y * kHeight, d.at_share.z * kDepth},
-               d.impulse);
+    const Vec3 hit{d.at_share.x * kWidth, d.at_share.y * kHeight, d.at_share.z * kDepth};
+    gr::strike(b, hit, d.impulse);
+    // The same death of a body fitted to the skinned figure, its skin posed every step.
+    Figure fig = figure_mesh();
+    for (Vec3& p : fig.verts) p.y -= d.sink;
+    gr::Body fb = gr::make_body(gr::biped(), gr::fit_shape(gr::biped(), fig.verts, gr::Frame{}),
+                                {0, 0, 0}, set);
+    const gr::Skin skin = gr::bind_skin(fb, fig.verts, {});
+    std::vector<Vec3> posed(fig.verts.size());
+    gr::strike(fb, hit, d.impulse);
+    double skin_worst = 0, skin_sunk = 0;
     // The side view: z across, y up; 4 px a unit.
     constexpr double kScale = 4, kLeft = -60, kRight = 140, kTop = 90;
     const int width = static_cast<int>((kRight - kLeft) * kScale);
@@ -172,7 +245,12 @@ void run(gl::Lab& lab) {
     const int steps = static_cast<int>(6 / set.dt_s);
     const int every = static_cast<int>(std::lround(0.1 / set.dt_s));
     for (int s = 0; s <= steps; ++s) {
-      if (s > 0) gr::step_body(b, world);
+      if (s > 0) gr::step_body(b, world), gr::step_body(fb, world);
+      gr::pose_skin(fb, skin, posed, {});
+      const double sk = skin_stretch(fig, posed);
+      skin_worst = sk > skin_worst ? sk : skin_worst;
+      if (b.t_s >= 0.3 && !d.step)
+        for (const Vec3& p : posed) skin_sunk = -p.y > skin_sunk ? -p.y : skin_sunk;
       for (int32_t i = 0; i < b.points; ++i) {
         const double under = b.radius[i] - b.at[i].y;
         if (b.t_s >= 0.3) sunk = under > sunk ? under : sunk;  // a body made sunk gets 0.3 s
@@ -222,6 +300,30 @@ void run(gl::Lab& lab) {
     energy_chart.traces.push_back(trace);
     const Vec3 c1 = gr::centre_of(b);
     const double moved = dist(c0, c1);
+    const double skin_end = skin_stretch(fig, posed);
+    {
+      Vec3 mid{0, 0, 0};
+      for (const Vec3& p : posed) mid = {mid.x + p.x, mid.y + p.y, mid.z + p.z};
+      const double n = static_cast<double>(posed.size());
+      mid = {mid.x / n, mid.y / n, mid.z / n};
+      const double x0 = column * kCell + kCell / 2.0;
+      for (const auto& [i, j] : fig.edges) {
+        const Vec3 &p = posed[i], &q = posed[j];
+        const double e = std::fabs(dist(p, q) / dist(fig.verts[i], fig.verts[j]) - 1);
+        const gl::Rgba col = e > 0.25 ? gl::Rgba{240, 80, 60} : gl::Rgba{200, 210, 220};
+        gl::draw_line(skins, x0 + (p.z - mid.z) * kSkinScale,
+                      kCellH / 2.0 - (p.y - mid.y) * kSkinScale, x0 + (q.z - mid.z) * kSkinScale,
+                      kCellH / 2.0 - (q.y - mid.y) * kSkinScale, col, 1);
+        gl::draw_line(skins, x0 + (p.z - mid.z) * kSkinScale,
+                      1.5 * kCellH + (p.x - mid.x) * kSkinScale, x0 + (q.z - mid.z) * kSkinScale,
+                      1.5 * kCellH + (q.x - mid.x) * kSkinScale, col, 1);
+      }
+      gl::draw_text(skins, x0 - kCell / 2.0 + 6, 6, d.id, {230, 230, 230}, 2);
+      gl::draw_text(skins, x0 - kCell / 2.0 + 6, kCellH - 18,
+                    "worst " + num(skin_worst * 100, 0) + "%  rest " + num(skin_end * 100, 0) + "%",
+                    {230, 230, 230}, 1);
+      ++column;
+    }
     gl::draw_text(pic, 8, 8, d.title, {230, 230, 230}, 2);
     const std::string key = std::string(d.id);
     lab.metric(key + ".rest", rest_s, "s");
@@ -231,8 +333,12 @@ void run(gl::Lab& lab) {
     lab.metric(key + ".rest_stretch", rest_stretch * 100, "%");
     lab.metric(key + ".quiet", quiet_s, "s");
     lab.metric(key + ".bumps", bumps, "bumps");
+    lab.metric(key + ".skin_stretch", skin_worst * 100, "%");
+    lab.metric(key + ".skin_rest_stretch", skin_end * 100, "%");
+    lab.metric(key + ".skin_sunk", skin_sunk, "units");
     rows.push_back({d.id, num(rest_s, 2), num(quiet_s, 2), std::to_string(bumps), num(moved, 1),
-                    num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2), num(rest_stretch * 100, 2)});
+                    num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2), num(rest_stretch * 100, 2),
+                    num(skin_worst * 100, 1), num(skin_end * 100, 1), num(skin_sunk, 2)});
     if (rest_s < 0)
       lab.fail(key + ": the body did not come to rest in 6 s",
                "Read step_body's sleep and friction in engine/ragdoll/body.cpp (skill: assets).");
@@ -257,9 +363,20 @@ void run(gl::Lab& lab) {
           {"gravity", "800"}}},
         pic);
   }
+  lab.shot({"skins",
+            "THE SKINNED FIGURE AT THE END OF EACH DEATH, FROM THE SIDE AND FROM ABOVE",
+            "A figure of tubes (a torso as wide as a chest, the arms hanging against its flanks) "
+            "fitted, bound to its body and posed where the body lies after 6 s: from the side "
+            "above (z across, y up), from above below (z across, x down), 2 px a unit; an edge "
+            "stretched or squashed by more than 25% red. Under each, the worst edge stretch over "
+            "the whole death and at the end.",
+            "every tube keeps its round and its length: limbs bend at the joints, the torso "
+            "stays a torso; no red edge, no sheet pulled between the arms and the flanks",
+            {{"gravity", "800"}}},
+           skins);
   lab.table({"every death",
              {"death", "rest-s", "quiet-s", "bumps", "moved-units", "centre-height", "sunk-units",
-              "stretch-%", "rest-stretch-%"},
+              "stretch-%", "rest-stretch-%", "skin-%", "skin-rest-%", "skin-sunk-units"},
              rows});
   const gl::Chart chart = gl::line_chart(energy_chart);
   lab.shot({"energy",

@@ -77,6 +77,13 @@ struct Frame {
 struct Fit {
   std::array<core::Vec3, kMaxJoints> joint{};
   std::array<double, kMaxBones> thickness{};
+  // Each bone's capsule: the radius that decides which bone a mesh point belongs to (a point goes
+  // to the bone it lies deepest in, its distance from the axis as a share of this).
+  std::array<double, kMaxBones> capsule{};
+  // Each bone's reach: the farthest of its capsule's points from its axis, alongside it or past a
+  // free end (at most a little past its girth). The ball at a free end (a foot, a hand, the head)
+  // is at least this big, so the skin bound there never lies through the floor the body rests on.
+  std::array<double, kMaxBones> reach{};
   core::Vec3 up{0, 1, 0}, forward{0, 0, 1};
   double height = 1;
 };
@@ -84,5 +91,9 @@ struct Fit {
 // `shape` fitted to the mesh `points` (world places, the pose it died in) in `frame`. An empty
 // mesh fits a unit box at the origin.
 Fit fit_shape(const Shape& shape, std::span<const core::Vec3> points, const Frame& frame);
+
+// The bone of `shape` whose capsule in `fit` holds `p` deepest: the least distance from its axis as
+// a share of its capsule radius.
+int32_t nearest_capsule(const Shape& shape, const Fit& fit, const core::Vec3& p);
 
 }  // namespace ge::ragdoll
