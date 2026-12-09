@@ -58,6 +58,20 @@ TEST(a_shot_is_its_weapons_file_with_quad_damages_hum_before_it) {
   CHECK(c.size() == 2 && c[0].name == "items/damage3.wav" && c[0].channel == cl::kQ3ChanItem);
   CHECK(c[1].name == "weapons/machinegun/machgf4b.wav");
   CHECK(cues(gc::kQ3EvFireWeapon, 0, gc::kQ3WeaponNone).empty());
+  // The lightning gun's shot starts with the press; held, only its arc hums on. Another weapon
+  // fired while held still sounds each shot.
+  cl::Q3SoundAsk held;
+  held.event = gc::kQ3EvFireWeapon, held.weapon = gc::kQ3LightningGun, held.quad = true;
+  std::vector<cl::Q3SoundCue> out;
+  cl::q3_event_cues(held, out);
+  CHECK(out.size() == 2 && out[1].name == "weapons/lightning/lg_fire.wav");
+  out.clear();
+  held.held_beam = true;
+  cl::q3_event_cues(held, out);
+  CHECK(out.empty());
+  held.weapon = gc::kQ3Machinegun;
+  cl::q3_event_cues(held, out);
+  CHECK(out.size() == 2);
 }
 
 TEST(a_shot_ends_by_its_weapon_and_only_blasts_sound_on_a_player) {
