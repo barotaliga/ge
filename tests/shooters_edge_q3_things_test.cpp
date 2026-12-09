@@ -471,3 +471,70 @@ TEST(a_crowd_is_held_to_the_room_asked_for_at_load) {
   CHECK(vertices <= room.vertices && indices <= room.indices);
   CHECK(drawn.lights.size() <= room.lights);
 }
+
+TEST(a_figure_throws_its_shadow_from_its_meshes_and_the_unseen_throw_none) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(figure);
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  // Legs, torso, head, the weapon and its barrel: one caster.
+  CHECK(drawn.casters.size() == size_t{1});
+  CHECK(drawn.casters[0].first == 0 && drawn.casters[0].count == 5);
+  scene.figures[0].powers = 1 << gc::kQ3PowerInvisibility;
+  CHECK(stage.frame(scene).casters.empty());
+}
+
+TEST(a_wound_is_pinned_to_the_skin_and_rides_the_figure_as_it_moves) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  scene.figures.push_back(standing(3, 0, 64));
+  scene.figures[0].pose.legs_anim = gc::kQ3LegsIdle;
+  scene.figures[0].pose.torso_anim = gc::kQ3TorsoStand;
+  const size_t bare = stage.frame(scene).meshes.size();
+  // A round draws blood at its chest.
+  sc::Q3SceneEffect blood;
+  blood.kind = sc::Q3EffectKind::blood;
+  blood.fresh = true;
+  blood.owner = 0;
+  blood.born_ms = 5025;
+  blood.at = {64, 64, 32};
+  scene.time_ms = 5025;
+  scene.effects.push_back(blood);
+  stage.frame(scene);
+  // Its next frames: the hole and the stain round it, two meshes after the figure's own.
+  scene.effects.clear();
+  scene.time_ms = 5050;
+  const auto wound_at = [&](float out[3]) {
+    const sc::ThingsDrawn drawn = stage.frame(scene);
+    CHECK(drawn.meshes.size() == bare + 2);
+    if (drawn.meshes.size() != bare + 2) return;
+    const ba::PlacedMesh& hole = drawn.meshes[drawn.casters[0].count + 1];
+    CHECK(hole.vertices.size() == size_t{4} && hole.indices.size() == size_t{6});
+    for (int k = 0; k < 3; ++k) {
+      out[k] = 0;
+      for (const ba::SceneVertex& v : hole.vertices) out[k] += v.pos[k] / 4;
+    }
+  };
+  float before[3] = {}, after[3] = {};
+  wound_at(before);
+  // On the skin near where the blood was struck.
+  CHECK(std::fabs(before[0] - 64) < 20 && std::fabs(before[2] - 32) < 20);
+  // The figure walks on: the wound goes with it.
+  scene.figures[0].origin.x += 32;
+  scene.time_ms = 5075;
+  wound_at(after);
+  CHECK(near(after[0] - before[0], 32, 2) && near(after[2], before[2], 2));
+  // Dead, then up again (a respawn): whole.
+  scene.figures[0].pose.legs_anim = gc::kQ3AnimDead1;
+  scene.time_ms = 5100;
+  stage.frame(scene);
+  scene.figures[0].pose.legs_anim = gc::kQ3LegsIdle;
+  scene.time_ms = 5125;
+  CHECK(stage.frame(scene).meshes.size() == bare);
+}

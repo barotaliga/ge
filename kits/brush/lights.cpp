@@ -170,4 +170,230 @@ std::vector<bake::Light> map_bake_lights(const Map& map, double strength) {
   return out;
 }
 
+// ---- the third family (46) ---------------------------------------------------------------------
+
+namespace {
+
+// The bake's unit is a lightmap byte of 128; a map unit is kUnitM metres.
+constexpr double kPerByte = 1.0 / 128;
+constexpr double kPointScale = 7500;         // an entity's `light` to its strength
+constexpr double kLinearScale = 1.0 / 8000;  // and to its straight light's
+constexpr double kNearUnits = 16;            // no nearer than this, as the compile holds it
+constexpr double kAreaScale = 0.25;          // a face's strength x area to its light's
+constexpr double kSkyScale = 0.75;           // a lit sky's strength to the open sky's light
+constexpr double kBacksplashShare = 0.05;    // a whole face's light thrown from in front of it
+constexpr double kBacksplashUnits = 23;      // that far out
+constexpr double kReachMax = 64;             // m
+
+// How long the arrow `a` is: the square root of its dot with itself.
+double reach_of(const double a[3]) {
+  double sq = 0;
+  for (int k = 0; k < 3; ++k) sq += a[k] * a[k];
+  return std::sqrt(sq);
+}
+
+// A point light of `strength` (bytes at one unit squared) at `at` (file frame) in `colour`, as
+// the bake's: one over the distance's square, held at `near_units`, fading out where it gives
+// about one byte.
+bake::Light point_46(const double at[3], const double colour[3], double strength,
+                     double near_units) {
+  bake::Light b;
+  const float f[3] = {float(at[0]), float(at[1]), float(at[2])};
+  to_engine(f, b.pos);
+  const double s = strength * kUnitM * kUnitM * kPerByte;
+  for (int k = 0; k < 3; ++k) b.colour[k] = colour[k] * s;
+  b.core = near_units * kUnitM;
+  b.radius = std::min(0.1, b.core);
+  b.reach = std::min(1.2 * std::sqrt(std::max(strength, 1.0)) * kUnitM, kReachMax);
+  return b;
+}
+
+void sub3(const float a[3], const float b[3], double out[3]) {
+  for (int k = 0; k < 3; ++k) out[k] = double(a[k]) - double(b[k]);
+}
+
+// A triangle cut at its longest edge's middle until every edge is at most `piece` units; each
+// piece's area and middle handed on.
+template <class Each>
+void cut_triangle(const double a[3], const double b[3], const double c[3], double piece, int depth,
+                  Each&& each) {
+  const double* p[3] = {a, b, c};
+  double longest = 0;
+  int at = 0;
+  for (int i = 0; i < 3; ++i) {
+    const double* u = p[i];
+    const double* v = p[(i + 1) % 3];
+    const double e[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]};
+    const double l = reach_of(e);
+    if (l > longest) longest = l, at = i;
+  }
+  if (longest <= piece || depth >= 16) {
+    const double e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const double e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    const double x[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
+                         e1[0] * e2[1] - e1[1] * e2[0]};
+    const double mid[3] = {(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3,
+                           (a[2] + b[2] + c[2]) / 3};
+    each(reach_of(x) / 2, mid);
+    return;
+  }
+  const double* u = p[at];
+  const double* v = p[(at + 1) % 3];
+  const double* w = p[(at + 2) % 3];
+  const double m[3] = {(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2};
+  cut_triangle(u, m, w, piece, depth + 1, each);
+  cut_triangle(m, v, w, piece, depth + 1, each);
+}
+
+}  // namespace
+
+Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_texture,
+                              const Sun* sun) {
+  Map46Lights out;
+  // Where each `targetname` stands, for the lights aimed at one.
+  std::map<std::string, std::array<double, 3>> named;
+  for (const Entity& e : map.entities) {
+    double o[3];
+    const std::string& name = e.get("targetname");
+    if (!name.empty() && vec3(e.get("origin"), o)) named[name] = {o[0], o[1], o[2]};
+  }
+  for (const Entity& e : map.entities) {
+    if (e.get("classname").rfind("light", 0) != 0) continue;
+    double o[3];
+    if (!vec3(e.get("origin"), o)) continue;
+    double v = number(e.get("light"), 0);
+    if (v == 0) v = number(e.get("_light"), 0);
+    if (v == 0) v = 300;
+    double colour[3] = {1, 1, 1}, given[3];
+    if (vec3(e.get("_color"), given)) {
+      const double top = std::max({given[0], given[1], given[2]});
+      if (top > 0)
+        for (int k = 0; k < 3; ++k) colour[k] = std::max(given[k], 0.0) / top;
+    }
+    out.entities++;
+    if ((int(number(e.get("spawnflags"), 0)) & 1) != 0) {
+      // Straight: the first game's own fall-off at the compile's scale.
+      LightEntity l;
+      const float f[3] = {float(o[0]), float(o[1]), float(o[2])};
+      to_engine(f, l.pos);
+      l.value = v * kPointScale * kLinearScale;
+      l.reach = l.value * kUnitM;
+      const double luma = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2];
+      for (int k = 0; k < 3; ++k) l.colour[k] = luma > 0 ? colour[k] / luma : 1;
+      out.lights.push_back(bake_light_of(l));
+      continue;
+    }
+    bake::Light b = point_46(o, colour, v * kPointScale, kNearUnits);
+    if (const auto t = named.find(e.get("target")); t != named.end()) {
+      const double q[3] = {t->second[0] - o[0], t->second[1] - o[1], t->second[2] - o[2]};
+      double aim[3];
+      const double dist = std::max(reach_of(q), 1.0);
+      if (engine_dir(q, aim)) {
+        const double radius = std::max(number(e.get("radius"), 64), 1.0);
+        const double outer = libm::atan2(radius + 16, dist);
+        const double inner = libm::atan2(std::max(radius + 16 - 32, 0.0), dist);
+        b.kind = bake::LightKind::spot;
+        for (int k = 0; k < 3; ++k) b.dir[k] = aim[k];
+        b.cone_cos[0] = libm::cos(inner);
+        b.cone_cos[1] = libm::cos(outer);
+      }
+    }
+    out.lights.push_back(b);
+  }
+  // The faces that light.
+  for (const Surface& s : map.surfaces) {
+    if (s.texture >= by_texture.size() || s.count < 3) continue;
+    const SurfaceLight& sl = by_texture[s.texture];
+    if (!(sl.strength > 0)) continue;
+    if (sl.sky) {
+      for (int k = 0; k < 3; ++k)
+        out.sky[k] = std::max(out.sky[k], float(sl.colour[k] * sl.strength * kSkyScale * kPerByte));
+      continue;
+    }
+    const double piece = sl.subdivide > 0 ? std::min(sl.subdivide, kPieceUnits) : kPieceUnits;
+    double total = 0, centre[3] = {0, 0, 0}, normal[3] = {0, 0, 0}, lo[3], hi[3];
+    for (int k = 0; k < 3; ++k) lo[k] = 1e30, hi[k] = -1e30;
+    for (uint32_t t = 0; t + 2 < s.count; t += 3) {
+      const Vertex* p[3];
+      double q[3][3];
+      for (int i = 0; i < 3; ++i) {
+        p[i] = &map.vertices[map.indices[s.first + t + uint32_t(i)]];
+        for (int k = 0; k < 3; ++k) {
+          q[i][k] = p[i]->pos[k];
+          lo[k] = std::min(lo[k], q[i][k]);
+          hi[k] = std::max(hi[k], q[i][k]);
+        }
+      }
+      // The way the face looks: its corners' normals (the file's frame), else its winding.
+      double n[3] = {0, 0, 0};
+      for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k) n[k] += p[i]->nrm[k];
+      if (!(reach_of(n) > 0)) {
+        double e1[3], e2[3];
+        sub3(p[1]->pos, p[0]->pos, e1);
+        sub3(p[2]->pos, p[0]->pos, e2);
+        n[0] = e1[1] * e2[2] - e1[2] * e2[1];
+        n[1] = e1[2] * e2[0] - e1[0] * e2[2];
+        n[2] = e1[0] * e2[1] - e1[1] * e2[0];
+      }
+      const double nl = reach_of(n);
+      if (!(nl > 0)) continue;
+      for (double& x : n) x /= nl;
+      double aim[3];
+      if (!engine_dir(n, aim)) continue;
+      cut_triangle(q[0], q[1], q[2], piece, 0, [&](double area, const double mid[3]) {
+        if (!(area > 0)) return;
+        total += area;
+        for (int k = 0; k < 3; ++k) {
+          centre[k] += mid[k] * area;
+          normal[k] += n[k] * area;
+        }
+        // A unit out in front of the face, as the compile sets it.
+        const double at[3] = {mid[0] + n[0], mid[1] + n[1], mid[2] + n[2]};
+        const double near_units = std::max(std::sqrt(area / 3.14159265358979323846), 4.0);
+        bake::Light b = point_46(at, sl.colour, sl.strength * area * kAreaScale, near_units);
+        b.kind = bake::LightKind::spot;  // lit in front only, falling toward the face's edge-on
+        for (int k = 0; k < 3; ++k) b.dir[k] = aim[k];
+        b.cone_cos[0] = 1;
+        b.cone_cos[1] = 0;
+        out.lights.push_back(b);
+        out.pieces++;
+      });
+    }
+    // A face the compile left whole throws a little light from in front of it.
+    const double span = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+    const double whole = sl.subdivide > 0 ? sl.subdivide : 999;
+    const double nl = reach_of(normal);
+    if (total > 0 && span <= whole && nl > 0) {
+      double at[3];
+      for (int k = 0; k < 3; ++k) at[k] = centre[k] / total + normal[k] / nl * kBacksplashUnits;
+      out.lights.push_back(
+          point_46(at, sl.colour, sl.strength * total * kAreaScale * kBacksplashShare, kNearUnits));
+      out.backsplash++;
+    }
+  }
+  // The sky's sun: from its yaw and elevation, its light falling the other way.
+  if (sun != nullptr && sun->set && sun->intensity > 0) {
+    const double c[3] = {sun->colour[0], sun->colour[1], sun->colour[2]};
+    const double cl = reach_of(c);
+    if (cl > 0) {
+      const double a = sun->degrees * kDeg, el = sun->elevation * kDeg;
+      const double to_sun[3] = {libm::cos(a) * libm::cos(el), libm::sin(a) * libm::cos(el),
+                                libm::sin(el)};
+      double dir[3];
+      if (engine_dir(to_sun, dir)) {
+        bake::Light b;
+        b.kind = bake::LightKind::sun;
+        for (int k = 0; k < 3; ++k) {
+          b.dir[k] = -dir[k];
+          b.colour[k] = c[k] / cl * sun->intensity * kPerByte;
+        }
+        b.radius = 0.0047;  // the sun's angular radius, rad
+        out.lights.push_back(b);
+      }
+    }
+  }
+  return out;
+}
+
 }  // namespace ge::brush

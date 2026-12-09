@@ -515,6 +515,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
   }
   sv::Q3AasRoutes routes = sv::q3_aas_routes(built);
   std::vector<int> cut_from(places.size()), cut_to(places.size());
+  std::vector<std::vector<bool>> reaches(places.size(), std::vector<bool>(places.size()));
   int pairs = 0, routed = 0;
   double sum = 0;
   for (size_t i = 0; i < places.size(); ++i)
@@ -527,6 +528,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
                            way)) {
         ++routed;
         sum += time;
+        reaches[i][j] = true;
       } else {
         ++cut_from[i];
         ++cut_to[j];
@@ -544,6 +546,96 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
                         std::to_string(cut_to[i])});
   }
   if (!t.rows.empty() && prefix == "reach") lab.table(t);
+  // The map's parts: the places that reach each other both ways, largest first, each with the
+  // places it holds (a part apart from the rest is where a way is missing).
+  std::vector<int> part(places.size(), -1);
+  std::vector<std::vector<size_t>> parts;
+  for (size_t i = 0; i < places.size(); ++i) {
+    if (part[i] >= 0 || areas[i] <= 0) continue;
+    part[i] = static_cast<int>(parts.size());
+    parts.push_back({i});
+    for (size_t j = i + 1; j < places.size(); ++j)
+      if (part[j] < 0 && reaches[i][j] && reaches[j][i]) {
+        part[j] = part[i];
+        parts.back().push_back(j);
+      }
+  }
+  std::sort(parts.begin(), parts.end(),
+            [](const auto& a, const auto& b) { return a.size() > b.size(); });
+  if (parts.size() > 1 && prefix == "reach") {
+    gl::LabTable pt{"the map's parts: places that reach each other both ways",
+                    {"part", "places", "reaches parts", "reached from parts", "holds"},
+                    {}};
+    for (size_t k = 0; k < parts.size() && k < 16; ++k) {
+      std::string holds, to, from;
+      for (size_t n = 0; n < parts[k].size() && n < 4; ++n)
+        holds += (n > 0 ? "; " : "") + names[parts[k][n]];
+      for (size_t o = 0; o < parts.size(); ++o) {
+        if (o == k) continue;
+        if (reaches[parts[k][0]][parts[o][0]]) to += (to.empty() ? "" : " ") + std::to_string(o);
+        if (reaches[parts[o][0]][parts[k][0]])
+          from += (from.empty() ? "" : " ") + std::to_string(o);
+      }
+      pt.rows.push_back({std::to_string(k), std::to_string(parts[k].size()), to.empty() ? "-" : to,
+                         from.empty() ? "-" : from, holds});
+    }
+    lab.table(pt);
+    // Where the largest part meets a part it cannot reach: the grounded areas it reaches that
+    // touch the areas from which the other part's first place is reached, with no way between.
+    const size_t n = built.areas.size();
+    const auto spread = [&](int32_t from, bool forward) {
+      std::vector<bool> seen(n);
+      std::vector<int32_t> stack = {from};
+      seen[static_cast<size_t>(from)] = true;
+      while (!stack.empty()) {
+        const int32_t a = stack.back();
+        stack.pop_back();
+        for (size_t b = 1; b < n; ++b) {
+          if (seen[b]) continue;
+          const int32_t x = forward ? a : static_cast<int32_t>(b);
+          const int32_t y = forward ? static_cast<int32_t>(b) : a;
+          const sv::Q3AasAreaSettings& st = built.settings[static_cast<size_t>(x)];
+          bool way = false;
+          for (int32_t w = 0; w < st.way_count && !way; ++w)
+            way = built.ways[static_cast<size_t>(st.first_way) + static_cast<size_t>(w)].area == y;
+          if (!way) continue;
+          seen[b] = true;
+          stack.push_back(static_cast<int32_t>(b));
+        }
+      }
+      return seen;
+    };
+    const std::vector<bool> from_main = spread(areas[parts[0][0]], true);
+    gl::LabTable bt{"where the largest part meets one it cannot reach (areas touching, no way)",
+                    {"part", "from area (box)", "to area (box)"},
+                    {}};
+    const auto box = [&](size_t a) {
+      const sv::Q3AasArea& r = built.areas[a];
+      char text[96];
+      std::snprintf(text, sizeof text, "%zu (%.0f %.0f %.0f .. %.0f %.0f %.0f)", a, r.mins.x,
+                    r.mins.y, r.mins.z, r.maxs.x, r.maxs.y, r.maxs.z);
+      return std::string(text);
+    };
+    for (size_t k = 1; k < parts.size() && k < 6; ++k) {
+      if (reaches[parts[0][0]][parts[k][0]]) continue;
+      const std::vector<bool> to_part = spread(areas[parts[k][0]], false);
+      int rows = 0;
+      for (size_t a = 1; a < n && rows < 6; ++a) {
+        if (!from_main[a] || to_part[a]) continue;
+        for (size_t b = 1; b < n && rows < 6; ++b) {
+          if (!to_part[b] || from_main[b]) continue;
+          const sv::Q3AasArea &ra = built.areas[a], &rb = built.areas[b];
+          if (ra.mins.x > rb.maxs.x + 1 || rb.mins.x > ra.maxs.x + 1 || ra.mins.y > rb.maxs.y + 1 ||
+              rb.mins.y > ra.maxs.y + 1 || ra.mins.z > rb.maxs.z + 1 || rb.mins.z > ra.maxs.z + 1)
+            continue;
+          bt.rows.push_back({std::to_string(k), box(a), box(b)});
+          ++rows;
+        }
+      }
+    }
+    if (!bt.rows.empty()) lab.table(bt);
+  }
+  lab.metric(prefix + ".parts", static_cast<double>(parts.size()), "count");
   lab.metric(prefix + ".places", static_cast<double>(places.size()), "count");
   lab.metric(prefix + ".unplaced", unplaced, "count");
   lab.metric(prefix + ".routed-share", pairs > 0 ? static_cast<double>(routed) / pairs : 1,
@@ -574,7 +666,8 @@ void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped)
     for (int step = 0; step < 200 && area > 0 && area != goal; ++step) {
       int32_t time = 0, way = 0;
       if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way) || way <= 0) {
-        t.rows.push_back({which, std::to_string(step), "no route", corner(at), "-", "-"});
+        t.rows.push_back({which, std::to_string(step), "no route", corner(at),
+                          std::to_string(area) + ">" + std::to_string(goal), "-"});
         return;
       }
       const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
@@ -697,10 +790,16 @@ void run(gl::Lab& lab) {
              ") is open to the void");
   }
 
-  // The areas, stored and read back.
+  // The areas, stored and read back, stamped with the map file's checksum as a match start
+  // stamps them, so a written bot map is one a match takes.
+  std::string bsp_file;
+  int32_t checksum = 0;
+  if (lb::packs_reader(pack, lab.arg("files"))("maps/" + name + ".bsp", bsp_file))
+    checksum = static_cast<int32_t>(
+        sv::md4_word({reinterpret_cast<const uint8_t*>(bsp_file.data()), bsp_file.size()}));
   sv::Q3BotAreas built;
   const auto areas_began = std::chrono::steady_clock::now();
-  if (!sv::q3_botmap_areas(space, 0, built, error)) {
+  if (!sv::q3_botmap_areas(space, checksum, built, error)) {
     lab.fail("no areas are made for " + name + ": " + error,
              "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
     return;

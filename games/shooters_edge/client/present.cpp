@@ -101,6 +101,89 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
          &out.gunkick);
 }
 
+void add_stride_cvars(ge::console::Cvars& c, StrideSettings& out) {
+  c.bind({.name = "v_stride",
+          .fallback = "0",
+          .flags = ge::console::kArchive,
+          .help = "Whether your view walks as in Quake III Arena: a bob with each step that tips "
+                  "and rolls the view, and a lean as you run, in place of the game's own bob.",
+          .kind = ge::console::CvarKind::boolean,
+          .values = "0: the game's own bob (the default); 1: the Quake III Arena walk",
+          .related = "v_stride_gun v_bob"},
+         &out.view);
+  c.bind({.name = "v_stride_gun",
+          .fallback = "0",
+          .flags = ge::console::kArchive,
+          .help = "Whether your weapon sways with your steps as in Quake III Arena.",
+          .kind = ge::console::CvarKind::boolean,
+          .values = "0: the game's own (the default); 1: the Quake III Arena sway",
+          .related = "v_stride"},
+         &out.gun);
+  struct Feel {
+    const char* name;
+    const char* fallback;
+    const char* help;
+    double max;
+    double* at;
+  };
+  const Feel feel[] = {
+      {"v_stride_up", "0.005", "How far your eye rises with each step, per unit of speed.", 0.05,
+       &out.up},
+      {"v_stride_pitch", "0.002", "How far each step tips your view, per unit of speed.", 0.05,
+       &out.pitch},
+      {"v_stride_roll", "0.002", "How far each step rolls your view, per unit of speed.", 0.05,
+       &out.roll},
+      {"v_stride_runpitch", "0.002",
+       "How far running forward tips your view down, per unit of "
+       "speed.",
+       0.05, &out.run_pitch},
+      {"v_stride_runroll", "0.005", "How far running sideways rolls your view, per unit of speed.",
+       0.05, &out.run_roll},
+  };
+  for (const Feel& f : feel)
+    c.bind({.name = f.name,
+            .fallback = f.fallback,
+            .flags = ge::console::kArchive,
+            .help = f.help,
+            .min = 0,
+            .max = f.max,
+            .values = "0: none; 0..0.05: that much (Quake III Arena's is the default)",
+            .related = "v_stride"},
+           f.at);
+}
+
+void stride_pose(const StrideSettings& st, ge::classic::StrideClock& clock, sh::Vec3f velocity,
+                 sh::Vec3f view_angles, bool on_ground, bool walk, double dt, double motion,
+                 ge::camera::Pose& pose) {
+  if (!st.view && !st.gun) return;
+  clock.step(dt * 1000, sh::length({velocity.x, velocity.y, 0}), on_ground, false, false);
+  if (!st.view || !walk) return;
+  ge::classic::StrideIn in;
+  in.velocity = velocity;
+  in.view_angles = view_angles;
+  in.cycle = clock.cycle();
+  const ge::classic::StrideMotion m =
+      ge::classic::stride_motion(in, {.run_pitch = static_cast<float>(st.run_pitch),
+                                      .run_roll = static_cast<float>(st.run_roll),
+                                      .bob_up = static_cast<float>(st.up),
+                                      .bob_pitch = static_cast<float>(st.pitch),
+                                      .bob_roll = static_cast<float>(st.roll)});
+  pose.pitch -= m.angles.x * kDeg * motion;  // the map's pitch is down, the pose's up
+  pose.roll += m.angles.z * kDeg * motion;
+  pose.eye.y += m.lift * ge::brush::kUnitM * motion;
+}
+
+std::array<float, 3> stride_gun_angles(const StrideSettings& st,
+                                       const ge::classic::StrideClock& clock, sh::Vec3f velocity,
+                                       bool dead, double t, double motion) {
+  if (!st.gun || dead) return {0, 0, 0};
+  const float floor_speed = sh::length({velocity.x, velocity.y, 0});
+  const std::array<float, 3> a =
+      ge::classic::stride_gun_sway(floor_speed, clock.cycle(), static_cast<int32_t>(t * 1000));
+  const auto m = static_cast<float>(motion);
+  return {a[0] * m, a[1] * m, a[2] * m};
+}
+
 void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   static const ge::camera::FirstPersonRow kClassic =
       ge::camera::classic_first_person(ge::brush::kUnitM);
@@ -160,6 +243,10 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   // degrees, roll 0.1, at 1, 2 and 0.5 radians a second of the game's clock by default).
   const bool intermission = l.campaign_host != nullptr && l.campaign.end != LevelEnd::none;
   if (intermission) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
+  // The stride view (v_stride) walks the eye in place of the rig's bob and strafe roll; the rules'
+  // own view (Quake II's) keeps its own.
+  const bool striding = v.stride.view && !me.rules_view && !intermission;
+  if (striding) row.bob = row.roll_angle = 0;
   ge::camera::Subject s = subject_of(l, row);
   if (v.viewheight_m > 0 && !me.rules_view) row.eye_stand_m = v.viewheight_m;
   // The eye's place between the last two states, one server frame behind.
@@ -257,6 +344,8 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   ge::render::FrameView view;
   view.time_s = t;
   v.pose = ge::camera::frame_first_person(row, s, v.eyes, dt, v.motion);
+  stride_pose(v.stride, v.stride_clock, me.velocity, me.v_angle, me.on_ground, striding && !me.dead,
+              dt, v.motion, v.pose);
   if (me.rules_view) {  // the rules' kick angles, and the eye moved across by their offset
     const ge::camera::Vec3 o = engine_point({0, 0, 0}),
                            d = engine_point({v.offset.x, v.offset.y, 0});

@@ -413,7 +413,67 @@ void read_rest(const std::vector<std::string_view>& w, Said& out) {
   }
 }
 
+namespace {
+
+// A place read off a line, kept only where it is one: a score in brackets ("lost [0-1]") is no
+// place; the words of the line's chatter ("you take", "enemy at/has:", "friendly:", "position
+// secured!") are taken out of it; a speaker's short tag before his status ("spc 147/100/sg:25
+// pent", "x 0/73 rl:43") is his name, not where he is. With nothing left, the item the line
+// names is the place ("camping ya rl:80", "quad lost [0-1]").
+void keep_real_place(std::string_view text, Said& out) {
+  if (out.loc.empty()) return;
+  const std::string t = fold_phrases(normalise(text));
+  const std::vector<std::string_view> all = words_of(t);
+  std::string_view tag;  // a short first word right before a status word
+  if (all.size() >= 2 && all[0].size() <= 3 && !item_word(all[0]) && !weapon_word(all[0])) {
+    SayStatus scratch;
+    if (read_status(all[1], scratch)) tag = all[0];
+  }
+  const size_t dash = out.loc.find('-');
+  if (dash != std::string::npos && dash > 0 && is_digits(out.loc.substr(0, dash)) &&
+      is_digits(out.loc.substr(dash + 1)))
+    out.loc.clear();
+  static constexpr std::array<std::string_view, 18> kNotPlaces = {
+      "you",     "take",     "get",       "has",    "heh",       "friendly",
+      "team",    "position", "available", "threat", "discharge", "camping",
+      "secured", "enemy",    "x",         "armour", "armor",     "now"};
+  std::string kept;
+  std::string_view rest = out.loc;
+  while (!rest.empty()) {
+    const size_t sp = rest.find(' ');
+    std::string_view word = rest.substr(0, sp);
+    rest = sp == std::string_view::npos ? std::string_view() : rest.substr(sp + 1);
+    while (!word.empty() && (word.back() == ':' || word.back() == '!' || word.back() == '?' ||
+                             word.back() == '.' || word.back() == ','))
+      word.remove_suffix(1);
+    if (word.empty() || word == tag) continue;
+    bool chatter = false;
+    for (std::string_view k : kNotPlaces) chatter = chatter || word == k;
+    if (!chatter) kept += (kept.empty() ? "" : " ") + std::string(word);
+  }
+  if (kept.empty())
+    for (std::string_view x : all)
+      if (item_word(x)) {
+        kept = std::string(as_item(x));
+        break;
+      }
+  out.loc = kept;
+}
+
+// The line read (`parse_say` less its place check).
+Said parse_said(std::string_view text);
+
+}  // namespace
+
 Said parse_say(std::string_view text) {
+  Said out = parse_said(text);
+  keep_real_place(text, out);
+  return out;
+}
+
+namespace {
+
+Said parse_said(std::string_view text) {
   Said out;
   std::string t = fold_phrases(normalise(text));
   // The place: the first bracketed run, taken out of the words.
@@ -609,6 +669,8 @@ Said parse_say(std::string_view text) {
 
   return out;
 }
+
+}  // namespace
 
 bool split_team_line(std::string_view line, std::string& name, std::string& text) {
   if (line.empty() || line[0] != '(') return false;
