@@ -22,6 +22,7 @@
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "shooters_edge/client/demo_rows.hpp"
 #include "shooters_edge/client/demo_write.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
@@ -252,4 +253,39 @@ TEST(missing_folders_and_unknown_modes_are_refused) {
              "--store=" + (root / "s").string()},
             out, root) == 0);  // the fixture's one player reads as solo
   CHECK_MSG(out.find("halls") != std::string::npos, out);
+}
+
+TEST(locs_name_the_places_mates_say_in_the_rows) {
+  // A mate sees an enemy "at bridge stairs"; only a --locs folder's halls.loc ("bridge-low")
+  // puts that place in the rows (the newest named place's inputs, fresh).
+  const fs::path root = setup();
+  fs::remove_all(root / "demos");
+  cl::DemoScript script = cl::loop_script("halls", {256, 192, 24}, 120, 600);
+  script.printed.push_back({50, "(mate): enemy at bridge stairs\n"});
+  write(root / "demos" / "talk.qwd", cl::write_client_demo(script));
+  fs::create_directories(root / "locs");
+  std::ofstream(root / "locs" / "halls.loc") << "4096 1536 192 bridge$loc_name_separatorlow\n";
+  const auto fresh_rows = [&](const std::string& store, const std::string& flag) {
+    std::string out;
+    std::vector<std::string> args = {"bots", "train", (root / "demos").string(),
+                                     "--store=" + (root / store).string(), "--no-train"};
+    if (!flag.empty()) args.push_back(flag);
+    CHECK_MSG(run(args, out, root) == 0, out);
+    int64_t fresh = 0;
+    for (const auto& e : fs::recursive_directory_iterator(root / store / "rows")) {
+      if (e.path().extension() != ".gerows") continue;
+      std::ifstream f(e.path(), std::ios::binary);
+      const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), {});
+      cl::RowSet rows;
+      std::string error;
+      CHECK_MSG(cl::read_rows(bytes, rows, error), error);
+      const size_t spot = size_t{ge::shooterbots::kNetInputs - ge::shooterbots::kNetSpotInputs};
+      for (int64_t r = 0; r < rows.rows(); ++r)
+        fresh += rows.views[static_cast<size_t>(r) * ge::shooterbots::kNetInputs + spot] > 0;
+    }
+    return fresh;
+  };
+  CHECK(fresh_rows("without", "") == 0);
+  CHECK(fresh_rows("with",
+                   "--locs=" + (root / "nowhere").string() + "," + (root / "locs").string()) > 0);
 }

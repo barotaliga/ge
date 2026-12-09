@@ -32,6 +32,8 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/cli/archive_source.hpp"
 #include "shooters_edge/cli/bots_keys.hpp"
 #include "shooters_edge/cli/spec.hpp"
@@ -198,10 +200,10 @@ bool mode_word(const std::string& m) {
 // `game` the game folder the server ran (`fortress`, `ctf`, `arena`; `qw` for deathmatch on most
 // servers), lower case, "" when the recording does not say. A multiview recording's players go to
 // `multiview` (their keys guessed later, by the keys model: `guess_tracks`); with no `multiview`
-// it is refused.
+// it is refused. `locs` gives a map's place names (`Maps::locs`) to find the places mates name.
 bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
-               std::string& game, std::string& error,
-               std::vector<cl::MvTrack>* multiview = nullptr) {
+               std::string& game, std::string& error, std::vector<cl::MvTrack>* multiview = nullptr,
+               const cl::RowLocs& locs = {}) {
   game.clear();
   ge::replay::StreamReader r;
   ge::replay::CommandLayout layout;
@@ -242,7 +244,7 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
   }
   mode = mode_of(demo, game);
   cl::RowRead read;
-  if (!cl::demo_row_tracks(demo, read, error)) return false;
+  if (!cl::demo_row_tracks(demo, read, error, locs)) return false;
   tracks = std::move(read.tracks);
   return true;
 }
@@ -320,6 +322,27 @@ struct Maps {
     };
     if (ge::vfs::unpack_one(std::move(bytes), one, error, pick)) return std::move(one.bytes);
     return {};
+  }
+
+  // A map's place names, for the places mates name: `<dir>/<name>.loc` in the first `--locs`
+  // folder holding one, else the install's own `locs/<name>.loc`. None: `out` stays empty.
+  void locs(const std::string& name, sh::Locs& out) {
+    std::stringstream dirs(ctx.flag("locs"));
+    for (std::string dir; std::getline(dirs, dir, ',');) {
+      std::vector<uint8_t> text;
+      if (dir.empty() || !read_bytes(fs::path(dir) / (name + ".loc"), text)) continue;
+      if (ge::classic::parse_locs(
+              std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out) > 0)
+        return;
+    }
+    if (!opened) {
+      opened = true;
+      game_files(ctx, "q1", files, open_error);
+    }
+    if (open_error.empty()) ge::classic::content::open_locations(files, name, out);
+  }
+  cl::RowLocs row_locs() {
+    return [this](const std::string& name, sh::Locs& out) { locs(name, out); };
   }
 
   const sh::MoveWorld* get(const std::string& name, std::string& error) {
@@ -716,7 +739,8 @@ int cmd_train(gc::Ctx& ctx) {
       std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
       std::vector<cl::MvTrack> multiview;
-      if (!tracks_of(std::move(bytes), tracks, mode, game, error, guess ? &multiview : nullptr)) {
+      if (!tracks_of(std::move(bytes), tracks, mode, game, error, guess ? &multiview : nullptr,
+                     maps.row_locs())) {
         skip(f, error);
         continue;
       }
@@ -820,9 +844,9 @@ int cmd_train(gc::Ctx& ctx) {
       std::string error, mode, game;
       std::vector<cl::RowTrack> tracks;
       std::vector<cl::MvTrack> multiview;
-      const bool opened =
-          read_recording(e.file, net, bytes) &&
-          tracks_of(std::move(bytes), tracks, mode, game, error, guess ? &multiview : nullptr);
+      const bool opened = read_recording(e.file, net, bytes) &&
+                          tracks_of(std::move(bytes), tracks, mode, game, error,
+                                    guess ? &multiview : nullptr, maps.row_locs());
       if (opened && !multiview.empty()) guess_tracks(maps, *guess, multiview, tracks, error);
       const sh::MoveWorld* world = opened ? maps.get(e.map, error) : nullptr;
       if (world == nullptr) {
@@ -1004,6 +1028,9 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"map-dirs", "<dir,dir>",
          "folders (and their subfolders) searched for a map the install lacks: <name>.bsp, or "
          "an archive named for it (.pak, .pk3, .zip, .7z, .rar, .lzh, .tar.gz, ...)"},
+        {"locs", "<dir,dir>",
+         "folders of <map>.loc place-name files, to find the places mates name in team lines "
+         "(else the install's locs/)"},
         {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
         {"games", "<a,b>",
          "only recordings whose server ran one of these game folders (qw, team, kteams: "

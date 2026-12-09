@@ -147,14 +147,14 @@ bool find_said_place(const std::vector<NamedSpot>& spots, const sb::Said& said,
   if (nearest([&](const NamedSpot& n) { return !n.item && fold_word(n.name) == word; }))
     return true;
   if (nearest([&](const NamedSpot& n) { return n.item && n.name == word; })) return true;
-  // An item's word the place begins with ("rawater": the red armour's), or one of the longer
-  // words people use for an item ("megamid": the mega's).
+  // An item's word the place begins with ("rawater": the red armour's), or one of the other
+  // words people use for an item ("megamid": the mega's; "666" the pentagram, "100h" the mega).
   struct Alias {
     std::string_view said, item;
   };
-  static constexpr Alias kAliases[] = {{"mega", "mh"},    {"red", "ra"},       {"yellow", "ya"},
-                                       {"green", "ga"},   {"lightning", "lg"}, {"rocket", "rl"},
-                                       {"launcher", "rl"}};
+  static constexpr Alias kAliases[] = {{"mega", "mh"},     {"red", "ra"},       {"yellow", "ya"},
+                                       {"green", "ga"},    {"lightning", "lg"}, {"rocket", "rl"},
+                                       {"launcher", "rl"}, {"666", "pent"},     {"100h", "mh"}};
   std::string item;
   for (const Alias& a : kAliases)
     if (word.compare(0, a.said.size(), a.said) == 0) item = a.item;
