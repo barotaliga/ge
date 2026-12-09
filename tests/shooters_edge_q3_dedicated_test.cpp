@@ -834,6 +834,42 @@ TEST(a_configs_chain_of_its_own_settings_rotates_the_maps) {
   ge::test::clear_dir(root);
 }
 
+// sv_mapstart's lines run once the server's first map is up and again after each map a `map`
+// line starts, never for a ladder's arena (it seats its own bots) nor a map the rotation turns to.
+TEST(the_map_start_lines_run_once_a_map_line_starts_a_match) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_mapstart";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.offline = true;
+  c.created["sv_mapstart"] = "kick allbots;set nextmap \"map yard\"";
+  const gs::ServerGame& game = q3_dedicated_game();
+  std::string error;
+  void* g = game.create(c, error);
+  CHECK_MSG(g != nullptr, error);
+  if (g == nullptr) return;
+  const auto next = [&] { return q3_dedicated_serve(g).game->set.next_map; };
+  const auto settle = [&] {
+    for (int i = 0; i < 4; i++) game.frame(g);
+  };
+  settle();
+  CHECK_MSG(next() == "map yard", next());
+  CHECK(game.console(g, "set nextmap \"\""));
+  settle();
+  CHECK(next().empty());  // run once, not each frame
+  CHECK(game.console(g, "map yard"));
+  settle();
+  CHECK_MSG(next() == "map yard", next());
+  CHECK(game.console(g, "set nextmap \"\""));
+  CHECK(game.console(g, "spmap hall"));
+  settle();
+  CHECK(next().empty());
+  game.destroy(g);
+  ge::test::clear_dir(root);
+}
+
 // The match log is a file in the base folder, added to match after match; another name moves
 // it, an empty one keeps none; and every player is told how long a fixed step is.
 TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {

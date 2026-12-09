@@ -2606,6 +2606,15 @@ room round it and burning where it lands (`engine/render/beam.hpp`, `beams.hpp`,
   `mark_glows`: each glowing mark a light off the wall by its heat and size, the near ones merged
   into one). A scorch's ember stays dull (`ember_level`, under kEmberKeys). A slug's hit and a big
   energy ball's burst press the same melt (`press_glow`, a `GlowMark`'s size and glow time).
+- **Burns under the see-through, ribbons over it.** The burns (scorches, melts, a beam's line,
+  blood's paint) are part of the surface they lie on; the ribbons are light in the air. A frame
+  that draws the ribbons after its particles and its smoke (so a beam is not hidden in a cloud it
+  shines through) draws the burns as a pass of their own, "burns", right after the opaque world
+  (`encode_beams(..., BeamParts::burns)`), and the ribbons later (`BeamParts::ribbons`). Burns drawn
+  after the smoke are painted over it: a pool of blood showed through a grenade's smoke that hid
+  the body that bled it. The `gpu-explosion` lab's `stain` view holds the order (blood bled before
+  a blast, hidden behind its smoke and seen in front of it; `stain.behind-seen` near 0,
+  `stain.before-seen` near 1).
 - **Presets.** `arc` (one thick, nearly straight channel in a violet-blue sheath, struck 30
   times a second), `bolt` (a jagged forking channel, struck 14 times a second with a bright
   flash each), `braid` (three thin strands wound round each other, cyan, crackling at 40 a

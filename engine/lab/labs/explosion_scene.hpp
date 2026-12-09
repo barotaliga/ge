@@ -94,8 +94,10 @@ struct Scene {
   ge::detail::DecalPool marks = ge::detail::make_pool(kYardMarks);
   std::vector<gr::LocalLight> lamps;  // this frame's flashes
   std::vector<gr::BurnVertex> burns;  // this frame's marks
-  uint32_t flashes = 0, marked = 0;   // the last frame's lights and marks
-  bool flash = true;                  // the blasts' flashes handed to the lights (a lab's own)
+  // Marks a view lays before any blast goes off (blood on the floor), pressed under the scorches.
+  std::vector<ge::detail::DecalAt> stains;
+  uint32_t flashes = 0, marked = 0;  // the last frame's lights and marks
+  bool flash = true;                 // the blasts' flashes handed to the lights (a lab's own)
   ge::gpu::Target out;
   uint32_t w = 0, h = 0;
 };
@@ -143,7 +145,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   s.faces = yard_faces();
   s.receivers = ge::detail::bin_receivers(s.faces, 8);  // s is not moved: the pointer holds
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
-  s.rec.init(d, "gpu-explosion.timer", 10);
+  s.rec.init(d, "gpu-explosion.timer", 16);
   s.out = ge::gpu::create_target(d, "gpu-explosion.final", w, h);
   return true;
 }
@@ -168,12 +170,15 @@ struct Timed {
   gl::Picture pic;
   double ms = 0;        // the explosions pass on the GPU (its timestamps), else the frame's wall
   double frame_ms = 0;  // every pass on the GPU
+  double span_ms = 0;   // the frame on the GPU, its first pass's start to its last's end
 };
 
 // The marks of `blasts` at `now_s`: the pool pressed afresh with each one's scorch that has gone
 // off by then (in the order given), so the marks are a function of the blasts and the moment.
 inline void mark_blasts(Scene& s, const std::vector<gr::Blast>& blasts, double now_s) {
   s.marks = ge::detail::make_pool(kYardMarks);
+  for (const ge::detail::DecalAt& d : s.stains)
+    if (d.now_s <= now_s) ge::detail::place_decal(s.marks, s.receivers, d);
   for (const gr::Blast& b : blasts)
     if (b.born_s <= now_s) gr::press_scorch(s.marks, s.receivers, b);
   gr::mark_burns(s.marks, now_s, {}, s.burns);
@@ -208,9 +213,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::encode_terrain_depth(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_terrain(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
-  gr::encode_beams(s.beams, s.pipelines, s.rec, e, s.targets, s.frame);  // the marks
+  // The marks (blood, scorches) under everything see-through; a beam's ribbons over the smoke.
+  gr::encode_beams(s.beams, s.pipelines, s.rec, e, s.targets, s.frame, gr::BeamParts::burns);
   gr::encode_particles(s.particles, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_explosions(s.explosions, s.pipelines, s.rec, e, s.targets, s.frame);
+  gr::encode_beams(s.beams, s.pipelines, s.rec, e, s.targets, s.frame, gr::BeamParts::ribbons);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);
   s.rec.end_frame(e);
   wgpu::CommandBuffer c = e.Finish();
@@ -229,6 +236,8 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
       const gr::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
       if (p.gpu_ms == p.gpu_ms) out.frame_ms += p.gpu_ms;  // NaN: not measured
       if (p.name == "explosions") out.ms = p.gpu_ms;
+      if (p.gpu_ms == p.gpu_ms && p.gpu_start_ms == p.gpu_start_ms)
+        out.span_ms = std::max(out.span_ms, p.gpu_start_ms + p.gpu_ms);
     }
   }
   return out;
