@@ -718,8 +718,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.create.slots | the twelve player slots | each `Open`, `Bot` or `----`, a bot's name beside it (a click opens SELECT BOT), a team (`Blue` / `Red`) in a team game; the first is `Human` | done | the BOTS page's eleven places beside the player's, each OPEN, ---- or a bot of the packs' lists by name, the arena's own at first, a team game's sides by halves (`fill_host_bots`, games/shooters_edge/q3/menu/q3_pages.cpp); a place's side is not picked by hand and the bot is picked from a list, not SELECT BOT's heads |
 | menu.create.mappic | the picked map's picture and name | beside the options | missing | rank 3: no picture |
 | menu.create.fight | `FIGHT` | the match started: the map, then each bot added with its skill and team, the player's team joined | done | START hands the game's own server `sv_mapstart` (`MenuTable::host_rules`), run once the map is up: the last match's bots let go, each bot added at its skill and side (games/shooters_edge/q3/net/q3_dedicated.cpp, tests/shooters_edge_q3_dedicated_test.cpp); the player's own side is not asked |
-| menu.selectbot.page | `SELECT BOT` | a grid of the bots' heads and names, sixteen a page | missing | rank 2: no such page (`docs/goals/M74g.md` § Left) |
-| menu.selectbot.buttons | the arrows, `BACK`, `ACCEPT` | the next page, back, or the bot taken for the slot | missing | rank 2: with the page |
+| menu.selectbot.page | `SELECT BOT` | a grid of the bots' heads and names, sixteen a page | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (`fill_select_bot`, page `selectbot`, opened by ENTER on a place), drawn by `q3_look.cpp` (`draw_bot_row`) |
+| menu.selectbot.buttons | the arrows, `BACK`, `ACCEPT` | the next page, back, or the bot taken for the slot | done | `games/shooters_edge/q3/menu/q3_pages.cpp` (`act_q3`: a head, the arrows, ACCEPT; BACK the shared way back) |
 | menu.setup.page | `SETUP` | the column of setup's rows between two frames | done | P, L |
 | menu.setup.player | `PLAYER` | opens PLAYER SETTINGS | done | P |
 | menu.setup.controls | `CONTROLS` | opens CONTROLS | done | P |

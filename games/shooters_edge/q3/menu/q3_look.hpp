@@ -145,6 +145,15 @@ struct Q3LevelsShown {
   std::string player_head;  // the player's head picture by `model`, no extension
 };
 Q3LevelsShown& q3_levels_shown();
+// SELECT BOT's grid as the pages fill it, for the look: each shown bot's head picture (no
+// extension; "" none known) and name, by the page's `pick<n>` rows; the bot picked for the place
+// and the names already seated in the other places (drawn red).
+struct Q3BotsShown {
+  std::vector<std::pair<std::string, std::string>> heads;
+  std::string picked;
+  std::vector<std::string> seated;
+};
+Q3BotsShown& q3_bots_shown();
 // A medal's count as the level page writes it under its picture: "" for one, thousands as `k`
 // and millions as `m`.
 std::string q3_medal_count(int n);
@@ -168,6 +177,7 @@ struct Q3Layout {
   int back = -1;       // the item drawn as the way back's picture; -1: none
   int player = -1;     // CHOOSE LEVEL's item drawn as the player's head and name; -1: none
   int fight = -1;      // DIFFICULTY's FIGHT, drawn as the packs' picture; -1: none
+  bool bots = false;   // SELECT BOT: the `pick<n>` rows a grid of heads, the arrows and ACCEPT
   std::vector<ge::ui::Rect> items;  // index for index with the page's items; empty: not shown
 };
 Q3Layout layout_q3(const ge::ui::Menu& menu, const Q3MenuArt& art, const OwnLookFrame& frame);

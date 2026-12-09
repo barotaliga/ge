@@ -250,7 +250,14 @@ constexpr Entry slot_row(std::string_view id) {
           .id = id,
           .text = "PLAYER",
           .kind = ItemKind::choice,
-          .hint = "OPEN for a person to join, ---- shut, or the bot that plays here."};
+          .hint =
+              "OPEN for a person to join, ---- shut, or the bot that plays here; ENTER "
+              "picks the bot by its head.",
+          .opens = "selectbot"};
+}
+// One of SELECT BOT's sixteen heads (`fill_select_bot` names it; empty past the last bot).
+constexpr Entry pick_row(std::string_view id) {
+  return {.page = "selectbot", .id = id, .text = "", .kind = ItemKind::action, .hint = "This bot."};
 }
 constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
   return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
@@ -392,6 +399,29 @@ constexpr Entry kQ3[] = {
     slot_row("slot10"),
     slot_row("slot11"),
     leave("hostbots"),
+
+    // SELECT BOT: the packs' bots by head, sixteen a page; a head picked and ACCEPT seats it in
+    // the place the page was opened from (`act_q3`, `fill_select_bot`).
+    pick_row("pick1"),
+    pick_row("pick2"),
+    pick_row("pick3"),
+    pick_row("pick4"),
+    pick_row("pick5"),
+    pick_row("pick6"),
+    pick_row("pick7"),
+    pick_row("pick8"),
+    pick_row("pick9"),
+    pick_row("pick10"),
+    pick_row("pick11"),
+    pick_row("pick12"),
+    pick_row("pick13"),
+    pick_row("pick14"),
+    pick_row("pick15"),
+    pick_row("pick16"),
+    {.page = "selectbot", .id = "prev", .text = "<", .hint = "The bots before."},
+    {.page = "selectbot", .id = "next", .text = ">", .hint = "The bots after."},
+    {.page = "selectbot", .id = "accept", .text = "ACCEPT", .hint = "The bot takes the place."},
+    leave("selectbot"),
 
     // CHOOSE LEVEL: the single-player arenas by tier (`fill_levels` fills the four rows).
     {.page = "single",
@@ -621,6 +651,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
     {"hostbots", "GAME SERVER"},
+    {"selectbot", "SELECT BOT"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
@@ -1034,6 +1065,103 @@ void fill_main(const Host& host, const ge::ui::Page& page) {
   if (!q3_error_kept(*host.console).empty()) host.console->insert("menu_own error\n");
 }
 
+// SELECT BOT's place and page: the GAME SERVER row it was opened from, the first bot shown.
+struct SelectBot {
+  std::string slot;
+  size_t first = 0;
+};
+SelectBot& select_bot() {
+  static SelectBot s;
+  return s;
+}
+constexpr size_t kHeadsShown = 16;
+
+std::vector<std::string> bot_names(const Host& host) {
+  return host.files != nullptr ? q3_bot_names(*host.files, setting(host, "g_botsfile"))
+                               : std::vector<std::string>();
+}
+
+// SELECT BOT's heads from the first shown on, the arrows dimmed at the ends, ACCEPT once a bot
+// is picked.
+void fill_select_bot(const Host& host, ge::ui::Page& page) {
+  if (page.id != "selectbot") return;
+  const std::vector<std::string> names = bot_names(host);
+  Q3BotsShown& shown = q3_bots_shown();
+  SelectBot& at = select_bot();
+  shown.heads.clear();
+  for (size_t k = 0; k < kHeadsShown; k++) {
+    ge::ui::Item* it = page.find("pick" + std::to_string(k + 1));
+    const size_t n = at.first + k;
+    const std::string name = n < names.size() ? names[n] : std::string();
+    std::string head;
+    if (!name.empty() && host.files != nullptr)
+      head = q3_head_picture(*host.files,
+                             q3_bot_model(*host.files, name, setting(host, "g_botsfile")));
+    shown.heads.emplace_back(std::move(head), name);
+    if (it == nullptr) continue;
+    it->text = name;
+    it->disabled = name.empty();
+  }
+  if (ge::ui::Item* prev = page.find("prev")) prev->disabled = at.first == 0;
+  if (ge::ui::Item* next = page.find("next"))
+    next->disabled = at.first + kHeadsShown >= names.size();
+  if (ge::ui::Item* accept = page.find("accept")) accept->disabled = shown.picked.empty();
+}
+
+// SELECT BOT's rows, kept by this game: opened from a place of GAME SERVER (its bot picked, the
+// others' bots marked seated, the page of heads that holds it shown); a head picked; the arrows;
+// ACCEPT puts the bot in the place and goes back.
+bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  SelectBot& at = select_bot();
+  Q3BotsShown& shown = q3_bots_shown();
+  const auto bot_in = [](const ge::ui::Item& it) {
+    return it.choice >= 2 && static_cast<size_t>(it.choice) < it.choices.size()
+               ? it.choices[static_cast<size_t>(it.choice)]
+               : std::string();
+  };
+  if (e.page == "hostbots" && e.item.starts_with("slot")) {
+    const ge::ui::Page* bots = menu.page("hostbots");
+    if (bots == nullptr) return false;
+    at.slot = e.item;
+    shown.picked.clear();
+    shown.seated.clear();
+    for (const ge::ui::Item& it : bots->items) {
+      if (!it.id.starts_with("slot")) continue;
+      if (it.id == e.item)
+        shown.picked = bot_in(it);
+      else if (std::string who = bot_in(it); !who.empty())
+        shown.seated.push_back(std::move(who));
+    }
+    const std::vector<std::string> names = bot_names(host);
+    const auto found = std::find(names.begin(), names.end(), shown.picked);
+    at.first = found == names.end()
+                   ? 0
+                   : static_cast<size_t>(found - names.begin()) / kHeadsShown * kHeadsShown;
+    return true;
+  }
+  if (e.page != "selectbot") return false;
+  ge::ui::Page* page = menu.page("selectbot");
+  if (page == nullptr) return false;
+  if (e.item.starts_with("pick")) {
+    if (const ge::ui::Item* it = page->find(e.item)) shown.picked = it->text;
+  } else if (e.item == "prev") {
+    at.first -= std::min(at.first, kHeadsShown);
+  } else if (e.item == "next") {
+    at.first += kHeadsShown;
+  } else if (e.item == "accept") {
+    if (ge::ui::Page* bots = menu.page("hostbots"))
+      if (ge::ui::Item* slot = bots->find(at.slot))
+        for (size_t i = 2; i < slot->choices.size(); i++)
+          if (same_letters(slot->choices[i], shown.picked)) slot->choice = static_cast<int>(i);
+    menu.close();
+    return true;
+  } else {
+    return false;
+  }
+  fill_select_bot(host, *page);
+  return true;
+}
+
 void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_main(host, page);
   fill_cinematics(host, page);
@@ -1045,6 +1173,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_in_game(page);
   fill_host(host, page);
   fill_host_bots(host, page, host_picked());
+  fill_select_bot(host, page);
 }
 
 // GAME SERVER offers a map for the game type its row shows when the packs' arena lists say the
@@ -1150,6 +1279,7 @@ const MenuTable& q3_menu() {
                                .own_screen = &q3_own_screens(),
                                .host_map = host_offers,
                                .fill = fill_pages,
+                               .act = act_q3,
                                .host_rules = host_rules,
                                .controls = kQ3Controls};
   return table;

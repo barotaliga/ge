@@ -49,10 +49,11 @@ struct Q3ServeBots {
 };
 
 // The bots made ready on `serve` (opened, its match made): their settings read from `settings`
-// (the server's console, bound to the match's settings), the roster from `read`.
+// (the server's console, bound to the match's settings), the roster from `read`; the bot maps
+// built from map files kept under `folder`, the game's own folder on disk (empty: none kept).
 void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars& settings,
                         std::function<bool(std::string_view path, std::string& bytes)> read,
-                        server::Q3FileList list = {});
+                        server::Q3FileList list = {}, std::string folder = {});
 // `addbot`'s words after the word: the bot seated in the served match, or false with why in a
 // player's words.
 bool q3_serve_bots_add(Q3ServeBots& b, Q3Serve& serve, std::string_view words, std::string& why);

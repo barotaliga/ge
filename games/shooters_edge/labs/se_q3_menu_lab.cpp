@@ -247,6 +247,16 @@ const Scene kScenes[] = {
      "The bots' skill in the game's five words, then the eleven places beside the player's: the "
      "player's side's five, then the other side's six, each a bot by name, OPEN or shut.",
      "BOT SKILL reads BRING IT ON; BLUE PLAYER 4 is focused and reads Visor; RED PLAYER 7 Sarge."},
+    {"selectbot",
+     {"multi", "host", "hostbots", "selectbot"},
+     "pick7",
+     false,
+     false,
+     "SELECT BOT BY HEAD",
+     "ENTER on a place of GAME SERVER: the packs' bots by head, four by four, each name under its "
+     "head; the place's own bot marked, the bots already seated elsewhere named in red.",
+     "Major's head is marked as the place's; Grunt's name is red; the heads' focus ring pulses "
+     "red (faint at this moment, Doom's); the arrows and ACCEPT under the grid."},
     {"addbots",
      {"game", "addbots"},
      "bot",
@@ -412,6 +422,27 @@ void run(gl::Lab& lab) {
     // DIFFICULTY's rows, as the page's fill lights the skill `g_spSkill` holds.
     if (ui::Page* skill = menu.page("skill"); skill != nullptr)
       for (ui::Item& it : skill->items) it.on = it.id == "skill3";
+    // SELECT BOT's first sixteen bots of the packs, as `fill_select_bot` shows them for the place
+    // Major holds, with Grunt seated in another.
+    if (ui::Page* heads = menu.page("selectbot"); heads != nullptr) {
+      const char* const names[] = {"Anarki", "Biker", "Bitterman", "Bones",   "Crash",  "Daemia",
+                                   "Doom",   "Gorre", "Grunt",     "Hossman", "Hunter", "Keel",
+                                   "Klesk",  "Lucy",  "Major",     "Mynx"};
+      sm::Q3BotsShown& shown = sm::q3_bots_shown();
+      shown.heads.clear();
+      for (size_t k = 0; k < std::size(names); k++) {
+        shown.heads.emplace_back(
+            have_pack ? sm::q3_head_picture(files, sm::q3_bot_model(files, names[k])) : "",
+            names[k]);
+        if (ui::Item* it = heads->find("pick" + std::to_string(k + 1))) {
+          it->text = names[k];
+          it->disabled = false;
+        }
+      }
+      shown.picked = "Major";
+      shown.seated = {"Grunt"};
+      if (ui::Item* prev = heads->find("prev")) prev->disabled = true;
+    }
     // GAME SERVER's bots, as `fill_host_bots` sets them for a team deathmatch.
     if (ui::Page* bots = menu.page("hostbots"); bots != nullptr) {
       const char* const start[] = {"Grunt", "Major", "Visor", "----", "----", "Sarge",

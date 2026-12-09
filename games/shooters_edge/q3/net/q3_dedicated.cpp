@@ -763,10 +763,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     }
     g->said.push_back("The mod's own rules play.");
   } else {
-    q3_serve_bots_open(g->bots, g->serve, g->cvars, recorded_reader(*g),
-                       [files = &g->files](std::string_view dir, std::string_view ext) {
-                         return gc::content::files_as_listed(*files, dir, ext);
-                       });
+    q3_serve_bots_open(
+        g->bots, g->serve, g->cvars, recorded_reader(*g),
+        [files = &g->files](std::string_view dir, std::string_view ext) {
+          return gc::content::files_as_listed(*files, dir, ext);
+        },
+        c.root + "/" + (mod.empty() ? std::string(g->content->base_dir) : mod));
     g->own_bots = true;
   }
   g->cvars.bind({.name = "sv_fps",
