@@ -19,7 +19,9 @@
 //
 // `q3_effects_show` drops what has run out (and whatever was born after `now`, when the clock
 // ran back) and lists the rest in the scene, a burst's light with it: whole for the first half
-// of the burst's life, then falling to nothing.
+// of the burst's life, then falling to nothing (q3_effect_light_reach). The light names its
+// effect, so a glide back in time and a drawer that plays the burst faster fade it with what
+// is drawn.
 //
 // ge:summary Quake III Arena's events turned into effects with a life: bursts, marks, rails
 // ge:keywords q3 effects q3_effects_start q3_effects_show burst mark rail-trail blood plum

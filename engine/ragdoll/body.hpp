@@ -129,6 +129,8 @@ struct Body {
   // and the bone's turn since then.
   std::array<std::array<Vec3, 4>, kMaxBones> shape{};
   std::array<core::Quat, kMaxBones> turn{};
+  // Each bone's capsule radius as fitted (Fit::capsule): the skin's bind goes by it.
+  std::array<double, kMaxBones> capsule{};
   double height = 1;  // the fitted body's height, units
   double t_s = 0;     // since death
   double still_s = 0;

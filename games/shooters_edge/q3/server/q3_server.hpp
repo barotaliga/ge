@@ -104,6 +104,9 @@ struct Q3Server : RulesCommon {
   std::unique_ptr<Q3Game> own;  // the rules' own match (null: a borrowed one)
   Q3Game& game;
   std::shared_ptr<const ge::brush::Map> map;  // null until a map starts
+  // The entity text the level started from: a remixed map's own, else the map file's (empty: the
+  // map file's), which the bots' brains read the level's items from.
+  std::string entities;
   std::unique_ptr<ge::brush::BrushTracer> tracer;
   int32_t time_ms = 0;     // the level's clock
   double host_ms = 0;      // the host's, which the level's follows a rules frame at a time

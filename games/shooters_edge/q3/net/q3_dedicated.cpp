@@ -450,12 +450,10 @@ bool run_own(Game& g, std::string_view line) {
     return true;
   }
   if (g.own_bots && q3_same_word(word, "addbot")) {
+    // No name: a bot of the list no one plays yet, at the skill a bot is given when none is
+    // named (a skill alone picks one: q3/bots/q3_module.cpp).
     std::string why;
-    if (words.size() < 2)
-      g.said.push_back(
-          "addbot seats a bot by its name in the bots' list: addbot <name> [skill 1-5] "
-          "[team] [delay] [altname].");
-    else if (!q3_serve_bots_add(g.bots, g.serve, rest_of(words, 1), why))
+    if (!q3_serve_bots_add(g.bots, g.serve, words.size() < 2 ? "4" : rest_of(words, 1), why))
       g.said.push_back(why);
     return true;
   }
@@ -765,10 +763,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     }
     g->said.push_back("The mod's own rules play.");
   } else {
-    q3_serve_bots_open(g->bots, g->serve, g->cvars, recorded_reader(*g),
-                       [files = &g->files](std::string_view dir, std::string_view ext) {
-                         return gc::content::files_as_listed(*files, dir, ext);
-                       });
+    q3_serve_bots_open(
+        g->bots, g->serve, g->cvars, recorded_reader(*g),
+        [files = &g->files](std::string_view dir, std::string_view ext) {
+          return gc::content::files_as_listed(*files, dir, ext);
+        },
+        c.root + "/" + (mod.empty() ? std::string(g->content->base_dir) : mod));
     g->own_bots = true;
   }
   g->cvars.bind({.name = "sv_fps",

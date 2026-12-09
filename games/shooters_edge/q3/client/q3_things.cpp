@@ -451,7 +451,13 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
            std::any_of(scene.shots.begin(), scene.shots.end(), is);
   };
   for (const Q3SceneLight& l : scene.lights) {
-    if (!listed(l.entity)) light(l.origin, l.reach, l.colour[0], l.colour[1], l.colour[2]);
+    if (listed(l.entity)) continue;
+    // A burst's light fades at the pace its fireball is drawn at, so the two end together.
+    const float reach = l.effect >= 0 && size_t(l.effect) < scene.effects.size()
+                            ? q3_effect_light_reach(scene.effects[size_t(l.effect)],
+                                                    effects_.pace(scene.effects[size_t(l.effect)]))
+                            : l.reach;
+    light(l.origin, reach, l.colour[0], l.colour[1], l.colour[2]);
   }
 }
 

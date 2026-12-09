@@ -142,6 +142,9 @@ class Q3EffectMeshes {
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
   void stands(const ge::shooter::Vec3f& origin, float yaw);
+  // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
+  // (br::Material::pace), so it and its light end sooner; 1 for anything else.
+  float pace(const Q3SceneEffect& e) const;
   // The scene's effects and lines and the smoke kept from earlier frames, added to `list`
   // while they fit in `most`.
   void add(const ThingsFrame& f, const Q3Scene& scene, const ge::classic::app::Q3FrameEyes& eyes,
@@ -178,6 +181,9 @@ class Q3EffectMeshes {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
     int32_t muzzle_smoke = -1;
+    // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
+    // the ball lives that much less long, so its last frame is its end.
+    float rocket_pace = 1, grenade_pace = 1;
     std::array<int32_t, kQ3PlumPictures> digits{};
   } materials_;
   std::array<Q3Thing, kQ3GibParts> gib_models_;

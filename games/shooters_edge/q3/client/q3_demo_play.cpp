@@ -856,6 +856,7 @@ void read_snapshot(Demo& d, Play& p) {
     if (p.flashed[n] != p.fired[n]) p.flashed[n] = p.fired[n], p.flashed_at[n] = snap.server_time;
     const bool fresh = p.flashed_at[n] == snap.server_time;
     fig.fired_ms = fresh ? 0 : std::max(snap.server_time - p.fired[n], gc::kQ3FlashMs + 1);
+    fig.shot_stamp = p.fired[n];
   }
   for (Q3SceneItem& item : scene.items)
     if (const int32_t since = p.returned[size_t(item.entity)]; since != 0)

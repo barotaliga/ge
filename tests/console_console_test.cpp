@@ -299,7 +299,7 @@ TEST(a_host_takes_the_lines_no_command_names) {
 TEST(cfg_save_keeps_the_players_value_under_a_meta) {
   Console c;
   c.cvars().add({.name = "fov", .fallback = "90", .flags = kArchive, .min = 10, .max = 140});
-  c.execute("fov 100; meta cl_comp 1 \"fov 120\"; cl_comp 1");
+  c.execute("fov 100; macro cl_comp 1 \"fov 120\"; cl_comp 1");
   CHECK(c.cvars().find("fov")->value == "100");  // the player's own stands
   c.execute("cl_comp 0; reset fov");
   c.cvars().find("fov")->explicit_set = false;  // as a fresh start would have it

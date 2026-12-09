@@ -394,10 +394,12 @@ What a new game brings, and where:
 
 - **Its content profile** (`games/shooters_edge/classic/content/profile.hpp`): the base folder and the first
   pack's name are how a source is recognised (at any depth: a disc keeps the game under an
-  install folder, a store under the game's own name) and what is copied. Nothing else to add for
-  the files: archives (`*.pak`, `*.pk3`, `*.pkz`) and loose files under the folders a game reads
-  are copied, never programs, configs, saves or demos. A game whose loose content lives in a
-  folder the list does not name adds that folder to `content_folder` in import.cpp.
+  install folder, a store under the game's own name) and what is copied. Only what the game and
+  its official mission packs need comes in: the numbered packs (`pak0` up, in the profile's pack
+  and zip extensions) of the base, multiplayer and mission-pack folders, and the few folders a
+  release ships loose (`content_folder` in import.cpp: movies, players' models, skins); never a
+  client's or a mod's folder, another archive, programs, configs, saves or demos. A game whose
+  release keeps needed content loose in a folder the list does not name adds that folder there.
 - **Its installer, when the disc does not hold the game as files**: Quake's disc ships
   an LHA archive (`resource.1`) that the import opens in memory. Another installer format is a
   reader in `engine/vfs` and one more case in `open_installers`.

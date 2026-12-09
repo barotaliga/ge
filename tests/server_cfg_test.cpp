@@ -219,7 +219,7 @@ TEST(server_cfg_a_meta_cvar_fills_what_no_layer_set_and_explain_names_it) {
   // keep theirs whatever the order (console/cvar.hpp § META-CVARS).
   const Files files = {
       {"base/server.cfg",
-       "meta sv_quick 0 \"\" 1 \"sv_countdown 2; sv_intermission 3; sv_timeout 30\"\n"
+       "macro sv_quick 0 \"\" 1 \"sv_countdown 2; sv_intermission 3; sv_timeout 30\"\n"
        "sv_timeout 40\n"},
       {"arena/server.cfg", "sv_quick 1\n"},
   };

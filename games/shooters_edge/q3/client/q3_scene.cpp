@@ -159,6 +159,12 @@ const Row* same(const std::vector<Row>& list, int32_t entity) {
 
 }  // namespace
 
+float q3_effect_light_reach(const Q3SceneEffect& e, float pace) {
+  const float age = e.age * pace;
+  const float lit = age < 0.5f ? 1.0f : age < 1 ? 2.0f * (1.0f - age) : 0.0f;
+  return e.light_reach * lit;
+}
+
 void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene* before,
                     const Q3Scene* next, const LerpSpans& spans) {
   if (!(f < 1)) return;
@@ -239,6 +245,10 @@ void q3_scene_glide(const Q3Scene& from, float f, Q3Scene& scene, const Q3Scene*
     if (lived <= 0 || !(fx.age > 0)) continue;
     fx.age *= float(std::max(0, lived - ahead)) / float(lived);
   }
+  // A burst's light is as bright as its effect at the drawn moment.
+  for (Q3SceneLight& light : scene.lights)
+    if (light.effect >= 0 && size_t(light.effect) < scene.effects.size())
+      light.reach = q3_effect_light_reach(scene.effects[size_t(light.effect)]);
   // The lines again, from where the figures are drawn.
   scene.lines.clear();
   q3_scene_lines(scene);

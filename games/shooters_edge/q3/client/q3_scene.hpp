@@ -83,6 +83,10 @@ struct Q3SceneFigure {
   bool friend_of_viewer = false;
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
+  // The shot's own stamp (when it left the weapon on the clock it was heard by; 0 none known):
+  // the scenes glided between two snapshots share the newest's `fired_ms`, so a drawer that throws
+  // something once a shot keys it by this, never by the drawn moment.
+  int32_t shot_stamp = 0;
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the
@@ -128,6 +132,9 @@ struct Q3SceneLight {
   ge::shooter::Vec3f origin{};
   std::array<float, 3> colour{};  // 0..1
   float reach = 0;                // units
+  // A burst's own light (`entity` -1): its effect's place in the scene's `effects`, whose age it
+  // fades by (q3_effect_light_reach); -1 for any other light.
+  int32_t effect = -1;
 };
 
 enum class Q3EffectKind : uint8_t {
@@ -157,6 +164,7 @@ struct Q3SceneEffect {
   std::array<float, 3> colour2 = {1, 1, 1};
   float mark_radius = 0;  // units
   float age = 0;          // 0 new .. 1 gone
+  float light_reach = 0;  // units at its light's brightest; 0: it casts none
   ge::shooter::Vec3f at{};
   ge::shooter::Vec3f to{};
   ge::shooter::Vec3f facing{};
@@ -189,6 +197,12 @@ void q3_scene_own(Q3Scene& scene, const ge::classic::Q3PlayerState& own);
 // The scene's `lines`, from its figures and its effects as they stand. A figure's line starts
 // at its standing eye (a crouched one's is drawn from there too).
 void q3_scene_lines(Q3Scene& scene);
+
+// How far an effect's light reaches at its age: whole for the first half of its life, then
+// falling to nothing at its end. A drawer that plays the effect at `pace` (its material's clock
+// rate, br::Material::pace) ages its light as fast, so the light ends with what is drawn; pace 1
+// is the effect's own life.
+float q3_effect_light_reach(const Q3SceneEffect& e, float pace = 1);
 
 inline constexpr float kQ3GlideMost = 256;  // units: a thing that moved farther is not between
 // `scene` (a copy of the newer snapshot's) moved back towards `from` (the one before it): drawn

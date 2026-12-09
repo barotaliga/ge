@@ -159,14 +159,16 @@ void q3_effects_show(std::vector<Q3LiveEffect>& live, int32_t now_ms, Q3Scene& s
     const float age = std::min(1.0f, float(now_ms - e.born_ms) / float(std::max(1, e.life_ms)));
     e.shown.age = age;
     e.shown.fresh = !e.listed;
+    e.shown.light_reach = e.light_reach;
     e.listed = true;
     scene.effects.push_back(e.shown);
-    const float lit = age < 0.5f ? 1.0f : 2.0f * (1.0f - age);
-    if (e.light_reach > 0 && lit > 0)
+    const float reach = q3_effect_light_reach(e.shown);
+    if (reach > 0)
       scene.lights.push_back({.entity = -1,
                               .origin = e.shown.at,
                               .colour = e.light_colour,
-                              .reach = e.light_reach * lit});
+                              .reach = reach,
+                              .effect = int32_t(scene.effects.size() - 1)});
   }
 }
 

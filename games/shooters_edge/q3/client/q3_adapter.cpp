@@ -5,9 +5,9 @@
 //   HUD gets none, and says so; with scr_upscale the packs' enhanced cache is named, and the
 //   screen reads its pictures and figures' skins from it. The console alone is shared: it is
 //   written in the game's own letters (`gfx/2d/bigchars`) over its own background, the `console`
-//   material's two pictures laid as the material lays them (the first twice across, the second
-//   added over it, both still), under a red line, its lines white and the chat in the colours the
-//   game says it in.
+//   material's two pictures laid and moved as the material moves them (the first twice across and
+//   sliding, the second added over it, rippling and sliding faster), under a red line, its lines
+//   white and the chat in the colours the game says it in.
 // - HELD WEAPONS: none through the shared hand yet; the window draws no weapon and is silent
 //   about it.
 // - RECORDINGS: only the game's own open; another game's is refused in words a player reads, and
@@ -15,17 +15,20 @@
 //
 // ge:summary Quake III Arena's game adapter: shared parts, no shared HUD art, its own recordings
 // ge:keywords q3 q3_adapter game-adapter pictures held-weapons open-demo recording
-// ge:keywords console console-look bigchars console-background
+// ge:keywords console console-look bigchars console-background console-scroll console-turb
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -41,27 +44,71 @@ namespace shooters_edge::client {
 
 namespace {
 
-// The console's background: `console01` twice across, `console02` added over it, at the size of
-// half the game's 640 x 480 screen (the console's own height), still.
-ge::ui::Image console_back(const ge::assets::Image& under, const ge::assets::Image& over) {
-  constexpr int kWidth = 640, kHeight = 240;
-  ge::ui::Image out;
-  out.width = kWidth;
-  out.height = kHeight;
-  out.rgba.resize(size_t{kWidth} * kHeight * 4);
-  const auto texel = [](const ge::assets::Image& img, int x, int y, int c) {
-    const int tx = x * 2 * img.width / kWidth % img.width;  // two across
-    const int ty = y * img.height / kHeight;
-    return int{img.rgba[(size_t(ty) * size_t(img.width) + size_t(tx)) * 4 + size_t(c)]};
+// THE CONSOLE'S BACKGROUND, as the pack's `console` material lays and moves it, over half the
+// game's 640 x 480 screen (the console's own height):
+// - `console01`, twice across, sliding sideways a fiftieth of its width a second;
+// - `console02` added over it, twice across, its place rippled (by a tenth of the picture at
+//   most, a ripple every ten seconds, from the picture's corners where the screen has them) and
+//   sliding a fifth of its width and a tenth of its height a second.
+// Each picture is sampled between its texels and repeats past its edges.
+struct ConsoleLayers {
+  ge::assets::Image under, over;
+};
+
+// `img` at (s, t) in its own repeats (1 a whole picture), between its four nearest texels;
+// channel `c`.
+float sampled(const ge::assets::Image& img, double s, double t, int c) {
+  const double x = s * img.width - 0.5, y = t * img.height - 0.5;
+  const double fx = std::floor(x), fy = std::floor(y);
+  const auto wrap = [](int64_t v, int n) { return int(((v % n) + n) % n); };
+  const int x0 = wrap(int64_t(fx), img.width), x1 = wrap(int64_t(fx) + 1, img.width);
+  const int y0 = wrap(int64_t(fy), img.height), y1 = wrap(int64_t(fy) + 1, img.height);
+  const auto at = [&](int tx, int ty) {
+    return float(img.rgba[(size_t(ty) * size_t(img.width) + size_t(tx)) * 4 + size_t(c)]);
   };
-  for (int y = 0; y < kHeight; ++y)
-    for (int x = 0; x < kWidth; ++x)
-      for (int c = 0; c < 4; ++c) {
-        int v = c == 3 ? 255 : texel(under, x, y, c);
-        if (c < 3 && !over.rgba.empty()) v = std::min(255, v + texel(over, x, y, c));
-        out.rgba[(size_t(y) * kWidth + size_t(x)) * 4 + size_t(c)] = uint8_t(v);
+  const auto ax = float(x - fx), ay = float(y - fy);
+  const float top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * ax;
+  const float low = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * ax;
+  return top + (low - top) * ay;
+}
+
+// The background at `time_s` of the wall clock.
+void console_back_at(const ConsoleLayers& l, double time_s, ge::ui::Image& out) {
+  constexpr int kWidth = 640, kHeight = 240;
+  constexpr double kTurn = 6.283185307179586;
+  if (out.width != kWidth || out.height != kHeight) {
+    out.width = kWidth;
+    out.height = kHeight;
+    out.rgba.assign(size_t{kWidth} * kHeight * 4, 255);
+  }
+  const auto whole = [](double v) { return v - std::floor(v); };
+  // The first layer's slide, and the second's ripple (at the corners: a shift across by where
+  // each corner is across the screen, a shift down by where it is down) and slide.
+  const double under_slide = whole(0.02 * time_s);
+  const double now = 0.1 * time_s;
+  const auto ripple = [&](double at) {
+    return ge::core::libm::sin(kTurn * whole(at / 1024.0 + now)) * 0.1;
+  };
+  const double across0 = ripple(0), across1 = ripple(kWidth);
+  const double down0 = ripple(0), down1 = ripple(kHeight);
+  const double over_slide_s = whole(0.2 * time_s), over_slide_t = whole(0.1 * time_s);
+  const bool over = !l.over.rgba.empty();
+  for (int y = 0; y < kHeight; ++y) {
+    const double v = (y + 0.5) / kHeight;
+    const double t_over = v + down0 + (down1 - down0) * v + over_slide_t;
+    for (int x = 0; x < kWidth; ++x) {
+      const double u = (x + 0.5) / kWidth;
+      const double s_under = 2 * (u + under_slide);
+      const double s_over = 2 * (u + across0 + (across1 - across0) * u) + over_slide_s;
+      uint8_t* px = &out.rgba[(size_t(y) * kWidth + size_t(x)) * 4];
+      for (int c = 0; c < 3; ++c) {
+        float value = sampled(l.under, s_under, v, c);
+        if (over) value += sampled(l.over, s_over, t_over, c);
+        px[c] = uint8_t(std::min(255.0f, value + 0.5f));
       }
-  return out;
+      px[3] = 255;
+    }
+  }
 }
 
 // The console's colours: white lines, chat green, a team's cyan, a whisper magenta (the colours
@@ -106,7 +153,15 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   out.menu.console_glyphs.rgba = std::move(sheet->rgba);
   out.menu.console_style = console_style();
   out.menu.console_glyph_width = 0.5f;  // its console's letters: half as wide as tall
-  out.menu.pictures.emplace("conback", console_back(*under, over ? *over : ge::assets::Image{}));
+  auto layers = std::make_shared<ConsoleLayers>();
+  layers->under = std::move(*under);
+  if (over) layers->over = std::move(*over);
+  ge::ui::Image still;
+  console_back_at(*layers, 0, still);
+  out.menu.pictures.emplace("conback", std::move(still));
+  out.menu.console_back_at = [layers](double time_s, ge::ui::Image& back) {
+    console_back_at(*layers, time_s, back);
+  };
   return out;
 }
 

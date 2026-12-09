@@ -31,6 +31,8 @@ void exec_if_there(Console& c, std::string_view name) {
   for (int f = 0; f < kMaxFrames && c.pending(); ++f) c.run();
 }
 
+}  // namespace
+
 std::string range_text(const Cvar& v) {
   if (v.kind == CvarKind::text) return "text";
   if (v.kind == CvarKind::boolean) return "0 or 1";
@@ -41,8 +43,6 @@ std::string range_text(const Cvar& v) {
   if (hi) return kind + " up to " + number_text(v.max);
   return kind;
 }
-
-}  // namespace
 
 std::vector<StartStep> client_order(const Console& c) {
   using K = StartStep::Kind;
@@ -227,7 +227,7 @@ std::string describe(const Console& c, std::string_view name) {
     if (parse_values(v->values, values))
       for (const ValueEntry& e : values) s += "\n  " + e.pattern + ": " + e.meaning;
     if (const Meta* m = c.cvars().meta(v->name)) {
-      s += "\n  a meta-cvar: each level sets the others below unless something set them";
+      s += "\n  a macro setting: each level sets the others below unless something set them";
       for (const MetaLevel& l : m->levels) {
         std::string sets;
         for (const MetaSet& e : l.sets)
