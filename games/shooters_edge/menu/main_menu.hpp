@@ -242,6 +242,9 @@ std::string host_value(const Host& host, std::string_view name);
 // `select_game` false: no SELECT GAME (one game's own build, profiles/built_games.hpp).
 ge::ui::Menu build_menu(const MenuTable& table = classic_menu(),
                         bool select_game = !profiles::one_game_build());
+// The text rows of `page` that are typed settings read again from their settings (the page
+// opened); typed words are written by ENTER and when the page is left (`apply_event`).
+void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host);
 
 // Every entry's dimming and value read from the host (on opening, and after the console changed
 // something); the NEW GAME map list rebuilt from `host.maps`. `hide_back`: the classic look, which

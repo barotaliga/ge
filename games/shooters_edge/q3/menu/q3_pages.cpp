@@ -81,6 +81,9 @@ constexpr Choice kHandicap[] = {{"NONE", "100"}, {"95", "95"}, {"90", "90"}, {"8
                                 {"20", "20"},    {"15", "15"}, {"10", "10"}, {"5", "5"}};
 
 // A bot's skill in the game's five words, by the number `addbot` takes.
+// The colour of the player's rail and its trail, in the order of the page's colour bar.
+constexpr Choice kEffects[] = {{"RED", "4"},  {"YELLOW", "6"},  {"GREEN", "2"}, {"TEAL", "3"},
+                               {"BLUE", "1"}, {"MAGENTA", "5"}, {"WHITE", "7"}};
 constexpr Choice kBotSkills[] = {{"I CAN WIN", "1"},
                                  {"BRING IT ON", "2"},
                                  {"HURT ME PLENTY", "3"},
@@ -203,7 +206,8 @@ constexpr Entry row(const Order& o) {
           .needs = o.needs,
           .closes = true};
 }
-// A text setting typed in the console, its value shown beside its words.
+// A text setting typed in place on its page: read when the page opens, written by ENTER and when
+// the page is left.
 struct Typed {
   std::string_view page, cvar, text, hint;
 };
@@ -211,11 +215,10 @@ constexpr Entry row(const Typed& t) {
   return {.page = t.page,
           .id = t.cvar,
           .text = t.text,
+          .kind = ItemKind::text,
           .hint = t.hint,
-          .line = "toggleconsole",
           .needs = t.cvar,
-          .closes = true,
-          .field = true};
+          .target = Target::client};
 }
 constexpr Entry leave(std::string_view page, std::string_view text = "BACK") {
   return {.page = page, .id = "back", .text = text, .kind = ItemKind::back};
@@ -246,10 +249,8 @@ constexpr Entry kQ3[] = {
     row(Door{"options", "video", "SYSTEM", "video", "The picture."}),
     row(Door{"options", "sound", "SOUND", "sound", "How loud the game and its music are."}),
     row(Door{"options", "prefs", "GAME OPTIONS", "prefs", "What the game draws, and how."}),
-    {.page = "options",
-     .id = "reset",
-     .text = "DEFAULTS",
-     .hint = "Every setting on these pages and every key back to its default."},
+    row(Door{"options", "defaults", "DEFAULTS", "defaults",
+             "Every setting on these pages and every key back to its default."}),
     {.page = "options", .id = "gap", .kind = ItemKind::label},
     {.page = "options",
      .id = "screenshots",
@@ -262,10 +263,10 @@ constexpr Entry kQ3[] = {
     leave("options"),
 
     // The player.
-    row(Typed{"setup", "name", "NAME",
-              "Your name, from the next arena. Type \"name <yours>\" in the console."}),
+    row(Typed{"setup", "name", "NAME", "Your name, as the others see it."}),
     row(Pick{"setup", "handicap", "HANDICAP",
              "Play with less health and do less harm, to even a match.", kHandicap}),
+    row(Pick{"setup", "color1", "EFFECTS", "The colour of your rail and its trail.", kEffects}),
     // The figure and its skin (q3_figures.hpp), read off the game's files, written to `model`.
     {.page = "setup",
      .id = "model",
@@ -406,6 +407,20 @@ constexpr Entry kQ3[] = {
      .needs = "menu_own",
      .closes = true},
     leave("skill"),
+    // DEFAULTS asks first: YES puts every setting and key back (`reset`, as Quake's row does).
+    {.page = "defaults",
+     .id = "ask",
+     .text = "WARNING: This will reset *ALL*",
+     .kind = ItemKind::label},
+    {.page = "defaults",
+     .id = "ask2",
+     .text = "options to their default values.",
+     .kind = ItemKind::label},
+    {.page = "defaults",
+     .id = "reset",
+     .text = "YES",
+     .hint = "Every setting and every key back to its default."},
+    {.page = "defaults", .id = "no", .text = "NO", .kind = ItemKind::back},
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
      .id = "ask",
@@ -538,6 +553,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"host", "GAME SERVER"},
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
+    {"defaults", "SET TO DEFAULTS?"},
     {"setup", "PLAYER SETTINGS"},
     {"input", "CONTROLS"},
     {"video", "SYSTEM SETUP"},
