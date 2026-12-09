@@ -238,8 +238,9 @@ int run_main(int argc, char** argv) {
   console.cvars().set_layer(cl::kLayerEngine);
   shooters_edge::view::ViewSettings view_settings;
   shooters_edge::view::add_view_cvars(console.cvars(), view_settings);
+  cl::StrideSettings stride_cvars;       // v_stride...: Quake III's walk, any game's choice
   ge::camera::CameraCvars camera_cvars;  // v_bob, v_rollangle, v_kick... at the classic look's
-  cl::add_view_camera_cvars(console.cvars(), camera_cvars);
+  cl::add_view_camera_cvars(console.cvars(), camera_cvars, stride_cvars);
   controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
   // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
@@ -1646,7 +1647,7 @@ int run_main(int argc, char** argv) {
       // No level of the demo's yet: the last frame stays (a joined game's world is its own).
       if (!world || (!drawn_remote && !demo_world)) continue;
       // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
-      cl::apply_view_cvars(camera_cvars, shown);
+      cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
       cl::DemoBody body;
       if (drawn_remote && remote.predicted) {
         body.known = true;
@@ -1897,7 +1898,7 @@ int run_main(int argc, char** argv) {
     // The eyes on the player and what the world throws, then the overlay: the HUD, the console.
     shown.lerp = picture.lerp_move != 0;  // r_lerpmove: the eye between the server's frames too
     shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
-    cl::apply_view_cvars(camera_cvars, shown);
+    cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
     ge::render::FrameView view = cl::frame_view(listen, shown, frames, drawn_t, drawn_dt);
     const double behind = cl::third_person_view(  // cam_chase
         game_cvars.session, view,
