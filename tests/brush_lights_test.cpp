@@ -5,7 +5,7 @@
 //
 // ge:summary Test: a brush map's light entities and their bake lights
 // ge:keywords test bsp brush light-entity bake-light light_entities bake_light_of delay falloff
-// ge:keywords spotlight mangle cone color-key
+// ge:keywords spotlight mangle cone color-key q3map surfacelight sun sky v46
 // ge:skill brush
 #include "brush/lights.hpp"
 
@@ -178,4 +178,80 @@ TEST(a_light_with_mangle_or_a_target_is_a_spot) {
   // The bake takes the same spot.
   const ge::bake::Light b = bake_light_of(ls[0]);
   CHECK(b.kind == ge::bake::LightKind::spot && b.cone_cos[1] == ls[0].cone_cos[1]);
+}
+
+namespace {
+
+// A 46 map: a 256-unit square floor facing up (texture 0) and a sky face (texture 1).
+Map lit_46() {
+  Map m;
+  m.family = Family::v46;
+  m.textures.resize(2);
+  m.textures[0].name = "textures/base_light/floor";
+  m.textures[1].name = "textures/skies/sky";
+  const float corners[6][3] = {{0, 0, 0},   {256, 0, 0},  {256, 256, 0},
+                               {0, 0, 512}, {64, 0, 512}, {64, 64, 512}};
+  for (const auto& c : corners) {
+    Vertex v;
+    for (int k = 0; k < 3; ++k) v.pos[k] = c[k];
+    v.nrm[2] = 1;
+    m.vertices.push_back(v);
+  }
+  m.vertices.push_back(m.vertices[0]);
+  m.vertices.back().pos[1] = 256;
+  m.indices = {0, 1, 2, 0, 2, 6, 3, 4, 5};
+  Surface floor;
+  floor.texture = 0;
+  floor.first = 0;
+  floor.count = 6;
+  Surface sky;
+  sky.texture = 1;
+  sky.first = 6;
+  sky.count = 3;
+  sky.kind = SurfaceKind::sky;
+  m.surfaces = {floor, sky};
+  m.entities.push_back(entity({{"classname", "light"}, {"origin", "128 128 100"}}));
+  m.entities.push_back(entity(
+      {{"classname", "light"}, {"origin", "0 0 100"}, {"light", "600"}, {"spawnflags", "1"}}));
+  return m;
+}
+
+}  // namespace
+
+TEST(a_46_map_is_lit_by_its_entities_its_lit_faces_its_sky_and_its_sun) {
+  const Map m = lit_46();
+  SurfaceLight by_texture[2];
+  by_texture[0].strength = 100;
+  by_texture[1].strength = 200;
+  by_texture[1].sky = true;
+  Sun sun;
+  sun.set = true;
+  sun.colour[0] = sun.colour[1] = sun.colour[2] = 1;
+  sun.intensity = 100;
+  sun.elevation = 90;
+  const Map46Lights out = map46_bake_lights(m, by_texture, &sun);
+  CHECK(out.entities == 2 && out.backsplash == 1);
+  // The floor cut into pieces no longer than kPieceUnits: at least eight of them.
+  CHECK(out.pieces >= 8);
+  CHECK(out.lights.size() == 2 + out.pieces + 1 + 1);
+  // The plain light falls as the square (unit 300 default); the straight one has a reach.
+  const ge::bake::Light& plain = out.lights[0];
+  CHECK(plain.kind == ge::bake::LightKind::point && plain.colour[0] > 0);
+  CHECK(out.lights[1].reach > 0);
+  // The pieces face up (the engine's +y) and carry strength x area x 1/4 between them: against
+  // the plain light's 300 x 7500, 100 x 65536 / 4 is 0.728178 of it.
+  double sum = 0;
+  for (uint32_t i = 0; i < out.pieces; ++i) {
+    const ge::bake::Light& p = out.lights[2 + i];
+    CHECK(p.kind == ge::bake::LightKind::spot && p.dir[1] > 0.999);
+    sum += p.colour[0];
+  }
+  CHECK(std::fabs(sum / plain.colour[0] - (100.0 * 65536 / 4) / (300.0 * 7500)) < 1e-9);
+  // The sky lights through the sky, not as pieces; the sun overhead shines straight down.
+  CHECK(out.sky[0] > 0 && out.sky[0] == out.sky[2]);
+  const ge::bake::Light& s = out.lights.back();
+  CHECK(s.kind == ge::bake::LightKind::sun && s.dir[1] < -0.999);
+  // No surface light: the faces light nothing.
+  const Map46Lights dark = map46_bake_lights(m, {}, nullptr);
+  CHECK(dark.pieces == 0 && dark.backsplash == 0 && dark.lights.size() == 2 && dark.sky[0] == 0);
 }

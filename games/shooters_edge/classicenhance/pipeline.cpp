@@ -22,6 +22,7 @@
 #include "brush/wal.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
@@ -389,16 +390,22 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
 bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::string_view path,
                 std::span<const uint8_t> palette, const fs::path& dir, const RunOptions& o,
                 Reports& rep, StageResult& r, uint64_t& luxels, uint64_t& bytes_out,
-                std::string* error) {
+                std::string* error, const brush::MaterialBook* book = nullptr,
+                const classic::content::SearchPath* src_files = nullptr) {
   brush::Map map;
   if (!brush::read_bsp(bytes, &map, error)) {
     *error = std::string(path) + ": " + *error;
     return false;
   }
   const std::vector<std::array<float, 3>> albedo = texture_means(map, dir, palette);
+  // A 46-family map is lit by its compile's rules, its materials saying which faces light.
+  std::optional<brush::Map46Lights> lit;
+  if (book != nullptr && map.family == brush::Family::v46)
+    lit = lights_46(map, *book, picture_means(dir, src_files));
   brush::Rebaked baked;
   size_t size = 0;
-  if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &baked, &size))
+  if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &baked, &size,
+                 lit ? &*lit : nullptr))
     return false;
   luxels += baked.stats.luxels;
   bytes_out += size;
@@ -434,6 +441,10 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
       if (o.maps.empty() || std::find(o.maps.begin(), o.maps.end(), name) != o.maps.end())
         names.push_back(name);
     rep.started(names.size());
+    // Its materials, read once: which faces light, and the sky's sun.
+    const classic::content::MaterialSet materials =
+        names.empty() ? classic::content::MaterialSet{}
+                      : classic::content::open_materials(*src.files);
     for (const std::string& name : names) {
       bool failed = false;
       if (resumed_map(name, rep, r, luxels, bytes, &failed, error)) {
@@ -447,7 +458,9 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
         *error = "map '" + name + "' is listed but does not read; check the packs are whole";
         return false;
       }
-      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error)) return false;
+      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &materials.book,
+                      src.files.get()))
+        return false;
     }
     r.note = std::to_string(r.files) + " maps rebaked, " + std::to_string(luxels / 1000) +
              " thousand luxels, " + std::to_string(bytes / (uint64_t{1024} * 1024)) + " MB";
