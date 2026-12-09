@@ -28,6 +28,9 @@
 // - DAMAGE: from an enemy, `dmg_given` for the dealer and `dmg_taken` for the victim; from a team
 //   mate `dmg_team`; from oneself `dmg_self`; `dmg_ewep` the given part dealt to an enemy who
 //   carried the game's big guns (the rocket launcher, and the arc or the railgun).
+// - RIVALS: each enemy a player traded damage with, the damage each way (`PlayerStats::rivals`, by
+//   the other's `id`); the report carries them (net/report.hpp's rivals, `stats_rivals`) and the
+//   lines name who a player damaged most and who damaged them most.
 // - A KILL of an enemy counts for the weapon of the killing blow, a death by it for the victim. A
 //   kill within 2 s of the victim's spawn is a SPAWN FRAG; a STREAK is kills without dying; a
 //   QUAD RUN the kills of one quad. A death ends the victim's runs.
@@ -38,7 +41,8 @@
 // ge:keywords match-stats weapon-stats accuracy airgib midair splash rl-damage damage-given
 // ge:keywords damage-taken spawn-frags streak quad-run armour-taken stats_lines stats_game
 // ge:keywords shared-stats top-scores stats_top_lines stats_kill stats_hit stats_attack stats_blow
-// ge:keywords stats-words teamstats laststats oldstats stats_words
+// ge:keywords stats-words teamstats laststats oldstats stats_words rivals most-damaged
+// ge:keywords most-damaged-by stats_rivals damage-by-player
 // ge:skill net shooter
 // ge:test tests/shooters_edge_match_stats_test.cpp
 #pragma once
@@ -105,8 +109,16 @@ struct StatsGame {
   std::array<const char*, 7> words{};  // and as a player reads them ("green", "quad")
 };
 
+// An enemy a player traded damage with, by that player's `PlayerStats::id`.
+struct StatRival {
+  int32_t id = 0;
+  int64_t given = 0, taken = 0;
+};
+
 struct PlayerStats {
+  int32_t id = 0;  // the game's name for this player in the match (0: none; no rivals kept)
   std::array<int64_t, kStatColumnsMost> n{};  // by column (stat_rest for the rest)
+  std::vector<StatRival> rivals;              // in the order first met
   int64_t run = 0, quad_run = 0;              // the kills since the last death, and of the quad
   double spawned = -1;                        // the game's time the player last came in, s
   double quad_carry = 0;                      // the part of a second of quad not yet counted, s
@@ -141,9 +153,14 @@ void stats_close(const StatsGame& g, PlayerStats& p);
 // The game's columns of `p`, its runs closed, in a report's order.
 std::vector<int64_t> stats_row(const StatsGame& g, const PlayerStats& p);
 
+// The report's rivals for its players, `stats[i]` the stats of `r.players[i]` (null: none): each
+// rival named by its place in the report; a rival not in the report is left out.
+void stats_rivals(ge::net::MatchReport& r, const std::vector<const PlayerStats*>& stats);
+
 // The lines a player reads for one player of a report whose columns begin with the game's: their
 // frags and efficiency, each weapon's accuracy, the rockets' average damage and mid-airs, armour
-// and power-ups, damage, streaks and spawn frags. None when the report has no such columns.
+// and power-ups, damage, who they damaged most and who damaged them most, streaks and spawn frags.
+// None when the report has no such columns.
 std::vector<std::string> stats_player_lines(const StatsGame& g, const ge::net::MatchReport& r,
                                             const ge::net::ReportPlayer& p);
 // "Player statistics:", every player's lines, then the top scores.
