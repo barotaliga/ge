@@ -10,9 +10,13 @@
 #include "shooters_edge/client/cvar_layers.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include "console/binds.hpp"
 #include "console/catalog.hpp"
@@ -56,11 +60,33 @@ bool write_series(const std::filesystem::path& file, const std::string& text) {
   return out && (out << text);
 }
 
+// The player's own binds of a held button in our words: a key the loaded game's spelling holds
+// (Quake III's and Quake II's `+moveup`, their jump) is written as the command it runs (`+jump`),
+// so the series' config means the same in every game (Quake's `+moveup` only swims up).
+void binds_in_our_words(ge::console::Console& con) {
+  const std::vector<std::pair<std::string, std::string>> synonyms = con.command_synonyms();
+  const auto ours = [&synonyms](std::string_view word) -> const std::string* {
+    for (const auto& [name, target] : synonyms)
+      if (name == word) return &target;
+    return nullptr;
+  };
+  for (const ge::console::BindChange& c : con.binds().changes()) {
+    if (c.command.size() < 2 || c.command[0] != '+') continue;
+    const size_t end = std::min(c.command.find_first_of(" ;"), c.command.size());
+    std::string word = c.command.substr(0, end);
+    std::transform(word.begin(), word.end(), word.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (const std::string* target = ours(word); target != nullptr)
+      con.binds().set(c.mode, c.key, *target + c.command.substr(end));
+  }
+}
+
 }  // namespace
 
 bool save_settings(ge::console::Console& con, const std::filesystem::path& series) {
   namespace con_ = ge::console;
   const bool split = !series.empty() && con.config_file().empty();
+  binds_in_our_words(con);
   // The loaded game's own values of common settings go with it; other games' wait in the series'.
   const std::string game = con.cvars().scope();
   const auto mine = [&game](std::string_view s) { return s == game; };

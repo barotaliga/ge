@@ -634,8 +634,8 @@ void q3_brain_task_line(Q3Brains& br, Q3Mind& m, std::string& kind, std::string&
   }};
   kind = "roaming";
   word.clear();
-  const auto* it = std::find_if(kLines.begin(), kLines.end(),
-                                [&m](const Line& l) { return l.task == m.task.task; });
+  const auto it = std::find_if(kLines.begin(), kLines.end(),
+                               [&m](const Line& l) { return l.task == m.task.task; });
   if (it == kLines.end()) return;
   kind = it->kind;
   if (it->names == Names::goal) word = goal_name(br, m);
