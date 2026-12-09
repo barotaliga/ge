@@ -496,7 +496,7 @@ struct Build {
     lands_clear(i, j, kind, from, deeper, speed * 1.2f, flat);
   }
 
-  enum class Landing { added, misses, harm };
+  enum class Landing : uint8_t { added, misses, harm };
   // Foresees a jump or a drop from `from` towards `to` at `speed` (and a little to either side)
   // and adds the way when it lands in `j` clear of harm.
   Landing lands_clear(int32_t i, int32_t j, Q3Travel kind, sh::Vec3f from, sh::Vec3f to,
