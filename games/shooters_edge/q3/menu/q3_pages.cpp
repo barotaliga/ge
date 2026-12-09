@@ -204,6 +204,16 @@ constexpr Entry row(const Order& o) {
           .needs = o.needs,
           .closes = true};
 }
+// A film on CINEMATICS (`line` plays it): played over the page, which stays open beneath it.
+constexpr Entry film(std::string_view id, std::string_view text, std::string_view line,
+                     std::string_view hint) {
+  return {.page = "cinematics",
+          .id = id,
+          .text = text,
+          .hint = hint,
+          .line = line,
+          .needs = "cinematic"};
+}
 // A text setting typed in the console, its value shown beside its words.
 struct Typed {
   std::string_view page, cvar, text, hint;
@@ -236,8 +246,7 @@ constexpr Entry kQ3[] = {
      .text = "DEMOS",
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
-    row(Order{"main", "cinematics", "CINEMATICS", "cinematic intro.roq", "cinematic",
-              "The game's films."}),
+    row(Door{"main", "cinematics", "CINEMATICS", "cinematics", "The game's films."}),
     {.page = "main", .id = "mods", .text = "MODS", .hint = "The mods beside the game."},
     row(Door{"main", "quit", "EXIT", "quit", "Leave the game."}),
 
@@ -521,6 +530,20 @@ constexpr Entry kQ3[] = {
     row(Order{"team", "spectator", "SPECTATE", "team spectator", "team", "Watch the match."}),
     leave("team"),
 
+    // CINEMATICS: each film played over the page, which stands again when it ends; a tier's film
+    // lit once its tier is won (`q3_fill_cinematics`).
+    film("idlogo", "ID LOGO", "cinematic idlogo.roq", "The maker's logo."),
+    film("intro", "INTRO", "cinematic intro.roq", "The opening film."),
+    film("tier1", "TIER 1", "cinematic tier1.roq", "The film of the first tier won."),
+    film("tier2", "TIER 2", "cinematic tier2.roq", "The film of the second tier won."),
+    film("tier3", "TIER 3", "cinematic tier3.roq", "The film of the third tier won."),
+    film("tier4", "TIER 4", "cinematic tier4.roq", "The film of the fourth tier won."),
+    film("tier5", "TIER 5", "cinematic tier5.roq", "The film of the fifth tier won."),
+    film("tier6", "TIER 6", "cinematic tier6.roq", "The film of the sixth tier won."),
+    film("tier7", "TIER 7", "cinematic tier7.roq", "The film of the seventh tier won."),
+    film("end", "END", "cinematic end.roq", "The closing film, once the final arena is won."),
+    leave("cinematics"),
+
     // EXIT asks first.
     {.page = "quit", .id = "ask", .text = "EXIT GAME?", .kind = ItemKind::label},
     row(Order{"quit", "yes", "YES", "menu_own credits", "menu_own", "Quit the game."}),
@@ -532,6 +555,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"single", "CHOOSE LEVEL"},
     {"spreset", "RESET GAME?"},
     {"skill", "DIFFICULTY"},
+    {"cinematics", "CINEMATICS"},
     {"multi", "MULTIPLAYER"},
     {"specify", "SPECIFY SERVER"},
     {"host", "GAME SERVER"},
@@ -822,8 +846,14 @@ void fill_skill(const Host& host, ge::ui::Page& page) {
     if (ge::ui::Item* it = page.find("skill" + std::to_string(k))) it->on = k == skill;
 }
 
+// CINEMATICS' films, lit by the ones `g_spVideos` says were seen.
+void fill_cinematics(const Host& host, ge::ui::Page& page) {
+  if (page.id == "cinematics") q3_fill_cinematics(words_of(host, "g_spVideos"), page);
+}
+
 // Every page the game fills from its own files.
 void fill_pages(const Host& host, ge::ui::Page& page) {
+  fill_cinematics(host, page);
   fill_levels(host, page);
   fill_skill(host, page);
   fill_add_bots(host, page);
@@ -846,6 +876,16 @@ bool host_offers(const Host& host, std::string_view map, const ge::ui::Page& pag
 }
 
 }  // namespace
+
+void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {
+  const std::string seen(videos);
+  for (int tier = 1; tier <= 8; tier++) {
+    ge::ui::Item* it = page.find(tier == 8 ? std::string("end") : "tier" + std::to_string(tier));
+    if (it == nullptr) continue;
+    const std::string key = "tier" + std::to_string(tier);
+    it->disabled = server::q3_read_int(server::q3_info_get(seen, key)) == 0;
+  }
+}
 
 const MenuTable& q3_menu() {
   static const std::vector<Entry> rows = [] {
