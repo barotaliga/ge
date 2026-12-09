@@ -195,6 +195,19 @@ view rolls 80 degrees. Quake II's recordings carry their rules' view and are dra
 The `se-demo-eyes` lab plays a demo the window's way and charts the eye's height, roll and pitch
 as recorded and rebuilt.
 
+**The stride view, any game's choice.** `v_stride 1` swaps the rig's bob and strafe roll for
+Quake III Arena's walk (`games/shooters_edge/classic/stride_view.hpp`), on a map played here, a
+joined server and a played demo: a stride clock turns with the speed on the ground (0.4 steps a
+millisecond, 256 a stride of two feet) and waits in the air; each step lifts the eye (its share
+× the floor speed × `v_stride_up`, at most 6 units), nods the view (× `v_stride_pitch`, from
+at least 200 units a second) and rocks it to that foot's side (× `v_stride_roll`); running
+forward tips it down (× `v_stride_runpitch`) and a strafe leans it (× `v_stride_runroll`).
+`v_stride_gun 1` sways the held weapon with the steps and drifts it with the clock, in place of
+the hand's own. Both are off by default, so every game keeps its own feel; Quake III Arena
+draws its own view through the same code under its own settings (`cg_bobup` and the rest), and
+Quake II's rules' view stays its server's. The `se-stride` lab charts the stride against the
+game's own bob over a scripted run.
+
 **Quake II's view is the rules'.** On Quake II's rules (a map of brushes) the server works the
 view out once a rules frame (0.1 s) and sends it in the player state, so every client, ours or
 another, shows the same view; the window turns its own bob, roll and kick off and eases what the

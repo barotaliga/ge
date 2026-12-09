@@ -33,7 +33,7 @@
 #include <array>
 #include <cstdint>
 
-#include "core/libm/libm.hpp"
+#include "shooters_edge/classic/stride_view.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 
@@ -62,15 +62,7 @@ inline int32_t q3_hands_frame(const Q3AnimTable& table, int32_t torso_frame) {
 // stride counter (its low seven bits the place in a step, the eighth which foot), `now_ms`
 // the frame's clock.
 inline std::array<float, 3> q3_held_sway(float floor_speed, int32_t bob_cycle, int32_t now_ms) {
-  constexpr double kHalfTurn = 3.14159265358979323846;
-  const double into_step = double(bob_cycle & 127) / 127.0 * kHalfTurn;
-  double swing = ge::core::libm::sin(into_step);
-  if (swing < 0) swing = -swing;
-  const float stride = floor_speed * float(swing);
-  const float side = (bob_cycle & 128) != 0 ? -stride : stride;
-  const float drift =
-      (floor_speed + 40.0f) * float(ge::core::libm::sin(double(now_ms) * 0.001)) * 0.01f;
-  return {stride * 0.005f + drift, side * 0.01f + drift, side * 0.005f + drift};
+  return stride_gun_sway(floor_speed, bob_cycle, now_ms);
 }
 
 // How far below the eye a field of view of `fov` degrees across puts the weapon, units (0 or
