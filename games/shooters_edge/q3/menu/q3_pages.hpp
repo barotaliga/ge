@@ -8,11 +8,19 @@
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #pragma once
 
+#include <string_view>
+
 #include "shooters_edge/menu/main_menu.hpp"
+#include "ui/menu.hpp"
 
 namespace shooters_edge::menu {
 
 // Quake III Arena's pages over Quake's.
 const MenuTable& q3_menu();
+
+// CINEMATICS' rows lit by the films seen (`videos`, `g_spVideos`): a tier's film once its tier is
+// won (`tier1` to `tier7`), the closing film once the final is won (`tier8`); the logo and the
+// opening film always.
+void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page);
 
 }  // namespace shooters_edge::menu
