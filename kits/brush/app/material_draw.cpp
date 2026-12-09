@@ -673,7 +673,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   std::copy_n(mesh.colour, 4, entity.colour);
   const SceneRun unlit;  // a mesh has no lightmap page: a layer asking for one reads white
   const float clock = view.seconds - mesh.clock_from;
-  const float seconds = m.clamp_time != 0 && clock >= m.clamp_time ? m.clamp_time : clock;
+  const float seconds = material_seconds(m, clock);
   MaterialDraw::Call call;
   call.first = first;
   call.count = uint32_t(mesh.indices.size());
@@ -908,11 +908,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         for (int s = 0; s < m.drawn(); ++s) {
           const Stage& stage = m.stages[size_t(s)];
           MaterialDraw::Call call;
+          const float seconds = material_seconds(m, view.seconds);
           call.first_picture =
-              shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], view.seconds);
+              shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
           if (s == 0 && m.combine != Combine::none) {
             call.second_picture =
-                shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], view.seconds);
+                shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
           }
           call.first = first;
           call.count = count;
@@ -1011,8 +1012,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     }
     for (int s = 0; s < m.drawn() && d.staged.size() + 2 <= d.record_room; ++s) {
       const Stage& stage = m.stages[size_t(s)];
-      const float seconds =
-          m.clamp_time != 0 && view.seconds >= m.clamp_time ? m.clamp_time : view.seconds;
+      const float seconds = material_seconds(m, view.seconds);
       MaterialDraw::Call call;
       call.first_picture = shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
       call.second_picture = kWhitePicture;

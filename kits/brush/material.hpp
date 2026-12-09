@@ -240,6 +240,10 @@ struct Material {
   bool no_mipmaps = false, no_picmip = false;
   float portal_range = 0;  // AlphaFrom::portal fades to nothing at this distance
   float clamp_time = 0;    // seconds after which the material's own clock stops; 0 never
+  // How fast the material's own clock runs against the one it is drawn by (1: as its script
+  // has it). A game's look may hurry or slow a material that moves too slowly or too fast for it
+  // (MaterialOptions::pace_of); `material_seconds` applies it with `clamp_time`.
+  float pace = 1;
 
   bool sky = false;
   std::string sky_outer, sky_inner;  // base names of the six far and the six near pictures; "" none
@@ -284,7 +288,16 @@ struct MaterialFiles {
 struct MaterialOptions {
   bool merge_layers = true;  // join the first two stages into one of two layers when they fit
   bool merge_add = true;     // and when the fit is an add (off: only a modulate joins)
+  // A game's pace for each material read (Material::pace); null: every material at its own.
+  std::function<float(const Material&)> pace_of;
 };
+
+// The material's own clock when the clock it is drawn by reads `seconds`: run at its pace, and
+// stopped at its `clamp_time`.
+inline float material_seconds(const Material& m, float seconds) {
+  const float paced = seconds * m.pace;
+  return m.clamp_time != 0 && paced >= m.clamp_time ? m.clamp_time : paced;
+}
 
 class MaterialBook {
  public:

@@ -178,6 +178,9 @@ class Q3EffectMeshes {
     int32_t bullet = -1, grenade = -1, rocket = -1, bfg = -1, plasma = -1, rail = -1;
     int32_t blood = -1, core = -1, bolt = -1, teleport = -1, smoke = -1, drip = -1;
     int32_t muzzle_smoke = -1;
+    // The pace a rocket's and a grenade's fireball play at (their material's, br::Material::pace):
+    // the ball lives that much less long, so its last frame is its end.
+    float rocket_pace = 1, grenade_pace = 1;
     std::array<int32_t, kQ3PlumPictures> digits{};
   } materials_;
   std::array<Q3Thing, kQ3GibParts> gib_models_;
