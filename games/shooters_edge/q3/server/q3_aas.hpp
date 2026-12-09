@@ -62,6 +62,10 @@ enum class Q3Travel : int32_t {  // NOLINT(performance-enum-size): a way's 24-bi
 };
 inline constexpr int32_t kQ3TravelKindMask = 0xFFFFFF, kQ3TravelNotRed = 1 << 24,
                          kQ3TravelNotBlue = 2 << 24, kQ3TravelKinds = 32;
+// A bobbing way's flags (the high half of its face; the low bits give the axis): one leg of a
+// train's round of stops, so the platform counts as at the leg's start only when it stands beside
+// the way's start too (a round may pass the same place along the axis on another leg).
+inline constexpr int32_t kQ3BotTrainLeg = 4;
 
 // A face's kind (bits).
 inline constexpr int32_t kQ3AasFaceSolid = 1, kQ3AasFaceLadder = 2, kQ3AasFaceGround = 4,

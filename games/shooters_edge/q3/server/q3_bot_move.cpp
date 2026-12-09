@@ -33,6 +33,9 @@ constexpr int32_t kLiquids = gc::kQ3Lava | gc::kQ3Slime | gc::kQ3Water;
 constexpr float kAvoidFor = 6;  // seconds a way given up on is avoided
 constexpr int32_t kAvoidTries = 4, kMostSpots = 32;
 constexpr sh::Vec3f kUp{0, 0, 1};
+// A train leg's platform beside the way's start: its sides this near, and the start's feet from
+// this far below its top (a stand height over it) to this far above.
+constexpr float kLegReach = 32, kLegBelow = 16, kLegAbove = 160;
 
 sh::Vec3f flat_to(sh::Vec3f to, sh::Vec3f from) { return {to.x - from.x, to.y - from.y, 0}; }
 
@@ -219,6 +222,24 @@ struct Mover {
     start[axis] = a;
     end[axis] = b;
     for (int i = 0; i < 3; ++i) now[i] = i == axis ? now[i] + mid[i] : mid[i];
+  }
+  // Whether a train's leg way has its platform beside the way's start, across the leg's axis: its
+  // sides within reach and its top about the start's feet (ways of other movers always are).
+  bool beside_start(const Q3AasWay& w) const {
+    const int32_t flags = w.face >> 16;
+    if (!(flags & kQ3BotTrainLeg)) return true;
+    const int32_t n = model_of(w);
+    sh::Vec3f at;
+    if (!mover_origin(n, at)) return false;
+    const Q3BotModel& m = model(n);
+    const int axis = (flags & 1) ? 0 : (flags & 2) ? 1 : 2;
+    for (int i = 0; i < 2; ++i) {
+      if (i == axis) continue;
+      if (w.start[i] < at[i] + m.mins[i] - kLegReach || w.start[i] > at[i] + m.maxs[i] + kLegReach)
+        return false;
+    }
+    const float top = at.z + m.maxs.z;
+    return axis == 2 || (w.start.z >= top - kLegBelow && w.start.z <= top + kLegAbove);
   }
 
   // --- places -----------------------------------------------------------------------------
@@ -763,7 +784,7 @@ struct Mover {
     if (near_end(w, r)) return r;
     float d1 = 0;
     const sh::Vec3f to_start = towards_start(w, d1);
-    if (sh::length(now - start) > 16) {
+    if (sh::length(now - start) > 16 || !beside_start(w)) {
       wait_for(to_start, d1, q3mr::kWaitForBob, r);
       return r;
     }
