@@ -6,8 +6,11 @@
 // ge:skill net shooter
 #include "shooters_edge/q3/net/q3_remote_words.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <iterator>
+#include <string_view>
 
 #include "net/udp_socket.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
@@ -161,6 +164,18 @@ void sweep(ge::console::Console& c, Remote& r, bool lan, const std::vector<gn::A
 }
 
 }  // namespace
+
+bool q3_own_server_line(Remote& r, const std::string& line) {
+  static constexpr std::string_view kServerWords[] = {"addbot",     "botlist",      "forceteam",
+                                                      "entitylist", "addip",        "removeip",
+                                                      "listip",     "abort_podium", "game_memory"};
+  if (!r.own_server || r.ignore.con == nullptr) return false;
+  const std::string_view word = std::string_view(line).substr(0, line.find_first_of(" \t"));
+  if (std::find(std::begin(kServerWords), std::end(kServerWords), word) == std::end(kServerWords))
+    return false;
+  r.ignore.con->execute("hostline " + line);
+  return true;
+}
 
 void add_q3_remote_words(ge::console::Console& con, Remote& r) {
   using ge::console::Args;

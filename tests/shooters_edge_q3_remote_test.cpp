@@ -994,6 +994,25 @@ TEST(the_server_words_say_what_they_need) {
                   "Scanning for servers on the local network...") != con.output().end());
 }
 
+// The game's own server console words typed in the window reach the server this machine started
+// (as a game hosted in the window hears them), and only that one.
+TEST(the_server_consoles_words_reach_the_server_this_machine_started) {
+  ge::console::Console con{false};
+  std::vector<std::string> ran;
+  con.add_command(
+      "hostline", "hostline <line>: test",
+      [&ran](ge::console::Console&, const ge::console::Args& a) { ran.push_back(a.rest(0)); });
+  Remote r;
+  r.ignore.con = &con;
+  CHECK(!q3_own_server_line(r, "addbot sarge 4"));  // another server's: a player's line
+  r.own_server = true;
+  CHECK(q3_own_server_line(r, "addbot sarge 4 red"));
+  CHECK(q3_own_server_line(r, "botlist"));
+  CHECK(!q3_own_server_line(r, "say hello"));
+  CHECK(!q3_own_server_line(r, "addbotx"));
+  CHECK(ran == std::vector<std::string>({"addbot sarge 4 red", "botlist"}));
+}
+
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   Session s;
   s.remote.setting = [](const std::string& name) {
