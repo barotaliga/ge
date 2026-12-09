@@ -31,6 +31,8 @@ constexpr V3 kUp = {0, 0, 1};
 // A wall this close to upright, whose middle is within the standing box's reach of a ladder
 // brush, is that ladder's face: the box stops its half width short of the brush (and a hair).
 constexpr double kUpright = 0.1, kLadderReachSide = 17, kLadderReachDown = 33, kLadderReachUp = 25;
+constexpr V3 kBelow = {kLadderReachSide, kLadderReachSide, kLadderReachDown};
+constexpr V3 kAbove = {kLadderReachSide, kLadderReachSide, kLadderReachUp};
 
 // A face while the areas are worked on: wound counter-clockwise seen from in front.
 struct Pane {
@@ -690,8 +692,6 @@ namespace {
 bool on_ladder(const Q3BotSpace& space, const Winding& w) {
   if (w.empty()) return false;
   const V3 at = mapc::centre(w);
-  static constexpr V3 kBelow = {kLadderReachSide, kLadderReachSide, kLadderReachDown};
-  static constexpr V3 kAbove = {kLadderReachSide, kLadderReachSide, kLadderReachUp};
   return std::any_of(space.ladders.begin(), space.ladders.end(), [&](const auto& brush) {
     bool near = true;
     for (size_t axis = 0; axis < 3 && near; ++axis)
