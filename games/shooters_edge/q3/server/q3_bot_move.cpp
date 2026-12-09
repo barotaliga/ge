@@ -1425,6 +1425,7 @@ Q3BotModelKind q3_bot_model_kind(const char* classname) {
   };
   static constexpr Named kNamed[] = {{"func_bobbing", Q3BotModelKind::bob},
                                      {"func_plat", Q3BotModelKind::plat},
+                                     {"func_train", Q3BotModelKind::bob},
                                      {"func_door", Q3BotModelKind::door},
                                      {"func_static", Q3BotModelKind::still}};
   for (const Named& n : kNamed) {

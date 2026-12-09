@@ -840,6 +840,7 @@ void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& 
   keep(b, found);
   found.clear();
   q3_botmap_bobbing(ask, map, found);
+  q3_botmap_trains(ask, map, found);
   keep(b, found);
   aas.ways.assign(1, Q3AasWay{});
   for (int32_t i = 1; i < count; ++i) {
