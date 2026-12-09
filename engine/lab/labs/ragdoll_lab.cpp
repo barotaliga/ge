@@ -2,13 +2,16 @@
 // standing mesh 56 units tall (gravity 800 units/s^2) dies with no blow, shot in the back, shot in
 // the chest, thrown up by a blast under it, and shot in the back toward a step. Each death is
 // drawn from the side as an onion skin of its first two seconds (the body every 0.1 s, faint to
-// strong), with its metrics: when it came to rest, how far its centre of mass went, the deepest
-// any point sank into the floor or the step, the worst stretch of any bone. A body that does not
-// rest in 6 s, sinks more than a unit, or stretches a bone past 12% (a hard landing stretches the
-// short hip bones for a step or two) fails.
+// strong), with its metrics: when it came to rest, when it went quiet (its kinetic energy a unit
+// of mass below 0.5 units^2/s^2 for good), how many times its energy rose again after 0.6 s (a
+// wobble: a bump at least doubling it), how far its centre of mass went, the deepest any point
+// sank into the floor or the step, the worst stretch of any bone and its stretch once at rest.
+// A chart draws every death's energy over time on a log scale. A body that does not rest in 6 s,
+// sinks more than a unit, or stretches a bone past 12% fails.
 //
 // ge:summary Lab: a limp body's deaths under each blow, side-view onion skins and their metrics
 // ge:keywords lab ragdoll limp body death blow onion-skin filmstrip rest stretch sink step
+// ge:keywords wobble jelly energy quiet bumps inertia
 // ge:skill assets labs
 // ge:test tests/ragdoll_body_test.cpp
 #include <cmath>
@@ -16,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "ragdoll/body.hpp"
@@ -67,6 +71,46 @@ double dist(const Vec3& a, const Vec3& b) {
                    (a.z - b.z) * (a.z - b.z));
 }
 
+// The body's kinetic energy a unit of mass, units^2/s^2: its points' speeds over the last step,
+// weighted by their mass. A sleeping body has none.
+double energy_of(const gr::Body& b) {
+  if (b.asleep) return 0;
+  double e = 0, m = 0;
+  for (int32_t i = 0; i < b.points; ++i) {
+    if (b.inv_mass[i] <= 0) continue;
+    const double mi = 1 / b.inv_mass[i];
+    const double v = dist(b.at[i], b.last[i]) / b.s.dt_s;
+    e += 0.5 * mi * v * v;
+    m += mi;
+  }
+  return m > 0 ? e / m : 0;
+}
+
+constexpr double kQuiet = 0.5;  // units^2/s^2 a unit of mass
+
+// When the energy went below `kQuiet` for good (the end of the run if never), and how many times
+// after 0.6 s it at least doubled from a low to a high above `kQuiet`.
+void quiet_and_bumps(const std::vector<double>& t, const std::vector<double>& e, double* quiet,
+                     int* bumps) {
+  *quiet = t.empty() ? 0 : t.back();
+  for (size_t i = e.size(); i-- > 0;) {
+    if (e[i] >= kQuiet) break;
+    *quiet = t[i];
+  }
+  *bumps = 0;
+  double low = 1e300;
+  bool rising = false;
+  for (size_t i = 1; i < e.size(); ++i) {
+    if (t[i] < 0.6) continue;
+    if (e[i] < low) low = e[i], rising = false;
+    if (!rising && e[i] >= kQuiet && e[i] > 2 * low) {
+      ++*bumps;
+      rising = true;
+    }
+    if (rising && e[i] < e[i - 1]) low = e[i], rising = false;
+  }
+}
+
 void run(gl::Lab& lab) {
   const Death deaths[] = {
       {"slump", "NO BLOW: THE BODY JUST STOPS", {0, 0.7, 0}, {0, 0, 0}, false},
@@ -80,6 +124,13 @@ void run(gl::Lab& lab) {
   gr::Settings set;
   set.gravity = {0, -800, 0};
   std::vector<std::vector<std::string>> rows;
+  gl::LineChart energy_chart;
+  energy_chart.frame = {"EACH DEATH'S KINETIC ENERGY OVER TIME (A UNIT OF MASS, LOG SCALE)",
+                        "56-unit biped, gravity 800, step 1/120 s", "time since death (s)",
+                        "energy (units^2/s^2)"};
+  energy_chart.log_y = true;
+  energy_chart.spikes = false;
+  energy_chart.rules = {kQuiet};
   for (const Death& d : deaths) {
     gr::BoxWorld w;
     if (d.step) {
@@ -110,7 +161,8 @@ void run(gl::Lab& lab) {
       px(w.box[k].hi, &x1, &y0);
       gl::fill_rect(pic, x0, y0, x1 - x0, y1 - y0, {70, 66, 60});
     }
-    double sunk = 0, stretch = 0, rest_s = -1;
+    double sunk = 0, stretch = 0, rest_s = -1, rest_stretch = 0;
+    gl::Trace trace{d.id, {}, {}};
     const int steps = static_cast<int>(6 / set.dt_s);
     const int every = static_cast<int>(std::lround(0.1 / set.dt_s));
     for (int s = 0; s <= steps; ++s) {
@@ -132,7 +184,17 @@ void run(gl::Lab& lab) {
         const double e = std::fabs(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]) / len[i] - 1);
         stretch = e > stretch ? e : stretch;
       }
-      if (rest_s < 0 && b.asleep) rest_s = b.t_s;
+      if (rest_s < 0 && b.asleep) {
+        rest_s = b.t_s;
+        for (int32_t i = 0; i < b.bones; ++i) {
+          const double e = std::fabs(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]) / len[i] - 1);
+          rest_stretch = e > rest_stretch ? e : rest_stretch;
+        }
+      }
+      if (s > 0) {
+        trace.x.push_back(b.t_s);
+        trace.y.push_back(energy_of(b));
+      }
       if (s % every == 0 && b.t_s <= 2.0001) {
         const double f = b.t_s / 2;
         const gl::Rgba col{static_cast<uint8_t>(90 + 160 * f), static_cast<uint8_t>(150 - 60 * f),
@@ -148,6 +210,10 @@ void run(gl::Lab& lab) {
         gl::fill_disc(pic, hx, hy, 0.08 * kHeight * kScale, col);
       }
     }
+    double quiet_s = 0;
+    int bumps = 0;
+    quiet_and_bumps(trace.x, trace.y, &quiet_s, &bumps);
+    energy_chart.traces.push_back(trace);
     const Vec3 c1 = gr::centre_of(b);
     const double moved = dist(c0, c1);
     gl::draw_text(pic, 8, 8, d.title, {230, 230, 230}, 2);
@@ -156,8 +222,11 @@ void run(gl::Lab& lab) {
     lab.metric(key + ".moved", moved, "units");
     lab.metric(key + ".sunk", sunk, "units");
     lab.metric(key + ".stretch", stretch * 100, "%");
-    rows.push_back(
-        {d.id, num(rest_s, 2), num(moved, 1), num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2)});
+    lab.metric(key + ".rest_stretch", rest_stretch * 100, "%");
+    lab.metric(key + ".quiet", quiet_s, "s");
+    lab.metric(key + ".bumps", bumps, "bumps");
+    rows.push_back({d.id, num(rest_s, 2), num(quiet_s, 2), std::to_string(bumps), num(moved, 1),
+                    num(c1.y, 1), num(sunk, 2), num(stretch * 100, 2), num(rest_stretch * 100, 2)});
     if (rest_s < 0)
       lab.fail(key + ": the body did not come to rest in 6 s",
                "Read step_body's sleep and friction in engine/ragdoll/body.cpp (skill: assets).");
@@ -166,7 +235,7 @@ void run(gl::Lab& lab) {
                "Read the contacts in step_body, engine/ragdoll/body.cpp (skill: assets).");
     if (stretch > 0.12)
       lab.fail(key + ": a bone stretched " + num(stretch * 100, 1) + "%",
-               "Raise Settings::iterations or read satisfy in engine/ragdoll/body.cpp (skill: "
+               "Raise Settings::substeps or read match_bone in engine/ragdoll/body.cpp (skill: "
                "assets).");
     lab.shot(
         {key,
@@ -183,8 +252,20 @@ void run(gl::Lab& lab) {
         pic);
   }
   lab.table({"every death",
-             {"death", "rest-s", "moved-units", "centre-height", "sunk-units", "stretch-%"},
+             {"death", "rest-s", "quiet-s", "bumps", "moved-units", "centre-height", "sunk-units",
+              "stretch-%", "rest-stretch-%"},
              rows});
+  const gl::Chart chart = gl::line_chart(energy_chart);
+  lab.shot({"energy",
+            chart.title,
+            "Each death's kinetic energy a unit of mass, every step for 6 s, on a log scale; the "
+            "dashed line is the quiet threshold, 0.5 units^2/s^2. A body that has gone to sleep "
+            "has none.",
+            "one fall and one landing a death: the energy rises while the body falls, drops at "
+            "the landing and dies away without rising again (no ringing, no rebounds), under "
+            "the line within about a second of landing",
+            {{"gravity", "800"}}},
+           gl::to_picture(chart.plot));
 }
 
 const gl::LabSpec kSpec{

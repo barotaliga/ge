@@ -12,17 +12,48 @@ Row: [M94](goals/M94.md).
 | --- | --- | --- |
 | Shape | joints in a unit box, bones with a share of the mass, the angle range at each joint; `biped`, `quadruped`, `chain`, `lump` built in | `engine/ragdoll/shapes.hpp` |
 | Fit | the shape laid over the creature's mesh as it stood at death, in its frame (origin, up, forward); each joint drawn toward the mesh points nearest it, so it follows the pose it died in; each bone as thick as the mesh round it | `engine/ragdoll/shapes.hpp` |
-| Body | Verlet points under the game's gravity; every bone four points held rigid (two ends shared at the joints, two fins for its turn); joint ranges and hinges as distance ranges between far ends; tone toward the death pose that runs out over `slack_s` | `engine/ragdoll/body.hpp` |
+| Body | Verlet points under the game's gravity, run as small steps (8 a step, 2 passes each); every bone four points (two ends shared at the joints, two fins for its turn) put back in its shape at death every pass; a bone's mass a sixth on each end and a third on each fin, so it swings as a solid limb; joint ranges and hinges as distance ranges between far ends; tone toward the death pose that runs out over `slack_s`; tissue damped while it touches the world | `engine/ragdoll/body.hpp` |
 | Blow | an impulse at a world point: part to the bone it lands on (shared by nearness, so it turns), the rest to the whole body | `strike` |
-| World | the game's sweep of a ball from a place to a place: where it stops and the plane it met; contacts keep a point on its side of the plane, lose its way into it and grip along it | `World`, `engine/ragdoll/box_world.hpp` for tests |
+| World | the game's sweep of a ball from a place to a place, once a step: where it stops and the plane it met; contacts keep a point on its side of the plane, lose its way into it, and rub along it with dry friction (`grip`, times what pressed it in) | `World`, `engine/ragdoll/box_world.hpp` for tests |
 | Skin | every mesh vertex bound to its nearest bone (blended with the next at a shared joint) in that bone's frame, posed from the body each frame; normals turn with it | `engine/ragdoll/skin.hpp` |
 
-**Why points and distances.** A body of rigid four-point bones joined at shared points needs no
-angles, no matrices and no transcendental per step: every rule is a distance kept, so the step is
-plain arithmetic and a square root, bit-identical on every compiler, and it cannot blow up (a
-link put right moves its two points along their line, by mass). Joint limits as distances between
-far ends are exact for the bend angle and cost one link each. Twist is held only by tone and the
-hinges; a limp body twists little.
+**Why points and distances.** A body of four-point bones joined at shared points needs few angles
+and no matrices to step: joints are balls by construction (a point shared), joint limits are
+distances between far ends (exact for the bend angle, one link each), and nothing can blow up (a
+rule put right moves points, by mass). Twist is held only by tone and the hinges; a limp body twists
+little.
+
+**Why small steps and shape matching (no wobble).** Distance links solved a dozen times in one
+step cannot hold a bone rigid: the body was jelly, its bones stretched up to 9% on a hard landing
+and rang for over a second. Two changes hold them. Small steps: a step is cut into 8, each with 2
+passes over the rules, which holds stiff rules far better than 16 passes over one step for the same
+work (the world is still swept once a step and its planes held through the small ones). Shape
+matching: every pass puts each bone's four points at the rigid placement of its shape at death that
+is nearest where they are (the centre by mass; the turn by rotating last pass's turn until its axes
+line up with the points' spread, a few small rotations, so it costs a handful of multiplies and one
+sine and cosine from the engine's own libm). A bone is then exact after every pass, whatever the
+passes.
+
+**Why the mass sits where it does (real inertia).** A quarter of a bone's mass on each of its four
+points gave it a swing about its middle of m L^2/8, half again a solid limb's, and a twist a third
+of one's: limbs swung sluggishly and spun about their length. A sixth on each end and a third on
+each fin gives exactly a solid rod's swing, m L^2/12, and twice the twist.
+
+**Why tissue damping on contact.** A dead body is mostly water in muscle and fat; when it lands,
+that soaks up the blow, so it neither rings nor bounces. While any point touches the world, the
+motion of the parts against each other (each point's way less the way it would have if the body
+moved as one rigid body, along with its centre and turning about it at the rate its spin and its
+spread give: one 3x3 solve) dies by `tissue_per_s` (12) a second. In the air nothing is damped, so a
+thrown body's limbs still swing. Unlike joint drives it needs no angles.
+
+**Why dry friction, as a change of way.** Without the jelly's losses a landing body slid far; dry
+friction (`grip` 0.8 times what pressed a point in: its weight and its fall) stops it as a body on a
+floor stops. It changes a point's way, not its place: moving the points themselves let the solver's
+small shakes walk a lying body across the floor.
+
+**Sleep.** The body sleeps once its mean speed by mass (its kinetic energy) has stayed under
+`sleep_speed` for `sleep_s`, with a point's speed taken as how far it really went in a step; a limb
+easing down at a fraction of that does not keep the body awake.
 
 **Why tone that runs out.** A body whose brain stops does not drop like a sack at once: the
 muscles let go over a fraction of a second, knees and neck first because they carry the most
@@ -32,7 +63,8 @@ nothing over `Settings::slack_s`.
 **Units.** None of the engine's own: positions, gravity and speeds are the game's. The blow is an
 impulse on a body of mass 1, so a game's knockback speed is the impulse.
 
-**Determinism.** Fixed arrays (no allocation after `make_body`), a fixed step, no random draw:
+**Determinism.** Fixed arrays (no allocation after `make_body`), a fixed step, no random draw, only
+arithmetic, square roots and the engine's own sine and cosine:
 a body is a pure function of its death and the blows it takes. Clients that see the same death
 see the same fall. `tests/golden/ragdoll_body.txt` holds a set of deaths bit for bit.
 
@@ -53,4 +85,6 @@ The classic look keeps the original death animations: a game's ragdoll setting i
 
 `ragdoll` (engine): a biped's deaths under no blow, a shot in the back, a shot in the chest, a
 blast from below and a shot toward a step, drawn as side-view onion skins with when each came to
-rest, how far it went, how deep any point sank and the worst stretch of a bone.
+rest, when it went quiet (its energy under 0.5 units^2/s^2 for good), how many times its energy
+rose again after 0.6 s (wobble), how far it went, how deep any point sank, the worst stretch of a
+bone and its stretch at rest; and a chart of every death's energy over time.

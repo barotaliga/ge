@@ -3,10 +3,18 @@
 // point it landed, and falls as a body does whose muscles have just stopped being told what to do.
 //
 // - POINTS move by Verlet (a point's velocity is where it is less where it was a step ago) under
-//   the game's gravity, slowed by `Settings::drag_per_s`. Every step is `Settings::dt_s` long.
-// - A BONE is four points held rigidly at every distance between them: its two ends, shared with
-//   the bones that meet there (so every joint is a ball), and two FINS off its middle, one toward
-//   the body's front and one to its side, which give the bone a turn as well as a direction.
+//   the game's gravity, slowed by `Settings::drag_per_s`. Every step is `Settings::dt_s` long,
+//   run as `Settings::substeps` small steps of `Settings::passes` passes over the rules each: many
+//   small steps hold stiff rules far better than many passes over one big step, for the same work.
+// - A BONE is four points: its two ends, shared with the bones that meet there (so every joint is
+//   a ball), and two FINS off its middle, one toward the body's front and one to its side, which
+//   give the bone a turn as well as a direction. Every pass puts the four back in the bone's shape
+//   at death, at the best rigid placement of where they are (SHAPE MATCHING: the centre by mass,
+//   the turn by a rotation found from the last one), so a bone never stretches or squashes, however
+//   hard it lands.
+// - A bone's MASS sits a sixth on each end and a third on each fin, so it swings about its middle
+//   as a solid limb does (m L^2 / 12) and turns about its length near one; a body's parts swing
+//   at the pace their own weight gives them.
 // - A JOINT keeps the angle between the two bones meeting at it inside a range (a knee folds no
 //   tighter than `min_deg`, a shoulder spreads no wider than `max_deg`) by the distance between
 //   their far ends, and a HINGE keeps the fold on one side (the far end stays behind or ahead of
@@ -14,23 +22,31 @@
 // - TONE is what is left of the muscles: every joint's angle is held toward the pose at death with
 //   a stiffness that starts at `Settings::tone` and runs down to nothing over `Settings::slack_s`.
 //   That is the "brain just stopped": the body sags at the knees and the neck first, then folds.
+// - TISSUE: while any point touches the world, the motion of the body's parts against each other
+//   (what is left once its motion as one rigid body, along and about its centre, is taken away)
+//   dies by `Settings::tissue_per_s` a second. Muscle and fat soak up a landing, so it does not
+//   ring or rebound; in the air the limbs still swing freely.
 // - THE WORLD is the game's: `World::sweep` answers how far a point gets from where it was to where
-//   it is going, and the plane it met. A point that met one is held on its side of that plane for
-//   the rest of the step, loses its way into it, and loses `Settings::friction_per_s` of its way
-//   along it each second.
+//   it is going, and the plane it met, once a step. A point that met one is held on its side of
+//   that plane for the rest of the step, loses its way into it, rubs along it with dry friction
+//   (`Settings::grip` times what presses it in: its weight and its fall), and loses
+//   `Settings::friction_per_s` of its way along it each second.
 // - A BLOW (`strike`) is an impulse at a point in the world: it goes to the bone nearest that
 //   point, shared among its four points by how near each is, so a hit off the middle turns the bone
 //   and, through the joints, the body.
-// - The body SLEEPS once no point has moved faster than `Settings::sleep_speed` for
-//   `Settings::sleep_s`; `step` does nothing to a sleeping body, and a blow wakes it.
+// - The body SLEEPS once its points' mean speed (by mass, the root of their mean square: its
+//   kinetic energy) has stayed under `Settings::sleep_speed` for `Settings::sleep_s`; `step` does
+//   nothing to a sleeping body, and a blow wakes it.
 //
 // Unit-free: positions, gravity and speeds are in the game's own units. Fixed arrays, no
 // allocation after `make_body`; nothing draws a random number, so a body is a pure function of the
-// moment it died and the blows it took. Exact IEEE arithmetic and sqrt only.
+// moment it died and the blows it took. Exact IEEE arithmetic, sqrt, and the engine's own sin and
+// cos for a bone's turn.
 //
 // ge:summary A limp body: Verlet points, rigid bones, joint ranges, fading tone, blows, the world
 // ge:keywords ragdoll limp body corpse death verlet bone joint hinge tone slack strike impulse
 // ge:keywords make_body step_body strike sleep world sweep friction gravity body_hash v_ragdoll
+// ge:keywords substeps shape-matching rigid-bone inertia tissue damping wobble jelly
 // ge:skill assets
 // ge:test tests/ragdoll_body_test.cpp
 #pragma once
@@ -55,9 +71,13 @@ struct Settings {
   double dt_s = 1.0 / 120;     // the fixed step
   double drag_per_s = 0.4;     // share of a point's speed lost each second in the air
   double friction_per_s = 12;  // share of a touching point's speed along the surface lost a second
+  double grip = 0.8;           // dry friction: way along a surface lost per unit pressed into it
   double tone = 0.6;           // stiffness the joints hold the death pose with at first, 0..1
   double slack_s = 0.35;       // how long the tone takes to run out
-  int32_t iterations = 12;     // passes over the links each step
+  int32_t substeps = 8;        // small steps a step
+  int32_t passes = 2;          // passes over the links and bones each small step
+  double tissue_per_s = 12;    // share of the parts' motion against each other lost a second
+                               // while the body touches the world
   double sleep_speed = 0;      // units/s; 0: 1% of the body's height a second
   double sleep_s = 0.5;
 };
@@ -102,6 +122,10 @@ struct Body {
   std::array<double, kMaxPoints> radius{};
   std::array<Link, kMaxLinks> link{};
   std::array<BonePoints, kMaxBones> bone{};
+  // Each bone's four points (ends, front, side) about their centre by mass, as they were at death,
+  // and the bone's turn since then.
+  std::array<std::array<Vec3, 4>, kMaxBones> shape{};
+  std::array<core::Quat, kMaxBones> turn{};
   double height = 1;  // the fitted body's height, units
   double t_s = 0;     // since death
   double still_s = 0;

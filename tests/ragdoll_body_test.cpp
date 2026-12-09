@@ -2,11 +2,12 @@
 // blow it folds onto the floor and sleeps there, nothing through the floor, every bone its length;
 // a blow from behind throws it forward and one from the front backward; knees never bend the
 // wrong way; a step ledge is not fallen through; the mesh bound at death poses back onto itself;
-// a sleeping body stands still until struck; every built-in shape fits and falls. A set of deaths
-// is held bit for bit by tests/golden/ragdoll_body.txt.
+// a sleeping body stands still until struck; every built-in shape fits and falls; a landing dies
+// away without ringing; bones keep their length through a blast; a body lying on the floor does not
+// crawl along it. A set of deaths is held bit for bit by tests/golden/ragdoll_body.txt.
 //
 // ge:summary Test: ragdoll fit, fall, sleep, blows, hinges, ledge, skin round trip; golden
-// ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world
+// ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world wobble crawl
 // ge:skill assets testing
 #include <cmath>
 #include <string>
@@ -106,8 +107,76 @@ TEST(dropped_with_no_blow_it_folds_onto_the_floor_and_sleeps) {
   CHECK_MSG(b.asleep, "a dead body on a flat floor must come to rest within 6 s");
   CHECK(gr::centre_of(b).y < 0.45 * start);
   CHECK_MSG(floor_low > -0.5, "no point sinks through the floor by more than half a unit");
+  // Bones are put back in their shape every pass: at rest none is squashed by its own weight.
   for (int32_t i = 0; i < b.bones; ++i)
-    CHECK(std::fabs(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]) - bone_len[i]) < 0.02 * bone_len[i]);
+    CHECK(std::fabs(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]) - bone_len[i]) <
+          0.002 * bone_len[i]);
+}
+
+// The body's kinetic energy a unit of mass over the last step.
+double energy(const gr::Body& b) {
+  double e = 0, m = 0;
+  for (int32_t i = 0; i < b.points; ++i) {
+    const double mi = 1 / b.inv_mass[i];
+    const double v = dist(b.at[i], b.last[i]) / b.s.dt_s;
+    e += 0.5 * mi * v * v;
+    m += mi;
+  }
+  return e / m;
+}
+
+TEST(a_landing_dies_away_without_ringing) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  for (double push : {320.0, -320.0}) {
+    gr::Body b = dead_biped({0, 0, 0});
+    gr::strike(b, b.at[1], {0, 40, push});
+    double quiet_at = -1;
+    bool rang = false;
+    for (int i = 0; i < 3 * 120 && !b.asleep; ++i) {
+      gr::step_body(b, world);
+      const double e = energy(b);
+      if (quiet_at < 0 && e < 0.5) quiet_at = b.t_s;
+      if (quiet_at >= 0 && e >= 0.5) rang = true;
+    }
+    CHECK_MSG(quiet_at > 0 && quiet_at < 0.8, "a shot body is quiet within 0.8 s of its death");
+    CHECK_MSG(!rang, "once quiet, a body's energy never rises again (no ringing, no rebound)");
+  }
+}
+
+TEST(bones_keep_their_length_through_a_blast) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  gr::Body b = dead_biped({0, 0, 0});
+  std::vector<double> len;
+  for (int32_t i = 0; i < b.bones; ++i) len.push_back(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]));
+  gr::strike(b, {3, 11, 0}, {0, 380, 60});
+  double worst = 0;
+  for (int i = 0; i < 3 * 120; ++i) {
+    gr::step_body(b, world);
+    for (int32_t k = 0; k < b.bones; ++k) {
+      const double e = std::fabs(dist(b.at[b.bone[k].a], b.at[b.bone[k].b]) / len[k] - 1);
+      worst = e > worst ? e : worst;
+    }
+  }
+  CHECK_MSG(worst < 0.03, "no bone stretches past 3% landing from a blast");
+}
+
+TEST(a_body_lying_on_the_floor_does_not_crawl) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  for (const char* name : {"biped", "quadruped"}) {
+    const gr::Shape& s = *gr::shape_by_name(name);
+    const auto mesh = mesh_of(s, {0, 0, 0}, 30, 40, 50);
+    gr::Settings set = quake_like();
+    set.sleep_speed = 1e-9;  // never asleep: the body itself must keep still
+    gr::Body b = gr::make_body(s, gr::fit_shape(s, mesh, gr::Frame{}), {0, 0, 0}, set);
+    run(b, world, 2);
+    const Vec3 c0 = gr::centre_of(b);
+    run(b, world, 4);
+    CHECK_MSG(dist(gr::centre_of(b), c0) < 0.5,
+              std::string(name) + " lying on the floor moved half a unit or more in 4 s");
+  }
 }
 
 TEST(a_blow_from_behind_throws_it_forward_and_from_the_front_back) {
