@@ -17,6 +17,7 @@
 #include "camera/pose.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -37,6 +38,9 @@ extern const ClientModule q3_client_module;
 
 void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& in) {
   in.level_start = view.level_start;
+  in.snapshot_time = view.server_time;
+  in.snapshot_message = view.snapshot_message;
+  in.server_commands = view.server_commands;
   in.game_type = view.game_type;
   in.leader = view.leader;
   in.runner_up = view.runner_up;
@@ -69,6 +73,22 @@ void q3_hud_match(const DemoState& ds, const Q3DemoView& view, hud::Q3HudInput& 
     face.playing = !ds.spectator[slot];
     face.team = slot < view.cards.size() ? view.cards[slot].team : 0;
   }
+}
+
+void q3_roster_of(const DemoState& ds, const Q3DemoView& view, hud::Q3Roster& roster) {
+  roster.own_slot = view.player.client;
+  roster.game_type = view.game_type;
+  size_t n = 0;
+  for (size_t slot = 0; slot < ds.names.size(); ++slot) {
+    if (ds.names[slot].empty()) continue;
+    if (n == roster.players.size()) roster.players.emplace_back();
+    hud::Q3RosterPlayer& p = roster.players[n++];
+    p.name = ds.names[slot];  // the string's room kept from the last frame
+    p.slot = static_cast<int>(slot);
+    p.team = slot < view.cards.size() ? view.cards[slot].team : 0;
+    p.bot_skill = slot < view.cards.size() ? view.cards[slot].bot_skill : 0;
+  }
+  roster.players.resize(n);
 }
 
 void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput& in) {
@@ -114,6 +134,17 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m), shared_2d_(setup.shared_2d), console_(setup.console) {
   art.files = setup.files;
+}
+
+void Q3GameScreen::pictures(const ClassicPictures& pics) {
+  std::filesystem::path cache = pics.enhanced ? pics.cache : std::filesystem::path{};
+  if (cache == art.cache) return;
+  // Every picture read so far was read from the other source: read each again when next asked.
+  art.cache = std::move(cache);
+  art.pictures.clear();
+  loading = {};
+  figures = {};
+  hosted_figures_ = {};
 }
 
 bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -399,6 +430,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   q3_hud_names(in);
   q3_hud_fill(memory, view->player, q3_hud_clock(clock_, time, t), in);
   q3_hud_match(ds, *view, in);
+  if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();
   for (const Q3TeamMate& m : view->mates)
     mates_.push_back({m.client, m.place, m.health, m.armour, m.weapon, m.powers});

@@ -1,4 +1,4 @@
-// genres/brush/rebake.hpp: the sample fixture's lit faces are charted and rebaked (every lit
+// kits/brush/rebake.hpp: the sample fixture's lit faces are charted and rebaked (every lit
 // vertex placed in the atlas, its luxels lit by the fixture's lights), sky faces and liquids are
 // not charted, RGB9E5 keeps a colour to its 9-bit precision, and the cache's bytes read back to
 // the same rebake and refuse a damaged file.

@@ -13,9 +13,9 @@ companions, and saves.
 | Engine | `engine/save/` | The save file: chunks, the state described once (`docs/saves.md`) |
 | Shooter kit | `genres/shooter/program.hpp`, `entity.hpp`, `physics.hpp`, `push.hpp`, `area.hpp` | The game-program seam (hooks by function number, the globals the loop sets), the entity pool, the physics frame, pushers, the area tree |
 | Shooter kit | `genres/shooter/rules_world.hpp`, `bot_view.hpp` | The rules' world every game's rules fill (lists, clients, rows); what a bot sees of it |
-| Progs plugin | `genres/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
-| Progs plugin | `genres/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
-| Progs plugin | `genres/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
+| Progs plugin | `kits/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
+| Progs plugin | `kits/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
+| Progs plugin | `kits/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
 | Classic plugin | `games/shooters_edge/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
 | Classic plugin | `games/shooters_edge/q2/defs/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
 | Classic plugin | `games/shooters_edge/q1/defs/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
@@ -32,7 +32,7 @@ companions, and saves.
 | Shell | `games/shooters_edge/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
 | Shell | `games/shooters_edge/sim/mod_api.hpp`, `mod_host.hpp` | A C++ mod's hooks and services over the program seam |
 | Shell | `games/shooters_edge/profiles/arsenal.hpp`, `items.hpp`, `words.hpp` | A game's weapons and armour, items and server words as data rows |
-| Shell | `genres/shooterbots/companion.hpp`, `client/coop_mode.hpp`, `client/coop_party.hpp` | Co-op: companions, the mode, the party carried map to map |
+| Shell | `kits/shooterbots/companion.hpp`, `client/coop_mode.hpp`, `client/coop_party.hpp` | Co-op: companions, the mode, the party carried map to map |
 
 ## Each game's
 
@@ -67,7 +67,7 @@ companions, and saves.
 | Quake II's monsters in Quake's campaign and back | ours | `rules/campaign_q2.hpp`, header-only rosters |
 | Quake II's weapons whole in Quake's rules | ours | `games/shooters_edge/q2/defs/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
 | C++ mods stacking on any game's rules | ours | `engine/mod`, the seam |
-| Mod extensions checked by name | Quake's later engines | `genres/progs/extensions.hpp` |
+| Mod extensions checked by name | Quake's later engines | `kits/progs/extensions.hpp` |
 
 | Drawback left behind | How |
 | --- | --- |

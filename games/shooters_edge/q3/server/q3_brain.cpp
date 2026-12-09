@@ -194,6 +194,7 @@ void lend(Q3Brains& br, const Q3Server& s) {
   b.read = [read = s.opt.read](const std::string& path, std::string& bytes) {
     return read && read(path, bytes);
   };
+  b.keep_folder = s.opt.folder;
   b.world.context = &br;
   b.world.contents = &world_contents;
   b.world.trace = &world_line;

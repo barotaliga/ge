@@ -1,4 +1,4 @@
-// The village's streets (genres/mountain/village): a ski area lays a loop of streets below its
+// The village's streets (kits/mountain/village): a ski area lays a loop of streets below its
 // hub with a road out off the map's edge; every street keeps off the runs and no street climbs
 // steeper than a street is built; the junctions join what they say they join; the ground under it
 // reads road on a carriageway and street to the back of the sidewalks; the trees felled are the

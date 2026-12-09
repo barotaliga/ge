@@ -1,7 +1,7 @@
 ---
 title: A floor that sinks only on its button always reads as raised from its foot; never wait it out
 date: 2026-11-29
-scope: genres/shooterbots/pilot.cpp, genres/shooterbots/pilot_movers.cpp, genres/shooterbots/map_nav.cpp
+scope: kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_movers.cpp, kits/shooterbots/map_nav.cpp
 concepts: [ride-out-from-under, under-raised, sink-lift, navmover-sinks, e1m1, co-op]
 ---
 

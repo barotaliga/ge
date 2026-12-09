@@ -389,6 +389,13 @@ WoundCut cut_of(fx::BloodBy by, int count) {
 
 }  // namespace
 
+void note_blow(const FxScene& l, FxState& s, const Effect& e, const double p[3],
+               const sh::Vec3f& eye_map, double t) {
+  const BloodBlow b = blow_of(l, s, e, eye_map);
+  const int count = e.code == -1 ? std::clamp(e.count / 8, 1, 6) : std::max(e.count, 1);
+  s.blows.push_back(round_blow(b.by, count, p, b.dir, t));
+}
+
 void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
               const sh::Vec3f& eye_map, double floor_y, double t, FxFrame& out) {
   if (s.on.blood_amount <= 0) return;  // r_blood_amount 0: no blood

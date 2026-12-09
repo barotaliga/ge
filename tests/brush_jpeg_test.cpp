@@ -1,4 +1,4 @@
-// Tests: the JPEG reader (genres/brush/jpeg.hpp). Small pictures in each form it takes (chroma at
+// Tests: the JPEG reader (kits/brush/jpeg.hpp). Small pictures in each form it takes (chroma at
 // full, half and quarter size, restart intervals, the file's own Huffman tables, a picture too
 // narrow for the chroma filter, grey) decode to the size and the bytes the golden holds
 // (tests/golden/brush_jpeg.txt: the file and the FNV-1a hash of its RGBA bytes); a progressive

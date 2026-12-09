@@ -1,7 +1,7 @@
 ---
 title: A crusher never kills a god and never lets him go, and one that rests for good is a floor
 date: 2026-11-28
-scope: games/shooters_edge/bots/coop_episode.cpp, genres/shooterbots/nav_trap_floor.cpp, genres/shooterbots/way_parts.cpp
+scope: games/shooters_edge/bots/coop_episode.cpp, kits/shooterbots/nav_trap_floor.cpp, kits/shooterbots/way_parts.cpp
 concepts: [crusher, god-mode, trap-floor, boulder, end-stop, elevator-trap, campaign-lab]
 ---
 

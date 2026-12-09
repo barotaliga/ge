@@ -4,7 +4,7 @@
 // built against Quake III Arena's own collision files (run.sh names them), it loads one map,
 // makes a deterministic set of box sweeps, position tests and point contents queries through the
 // world and its brush models, and prints each query with the original's answer as float bits.
-// `ours.cpp` reads that file and holds genres/brush's tracer to it bit for bit.
+// `ours.cpp` reads that file and holds kits/brush's tracer to it bit for bit.
 //
 //   original <map.bsp> <cases> [--patches]  > cases.txt
 //   original <map.bsp> <cases> --near <x> <y> <z> <reach>  > cases.txt

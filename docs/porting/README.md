@@ -9,7 +9,7 @@ hands) and says, for that system alone:
 
 - **What is shared, and where it lives**: the engine, the shooter kit (`genres/shooter`), the
   classic layer (`games/shooters_edge/classic`, each game's `defs/`), classic enhance (`games/shooters_edge/classicenhance`), the readers
-  (`genres/brush`, `genres/morph`, `genres/progs`), with each file's path, so `make find` and the
+  (`kits/brush`, `kits/morph`, `kits/progs`), with each file's path, so `make find` and the
   file's own `ge:` tags lead on.
 - **What is each game's**: the file of the first classic game's and Quake II's beside it, which
   the next game's copies the shape of.
@@ -66,7 +66,7 @@ The pages do not repeat the rules they stand on; they link them:
  classic enhance       games/shooters_edge/classicenhance/   one classic-enhance switch per effect over the player's packs
  classic layer         games/shooters_edge/classic/ and <id>/defs/   what the classic games share: content
         │                                        layer, protocol family, locs, item roles, looks
- readers and VMs       genres/brush · genres/morph · genres/progs
+ readers and VMs       kits/brush · kits/morph · kits/progs
  shooter kit           genres/shooter/          what every shooter shares: move, loop, trace,
         │                                        prediction, controls, demo transport, bot parts
  engine                engine/                   any genre: render, audio, input, console, vfs,
@@ -108,7 +108,7 @@ game written the way the last one was.
 ## Who reads the source
 
 The tree has three licence tiers (AGENTS.md § THREE LICENCE TIERS): the engine and the genre
-modules no shooter owns are MPL-2.0; the shooter's code (`genres/brush`, `morph`, `move`, `rooms`,
+kits no shooter owns are MPL-2.0; the shooter's code (`kits/brush`, `morph`, `move`, `rooms`,
 `shooter`, `shooterbots`, `classic`, `progs`, `games/shooters_edge` with classic enhance and the
 modules of Quake, QuakeWorld, Quake II and Quake III Arena) is GPL-2.0-or-later; Doom 3's module
 is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:

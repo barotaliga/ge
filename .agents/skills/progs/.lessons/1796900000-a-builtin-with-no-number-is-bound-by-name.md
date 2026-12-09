@@ -1,7 +1,7 @@
 ---
 title: A function record with no code may be a builtin bound by its name, not an empty function
 date: 2026-11-09
-scope: genres/progs/vm.cpp, games/shooters_edge/server/catalogue.cpp, games/shooters_edge/server/bi_message.cpp
+scope: kits/progs/vm.cpp, games/shooters_edge/server/catalogue.cpp, games/shooters_edge/server/bi_message.cpp
 concepts: [bind-by-name, named-builtin, first-statement-zero, rerelease, localized, dollar-key, print-key]
 ---
 

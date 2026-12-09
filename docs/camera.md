@@ -26,7 +26,7 @@ rigs it uses and writes their numbers as rows.
 ```
 games/<game>          its ladder (which rigs, in which order, their rows), its director (when to
         │             cut), what its subject is, its cvars' defaults and units
-genres/<world>       a world's own readings for a rig, when a world has them (none yet: the
+kits/<world>      a world's own readings for a rig, when a world has them (none yet: the
         │             mountain's lean is the ground callback below, read by any boom)
 engine/camera         the pose, the followers, the subject, the rigs, the modifiers, the world
         │             queries (ground, line clear, obstacles), the transitions, the camera

@@ -1,4 +1,4 @@
-// The crushers the nav avoids (genres/shooterbots/map_nav.hpp `mark_crusher_harm`): a train that
+// The crushers the nav avoids (kits/shooterbots/map_nav.hpp `mark_crusher_harm`): a train that
 // crushes and comes to rest for good pins whoever stands under it there, so the floor under that
 // stop harms while its top stays the way on; one that only passes harms nothing. On e1m4 the
 // crusher, shot down by two buttons, stays on its pit's floor and held a bot that cannot die

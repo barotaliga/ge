@@ -182,23 +182,25 @@ std::vector<uint8_t> write_client_demo(const DemoScript& s, int cmd_size, int pr
   sign.str("baseline");
   sign.u8(0);  // the player's slot
   sign.str("The Halls");
-  for (int k = 0; k < 10; k++) sign.f32(k == 0 ? 800.0f : 320.0f);
+  if (protocol >= 25)  // the movement settings (24 has none)
+    for (int k = 0; k < 10; k++) sign.f32(k == 0 ? 800.0f : 320.0f);
   sign.u8(9);  // stufftext
   sign.str("fullserverinfo \"\\maxfps\\77\"\n");
   client_packet(file, 0, ++seq, sign);
   Out lists;
-  lists.u8(45);  // modellist
-  lists.u8(0);
+  const bool chunked = protocol >= 26;  // before 26 a list is its names alone, in one piece
+  lists.u8(45);                         // modellist
+  if (chunked) lists.u8(0);
   for (const std::string& m : {"maps/" + s.map + ".bsp", std::string("progs/player.mdl"),
                                std::string("progs/missile.mdl")})
     lists.str(m);
   lists.str("");
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   lists.u8(46);  // soundlist
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   lists.str("weapons/rocket1i.wav");
   lists.str("");
-  lists.u8(0);
+  if (chunked) lists.u8(0);
   client_packet(file, 0, ++seq, lists);
   Out base;
   base.u8(22);  // spawnbaseline: a rocket
@@ -282,6 +284,12 @@ std::vector<uint8_t> write_client_demo(const DemoScript& s, int cmd_size, int pr
       m.u8(23);  // temp entity: an explosion
       m.u8(3);
       for (int k = 0; k < 3; k++) m.coord(o.z);
+    }
+    for (const auto& [at_frame, line] : s.printed) {
+      if (at_frame != i) continue;
+      m.u8(8);  // print, at the chat level
+      m.u8(3);
+      m.str(line);
     }
     client_packet(file, t, ++seq, m);
   }
@@ -576,7 +584,7 @@ MatchScript highlight_match(const std::string& map) {
   const auto frame = [](double t) { return static_cast<size_t>(std::lround(t * 20)); };
   const size_t n = static_cast<size_t>(s.frames);
   const std::array<std::string, 4> names{"watched", "alpha", "bravo", "charlie"};
-  // On the fixture halls (genres/brush): the watched player in the hall's south-west corner
+  // On the fixture halls (kits/brush): the watched player in the hall's south-west corner
   // looking across it, two in the hall, one at the far end of the vault.
   const std::array<sh::Vec3f, 4> home{
       sh::Vec3f{40, 40, 24}, {400, 200, 24}, {430, 240, 24}, {735, 795, 24}};

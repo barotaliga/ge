@@ -11,7 +11,7 @@ how that claim is checked, and where `tests/golden/classic_q3_move.txt` comes fr
    into `build/parity/q3-move/harness.qvm`. `harness.c` is a `vmMain` with a few commands: hand
    out the addresses of one `playerState_t` and one io record, run `Pmove` once, report the two
    records' sizes. `syscalls.asm` names the traps the module calls the host with.
-2. **The host** (`recorder.cpp`). Our module VM (`genres/progs/qvm.hpp`) loads the module. For
+2. **The host** (`recorder.cpp`). Our module VM (`kits/progs/qvm.hpp`) loads the module. For
    every command of every scenario in `games/shooters_edge/q3/defs/q3_move_scenarios.cpp` it copies the player
    state and the command into the module's memory, calls the move, and copies the state and the
    outputs back. The module's traps answer from OUR side: a trace and a point's contents from the

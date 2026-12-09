@@ -1,4 +1,4 @@
-// A SHOOTER GAME'S ITEM TABLES IN A CLASSIC GAME: the shapes (genres/shooterbots/item_tables.hpp)
+// A SHOOTER GAME'S ITEM TABLES IN A CLASSIC GAME: the shapes (kits/shooterbots/item_tables.hpp)
 // by the classic games' names, and the names a pickup calls an item given to a mod as local info.
 //
 // ge:summary The item tables' shapes in ge::classic, and the item names as local info lines

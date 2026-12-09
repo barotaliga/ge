@@ -1,7 +1,7 @@
 ---
 title: The second model family draws through the first family's path once its pictures are indices
 date: 2026-11-13
-scope: genres/morph/read.cpp, games/shooters_edge/client/adapter_parts.cpp
+scope: kits/morph/read.cpp, games/shooters_edge/client/adapter_parts.cpp
 concepts: [md2, second-model-family, skin-paths, pcx, open-model, world-models]
 ---
 

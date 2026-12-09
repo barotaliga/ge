@@ -6,6 +6,7 @@
 // ge:summary Tests: Quake III models built as lit meshes for the classic picture, a figure's parts
 // ge:keywords test q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list detail-level
 // ge:skill classic brush morph
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <span>
@@ -221,6 +222,50 @@ TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
   CHECK(ca::q3_detail_level(figure.legs, 0, near_by, on.eye, 73.74f) == 0);
   CHECK(ca::q3_detail_level(figure.legs, 0, far_off, on.eye, 73.74f) == 1);
   CHECK(ca::q3_detail_level(figure.torso, 0, far_off, on.eye, 73.74f) == 0);
+}
+
+TEST(a_limp_figure_is_its_full_detail_vertices_where_they_lie) {
+  const ct::Q3FigureFiles figure = fixture_figure(true);
+  ba::MaterialScene scene;
+  const br::MaterialBook book;
+  const ca::Q3FigureLook look = ca::q3_figure_look(scene, book, any_picture, figure);
+  ge::classic::Q3FigurePose pose;
+  pose.legs = pose.torso = pose.head = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  // Its points: every part's full-detail vertices in the world, the parts' triangles into them.
+  std::vector<float> points;
+  std::vector<uint32_t> tris;
+  ge::morph::Blended scratch;
+  ca::q3_figure_points(figure, pose, {0, 0, 24}, points, tris, scratch);
+  const uint32_t legs = figure.legs.levels[0].vertex_count();
+  const uint32_t all =
+      legs + figure.torso.levels[0].vertex_count() + figure.head.levels[0].vertex_count();
+  CHECK(points.size() == size_t(all) * 3);
+  CHECK(tris.size() == figure.legs.levels[0].indices.size() +
+                           figure.torso.levels[0].indices.size() +
+                           figure.head.levels[0].indices.size());
+  CHECK(std::all_of(tris.begin(), tris.end(), [&](uint32_t i) { return i < all; }));
+  // The legs stand at the origin: their first point is the model's own, lifted by 24.
+  ge::morph::blend_frames(figure.legs.levels[0], 0, 0, 0, &scratch);
+  CHECK_BITS(points[2], scratch.positions[2] + 24.0f);
+  // Drawn limp: far off it keeps the full detail, every part at its points, unturned in the world.
+  for (size_t i = 0; i < points.size(); i += 3) points[i + 2] -= 10;  // fallen 10 units
+  std::vector<float> directions(points.size(), 0);
+  for (size_t i = 2; i < directions.size(); i += 3) directions[i] = 1;
+  ca::Q3MeshList list;
+  ca::Q3FigureOnFrame on;
+  on.eye.at[0] = -100;
+  on.eye.ahead[0] = 1;
+  on.limp_positions = points;
+  on.limp_directions = directions;
+  ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {4000, 0, 24}, on);
+  const std::span<const ba::PlacedMesh> placed = list.placed();
+  CHECK(placed.size() == 3);
+  if (placed.size() != 3) return;
+  CHECK(placed[0].vertices.size() == legs);
+  CHECK_BITS(placed[0].place.origin[2], 0.0f);
+  CHECK_BITS(placed[0].vertices[0].pos[2], points[2]);
+  CHECK_BITS(placed[1].vertices[0].pos[0], points[size_t(legs) * 3]);
+  CHECK_BITS(placed[0].vertices[0].nrm[2], 1.0f);
 }
 
 TEST(each_view_picks_its_own_level_of_detail_and_a_model_in_fog_is_drawn_in_it) {

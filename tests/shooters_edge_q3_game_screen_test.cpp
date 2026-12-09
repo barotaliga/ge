@@ -19,6 +19,7 @@
 #include "console/view.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
+#include "shooter/demo_transport.hpp"
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -128,6 +129,41 @@ TEST(the_matchs_half_names_every_player_with_a_head_and_a_picture) {
   CHECK(in.faces[1].name.empty() && !in.faces[1].playing);
   CHECK(in.faces[2].head_icon == "models/players/sarge/icon_default" && !in.faces[2].playing);
   CHECK(in.frag_limit == 20 && in.leader == 7 && in.runner_up == 3 && in.level_start == 1000);
+}
+
+TEST(the_match_joined_is_kept_for_the_in_game_pages_and_their_lines) {
+  client::DemoState ds = frame(5000);
+  ds.names[0] = "Visor";
+  ds.names[3] = "^1Anarki";
+  client::Q3DemoView view = *client::q3_demo_view(ds);  // a copy the test can change
+  view.game_type = 4;
+  view.cards[0].team = 1;
+  view.cards[3] = {.team = 1, .bot_skill = 3};
+  hud::Q3Roster roster;
+  roster.players.resize(9);  // what the last frame held goes
+  client::q3_roster_of(ds, view, roster);
+  CHECK(roster.players.size() == 2 && roster.own_slot == view.player.client);
+  CHECK(roster.game_type == 4 && roster.players[1].slot == 3 && roster.players[1].bot_skill == 3);
+
+  // The in-game pages' lines: a bot sent away by its slot on the server this machine started,
+  // an order said in team chat.
+  hud::q3_roster() = roster;
+  hud::q3_roster().own_slot = 0;
+  ge::console::Console con;
+  std::vector<std::string> sent;
+  for (const char* word : {"hostline", "say_team"})
+    con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
+      sent.push_back(std::string(word) + " " + a.rest(0));
+    });
+  client::add_q3_roster_commands(con);
+  con.execute("kickbot Anarki");
+  con.execute("kickbot Doom");
+  con.execute("teamorder Anarki CampHere");
+  con.execute("teamorder Everyone IAmTheLeader");
+  const std::vector<std::string> want = {"hostline clientkick 3", "say_team \"Anarki camp here\"",
+                                         "say_team \"i am the leader\""};
+  CHECK(sent == want);
+  hud::q3_roster() = {};
 }
 
 TEST(a_centre_message_is_remembered_once_and_the_memory_starts_over_with_the_recording) {
@@ -289,6 +325,23 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   c.execute("timegraph 1; debuggraph 1; graphheight 48; graphscale 2; graphshift -4\n");
   CHECK(shared.time_graph && shared.debug_graph && shared.graph_height == 48);
   CHECK(shared.graph_scale == 2 && shared.graph_shift == -4);
+}
+
+TEST(the_games_demo_freeze_holds_the_demo_playing) {
+  ge::console::Console c;
+  ge::shooter::DemoTransport t;
+  ge::shooter::add_demo_transport(c, t, {});
+  c.cvars().set_layer("game:q3");
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("cl_freezeDemo 1\n");
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 1; demo_pause 1\n");  // held already: still held
+  CHECK(t.paused);
+  c.execute("cl_freezeDemo 0\n");
+  CHECK(!t.paused);
+  c.execute("demo_pause\n");  // ours alone still turns it over
+  CHECK(t.paused);
 }
 
 TEST(the_graph_along_the_bottom_is_drawn_over_the_games_screen) {
@@ -608,6 +661,26 @@ TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
   CHECK(shared_runs == 1);
 }
 
+// The game's sizeup and sizedown step its own view size, held to 30..100; the other games' step
+// the status bars' size again once it is gone.
+TEST(sizeup_and_sizedown_step_the_games_own_view_size) {
+  ge::console::Console c;
+  int shared_runs = 0;
+  c.add_command("sizeup", "ours",
+                [&](ge::console::Console&, const ge::console::Args&) { ++shared_runs; });
+  c.cvars().set_layer("game:q3");
+  c.cvars().add({.name = "cg_viewsize", .fallback = "100", .min = 30, .max = 100});
+  client::GameCvarValues values;
+  client::add_q3_cvars(c, values, client::GameBindings{});
+  c.execute("sizedown\nsizedown\n");
+  CHECK(c.cvars().find("cg_viewsize")->value == "80");
+  c.execute("sizeup\nsizeup\nsizeup\n");
+  CHECK(c.cvars().find("cg_viewsize")->value == "100" && shared_runs == 0);
+  c.drop_layer("game:q3");
+  c.execute("sizeup\n");
+  CHECK(shared_runs == 1);
+}
+
 TEST(the_games_brightness_mode_and_key_names_set_ours) {
   ge::console::Console c;
   ge::console::Cvars& v = c.cvars();
@@ -618,11 +691,19 @@ TEST(the_games_brightness_mode_and_key_names_set_ours) {
          &hwgamma);
   v.add({.name = "vid_fullscreen", .fallback = "0"});
   v.add({.name = "vid_geometry", .fallback = "1280x720", .kind = ge::console::CvarKind::text});
+  bool hide_full = false, hide_empty = false;
+  v.bind({.name = "sb_hidefull", .fallback = "0", .kind = ge::console::CvarKind::boolean},
+         &hide_full);
+  v.bind({.name = "sb_hideempty", .fallback = "0", .kind = ge::console::CvarKind::boolean},
+         &hide_empty);
   v.set_layer("game:q3");
   client::add_q3_config_names(c);
   // Its brightness runs the other way to ours; its switch away from the gamma ramp is ours at 0.
   c.execute("seta r_gamma 2; seta r_ignorehwgamma 1\n");
   CHECK(gamma == 0.5 && !hwgamma);
+  // Its server list shows what ours hides.
+  c.execute("seta ui_browserShowFull 0; seta ui_browserShowEmpty 1\n");
+  CHECK(hide_full && !hide_empty);
   client::GameCvarValues values;
   client::GameBindings b;
   b.light_intensity = &light;
@@ -686,4 +767,51 @@ TEST(a_snapshot_held_back_for_the_rate_is_marked_on_the_lag_graph_once) {
   ge::hud::net_arrived(joined, 43.0);
   screen->draw_recorded(dl, held(5150), &joined, 0, 1.17, 640, 480, "");
   CHECK(m.snapshot_count == 4 && !m.held_back[3]);
+}
+
+// The reader's switches: the rail's line, the steps heard, only the team's chat printed.
+TEST(the_readers_switches_follow_their_settings) {
+  ge::console::Cvars v;
+  client::add_q3_view_cvars(v);
+  const client::Q3PlaySwitches& on = client::q3_play_switches();
+  CHECK(on.rail_ms == 400 && on.footsteps && !on.team_chats_only);
+  v.set("cg_railTrailTime", "1500", ge::console::Source::local);
+  v.set("cg_teamChatsOnly", "1", ge::console::Source::local);
+  CHECK(on.rail_ms == 1500 && on.team_chats_only);
+  CHECK(v.find("cg_footsteps") != nullptr);
+  v.set("cg_railTrailTime", "400", ge::console::Source::local);
+  v.set("cg_teamChatsOnly", "0", ge::console::Source::local);
+}
+
+// `tell_target` writes to the player the crosshair named within the last second, `tell_attacker`
+// to whoever last hurt the player, `tcmd` orders the one aimed at; with nobody, nothing is sent.
+TEST(a_line_goes_to_the_player_aimed_at_or_the_last_attacker) {
+  ge::console::Console con;
+  std::vector<std::string> sent;
+  for (const char* word : {"tell", "gc"})
+    con.add_command(word, "", [&sent, word](ge::console::Console&, const ge::console::Args& a) {
+      sent.push_back(std::string(word) + " " + a.rest(0));
+    });
+  shooters_edge::client::Q3HudMemory memory;
+  shooters_edge::client::add_q3_target_commands(con, memory);
+  con.execute("tell_target hello there");
+  con.execute("tell_attacker nice shot");
+  con.execute("tcmd 2");
+  CHECK(sent.empty());
+  ge::classic::Q3PlayerState ps{};
+  ps.persistant[ge::classic::kQ3PersAttacker] = 5;
+  shooters_edge::client::q3_hud_see(memory, ps, 1000);  // the first state: no blow yet
+  shooters_edge::client::q3_hud_aim(memory, 3, 1000);
+  ps.damage_event = 1, ps.damage_count = 10;
+  shooters_edge::client::q3_hud_see(memory, ps, 1500);
+  con.execute("tell_target hello there");
+  con.execute("tell_attacker nice shot");
+  con.execute("tcmd 2");
+  const std::vector<std::string> want = {"tell 3 hello there", "tell 5 nice shot", "gc 3 2"};
+  CHECK(sent == want);
+  // The name under the crosshair is gone a second later: the line has nobody to go to.
+  shooters_edge::client::q3_hud_see(memory, ps, 2600);
+  sent.clear();
+  con.execute("tell_target still there?");
+  CHECK(sent.empty());
 }

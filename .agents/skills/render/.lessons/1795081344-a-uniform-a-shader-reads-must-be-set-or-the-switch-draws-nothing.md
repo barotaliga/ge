@@ -1,7 +1,7 @@
 ---
 title: A new Options field reaches the shader only through a uniform lane someone sets; check it before shooting
 date: 2026-11-19
-scope: genres/brush/app/bsp_draw.cpp, genres/brush/app/bsp.wgsl
+scope: kits/brush/app/bsp_draw.cpp, kits/brush/app/bsp.wgsl
 concepts: [uniforms, ce-switches, before-after, lab]
 ---
 

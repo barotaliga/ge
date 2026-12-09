@@ -78,6 +78,9 @@ struct SearchPath {
   std::string own;
   ge::vfs::SearchPath vfs;  // every source mounted, the last winning
   bool loose_first = true;  // the game folder's loose files on disk win (client/load_order.hpp)
+  // Joined to a server that checks packs: a file outside the packs is read only when it is of the
+  // kinds such a server lets through (`pure_loose_kind`); every other name comes from a pack.
+  bool pure = false;
   // The map and sky groups the lookups fall back through (map_groups.hpp), kept when the path is
   // opened again; copies share them.
   std::shared_ptr<MapGroups> groups = std::make_shared<MapGroups>();
@@ -100,6 +103,10 @@ bool open_game_dir(
 // before the ones added earlier.
 bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t> bytes,
                  std::string& error);
+
+// Whether `name` may be read from outside the packs while joined to a server that checks packs:
+// configs (.cfg), menu scripts (.menu, .game), recordings (.dm_<n>) and journals (.dat), any case.
+bool pure_loose_kind(std::string_view name);
 
 // The bundled client's own folder in the install at `root` (any case; the load order's
 // `client_folder`), "" when the game has none or the install lacks it: Quake's bundle

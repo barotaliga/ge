@@ -1,7 +1,7 @@
 ---
 title: A mission pack's guns are an arsenal picked by the mod folder, and its ammunition is read off the program, not the status bar
 date: 2026-11-25
-scope: games/shooters_edge/bots/arsenals.cpp, genres/shooterbots/bot_arsenal.hpp, games/shooters_edge/server/rules_world.cpp
+scope: games/shooters_edge/bots/arsenals.cpp, kits/shooterbots/bot_arsenal.hpp, games/shooters_edge/server/rules_world.cpp
 concepts: [bot-arsenal, mission-pack, aim-slot, arsenal-for-mod, stock, rogue, hipnotic]
 ---
 

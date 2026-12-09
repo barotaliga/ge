@@ -223,7 +223,7 @@ void run(gl::Lab& lab) {
     lab.fail("the hall hears sky " + fmt(hall[br::kAmbientSky], 3) + ", water " +
                  fmt(hall[br::kAmbientWater], 3) + "; the side room sky " +
                  fmt(side[br::kAmbientSky], 3) + ", water " + fmt(side[br::kAmbientWater], 3),
-             "next: the leaf's ambient bytes (genres/brush/read_v29.cpp) or leaf_ambience. "
+             "next: the leaf's ambient bytes (kits/brush/read_v29.cpp) or leaf_ambience. "
              "Skill: audio.");
   }
   if (fastest > shooters_edge::kAmbientRate * 1.001f) {
@@ -244,7 +244,7 @@ const gl::LabSpec kSpec{
     "se-ambient",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "Shooter's Edge's ambience by leaf (engine/audio/ambient, genres/brush's leaf levels)",
+    "Shooter's Edge's ambience by leaf (engine/audio/ambient, kits/brush's leaf levels)",
     "audio",
     "Does the map's own ambience follow the listener from leaf to leaf, swelling and fading "
     "rather than switching?",

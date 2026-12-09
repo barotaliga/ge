@@ -34,7 +34,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawstatus | `cg_drawStatus 1` | whether the status bar is drawn | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawtimer | `cg_drawTimer 0` | the match clock at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawfps | `cg_drawFPS 0` | the frame rate at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_drawsnapshot | `cg_drawSnapshot 0` | a line with the snapshot's time, its number and the server commands' count | missing | rank 3: no such line |
+| cvar.cg_drawsnapshot | `cg_drawSnapshot 0` | a line with the snapshot's time, its number and the server commands' count | done | `cg_drawSnapshot 1` prints `time:<server time> snap:<message> cmd:<commands read>` at the upper right above the frame rate (games/shooters_edge/q3/hud/q3_hud.cpp `upper_right`, tests/shooters_edge_q3_hud_test.cpp) |
 | cvar.cg_draw3dicons | `cg_draw3dIcons 1` | the status bar's figures as turning models (0: flat icons) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawicons | `cg_drawIcons 1` | whether the HUD's icons are drawn at all | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawammowarning | `cg_drawAmmoWarning 1` | the words when ammunition runs low or out | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -50,7 +50,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | missing | rank 3: items are always models; not registered (menu row dim) |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | missing | rank 3: fixed at 400 (`games/shooters_edge/q3/client/q3_effects.cpp`) |
+| cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | done | `cg_railTrailTime` (400) is how long the rail's line lives (`Q3PlaySwitches`, q3/client/q3_cvars.cpp; q3_effects.cpp; tests/shooters_edge_q3_effects_test.cpp) |
 | cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: along the view, a cheat |
 | cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | as `cg_gunX`: to the left |
 | cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | as `cg_gunX` |
@@ -69,7 +69,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_nopredict | `cg_nopredict 0` | the player drawn as the server last had it, no run ahead | missing | rank 3: our `cl_predict` does it; this name is unknown |
 | cvar.cg_noplayeranims | `cg_noplayeranims 0` | every figure held on one frame (cheat) | missing | rank 3: no setting |
 | cvar.cg_showmiss | `cg_showmiss 0` | prints prediction misses | missing | rank 3: no setting |
-| cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | missing | rank 3: always heard; no setting |
+| cvar.cg_footsteps | `cg_footsteps 1` | whether footsteps are heard (cheat) | done | `cg_footsteps` (1, a cheat): 0 drops the steps, splashes, wading and strokes (q3_demo_play.cpp `take_event`) |
 | cvar.cg_tracerchance | `cg_tracerchance 0.4` | the share of machinegun bullets drawn with a tracer (cheat) | missing | rank 3: no tracers are drawn at all (see `fx.mg.tracer`) |
 | cvar.cg_tracerwidth | `cg_tracerwidth 1` | a tracer's width (cheat) | missing | rank 3: as `cg_tracerchance` |
 | cvar.cg_tracerlength | `cg_tracerlength 100` | a tracer's length (cheat) | missing | rank 3: as `cg_tracerchance` |
@@ -85,7 +85,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
 | cvar.cg_stats | `cg_stats 0` | prints each frame's number and how far it was drawn between snapshots | missing | rank 3: no setting |
 | cvar.cg_drawfriend | `cg_drawFriend 1` | a mark over team mates' heads | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | missing | rank 3: no setting |
+| cvar.cg_teamchatsonly | `cg_teamChatsOnly 0` | chat lines from everyone are dropped, only the team's shown | done | `cg_teamChatsOnly` (0): 1 drops every `chat` line, the team's `tchat` still printed (q3_demo_play.cpp) |
 | cvar.cg_novoicechats | `cg_noVoiceChats 0` | voice chats not played (Team Arena's voices; the base game has none) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cvar.cg_novoicetext | `cg_noVoiceText 0` | voice chats' text not printed (Team Arena's) | not-taken | our design: as `cg_noVoiceChats` |
 | cvar.com_buildscript | `com_buildScript 0` | a release build's switch: load every file and fail on a missing one | not-taken | our design: no meaning in our program (a 1999 build step) |
@@ -140,8 +140,8 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.ui_browsermaster | `ui_browserMaster 0` | the browser's list: local, internet, favourites | missing | rank 3: see `menu.servers.master` |
 | cvar.ui_browsergametype | `ui_browserGameType 0` | the browser's game type filter | missing | rank 3: ours is `sb_mode`; this name is unknown |
 | cvar.ui_browsersortkey | `ui_browserSortKey 4` | the browser's order (4: by ping) | missing | rank 3: ours is `sb_sortservers`; this name is unknown |
-| cvar.ui_browsershowfull | `ui_browserShowFull 1` | full servers shown | missing | rank 3: ours is `sb_hidefull`; this name is unknown |
-| cvar.ui_browsershowempty | `ui_browserShowEmpty 1` | empty servers shown | missing | rank 3: ours is `sb_hideempty`; this name is unknown |
+| cvar.ui_browsershowfull | `ui_browserShowFull 1` | full servers shown | done | the game's spelling of `sb_hidefull`, the other way round (q3_cvars.cpp `add_q3_config_names`; tests/shooters_edge_q3_game_screen_test.cpp) |
+| cvar.ui_browsershowempty | `ui_browserShowEmpty 1` | empty servers shown | done | the game's spelling of `sb_hideempty`, the other way round (as `ui_browserShowFull`) |
 | cvar.server1-16 | `server1` to `server16` `""` | the favourite servers' addresses | missing | rank 3: ours is `sb_servers`; these names are unknown |
 | cvar.ui_cdkeychecked | `ui_cdkeychecked` | whether the CD key was asked for at the first start | not-taken | our design: no CD key |
 | cvar.color1 | `color1` | the player's first colour (a rail's core), set by PLAYER SETTINGS' Effects | done | games/shooters_edge/q3/client/q3_cvars.cpp, sent by q3/net/q3_remote.cpp |
@@ -163,16 +163,16 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.viewpos | `viewpos` | prints the map, the eye's place and the yaw: `(x y z) : yaw` | done | `games/shooters_edge/client/place_seen.cpp` (the same meaning in our words) |
 | cmd.+scores | `+scores` / `-scores` | the scoreboard while held; asks the server for scores when the last are two seconds old | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: `+scores` runs our `+showscores`; the screen asks a joined server for its scores every two seconds (`games/shooters_edge/q3/client/q3_game_screen.cpp`) |
 | cmd.+zoom | `+zoom` / `-zoom` | the view narrowed to `cg_zoomfov` over 150 ms while held | done | `genres/shooter/controls.cpp` (the lens and the slower mouse), the 150 ms ease `games/shooters_edge/q3/client/q3_game_screen.cpp` (`q3_zoom_lens`; the mouse slows at once, and a new `fov` typed eases too) |
-| cmd.sizeup | `sizeup` | the view ten larger | missing | rank 3: ours moves `viewsize` between HUD looks (`games/shooters_edge/hud/layout.cpp`); the view is not resized |
-| cmd.sizedown | `sizedown` | the view ten smaller | missing | rank 3: as `sizeup` |
+| cmd.sizeup | `sizeup` | the view ten larger | done | `sizeup` steps `cg_viewsize` up by ten, held to 100, in place of the other games' status-bar size while Quake III Arena is loaded (games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| cmd.sizedown | `sizedown` | the view ten smaller | done | `sizedown` ten smaller, held to 30 (as `sizeup`) |
 | cmd.weapnext | `weapnext` | the next weapon owned that has ammunition (never the gauntlet by cycling) | done | `weapnext` is impulse 10, the next weapon carried with rounds, round past the gauntlet (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapprev | `weapprev` | the weapon before, the same way | done | `weapprev` is impulse 12, the same backwards (`q3_hand_step`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | cmd.weapon | `weapon <n>` | the weapon of that number, when owned | done | games/shooters_edge/q3/client/q3_cvars.cpp (`weapon_pick`; 1 to 9, the join's hand takes only a weapon carried) |
-| cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | missing | rank 3: no such command |
-| cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | missing | rank 3: no such command |
+| cmd.tell_target | `tell_target <text>` | a private line to the player under the crosshair | done | `tell_target <words>` sends `tell <n> <words>` to the player the crosshair named within the last second (games/shooters_edge/q3/client/q3_cvars.cpp `add_q3_target_commands`, q3_hud_feed.cpp `q3_hud_target`; tests/shooters_edge_q3_game_screen_test.cpp) |
+| cmd.tell_attacker | `tell_attacker <text>` | a private line to whoever last hurt the player | done | `tell_attacker <words>` to whoever last hurt the player (`q3_hud_last_attacker`); the attacker is not forgotten when the head in the corner goes |
 | cmd.vtell_target | `vtell_target <id>` | a voice chat to the player under the crosshair (Team Arena's voices) | not-taken | our design: no meaning in our program: inert in the base game too (only Team Arena's code plays voice chats) |
 | cmd.vtell_attacker | `vtell_attacker <id>` | a voice chat to the last attacker (Team Arena's voices) | not-taken | our design: as `vtell_target` |
-| cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | missing | rank 3: no such command |
+| cmd.tcmd | `tcmd` | a command sent to the game with the crosshair's player as its target (`gc <n> <order>`) | done | `tcmd <order>` sends `gc <n> <order>` for the player aimed at; nobody aimed at sends nothing (also for the first client, whom the original passed over) |
 | cmd.startorbit | `startOrbit` | starts the circling third-person eye (after a single-player match) | missing | rank 3: no such command |
 | cmd.loaddeferred | `loaddeferred` | loads the figures put off since they joined | missing | rank 3: no such command; ours reads late figures when the world is read again |
 | cmd.fwd.kill | `kill` | sent to the server: the player dies | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` (a word the window does not know goes to the server joined) |
@@ -211,7 +211,7 @@ The words the client's game answers itself, then the words it only registers for
 | sc.cp | `cp <text>` | a centred message, at three tenths of the screen's height in big letters | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3/hud/q3_hud.cpp` |
 | sc.cs | `cs <n> <text>` | a config string changed: the client reads it again (the rows below) | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | sc.print | `print <text>` | a line in the console and the notify lines | done | `games/shooters_edge/q3/client/q3_demo_play.cpp` |
-| sc.chat | `chat <text>` | a chat line printed with the talk beep (dropped under `cg_teamChatsOnly`) | missing | rank 3: the line is printed and beeps by the shared chat settings; the `cg_teamChatsOnly` drop is missing |
+| sc.chat | `chat <text>` | a chat line printed with the talk beep (dropped under `cg_teamChatsOnly`) | done | the line is printed and beeps by the shared chat settings; `cg_teamChatsOnly` drops it (q3_demo_play.cpp) |
 | sc.tchat | `tchat <text>` | a team chat line: printed, beeped, and added to the team chat box | done | games/shooters_edge/q3/client/q3_demo_play.cpp, q3_game_screen.cpp |
 | sc.vchat | `vchat ...` | a voice chat to all (does nothing in the base game) | not-taken | our design: no meaning in our program: the base game drops it too (only Team Arena's code plays voice chats) |
 | sc.vtchat | `vtchat ...` | a voice chat to the team (does nothing in the base game) | not-taken | our design: as `vchat` |
@@ -448,7 +448,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fx.bfg.flash | BFG flash | the flash model and a pink-white light | done | `games/shooters_edge/q3/client/q3_things.cpp` (`q3_flash_shown`, `flash_colour`) |
 | fx.hook.missile | the grappling hook | a rocket's model as the hook, an orange light, a bolt of lightning from the holder to it once farther than 64 units | missing | rank 3: the hook and its light are drawn (T); the line to it is left (`docs/goals/M74g.md` § Left) |
 | fx.hook.sounds | grappling hook sounds | the fist's hum, the whirr while firing, a rocket's launch | done | S |
-| fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `genres/brush/mark_cut.hpp` |
+| fx.mark.fade | marks on walls | a mark bends round corners, lasts ten seconds, the last of it fading; 256 at most | done | M, `kits/brush/mark_cut.hpp` |
 | fx.blood.hit | blood where a body is struck | a red burst for half a second | done | E |
 | fx.gibs.trail | a piece's blood | drips behind a flying piece, a stain where it first strikes | done | `q3_gibs.cpp`, E |
 | fx.gibs.sound | a piece's bounce | one of three wet sounds the first time a piece strikes | missing | rank 3: no bounce sound |
@@ -639,7 +639,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
 | menu.main.banner | the main page's banner | the flaming logo's model over the rows, the emblem behind | done | `games/shooters_edge/q3/menu/q3_banner.cpp`, L |
-| menu.main.singleplayer | `SINGLE PLAYER` | opens CHOOSE LEVEL, the tiers of the single-player game | missing | rank 2: ours opens the hosting page for a match against bots (P); there is no CHOOSE LEVEL page |
+| menu.main.singleplayer | `SINGLE PLAYER` | opens CHOOSE LEVEL, the tiers of the single-player game | done | SINGLE PLAYER opens CHOOSE LEVEL, the tiers from the packs' arena lists (q3/menu/q3_pages.cpp page `single`, q3_arenas.hpp; re-checked 12-06) |
 | menu.main.multiplayer | `MULTIPLAYER` | opens ARENA SERVERS | done | P, `games/shooters_edge/menu/servers_page.cpp` (through our JOIN A GAME / NEW GAME page) |
 | menu.main.setup | `SETUP` | opens SETUP | done | P |
 | menu.main.demos | `DEMOS` | opens DEMOS | done | P, `games/shooters_edge/menu/demos_page.cpp` |
@@ -669,7 +669,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.skill.2 | `Bring It On` | skill 2 | done | BRING IT ON sets `g_spSkill 2` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.skill.3 | `Hurt Me Plenty` | skill 3 | done | HURT ME PLENTY sets `g_spSkill 3` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.skill.4 | `Hardcore` | skill 4 | done | HARDCORE sets `g_spSkill 4` (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
-| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`); its own sound is not played |
+| menu.skill.5 | `NIGHTMARE!` | skill 5, picked with its own sound | done | NIGHTMARE! sets `g_spSkill 5` (`games/shooters_edge/q3/menu/q3_pages.cpp`) with its own sound, `misc/nightmare.wav` (`Entry::sound`, played by `GameMenu::take_hosted_sounds`; tests/shooters_edge_q3_menu_test.cpp) |
 | menu.skill.picture | the skill's picture | a face a skill, changing with the row | done | the skill's mark (`level_complete<n>`) under the words (`games/shooters_edge/q3/menu/q3_look.cpp`) |
 | menu.skill.buttons | `BACK` / `FIGHT` | back to the levels, or the arena started | done | BACK, and FIGHT as the packs' picture: `menu_own fight` starts the arena `ui_spSelection` names at `g_spSkill` (`q3_selected_level`, `games/shooters_edge/q3/menu/q3_postgame.cpp`) |
 | menu.servers.page | `ARENA SERVERS` | the server browser | done | `games/shooters_edge/menu/servers_page.cpp` (in the game's small letters on black, `docs/goals/M74g.md`; the game's own frames are left) |
@@ -689,7 +689,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.servers.status | the status line | `<n> of <m> Arena Servers.`, `Scanning For Servers.`, `No Response From Master Server.`, `No Servers Found.`, `hit refresh to update`, `Press SPACE to stop` | missing | rank 3: ours says the same states in its own footer words; SPACE does not stop a refresh (verify) |
 | menu.servers.maxping | the ping limit | servers above `cl_maxPing` are left out | done | `games/shooters_edge/menu/servers_page.cpp` (`sb_maxping`, `sb_hidehighping`) |
 | menu.servers.back | `BACK` | to the main page | done | `games/shooters_edge/menu/servers_page.cpp` |
-| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | missing | rank 2: no such page; `connect <address>` in the console |
+| menu.servers.specify | `SPECIFY` | opens SPECIFY SERVER | done | MULTIPLAYER's SPECIFY opens SPECIFY SERVER (q3_pages.cpp `kSpecify`, #2010; re-checked 12-06) |
 | menu.servers.refresh | `REFRESH` | asks the list again | done | `games/shooters_edge/menu/servers_page.cpp` (the R key) |
 | menu.servers.create | `CREATE` | opens GAME SERVER | done | S (NEW GAME on the multiplayer page) |
 | menu.servers.fight | `FIGHT` | joins the picked server | done | `games/shooters_edge/menu/servers_page.cpp` (ENTER) |
@@ -697,19 +697,19 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.servers.favorites | the sixteen favourites | kept in `server1` to `server16` | missing | rank 3: ours keeps them in `sb_servers`; the game's sixteen settings are not read |
 | menu.servers.punkbuster | `Punkbuster:` `Disabled` / `Enabled` | with `Enable Punkbuster?` / `Disable Punkbuster?` and "PunkBuster will be disabled the next time Quake III Arena is started." | not-taken | our design: PunkBuster's service has no meaning in our program |
 | menu.servers.motd | the page's foot line | `Visit www.quake3world.com - News, Community, Events, Files` | not-taken | our design: an advertisement for a site of 2001; no meaning in our program |
-| menu.specify.page | `SPECIFY SERVER` | a server joined by its address | missing | rank 2: no such page |
-| menu.specify.address | `Address:` | the host's name or number | missing | rank 2: with the page |
-| menu.specify.port | `Port:` | the port, 27960 to start with | missing | rank 2: with the page |
-| menu.specify.buttons | `BACK` / `FIGHT` | back, or the join | missing | rank 2: with the page |
+| menu.specify.page | `SPECIFY SERVER` | a server joined by its address | done | page `specify` (#2010) |
+| menu.specify.address | `Address:` | the host's name or number | done | ADDRESS, a typed row (#2010) |
+| menu.specify.port | `Port:` | the port, 27960 to start with | done | PORT, a typed row starting at 27960 (#2010) |
+| menu.specify.buttons | `BACK` / `FIGHT` | back, or the join | done | BACK, and FIGHT runs `connect <address>:<port>` (#2010) |
 | menu.create.page | `GAME SERVER` (the map pick) | a match hosted: the game type and the map | done | S (the hosting page, titled GAME SERVER by P) |
 | menu.create.gametype | `Game Type:` `Free For All` / `Team Deathmatch` / `Tournament` / `Capture the Flag` | the game type; the map list is held to the maps made for it | done | the hosting page's GAME TYPE row offers the four types by `g_gametype` (0, 1, 3, 4) in place of Quake's (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp); the map list is not held to the type's maps |
-| menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | missing | rank 2: ours picks the MAP from a list of names; no pictures, and the list is not held to the game type |
+| menu.create.maps | the map pictures | four pictures a page with each map's name, arrows to the next four, the picked one framed; `NO MAPS FOUND` | done | the look draws four map pictures beside GAME SERVER's rows, the picked one framed (q3_look.cpp, #2015; re-checked 12-06) |
 | menu.create.buttons | `BACK` / `NEXT` | back, or on to the server's options | missing | rank 3: ours has one page with START |
 | menu.create.fraglimit | `Frag Limit:` | 0 to 999, typed; kept per game type (`ui_ffa_fraglimit` 20, `ui_tourney_fraglimit` 0, `ui_team_fraglimit` 0) | missing | rank 3: ours picks FRAG LIMIT from a list of eleven; not kept per game type |
-| menu.create.capturelimit | `Capture Limit:` | 0 to 100 in a flag game (`ui_ctf_capturelimit` 8) | missing | rank 2: no such row |
+| menu.create.capturelimit | `Capture Limit:` | 0 to 100 in a flag game (`ui_ctf_capturelimit` 8) | done | CAPTURE LIMIT picks `capturelimit` from a list (NONE to 100), offered in CAPTURE THE FLAG in place of FRAG LIMIT (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`, tests/shooters_edge_q3_menu_test.cpp); not kept per game type |
 | menu.create.timelimit | `Time Limit:` | 0 to 999 minutes; kept per game type (`ui_ffa_timelimit` 0, `ui_tourney_timelimit` 15, `ui_team_timelimit` 20, `ui_ctf_timelimit` 30) | missing | rank 3: ours picks TIME LIMIT from a list of eight; not kept per game type |
 | menu.create.nolimit | `0 = NO LIMIT` | the hint under the limits | done | S (the lists' first choice is NONE) |
-| menu.create.friendlyfire | `Friendly Fire:` | in a team game (`ui_team_friendly` 1, `ui_ctf_friendly` 0) | missing | rank 2: no row in this game's words (teamplay's Quake words stand there) |
+| menu.create.friendlyfire | `Friendly Fire:` | in a team game (`ui_team_friendly` 1, `ui_ctf_friendly` 0) | done | FRIENDLY FIRE sets `g_friendlyfire`, offered in TEAM DEATHMATCH and CAPTURE THE FLAG (games/shooters_edge/q3/menu/q3_pages.cpp `fill_host`); it starts from the server's setting, not a remembered one per game type |
 | menu.create.pure | `Pure Server:` | clients held to the server's packs | missing | rank 3: no row; `sv_pure` in the console (`games/shooters_edge/q3/net/q3_dedicated.cpp`) |
 | menu.create.dedicated | `Dedicated:` `No` / `LAN` / `Internet` | the server run without a view, told to masters or not | missing | rank 3: ours has SERVER: THIS WINDOW / DEDICATED; LAN against Internet is not on the page |
 | menu.create.hostname | `Hostname:` | the server's name | done | S (HOST NAME, typed in the console) |
@@ -732,7 +732,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
 | menu.player.name | `Name` | typed in the page, colour codes shown | missing | rank 2: ours shows the name and sends the player to the console to type it (P) |
-| menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | missing | rank 2: dim: no `handicap` setting is registered |
+| menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | done | HANDICAP row over the registered `handicap` setting (q3_pages.cpp, q3_cvars.cpp; re-checked 12-06) |
 | menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | missing | rank 2: no such row and no `color1` setting |
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
@@ -820,7 +820,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.prefs.identifytarget | `Identify Target:` | `cg_drawCrosshairNames` | done | P |
 | menu.prefs.sky | `High Quality Sky:` | `r_fastsky` turned over | done | P, `games/shooters_edge/classic/app/look.cpp` |
 | menu.prefs.sync | `Sync Every Frame:` | `r_finish` | missing | rank 3: dim: the setting is not registered |
-| menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | missing | rank 2: dim: the setting is not registered |
+| menu.prefs.forcemodel | `Force Player Models:` | `cg_forcemodel` | done | FORCE PLAYER MODELS over `cg_forceModel` (q3_pages.cpp, q3_cvars.cpp, #2144; re-checked 12-06) |
 | menu.prefs.teamoverlay | `Draw Team Overlay:` `off` / `upper right` / `lower right` / `lower left` | `cg_drawTeamOverlay` | done | games/shooters_edge/q3/menu/q3_pages.cpp |
 | menu.prefs.download | `Automatic Downloading:` | `cl_allowDownload` (and the server's) | missing | rank 3: dim: the setting is not registered; a pack a server names is always fetched (`games/shooters_edge/q3/net/q3_remote.hpp`) |
 | menu.prefs.back | `BACK` | back | done | P |
@@ -844,8 +844,8 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.ingame.page | the in-game page | ESCAPE in an arena: a framed column over the view | done | P, L |
 | menu.ingame.start | `START` | opens the side to join | done | P (lit when the console knows `team`) |
 | menu.ingame.addbots | `ADD BOTS` | opens ADD BOTS; grey unless this is the local server with bots on and not a single-player match | done | the in-game ADD BOTS row opens the page, dimmed while the console has no `addbot` (games/shooters_edge/q3/menu/q3_pages.cpp; tests/shooters_edge_q3_menu_test.cpp) |
-| menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | missing | rank 3: ours sends every bot away at once; no page |
-| menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | missing | rank 2: dim (`docs/goals/M74g.md` § Left) |
+| menu.ingame.removebots | `REMOVE BOTS` | opens REMOVE BOTS; grey as `ADD BOTS` | done | the in-game REMOVE BOTS row opens the page, dimmed while the match joined has no bot (q3/menu/q3_pages.cpp `fill_in_game`; tests/shooters_edge_q3_menu_test.cpp) |
+| menu.ingame.teamorders | `TEAM ORDERS` | opens TEAM ORDERS; grey unless in a team game on a team | done | dimmed outside a team game or while the player watches (q3/hud/q3_roster.hpp, the match joined as the game screen draws it) |
 | menu.ingame.setup | `SETUP` | opens SETUP | done | P |
 | menu.ingame.serverinfo | `SERVER INFO` | opens SERVER INFO | missing | rank 3: ours opens the hosted match's settings page; a joined server's own info lines are not listed (verify) |
 | menu.ingame.restart | `RESTART ARENA` | asks `RESTART ARENA?`, then starts the match again; grey unless this is the local server | missing | rank 3: the row runs `map_restart` without asking (P) |
@@ -859,13 +859,13 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.addbots.page | `ADD BOTS` | the bots' names in a list of seven with arrows | done | the bots of `g_botsFile`'s list or scripts/bots.txt and every scripts/*.bot, sorted, in a BOT choice row (q3/menu/q3_bot_names.cpp); one name is shown at a time, not a column of seven |
 | menu.addbots.skill | `Skill:` `I Can Win` to `Nightmare!` | the skill of the bot added | done | SKILL in the five words, BRING IT ON first (q3_pages.cpp `kBotSkills`); g_spSkill does not set the first pick |
 | menu.addbots.team | `Team: ` `Free`, or `Red` / `Blue` | the side of the bot added | done | TEAM: RED and BLUE when g_gametype is 3 or more, else FREE alone (q3_pages.cpp `fill_add_bots`) |
-| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | done | BACK, and ACCEPT runs `addbot <name> <skill> <team>` and keeps the page open for the next bot |
-| menu.removebots.page | `REMOVE BOTS` | the bots in the match in a list of seven with arrows | missing | rank 3: no such page |
-| menu.removebots.buttons | `BACK` / `DELETE` | back, or the picked bot sent away | missing | rank 3: with the page |
-| menu.teamorders.page | `TEAM ORDERS` | first who (`Everyone` or one of the team's bots), then what | missing | rank 2: no such page |
-| menu.teamorders.ctf | the flag game's orders | `I Am the Leader`, `Defend the Base`, `Follow Me`, `Get Enemy Flag`, `Camp Here`, `Report`, `I Relinquish Command` | missing | rank 2: with the page |
-| menu.teamorders.team | the team game's orders | `I Am the Leader`, `Follow Me`, `Roam`, `Camp Here`, `Report`, `I Relinquish Command` | missing | rank 2: with the page |
-| menu.teamorders.says | what an order says | a team chat line: `i am the leader`, `<bot> defend the base`, `<bot> follow me`, `<bot> get enemy flag`, `<bot> camp here`, `<bot> report`, `<bot> roam`, `i stop being the leader` | missing | rank 2: with the page |
+| menu.addbots.buttons | `BACK` / `ACCEPT` | back, or the bot added | done | BACK, and ACCEPT runs `addbot <name> <skill> <team>` on the server this machine started (`hostline`, the window's own matches play there) and keeps the page open for the next bot |
+| menu.removebots.page | `REMOVE BOTS` | the bots in the match in a list of seven with arrows | done | the match's bots in a BOT choice row, two of one name told apart (`Sarge#2`); one name shown at a time, not a column of seven |
+| menu.removebots.buttons | `BACK` / `DELETE` | back, or the picked bot sent away | done | BACK, and DELETE runs `kickbot <bot>`: `clientkick <slot>` on the server this machine started (q3/client/q3_cvars.cpp `add_q3_roster_commands`); the page stays for the next |
+| menu.teamorders.page | `TEAM ORDERS` | first who (`Everyone` or one of the team's bots), then what | done | WHO (Everyone and the bots on the player's side) and ORDER rows, GIVE ORDER says it and closes; the original's list held only Everyone (its side test never matched), ours lists the bots |
+| menu.teamorders.ctf | the flag game's orders | `I Am the Leader`, `Defend the Base`, `Follow Me`, `Get Enemy Flag`, `Camp Here`, `Report`, `I Relinquish Command` | done | q3/hud/q3_roster.cpp `q3_order_names` (game type 4) |
+| menu.teamorders.team | the team game's orders | `I Am the Leader`, `Follow Me`, `Roam`, `Camp Here`, `Report`, `I Relinquish Command` | done | the same, any other team game |
+| menu.teamorders.says | what an order says | a team chat line: `i am the leader`, `<bot> defend the base`, `<bot> follow me`, `<bot> get enemy flag`, `<bot> camp here`, `<bot> report`, `<bot> roam`, `i stop being the leader` | done | `teamorder <who> <order>` says it with `say_team` (q3/hud/q3_roster.cpp `q3_order_line`; tests/shooters_edge_q3_game_screen_test.cpp) |
 | menu.serverinfo.page | `SERVER INFO` | the joined server's settings, a name and a value a line | missing | rank 3: see `menu.ingame.serverinfo` |
 | menu.serverinfo.add | `ADD TO FAVORITES` | the server kept among the favourites (not for the local server) | missing | rank 3: no such row |
 | menu.connect.screen | the connecting screen | `Connecting to <server>`, the server's message of the day, then `Awaiting challenge...<n>`, `Awaiting connection...<n>`, `Awaiting gamestate...`, `Loading <map>` | missing | rank 3: ours shows its own connecting and loading words |
@@ -895,7 +895,7 @@ The base game's campaign is a ladder of arenas kept by the menus, not by the rul
 | sp.postgame.page | the end of a single-player match | the podium with the first three, the match's places listed `#<n>: <name> <score>` with `(tie)` | done | the stand with the first three named over the level, the places `#<n>: <name> <score>` three at a time with `(tie)` under `ui_spScoreboard` (`Q3PostgameScreen`, `q3_postgame_draw`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp; lab se-q3-menu `postgame-*`) |
 | sp.postgame.awards | the awards presented | each award earned shown for two seconds by name (`Accuracy`, `Impressive`, `Excellent`, `Gauntlet`, `Frags`, `Perfect`) with its call and its count or percent | done | each award two seconds by name, its medal joining the row along the top with its count or percent, its call played (`q3_postgame_step`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.rules | what earns an award | accuracy at 50 percent or better; each impressive, excellent and gauntlet counted; frags by the hundred; perfect for a win with no death | done | `q3_report_awards` (games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
-| sp.postgame.music | the result's music | the win tune or the loss tune, and "you win" or the winner's name called | missing | rank 3: not played |
+| sp.postgame.music | the result's music | the win tune or the loss tune, and "you win" or the winner's name called | done | the win tune or the loss tune (`music music/win.wav`, `music music/loss.wav`, `Q3PostgameScreen::music`), round and round while the screen is up; "you win" or the winner's name called once the stand is up (`q3_postgame_step`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.menu | `MENU` | back to the level select | done | `disconnect` then the single-player page (`Q3PostgameButton::menu`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp) |
 | sp.postgame.again | `REPLAY` | the same arena again | done | the match restarted on the window's server (`hostline map_restart 0`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp, client/host_dedicated.cpp) |
 | sp.postgame.next | `NEXT` | the next arena, or the tier's film and the next tier when the tier is won | done | the following level by the ladder (`q3_ladder`, `q3_tier_won`, `q3_next_level`; games/shooters_edge/q3/menu/q3_postgame.cpp, tests/shooters_edge_q3_postgame_test.cpp); the tier's film is `sp.tiervideo` |

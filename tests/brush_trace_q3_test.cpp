@@ -1,4 +1,4 @@
-// Tests: the brush trace by Quake III's rules (genres/brush/trace.hpp, `TraceRules::q3`) and the
+// Tests: the brush trace by Quake III's rules (kits/brush/trace.hpp, `TraceRules::q3`) and the
 // rules kept apart from the map's format, over brush worlds written as version 46 and 38 maps
 // (write_brush_world). A 46 world reads back its brushes (the six axial sides first), its models'
 // runs and its patches' solids; a box falling on a floor stops 1/8 above it with the floor's plane,

@@ -879,6 +879,25 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
           any_stand_in = true;
         }
       }
+      // A figure that falls limp: its death frames, and spare frames after its own on every skin
+      // for the bodies' poses (ragdolls.hpp).
+      k.ragdoll = ragdoll_shape_of(name);
+      if (k.ragdoll != nullptr && !model.frames.empty() &&
+          morphs[k.first].positions.size() == model.frames.size()) {
+        std::vector<std::string> frame_names;
+        frame_names.reserve(model.frames.size());
+        for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
+        k.death_step = death_steps(frame_names);
+        k.spare = uint32_t(model.frames.size());
+        for (size_t s = k.first; s < morphs.size(); s++) {
+          gr::MorphModel& mm = morphs[s];
+          const std::vector<float> at = mm.positions[0], normal = mm.normals[0];
+          mm.positions.insert(mm.positions.end(), kRagdollFrames, at);
+          mm.normals.insert(mm.normals.end(), kRagdollFrames, normal);
+        }
+      } else {
+        k.ragdoll = nullptr;
+      }
       if (!load.cache.empty() && !model.skins.empty() && !any_stand_in) {
         std::vector<ge::assets::Image> big;
         const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
@@ -1016,12 +1035,18 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   // The frames and triangles kept for the ash; the skins and coordinates are the GPU's alone.
   m.shapes.clear();
   m.shapes.reserve(morphs.size());
+  m.morph_base.clear();
+  m.morph_base.reserve(morphs.size());
+  uint64_t base = 0;
   for (const gr::MorphModel& mm : morphs) {
     gr::MorphModel shape;
     shape.positions = mm.positions;
     shape.indices = mm.indices;
     m.shapes.push_back(std::move(shape));
+    m.morph_base.push_back(base);  // render/morph's layout: every frame of each model in turn
+    base += uint64_t(mm.vertex_count()) * mm.positions.size();
   }
+  clear_ragdolls(m.ragdolls);
   if (!frames.empty()) {
     m.has_sprites = gr::create_sprites(d, pipelines, m.sprites, frame, frames);
     if (!m.has_sprites)
@@ -1086,13 +1111,38 @@ bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
   if (model >= m.shapes.size()) return false;
   const gr::MorphModel& shape = m.shapes[model];
   if (shape.positions.empty()) return false;
+  out.reserve(shape.indices.size() * 3);
+  // A limp body (v_ragdoll) is where its last draw laid it, not where its animation stands: the
+  // spare frame about the place it died (world m), turned back into the model's own frame so it
+  // is placed as any other (shadows, wounds).
+  if (const auto limp = m.last_pose.find(p.entity); limp != m.last_pose.end() &&
+                                                    ragdoll_falling(m.ragdolls, p.entity) &&
+                                                    limp->second.frame_a < shape.positions.size()) {
+    const std::vector<float>& lie = shape.positions[limp->second.frame_a];
+    double w[3];
+    to_world(p.origin, w);
+    const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
+    float q[4];
+    models::rotation_of(ang, k.is == ModelKind::Is::alias && m.alias_pitch_up, q);
+    const double x = -q[0], y = -q[1], z = -q[2], s = q[3];  // the turn undone
+    for (const uint32_t i : shape.indices) {
+      double v[3];
+      for (size_t c = 0; c < 3; c++)
+        v[c] = limp->second.position[c] + lie[size_t(i) * 3 + c] - w[c];
+      const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
+                           2 * (x * v[1] - y * v[0])};
+      out.push_back(float(v[0] + s * t[0] + (y * t[2] - z * t[1])));
+      out.push_back(float(v[1] + s * t[1] + (z * t[0] - x * t[2])));
+      out.push_back(float(v[2] + s * t[2] + (x * t[1] - y * t[0])));
+    }
+    return !out.empty();
+  }
   uint32_t a = 0, b = 0;
   float f = 0;
   frames_of(k, p, at, a, b, f);
   const auto last = uint32_t(shape.positions.size() - 1);
   const std::vector<float>& pa = shape.positions[std::min(a, last)];
   const std::vector<float>& pb = shape.positions[std::min(b, last)];
-  out.reserve(shape.indices.size() * 3);
   for (const uint32_t i : shape.indices)
     for (size_t c = 0; c < 3; c++) {
       const float va = pa[size_t(i) * 3 + c];
@@ -1385,7 +1435,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                     double minlight, bool smooth, const InPlace& in_place,
                     std::span<const ge::brush::app::DynamicLight> dynamic, double dynamic_strength,
                     const Burning* burning,
-                    std::span<const std::pair<int, gr::MorphBlood>> bloodied) {
+                    std::span<const std::pair<int, gr::MorphBlood>> bloodied,
+                    const RagdollWorld* ragdolls) {
   list_worn_pictures(m, placed);
   const bool bare_flames = in_place.flames;
   const bool q2 = map.family == br::Family::v38;
@@ -1405,9 +1456,17 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   // The nearest first, so a crowded map drops the far ones.
   std::sort(m.near.begin(), m.near.end());
   const double t = view.time_s;
+  if (ragdolls != nullptr)
+    begin_ragdolls(m.ragdolls, t);
+  else if (!m.ragdolls.bodies.empty())
+    clear_ragdolls(m.ragdolls);
   Placed cycled;
   for (const auto& [dist, i] : m.near) {
     const Placed& p = placed[i].q2_anim > 0 ? (cycled = q2_cycled(placed[i], t)) : placed[i];
+    // What a limp body carried is not drawn while it lies.
+    if (ragdolls != nullptr && p.entity >= kCarriedEntity && p.entity < kPlateEntity &&
+        ragdoll_falling(m.ragdolls, p.entity - kCarriedEntity))
+      continue;
     Worn worn;
     const ModelKind& k = drawn_kind(m, p, &worn);
     double w[3];
@@ -1496,6 +1555,22 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.now.blend = blend;
     g.now.scale = p.scale;
     const auto last = m.last_pose.find(p.entity);
+    if (ragdolls != nullptr && k.ragdoll != nullptr && k.spare != ModelKind::kNone &&
+        p.entity > 0 && p.entity < kCarriedEntity && g.model < m.shapes.size() &&
+        g.model < m.morph_base.size()) {
+      RagdollIn in;
+      in.entity = p.entity;
+      in.modelindex = p.modelindex;
+      in.model = g.model;
+      in.spare = k.spare;
+      in.step = frame_b < k.death_step.size() ? k.death_step[frame_b] : 0;
+      in.shape = k.ragdoll;
+      in.mesh = &m.shapes[g.model];
+      in.base = m.morph_base[g.model];
+      in.pose = &g.now;
+      gr::MorphPose limp;
+      if (ragdoll_pose(&d, &m.morph, m.ragdolls, *ragdolls, in, t, limp)) g.now = limp;
+    }
     g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     g.warp = p.warp;
     g.alpha = p.alpha;

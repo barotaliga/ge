@@ -6,7 +6,7 @@ description: "Use to design, build or improve a multiplayer map for Shooter's Ed
 # Designing a map
 
 A map is written as a Python script over the map SDK (`tools/mapsdk`, `docs/levels.md` § The map
-SDK) or as a plan (`genres/brush/compile/plan.hpp`; the `brush` skill owns the compiler), and
+SDK) or as a plan (`kits/brush/compile/plan.hpp`; the `brush` skill owns the compiler), and
 judged by bots and by the move, never by eye alone. This skill is how to decide
 what goes where and how to check it did what it was for. Every number below is measured on our
 own move and rules; re-measure after a physics or rules change (`labs map-moves`).
@@ -179,7 +179,7 @@ as below: `labs map-overview --game=<folder> --map=<path>.bsp --intent=<path>.in
 4. Change the plan, not the bots. Then run it again with the same seed, and keep the before and
    after in the PR.
 
-Bots follow the map's own plan (`genres/shooterbots/map_plan.hpp` works out what to hold
+Bots follow the map's own plan (`kits/shooterbots/map_plan.hpp` works out what to hold
 from the items): an area the bots never use may still be good for people, so say so beside it
 (`note=`) rather than bend the map to the bots. Recordings of people on the map (`--demos=`) are
 the better judge when there are any.
@@ -195,7 +195,7 @@ publish`):
   the tricks as arrows (green for anyone, amber practised, red experts; dashed through the air),
   the items as pictures of the game's own models (the pack's; badges where it has none), the
   powers glowing with their respawn, the starts and the teleporters. The panel beside it lists
-  the areas with their notes. **The jump finder** (`genres/shooterbots/jump_finder.hpp`) draws,
+  the areas with their notes. **The jump finder** (`kits/shooterbots/jump_finder.hpp`) draws,
   unasked, one likely rocket jump a ledge, CALCULATED from the map: the take-off (the run, the
   jump, a ramp's rise or a rising lift), the rocket's burst where its line meets the world, the
   blast's push, then the arc through the map with the air steering it, its real path drawn from

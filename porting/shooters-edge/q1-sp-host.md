@@ -315,7 +315,7 @@ server time, or more than 0.5 s ago [read].
 **Original.** Both truncate yaw and pitch toward zero to whole degrees before adding 360 to a
 negative [read]. The multiplayer engine of the same release does the same [read].
 
-**Ours.** genres/progs/stdlib.cpp returns the fraction [read].
+**Ours.** kits/progs/stdlib.cpp returns the fraction [read].
 
 ## 15. The chase's axis choice (rank 3)
 

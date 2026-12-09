@@ -26,11 +26,11 @@ own rules and game logic go in its GPL-3.0 module.
 | Layer | Doom 3's and Quake 4's pieces | Licence, and what is read for it |
 | --- | --- | --- |
 | Engine (MPL) | Per-pixel lighting and shadows from every light (the renderer's light and shadow passes), interaction materials' stages on the GPU, the sound's emitters and shaders, the GUI surfaces drawn in the world | Clean room and public descriptions only |
-| `genres/brush` (GPL-2.0-or-later) | The text map (version 2: brushes, patches, entities) and the compiled area and portal file; the collision model; the maps into the one map view | Public descriptions and clean-room facts |
-| `genres/morph` (GPL-2.0-or-later) | The skeletal mesh and animation formats (joints, weights, frames), their bounds; into the engine's skinning | Public descriptions and clean-room facts |
+| `kits/brush` (GPL-2.0-or-later) | The text map (version 2: brushes, patches, entities) and the compiled area and portal file; the collision model; the maps into the one map view | Public descriptions and clean-room facts |
+| `kits/morph` (GPL-2.0-or-later) | The skeletal mesh and animation formats (joints, weights, frames), their bounds; into the engine's skinning | Public descriptions and clean-room facts |
 | `games/shooters_edge/classic` (GPL-2.0-or-later) | The two content rows (`content/profile.hpp`: their base folders and packs), the material and sound shader text readers, the declarations' parser, items by role (`item_roles`) | Public descriptions and clean-room facts |
-| `genres/progs` or a new plugin (GPL-2.0-or-later) | Doom 3's game script (`.script`) as data for a VM of our own, as the QC VM runs QC | Clean-room facts (the language's semantics), public descriptions |
-| `genres/shooter`, `genres/shooterbots` (GPL-2.0-or-later) | Their moves on the kit, bots on their maps through `map_spec` and the bot view | Clean-room facts |
+| `kits/progs` or a new plugin (GPL-2.0-or-later) | Doom 3's game script (`.script`) as data for a VM of our own, as the QC VM runs QC | Clean-room facts (the language's semantics), public descriptions |
+| `genres/shooter`, `kits/shooterbots` (GPL-2.0-or-later) | Their moves on the kit, bots on their maps through `map_spec` and the bot view | Clean-room facts |
 | Doom 3's module (`games/shooters_edge/d3/`, `shooters_edge_d3`, `SE_GAMES=d3`) | Its row of the game module table: its rules (monsters, weapons, triggers, the PDA, the scripted events), its HUD and menus as GUIs, its settings in its own layer, its demo format, its multiplayer's net game | **GPL-3.0-or-later** (`LICENSE.md` and the additional terms). Clean room until the rule changes. |
 | Quake 4's module (`games/shooters_edge/q4/`, `shooters_edge_q4`, `SE_GAMES=q4`) | Its row: its rules (the campaign, the squad, the vehicles, its weapons), its HUD and menus, its multiplayer | **GPL-2.0-or-later** if it takes only the GPL-2 plugins above and nothing of Doom 3's module (modules never include one another). Clean room only. |
 
@@ -43,8 +43,8 @@ The checks hold:
 
 | Piece | The engine now | What the port adds |
 | --- | --- | --- |
-| Maps | `genres/brush` reads the binary BSP families (29, BSP2, 38, 46); the compiler writes 29 and 38 from source | The text map version 2, the area and portal file, the collision model; no BSP tree to read |
-| Models | `genres/morph` reads vertex-animated families and skeletal `.iqm`; `engine/assets` skins on the CPU and GPU | The skeletal mesh and animation text formats onto the same skinning |
+| Maps | `kits/brush` reads the binary BSP families (29, BSP2, 38, 46); the compiler writes 29 and 38 from source | The text map version 2, the area and portal file, the collision model; no BSP tree to read |
+| Models | `kits/morph` reads vertex-animated families and skeletal `.iqm`; `engine/assets` skins on the CPU and GPU | The skeletal mesh and animation text formats onto the same skinning |
 | Picture | The world renderer lights by lightmaps and a few live lights with shadows (M41v's Quake II blasts cast) | Every surface lit per pixel by every light and shadowed: the largest single piece, and the engine's (MPL) |
 | Materials | The `.tex` recipes (`engine/texgen`), classic enhance's maps | The material text (stages, blends, conditions) as data |
 | Game code | The QC VM and the compiled-module VM | A third program form: the game script, as data for a VM of our own |

@@ -3,7 +3,7 @@ type: Added
 title: The paramotor's acro
 ---
 
-The paramotor's bar now flies figures, in the new `genres/paramotor/acro.hpp`:
+The paramotor's bar now flies figures, in the new `kits/paramotor/acro.hpp`:
 
 - **The dive.** The bar forward pulls the front risers and pitches the wing over: steep and fast, with the leading edge held open.
 - **The swing-up and the loop.** The bar back pulls the rear risers, biting as hard as the pilot was fast when he pulled. From a cruise they only slow and lift the wing. From a big dive they bend the pair's path up and carry the wing round over him in a loop (`ParaState::loops`, `ParaEvents::looped`).

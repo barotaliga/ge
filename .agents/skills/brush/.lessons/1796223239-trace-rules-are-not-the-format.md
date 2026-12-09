@@ -1,7 +1,7 @@
 ---
 title: A change to the brush trace is held to both rules on both formats, and to the original by the parity script
 date: 2026-12-02
-scope: genres/brush/trace.cpp, genres/brush/trace_q3.cpp, genres/brush/crossing.hpp, genres/brush/patch_clip.hpp, genres/brush/patch_solid.cpp
+scope: kits/brush/trace.cpp, kits/brush/trace_q3.cpp, kits/brush/crossing.hpp, kits/brush/patch_clip.hpp, kits/brush/patch_solid.cpp
 concepts: [trace, trace-rules, q2, q3, patch, facet, golden, parity, remix]
 ---
 

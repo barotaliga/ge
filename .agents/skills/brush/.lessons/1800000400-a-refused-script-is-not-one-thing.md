@@ -1,7 +1,7 @@
 ---
 title: What a material that failed to read draws depends on who asked for it
 date: 2026-12-03
-scope: genres/brush/material.cpp
+scope: kits/brush/material.cpp
 concepts: [material, refused, part-read, stand-in, skin-file, entity-material, material-book]
 ---
 

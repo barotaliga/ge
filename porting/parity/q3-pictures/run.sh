@@ -3,7 +3,7 @@
 #
 # THE PICTURE PARITY CHECK (a working-area tool, porting/README.md): every JPEG picture given,
 # decoded by the decoder Quake III Arena bundles as the game's loader drives it (original.c) and by
-# genres/brush's reader (`brush picture`), and the two lists of sizes and RGBA hashes held to each
+# kits/brush's reader (`brush picture`), and the two lists of sizes and RGBA hashes held to each
 # other by text.
 #
 #   porting/parity/q3-pictures/run.sh <quake3 checkout> <folder of .jpg files>...

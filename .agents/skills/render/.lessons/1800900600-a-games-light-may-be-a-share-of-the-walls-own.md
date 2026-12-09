@@ -1,7 +1,7 @@
 ---
 title: A game's moving light may be a share of the wall's own light, not light of its own
 date: 2026-12-04
-scope: genres/brush/app/bsp_draw.hpp, genres/brush/app/bsp.wgsl, games/shooters_edge/client/world_materials.cpp
+scope: kits/brush/app/bsp_draw.hpp, kits/brush/app/bsp.wgsl, games/shooters_edge/client/world_materials.cpp
 concepts: [modern-look, dynamic-light, of-wall, muzzle-flash, dark-wall, lightmap-share, stage-two-flashes]
 ---
 

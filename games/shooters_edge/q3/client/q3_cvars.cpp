@@ -7,8 +7,10 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include "console/binds.hpp"
 #include "core/num_text.hpp"
@@ -18,6 +20,7 @@
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "shooters_edge/q3/defs/q3_video_modes.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 
 namespace shooters_edge::client {
 
@@ -60,6 +63,9 @@ constexpr Switch kSwitches[] = {
      "1: drawn (the default); 0: numbers and words alone", &hud::Q3HudSwitches::icons},
     {"cg_draw3dicons", "1", "Whether the status bar's figures are turning models.",
      "1: models (the default); 0: flat icons", &hud::Q3HudSwitches::icons_3d},
+    {"cg_drawsnapshot", "0", "Whether the newest snapshot is told at the upper right.",
+     "0: never (the default); 1: its server time, its number and the server commands read",
+     &hud::Q3HudSwitches::snapshot},
     {"cg_drawtimer", "0", "Whether the match's clock is drawn at the upper right.",
      "0: none (the default); 1: minutes and seconds", &hud::Q3HudSwitches::timer},
     {"cg_drawattacker", "1", "Whether whoever last hurt you is shown at the upper right.",
@@ -295,6 +301,32 @@ void add_q3_view_cvars(con::Cvars& v) {
           .values = "0: each as he chose (the default); 1: all as one",
           .related = "model"},
          &q3_force_figures());
+  Q3PlaySwitches& play = q3_play_switches();
+  play = {};
+  v.bind({.name = "cg_railTrailTime",
+          .fallback = "400",
+          .flags = con::kArchive,
+          .help = "How long a railgun's line stays in the air, in milliseconds.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .values = "0: gone at once; 400 (the default); more stays longer",
+          .related = "color1 color2"},
+         &play.rail_ms);
+  v.bind({.name = "cg_footsteps",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "Whether players' steps are heard, and their splashes and strokes in water.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: silent (a cheat); 1: heard (the default)"},
+         &play.footsteps);
+  v.bind({.name = "cg_teamChatsOnly",
+          .fallback = "0",
+          .flags = con::kArchive,
+          .help = "Whether only your team's lines are printed: everyone else's chat is dropped.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: everyone's (the default); 1: your team's alone",
+          .related = "cg_teamChatTime"},
+         &play.team_chats_only);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
   for (const ViewFeelRow& row : kViewFeelRows) {
@@ -313,6 +345,11 @@ void add_q3_view_cvars(con::Cvars& v) {
 bool& q3_force_figures() {
   static bool force = false;
   return force;
+}
+
+Q3PlaySwitches& q3_play_switches() {
+  static Q3PlaySwitches on;
+  return on;
 }
 
 Q3HeldButtons& q3_held_buttons() {
@@ -368,6 +405,13 @@ void add_q3_config_names(con::Console& c) {
       "r_ignorehwgamma", "vid_hwgamma",
       [&] { v.add_mapped_synonym("r_ignorehwgamma", "vid_hwgamma", {{"0", "1"}, {"1", "0"}}); },
       true);
+  // Its server list's switches show what ours hides: 1 is ours at 0.
+  for (const auto& [theirs, ours] :
+       {std::pair<std::string_view, std::string_view>{"ui_browsershowfull", "sb_hidefull"},
+        {"ui_browsershowempty", "sb_hideempty"}})
+    spelled(
+        theirs, ours,
+        [&v, theirs, ours] { v.add_mapped_synonym(theirs, ours, {{"0", "1"}, {"1", "0"}}); }, true);
   // The mouse starts at the game's own speed.
   if (v.find("sensitivity") != nullptr)
     v.add({.name = "sensitivity",
@@ -562,6 +606,64 @@ std::string q3_unbound_line(std::string_view key) {
   return {};
 }
 
+void add_q3_target_commands(con::Console& c, const Q3HudMemory& memory) {
+  // A line for one player, aimed by the HUD's memory: none goes when nobody is aimed at. The words
+  // are sent as typed, kept to the one line.
+  const auto tell = [&memory](int (*whom)(const Q3HudMemory&)) {
+    return [&memory, whom](con::Console& k, const con::Args& a) {
+      const int to = whom(memory);
+      if (to < 0) return;
+      std::string words;
+      for (const char ch : a.rest(0))
+        if (ch != ';' && ch != '\n') words += ch;
+      k.execute("tell " + std::to_string(to) + " " + words);
+    };
+  };
+  c.add_command("tell_target", "tell_target <words>: Says the words to the player you aim at.",
+                tell(q3_hud_target));
+  c.add_command("tell_attacker", "tell_attacker <words>: Says the words to whoever last hurt you.",
+                tell(q3_hud_last_attacker));
+  // An order to a bot of the team: the player aimed at is the one who carries it out.
+  c.add_command(
+      "tcmd", "tcmd <order>: Gives the player you aim at an order by its number.",
+      [&memory](con::Console& k, const con::Args& a) {
+        const int to = q3_hud_target(memory);
+        if (to < 0) return;
+        k.execute("gc " + std::to_string(to) + " " + std::to_string(std::atoi(a[1].c_str())));
+      });
+}
+
+void add_q3_roster_commands(con::Console& c) {
+  // REMOVE BOTS's line: the bot of the match joined, by its label, sent away by the server this
+  // machine started (the one its bots are on).
+  c.add_command("kickbot",
+                "kickbot <bot>: Sends a bot of the match you host away, by the name REMOVE BOTS "
+                "shows.",
+                [](con::Console& k, const con::Args& a) {
+                  const int slot = hud::q3_roster_slot(hud::q3_roster(), a.size() > 1 ? a[1] : "");
+                  if (slot < 0) {
+                    k.print("No bot in this match is called " + (a.size() > 1 ? a[1] : "") + ".");
+                    return;
+                  }
+                  k.execute("hostline clientkick " + std::to_string(slot));
+                });
+  c.set_command_related("kickbot", "hostline addbot");
+  // TEAM ORDERS's line: the order said to the team in the bots' own words.
+  c.add_command("teamorder",
+                "teamorder <who> <order>: Tells Everyone, or one of your team's bots, an order "
+                "TEAM ORDERS shows.",
+                [](con::Console& k, const con::Args& a) {
+                  const std::string line = hud::q3_order_line(
+                      hud::q3_roster(), a.size() > 1 ? a[1] : "", a.size() > 2 ? a[2] : "");
+                  if (line.empty()) {
+                    k.print("There is no such order, or no such bot on your team.");
+                    return;
+                  }
+                  k.execute("say_team \"" + line + "\"");
+                });
+  c.set_command_related("teamorder", "say_team tcmd");
+}
+
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   // A line typed in the console with no slash: a command when its first word is one (or an alias
@@ -598,6 +700,23 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                     if (n >= 1 && n <= 9) controls->buttons.impulse = static_cast<int>(n);
                   });
   c.add_command_own("weapon", "weapon_pick");
+  // The game's `sizeup` and `sizedown` step its own view size (`cg_viewsize`, held to 30..100),
+  // not the status bars' `viewsize` the other games' step.
+  for (const auto& [word, own, step] :
+       {std::tuple<const char*, const char*, int>{"sizeup", "view_bigger", 10},
+        {"sizedown", "view_smaller", -10}}) {
+    if (!c.has_command(own))
+      c.add_command(own,
+                    std::string(own) + ": Makes the view of the arena " +
+                        (step > 0 ? "bigger" : "smaller") + " by 10.",
+                    [step](con::Console& k, const con::Args&) {
+                      if (const con::Cvar* size = k.cvars().find("cg_viewsize"))
+                        k.cvars().set("cg_viewsize",
+                                      std::to_string(static_cast<int>(size->number) + step),
+                                      con::Source::local);
+                    });
+    c.add_command_own(word, own);
+  }
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the
@@ -622,8 +741,21 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                         [p = b.light_intensity](const con::Cvar& cv) { *p = 2 * cv.number; });
   }
   for (const std::unique_ptr<GameScreen>& s : v.screens)
-    if (s->module == &q3_client_module) add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+    if (s->module == &q3_client_module) {
+      add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
+      add_q3_target_commands(c, static_cast<Q3GameScreen&>(*s).memory);
+    }
+  add_q3_roster_commands(c);
   add_q3_net_cvars(c);
+  // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
+  c.cvars().add({.name = "cl_freezeDemo",
+                 .fallback = "0",
+                 .help = "1 holds the demo playing on its frame; 0 lets it play on.",
+                 .values = "0 (the default) or 1",
+                 .related = "demo_pause timescale"});
+  c.cvars().on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
+    if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
+  });
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),
   // and whether the screen after an arena lists the placings.

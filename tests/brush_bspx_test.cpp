@@ -1,4 +1,4 @@
-// BSPX lumps (genres/brush/read_v29.cpp): a directory appended after the fifteen lumps of a 29 or
+// BSPX lumps (kits/brush/read_v29.cpp): a directory appended after the fifteen lumps of a 29 or
 // BSP2 fixture reads back by name in any case; RGBLIGHTING becomes the map's colour lighting; a
 // file with no BSPX reads as before; a directory or a lump past the file's end, and colour
 // lighting of the wrong size, are refused naming it.

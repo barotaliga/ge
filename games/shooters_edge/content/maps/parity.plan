@@ -1,5 +1,5 @@
 # THE PARITY HALL: the course the `se-parity` lab drives one player through on an existing
-# server and on ours with the same commands (genres/brush/compile/plan.hpp; built with
+# server and on ours with the same commands (kits/brush/compile/plan.hpp; built with
 # `secli map build parity.plan --textures=<the game folder>`). One start, so both servers put
 # the player in the same place; facing +x down a long hall with stairs up to a ledge, a ramp
 # down from it, a pillar to run into and a wall at the end.

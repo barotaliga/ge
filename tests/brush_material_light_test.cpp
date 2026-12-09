@@ -1,4 +1,4 @@
-// Tests: the classic picture's moving lights on a 46 map (genres/brush/app/material_light.hpp).
+// Tests: the classic picture's moving lights on a 46 map (kits/brush/app/material_light.hpp).
 // The blob is white at its middle and dark at its rim; a material takes the lights by its sort
 // and its script's word, but one drawn by its lightmap and a picture is not asked; a surface is
 // claimed by the first leaf of the view that marks it, front side first, so a light wholly

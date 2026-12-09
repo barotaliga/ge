@@ -1,7 +1,7 @@
 ---
 title: An orthographic map of a closed level reads its empty texels as open sky; shut every texel no sky face covers
 date: 2026-11-09
-scope: genres/brush/app/bsp_draw.cpp, genres/brush/app/bsp_shadow.wgsl, engine/render/wgsl/fall_shelter.wgsl
+scope: kits/brush/app/bsp_draw.cpp, kits/brush/app/bsp_shadow.wgsl, engine/render/wgsl/fall_shelter.wgsl
 concepts: [shelter, weather, rain, zenith, sun-map, sky-faces, stencil, closed-level, indoor, crack, seam]
 ---
 

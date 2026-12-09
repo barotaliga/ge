@@ -1,4 +1,4 @@
-// genres/brush/lights.hpp: a map's light entities read once (place, value, reach, colour by kind,
+// kits/brush/lights.hpp: a map's light entities read once (place, value, reach, colour by kind,
 // style), entities that are not lights or have no origin skipped, and each as a bake's light at
 // the real-time path's strength; the fall-off kinds (`delay`), `_color`, the floors and surface
 // templates skipped, and the spots aimed by `mangle` or a `target`.

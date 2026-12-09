@@ -26,6 +26,8 @@
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_bot_world.hpp"
+#include "shooters_edge/q3/server/q3_botmap.hpp"
+#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
 namespace shooters_edge::server {
 
@@ -429,15 +431,14 @@ int32_t load_map(Q3ModBots& b, const std::string& name) {
   }
   b.map_entities = std::move(entities);
   std::vector<Q3BotHands> hands = b.lib ? std::move(b.lib->hands) : std::vector<Q3BotHands>{};
-  const std::string path = "maps/" + name + ".aas";
-  std::string bytes;
   auto aas = std::make_unique<Q3Aas>();
-  const bool read = b.read && b.read(path, bytes);
-  const auto* data = reinterpret_cast<const uint8_t*>(bytes.data());
-  const bool valid = read && q3_aas_read(std::span<const uint8_t>(data, bytes.size()), *aas, error);
+  std::vector<std::string> said;
+  const Q3BotMapFiles files = q3_botmap_files(b.read, b.keep_folder);
+  const bool valid = q3_botmap_for(name, files, b.settings, q3_bot_blast_gear(), *aas, said,
+                                   error) != Q3BotMapFrom::none;
+  for (const std::string& line : said) say(b, line);
   if (!valid) {
-    say(b, read ? "The bot map " + path + " is damaged: " + error
-                : "There is no bot map " + path + ", so the bots cannot play this map.");
+    say(b, "The bots cannot play this map: " + error + ".");
     aas = std::make_unique<Q3Aas>();
   }
   // The library over the new map; the hands it had carry on.
@@ -448,7 +449,7 @@ int32_t load_map(Q3ModBots& b, const std::string& name) {
   b.lib->links.clip = b.clip;
   b.lib->links.world = b.clip_world;
   if (hands.size() == b.lib->hands.size()) b.lib->hands = std::move(hands);
-  if (!valid) return read ? kCannotOpenMap : kNoMap;
+  if (!valid) return kNoMap;
   b.loaded = true;
   q3_bot_items_for_level(b.items, *b.lib, b.map_entities);
   print_all_notes(b);

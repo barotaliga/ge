@@ -1,11 +1,11 @@
 ---
 name: paramotor
-description: "Use for genres/paramotor in gameengine2: the powered speed wing a skier flies on any snow-mountain game. The rig's numbers (spec.hpp), the step (step_para: the hands' lag, the engine's thrust, the wing on its lines by a polar with the brakes, the risers and the toggles, the swing damped, the lines pulling only, the stall and the surge, the fold and its refill, the pilot hung in the harness, the wing brought down onto the snow or a crown, the drop and the pieces falling; the acro: the dive, the swing-up, the loop, the slack lines and the tangle), the air it flies in (para_air_at: the wind aloft, ridge lift, the lee, the eddies), the bot's hands (para_pilot: the launch, a height held toward an aim, the glide in and the flare), the para scenarios and the `para` lab."
+description: "Use for kits/paramotor in gameengine2: the powered speed wing a skier flies on any snow-mountain game. The rig's numbers (spec.hpp), the step (step_para: the hands' lag, the engine's thrust, the wing on its lines by a polar with the brakes, the risers and the toggles, the swing damped, the lines pulling only, the stall and the surge, the fold and its refill, the pilot hung in the harness, the wing brought down onto the snow or a crown, the drop and the pieces falling; the acro: the dive, the swing-up, the loop, the slack lines and the tangle), the air it flies in (para_air_at: the wind aloft, ridge lift, the lee, the eddies), the bot's hands (para_pilot: the launch, a height held toward an aim, the glide in and the flare), the para scenarios and the `para` lab."
 ---
 
 # The paramotor plugin
 
-`genres/paramotor/` (`ge_paramotor`, namespace `ge::paramotor`) is a motorised speed wing flown
+`kits/paramotor/` (`ge_paramotor`, namespace `ge::paramotor`) is a motorised speed wing flown
 by a skier: a small ram-air wing on short lines over a foot-launch motor on his back. The pilot
 IS the skier (`skier::SkierState`): on the snow his skis are the skier's in every respect, and in
 the air he hangs under the wing. It depends on the core, on `mountain` (the `Level` it flies over)

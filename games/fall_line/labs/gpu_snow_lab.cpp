@@ -1,4 +1,4 @@
-// LAB `snow`: the snow's material (genres/mountain/app/snow.hpp) up close. It generates a seed's
+// LAB `snow`: the snow's material (kits/mountain/app/snow.hpp) up close. It generates a seed's
 // map, makes Fall Line's frame on a headless device and shoots the close views of the snow in
 // the sun (games/fall_line/app/views.hpp: `corduroy` over the groomed piste, `powder` across the
 // sun on the loose snow beside it, `glitter` toward the sun) at each --hours hour, every view
@@ -249,7 +249,7 @@ const ge::lab::LabSpec kSpec{
     "snow",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "genres/mountain/app/snow.wgsl (the snow's material) in Fall Line's frame",
+    "kits/mountain/app/snow.wgsl (the snow's material) in Fall Line's frame",
     "mountain",
     "How does the snow's material change the snow up close, against the plain lit albedo?",
     {

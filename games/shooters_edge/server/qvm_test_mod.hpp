@@ -1,4 +1,4 @@
-// THE COMPILED-MODULE TEST MOD: a small game module assembled by hand (genres/progs/qvm_asm.hpp)
+// THE COMPILED-MODULE TEST MOD: a small game module assembled by hand (kits/progs/qvm_asm.hpp)
 // that drives the module server (qvm_server.hpp) through its exports and system calls the way a
 // real match mod does, so the tests and the `se-qvm` lab run without any mod's files.
 //

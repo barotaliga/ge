@@ -13,7 +13,7 @@
 // - ENEMY POWER `enemy quad [ra]`; HAVE `have quad [rl]`; GET `get quad`; OVER `quad over`
 // - TIMER `quad in 15`, `ra in 10`, `quad delayed 15 secs` (seconds until it is back)
 // - ATTACK `attack ya [gl]` (or `push`): "we take X back together: gather on me here"
-// - PLAN `lets take quad`, `camp ra and rl`, `free play` (the team's strategy, below); ACK `ok`
+// - PLAN `lets take quad`, `camp ra and rl`, `free play` (the team's plan, below); ACK `ok`
 // - PACK `rl pack [mh]` (a backpack with a launcher in it lies there: come and get it)
 //
 // PEOPLE'S OWN WORDINGS are read too, as recorded matches' team lines write them: long names
@@ -41,12 +41,12 @@
 
 namespace shooters_edge::bots {
 
+using ge::shooterbots::Plan;
+using ge::shooterbots::plan_name;
 using ge::shooterbots::Said;
 using ge::shooterbots::say_kind_name;
 using ge::shooterbots::SayKind;
 using ge::shooterbots::SayStatus;
-using ge::shooterbots::Strategy;
-using ge::shooterbots::strategy_name;
 
 // The item words (in a message's own spelling), as the item kinds' callouts name them.
 bool item_word(std::string_view w);

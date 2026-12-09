@@ -1,4 +1,4 @@
-// genres/brush/app/bsp_fog.hpp: a classic map's own areas of fog. A `fog_volume` point entity
+// kits/brush/app/bsp_fog.hpp: a classic map's own areas of fog. A `fog_volume` point entity
 // is read into a volume in engine metres with its keys (the wind's axes turned to the engine's),
 // a brush one into its model's box, and anything else, or one with no box, into none; the fog
 // fixture's hall dust takes no light from the sky (its windows are in a wall) while a volume over

@@ -178,10 +178,11 @@ DemoRead next_multiview(Demo& d, std::string& error) {
         break;
       case kMultiple:
         if (r.mask == 0) d.hidden++;
-        read = s.player >= 0 && s.player < 32 && (r.mask >> s.player & 1u) != 0;
+        read = (d.every_player && r.mask != 0) ||
+               (s.player >= 0 && s.player < 32 && (r.mask >> s.player & 1u) != 0);
         break;
       case kSingle:
-        read = r.target == s.player;
+        read = d.every_player || r.target == s.player;
         stats_of = r.target;
         break;
       case kStats:

@@ -1,4 +1,4 @@
-# THE CISTERN: a duel map for Quake, written as a map plan (genres/brush/compile/plan.hpp)
+# THE CISTERN: a duel map for Quake, written as a map plan (kits/brush/compile/plan.hpp)
 # and built with `secli map build cistern.plan --textures=<the game folder>`. Designed by the
 # `map-design` skill: one strong armour camped in the north-west, the mega health at the bottom of
 # the south-east cistern (its splash is the cue), the rocket launcher in the open middle under the

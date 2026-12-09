@@ -496,6 +496,8 @@ struct Game {
   // What the console printed and was handed on (console_lines): the rules' lines told so far.
   const sv::RulesCommon* told_rules = nullptr;
   size_t told = 0;
+  // Each slot's shots told to the recording's commands track so far (tv_commands).
+  mutable uint32_t shots_told[sh::kMaxClients] = {};
   Q2Votes votes;  // the players' votes and the settings sheet (q2_votes.hpp)
   // The match: the lobby, timeouts, overtime (q2_match.hpp), opened with the network from the
   // settings the server started with.
@@ -1614,11 +1616,42 @@ void player_view(const void* g, int player, std::vector<uint8_t>& out) {
   q2_player_view(*static_cast<const Game*>(g)->rules, player, out);
 }
 
+// The weapons a command names (`PlayerCommand::weapon`, `fired`: 1 the first), in SqWeapon's order.
+constexpr const char* kQ2CommandWeapons =
+    "blaster shotgun super_shotgun machinegun chaingun grenade_launcher rocket_launcher "
+    "hyperblaster railgun bfg hand_grenade ion_ripper phalanx trap chainfist etf_rifle "
+    "prox_launcher plasma_beam disruptor tesla q1_axe q1_shotgun q1_super_shotgun q1_nailgun "
+    "q1_super_nailgun q1_grenade_launcher q1_rocket_launcher q1_lightning q3_gauntlet "
+    "q3_machinegun q3_shotgun q3_grenade_launcher q3_rocket_launcher q3_lightning q3_railgun "
+    "q3_plasma q3_bfg";
+
 // The players' commands the rules ran in the last frame, for the recording's commands track:
-// Quake II's own button bits (a jump is an up move).
+// Quake II's own button bits (a jump is an up move), the weapon in hand on each, and a shot of
+// the frame on its last command holding attack (else its last).
 void tv_commands(const void* g, std::vector<ge::replay::PlayerCommand>& out) {
   const Game& game = *static_cast<const Game*>(g);
-  if (game.rules) sv::ran_commands((*game.rules).sv, out);
+  if (!game.rules) return;
+  const size_t first = out.size();
+  sv::ran_commands((*game.rules).sv, out);
+  const sv::Q2Server* q = sv::q2_of(game.rules);
+  if (q == nullptr) return;
+  int shooter[sh::kMaxClients];
+  std::fill(std::begin(shooter), std::end(shooter), -1);
+  for (size_t i = first; i < out.size(); ++i) {
+    ge::replay::PlayerCommand& c = out[i];
+    if (c.player >= static_cast<uint32_t>(sh::kMaxClients)) continue;
+    c.weapon = static_cast<uint32_t>(q->players[c.player].hand.weapon + 1);
+    const int prev = shooter[c.player];
+    if (prev < 0 || (c.buttons & 1u) != 0 || (out[static_cast<size_t>(prev)].buttons & 1u) == 0)
+      shooter[c.player] = static_cast<int>(i);
+  }
+  for (size_t slot = 0; slot < size_t(sh::kMaxClients); ++slot) {
+    const sv::Q2Player& p = q->players[slot];
+    const bool shot = p.shots_made != game.shots_told[slot];
+    game.shots_told[slot] = p.shots_made;
+    if (shot && shooter[slot] >= 0 && p.shot_weapon >= 0)
+      out[static_cast<size_t>(shooter[slot])].fired = static_cast<uint32_t>(p.shot_weapon + 1);
+  }
 }
 
 // The match's phase (sv_lobby), else the match: what the core's features act on (sv_autorecord
@@ -1664,6 +1697,7 @@ const gs::ServerGame& make() {
     s.tv_frame = tv_state;
     s.tv_keyframe = tv_state;
     s.tv_commands = tv_commands;
+    s.command_weapons = kQ2CommandWeapons;
     s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
     s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;

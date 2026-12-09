@@ -122,3 +122,22 @@ TEST(a_line_too_long_for_the_panel_wraps_at_its_spaces) {
   const auto spot = ui::console_spot(v, {}, 640, 360, 13, 360 * 0.5f - 200);
   CHECK(spot.has_value());
 }
+
+// `^` and a digit colour what follows it and are not drawn; the text before the first code keeps
+// the line's own colour, and a `^` before anything but a digit is drawn as it is.
+TEST(inline_colour_codes_colour_the_text_after_them) {
+  console::Console c;
+  console::ConsoleView v(c);
+  v.add(console::LineKind::chat, "say ^1red^7 white ^x");
+  ui::DrawList dl;
+  dl.begin(640, 360);
+  ui::draw_console(dl, v);
+  CHECK(has_text_run(dl, "say ") && has_text_run(dl, "red") && has_text_run(dl, " white ^x"));
+  CHECK(!has_text_run(dl, "say ^1red^7 white ^x"));
+  for (const ui::Cmd& cmd : dl.cmds()) {
+    if (cmd.kind != ui::CmdKind::text) continue;
+    if (cmd.text.text == "red") CHECK(cmd.text.color.r == 1 && cmd.text.color.g == 0);
+    if (cmd.text.text == " white ^x")
+      CHECK(cmd.text.color.r == 1 && cmd.text.color.g == 1 && cmd.text.color.b == 1);
+  }
+}

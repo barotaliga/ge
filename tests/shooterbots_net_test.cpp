@@ -1,4 +1,4 @@
-// The bots' small net (genres/shooterbots/net.hpp) and what it sees and answers (net_view.hpp):
+// The bots' small net (kits/shooterbots/net.hpp) and what it sees and answers (net_view.hpp):
 // the weights file written and read back, a run's bits, a damaged file refused with what is
 // wrong, the turn bins, a command as picks and scores as a command, and the view on an open floor.
 //
@@ -113,27 +113,33 @@ TEST(a_command_becomes_five_picks) {
   CHECK(l.pick[0] == 6 && l.pick[1] == 1 && l.pick[2] == 0);  // ahead and left: 3 x 2 + 0
   CHECK(l.pick[3] == 9 && sb::net_yaw_bin(9) == 120);
   CHECK(l.pick[4] == 2);
+  // Fire: held is 0, a weapon slot is its pick, a weapon not told is left out of training.
+  a.fire = 7;
+  CHECK(sb::net_labels(a).pick[2] == 7);
+  a.fire = -1;
+  CHECK(sb::net_labels(a).pick[2] == sb::kNetPickUnknown);
 }
 
 TEST(scores_become_a_command_with_a_smooth_turn) {
   std::vector<float> s(static_cast<size_t>(sb::kNetOutputs), 0.0f);
-  s[6] = 5;        // move: ahead and left
-  s[10] = 5;       // jump: yes
-  s[11] = 5;       // attack: no
-  s[13 + 9] = 30;  // yaw: 120 a second, far above its neighbours
+  s[6] = 5;   // move: ahead and left
+  s[10] = 5;  // jump: yes
+  s[11] = 5;  // fire: hold
+  constexpr size_t kYaw = 11 + sb::kNetFirePicks;
+  s[kYaw + 9] = 30;  // yaw: 120 a second, far above its neighbours
   sb::NetAction a = sb::net_action(s);
-  CHECK(a.forward == 1 && a.side == -1 && a.jump && !a.attack);
+  CHECK(a.forward == 1 && a.side == -1 && a.jump && a.fire == 0);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
   CHECK(a.pitch_rate == 0);
   // Two bins beside each other equally sure: the turn is between them, never across zero.
-  s[13 + 9] = 30;
-  s[13 + 11] = 30;  // 240
+  s[kYaw + 9] = 30;
+  s[kYaw + 11] = 30;  // 240
   a = sb::net_action(s);
   CHECK(a.yaw_rate > 120 && a.yaw_rate < 240);
   // A left and a right equally sure: one of them, not their mean.
-  std::fill(s.begin() + 13, s.begin() + 13 + sb::kNetYawBins, 0.0f);
-  s[13 + 9] = 30;
-  s[13 + 10] = 30;  // -120
+  std::fill(s.begin() + kYaw, s.begin() + kYaw + sb::kNetYawBins, 0.0f);
+  s[kYaw + 9] = 30;
+  s[kYaw + 10] = 30;  // -120
   a = sb::net_action(s);
   CHECK(std::fabs(a.yaw_rate - 120) < 0.001f);
 }
@@ -194,8 +200,17 @@ TEST(the_view_on_an_open_floor) {
   // Standing and dry; the match not told: every match input 0.
   const size_t high = ground + 4 + 2 * size_t{sb::kNetGridSide} * sb::kNetGridSide;
   CHECK(std::fabs(v[high]) < 1e-3f && v[high + 1] == 0);
-  CHECK(high + 2 + sb::kNetMatchInputs == size_t{sb::kNetInputs});
+  const size_t arms = high + 2 + sb::kNetMatchInputs;
+  CHECK(arms + sb::kNetArmsInputs + sb::kNetTalkInputs + sb::kNetSpotInputs ==
+        size_t{sb::kNetInputs});
   for (int k = 0; k < sb::kNetMatchInputs; ++k) CHECK(v[high + 2 + static_cast<size_t>(k)] == 0);
+  for (int k = 0; k < sb::kNetArmsInputs; ++k) CHECK(v[arms + static_cast<size_t>(k)] == 0);
+  // His arms told: the shotgun and the rocket launcher, 25 shells, 250 rockets (held to 2).
+  self.arms = {true, static_cast<uint8_t>(1u << 0 | 1u << 5), 25, 0, 250, 0, 100, 50};
+  sb::net_view(f.world, self, v);
+  const std::vector<float> carried = {1, 1, 0, 0, 0, 0, 1, 0, 0.25f, 0, 2, 0, 1, 0.5f};
+  for (size_t k = 0; k < carried.size(); ++k) CHECK(std::fabs(v[arms + k] - carried[k]) < 1e-6f);
+  self.arms = {};
   // A duel he leads by 5 with ten minutes left: first of two, 5 ahead of the other.
   self.match = {sb::NetMode::duel, true, 5, 600, 0, 2, 5};
   sb::net_view(f.world, self, v);
@@ -221,4 +236,78 @@ TEST(a_mode_by_its_name) {
   }
   sb::NetMode none = sb::NetMode::duel;
   CHECK(!sb::net_mode_of("ctf", none) && none == sb::NetMode::duel);
+}
+
+TEST(a_mates_words_reach_the_view_by_their_age) {
+  const OpenFloor f;
+  sb::NetSelf self;
+  self.origin = {0, 0, 24};
+  self.goal_near = {0, 256, 24};
+  self.goal_far = {0, 1000, 24};
+  std::vector<float> v(static_cast<size_t>(sb::kNetInputs), -9.0f);
+  const size_t talk = size_t{sb::kNetInputs} - sb::kNetSpotInputs - sb::kNetTalkInputs;
+  sb::net_view(f.world, self, v);
+  for (int k = 0; k < sb::kNetTalkInputs; ++k) CHECK(v[talk + static_cast<size_t>(k)] == 0);
+  // At 100 s: a report (rl, 150 health, 100 red armour, 40 rockets), help with two enemies,
+  // quad in 20 s, and "camp ra and rl".
+  sb::Said report;
+  report.kind = sb::SayKind::report;
+  report.status = {"ra", "rl", 100, 150, 40, false};
+  sb::net_hear(self.talk, report, 100);
+  sb::Said help;
+  help.kind = sb::SayKind::help;
+  help.enemies = 2;
+  sb::net_hear(self.talk, help, 100);
+  sb::Said timer;
+  timer.kind = sb::SayKind::timer;
+  timer.item = "quad";
+  timer.secs = 20;
+  sb::net_hear(self.talk, timer, 100);
+  sb::Said plan;
+  plan.kind = sb::SayKind::plan;
+  plan.plan = sb::Plan::camp;
+  sb::net_hear(self.talk, plan, 100);
+  self.now = 106;  // six seconds on
+  sb::net_view(f.world, self, v);
+  const std::vector<float> want = {1, 0.2f,       1.5f, 1, 1, 0, 0.4f, 0,  // status
+                                   1, 0.2f,       1,    0, 0, 0, 0.5f, 0,  // alarm: danger
+                                   1, 14.0f / 60, 1,    0, 0, 0,           // quad in 14 s
+                                   0, 1,          0};                      // camp
+  for (size_t k = 0; k < want.size(); ++k) CHECK(std::fabs(v[talk + k] - want[k]) < 1e-5f);
+  // Forty seconds on: the status and the alarm are stale, the quad is 26 s overdue, the plan holds.
+  self.now = 140;
+  sb::net_view(f.world, self, v);
+  for (size_t k = 0; k < 22; ++k) CHECK(v[talk + k] == 0);
+  CHECK(v[talk + 23] == 1);
+}
+
+TEST(the_places_mates_name_reach_the_view_where_they_are_from_him) {
+  const OpenFloor f;
+  sb::NetSelf self;
+  self.origin = {0, 0, 24};
+  self.yaw = 90;  // facing +y
+  std::vector<float> v(static_cast<size_t>(sb::kNetInputs), -9.0f);
+  const size_t spots = size_t{sb::kNetInputs} - sb::kNetSpotInputs;
+  // "lost ra" (the red armour's place, 1024 ahead) at 100 s, then "mega safe" (512 to his right)
+  // at 102 s, then "lost ra" again at 104 s: it moves up and the mega's place follows.
+  sb::Said lost;
+  lost.kind = sb::SayKind::lost;
+  lost.item = "ra";
+  const ge::shooter::Vec3f ra{0, 1024, 24}, mega{512, 0, 24};
+  sb::net_hear(self.talk, lost, 100, &ra);
+  sb::Said safe;
+  safe.kind = sb::SayKind::safe;
+  safe.item = "mh";
+  sb::net_hear(self.talk, safe, 102, &mega);
+  sb::net_hear(self.talk, lost, 104, &ra);
+  // A status alone names no place: nothing moves.
+  sb::Said report;
+  report.kind = sb::SayKind::help;
+  sb::net_hear(self.talk, report, 105, nullptr);
+  self.now = 106;
+  sb::net_view(f.world, self, v);
+  const std::vector<float> want = {1, 1, 0,     0, 0, 1, 0, 0, 0, 2.0f / 30,   // ra lost, ahead
+                                   1, 0, -0.5f, 0, 1, 0, 0, 0, 0, 4.0f / 30};  // mega ours, right
+  for (size_t k = 0; k < want.size(); ++k) CHECK(std::fabs(v[spots + k] - want[k]) < 1e-5f);
+  for (size_t k = want.size(); k < size_t{sb::kNetSpotInputs}; ++k) CHECK(v[spots + k] == 0);
 }

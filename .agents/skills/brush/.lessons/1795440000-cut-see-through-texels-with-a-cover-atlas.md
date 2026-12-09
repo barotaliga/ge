@@ -1,7 +1,7 @@
 ---
 title: Cut see-through texels with a cover atlas, never the texture atlas's alpha
 date: 2026-11-01
-scope: genres/brush/app/draw_data.cpp, genres/brush/app/bsp.wgsl, genres/brush/app/bsp_draw.cpp, engine/render/wgsl/frame_types.wgsl
+scope: kits/brush/app/draw_data.cpp, kits/brush/app/bsp.wgsl, kits/brush/app/bsp_draw.cpp, engine/render/wgsl/frame_types.wgsl
 concepts: [cover, cut-out, alpha, fence-texture, atlas, wgsl-size, replacement-texture]
 ---
 

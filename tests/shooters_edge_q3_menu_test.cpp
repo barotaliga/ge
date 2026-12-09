@@ -7,6 +7,7 @@
 // ge:summary Tests Quake III Arena's menu table: its pages, game options, dimming, in-game page
 // ge:keywords test q3-menu menu setup game-options in-game-page team-page dimmed
 // ge:skill ui testing
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -155,9 +157,7 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "game", .item = "restart"}, g.main(),
                         host) == sm::Outcome::close);
   CHECK(w.ran.back() == "map_restart");
-  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "game", .item = "kickbots"},
-                        g.main(), host) == sm::Outcome::close);
-  CHECK(w.ran.back() == "kick allbots");
+  CHECK(item(m, "game", "removebots")->disabled);  // no bots to send away in this console
   g.show(host, "team");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "team", .item = "blue"}, g.main(),
                         host) == sm::Outcome::close);
@@ -388,6 +388,10 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
                         host) == sm::Outcome::none);
   CHECK(w.con.cvars().find("g_spSkill")->value == "4");
   CHECK(item(m, "skill", "skill4")->on && !item(m, "skill", "skill2")->on);
+  // NIGHTMARE! alone is picked with its own sound, as the game's.
+  const sm::Entry* nightmare = sm::find_entry("skill", "skill5", sm::q3_menu());
+  CHECK(nightmare != nullptr && nightmare->sound == "misc/nightmare.wav");
+  CHECK(sm::find_entry("skill", "skill4", sm::q3_menu())->sound.empty());
   w.command("menu_own");
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "skill", .item = "fight"}, m,
                         host) == sm::Outcome::close);
@@ -427,7 +431,7 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
 
   World w;
-  w.command("addbot");
+  w.command("hostline");  // the bots join the server this machine started
   sm::GameMenu g;
   g.add_cvars(w.con);
   g.set_table(sm::q3_menu());
@@ -451,7 +455,7 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   m.page("addbots")->find("skill")->choice = 4;
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
                         host) == sm::Outcome::none);
-  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 FREE"}));
+  CHECK(w.ran == std::vector<std::string>({"hostline addbot Klesk 5 FREE"}));
   w.ran.clear();
   // A team game offers the two sides.
   w.con.cvars().add({.name = "g_gametype", .fallback = "3"});
@@ -460,9 +464,121 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   m.page("addbots")->find("side")->choice = 1;
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "addbots", .item = "accept"}, m,
                         host) == sm::Outcome::none);
-  CHECK(w.ran == std::vector<std::string>({"addbot Klesk 5 BLUE"}));
+  CHECK(w.ran == std::vector<std::string>({"hostline addbot Klesk 5 BLUE"}));
   // With no lists the page has no bot to add.
   sm::Host bare{.console = &w.con, .table = &sm::q3_menu()};
   sm::refresh(m, bare);
   CHECK(bot->disabled && item(m, "addbots", "accept")->disabled);
+}
+
+// REMOVE BOTS lists the joined match's bots by label (two of one name told apart) and DELETE sends
+// the one picked away; TEAM ORDERS offers Everyone and the bots on the player's side, the orders of
+// the game type, and says the order in the bots' words.
+TEST(remove_bots_and_team_orders_read_the_match_joined) {
+  namespace hud = shooters_edge::hud;
+  hud::Q3Roster& roster = hud::q3_roster();
+  roster.own_slot = 0;
+  roster.game_type = 4;
+  roster.players = {{.name = "^1Me", .slot = 0, .team = 1},
+                    {.name = "^4Sarge", .slot = 2, .team = 1, .bot_skill = 3},
+                    {.name = "Sarge", .slot = 5, .team = 2, .bot_skill = 4},
+                    {.name = "Major Lee", .slot = 6, .team = 1, .bot_skill = 2}};
+  CHECK(hud::q3_roster_bots(roster) == std::vector<std::string>({"Sarge", "Sarge#2", "MajorLee"}));
+  CHECK(hud::q3_roster_bots(roster, 1) == std::vector<std::string>({"Sarge", "MajorLee"}));
+  CHECK(hud::q3_roster_slot(roster, "Sarge#2") == 5 && hud::q3_roster_slot(roster, "Doom") == -1);
+  CHECK(hud::q3_order_line(roster, "MajorLee", "GETENEMYFLAG") == "Major Lee get enemy flag");
+  CHECK(hud::q3_order_line(roster, "Everyone", "FollowMe") == "Everyone follow me");
+  CHECK(hud::q3_order_line(roster, "Sarge", "IRelinquishCommand") == "i stop being the leader");
+  CHECK(hud::q3_order_line(roster, "Sarge", "Dance").empty());
+
+  World w;
+  for (const char* c : {"kickbot", "teamorder"}) w.command(c);
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  host.in_level = true;
+  g.update({}, true, host, 0.016);
+  CHECK(!item(g.main(), "game", "removebots")->disabled);
+  CHECK(!item(g.main(), "game", "orders")->disabled);
+  g.show(host, "removebots");
+  Menu& m = g.main();
+  CHECK(item(m, "removebots", "bot")->choices ==
+        std::vector<std::string>({"Sarge", "Sarge#2", "MajorLee"}));
+  m.page("removebots")->find("bot")->choice = 1;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "removebots", .item = "delete"}, m,
+                        host) == sm::Outcome::none);
+  CHECK(w.ran == std::vector<std::string>({"kickbot Sarge#2"}));
+  w.ran.clear();
+
+  g.show(host, "orders");
+  CHECK(item(m, "orders", "who")->choices ==
+        std::vector<std::string>({"Everyone", "Sarge", "MajorLee"}));
+  CHECK(
+      item(m, "orders", "order")->choices ==
+      std::vector<std::string>({"I Am the Leader", "Defend the Base", "Follow Me", "Get Enemy Flag",
+                                "Camp Here", "Report", "I Relinquish Command"}));
+  m.page("orders")->find("who")->choice = 2;
+  m.page("orders")->find("order")->choice = 3;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "orders", .item = "give"}, m,
+                        host) == sm::Outcome::close);
+  CHECK(w.ran == std::vector<std::string>({"teamorder MajorLee GetEnemyFlag"}));
+  // A team game roams; a free for all, or a player watching, has no orders to give.
+  roster.game_type = 3;
+  CHECK(hud::q3_order_names(3) ==
+        std::vector<std::string>({"I Am the Leader", "Follow Me", "Roam", "Camp Here", "Report",
+                                  "I Relinquish Command"}));
+  roster.players[0].team = 3;
+  sm::refresh(m, host);
+  CHECK(item(m, "game", "orders")->disabled);
+  roster.game_type = 0;
+  roster.players[0].team = 0;
+  sm::refresh(m, host);
+  CHECK(item(m, "game", "orders")->disabled);
+  roster = {};
+  sm::refresh(m, host);
+  CHECK(item(m, "game", "removebots")->disabled);
+}
+
+// GAME SERVER's limits follow the game type: a flag game ends on captures, a team game has
+// friendly fire, and START hands on only the rows the type plays by.
+TEST(game_server_offers_the_limits_of_the_game_type_picked) {
+  World w;
+  w.command("sv");
+  w.command("map");
+  ge::console::Cvars server(true);
+  for (const char* name :
+       {"fraglimit", "timelimit", "capturelimit", "g_friendlyfire", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  server.find("capturelimit")->value = "8";
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .server = &server, .maps = {"q3ctf1"}, .table = &sm::q3_menu()};
+  g.show(host, "host");
+  Menu& m = g.main();
+  // A free for all: frags end it; no captures, no teammates.
+  CHECK(!item(m, "host", "fraglimit")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled && item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->text == "CAPTURE LIMIT");
+  CHECK(item(m, "host", "capturelimit")->choice == 5);  // the server's eight
+  // A team deathmatch: friendly fire too.
+  m.page("host")->find("g_gametype")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(!item(m, "host", "fraglimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  CHECK(item(m, "host", "capturelimit")->disabled);
+  // Capture the flag: captures in place of frags.
+  m.page("host")->find("g_gametype")->choice = 3;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  CHECK(item(m, "host", "fraglimit")->disabled);
+  CHECK(!item(m, "host", "capturelimit")->disabled && !item(m, "host", "g_friendlyfire")->disabled);
+  m.page("host")->find("g_friendlyfire")->on = true;
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host) ==
+        sm::Outcome::close);
+  const auto ran = [&](std::string_view line) {
+    return std::find(w.ran.begin(), w.ran.end(), line) != w.ran.end();
+  };
+  CHECK(ran("sv g_gametype 4") && ran("sv capturelimit 8") && ran("sv g_friendlyfire 1"));
+  CHECK(!ran("sv fraglimit 0"));
+  CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }

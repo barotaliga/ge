@@ -1,7 +1,7 @@
 ---
 title: Stage a low pass across the contour, never down the fall line
 date: 2026-10-22
-scope: genres/helicopter/scenarios.cpp, genres/helicopter/pilot.cpp
+scope: kits/helicopter/scenarios.cpp, kits/helicopter/pilot.cpp
 concepts: [scenario, tree, terrain, sink-rate, fall-line, low-pass]
 ---
 

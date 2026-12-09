@@ -1,9 +1,9 @@
-// Players' roles and the team's strategy (genres/shooterbots/roles.hpp): a player waiting slowly at
+// Players' roles and the team's plan (kits/shooterbots/roles.hpp): a player waiting slowly at
 // an area holds it, one running through it or barely seen does not, and members' roles add up to
 // camp, take or free.
 //
-// ge:summary Tests player_roles (held, passed through, too early) and team_strategy (camp, take)
-// ge:keywords test roles holding team-strategy camp take free
+// ge:summary Tests player_roles (held, passed through, too early) and team_plan (camp, take)
+// ge:keywords test roles holding team-plan camp take free
 // ge:skill shooterbots testing
 #include <vector>
 
@@ -53,14 +53,14 @@ TEST(a_player_running_between_the_areas_holds_neither) {
   for (const sb::HeldArea x : r) CHECK(x == -1);
 }
 
-TEST(members_roles_add_up_to_the_teams_strategy) {
+TEST(members_roles_add_up_to_the_teams_plan) {
   const std::vector<sb::HeldArea> camp = {0, 1, -1, -1};
-  sb::TeamPlan p = sb::team_strategy(camp, 2);
-  CHECK(p.strategy == sb::Strategy::camp);
+  sb::TeamPlan p = sb::team_plan(camp, 2);
+  CHECK(p.plan == sb::Plan::camp);
   CHECK((p.area == 0 && p.area2 == 1) || (p.area == 1 && p.area2 == 0));
   const std::vector<sb::HeldArea> take = {1, 1, 1, -1};
-  p = sb::team_strategy(take, 2);
-  CHECK(p.strategy == sb::Strategy::take && p.area == 1);
+  p = sb::team_plan(take, 2);
+  CHECK(p.plan == sb::Plan::take && p.area == 1);
   const std::vector<sb::HeldArea> free = {-1, 0, -1, -1};
-  CHECK(sb::team_strategy(free, 2).strategy == sb::Strategy::free);
+  CHECK(sb::team_plan(free, 2).plan == sb::Plan::free);
 }

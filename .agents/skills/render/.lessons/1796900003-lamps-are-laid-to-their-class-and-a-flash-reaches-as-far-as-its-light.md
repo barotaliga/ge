@@ -1,7 +1,7 @@
 ---
 title: A lamp is laid to its lighting class, the eye adapted by a geometric mean, and a flash's reach follows its light
 date: 2026-10-28
-scope: engine/render/lights.hpp, engine/render/lamp_shadows.hpp, engine/render/eye.wgsl, engine/render/eye_adapt.wgsl, engine/render/wgsl/water_light.wgsl, engine/render/explosions.cpp, genres/mountain/app/night_lamps.hpp, games/fall_line/app/lamps.hpp
+scope: engine/render/lights.hpp, engine/render/lamp_shadows.hpp, engine/render/eye.wgsl, engine/render/eye_adapt.wgsl, engine/render/wgsl/water_light.wgsl, engine/render/explosions.cpp, kits/mountain/app/night_lamps.hpp, games/fall_line/app/lamps.hpp
 concepts: [lights, lamp-lux, eye-adaptation, auto-exposure, night-lamps, lamp-shadows, caster-slots, flash, local-lights, range, smith-masking]
 ---
 

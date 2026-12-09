@@ -1,4 +1,4 @@
-// The BSP renderer's scene (genres/brush/app/draw_data.hpp) with a texture source: a texture
+// The BSP renderer's scene (kits/brush/app/draw_data.hpp) with a texture source: a texture
 // handed at twice the map's size gets a rectangle twice as large in an atlas of six mips, and its
 // faces' texture coordinates are doubled so the picture covers them as the map's own did; one at
 // a size that is no multiple keeps the map's own; and with no source the atlas is as before.
@@ -208,6 +208,51 @@ TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {
   size_t zeros = 0;
   for (uint8_t c : fenced.cover.levels[0]) zeros += c == 0;
   CHECK(zeros == 64);
+}
+
+TEST(a_face_that_shines_or_reflects_is_marked_and_its_reflection_gets_a_frame) {
+  const ba::Pack pack = fixture_pack();
+  const std::vector<uint8_t> palette = grey_palette();
+  std::string error;
+  // Texture 0 a 64 x 64 picture whose finish is 90, reflecting a 16 x 8 picture by the light.
+  std::vector<ge::brush::MapPicture> pics = ge::brush::read_map_pictures(pack.bytes);
+  CHECK(!pics.empty());
+  ge::brush::MapPicture& p = pics[0];
+  p.rgba_width = p.rgba_height = 64;
+  p.rgba.assign(size_t{64} * 64 * 4, 120);
+  p.shine.assign(size_t{64} * 64, 90);
+  p.reflection_name = "chrome";
+  p.reflection_width = 16, p.reflection_height = 8;
+  p.reflection.assign(size_t{16} * 8 * 4, 222);
+  p.reflection_lit = true;
+  ba::TextureSource source;
+  source.pictures = &pics;
+  ba::Scene scene;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &scene, &error, source), error);
+  CHECK(!scene.marks.empty() && scene.marks.size() <= scene.vertices.size());
+  bool seen = false;
+  for (size_t i = 0; i < scene.marks.size(); ++i) {
+    const uint32_t mark = scene.marks[i];
+    if (mark == 0) continue;
+    seen = true;
+    CHECK((mark & ba::kKindFinish) != 0 && (mark & ba::kKindReflectLit) != 0);
+    CHECK((mark & ba::kKindShines) == 0);
+    const uint32_t frame = mark >> ba::kKindReflectShift;
+    CHECK(frame >= 1 && frame <= scene.frames.size());
+    if (frame < 1 || frame > scene.frames.size()) continue;
+    const auto& r = scene.frames[frame - 1];
+    CHECK(r[2] == 16 && r[3] == 8);
+    // The reflection's texels in the atlas at its frame; the face's alpha is its finish.
+    const size_t on = (size_t(r[1]) * scene.textures.width + size_t(r[0])) * 4;
+    CHECK(scene.textures.levels[0][on] == 222 && scene.textures.levels[0][on + 3] == 0);
+    const ba::DrawVertex& v = scene.vertices[i];
+    const size_t at = (size_t(v.rect[1]) * scene.textures.width + size_t(v.rect[0])) * 4;
+    CHECK(scene.textures.levels[0][at] == 120 && scene.textures.levels[0][at + 3] == 90);
+    break;
+  }
+  CHECK(seen);
+  // Not a 46 map: a stage at its full colour shows at the light's own 1.
+  CHECK(scene.full_light == 1);
 }
 
 TEST(a_lit_file_colours_the_light_and_one_from_another_build_is_refused) {

@@ -1,5 +1,5 @@
-// The net at a bot's hands (genres/shooterbots/net_pilot.hpp): the route's goals, the modes the net
-// may drive in, a net's keys driving a body along a straight route, and a stall handed back.
+// The net at a bot's hands (kits/shooterbots/net_pilot.hpp): the route's goals, the modes the
+// net may drive in, a net's keys driving a body along a straight route, and a stall handed back.
 //
 // ge:summary Tests: net_goals on a route, net_pilot_step driving a body and handing a stall back
 // ge:keywords net-pilot net_goals net_pilot_step stall hand-back test
@@ -36,7 +36,8 @@ struct OpenFloor {
 };
 
 // A net that answers the same whatever it sees: move pick `move` (3 x (forward + 1) + side + 1),
-// no jump, no attack, no turn.
+// no jump, hold fire (but of the weapons, the rocket launcher (7) first, then the shotgun (2)), no
+// turn.
 std::shared_ptr<const sb::Net> constant(int move) {
   auto n = std::make_shared<sb::Net>();
   n->view_version = sb::kNetViewVersion;
@@ -47,10 +48,13 @@ std::shared_ptr<const sb::Net> constant(int move) {
   l.weights.assign(static_cast<size_t>(sb::kNetInputs) * sb::kNetOutputs, 0.0f);
   l.biases.assign(sb::kNetOutputs, 0.0f);
   l.biases[static_cast<size_t>(move)] = 40;
-  l.biases[9] = 40;                     // jump: no
-  l.biases[11] = 40;                    // attack: no
-  l.biases[13] = 40;                    // yaw: still
-  l.biases[13 + sb::kNetYawBins] = 40;  // pitch: still
+  l.biases[9] = 40;  // jump: no
+  constexpr size_t kYaw = 11 + sb::kNetFirePicks;
+  l.biases[11] = 40;                      // fire: hold
+  l.biases[11 + 7] = 20;                  // ... else the rocket launcher
+  l.biases[11 + 2] = 10;                  // ... else the shotgun
+  l.biases[kYaw] = 40;                    // yaw: still
+  l.biases[kYaw + sb::kNetYawBins] = 40;  // pitch: still
   n->layers.push_back(std::move(l));
   return n;
 }
@@ -126,4 +130,19 @@ TEST(a_net_that_stands_still_hands_back_to_the_pilot) {
   drive(p, f, 3.0, driven);
   CHECK(p.stats.hand_backs >= 1);
   CHECK(driven < static_cast<int>(3.0 * 1000 / 13));
+}
+
+TEST(the_net_names_the_weapon_it_would_fire_with_among_those_loaded) {
+  const OpenFloor f;
+  sb::NetPilot p;
+  sb::net_pilot_init(p, constant(7), 1);
+  const std::vector<sh::Vec3f> path = {{256, 0, 24}, {3000, 0, 24}};
+  const auto ask = [&](uint32_t ready) {
+    return sb::net_pilot_weapon(p, f.world, {0, 0, 24}, {}, path, 0, 0, ready);
+  };
+  CHECK(ask(1u << 2 | 1u << 7) == 7);  // the launcher, best of the two
+  CHECK(ask(1u << 2 | 1u << 5) == 2);  // no launcher: the shotgun, next best
+  CHECK(ask(1u << 1) == 1);            // the axe alone
+  CHECK(ask(0) == 0);                  // nothing loaded
+  CHECK(p.stats.weapon_asks == 3 && p.held_left == 0);
 }

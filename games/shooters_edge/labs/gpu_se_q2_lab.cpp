@@ -2,7 +2,7 @@
 // numbered packs, as an install lays it out) opened through the client's search path with the
 // Quake II's content row and adapter (q2/client/q2_adapter.cpp: the calls every classic game
 // shares, client/adapter_parts.hpp), each map read (version 38: the textures named in the map,
-// their pixels in wall texture files, genres/brush/wal.hpp, coloured by the palette at the end of
+// their pixels in wall texture files, kits/brush/wal.hpp, coloured by the palette at the end of
 // a PCX picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
 // player's start looking four ways, each view the classic look on the left and the modern look
 // (every classic-enhance switch at its default) on the right. The counts (maps, textures, textures

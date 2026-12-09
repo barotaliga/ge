@@ -1,11 +1,11 @@
 ---
 name: mountain
-description: "Use for genres/mountain in gameengine2: the generated ski mountain any game on one links. The world generator (mapgen: generate_level, the terrain, the piste, kickers, cliffs, the forest, the day and the weather, the gates, versions, level_digest), the rule book every finished map is held to (analysis: analyze_level), and the mountain as drawn (app: the snow's material, its corduroy, relief, wrap, glitter and glare)."
+description: "Use for kits/mountain in gameengine2: the generated ski mountain any game on one links. The world generator (mapgen: generate_level, the terrain, the piste, kickers, cliffs, the forest, the day and the weather, the gates, versions, level_digest), the rule book every finished map is held to (analysis: analyze_level), and the mountain as drawn (app: the snow's material, its corduroy, relief, wrap, glitter and glare)."
 ---
 
 # The mountain plugin
 
-`genres/mountain/` (`ge_mountain`, namespace `ge::mountain`) turns a seed into a clean ski
+`kits/mountain/` (`ge_mountain`, namespace `ge::mountain`) turns a seed into a clean ski
 mountain. It depends on the engine's core only (`ge_add_genre(mountain ENGINE core)`) and on no
 plugin: a game on a generated snow mountain links it whatever it rides down it, so it never
 learns about the rider. It speaks the ski world's words (piste, gate, kicker, tree line), never
@@ -111,7 +111,7 @@ one game's: which maps a game races, its modes and its strings stay in the game.
 
 ## The lifts run (`mountain/lifts`, M13a2)
 
-`genres/mountain/lifts/lift_loop.hpp` (`ge::mountain::lifts`, built into `ge_mountain`) is how
+`kits/mountain/lifts/lift_loop.hpp` (`ge::mountain::lifts`, built into `ge_mountain`) is how
 any game on the ski area finds a lift's carriers: `plan_lift` once a lift (`lift_plans` once a
 map), then `carrier_at(plan, k, t)` and `carrier_place`, a pure function of the clock that is
 never stepped and never stored, so a run, a replay and a picture agree. A detachable (a chair,
@@ -123,7 +123,7 @@ three hand-built lifts; the game's ride over it is the `sim` skill's (`lift-ride
 
 ## The village's streets (`mountain/village`, M13g)
 
-`genres/mountain/village/` (`ge::mountain::village`, built into `ge_mountain`) lays a ski area's
+`kits/mountain/village/` (`ge::mountain::village`, built into `ge_mountain`) lays a ski area's
 village on the valley floor below the hub: `plan_streets(level, pads)` is a pure function of the
 map off hashes of its seed (`pick`), never a stream, so no map's digest moves for it. The plan is
 a loop (the main street along the hub's valley edge, the back street behind it, cross streets at
@@ -199,7 +199,7 @@ built (there are no buildings yet): every kerb's bay takes the same share.
 
 ## The mountain as drawn (`mountain/app`, M8)
 
-`genres/mountain/app/` (`ge_mountain_app`, namespace `ge::mountain::app`, built only with the
+`kits/mountain/app/` (`ge_mountain_app`, namespace `ge::mountain::app`, built only with the
 GPU: `APP render gpu`) is what any game on a snow mountain draws the mountain with. Nothing in
 it moves the ground the simulation skis on; every term is light.
 
@@ -282,7 +282,7 @@ it moves the ground the simulation skis on; every term is light.
 
 ## Labs
 
-`genres/mountain/labs/`: `level` (the map from above, captioned, with its gate table),
+`kits/mountain/labs/`: `level` (the map from above, captioned, with its gate table),
 `analyze` (the rule book over seeds, `--refusals` for why attempts were thrown away; both take
 `--version=1,8`, the single piste and a ski area's race map) and
 `mapgen-cost` (`PRESET=release`), and for the ski area `resort` (the area from above and its

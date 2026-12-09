@@ -13,5 +13,5 @@ Write the comparison (`scale == 0`, `speed != 0`): the bits are the same. Before
 request ready that adds whole files, pass them through the container's clang with the same flags;
 it reports what the macOS row will:
 
-    clang++ -fsyntax-only -std=c++20 -Igenres -Iengine -Igames -Itests -DGE_SOURCE_DIR=\"x\" \
+    clang++ -fsyntax-only -std=c++20 -Igenres -Ikits -Iengine -Igames -Itests -DGE_SOURCE_DIR=\"x\" \
       -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Werror <file.cpp>

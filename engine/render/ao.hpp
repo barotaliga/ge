@@ -19,7 +19,7 @@
 // binds the sky's 1 x 1 blank there and `sky_seen` is one dimension query.
 //
 // APPLIED AFTER THE FACT (`encode_ao_apply`, pass "ao.apply"): a renderer whose colour and depth
-// are drawn in one pass (the classic maps', genres/brush) has no depth before its colour for the
+// are drawn in one pass (the classic maps', kits/brush) has no depth before its colour for the
 // search to read; it runs "ao" after its opaque passes and then multiplies the drawn colour by the
 // sky each pixel sees, read as `sky_seen` reads it. That darkens all of a pixel's light, not only
 // the sky's: the right look for a world lit by its lightmaps, whose light is all bounced.

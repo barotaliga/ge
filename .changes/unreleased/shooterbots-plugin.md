@@ -1,6 +1,6 @@
 ---
 type: Changed
-title: The shooter's bots are a plugin of their own, genres/shooterbots
+title: The shooter's bots are a plugin of their own, kits/shooterbots
 ---
 
-The pilot, the nav, the senses, the aim, the dodge, temperament and traits, team talk's meanings and the recipes read off people moved out of the shooter kit into `genres/shooterbots` (`ge_shooterbots`, namespace `ge::shooterbots`). A game that links the kit alone no longer carries the bots; a game with bots links `ge_shooterbots` beside `ge_shooter`. `aim_angles` stays in the kit's `vec.hpp`.
+The pilot, the nav, the senses, the aim, the dodge, temperament and traits, team talk's meanings and the recipes read off people moved out of the shooter kit into `kits/shooterbots` (`ge_shooterbots`, namespace `ge::shooterbots`). A game that links the kit alone no longer carries the bots; a game with bots links `ge_shooterbots` beside `ge_shooter`. `aim_angles` stays in the kit's `vec.hpp`.

@@ -63,6 +63,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_filters.hpp"
+#include "shooters_edge/client/ragdolls.hpp"
 
 namespace shooters_edge::client {
 
@@ -286,6 +287,12 @@ struct ModelKind {
   uint32_t held = kNone;
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
+  // A figure that falls limp at death (v_ragdoll, ragdolls.hpp): its shape (null: it keeps its
+  // death animation), each frame's step in a run of death frames, and the first of the
+  // kRagdollFrames spare frames each of its morph models carries after its own.
+  const ge::ragdoll::Shape* ragdoll = nullptr;
+  std::vector<uint8_t> death_step;
+  uint32_t spare = kNone;
 };
 
 // THE PLAYERS' SKINS: the figure every player is drawn as, and the most pictures under `skins/`
@@ -342,6 +349,10 @@ struct WorldModels {
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
+  // Each morph model's first vertex in the morph buffer (its frames one after another), and the
+  // bodies falling limp (v_ragdoll), written into their models' spare frames.
+  std::vector<uint64_t> morph_base;
+  Ragdolls ragdolls;
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
   std::vector<ge::render::SpriteDraw> sprite_draws;
@@ -470,6 +481,8 @@ struct InPlace {
   bool soft_light = false;
 };
 
+// `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die
+// falls limp in its world (ragdolls.hpp), and what it carries is not drawn while it lies.
 // `dynamic` is the frame's dynamic lights (a muzzle's flash, a rocket's glow, an explosion, a
 // power's glow: what bsp_draw adds to the walls' lightmaps), at `dynamic_strength`: each adds to
 // every model in its reach as it adds to the floor under it (effects.hpp's `dynamic_light_at`),
@@ -479,7 +492,8 @@ void prepare_models(ge::gpu::Device& device, WorldModels& m, const ge::brush::Ma
                     double brightness, double minlight, bool smooth, const InPlace& in_place,
                     std::span<const ge::brush::app::DynamicLight> dynamic = {},
                     double dynamic_strength = 1, const Burning* burning = nullptr,
-                    std::span<const std::pair<int, ge::render::MorphBlood>> bloodied = {});
+                    std::span<const std::pair<int, ge::render::MorphBlood>> bloodied = {},
+                    const RagdollWorld* ragdolls = nullptr);
 
 // The triangles of `p`'s model as `prepare_models` draws it at `time_s` (its frame and skin
 // group): nine floats a triangle, its model's own frame (m). False for a sprite, a brush or none.

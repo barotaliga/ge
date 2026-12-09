@@ -1,7 +1,7 @@
 ---
 title: A sky box's orientation is tested by directions, not by pictures looked at
 date: 2026-11-12
-scope: genres/brush/app/sky_box.cpp, tests/brush_sky_box_test.cpp, genres/brush/app/bsp.wgsl
+scope: kits/brush/app/sky_box.cpp, tests/brush_sky_box_test.cpp, kits/brush/app/bsp.wgsl
 concepts: [sky-box, skybox, orientation, rt, up, cube-map, atlas, resample]
 ---
 

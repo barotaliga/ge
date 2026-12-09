@@ -1,7 +1,7 @@
 ---
 title: In Quake II's move a player at rest stands an eighth above the floor
 date: 2026-11-05
-scope: games/shooters_edge/q2/defs/q2_move.cpp, genres/brush/trace.cpp, tests/classic_q2_move_test.cpp
+scope: games/shooters_edge/q2/defs/q2_move.cpp, kits/brush/trace.cpp, tests/classic_q2_move_test.cpp
 concepts: [q2-move, snap, jitter, position-test, start-solid, eighths, landing]
 ---
 

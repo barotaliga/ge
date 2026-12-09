@@ -1,4 +1,4 @@
-// Tests: a material's stages played over a frame that keeps light (genres/brush/app/
+// Tests: a material's stages played over a frame that keeps light (kits/brush/app/
 // material_over.hpp, material_scene.hpp's `over_parts`). A stage's blend becomes one draw or two:
 // an add or an alpha blend is light, a multiply a factor, a blend whose destination reads the
 // source's colour while the source adds light is the frame multiplied first and the light added

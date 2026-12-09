@@ -743,9 +743,15 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
     return;
   }
   std::map<uint32_t, int> per_player;
-  int as_sent = 0, moving = 0;
+  std::map<std::string, int> shots;  // the shots by the weapon that made them
+  int as_sent = 0, moving = 0, in_hand = 0, fired_up = 0;
   for (const rp::TimedCommand& t : commands) {
     per_player[t.command.player]++;
+    in_hand += t.command.weapon != 0 ? 1 : 0;
+    if (t.command.fired != 0) {
+      shots[rp::weapon_name(layout, t.command.fired)]++;
+      fired_up += (t.command.buttons & 1u) == 0 ? 1 : 0;
+    }
     moving += t.command.move[0] != 0 || t.command.move[1] != 0 ? 1 : 0;
     as_sent += m.sent.count(key_of(t.command)) != 0 ? 1 : 0;
   }
@@ -760,10 +766,21 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
   lab.metric(game + ".commands-moving", moving, "count");
   lab.metric(game + ".playback.frames", played, "count");
   if (game != "q1") lab.metric(game + ".commands-as-sent", as_sent, "count");
-  table.rows.push_back({game, layout.buttons, std::to_string(per_player.size()),
-                        std::to_string(commands.size()), fmt(rate, 1),
-                        game == "q1" ? "bots" : std::to_string(as_sent),
-                        std::to_string(played) + " of " + std::to_string(m.frames)});
+  int shot_total = 0;
+  std::string by_weapon;
+  for (const auto& [name, n] : shots) {
+    shot_total += n;
+    by_weapon += (by_weapon.empty() ? "" : ", ") + name + " " + std::to_string(n);
+  }
+  lab.metric(game + ".commands-weapon-in-hand", in_hand, "count");
+  lab.metric(game + ".shots", shot_total, "count");
+  lab.metric(game + ".shots-attack-up", fired_up, "count");
+  table.rows.push_back(
+      {game, layout.buttons, std::to_string(per_player.size()), std::to_string(commands.size()),
+       fmt(rate, 1), game == "q1" ? "bots" : std::to_string(as_sent),
+       std::to_string(played) + " of " + std::to_string(m.frames),
+       std::to_string(100 * in_hand / std::max<int>(1, int(commands.size()))) + "%",
+       by_weapon.empty() ? "none" : by_weapon});
   const char* who = game == "q1"   ? "Quake's bots on the arena"
                     : game == "q2" ? "Quake II's runner and dodger in a hall"
                                    : "Quake III Arena's scripted players in a hall";
@@ -868,7 +885,7 @@ void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
   lab.metric("qwd.commands.same", same, "count");
   lab.metric("qwd.packed.bytes", double(packed.size()), "bytes");
   table.rows.push_back({"qwd (" + layout.by + ")", layout.buttons, "1", std::to_string(got.size()),
-                        "-", std::to_string(same), "-"});
+                        "-", std::to_string(same), "-", "-", "-"});
   lab.shot({"keys-qwd",
             "A QUAKEWORLD CLIENT RECORDING'S OWN COMMANDS, PACKED WITH THE MOUSE",
             "A client recording keeps every command its player sent; packed into a replay file "
@@ -896,10 +913,11 @@ void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
 }
 
 void run(gl::Lab& lab) {
-  gl::LabTable table{"each game's recording: the commands track read back",
-                     {"game", "buttons named", "players", "commands", "per player a second",
-                      "as the clients sent", "frames played back"},
-                     {}};
+  gl::LabTable table{
+      "each game's recording: the commands track read back",
+      {"game", "buttons named", "players", "commands", "per player a second", "as the clients sent",
+       "frames played back", "weapon in hand", "shots by weapon"},
+      {}};
   gl::LabTable rows{
       "each game's recording read into training samples (M82e)",
       {"game", "players", "frames", "commands", "paired %", "samples", "segments", "keys down"},

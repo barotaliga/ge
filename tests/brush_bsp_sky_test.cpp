@@ -1,4 +1,4 @@
-// genres/brush/app/bsp_sky.hpp: a classic map's sky texture picks our sky by its colours. A dark
+// kits/brush/app/bsp_sky.hpp: a classic map's sky texture picks our sky by its colours. A dark
 // red-brown smoke is an ash sky dimmed against the rooms, a lavender dusk a nebula's, a green haze
 // a toxic one, a map with no sky texture the Earth's fair day; the dimmer the texture, the dimmer
 // the sky; the tint leans toward the texture's hue; a type named over the pick keeps its hour. The

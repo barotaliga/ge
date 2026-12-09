@@ -574,11 +574,12 @@ door, since the header says how the track is read and no game's code is needed:
 ```
 
 - **The table.** A line a player a recording (a series' entries one after another): its commands,
-  their rate, how far the view turned, and the share of its commands each button was held, by the
-  names the header gives the bits.
+  their rate, how far the view turned, the share of its commands each button was held, by the
+  names the header gives the bits, and its shots by weapon, by the names the header gives them.
 - **Every command as a line.** `--out` writes tab-separated text another program reads: the entry,
   the time (ms), the player, the command's length (ms), the buttons (a number, a bit each), pitch,
-  yaw, roll, forward, right, up, the choice made, and the pointer's counts right and down. Floats
+  yaw, roll, forward, right, up, the choice made, the pointer's counts right and down, the weapon
+  in hand and the weapon fired (0: none). Floats
   are written with nine digits, so they read back to the bits the game ran.
 - **A recording without the track** (an older one, another format packed, a server with
   `sv_demo_inputs 0`) is named with the reason; the command fails only when no entry has it.

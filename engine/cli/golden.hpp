@@ -73,7 +73,7 @@ std::vector<std::string> labs_reached(const Reach& r,
 // A changed committed asset (`<root>/assets/<name>/<file>`, not its sources or its builder): a
 // lab reads it at run time by path, which no include records.
 struct AssetChange {
-  std::string root, name;  // "genres/skier", "skier"
+  std::string root, name;  // "kits/skier", "skier"
 };
 std::vector<AssetChange> asset_changes(const std::set<std::string>& changed);
 // Whether the lab at `source` (its text `text`) reads `a`: it lives under the asset's root, or

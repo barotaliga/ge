@@ -640,10 +640,10 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S23 | `removeip <ip>` (qw) | removes a filter written the same way ("Removed.", "Didn't find ...") | done | `engine/server/bans.cpp` | |
 | S24 | `listip` (qw) | prints the filters | done | `engine/server/bans.cpp` | |
 | S25 | `writeip` (qw) | writes `addip` lines to `listip.cfg` in the game folder | done | `engine/server/bans.cpp` (`sv_banfile`) | |
-| S26 | `edict <n>` (both) | prints one entity's fields | not-taken | developer tool: the VM's own tracing (`genres/progs/tool.cpp`) | |
+| S26 | `edict <n>` (both) | prints one entity's fields | not-taken | developer tool: the VM's own tracing (`kits/progs/tool.cpp`) | |
 | S27 | `edicts` (both) | prints every entity | not-taken | developer tool | |
 | S28 | `edictcount` (both) | counts entities by kind | not-taken | developer tool | |
-| S29 | `profile` (both) | the program's busiest functions | not-taken | covered by `ge qc profile` (`genres/progs/tool.cpp`) | |
+| S29 | `profile` (both) | the program's busiest functions | not-taken | covered by `ge qc profile` (`kits/progs/tool.cpp`) | |
 | S30 | `stuffcmds` (both) | runs the `+` commands of the command line | done | `+set` and the command line's settings (`engine/server/main.cpp`, `config.cpp`) | |
 | S31 | `exec <file>` (both) | runs a config file; `server.cfg` runs at start | done | `engine/console/console_builtins.cpp`, `engine/server/config.cpp` | |
 | S32 | `echo` (both) | prints its arguments | done | `engine/console/console_builtins.cpp` | |
@@ -843,8 +843,8 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `genres/progs/layout.cpp`, `server/qc_server.cpp` | |
-| S195 | SpectatorConnect, SpectatorThink, SpectatorDisconnect (qw) | a spectator's hooks, when the program has them | done | `genres/progs/layout.cpp`, `sim/qc_program.cpp` | |
+| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `kits/progs/layout.cpp`, `server/qc_server.cpp` | |
+| S195 | SpectatorConnect, SpectatorThink, SpectatorDisconnect (qw) | a spectator's hooks, when the program has them | done | `kits/progs/layout.cpp`, `sim/qc_program.cpp` | |
 
 ### S-I. Info keys the server reads or writes
 
@@ -1315,4 +1315,4 @@ Rows 246: done 228, missing 0, not-taken 18.
 
 | id | item | what it does | status | ours | rank |
 | --- | --- | --- | --- | --- | --- |
-| T1 | A call with fewer arguments than declared | the stock QuakeWorld game program's source has one; its compiler took it | done | genres/progs/qc_expressions.cpp (too few arguments warn and build; too many still refused) | 3 |
+| T1 | A call with fewer arguments than declared | the stock QuakeWorld game program's source has one; its compiler took it | done | kits/progs/qc_expressions.cpp (too few arguments warn and build; too many still refused) | 3 |

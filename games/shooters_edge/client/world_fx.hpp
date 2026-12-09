@@ -287,6 +287,13 @@ struct FxState {
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
+  // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
+  // pushes a body falling limp.
+  std::vector<LimpBlow> blows;
+  // A map of brushes' tracer for the limp bodies' limbs (Quake II's family), built for the map it
+  // names on the first frame there.
+  std::shared_ptr<ge::brush::BrushTracer> ragdoll_brushes;
+  const ge::brush::Map* ragdoll_map = nullptr;
   // The marks: the map they were made for, its faces as receivers, the pool.
   const ge::brush::Map* marked = nullptr;
   std::shared_ptr<const MarkFaces> receivers;
@@ -465,6 +472,12 @@ struct FxFrame {
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
+  // The limp bodies' world (v_ragdoll, ragdolls.hpp): the blows of the last kBlowKeepS, and what
+  // their limbs sweep through: the map's point hull (Quake's family) or its brushes (Quake II's);
+  // null both: no ragdolls.
+  std::vector<LimpBlow> blows;
+  const ge::shooter::Hull* hull = nullptr;
+  ge::brush::BrushTracer* brushes = nullptr;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -586,6 +599,10 @@ struct FxScene {
 // painted on the faces near; `floor_y` (world m) under it.
 void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
               const sh::Vec3f& eye_map, double floor_y, double t, FxFrame& out);
+// The blow of the blood message `e` at `p` (engine m), whatever r_blood draws: the round's way and
+// kind as bleed_fx works them out, kept in `s.blows` for the limp bodies (ragdolls.hpp).
+void note_blow(const FxScene& l, FxState& s, const Effect& e, const double p[3],
+               const sh::Vec3f& eye_map, double t);
 // The floor what a wall's hit at `at` knocks loose comes down on (world y, m): the lowest met
 // straight down at points out along the face's normal `out` (map units) as far as the debris
 // flies, not the ledge under the hole (client/world_fx_shot.cpp).

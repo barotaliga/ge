@@ -3,7 +3,7 @@
 // its origin at the picture's middle (`draw_figure`: the live overview), so a figure animates and
 // turns in place without its size jumping from frame to frame. Lit from the upper left, cut out
 // on a clear ground with a dark rim. Whatever the model's file, a game's reader turns one frame of
-// it into a `Mesh` (genres/morph/overview_mesh.hpp for vertex-animated models).
+// it into a `Mesh` (kits/morph/overview_mesh.hpp for vertex-animated models).
 //
 // ge:summary A textured mesh rastered small on the CPU: a cut-out icon or a figure at its size
 // ge:keywords overview figure icon raster cut-out three-quarter draw_figure draw_icon live-map

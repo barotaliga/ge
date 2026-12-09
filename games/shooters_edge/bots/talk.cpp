@@ -259,11 +259,11 @@ std::string say_text(const Said& s) {
     case SayKind::plan: {
       // As people type it, in one of a few wordings.
       const int v = s.variant % 3;
-      if (s.strategy == Strategy::take)
+      if (s.plan == Plan::take)
         return v == 0   ? "lets take " + s.item
                : v == 1 ? "all " + s.item
                         : "rush " + s.item + " together";
-      if (s.strategy == Strategy::camp) {
+      if (s.plan == Plan::camp) {
         const std::string two = s.item2.empty() ? s.item : s.item + " and " + s.item2;
         return v == 0 ? "camp " + two : v == 1 ? "lets hold " + two : "control " + two;
       }
@@ -424,8 +424,14 @@ Said parse_say(std::string_view text) {
     std::string loc = t.substr(lb + 1, end - lb - 1);
     while (!loc.empty() && loc.front() == ' ') loc.erase(loc.begin());
     while (!loc.empty() && loc.back() == ' ') loc.pop_back();
+    // A word written onto the bracket names the place with it ("rl[low]": the low launcher's
+    // place); it stays in the words too, for the item it names.
+    size_t wb = lb;
+    while (wb > 0 && std::isalnum(static_cast<unsigned char>(t[wb - 1])) != 0) wb--;
+    if (wb < lb && !loc.empty()) loc = t.substr(wb, lb - wb) + " " + loc;
     out.loc = loc;
     t.erase(lb, (rb == std::string::npos ? t.size() : rb + 1) - lb);
+    if (wb < lb) t.insert(lb, " ");
   } else if (const size_t at = t.find('@'); at != std::string::npos) {
     // Or the word after an `@` ("rl pack @ ya", "coming @ga"), as some binds write a place.
     size_t b = at + 1;
@@ -481,6 +487,10 @@ Said parse_say(std::string_view text) {
       out.kind = SayKind::timer;
       out.item = first_item();
       out.secs = to_int(w[i + 1]);
+      // "in 1 minute": minutes.
+      if (i + 2 < w.size() && (w[i + 2] == "min" || w[i + 2] == "mins" || w[i + 2] == "minute" ||
+                               w[i + 2] == "minutes"))
+        out.secs *= 60;
       return out;
     }
   // "pent to 1 min": a minute to go.
@@ -493,18 +503,18 @@ Said parse_say(std::string_view text) {
       return out;
     }
   out.item = first_item();
-  // The team's strategy: a free-play word, or a plan word with the item(s) it is about.
+  // the team's plan: a free-play word, or a plan word with the item(s) it is about.
   const bool free_words = has({"free"}) && (has({"play", "go", "now", "all"}) || w.size() == 1);
   const bool take_words = has({"take", "rush", "all", "everyone", "everybody"});
   const bool camp_words = has({"camp", "hold", "control", "stack"});
   if (free_words && out.item.empty()) {
     out.kind = SayKind::plan;
-    out.strategy = Strategy::free;
+    out.plan = Plan::free;
     return out;
   }
   if ((take_words || camp_words) && !out.item.empty() && !has({"took", "got", "enemy", "en"})) {
     out.kind = SayKind::plan;
-    out.strategy = camp_words ? Strategy::camp : Strategy::take;
+    out.plan = camp_words ? Plan::camp : Plan::take;
     for (std::string_view x : w)
       if (item_word(x) && as_item(x) != out.item) {
         out.item2 = std::string(as_item(x));

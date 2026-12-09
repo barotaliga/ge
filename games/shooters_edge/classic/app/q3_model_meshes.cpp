@@ -97,13 +97,23 @@ void add_q3_model(Q3MeshList& list, const brush::LightGrid& grid, const ba::Mate
                   const Q3ModelOnFrame& on) {
   if (on.model == nullptr || on.model->levels.empty()) return;
   const auto levels = int(on.model->levels.size());
-  const size_t level = size_t(on.level < 0 ? 0 : on.level >= levels ? levels - 1 : on.level);
+  const bool given = on.positions != nullptr && on.directions != nullptr;
+  const size_t level = given ? 0
+                             : size_t(on.level < 0         ? 0
+                                      : on.level >= levels ? levels - 1
+                                                           : on.level);
   const morph::Model& mesh = on.model->levels[level];
   // The frames are the full model's own, or neither.
   const auto frames = int(on.model->levels[0].frames.size());
   int before = on.before, frame = on.frame;
   if (before < 0 || before >= frames || frame < 0 || frame >= frames) before = frame = 0;
-  morph::blend_frames(mesh, before, frame, on.back, &list.scratch);
+  if (given) {
+    const size_t n = size_t(mesh.vertex_count()) * 3;
+    list.scratch.positions.assign(on.positions, on.positions + n);
+    list.scratch.directions.assign(on.directions, on.directions + n);
+  } else {
+    morph::blend_frames(mesh, before, frame, on.back, &list.scratch);
+  }
   const morph::Blended& blended = list.scratch;
 
   float axis[3][3];
@@ -184,6 +194,10 @@ int q3_detail_level(const content::Q3Model& model, int frame, const std::array<f
 void add_q3_model_by_eye(Q3MeshList& list, const brush::LightGrid& grid,
                          const ba::MaterialLook& look, Q3ModelOnFrame on, const Q3FrameEyes& eyes) {
   if (on.model == nullptr) return;
+  if (on.positions != nullptr) {
+    add_q3_model(list, grid, look, on);  // given at the full level of detail, in every view
+    return;
+  }
   const int own_level = q3_detail_level(*on.model, on.frame, on.place.origin, eyes.eye, eyes.fov_y);
   const int far_level =
       eyes.through == nullptr
@@ -232,14 +246,23 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
                          {&figure.torso, &figure_look.torso, &at.torso, pose.torso_before,
                           pose.torso_frame, pose.torso_back},
                          {&figure.head, &figure_look.head, &at.head, 0, 0, 0}};
+  const bool limp = !on.limp_positions.empty();
+  size_t first = 0;  // the part's first vertex of the limp body's
   for (const Part& part : parts) {
     Q3ModelOnFrame model;
+    if (limp) {
+      const size_t n = size_t(part.model->levels[0].vertex_count()) * 3;
+      if (first + n > on.limp_positions.size() || first + n > on.limp_directions.size()) break;
+      model.positions = on.limp_positions.data() + first;
+      model.directions = on.limp_directions.data() + first;
+      first += n;
+    }
     model.model = part.model;
     model.look = part.look;
     model.before = part.before;
     model.frame = part.frame;
     model.back = part.back;
-    model.place = *part.place;
+    model.place = limp ? morph::TagPose{} : *part.place;  // a limp body's vertices are the world's
     model.lit_at = origin;
     model.shown = on.shown;
     model.clock_from = on.clock_from;
@@ -253,6 +276,47 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
     }
   }
   return at;
+}
+
+void q3_figure_points(const content::Q3FigureFiles& figure, const Q3FigurePose& pose,
+                      const std::array<float, 3>& origin, std::vector<float>& positions,
+                      std::vector<uint32_t>& tris, morph::Blended& scratch) {
+  positions.clear();
+  tris.clear();
+  if (figure.legs.levels.empty() || figure.torso.levels.empty() || figure.head.levels.empty()) {
+    return;
+  }
+  const Q3FigurePlaces at =
+      q3_place_figure(pose, figure.legs.levels[0], figure.torso.levels[0], origin);
+  struct Part {
+    const morph::Model* mesh;
+    const morph::TagPose* place;
+    int before, frame;
+    float back;
+  };
+  const Part parts[3] = {
+      {&figure.legs.levels[0], &at.legs, pose.legs_before, pose.legs_frame, pose.legs_back},
+      {&figure.torso.levels[0], &at.torso, pose.torso_before, pose.torso_frame, pose.torso_back},
+      {&figure.head.levels[0], &at.head, 0, 0, 0}};
+  for (const Part& part : parts) {
+    const morph::Model& mesh = *part.mesh;
+    const auto frames = int(mesh.frames.size());
+    int before = part.before, frame = part.frame;
+    if (before < 0 || before >= frames || frame < 0 || frame >= frames) before = frame = 0;
+    morph::blend_frames(mesh, before, frame, part.back, &scratch);
+    const uint32_t base = uint32_t(positions.size() / 3);
+    const uint32_t n = mesh.vertex_count();
+    if (scratch.positions.size() < size_t(n) * 3) return;
+    for (uint32_t v = 0; v < n; ++v) {
+      const float* p = &scratch.positions[size_t(v) * 3];
+      for (int k = 0; k < 3; ++k) {
+        positions.push_back(part.place->origin[size_t(k)] + p[0] * part.place->axis[0][size_t(k)] +
+                            p[1] * part.place->axis[1][size_t(k)] +
+                            p[2] * part.place->axis[2][size_t(k)]);
+      }
+    }
+    for (const uint32_t i : mesh.indices) tris.push_back(base + i);
+  }
 }
 
 }  // namespace ge::classic::app

@@ -1,5 +1,5 @@
 // LAB `se-botnet`: A BOT WITH A TRAINED NET AT ITS HANDS against the same bot on its own pilot, on
-// a map's server (genres/shooterbots/net_pilot.hpp, M82b). One fighter alone on the map (it roams
+// a map's server (kits/shooterbots/net_pilot.hpp, M82b). One fighter alone on the map (it roams
 // for items, as a fighter with no foe in sight does) plays `--seconds` twice from the same spawn
 // and seed: once on its pilot, once with the net from `--net` driving it along the pilot's routes.
 // Tabled for each: how far it went, its speed on the ground (mean and the share of time over 300
@@ -299,7 +299,7 @@ void run(gl::Lab& lab) {
         read->view_version != sb::kNetViewVersion || read->inputs != sb::kNetInputs ||
         read->outputs() != static_cast<uint32_t>(sb::kNetOutputs)) {
       lab.fail("se-botnet: the net " + net_path + " does not read for this build: " + error,
-               "next: train it again with this build (genres/shooterbots/train/botml_train.py)");
+               "next: train it again with this build (kits/shooterbots/train/botml_train.py)");
       return;
     }
     net = std::move(read);
@@ -415,7 +415,7 @@ const gl::LabSpec kSpec{
     "se-botnet",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooterbots/net_pilot.hpp (games/shooters_edge/labs/se_botnet_lab.cpp)",
+    "kits/shooterbots/net_pilot.hpp (games/shooters_edge/labs/se_botnet_lab.cpp)",
     "bots",
     "Put a net trained on people's recordings at a bot's hands on a map's server: how far and how "
     "fast does it move along its routes against its own pilot, how much does the net drive, and "

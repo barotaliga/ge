@@ -1,7 +1,7 @@
 ---
 title: Cut a water mirror a little past the level, or the waterline shows a line
 date: 2026-11-13
-scope: genres/brush/app/bsp_views.cpp, engine/render/wgsl/water_surface.wgsl
+scope: kits/brush/app/bsp_views.cpp, engine/render/wgsl/water_surface.wgsl
 concepts: [planar-mirror, clip-plane, waterline, mirror-skirt, empty-texel, room-light]
 ---
 

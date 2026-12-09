@@ -1,7 +1,7 @@
 ---
 title: A hand-built face is wound by where it looks, a caster is placed by how it moves, and a skinned model is embedded and posed only when drawn
 date: 2026-10-22
-scope: engine/render/shadows.hpp, engine/render/skinning.hpp, engine/render/skinning.cpp, engine/render/instances.wgsl, genres/mountain/app/building_look.cpp, genres/mountain/app/village_look.cpp, games/shooters_edge/view/weapons.cpp, games/fall_line/app, games/fall_line/labs/gpu_camera_world_lab.cpp
+scope: engine/render/shadows.hpp, engine/render/skinning.hpp, engine/render/skinning.cpp, engine/render/instances.wgsl, kits/mountain/app/building_look.cpp, kits/mountain/app/village_look.cpp, games/shooters_edge/view/weapons.cpp, games/fall_line/app, games/fall_line/labs/gpu_camera_world_lab.cpp
 concepts: [mesh, winding, add-triangle, roof, viewmodel, mount, framing, dither, shadows, cascades, caster-slots, street-mesh, skinning, embed, glb, reach-box]
 ---
 

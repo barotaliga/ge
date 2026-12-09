@@ -1,15 +1,16 @@
 // LAB `replay-commands`: WHAT EVERY PLAYER PRESSED, KEPT IN A RECORDING, AND WHAT IT COSTS
 // (engine/replay/commands.hpp; docs/tv.md § Players' input). Seeded hands play a match: each
 // player runs commands at a client's rate, the view swept by a pointer whose speed wanders, the
-// move keys held for stretches, jump tapped, fire held in bursts, a weapon picked now and then.
+// move keys held for stretches, jump tapped, fire held in bursts, a weapon picked now and then and
+// in hand from then on, a shot each time the weapon is ready while fire is held.
 // The commands go into a replay file's commands track a server frame at a time, a block a second,
 // and are read back from the file: every command must come back bit for bit, from the start and
 // from any block alone. The lab measures the track's size against the same commands kept as
 // plain records, for several line-ups.
 //
 // The pictures: one player's hands over ten seconds as read back from the file (a row a button,
-// the view's yaw and pitch, the pointer's speed), and the bytes a minute of match each form
-// takes by the number of players.
+// the shots by weapon, the view's yaw and pitch, the pointer's speed), and the bytes a minute of
+// match each form takes by the number of players.
 //
 // ge:summary Lab: players' input on a replay file's commands track, read back and sized
 // ge:keywords lab replay-commands commands track player-input keys buttons view size bytes hands
@@ -36,6 +37,7 @@ namespace gc = ge::core;
 
 constexpr const char* kButtons = "forward back left right jump fire";
 constexpr int kButtonCount = 6;
+constexpr const char* kWeapons = "axe shotgun double nails heavy grenades rockets beam";
 constexpr uint32_t kForward = 1, kBack = 2, kLeft = 4, kRight = 8, kJump = 16, kFire = 32;
 constexpr int kPlainBytes = 44;  // a command as a plain record: four numbers, six floats, a mouse
 
@@ -53,7 +55,11 @@ struct Hands {
   int hold = 0;            // commands until the move keys change
   int burst = 0;           // commands of fire left
   int msec_left = 0;       // of the 1000 a second's commands share
+  int ready_ms = 0;        // until the weapon in hand can fire again
 };
+
+// How long each weapon takes to fire again, in ms (weapon 1 up to 8).
+constexpr int kRefireMs[9] = {0, 500, 500, 700, 100, 200, 600, 800, 100};
 
 rp::PlayerCommand step(Hands& h, int rate) {
   rp::PlayerCommand& c = h.c;
@@ -89,6 +95,16 @@ rp::PlayerCommand step(Hands& h, int rate) {
   c.move[0] = c.buttons & kForward ? 320.0F : c.buttons & kBack ? -320.0F : 0.0F;
   c.move[1] = c.buttons & kRight ? 320.0F : c.buttons & kLeft ? -320.0F : 0.0F;
   c.select = gc::int_in(h.rng, 0, rate * 8) == 0 ? gc::int_in(h.rng, 1, 8) : 0;
+  // The weapon picked is in hand from this command on; it shoots whenever fire is held and it is
+  // ready (no draw from the stream, so the hands above play as they did before weapons were kept).
+  if (c.select != 0) c.weapon = static_cast<uint32_t>(c.select);
+  if (c.weapon == 0) c.weapon = 1;
+  h.ready_ms = std::max(0, h.ready_ms - static_cast<int>(c.msec));
+  c.fired = 0;
+  if ((c.buttons & kFire) != 0 && h.ready_ms == 0) {
+    c.fired = c.weapon;
+    h.ready_ms = kRefireMs[c.weapon];
+  }
   return c;
 }
 
@@ -96,6 +112,7 @@ struct Match {
   std::vector<rp::TimedCommand> commands;  // as played
   std::vector<uint8_t> file;               // a replay file holding the commands track alone
   size_t chunk_bytes = 0;                  // the chunks before the block's packing
+  size_t bare_bytes = 0;                   // the same chunks with no weapons kept
 };
 
 // `players` play `seconds` at `rate` commands a second each, the server at `frames` a second.
@@ -111,12 +128,13 @@ Match play(int players, int seconds, int rate, int frames, uint32_t seed) {
   h.meta = {{"map", "none"}};
   rp::CommandLayout layout;
   layout.buttons = kButtons;
+  layout.weapons = kWeapons;
   rp::commands_meta(layout, h.meta);
   h.tracks = {{1, rp::TrackKind::commands, rp::TrackCodec::zstd, "commands"}};
   rp::StreamWriter w;
   rp::stream_begin(w, h, m.file);
-  rp::CommandState state;
-  std::vector<rp::PlayerCommand> frame;
+  rp::CommandState state, bare_state;
+  std::vector<rp::PlayerCommand> frame, bare;
   std::vector<uint8_t> chunk;
   std::vector<int> owed(static_cast<size_t>(players), 0);
   for (int f = 0; f < seconds * frames; f++) {
@@ -132,10 +150,17 @@ Match play(int players, int seconds, int rate, int frames, uint32_t seed) {
     chunk.clear();
     rp::commands_chunk(state, frame, chunk);
     m.chunk_bytes += chunk.size();
+    // The weapons section's share: the same frame written with no weapon and no shot.
+    bare = frame;
+    for (rp::PlayerCommand& c : bare) c.weapon = c.fired = 0;
+    std::vector<uint8_t> bare_chunk;
+    rp::commands_chunk(bare_state, bare, bare_chunk);
+    m.bare_bytes += bare_chunk.size();
     rp::stream_add(w, 1, ms, chunk);
     if (f % frames == frames - 1) {
       rp::stream_end_block(w, f / frames % 10 == 0);
       rp::commands_reset(state);
+      rp::commands_reset(bare_state);
     }
   }
   rp::stream_finish(w, {});
@@ -161,7 +186,8 @@ void run(gl::Lab& lab) {
       "a minute of match by line-up: every player's commands as plain records, as the track's "
       "chunks, and in the file",
       {"players", "commands", "read back the same", "from a block alone", "plain kB/min",
-       "chunks kB/min", "in the file kB/min", "bytes a command", "of plain"},
+       "chunks kB/min", "in the file kB/min", "bytes a command", "of plain", "shots",
+       "weapons' share of the chunks"},
       {}};
   gl::LineChart sizes;
   sizes.frame = {"A MINUTE OF EVERY PLAYER'S INPUT, BY LINE-UP",
@@ -205,10 +231,15 @@ void run(gl::Lab& lab) {
     const double kb_plain = n * kPlainBytes / 1024.0 / minutes;
     const double kb_chunks = static_cast<double>(m.chunk_bytes) / 1024.0 / minutes;
     const double kb_file = static_cast<double>(m.file.size()) / 1024.0 / minutes;
+    int64_t shots = 0;
+    for (const rp::TimedCommand& t : m.commands) shots += t.command.fired != 0 ? 1 : 0;
+    const double weapons_share = 100.0 * static_cast<double>(m.chunk_bytes - m.bare_bytes) /
+                                 static_cast<double>(m.chunk_bytes);
     table.rows.push_back(
         {std::to_string(players), std::to_string(m.commands.size()), same ? "yes" : "NO",
          alone ? "yes" : "NO", fmt(kb_plain, 0), fmt(kb_chunks, 0), fmt(kb_file, 0),
-         fmt(static_cast<double>(m.file.size()) / n, 2), fmt(100.0 * kb_file / kb_plain, 0) + "%"});
+         fmt(static_cast<double>(m.file.size()) / n, 2), fmt(100.0 * kb_file / kb_plain, 0) + "%",
+         std::to_string(shots), fmt(weapons_share, 1) + "%"});
     plain.x.push_back(players);
     plain.y.push_back(kb_plain);
     chunks.x.push_back(players);
@@ -220,6 +251,8 @@ void run(gl::Lab& lab) {
     lab.metric(key + ".file-bytes", static_cast<double>(m.file.size()), "bytes");
     lab.metric(key + ".bytes-per-command", static_cast<double>(m.file.size()) / n, "bytes");
     lab.metric(key + ".kb-per-minute", kb_file, "kB/min");
+    lab.metric(key + ".shots", static_cast<double>(shots), "count");
+    lab.metric(key + ".weapons-share", weapons_share, "%");
     if (shown.file.empty()) shown = std::move(m);
   }
   lab.table(table);
@@ -243,7 +276,8 @@ void run(gl::Lab& lab) {
     rp::stream_commands(shown.file, layout, got, error);
     const int span_ms = std::min(seconds, 10) * 1000;
     const int left = 96, w = 1000, row = 18, top = 30, plot_h = 110, gap = 16;
-    const int h = top + kButtonCount * row + 3 * (plot_h + gap) + 26;
+    const int rows = kButtonCount + 1;  // the buttons, then the shots
+    const int h = top + rows * row + 3 * (plot_h + gap) + 26;
     gl::Picture pic = gl::create_picture(left + w + 20, h, {18, 20, 26});
     gl::draw_text(pic, 12, 8, "PLAYER 0'S HANDS, AS THE FILE HOLDS THEM", {230, 232, 240});
     const gl::Rgba dim{150, 155, 170}, lit{240, 190, 60}, line{80, 170, 230}, tilt{110, 200, 120},
@@ -252,8 +286,20 @@ void run(gl::Lab& lab) {
       gl::fill_rect(pic, left, top + b * row + 2, w, row - 4, panel);
       gl::draw_text(pic, 12, top + b * row + 5, rp::button_name(layout, b), dim);
     }
+    gl::fill_rect(pic, left, top + kButtonCount * row + 2, w, row - 4, panel);
+    gl::draw_text(pic, 12, top + kButtonCount * row + 5, "shots", dim);
+    // A colour a weapon, so a switch shows as the ticks' colour changing.
+    const gl::Rgba shot_colour[9] = {dim,
+                                     {200, 200, 200},
+                                     {240, 120, 60},
+                                     {240, 60, 60},
+                                     {90, 200, 240},
+                                     {60, 120, 240},
+                                     {120, 220, 90},
+                                     {250, 90, 200},
+                                     {250, 240, 110}};
     const char* names[] = {"yaw", "pitch", "pointer"};
-    const int y0 = top + kButtonCount * row + gap;
+    const int y0 = top + rows * row + gap;
     for (int k = 0; k < 3; k++) {
       gl::fill_rect(pic, left, y0 + k * (plot_h + gap), w, plot_h, panel);
       gl::draw_text(pic, 12, y0 + k * (plot_h + gap) + (plot_h * 0.5) - 4.0, names[k], dim);
@@ -269,6 +315,10 @@ void run(gl::Lab& lab) {
       const double cw = std::max(1.0, static_cast<double>(c.msec) * w / span_ms);
       for (int b = 0; b < kButtonCount; b++)
         if ((c.buttons >> b) & 1U) gl::fill_rect(pic, x, top + b * row + 2, cw, row - 4, lit);
+      if (c.fired != 0 && c.fired <= 8) {
+        gl::fill_rect(pic, x, top + kButtonCount * row + 2, std::max(2.0, cw), row - 4,
+                      shot_colour[c.fired]);
+      }
       const double yaw = y0 + plot_h - static_cast<double>(c.view[1]) / 360.0 * plot_h;
       const double pitch =
           y0 + (plot_h + gap) + plot_h / 2.0 + static_cast<double>(c.view[0]) / 89.0 * plot_h / 2.0;
@@ -291,9 +341,11 @@ void run(gl::Lab& lab) {
     lab.shot({"hands",
               "ONE PLAYER'S HANDS OVER TEN SECONDS, READ BACK FROM THE RECORDING",
               "Every command of player 0 as the replay file's commands track gives it back: a "
-              "row a button, lit while it is held; the view's yaw (0 to 360 degrees) and pitch; "
+              "row a button, lit while it is held; a row of shots, a tick a shot in its weapon's "
+              "colour; the view's yaw (0 to 360 degrees) and pitch; "
               "and the pointer's counts a command.",
-              "move keys held for stretches, jump as single ticks, fire in bursts; the yaw flat "
+              "move keys held for stretches, jump as single ticks, fire in bursts with shots "
+              "under them spaced by the weapon's refire; the yaw flat "
               "wherever the pointer's line sits on the floor",
               {{"rate", lab.arg("rate")}, {"seed", lab.arg("seed")}}},
              pic);
@@ -311,8 +363,9 @@ const gl::LabSpec kSpec{
     "engine",
     "engine/replay (the commands track: every player's buttons, view and moves in a replay file)",
     "replay",
-    "Do the commands every player ran come back from a recording bit for bit, from the start "
-    "and from any block alone, and what does a minute of them cost by the number of players?",
+    "Do the commands every player ran (with the weapon in hand and the shots) come back from a "
+    "recording bit for bit, from the start and from any block alone, and what does a minute of "
+    "them cost by the number of players?",
     {
         {"players", "2,4,8,16,32", "the line-ups measured, comma-separated"},
         {"seconds", "60", "the match's length"},

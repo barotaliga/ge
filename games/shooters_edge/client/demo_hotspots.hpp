@@ -1,4 +1,4 @@
-// A RECORDED GAME READ INTO ITS MAPS' HOT SPOTS (genres/shooterbots/hotspots.hpp: the `.hot` file
+// A RECORDED GAME READ INTO ITS MAPS' HOT SPOTS (kits/shooterbots/hotspots.hpp: the `.hot` file
 // a bot reads): one pass over any recording the demo reader opens (a single-player demo, a client
 // recording, a multiview recording, Quake II's and Quake III Arena's, a replay file, a series),
 // nothing drawn, on top of the scan's kills and flights (demo_scan.hpp).
@@ -23,7 +23,7 @@
 //   half of gravity's), dies or teleports; a landing `kHotJumpFar` across or `kHotJumpHigh` up or
 //   down from the take-off is a `jump` (kind `rocket`, or `grenade` with that launcher in hand).
 //   No map is read for it, so it holds for every game's recordings; HOW a jump was made (the
-//   view, the keys, the run) is genres/shooterbots/rocket_jumps.hpp's reading, on a map's hulls.
+//   view, the keys, the run) is kits/shooterbots/rocket_jumps.hpp's reading, on a map's hulls.
 // - TIME SPENT: each live player's frame time (at most `kHotStayGapS` a frame) and speed across
 //   the floor into the cube he stands in; not during an intermission or a pause.
 // A FIRED weapon is a muzzle flash, a sound on the player's weapon channel, or Quake II's gun

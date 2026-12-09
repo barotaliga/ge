@@ -1,4 +1,4 @@
-// A MAP'S HOT SPOTS DRAWN FROM ABOVE: a hot spot file's layers (genres/shooterbots/hotspots.hpp)
+// A MAP'S HOT SPOTS DRAWN FROM ABOVE: a hot spot file's layers (kits/shooterbots/hotspots.hpp)
 // over the live map's plate (live_map.hpp `build_plate`: the map's own floors, its liquids, the
 // blueprint round them), so where a map is dangerous reads at a glance:
 // - DANGER (where players took damage and died) red circles, ATTACK (where the damage and the

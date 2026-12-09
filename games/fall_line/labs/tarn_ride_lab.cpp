@@ -168,7 +168,7 @@ void run(gl::Lab& lab) {
   }
   if (built.lakes.empty()) {
     lab.fail(k + ": the free ride laid no tarn",
-             "Read find_tarn in genres/mountain/tarn/tarn.hpp (skill: mountain).");
+             "Read find_tarn in kits/mountain/tarn/tarn.hpp (skill: mountain).");
     return;
   }
   // The tarn the free ride lays, opened: no ice, the bowl dug under it.
