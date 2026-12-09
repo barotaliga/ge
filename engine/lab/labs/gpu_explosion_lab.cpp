@@ -420,6 +420,7 @@ void run(gl::Lab& lab) {
     s.stains = stains;
     std::vector<gl::Picture> pics = sequence_of(*device, s, {b}, at, eye, 0.6, settle);
     std::vector<std::string> names;
+    names.reserve(at.size());
     for (const double m : at) names.push_back(fixed(m, 2) + " S");
     // How much of each pool still shows at 1.5 s: the picture's change over a box round it made by
     // the pool, under the smoke over in the clear (the same view with no blast). 0: hidden; 1: as
@@ -449,6 +450,7 @@ void run(gl::Lab& lab) {
     // beams' since the stain view landed): its span, the median of 31.
     {
       std::vector<double> t;
+      t.reserve(31);
       for (int k = 0; k < 31; ++k) t.push_back(draw(*device, s, v, {b}, 0).span_ms);
       std::sort(t.begin(), t.end());
       lab.metric("stain.frame-gpu", t[15], "ms", Det::measured);
