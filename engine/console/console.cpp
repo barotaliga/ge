@@ -6,6 +6,7 @@
 // ge:skill console
 // ge:test tests/console_console_test.cpp
 #include "console/console.hpp"
+#include "console/preset.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -189,6 +190,13 @@ Button& Console::add_button(std::string_view name, std::string_view help) {
       },
       kStuffable);
   return *b;
+}
+
+void Console::note_preset(const PresetTable& table) { presets_[std::string(table.name)] = &table; }
+
+const PresetTable* Console::preset(std::string_view name) const {
+  const auto it = presets_.find(name);
+  return it == presets_.end() ? nullptr : it->second;
 }
 
 void Console::set_alias(std::string_view name, std::string_view body, bool temp) {

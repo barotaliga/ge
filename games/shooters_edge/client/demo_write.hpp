@@ -86,6 +86,9 @@ struct MatchScript {
   // record after the players.
   int intermission = -1;
   ge::shooter::Vec3f spot{}, look{};
+  // Lines printed at the chat level to everyone after a frame's record (frame, line), as
+  // "(name): text\n" a team line.
+  std::vector<std::pair<int, std::string>> printed;
 };
 std::vector<uint8_t> write_multiview_match(const MatchScript& script);
 // The highlight finder's match: 30 s at 20 frames a second on `map` (laid out in the fixture

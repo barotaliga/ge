@@ -521,7 +521,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.voice.standin | a figure with no voice | speaks with the default figure's | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_stand_in`) |
 | fig.steps | a figure's steps | the step sounds of the kind its table names | done | `games/shooters_edge/q3/client/q3_adapter.cpp`, `q3_event_sounds.cpp` |
 | fig.colours | a player's two colours | read from the player's string; a rail's line and mark wear them | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_effects.cpp` |
-| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | missing | rank 2: the table's word is read (`q3_figure.cpp`); no death line is printed to use it |
+| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_figure_voice`) |
 | fig.between | between snapshots | other players glide between their two last places; a teleport is never glided | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
 | view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
@@ -602,11 +602,11 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.obit.lava | `<victim> does a back flip into the lava.` | lava | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.laser | `<victim> saw the light.` | a level's laser | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.grapple | `<victim> was caught by <killer>` | the hook | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
@@ -728,12 +728,12 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.cdkey | `CD Key` | opens CD KEY | not-taken | our design: no CD key; the player's own packs are read |
 | menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | missing | rank 3: no such row; `exec <file>` in the console |
 | menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | missing | rank 3: no such row; `writeconfig <file>` in the console |
-| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | missing | rank 2: the row resets every setting and key at once (S, `reset`); it does not ask first |
+| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | done | DEFAULTS opens SET TO DEFAULTS? with the warning; YES resets every setting and key and goes back (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
-| menu.player.name | `Name` | typed in the page, colour codes shown | missing | rank 2: ours shows the name and sends the player to the console to type it (P) |
+| menu.player.name | `Name` | typed in the page, colour codes shown | done | NAME is typed on the page, read when it opens and written by ENTER or on leaving it, never a key at a time (`typed_setting`, games/shooters_edge/menu/main_menu.cpp; games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | done | HANDICAP row over the registered `handicap` setting (q3_pages.cpp, q3_cvars.cpp; re-checked 12-06) |
-| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | missing | rank 2: no such row and no `color1` setting |
+| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | done | EFFECTS picks one of the seven colours in the bar's order by name, written to `color1` (games/shooters_edge/q3/menu/q3_pages.cpp); the bar is drawn as words |
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
 | menu.player.back | `BACK` | back, the changes kept | done | P |

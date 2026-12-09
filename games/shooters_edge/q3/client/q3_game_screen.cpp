@@ -24,6 +24,7 @@
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
+#include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
@@ -134,6 +135,7 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m), shared_2d_(setup.shared_2d), console_(setup.console) {
   art.files = setup.files;
+  q3_read_voices_from(setup.files);  // the death lines word a figure by its table's voice
 }
 
 void Q3GameScreen::pictures(const ClassicPictures& pics) {
