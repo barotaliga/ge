@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <set>
 
 #include "console/cfg.hpp"
@@ -18,6 +19,13 @@
 namespace ge::console {
 
 namespace {
+
+// The words joined, one allocation.
+std::string cat(std::initializer_list<std::string_view> parts) {
+  std::string out;
+  for (std::string_view p : parts) out += p;
+  return out;
+}
 
 std::string in_quotes(std::string_view s) { return "\"" + std::string(s) + "\""; }
 
@@ -125,6 +133,7 @@ void meta_lines(const Console& c, const Meta& m, std::string_view value,
                                   [&](const MetaLevel& l) { return l.value == value; });
     if (has == m.levels.end()) {
       std::vector<std::string> names;
+      names.reserve(m.levels.size());
       for (const MetaLevel& l : m.levels) names.push_back(l.value);
       out.push_back(m.name + " has the levels " + listed(names) + ".");
       return;
@@ -198,16 +207,16 @@ void alias_lines(const Console& c, const std::string& name, const std::string& b
     const std::string in(static_cast<size_t>(depth + 1) * 2, ' ');
     if (const auto it = c.aliases().find(w); it != c.aliases().end()) {
       if (seen.contains(w))
-        out.push_back(in + w + " is an alias it already opened (a loop).");
+        out.push_back(cat({in, w, " is an alias it already opened (a loop)."}));
       else if (depth + 1 >= kTypeDepth)
-        out.push_back(in + w + " is an alias: type " + w + " opens it.");
+        out.push_back(cat({in, w, " is an alias: type ", w, " opens it."}));
       else
         alias_lines(c, w, it->second.body, depth + 1, seen, out);
     } else if (const PresetTable* t = c.preset(w)) {
-      out.push_back(in + w + " is a preset of " + plural(t->rows.size(), "setting", "settings") +
-                    ": type " + w + " shows them.");
+      out.push_back(cat({in, w, " is a preset of ", plural(t->rows.size(), "setting", "settings"),
+                         ": type ", w, " shows them."}));
     } else if (c.cvars().meta(w) != nullptr) {
-      out.push_back(in + w + " is a meta setting: type " + w + " shows its levels.");
+      out.push_back(cat({in, w, " is a meta setting: type ", w, " shows its levels."}));
     }
   }
 }
@@ -274,7 +283,7 @@ std::vector<std::string> type_answer(const Console& c, std::string_view name,
   }
   for (const auto& [syn, target] : c.command_synonyms())
     if (syn == n) {
-      out.push_back(n + " is another name for the command " + target + ".");
+      out.push_back(cat({n, " is another name for the command ", target, "."}));
       const std::vector<std::string> more = type_answer(c, target, value);
       out.insert(out.end(), more.begin(), more.end());
       return out;
