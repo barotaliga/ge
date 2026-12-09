@@ -57,6 +57,11 @@ std::string say_text(const Said& s);
 // What a message says (a team line's text, without the speaker's name).
 Said parse_say(std::string_view text);
 
+// The words of a line left as its place when it names one without brackets ("water lost
+// [0-1]", "safe tele rl:19", "HELP YArox 0"): its kind's words, statuses, numbers and scores taken
+// out; "" when nothing is left.
+std::string bare_place(std::string_view text);
+
 // A team line as the server prints it to a teammate, "(name): text", split; false when the line
 // is not one.
 bool split_team_line(std::string_view line, std::string& name, std::string& text);
