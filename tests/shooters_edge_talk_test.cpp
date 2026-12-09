@@ -203,3 +203,21 @@ TEST(recorded_matches_wordings_read_as_meant) {
   CHECK(kind("in WATER") == bt::SayKind::report);
   CHECK(kind("RL") == bt::SayKind::have);
 }
+
+TEST(a_lines_place_is_only_a_place) {
+  // A score in brackets is no place: the item named is ("quad lost [0-1]").
+  CHECK(bt::parse_say("quad lost [0-1]").loc == "quad");
+  CHECK(bt::parse_say(" lost [0-2]").loc.empty());
+  // The line's chatter is not where anything is.
+  CHECK(bt::parse_say("ENEMY AT/HAS:").loc.empty());
+  CHECK(bt::parse_say("you take!").loc.empty());
+  CHECK(bt::parse_say("Position Secured!").loc.empty());
+  CHECK(bt::parse_say("discharge threat").loc.empty());
+  CHECK(bt::parse_say(" ARMOR AT ra-up").loc == "ra-up");
+  // A short tag before a status is the speaker's, not his place.
+  CHECK(bt::parse_say("spc  147/100/sg:25  Pent").loc == "pent");
+  CHECK(bt::parse_say("camping ya rl:80").loc == "ya");
+  // Real places stay as they were.
+  CHECK(bt::parse_say("enemy at mega").loc == "mh");
+  CHECK(bt::parse_say("nev: 0/100/sg:24 rl[low]").loc == "rl low");
+}
