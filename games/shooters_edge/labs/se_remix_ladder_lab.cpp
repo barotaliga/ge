@@ -1,9 +1,10 @@
-// LAB `se-remix-ladder`: QUAKE II'S LADDERS CLIMBED BY QUAKE'S MOVE. Under classic remix a Quake II
-// map plays on Quake's rules and Quake's move; its ladders (brushes with the ladder bit) are
-// climbed by the rule both moves share (genres/shooter/ladder.hpp), so the map's high ground can
-// be reached. For each ladder of a real map (`--q2=<install> --q2-map=<name>`) the player is put
-// on the floor in front of it, facing it, and walks into it looking up for three seconds, under
-// Quake's move and under Quake II's own; the smoke run (no install) climbs a made-up wall.
+// LAB `se-remix-ladder`: QUAKE II'S LADDERS CLIMBED BY QUAKE'S AND QUAKE III'S MOVES. Under classic
+// remix a Quake II map plays on Quake's or Quake III's rules and that game's move; its ladders
+// (brushes with the ladder bit) are climbed by the rule both moves share
+// (genres/shooter/ladder.hpp), so the map's high ground can be reached. For each ladder of a real
+// map (`--q2=<install> --q2-map=<name>`) the player is put on the floor in front of it, facing it,
+// and walks into it looking up for three seconds, under Quake's move, Quake III's and Quake II's
+// own; the smoke run (no install) climbs a made-up wall.
 //
 // What it shows: a table of every ladder (where, how tall, how high each move climbed in three
 // seconds, at what speed) and a chart of the feet's height over time on the first ladder Quake II's
@@ -12,7 +13,7 @@
 // a Quake line flat at the floor would be the map unplayable. Deterministic: the digest holds the
 // heights.
 //
-// ge:summary Lab: Quake's move climbing a Quake II map's ladders beside Quake II's own move
+// ge:summary Lab: Quake's and Quake III's moves climbing a Quake II map's ladders beside Quake II's
 // ge:keywords lab se-remix-ladder ladder climb remix-ladder classic-remix q2-map version-38
 // ge:skill shooter labs
 // ge:test tests/shooter_ladder_test.cpp
@@ -35,6 +36,8 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
@@ -149,6 +152,30 @@ Climb q2_climb(br::BrushTracer& tracer, const Start& s0) {
   return c;
 }
 
+Climb q3_climb(br::BrushTracer& tracer, const Start& s0) {
+  // Quake III's own collision goes with its move (its stop 1/8 short of a plane), as on a server.
+  const br::TraceRules was = tracer.rules();
+  tracer.set_rules(br::TraceRules::q3);
+  ge::classic::Q3BrushWorld brushes;
+  brushes.tracer = &tracer;
+  const ge::classic::Q3World world = brushes.world();
+  // The feet stand 24 under the origin in either game; the start is Quake's origin.
+  ge::classic::Q3PlayerState ps = ge::classic::q3_spawn_state(s0.origin);
+  const float z0 = ps.origin[2];
+  Climb c;
+  for (int i = 1; i * kMsec * 0.001 <= kClimbS + 1e-9; ++i) {
+    ge::classic::Q3Move m{};
+    m.cmd.server_time = ps.command_time + kMsec;
+    m.cmd.angles[0] = ge::classic::q3_angle_to_short(kLookUp);
+    m.cmd.angles[1] = ge::classic::q3_angle_to_short(s0.yaw);
+    m.cmd.forward_move = 127;
+    ge::classic::q3_move(ps, m, world);
+    note(c, i * kMsec * 0.001, double(ps.origin[2] - z0));
+  }
+  tracer.set_rules(was);
+  return c;
+}
+
 // The smoke run's made-up hall: a floor, a ceiling and one ladder 192 high across +y.
 bool made_up_hall(br::Map* map, std::string* error) {
   br::BrushWorld w;
@@ -193,14 +220,14 @@ void run(gl::Lab& lab) {
       {world_model.maxs[0], world_model.maxs[1], world_model.maxs[2]});
   world.count = 1;
 
-  gl::LabTable table{
-      "Every ladder of " + where +
-          ": Quake's move and Quake II's walking into it, "
-          "looking up, for three seconds",
-      {"ladder", "at", "tall", "Quake rise", "Quake u/s", "Quake II rise", "Quake II u/s"},
-      {}};
-  Climb first_q1, first_q2;
-  int ladders = 0, climbed = 0, placed = 0, misses = 0;
+  gl::LabTable table{"Every ladder of " + where +
+                         ": Quake's, Quake II's and Quake III's moves walking into it, "
+                         "looking up, for three seconds",
+                     {"ladder", "at", "tall", "Quake rise", "Quake u/s", "Quake II rise",
+                      "Quake II u/s", "Quake III rise", "Quake III u/s"},
+                     {}};
+  Climb first_q1, first_q2, first_q3;
+  int ladders = 0, climbed = 0, placed = 0, misses = 0, q3_misses = 0;
   // A ladder is often several brushes stacked; each brush is tried, the first few placed shown.
   for (size_t i = 0; i < map->brushes.size() && placed < kMostLadders; ++i) {
     const br::Brush& b = map->brushes[i];
@@ -211,10 +238,13 @@ void run(gl::Lab& lab) {
     if (!start_at(world, box, &s)) continue;
     const Climb q1 = quake_climb(world, s);
     const Climb q2c = q2_climb(tracer, s);
+    const Climb q3c = q3_climb(tracer, s);
     if (first_q2.t.empty() && q2c.rise > 32) {  // the chart's: the first Quake II climbs
       first_q1 = q1;
       first_q2 = q2c;
+      first_q3 = q3c;
     }
+    if (q2c.rise > 32 && q3c.rise < q2c.rise - 16) ++q3_misses;
     if (q1.rise > 32) ++climbed;
     if (q2c.rise > 32 && q1.rise < q2c.rise - 16) ++misses;  // Quake II climbs it, Quake not
     const std::string id = std::to_string(i);
@@ -223,17 +253,20 @@ void run(gl::Lab& lab) {
                               nt::to_fixed(s.origin.z, 0),
                           nt::to_fixed(box.hi[2] - box.lo[2], 0), nt::to_fixed(q1.rise, 1),
                           nt::to_fixed(q1.speed, 1), nt::to_fixed(q2c.rise, 1),
-                          nt::to_fixed(q2c.speed, 1)});
+                          nt::to_fixed(q2c.speed, 1), nt::to_fixed(q3c.rise, 1),
+                          nt::to_fixed(q3c.speed, 1)});
     if (placed < 3) {
       lab.metric("ladder" + std::to_string(placed) + ".quake_rise", q1.rise, "u");
       lab.metric("ladder" + std::to_string(placed) + ".q2_rise", q2c.rise, "u");
+      lab.metric("ladder" + std::to_string(placed) + ".q3_rise", q3c.rise, "u");
     }
     ++placed;
   }
   lab.metric("ladder_brushes", ladders, "");
   lab.metric("placed", placed, "");
   lab.metric("climbed_by_quake", climbed, "");
-  lab.metric("quake_misses", misses, "");  // ladders Quake II's move climbs and Quake's not: 0
+  lab.metric("quake_misses", misses, "");      // ladders Quake II's move climbs and Quake's not: 0
+  lab.metric("quake3_misses", q3_misses, "");  // and Quake III's not: 0
   lab.table(table);
   if (first_q2.t.empty()) return lab.note(where + " has no ladder a player climbs from its floor.");
 
@@ -248,16 +281,18 @@ void run(gl::Lab& lab) {
                420};
     c.traces.push_back({"Quake's move (remix)", first_q1.t, first_q1.z});
     c.traces.push_back({"Quake II's move", first_q2.t, first_q2.z});
+    c.traces.push_back({"Quake III's move (remix)", first_q3.t, first_q3.z});
     const gl::Chart ch = gl::line_chart(c);
-    lab.shot({"climb",
-              ch.title,
-              "The player stands on the floor facing the ladder and walks into it with the view "
-              "30 degrees up. On the rungs the climb is 200 u/s, gravity held; at the top the "
-              "player walks off onto the ledge. Quake's move takes hold by the rule Quake II's "
-              "move runs, so its line follows Quake II's.",
-              "both lines rise together; a flat Quake line would mean the ladder is not climbed",
-              {{"msec", std::to_string(kMsec)}, {"map", where}}},
-             gl::to_picture(ch.plot));
+    lab.shot(
+        {"climb",
+         ch.title,
+         "The player stands on the floor facing the ladder and walks into it with the view "
+         "30 degrees up. On the rungs the climb is 200 u/s, gravity held; at the top the "
+         "player walks off onto the ledge. Quake's and Quake III's moves take hold by the rule "
+         "Quake II's move runs, so their lines follow Quake II's.",
+         "the lines rise together; a flat one would mean that move does not climb the ladder",
+         {{"msec", std::to_string(kMsec)}, {"map", where}}},
+        gl::to_picture(ch.plot));
   }
 }
 
@@ -267,7 +302,7 @@ const gl::LabSpec kSpec{
     "game:shooters_edge",
     "genres/shooter/ladder.hpp: Quake's move on a Quake II map's ladders under classic remix",
     "shooter",
-    "Does Quake's move climb every ladder of a Quake II map as Quake II's own move does?",
+    "Do Quake's and Quake III's moves climb every ladder of a Quake II map as Quake II's own does?",
     {{"q2", "", "Quake II's install (the folder holding baseq2; empty: the made-up hall)"},
      {"q2-map", "q2dm1", "the Quake II map whose ladders are climbed"}},
     "",

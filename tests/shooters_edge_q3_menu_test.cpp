@@ -678,6 +678,86 @@ TEST(game_server_offers_the_limits_of_the_game_type_picked) {
   CHECK(!w.ran.empty() && w.ran.back() == "map q3ctf1");
 }
 
+// GAME SERVER's BOTS: the skill and the eleven places beside the player's, the arena's own bots
+// at first (open places to the eighth, the rest shut), a team game's sides by halves; START hands
+// the game's own server the lines that seat them once the map is up.
+TEST(game_server_seats_bots_by_name_skill_and_side) {
+  const std::string bots =
+      "{ name Sarge }\n{ name Grunt }\n{ name Major }\n{ name Visor }\n{ name Anarki }\n";
+  const std::string arenas =
+      "{ map \"q3dm1\" bots \"anarki sarge\" type \"ffa\" }\n"
+      "{ map \"q3ctf1\" type \"team ctf\" }\n";
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"scripts/arenas.txt", std::vector<uint8_t>(arenas.begin(), arenas.end())}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+
+  World w;
+  for (const char* name : {"sv", "map", "hostdedicated", "stopdedicated"}) w.command(name);
+  ge::console::Cvars server(true);
+  for (const char* name : {"fraglimit", "timelimit", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con,
+                .server = &server,
+                .maps = {"q3dm1", "q3ctf1"},
+                .table = &sm::q3_menu(),
+                .files = &sp};
+  g.show(host, "host");
+  Menu& m = g.main();
+  CHECK(item(m, "host", "sv_bots") == nullptr);  // Quake's count of bots gives way
+  CHECK(item(m, "host", "hostbots") != nullptr && item(m, "host", "hostbots")->opens == "hostbots");
+  const auto pick = [&](std::string_view id) {
+    const Item* it = item(m, "hostbots", id);
+    return it == nullptr || it->choice < 0 ? std::string()
+                                           : it->choices[static_cast<size_t>(it->choice)];
+  };
+  // A free for all on q3dm1: its own two bots, open places to the eighth, the rest shut.
+  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
+  CHECK(pick("botskill") == "BRING IT ON");
+  CHECK(pick("slot1") == "Anarki" && pick("slot2") == "Sarge");
+  CHECK(pick("slot3") == "OPEN" && pick("slot7") == "OPEN" && pick("slot8") == "----");
+  CHECK(item(m, "hostbots", "slot1")->text == "PLAYER 2");
+  CHECK(item(m, "hostbots", "slot11")->text == "PLAYER 12");
+  // A place picked stays while the match stands; START hands the server the lines.
+  Item* third = m.page("hostbots")->find("slot3");
+  third->choice = static_cast<int>(
+      std::find(third->choices.begin(), third->choices.end(), "Major") - third->choices.begin());
+  m.page("hostbots")->find("botskill")->choice = 3;
+  sm::refresh(m, host);
+  CHECK(pick("slot3") == "Major");
+  m.page("host")->find("server")->choice = 1;  // the game's own server program
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host) ==
+        sm::Outcome::close);
+  CHECK(!w.ran.empty());
+  if (w.ran.empty()) return;
+  CHECK_MSG(w.ran.back().starts_with("hostdedicated q3dm1 "), w.ran.back());
+  CHECK_MSG(w.ran.back().ends_with(
+                " sv_mapstart \"kick allbots;addbot Anarki 4;addbot Sarge 4;addbot Major 4\""),
+            w.ran.back());
+  // Capture the flag: the game's own bots a side, the last place of each shut; sides by halves.
+  m.page("host")->find("g_gametype")->choice = 3;
+  sm::apply_event({.kind = EventKind::changed, .page = "host", .item = "g_gametype"}, m, host);
+  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
+  CHECK(pick("slot1") == "Grunt" && pick("slot2") == "Major" && pick("slot3") == "----");
+  CHECK(pick("slot6") == "Sarge" && pick("slot8") == "Major" && pick("slot9") == "----");
+  CHECK(item(m, "hostbots", "slot5")->text == "BLUE PLAYER 6");
+  CHECK(item(m, "hostbots", "slot6")->text == "RED PLAYER 7");
+  w.ran.clear();
+  sm::apply_event({.kind = EventKind::activated, .page = "host", .item = "start"}, m, host);
+  CHECK(!w.ran.empty());
+  if (w.ran.empty()) return;
+  CHECK_MSG(w.ran.back().find("addbot Grunt 4 blue;addbot Major 4 blue;addbot Sarge 4 red") !=
+                std::string::npos,
+            w.ran.back());
+}
+
 // CINEMATICS: the logo and the opening film always, a tier's film once its tier is won, the
 // closing film once the final is; a film plays over the page, which stays open beneath it.
 TEST(cinematics_lights_the_films_seen_and_plays_one_over_the_page) {

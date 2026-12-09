@@ -19,7 +19,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
+#include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
@@ -192,7 +194,7 @@ TEST(a_floor_is_never_beside_a_drop_in_one_area) {
 }
 
 // A closed room whose far half is raised by `rise`, its areas and ways built.
-sv::Q3Aas ledge_room(float rise) {
+sv::Q3Aas ledge_room(float rise, bool ladder = false) {
   br::BrushWorld w;
   std::vector<br::WorldBrush> world = {
       box(-16, -16, -16, 272, 272, 0), box(-16, -16, 256, 272, 272, 272),
@@ -200,6 +202,10 @@ sv::Q3Aas ledge_room(float rise) {
       box(0, -16, 0, 256, 0, 256),     box(0, 256, 0, 256, 272, 256),
       box(128, 0, 0, 256, 256, rise),
   };
+  // A ladder against the ledge's face, as tall as the ledge.
+  if (ladder)
+    world.push_back(
+        box(120, 112, 0, 128, 144, rise, ge::shooter::kSqSolid | ge::shooter::kSqLadder));
   w.models.push_back(world);
   br::Entity spawn;
   spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
@@ -242,6 +248,53 @@ TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
   CHECK(way_kind(wall, {64, 128, 30}, {192, 128, 126}) == 0);
   CHECK(way_kind(wall, {192, 128, 126}, {64, 128, 30}) == kind(sv::Q3Travel::walk_off_ledge));
   CHECK(wall.clusters.size() == 2 && wall.clusters[1].way_area_count > 0);
+}
+
+// Whether any chain of ways leads from the area at `from` to the area at `to`.
+bool reaches(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f to) {
+  const int32_t i = sv::q3_aas_area_at(a, from), j = sv::q3_aas_area_at(a, to);
+  if (i <= 0 || j <= 0) return false;
+  std::vector<int32_t> line = {i};
+  std::vector<bool> seen(a.areas.size(), false);
+  seen[static_cast<size_t>(i)] = true;
+  while (!line.empty()) {
+    const int32_t at = line.back();
+    line.pop_back();
+    if (at == j) return true;
+    const sv::Q3AasAreaSettings& s = a.settings[static_cast<size_t>(at)];
+    for (int32_t k = 0; k < s.way_count; ++k) {
+      const int32_t next = a.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))].area;
+      if (next <= 0 || seen[static_cast<size_t>(next)]) continue;
+      seen[static_cast<size_t>(next)] = true;
+      line.push_back(next);
+    }
+  }
+  return false;
+}
+
+TEST(a_ladder_up_a_wall_is_climbed_to_the_ledge_and_back_down) {
+  const sv::Q3Aas bare = ledge_room(160);
+  CHECK(!reaches(bare, {64, 128, 30}, {192, 128, 190}));
+  const sv::Q3Aas climb = ledge_room(160, true);
+  CHECK(sv::q3_aas_against_ladder(climb, {104, 128, 60}));
+  CHECK(!sv::q3_aas_against_ladder(climb, {64, 40, 60}));
+  CHECK(reaches(climb, {64, 128, 30}, {192, 128, 190}));
+  CHECK(reaches(climb, {192, 128, 190}, {64, 128, 30}));
+  // Every ladder way starts or ends in an area against the ladder.
+  int32_t ladders = 0;
+  for (size_t i = 1; i < climb.areas.size(); ++i) {
+    const sv::Q3AasAreaSettings& s = climb.settings[i];
+    for (int32_t k = 0; k < s.way_count; ++k)
+      if (sv::q3_travel_of(
+              climb.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))]) ==
+          sv::Q3Travel::ladder) {
+        ++ladders;
+        const int32_t to =
+            climb.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))].area;
+        CHECK((s.flags | climb.settings[static_cast<size_t>(to)].flags) & sv::kQ3AasLadder);
+      }
+  }
+  CHECK(ladders > 0);
 }
 
 // A pool in the near half of a room, its water 8 under the far half's floor, and that floor's

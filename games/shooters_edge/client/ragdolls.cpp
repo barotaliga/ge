@@ -39,12 +39,11 @@ constexpr double kWayWindowS = 0.15;  // s: a figure's way is measured over this
 constexpr double kMaxSpeed = 8.0;     // m/s: the most a figure's own way lends its body
 // A body is dense and soft: it lands dead, without a bounce, and its flesh soaks up the fall. From
 // the moment it lies on the ground (touching it, and no part higher than kLyingHigh of its height
-// above it) the motion of its parts against each other dies by kAbsorbPerS a
-// second (no rocking, no wobble); the body as a whole slides on only while ground friction
+// above it) the body as a whole slides on only while ground friction
 // (kGripG of gravity) has not yet eaten the speed it came down with, so a fast fall slides a little
 // and a slow one stops where it lands. It rests once no point is faster than kRestSpeed for
-// kRestS, and at the latest kRestLatestS after it landed.
-constexpr double kAbsorbPerS = 10.0;
+// kRestS, and at the latest kRestLatestS after it landed. The motion of its parts against each
+// other the engine's body damps itself (ragdoll::Settings::tissue_per_s).
 constexpr double kGripG = 0.8;
 constexpr double kLyingHigh =
     0.5;  // lying: no point higher above the ground than this share of its height
@@ -359,11 +358,10 @@ void settle(Ragdoll& b) {
     const Vec3 kept = way > lose ? mul(flat, (way - lose) / way) : Vec3{0, 0, 0};
     slide = Vec3{kept.x, mean.y, kept.z};
   }
-  const double keep = std::max(0.0, 1 - kAbsorbPerS * dt);
   double fastest = 0;
   for (int32_t i = 0; i < n; i++) {
     const auto k = size_t(i);
-    const Vec3 v = add(slide, mul(sub(sub(body.at[k], body.last[k]), mean), keep));
+    const Vec3 v = add(slide, sub(sub(body.at[k], body.last[k]), mean));
     body.last[k] = sub(body.at[k], v);
     fastest = std::max(fastest, length(v) / dt);
   }
