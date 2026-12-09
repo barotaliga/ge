@@ -170,22 +170,14 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
   }
 }
 
-// `x` solved from `m` x = `y` by the adjugate; zero when `m` is singular.
-Vec3 solve3(const double m[3][3], const Vec3& y) {
-  const double i00 = m[1][1] * m[2][2] - m[1][2] * m[2][1];
-  const double i01 = m[0][2] * m[2][1] - m[0][1] * m[2][2];
-  const double i02 = m[0][1] * m[1][2] - m[0][2] * m[1][1];
-  const double i10 = m[1][2] * m[2][0] - m[1][0] * m[2][2];
-  const double i11 = m[0][0] * m[2][2] - m[0][2] * m[2][0];
-  const double i12 = m[0][2] * m[1][0] - m[0][0] * m[1][2];
-  const double i20 = m[1][0] * m[2][1] - m[1][1] * m[2][0];
-  const double i21 = m[0][1] * m[2][0] - m[0][0] * m[2][1];
-  const double i22 = m[0][0] * m[1][1] - m[0][1] * m[1][0];
-  const double det = m[0][0] * i00 + m[0][1] * i10 + m[0][2] * i20;
-  if (!(det > 1e-300 || det < -1e-300)) return {0, 0, 0};
-  const double inv = 1 / det;
-  return {(i00 * y.x + i01 * y.y + i02 * y.z) * inv, (i10 * y.x + i11 * y.y + i12 * y.z) * inv,
-          (i20 * y.x + i21 * y.y + i22 * y.z) * inv};
+// The spin `omega` that gives angular momentum `spin` to a body whose inertia (symmetric) has the
+// rows `ix`, `iy`, `iz`: each axis of the answer is the momentum's part across the plane the other
+// two rows span, over the volume the three rows span. Zero for a body with no spread.
+Vec3 spin_of(const Vec3& ix, const Vec3& iy, const Vec3& iz, const Vec3& spin) {
+  const Vec3 yz = cross(iy, iz), zx = cross(iz, ix), xy = cross(ix, iy);
+  const double volume = dot(ix, yz);
+  if (!(volume > 1e-300 || volume < -1e-300)) return {0, 0, 0};
+  return mul(Vec3{dot(yz, spin), dot(zx, spin), dot(xy, spin)}, 1 / volume);
 }
 
 // The tissue: every point's way this small step (where it is less where it was) eased toward the
@@ -203,17 +195,18 @@ void damp_tissue(Body& b, double keep) {
   c = mul(c, 1 / total);
   v = mul(v, 1 / total);
   Vec3 spin{0, 0, 0};
-  double inertia[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+  // The inertia about the centre, row by row: sum of m (|r|^2 - r r^T).
+  Vec3 ix{0, 0, 0}, iy{0, 0, 0}, iz{0, 0, 0};
   for (int32_t i = 0; i < b.points; ++i) {
     const double m = 1 / b.inv_mass[i];
     const Vec3 r = sub(b.at[i], c);
     spin = mad(spin, cross(r, sub(b.at[i], b.last[i])), m);
     const double rr = dot(r, r);
-    const double rv[3] = {r.x, r.y, r.z};
-    for (int32_t x = 0; x < 3; ++x)
-      for (int32_t y = 0; y < 3; ++y) inertia[x][y] += m * ((x == y ? rr : 0) - rv[x] * rv[y]);
+    ix = add(ix, mul(Vec3{rr - r.x * r.x, -r.x * r.y, -r.x * r.z}, m));
+    iy = add(iy, mul(Vec3{-r.y * r.x, rr - r.y * r.y, -r.y * r.z}, m));
+    iz = add(iz, mul(Vec3{-r.z * r.x, -r.z * r.y, rr - r.z * r.z}, m));
   }
-  const Vec3 omega = solve3(inertia, spin);
+  const Vec3 omega = spin_of(ix, iy, iz, spin);
   for (int32_t i = 0; i < b.points; ++i) {
     const Vec3 r = sub(b.at[i], c);
     const Vec3 rigid = add(v, cross(omega, r));
