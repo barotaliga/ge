@@ -79,7 +79,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | done | games/shooters_edge/q3/client/q3_cvars.cpp, q3_demo_play.cpp (`wear_figures`; the watched player's figure stands for the viewer's own `model`) |
-| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
+| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `q3_remote.cpp` (`Q3Predict::items`) |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
@@ -467,7 +467,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | missing | rank 3: not drawn so |
 | vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | missing | rank 3: verify: every item listed turns and bobs |
-| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | missing | rank 2: an item is taken when the server says so |
+| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
