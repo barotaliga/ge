@@ -250,6 +250,16 @@ struct Material {
   uint32_t surface_flags = 0;  // the 46 family's surface flags its words set
   uint32_t contents = 0;       // and its contents
   Sun sun;
+  // Its faces light the map when the map is compiled: the strength (`q3map_surfacelight`; 0:
+  // they light nothing), the largest piece a face is cut into for it in map units
+  // (`q3map_lightsubdivide`; 0: whole), and the picture whose mean colour the light takes
+  // (`q3map_lightimage`, lower case as written; "": the material's own picture).
+  float surface_light = 0;
+  float light_subdivide = 0;
+  std::string light_image;
+  // The picture an editor shows for it (`qer_editorimage`, lower case as written; ""), whose
+  // mean colour the compile's light also takes when no light picture is named.
+  std::string editor_image;
 
   bool refused() const { return !fault.empty(); }
   // The stages a renderer draws: the leading run of active ones.

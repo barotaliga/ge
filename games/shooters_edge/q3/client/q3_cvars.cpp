@@ -805,6 +805,11 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .help = "The tiers whose film you have seen, kept by the game.",
                  .kind = con::CvarKind::text,
                  .related = "g_spScores1"});
+  c.cvars().add({.name = "com_errorMessage",
+                 .fallback = "",
+                 .help = "Why the last game joined was left (a kick, a refusal, a lost "
+                         "connection), shown over the main page until a key is pressed.",
+                 .kind = con::CvarKind::text});
   c.cvars().add({.name = "ui_spSelection",
                  .fallback = "",
                  .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "

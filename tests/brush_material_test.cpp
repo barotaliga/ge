@@ -528,3 +528,15 @@ TEST(a_material_as_text) {
 }
 
 }  // namespace
+
+TEST(the_compiles_light_words) {
+  const gb::Material m = material_of(
+      "q3map_surfacelight 2500\nq3map_lightsubdivide 64\nq3map_lightimage textures/Sfx/Glow.tga\n"
+      "qer_editorimage textures/Sfx/Ed.tga\n{ map $whiteimage }");
+  CHECK(!m.refused() && m.surface_light == 2500 && m.light_subdivide == 64);
+  CHECK(m.light_image == "textures/sfx/glow.tga" && m.editor_image == "textures/sfx/ed.tga");
+  // Not given: its faces light nothing, whole, in the material's own colour.
+  const gb::Material plain = material_of("{ map $whiteimage }");
+  CHECK(plain.surface_light == 0 && plain.light_subdivide == 0 && plain.light_image.empty() &&
+        plain.editor_image.empty());
+}

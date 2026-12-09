@@ -1,7 +1,8 @@
 // QUAKE III ARENA'S WAY OUT: the makers' names on a black screen once EXIT GAME? is answered YES
 // (from the main page or in a level), and the game quits on the next key. The game's own screens
-// are opened by `menu_own <words>`: `credits` this one, the rest the single-player report and the
-// ladder's commands (q3_postgame.hpp), so the table carries one screen hook for them all.
+// are opened by `menu_own <words>`: `credits` this one, `error` the reason a game was left
+// (q3_error_box.hpp), the rest the single-player report and the ladder's commands
+// (q3_postgame.hpp), so the table carries one screen hook for them all.
 //
 // - **The names** (`q3_credits`): the makers' heading, then a heading for each trade and its
 //   people under it, in the proportional capitals at three quarters' size, white, centred on the
@@ -56,8 +57,8 @@ struct Q3CreditsScreen {
 bool q3_credits_step(Q3CreditsScreen& s, const ge::ui::MenuInput& in);
 void q3_credits_draw(const Q3MenuArt& look, ge::ui::DrawList& list, const OwnLookFrame& frame);
 
-// The table's hook for the game's own screens: `credits` here, every other word the
-// single-player screen's (q3_postgame_screen).
+// The table's hook for the game's own screens: `credits` here, `error` the reason a game was left
+// (q3_error_box.hpp), every other word the single-player screen's (q3_postgame_screen).
 const OwnScreen& q3_own_screens();
 
 }  // namespace shooters_edge::menu

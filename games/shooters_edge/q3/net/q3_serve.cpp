@@ -251,6 +251,11 @@ void take_events(Q3Serve& s) {
         if (!known) break;
         std::vector<std::string> owned;
         q3_words(e.text, owned);
+        if (!owned.empty() && owned[0] == "menupause") {  // the window's own word, never the rules'
+          if (q3_this_machine(s.host.end.slots[size_t(n)].address))
+            s.held_by = owned.size() > 1 && owned[1] != "0" ? n : (s.held_by == n ? -1 : s.held_by);
+          break;
+        }
         const std::vector<std::string_view> words = words_of(owned);
         if (!words.empty()) sv::q3_client_typed(g, n, words);
         break;
@@ -266,6 +271,18 @@ void take_events(Q3Serve& s) {
     // A command may end the match or change the level under the events still to come.
     carry_asks(s);
   }
+}
+
+// THE MENU'S PAUSE as a game of one's own has it: the match stands while the one who asked is
+// the only person in (the server's bots are none); anyone else in, and it runs.
+void hold_for_menu(Q3Serve& s) {
+  const auto& slots = s.host.end.slots;
+  if (s.held_by >= 0 && (size_t(s.held_by) >= slots.size() ||
+                         slots[size_t(s.held_by)].state < Q3SlotState::connected))
+    s.held_by = -1;  // gone: nobody holds it
+  int people = 0;
+  for (const Q3ServerSlot& slot : slots) people += slot.state >= Q3SlotState::connected ? 1 : 0;
+  s.paused = s.running && s.held_by >= 0 && people <= 1;
 }
 
 int32_t ping_of(const Q3ServerSlot& slot) {
@@ -518,13 +535,15 @@ void q3_serve_frame(Q3Serve& serve, int64_t now_us) {
   }
   take_events(serve);
   run_console(serve);
+  hold_for_menu(serve);
 
   // The clock that passed is kept whole: a caller's passes of a millisecond and a bit each must
   // not lose the bit.
   const int64_t frame_us = int64_t(serve.config.frame_ms) * 1000;
-  if (!serve.resting) serve.residual_us += passed_us;  // resting, the clock stands
+  const bool stands = serve.resting || serve.paused;
+  if (!stands) serve.residual_us += passed_us;  // resting or paused, the clock stands
   bool stepped = false;
-  while (serve.running && !serve.resting && serve.residual_us >= frame_us) {
+  while (serve.running && !stands && serve.residual_us >= frame_us) {
     serve.residual_us -= frame_us;
     run_frame(serve, serve.config.frame_ms);
     if (serve.restart_at != 0 && serve.time > serve.restart_at) q3_serve_restart(serve);
