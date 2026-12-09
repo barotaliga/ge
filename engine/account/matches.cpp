@@ -65,6 +65,11 @@ void add_column(std::map<std::string, int64_t>& to, const std::string& name, int
     it->second = ends(name, "_max") ? std::max(it->second, v) : it->second + v;
 }
 
+// A player as a rival or in a pair: their account when logged in, else the name played under.
+RivalKey player_key(const net::ReportPlayer& p) {
+  return p.account != 0 && !p.bot ? RivalKey{p.account, {}} : RivalKey{0, p.name};
+}
+
 // The best score and the best team's name: who won.
 void add_totals(std::map<TotalsKey, Totals>& totals, const net::MatchReport& r) {
   int64_t best = 0;
@@ -104,11 +109,19 @@ void add_totals(std::map<TotalsKey, Totals>& totals, const net::MatchReport& r) 
     for (const net::ReportRival& v : p.rivals) {
       if (v.player >= r.players.size()) continue;
       const net::ReportPlayer& o = r.players[v.player];
-      RivalTotals& rt = t.rivals[o.account != 0 ? RivalKey{o.account, {}} : RivalKey{0, o.name}];
+      RivalTotals& rt = t.rivals[player_key(o)];
       rt.given += v.given;
       rt.taken += v.taken;
     }
   }
+}
+
+// Every player's damage to every other in a report, guests and bots too.
+void add_pairs(std::map<PairKey, int64_t>& pairs, const net::MatchReport& r) {
+  for (const net::ReportPlayer& p : r.players)
+    for (const net::ReportRival& v : p.rivals)
+      if (v.player < r.players.size() && v.given > 0)
+        pairs[{r.game, r.mode, r.map, player_key(p), player_key(r.players[v.player])}] += v.given;
 }
 
 Taken take(Matches& m, const net::Key& server, const net::MatchReport& r) {
@@ -120,6 +133,7 @@ Taken take(Matches& m, const net::Key& server, const net::MatchReport& r) {
   const bool counted = m.trusted.count(server) != 0;
   if (counted) {
     add_totals(m.totals, r);
+    add_pairs(m.pairs, r);
     // A match a player was put out of for cheating is rated on no ladder: the others' ratings do
     // not move for a game they played against a cheat.
     bool clean = true;
@@ -264,6 +278,43 @@ std::map<uint64_t, Totals> totals_by_account(const Matches& m, const TotalsFilte
   std::map<uint64_t, Totals> out;
   for (const auto& [key, t] : since_s > 0 ? recent : m.totals)
     if (totals_keeps(f, key)) totals_add(out[std::get<0>(key)], t);
+  return out;
+}
+
+DamagePairs pairs_sum(const Matches& m, const TotalsFilter& f, int64_t since_s) {
+  TotalsFilter any_ping = f;
+  any_ping.ping_under = 0;
+  const auto keeps = [&](const std::string& game, const std::string& mode, const std::string& map) {
+    return totals_keeps(any_ping, TotalsKey{0, game, mode, map, 0});
+  };
+  std::map<PairKey, int64_t> recent;
+  if (since_s > 0)
+    for (const KeptMatch& k : m.kept)
+      if (k.counted && k.report.start_s >= since_s) add_pairs(recent, k.report);
+  DamagePairs out;
+  for (const auto& [key, n] : since_s > 0 ? recent : m.pairs) {
+    const auto& [game, mode, map, from, to] = key;
+    if (keeps(game, mode, map)) out[{from, to}] += n;
+  }
+  return out;
+}
+
+std::map<RivalKey, PlayerDamage> damage_by_player(const DamagePairs& pairs) {
+  std::map<RivalKey, PlayerDamage> out;
+  for (const auto& [who, n] : pairs) {
+    PlayerDamage& from = out[who.first];
+    PlayerDamage& to = out[who.second];
+    from.given += n;
+    to.taken += n;
+    if (n > from.most_n) {
+      from.most_n = n;
+      from.most = who.second;
+    }
+    if (n > to.most_by_n) {
+      to.most_by_n = n;
+      to.most_by = who.first;
+    }
+  }
   return out;
 }
 

@@ -18,6 +18,7 @@
 #include "hub/ladder_page.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
+#include "hub/rivals_page.hpp"
 
 namespace ge::hub {
 
@@ -934,13 +935,37 @@ std::string url_text(std::string_view s) {
   return out;
 }
 
+ga::TotalsFilter stats_filter(std::string_view target) { return filter_of(target); }
+
+std::string stats_filter_form(const char* action, const ga::TotalsFilter& f, const ga::Matches& m,
+                              const std::string& extra) {
+  std::set<std::string> games, maps, modes;
+  for (const auto& [key, t] : m.totals) {
+    games.insert(std::get<1>(key));
+    modes.insert(std::get<2>(key));
+    maps.insert(std::get<3>(key));
+  }
+  for (const auto& [key, n] : m.pairs) {  // a match of guests and bots alone is in no totals
+    games.insert(std::get<0>(key));
+    modes.insert(std::get<1>(key));
+    maps.insert(std::get<2>(key));
+  }
+  return filter_form(action, f, games, maps, modes, extra);
+}
+
+std::string stats_page_html(const HubSpec& spec, const std::string& title, const char* on,
+                            const std::string& main) {
+  return page(spec, title, on, main);
+}
+
 bool stats_path(std::string_view path) {
   const auto under = [&](std::string_view p) {
     return path == p ||
            (path.size() > p.size() && path.substr(0, p.size()) == p && path[p.size()] == '/');
   };
   return under("/player") || under("/match") || path == "/leaders" || under("/v1/players") ||
-         under("/v1/matches") || path == "/v1/leaders" || path == "/ladder" || path == "/v1/ladder";
+         under("/v1/matches") || path == "/v1/leaders" || path == "/ladder" ||
+         path == "/v1/ladder" || path == "/rivals" || path == "/v1/rivals";
 }
 
 bool stats_answer(const HubSpec& spec, const account::Service* svc, std::string_view target,
@@ -988,6 +1013,10 @@ bool stats_answer(const HubSpec& spec, const account::Service* svc, std::string_
   }
   if (path == "/ladder" || path == "/v1/ladder") {
     out = ladder_answer(spec, *svc, target, unix_s, api);
+    return true;
+  }
+  if (path == "/rivals" || path == "/v1/rivals") {
+    out = rivals_answer(spec, *svc, target, unix_s, api);
     return true;
   }
   const LeadersView v = leaders_view(*svc, target, unix_s);

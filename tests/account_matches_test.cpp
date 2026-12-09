@@ -229,3 +229,35 @@ TEST(matches_rivals_sum_by_account_or_name_and_name_the_most_damaged) {
   // A guest's or a bot's rivals add to nothing.
   CHECK(ga::totals_sum(m, 0, {}).rivals.empty());
 }
+
+TEST(matches_pairs_keep_every_player_s_damage_across_games) {
+  ga::Matches m;
+  ga::matches_trust(m, key(1));
+  gn::MatchReport a = duel(1);
+  a.players[0].rivals = {{1, 100, 60}, {2, 30, 5}};
+  a.players[1].rivals = {{0, 60, 100}};
+  a.players[2].rivals = {{0, 5, 30}};
+  ga::matches_add(m, key(1), a);
+  gn::MatchReport b = duel(2);
+  b.game = "q2";
+  b.players[0].name = "Annie";  // the same account
+  b.players[0].rivals = {{1, 40, 10}};
+  b.players[1].rivals = {{0, 10, 40}};
+  ga::matches_add(m, key(1), b);
+  ga::matches_add(m, key(2), duel(3));  // an unlisted server's counts for nobody
+  const ga::DamagePairs all = ga::pairs_sum(m, {}, 0);
+  const ga::RivalKey ann{7, ""}, guest{0, "visitor"}, bot{0, "bot1"};
+  CHECK(all.at({ann, guest}) == 140 && all.at({guest, ann}) == 70 && all.at({bot, ann}) == 5);
+  CHECK(ga::pairs_sum(m, {.game = "q2"}, 0).at({ann, guest}) == 40);
+  const auto each = ga::damage_by_player(all);
+  CHECK(each.at(ann).given == 170 && each.at(ann).taken == 75);
+  CHECK(each.at(ann).most == guest && each.at(ann).most_n == 140);
+  CHECK(each.at(guest).most_by == ann && each.at(bot).given == 5);
+  // Read back from the log, the same pairs.
+  ga::Matches again;
+  ga::matches_trust(again, key(1));
+  std::istringstream log(m.log);
+  std::string line, error;
+  while (std::getline(log, line)) CHECK_MSG(ga::matches_line(again, line, error), error);
+  CHECK(again.pairs == m.pairs);
+}

@@ -68,7 +68,9 @@ std::string nav(const HubSpec& spec, const char* on) {
   };
   return "<header><a class=\"brand\" href=\"/\">" + html_escape(spec.game) + "</a><nav>" +
          link("/", "Servers") + link("/players", "Players") + link("/demos", "Demos") +
-         (spec.stats ? link("/leaders", "Leaders") + link("/ladder", "Ladder") : std::string()) +
+         (spec.stats
+              ? link("/leaders", "Leaders") + link("/rivals", "Rivals") + link("/ladder", "Ladder")
+              : std::string()) +
          (spec.results ? link("/results", "Results") : std::string()) +
          (spec.map_files ? link("/play", "Play") : std::string()) + link("/v1", "API") +
          "</nav></header>\n";
