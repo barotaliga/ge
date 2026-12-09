@@ -324,17 +324,19 @@ struct Maps {
     return {};
   }
 
-  // A map's place names, for the places mates name: `<dir>/<name>.loc` in the first `--locs`
-  // folder holding one, else the install's own `locs/<name>.loc`. None: `out` stays empty.
+  // A map's place names, for the places mates name: `<dir>/<name>.loc` in every `--locs` folder
+  // holding one, together (a known file and one built of recordings' team lines fill each other's
+  // gaps), else the install's own `locs/<name>.loc`. None: `out` stays empty.
   void locs(const std::string& name, sh::Locs& out) {
     std::stringstream dirs(ctx.flag("locs"));
+    int points = 0;
     for (std::string dir; std::getline(dirs, dir, ',');) {
       std::vector<uint8_t> text;
       if (dir.empty() || !read_bytes(fs::path(dir) / (name + ".loc"), text)) continue;
-      if (ge::classic::parse_locs(
-              std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out) > 0)
-        return;
+      points += ge::classic::parse_locs(
+          std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out);
     }
+    if (points > 0) return;
     if (!opened) {
       opened = true;
       game_files(ctx, "q1", files, open_error);
@@ -1029,8 +1031,8 @@ std::vector<gc::CommandFlags> bots_train_flags() {
          "folders (and their subfolders) searched for a map the install lacks: <name>.bsp, or "
          "an archive named for it (.pak, .pk3, .zip, .7z, .rar, .lzh, .tar.gz, ...)"},
         {"locs", "<dir,dir>",
-         "folders of <map>.loc place-name files, to find the places mates name in team lines "
-         "(else the install's locs/)"},
+         "folders of <map>.loc place-name files, every one's file of a map read together, to "
+         "find the places mates name in team lines (else the install's locs/)"},
         {"modes", "<1on1,2on2,4on4,ffa>", "only these modes (duel: 1on1, team: any team size)"},
         {"games", "<a,b>",
          "only recordings whose server ran one of these game folders (qw, team, kteams: "

@@ -419,8 +419,15 @@ namespace {
 // place; the words of the line's chatter ("you take", "enemy at/has:", "friendly:", "position
 // secured!") are taken out of it; a speaker's short tag before his status ("spc 147/100/sg:25
 // pent", "x 0/73 rl:43") is his name, not where he is. With nothing left, the item the line
-// names is the place ("camping ya rl:80", "quad lost [0-1]").
+// names is the place ("camping ya rl:80", "quad lost [0-1]"). A line that says where its speaker
+// is with no place in brackets and no item has its bare words as the place (`bare_place`).
 void keep_real_place(std::string_view text, Said& out) {
+  const bool where = out.kind == SayKind::safe || out.kind == SayKind::lost ||
+                     out.kind == SayKind::help || out.kind == SayKind::took;
+  if (where && out.loc.empty() && out.item.empty()) {
+    out.loc = bare_place(text);  // "water safe", "lost GAwater 1": the place without brackets
+    return;
+  }
   if (out.loc.empty()) return;
   const std::string t = fold_phrases(normalise(text));
   const std::vector<std::string_view> all = words_of(t);
@@ -457,6 +464,7 @@ void keep_real_place(std::string_view text, Said& out) {
         kept = std::string(as_item(x));
         break;
       }
+  if (kept.empty() && where && out.item.empty()) kept = bare_place(text);
   out.loc = kept;
 }
 
@@ -469,6 +477,35 @@ Said parse_say(std::string_view text) {
   Said out = parse_said(text);
   keep_real_place(text, out);
   return out;
+}
+
+std::string bare_place(std::string_view text) {
+  std::string t = fold_phrases(normalise(text));
+  for (char& c : t)
+    if (c == '<' || c == '>' || c == '[' || c == ']' || c == '(' || c == ')' || c == '+' ||
+        c == '#' || c == '|')
+      c = ' ';
+  static constexpr std::array<std::string_view, 47> kNotPlace = {
+      "safe", "lost",    "help",  "took",    "taken",   "take",  "got",      "get",
+      "have", "has",     "need",  "needs",   "me",      "at",    "in",       "on",
+      "is",   "im",      "i",     "the",     "a",       "my",    "team",     "killed",
+      "kill", "powerup", "enemy", "enemies", "coming",  "going", "to",       "here",
+      "now",  "secured", "clear", "free",    "hurt",    "weak",  "position", "x",
+      "you",  "and",     "spc",   "waiting", "through", "dead",  "died"};
+  std::string kept;
+  for (std::string_view w : words_of(t)) {
+    while (!w.empty() && (w.back() == ':' || w.back() == '?' || w.back() == '/'))
+      w.remove_suffix(1);
+    if (w.empty() || w.find(':') != std::string_view::npos || w.find('/') != std::string_view::npos)
+      continue;  // a status: "rl:5", "50/100"
+    bool letter = false;
+    for (char c : w) letter = letter || std::isalpha(static_cast<unsigned char>(c)) != 0;
+    if (!letter && !item_word(w)) continue;  // a number, a score, a mark
+    bool stop = false;
+    for (std::string_view k : kNotPlace) stop = stop || w == k;
+    if (!stop) kept += (kept.empty() ? "" : " ") + std::string(w);
+  }
+  return kept;
 }
 
 namespace {

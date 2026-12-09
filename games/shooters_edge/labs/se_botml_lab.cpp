@@ -234,17 +234,26 @@ void run(gl::Lab& lab) {
   // `--locs`: a folder of `<map>.loc` files, the places mates name (else the install's `locs/`).
   const std::string locs_dir = lab.arg("locs");
   const cl::RowLocs locs = [&](const std::string& map, ge::shooter::Locs& out) {
+    // Every `--locs` folder's file of the map, together; else the install's.
     std::vector<std::string> tries;
-    if (!locs_dir.empty()) tries.push_back(locs_dir + "/" + map + ".loc");
-    if (!maps.basedir.empty())
-      tries.push_back(maps.basedir + "/" + maps.game + "/locs/" + map + ".loc");
+    for (size_t from = 0; from < locs_dir.size();) {
+      const size_t comma = std::min(locs_dir.find(',', from), locs_dir.size());
+      if (comma > from) tries.push_back(locs_dir.substr(from, comma - from) + "/" + map + ".loc");
+      from = comma + 1;
+    }
+    bool any = false;
     for (const std::string& path : tries) {
       const std::vector<uint8_t> text = la::read_whole(path);
       if (text.empty()) continue;
       ge::classic::parse_locs(
           std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out);
-      return;
+      any = true;
     }
+    if (any || maps.basedir.empty()) return;
+    const std::vector<uint8_t> text =
+        la::read_whole(maps.basedir + "/" + maps.game + "/locs/" + map + ".loc");
+    ge::classic::parse_locs(
+        std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), out);
   };
   std::map<std::string, MapTally> tally;
   std::vector<Stretch> stretches;
@@ -499,7 +508,8 @@ const gl::LabSpec kSpec{
          "fixture halls)"},
         {"game", "id1", "the game folder under --basedir"},
         {"locs", "",
-         "a folder of <map>.loc files naming the maps' places (empty: <basedir>/<game>/locs)"},
+         "folders of <map>.loc files naming the maps' places, comma-separated, each map's files "
+         "read together (empty: <basedir>/<game>/locs)"},
         {"rows", "", "a path: the rows written as a rows file for the trainer"},
         {"net", "", "a .genet file: held against the rows and put at the controls"},
         {"drives", "6", "with --net: the longest stretches driven"},
