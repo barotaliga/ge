@@ -342,10 +342,16 @@ struct AimFeel {
 };
 constexpr AimFeel kAim{};
 
+// A bot's reaction time in seconds: its trait held to at most one second, however slow the
+// character file says it is (a training bot's 4 is a full second, not four).
+float reaction(Q3Brains& br, const Q3Mind& m) {
+  return q3_brain_trait(br, m, kTraitReaction, 0, 1);
+}
+
 // Too soon after it saw the enemy or was teleported, the best wait before they turn at all.
 bool still_reacting(Q3Brains& br, const Q3Mind& m, float skill, float now) {
   if (skill <= kAim.waits_above) return false;
-  const float react = q3_brain_trait(br, m, kTraitReaction, 0, 5) / 2;
+  const float react = reaction(br, m) / 2;
   return std::max(m.enemy_seen_at, m.teleported_at) > now - react;
 }
 
@@ -455,7 +461,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
   if (e == nullptr || w == nullptr) return;
   const float now = q3_brain_now(br);
-  const float react = q3_brain_trait(br, m, kTraitReaction, 0, 5);
+  const float react = reaction(br, m);
   if (m.enemy_seen_at > now - react || m.teleported_at > now - react) return;
   if (m.weapon_changed_at > now - 0.1f || m.throttle_wait_until > now) return;
   const float throttle = q3_brain_trait(br, m, kTraitFireThrottle);
