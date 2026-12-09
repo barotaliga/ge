@@ -7,6 +7,7 @@
 // ge:test tests/ragdoll_body_test.cpp
 #include "ragdoll/shapes.hpp"
 
+#include <cmath>
 #include <limits>
 
 #include "detail/vec.hpp"
@@ -127,6 +128,14 @@ Shape make_lump() {
   return s;
 }
 
+// A free end's ball grows to the skin bound near it, but to no more than this times the bone's
+// girth: 1.15 holds a sole's rim within a few hundredths of the height of the floor and keeps a
+// lying body from rolling on its feet.
+constexpr double kReachOverGirth = 1.15;
+
+// Passes of the capsule fit; the last only measures the radii.
+constexpr int32_t kCapsulePasses = 5;
+
 // The distance from `p` to the segment a..b.
 double segment_distance(const Vec3& p, const Vec3& a, const Vec3& b) {
   const Vec3 ab = sub(b, a);
@@ -137,6 +146,17 @@ double segment_distance(const Vec3& p, const Vec3& a, const Vec3& b) {
 }
 
 }  // namespace
+
+int32_t nearest_capsule(const Shape& shape, const Fit& fit, const Vec3& p) {
+  int32_t best = 0;
+  double best_d = std::numeric_limits<double>::max();
+  for (int32_t b = 0; b < shape.bones; ++b) {
+    const double d = segment_distance(p, fit.joint[shape.bone[b].a], fit.joint[shape.bone[b].b]) /
+                     fit.capsule[b];
+    if (d < best_d) best_d = d, best = b;
+  }
+  return best;
+}
 
 const Shape& biped() {
   static const Shape s = make_biped();
@@ -207,7 +227,66 @@ Fit fit_shape(const Shape& shape, std::span<const Vec3> points, const Frame& fra
     for (int32_t j = 0; j < shape.joints; ++j)
       if (n[j] > 0) f.joint[j] = mul(add(f.joint[j], mul(sum[j], 1.0 / n[j])), 0.5);
   }
-  // Each bone's thickness: the mean distance from its axis of the points nearest it.
+  // Capsule passes: every point goes to the bone it lies nearest as a share of that bone's
+  // capsule radius (a chest's flank is nearer the thin arm hanging beside it than the spine's axis,
+  // but far less deep in it), each bone is moved across its axis onto the middle of its points (its
+  // joints by the moves of every bone at them) and takes their mean distance as its radius. The
+  // first pass's radii come from the bones' masses: a bone's girth by the root of its
+  // share of the heaviest's, the heaviest a tenth of the height.
+  double heaviest = 0;
+  for (int32_t b = 0; b < shape.bones; ++b)
+    heaviest = shape.bone[b].mass > heaviest ? shape.bone[b].mass : heaviest;
+  for (int32_t b = 0; b < shape.bones; ++b)
+    f.capsule[b] =
+        heaviest > 0 ? 0.1 * f.height * std::sqrt(shape.bone[b].mass / heaviest) : 0.05 * f.height;
+  const double thin = 0.02 * f.height, thick = 0.3 * f.height;
+  std::array<int32_t, kMaxJoints> degree{};  // the bones meeting at each joint
+  for (int32_t b = 0; b < shape.bones; ++b) ++degree[shape.bone[b].a], ++degree[shape.bone[b].b];
+  for (int32_t pass = 0; pass < kCapsulePasses; ++pass) {
+    std::array<Vec3, kMaxBones> mid{};
+    std::array<double, kMaxBones> sum{}, far{};
+    std::array<int32_t, kMaxBones> n{};
+    for (const Vec3& p : points) {
+      const int32_t best = nearest_capsule(shape, f, p);
+      mid[best] = add(mid[best], p);
+      const Vec3 a = f.joint[shape.bone[best].a], e = f.joint[shape.bone[best].b];
+      const double d = segment_distance(p, a, e);
+      sum[best] += d;
+      // The reach counts the points alongside the bone and past a free end (a sole, a fist), not
+      // those round a joint it shares, which the next bone's ball holds.
+      const Vec3 ae = sub(e, a);
+      const double l2 = dot(ae, ae);
+      const double t = l2 > 0 ? dot(sub(p, a), ae) / l2 : 0.5;
+      const bool past_shared =
+          (t < 0 && degree[shape.bone[best].a] > 1) || (t > 1 && degree[shape.bone[best].b] > 1);
+      if (!past_shared) far[best] = d > far[best] ? d : far[best];
+      ++n[best];
+    }
+    const bool last = pass + 1 == kCapsulePasses;
+    std::array<Vec3, kMaxJoints> shift{};
+    std::array<int32_t, kMaxJoints> weight{};
+    for (int32_t b = 0; b < shape.bones; ++b) {
+      double t = n[b] > 0 ? sum[b] / n[b] : 0.05 * f.height;
+      f.capsule[b] = t < thin ? thin : t > thick ? thick : t;
+      f.reach[b] = far[b];
+      if (n[b] == 0 || last) continue;
+      // The middle of its points, less its part along the axis: the move across it.
+      const Vec3 a = f.joint[shape.bone[b].a], e = f.joint[shape.bone[b].b];
+      const Vec3 c = mul(mid[b], 1.0 / n[b]);
+      const Vec3 ae = sub(e, a);
+      const double l2 = dot(ae, ae);
+      const Vec3 off = sub(c, mad(a, ae, l2 > 0 ? dot(sub(c, a), ae) / l2 : 0));
+      for (const uint8_t j : {shape.bone[b].a, shape.bone[b].b}) {
+        shift[j] = mad(shift[j], off, n[b]);
+        weight[j] += n[b];
+      }
+    }
+    if (last) break;
+    for (int32_t j = 0; j < shape.joints; ++j)
+      if (weight[j] > 0) f.joint[j] = mad(f.joint[j], shift[j], 1.0 / weight[j]);
+  }
+  // Each bone's thickness, its girth in the body (its fins and contacts): the mean distance from
+  // its axis of the points nearest it, so a short bone buried in the trunk keeps the trunk's girth.
   std::array<double, kMaxBones> sum{};
   std::array<int32_t, kMaxBones> n{};
   for (const Vec3& p : points) {
@@ -221,9 +300,13 @@ Fit fit_shape(const Shape& shape, std::span<const Vec3> points, const Frame& fra
     ++n[best];
   }
   for (int32_t b = 0; b < shape.bones; ++b) {
-    double t = n[b] > 0 ? sum[b] / n[b] : 0.05 * f.height;
-    t = t < 0.02 * f.height ? 0.02 * f.height : t > 0.3 * f.height ? 0.3 * f.height : t;
-    f.thickness[b] = t;
+    const double t = n[b] > 0 ? sum[b] / n[b] : 0.05 * f.height;
+    f.thickness[b] = t < thin ? thin : t > thick ? thick : t;
+    // Its reach: the farthest of its capsule's points, so the ball at a free end holds the skin
+    // there (a sole's rim) out of the floor; at most a little past its girth, so a gun held in a
+    // hand does not swell the hand and a limb's end does not grow into a wheel the body rolls on.
+    const double cap = kReachOverGirth * f.thickness[b];
+    f.reach[b] = f.reach[b] < cap ? f.reach[b] : cap;
   }
   return f;
 }

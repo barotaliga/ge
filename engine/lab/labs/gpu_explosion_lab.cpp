@@ -6,7 +6,8 @@
 // sweep of the knobs, each at its two ends; a blast against the wall's foot (the wall and the
 // ground clip the ball pixel by pixel); the flash lighting the yard and the wall round a blast by
 // day, at dusk and at night (its flash a local light every frame); the scorch two blasts leave on
-// the floor and the wall's face, its embers and its soot; the eye inside a ball; the march's
+// the floor and the wall's face, its embers and its soot; blood bled before a blast, hidden by
+// its smoke behind it and seen in front of it; the eye inside a ball; the march's
 // steps 6, 10 and 16
 // beside each other; and with `--frames=N` N frames of the day sequence for an animation.
 // `--look=<id>` picks the preset the day, dusk and animation views draw and `--set=knob=value,...`
@@ -19,18 +20,21 @@
 // ge:summary Lab: explosions through their life, looks and knobs, clipping, steps, and their cost
 // ge:keywords lab gpu explosion fireball smoke sparks blast cost steps clip sequence animation
 // ge:keywords knobs preset rocket grenade flash local-light scorch decal marks embers night
-// ge:keywords picture software-adapter
+// ge:keywords picture software-adapter stain blood-under-smoke
 // ge:skill render labs
 // ge:test tests/render_explosion_test.cpp
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/heightfield.hpp"
+#include "detail/decals.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -45,6 +49,7 @@
 #include "render/post.hpp"
 #include "render/sky.hpp"
 #include "render/terrain.hpp"
+#include "render/view.hpp"
 
 namespace {
 
@@ -192,7 +197,7 @@ void run(gl::Lab& lab) {
     }
     placeholders(lab,
                  {"day", "dusk", "rocket-grenade", "presets", "knobs", "wall", "flash", "scorch",
-                  "inside", "field", "steps"},
+                  "stain", "inside", "field", "steps"},
                  w, h);
     return;
   }
@@ -388,6 +393,88 @@ void run(gl::Lab& lab) {
               "its embers glowing orange in the first second and a half (bright at night), then "
               "a soot mark with its cracks that stays once the smoke has cleared (by day; at "
               "night, with the fire out, it is as dark as the yard)",
+              {}},
+             sheet_of(pics, names, 4), Det::measured);
+  }
+
+  // THE STAIN UNDER THE SMOKE: blood on the floor before a blast goes off, one pool behind the
+  // blast's smoke as the eye sees it and one beside it, nearer the eye and clear of the smoke. The
+  // smoke hides the pool behind it as it hides the floor, and leaves the near one seen.
+  {
+    const gr::Blast b = blast_at(kMid, 0, kWallZ - 12, 47);
+    const double eye[4] = {kMid, 2.0, kWallZ - 22, -0.1};
+    const ge::detail::Vec3 behind{kMid, 0, kWallZ - 8.5}, before{kMid - 3.2, 0, kWallZ - 17.5};
+    const auto stain_at = [](ge::detail::Vec3 at, double size, uint32_t variant) {
+      ge::detail::DecalAt d;
+      d.at = at;
+      d.size_m = size;
+      d.kind = ge::detail::DecalKind::blood_pool;
+      d.variant = variant;
+      d.now_s = -1;  // bled a second before the blast
+      d.life_s = -1;
+      return d;
+    };
+    const std::vector<ge::detail::DecalAt> stains = {stain_at(behind, 1.6, 1),
+                                                     stain_at(before, 1.2, 2)};
+    const std::vector<double> at = {0.15, 0.6, 1.5, 3.0};
+    s.stains = stains;
+    std::vector<gl::Picture> pics = sequence_of(*device, s, {b}, at, eye, 0.6, settle);
+    std::vector<std::string> names;
+    names.reserve(at.size());
+    for (const double m : at) names.push_back(fixed(m, 2) + " S");
+    // How much of each pool still shows at 1.5 s: the picture's change over a box round it made by
+    // the pool, under the smoke over in the clear (the same view with no blast). 0: hidden; 1: as
+    // seen with no smoke.
+    const gr::FrameView v = eye_at(eye[0], eye[1], eye[2], eye[3], 0.6, 1.5, 0);
+    const gr::CameraMatrices cam = gr::camera_matrices(v, double(w) / double(h));
+    const auto pixel_of = [&](ge::detail::Vec3 p) {
+      const float r[4] = {float(p.x - eye[0]), float(p.y - eye[1]), float(p.z - eye[2]), 1};
+      float c[4] = {0, 0, 0, 0};
+      for (int row = 0; row < 4; ++row)
+        for (int k = 0; k < 4; ++k) c[row] += cam.view_proj.m[k * 4 + row] * r[k];
+      return std::pair{int((c[0] / c[3] * 0.5 + 0.5) * w), int((0.5 - c[1] / c[3] * 0.5) * h)};
+    };
+    const auto change = [&](const gl::Picture& a, const gl::Picture& z, ge::detail::Vec3 p) {
+      const auto [cx, cy] = pixel_of(p);
+      double sum = 0;
+      int n = 0;
+      for (int y = std::max(cy - 4, 0); y <= std::min(cy + 4, a.height - 1); ++y)
+        for (int x = std::max(cx - 6, 0); x <= std::min(cx + 6, a.width - 1); ++x, ++n)
+          for (int k = 0; k < 3; ++k) {
+            const size_t i = (size_t(y) * size_t(a.width) + size_t(x)) * 4 + size_t(k);
+            sum += std::abs(double(a.rgba[i]) - double(z.rgba[i]));
+          }
+      return n > 0 ? sum / n : 0;
+    };
+    // The frame's cost on the GPU at 1.5 s with both pools (the marks' pass apart from the
+    // beams' since the stain view landed): its span, the median of 31.
+    {
+      std::vector<double> t;
+      t.reserve(31);
+      for (int k = 0; k < 31; ++k) t.push_back(draw(*device, s, v, {b}, 0).span_ms);
+      std::sort(t.begin(), t.end());
+      lab.metric("stain.frame-gpu", t[15], "ms", Det::measured);
+    }
+    const std::vector<double> one = {1.5};
+    const gl::Picture smoke = sequence_of(*device, s, {b}, one, eye, 0.6, settle)[0];
+    const gl::Picture clear = sequence_of(*device, s, {}, one, eye, 0.6, settle)[0];
+    s.stains.clear();
+    const gl::Picture smoke_bare = sequence_of(*device, s, {b}, one, eye, 0.6, settle)[0];
+    const gl::Picture clear_bare = sequence_of(*device, s, {}, one, eye, 0.6, settle)[0];
+    for (const auto& [name, p] : {std::pair{"behind", behind}, std::pair{"before", before}}) {
+      const double seen = change(clear, clear_bare, p);
+      lab.metric(std::string("stain.") + name + "-seen",
+                 seen > 0 ? change(smoke, smoke_bare, p) / seen : 0, "ratio", Det::measured);
+    }
+    lab.shot({"stain",
+              "BLOOD UNDER THE SMOKE",
+              "Two pools of blood bled on the floor a second before a blast goes off 10 m ahead: "
+              "one 3.5 m beyond the blast, seen through its smoke, and one nearer the eye and to "
+              "its left, clear of it; by day at 0.15, 0.6, 1.5 and 3 s. The pools are the beams "
+              "pass's paint (render/marks.hpp), drawn before the particles and the explosions so "
+              "the smoke lies over them.",
+              "the far pool hidden by the smoke as the floor round it is, showing again as the "
+              "smoke thins by 3 s; the near pool dark red at every moment",
               {}},
              sheet_of(pics, names, 4), Det::measured);
   }

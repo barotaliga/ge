@@ -38,15 +38,22 @@ struct ClassicConsole {
   // the game's own drawn.
   std::string back_name = "conback";
   std::function<bool(std::string_view name, ge::ui::Image* out)> read_back;
+  // The game's own background as it moves (ClassicArt::console_back_at); null: it stands.
+  std::function<void(double time_s, ge::ui::Image& out)> back_at;
 
   bool on() const { return font.loaded(); }
   // The background drawn now: the named one once read, else `back`.
   const ge::ui::Image* background() const;
+  // The same at `time_s`: the game's own drawn anew where it moves (at most once a display
+  // refresh's worth of time), a named one or a still one as `background` has it.
+  const ge::ui::Image* background_at(double time_s) const;
 
  private:
   mutable std::string read_name_ = "conback";  // the name `own_back_` was last read for
   mutable bool read_ok_ = false;
   mutable ge::ui::Image own_back_;
+  mutable ge::ui::Image moving_back_;  // `back_at`'s last picture
+  mutable double moving_at_ = -1;      // and when it was of
 };
 
 // The console's look from `art` (which must outlive `out`: the background is a view into it).

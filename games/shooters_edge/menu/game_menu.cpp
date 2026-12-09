@@ -869,7 +869,17 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     asked.accept = in.letter == 'y';
     asked.back = in.letter == 'n';
   }
-  const std::vector<ui::MenuEvent> events = main_.input(asked, hits_);
+  // ENTER on a pick that names a page opens it (a place's bot picked by its head), where the
+  // arrows still step through the picks.
+  std::vector<ui::MenuEvent> events;
+  if (const ui::Item* pick = main_.focused(); asked.accept && pick != nullptr &&
+                                              pick->kind == ui::ItemKind::choice &&
+                                              !pick->opens.empty() && !pick->disabled) {
+    events.push_back({ui::EventKind::activated, main_.top().id, pick->id});
+    main_.open(pick->opens, &events);
+    asked.accept = false;
+  }
+  for (ui::MenuEvent& e : main_.input(asked, hits_)) events.push_back(std::move(e));
   dress_quit(host);
   cue(ui::menu_cue(events, moved()));
   for (const ui::MenuEvent& e : events) {

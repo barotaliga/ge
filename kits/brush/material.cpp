@@ -937,6 +937,7 @@ bool join_first_two(Material& m, const MaterialOptions& options) {
 }
 
 void finish(Material& m, const MaterialOptions& options) {
+  if (options.pace_of) m.pace = options.pace_of(m);
   if (m.sky) m.sort = sort_class::kSky;
   if (m.polygon_offset && m.sort == 0) m.sort = sort_class::kDecal;
   for (Stage& s : m.stages) {

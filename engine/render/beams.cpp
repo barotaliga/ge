@@ -261,7 +261,7 @@ void prepare_beams(gpu::Device& device, Beams& beams, std::span<const BeamDraw> 
 
 void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                  const wgpu::BindGroup& frame) {
+                  const wgpu::BindGroup& frame, BeamParts parts) {
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -276,16 +276,17 @@ void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRe
   desc.colorAttachmentCount = 2;
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "beams");
+  wgpu::RenderPassEncoder pass =
+      rec.render(encoder, desc, parts == BeamParts::burns ? "burns" : "beams");
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, beams.group);
   // The pass runs every frame (its row in the table), drawing only what this frame has.
-  if (beams.burn_count > 0) {
+  if (beams.burn_count > 0 && parts != BeamParts::ribbons) {
     pass.SetPipeline(pipelines.render(beams.p_burn));
     pass.Draw(beams.burn_count);
     ++rec.current().draws;
   }
-  if (beams.seg_count > 0) {
+  if (beams.seg_count > 0 && parts != BeamParts::burns) {
     pass.SetPipeline(pipelines.render(beams.p_beam));
     pass.Draw(6, beams.seg_count);
     ++rec.current().draws;

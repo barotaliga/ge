@@ -1,6 +1,6 @@
 // Quake III Arena's effects (games/shooters_edge/q3/client/q3_effects.hpp): each event's effect, a
 // burst's mark stamped once, its light whole then fading, an effect's age and end, a clock run
-// back.
+// back, a paced burst's light ending with its fireball, a glided one's at the drawn moment.
 //
 // ge:summary Tests Quake III Arena's effects from events
 // ge:keywords test q3 effects burst mark rail-trail blood plum
@@ -127,4 +127,44 @@ TEST(a_spread_is_listed_once_and_a_clock_run_back_drops_the_later_born) {
   Q3Scene back;
   q3_effects_show(live, 1500, back);
   CHECK(back.effects.empty() && live.empty());
+}
+
+// A rocket's light at the pace its fireball is drawn at (1.6 in the modern look): whole for the
+// first half of the ball's 625 ms, gone when it ends; pace 1 keeps the burst's own second.
+TEST(a_paced_burst_s_light_ends_with_its_fireball) {
+  std::vector<Q3LiveEffect> live;
+  Q3EffectAsk ask;
+  ask.event = gc::kQ3EvMissileMiss, ask.weapon = gc::kQ3RocketLauncher;
+  q3_effects_start(ask, 1000, live);
+  const auto at = [&](int32_t now) {
+    Q3Scene s;
+    q3_effects_show(live, now, s);
+    CHECK(s.effects.size() == 1 && s.lights.size() == 1 && s.lights[0].effect == 0);
+    CHECK(s.effects[0].light_reach == 300.0f);
+    CHECK(q3_effect_light_reach(s.effects[0]) == s.lights[0].reach);
+    return s.effects[0];
+  };
+  const float pace = 1.6f;
+  CHECK(q3_effect_light_reach(at(1250), pace) == 300.0f);                    // 0.4 of the ball
+  CHECK(std::fabs(q3_effect_light_reach(at(1500), pace) - 120.0f) < 0.01f);  // 0.8 of it
+  CHECK(q3_effect_light_reach(at(1625), pace) == 0.0f);  // the ball's last frame
+  CHECK(q3_effect_light_reach(at(1900), pace) == 0.0f);
+  CHECK(q3_effect_light_reach(at(1750)) == 150.0f);  // pace 1: the burst's own second
+}
+
+// Drawn between two scenes, a burst's light is as bright as its effect at the drawn moment.
+TEST(a_glided_burst_s_light_follows_the_drawn_moment) {
+  std::vector<Q3LiveEffect> live;
+  Q3EffectAsk ask;
+  ask.event = gc::kQ3EvMissileMiss, ask.weapon = gc::kQ3RocketLauncher;
+  q3_effects_start(ask, 1000, live);
+  Q3Scene from, scene;
+  from.time_ms = 1500, scene.time_ms = 1750;
+  q3_effects_show(live, 1500, from);
+  q3_effects_show(live, 1750, scene);
+  CHECK(scene.lights.size() == 1 && scene.lights[0].reach == 150.0f);
+  q3_scene_glide(from, 0.5f, scene);  // drawn at 1625: 0.625 of its life
+  CHECK(std::fabs(scene.effects[0].age - 0.625f) < 1e-5f);
+  CHECK(std::fabs(scene.lights[0].reach - 225.0f) < 0.01f);
+  CHECK(q3_effect_light_reach(scene.effects[0], 1.6f) < 0.01f);  // its paced ball is over
 }

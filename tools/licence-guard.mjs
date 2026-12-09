@@ -32,7 +32,7 @@
 // ge:keywords lift, licence, gpl, hook, pre-tool-use, taint, read-marker, one-licence-per-session
 // ge:keywords transcript, sweep, guard
 // ge:skill lift
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -353,9 +353,27 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
 }
 const asRecord = (f, via) => ({ licence: f.licence, source: f.source, via, path: f.path });
 
+// The checkout a session works in, when it is another checkout of this repository than the one
+// whose guard the hook ran (a worktree under .claude/worktrees: the hook's command names the
+// project's own checkout). Its guard decides instead, so its record and its changed files are
+// the ones that bind: sessions in separate worktrees never share a record.
+function otherCheckout(cwd) {
+  const top = cwd && gitRoot(resolve(cwd));
+  if (!top || resolve(top) === ROOT || !sameRepo(top)) return null;
+  const guard = join(top, "tools/licence-guard.mjs");
+  return existsSync(guard) ? guard : null;
+}
+
 function hook() {
-  let ev;
-  try { ev = JSON.parse(readFileSync(0, "utf8")); } catch { return 0; }
+  let raw, ev;
+  try { raw = readFileSync(0, "utf8"); ev = JSON.parse(raw); } catch { return 0; }
+  const there = process.env.GE_GUARD_DELEGATED ? null : otherCheckout(ev.cwd);
+  if (there) {
+    const r = spawnSync(process.execPath, [there, "hook"], { input: raw, encoding: "utf8", env: { ...process.env, GE_GUARD_DELEGATED: "1" } });
+    process.stdout.write(r.stdout ?? "");
+    process.stderr.write(r.stderr ?? "");
+    return 0;
+  }
   const out = judge(ev.tool_name, ev.tool_input, ev.cwd || process.cwd());
   if (out.record) addReads(out.record.map((f) => asRecord(f, "hook")));
   if (out.decision === "deny")

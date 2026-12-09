@@ -426,10 +426,10 @@ meta sv_modern 0 ""                                                  // off: eac
 - **Turning one off restores.** The members it set go back to what the layers under it say.
 - **Nesting** is a level including another meta-cvar's level; a cycle is refused when the meta is
   declared, naming the loop.
-- **Visible.** `--explain` names the meta-cvar behind every value it set; `cvarlist` marks meta
+- **Visible.** `--explain` names the meta-cvar behind every value it set; `cvarlist` marks macro
   cvars; `help sv_modern` lists each level's members.
 
-This lives in `engine/console` (`Cvars::add_meta`, the `meta` command; each cvar keeps the value
+This lives in `engine/console` (`Cvars::add_meta`, the `macro` command; each cvar keeps the value
 under the metas, the meta that set it and whether anything explicit did), so a client's settings
 can use it too (a "competitive" switch for the HUD). The first is `sv_modern`, declared beside the
 network's cvars (`engine/net/net_cvars.cpp`): 1 is `sv_fps 120; sv_maxupdaterate 120;

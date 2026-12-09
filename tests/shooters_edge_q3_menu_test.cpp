@@ -681,6 +681,62 @@ TEST(game_server_offers_the_limits_of_the_game_type_picked) {
 // GAME SERVER's BOTS: the skill and the eleven places beside the player's, the arena's own bots
 // at first (open places to the eighth, the rest shut), a team game's sides by halves; START hands
 // the game's own server the lines that seat them once the map is up.
+// SELECT BOT: ENTER on a place opens the bots by head with the place's own picked and the
+// others' marked seated; a head picked and ACCEPT seat it there and go back.
+TEST(select_bot_seats_a_places_bot_picked_by_its_head) {
+  const std::string bots =
+      "{ name Sarge }\n{ name Grunt }\n{ name Major }\n{ name Visor }\n{ name Anarki }\n";
+  const std::string arenas = "{ map \"q3dm1\" bots \"anarki sarge\" type \"ffa\" }\n";
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"scripts/bots.txt", std::vector<uint8_t>(bots.begin(), bots.end())},
+      {"scripts/arenas.txt", std::vector<uint8_t>(arenas.begin(), arenas.end())}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pak0.pak", pak, "baseq3", &error), error);
+  World w;
+  for (const char* name : {"sv", "map", "hostdedicated", "stopdedicated"}) w.command(name);
+  ge::console::Cvars server(true);
+  for (const char* name : {"fraglimit", "timelimit", "g_gametype", "maxclients"})
+    server.add({.name = name, .fallback = "0"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con,
+                .server = &server,
+                .maps = {"q3dm1"},
+                .table = &sm::q3_menu(),
+                .files = &sp};
+  g.show(host, "host");
+  Menu& m = g.main();
+  m.open("hostbots");
+  sm::apply_event({.kind = EventKind::opened, .page = "hostbots", .item = ""}, m, host);
+  Page& places = *m.page("hostbots");
+  for (size_t i = 0; i < places.items.size(); i++)
+    if (places.items[i].id == "slot1") places.focus = static_cast<int>(i);
+  CHECK(item(m, "hostbots", "slot1")->opens == "selectbot");
+  MenuInput in;
+  in.accept = true;
+  g.update(in, false, host, 0.016);
+  CHECK(m.top().id == "selectbot");
+  CHECK(m.top().title == "SELECT BOT");
+  CHECK(item(m, "selectbot", "pick1")->text == "Anarki");
+  CHECK(item(m, "selectbot", "pick5")->text == "Visor");
+  CHECK(item(m, "selectbot", "pick6")->text.empty() && item(m, "selectbot", "pick6")->disabled);
+  CHECK(item(m, "selectbot", "prev")->disabled && item(m, "selectbot", "next")->disabled);
+  const sm::Q3BotsShown& shown = sm::q3_bots_shown();
+  CHECK(shown.picked == "Anarki");
+  CHECK(shown.seated == std::vector<std::string>{"Sarge"});
+  CHECK(shown.heads.size() == 16 && shown.heads[2].second == "Major");
+  sm::apply_event({.kind = EventKind::activated, .page = "selectbot", .item = "pick3"}, m, host);
+  CHECK(shown.picked == "Major" && !item(m, "selectbot", "accept")->disabled);
+  sm::apply_event({.kind = EventKind::activated, .page = "selectbot", .item = "accept"}, m, host);
+  CHECK(m.top().id == "hostbots");
+  const Item* first = item(m, "hostbots", "slot1");
+  CHECK(first->choices[static_cast<size_t>(first->choice)] == "Major");
+}
+
 TEST(game_server_seats_bots_by_name_skill_and_side) {
   const std::string bots =
       "{ name Sarge }\n{ name Grunt }\n{ name Major }\n{ name Visor }\n{ name Anarki }\n";
