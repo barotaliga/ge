@@ -641,6 +641,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     r.own_server = r.standing = false;
     const std::string& words = dropped.empty() ? refused : dropped;
     r.why = words.empty() ? "the connection was lost" : words;
+    // The reason waits for the main page, which shows it over the root until a key is pressed.
+    if (r.told) r.told("com_errorMessage", r.why);
     remote_disconnect(r);
     return RemoteStep::dropped;
   }
