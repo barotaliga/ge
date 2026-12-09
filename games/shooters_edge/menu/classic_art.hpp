@@ -54,7 +54,10 @@ struct ClassicArt {
   // picture `conback`. Empty: the console takes `glyphs` in the classic colours.
   ge::ui::Image console_glyphs;
   std::optional<ge::ui::ConsoleStyle> console_style;
-  float console_glyph_width = 1;       // a console letter's width, a share of its cell's height
+  float console_glyph_width = 1;  // a console letter's width, a share of its cell's height
+  // A console background that moves (Quake III's, whose layers slide and ripple): `conback` drawn
+  // anew for a moment of the wall clock, in seconds, into an image of its size. Null: it stands.
+  std::function<void(double time_s, ge::ui::Image& out)> console_back_at;
   std::array<uint8_t, 768> palette{};  // the pack's palette, RGB a colour (the scoreboard's fills)
   float density = 1;  // picture pixels a classic pixel: 1 the pack's own, 4 enhanced
   // Classic px a glyph is wide on the screen (each is 8 tall): 8, or less for a look whose

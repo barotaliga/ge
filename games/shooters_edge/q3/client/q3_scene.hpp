@@ -83,6 +83,10 @@ struct Q3SceneFigure {
   bool friend_of_viewer = false;
   // ms since a shot left the weapon; 0 in the one scene the shot is new to; -1: none known.
   int32_t fired_ms = -1;
+  // The shot's own stamp (when it left the weapon on the clock it was heard by; 0 none known):
+  // the scenes glided between two snapshots share the newest's `fired_ms`, so a drawer that throws
+  // something once a shot keys it by this, never by the drawn moment.
+  int32_t shot_stamp = 0;
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the

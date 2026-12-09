@@ -136,7 +136,7 @@ Q3GibDrips q3_gib_drips(int32_t from_ms, int32_t to_ms) {
 }
 
 Q3Shells q3_shells_thrown(int32_t weapon, const Vec3f& at, const Vec3f& view, int32_t now_ms,
-                          int32_t lie_ms, bool wet, uint32_t seed) {
+                          int32_t lie_ms, bool wet, uint32_t seed, const Vec3f& carry) {
   Q3Shells out;
   const bool one = weapon == gc::kQ3Machinegun;
   if ((!one && weapon != gc::kQ3Shotgun) || lie_ms <= 0) return out;
@@ -154,7 +154,8 @@ Q3Shells q3_shells_thrown(int32_t weapon, const Vec3f& at, const Vec3f& view, in
     const float ahead = one ? 0.0f : about(60, 60);
     const float right = one ? about(50, 40) : about(n == 0 ? -40.0f : 40.0f, 10);
     const float up = about(100, 50);
-    shell.speed = (way.forward * ahead + way.right * right + way.up * up) * slowed;
+    // Its throw, slowed in water, on top of the shooter's own speed.
+    shell.speed = (way.forward * ahead + way.right * right + way.up * up + carry) * slowed;
     shell.from = shell.seen =
         at + way.forward * 8.0f + way.right * (one ? 4.0f : 0.0f) + way.up * 24.0f;
     // The machinegun's has been on its way for up to 15 ms already.

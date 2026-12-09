@@ -11,8 +11,11 @@
 // ge:keywords bot-skill bot_enable bot_minplayers
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_bots_test.cpp
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooterbots/map_nav.hpp"
@@ -76,17 +79,47 @@ ge::shooterbots::AimSkill aim_of(float skill) {
   return skill < 3.5f ? ge::shooterbots::AimSkill::average : ge::shooterbots::AimSkill::expert;
 }
 
+// A skill as `addbot` takes it: a number from 1 to 5, or the menu's words for them (I CAN WIN,
+// BRING IT ON, HURT ME PLENTY, HARDCORE, NIGHTMARE, and novice, average, expert); 0 for any other
+// word, such as a bot's name.
+float skill_of_word(const std::string& word) {
+  struct Named {
+    const char* word;
+    float skill;
+  };
+  static constexpr Named kNamed[] = {{"novice", 2},   {"easy", 1},     {"average", 3},
+                                     {"medium", 3},   {"hard", 4},     {"expert", 4},
+                                     {"hardcore", 4}, {"nightmare", 5}};
+  const auto same = [&word](std::string_view named) {
+    return word.size() == named.size() &&
+           std::equal(word.begin(), word.end(), named.begin(), [](char a, char b) {
+             return std::tolower(static_cast<unsigned char>(a)) == b;
+           });
+  };
+  for (const Named& n : kNamed)
+    if (same(n.word)) return n.skill;
+  char* end = nullptr;
+  const float number = std::strtof(word.c_str(), &end);
+  return end != word.c_str() && *end == '\0' && number >= 1 && number <= 5 ? number : 0.0f;
+}
+
 bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
           std::string& error) {
-  const server::Q3Server& q = *server::q3_of(rules);
-  const std::vector<std::string> w = words_of(line);
-  if (w.empty()) {
-    error = "Usage: addbot <botname> [skill 1-5] [team] [msec delay] [altname]";
-    return false;
-  }
+  server::Q3Server& q = *server::q3_of(rules);
+  std::vector<std::string> w = words_of(line);
   if (!server::q3_bots_enabled(q)) {
     error = "Bots are turned off on this server (bot_enable is 0).";
     return false;
+  }
+  // No name, or a skill first (`addbot`, `addbot expert`, `addbot 5`): a bot of the roster no
+  // one plays yet, at that skill.
+  if (w.empty() || skill_of_word(w[0]) != 0.0f) {
+    std::string name = server::q3_bot_unseated(q, -1);
+    if (name.empty()) {
+      error = "Every bot in the bots' list is already playing.";
+      return false;
+    }
+    w.insert(w.begin(), std::move(name));
   }
   const std::vector<server::Q3BotInfo> roster = server::q3_roster_of(q);
   const server::Q3BotInfo* bot = server::q3_bot_named(roster, w[0]);
@@ -98,7 +131,7 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
     error = "The bot " + bot->name + " has no character file.";
     return false;
   }
-  float skill = w.size() > 1 ? std::strtof(w[1].c_str(), nullptr) : 0.0f;
+  float skill = w.size() > 1 ? skill_of_word(w[1]) : 0.0f;
   if (skill == 0.0f) skill = 4.0f;
   out.skill = aim_of(skill);
   out.info = server::q3_bot_info(*bot, skill, w.size() > 4 ? std::string_view(w[4]) : "");

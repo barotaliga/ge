@@ -457,19 +457,23 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       plums_.push_back(plum);
     }
   }
-  // A shell or two from the breech of each shot new to this scene (the same scene drawn again
-  // throws none).
+  // A shell or two from the breech of each shot new to this scene, once a shot: every scene
+  // glided between the same two snapshots lists it as new, so the shot is known by its stamp (by
+  // the drawn moment where it has none).
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0) continue;
-    int32_t& last = shelled_ms_[fig.entity];
-    if (last == now_ms_) continue;
-    last = now_ms_;
+    const int32_t shot = fig.shot_stamp != 0 ? fig.shot_stamp : now_ms_;
+    if (const auto had = shelled_ms_.find(fig.entity);
+        had != shelled_ms_.end() && had->second == shot)
+      continue;
+    shelled_ms_[fig.entity] = shot;
     const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
     const float breech[3] = {fig.origin.x, fig.origin.y, fig.origin.z + 24};
     const bool wet =
         world_ != nullptr && (uint32_t(world_->contents(breech)) & uint32_t(gc::kQ3Water)) != 0;
+    const Vec3f carry{fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
     const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
-                                             wet, chance(fig.origin, now_ms_));
+                                             wet, chance(fig.origin, now_ms_), carry);
     for (uint32_t n = 0; n < thrown.count; ++n) {
       if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
       shells_.push_back(thrown.shells[n]);
