@@ -228,7 +228,7 @@ V3 origin_of(const br::Entity& e) {
 int32_t entity_kind(const br::Map& m, const br::Entity& e) {
   const std::string& cls = e.get("classname");
   if (cls == "func_wall" || cls == "func_static") return gc::kQ3Solid;
-  if (cls == "func_door") return kMover;
+  if (cls == "func_door" || cls == "func_door_rotating") return kMover;
   if (cls == "trigger_push") return gc::kQ3JumpPad;
   if (cls == "trigger_teleport") return gc::kQ3Teleporter;
   if (cls == "trigger_hurt") return gc::kQ3Lava;
