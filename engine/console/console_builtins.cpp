@@ -16,6 +16,7 @@
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "console/type.hpp"
 #include "core/safe_path.hpp"
 
 namespace ge::console {
@@ -382,7 +383,8 @@ void register_builtin_commands(Console& con) {
                     else
                       c.print("Usage: help <name>: what a setting, command or alias is");
                   });
-  con.set_command_related("help", "cvarlist cmdlist");
+  con.set_command_related("help", "cvarlist cmdlist type");
+  add_type_command(con);
 }
 
 void add_recipe_commands(Console& con) {
