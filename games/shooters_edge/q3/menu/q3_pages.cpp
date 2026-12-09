@@ -52,6 +52,7 @@
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
+#include "shooters_edge/q3/menu/q3_credits.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -545,7 +546,7 @@ constexpr Entry kQ3[] = {
 
     // EXIT asks first.
     {.page = "quit", .id = "ask", .text = "EXIT GAME?", .kind = ItemKind::label},
-    row(Order{"quit", "yes", "YES", "quit", "quit", "Quit the game."}),
+    row(Order{"quit", "yes", "YES", "menu_own credits", "menu_own", "Quit the game."}),
     {.page = "quit", .id = "no", .text = "NO", .kind = ItemKind::back},
 };
 
@@ -921,7 +922,7 @@ const MenuTable& q3_menu() {
                                .game = "q3",
                                .figures = &q3_figure_book(),
                                .look = &q3_look(),
-                               .own_screen = &q3_postgame_screen(),
+                               .own_screen = &q3_own_screens(),
                                .host_map = host_offers,
                                .fill = fill_pages};
   return table;
