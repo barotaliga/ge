@@ -86,6 +86,8 @@ class Q3MeshList {
   std::span<const brush::app::PlacedMesh> placed();
   // What a draw must have room for to take this list (`create_material_draw`).
   brush::app::MeshRoom room() const;
+  // How many meshes it holds so far.
+  size_t size() const { return meshes_.size(); }
 
   // A mesh opened for `vertex_count` vertices and `index_count` indices, which the caller
   // fills through the two spans.
