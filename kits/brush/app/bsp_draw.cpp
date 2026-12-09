@@ -195,8 +195,8 @@ bool soft_scene(const Scene& scene) {
 WorldLook world_look(const BspDraw& d) {
   const GpuBsp& u = d.staged;
   if (u.info[0] > 0.5f) {
-    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake) with no weather.
-    return u.info[1] == 1.0f && u.weather[0] < 0.5f ? WorldLook::lit : WorldLook::modern;
+    // Lit in real time (`info.y` 1 exactly: neither the lightmaps nor the rebake).
+    return u.info[1] == 1.0f ? WorldLook::lit : WorldLook::modern;
   }
   return u.soft[0] > 0.5f ? WorldLook::soft : WorldLook::gl;
 }
@@ -1427,23 +1427,15 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.staged.sun_caster.info[2] = d.sun_caster ? 1.0f : 0.0f;
   d.frame_jobs.back() = d.staged.sun_caster;
   d.staged.ortho[1] = ortho_job(down, centre, radius, radius);
-  // The fall's: along the way the rain and the snow come, kept off the level (a gale's snow
-  // driven near flat still comes from the sky).
-  double fall[3] = {o.fall[0], std::min(o.fall[1], -0.26), o.fall[2]};
-  const double fl = std::sqrt(fall[0] * fall[0] + fall[1] * fall[1] + fall[2] * fall[2]);
-  for (double& c : fall) c /= fl;
-  d.staged.ortho[2] = ortho_job(fall, centre, radius, radius);
   for (uint32_t k = 0; k < kOrthos; ++k)
     d.frame_jobs[size_t(kMaxShadowed) * 6 + k] = d.staged.ortho[k];
-  set4(d.staged.weather, o.weather && o.mode == Mode::v2 ? 1 : 0, std::clamp(o.raining, 0.0, 1.0),
-       std::clamp(o.spread, 0.0, 1.0), std::max(o.glow, 0.0));
-  // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the
-  // zenith's and the fall's under weather), drawn only when their camera moved.
+  set4(d.staged.glow, std::max(o.glow, 0.0), 0, 0, 0);
+  // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
+  // for its fog), drawn only when their camera moved.
   {
     const bool v2_lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
-    const bool weather_on = o.mode == Mode::v2 && o.weather;
     const bool fog_sun = o.mode == Mode::v2 && o.fog_sun;
-    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights || weather_on, weather_on};
+    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights};
     for (uint32_t k = 0; k < kOrthos; ++k) {
       const bool same = d.ortho_held[k] && same_job(d.ortho_drawn[k], d.staged.ortho[k]);
       d.ortho_fresh[k] = need[k] && !same;
@@ -1637,8 +1629,7 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, instance);
   };
   // Only the maps prepare_bsp found stale: the lights new to a slot, the orthographic cameras
-  // that moved (the zenith's also for the lightning, and the fall's, with the weather on); timed
-  // together as "bsp.shadows".
+  // that moved; timed together as "bsp.shadows".
   const int cube_passes = lights ? int(d.fresh_slots.size()) * 6 : 0;
   const int caster_passes = lights && (d.caster_lights > 0 || d.sun_caster) ? 1 : 0;
   int parts = cube_passes + caster_passes;
@@ -1670,10 +1661,10 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
       for (const int slot : d.fresh_slots)
         for (int f = 0; f < 6; ++f)
           shadow_pass(d.cube_layers[size_t(slot) * 6 + size_t(f)], uint32_t(slot * 6 + f), true);
-    // An orthographic map (the sun's, the zenith's, the fall's) sees its level's sky only through
+    // An orthographic map (the sun's, the zenith's) sees its level's sky only through
     // the sky faces: the solid faces' depth, the sky faces that stand nearer marking the stencil,
     // and every texel left unmarked shut at the near plane (kOrthoFormat). A closed level has no
-    // sky anywhere, so no light from it and no weather; its seams and cracks let none in.
+    // sky anywhere, so no light from it; its seams and cracks let none in.
     const auto ortho_pass = [&](const wgpu::TextureView& view, uint32_t job) {
       wgpu::RenderPassDepthStencilAttachment depth{};
       depth.view = view;
@@ -1975,24 +1966,6 @@ void encode_bsp_veil(const BspDraw& d, const gpu::PipelineSet& pipelines,
   pass.Draw(3);
   ++rec.current().draws;
   pass.End();
-}
-
-r::PrecipShelter bsp_shelter(const BspDraw& d) {
-  r::PrecipShelter h;
-  h.maps = d.orthos_view;
-  h.layer = 2;
-  const GpuJob& j = d.staged.ortho[2];
-  for (int k = 0; k < 3; ++k) {
-    h.o[k] = j.o[k];
-    h.x[k] = j.x[k];
-    h.y[k] = j.y[k];
-    h.z[k] = j.z[k];
-  }
-  h.half = j.o[3];
-  h.depth = j.info[1];
-  h.size = kOrthoSize;
-  h.spread = d.staged.weather[2];
-  return h;
 }
 
 }  // namespace ge::brush::app

@@ -571,7 +571,6 @@ constexpr PageTitle kQ3Pages[] = {
     {"sound", "SOUND"},
     {"prefs", "GAME OPTIONS"},
     {"remix", "CLASSIC REMIX"},
-    {"r_weather", "WEATHER"},
     {"server", "SERVER INFO"},
     {"quit", "EXIT GAME"},
     {"team", "START"},

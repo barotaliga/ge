@@ -874,8 +874,8 @@ void run(gl::Lab& lab) {
     // open level floor ahead, at noon. A map with no sun up or no such place has no view.
     {
       // At noon, the sun high enough to reach a floor between a map's walls.
-      const double was_hour = look.weather.hour;
-      look.weather.hour = 13;
+      const double was_hour = look.air.hour;
+      look.air.hour = 13;
       double sun_e[3] = {0, -1, 0};  // no device, no frame: no sun
       if (frame) cl::world_sun(*frame, base, sun_e);
       const double sun_m[3] = {sun_e[0], sun_e[2], sun_e[1]};  // the map's: z up
@@ -929,7 +929,7 @@ void run(gl::Lab& lab) {
       else
         lab.note("no place in the sun on " + map_name +
                  " (the sun up: " + (sun_m[2] > 0.1 ? "yes" : "no") + ")");
-      look.weather.hour = was_hour;
+      look.air.hour = was_hour;
     }
     body.origin = was_at;
     body.angles = was_angles;

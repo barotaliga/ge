@@ -1,7 +1,7 @@
 // The modern look's extra passes in the window (world_extras.hpp).
 //
-// ge:summary The window's water, lava, slime, flames and weather passes, each behind its switch
-// ge:keywords world-extras water liquids flames weather precip switches create_extras
+// ge:summary The window's water, lava, slime and flames passes, each behind its switch
+// ge:keywords world-extras water liquids flames wind switches create_extras
 // ge:skill render shooter classicenhance
 #include "shooters_edge/client/world_extras.hpp"
 
@@ -16,7 +16,6 @@
 #include "render/flame.hpp"
 #include "render/liquid.hpp"
 #include "render/liquid_wade.hpp"
-#include "render/precip.hpp"
 #include "render/underwater.hpp"
 #include "render/water.hpp"
 #include "shooter/server.hpp"
@@ -39,7 +38,7 @@ constexpr double kWaterLevelReachM = 0.5;
 struct WorldExtras {
   const ba::Scene* scene = nullptr;
   const ge::classic::Switches* on = nullptr;
-  const ba::WeatherCvars* weather = nullptr;
+  const ba::AirCvars* air = nullptr;
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
   ba::LiquidRows rows;
@@ -81,22 +80,17 @@ struct WorldExtras {
   std::vector<gr::Flame> mark_fires;  // this frame's hot marks' (burn_extras)
   ba::FireLook fire_look;             // this frame's: bonfires or not, the wind
   double sparks_t = -1;               // the time the last sparks were thrown to (< 0: none yet)
-  gr::Precip precip;
-  ba::WeatherState state;
-  ba::WeatherFrame now;
-  bool raining = false;               // this frame's weather is on and switched on
   std::vector<gr::LiquidStir> stirs;  // this frame's (stir_extras)
 };
 
 void WorldExtrasDeleter::operator()(WorldExtras* x) const { delete x; }
 
 WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classic::Switches& switches,
-                          const ba::WeatherCvars& weather,
-                          const shooters_edge::look::Stops& stops) {
+                          const ba::AirCvars& air, const shooters_edge::look::Stops& stops) {
   WorldExtrasPtr x(new WorldExtras);
   x->scene = &scene;
   x->on = &switches;
-  x->weather = &weather;
+  x->air = &air;
   x->stops = &stops;
   return x;
 }
@@ -118,15 +112,11 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     // ooze lets through; in the lava a thick light-red glowing goo, not the opaque melt.
     x.liquids.under_reach = kUnderReach;
   } else if (part == 2) {
-    const ba::WeatherCvars& weather = *x.weather;
+    const ba::AirCvars& air = *x.air;
     gr::create_flames(d, pipelines, x.flames, frame);
-    gr::PrecipSettings precip;
-    precip.particles = ba::weather_particles(precip, weather.density);
-    gr::create_precip(d, pipelines, x.precip, frame, precip);
-    // The waves under the weather's wind as far as each pool is open to it (re-laid when it
-    // changes).
-    x.wind = x.on->wind ? weather.wind : 0;
-    x.from = weather.wind_from * kDegree;
+    // The waves under the map's wind as far as each pool is open to it (re-laid when it changes).
+    x.wind = x.on->wind ? air.wind : 0;
+    x.from = air.wind_from * kDegree;
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
@@ -144,9 +134,9 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
 
 WorldExtrasPtr create_extras(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
                              const wgpu::BindGroupLayout& frame, const ba::Scene& scene,
-                             const ge::classic::Switches& switches, const ba::WeatherCvars& weather,
+                             const ge::classic::Switches& switches, const ba::AirCvars& air,
                              const shooters_edge::look::Stops& stops, const gr::Sky& sky) {
-  WorldExtrasPtr x = new_extras(scene, switches, weather, stops);
+  WorldExtrasPtr x = new_extras(scene, switches, air, stops);
   for (int part = 0; part < kExtrasParts; ++part)
     create_extras_part(d, pipelines, frame, sky, *x, part);
   return x;
@@ -161,10 +151,9 @@ void bind_extras_targets(ge::gpu::Device& d, WorldExtras& x, const gr::FrameTarg
   x.height = targets.height;
   gr::create_liquid_targets(d, x.liquids, targets);
   gr::bind_flame_targets(d, x.flames, targets);
-  gr::bind_precip_targets(d, x.precip, targets);
 }
 
-void dress_extras(WorldExtras& x, gr::FrameView& view, ba::Options& options, double dt) {
+void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
   options.portal_lights = options.portal_lights && on.teleports;
@@ -172,7 +161,7 @@ void dress_extras(WorldExtras& x, gr::FrameView& view, ba::Options& options, dou
   x.fire_look.bonfires = options.bonfires;
   x.fire_look.pace = options.fire_pace;
   for (double& a : x.fire_look.air) a = 0;
-  if (on.wind) ba::wind_air(*x.weather, view.time_s, x.fire_look.air);
+  if (on.wind) ba::wind_air(*x.air, view.time_s, x.fire_look.air);
   if (!on.lava) options.lava_glow = 0;
   if (!on.slime) options.slime_glow = 0;
   // A liquid switched off is the pack's own warped surface, as the classic draws it.
@@ -182,12 +171,6 @@ void dress_extras(WorldExtras& x, gr::FrameView& view, ba::Options& options, dou
   // Under the water (last frame's eye) the room over the surface must be drawn for the view up
   // through it, and a map's visibility is often worked out with the liquids opaque.
   if (v2 && on.water && x.water.eye_under >= 0) options.pvs = false;
-  x.raining = v2 && on.weather && x.weather->on;
-  if (!x.raining) return;
-  x.now = ba::step_weather(*x.weather, x.state, view.eye, view.time_s, 0.2);
-  ba::apply_weather(x.now, *x.weather, view, options, on.fog);
-  x.now.draw.dt = dt;
-  x.now.draw.near_m = view.near_m;
 }
 
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest
@@ -259,8 +242,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     const bool shown = x.liquid_kinds[i] == ba::kLava ? on.lava : on.slime;
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
-  // The weather's wind changed (sv_wind, sv_wind_dir, r_wind): the waves laid again under it.
-  const double wind = on.wind ? x.weather->wind : 0, from = x.weather->wind_from * kDegree;
+  // The map's wind changed (sv_wind, sv_wind_dir, r_wind): the waves laid again under it.
+  const double wind = on.wind ? x.air->wind : 0, from = x.air->wind_from * kDegree;
   if (wind != x.wind || from != x.from) {
     x.wind = wind;
     x.from = from;
@@ -328,12 +311,6 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     x.fires.push_back(f);
   }
   gr::prepare_flames(d, x.flames, x.fires, view);
-  const gr::PrecipShelter shelter = ba::bsp_shelter(bsp);
-  gr::bind_precip_shelter(d, x.precip, x.raining ? &shelter : nullptr);
-  gr::PrecipFrame fall;  // nothing falls: the passes keep their rows, empty
-  if (x.raining && x.weather->draw) fall = x.now.draw;
-  fall.near_m = view.near_m;
-  gr::prepare_precip(d, x.precip, fall);
 }
 
 void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* self, double t_s) {
@@ -527,11 +504,6 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit, gr
 
 bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
-void encode_extras_sim(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
-                       gr::FrameRecorder& rec, wgpu::CommandEncoder& e) {
-  gr::encode_precip_sim(x.precip, pipelines, rec, e);
-}
-
 void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const gr::FrameGroup& frame) {
@@ -540,7 +512,6 @@ void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
   gr::encode_water(x.water, pipelines, rec, e, targets, frame);
   gr::encode_underwater(x.under, pipelines, rec, e, targets, frame);
   gr::encode_liquid(x.liquids, pipelines, rec, e, targets, frame);
-  gr::encode_precip(x.precip, pipelines, rec, e, targets, frame);
 }
 
 }  // namespace shooters_edge::client

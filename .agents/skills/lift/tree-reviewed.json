@@ -5,7 +5,7 @@
       "file": "engine/camera/cvars.cpp",
       "name": "add_camera_cvars",
       "level": "fail",
-      "why": "struct, translation: ours is the older side (2026-10-24; kits/brush/app/bsp_weather.cpp add_weather_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+      "why": "struct, translation: ours is the older side (2026-10-24; kits/brush/app/bsp_air.cpp add_air_cvars, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
       "file": "engine/lab/labs/server_record_lab.cpp",

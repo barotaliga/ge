@@ -22,7 +22,7 @@ br::Map weather_map() {
   std::vector<uint8_t> bytes;
   std::string error;
   br::Map m;
-  CHECK_MSG(br::write_bsp(br::weather_fixture(), br::Family::v38, &bytes, &error), error);
+  CHECK_MSG(br::write_bsp(br::yard_fixture(), br::Family::v38, &bytes, &error), error);
   CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
   return m;
 }

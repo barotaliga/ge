@@ -23,7 +23,7 @@
 // ge:keywords menu main-menu escape single-player multiplayer options help quit new-game setup
 // ge:keywords video dimmed disabled cvar console-line needs togglemenu shooters-edge
 // ge:keywords load-page save-page save-slots customize-controls controls bind_control bound_keys
-// ge:keywords classic-enhanced graphics weather held-weapon gamma brightness load-game
+// ge:keywords classic-enhanced graphics held-weapon gamma brightness load-game
 // ge:keywords screenshots gallery demos demo-browser select-game ranked-game matchmaking
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
@@ -234,7 +234,7 @@ std::string host_value(const Host& host, std::string_view name);
 // The pages: `main` (the root: SELECT GAME, SINGLE PLAYER, MULTIPLAYER, DEMOS, OPTIONS, HELP,
 // QUIT), `single`, `multi`, `host` (NEW GAME), `setup`, `ranked` (RANKED GAME: a duel looked for,
 // the console for a two-on-two's duo, the queue left), `options`, `video` and its `weapon`,
-// `r_weather` (WEATHER, from OPTIONS), `help`, `quit`; the slot pages `load` and `save` (a row a
+// `help`, `quit`; the slot pages `load` and `save` (a row a
 // save, its id the save's name: Quake's `s0`..`s11`, Quake II's autosave `save0`, a gap,
 // `save1`..`save15` on LOAD and `save1`..`save15` on SAVE; then BACK; a slot activated runs `load
 // <name>` or `save <name>` and closes the menu; an empty slot is dimmed on LOAD); and `controls`

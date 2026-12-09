@@ -11,7 +11,7 @@
 //     rebaked light, the live flames' light, the glowing texels, our effects and the marks.
 //  2  drawn at half the window's size, crisp.
 //  3  smoothed and sharpened (r_scale_smooth, r_scale_sharpen 0.8); the surfaces' relief and
-//     depth, fog, weather, bloom; the live shadows, our water (still) and sky (its mean cloud),
+//     depth, fog, bloom; the live shadows, our water (still) and sky (its mean cloud),
 //     the heat haze and the fumes.
 //  4  the cloud layer, the water's chop and reflection, the glossy floors', the contact shade and
 //     the figures' shadows, still at half size.
@@ -87,10 +87,9 @@ constexpr PresetRow kRows[] = {
     {"r_missiles",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_burning",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_wind",            "0      1      1      1      1      1      1      1      1      1      1"},
-    // The surfaces' relief, fog, weather and bloom: from 3.
+    // The surfaces' relief, fog and bloom: from 3.
     {"r_relief",          "0      0      0      1      1      1      1      1      1      1      1"},
     {"r_fog",             "0      0      0      1      1      1      1      1      1      1      1"},
-    {"r_weather",         "0      0      0      1      1      1      1      1      1      1      1"},
     {"r_bloom",           "0      0      0      1      1      1      1      1      1      1      1"},
     // The dear rows: 3 and 4 at half size, again from 6 at full size.
     {"r_shadows_live",         "0      0      0      1      1      0      1      1      1      1      1"},
@@ -172,7 +171,7 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "every picture setting at once; change one of them yourself and the level reads custom.",
       "0: the classic look, drawn at a quarter of the window's size; 1: the modern look, enhanced "
       "textures, models and light, still a quarter size; 2: drawn at half the window's size; 3: "
-      "smoothed and sharpened, with relief, fog, weather, bloom and live shadows; 4: "
+      "smoothed and sharpened, with relief, fog, bloom and live shadows; 4: "
       "clouds, rippling water, reflections and the figures' shadows, at half size; 5: the full "
       "window's size, without the costly effects; 6: live shadows, water and sky again; 7: "
       "clouds, rippling water and reflections; 8: soft contact shadows and the figures' shadows; "

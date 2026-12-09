@@ -53,7 +53,7 @@ struct Switches {
        hits = true, blood = true, flares = true, bubbles = true, beams = true, warps = true,
        burning = true, monsters = true, respawns = true, shells = true, ragdolls = true;
   // Air
-  bool fog = true, clouds = true, wind = true, weather = true;
+  bool fog = true, clouds = true, wind = true;
   // Picture
   bool reflections = true, bloom = true;
   // Models

@@ -845,8 +845,7 @@ the pixel go to the glitter's roughness as a wave's do (their expected variance,
 dulls evenly and never sparkles), and what the cells cannot hold roughens the water at every
 distance: a lake far off in a downpour is a dull, even grey. Past twice a pixel the longest
 crest, a pixel only takes the roughness, so the rings cost nothing far off. Fall Line's frame
-hands its eye's rain to the frame; a classic map's weather (`sv_precip`, `sv_rain`) hands its
-own, so an outdoor liquid rings and an indoor one does not.
+hands its eye's rain to the frame, so an outdoor liquid rings and an indoor one does not.
 
 **The sound** (`hear_rain`, the rain bed, `rain_drops`): the rain's loudness is the power its
 drops bring down, their kinetic energy a square metre a second, 1/2 rho R v^2 with v the median

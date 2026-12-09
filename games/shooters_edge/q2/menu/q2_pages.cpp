@@ -260,7 +260,6 @@ constexpr Entry kQ2[] = {
     opens("options", "downloads", "download options", "downloads"),
     {.page = "options", .id = "screenshots", .text = "screenshots", .needs = "screenshot"},
     opens("options", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
-    opens("options", "weather", "weather", "r_weather", "sv_weather"),
     spin("options", "ruleset", "ruleset", kRulesets),         // changed only while not on a server
     opens("options", "server", "server settings", "server"),  // server_page.hpp
     {.page = "options",
@@ -506,7 +505,6 @@ constexpr PageTitle kQ2Pages[] = {
     {"crosshair", "Crosshair Setup"},
     {"downloads", "Download Options"},
     {"remix", "CLASSIC REMIX"},
-    {"r_weather", "WEATHER"},
     {"server", "Server Settings"},
     {"help", "HELP"},
     {"quit", "QUIT"},

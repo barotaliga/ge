@@ -46,7 +46,7 @@ Fixture sample_fixture() {
   return f;
 }
 
-Fixture weather_fixture() {
+Fixture yard_fixture() {
   Fixture f;
   f.message = "The fixture courtyard";
   const auto room = [&](const char* name, std::array<int32_t, 6> b, const char* floor,
@@ -78,7 +78,7 @@ Fixture weather_fixture() {
 }
 
 Fixture fog_fixture() {
-  Fixture f = weather_fixture();
+  Fixture f = yard_fixture();
   f.message = "The fixture halls in fog";
   // A pit sunk in the store's floor, 0.8 m deep: the lab lays a pool of lava in it (the compile
   // writes no liquid contents).

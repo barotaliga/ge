@@ -419,7 +419,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
 
 TEST(pack_textures_reads_a_map_that_keeps_its_textures_outside_by_their_files_and_marks) {
   // Quake II's form: a version-38 map naming its textures, each texture's own file in the pack.
-  ge::brush::Fixture fx = ge::brush::weather_fixture();
+  ge::brush::Fixture fx = ge::brush::yard_fixture();
   ge::brush::FixtureRoom pool;
   pool.name = "pool";
   pool.min[0] = 192, pool.min[1] = 560, pool.min[2] = -24;

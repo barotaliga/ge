@@ -100,7 +100,7 @@ shadow 10 ms (the figures' tiles 6 of it), the tracks 6, the ridges' horizon 6, 
 Measured with `build/release/labs se-timedemo --basedir=<the shareware game> --demo=demo1
 --size=640,360 --look=modern`, every timed frame of the demo, on the container's software adapter
 (llvmpipe): proportions, not a real GPU's times. The pictures are held by the digests of
-`gpu-bsp`, `gpu-bsp-weather`, `se-world` and `se-timedemo`.
+`gpu-bsp`, `se-world` and `se-timedemo` (and, while it lasted, `gpu-bsp-weather`).
 
 | Change | bsp.shadows (median ms) | frame span (median ms) | Average fps | Where |
 | --- | --- | --- | --- | --- |
