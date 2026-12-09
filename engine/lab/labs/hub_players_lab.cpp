@@ -1,12 +1,13 @@
 // LAB `hub-players`: the hub's Player, Match and Leaders pages (engine/hub/stats_page.hpp) as a
 // browser draws them. A master's evening of match reports (duels, two-a-side and four-a-side
 // matches and free-for-alls on three maps, eight accounts and a bot, each player's weapons, damage
-// and items as the report's columns, one match from a server the owner never listed) is written
-// as a Player page whole and filtered (duels only, no ffa at a good ping), a Match page, the
-// Leaders by frags and by rocket accuracy, and their JSON; the HTML is attached and hashed. When
-// a headless Chromium is on the machine each page is drawn at a desktop's width and one at a
-// phone's; those pictures are measured, never hashed. It answers whether the pages say what the
-// reports hold, whether the filters change the sums as they should, and whether they read.
+// and items as the report's columns and the damage each traded with each enemy (the rivals), one
+// match from a server the owner never listed) is written as a Player page whole and filtered (duels
+// only, no ffa at a good ping), a Match page, the Leaders by frags and by rocket accuracy, and
+// their JSON; the HTML is attached and hashed. When a headless Chromium is on the machine each page
+// is drawn at a desktop's width and one at a phone's; those pictures are measured, never hashed. It
+// answers whether the pages say what the reports hold, whether the filters change the sums as they
+// should, and whether they read.
 //
 // ge:summary Lab: the hub's Player, Match and Leaders pages from sample reports, drawn by Chromium
 // ge:keywords lab hub player-page match-page leaders weapon-accuracy filters browser screenshot
@@ -162,6 +163,18 @@ void build(Night& night) {
       bot.bot = true;
       r.players.push_back(bot);
     }
+    // The rivals: each enemy pair trades damage, the better player dealing more.
+    for (size_t a = 0; a < r.players.size(); a++)
+      for (size_t b = 0; b < r.players.size(); b++) {
+        if (a == b || (teams && r.players[a].team == r.players[b].team)) continue;
+        const int64_t given =
+            20 + (r.players[a].score * 37 + static_cast<int64_t>(a * 53 + b * 29)) % 260;
+        r.players[a].rivals.push_back({static_cast<uint8_t>(b), given > 0 ? given : -given, 0});
+      }
+    for (size_t a = 0; a < r.players.size(); a++)
+      for (gn::ReportRival& v : r.players[a].rivals)
+        for (const gn::ReportRival& back : r.players[v.player].rivals)
+          if (back.player == a) v.taken = back.given;
     if (teams) {
       int64_t red = 0, blue = 0;
       for (const gn::ReportPlayer& p : r.players) (p.team == "red" ? red : blue) += p.score;

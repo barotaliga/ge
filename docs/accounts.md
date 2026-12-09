@@ -297,6 +297,7 @@ free-for-all and a team match of bots and draws each report as the hub's scorebo
 | A team | name, score, colour |
 | A player | name, account id (0: a guest), team, score, frags, deaths, suicides, team kills, seconds played, bot |
 | The game's own | named integer columns per player (Shooter's Edge: each weapon's hits, shots and kills, damage given and taken, armour and health taken, a power-up's seconds); the game labels them, their units and their sort in its `HubSpec`, as it does the score's column |
+| A player's rivals | each enemy they traded damage with (by place in the report's players) and the damage each way; from them who a player damaged most and who damaged them most (`report_most_damaged`, `report_most_damaged_by`). Written as version 3 only when a player has rivals, so older reports read as before |
 
 The replay file's trailer meta already carries the first of it (`duration_ms`, a `score` per player,
 a `team_score` per team; `docs/hub.md` § The archive), and the hub's archive files demos by those
@@ -362,6 +363,11 @@ ping, from the same records (the maintainer, 2026-11-13). The game's own columns
 beside the common ones, but for one whose name ends `_max` (the longest streak, the highest mid-air),
 which keeps its largest, and one whose name ends `_min` (the tightest aim spread), which keeps its
 smallest known value; a negative value there means too few samples to say, and is skipped.
+A logged-in player's **rivals** (the damage traded with each enemy, the report's rivals) are summed
+beside the columns (`Totals::rivals`), a rival who was logged in by their account (so a new name
+changes nothing), a guest or a bot by the name they played under; `totals_most_damaged` and
+`totals_most_damaged_by` read who an account damaged most and who damaged it most over any filter
+(the maintainer, 2026-12-09).
 
 ## The classic servers' results
 
@@ -380,8 +386,8 @@ servers (the maintainer, 2026-11-13: stats from the servers already out there).
 
 | Page | What |
 | --- | --- |
-| Player | `/player/{name}` (`engine/hub/stats_page.hpp`): an account's counted totals (matches, wins, frags, deaths, efficiency, frags a match, time played), by game and mode, the weapons by kills with their accuracy (the report's `<w>_attacks`, `<w>_hits`, `<w>_kills`, `<w>_deaths` columns), the game's other columns (a `_max` one as the best of a match), and the last 20 matches the hub still holds. A plain GET form filters it: one map, one mode, modes left out (a box each: no ffa), a ping band (under 40, 80, 120 or 200 ms) |
-| Match | `/match/{id}`, the id in 16 hex digits: the teams' scores, the scoreboard by team and score, each player's accuracy and kills per weapon, the other columns (read as the game's `HubSpec::columns` say: Shooter's Edge's aim spread as 0.64, "-" when too few shots), a line under the scoreboard naming a player the server's cheat checks put out, a link to the demo when one was recorded; a report from a server the owner has not listed says it counts in no totals |
+| Player | `/player/{name}` (`engine/hub/stats_page.hpp`): an account's counted totals (matches, wins, frags, deaths, efficiency, frags a match, time played), by game and mode, the weapons by kills with their accuracy (the report's `<w>_attacks`, `<w>_hits`, `<w>_kills`, `<w>_deaths` columns), the rivals (who the account damaged most and who damaged it most, then the eight it traded the most damage with: a logged-in rival by account and linked, a guest or a bot by name), the game's other columns (a `_max` one as the best of a match), and the last 20 matches the hub still holds. A plain GET form filters it: one map, one mode, modes left out (a box each: no ffa), a ping band (under 40, 80, 120 or 200 ms) |
+| Match | `/match/{id}`, the id in 16 hex digits: the teams' scores, the scoreboard by team and score, each player's accuracy and kills per weapon, who each player damaged most and who damaged them most, the other columns (read as the game's `HubSpec::columns` say: Shooter's Edge's aim spread as 0.64, "-" when too few shots), a line under the scoreboard naming a player the server's cheat checks put out, a link to the demo when one was recorded; a report from a server the owner has not listed says it counts in no totals |
 | Leaders | `/leaders`: the best 50 accounts by one stat (frags, wins, matches, score, efficiency, frags a death, frags a match, any column, a weapon's accuracy `<w>_acc`), under the Player page's filters, all time or over the last 1, 7 or 30 days of the reports the hub still holds; a ratio counts an account with 3 matches or more under the filter |
 | Account | `/account`, on a hub run with `--accounts` (`engine/hub/account_page.hpp`): sign up (the recovery code shown once), a one-time login code with the line a classic client types, a new password by the recovery code. Plain HTML forms posted to `/account/...`, no script, no cookie, every answer `no-store`. A password is taken only over HTTPS (the operator's proxy says so with `X-Forwarded-Proto: https`) or from the hub's own machine; otherwise the forms are shown disabled and a post is refused. The throttle counts by the proxy's `X-Forwarded-For` |
 

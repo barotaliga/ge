@@ -101,6 +101,13 @@ void add_totals(std::map<TotalsKey, Totals>& totals, const net::MatchReport& r) 
     t.seconds += p.seconds;
     for (size_t i = 0; i < r.columns.size() && i < p.columns.size(); i++)
       add_column(t.columns, r.columns[i], p.columns[i]);
+    for (const net::ReportRival& v : p.rivals) {
+      if (v.player >= r.players.size()) continue;
+      const net::ReportPlayer& o = r.players[v.player];
+      RivalTotals& rt = t.rivals[o.account != 0 ? RivalKey{o.account, {}} : RivalKey{0, o.name}];
+      rt.given += v.given;
+      rt.taken += v.taken;
+    }
   }
 }
 
@@ -212,6 +219,32 @@ void totals_add(Totals& to, const Totals& t) {
   to.team_kills += t.team_kills;
   to.seconds += t.seconds;
   for (const auto& [name, v] : t.columns) add_column(to.columns, name, v);
+  for (const auto& [key, v] : t.rivals) {
+    RivalTotals& rt = to.rivals[key];
+    rt.given += v.given;
+    rt.taken += v.taken;
+  }
+}
+
+namespace {
+bool most_rival(const Totals& t, int64_t RivalTotals::*by, RivalKey& who, int64_t& damage) {
+  damage = 0;
+  bool any = false;
+  for (const auto& [key, v] : t.rivals)
+    if (v.*by > damage) {
+      damage = v.*by;
+      who = key;
+      any = true;
+    }
+  return any;
+}
+}  // namespace
+
+bool totals_most_damaged(const Totals& t, RivalKey& who, int64_t& damage) {
+  return most_rival(t, &RivalTotals::given, who, damage);
+}
+bool totals_most_damaged_by(const Totals& t, RivalKey& who, int64_t& damage) {
+  return most_rival(t, &RivalTotals::taken, who, damage);
 }
 
 Totals totals_sum(const Matches& m, uint64_t account, const TotalsFilter& f) {

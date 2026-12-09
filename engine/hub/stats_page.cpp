@@ -391,7 +391,48 @@ struct PlayerView {
   std::map<std::pair<std::string, std::string>, ga::Totals> by_mode;  // game, mode
   std::set<std::string> games, maps, modes;  // everything the account played, for the form
   std::vector<const ga::KeptMatch*> recent;  // newest first
+  // The rivals, most damage traded first: the name shown (an account's link), given and taken.
+  struct Rival {
+    std::string name, html;  // as played (an account's name), and as the page shows it
+    int64_t given = 0, taken = 0;
+  };
+  std::vector<Rival> rivals;
+  int most_damaged = -1, most_damaged_by = -1;  // places in `rivals`
 };
+
+constexpr size_t kRivalsShown = 8;
+
+// A rival's name, and as the page shows it: an account still held links to its page.
+std::pair<std::string, std::string> rival_name(const ga::Service& svc, const ga::RivalKey& k) {
+  if (k.account == 0) return {k.name, html_escape(k.name)};
+  const ga::Account* a = ga::find(svc.store, k.account);
+  if (!a || a->removed_s != 0) return {"", "<i>a removed account</i>"};
+  return {a->name,
+          "<a href=\"/player/" + url_text(a->name) + "\">" + html_escape(a->name) + "</a>"};
+}
+
+// The rivals of `t` for the page: the most damage traded first, the most damaged and the one who
+// damaged the account most kept even when past the rows shown.
+void rivals_of(const ga::Service& svc, const ga::Totals& t, PlayerView& v) {
+  std::vector<std::pair<ga::RivalKey, ga::RivalTotals>> all(t.rivals.begin(), t.rivals.end());
+  std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) {
+    return a.second.given + a.second.taken > b.second.given + b.second.taken;
+  });
+  ga::RivalKey most{}, most_by{};
+  int64_t n = 0;
+  const bool has_most = ga::totals_most_damaged(t, most, n);
+  const bool has_most_by = ga::totals_most_damaged_by(t, most_by, n);
+  for (size_t i = 0; i < all.size(); i++) {
+    const bool is_most = has_most && all[i].first == most;
+    const bool is_most_by = has_most_by && all[i].first == most_by;
+    if (i >= kRivalsShown && !is_most && !is_most_by) continue;
+    if (is_most) v.most_damaged = static_cast<int>(v.rivals.size());
+    if (is_most_by) v.most_damaged_by = static_cast<int>(v.rivals.size());
+    auto [name, html] = rival_name(svc, all[i].first);
+    v.rivals.push_back(
+        {std::move(name), std::move(html), all[i].second.given, all[i].second.taken});
+  }
+}
 
 PlayerView player_view(const ga::Service& svc, const ga::Account& a, std::string_view target) {
   PlayerView v;
@@ -411,7 +452,29 @@ PlayerView player_view(const ga::Service& svc, const ga::Account& a, std::string
     const gn::ReportPlayer* p = seat_of(it->report, a.id);
     if (p && report_keeps(v.filter, it->report, p)) v.recent.push_back(&*it);
   }
+  rivals_of(svc, v.sum, v);
   return v;
+}
+
+// Who the account damaged most and who damaged it most, then the rivals by damage traded.
+std::string rivals_table(const PlayerView& v) {
+  if (v.rivals.empty()) return "";
+  std::string h = "<h3>Rivals</h3><div class=\"tiles\">";
+  if (v.most_damaged >= 0) {
+    const PlayerView::Rival& r = v.rivals[static_cast<size_t>(v.most_damaged)];
+    h += tile(r.html + " <small>" + std::to_string(r.given) + "</small>", "damaged most");
+  }
+  if (v.most_damaged_by >= 0) {
+    const PlayerView::Rival& r = v.rivals[static_cast<size_t>(v.most_damaged_by)];
+    h += tile(r.html + " <small>" + std::to_string(r.taken) + "</small>", "damaged them most");
+  }
+  h += "</div><table class=\"num\"><tr><th>rival</th><th>damage given</th><th>damage taken</th>"
+       "</tr>";
+  for (const PlayerView::Rival& r : v.rivals)
+    h += "<tr><td>" + r.html + "</td><td>" + std::to_string(r.given) + "</td><td>" +
+         std::to_string(r.taken) + "</td></tr>";
+  return h + "</table><p class=\"sum\">Damage traded with each enemy over the matches counted " +
+         "under this filter: a logged-in rival by account, a guest or a bot by name.</p>";
 }
 
 std::string player_html(const HubSpec& spec, const PlayerView& v) {
@@ -435,6 +498,7 @@ std::string player_html(const HubSpec& spec, const PlayerView& v) {
            std::to_string(t.deaths) + "</td><td>" + efficiency(t.frags, t.deaths) + "</td></tr>";
     m += "</table>";
     m += weapons_table(weapons_of(v.sum.columns));
+    m += rivals_table(v);
     m += others_table(spec, v.sum.columns);
   }
   m += "<h3>Recent matches</h3>";
@@ -488,9 +552,20 @@ std::string player_json(const PlayerView& v) {
                               {"totals", totals_json(t)}}));
   for (const ga::KeptMatch* k : v.recent)
     recent.push_back(match_summary_json(k->report, k->counted));
+  std::vector<std::string> rivals;  // the rows the page shows
+  for (size_t i = 0; i < v.rivals.size(); i++) {
+    const PlayerView::Rival& r = v.rivals[i];
+    rivals.push_back(
+        json_obj({{"name", json_str(r.name)},
+                  {"given", json_num(r.given)},
+                  {"taken", json_num(r.taken)},
+                  {"most_damaged", json_bool(static_cast<int>(i) == v.most_damaged)},
+                  {"most_damaged_by", json_bool(static_cast<int>(i) == v.most_damaged_by)}}));
+  }
   return json_obj({{"name", json_str(v.account->name)},
                    {"created", json_num(v.account->created_s)},
                    {"totals", totals_json(v.sum)},
+                   {"rivals", json_arr(rivals)},
                    {"by_mode", json_arr(modes)},
                    {"recent", json_arr(recent)}});
 }
@@ -576,6 +651,26 @@ std::string match_html(const HubSpec& spec, const ga::Service& svc, const gn::Ma
     }
     m += "</table></div><p class=\"sum\">Each cell: the hits over the attacks, and the kills.</p>";
   }
+  // Who each player damaged most and who damaged them most (the report's rivals).
+  bool any_rival = false;
+  for (const gn::ReportPlayer* p : seats) any_rival = any_rival || !p->rivals.empty();
+  if (any_rival) {
+    const auto named = [&](int at, int64_t gn::ReportRival::*by, const gn::ReportPlayer& p) {
+      if (at < 0) return std::string("-");
+      int64_t n = 0;
+      for (const gn::ReportRival& v : p.rivals)
+        if (v.player == at) n = v.*by;
+      return player_link(svc, r.players[static_cast<size_t>(at)]) + " <small>" + std::to_string(n) +
+             "</small>";
+    };
+    m += "<h3>Rivals</h3><table class=\"num\"><tr><th>player</th><th>damaged most</th>"
+         "<th>damaged by most</th></tr>";
+    for (const gn::ReportPlayer* p : seats)
+      m += "<tr><td>" + player_link(svc, *p) + "</td><td>" +
+           named(gn::report_most_damaged(*p), &gn::ReportRival::given, *p) + "</td><td>" +
+           named(gn::report_most_damaged_by(*p), &gn::ReportRival::taken, *p) + "</td></tr>";
+    m += "</table>";
+  }
   std::vector<std::string> others;
   for (const auto& [name, v] : all)
     if (!weapon_column(all, name)) others.push_back(name);
@@ -614,7 +709,9 @@ std::string match_json(const gn::MatchReport& r, bool counted) {
                                 {"ping_min", json_num(p.ping_min)},
                                 {"ping_avg", json_num(p.ping_avg)},
                                 {"ping_max", json_num(p.ping_max)},
-                                {"columns", json_obj(cols)}}));
+                                {"columns", json_obj(cols)},
+                                {"most_damaged", json_num(gn::report_most_damaged(p))},
+                                {"most_damaged_by", json_num(gn::report_most_damaged_by(p))}}));
   }
   return json_obj({{"match", match_summary_json(r, counted)},
                    {"demo_sha256", json_str(r.demo_sha256)},
