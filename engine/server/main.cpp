@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -112,7 +113,13 @@ constexpr ServerFlag kServerFlags[] = {
      2},
     {"--replay", "PATH", nullptr, "replay an input log and name the first frame that leaves it", 2},
     {"--commands", "PATH", nullptr,
-     "run each console line added to this file (mod NAME switches mods)", 2},
+     "run each console line added to this file (mod NAME switches mods; @PORT LINE runs it on "
+     "one server of --ports)",
+     2},
+    {"--ports", "N,N", nullptr,
+     "host a server on each port (or range, 27500-27503) in this one process, each reading "
+     "servers/<port>.cfg after server.cfg; typed lines go to one (@PORT picks it)",
+     2},
     {"--manual", "PATH", nullptr,
      "write every setting, command and flag for the reference manual, then quit", 2},
     {"--help", "", nullptr, "this", 2},
@@ -251,10 +258,13 @@ struct TerminalLines {
 // The editor while the terminal is raw (null otherwise): the sink and the game's lines put their
 // line above the one being typed.
 TermEdit* g_edit = nullptr;
-// The console log (console_log.hpp) every printed line is copied to, and its prefix setting.
-ConsoleLog g_log;
-gn::PacketLog g_netlog;  // the packet log (net/packet_log.hpp) the server's sockets write to
-const std::string* g_log_prefix = nullptr;
+// The console log (console_log.hpp) every printed line is copied to, and its prefix setting:
+// each server's own, so one thread each when a process hosts several (`--ports`, the host below).
+thread_local ConsoleLog g_log;
+thread_local gn::PacketLog g_netlog;  // the packet log (net/packet_log.hpp) its sockets write to
+thread_local const std::string* g_log_prefix = nullptr;
+// What every line a hosted server prints starts with ("[27501] "); "" for a process's only server.
+thread_local std::string g_tag;
 
 #if !defined(_WIN32)
 termios g_cooked{};
@@ -331,11 +341,156 @@ void terminal_print(const std::string& head, std::string_view line) {
     console_log_line(g_log, g_log_prefix != nullptr ? *g_log_prefix : "", line, now);
   }
   if (g_edit == nullptr) {
-    std::printf("%s%.*s\n", head.c_str(), static_cast<int>(line.size()), line.data());
+    std::printf("%s%s%.*s\n", g_tag.c_str(), head.c_str(), static_cast<int>(line.size()),
+                line.data());
     return;
   }
-  std::printf("%s%s%.*s\n%s", term_hide().c_str(), head.c_str(), static_cast<int>(line.size()),
-              line.data(), term_redraw(*g_edit).c_str());
+  std::printf("%s%s%s%.*s\n%s", term_hide().c_str(), g_tag.c_str(), head.c_str(),
+              static_cast<int>(line.size()), line.data(), term_redraw(*g_edit).c_str());
+}
+
+// A server's own line to `out` (stdout or stderr), printf's way: as it stands for a process's only
+// server, each line after the server's tag when the process hosts several.
+#if defined(__GNUC__)
+__attribute__((format(printf, 2, 3)))
+#endif
+void say(FILE* out, const char* format, ...) {
+  va_list args;
+  va_start(args, format);
+  if (g_tag.empty()) {
+    std::vfprintf(out, format, args);
+    va_end(args);
+    return;
+  }
+  va_list copy;
+  va_copy(copy, args);
+  const int size = std::vsnprintf(nullptr, 0, format, copy);
+  va_end(copy);
+  std::string text(static_cast<size_t>(std::max(size, 0)) + 1, '\0');
+  std::vsnprintf(text.data(), text.size(), format, args);
+  va_end(args);
+  text.pop_back();
+  std::string tagged;
+  bool line_start = true;
+  for (const char ch : text) {
+    if (line_start && ch != '\n') tagged += g_tag;
+    tagged += ch;
+    line_start = ch == '\n';
+  }
+  std::fputs(tagged.c_str(), out);
+}
+
+// THE HOST OF SEVERAL SERVERS (`--ports=27500,27501`): one process, one server a port, each with
+// its own console, settings (its own `servers/<port>.cfg` over the shared server.cfg), sockets,
+// match and recordings, each run by `run` on a thread of its own. They take turns: a server holds
+// `turn` while it runs a frame and lets it go only while it waits for its next one
+// (host_sleep_until), so no two ever run game code at once and nothing the games share needs a
+// lock of its own. The terminal is read by one of them (the first still running) and its lines
+// routed by `@PORT` (host_route).
+struct Host {
+  std::mutex turn;
+  std::vector<int> ports;                       // one server each, in the order given
+  std::vector<std::vector<std::string>> inbox;  // lines for each server, run at its next poll
+  std::vector<bool> running;
+  size_t terminal = 0;  // the server that reads the terminal (the first still running)
+  size_t selected = 0;  // the server an untagged typed line goes to
+  bool history_loaded = false;
+  TermEdit edit;  // the terminal's editor, kept across the servers that read it
+};
+Host* g_host = nullptr;
+thread_local size_t g_index = 0;  // this thread's server in the host
+
+// Waits for `due`, letting the other servers of the host run their frames meanwhile.
+void host_sleep_until(std::chrono::steady_clock::time_point due) {
+  if (g_host == nullptr) {
+    std::this_thread::sleep_until(due);
+    return;
+  }
+  g_host->turn.unlock();
+  std::this_thread::sleep_until(due);
+  g_host->turn.lock();
+}
+
+// The host's server on `port`, or the end of the list.
+size_t host_find(const Host& h, int port) {
+  return static_cast<size_t>(std::find(h.ports.begin(), h.ports.end(), port) - h.ports.begin());
+}
+
+// The servers and which one an untagged line goes to, for `@` alone.
+std::string host_list(const Host& h) {
+  std::string out = "servers:";
+  for (size_t i = 0; i < h.ports.size(); i++) {
+    out += " " + std::to_string(h.ports[i]);
+    if (!h.running[i]) out += " (ended)";
+    if (i == h.selected) out += " (typed lines go here)";
+  }
+  return out + "; @PORT picks one, @PORT LINE runs a line on one, @all LINE on every one";
+}
+
+// A line typed at the terminal (by the server that reads it), routed: `@` lists the servers,
+// `@PORT` picks the one untagged lines go to, `@PORT LINE` runs LINE on that one, `@all LINE` on
+// every one, and an untagged line goes to the one picked. Returns the line to run here ("" none).
+std::string host_route(Host& h, console::Console& con, const std::string& line) {
+  size_t at = line.find_first_not_of(" \t");
+  if (at == std::string::npos || line[at] != '@') {
+    if (h.selected == g_index) return line;
+    h.inbox[h.selected].push_back(line);
+    return "";
+  }
+  const size_t word_end = line.find_first_of(" \t", at);
+  const std::string word =
+      line.substr(at + 1, word_end == std::string::npos ? std::string::npos : word_end - at - 1);
+  const size_t rest_at =
+      word_end == std::string::npos ? std::string::npos : line.find_first_not_of(" \t", word_end);
+  std::string rest = rest_at == std::string::npos ? "" : line.substr(rest_at);
+  if (word.empty()) {
+    con.print(host_list(h));
+    return "";
+  }
+  if (word == "all") {
+    for (size_t i = 0; i < h.ports.size(); i++)
+      if (i != g_index && h.running[i]) h.inbox[i].push_back(rest);
+    return rest;
+  }
+  int port = word.size() <= 5 ? 0 : -1;
+  for (const char ch : word)
+    if (port >= 0) port = ch >= '0' && ch <= '9' ? port * 10 + (ch - '0') : -1;
+  const size_t i = port > 0 ? host_find(h, port) : h.ports.size();
+  if (i == h.ports.size() || !h.running[i]) {
+    con.print("@" + word + ": no server of this process runs on that port; " + host_list(h));
+    return "";
+  }
+  if (rest.empty()) {
+    h.selected = i;
+    con.print("typed lines now go to the server on port " + std::to_string(port));
+    return "";
+  }
+  if (i == g_index) return rest;
+  h.inbox[i].push_back(rest);
+  return "";
+}
+
+// A commands file's lines for this server: `@PORT LINE` only on that port, `@all LINE` and an
+// untagged line on every server of the host.
+std::string host_mine(const Host& h, const std::string& lines) {
+  std::string out;
+  size_t at = 0;
+  while (at < lines.size()) {
+    size_t end = lines.find('\n', at);
+    if (end == std::string::npos) end = lines.size();
+    std::string line = lines.substr(at, end - at);
+    at = end + 1;
+    const size_t start = line.find_first_not_of(" \t");
+    if (start != std::string::npos && line[start] == '@') {
+      const size_t sp = line.find_first_of(" \t", start);
+      const std::string word = line.substr(start + 1, sp == std::string::npos ? 0 : sp - start - 1);
+      if (sp == std::string::npos) continue;
+      if (word != "all" && word != std::to_string(h.ports[g_index])) continue;
+      line = line.substr(sp + 1);
+    }
+    out += line + "\n";
+  }
+  return out;
 }
 
 std::string terminal_typed(TerminalLines& t) {
@@ -352,30 +507,30 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     gn::Address bind;
     const std::string where = (c.ip.empty() ? "0.0.0.0" : c.ip) + ":" + std::to_string(c.port);
     if (!gn::parse_address(where, bind)) {
-      std::fprintf(stderr, "%s: net_ip '%s' is not an IPv4 or IPv6 address\n", game.binary,
-                   c.ip.c_str());
+      say(stderr, "%s: net_ip '%s' is not an IPv4 or IPv6 address\n", game.binary, c.ip.c_str());
       return 1;
     }
     if (!gn::open_udp_transport(sock, bind, &error)) {
-      std::fprintf(stderr,
-                   "%s: cannot listen on %s: %s. Pick another --port, or use --offline to run "
-                   "without a socket.\n",
-                   game.binary, where.c_str(), error.c_str());
+      say(stderr,
+          "%s: cannot listen on %s: %s. Pick another --port, or use --offline to run "
+          "without a socket.\n",
+          game.binary, where.c_str(), error.c_str());
       return 1;
     }
     std::string said6;
     open_ipv6(sock, c.ipv6, c.ip6, c.port, said6);
-    if (!said6.empty()) std::fprintf(stderr, "%s: %s", game.binary, said6.c_str());
-    if (game.discovery_port) {
+    if (!said6.empty()) say(stderr, "%s: %s", game.binary, said6.c_str());
+    // One LAN discovery port for the machine: a host of several servers gives it to its first.
+    if (game.discovery_port && (g_host == nullptr || g_index == 0)) {
       gn::Address disc = bind;
       disc.port = game.discovery_port;
       std::string why;
       have_lan = gn::open_udp_transport(lan, disc, &why);
       if (!have_lan)
-        std::fprintf(stderr,
-                     "%s: the LAN's discovery port %u is taken (%s): the LAN will not list this "
-                     "server (pings still answer); is another server running on this machine?\n",
-                     game.binary, static_cast<unsigned>(game.discovery_port), why.c_str());
+        say(stderr,
+            "%s: the LAN's discovery port %u is taken (%s): the LAN will not list this "
+            "server (pings still answer); is another server running on this machine?\n",
+            game.binary, static_cast<unsigned>(game.discovery_port), why.c_str());
     }
   }
   ServerAccounts accounts;
@@ -391,11 +546,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     std::string said;
     if (!server_accounts_open(accounts, c, c.root + "/" + game.base_dir, wall_unix_us, said,
                               error)) {
-      std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
+      say(stderr, "%s: %s\n", game.binary, error.c_str());
       close_all();
       return 1;
     }
-    if (!said.empty()) std::printf("%s: %s\n", game.binary, said.c_str());
+    if (!said.empty()) say(stdout, "%s: %s\n", game.binary, said.c_str());
   }
   Server s;
   ErrorStorm storm_watch;  // recoverable errors in a row (error_storm.hpp)
@@ -416,7 +571,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     return out;
   };
   if (!server_open(s, game, c, c.offline ? nullptr : &sock, have_lan ? &lan : nullptr, error)) {
-    std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
+    say(stderr, "%s: %s\n", game.binary, error.c_str());
     // The manual needs the console, not a match: a machine with no game's files still writes it,
     // less what the game registers only once its map is up.
     if (c.manual.empty()) {
@@ -450,16 +605,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       rec_out.write(reinterpret_cast<const char*>(fresh.data()),
                     static_cast<std::streamsize>(fresh.size()));
     if (tv.on && !server_tv_frame(tv, fresh, s.now_us) && !tv.error.empty()) {
-      std::fprintf(stderr, "%s: the TV stopped: %s\n", game.binary, tv.error.c_str());
+      say(stderr, "%s: the TV stopped: %s\n", game.binary, tv.error.c_str());
       tv.error = "said";  // once
     }
   };
   if (!c.record.empty()) {
     rec_out.open(c.record, std::ios::binary);
     if (!rec_out) {
-      std::fprintf(stderr,
-                   "%s: cannot record to %s: the file cannot be made; check the directory\n",
-                   game.binary, c.record.c_str());
+      say(stderr, "%s: cannot record to %s: the file cannot be made; check the directory\n",
+          game.binary, c.record.c_str());
       server_close(s);
       close_all();
       return 1;
@@ -469,9 +623,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     gn::Address at;
     const std::string where = (c.ip.empty() ? "0.0.0.0" : c.ip) + ":" + std::to_string(c.tv_port);
     if (!gn::parse_address(where, at) || !gn::open_udp_transport(tv_sock, at, &error)) {
-      std::fprintf(stderr,
-                   "%s: the TV cannot listen on %s: %s. Pick another sv_tvport, or 0 for no TV.\n",
-                   game.binary, where.c_str(), error.c_str());
+      say(stderr, "%s: the TV cannot listen on %s: %s. Pick another sv_tvport, or 0 for no TV.\n",
+          game.binary, where.c_str(), error.c_str());
       server_close(s);
       close_all();
       return 1;
@@ -484,9 +637,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   };
   if (!c.record.empty() || want_tv) {
     if (!record_begin(rec, s, error)) {
-      std::fprintf(stderr, "%s: cannot %s: %s\n", game.binary,
-                   c.record.empty() ? "serve the TV" : ("record to " + c.record).c_str(),
-                   error.c_str());
+      say(stderr, "%s: cannot %s: %s\n", game.binary,
+          c.record.empty() ? "serve the TV" : ("record to " + c.record).c_str(), error.c_str());
       tv_off();
       server_close(s);
       close_all();
@@ -494,8 +646,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     }
     if (want_tv) {
       server_tv_open(tv, s, tv_sock);
-      std::printf("tv: spectators on %s, %g s behind the match\n",
-                  gn::to_string(tv_sock.local).c_str(), c.tv_delay_s);
+      say(stdout, "tv: spectators on %s, %g s behind the match\n",
+          gn::to_string(tv_sock.local).c_str(), c.tv_delay_s);
     }
     rec_write();
   }
@@ -505,7 +657,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   std::vector<std::string> master_lines;
   const std::filesystem::path game_dir = std::filesystem::path(c.root) / game.base_dir;
   const auto master_say = [&] {
-    for (const std::string& line : master_lines) std::printf("%s\n", line.c_str());
+    for (const std::string& line : master_lines) say(stdout, "%s\n", line.c_str());
     if (!master_lines.empty()) std::fflush(stdout);
     master_lines.clear();
   };
@@ -530,15 +682,14 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     match_write();
     match_out.close();
     if (!match_out)
-      std::fprintf(stderr, "%s: the match's recording %s was cut short: check the disk\n",
-                   game.binary, match_path.c_str());
+      say(stderr, "%s: the match's recording %s was cut short: check the disk\n", game.binary,
+          match_path.c_str());
     else
-      std::printf("autorecord: %s (%zu bytes, %.0f s)\n", match_path.c_str(),
-                  matches.rec.bytes.size(),
-                  static_cast<double>(s.now_us - matches.started_us) / 1e6);
+      say(stdout, "autorecord: %s (%zu bytes, %.0f s)\n", match_path.c_str(),
+          matches.rec.bytes.size(), static_cast<double>(s.now_us - matches.started_us) / 1e6);
     if (match_out && game.recorded != nullptr && s.state != nullptr)
       if (const std::string line = game.recorded(s.state, c, match_path); !line.empty())
-        std::printf("%s\n", line.c_str());
+        say(stdout, "%s\n", line.c_str());
     if (match_out) master_keep(match_path);
     if (!match_out || c.autorecord != 1) return;
     // A clan fight kept together: the same line-up as the last match joins its series.
@@ -546,10 +697,10 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     std::string said, why;
     if (!series_keep(lineups, match_path, r ? match_lineup(*r) : "",
                      r ? match_lineup_title(*r) : "", wall_unix_us(), said, why))
-      std::fprintf(stderr, "%s: sv_autorecord: %s; the match stays in its own file\n", game.binary,
-                   why.c_str());
+      say(stderr, "%s: sv_autorecord: %s; the match stays in its own file\n", game.binary,
+          why.c_str());
     else if (!said.empty())
-      std::printf("%s\n", said.c_str());
+      say(stdout, "%s\n", said.c_str());
   };
   const auto match_frame = [&] {
     if (c.autorecord == 0) return;
@@ -561,18 +712,18 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         std::filesystem::path dir;
         std::string room;
         if (!demo_dir(std::filesystem::path(c.root) / game.base_dir, folder, dir, room)) {
-          std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
+          say(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
           match_record_stop(matches, s);
           return;
         }
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
         if (!demo_room(dir, folder, room)) {
-          std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
+          say(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
           match_record_stop(matches, s);
           return;
         }
-        if (!room.empty()) std::printf("autorecord: %s\n", room.c_str());
+        if (!room.empty()) say(stdout, "autorecord: %s\n", room.c_str());
         const std::string map = server_map(s);  // the map played now, not the one started on
         // demo_name_multiview filled from the match, told in the server's local time, the first
         // free name (a series made of it later takes .geds).
@@ -583,21 +734,21 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
             (dir / (replay::free_demo_name(dir, stem, {".ged", ".geds"}) + ".ged")).string();
         match_out.open(match_path, std::ios::binary);
         if (!match_out) {
-          std::fprintf(stderr, "%s: cannot record the match to %s: check the directory\n",
-                       game.binary, match_path.c_str());
+          say(stderr, "%s: cannot record the match to %s: check the directory\n", game.binary,
+              match_path.c_str());
           match_record_stop(matches, s);
           return;
         }
         match_write();
-        std::printf("autorecord: the match on %s, recording to %s\n", map.c_str(),
-                    match_path.c_str());
+        say(stdout, "autorecord: the match on %s, recording to %s\n", map.c_str(),
+            match_path.c_str());
         return;
       }
       case MatchRecord::recording:
         match_write();
         if (demo_full(demo_folder(s.config), matches.rec.bytes.size())) {  // sv_demo_maxsize
-          std::printf("autorecord: %s passed sv_demo_maxsize; the recording ends here\n",
-                      match_path.c_str());
+          say(stdout, "autorecord: %s passed sv_demo_maxsize; the recording ends here\n",
+              match_path.c_str());
           if (match_record_stop(matches, s)) match_done();
         }
         return;
@@ -605,7 +756,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         match_done();
         return;
       case MatchRecord::failed:
-        std::fprintf(stderr, "%s: sv_autorecord: %s\n", game.binary, why.c_str());
+        say(stderr, "%s: sv_autorecord: %s\n", game.binary, why.c_str());
         return;
       case MatchRecord::none:
         return;
@@ -787,15 +938,14 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   con.set_command_related("recycle", "quit");
   const auto hand_stop = [&] {
     std::string said;
-    if (hand_end(said)) std::printf("%s\n", said.c_str());
+    if (hand_end(said)) say(stdout, "%s\n", said.c_str());
   };
   if (!c.manual.empty()) {  // every command and setting registered: the manual's source
     const bool wrote = console::write_manual(c.manual, console::manual_of(con), error);
     if (wrote)
-      std::printf("the reference manual's source written to %s\n", c.manual.c_str());
+      say(stdout, "the reference manual's source written to %s\n", c.manual.c_str());
     else
-      std::fprintf(stderr, "%s: %s Name a file in a folder you can write.\n", game.binary,
-                   error.c_str());
+      say(stderr, "%s: %s Name a file in a folder you can write.\n", game.binary, error.c_str());
     server_close(s);
     close_all();
     return wrote ? 0 : 1;
@@ -807,9 +957,20 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   const std::string history_file =
       (std::filesystem::path(c.root.empty() ? "." : c.root) / game.base_dir / ".syshistory")
           .string();
-  TermEdit edit;
+  // A host's servers share one editor, read by whichever of them reads the terminal now.
+  TermEdit own_edit;
+  TermEdit& edit = g_host != nullptr ? g_host->edit : own_edit;
   const bool edit_on = terminal != nullptr && terminal->raw;
-  if (edit_on) {
+  const auto reads_terminal = [] { return g_host == nullptr || g_host->terminal == g_index; };
+  // Whether another server of the host still runs (it keeps the terminal when this one ends).
+  const auto others_running = [] {
+    if (g_host == nullptr) return false;
+    for (size_t i = 0; i < g_host->running.size(); i++)
+      if (i != g_index && g_host->running[i]) return true;
+    return false;
+  };
+  if (edit_on && (g_host == nullptr || !g_host->history_loaded)) {
+    if (g_host != nullptr) g_host->history_loaded = true;
     term_history_load(edit, history_file, c.con_history);
     g_edit = &edit;
     std::fputs(term_redraw(edit).c_str(), stdout);
@@ -818,7 +979,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   const auto edit_off = [&] {
     console_log_close(g_log);
     gn::packet_log_close(g_netlog);
-    if (!edit_on || g_edit == nullptr) return;
+    if (!edit_on || g_edit == nullptr || others_running()) return;
     g_edit = nullptr;
     std::fputs(term_hide().c_str(), stdout);
     term_history_save(edit, history_file, c.con_history);
@@ -827,7 +988,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     switch_asked = false;
     std::string why;
     if (!server_switch_mods(con, cfg, c, asked, why)) {
-      std::printf("mod: not switched: %s\n", why.c_str());
+      say(stdout, "mod: not switched: %s\n", why.c_str());
       return true;
     }
     if (rec.open) {
@@ -835,11 +996,11 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       rec_write();
       if (rec_out.is_open()) {
         rec_out.close();
-        std::printf("recording: %s ended at the mod switch\n", c.record.c_str());
+        say(stdout, "recording: %s ended at the mod switch\n", c.record.c_str());
       }
       if (tv.on) {
         server_tv_end(tv);
-        std::printf(
+        say(stdout,
             "tv: the broadcast ended at the mod switch; spectators join again to watch the "
             "next match\n");
       }
@@ -850,15 +1011,15 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     server_close(s);
     sync_created(con, c, game, nullptr);
     if (!server_open(s, game, c, c.offline ? nullptr : &sock, have_lan ? &lan : nullptr, why)) {
-      std::fprintf(stderr, "%s: the match did not restart under the new mods: %s\n", game.binary,
-                   why.c_str());
+      say(stderr, "%s: the match did not restart under the new mods: %s\n", game.binary,
+          why.c_str());
       return false;
     }
     std::string read;
     for (const std::string& f : cfg.read) read.append(read.empty() ? "" : " ").append(f);
-    std::printf("mod: %s (read %s); the match restarts\n%s\n",
-                cfg.mods.empty() ? "none, the base game alone" : joined(cfg.mods).c_str(),
-                read.empty() ? "no cfg file" : read.c_str(), server_banner(s).c_str());
+    say(stdout, "mod: %s (read %s); the match restarts\n%s\n",
+        cfg.mods.empty() ? "none, the base game alone" : joined(cfg.mods).c_str(),
+        read.empty() ? "no cfg file" : read.c_str(), server_banner(s).c_str());
     if (want_tv) {  // a new match on a new broadcast, the TV's port kept
       server_tv_close(tv, s.now_us);
       rec = Recording{};
@@ -866,7 +1027,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         server_tv_open(tv, s, tv_sock);
         rec_write();
       } else {
-        std::fprintf(stderr, "%s: the TV is off for this match: %s\n", game.binary, why.c_str());
+        say(stderr, "%s: the TV is off for this match: %s\n", game.binary, why.c_str());
       }
     }
     std::fflush(stdout);
@@ -877,7 +1038,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
 
   char span[32] = "until stopped";
   if (c.seconds > 0) std::snprintf(span, sizeof span, "%g s", c.seconds);
-  std::printf("%s, %s\n", server_banner(s).c_str(), span);
+  say(stdout, "%s, %s\n", server_banner(s).c_str(), span);
   std::fflush(stdout);
 
   const double step = s.frame_s;
@@ -931,7 +1092,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         start += std::chrono::duration_cast<std::chrono::steady_clock::duration>(
             std::chrono::duration<double>(loop::wall_seconds(c.speed, step)));
       const auto due = start;
-      std::this_thread::sleep_until(due);
+      host_sleep_until(due);
       // Late: a long gap since the last frame warns, and more than the catch-up's worth of
       // missed frames is skipped rather than run back to back (pace.hpp).
       const auto began = std::chrono::steady_clock::now();
@@ -984,8 +1145,8 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         }
         edit_off();
         const char* mark = c.console_prefix.starts_with("<?>") ? "<3>" : "";
-        std::fprintf(stderr, "%s********************\n%sFATAL: %s\n%s********************\n", mark,
-                     mark, e.c_str(), mark);
+        say(stderr, "%s********************\n%sFATAL: %s\n%s********************\n", mark, mark,
+            e.c_str(), mark);
         tv_off();
         server_close(s);
         close_all();
@@ -1005,7 +1166,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
       if (!c.mapcmd.empty()) con.execute(c.mapcmd);
       std::fflush(stdout);
     }
-    if (edit_on) {  // every key as it comes, each finished line run
+    if (edit_on && reads_terminal()) {  // every key as it comes, each finished line run
       const std::string keys = terminal_typed(*terminal);
       std::string shown;
       std::vector<std::string> done;
@@ -1017,13 +1178,35 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
         std::fflush(stdout);
       }
       for (const std::string& line : done) {
-        con.execute(line);
+        // A host's typed line goes to the server it names (`@PORT`, host_route).
+        const std::string here = g_host != nullptr ? host_route(*g_host, con, line) : line;
+        if (!here.empty()) con.execute(here);
         std::fflush(stdout);
       }
     }
-    if ((!commands.path.empty() || (terminal != nullptr && !edit_on)) && n % poll_frames == 0) {
+    if ((!commands.path.empty() || (terminal != nullptr && !edit_on) || g_host != nullptr) &&
+        n % poll_frames == 0) {
       std::string lines = console::commands_added(commands);
-      if (terminal != nullptr && !edit_on) lines += terminal_typed(*terminal);
+      if (g_host != nullptr) lines = host_mine(*g_host, lines);
+      if (terminal != nullptr && !edit_on && reads_terminal()) {
+        const std::string typed = terminal_typed(*terminal);
+        if (g_host == nullptr) {
+          lines += typed;
+        } else {
+          size_t at = 0;
+          while (at < typed.size()) {
+            size_t end = typed.find('\n', at);
+            if (end == std::string::npos) end = typed.size();
+            const std::string here = host_route(*g_host, con, typed.substr(at, end - at));
+            if (!here.empty()) lines += here + "\n";
+            at = end + 1;
+          }
+        }
+      }
+      if (g_host != nullptr) {  // what the terminal's server routed here
+        for (const std::string& line : g_host->inbox[g_index]) lines += line + "\n";
+        g_host->inbox[g_index].clear();
+      }
       if (!lines.empty()) {
         con.execute(lines);
         std::fflush(stdout);
@@ -1044,7 +1227,7 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     if (!hand.path.empty() && demo_full(demo_folder(s.config), hand.rec.bytes.size())) {
       std::string said;  // sv_demo_maxsize: the operator's recording ends there too
       hand_end(said);
-      std::printf("serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
+      say(stdout, "serverrecord: passed sv_demo_maxsize; %s\n", said.c_str());
     }
     if (!c.offline) gn::rates_step(rates, static_cast<double>(s.now_us) / 1e6, sock, 0, 3);
     match_frame();
@@ -1062,16 +1245,16 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     server_accounts_reports(accounts, s, wall_unix_us());
     if (status_frames > 0 && (n + 1) % status_frames == 0) {
       const std::string watching = server_tv_status(tv);
-      std::printf("%s%s%s\n", server_status(s).c_str(), watching.empty() ? "" : " ",
-                  watching.c_str());
+      say(stdout, "%s%s%s\n", server_status(s).c_str(), watching.empty() ? "" : " ",
+          watching.c_str());
       std::fflush(stdout);
     }
   }
   const double wall =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-  std::printf("done: %lld frames, server time %.3f s, wall %.2f s, digest %016llx\n",
-              static_cast<long long>(s.frame), server_time(s), wall,
-              static_cast<unsigned long long>(server_digest(s)));
+  say(stdout, "done: %lld frames, server time %.3f s, wall %.2f s, digest %016llx\n",
+      static_cast<long long>(s.frame), server_time(s), wall,
+      static_cast<unsigned long long>(server_digest(s)));
   int code = 0;
   match_stop();
   hand_stop();
@@ -1093,43 +1276,41 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
     const auto from = std::chrono::steady_clock::now();
     while (at < until && !drained()) {
       at += step_us;
-      if (c.realtime)
-        std::this_thread::sleep_until(from + std::chrono::microseconds(at - s.now_us));
+      if (c.realtime) host_sleep_until(from + std::chrono::microseconds(at - s.now_us));
       server_tv_frame(tv, {}, at);
     }
-    std::printf("tv: the match's end sent to %lld spectators\n",
-                static_cast<long long>(server_tv_watching(tv)));
+    say(stdout, "tv: the match's end sent to %lld spectators\n",
+        static_cast<long long>(server_tv_watching(tv)));
     server_tv_close(tv, at);
   }
   tv_off();
   if (rec_out.is_open()) {
     rec_out.close();
     if (!rec_out) {
-      std::fprintf(stderr, "%s: the recording %s was cut short: check the disk\n", game.binary,
-                   c.record.c_str());
+      say(stderr, "%s: the recording %s was cut short: check the disk\n", game.binary,
+          c.record.c_str());
       code = 1;
     } else {
-      std::printf("recording: %s (%zu bytes, %lld frames)\n", c.record.c_str(), rec.bytes.size(),
-                  static_cast<long long>(s.frame));
+      say(stdout, "recording: %s (%zu bytes, %lld frames)\n", c.record.c_str(), rec.bytes.size(),
+          static_cast<long long>(s.frame));
     }
   }
   if (!c.log.empty()) {
     std::vector<uint8_t> bytes;
     if (!game.save_log || !game.save_log(s.state, bytes, error)) {
-      std::fprintf(stderr, "%s: no input log to write: %s\n", game.binary,
-                   game.save_log ? error.c_str() : "this game keeps none");
+      say(stderr, "%s: no input log to write: %s\n", game.binary,
+          game.save_log ? error.c_str() : "this game keeps none");
       code = 1;
     } else {
       std::ofstream out(c.log, std::ios::binary);
       out.write(reinterpret_cast<const char*>(bytes.data()),
                 static_cast<std::streamsize>(bytes.size()));
       if (!out) {
-        std::fprintf(stderr, "%s: cannot write %s: check the directory\n", game.binary,
-                     c.log.c_str());
+        say(stderr, "%s: cannot write %s: check the directory\n", game.binary, c.log.c_str());
         code = 1;
       } else {
-        std::printf("input log: %s (%zu bytes); replay it with --replay=%s\n", c.log.c_str(),
-                    bytes.size(), c.log.c_str());
+        say(stdout, "input log: %s (%zu bytes); replay it with --replay=%s\n", c.log.c_str(),
+            bytes.size(), c.log.c_str());
       }
     }
   }
@@ -1139,15 +1320,9 @@ int run(const ServerGame& game, console::Console& con, ServerConfig& c, ServerCf
   return code;
 }
 
-int main_body(int argc, char** argv, const ServerGame& game, const console::ManualInfo& manual) {
-  std::vector<std::string> args;
-  for (int i = 1; i < argc; i++) {
-    if (std::strcmp(argv[i], "--help") == 0) {
-      std::fputs(server_help(game).c_str(), stdout);
-      return 0;
-    }
-    args.emplace_back(argv[i]);
-  }
+// One server, from its command line `args` (the flags and `+commands`) to its end.
+int serve_one(const std::vector<std::string>& args, const ServerGame& game,
+              const console::ManualInfo& manual) {
   console::Console con(true);
   // THE MANUAL (`--manual`): the program, its game and every flag, its own main's first.
   console::ManualInfo info = manual;
@@ -1211,13 +1386,165 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
     return 1;
   }
   if (c.explain) {
-    std::printf("read:");
-    for (const std::string& f : cfg.read) std::printf(" %s", f.c_str());
-    std::printf("%s\n", cfg.read.empty() ? " (no cfg file)" : "");
-    std::fputs(explain(con, cfg, c.explain_prefix).c_str(), stdout);
+    std::string read = "read:";
+    for (const std::string& f : cfg.read) read += " " + f;
+    say(stdout, "%s%s\n%s", read.c_str(), cfg.read.empty() ? " (no cfg file)" : "",
+        explain(con, cfg, c.explain_prefix).c_str());
     return 0;
   }
   return c.replay.empty() ? run(game, con, c, cfg, features) : replay(game, c);
+}
+
+// `--ports=27500,27501` (or a range, `27500-27503`, or both) taken out of `args` into `ports`, in
+// the order given; nothing when it is not there. False with `error` for a port that is no port, one
+// given twice, and a flag that cannot be shared by several servers.
+bool take_ports(std::vector<std::string>& args, std::vector<int>& ports, std::string& error) {
+  std::string list;
+  bool found = false;
+  for (auto it = args.begin(); it != args.end();) {
+    if (it->rfind("--ports", 0) == 0 && (it->size() == 7 || (*it)[7] == '=')) {
+      found = true;
+      list = it->size() > 8 ? it->substr(8) : "";
+      it = args.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (!found) return true;
+  const auto number = [](const std::string& w) {
+    int v = 0;
+    if (w.empty() || w.size() > 5) return 0;
+    for (const char ch : w) {
+      if (ch < '0' || ch > '9') return 0;
+      v = v * 10 + (ch - '0');
+    }
+    return v <= 65535 ? v : 0;
+  };
+  for (const std::string& part : split_commas(list)) {
+    const size_t dash = part.find('-');
+    const int from = number(part.substr(0, dash));
+    const int to = dash == std::string::npos ? from : number(part.substr(dash + 1));
+    if (from == 0 || to == 0 || to < from || to - from >= 256) {
+      error = "--ports: '" + part +
+              "' is not a port (1 to 65535) or a range of up to 256 of them; give them as "
+              "--ports=27500,27501 or --ports=27500-27503";
+      return false;
+    }
+    for (int p = from; p <= to; p++) {
+      if (std::find(ports.begin(), ports.end(), p) != ports.end()) {
+        error = "--ports: port " + std::to_string(p) + " is given twice; give each port once";
+        return false;
+      }
+      ports.push_back(p);
+    }
+  }
+  if (ports.empty()) {
+    error = "--ports needs the ports: --ports=27500,27501 or --ports=27500-27503";
+    return false;
+  }
+  for (const std::string& a : args) {
+    const std::string key = a.substr(0, a.find('='));
+    for (const char* lone : {"--port", "--offline", "--replay", "--record", "--log", "--manual"}) {
+      if (key != lone) continue;
+      error = "--ports cannot go with " + key +
+              (key == "--port" ? ": --ports gives each server its port"
+                               : ", which one server takes alone; set what differs per port in "
+                                 "servers/<port>.cfg, or run that server on its own");
+      return false;
+    }
+  }
+  return true;
+}
+
+// The servers of `--ports` in one process (the Host above): each its own thread running
+// `serve_one` with `--port=<its port>` added, taking turns. 0 when every one ended well, else the
+// first failure's code.
+int host_main(const std::vector<std::string>& args, const std::vector<int>& ports,
+              const ServerGame& game, const console::ManualInfo& manual) {
+  const auto args_of = [&](int port) {
+    std::vector<std::string> a = args;
+    // A flag, so before any `+command` (server_configure turns flags into `+set` lines first).
+    a.insert(a.begin(), "--port=" + std::to_string(port));
+    return a;
+  };
+  const bool explaining = std::any_of(
+      args.begin(), args.end(), [](const std::string& a) { return a.rfind("--explain", 0) == 0; });
+  if (explaining) {  // each server's values, one after the other
+    int code = 0;
+    for (const int port : ports) {
+      g_tag = "[" + std::to_string(port) + "] ";
+      const int one = serve_one(args_of(port), game, manual);
+      if (code == 0) code = one;
+    }
+    g_tag.clear();
+    return code;
+  }
+  Host host;
+  host.ports = ports;
+  host.inbox.resize(ports.size());
+  host.running.assign(ports.size(), true);
+  std::string list;
+  for (const int p : ports) list += (list.empty() ? "" : ", ") + std::to_string(p);
+  std::printf(
+      "%s: %zu servers in this process, on ports %s; each reads servers/<port>.cfg after "
+      "server.cfg. Typed lines go to port %d: @PORT picks another, @PORT LINE runs a line on "
+      "one, @all LINE on every one, @ lists them\n",
+      game.binary, ports.size(), list.c_str(), ports.front());
+  std::fflush(stdout);
+  g_host = &host;
+  std::vector<int> codes(ports.size(), 0);
+  std::vector<std::thread> threads;
+  threads.reserve(ports.size());
+  for (size_t i = 0; i < ports.size(); i++) {
+    threads.emplace_back([&, i] {
+      g_index = i;
+      g_tag = "[" + std::to_string(ports[i]) + "] ";
+      std::unique_lock<std::mutex> hold(host.turn);
+      try {
+        codes[i] = serve_one(args_of(ports[i]), game, manual);
+      } catch (const std::exception& e) {
+        say(stderr,
+            "%s: stopped by an uncaught exception: %s. This is a bug: run this port's server "
+            "alone (--port=%d) under lldb or gdb with a breakpoint on __cxa_throw.\n",
+            game.binary, e.what(), ports[i]);
+        codes[i] = 1;
+      }
+      // Ended: the terminal and the untagged lines move on to the next server still running.
+      host.running[i] = false;
+      for (size_t step = 1; step < ports.size(); step++) {
+        const size_t next = (i + step) % ports.size();
+        if (!host.running[next]) continue;
+        if (host.terminal == i) host.terminal = next;
+        if (host.selected == i) host.selected = next;
+        break;
+      }
+      say(stdout, "ended (%d)\n", codes[i]);
+      std::fflush(stdout);
+    });
+  }
+  for (std::thread& t : threads) t.join();
+  g_host = nullptr;
+  for (const int code : codes)
+    if (code != 0) return code;
+  return 0;
+}
+
+int main_body(int argc, char** argv, const ServerGame& game, const console::ManualInfo& manual) {
+  std::vector<std::string> args;
+  for (int i = 1; i < argc; i++) {
+    if (std::strcmp(argv[i], "--help") == 0) {
+      std::fputs(server_help(game).c_str(), stdout);
+      return 0;
+    }
+    args.emplace_back(argv[i]);
+  }
+  std::vector<int> ports;
+  std::string error;
+  if (!take_ports(args, ports, error)) {
+    std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
+    return 1;
+  }
+  return ports.empty() ? serve_one(args, game, manual) : host_main(args, ports, game, manual);
 }
 
 }  // namespace
