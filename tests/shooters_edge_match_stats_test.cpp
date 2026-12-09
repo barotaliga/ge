@@ -168,3 +168,46 @@ TEST(the_stats_words_read_the_match_so_far_or_the_last) {
   CHECK(sv::stats_words(g, "stats zed", ask, out));
   CHECK_MSG(out == "There is no player zed in those stats.", out);
 }
+
+TEST(the_rivals_name_who_a_player_damaged_most_and_who_damaged_them_most) {
+  const sv::StatsGame& g = sv::q2_stats_game();
+  sv::PlayerStats ana, ben, cy, nobody;
+  ana.id = 1;
+  ben.id = 2;
+  cy.id = 3;
+  sv::stats_blow(g, &ana, &ben, false, true, 100, false);
+  sv::stats_blow(g, &ana, &cy, false, true, 40, false);
+  sv::stats_blow(g, &cy, &ana, false, true, 75, false);
+  sv::stats_blow(g, &ben, &ana, false, true, 20, false);
+  sv::stats_blow(g, &ana, &ben, false, false, 500, false);    // a team mate is no rival
+  sv::stats_blow(g, &ana, &ana, true, false, 500, false);     // nor oneself
+  sv::stats_blow(g, &nobody, &ana, false, true, 500, false);  // nor a player with no id
+  CHECK(ana.rivals.size() == 2 && ana.rivals[0].id == 2 && ana.rivals[0].given == 100 &&
+        ana.rivals[0].taken == 20 && ana.rivals[1].given == 40 && ana.rivals[1].taken == 75);
+  gn::MatchReport r;
+  for (int k = 0; k < sv::stats_columns(g); k++) r.columns.push_back(sv::stats_column_name(g, k));
+  for (const char* name : {"ana", "ben", "cy"}) {
+    gn::ReportPlayer p;
+    p.name = name;
+    r.players.push_back(p);
+  }
+  r.players[0].columns = sv::stats_row(g, ana);
+  r.players[1].columns = sv::stats_row(g, ben);
+  r.players[2].columns = sv::stats_row(g, cy);
+  sv::stats_rivals(r, {&ana, &ben, &cy});
+  CHECK(r.players[0].rivals == std::vector<gn::ReportRival>({{1, 100, 20}, {2, 40, 75}}));
+  CHECK(r.players[2].rivals == std::vector<gn::ReportRival>({{0, 75, 40}}));
+  const std::vector<std::string> lines = sv::stats_player_lines(g, r, r.players[0]);
+  bool said = false;
+  for (const std::string& l : lines)
+    if (l == "  Rivals: most damage to ben (100), most damage from cy (75)") said = true;
+  CHECK(said);
+  const std::vector<std::string> cy_lines = sv::stats_player_lines(g, r, r.players[2]);
+  said = false;
+  for (const std::string& l : cy_lines)
+    if (l == "  Rivals: most damage to ana (75), most damage from ana (40)") said = true;
+  CHECK(said);
+  // A rival left out of the report is not named.
+  sv::stats_rivals(r, {&ana, nullptr, nullptr});
+  CHECK(r.players[0].rivals.empty() && r.players[2].rivals.empty());
+}

@@ -6,7 +6,8 @@
 //
 // - **A cause of the level** (a fall, a crush, water, slime, lava, a laser, a hurt trigger, the
 //   `kill` command) is said the same whoever was blamed: "<victim> cratered.".
-// - **One's own doing** with a weapon: "<victim> blew himself up.", by the voice.
+// - **One's own doing** with a weapon: "<victim> blew himself up.", by the voice its figure's
+//   table gives (`q3_figure_voice`).
 // - **Another player's**: "<victim> ate <killer>'s rocket", the weapon's words round the killer.
 // - **Anything else**: "<victim> died.".
 //
@@ -16,6 +17,7 @@
 // ge:summary Quake III Arena's death lines and the killer's centred line, and the feed's templates
 // ge:keywords q3 obituary obituaries death-line death-message means-of-death you-fragged
 // ge:keywords q3_death_line q3_fragged_line q3_obituaries frag-feed centre-print suicide
+// ge:keywords q3_figure_voice figure-sex gender self-kill
 // ge:skill shooter ui
 // ge:test tests/shooters_edge_q3_obituary_test.cpp
 #pragma once
@@ -24,6 +26,7 @@
 #include <string_view>
 
 #include "shooter/obituaries.hpp"
+#include "shooters_edge/classic/content/q3_figure_files.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 
 namespace shooters_edge::client {
@@ -39,5 +42,12 @@ std::string q3_fragged_line(std::string_view victim, bool teams, int rank, bool 
 
 // Every death line as the frag feed's templates.
 void q3_obituaries(ge::shooter::ObituaryBook& book);
+
+// The voice a figure's table gives it (its `sex` line), read once a figure from the files
+// `q3_read_voices_from` was last handed; male when no files are handed or the figure has no table.
+ge::classic::Q3Voice q3_figure_voice(std::string_view figure);
+// Where figures' tables are read from (the game screen's files; null: none). What was read before
+// is forgotten.
+void q3_read_voices_from(const ge::classic::content::SearchPath* files);
 
 }  // namespace shooters_edge::client

@@ -9,8 +9,15 @@
 //   start_s, duration_ms, ended u8, columns (count u8, each a name), teams (count u8, each name,
 //   score, colour u32), players (count u8, each name, team, account u64, bot u8, score, frags,
 //   deaths, suicides, team_kills, seconds, ping_min, ping_avg, ping_max, then one number per
-//   column, then in version 2 `flagged`)
-// Version 2 is written only when a player is flagged, so a clean match's bytes are version 1's.
+//   column, then in version 2 and 3 `flagged`, then in version 3 the rivals: count u8, each the
+//   other player's place in the list u8, damage given to them, damage taken from them)
+// Version 2 is written only when a player is flagged and version 3 only when a player has rivals,
+// so a match without either keeps version 1's bytes.
+//
+// THE RIVALS: each enemy a player hurt or was hurt by, with the damage each way (team mates and
+// oneself are not rivals). From them a reader names who a player damaged most and who damaged them
+// most (`report_most_damaged`, `report_most_damaged_by`); a master sums them per account
+// (account/matches.hpp), so a logged-in player's rivals are kept across matches.
 // A report past its limits (kReportPlayers, kReportTeams, kReportColumns) is refused by the
 // writer, never cut: a report that says less than the match is worse than none. The reader refuses
 // damage (a short record, a count past its limit, an unknown version) with what and where.
@@ -22,7 +29,8 @@
 //
 // ge:summary A finished match's report: the match, its teams, its players and the game's columns
 // ge:keywords match-report report_write report_read scoreboard frags deaths suicides team-kills
-// ge:keywords account-totals game-columns closing-summary
+// ge:keywords account-totals game-columns closing-summary rivals most-damaged most-damaged-by
+// ge:keywords damage-by-player report_most_damaged report_sort_players
 // ge:skill net
 // ge:test tests/net_report_test.cpp
 #pragma once
@@ -51,6 +59,13 @@ struct ReportTeam {
   uint32_t colour = 0;  // the game's own colour number
 };
 
+// An enemy a player traded damage with, by their place in `MatchReport::players`.
+struct ReportRival {
+  uint8_t player = 0;
+  int64_t given = 0, taken = 0;  // damage dealt to them, and taken from them
+  bool operator==(const ReportRival&) const = default;
+};
+
 struct ReportPlayer {
   std::string name, team;  // team "" without teams
   uint64_t account = 0;    // 0: a guest
@@ -62,6 +77,8 @@ struct ReportPlayer {
   // The server's anti-cheat verdict when it put this player out (net/guard.hpp's summary, a
   // line); "" for a clean player. A master trusting the server bans the account (accounts.md).
   std::string flagged;
+  // The enemies they traded damage with, each once, in the order first met (version 3).
+  std::vector<ReportRival> rivals;
 };
 
 struct MatchReport {
@@ -75,6 +92,15 @@ struct MatchReport {
   std::vector<ReportTeam> teams;
   std::vector<ReportPlayer> players;
 };
+
+// The rival `p` dealt the most damage to, and the one who dealt the most to `p` (the first of a
+// tie), as a place in `r.players`; -1 when none.
+int report_most_damaged(const ReportPlayer& p);
+int report_most_damaged_by(const ReportPlayer& p);
+
+// The players in the order a report lists them: the best score first, a tie by the fewer deaths,
+// then by name, so the order is the same everywhere; each rival renamed to its new place.
+void report_sort_players(MatchReport& r);
 
 bool report_write(const MatchReport& r, std::vector<uint8_t>& out, std::string& error);
 bool report_read(const uint8_t* data, size_t size, MatchReport& out, std::string& error);

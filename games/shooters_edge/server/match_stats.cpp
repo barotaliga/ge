@@ -35,6 +35,13 @@ void close_runs(const StatsGame& g, PlayerStats& p) {
   p.run = p.quad_run = 0;
 }
 
+StatRival& rival(PlayerStats& p, int32_t id) {
+  for (StatRival& r : p.rivals)
+    if (r.id == id) return r;
+  p.rivals.push_back({id, 0, 0});
+  return p.rivals.back();
+}
+
 // A hit proves its shot: one the game did not see fired is counted with it.
 void proven(PlayerStats& p, int w) {
   int64_t& attacks = col(p, stat_weapon(w, kStatAttacks));
@@ -99,6 +106,11 @@ void stats_blow(const StatsGame& g, PlayerStats* by, PlayerStats* victim, bool s
     if (by != nullptr) rest(g, *by, kStatDmgGiven) += points;
     if (victim != nullptr) rest(g, *victim, kStatDmgTaken) += points;
     if (by != nullptr && big_gun) rest(g, *by, kStatDmgEwep) += points;
+    if (by != nullptr && victim != nullptr && by->id != 0 && victim->id != 0 &&
+        by->id != victim->id) {
+      rival(*by, victim->id).given += points;
+      rival(*victim, by->id).taken += points;
+    }
   }
 }
 
@@ -157,6 +169,21 @@ std::vector<int64_t> stats_row(const StatsGame& g, const PlayerStats& p) {
   return {closed.n.begin(), closed.n.begin() + stats_columns(g)};
 }
 
+void stats_rivals(ge::net::MatchReport& r, const std::vector<const PlayerStats*>& stats) {
+  const size_t n = std::min(r.players.size(), stats.size());
+  for (size_t i = 0; i < n; i++) {
+    std::vector<ge::net::ReportRival>& out = r.players[i].rivals;
+    out.clear();
+    if (stats[i] == nullptr) continue;
+    for (const StatRival& v : stats[i]->rivals)
+      for (size_t j = 0; j < n; j++)
+        if (j != i && stats[j] != nullptr && stats[j]->id == v.id) {
+          out.push_back({static_cast<uint8_t>(j), v.given, v.taken});
+          break;
+        }
+  }
+}
+
 std::vector<std::string> stats_player_lines(const StatsGame& g, const ge::net::MatchReport& r,
                                             const ge::net::ReportPlayer& p) {
   std::vector<std::string> out;
@@ -206,6 +233,19 @@ std::vector<std::string> stats_player_lines(const StatsGame& g, const ge::net::M
   out.push_back("  Damage: taken " + std::to_string(v(kStatDmgTaken)) + ", given " +
                 std::to_string(v(kStatDmgGiven)) + ", team " + std::to_string(v(kStatDmgTeam)) +
                 ", self " + std::to_string(v(kStatDmgSelf)));
+  const auto rival_line = [&](int at, int64_t ge::net::ReportRival::*by) {
+    for (const ge::net::ReportRival& x : p.rivals)
+      if (x.player == at && static_cast<size_t>(at) < r.players.size())
+        return r.players[static_cast<size_t>(at)].name + " (" + std::to_string(x.*by) + ")";
+    return std::string();
+  };
+  const std::string most =
+      rival_line(ge::net::report_most_damaged(p), &ge::net::ReportRival::given);
+  const std::string most_by =
+      rival_line(ge::net::report_most_damaged_by(p), &ge::net::ReportRival::taken);
+  if (!most.empty() || !most_by.empty())
+    out.push_back("  Rivals: most damage to " + (most.empty() ? std::string("nobody") : most) +
+                  ", most damage from " + (most_by.empty() ? std::string("nobody") : most_by));
   out.push_back("  Streak " + std::to_string(v(kStatStreakMax)) + ", quad run " +
                 std::to_string(v(kStatQuadRunMax)) + ", quad held " +
                 std::to_string(v(kStatQuadS)) + "s, spawn frags " +

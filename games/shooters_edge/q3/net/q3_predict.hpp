@@ -14,6 +14,12 @@
 // is taken as it comes with nothing glided, since the server moves a lift once a frame of its
 // own and the player's moves between them.
 //
+// PICKUPS RUN AHEAD (`items`, the game's own switch): an item the run ahead touches and may take
+// is taken at once: its pickup event raised on the player as the server raises it (so it is
+// heard once and never again when the answer comes), the item left out of the drawn frame
+// (`taken`) until the snapshots say, and a weapon put in hand with a round so it can be switched
+// to. Each item once a frame; one's own team's flag is never run ahead.
+//
 // WHAT IS NOT PREDICTED: a player the snapshot says is following another, at an intermission or
 // with no usable snapshot is drawn as the server sent it (`predicted` false). More unanswered
 // moves than the end holds means the oldest are gone: the snapshot is drawn as it is.
@@ -27,6 +33,7 @@
 // ge:summary moves, misses smoothed, the move's events handed out once
 // ge:keywords q3 prediction predict replay unanswered-moves miss smoothing correction events
 // ge:keywords q3_predict_step cl_nopredict follow intermission command-time
+// ge:keywords cg_predictitems item-pickup pickup-run-ahead taken
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_predict_test.cpp
 #pragma once
@@ -52,6 +59,8 @@ struct Q3Predict {
   // players in the way (q3_predict_solids.hpp); a lift stood on carries the guess with it.
   Q3SolidWorld* solids = nullptr;
   bool off = false;           // draw the server's state (the game's own "no prediction" switch)
+  bool items = true;          // pickups run ahead too (the game's own switch)
+  int32_t game_type = 0;      // the server's game type, for whose flag may be taken
   int32_t fixed_msec = 0;     // the server's fixed step when it has one (its system info)
   bool no_footsteps = false;  // the server's setting
   // The clocks of another game's weapons in the slots (the server's `sv_wear`, its system info;
@@ -65,6 +74,7 @@ struct Q3Predict {
   int replayed = 0;           // how many
   int32_t base_message = -1;  // the snapshot the last step started from
   std::vector<Q3PredictedEvent> events;  // raised by the last step, each handed out once
+  std::vector<int32_t> taken;            // the item entities the last step's run ahead picked up
   int32_t events_heard = 0;              // the event sequence handed out so far
 
   // Where each move's prediction ended, by the move's time, to hold the server's answer against.

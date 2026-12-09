@@ -17,6 +17,7 @@
 // ge:keywords lab match-report report scoreboard frags deaths suicides team-kills bot-match
 // ge:skill net labs
 // ge:test tests/shooters_edge_tally_test.cpp
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -200,6 +201,85 @@ gl::Picture stats_picture(const gn::MatchReport& r, int w, int h, gl::LabTable& 
   return p;
 }
 
+// WHO DAMAGED WHOM: the report's rivals as a grid, a row the dealer and a column the one hurt, the
+// cell's shade by its share of the most; each player's most damaged ringed in gold, and under the
+// grid each player's line naming who they damaged most and who damaged them most.
+gl::Picture rivals_picture(const gn::MatchReport& r, int w, int h, gl::LabTable& table,
+                           int64_t& traded) {
+  const gl::Rgba bg{18, 20, 26}, ink{226, 228, 232}, dim{140, 146, 158}, band{34, 38, 48};
+  const gl::Rgba gold{238, 190, 80}, red{226, 92, 80}, blue{96, 150, 236}, hot{214, 70, 52};
+  gl::Picture p = gl::create_picture(w, h, bg);
+  const int s = w >= 900 ? 2 : 1;
+  const int row = gl::kGlyphH * s + 6 * s;
+  int y = 4 * s;
+  gl::draw_text(p, 6 * s, y, "WHO DAMAGED WHOM  " + r.map + "  " + r.mode + "  (row hurt column)",
+                gold, s);
+  y += row + 2 * s;
+  const size_t n = r.players.size();
+  int64_t most = 1;
+  for (const gn::ReportPlayer& pl : r.players)
+    for (const gn::ReportRival& v : pl.rivals) most = std::max(most, v.given);
+  const int name_w = 14 * gl::kGlyphW * s;
+  const int cell_w = n > 0 ? std::max(1, (w - name_w - 12 * s) / static_cast<int>(n)) : 1;
+  const int cell_h = row + 4 * s;
+  const auto tint = [&](const gn::ReportPlayer& pl) {
+    return pl.team == "red" ? red : pl.team == "blue" ? blue : ink;
+  };
+  fill_rect(p, 0, y - s * 2, w, row, band);
+  for (size_t j = 0; j < n; j++)
+    gl::draw_text(p, name_w + static_cast<int>(j) * cell_w + 4 * s, y,
+                  r.players[j].name.substr(0, 8), tint(r.players[j]), s);
+  y += row + 2 * s;
+  for (size_t i = 0; i < n; i++) {
+    const gn::ReportPlayer& pl = r.players[i];
+    gl::draw_text(p, 6 * s, y + 2 * s, pl.name.substr(0, 13), tint(pl), s);
+    const int best = gn::report_most_damaged(pl);
+    for (size_t j = 0; j < n; j++) {
+      const int x = name_w + static_cast<int>(j) * cell_w;
+      int64_t given = 0;
+      for (const gn::ReportRival& v : pl.rivals)
+        if (v.player == j) given = v.given;
+      const double t = static_cast<double>(given) / static_cast<double>(most);
+      const auto mix = [&](uint8_t a, uint8_t b) {
+        return static_cast<uint8_t>(a + (static_cast<double>(b) - a) * t);
+      };
+      const gl::Rgba shade{mix(band.r, hot.r), mix(band.g, hot.g), mix(band.b, hot.b)};
+      if (i == j || (!pl.team.empty() && pl.team == r.players[j].team)) {  // no rival
+        fill_rect(p, x + s, y - s, cell_w - 2 * s, cell_h - 2 * s, bg);
+        gl::draw_text(p, x + 4 * s, y + 2 * s, "-", dim, s);
+        continue;
+      }
+      if (best == static_cast<int>(j)) fill_rect(p, x, y - 2 * s, cell_w, cell_h, gold);
+      fill_rect(p, x + 2 * s, y, cell_w - 4 * s, cell_h - 4 * s, shade);
+      gl::draw_text(p, x + 4 * s, y + 2 * s, num(given), ink, s);
+    }
+    y += cell_h;
+  }
+  y += row / 2;
+  for (const gn::ReportPlayer& pl : r.players) {
+    const int to = gn::report_most_damaged(pl), from = gn::report_most_damaged_by(pl);
+    int64_t to_n = 0, from_n = 0, given = 0, taken = 0;
+    for (const gn::ReportRival& v : pl.rivals) {
+      if (static_cast<int>(v.player) == to) to_n = v.given;
+      if (static_cast<int>(v.player) == from) from_n = v.taken;
+      given += v.given;
+      taken += v.taken;
+    }
+    traded += given;
+    const std::string to_s = to >= 0 ? r.players[static_cast<size_t>(to)].name : "nobody";
+    const std::string from_s = from >= 0 ? r.players[static_cast<size_t>(from)].name : "nobody";
+    std::string said = pl.name;
+    said += ": most damage to " + to_s;
+    said += " (" + num(to_n) + "), from " + from_s;
+    said += " (" + num(from_n) + ")";
+    if (y + row <= h) gl::draw_text(p, 6 * s, y, said, dim, s);
+    y += row;
+    table.rows.push_back({r.mode, pl.name, to_s, num(to_n), from_s, num(from_n), num(given),
+                          num(taken), num(static_cast<int64_t>(pl.rivals.size()))});
+  }
+  return p;
+}
+
 // THE MASTER'S HALF: the reports sent to a service on the simulated network.
 namespace ga = ge::account;
 
@@ -301,6 +381,19 @@ gl::Picture totals_picture(const ga::Matches& m, uint64_t account, int w, int h,
     table.rows.push_back({cells[0], cells[1], cells[2], cells[3], cells[4], cells[5]});
     y += row;
   }
+  // Her rivals over every match counted: a bot by the name it played under.
+  const ga::Totals all = ga::totals_sum(m, account, {});
+  ga::RivalKey who;
+  int64_t n = 0;
+  y += row / 2;
+  const auto named = [](const ga::RivalKey& k) {
+    return k.account != 0 ? "account " + std::to_string(k.account) : k.name;
+  };
+  if (ga::totals_most_damaged(all, who, n))
+    gl::draw_text(p, 6 * s, y, "damaged most: " + named(who) + " (" + num(n) + ")", gold, s);
+  y += row;
+  if (ga::totals_most_damaged_by(all, who, n))
+    gl::draw_text(p, 6 * s, y, "damaged her most: " + named(who) + " (" + num(n) + ")", gold, s);
   return p;
 }
 
@@ -328,6 +421,11 @@ void run(gl::Lab& lab) {
                        {"match", "player", "rl", "dh", "mid", "gl", "lg", "sg", "ssg", "ng",
                         "kills", "given", "taken", "strk", "armr"},
                        {}};
+  gl::LabTable rivals{"each player's rivals",
+                      {"match", "player", "damaged most", "dmg", "damaged by most", "dmg",
+                       "given to rivals", "taken from rivals", "rivals"},
+                      {}};
+  int64_t rival_damage = 0, rival_team_mates = 0;
   int once = 0, read_back = 0, same = 0, deaths = 0;
   int64_t attacks = 0, hits = 0, given = 0, taken_dmg = 0, kills_by_weapon = 0, frags_all = 0;
   std::vector<gn::MatchReport> sent;
@@ -388,6 +486,19 @@ void run(gl::Lab& lab) {
               "players, kills by weapon about the frags",
               {{"seed", lab.arg("seed")}}},
              stats_picture(r, w, h, weapons));
+    lab.shot({std::string(m.label) + "-rivals",
+              std::string(m.title) + ": WHO DAMAGED WHOM",
+              "The same match's rivals: each row the damage a player dealt to each enemy (team "
+              "mates and oneself are not rivals), shaded by its share of the most; the gold ring "
+              "is who that player damaged most. Under the grid, each player's line: who they "
+              "damaged most and who damaged them most, as the end-of-match stats say it.",
+              "every player hurt someone, the grid's rows sum to each player's damage given, no "
+              "team mate's cell filled in the team match",
+              {{"seed", lab.arg("seed")}}},
+             rivals_picture(r, w, h, rivals, rival_damage));
+    for (const gn::ReportPlayer& pl : r.players)
+      for (const gn::ReportRival& v : pl.rivals)
+        if (!pl.team.empty() && r.players[v.player].team == pl.team) rival_team_mates++;
     sent.push_back(r);
   }
   // The reports to a master: from a trusted server (the first answer lost) and an unlisted one.
@@ -421,7 +532,8 @@ void run(gl::Lab& lab) {
             "Both reports go to the account master twice over: from a server its owner trusts (the "
             "first answer lost, so the report goes again) and from one the owner has not listed. "
             "Only the trusted server's count, once each; the first bot plays Ann's account. Her "
-            "totals are kept per game, mode, map and ping band, and summed under each filter.",
+            "totals are kept per game, mode, map and ping band, and summed under each filter; her "
+            "rivals are summed over both matches: who she damaged most and who damaged her most.",
             "two games in all, one without ffa, one in ffa only, both on arena at a good ping",
             {{"seed", lab.arg("seed")}}},
            totals_picture(master.svc.matches, 1, w, h, totals));
@@ -439,7 +551,16 @@ void run(gl::Lab& lab) {
   lab.metric("frags", static_cast<double>(frags_all), "frags");
   lab.metric("damage_given", static_cast<double>(given), "points");
   lab.metric("damage_taken", static_cast<double>(taken_dmg), "points");
+  lab.metric("damage_to_rivals", static_cast<double>(rival_damage), "points");
+  lab.metric("team_mates_as_rivals", static_cast<double>(rival_team_mates), "rivals");
+  if (rival_damage != given)
+    lab.fail("the rivals' damage (" + num(rival_damage) + ") is not the damage given to enemies (" +
+                 num(given) + ")",
+             "Check that stats_blow (games/shooters_edge/server/match_stats.cpp) counts a rival "
+             "for every enemy blow and that every counted seat has a stats id "
+             "(games/shooters_edge/net/tally.cpp seat_start); skill: net.");
   lab.table(std::move(weapons));
+  lab.table(std::move(rivals));
   lab.table(std::move(table));
   lab.table(std::move(to_master));
   lab.table(std::move(totals));
@@ -454,7 +575,8 @@ const gl::LabSpec kSpec{
     "net",
     "Does a match on our server report once when it ends, with every player's frags, deaths, "
     "suicides and team kills as the rules played them, their weapon stats (attacks, hits, "
-    "kills, splash, mid-airs, damage, armour, streaks), the teams' scores and how it ended, in a "
+    "kills, splash, mid-airs, damage, armour, streaks), who they damaged most and who damaged "
+    "them most, the teams' scores and how it ended, in a "
     "record that reads back as written and is the same on every run; and does a master take each "
     "report once, count only a trusted server's, and sum an account's totals by mode, map and "
     "ping?",

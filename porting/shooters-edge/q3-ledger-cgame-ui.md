@@ -79,7 +79,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_teamchattime | `cg_teamChatTime 3000` | how long a team chat line stays in the lower left box | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_teamchatheight | `cg_teamChatHeight 0` | how many team chat lines the box holds (0: no box) | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.cg_forcemodel | `cg_forceModel 0` | everyone drawn as the player's own figure | done | games/shooters_edge/q3/client/q3_cvars.cpp, q3_demo_play.cpp (`wear_figures`; the watched player's figure stands for the viewer's own `model`) |
-| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | missing | rank 3: the setting is there and told to the server (`games/shooters_edge/q3/client/q3_net_cvars.cpp`); the window shows a pickup when the server's news of it comes, never ahead |
+| cvar.cg_predictitems | `cg_predictItems 1` | a pickup shown and heard before the server confirms it; told to the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read each frame by `q3_remote.cpp` (`Q3Predict::items`) |
 | cvar.cg_deferplayers | `cg_deferPlayers 1` | a newcomer's figure loaded at the next death or scoreboard, a stand-in until then | missing | rank 3: no setting; ours always stands the newcomer in the first figure read until the world is read again (`games/shooters_edge/q3/client/q3_things.hpp`) |
 | cvar.cg_drawteamoverlay | `cg_drawTeamOverlay 0` | the team's list of names, health, armour and places: 1 upper right, 2 lower right, 3 lower left | done | games/shooters_edge/q3/client/q3_cvars.cpp |
 | cvar.teamoverlay | `teamoverlay 0` | tells the server to send team mates' health and places (set by the overlay's setting) | done | games/shooters_edge/q3/client/q3_net_cvars.cpp, q3/net/q3_remote.cpp (set from `cg_drawTeamOverlay`) |
@@ -193,7 +193,7 @@ The words the client's game answers itself, then the words it only registers for
 | cmd.fwd.team | `team <red, blue, free, spectator>` | sent to the server: the side joined | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` (no window command of that name: the word goes to the server joined) |
 | cmd.fwd.follow | `follow <n or name>` | sent to the server: watch that player | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` |
 | cmd.fwd.levelshot | `levelshot` | sent to the server: the eye put at the intermission spot for the map's picture | done | `games/shooters_edge/q1/net/qw_remote_words.cpp`; the client's own part (HUD off, the picture written) is `sc.clientlevelshot` |
-| cmd.fwd.addbot | `addbot <name> [skill] [team] [delay] [altname]` | a server console word offered for completion | missing | rank 2: verify: the window keeps `addbot` for its own lobby (`games/shooters_edge/client/listen.cpp`); that it reaches the game's own server program was not seen |
+| cmd.fwd.addbot | `addbot <name> [skill] [team] [delay] [altname]` | a server console word offered for completion | done | `games/shooters_edge/q3/net/q3_remote_words.cpp` (`q3_own_server_line`: the server this machine started) |
 | cmd.fwd.setviewpos | `setviewpos x y z yaw` | sent to the server (cheats): the player put there | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` |
 | cmd.fwd.callvote | `callvote <what> [value]` | sent to the server: a vote called | done | `games/shooters_edge/q1/net/qw_remote_words.cpp` |
 | cmd.fwd.vote | `vote <yes or no>` | sent to the server: the player's vote | done | `games/shooters_edge/net/window_words.cpp` (sent to the server joined) |
@@ -467,7 +467,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | missing | rank 3: not drawn so |
 | vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | missing | rank 3: verify: every item listed turns and bobs |
-| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | missing | rank 2: an item is taken when the server says so |
+| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |
@@ -521,10 +521,10 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | fig.voice.standin | a figure with no voice | speaks with the default figure's | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` (`q3_voice_stand_in`) |
 | fig.steps | a figure's steps | the step sounds of the kind its table names | done | `games/shooters_edge/q3/client/q3_adapter.cpp`, `q3_event_sounds.cpp` |
 | fig.colours | a player's two colours | read from the player's string; a rail's line and mark wear them | done | `games/shooters_edge/q3/client/q3_demo_play.cpp`, `q3_effects.cpp` |
-| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | missing | rank 2: the table's word is read (`q3_figure.cpp`); no death line is printed to use it |
+| fig.gender | a figure's sex | read from its table; picks the words of a self-kill line | done | `games/shooters_edge/q3/client/q3_obituary.cpp` (`q3_figure_voice`) |
 | fig.between | between snapshots | other players glide between their two last places; a teleport is never glided | done | `games/shooters_edge/q3/client/q3_scene.cpp` (`q3_scene_glide`) |
 | view.predict | the player run ahead | the player's own moves run here before the server answers, a wrong guess glided away | done | `games/shooters_edge/q3/net/q3_predict.hpp` |
-| view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | missing | rank 2: the level's brushes alone (`games/shooters_edge/q3/net/q3_remote.hpp`); a door or a player in the way is a correction |
+| view.predict.solids | run ahead through things | doors, lifts and other players stop the run ahead as they stop the server's move | done | `games/shooters_edge/q3/net/q3_predict_solids.hpp` (doors, lifts and players off each snapshot) |
 | view.predict.triggers | run ahead on pads | a jump pad or a teleporter's touch is run ahead | missing | rank 3: verify: not run ahead |
 | view.bob | the stride in the view | the eye rises and the view tilts with each step and with speed (`cg_bob*`, `cg_run*`) | done | the stride and the run's tilt laid on the view and the eye (`q3_view_motion`; q3_demo_play.cpp, and every frame off the run ahead in q3_remote.cpp); the shared rig's own bob is off for this game (client/demo_eyes.cpp) |
 | view.damage | the blow in the view | the view kicks in pitch and roll away from a blow, more at low health | done | `q3_blow`: 5..10 degrees by the damage and the health, out over 100 ms and back over 400 ms, read off the state's blow count |
@@ -602,11 +602,11 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | msg.obit.lava | `<victim> does a back flip into the lava.` | lava | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.laser | `<victim> saw the light.` | a level's laser | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.hurt | `<victim> was in the wrong place.` | a hurt trigger | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
-| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-grenade | `<victim> tripped on her own grenade.` / `its` / `his` | the player's own grenade, worded by the figure's sex | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-rocket | `<victim> blew herself up.` / `itself` / `himself` | the player's own rocket | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
+| msg.obit.self-plasma | `<victim> melted herself.` / `itself` / `himself` | the player's own plasma | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.self-bfg | `<victim> should have used a smaller gun.` | the player's own BFG | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
-| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | missing | rank 3: worded; every figure is worded with the male voice until the reader knows the figure's sex (`q3_demo_play.cpp`, `tell_death`) |
+| msg.obit.self-other | `<victim> killed herself.` / `itself` / `himself` | any other self-kill | done | `games/shooters_edge/q3/client/q3_obituary.cpp`, voice from `q3_figure_voice` |
 | msg.obit.grapple | `<victim> was caught by <killer>` | the hook | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.gauntlet | `<victim> was pummeled by <killer>` | the gauntlet | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
 | msg.obit.machinegun | `<victim> was machinegunned by <killer>` | the machinegun | done | `games/shooters_edge/q3/client/q3_obituary.cpp` |
@@ -714,10 +714,10 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.create.dedicated | `Dedicated:` `No` / `LAN` / `Internet` | the server run without a view, told to masters or not | missing | rank 3: ours has SERVER: THIS WINDOW / DEDICATED; LAN against Internet is not on the page |
 | menu.create.hostname | `Hostname:` | the server's name | done | S (HOST NAME, typed in the console) |
 | menu.create.punkbuster | `Punkbuster:` | on the hosted server | not-taken | our design: PunkBuster's service has no meaning in our program |
-| menu.create.botskill | `Bot Skill:` `I Can Win` / `Bring It On` / `Hurt Me Plenty` / `Hardcore` / `Nightmare!` | the bots' skill | missing | rank 2: ours has SKILL in Quake's four words (EASY to NIGHTMARE) |
-| menu.create.slots | the twelve player slots | each `Open`, `Bot` or `----`, a bot's name beside it (a click opens SELECT BOT), a team (`Blue` / `Red`) in a team game; the first is `Human` | missing | rank 2: ours has a count of bots (BOTS) and MAX PLAYERS; no slot is set by name or team |
+| menu.create.botskill | `Bot Skill:` `I Can Win` / `Bring It On` / `Hurt Me Plenty` / `Hardcore` / `Nightmare!` | the bots' skill | done | GAME SERVER's BOTS page asks BOT SKILL in the game's five words, BRING IT ON first; every bot START seats plays at it (games/shooters_edge/q3/menu/q3_pages.cpp, tests/shooters_edge_q3_menu_test.cpp) |
+| menu.create.slots | the twelve player slots | each `Open`, `Bot` or `----`, a bot's name beside it (a click opens SELECT BOT), a team (`Blue` / `Red`) in a team game; the first is `Human` | done | the BOTS page's eleven places beside the player's, each OPEN, ---- or a bot of the packs' lists by name, the arena's own at first, a team game's sides by halves (`fill_host_bots`, games/shooters_edge/q3/menu/q3_pages.cpp); a place's side is not picked by hand and the bot is picked from a list, not SELECT BOT's heads |
 | menu.create.mappic | the picked map's picture and name | beside the options | missing | rank 3: no picture |
-| menu.create.fight | `FIGHT` | the match started: the map, then each bot added with its skill and team, the player's team joined | missing | rank 2: START starts a match with a count of bots (S); bots by name, skill and team are left (`docs/goals/M74g.md` § Left) |
+| menu.create.fight | `FIGHT` | the match started: the map, then each bot added with its skill and team, the player's team joined | done | START hands the game's own server `sv_mapstart` (`MenuTable::host_rules`), run once the map is up: the last match's bots let go, each bot added at its skill and side (games/shooters_edge/q3/net/q3_dedicated.cpp, tests/shooters_edge_q3_dedicated_test.cpp); the player's own side is not asked |
 | menu.selectbot.page | `SELECT BOT` | a grid of the bots' heads and names, sixteen a page | missing | rank 2: no such page (`docs/goals/M74g.md` § Left) |
 | menu.selectbot.buttons | the arrows, `BACK`, `ACCEPT` | the next page, back, or the bot taken for the slot | missing | rank 2: with the page |
 | menu.setup.page | `SETUP` | the column of setup's rows between two frames | done | P, L |
@@ -728,12 +728,12 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.cdkey | `CD Key` | opens CD KEY | not-taken | our design: no CD key; the player's own packs are read |
 | menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | missing | rank 3: no such row; `exec <file>` in the console |
 | menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | missing | rank 3: no such row; `writeconfig <file>` in the console |
-| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | missing | rank 2: the row resets every setting and key at once (S, `reset`); it does not ask first |
+| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | done | DEFAULTS opens SET TO DEFAULTS? with the warning; YES resets every setting and key and goes back (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
-| menu.player.name | `Name` | typed in the page, colour codes shown | missing | rank 2: ours shows the name and sends the player to the console to type it (P) |
+| menu.player.name | `Name` | typed in the page, colour codes shown | done | NAME is typed on the page, read when it opens and written by ENTER or on leaving it, never a key at a time (`typed_setting`, games/shooters_edge/menu/main_menu.cpp; games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | done | HANDICAP row over the registered `handicap` setting (q3_pages.cpp, q3_cvars.cpp; re-checked 12-06) |
-| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | missing | rank 2: no such row and no `color1` setting |
+| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | done | EFFECTS picks one of the seven colours in the bar's order by name, written to `color1` (games/shooters_edge/q3/menu/q3_pages.cpp); the bar is drawn as words |
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
 | menu.player.back | `BACK` | back, the changes kept | done | P |

@@ -6,13 +6,13 @@
 // the game, then autocomplete: the list under the input line, a row selected, and Enter on a cvar
 // waiting for its value, the chat line a `messagemode3` opens (console/talk.hpp), and a `+` typed
 // on a plain command (dropped) beside a button's, and undo and redo after a line of several
-// settings. Each kind of line has its colour. The metrics count the lines by kind and the slide's
-// frames.
+// settings, and `type` on a preset, a level of it and an alias. Each kind of line has its colour.
+// The metrics count the lines by kind and the slide's frames.
 //
 // ge:summary Lab: the drop-down console pictured down, sliding and closed, lines coloured by kind
 // ge:keywords lab console view drop-down picture scrollback chat notify slide tilde
 // ge:keywords autocomplete suggestion hint con_font charset font chat-line messagemode say_near
-// ge:keywords undo redo
+// ge:keywords undo redo type preset
 // ge:skill console labs
 // ge:test tests/console_view_test.cpp
 #include <algorithm>
@@ -22,7 +22,9 @@
 #include <vector>
 
 #include "charset/charset.hpp"
+#include "console/preset.hpp"
 #include "console/talk.hpp"
+#include "console/type.hpp"
 #include "console/view.hpp"
 #include "lab/lab.hpp"
 #include "ui/console.hpp"
@@ -407,6 +409,57 @@ void run(ge::lab::Lab& lab) {
     if (uc.undo_steps().size() != 1 || uc.cvars().find("r_water")->value != "low") {
       lab.fail("undo and redo did not leave low's step done and one step to undo",
                "run tests/console_undo_test.cpp; skill: console");
+    }
+  }
+
+  // Type: what a preset sets, level by level, what one level would change, and an alias opened
+  // down to the preset it calls.
+  {
+    static constexpr con::PresetRow kRows[] = {
+        {"r_look", "classic classic modern modern"}, {"r_scale", "1       1       0.75   1"},
+        {"r_shadows", "0       0       1      1"},   {"r_water", "low     low     medium high"},
+        {"r_bloom", "0       0       0      1"},
+    };
+    static constexpr con::PresetTable kTable{"r_quality", 4, kRows};
+    con::Console tc;
+    con::ConsoleView tv(tc);
+    tc.cvars().add({.name = "r_look", .fallback = "modern", .kind = con::CvarKind::text});
+    tc.cvars().add({.name = "r_scale", .fallback = "1", .min = 0.25, .max = 1});
+    tc.cvars().add({.name = "r_shadows", .fallback = "1", .kind = con::CvarKind::boolean});
+    tc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});
+    tc.cvars().add({.name = "r_bloom", .fallback = "1", .kind = con::CvarKind::boolean});
+    con::add_preset_command(tc, kTable, "r_quality <level>: The picture's quality.");
+    for (const auto& [cvar, colour] :
+         {std::pair{"con_bgtop", "22304a"}, std::pair{"con_bgbottom", "0a0d14"},
+          std::pair{"con_bgalpha", "0.88"}, std::pair{"con_height", "0.9"}})
+      tc.cvars().set(cvar, colour, con::Source::code);
+    tc.execute("alias racemode \"r_quality 1; echo race mode\"");
+    tc.execute("r_quality 2");
+    for (const char* entry : {"type r_quality", "type r_quality 3", "type racemode"}) {
+      tv.type(entry);
+      tv.key(con::EditKey::enter);
+      tc.run();
+    }
+    tc.key("`", true);
+    tc.run();
+    for (int k = 0; k < 120 && tv.drop() < 1; ++k) tv.frame(1.0 / 60);
+    Picture answered = backdrop(w, h);
+    draw(answered, tv);
+    lab.shot({"type",
+              "TYPE: WHAT A NAME IS AND WHAT IT SETS",
+              "type r_quality shows the preset as a grid, a row a setting and a column a level, "
+              "with the value each has now; type r_quality 3 lists what level 3 would change, from "
+              "now to then, and sets nothing; type racemode opens the alias and the preset it "
+              "calls.",
+              "the grid with now, the 3 settings level 3 would change, the alias opened",
+              {{"typed", "type r_quality, type r_quality 3, type racemode"}}},
+             answered);
+    const std::vector<std::string> would = con::type_answer(tc, "r_quality", "3");
+    lab.metric("type.would_change", static_cast<double>(would.size() - 1), "lines");
+    if (tc.cvars().find("r_bloom")->value != "0" ||
+        would.front() != "r_quality 3 would change 3 of its 5 settings, from now to then:") {
+      lab.fail("type changed a setting, or level 3's changes are not the three expected",
+               "run tests/console_type_test.cpp; skill: console");
     }
   }
 
