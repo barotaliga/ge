@@ -100,6 +100,9 @@ struct Q3World {
   Q3Trace (*trace)(void* ctx, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end, int32_t pass,
                    int32_t mask) = nullptr;
   int32_t (*contents)(void* ctx, Vec3f point, int32_t pass) = nullptr;
+  // The contents bit a ladder's brushes carry, climbed by the rule every move shares
+  // (shooter/ladder.hpp); 0: the map has none (Quake III's own maps).
+  int32_t ladder = 0;
 };
 
 inline constexpr int kQ3MaxTouch = 32;

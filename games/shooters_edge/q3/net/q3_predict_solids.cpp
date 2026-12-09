@@ -53,7 +53,7 @@ int32_t at_point(void* ctx, Vec3f point, int32_t pass) {
 
 }  // namespace
 
-gc::Q3World Q3SolidWorld::world() { return {this, through, at_point}; }
+gc::Q3World Q3SolidWorld::world() { return {this, through, at_point, map.ladder}; }
 
 Vec3f q3_solid_carries(const Q3SolidWorld& world, int32_t number, int32_t at_ms) {
   for (const Q3Solid& s : world.solids)

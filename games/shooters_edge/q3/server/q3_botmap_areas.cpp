@@ -18,6 +18,8 @@ using mapc::Winding;
 
 namespace {
 
+bool on_ladder(const Q3BotSpace& space, const Winding& w);
+
 constexpr double kFloor = 0.7;        // a face whose normal rises this much is stood on
 constexpr double kBulge = 0.3;        // a joined area may reach this far past a face's plane
 constexpr double kCutOn = 0.2;        // a corner this near a cut stays whole on its side
@@ -26,6 +28,11 @@ constexpr double kCutSliver = 1.0;    // a face ending nearer a cut than this le
 constexpr double kCornerShare = 0.1;  // corners nearer than this are one corner
 constexpr int32_t kLiquids = kQ3AasWater | kQ3AasLava | kQ3AasSlime;
 constexpr V3 kUp = {0, 0, 1};
+// A wall this close to upright, whose middle is within the standing box's reach of a ladder
+// brush, is that ladder's face: the box stops its half width short of the brush (and a hair).
+constexpr double kUpright = 0.1, kLadderReachSide = 17, kLadderReachDown = 33, kLadderReachUp = 25;
+constexpr V3 kBelow = {kLadderReachSide, kLadderReachSide, kLadderReachDown};
+constexpr V3 kAbove = {kLadderReachSide, kLadderReachSide, kLadderReachUp};
 
 // A face while the areas are worked on: wound counter-clockwise seen from in front.
 struct Pane {
@@ -139,7 +146,9 @@ void rooms_of_leaves(const Q3BotSpace& space, Work& k) {
       p.kind = 0;
     } else if (p.area[1] < 0) {
       p.kind = kQ3AasFaceSolid;
-      if (mapc::dot(k.planes.oriented(p.plane).n, kUp) > kFloor) p.kind |= kQ3AasFaceGround;
+      const V3 n = k.planes.oriented(p.plane).n;
+      if (mapc::dot(n, kUp) > kFloor) p.kind |= kQ3AasFaceGround;
+      if (std::abs(n[2]) < kUpright && on_ladder(space, p.w)) p.kind |= kQ3AasFaceLadder;
     } else if (here != 0) {
       p.kind = kQ3AasFaceLiquid;
       if ((k.room(p.area[1]).holds & kLiquids) == 0) p.kind |= kQ3AasFaceLiquidTop;
@@ -572,6 +581,7 @@ void store(const Work& k, int32_t map_checksum, Q3BotAreas& out) {
       a.face_index.push_back(face.front == area.number ? f : -f);
       ++area.face_count;
       if (face.flags & kQ3AasFaceGround) s.flags |= kQ3AasGrounded;
+      if (face.flags & kQ3AasFaceLadder) s.flags |= kQ3AasLadder;
       for (int32_t e = 0; e < face.edge_count; ++e) {
         const int32_t signed_edge =
             a.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)];
@@ -592,6 +602,7 @@ void store(const Work& k, int32_t map_checksum, Q3BotAreas& out) {
     ++out.areas;
     if (s.flags & kQ3AasGrounded) ++out.grounded;
     if (s.presence == kQ3AasPresenceCrouch) ++out.ducked_only;
+    if (s.flags & kQ3AasLadder) ++out.ladders;
   }
   // The tree, each fork that leads one way folded into where it leads.
   const auto resolved = [&](int code) {
@@ -673,5 +684,22 @@ bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& 
   store(k, map_checksum, out);
   return true;
 }
+
+namespace {
+
+// Whether a wall's middle is within reach of a ladder brush (the standing box's half width on the
+// level, its feet under and its head over): no farther below, beside or above any of them.
+bool on_ladder(const Q3BotSpace& space, const Winding& w) {
+  if (w.empty()) return false;
+  const V3 at = mapc::centre(w);
+  return std::any_of(space.ladders.begin(), space.ladders.end(), [&](const auto& brush) {
+    bool near = true;
+    for (size_t axis = 0; axis < 3 && near; ++axis)
+      near = at[axis] + kBelow[axis] >= brush[0][axis] && at[axis] - kAbove[axis] <= brush[1][axis];
+    return near;
+  });
+}
+
+}  // namespace
 
 }  // namespace shooters_edge::server
