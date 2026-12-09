@@ -349,6 +349,10 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Set while joined to a server that checks packs, so the game's files give only the loose files
   // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
   bool* pure_files = nullptr;
+  // THE MENU OVER A JOINED GAME: `menu_up` the window's (set each frame); `own_server` while the
+  // server joined is ours on this machine, which hears the menu and stands for it when nobody
+  // else is in; `standing` while it does (the game's clock held, no move sent). Quake III's.
+  bool menu_up = false, own_server = false, standing = false;
   // A pack a server sent the window, kept in the game's folder and mounted, so the level that
   // needs it can be read: `name` as the server calls it ("baseq3/arena.pk3"). False with `why`
   // when it is not kept (a name that is no pack of this game's folder, one already there, a
@@ -445,6 +449,14 @@ void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
 void remote_teleporters(Remote& r, const ge::brush::Map* level);
 // Leaves: the server told (a disconnect, three times), the socket closed, the state cleared.
 void remote_disconnect(Remote& r);
+// Another game loaded in the window: the server joined plays the game left, so the window leaves
+// it; with `game_was_open` its join is never asked again in the new game's protocol (only a join
+// asked before any game opened is: remote_join_outlived_its_game).
+inline void remote_leave_game(Remote& r, bool game_was_open) {
+  remote_disconnect(r);
+  r.left = false;  // the new game opens its own title, not a left server's
+  if (game_was_open) r.asked.clear();
+}
 // One window frame of `wall_s` s: the ticks due run (each sending `r.hands` with `r.view`), every
 // packet read, the drawn state brought up to the newest. `said` takes the stages reached; what
 // every frame read carried (prints, sounds started and stopped, voice, a centre message) is kept

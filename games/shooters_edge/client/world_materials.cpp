@@ -72,6 +72,7 @@ struct WorldMaterials {
   bool begun = false;
   ba::PortalView through;
   std::span<const ba::PlacedMesh> over_meshes;
+  std::span<const ThingsCaster> over_casters;
   std::vector<ba::DynamicLight> over_lit;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
@@ -228,11 +229,54 @@ ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint3
   return eye;
 }
 
+void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
+                       std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes) {
+  if (!w.begun) return;
+  for (const ThingsCaster& c : w.over_casters) {
+    if (size_t(c.first) + c.count > w.over_meshes.size()) continue;
+    const size_t first = triangles.size();
+    ba::CasterBox box{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
+    for (uint32_t m = c.first; m < c.first + c.count; ++m) {
+      const ba::PlacedMesh& mesh = w.over_meshes[m];
+      const ba::ScenePlace& at = mesh.place;
+      for (const uint32_t i : mesh.indices) {
+        if (i >= mesh.vertices.size()) continue;
+        const float* p = mesh.vertices[i].pos;
+        float map[3];
+        for (int k = 0; k < 3; ++k)
+          map[k] =
+              at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k];
+        // The map's axes (z up, units) to the world's (y up, metres).
+        const float world[3] = {float(map[0] * br::kUnitM), float(map[2] * br::kUnitM),
+                                float(map[1] * br::kUnitM)};
+        for (int k = 0; k < 3; ++k) {
+          triangles.push_back(world[k]);
+          box.lo[k] = std::min(box.lo[k], world[k]);
+          box.hi[k] = std::max(box.hi[k], world[k]);
+        }
+      }
+    }
+    double near = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double mid = 0.5 * (double(box.lo[k]) + double(box.hi[k])) - eye_m[k];
+      near += mid * mid;
+    }
+    if (triangles.size() == first || near > reach_m * reach_m) {
+      triangles.resize(first);
+      continue;
+    }
+    box.first = uint32_t(first / 3);
+    box.count = uint32_t((triangles.size() - first) / 3);
+    boxes.push_back(box);
+  }
+}
+
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
   w.looks_through = false;
   w.over_meshes = {};
+  w.over_casters = {};
   w.over_lit.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
@@ -251,6 +295,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.through = w.looks_through ? &w.through.eye : nullptr;
   const ThingsDrawn drawn = r.things->frame(frame);
   w.over_meshes = drawn.meshes;
+  w.over_casters = drawn.casters;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
   // A light of the game's as the frame's own lights are: at its middle as much again of the

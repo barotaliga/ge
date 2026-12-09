@@ -163,3 +163,9 @@ writes `write_rebaked`'s bytes (GERB version 2: irradiance, direction and the bo
 stage's key carries its `LightmapOptions` and the textures stage's key, so new textures rebake.
 The game reads the file with `cached_rebake` (`r_rebake`), and the modern look adds only its
 bounce under the live lights (`bsp_draw.hpp`'s `rebake_bounce`).
+A 46-family map is lit as its compile lit it, not by the first game's lights: `lights_46` reads
+each texture's material (`open_materials` over the search path) for its surface light and the
+sky's sun, the colour from its light, editor or own picture as stored (`picture_means`, white when
+none is found), and hands `brush::map46_bake_lights` to the rebake; its sky's light and sun are
+baked, since that family's sky is fixed. Check a change on the real q3dm17 and q3dm1 from above,
+light only, beside the map's own lightmaps (a private page), never by numbers alone.

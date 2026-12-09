@@ -1,10 +1,13 @@
-// The limp body's build (points, rigid bones, joint ranges, hinges and tone from a fitted shape)
-// and its step: Verlet, one sweep per point into the world, the links solved with the contact
-// planes held, a second sweep so no solve pushes a point through a wall, then the contacts'
-// friction; and the blow shared out over the bone it lands on and the whole body.
+// The limp body's build (points, bones and their shapes, joint ranges, hinges and tone from a
+// fitted shape) and its step: one sweep per point into the world for the step's contact planes,
+// then small Verlet steps, each solving the links, putting every bone back in its shape and the
+// points on their side of the planes, and damping the tissue while the body touches; a second
+// sweep so no solve pushes a point through a wall, then the contacts' friction; and the blow
+// shared out over the bone it lands on and the whole body.
 //
-// ge:summary The limp body's build from a fit, its Verlet step with contacts, and the blow
+// ge:summary The limp body's build from a fit, its substepped Verlet step with contacts, the blow
 // ge:keywords ragdoll make_body step_body strike verlet links contacts friction tone sleep
+// ge:keywords substeps shape-matching polar-decomposition rotation-extraction tissue-damping
 // ge:skill assets
 // ge:test tests/ragdoll_body_test.cpp
 #include "ragdoll/body.hpp"
@@ -13,6 +16,7 @@
 #include <cstring>
 
 #include "core/libm/libm.hpp"
+#include "core/quat.hpp"
 #include "detail/vec.hpp"
 
 namespace ge::ragdoll {
@@ -39,8 +43,17 @@ constexpr double kFinOffset = 0.6;
 constexpr double kFinRadius = 0.4;
 // A hinge's bound is eased this far past straight, so a limb dead straight is not held against it.
 constexpr double kHingeSlack = 0.02;
-// Passes over the links after the second sweep has stopped a point.
+// Passes over the links and bones after the second sweep has stopped a point.
 constexpr int32_t kSettlePasses = 4;
+// A bone's mass: this share on each end, the rest split between its two fins. A sixth on each end
+// gives the bone a solid rod's swing about its middle (m L^2 / 12).
+constexpr double kEndShare = 1.0 / 6;
+// A point keeps last step's contact plane while it lies within this share of its radius (and two
+// steps' fall) of it.
+constexpr double kLieOn = 0.1;
+// Turns of the rotation search a bone gets each pass; it starts from the last pass's turn, so one
+// or two are nearly always enough.
+constexpr int32_t kTurnSteps = 3;
 
 void add_link(Body& b, int32_t p, int32_t q, LinkKind kind, double lo, double hi) {
   Link& l = b.link[b.links++];
@@ -84,9 +97,58 @@ void satisfy(Body& b, const Link& l, double stiffness) {
   q = mad(q, d, -k * wb);
 }
 
-// `passes` over every link (tone links at `tone`), each followed by every point held on the far
-// side of its contact plane.
-void solve(Body& b, int32_t passes, double tone) {
+// The three columns of `q` as a matrix.
+void columns(const core::Quat& q, Vec3 c[3]) {
+  c[0] = core::rotate(q, Vec3{1, 0, 0});
+  c[1] = core::rotate(q, Vec3{0, 1, 0});
+  c[2] = core::rotate(q, Vec3{0, 0, 1});
+}
+
+// Bone `i`'s four points put back in its shape: the rigid placement nearest where they are, by
+// mass. The turn is found by rotating the last one until its columns line up with the points'
+// spread (the moment of the spread about each column), a few small turns from where it was.
+void match_bone(Body& b, int32_t i) {
+  const BonePoints& bp = b.bone[i];
+  const uint8_t q[4] = {bp.a, bp.b, bp.front, bp.side};
+  double m[4], total = 0;
+  Vec3 c{0, 0, 0};
+  for (int32_t k = 0; k < 4; ++k) {
+    m[k] = 1 / b.inv_mass[q[k]];
+    total += m[k];
+    c = mad(c, b.at[q[k]], m[k]);
+  }
+  c = mul(c, 1 / total);
+  // The spread: a[j] = sum of m (p - c) r_j, the matrix's columns.
+  Vec3 a[3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+  for (int32_t k = 0; k < 4; ++k) {
+    const Vec3 d = mul(sub(b.at[q[k]], c), m[k]);
+    const Vec3& r = b.shape[i][k];
+    a[0] = mad(a[0], d, r.x);
+    a[1] = mad(a[1], d, r.y);
+    a[2] = mad(a[2], d, r.z);
+  }
+  core::Quat turn = b.turn[i];
+  for (int32_t it = 0; it < kTurnSteps; ++it) {
+    Vec3 r[3];
+    columns(turn, r);
+    const Vec3 w = add(add(cross(r[0], a[0]), cross(r[1], a[1])), cross(r[2], a[2]));
+    const double along = dot(r[0], a[0]) + dot(r[1], a[1]) + dot(r[2], a[2]);
+    const double scale = 1 / ((along < 0 ? -along : along) + 1e-12);
+    const Vec3 omega = mul(w, scale);
+    const double angle = length(omega);
+    if (angle < 1e-12) break;
+    const core::Quat d =
+        core::from_axis_angle(omega.x / angle, omega.y / angle, omega.z / angle, angle);
+    turn = core::multiply(d, turn);
+    core::normalize(turn);
+  }
+  b.turn[i] = turn;
+  for (int32_t k = 0; k < 4; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
+}
+
+// `passes` over every link (tone links at `tone`), every point held on the far side of its contact
+// plane, and every bone. How far each point was put back out of its plane adds to `pressed`.
+void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>* pressed) {
   for (int32_t it = 0; it < passes; ++it) {
     for (int32_t k = 0; k < b.links; ++k) {
       const Link& l = b.link[k];
@@ -100,8 +162,61 @@ void solve(Body& b, int32_t passes, double tone) {
       const Vec3& n = b.touch_n[i];
       if (n.x == 0 && n.y == 0 && n.z == 0) continue;
       const double into = dot(sub(b.at[i], b.touch_at[i]), n);
-      if (into < 0) b.at[i] = mad(b.at[i], n, -into);
+      if (into >= 0) continue;
+      b.at[i] = mad(b.at[i], n, -into);
+      if (pressed) (*pressed)[i] -= into;
+      // Where it was already inside (a body made with its feet in the floor), it is put out
+      // without being thrown: that much of the push moves where it was too, so it is no speed.
+      const double was = dot(sub(b.last[i], b.touch_at[i]), n);
+      if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
     }
+    for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i);
+  }
+}
+
+// The spin `omega` that gives angular momentum `spin` to a body whose inertia (symmetric) has the
+// rows `ix`, `iy`, `iz`: each axis of the answer is the momentum's part across the plane the other
+// two rows span, over the volume the three rows span. Zero for a body with no spread.
+Vec3 spin_of(const Vec3& ix, const Vec3& iy, const Vec3& iz, const Vec3& spin) {
+  const Vec3 yz = cross(iy, iz), zx = cross(iz, ix), xy = cross(ix, iy);
+  const double volume = dot(ix, yz);
+  if (!(volume > 1e-300 || volume < -1e-300)) return {0, 0, 0};
+  return mul(Vec3{dot(yz, spin), dot(zx, spin), dot(xy, spin)}, 1 / volume);
+}
+
+// The tissue: every point's way this small step (where it is less where it was) eased toward the
+// way it would have as part of the body moving rigidly (along with its centre, turning about it at
+// the rate its spin and its spread give), keeping `keep` of the difference.
+void damp_tissue(Body& b, double keep) {
+  double total = 0;
+  Vec3 c{0, 0, 0}, v{0, 0, 0};
+  for (int32_t i = 0; i < b.points; ++i) {
+    const double m = 1 / b.inv_mass[i];
+    total += m;
+    c = mad(c, b.at[i], m);
+    v = mad(v, sub(b.at[i], b.last[i]), m);
+  }
+  c = mul(c, 1 / total);
+  v = mul(v, 1 / total);
+  Vec3 spin{0, 0, 0};
+  // The inertia about the centre, row by row: sum of m (|r|^2 - r r^T).
+  Vec3 ix{0, 0, 0}, iy{0, 0, 0}, iz{0, 0, 0};
+  for (int32_t i = 0; i < b.points; ++i) {
+    const double m = 1 / b.inv_mass[i];
+    const Vec3 r = sub(b.at[i], c);
+    spin = mad(spin, cross(r, sub(b.at[i], b.last[i])), m);
+    const double rr = dot(r, r);
+    ix = add(ix, mul(Vec3{rr - r.x * r.x, -r.x * r.y, -r.x * r.z}, m));
+    iy = add(iy, mul(Vec3{-r.y * r.x, rr - r.y * r.y, -r.y * r.z}, m));
+    iz = add(iz, mul(Vec3{-r.z * r.x, -r.z * r.y, rr - r.z * r.z}, m));
+  }
+  const Vec3 omega = spin_of(ix, iy, iz, spin);
+  for (int32_t i = 0; i < b.points; ++i) {
+    const Vec3 r = sub(b.at[i], c);
+    const Vec3 rigid = add(v, cross(omega, r));
+    const Vec3 way = sub(b.at[i], b.last[i]);
+    const Vec3 eased = mad(rigid, sub(way, rigid), keep);
+    b.last[i] = sub(b.at[i], eased);
   }
 }
 
@@ -112,6 +227,7 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
   b.s = s;
   b.height = pose.height;
   if (b.s.sleep_speed <= 0) b.s.sleep_speed = 0.01 * pose.height;
+  if (b.s.push_out_speed <= 0) b.s.push_out_speed = 0.25 * pose.height;
   std::array<double, kMaxPoints> mass{};
   for (int32_t j = 0; j < shape.joints; ++j) {
     b.at[j] = pose.joint[j];
@@ -141,14 +257,26 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     b.radius[bp.front] = b.radius[bp.side] = kFinRadius * th;
     b.radius[d.a] = th > b.radius[d.a] ? th : b.radius[d.a];
     b.radius[d.b] = th > b.radius[d.b] ? th : b.radius[d.b];
-    const double m = 0.25 * shape.bone[i].mass / total;
-    for (uint8_t p : {bp.a, bp.b, bp.front, bp.side}) mass[p] += m;
-    const uint8_t q[4] = {bp.a, bp.b, bp.front, bp.side};
-    for (int32_t x = 0; x < 4; ++x)
-      for (int32_t y = x + 1; y < 4; ++y) add_rigid(b, q[x], q[y]);
+    const double m = shape.bone[i].mass / total;
+    mass[bp.a] += kEndShare * m;
+    mass[bp.b] += kEndShare * m;
+    mass[bp.front] += (0.5 - kEndShare) * m;
+    mass[bp.side] += (0.5 - kEndShare) * m;
   }
   b.bones = shape.bones;
   for (int32_t i = 0; i < b.points; ++i) b.inv_mass[i] = mass[i] > 0 ? 1 / mass[i] : 0;
+  // Every bone's shape about its centre by mass (the masses the points have in the whole body,
+  // which is what the bone's placement weighs them by), unturned.
+  for (int32_t i = 0; i < b.bones; ++i) {
+    const BonePoints& bp = b.bone[i];
+    const uint8_t q[4] = {bp.a, bp.b, bp.front, bp.side};
+    Vec3 c{0, 0, 0};
+    double m = 0;
+    for (const uint8_t p : q) c = mad(c, b.at[p], mass[p]), m += mass[p];
+    c = mul(c, 1 / m);
+    for (int32_t k = 0; k < 4; ++k) b.shape[i][k] = sub(b.at[q[k]], c);
+    b.turn[i] = core::identity();
+  }
   for (int32_t i = 0; i < shape.limits; ++i) {
     const LimitDef& d = shape.limit[i];
     const BonePoints& p = b.bone[d.parent];
@@ -195,43 +323,102 @@ void step_body(Body& b, const World& world) {
   if (b.asleep) return;
   const Settings& s = b.s;
   const double dt = s.dt_s;
+  const int32_t subs = s.substeps > 0 ? s.substeps : 1;
+  const double h = dt / subs;
   const double keep = 1 - s.drag_per_s * dt > 0 ? 1 - s.drag_per_s * dt : 0;
-  const Vec3 fall = mul(s.gravity, dt * dt);
+  const Vec3 fall = mul(s.gravity, h * h);
   double slack = s.slack_s > 0 ? 1 - b.t_s / s.slack_s : 0;
   slack = slack < 0 ? 0 : slack;
   const double tone = s.tone * slack;
+  const double tissue = 1 - s.tissue_per_s * h > 0 ? 1 - s.tissue_per_s * h : 0;
+  // The step's contact planes: each point swept from where it is to where the whole step would
+  // take it. Its way is then cut to a small step's.
   std::array<Vec3, kMaxPoints> start;
+  std::array<bool, kMaxPoints> began_inside{};
+  bool touching = false;
+  const double reach = 2 * length(s.gravity) * dt * dt;
   for (int32_t i = 0; i < b.points; ++i) {
     const Vec3 v = mul(sub(b.at[i], b.last[i]), keep);
     start[i] = b.at[i];
-    b.last[i] = b.at[i];
-    b.at[i] = add(add(b.at[i], v), fall);
+    b.last[i] = mad(b.at[i], v, -1.0 / subs);
+    // Last step's plane, kept while the point still lies on it: a point at rest moves too little
+    // for its sweep to meet the surface it lies on, and without the plane the small steps would
+    // let it sag in for the second sweep to put back, every step, as if it were moving.
+    const Vec3 was_n = b.touch_n[i];
+    const bool lay = (was_n.x != 0 || was_n.y != 0 || was_n.z != 0) &&
+                     dot(sub(b.at[i], b.touch_at[i]), was_n) < kLieOn * b.radius[i] + reach;
     b.touch_n[i] = {0, 0, 0};
-    if (world.sweep) {
-      const Contact c = world.sweep(world.ctx, start[i], b.at[i], b.radius[i]);
-      if (c.hit) {
-        b.at[i] = c.at;
-        b.touch_at[i] = c.at;
-        b.touch_n[i] = c.normal;
-      }
+    if (!world.sweep) continue;
+    const Contact c = world.sweep(world.ctx, start[i],
+                                  add(add(b.at[i], v), mul(s.gravity, dt * dt)), b.radius[i]);
+    if (c.hit) {
+      b.touch_at[i] = c.at;
+      b.touch_n[i] = c.normal;
+    } else if (lay) {
+      b.touch_n[i] = was_n;
+    } else {
+      continue;
     }
+    // A point that starts the step inside its surface (a body made with its feet in the floor) is
+    // put out at no more than `Settings::push_out_speed`: the plane is held that far in, so the
+    // push neither throws the point nor, through its bone, the body.
+    const double inside = -dot(sub(start[i], b.touch_at[i]), b.touch_n[i]);
+    const double out = s.push_out_speed * dt;
+    if (inside > out) {
+      b.touch_at[i] = mad(b.touch_at[i], b.touch_n[i], out - inside);
+      began_inside[i] = true;
+    }
+    touching = true;
   }
-  solve(b, s.iterations, tone);
+  for (int32_t k = 0; k < subs; ++k) {
+    for (int32_t i = 0; i < b.points; ++i) {
+      const Vec3 was = b.at[i];
+      b.at[i] = add(add(b.at[i], sub(b.at[i], b.last[i])), fall);
+      b.last[i] = was;
+    }
+    std::array<double, kMaxPoints> pressed{};
+    solve(b, s.passes, tone, &pressed);
+    if (!touching) continue;
+    // Dry friction: a point put back out of its plane this small step loses up to `grip` times
+    // that depth (what its weight and its fall pressed it in by) of its way along the plane; all
+    // of it when that is less, so a body at rest on a slope stays put. Its way, not its place: the
+    // points stay where the rules put them.
+    for (int32_t i = 0; i < b.points; ++i) {
+      if (pressed[i] <= 0) continue;
+      const Vec3& pn = b.touch_n[i];
+      const Vec3 way = sub(b.at[i], b.last[i]);
+      const Vec3 along = mad(way, pn, -dot(way, pn));
+      const double slide = length(along);
+      if (slide <= 0) continue;
+      const double cut = s.grip * pressed[i];
+      b.last[i] = mad(b.last[i], along, (cut < slide ? cut : slide) / slide);
+    }
+    damp_tissue(b, tissue);
+  }
+  // Back to a whole step's way: where it went from where it started. (The last small step's way
+  // times their count is not it: a point the rules push about inside a step would keep a way it
+  // never went, and press on as if moving while it stands still.)
+  for (int32_t i = 0; i < b.points; ++i) b.last[i] = mad(b.at[i], sub(b.at[i], b.last[i]), -subs);
   // A second sweep from where each point started: a solve may have pushed one through a surface
   // no first sweep met. A point stopped here gets that surface as its plane, and a short solve
   // settles the links round it.
   bool met = false;
   for (int32_t i = 0; i < b.points; ++i) {
     if (!world.sweep) break;
+    if (began_inside[i]) continue;  // held by its plane, put out slowly: a sweep would snap it
     const Contact c = world.sweep(world.ctx, start[i], b.at[i], b.radius[i]);
     if (!c.hit) continue;
+    // Stopped: its way this step is what it really went, not what the small steps gave it, less
+    // any push out of a surface it had started inside (that is no speed either).
     b.at[i] = c.at;
+    const double inside = dot(sub(start[i], c.at), c.normal);
+    b.last[i] = inside < 0 ? mad(start[i], c.normal, -inside) : start[i];
     const Vec3& n = b.touch_n[i];
     if (n.x == 0 && n.y == 0 && n.z == 0) b.touch_at[i] = c.at, b.touch_n[i] = c.normal;
     met = true;
   }
-  if (met) solve(b, kSettlePasses, tone);
-  double fastest = 0;
+  if (met) solve(b, kSettlePasses, tone, nullptr);
+  double moving = 0, mass = 0;
   for (int32_t i = 0; i < b.points; ++i) {
     Vec3 v = sub(b.at[i], b.last[i]);
     const Vec3& n = b.touch_n[i];
@@ -243,12 +430,17 @@ void step_body(Body& b, const World& world) {
       v = mad(mul(v, grip), n, vn2 * (1 - grip));
       b.last[i] = sub(b.at[i], v);
     }
-    const double sp = dot(v, v);
-    fastest = sp > fastest ? sp : fastest;
+    // How far it really went this step (its way can hold a push the rules undo, at rest),
+    // weighed by its mass.
+    const Vec3 went = sub(b.at[i], start[i]);
+    moving += dot(went, went) / b.inv_mass[i];
+    mass += 1 / b.inv_mass[i];
   }
   b.t_s += dt;
+  // Still: the body's mean square speed by mass (twice its kinetic energy a unit of mass) under
+  // the sleep speed's square. A limb easing down at a fraction of it does not keep it awake.
   const double limit = s.sleep_speed * dt;
-  b.still_s = fastest < limit * limit ? b.still_s + dt : 0;
+  b.still_s = moving < limit * limit * mass ? b.still_s + dt : 0;
   if (b.still_s >= s.sleep_s) b.asleep = true;
 }
 

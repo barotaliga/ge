@@ -271,7 +271,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | ev.global-item-pickup | a power picked up, told to everyone | the item's own sound at full strength wherever the listener is | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
 | ev.noammo | the weapon in hand ran dry | the player's best weapon with ammunition is taken in hand, highest first, never the gauntlet's turn first | done | a trigger pulled on an empty weapon moves to the highest weapon with rounds (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp) |
 | ev.change-weapon | weapon changed | the change sound | done | `games/shooters_edge/q3/client/q3_event_sounds.cpp` |
-| ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | missing | rank 2: the sounds are played (`q3_event_sounds.cpp`); the flash is drawn (`q3_flash_shown`), a shell thrown (`cg_brassTime`); the lightning gun's start sound repeats with every event |
+| ev.fire-weapon | weapon fired | the weapon's shot sound (one of four for the machinegun), the quad's sound with it, the muzzle flash started, a shell thrown; the lightning gun sounds only on the first press | done | the shot's sounds and the quad's (`q3_event_cues`, games/shooters_edge/q3/client/q3_event_sounds.cpp), the flash (`q3_flash_shown`), a shell (`cg_brassTime`); a lightning gun already firing a frame ago is not heard again, only its arc hums (`Q3SoundAsk::held_beam`, q3_demo_play.cpp) |
 | ev.use-item.none | use with nothing held | "No item to use" centred, the use-nothing sound | missing | rank 3: the sound is played; the centred words are missing |
 | ev.use-item.teleporter | personal teleporter used | "Use Personal Teleporter" centred; no sound of its own | missing | rank 3: the centred words are missing |
 | ev.use-item.medkit | medkit used | "Use Medkit" centred, the medkit sound; the player's own medkit time noted | missing | rank 3: the sound is played; the centred words are missing |
@@ -648,7 +648,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.mods | `MODS` | opens MODS | done | P (opens SELECT GAME, which lists the install's mods, `docs/goals/M74g.md`) |
 | menu.main.exit | `EXIT` | asks `EXIT GAME?`, then the credits and out | done | P (`quit` page: EXIT GAME?, YES, NO) |
 | menu.main.copyright | the rights line | `Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved` at the foot | done | L |
-| menu.main.error | the error box | the last error's text over the main page until a key is pressed | missing | rank 3: verify: a drop's reason is said in the console; no box on the page |
+| menu.main.error | the error box | the last error's text over the main page until a key is pressed | done | `q3_error_box.cpp`: a drop keeps its reason in `com_errorMessage` (`q3_remote.cpp`); the main page shows it in place of its rows until a key (`menu_own error`); lab `se-q3-menu` picture `error` |
 | menu.confirm | the yes/no question | a framed question with `YES` / `NO`, Y and N keys, an optional warning under it | done | P (`quit` page), S (ours asks on a page of its own) |
 | menu.confirm.ok | the one-button box | a framed message with `OK` (`Insert the CD`, `Bad CD Key`) | not-taken | our design: no CD and no CD key; the player's own packs are read |
 | menu.credits | the credits | the makers' names on the way out, a key press quits | done | `q3_credits.cpp`: EXIT GAME?'s YES runs `menu_own credits`, any key quits; lab `se-q3-menu` picture `credits` |
@@ -755,7 +755,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.look.mouselook | `mouse look` | `+mlook`, `/` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.look.freelook | `free look` | `cl_freelook` | missing | rank 3: dim: our setting is `freelook`; the row asks for `cl_freelook`, which is not registered |
 | menu.controls.look.centerview | `center view` | `centerview`, END | done | `games/shooters_edge/menu/controls_page.cpp` |
-| menu.controls.look.zoomview | `zoom view` | `+zoom` | missing | rank 2: no row |
+| menu.controls.look.zoomview | `zoom view` | `+zoom` | done | ZOOM VIEW binds `+zoom` (the game's own CUSTOMIZE CONTROLS list, `MenuTable::controls`, games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.look.joystick | `joystick` | `in_joystick` | not-taken | our design: game controllers are found and bound by the engine's input devices (`docs/input.md`); no on/off switch |
 | menu.controls.look.joythreshold | `joystick threshold` | `joy_threshold`, 0.05 to 0.75 | not-taken | our design: dead zones are the engine's input devices' (`docs/input.md`) |
 | menu.controls.move.alwaysrun | `always run` | `cl_run` | done | P |
@@ -765,26 +765,26 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.controls.move.moveleft | `step left` | `+moveleft`, `,` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.moveright | `step right` | `+moveright`, `.` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.moveup | `up / jump` | `+moveup`, SPACE | done | `games/shooters_edge/menu/controls_page.cpp` (JUMP and SWIM UP) |
-| menu.controls.move.movedown | `down / crouch` | `+movedown`, `c` | done | `games/shooters_edge/menu/controls_page.cpp` (the row reads SWIM DOWN; it crouches in this game) |
+| menu.controls.move.movedown | `down / crouch` | `+movedown`, `c` | done | the game's own list reads DOWN / CROUCH (`games/shooters_edge/q3/menu/q3_pages.cpp`) |
 | menu.controls.move.left | `turn left` | `+left`, LEFTARROW | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.right | `turn right` | `+right`, RIGHTARROW | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.move.strafe | `sidestep / turn` | `+strafe`, ALT | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.shoot.attack | `attack` | `+attack`, CTRL | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.shoot.weapprev | `prev weapon` | `weapprev`, `[` | done | the controls page's PREV WEAPON row binds `weapprev` (impulse 12) (games/shooters_edge/menu/controls_page.cpp) |
 | menu.controls.shoot.weapnext | `next weapon` | `weapnext`, `]` | done | the controls page's NEXT WEAPON row binds `weapnext` (impulse 10), which the join reads as the next weapon (games/shooters_edge/menu/controls_page.cpp) |
-| menu.controls.shoot.autoswitch | `autoswitch weapons` | `cg_autoswitch` | missing | rank 2: no row and no setting |
-| menu.controls.shoot.weapon1 | `gauntlet` | `weapon 1`, `1` | missing | rank 3: no row; the number keys pick weapons by their default binds |
-| menu.controls.shoot.weapon2 | `machinegun` | `weapon 2`, `2` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon3 | `shotgun` | `weapon 3`, `3` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon4 | `grenade launcher` | `weapon 4`, `4` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon5 | `rocket launcher` | `weapon 5`, `5` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon6 | `lightning` | `weapon 6`, `6` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon7 | `railgun` | `weapon 7`, `7` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon8 | `plasma gun` | `weapon 8`, `8` | missing | rank 3: as `gauntlet` |
-| menu.controls.shoot.weapon9 | `BFG` | `weapon 9`, `9` | missing | rank 3: as `gauntlet` |
-| menu.controls.misc.scores | `show scores` | `+scores`, TAB | missing | rank 3: no row; ours is `+showscores` |
-| menu.controls.misc.useitem | `use item` | `+button2`, ENTER | missing | rank 2: no row; ours is `+use`, and `+button2` is unknown |
-| menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | missing | rank 3: no row; the gesture button is never sent |
+| menu.controls.shoot.autoswitch | `autoswitch weapons` | `cg_autoswitch` | done | AUTOSWITCH WEAPONS on the controls' `input` page writes `cg_autoswitch` (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon1 | `gauntlet` | `weapon 1`, `1` | done | a row binding `weapon 1` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon2 | `machinegun` | `weapon 2`, `2` | done | a row binding `weapon 2` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon3 | `shotgun` | `weapon 3`, `3` | done | a row binding `weapon 3` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon4 | `grenade launcher` | `weapon 4`, `4` | done | a row binding `weapon 4` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon5 | `rocket launcher` | `weapon 5`, `5` | done | a row binding `weapon 5` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon6 | `lightning` | `weapon 6`, `6` | done | a row binding `weapon 6` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon7 | `railgun` | `weapon 7`, `7` | done | a row binding `weapon 7` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon8 | `plasma gun` | `weapon 8`, `8` | done | a row binding `weapon 8` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.shoot.weapon9 | `BFG` | `weapon 9`, `9` | done | a row binding `weapon 9` in the game's own list (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.scores | `show scores` | `+scores`, TAB | done | SHOW SCORES binds `+showscores`; a key bound to the game's `+scores` shows as its key (`bound_keys` reads the command synonyms; games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.useitem | `use item` | `+button2`, ENTER | done | USE ITEM binds `+use`; `+button2` is the game's spelling of it and counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
+| menu.controls.misc.gesture | `gesture` | `+button3`, MOUSE3 | done | GESTURE binds `+gesture`; `+button3` counts (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.controls.misc.chat | `chat` | `messagemode`, `t` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat2 | `chat - team` | `messagemode2` | done | `games/shooters_edge/menu/controls_page.cpp` |
 | menu.controls.misc.chat3 | `chat - target` | `messagemode3`: a line to the player under the crosshair | missing | rank 3: ours binds `messagemode3` as CHAT NEARBY |

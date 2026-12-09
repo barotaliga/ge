@@ -16,6 +16,7 @@
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,7 @@
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"
 #include "shooters_edge/q3/menu/q3_credits.hpp"
+#include "shooters_edge/q3/menu/q3_error_box.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
@@ -139,6 +141,14 @@ const Scene kScenes[] = {
      "SOUND, A SLIDER FOCUSED",
      "A slider is the packs' track and knob, its number after it.",
      "The knob stands on the track."},
+    {"controls",
+     {"options", "input", "controls"},
+     "c17",
+     false,
+     false,
+     "CUSTOMIZE CONTROLS IN THE GAME'S ORDER",
+     "Show scores and use item first, the moves, a row for each weapon, the gesture, the chats.",
+     "GAUNTLET is focused; each row's keys stand in the value column."},
     {"player",
      {"options", "setup"},
      "",
@@ -327,6 +337,17 @@ void run(gl::Lab& lab) {
       }
       if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
         friendly->disabled = !flags;
+    }
+    // CUSTOMIZE CONTROLS' keys, as the game's own config binds them (`refresh` reads the binds).
+    if (ui::Page* keys = menu.page("controls"); keys != nullptr) {
+      constexpr const char* kKeys[] = {
+          "TAB", "ENTER",     "SHIFT",      "UPARROW", "DOWNARROW", ",",      ".", "SPACE",
+          "C",   "LEFTARROW", "RIGHTARROW", "ALT",     "PGDN",      "DEL",    "/", "END",
+          "---", "1",         "2",          "3",       "4",         "5",      "6", "7",
+          "8",   "9",         "CTRL",       "[",       "]",         "MOUSE3", "T", "---"};
+      for (size_t i = 0; i < std::size(kKeys); i++)
+        if (ui::Item* row = keys->find("c" + std::to_string(i)); row != nullptr)
+          row->choices = {kKeys[i]};
     }
     // CHOOSE LEVEL's rows, as the arena lists fill them.
     if (ui::Page* single = menu.page("single"); single != nullptr) {
@@ -583,6 +604,20 @@ void run(gl::Lab& lab) {
                 "capitals down the black screen, two red lines in the small letters at the foot.",
                 "white lines centred down the screen; two red lines near the bottom", inputs},
                shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
+      // A game left for a reason: the main page shows it until a key.
+      ui::DrawList box;
+      box.begin(width, height);
+      sm::q3_error_draw(*pg.look, "Server disconnected for unknown reason", box, frame);
+      ui::Image boxed = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
+      ui::render(box, boxed);
+      gl::Picture told;
+      told.width = boxed.width, told.height = boxed.height;
+      told.rgba = std::move(boxed.rgba);
+      lab.shot({"error", "A GAME LEFT FOR A REASON",
+                "The reason the last game was left, over the main page's emblem and under its "
+                "banner, in place of the rows, until a key is pressed.",
+                "the banner, one white line in the middle, no rows", inputs},
+               told, have_pack ? gl::Det::measured : gl::Det::deterministic);
     }
   }
   lab.table(std::move(table), gl::Det::deterministic);

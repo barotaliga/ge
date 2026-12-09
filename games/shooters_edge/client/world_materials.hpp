@@ -121,6 +121,12 @@ ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, u
 std::span<const ge::brush::app::DynamicLight> begin_materials_over(
     WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
     const FxFrame* fx);
+// The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
+// added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
+// triangle, a box each) when within `reach_m` of `eye_m`.
+void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
+                       std::vector<float>& triangles,
+                       std::vector<ge::brush::app::CasterBox>& boxes);
 // Then, after the frame's uniforms are written (`staged`) and the map prepared: what is played
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.

@@ -74,10 +74,17 @@ struct ThingsFrame {
   const ge::classic::look::Picture* picture = nullptr;
 };
 
+// A thing that throws a shadow under the moving lights (a figure, alive or limp): meshes
+// [first, first + count) of the frame's.
+struct ThingsCaster {
+  uint32_t first = 0, count = 0;
+};
+
 // What a frame came to; good until the things' next frame.
 struct ThingsDrawn {
   std::span<const ge::brush::app::PlacedMesh> meshes;
   std::span<const ge::brush::app::MovingLight> lights;
+  std::span<const ThingsCaster> casters;  // in the modern look, they join the moving casters
 };
 
 class WorldThings {

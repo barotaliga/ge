@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/controls_page.hpp"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -40,26 +41,47 @@ constexpr std::pair<std::string_view, std::string_view> kOlderSpellings[] = {
 
 std::span<const Control> controls() { return kControls; }
 
-const Control* control_of(std::string_view id) {
+const Control* control_of(std::string_view id, std::span<const Control> list) {
   if (id.size() < 2 || id[0] != 'c') return nullptr;
   size_t i = 0;
   for (char c : id.substr(1)) {
     if (c < '0' || c > '9') return nullptr;
     i = i * 10 + static_cast<size_t>(c - '0');
   }
-  return i < std::size(kControls) ? &kControls[i] : nullptr;
+  return i < list.size() ? &list[i] : nullptr;
 }
 
-std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string_view command) {
-  const std::string wanted = ge::console::lower(command);
-  std::string_view older;
-  for (const auto& [now, was] : kOlderSpellings)
-    if (wanted == now) older = was;
+namespace {
+
+// The keys bound to any of `spellings` (lower case), in the binds' order.
+std::vector<std::string> keys_of(const ge::console::Binds& binds,
+                                 std::span<const std::string> spellings) {
   std::vector<std::string> out;
   for (const auto& [key, cmd] : binds.table(ge::console::BindMode::game))
-    if (const std::string bound = ge::console::lower(cmd); bound == wanted || bound == older)
+    if (std::find(spellings.begin(), spellings.end(), ge::console::lower(cmd)) != spellings.end())
       out.push_back(key);
   return out;
+}
+
+// `command` and its older spelling, lower case.
+std::vector<std::string> spellings_of(std::string_view command) {
+  std::vector<std::string> out = {ge::console::lower(command)};
+  for (const auto& [now, was] : kOlderSpellings)
+    if (out[0] == now) out.emplace_back(was);
+  return out;
+}
+
+}  // namespace
+
+std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string_view command) {
+  return keys_of(binds, spellings_of(command));
+}
+
+std::vector<std::string> bound_keys(const ge::console::Console& con, std::string_view command) {
+  std::vector<std::string> spellings = spellings_of(command);
+  for (const auto& [name, target] : con.command_synonyms())
+    if (ge::console::lower(target) == spellings[0]) spellings.push_back(ge::console::lower(name));
+  return keys_of(con.binds(), spellings);
 }
 
 std::string keys_text(const std::vector<std::string>& keys) {
@@ -84,7 +106,7 @@ std::string keys_text(const std::vector<std::string>& keys) {
 bool bind_control(ge::console::Console& con, std::string_view command, std::string_view key) {
   std::string k;
   if (!ge::console::normalize_key(key, k)) return false;
-  const std::vector<std::string> had = bound_keys(con.binds(), command);
+  const std::vector<std::string> had = bound_keys(con, command);
   if (had.size() >= 2)
     for (const std::string& old : had) con.binds().remove(ge::console::BindMode::game, old);
   con.binds().set(ge::console::BindMode::game, k, command);
@@ -92,7 +114,7 @@ bool bind_control(ge::console::Console& con, std::string_view command, std::stri
 }
 
 void unbind_control(ge::console::Console& con, std::string_view command) {
-  for (const std::string& k : bound_keys(con.binds(), command))
+  for (const std::string& k : bound_keys(con, command))
     con.binds().remove(ge::console::BindMode::game, k);
 }
 
