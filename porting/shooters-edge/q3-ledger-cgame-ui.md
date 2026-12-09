@@ -728,12 +728,12 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.setup.cdkey | `CD Key` | opens CD KEY | not-taken | our design: no CD key; the player's own packs are read |
 | menu.setup.load | `LOAD` | opens LOAD CONFIG (not while in a game) | missing | rank 3: no such row; `exec <file>` in the console |
 | menu.setup.save | `SAVE` | opens SAVE CONFIG (not while in a game) | missing | rank 3: no such row; `writeconfig <file>` in the console |
-| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | missing | rank 2: the row resets every setting and key at once (S, `reset`); it does not ask first |
+| menu.setup.defaults | `DEFAULTS` | asks `SET TO DEFAULTS?` with "WARNING: This will reset *ALL* options to their default values." | done | DEFAULTS opens SET TO DEFAULTS? with the warning; YES resets every setting and key and goes back (games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.setup.back | `BACK` | back | done | P |
 | menu.player.page | `PLAYER SETTINGS` | the player's name, handicap, colour and figure | done | P |
-| menu.player.name | `Name` | typed in the page, colour codes shown | missing | rank 2: ours shows the name and sends the player to the console to type it (P) |
+| menu.player.name | `Name` | typed in the page, colour codes shown | done | NAME is typed on the page, read when it opens and written by ENTER or on leaving it, never a key at a time (`typed_setting`, games/shooters_edge/menu/main_menu.cpp; games/shooters_edge/q3/menu/q3_pages.cpp) |
 | menu.player.handicap | `Handicap` `None`, `95` to `5` | the share of health and damage kept | done | HANDICAP row over the registered `handicap` setting (q3_pages.cpp, q3_cvars.cpp; re-checked 12-06) |
-| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | missing | rank 2: no such row and no `color1` setting |
+| menu.player.effects | `Effects` | the colour of the player's rail, one of seven by a colour bar (`color1`) | done | EFFECTS picks one of the seven colours in the bar's order by name, written to `color1` (games/shooters_edge/q3/menu/q3_pages.cpp); the bar is drawn as words |
 | menu.player.figure | the player's figure | the chosen figure drawn whole, turning to the mouse, with its weapon | missing | rank 3: ours shows the figure's head picture (`docs/goals/M74g.md`) |
 | menu.player.model | `MODEL` | opens PLAYER MODEL | done | P (MODEL and SKIN rows on the same page, `games/shooters_edge/q3/menu/q3_figures.cpp`) |
 | menu.player.back | `BACK` | back, the changes kept | done | P |

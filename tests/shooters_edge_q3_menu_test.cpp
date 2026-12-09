@@ -154,6 +154,60 @@ TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
   CHECK(item(g.main(), "input", "cg_autoswitch")->on);
 }
 
+// PLAYER SETTINGS: the name typed on the page (written by ENTER or on leaving, never a key at a
+// time), the rail's colour picked; SETUP's DEFAULTS asks first.
+TEST(the_player_page_types_the_name_and_defaults_asks_first) {
+  World w;
+  w.con.cvars().add(
+      {.name = "name", .fallback = "UnnamedPlayer", .kind = ge::console::CvarKind::text});
+  w.con.cvars().add({.name = "color1", .fallback = "4"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "setup");
+  Menu& m = g.main();
+  CHECK(item(m, "setup", "name")->kind == ItemKind::text);
+  CHECK(item(m, "setup", "name")->entry == "UnnamedPlayer");
+  CHECK(item(m, "setup", "color1")
+            ->choices[static_cast<size_t>(item(m, "setup", "color1")->choice)] == "RED");
+  // The name has the focus first: each key edits the words, the setting waits.
+  MenuInput in;
+  in.erase = true;
+  for (int i = 0; i < 6; i++) g.update(in, false, host, 0.016);
+  in = {};
+  in.typed = "\"Visor";
+  g.update(in, false, host, 0.016);
+  CHECK(item(m, "setup", "name")->entry == "Unnamed\"Visor");
+  CHECK(w.con.cvars().find("name")->value == "UnnamedPlayer");
+  in = {};
+  in.accept = true;
+  g.update(in, false, host, 0.016);
+  CHECK(w.con.cvars().find("name")->value == "UnnamedVisor");  // the console's quotes left out
+  // Typed again and the page left: written on the way out.
+  in = {};
+  in.typed = "2";
+  g.update(in, false, host, 0.016);
+  in = {};
+  in.back = true;
+  g.update(in, false, host, 0.016);
+  CHECK(w.con.cvars().find("name")->value == "UnnamedVisor2");
+  // The rail's colour: GREEN writes 2.
+  g.show(host, "setup");
+  g.main().page("setup")->find("color1")->choice = 2;
+  sm::apply_event({.kind = EventKind::changed, .page = "setup", .item = "color1"}, g.main(), host);
+  CHECK(w.con.cvars().find("color1")->value == "2");
+  // DEFAULTS opens its question; YES puts the settings back and the question closes.
+  g.show(host, "options");
+  CHECK(item(g.main(), "options", "defaults")->opens == "defaults");
+  g.main().open("defaults");
+  CHECK(g.main().page("defaults")->title == "SET TO DEFAULTS?");
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "defaults", .item = "reset"},
+                        g.main(), host) == sm::Outcome::none);
+  CHECK(w.con.cvars().find("color1")->value == "4");
+  CHECK(g.main().top().id == "options");
+}
+
 TEST(a_game_option_is_its_setting_and_dims_until_it_is_known) {
   World w;
   w.con.cvars().add({.name = "cg_marks", .fallback = "1"});
