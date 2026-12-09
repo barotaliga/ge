@@ -227,6 +227,7 @@ TEST(the_cap_never_leaves_out_a_moving_light_that_asks_while_the_frame_has_room)
   }
   ba::PointLight shot = light_at(0, 0, 12, 2), other = light_at(0, 0, 14, 2);
   std::vector<ba::LightOffer> offers;
+  offers.reserve(lamps.size() + 2);
   for (const ba::PointLight& l : lamps) offers.push_back({&l, false});
   offers.push_back({&shot, true, true});
   offers.push_back({&other, true, true});

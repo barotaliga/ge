@@ -1343,8 +1343,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       set4(d.staged.capsules[c * 2 + 1], caps[c].b[0], caps[c].b[1], caps[c].b[2], 0);
     }
   }
-  // The classic's and v2's lightmaps: the dynamic lights added to the lightmaps' light. One with a
-  // cube of the walls (a moving caster over the lightmaps) throws the figures' shadows too.
+  // The classic's and v2's lightmaps: the dynamic lights added; one with a cube casts figures too.
   const size_t dynamic_first = d.frame_lights.size();
   if (!lights) {
     for (size_t i = 0; i < d.dynamic.size() && i < size_t(kMaxDynamic); ++i) {
@@ -1372,19 +1371,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     d.caster_count = uint32_t(std::min<size_t>(d.casters.size() / 3, kMaxCasterVerts) / 3 * 3);
     bool runs_known = true;
     for (const CasterBox& b : d.caster_boxes) runs_known = runs_known && b.count > 0;
-    // Only the lights that throw a figure's shadow get a cube of the casters.
-    // The moment's lights that ask for their shadows first (a fireball by a hanging body: its
-    // light is a few times dimmer than a lamp's but moves, so its shadow is the one seen), then the
-    // map's by how much they light a caster.
-    std::vector<size_t> figure, asking;
-    for (const size_t c : casters)
-      if (d.frame_lights[c].more[2] > 0.5f) figure.push_back(c);
-    for (size_t c = dynamic_first; c < d.frame_lights.size(); ++c)
-      if (d.frame_lights[c].info[0] >= 0 && d.frame_lights[c].more[2] > 0.5f) asking.push_back(c);
-    std::vector<size_t> order = caster_lights(d.frame_lights, asking, d.caster_boxes, view.eye);
-    for (const size_t c : caster_lights(d.frame_lights, figure, d.caster_boxes, view.eye))
-      order.push_back(c);
-    for (const size_t c : order) {
+    // Only the lights that throw a figure's shadow get a cube of the casters, the moment's first.
+    for (const size_t c :
+         caster_order(d.frame_lights, casters, dynamic_first, d.caster_boxes, view.eye)) {
       if (d.caster_lights >= cast_by) break;
       GpuLight& g = d.frame_lights[c];
       const int n = d.caster_lights++;
