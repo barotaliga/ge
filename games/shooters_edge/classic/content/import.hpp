@@ -20,19 +20,13 @@
 //
 // **Release archives** and **mission packs**: below, at `open_tree` and `find_packs`.
 //
-// **What is copied**: only what the game and its official mission packs need. At the top of the
-// base folder, the multiplayer folder and each pack's folder, the game's numbered packs
-// (`pak0.pak`, `pak1.pak` ...; Quake III's `pak0.pk3` ... `pak8.pk3`) and the content zip standing
-// in for one; below them, only the folders a release ships loose (Quake II's `video` and
-// `players`, the multiplayer client's `skins`). Nothing else: no other archive (a client's own
-// packs, as a bundled install keeps beside the game, a player's maps), no folder beside the base
-// folder that is not one of the game's packs (a client's or a mod's), no programs, libraries,
-// saves, configs, demos or loose maps, textures and sounds. A release that prints its words by
-// key keeps their table (`localization/loc_english.txt`) in its own archives beside the base
-// folder (`*.kpf`):
-// // that one file is taken out and kept loose in the base folder. A file already there with the
-// same size and SHA-256 is left alone; one that differs is replaced (each written through a `.part`
-// file).
+// **What is copied**: only what the game and its official mission packs need: the numbered packs
+// (`pak0.pak` ..., `pak0.pk3` ...) at the top of the base, multiplayer and pack folders, and the
+// folders a release ships loose (`video`, `players`, `skins`); never a client's or a mod's folder,
+// another archive, programs, saves, configs, demos or loose maps. The words-by-key table
+// (`localization/loc_english.txt`) is taken out of the release's `*.kpf` beside the base folder
+// and kept loose in it. A file already there with the same size and SHA-256 is left alone; one
+// that differs is replaced (each written through a `.part` file).
 //
 // **Taken in once** (`<data>/<profile id>/taken.txt`, or `taken-<pack folders>.txt` for a source
 // of packs alone, beside it): a finished take-in writes the source's
@@ -58,8 +52,7 @@
 // ge:keywords import copy install data-folder iso cue bin disc image mounted volume usb cd steam
 // ge:keywords gog store-install libraryfolders find_game open_tree import_game store_folders
 // ge:keywords resource lha installer soundtrack music kpf localization loc_english mission-pack
-// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video numbered_pack
-// ge:keywords only-needed client-folder bundled-install
+// ge:keywords find_packs add-on expansion release-zip 7z mdf patch movies video only-needed
 // ge:skill classic vfs shooter
 // ge:test tests/classic_content_import_test.cpp
 #pragma once
