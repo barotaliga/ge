@@ -651,7 +651,7 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.main.error | the error box | the last error's text over the main page until a key is pressed | missing | rank 3: verify: a drop's reason is said in the console; no box on the page |
 | menu.confirm | the yes/no question | a framed question with `YES` / `NO`, Y and N keys, an optional warning under it | done | P (`quit` page), S (ours asks on a page of its own) |
 | menu.confirm.ok | the one-button box | a framed message with `OK` (`Insert the CD`, `Bad CD Key`) | not-taken | our design: no CD and no CD key; the player's own packs are read |
-| menu.credits | the credits | the makers' names on the way out, a key press quits | missing | rank 3: not shown; EXIT quits |
+| menu.credits | the credits | the makers' names on the way out, a key press quits | done | `q3_credits.cpp`: EXIT GAME?'s YES runs `menu_own credits`, any key quits; lab `se-q3-menu` picture `credits` |
 | menu.sp.page | `CHOOSE LEVEL` | the single-player game's level select | done | CHOOSE LEVEL, the single-player page (`games/shooters_edge/q3/menu/q3_pages.cpp`, `fill_levels`) |
 | menu.sp.tier | `Tier <n>` and the two arrows | steps through the training level, seven tiers of four arenas and the final | done | the TIER row: TRAINING, TIER 1 to 7 and FINAL from the ladder (`games/shooters_edge/q3/menu/q3_pages.cpp`, `q3_ladder`) |
 | menu.sp.levels | the four arena pictures | each arena's picture and map name, the one picked framed; an arena won shows the skill it was won at | done | the picked tier's pictures beside the rows, the one picked framed, each won marked with its skill (`level_complete<n>`; `q3_won_at`, `Q3LevelsShown`, `games/shooters_edge/q3/menu/q3_look.cpp`) |
@@ -829,17 +829,17 @@ A death line is the victim's name, a space, the words below, and for a kill the 
 | menu.saveconfig.page | `SAVE CONFIG` | `Enter filename:` and SAVE writes the settings and binds to that file | missing | rank 3: no such page; `writeconfig <file>` in the console |
 | menu.demos.page | `DEMOS` | the recordings of this protocol listed in columns with arrows; `No Demos Found.` | done | `games/shooters_edge/menu/demos_page.cpp` (the folder and the packs' own, `docs/goals/M74g.md`) |
 | menu.demos.buttons | `BACK` / `PLAY` | back, or the picked recording played | done | `games/shooters_edge/menu/demos_page.cpp` |
-| menu.cinematics.page | `CINEMATICS` | the game's films | missing | rank 3: no such page and no film player |
-| menu.cinematics.idlogo | `ID LOGO` | the maker's logo film | missing | rank 3: with the page |
-| menu.cinematics.intro | `INTRO` | the opening film | missing | rank 3: with the page |
-| menu.cinematics.tier1 | `Tier 1` | the first tier's film, lit once the tier is won | missing | rank 3: with the page |
-| menu.cinematics.tier2 | `Tier 2` | the second tier's | missing | rank 3: with the page |
-| menu.cinematics.tier3 | `Tier 3` | the third tier's | missing | rank 3: with the page |
-| menu.cinematics.tier4 | `Tier 4` | the fourth tier's | missing | rank 3: with the page |
-| menu.cinematics.tier5 | `Tier 5` | the fifth tier's | missing | rank 3: with the page |
-| menu.cinematics.tier6 | `Tier 6` | the sixth tier's | missing | rank 3: with the page |
-| menu.cinematics.tier7 | `Tier 7` | the seventh tier's | missing | rank 3: with the page |
-| menu.cinematics.end | `END` | the closing film, lit once the game is won | missing | rank 3: with the page |
+| menu.cinematics.page | `CINEMATICS` | the game's films | done | the page lists the films; a tier lit once its film is seen (`g_spVideos`), chosen ones played over it (`q3_fill_cinematics`, `q3_pages.cpp`; lab `se-q3-menu` picture `cinematics`) |
+| menu.cinematics.idlogo | `ID LOGO` | the maker's logo film | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.intro | `INTRO` | the opening film | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier1 | `Tier 1` | the first tier's film, lit once the tier is won | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier2 | `Tier 2` | the second tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier3 | `Tier 3` | the third tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier4 | `Tier 4` | the fourth tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier5 | `Tier 5` | the fifth tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier6 | `Tier 6` | the sixth tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.tier7 | `Tier 7` | the seventh tier's | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
+| menu.cinematics.end | `END` | the closing film, lit once the game is won | done | a row of the page, played by `cinematic` (`q3_pages.cpp`) |
 | menu.mods.page | `MODS` | `Quake III Arena` and each mod folder by its description file; GO restarts into it | done | `games/shooters_edge/menu/games_page.cpp` (SELECT GAME lists the install's mods by folder name, `docs/goals/M74g.md`) |
 | menu.ingame.page | the in-game page | ESCAPE in an arena: a framed column over the view | done | P, L |
 | menu.ingame.start | `START` | opens the side to join | done | P (lit when the console knows `team`) |
