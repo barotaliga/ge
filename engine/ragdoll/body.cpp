@@ -165,6 +165,10 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
       if (into >= 0) continue;
       b.at[i] = mad(b.at[i], n, -into);
       if (pressed) (*pressed)[i] -= into;
+      // Where it was already inside (a body made with its feet in the floor), it is put out
+      // without being thrown: that much of the push moves where it was too, so it is no speed.
+      const double was = dot(sub(b.last[i], b.touch_at[i]), n);
+      if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
     }
     for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i);
   }
@@ -223,6 +227,7 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
   b.s = s;
   b.height = pose.height;
   if (b.s.sleep_speed <= 0) b.s.sleep_speed = 0.01 * pose.height;
+  if (b.s.push_out_speed <= 0) b.s.push_out_speed = 0.25 * pose.height;
   std::array<double, kMaxPoints> mass{};
   for (int32_t j = 0; j < shape.joints; ++j) {
     b.at[j] = pose.joint[j];
@@ -329,6 +334,7 @@ void step_body(Body& b, const World& world) {
   // The step's contact planes: each point swept from where it is to where the whole step would
   // take it. Its way is then cut to a small step's.
   std::array<Vec3, kMaxPoints> start;
+  std::array<bool, kMaxPoints> began_inside{};
   bool touching = false;
   const double reach = 2 * length(s.gravity) * dt * dt;
   for (int32_t i = 0; i < b.points; ++i) {
@@ -352,6 +358,15 @@ void step_body(Body& b, const World& world) {
       b.touch_n[i] = was_n;
     } else {
       continue;
+    }
+    // A point that starts the step inside its surface (a body made with its feet in the floor) is
+    // put out at no more than `Settings::push_out_speed`: the plane is held that far in, so the
+    // push neither throws the point nor, through its bone, the body.
+    const double inside = -dot(sub(start[i], b.touch_at[i]), b.touch_n[i]);
+    const double out = s.push_out_speed * dt;
+    if (inside > out) {
+      b.touch_at[i] = mad(b.touch_at[i], b.touch_n[i], out - inside);
+      began_inside[i] = true;
     }
     touching = true;
   }
@@ -390,11 +405,14 @@ void step_body(Body& b, const World& world) {
   bool met = false;
   for (int32_t i = 0; i < b.points; ++i) {
     if (!world.sweep) break;
+    if (began_inside[i]) continue;  // held by its plane, put out slowly: a sweep would snap it
     const Contact c = world.sweep(world.ctx, start[i], b.at[i], b.radius[i]);
     if (!c.hit) continue;
-    // Stopped: its way this step is what it really went, not what the small steps gave it.
+    // Stopped: its way this step is what it really went, not what the small steps gave it, less
+    // any push out of a surface it had started inside (that is no speed either).
     b.at[i] = c.at;
-    b.last[i] = start[i];
+    const double inside = dot(sub(start[i], c.at), c.normal);
+    b.last[i] = inside < 0 ? mad(start[i], c.normal, -inside) : start[i];
     const Vec3& n = b.touch_n[i];
     if (n.x == 0 && n.y == 0 && n.z == 0) b.touch_at[i] = c.at, b.touch_n[i] = c.normal;
     met = true;

@@ -2,12 +2,13 @@
 // standing mesh 56 units tall (gravity 800 units/s^2) dies with no blow, shot in the back, shot in
 // the chest, thrown up by a blast under it, and shot in the back toward a step. Each death is
 // drawn from the side as an onion skin of its first two seconds (the body every 0.1 s, faint to
-// strong), with its metrics: when it came to rest, when it went quiet (its kinetic energy a unit
-// of mass below 0.5 units^2/s^2 for good), how many times its energy rose again after 0.6 s (a
-// wobble: a bump at least doubling it), how far its centre of mass went, the deepest any point
-// sank into the floor or the step, the worst stretch of any bone and its stretch once at rest.
-// A chart draws every death's energy over time on a log scale. A body that does not rest in 6 s,
-// sinks more than a unit, or stretches a bone past 12% fails.
+// strong; a sixth is made with its feet in the floor, as a game's figure is), with its metrics:
+// when it came to rest, when it went quiet (its kinetic energy a unit of mass below 0.5 units^2/s^2
+// for good), how many times its energy rose again after 0.6 s (a wobble: a bump at least doubling
+// it), how far its centre of mass went, the deepest any point sank into the floor or the step, the
+// worst stretch of any bone and its stretch once at rest. A chart draws every death's energy over
+// time on a log scale. A body that does not rest in 6 s, sinks more than a unit, or stretches a
+// bone past 12% fails.
 //
 // ge:summary Lab: a limp body's deaths under each blow, side-view onion skins and their metrics
 // ge:keywords lab ragdoll limp body death blow onion-skin filmstrip rest stretch sink step
@@ -64,6 +65,8 @@ struct Death {
   Vec3 at_share;  // where the blow lands, in the standing body's box
   Vec3 impulse;   // units/s given to a body of mass 1
   bool step;
+  double sink =
+      0;  // the mesh stands this far into the floor (a figure with its feet at floor height)
 };
 
 double dist(const Vec3& a, const Vec3& b) {
@@ -118,9 +121,9 @@ void run(gl::Lab& lab) {
       {"chest", "SHOT IN THE CHEST", {0, 0.72, 0.4}, {0, 40, -320}, false},
       {"blast", "THROWN UP BY A BLAST BELOW", {0.1, 0.2, 0}, {0, 380, 60}, false},
       {"step", "SHOT IN THE BACK TOWARD A STEP", {0, 0.72, -0.4}, {0, 40, 260}, true},
+      {"sunk", "NO BLOW, MADE WITH ITS FEET IN THE FLOOR", {0, 0.7, 0}, {0, 0, 0}, false, 4.5},
   };
   const auto mesh = standing_mesh();
-  const gr::Fit fit = gr::fit_shape(gr::biped(), mesh, gr::Frame{});
   gr::Settings set;
   set.gravity = {0, -800, 0};
   std::vector<std::vector<std::string>> rows;
@@ -138,6 +141,9 @@ void run(gl::Lab& lab) {
       w.box[0] = {{-40, 0, 30}, {40, 18, 90}};
     }
     const gr::World world = gr::world_of(w);
+    std::vector<Vec3> sunk_mesh = mesh;
+    for (Vec3& p : sunk_mesh) p.y -= d.sink;
+    const gr::Fit fit = gr::fit_shape(gr::biped(), sunk_mesh, gr::Frame{});
     gr::Body b = gr::make_body(gr::biped(), fit, {0, 0, 0}, set);
     std::vector<double> len;
     len.reserve(b.bones);
@@ -169,7 +175,7 @@ void run(gl::Lab& lab) {
       if (s > 0) gr::step_body(b, world);
       for (int32_t i = 0; i < b.points; ++i) {
         const double under = b.radius[i] - b.at[i].y;
-        sunk = under > sunk ? under : sunk;
+        if (b.t_s >= 0.3) sunk = under > sunk ? under : sunk;  // a body made sunk gets 0.3 s
         for (int32_t k = 0; k < w.boxes; ++k) {
           const Vec3& p = b.at[i];
           const gr::Box& x = w.box[k];

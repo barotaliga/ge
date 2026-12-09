@@ -30,7 +30,8 @@
 //   it is going, and the plane it met, once a step. A point that met one is held on its side of
 //   that plane for the rest of the step, loses its way into it, rubs along it with dry friction
 //   (`Settings::grip` times what presses it in: its weight and its fall), and loses
-//   `Settings::friction_per_s` of its way along it each second.
+//   `Settings::friction_per_s` of its way along it each second. A point that starts a step inside
+//   (a body made with its feet in the floor) is put out no faster than `Settings::push_out_speed`.
 // - A BLOW (`strike`) is an impulse at a point in the world: it goes to the bone nearest that
 //   point, shared among its four points by how near each is, so a hit off the middle turns the bone
 //   and, through the joints, the body.
@@ -72,6 +73,8 @@ struct Settings {
   double drag_per_s = 0.4;     // share of a point's speed lost each second in the air
   double friction_per_s = 12;  // share of a touching point's speed along the surface lost a second
   double grip = 0.8;           // dry friction: way along a surface lost per unit pressed into it
+  double push_out_speed = 0;   // units/s a point starting inside a surface is put out at most;
+                               // 0: 25% of the body's height a second
   double tone = 0.6;           // stiffness the joints hold the death pose with at first, 0..1
   double slack_s = 0.35;       // how long the tone takes to run out
   int32_t substeps = 8;        // small steps a step

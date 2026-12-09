@@ -4,7 +4,8 @@
 // wrong way; a step ledge is not fallen through; the mesh bound at death poses back onto itself;
 // a sleeping body stands still until struck; every built-in shape fits and falls; a landing dies
 // away without ringing; bones keep their length through a blast; a body lying on the floor does not
-// crawl along it. A set of deaths is held bit for bit by tests/golden/ragdoll_body.txt.
+// crawl along it; a body made with its feet in the floor is put out, not thrown. A set of deaths is
+// held bit for bit by tests/golden/ragdoll_body.txt.
 //
 // ge:summary Test: ragdoll fit, fall, sleep, blows, hinges, ledge, skin round trip; golden
 // ge:keywords test ragdoll body fit fall sleep strike hinge skin golden box-world wobble crawl
@@ -314,4 +315,24 @@ TEST(a_set_of_deaths_is_held_bit_for_bit) {
                          "(ragdoll_body_test)",
                          "rewrite with GE_GOLDEN_WRITE=1 on the release build and say why in the "
                          "PR (skill: assets)");
+}
+
+TEST(a_body_made_with_its_feet_in_the_floor_is_put_out_not_thrown) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  // The mesh stands 4.5 units low, so the feet's balls start their radius deep in the floor, as a
+  // game's figure does when its feet are at floor height.
+  const auto mesh = mesh_of(gr::biped(), {0, -4.5, 0}, 30, 56, 16);
+  gr::Body b = gr::make_body(gr::biped(), gr::fit_shape(gr::biped(), mesh, gr::Frame{}), {0, 0, 0},
+                             quake_like());
+  CHECK(lowest(b) < -2);
+  const double c0 = gr::centre_of(b).y;
+  double highest = -1e300, low = 1e300;
+  for (int i = 0; i < 120; ++i) {
+    gr::step_body(b, world);
+    highest = gr::centre_of(b).y > highest ? gr::centre_of(b).y : highest;
+    low = lowest(b) > -1e300 && i >= 40 && lowest(b) < low ? lowest(b) : low;
+  }
+  CHECK_MSG(highest < c0 + 5, "putting the feet out of the floor must not throw the body up");
+  CHECK_MSG(low > -0.5, "by a third of a second the feet are out of the floor");
 }

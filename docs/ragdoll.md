@@ -51,6 +51,11 @@ friction (`grip` 0.8 times what pressed a point in: its weight and its fall) sto
 floor stops. It changes a point's way, not its place: moving the points themselves let the solver's
 small shakes walk a lying body across the floor.
 
+**Made inside a surface.** A game's figure often dies with its feet at floor height, so the balls
+of its feet start a radius deep in the floor. Put out at once, that push would be speed and throw the
+body; a point that starts a step inside is put out at no more than `push_out_speed` (a quarter of the
+body's height a second) and the second sweep leaves it to its plane.
+
 **Sleep.** The body sleeps once its mean speed by mass (its kinetic energy) has stayed under
 `sleep_speed` for `sleep_s`, with a point's speed taken as how far it really went in a step; a limb
 easing down at a fraction of that does not keep the body awake.
@@ -84,7 +89,7 @@ The classic look keeps the original death animations: a game's ragdoll setting i
 ## Labs
 
 `ragdoll` (engine): a biped's deaths under no blow, a shot in the back, a shot in the chest, a
-blast from below and a shot toward a step, drawn as side-view onion skins with when each came to
+blast from below, a shot toward a step and a body made with its feet in the floor, drawn as side-view onion skins with when each came to
 rest, when it went quiet (its energy under 0.5 units^2/s^2 for good), how many times its energy
 rose again after 0.6 s (wobble), how far it went, how deep any point sank, the worst stretch of a
 bone and its stretch at rest; and a chart of every death's energy over time.
