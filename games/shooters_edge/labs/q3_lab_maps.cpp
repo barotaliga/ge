@@ -130,7 +130,13 @@ bool dressed_in_q3(std::string_view text, std::string_view game, std::string& ou
       }
     }
     out += "{\n";
-    for (const auto& [k, v] : b.pairs) out += "\"" + k + "\" \"" + v + "\"\n";
+    for (const auto& [k, v] : b.pairs) {
+      out += '"';
+      out += k;
+      out += "\" \"";
+      out += v;
+      out += "\"\n";
+    }
     out += "}\n";
   }
   return true;
