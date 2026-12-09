@@ -216,6 +216,38 @@ TEST(a_dynamic_light_that_asks_casts_up_to_the_rules_moving) {
   CHECK(choice.casters.empty());
 }
 
+TEST(the_cap_never_leaves_out_a_moving_light_that_asks_while_the_frame_has_room) {
+  const gb::Map map;
+  // Lamps round the eye fill the cap; a shot's light across the room asks for its shadows.
+  std::vector<ba::PointLight> lamps;
+  lamps.reserve(6);
+  for (int i = 0; i < 6; ++i) {
+    lamps.push_back(light_at(0, 0, 1.0 + i, 3));
+    lamps.back().physical = false;
+  }
+  ba::PointLight shot = light_at(0, 0, 12, 2), other = light_at(0, 0, 14, 2);
+  std::vector<ba::LightOffer> offers;
+  for (const ba::PointLight& l : lamps) offers.push_back({&l, false});
+  offers.push_back({&shot, true, true});
+  offers.push_back({&other, true, true});
+  ba::PickRules rules;
+  rules.overlay = true;
+  rules.overlay_most = 4;
+  rules.moving = 1;
+  ba::LightChoice choice;
+  ba::choose_lights(map, offers, nullptr, looking_down_z(), rules, choice);
+  // The four nearest lamps, then the nearer shot alone (one moving cube a frame), a caster.
+  CHECK(choice.drawn.size() == 5);
+  CHECK(choice.drawn.back().light == &shot);
+  bool shot_casts = false;
+  for (const size_t c : choice.casters) shot_casts |= choice.drawn[c].light == &shot;
+  CHECK(shot_casts);
+  // No room for a moving light: the cap as before.
+  rules.moving = 0;
+  ba::choose_lights(map, offers, nullptr, looking_down_z(), rules, choice);
+  CHECK(choice.drawn.size() == 4);
+}
+
 TEST(a_moving_light_draws_a_fresh_whole_cube_every_frame_and_never_takes_a_kept_one) {
   ba::CubeSlots slots;
   slots.slots = 3;

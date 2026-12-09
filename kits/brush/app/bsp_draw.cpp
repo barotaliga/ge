@@ -1343,6 +1343,23 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       set4(d.staged.capsules[c * 2 + 1], caps[c].b[0], caps[c].b[1], caps[c].b[2], 0);
     }
   }
+  // The classic's and v2's lightmaps: the dynamic lights added to the lightmaps' light. One with a
+  // cube of the walls (a moving caster over the lightmaps) throws the figures' shadows too.
+  const size_t dynamic_first = d.frame_lights.size();
+  if (!lights) {
+    for (size_t i = 0; i < d.dynamic.size() && i < size_t(kMaxDynamic); ++i) {
+      const DynamicLight& dl = d.dynamic[i];
+      GpuLight g{};
+      set4(g.pos, dl.pos[0], dl.pos[1], dl.pos[2], std::max(dl.radius, 0.01));
+      const double k = o.dynamic_strength * dl.boost;
+      set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
+      // x: its cube's first layer (-1 none), y: the cube's far, m.
+      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
+      set4(g.spot, 0, -1, 0, -2);
+      set4(g.more, -1, kPointSourceM, d.dynamic_cubes[i][0] >= 0 ? 1 : 0, 0);
+      d.frame_lights.push_back(g);
+    }
+  }
   // The moving casters: the shadowed lights that light one of them most, each a cube of them
   // this frame (the options' count of them at most).
   d.caster_lights = 0;
@@ -1356,10 +1373,18 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     bool runs_known = true;
     for (const CasterBox& b : d.caster_boxes) runs_known = runs_known && b.count > 0;
     // Only the lights that throw a figure's shadow get a cube of the casters.
-    std::vector<size_t> figure;
+    // The moment's lights that ask for their shadows first (a fireball by a hanging body: its
+    // light is a few times dimmer than a lamp's but moves, so its shadow is the one seen), then the
+    // map's by how much they light a caster.
+    std::vector<size_t> figure, asking;
     for (const size_t c : casters)
       if (d.frame_lights[c].more[2] > 0.5f) figure.push_back(c);
-    for (const size_t c : caster_lights(d.frame_lights, figure, d.caster_boxes, view.eye)) {
+    for (size_t c = dynamic_first; c < d.frame_lights.size(); ++c)
+      if (d.frame_lights[c].info[0] >= 0 && d.frame_lights[c].more[2] > 0.5f) asking.push_back(c);
+    std::vector<size_t> order = caster_lights(d.frame_lights, asking, d.caster_boxes, view.eye);
+    for (const size_t c : caster_lights(d.frame_lights, figure, d.caster_boxes, view.eye))
+      order.push_back(c);
+    for (const size_t c : order) {
       if (d.caster_lights >= cast_by) break;
       GpuLight& g = d.frame_lights[c];
       const int n = d.caster_lights++;
@@ -1395,21 +1420,6 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         set4(j.o, g.pos[0], g.pos[1], g.pos[2], g.pos[3]);
         d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] = j;
       }
-    }
-  }
-  // The classic's and v2's lightmaps: the dynamic lights added to the lightmaps' light.
-  if (!lights) {
-    for (size_t i = 0; i < d.dynamic.size() && i < size_t(kMaxDynamic); ++i) {
-      const DynamicLight& dl = d.dynamic[i];
-      GpuLight g{};
-      set4(g.pos, dl.pos[0], dl.pos[1], dl.pos[2], std::max(dl.radius, 0.01));
-      const double k = o.dynamic_strength * dl.boost;
-      set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
-      // x: its cube's first layer (-1 none), y: the cube's far, m.
-      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
-      set4(g.spot, 0, -1, 0, -2);
-      set4(g.more, -1, kPointSourceM, 0, 0);
-      d.frame_lights.push_back(g);
     }
   }
   // The sun's map and the zenith's over the whole map.
