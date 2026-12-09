@@ -15,6 +15,7 @@
 #include "console/cfg.hpp"
 #include "console/console.hpp"
 #include "console/preset.hpp"
+#include "console/words.hpp"
 
 namespace ge::console {
 
@@ -155,7 +156,7 @@ void meta_lines(const Console& c, const Meta& m, std::string_view value,
   }
   const Cvar* self = v.find(m.name);
   out.push_back(m.name +
-                " is a meta setting: each level sets the settings beside it, unless they "
+                " is a macro setting: each level sets the settings beside it, unless they "
                 "were set by hand. Now: " +
                 (self ? self->value : std::string("(none)")) + ".");
   for (const MetaLevel& l : m.levels) {
@@ -197,7 +198,7 @@ std::vector<std::string> called(std::string_view body) {
   return out;
 }
 
-// An alias and, under it, every alias, preset or meta setting it calls, opened in turn.
+// An alias and, under it, every alias, preset or macro setting it calls, opened in turn.
 void alias_lines(const Console& c, const std::string& name, const std::string& body, int depth,
                  std::set<std::string>& seen, std::vector<std::string>& out) {
   const std::string indent(static_cast<size_t>(depth) * 2, ' ');
@@ -216,12 +217,12 @@ void alias_lines(const Console& c, const std::string& name, const std::string& b
       out.push_back(cat({in, w, " is a preset of ", plural(t->rows.size(), "setting", "settings"),
                          ": type ", w, " shows them."}));
     } else if (c.cvars().meta(w) != nullptr) {
-      out.push_back(cat({in, w, " is a meta setting: type ", w, " shows its levels."}));
+      out.push_back(cat({in, w, " is a macro setting: type ", w, " shows its levels."}));
     }
   }
 }
 
-// The presets and meta settings that write `name`.
+// The presets and macro settings that write `name`.
 std::vector<std::string> setters(const Console& c, std::string_view name) {
   std::vector<std::string> out;
   for (const auto& [n, t] : c.presets())
@@ -234,7 +235,7 @@ std::vector<std::string> setters(const Console& c, std::string_view name) {
     bool sets = false;
     for (const MetaLevel& l : m.levels)
       for (const MetaSet& s : c.cvars().meta_members(m, l.value)) sets = sets || s.name == name;
-    if (sets) out.push_back(m.name + " (a meta setting)");
+    if (sets) out.push_back(m.name + " (a macro setting)");
   }
   return out;
 }
@@ -265,6 +266,13 @@ std::vector<std::string> type_answer(const Console& c, std::string_view name,
   if (const Cvar* v = c.cvars().find(n)) {
     out.push_back(v->name + " is a setting: " + in_quotes(v->value) + " (default " +
                   in_quotes(v->fallback) + ").");
+    out.push_back(cat({"It takes ", range_text(*v), "."}));
+    // Its values and what each does, the one it holds now marked (help's lines).
+    std::vector<ValueEntry> values;
+    if (parse_values(v->values, values))
+      for (const ValueEntry& e : values)
+        out.push_back(
+            cat({pattern_fits(e.pattern, v->value) ? "> " : "  ", e.pattern, ": ", e.meaning}));
     const std::vector<std::string> by = setters(c, v->name);
     if (!by.empty()) out.push_back("Set by " + listed(by) + ".");
     return out;
@@ -311,7 +319,7 @@ void add_type_command(Console& con) {
                     for (const std::string& line : type_answer(c, a[1], a.size() > 2 ? a[2] : ""))
                       c.print(line);
                   });
-  con.set_command_related("type", "help aliaslist meta");
+  con.set_command_related("type", "help aliaslist macro");
 }
 
 }  // namespace ge::console

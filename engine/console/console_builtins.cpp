@@ -142,9 +142,9 @@ bool level_sets(std::string_view body, std::vector<MetaSet>& out, std::string& b
   return true;
 }
 
-void meta_cmd(Console& c, const Args& a) {
+void macro_cmd(Console& c, const Args& a) {
   if (a.size() < 2) {
-    c.error("meta needs a name", "write meta, its name, then each level and its sets in quotes");
+    c.error("macro needs a name", "write macro, its name, then each level and its sets in quotes");
     return;
   }
   if (a.size() == 2) {
@@ -152,7 +152,7 @@ void meta_cmd(Console& c, const Args& a) {
     return;
   }
   if (a.size() % 2 != 0) {
-    c.error("meta " + lower(a[1]) + ": level " + a[a.size() - 1] + " has no sets",
+    c.error("macro " + lower(a[1]) + ": level " + a[a.size() - 1] + " has no sets",
             "give each level its sets in quotes, \"\" for none");
     return;
   }
@@ -161,7 +161,7 @@ void meta_cmd(Console& c, const Args& a) {
     MetaLevel l{a[i], {}};
     std::string bad;
     if (!level_sets(a[i + 1], l.sets, bad)) {
-      c.error("meta " + lower(a[1]) + ": '" + bad + "' in level " + a[i] + " has no value",
+      c.error("macro " + lower(a[1]) + ": '" + bad + "' in level " + a[i] + " has no value",
               "write each set as a name and a value, ; between them");
       return;
     }
@@ -169,7 +169,7 @@ void meta_cmd(Console& c, const Args& a) {
   }
   std::string why;
   if (!c.cvars().add_meta(a[1], std::move(levels), why))
-    c.error("meta " + lower(a[1]) + " refused: " + why, "");
+    c.error("macro " + lower(a[1]) + " refused: " + why, "");
 }
 
 }  // namespace
@@ -191,7 +191,7 @@ std::string flags_text(uint32_t f) {
 
 std::string cvar_list_line(const Cvars& cvars, const Cvar& v) {
   std::string mark;
-  if (cvars.meta(v.name) != nullptr) mark = " [meta]";
+  if (cvars.meta(v.name) != nullptr) mark = " [macro]";
   if (!v.implied_by.empty()) mark = " [by " + v.implied_by + "]";
   return flags_text(v.flags) + " " + v.name + " \"" + v.value + "\"" + mark +
          (v.help.empty() ? std::string() : "  " + v.help);
@@ -366,11 +366,11 @@ void register_builtin_commands(Console& con) {
       },
       kStuffable);
   con.set_command_related("wait", "text");
-  con.add_command("meta",
-                  "meta <name> <level> \"<name> <value>; ...\" ...: Makes a setting whose levels "
+  con.add_command("macro",
+                  "macro <name> <level> \"<name> <value>; ...\" ...: Makes a setting whose levels "
                   "set other settings.",
-                  meta_cmd);
-  con.set_command_related("meta", "r_quality");
+                  macro_cmd);
+  con.set_command_related("macro", "r_quality");
   // With no name, the game's help pages where it has them (`menu_help`: the classic games' F1).
   con.add_command("help",
                   "help [<name>]: Says what a setting, command or alias does and what its values "
