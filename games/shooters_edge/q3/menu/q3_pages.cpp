@@ -370,8 +370,8 @@ constexpr Entry kQ3[] = {
              "teamorder"}),
     row(Door{"game", "options", "SETUP", "options", "You, your keys, the picture and the game."}),
     row(Door{"game", "server", "SERVER INFO", "server", "The rules of this match.", "sv"}),
-    row(Order{"game", "restart", "RESTART ARENA", "map_restart", "map_restart",
-              "The match again from its start."}),
+    row(Door{"game", "restart", "RESTART ARENA", "restart", "The match again from its start.",
+             "hostline"}),
     leave("game", "RESUME GAME"),
     row(Order{"game", "disconnect", "LEAVE ARENA", "disconnect", "disconnect",
               "Leave the match for the main menu."}),
@@ -505,6 +505,15 @@ constexpr Entry kQ3[] = {
      .text = "YES",
      .hint = "Every setting and every key back to its default."},
     {.page = "defaults", .id = "no", .text = "NO", .kind = ItemKind::back},
+    // RESTART ARENA asks first: YES starts the match again on the window's own server.
+    {.page = "restart",
+     .id = "yes",
+     .text = "YES",
+     .hint = "The match again from its start.",
+     .line = "hostline map_restart",
+     .needs = "hostline",
+     .closes = true},
+    {.page = "restart", .id = "no", .text = "NO", .kind = ItemKind::back},
     // RESET asks first: YES forgets every place, medal and film (`menu_own newgame`).
     {.page = "spreset",
      .id = "ask",
@@ -655,6 +664,7 @@ constexpr PageTitle kQ3Pages[] = {
     {"ranked", "RANKED GAME"},
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
+    {"restart", "RESTART ARENA?"},
     {"setup", "PLAYER SETTINGS"},
     {"input", "CONTROLS"},
     {"video", "SYSTEM SETUP"},
@@ -908,6 +918,18 @@ void fill_in_game(ge::ui::Page& page) {
                        hud::q3_roster_own_team(roster) == kWatching;
   if (ge::ui::Item* remove = page.find("removebots"))
     remove->disabled = remove->disabled || hud::q3_roster_bots(roster).empty();
+}
+
+// START's sides: JOIN RED and JOIN BLUE only in a team game, JOIN GAME only outside one.
+// Worked out afresh at each opening: the next match may be of another type.
+void fill_team(const Host& host, ge::ui::Page& page) {
+  if (page.id != "team") return;
+  constexpr int kTeamGame = 3;
+  const bool teams = hud::q3_roster().game_type >= kTeamGame;
+  const bool joins = host_knows(host, "team");
+  for (const std::string_view side : {"red", "blue"})
+    if (ge::ui::Item* it = page.find(side)) it->disabled = !joins || !teams;
+  if (ge::ui::Item* free = page.find("free")) free->disabled = !joins || teams;
 }
 
 // The game type GAME SERVER's row shows, by the number the rules read (0 while it has none).
@@ -1172,6 +1194,7 @@ void fill_pages(const Host& host, ge::ui::Page& page) {
   fill_remove_bots(page);
   fill_orders(page);
   fill_in_game(page);
+  fill_team(host, page);
   fill_host(host, page);
   fill_host_bots(host, page, host_picked());
   fill_select_bot(host, page);

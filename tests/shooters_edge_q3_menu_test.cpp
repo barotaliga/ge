@@ -237,7 +237,7 @@ TEST(a_game_option_is_its_setting_and_dims_until_it_is_known) {
 
 TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   World w;
-  for (const char* c : {"team", "map_restart", "disconnect", "kick", "quit"}) w.command(c);
+  for (const char* c : {"team", "hostline", "disconnect", "kick", "quit"}) w.command(c);
   sm::GameMenu g;
   g.add_cvars(w.con);
   g.set_table(sm::q3_menu());
@@ -247,16 +247,28 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   CHECK(g.open() && g.main().top().id == "game");
   const Menu& m = g.main();
   CHECK(!item(m, "game", "start")->disabled && !item(m, "game", "restart")->disabled);
-  CHECK(item(m, "game", "addbot")->disabled);  // no bots to add in this console
+  CHECK(!item(m, "game", "addbot")->disabled);  // the window's own server takes bots
   CHECK(item(m, "game", "orders")->disabled);
-  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "game", .item = "restart"}, g.main(),
+  // RESTART ARENA asks first; YES restarts the match on the window's own server.
+  g.show(host, "restart");
+  CHECK(g.main().top().id == "restart" && !item(m, "restart", "yes")->disabled);
+  CHECK(sm::apply_event({.kind = EventKind::activated, .page = "restart", .item = "yes"}, g.main(),
                         host) == sm::Outcome::close);
-  CHECK(w.ran.back() == "map_restart");
+  CHECK(w.ran.back() == "hostline map_restart");
   CHECK(item(m, "game", "removebots")->disabled);  // no bots to send away in this console
+  // START's sides follow the match's type: no teams in a free for all, no free place in teams.
+  shooters_edge::hud::q3_roster().game_type = 0;
   g.show(host, "team");
+  sm::apply_event({.kind = EventKind::opened, .page = "team", .item = {}}, g.main(), host);
+  CHECK(item(m, "team", "red")->disabled && item(m, "team", "blue")->disabled);
+  CHECK(!item(m, "team", "free")->disabled && !item(m, "team", "spectator")->disabled);
+  shooters_edge::hud::q3_roster().game_type = 3;
+  sm::apply_event({.kind = EventKind::opened, .page = "team", .item = {}}, g.main(), host);
+  CHECK(!item(m, "team", "red")->disabled && item(m, "team", "free")->disabled);
   CHECK(sm::apply_event({.kind = EventKind::activated, .page = "team", .item = "blue"}, g.main(),
                         host) == sm::Outcome::close);
   CHECK(w.ran.back() == "team blue");
+  shooters_edge::hud::q3_roster() = {};
   // Out of an arena ESCAPE opens the root.
   g.hide();
   host.in_level = false;
