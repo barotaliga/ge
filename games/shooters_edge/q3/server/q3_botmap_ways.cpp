@@ -48,6 +48,10 @@ constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
 // The highest fall a jump is planned to land from (its distance follows from it).
 constexpr float kJumpFallMost = 450;
 constexpr int32_t kForesightFrames = 30;
+// Where a teleported body is looked for when the bot map has a wall where it comes out: there, or
+// a stride to one side.
+constexpr int32_t kCostOntoTrap = 3000;  // a teleporter that sends a body out onto a trap
+constexpr sh::Vec3f kAsides[] = {{0, 0, 0}, {-16, 0, 0}, {16, 0, 0}, {0, -16, 0}, {0, 16, 0}};
 
 struct Rim {            // an edge of a floor (or of a level face in a liquid)
   sh::Vec3f a, b, out;  // its ends, and level and away from its face
@@ -650,6 +654,15 @@ struct Build {
     // over its origin, one of the 29 family higher still (the classic games' lifts: 10 and 27).
     for (const float lift : {10.0f, 17.0f})
       if (q3_aas_area_at(aas, lands) <= 0) lands.z += lift;
+    // A body sent out against a wall the bot map stands in its way (a door that slides away on
+    // its own, so onto a trap) comes out a stride beside it, and the way is a last resort.
+    const sh::Vec3f sent = lands;
+    bool beside = false;
+    for (const sh::Vec3f aside : kAsides) {
+      lands = sent + aside;
+      if (!q3_aas_trace(aas, lands, lands, kQ3AasPresenceStand, nullptr, -1).start_solid) break;
+      beside = true;
+    }
     int32_t to = q3_aas_area_at(aas, lands);
     const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
                                    (kQ3AasTeleporter | kQ3AasJumpPad));
@@ -674,7 +687,8 @@ struct Build {
     }
     if (to <= 0) return;
     for (const int32_t a : from)
-      add(a, to, Q3Travel::teleport, t.middle, lands, 0, 0, kCostTeleport);
+      add(a, to, Q3Travel::teleport, t.middle, lands, 0, 0,
+          kCostTeleport + (beside ? kCostOntoTrap : 0));
   }
 
   // A jump pad's ways: where its push throws a body, and where a body thrown nearly straight up

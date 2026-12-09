@@ -402,7 +402,7 @@ sv::Q3Aas trap_door_room(const std::string& flags, const std::string& name = "tr
 
 // A shut door lying flat over lava that something else opens is a floor a bot walks; one left
 // out of deathmatch is not there at all, and one that opens when someone comes near slides away
-// under whoever steps on it, so the pit stays open.
+// under whoever steps on it, so it is a wall a bot keeps clear of.
 TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_or_opens_on_its_own) {
   const sv::Q3Aas shut = trap_door_room("0");
   const int32_t on_door = sv::q3_aas_area_at(shut, {256, 128, 30});

@@ -5,7 +5,8 @@
 // off), and a crusher they set off by shooting its button while an enemy stands under it. A door
 // lying flat over lava or slime that something else opens (a button, a shot) is a trap floor: the
 // bot map walks on it while it is shut, and the areas on it are shut to routing while it is
-// away, so no bot runs onto the open pit.
+// away, or while anyone is a short walk from a button that opens it, so no bot runs onto the
+// pit, open or about to be.
 //
 // ge:summary Quake III Arena's bot brain: air under water and the maps' own rules for bots
 // ge:keywords q3 bot-brain air-goal go-for-air under-water map-script crusher-button
@@ -44,6 +45,9 @@ constexpr float kTrapMoved = 1;      // its door is away once this far from wher
 constexpr float kPitStep = 8;        // the pit under it is looked down into in these steps
 constexpr int32_t kPitSteps = 128;
 constexpr size_t kTrapAreas = 64;
+constexpr int32_t kButtonWalk = 200;  // hundredths of a second: a body this near may press it
+constexpr float kButtonReach = 48;    // a button is pressed from areas this far about it
+constexpr size_t kButtonAreas = 16;
 
 // The maps' own rules.
 constexpr Q3MapScript kScripts[] = {
@@ -112,6 +116,36 @@ bool over_pit(Q3Brains& br, sh::Vec3f top) {
   return false;
 }
 
+// The first area with ways out beside a button, where a body stands to press it.
+void add_button(Q3Brains& br, const Q3Ent& button, Q3TrapFloor& t) {
+  const sh::Vec3f mid = button.pos1 + (button.r.mins + button.r.maxs) * 0.5f;
+  const sh::Vec3f reach{kButtonReach, kButtonReach, kButtonReach};
+  for (const int32_t a : q3_aas_box_areas(*br.lib.aas, mid - reach, mid + reach, kButtonAreas))
+    if (q3_brain_area_has_ways(br, a)) {
+      t.buttons.push_back(a);
+      return;
+    }
+}
+
+// Who (by client bit) is alive and within a short walk of a button that opens `t`.
+uint64_t near_button(Q3Brains& br, const Q3TrapFloor& t) {
+  uint64_t near = 0;
+  for (int32_t n = 0; n < gc::kQ3MaxClients && !t.buttons.empty(); ++n) {
+    if (!br.game->ents[n].in_use || q3_brain_is_dead(br, n)) continue;
+    const sh::Vec3f at = br.game->ents[n].r.origin;
+    const int32_t area = q3_brain_area(br, at);
+    if (area <= 0) continue;
+    const auto walk = [&](int32_t button) {
+      int32_t time = 0, way = 0;
+      return area == button ||
+             (q3_aas_route(br.lib.lib->routes, area, &at, button, q3tfl::kDefault, time, way) &&
+              time <= kButtonWalk);
+    };
+    if (std::any_of(t.buttons.begin(), t.buttons.end(), walk)) near |= uint64_t{1} << n;
+  }
+  return near;
+}
+
 void find_traps(Q3Brains& br) {
   const Q3Game& g = *br.game;
   for (int32_t n = gc::kQ3MaxClients; n < g.level.entity_count; ++n) {
@@ -125,7 +159,12 @@ void find_traps(Q3Brains& br) {
     t.areas =
         q3_aas_box_areas(*br.lib.aas, {lo.x + kTrapInset, lo.y + kTrapInset, hi.z + 1},
                          {hi.x - kTrapInset, hi.y - kTrapInset, hi.z + kTrapStand}, kTrapAreas);
-    if (!t.areas.empty()) br.traps.push_back(std::move(t));
+    if (t.areas.empty()) continue;
+    for (int32_t k = gc::kQ3MaxClients; k < g.level.entity_count; ++k)
+      if (g.ents[k].in_use && g.ents[k].class_name == "func_button" &&
+          g.ents[k].target == e.target_name && !e.target_name.empty())
+        add_button(br, g.ents[k], t);
+    br.traps.push_back(std::move(t));
   }
 }
 
@@ -246,8 +285,17 @@ void q3_brain_watch_traps(Q3Brains& br) {
   for (Q3TrapFloor& t : br.traps) {
     const Q3Ent& e = br.game->ents[t.entity];
     const sh::Vec3f off = e.r.origin - e.pos1;
-    shut_trap(br, t, std::abs(off.x) + std::abs(off.y) + std::abs(off.z) > kTrapMoved);
+    const bool away = std::abs(off.x) + std::abs(off.y) + std::abs(off.z) > kTrapMoved;
+    t.away = away;
+    t.near = near_button(br, t);
+    shut_trap(br, t, away || t.near != 0);
   }
+}
+
+void q3_brain_traps_for(Q3Brains& br, int32_t client, bool own) {
+  const uint64_t self = uint64_t{1} << client;
+  for (Q3TrapFloor& t : br.traps)
+    if (!t.away && t.near == self) shut_trap(br, t, !own);
 }
 
 void q3_brain_drop_traps(Q3Brains& br) {

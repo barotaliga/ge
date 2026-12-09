@@ -809,7 +809,9 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   if (m->think_left_ms <= 0 && br.lib.ready) {
     const int32_t step = std::max(every, elapsed);
     m->think_left_ms += step;
+    q3_brain_traps_for(br, slot, true);
     thought(br, *m, static_cast<float>(step) * 0.001f);
+    q3_brain_traps_for(br, slot, false);
   }
   turn_view(br, *m, static_cast<float>(elapsed) * 0.001f);
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(slot)];
