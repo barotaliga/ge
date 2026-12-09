@@ -1117,6 +1117,9 @@ const char* mode_of(int32_t game_type) {
   }
 }
 
+// Every match here is of Quake III: the hub files its recordings under it.
+std::string variant(const void*) { return "q3"; }
+
 void fill_status(const void* game, ge::net::Status& st) {
   const Game& g = of(game);
   const Q3Serve& s = g.serve;
@@ -1343,6 +1346,7 @@ const gs::ServerGame& make() {
     s.maps = maps;
     s.status = status;
     s.fill_status = fill_status;
+    s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;
     s.native_node = [](void* g) -> ge::net::Node* {

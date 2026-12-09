@@ -1781,6 +1781,14 @@ uint64_t hash(const void* g) {
   return game.coop ? coop_hash(*game.coop) : sv::rules_hash(*game.rules);
 }
 
+// The classic game the match is of (its content id): the hub draws its map and its board from
+// that game's files (hub/cards.hpp) and files the match's recordings under it.
+std::string variant(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  const sv::GameModule* gm = game.rules ? sv::rules_module(game.rules) : nullptr;
+  return gm != nullptr ? gm->id : "q1";
+}
+
 // The hub's record (docs/hub.md): the map, the mode the rules make, the phase, every client.
 void fill_status(const void* g, ge::net::Status& st) {
   const Game& game = *static_cast<const Game*>(g);
@@ -1797,10 +1805,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   }
   if (const std::string mods = qw_mods_info(game.packages); !mods.empty())
     st.keys.emplace_back("*mods", mods);
-  // The classic game the match is of (its content id): the hub draws its map and its board from
-  // that game's files (hub/cards.hpp).
-  const sv::GameModule* gm = sv::rules_module(game.rules);
-  st.keys.emplace_back("*game", gm != nullptr ? gm->id : "q1");
+  st.keys.emplace_back("*game", variant(g));
   if (game.qw) status_players(*game.qw, st.players);
 }
 
@@ -1956,6 +1961,7 @@ gs::ServerGame make() {
   g.words = kQwServerWords;
   g.word_count = static_cast<int>(std::size(kQwServerWords));
   g.fill_status = fill_status;
+  g.variant = variant;
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;

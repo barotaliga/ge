@@ -1220,6 +1220,9 @@ uint64_t hash(const void* g) {
   return sv::rules_hash(*rules);
 }
 
+// Every match here is of Quake II: the hub files its recordings under it.
+std::string variant(const void*) { return "q2"; }
+
 void fill_status(const void* g, ge::net::Status& st) {
   const Game& game = *static_cast<const Game*>(g);
   st.map = game.map->name;
@@ -1686,6 +1689,7 @@ const gs::ServerGame& make() {
     s.seated = seated;
     s.hash = hash;
     s.fill_status = fill_status;
+    s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;
     s.native_node = [](void* game) -> ge::net::Node* {  // listed at sv_rendezvous by the core

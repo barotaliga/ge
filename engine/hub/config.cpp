@@ -80,9 +80,9 @@ std::vector<std::string> words_of(std::string_view text) {
 void bind_hub_settings(cn::Console& con, HubOptions& o) {
   text(con, "hub_master", &o.masters, "The masters the hub reads, host:port words.");
   integer(con, "hub_serve_master", &o.serve_master, 0, 65535,
-          "The port of a master run inside the hub (0: none).");
+          "A master run inside the hub on this UDP port (0: none).");
   integer(con, "hub_rendezvous", &o.rendezvous, 0, 65535,
-          "The port of a rendezvous run inside the hub (0: none).");
+          "A rendezvous run inside the hub on this UDP port (0: none).");
   text(con, "hub_ip", &o.ip, "The address the hub's sockets bind.");
   integer(con, "hub_port", &o.port, 0, 65535, "The UDP socket's port (0: any).");
   integer(con, "hub_http", &o.http, 0, 65535, "The web port (0: the game's own).");
@@ -181,7 +181,7 @@ bool hub_server_list(const HubSpec& spec, const std::string& words, std::vector<
     for (int port = first; port <= last; port++) {
       std::vector<net::Address> one;
       if (!net::master_list(host + ":" + std::to_string(port), one, error)) {
-        error = "hub_servers: " + error;
+        error.insert(0, "hub_servers: ");
         return false;
       }
       for (const net::Address& a : one)

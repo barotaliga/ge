@@ -389,6 +389,10 @@ struct ServerGame {
   // mode, phase, players, teams and keys over what the core fills (name, map, slots, the lock);
   // may be null.
   void (*fill_status)(const void* game, net::Status& status) = nullptr;
+  // Which of the program's games the match is of (a word such as `q2`), written as the `variant`
+  // word of a recording's header so a hub files the recording under that game; may be null (one
+  // game: no word written).
+  std::string (*variant)(const void* game) = nullptr;
   uint32_t version = 0;  // the game's build in the status record and the master's list
   // The run's input log as bytes; false with `error` when there is none (may be null: no logs).
   bool (*save_log)(const void* game, std::vector<uint8_t>& bytes, std::string& error) = nullptr;
