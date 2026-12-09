@@ -597,7 +597,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
           const sv::Q3AasAreaSettings& st = built.settings[static_cast<size_t>(x)];
           bool way = false;
           for (int32_t w = 0; w < st.way_count && !way; ++w)
-            way = built.ways[static_cast<size_t>(st.first_way + w)].area == y;
+            way = built.ways[static_cast<size_t>(st.first_way) + static_cast<size_t>(w)].area == y;
           if (!way) continue;
           seen[b] = true;
           stack.push_back(static_cast<int32_t>(b));
@@ -625,9 +625,8 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
         for (size_t b = 1; b < n && rows < 6; ++b) {
           if (!to_part[b] || from_main[b]) continue;
           const sv::Q3AasArea &ra = built.areas[a], &rb = built.areas[b];
-          if (ra.mins.x > rb.maxs.x + 1 || rb.mins.x > ra.maxs.x + 1 ||
-              ra.mins.y > rb.maxs.y + 1 || rb.mins.y > ra.maxs.y + 1 ||
-              ra.mins.z > rb.maxs.z + 1 || rb.mins.z > ra.maxs.z + 1)
+          if (ra.mins.x > rb.maxs.x + 1 || rb.mins.x > ra.maxs.x + 1 || ra.mins.y > rb.maxs.y + 1 ||
+              rb.mins.y > ra.maxs.y + 1 || ra.mins.z > rb.maxs.z + 1 || rb.mins.z > ra.maxs.z + 1)
             continue;
           bt.rows.push_back({std::to_string(k), box(a), box(b)});
           ++rows;

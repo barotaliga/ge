@@ -253,8 +253,8 @@ bool in_deathmatch(const br::Map& m, const br::Entity& e) {
 // Whether the first thing under a model's middle is lava or slime.
 bool over_harm(const br::BrushTracer& tracer, const br::Model& md) {
   const float x = (md.mins[0] + md.maxs[0]) * 0.5f, y = (md.mins[1] + md.maxs[1]) * 0.5f;
-  for (float z = md.mins[2] - 4; z > md.mins[2] - 1024; z -= 8) {
-    const float p[3] = {x, y, z};
+  for (int32_t step = 0; step < 128; ++step) {
+    const float p[3] = {x, y, md.mins[2] - 4 - static_cast<float>(step) * 8};
     const int32_t c = tracer.contents(p);
     if (c & (gc::kQ3Lava | gc::kQ3Slime)) return true;
     if (c & gc::kQ3Solid) return false;
