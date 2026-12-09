@@ -614,6 +614,19 @@ TEST(an_item_that_came_back_says_how_long_ago_in_the_scene) {
   CHECK(back() == 200);
 }
 
+TEST(an_item_is_drawn_once_by_the_scene_and_marked_for_the_shared_models_to_leave) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(true), d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  const cl::DemoEntity& armour = d.state.entities[70];
+  CHECK(armour.present && armour.own_drawn && armour.model != 0);  // the live map still reads it
+  const cl::Q3DemoView* view = cl::q3_demo_view(d.state);
+  CHECK(view != nullptr && view->scene.items.size() == 1);  // the scene's turning copy
+  // own_drawn keeps it out of the shared models (demo_video.cpp's demo_placed): no second copy
+  // standing still at the item's spot.
+}
+
 TEST(a_recording_drawn_between_two_frames_glides_its_scene_and_keeps_the_readers_own) {
   cl::Demo d;
   std::string error;

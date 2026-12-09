@@ -163,6 +163,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
   const bool q2 = s.format == DemoFormat::q2;
   const auto put = [&](int entity, const DemoEntity& e) {
     if (e.model <= 0 || (e.model >= models && !(q2 && e.model == kQ2OwnLook))) return;
+    if (e.own_drawn) return;  // the game's own scene draws it (a Quake III item)
     if (entity_hidden(hidden_entities(), entity,
                       e.model < models ? s.models[static_cast<size_t>(e.model)] : std::string()))
       return;  // a recipe's enthide (entity_debug.hpp)
