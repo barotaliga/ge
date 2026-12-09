@@ -39,6 +39,9 @@ constexpr int32_t kCostCrouchIn = 300, kCostWaterJump = 400, kCostBarrier = 100,
                   kCostJumpPad = 250, kCostSteeredPad = 300;
 // How far into an area a way's ends go: a step's start, a walk's end, a water jump's end.
 constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
+constexpr float kStepGap = 8;   // the widest sliver a step's bevel leaves between two floors
+constexpr float kLipReach = 4;  // how far past an overhanging floor edge its water jump starts
+constexpr float kLandIn = 64;   // how far onto its floor a drop that a slow start burns is aimed
 constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
 // The highest fall a jump is planned to land from (its distance follows from it).
 constexpr float kJumpFallMost = 450;
@@ -172,10 +175,12 @@ struct Meet {
   int32_t edge = 0;
 };
 
-void meet(const Rim& r, const Rim& s, Meet& best) {
+void meet(const Rim& r, const Rim& s, Meet& best, float gap = 0) {
   const float plane = sh::dot(r.out, r.a);
-  if (std::abs(sh::dot(r.out, s.a) - plane) > kOnePlane) return;
-  if (std::abs(sh::dot(r.out, s.b) - plane) > kOnePlane) return;
+  const float sa_off = sh::dot(r.out, s.a) - plane, sb_off = sh::dot(r.out, s.b) - plane;
+  if (sa_off < -kOnePlane || sa_off > gap + kOnePlane) return;
+  if (sb_off < -kOnePlane || sb_off > gap + kOnePlane) return;
+  if (gap > 0 && sh::dot(r.out, s.out) > -0.99f) return;  // across a gap the rims face each other
   const sh::Vec3f along{-r.out.y, r.out.x, 0};
   float r0 = sh::dot(along, r.a), r1 = sh::dot(along, r.b);
   float s0 = sh::dot(along, s.a), s1 = sh::dot(along, s.b);
@@ -306,6 +311,24 @@ struct Build {
     return false;
   }
 
+  // Out of the water onto a floor whose edge overhangs it: no rim of the water's top stands in
+  // the floor edge's upright plane, so the edge is met from the water just past it instead.
+  bool lip_jump(int32_t i, int32_t j) {
+    const Spot &p = at(i), &q = at(j);
+    const float top = p.maxs.z;
+    for (const Rim& s : q.floors) {
+      const sh::Vec3f mid = (s.a + s.b) * 0.5f;
+      const float rise = mid.z - top;
+      if (rise < 0 || rise >= ph.max_water_jump + 24) continue;
+      const sh::Vec3f start{mid.x + s.out.x * kLipReach, mid.y + s.out.y * kLipReach, top - kIn};
+      if (q3_aas_area_at(aas, start) != i) continue;
+      add(i, j, Q3Travel::water_jump, {start.x, start.y, top}, mid - s.out * kInWater, s.edge, 0,
+          kCostWaterJump);
+      return true;
+    }
+    return false;
+  }
+
   bool afoot(int32_t i, int32_t j) {
     const Spot &p = at(i), &q = at(j);
     if (!(p.grounded || p.swims) || !(q.grounded || q.swims) || apart(p, q, kNear, false))
@@ -314,6 +337,12 @@ struct Build {
     for (const Rim& s : q.floors) {
       for (const Rim& r : p.floors) meet(r, s, ground);
       for (const Rim& r : p.wets) meet(r, s, water);
+    }
+    if (!ground.found) {  // a step's edge bevelled into a slope leaves a sliver between the floors
+      Meet across;
+      for (const Rim& s : q.floors)
+        for (const Rim& r : p.floors) meet(r, s, across, kStepGap);
+      if (across.found && std::abs(across.rise) < ph.max_step) ground = across;
     }
     const int32_t crouch_in = (p.stands && !q.stands) ? kCostCrouchIn : 0;
     const auto step = [&](Q3Travel kind, int32_t cost) {
@@ -333,6 +362,7 @@ struct Build {
         return true;
       }
     }
+    if (p.swims && p.stands && q.stands && lip_jump(i, j)) return true;
     if (ground.found && ground.rise > 0 && ground.rise < ph.max_barrier && p.stands && q.stands &&
         (!water.found || ground.rise - water.rise < 16))
       return step(Q3Travel::barrier_jump, kCostBarrier);
@@ -456,6 +486,22 @@ struct Build {
     if (floor_close(from + dir) || floor_close(to - dir)) return;
     sh::Vec3f flat = level(to - from);
     sh::normalize(flat);
+    if (lands_clear(i, j, kind, from, to, speed, flat) != Landing::harm) return;
+    // A long drop that only a misjudged start burns: aimed further onto the floor it lands on,
+    // the start a bot misjudges still comes down on that floor.
+    if (kind != Q3Travel::walk_off_ledge) return;
+    const sh::Vec3f deeper = to + flat * kLandIn;
+    if (q3_aas_area_at(aas, {deeper.x, deeper.y, deeper.z + 1}) != j) return;
+    if (!q3_aas_jump_run_speed(ph, 0, from, deeper, speed)) return;
+    lands_clear(i, j, kind, from, deeper, speed * 1.2f, flat);
+  }
+
+  enum class Landing : uint8_t { added, misses, harm };
+  // Foresees a jump or a drop from `from` towards `to` at `speed` (and a little to either side)
+  // and adds the way when it lands in `j` clear of harm.
+  Landing lands_clear(int32_t i, int32_t j, Q3Travel kind, sh::Vec3f from, sh::Vec3f to,
+                      float speed, sh::Vec3f flat) {
+    const Spot& q = at(j);
     const sh::Vec3f side{flat.y, -flat.x, 0};
     for (const sh::Vec3f aim : {to, to + side, to - side}) {
       Q3AasMoveAsk ask;
@@ -472,8 +518,8 @@ struct Build {
       Q3AasMove move;
       ++out.foresights;
       q3_aas_predict(aas, nullptr, world, ph, ask, move);
-      if (move.frames >= kForesightFrames) return;
-      if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return;
+      if (move.frames >= kForesightFrames) return Landing::misses;
+      if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return Landing::misses;
       sh::Vec3f back = move.end - heading * 64;
       back.z += 1;
       bool lands = false;
@@ -485,17 +531,18 @@ struct Build {
       // burns.
       for (const float off : {0.8f, 1.25f}) {
         ask.velocity = heading * (speed * off);
-        if (runs_into_harm(ask)) return;
+        if (runs_into_harm(ask)) return Landing::harm;
       }
-      if (sill_over_harm(move.end, heading)) return;
+      if (sill_over_harm(move.end, heading)) return Landing::harm;
       const float drop = from.z - to.z;
       const int32_t cost =
           kind == Q3Travel::walk_off_ledge && drop > sh::length(level(to - from))
               ? fall_time(drop, ph)
               : kCostJump + static_cast<int32_t>(sh::length(to - from) * 240 / ph.max_walk);
       add(i, j, kind, from, to, 0, 0, cost + (drop > 0 ? fall_cost(drop, q, ph, set) : 0));
-      return;
+      return Landing::added;
     }
+    return Landing::misses;
   }
 
   // From each floor rim, a drop 8 units beyond it to the area that catches a ducked box.
