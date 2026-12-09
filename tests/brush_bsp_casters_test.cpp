@@ -1,6 +1,7 @@
 // kits/brush/app/casters.hpp's choices for the moving casters: the lights that light one of
 // them most get the casters' cubes (strength over distance, the casters near the eye first, none
-// out of reach or without a world cube, at most kCasterLights), and the casters nearest the eye
+// out of reach, inside a caster or without a world cube unless the moment's, at most
+// kCasterLights; the moment's a share ahead of the map's), and the casters nearest the eye
 // become the capsules, each its box's vertical capsule; each cube's light sees its casters as
 // cones that hold every one of them.
 //
@@ -89,8 +90,8 @@ TEST(a_caster_near_the_eye_wins_its_light_over_one_far_off) {
 TEST(at_most_kcasterlights_lights_get_a_cube) {
   std::vector<ba::GpuLight> lights;
   std::vector<size_t> shadowed;
-  for (int i = 0; i < 12; ++i) {
-    lights.push_back(light_at(0, 1, 1 + 0.5 * i, 20, 1, 6 * i));
+  for (int i = 0; i < ba::kCasterLights + 4; ++i) {
+    lights.push_back(light_at(0, 1, 1 + 0.5 * i, 40, 1, 6 * i));
     shadowed.push_back(size_t(i));
   }
   const std::vector<ba::CasterBox> boxes{figure_at(0, 0)};
@@ -107,11 +108,38 @@ TEST(the_moments_lights_that_throw_a_figures_shadow_come_before_the_maps) {
   lights[3].more[2] = 0;  // a moving light that throws no figure's shadow: none
   const std::vector<size_t> map{0, 1};
   const std::vector<ba::CasterBox> boxes{figure_at(0, 0)};
-  const std::vector<size_t> got = ba::caster_order(lights, map, 2, boxes, kEye);
+  const std::vector<size_t> got = ba::caster_order(lights, map, 2, boxes, kEye, 4);
   CHECK(got.size() == 3);
   CHECK(got[0] == 2);
   CHECK(got[1] == 0);
   CHECK(got[2] == 1);
+}
+
+TEST(the_moments_lights_take_at_most_their_share_ahead_of_the_maps) {
+  // Three moving lights by the figure and one map light: two moving go first, then the map's.
+  std::vector<ba::GpuLight> lights{light_at(0, 2, 3, 10, 1, 0), light_at(0, 2, 1, 10, 1, -1),
+                                   light_at(0, 2, 1.5, 10, 1, -1), light_at(0, 2, 2, 10, 1, -1)};
+  for (ba::GpuLight& l : lights) l.more[2] = 1;
+  for (size_t i = 1; i < lights.size(); ++i) lights[i].info[2] = 1;  // the moment's, no world cube
+  const std::vector<size_t> map{0};
+  const std::vector<ba::CasterBox> boxes{figure_at(0, 0)};
+  const std::vector<size_t> got = ba::caster_order(lights, map, 1, boxes, kEye, 2);
+  CHECK(got.size() == 4);
+  CHECK(got[0] == 1);
+  CHECK(got[1] == 2);
+  CHECK(got[2] == 0);
+  CHECK(got[3] == 3);
+}
+
+TEST(a_light_inside_a_casters_box_is_not_shadowed_by_it) {
+  // A flash at the gun inside his own box: no cube from him; the figure by it still counts.
+  const std::vector<ba::GpuLight> lights{light_at(0, 1.2, 0.1, 10, 1, 0)};
+  const std::vector<size_t> shadowed{0};
+  const ba::CasterBox him = figure_at(0, 0);
+  CHECK(ba::box_holds(him, lights[0].pos));
+  CHECK(ba::caster_lights(lights, shadowed, std::vector<ba::CasterBox>{him}, kEye).empty());
+  const std::vector<ba::CasterBox> both{him, figure_at(0, 2)};
+  CHECK(ba::caster_lights(lights, shadowed, both, kEye).size() == 1);
 }
 
 TEST(the_capsules_are_the_casters_nearest_the_eye_each_its_box_upright) {

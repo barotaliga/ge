@@ -204,6 +204,9 @@ class Q3Things final : public WorldThings {
   ca::Q3MeshList list_;
   std::vector<ba::MovingLight> lights_;
   std::vector<ThingsCaster> casters_;  // the figures' meshes, for their shadows
+  // The items' and the shots' meshes, which throw theirs too: after the figures' in the frame's
+  // list, so `cast_` keeps the figures' rows.
+  std::vector<ThingsCaster> thing_casters_;
   // Each caster's figure (by `casters_`' row): its entity and whether it lies dying or dead.
   struct Cast {
     int32_t client = -1, entity = 0;
@@ -796,7 +799,10 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   on.look = &items_[row][0].look;
   on.place = place_of(at, turned, scale);
   on.lit_at = on.place.origin;
+  const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+  // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not).
+  if (list_.size() > first) thing_casters_.push_back({first, uint32_t(list_.size()) - first});
 
   // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
   const bool power = kind.kind == gc::kQ3ItemPowerup;
@@ -955,7 +961,10 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
     for (size_t k = 0; k < 3; ++k) on.place.axis[a][k] = axis[a][k];
   }
   on.lit_at = on.place.origin;
+  const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+  // A rocket or a grenade going by throws its shadow too.
+  if (list_.size() > first) thing_casters_.push_back({first, uint32_t(list_.size()) - first});
 }
 
 namespace {
@@ -1053,6 +1062,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   list_.clear();
   lights_.clear();
   casters_.clear();
+  thing_casters_.clear();
   cast_.clear();
   stood_in_ = false;
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
@@ -1108,6 +1118,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
   }
+  casters_.insert(casters_.end(), thing_casters_.begin(), thing_casters_.end());
   return {list_.placed(), lights_, casters_};
 }
 

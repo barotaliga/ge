@@ -18,10 +18,13 @@
 //  5  the window's full size, without the shadows, water, sky, haze and fumes.
 //  6  the live shadows, our water and sky, the depth, the haze and the fumes again.
 //  7  the cloud layer, the water's chop and reflection, the glossy floors' reflections.
-//  8  the contact shade, the figures' shadows hard-edged.
-//  9  the shadows soft and from every light, the room mirrored whole in the water, the sun's
-//     caustics and shafts under it, the far land: every default.
-//  10 every map light throwing the figures' shadows (r_fill_shadows).
+//  8  the contact shade, the figures' shadows hard-edged from 8 lights; the nearest moving light
+//     (a blast, a fireball) throws the map's shadows.
+//  9  the shadows soft and from every light (12 with the figures' cubes), two moving lights the
+//     map's shadows, the room mirrored whole in the water, the sun's caustics and shafts under
+//     it, the far land: every default.
+//  10 every map light throwing the figures' shadows (r_fill_shadows), 16 with their cubes, four
+//     moving lights the map's shadows.
 //
 // Measured (the span, ms): 10 6.84, 9 6.56, 8 5.71, 7 4.86, 6 4.15, 5 3.59, 4 3.11, 3 2.55,
 // 2 1.81, 1 1.32, 0 1.14: from 9 to 3 each step 13 to 18% less. Under about 2 ms a frame the CPU
@@ -95,6 +98,8 @@ constexpr PresetRow kRows[] = {
     // The dear rows: 3 and 4 at half size, again from 6 at full size.
     {"r_shadows_live",         "0      0      0      1      1      0      1      1      1      1      1"},
     {"r_shadows_live_quality", "low    low    low    low    medium low    low    low    medium high   high"},
+    {"r_shadows_lights",       "8      8      8      8      8      8      8      8      8      12     16"},
+    {"r_shadows_moving",       "0      0      0      0      0      0      0      0      1      2      4"},
     {"r_water",           "0      0      0      1      1      0      1      1      1      1      1"},
     {"r_water_quality",   "low    low    low    low    medium low    low    medium medium high   high"},
     {"r_skies",           "0      0      0      1      1      0      1      1      1      1      1"},

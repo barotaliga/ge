@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 namespace ge::brush::app {
@@ -26,13 +27,22 @@ double middle_d2(const CasterBox& b, const double p[3]) {
 
 }  // namespace
 
+bool box_holds(const CasterBox& b, const float pos[3]) {
+  for (int k = 0; k < 3; ++k)
+    if (pos[k] < b.lo[k] || pos[k] > b.hi[k]) return false;
+  return true;
+}
+
 std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
                                   std::span<const size_t> shadowed,
                                   std::span<const CasterBox> boxes, const double eye[3]) {
   std::vector<std::pair<double, size_t>> lit_by;
   for (const size_t c : shadowed) {
     const GpuLight& g = lights[c];
-    if (g.info[0] < 0) continue;  // no cube of the world this frame: unshadowed
+    // No cube of the world this frame: unshadowed, unless it is one of the moment's lights over
+    // the lightmaps (info.z), which light through the walls as the classic's did and so throw the
+    // figures' shadows from their casters' cube alone.
+    if (g.info[0] < 0 && g.info[2] < 0.5f) continue;
     double best = -1;
     for (const CasterBox& b : boxes) {
       double d2 = 0;
@@ -40,7 +50,7 @@ std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
         const double e = std::max({double(b.lo[k]) - g.pos[k], 0.0, g.pos[k] - double(b.hi[k])});
         d2 += e * e;
       }
-      if (d2 >= double(g.pos[3]) * g.pos[3]) continue;
+      if (d2 >= double(g.pos[3]) * g.pos[3] || box_holds(b, g.pos)) continue;
       const double seen = 1 / (1 + middle_d2(b, eye) / (kCasterSeenM * kCasterSeenM));
       best = std::max(
           best, (double(g.colour[0]) + g.colour[1] + g.colour[2]) / (d2 + g.info[1] + 0.25) * seen);
@@ -58,15 +68,21 @@ std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
 
 std::vector<size_t> caster_order(std::span<const GpuLight> lights,
                                  std::span<const size_t> map_lights, size_t moment_from,
-                                 std::span<const CasterBox> boxes, const double eye[3]) {
+                                 std::span<const CasterBox> boxes, const double eye[3],
+                                 size_t moment_most) {
   const auto figure = [&](size_t c) { return lights[c].more[2] > 0.5f; };
   std::vector<size_t> moment, map;
   for (size_t c = moment_from; c < lights.size(); ++c)
     if (figure(c)) moment.push_back(c);
   for (const size_t c : map_lights)
     if (figure(c)) map.push_back(c);
-  std::vector<size_t> out = caster_lights(lights, moment, boxes, eye);
+  // The moment's take at most half the cubes ahead of the map's, the rest after them: a fight's
+  // flashes and blasts never leave the room's lamps without the figures' shadows.
+  const std::vector<size_t> first = caster_lights(lights, moment, boxes, eye);
+  const size_t ahead = std::min(first.size(), moment_most);
+  std::vector<size_t> out(first.begin(), first.begin() + std::ptrdiff_t(ahead));
   for (const size_t c : caster_lights(lights, map, boxes, eye)) out.push_back(c);
+  out.insert(out.end(), first.begin() + std::ptrdiff_t(ahead), first.end());
   return out;
 }
 

@@ -79,3 +79,20 @@ TEST(the_modern_look_is_lit_by_the_maps_lightmaps_with_or_without_shadows) {
   CHECK(modern().lighting == Lighting::lightmaps && modern().shadowed == 0);
   CHECK(modern().brightness == lit);
 }
+
+TEST(the_shadowing_lights_follow_their_cvars_at_medium_and_high) {
+  con::Console c;
+  lk::Picture p;
+  add_both(c, p);
+  const auto modern = [&] { return lk::world_options(lk::Look::modern, {}, p); };
+  // The defaults: 12 lights with the figures' cubes among 24 round the eye, two moving lights.
+  CHECK(modern().caster_lights == 12 && modern().overlay_lights == 24);
+  CHECK(modern().moving_casters == 2);
+  c.execute("r_shadows_lights 16");
+  c.execute("r_shadows_moving 4");
+  CHECK(modern().caster_lights == 16 && modern().overlay_lights == 32);
+  CHECK(modern().moving_casters == 4);
+  // Low: the walls' cubes alone, no figure's shadow and no moving light's.
+  c.execute("r_shadows_live_quality low");
+  CHECK(modern().caster_lights == 0 && modern().moving_casters == 0);
+}

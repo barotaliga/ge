@@ -1267,6 +1267,22 @@ std::span<const Placed> filtered_models(const WorldModels& m, const ModelFilters
   return kept;
 }
 
+namespace {
+
+// A brush model of its own file (a health or an ammo box, an exploding crate) as triangles: its
+// one frame, nine floats a triangle, its own frame (m). False when it has none.
+bool brush_triangles(const WorldModels& m, const ModelKind& k, std::vector<float>& out) {
+  out.clear();
+  if (k.first >= m.shapes.size() || m.shapes[k.first].positions.empty()) return false;
+  const gr::MorphModel& box = m.shapes[k.first];
+  out.reserve(box.indices.size() * 3);
+  for (const uint32_t i : box.indices)
+    for (size_t c = 0; c < 3; c++) out.push_back(box.positions[0][size_t(i) * 3 + c]);
+  return !out.empty();
+}
+
+}  // namespace
+
 void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
                     const gr::FrameView& view, std::vector<float>& out,
                     std::vector<ge::brush::app::CasterBox>& boxes) {
@@ -1277,17 +1293,18 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
     if (size_t(p.modelindex) >= m.kinds.size()) return;
     Worn worn_skin;
     const ModelKind& k = drawn_kind(m, p, &worn_skin);
-    if (k.is != ModelKind::Is::alias || k.effect.starts_with("fire")) return;
+    const bool brush = k.is == ModelKind::Is::brush;
+    if ((k.is != ModelKind::Is::alias && !brush) || k.effect.starts_with("fire")) return;
     if (p.warp.shown < 1) return;  // half ash: its shadow would be whole
     if (p.alpha < 0.5f) return;    // mostly see-through: a whole shadow would give it away
     double w[3];
     to_world(p.origin, w);
     const double dx = w[0] - view.eye[0], dy = w[1] - view.eye[1], dz = w[2] - view.eye[2];
     if (dx * dx + dy * dy + dz * dz > kCasterReachM * kCasterReachM) return;
-    if (!body_triangles(m, p, view.time_s, body)) return;
+    if (brush ? !brush_triangles(m, k, body) : !body_triangles(m, p, view.time_s, body)) return;
     const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
     float q[4];
-    models::rotation_of(ang, m.alias_pitch_up, q);
+    models::rotation_of(ang, !brush && m.alias_pitch_up, q);
     const double x = q[0], y = q[1], z = q[2], s = q[3];
     const size_t first = out.size();
     for (size_t i = 0; i + 2 < body.size(); i += 3) {

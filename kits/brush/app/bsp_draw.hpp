@@ -161,10 +161,16 @@ struct Options {
   // none, and no sun's tile of them either), their edges soft by the light's size (PCSS: a
   // blocker search and a disc of taps) or hard (one 2 x 2 compare), and whether the capsules
   // shadow the lights with no cube. Each is the uniforms' and the passes' counts: no pipeline.
-  int caster_lights = kCasterLights;
-  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights that ask (DynamicLight::
-  // casts) cast the walls' shadows, each a cube drawn afresh every frame (six passes of the
-  // world's casters). 0: none, every dynamic light unshadowed, as the classic's.
+  int caster_lights = kDefaultCasterLights;
+  // THE LIGHTS ROUND THE EYE OVER THE LIGHTMAPS (lightmap_shadows): how many of the map's nearest
+  // lights are picked to find the casters' lights among (the farthest left out first), each a
+  // kept cube of the walls; about twice caster_lights, so the cubes find the lights that light
+  // the figures most.
+  int overlay_lights = 16;
+  // THE MOVING LIGHTS' SHADOWS: how many of the frame's dynamic lights cast the walls' shadows,
+  // each a cube drawn afresh every frame (six passes of the world's casters): the nearest (over
+  // the lightmaps any of them; lit in real time those that ask, DynamicLight::casts). 0: none,
+  // every dynamic light unshadowed, as the classic's.
   int moving_casters = 0;
   bool soft_casters = true;
   bool capsules = true;
@@ -178,7 +184,7 @@ struct Options {
   // its room, as the map's own lightmaps do.
   bool fill_shadows = false;
   // THE FIGURES' SHADOWS ON THE LIGHTMAPS (v2 under `Lighting::lightmaps` or `rebaked`,
-  // r_shadows_live on a map lit by its own light): the map's nearest `kOverlayLights` lights are
+  // r_shadows_live on a map lit by its own light): the map's nearest `overlay_lights` lights are
   // picked as the real-time lights would be, their walls' cubes and the moving casters' drawn, and
   // each face's lightmap is dimmed by the share of those lights' light the casters hide there. The
   // light stays the map's own; only the figures' shadows are added to it.
