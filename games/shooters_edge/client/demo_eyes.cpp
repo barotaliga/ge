@@ -149,6 +149,9 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   // v_viewheight's lift), as present.cpp does for its rules' view.
   const bool own_motion = drawn.format == DemoFormat::q2 || drawn.format == DemoFormat::q3;
   if (own_motion) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
+  // The stride view (v_stride) walks the eye in place of the rig's bob and strafe roll.
+  const bool striding = e.view != nullptr && e.view->stride.view && !own_motion;
+  if (striding) row.bob = row.roll_angle = 0;
   const DemoEntity* me = drawn.format == DemoFormat::single
                              ? nullptr
                              : &drawn.players[static_cast<size_t>(drawn.player)];
@@ -184,6 +187,9 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
 
   ge::camera::Pose pose =
       ge::camera::frame_first_person(row, s, e.eyes, dt, e.view != nullptr ? e.view->motion : 1.0);
+  if (e.view != nullptr && !own_motion)
+    stride_pose(e.view->stride, e.stride_clock, velocity, drawn.angles, s.grounded,
+                striding && !dead && !gib, dt, e.view->motion, pose);
   demo_eyes_kick(read, e, dt);
   if (e.view != nullptr && e.view->gun_kick &&
       e.kick != 0) {  // along the view by the kick, pitched up by half of it

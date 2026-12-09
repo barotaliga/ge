@@ -1,5 +1,5 @@
-// Quake III Arena's view in motion (q3_view.hpp): the stride, the run's tilt, a blow, the dead
-// view.
+// Quake III Arena's view in motion (q3_view.hpp): a blow, the dead view, and the stride and the
+// run's tilt by the classic layer's stride view (classic/stride_view.hpp).
 //
 // ge:summary Quake III Arena's view in motion: the stride, the run's tilt, a blow's kick
 // ge:keywords q3 view bob run-tilt damage-kick dead-view q3_view_motion q3_blow
@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-#include "core/libm/libm.hpp"
+#include "shooters_edge/classic/stride_view.hpp"
 
 namespace ge::classic {
 namespace {
@@ -17,8 +17,7 @@ namespace {
 namespace sh = ge::shooter;
 
 constexpr int32_t kOutMs = 100, kBackMs = 400;
-constexpr float kDeadRoll = 40, kDeadPitch = -15, kMostLift = 6, kLeastBobSpeed = 200;
-constexpr float kCrouchedBob = 3;
+constexpr float kDeadRoll = 40, kDeadPitch = -15;
 constexpr int32_t kNoWay = 255;
 
 // How much of a blow's kick shows `since` ms after it.
@@ -66,20 +65,20 @@ Q3ViewMotion q3_view_motion(const Q3ViewIn& in, const Q3ViewFeel& feel) {
     m.angles.x += share * in.blow.pitch;
     m.angles.z += share * in.blow.roll;
   }
-  const sh::ViewAxes view = sh::angle_vectors(in.view_angles);
-  m.angles.x += sh::dot(in.velocity, view.forward) * feel.run_pitch;
-  m.angles.z += sh::dot(in.velocity, view.right) * feel.run_roll;
-
-  constexpr double kHalfTurn = 3.14159265358979323846;
-  double step = ge::core::libm::sin(double(in.bob_cycle & 127) / 127.0 * kHalfTurn);
-  if (step < 0) step = -step;
-  const float floor_speed = sh::length({in.velocity.x, in.velocity.y, 0});
-  const float shown = std::max(floor_speed, kLeastBobSpeed) * float(step);
-  const float crouched = in.crouched ? kCrouchedBob : 1.0f;
-  m.angles.x += shown * feel.bob_pitch * crouched;
-  const float roll = shown * feel.bob_roll * crouched;
-  m.angles.z += (in.bob_cycle & 128) != 0 ? -roll : roll;
-  m.lift = std::min(float(step) * floor_speed * feel.bob_up, kMostLift);
+  StrideIn stride;
+  stride.velocity = in.velocity;
+  stride.view_angles = in.view_angles;
+  stride.cycle = in.bob_cycle;
+  stride.crouched = in.crouched;
+  const StrideMotion walked = stride_motion(stride,
+                                            {.run_pitch = feel.run_pitch,
+                                             .run_roll = feel.run_roll,
+                                             .bob_up = feel.bob_up,
+                                             .bob_pitch = feel.bob_pitch,
+                                             .bob_roll = feel.bob_roll},
+                                            {.angles = m.angles, .lift = 0});
+  m.angles = walked.angles;
+  m.lift = walked.lift;
   return m;
 }
 

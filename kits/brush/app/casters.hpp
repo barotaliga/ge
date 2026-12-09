@@ -47,6 +47,14 @@ std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
                                   std::span<const size_t> shadowed,
                                   std::span<const CasterBox> boxes, const double eye[3]);
 
+// The order the casters' cubes go in: of `map_lights` and the moment's lights (`lights` from
+// `moment_from` on), those that throw a figure's shadow (more[2]), the moment's first, each part
+// by caster_lights. A moving light (a fireball by a hanging body) is dimmer than a lamp, but its
+// shadow is the one seen.
+std::vector<size_t> caster_order(std::span<const GpuLight> lights,
+                                 std::span<const size_t> map_lights, size_t moment_from,
+                                 std::span<const CasterBox> boxes, const double eye[3]);
+
 // A caster as a vertical capsule: the ends of its axis and its radius, world m.
 struct Capsule {
   double a[3], b[3];
