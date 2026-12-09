@@ -111,6 +111,8 @@ void session_step(ge::console::Console& con, Session& s, bool joined, std::strin
 // is in: then sv_running and sv_paused say so, as for a game hosted here.
 void session_frame(ge::console::Console& con, Session& s, net::Remote& remote, const Listen& listen,
                    bool paused, bool ui_up);
+// The joined half of it alone, each frame a server is joined (nothing when none is).
+void session_joined(ge::console::Console& con, Session& s, net::Remote& remote, bool menu_open);
 // Whether the game drawn stands this frame: the hosted game's `pause`, or a joined server of ours
 // standing under the menu (its effects and view held with it).
 bool game_stands(const net::Remote& remote, const Listen& listen);

@@ -1506,7 +1506,8 @@ int run_main(int argc, char** argv) {
       sn::remote_run_stuffed(remote, console);  // what the server stuffed, run in the console
       if (!remote.active && bench_map && !back_to_listen()) return 1;
     }
-    sn::remote_queue_frame(remote, console);    // `ranked`: the game found is joined
+    sn::remote_queue_frame(remote, console);  // `ranked`: the game found is joined
+    cl::session_joined(console, game_cvars.session, remote, game_menu.open());  // cl_paused ...
     sn::remote_console_foot(remote, con_view);  // the file coming, its bar, the console held down
     copy_in.show(con_view);                     // the game being copied in, the same way
     if (std::exchange(remote.left, false) && !remote.active && !listen.map && !bench.active &&
@@ -1855,8 +1856,7 @@ int run_main(int argc, char** argv) {
     for (const std::string& line : std::exchange(listen.film.said, {})) tell(line, t);
     const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr &&
                                   ui_up && cl::listen_players(listen) <= 1);
-    const double moved =
-        cl::session_game_dt(game_cvars.session, win.host_framerate, wall);  // its clock
+    const double moved = cl::session_game_dt(game_cvars.session, win.host_framerate, wall);
     cl::session_frame(console, game_cvars.session, remote, listen, paused, game_menu.open());
     const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
     const bool frozen = paused || cl::game_stands(remote, listen);  // `pause`, a menu's stand

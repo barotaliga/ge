@@ -152,19 +152,24 @@ void session_step(con::Console& c, Session& s, bool joined, std::string_view map
       c.cvars().set(kSessionStateNames[k], (state & (1 << k)) != 0 ? "1" : "0", con::Source::code);
 }
 
-void session_frame(con::Console& c, Session& s, net::Remote& remote, const Listen& listen,
-                   bool paused, bool ui_up) {
-  remote.menu_up = remote.active && ui_up;
-  const LoadedMap* hosted = listen.server != nullptr ? listen.map.get() : nullptr;
-  const bool hosting = hosted != nullptr;
-  const std::string& map = remote.active       ? remote.demo.state.map
-                           : hosted != nullptr ? hosted->name
-                                               : s.map;
-  if (remote.active && remote.own_server) {  // our server on this machine: it stands for the menu
-    session_step(c, s, true, map, true, remote.standing, remote.menu_up ? 1 : 0);
+void session_joined(con::Console& c, Session& s, net::Remote& remote, bool menu_open) {
+  if (!remote.active) return;
+  remote.menu_up = menu_open;
+  if (remote.own_server) {  // our server on this machine: it stands for the menu
+    session_step(c, s, true, remote.demo.state.map, true, remote.standing, menu_open ? 1 : 0);
     return;
   }
-  session_step(c, s, remote.active || hosting, remote.active || hosting ? map : "", hosting,
+  session_step(c, s, true, remote.demo.state.map, false, false);
+}
+
+void session_frame(con::Console& c, Session& s, net::Remote& remote, const Listen& listen,
+                   bool paused, bool ui_up) {
+  if (remote.active) return session_joined(c, s, remote, ui_up);
+  remote.menu_up = false;
+  const LoadedMap* hosted = listen.server != nullptr ? listen.map.get() : nullptr;
+  const bool hosting = hosted != nullptr;
+  const std::string& map = hosted != nullptr ? hosted->name : s.map;
+  session_step(c, s, hosting, hosting ? map : "", hosting,
                hosting && (paused || listen.server->paused));
 }
 
