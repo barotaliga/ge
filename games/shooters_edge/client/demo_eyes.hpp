@@ -80,7 +80,7 @@ struct DemoEyes {
   // kick drawn when on; v_eyeheight, the eye over the feet in place of the recorded one); kept
   // across a cut.
   const ViewState* view = nullptr;
-  ge::classic::StrideClock stride_clock;  // the stride view's clock (v_stride, v_stride_gun)
+  ge::classic::StrideClock stride_clock{};  // the stride view's clock (v_stride, v_stride_gun)
   const bool* view_kick = nullptr;  // Quake II's cl_kickangles: the server's kick angles drawn
   ArmsKick arms_kick{};             // Quake II's weapons on other rules: their kick (arms_kick.hpp)
   float behind = 0;       // cam_thirdperson's distance behind the player, units (0: his own eyes)

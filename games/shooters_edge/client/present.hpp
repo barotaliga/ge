@@ -98,7 +98,7 @@ struct ViewState {
   double aspect = 4.0 / 3.0;
   // The idle sway's shape (v_ipitch_*, v_iyaw_*, v_iroll_*): pitch, yaw, roll; rad/s, degrees.
   double idle_cycle[3] = {1, 2, 0.5}, idle_level[3] = {0.3, 0.3, 0.1};
-  // The stride view (apply_stride_cvars) and its clock, run by the player's speed.
+  // The stride view (bound by add_stride_cvars) and its clock, run by the player's speed.
   StrideSettings stride;
   ge::classic::StrideClock stride_clock;
   int64_t rules_frame = -1;   // Quake II's rules frame the kick and offset were last taken at
@@ -112,9 +112,20 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out);
 // The cvars written over the classic row into `v` (once a frame, before `frame_view`).
 void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v);
 // The stride view's cvars (v_stride, v_stride_gun, v_stride_up, v_stride_pitch, v_stride_roll,
-// v_stride_runpitch, v_stride_runroll) bound to `out`, and copied into `v` once a frame.
+// v_stride_runpitch, v_stride_runroll) bound to `out`.
 void add_stride_cvars(ge::console::Cvars& c, StrideSettings& out);
-inline void apply_stride_cvars(const StrideSettings& c, ViewState& v) { v.stride = c; }
+// `add_view_camera_cvars` and `add_stride_cvars` at once.
+inline void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out,
+                                  StrideSettings& stride) {
+  add_view_camera_cvars(c, out);
+  add_stride_cvars(c, stride);
+}
+// `apply_view_cvars` with the stride view's settings copied into `v` beside them.
+inline void apply_view_cvars(const ge::camera::CameraCvars& c, const StrideSettings& stride,
+                             ViewState& v) {
+  apply_view_cvars(c, v);
+  v.stride = stride;
+}
 // The stride view on `pose`: `clock` run `dt` s at `velocity` (map units a second) when either
 // setting is on, then with v_stride on and `walk` (no game's own view motion, alive) the stride
 // and the run's tilt for `view_angles` (map degrees) laid on, scaled by `motion`.
