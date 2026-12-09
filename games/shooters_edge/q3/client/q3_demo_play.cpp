@@ -395,12 +395,12 @@ void tell_death(DemoState& s, const Play& p, const gc::Q3PlayerState& me,
   if (victim < 0 || size_t(victim) >= kSlots) return;
   const bool by_player = killer >= 0 && size_t(killer) < kSlots;
   const std::string& name = s.names[size_t(victim)];
-  // The figure's voice words a death by one's own weapon; until the figure's table is read here,
-  // every figure is worded as the male voice.
-  s.prints.push_back({1, q3_death_line(e.event_parm, name.empty() ? "noname" : name,
-                                       by_player ? std::string_view(s.names[size_t(killer)]) : "",
-                                       killer == victim, gc::Q3Voice::male) +
-                             "\n"});
+  // The figure's voice words a death by one's own weapon.
+  s.prints.push_back(
+      {1, q3_death_line(e.event_parm, name.empty() ? "noname" : name,
+                        by_player ? std::string_view(s.names[size_t(killer)]) : "",
+                        killer == victim, q3_figure_voice(s.figures[size_t(victim)])) +
+              "\n"});
   if (!by_player || killer != me.client || killer == victim) return;
   const std::vector<std::string>& told = p.reader.stream.game.strings;
   const bool teams =
