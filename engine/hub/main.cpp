@@ -7,6 +7,7 @@
 // ge:test tests/hub_http_test.cpp
 #include "hub/main.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -19,7 +20,9 @@
 #include "account/host.hpp"
 #include "hub/archive.hpp"
 #include "hub/browse.hpp"
+#include "hub/config.hpp"
 #include "hub/content.hpp"
+#include "hub/demo_folders.hpp"
 #include "hub/http.hpp"
 #include "hub/poller.hpp"
 #include "hub/stills.hpp"
@@ -35,6 +38,12 @@ namespace ge::hub {
 namespace gn = ge::net;
 
 namespace {
+
+std::string join_words(const std::vector<std::string>& words) {
+  std::string out;
+  for (const std::string& w : words) out += (out.empty() ? "" : " ") + w;
+  return out;
+}
 
 bool number(const std::string& v, double& out) {
   char* end = nullptr;
@@ -113,6 +122,16 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       ok = number(value, out.keep_gb);
     } else if (key == "--keep-days") {
       ok = number(value, out.keep_days);
+    } else if (key == "--server") {
+      out.servers = value;
+    } else if (key == "--demos") {
+      out.demos = value;
+    } else if (key == "--demos-every") {
+      ok = number(value, out.demos_every) && out.demos_every >= 1;
+    } else if (key == "--games") {
+      out.games = value;
+    } else if (key == "--cfg") {
+      continue;  // read before the flags (config.hpp)
     } else if (key == "--for") {
       ok = number(value, out.for_s);
     } else if (key == "--status") {
@@ -130,16 +149,20 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       return false;
     }
   }
-  if (out.masters.empty() && !out.help && out.serve_master == 0 && out.browse_masters.empty() &&
-      out.browse_servers.empty() && out.accounts.empty() && out.rendezvous == 0 &&
-      out.archive.empty()) {
-    error =
-        "no master to read; next: pass --master=<host:port> (several: comma-separated), or "
-        "--serve-master to run one here, or --browse-master for the game's own, or "
-        "--archive=<dir> alone for a hub of demos and runs";
-    return false;
-  }
   return true;
+}
+
+bool hub_has_work(const HubOptions& out, std::string& error) {
+  if (!out.masters.empty() || out.help || out.serve_master != 0 || !out.browse_masters.empty() ||
+      !out.browse_servers.empty() || !out.accounts.empty() || out.rendezvous != 0 ||
+      !out.archive.empty() || !out.servers.empty() || !out.demos.empty())
+    return true;
+  error =
+      "nothing to read; next: pass --master=<host:port> (several: comma-separated), or "
+      "--serve-master to run one here, or --server=local for the servers on this machine, or "
+      "--browse-master for the game's own, or --archive=<dir> alone for a hub of demos and runs "
+      "(each is also a hub.cfg setting: --help)";
+  return false;
 }
 
 std::string hub_help(const HubSpec& spec) {
@@ -186,6 +209,20 @@ std::string hub_help(const HubSpec& spec) {
          "in the game's charset\n"
          "  --stills=<dir>            keep the maps' pictures there (default hub-stills); a "
          "changed map or a new build draws them again\n"
+         "  --server=<h:p,...>        servers asked by hand, no master between; a port range "
+         "asks each (127.0.0.1:27500-27505); local: the game's own on this machine (default "
+         "local; \"\" none)\n"
+         "  --demos=<dir,...>         folders whose recordings the archive takes where they lie; "
+         "local: where the game keeps a player's own (default local; \"\" none; with no "
+         "--archive they are kept in hub-archive)\n"
+         "  --demos-every=<s>         how often those folders are looked through (default 10)\n"
+         "  --games=<id ...>          the games whose servers and demos are shown" +
+         (spec.games.empty() ? std::string(" (this hub has one)")
+                             : " (" + join_words(spec.games) + "; default all)") +
+         "\n"
+         "  --cfg=<file>              the settings file read first (default hub.cfg in the "
+         "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
+         "- (hub_http 28080), the flags winning\n"
          "  --status=<s>              a status line this often (default 60)\n"
          "  --for=<s>                 stop after this long (default 0: run until killed)\n"
          "Then open http://<ip>:<http>/ in a browser; GET /v1 lists the API's paths.\n";
@@ -195,7 +232,10 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   std::vector<std::string> args(argv + 1, argv + argc);
   HubOptions o;
   std::string error;
-  if (!hub_options(args, o, error)) {
+  // hub.cfg first (config.hpp), then the flags over it.
+  const std::string cfg = hub_cfg_path(args);
+  if ((!cfg.empty() && !load_hub_cfg(cfg, o, error)) || !hub_options(args, o, error) ||
+      !hub_has_work(o, error)) {
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
     return 1;
   }
@@ -203,7 +243,23 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::fputs(hub_help(spec).c_str(), stdout);
     return 0;
   }
+  if (!o.cfg.empty()) std::printf("%s_hub: settings from %s\n", spec.id.c_str(), o.cfg.c_str());
   PollerConfig pc;
+  std::vector<std::string> games;
+  if (!hub_server_list(spec, o.servers, pc.servers, error) ||
+      !hub_game_list(spec, o.games, games, error)) {
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
+    return 1;
+  }
+  // The games shown: a record or a demo of another is passed by (config.hpp's `hub_games`).
+  const auto shown_game = [games](const std::string& g) {
+    return std::find(games.begin(), games.end(), g) != games.end();
+  };
+  if (!games.empty() && spec.game_of)
+    pc.shown = [shown_game, of = spec.game_of](const gn::Status& st) { return shown_game(of(st)); };
+  DemoFolders folders;
+  folders.dirs = hub_demo_folders(spec, o.demos);
+  if (!folders.dirs.empty() && o.archive.empty()) o.archive = "hub-archive";
   if (o.masters.empty() && o.serve_master) {
     o.masters = "127.0.0.1:" + std::to_string(o.serve_master);
   }
@@ -349,6 +405,10 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   Archive archive;
   if (!o.archive.empty()) {
     archive.run_row = spec.run_row;  // a game that keeps runs as input logs reads them
+    if (!games.empty() && spec.demo_game)
+      archive.shown = [shown_game, of = spec.demo_game](const DemoRow& r) {
+        return shown_game(of(r));
+      };
     if (!archive_open(archive, o.archive, error)) {
       std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
       close_accounts();
@@ -363,6 +423,13 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::printf("%s_hub: archive %s: %zu demos, %.1f MB\n", spec.id.c_str(), o.archive.c_str(),
                 archive.rows.size(), static_cast<double>(archive.bytes) / 1e6);
   }
+  for (const std::string& d : folders.dirs)
+    std::printf("%s_hub: demos taken from %s as they are recorded\n", spec.id.c_str(), d.c_str());
+  if (!pc.servers.empty())
+    std::printf("%s_hub: asking %zu servers by hand (hub_servers %s)\n", spec.id.c_str(),
+                pc.servers.size(), o.servers.c_str());
+  if (!games.empty())
+    std::printf("%s_hub: showing the games %s\n", spec.id.c_str(), o.games.c_str());
   // THE DEMO MASTER (upload.hpp): the servers whose recordings are taken, read again when the
   // file changes.
   Uploads uploads;
@@ -422,7 +489,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count());
   };
-  int64_t next_archive = 0;
+  int64_t next_archive = 0, next_folders = 0;
   Poller p;
   poller_init(p, pc, 0);
   Browse browse;
@@ -452,9 +519,13 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     http.unix_s = unix_s();
     if (!o.archive.empty() && now >= next_archive) {
       std::vector<std::string> refused;
-      const int taken = archive_ingest(archive, http.unix_s, refused);
+      int taken = archive_ingest(archive, http.unix_s, refused);
+      if (!folders.dirs.empty() && now >= next_folders) {
+        taken += demo_folders_scan(folders, archive, spec, http.unix_s, refused);
+        next_folders = now + static_cast<int64_t>(o.demos_every * 1e6);
+      }
       for (const std::string& r : refused) {
-        std::fprintf(stderr, "%s_hub: inbox: refused %s\n", spec.id.c_str(), r.c_str());
+        std::fprintf(stderr, "%s_hub: refused %s\n", spec.id.c_str(), r.c_str());
       }
       const int dropped = archive_prune(archive, static_cast<int64_t>(o.keep_gb * 1e9),
                                         static_cast<int64_t>(o.keep_days * 86400), http.unix_s);

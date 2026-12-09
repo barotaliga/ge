@@ -1,0 +1,227 @@
+// hub.cfg, defined: the settings bound to the hub's options, the file read, the local words.
+//
+// ge:summary hub.cfg defined: the settings, the file read, `local` servers and demos, the games
+// ge:keywords hub hub-cfg settings load_hub_cfg port-range local
+// ge:skill net console
+// ge:test tests/hub_config_test.cpp
+#include "hub/config.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <limits>
+#include <string_view>
+
+#include "console/console.hpp"
+#include "net/master.hpp"
+
+namespace ge::hub {
+
+namespace cn = ge::console;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr double kAny = std::numeric_limits<double>::infinity();
+
+std::string text_of(double v) {
+  char b[64];
+  std::snprintf(b, sizeof b, "%.17g", v);
+  return b;
+}
+
+void text(cn::Console& con, std::string_view name, std::string* field, std::string_view help) {
+  const std::string now = *field;
+  con.cvars().bind({.name = name, .fallback = now, .help = help, .kind = cn::CvarKind::text},
+                   field);
+}
+
+void number(cn::Console& con, std::string_view name, double* field, double min, double max,
+            std::string_view help) {
+  const std::string now = text_of(*field);
+  con.cvars().bind({.name = name,
+                    .fallback = now,
+                    .help = help,
+                    .kind = cn::CvarKind::number,
+                    .min = min,
+                    .max = max},
+                   field);
+}
+
+void integer(cn::Console& con, std::string_view name, int* field, double min, double max,
+             std::string_view help) {
+  const std::string now = std::to_string(*field);
+  static_assert(sizeof(int) == sizeof(int32_t));
+  con.cvars().bind({.name = name,
+                    .fallback = now,
+                    .help = help,
+                    .kind = cn::CvarKind::integer,
+                    .min = min,
+                    .max = max},
+                   field);
+}
+
+// The words of a setting: split on spaces and commas.
+std::vector<std::string> words_of(std::string_view text) {
+  std::vector<std::string> out;
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t end = text.find_first_of(" ,\t", at);
+    if (end == std::string_view::npos) end = text.size();
+    if (end > at) out.emplace_back(text.substr(at, end - at));
+    at = end + 1;
+  }
+  return out;
+}
+
+}  // namespace
+
+void bind_hub_settings(cn::Console& con, HubOptions& o) {
+  text(con, "hub_master", &o.masters, "The masters the hub reads, host:port words.");
+  integer(con, "hub_serve_master", &o.serve_master, 0, 65535,
+          "The port of a master run inside the hub (0: none).");
+  integer(con, "hub_rendezvous", &o.rendezvous, 0, 65535,
+          "The port of a rendezvous run inside the hub (0: none).");
+  text(con, "hub_ip", &o.ip, "The address the hub's sockets bind.");
+  integer(con, "hub_port", &o.port, 0, 65535, "The UDP socket's port (0: any).");
+  integer(con, "hub_http", &o.http, 0, 65535, "The web port (0: the game's own).");
+  number(con, "hub_list_every", &o.list_s, 0.1, kAny, "Seconds between the masters' lists.");
+  number(con, "hub_status_every", &o.status_s, 0.1, kAny, "Seconds between a node's status asks.");
+  number(con, "hub_busy_every", &o.busy_s, 0.1, kAny, "... while a person plays there.");
+  text(con, "hub_browse_master", &o.browse_masters, "The game's own masters, host:port words.");
+  text(con, "hub_browse_server", &o.browse_servers,
+       "Servers on the game's own status query, host:port words.");
+  number(con, "hub_browse_every", &o.browse_s, 0.1, kAny, "Seconds between the browse's rounds.");
+  text(con, "hub_archive", &o.archive, "The demo archive's folder (\"\": none).");
+  text(con, "hub_demo_servers", &o.demo_servers,
+       "A file of the servers' keys whose recordings the hub takes (\"\": none).");
+  number(con, "hub_upload_max_mb", &o.upload_max_mb, 1, 4096,
+         "The largest recording a server may send, in megabytes.");
+  number(con, "hub_keep_gb", &o.keep_gb, 0, kAny, "The archive's size cap in gigabytes (0: none).");
+  number(con, "hub_keep_days", &o.keep_days, 0, kAny,
+         "The archive's age cap for untagged demos, in days (0: none).");
+  text(con, "hub_accounts", &o.accounts, "The account service's folder (\"\": none).");
+  integer(con, "hub_accounts_port", &o.accounts_port, 0, 65535,
+          "The account service's UDP port (0: its own).");
+  integer(con, "hub_season_days", &o.season_days, 1, 365, "The ranked ladders' season, in days.");
+  text(con, "hub_trusted_servers", &o.trusted_servers,
+       "A file of the servers' keys whose match reports count toward players' totals.");
+  text(con, "hub_viewer", &o.viewer, "The game's web viewer's built files (\"\": none).");
+  text(con, "hub_content", &o.content, "The game's content the maps' stills are drawn from.");
+  text(con, "hub_stills", &o.stills, "The folder the maps' stills are kept in.");
+  number(con, "hub_status", &o.status_line_s, 0.1, kAny, "Seconds between status lines.");
+  text(con, "hub_servers", &o.servers,
+       "Servers asked by hand, host:port words, a port range a port each; local: the game's own "
+       "on this machine.");
+  text(con, "hub_demos", &o.demos,
+       "Folders whose recordings the archive takes where they lie; local: the game's own.");
+  number(con, "hub_demos_every", &o.demos_every, 1, kAny,
+         "Seconds between looks through the demo folders.");
+  text(con, "hub_games", &o.games, "The games whose servers and demos are shown (\"\": all).");
+}
+
+std::string hub_cfg_path(const std::vector<std::string>& args) {
+  std::string path;
+  for (const std::string& a : args)
+    if (a.rfind("--cfg=", 0) == 0) path = a.substr(6);
+  if (!path.empty()) return path;
+  std::error_code ec;
+  return fs::is_regular_file("hub.cfg", ec) ? "hub.cfg" : "";
+}
+
+bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error) {
+  std::error_code ec;
+  if (!fs::is_regular_file(path, ec)) {
+    error = "hub.cfg: " + path + " is not there; next: check the path given to --cfg";
+    return false;
+  }
+  cn::Console con(false);
+  bind_hub_settings(con, o);
+  const fs::path p(path);
+  con.set_search_path({p.has_parent_path() ? p.parent_path() : fs::path(".")});
+  con.set_sink([](std::string_view) {});
+  con.exec_file(p.filename().string());
+  con.run();
+  for (const cn::Problem& pr : con.problems()) {
+    if (pr.severity != cn::Problem::Severity::error) continue;
+    error = (pr.where.file.empty() ? path : pr.where.file + ":" + std::to_string(pr.where.line)) +
+            ": " + pr.what + (pr.next.empty() ? "" : " (" + pr.next + ")");
+    return false;
+  }
+  o.cfg = path;
+  return true;
+}
+
+bool hub_server_list(const HubSpec& spec, const std::string& words, std::vector<net::Address>& out,
+                     std::string& error) {
+  out.clear();
+  std::vector<std::string> todo = words_of(words);
+  for (size_t i = 0; i < todo.size(); i++) {
+    const std::string w = todo[i];
+    if (w == "local") {
+      if (i < 64)  // the game's own words, once
+        for (std::string& more : words_of(spec.local_servers)) todo.push_back(std::move(more));
+      continue;
+    }
+    const size_t colon = w.rfind(':'), dash = w.rfind('-');
+    int first = 0, last = 0;
+    std::string host = w;
+    if (colon != std::string::npos) {
+      host = w.substr(0, colon);
+      first = std::atoi(w.c_str() + colon + 1);
+      last = dash != std::string::npos && dash > colon ? std::atoi(w.c_str() + dash + 1) : first;
+    }
+    if (first <= 0 || last < first || last > 65535 || last - first > 64) {
+      error = "hub_servers: '" + w +
+              "' is not host:port or host:first-last (up to 64 ports); next: write "
+              "127.0.0.1:27500 or 127.0.0.1:27500-27505";
+      return false;
+    }
+    for (int port = first; port <= last; port++) {
+      std::vector<net::Address> one;
+      if (!net::master_list(host + ":" + std::to_string(port), one, error)) {
+        error = "hub_servers: " + error;
+        return false;
+      }
+      for (const net::Address& a : one)
+        if (std::find(out.begin(), out.end(), a) == out.end()) out.push_back(a);
+    }
+  }
+  return true;
+}
+
+std::vector<std::string> hub_demo_folders(const HubSpec& spec, const std::string& words) {
+  std::vector<std::string> out;
+  for (const std::string& w : words_of(words)) {
+    if (w == "local") {
+      if (spec.local_demos)
+        for (const std::string& d : spec.local_demos()) out.push_back(d);
+      continue;
+    }
+    out.push_back(w);
+  }
+  std::vector<std::string> once;
+  for (std::string& d : out)
+    if (std::find(once.begin(), once.end(), d) == once.end()) once.push_back(std::move(d));
+  return once;
+}
+
+bool hub_game_list(const HubSpec& spec, const std::string& words, std::vector<std::string>& out,
+                   std::string& error) {
+  out.clear();
+  for (const std::string& w : words_of(words)) {
+    if (std::find(spec.games.begin(), spec.games.end(), w) == spec.games.end()) {
+      std::string known;
+      for (const std::string& g : spec.games) known += (known.empty() ? "" : " ") + g;
+      error =
+          "hub_games: '" + w + "' is no game this hub shows; next: name some of: " +
+          (known.empty() ? std::string("(none: this hub has one game; leave it empty)") : known);
+      return false;
+    }
+    if (std::find(out.begin(), out.end(), w) == out.end()) out.push_back(w);
+  }
+  return true;
+}
+
+}  // namespace ge::hub

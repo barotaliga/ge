@@ -143,12 +143,16 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   int32_t vote = 1;                // sv_vote: 1 lets players vote on settings for a map (vote.hpp)
   int32_t timeouts = 1;            // sv_pauses: each side's timeouts a map (timeout.hpp)
   std::string spectator_password;  // sv_spectatorpassword: watching takes it
-  int32_t tv_port = 0;           // sv_tvport: the server's own TV's port (0: none; spectators.hpp)
-  int32_t tv_max_viewers = 32;   // sv_tvmaxviewers: the TV's viewers at most (0: no cap)
-  double tv_delay_s = 15;        // sv_tvdelay: what the TV's spectators see is this old, s
-  std::string rcon_password;     // rcon_password: the remote console's (empty: none offered)
-  std::string rendezvous;        // sv_rendezvous: the rendezvous to list with (M17r)
-  std::string masters;           // sv_master: the masters to beat to, space-separated
+  int32_t tv_port = 0;          // sv_tvport: the server's own TV's port (0: none; spectators.hpp)
+  int32_t tv_max_viewers = 32;  // sv_tvmaxviewers: the TV's viewers at most (0: no cap)
+  double tv_delay_s = 15;       // sv_tvdelay: what the TV's spectators see is this old, s
+  std::string rcon_password;    // rcon_password: the remote console's (empty: none offered)
+  std::string rendezvous;       // sv_rendezvous: the rendezvous to list with (M17r)
+  std::string masters;          // sv_master: the masters to beat to, space-separated
+  // A game on its own protocol answers a hub's status asks on its port even with no master to
+  // beat to (a hub named it by hand: engine/hub/config.hpp's `hub_servers`). Set by a host whose
+  // socket outlives the server (the dedicated process, a window that closes its server first).
+  bool answer_status = false;
   int32_t open_port = 0;         // sv_open_port: 1 asks the home router to forward the port
   std::string gateway;           // sv_gateway: the router to ask ("": the default route's)
   std::string mod;               // sv_mod: the mods' directories, lowest first (read-only)
@@ -498,6 +502,7 @@ struct Server {  // NOLINT(clang-analyzer-optin.performance.Padding): one a proc
   int64_t now_us = 0;     // the server's clock: `frame` frames of `frame_s`
   bool networked = false;
   bool own_protocol = false;       // the game answers its own clients on `port` (ServerGame::serve)
+  bool public_hooked = false;      // the port offers its foreign datagrams to the core (own_public)
   bool resting = false;            // only bots are on and the match rests (sv_bots_rest)
   bool demo_pov_on = false;        // the game's own-recording writer is on (pov_record.hpp)
   int demo_pov_tried = 0;          // the sv_demo_pov value last tried (pov_record.hpp)

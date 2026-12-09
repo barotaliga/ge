@@ -123,6 +123,25 @@ struct HubSpec {
   std::function<bool(std::span<const uint8_t> log, DemoRow& out, std::string& error)> run_row;
   // The front page's pictures: each map's still under each match's live board (HubStills).
   HubStills stills;
+  // THE GAMES IT SHOWS (`hub_games`, config.hpp): a game that plays several games of its own
+  // names them ("q1", "q2", "q3") and says which one a server's record (`game_of`) and a demo's
+  // row (`demo_game`) is of; a hub set to some shows only theirs. Empty: one game, no choice.
+  std::vector<std::string> games;
+  std::function<std::string(const net::Status& s)> game_of;
+  std::function<std::string(const DemoRow& row)> demo_game;
+  // THE LOCAL MACHINE (`hub_servers local`, `hub_demos local`): the game's own servers on this
+  // machine as host:port words (a range "127.0.0.1:27500-27505" asks each port), and the folders
+  // a player's own recordings are kept in. Unset: "local" names nothing.
+  std::string local_servers;
+  std::function<std::vector<std::string>()> local_demos;
+  // A game's own recordings in those folders (their file endings, ".qwd"; a ".gz" after one is
+  // taken too) packed into a replay file for the archive, `name` the file's (its ending says
+  // which game made it); false with the reason. Unset: only replay files (.ged) and runs
+  // (.inputs) are taken.
+  std::vector<std::string> demo_endings;
+  std::function<bool(std::string_view name, std::span<const uint8_t> recording,
+                     std::vector<uint8_t>& out, std::string& error)>
+      demo_pack;
 };
 
 // A score as the page shows it: the number, or a time (`score_ms`) as m:ss.cc.

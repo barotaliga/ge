@@ -30,6 +30,19 @@ RUN_PRESET ?= release
 run:
 	@echo "make run:<game> builds a game and opens its window; the games: $(GAMES)"
 	@echo "make quake, make quake2, make quake3 build one classic game alone and open it (make build:quake only builds)"
+	@echo "make run:hub runs the hub on this machine (games/shooters_edge/hub/hub.cfg): http://localhost:28080/"
+
+# The hub on this machine (docs/hub.md § Hosting it): make run:hub builds Shooter's Edge's hub
+# (sehub) and runs it in build/$(RUN_PRESET)/ (its archive and pictures kept there), reading
+# HUB_CFG: every server hosted here and every recording the window makes show at
+# http://localhost:28080/. make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
+HUB_CFG ?= games/shooters_edge/hub/hub.cfg
+run\:hub:
+	@tools/ccache-share.sh restore
+	@[ -f build/$(RUN_PRESET)/build.ninja ] || cmake --preset $(RUN_PRESET)
+	cmake --build --preset $(RUN_PRESET) --target shooters_edge_hub_bin
+	@tools/ccache-share.sh save
+	cd build/$(RUN_PRESET) && ./sehub --cfg=$(abspath $(HUB_CFG)) $(ARGS)
 
 run\:%:
 	@[ -d games/$* ] || { echo "make run:$*: no game named $*; the games: $(GAMES)." >&2; exit 1; }
