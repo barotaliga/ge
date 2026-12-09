@@ -68,8 +68,9 @@ void rejoin(Q3ServeBots& b, Q3Serve& serve, bool restart) {
 
 void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars& settings,
                         std::function<bool(std::string_view path, std::string& bytes)> read,
-                        sv::Q3FileList list) {
+                        sv::Q3FileList list, std::string folder) {
   sv::Q3ServerOptions opt;
+  opt.folder = std::move(folder);
   opt.clients_take_view = true;
   opt.read = std::move(read);
   opt.list = std::move(list);
