@@ -521,6 +521,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
+      q.predict.game_type =
+          std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "g_gametype").c_str());
       q.move_time = 0;
       q.in_level = false;
       // Packs the level needs and the window lacks: fetched before anything of it is read.
@@ -728,6 +730,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // The player run ahead of the server, every window frame.
   r.predicted = false;
   sh::Vec3f drawn;
+  q.predict.items = !r.setting || r.setting("cg_predictItems") != "0";
   if (q.tracer && !st.intermission && q3_predict_step(q.predict, end, wall_s, drawn) &&
       q.predict.predicted) {
     r.predicted = true;
@@ -757,6 +760,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         fig.bob_cycle = ahead.bob_cycle;
         for (size_t k = 0; k < 3; k++) fig.pose.velocity[k] = ahead.velocity[k];
       }
+      // An item the run ahead picked up is gone from the frame until the snapshots say.
+      std::erase_if(q.view_ahead->scene.items, [&q](const client::Q3SceneItem& item) {
+        return std::find(q.predict.taken.begin(), q.predict.taken.end(), item.entity) !=
+               q.predict.taken.end();
+      });
       st.module_view = q.view_ahead;
     }
     if (r.weapon.predict && st.module_view) {

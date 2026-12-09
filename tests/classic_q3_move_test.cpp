@@ -6,7 +6,8 @@
 // slick floor barely grips; deep water sinks a still player slowly and the bank is jumped; a
 // landing says how hard it was; a command from the past does nothing and one far ahead is cut to
 // a second; a fixed step length gives the same move whatever the command's length; the rounding
-// is halves to even; a jump pad launches the living and raises its event once.
+// is halves to even; a jump pad launches the living and raises its event once; a ladder of a
+// version 38 map is climbed by looking up and held on to, and a map of Quake III's own has none.
 // And the whole of it bit for bit: every recorded scenario (q3_move_scenarios.hpp) against
 // tests/golden/classic_q3_move.txt, the table the game's own compiled move wrote (rewrite it with
 // GE_GOLDEN_WRITE=1 only when the scenarios change, and check the new table against the game's
@@ -14,7 +15,7 @@
 //
 // ge:summary Test: Quake III Arena's move: run, jump, strafe jump, stairs, duck, water, golden
 // ge:keywords test q3 q3-move run jump strafe-jump stairs duck slick water water-jump landing
-// ge:keywords fixed-step snap golden recording course flat-world
+// ge:keywords fixed-step snap golden recording course flat-world ladder climb version-38
 // ge:skill classic shooter testing
 #include <cstdio>
 #include <cstdlib>
@@ -24,8 +25,12 @@
 #include <string>
 #include <vector>
 
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
@@ -396,6 +401,52 @@ TEST(a_jump_pad_launches_the_living_and_says_so_once) {
   q3_touch_jump_pad(flyer, 7, {0, 0, 900});
   CHECK(flyer.velocity[2] == 0);
 }
+
+// A hall of a version 38 map: a floor at 0 and a ladder 256 tall on a wall at y -256, traced by
+// Quake III's own rules (its stop an eighth short), as a server whose physics are Quake III's.
+struct LadderHall {
+  ge::brush::Map map;
+  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  Q3BrushWorld brushes;
+
+  LadderHall() {
+    namespace br = ge::brush;
+    namespace sh = ge::shooter;
+    br::BrushWorld w;
+    w.models.resize(1);
+    const float floor_lo[3] = {-512, -512, -16}, floor_hi[3] = {512, 512, 0};
+    const float rungs_lo[3] = {-64, -272, 0}, rungs_hi[3] = {64, -256, 256};
+    w.models[0].push_back(br::box_brush(floor_lo, floor_hi, sh::kSqSolid, "world/floor"));
+    w.models[0].push_back(
+        br::box_brush(rungs_lo, rungs_hi, sh::kSqSolid | sh::kSqLadder, "world/ladder"));
+    std::vector<uint8_t> bytes;
+    std::string error;
+    CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    tracer = std::make_unique<br::BrushTracer>(map, br::TraceRules::q3);
+    brushes.tracer = tracer.get();
+  }
+};
+
+TEST(a_ladder_of_a_version_38_map_is_climbed_by_looking_up_and_held_on_to) {
+  LadderHall hall;
+  const Q3World world = hall.brushes.world();
+  CHECK(world.ladder != 0);
+  Run r(world, {0, -200, kRest});
+  Q3Command up = cmd(127, 0, 0, -90);
+  up.angles[0] = q3_angle_to_short(-30);  // looking up
+  r.step(up, 100);
+  CHECK_MSG(r.ps.origin[2] > 100, std::to_string(r.ps.origin[2]));  // about 200 a second
+  CHECK_MSG(r.ps.velocity[2] > 150 && r.ps.velocity[2] < 210, std::to_string(r.ps.velocity[2]));
+  // Looking level with nothing pressed up or down: held on the rungs, neither rising nor falling.
+  Q3Command hold = cmd(127, 0, 0, -90);
+  r.step(hold, 40);
+  const float held = r.ps.origin[2];
+  r.step(hold, 40);
+  CHECK_MSG(r.ps.origin[2] == held && r.ps.velocity[2] == 0, std::to_string(r.ps.origin[2]));
+}
+
+TEST(a_wall_of_quake_iiis_own_flat_world_is_no_ladder) { CHECK(q3_flat_world().ladder == 0); }
 
 TEST(every_recorded_scenario_holds_golden) {
   const auto c = course();

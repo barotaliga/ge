@@ -70,6 +70,8 @@ struct Q3Collide {
   // Whether the map lets `a` and `b` see each other: its visibility, with the doors now shut
   // counted. Left unset, every place sees every other.
   bool (*sees)(void* ctx, sh::Vec3f a, sh::Vec3f b) = nullptr;
+  // The contents bit the map's ladders carry (0: none; Quake II's maps have them).
+  int32_t ladder = 0;
 };
 
 // A box entity as every trace of the game's own collision reads it: a brush of six axial sides
