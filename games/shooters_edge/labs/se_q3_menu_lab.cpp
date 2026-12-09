@@ -192,6 +192,15 @@ const Scene kScenes[] = {
      "RESET GAME?",
      "RESET on CHOOSE LEVEL asks first, with the game's warning; YES starts the ladder over.",
      "The warning's four lines over YES; BACK answers no."},
+    {"cinematics",
+     {"cinematics"},
+     "intro",
+     false,
+     false,
+     "CINEMATICS",
+     "The game's films by name: the logo and the opening film always lit, a tier's film once its "
+     "tier is won, the closing film once the final arena is.",
+     "TIER 1 and TIER 2 red like the logo and INTRO; TIER 3 to END dim."},
     {"host",
      {"multi", "host"},
      "map",
@@ -355,6 +364,9 @@ void run(gl::Lab& lab) {
       if (ui::Item* player = single->find("player"); player != nullptr)
         player->text = "UnnamedPlayer";
     }
+    // CINEMATICS' films, as the page's fill lights them: the first two tiers' films seen.
+    if (ui::Page* films = menu.page("cinematics"); films != nullptr)
+      sm::q3_fill_cinematics("\\tier1\\1\\tier2\\1", *films);
     // DIFFICULTY's rows, as the page's fill lights the skill `g_spSkill` holds.
     if (ui::Page* skill = menu.page("skill"); skill != nullptr)
       for (ui::Item& it : skill->items) it.on = it.id == "skill3";
