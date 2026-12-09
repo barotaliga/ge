@@ -26,6 +26,7 @@ bool weapon(int w) { return w >= 0 && w < kCounted; }
 Q2SlotStats& of(Q2Server& s, int slot) {
   Q2SlotStats& p = s.stats.slot[static_cast<size_t>(slot)];
   p.counted = true;
+  p.tally.id = slot + 1;  // the slot names the rival (a match's table starts afresh)
   return p;
 }
 

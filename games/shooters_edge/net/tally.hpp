@@ -64,6 +64,7 @@ struct MatchTally {
   double scored = 0;  // the last frame any player's frags changed, s
   bool counting = false;
   bool ended = false;  // reported: held until the map changes or restarts
+  int32_t ids = 0;     // the seats started this match: each seat's stats id (rivals) is the next
 };
 
 // What the game knows of the match that the world does not say.

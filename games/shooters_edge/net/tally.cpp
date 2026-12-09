@@ -27,8 +27,10 @@ std::string info(const sv::WorldClient& c, const char* key) {
 
 bool counted(const sv::WorldClient& c) { return c.active && !c.spectator; }
 
-void seat_start(TallySeat& s, const sv::WorldClient& c, double now, uint64_t account) {
+void seat_start(MatchTally& t, TallySeat& s, const sv::WorldClient& c, double now,
+                uint64_t account) {
   s = {};
+  s.stats.id = ++t.ids;  // a player who comes back is a new rival: the slot may be another's
   s.on = true;
   s.userid = c.userid;
   s.bot = c.bot;
@@ -44,13 +46,14 @@ void tally_reset(MatchTally& t, const sv::RulesWorld& w, bool counting,
                  const std::array<uint64_t, ge::shooter::kMaxClients>& accounts) {
   t.seats = {};
   t.left.clear();
+  t.ids = 0;
   t.map = w.map_name;
   t.start = t.last = t.scored = w.time;
   t.counting = counting;
   t.ended = false;
   if (!counting) return;
   for (size_t i = 0; i < t.seats.size(); i++)
-    if (counted(w.clients[i])) seat_start(t.seats[i], w.clients[i], w.time, accounts[i]);
+    if (counted(w.clients[i])) seat_start(t, t.seats[i], w.clients[i], w.time, accounts[i]);
 }
 
 int64_t played_s(const TallySeat& s, double end) {
@@ -111,7 +114,7 @@ void tally_frame(MatchTally& t, const sv::RulesWorld& w, bool counting,
     }
     if (!counted(c)) continue;
     if (!s.on) {
-      seat_start(s, c, w.time, accounts[i]);
+      seat_start(t, s, c, w.time, accounts[i]);
       continue;
     }
     const auto frags = static_cast<int64_t>(c.numbers.frags);
@@ -178,16 +181,17 @@ bool tally_end(MatchTally& t, const sv::RulesWorld& w, const TallyFacts& facts,
   const bool time_limit = facts.timelimit > 0 && w.time >= time_end;
   const double end = frag_limit ? t.scored : time_limit ? std::max(t.start, time_end) : w.time;
   std::vector<gn::ReportPlayer> players;
+  std::vector<const SeatStats*> stats;  // beside each player, for the rivals
   players.reserve(t.left.size() + static_cast<size_t>(present));
-  for (const TallySeat& s : t.left) players.push_back(player_of(s, facts.teams, end, facts.stats));
+  for (const TallySeat& s : t.left) {
+    players.push_back(player_of(s, facts.teams, end, facts.stats));
+    stats.push_back(facts.stats ? &s.stats : nullptr);
+  }
   for (const TallySeat& s : t.seats)
-    if (s.on) players.push_back(player_of(s, facts.teams, end, facts.stats));
-  // The best first; a tie by the fewer deaths, then by name, so the order is the same everywhere.
-  std::stable_sort(players.begin(), players.end(), [](const auto& a, const auto& b) {
-    if (a.score != b.score) return a.score > b.score;
-    if (a.deaths != b.deaths) return a.deaths < b.deaths;
-    return a.name < b.name;
-  });
+    if (s.on) {
+      players.push_back(player_of(s, facts.teams, end, facts.stats));
+      stats.push_back(facts.stats ? &s.stats : nullptr);
+    }
   out = {};
   out.mode = facts.mode;
   out.map = w.map_name;
@@ -231,6 +235,8 @@ bool tally_end(MatchTally& t, const sv::RulesWorld& w, const TallyFacts& facts,
   else if (!facts.stopped && sides < sides_needed)
     out.ended = gn::MatchEnd::forfeit;
   out.players = std::move(players);
+  sv::stats_rivals(out, stats);
+  gn::report_sort_players(out);  // the best first, the rivals following their places
   return true;
 }
 
@@ -238,9 +244,17 @@ bool tally_so_far(const MatchTally& t, double now, bool teams, gn::MatchReport& 
   if (!t.counting || t.ended) return false;
   out = {};
   for (int k = 0; k < kMatchStats; k++) out.columns.emplace_back(stat_name(k));
-  for (const TallySeat& s : t.left) out.players.push_back(player_of(s, teams, now, true));
+  std::vector<const SeatStats*> stats;
+  for (const TallySeat& s : t.left) {
+    out.players.push_back(player_of(s, teams, now, true));
+    stats.push_back(&s.stats);
+  }
   for (const TallySeat& s : t.seats)
-    if (s.on) out.players.push_back(player_of(s, teams, now, true));
+    if (s.on) {
+      out.players.push_back(player_of(s, teams, now, true));
+      stats.push_back(&s.stats);
+    }
+  sv::stats_rivals(out, stats);
   return true;
 }
 

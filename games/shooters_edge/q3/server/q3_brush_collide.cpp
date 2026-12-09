@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 
 #include "brush/trace.hpp"
+#include "shooter/brush_contents.hpp"
 
 namespace shooters_edge::server {
 
@@ -60,7 +61,10 @@ int32_t contents(void* ctx, sh::Vec3f point, int32_t model, sh::Vec3f origin, sh
 }  // namespace
 
 Q3Collide q3_brush_collide(br::BrushTracer& tracer) {
-  return {&tracer, bounds, sweep, q3_sweep_box, contents, q3_box_contents};
+  Q3Collide c{&tracer, bounds, sweep, q3_sweep_box, contents, q3_box_contents};
+  // A ladder is a brush bit of the version 38 family alone.
+  if (tracer.map().family == br::Family::v38) c.ladder = sh::kSqLadder;
+  return c;
 }
 
 }  // namespace shooters_edge::server

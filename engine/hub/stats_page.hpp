@@ -45,6 +45,14 @@ constexpr int kRecentShown = 20;  // a Player page's recent matches, and a /v1/m
 
 // Text made safe in a URL's path or query: every byte but letters, digits and -._~ as %XX.
 std::string url_text(std::string_view s);
+// The pages' filter read off a query (game, map, mode, without, ping), the form that sets it (the
+// games, maps and modes the master holds; `extra` fields first), and a stats page around `main`
+// with the nav's `on` word lit: for the pages beside this file (rivals_page.hpp).
+account::TotalsFilter stats_filter(std::string_view target);
+std::string stats_filter_form(const char* action, const account::TotalsFilter& f,
+                              const account::Matches& m, const std::string& extra);
+std::string stats_page_html(const HubSpec& spec, const std::string& title, const char* on,
+                            const std::string& main);
 // True when `path` (without its query) is one of the paths above.
 bool stats_path(std::string_view path);
 // The answer to GET `target` (a path with its query) when its path is one of the above; false

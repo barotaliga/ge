@@ -13,6 +13,7 @@
 #include "brush/cells.hpp"
 #include "brush/patch_solid.hpp"
 #include "brush/trace.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
@@ -21,6 +22,7 @@ namespace shooters_edge::server {
 
 namespace br = ge::brush;
 namespace gc = ge::classic;
+namespace sh = ge::shooter;
 using mapc::PlaneD;
 using mapc::V3;
 using mapc::Winding;
@@ -329,6 +331,18 @@ Solid solid_of(const br::Map& m, uint32_t brush, const V3& at) {
   return s;
 }
 
+// A brush's box from its axial sides (a side off the axes leaves that bound open, kept huge).
+std::array<V3, 2> box_of(const Solid& s) {
+  std::array<V3, 2> b = {V3{-1e9, -1e9, -1e9}, V3{1e9, 1e9, 1e9}};
+  for (const PlaneD& p : s.sides)
+    for (int a = 0; a < 3; ++a) {
+      const auto i = static_cast<size_t>(a);
+      if (p.n[i] > kAxial) b[1][i] = std::min(b[1][i], p.d);
+      if (p.n[i] < -kAxial) b[0][i] = std::max(b[0][i], -p.d);
+    }
+  return b;
+}
+
 // The planes of the world's patches, each kept once: a curve's facets land a hair apart, and two
 // near-parallel cuts a hair apart leave a sliver no trace crosses cleanly, so a plane all but
 // equal to one already kept is taken as that one, and one all but axial is made axial at a whole
@@ -484,6 +498,9 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
   std::vector<Solid> solids;
   const br::BrushTracer tracer(m);
   for (const uint32_t b : model_brushes(m, 0)) solids.push_back(solid_of(m, b, {0, 0, 0}));
+  if (m.family == br::Family::v38)
+    for (const Solid& s : solids)
+      if (s.contents & sh::kSqLadder) out.ladders.push_back(box_of(s));
   for (const br::Entity& e : m.entities) {
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;

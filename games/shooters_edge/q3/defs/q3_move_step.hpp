@@ -29,6 +29,7 @@ struct Q3Step {
   int32_t msec = 0;
   bool walking = false;       // on ground flat enough to stand on
   bool ground_plane = false;  // a plane under the feet, walkable or not
+  bool ladder = false;        // a ladder just ahead: the body climbs
   Q3Trace ground{};           // the trace that found it
   float impact_speed = 0;     // the hardest a slide ran into a plane
   Vec3f previous_origin{}, previous_velocity{};

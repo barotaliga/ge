@@ -19,6 +19,7 @@
 
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
+#include "shooter/ladder.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move_step.hpp"
@@ -333,6 +334,41 @@ void air_move(Q3Step& s) {
   if (s.ground_plane)
     q3_put(ps.velocity, q3_clip_velocity(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip));
   q3_carry(s, sh::CollideMedium::air, true);
+}
+
+// On a ladder (shooter/ladder.hpp): the ground's friction as if standing, the level wish held to
+// the rungs, climbing by the view or the up move, gravity holding still when neither asks.
+void ladder_move(Q3Step& s) {
+  Q3PlayerState& ps = s.ps;
+  const float speed = sh::length(q3_vec(ps.velocity));
+  if (speed < 1) {
+    ps.velocity[0] = 0;
+    ps.velocity[1] = 0;
+  } else {
+    const Q3Feel& feel = s.m.feel;
+    const float control = speed < feel.stop_speed ? feel.stop_speed : speed;
+    float newspeed = speed - control * feel.friction * s.seconds;
+    if (newspeed < 0) newspeed = 0;
+    newspeed /= speed;
+    for (float& part : ps.velocity) part *= newspeed;
+  }
+  const Q3Command& cmd = s.m.cmd;
+  const float scale = command_scale(ps, cmd);
+  Vec3f ahead{s.forward.x, s.forward.y, 0}, side{s.right.x, s.right.y, 0};
+  sh::normalize(ahead);
+  sh::normalize(side);
+  const auto fmove = static_cast<float>(cmd.forward_move);
+  const auto smove = static_cast<float>(cmd.right_move);
+  Vec3f wish{(ahead.x * fmove + side.x * smove) * scale, (ahead.y * fmove + side.y * smove) * scale,
+             0};
+  sh::ladder_wish(wish, ps.velocity[2], ps.view_angles[0], cmd.forward_move, cmd.up_move);
+  pull(s, wish_of(wish), s.m.feel.accelerate);
+  if (wish.z == 0) {
+    Vec3f v = q3_vec(ps.velocity);
+    sh::ladder_hold(v, static_cast<float>(ps.gravity), s.seconds);
+    q3_put(ps.velocity, v);
+  }
+  q3_carry(s, sh::CollideMedium::rungs, false);
 }
 
 // The grapple's pull: toward the hook, 16 short of it along the view, at 800 (slower within 100).
@@ -807,6 +843,15 @@ void move_in_world(Q3Step& s) {
   q3_find_ground(s);
   if (ps.move_type == kQ3MoveDead) dead_move(s);
   drop_timers(s);
+  // A ladder just ahead, on a map whose brushes carry one; never for the dead or in a water jump.
+  s.ladder = false;
+  if (s.world.ladder != 0 && ps.move_type != kQ3MoveDead && !(ps.move_flags & kQ3MfTimeWaterJump)) {
+    const Vec3f at = q3_vec(ps.origin);
+    const Q3Trace t =
+        s.world.trace(s.world.ctx, at, s.m.mins, s.m.maxs, sh::ladder_probe_end(at, s.forward),
+                      ps.client, s.m.trace_mask | s.world.ladder);
+    s.ladder = sh::ladder_ahead(t.fraction, (t.contents & s.world.ladder) ? sh::kSqLadder : 0);
+  }
 
   if (ps.powerups[kQ3PowerFlight]) {
     fly_move(s);  // no jump, its own friction
@@ -815,6 +860,8 @@ void move_in_world(Q3Step& s) {
     air_move(s);  // a little wiggle on the line
   } else if (ps.move_flags & kQ3MfTimeWaterJump) {
     water_jump_move(s);
+  } else if (s.ladder) {
+    ladder_move(s);
   } else if (s.m.water_level > 1) {
     water_move(s);
   } else if (s.walking) {
@@ -1031,6 +1078,9 @@ void q3_move(Q3PlayerState& ps, Q3Move& m, const Q3World& world) {
   }
 }
 
-Q3World Q3BrushWorld::world() { return {tracer, brush_trace, brush_contents}; }
+Q3World Q3BrushWorld::world() {
+  const bool rungs = tracer != nullptr && tracer->map().family == ge::brush::Family::v38;
+  return {tracer, brush_trace, brush_contents, rungs ? sh::kSqLadder : 0};
+}
 
 }  // namespace ge::classic

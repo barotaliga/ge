@@ -1388,6 +1388,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
       gr::encode_ao_apply(f.ao, f.pipelines, f.rec, e, f.targets.hdr_view);
     }
+    // The marks (blood, scorches, a beam's burnt line) are part of the walls and floors: drawn on
+    // them here, under the liquids, the particles and the smoke, which lie over them.
+    if (!fx.burns.empty())
+      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::burns);
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
     // under it, nor its land, cloud or veil.
     const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
@@ -1404,8 +1408,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (f.extras) encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_particles(f.particles, f.pipelines, f.rec, e, f.targets, f.frame);
     gr::encode_explosions(f.explosions, f.pipelines, f.rec, e, f.targets, f.frame);
-    if (!f.beam_draws.empty() || !fx.burns.empty())
-      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame);
+    // The beams' ribbons over the smoke they shine through.
+    if (!f.beam_draws.empty())
+      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::ribbons);
     // After everything the hot air is in front of: it bends the smoke and the fire behind it too.
     gr::encode_haze(f.haze, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_model_sprites(f.models, f.pipelines, f.rec, e, f.targets, f.frame);

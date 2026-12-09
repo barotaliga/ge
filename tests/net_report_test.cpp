@@ -145,3 +145,33 @@ TEST(report_a_flagged_player_is_kept_in_version_2_and_a_clean_report_stays_versi
   CHECK(gn::report_read(clean.data(), clean.size(), back, error) &&
         back.players[1].flagged.empty());
 }
+
+TEST(report_rivals_round_trip_in_version_3_follow_a_sort_and_name_the_most_damaged) {
+  gn::MatchReport r = sample();
+  r.players.push_back(r.players[1]);
+  r.players[2].name = "Bea";
+  r.players[2].score = 40;  // sorts first
+  r.players[0].rivals = {{1, 120, 30}, {2, 80, 200}};
+  r.players[1].rivals = {{0, 30, 120}};
+  r.players[2].rivals = {{0, 200, 80}};
+  CHECK(gn::report_most_damaged(r.players[0]) == 1 &&
+        gn::report_most_damaged_by(r.players[0]) == 2);
+  CHECK(gn::report_most_damaged(gn::ReportPlayer{}) == -1);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(gn::report_write(r, bytes, error), error);
+  CHECK(bytes[4] == 3);
+  gn::MatchReport back;
+  CHECK_MSG(gn::report_read(bytes.data(), bytes.size(), back, error), error);
+  CHECK(back.players[0].rivals == r.players[0].rivals &&
+        back.players[2].rivals == r.players[2].rivals);
+  for (size_t n = 0; n < bytes.size(); n++) CHECK(!gn::report_read(bytes.data(), n, back, error));
+  // Sorted, Bea first: Niclas's rivals now name Bea at 0 and bot1 at 2.
+  gn::report_sort_players(r);
+  CHECK(r.players[0].name == "Bea" && r.players[1].name == "Niclas" && r.players[2].name == "bot1");
+  CHECK(r.players[1].rivals == std::vector<gn::ReportRival>({{2, 120, 30}, {0, 80, 200}}));
+  CHECK(r.players[0].rivals[0].player == 1 && r.players[2].rivals[0].player == 1);
+  // A rival past the players is refused by the writer, and by the reader.
+  r.players[0].rivals[0].player = 9;
+  CHECK(!gn::report_write(r, bytes, error) && error.find("place 9") != std::string::npos);
+}

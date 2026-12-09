@@ -33,6 +33,7 @@
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -58,6 +59,8 @@ struct Q3BotSpace {
   // By the tree's node: the boxes that fit a leaf (0: solid, or not a leaf) and what it holds
   // (the bot map's area contents: liquids, teleporters, pushers, movers with their model number).
   std::vector<int32_t> presence, holds;
+  // A version 38 map's ladders: each ladder brush's box (lo, hi), whose faces a bot climbs.
+  std::vector<std::array<mapc::V3, 2>> ladders;
   // What went in: solids by kind, the grown pieces, the sides added as bevels, the seeds of the
   // flood and how many of them stood in solid.
   int32_t solids = 0, patches = 0, marks = 0, grown = 0, bevels = 0;

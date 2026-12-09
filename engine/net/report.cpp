@@ -6,6 +6,7 @@
 // ge:test tests/net_report_test.cpp
 #include "net/report.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 #include "net/wire.hpp"
@@ -17,6 +18,7 @@ namespace {
 constexpr char kMagic[4] = {'g', 'e', 'M', 'R'};
 constexpr uint8_t kVersion = 1;
 constexpr uint8_t kVersionFlagged = 2;  // version 1 and each player's `flagged` after its columns
+constexpr uint8_t kVersionRivals = 3;   // version 2 and each player's rivals after `flagged`
 constexpr size_t kMost = size_t{64} * 1024;
 
 uint64_t zig(int64_t v) { return (static_cast<uint64_t>(v) << 1) ^ static_cast<uint64_t>(v >> 63); }
@@ -42,7 +44,41 @@ bool get_str(Reader& r, std::string& out) {
 }
 int64_t get_int(Reader& r) { return zag(read_varint(r)); }
 
+int most(const ReportPlayer& p, int64_t ReportRival::*by) {
+  int best = -1;
+  int64_t n = 0;
+  for (const ReportRival& r : p.rivals)
+    if (r.*by > n) {
+      n = r.*by;
+      best = r.player;
+    }
+  return best;
+}
+
 }  // namespace
+
+int report_most_damaged(const ReportPlayer& p) { return most(p, &ReportRival::given); }
+int report_most_damaged_by(const ReportPlayer& p) { return most(p, &ReportRival::taken); }
+
+void report_sort_players(MatchReport& r) {
+  std::vector<size_t> order(r.players.size());
+  for (size_t i = 0; i < order.size(); i++) order[i] = i;
+  std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
+    const ReportPlayer &a = r.players[i], &b = r.players[j];
+    if (a.score != b.score) return a.score > b.score;
+    if (a.deaths != b.deaths) return a.deaths < b.deaths;
+    return a.name < b.name;
+  });
+  std::vector<uint8_t> place(order.size());
+  for (size_t k = 0; k < order.size(); k++) place[order[k]] = static_cast<uint8_t>(k);
+  std::vector<ReportPlayer> sorted;
+  sorted.reserve(order.size());
+  for (const size_t i : order) sorted.push_back(std::move(r.players[i]));
+  for (ReportPlayer& p : sorted)
+    for (ReportRival& v : p.rivals)
+      if (v.player < place.size()) v.player = place[v.player];
+  r.players = std::move(sorted);
+}
 
 const char* match_end_name(MatchEnd e) {
   switch (e) {
@@ -66,20 +102,38 @@ bool report_write(const MatchReport& r, std::vector<uint8_t>& out, std::string& 
             " are kept. Report fewer columns, or the match's players only";
     return false;
   }
-  for (const ReportPlayer& p : r.players)
+  for (const ReportPlayer& p : r.players) {
     if (p.columns.size() != r.columns.size()) {
       error = "the match report's player " + p.name + " has " + std::to_string(p.columns.size()) +
               " column values for " + std::to_string(r.columns.size()) +
               " columns. Give each player one value per column";
       return false;
     }
+    for (const ReportRival& v : p.rivals)
+      if (v.player >= r.players.size()) {
+        error = "the match report's player " + p.name + " has a rival at place " +
+                std::to_string(v.player) + " of " + std::to_string(r.players.size()) +
+                " players. Name a rival by its place in the report's players";
+        return false;
+      }
+    if (p.rivals.size() >= r.players.size() && !p.rivals.empty()) {
+      error = "the match report's player " + p.name + " has " + std::to_string(p.rivals.size()) +
+              " rivals among " + std::to_string(r.players.size()) +
+              " players. List each other player once at most";
+      return false;
+    }
+  }
   out.assign(kMost, 0);
   Writer w = make_writer(out.data(), out.size());
-  // Version 2 only when a player was flagged, so a clean report stays the bytes version 1 wrote.
-  bool flagged = false;
-  for (const ReportPlayer& p : r.players) flagged = flagged || !p.flagged.empty();
+  // Version 2 only when a player was flagged and 3 only when one has rivals, so a report without
+  // either stays the bytes version 1 wrote.
+  bool flagged = false, rivals = false;
+  for (const ReportPlayer& p : r.players) {
+    flagged = flagged || !p.flagged.empty();
+    rivals = rivals || !p.rivals.empty();
+  }
   write_bytes(w, kMagic, 4);
-  write_u8(w, flagged ? kVersionFlagged : kVersion);
+  write_u8(w, rivals ? kVersionRivals : flagged ? kVersionFlagged : kVersion);
   write_u64(w, r.id);
   for (const std::string* s :
        {&r.game, &r.version, &r.server, &r.address, &r.mode, &r.map, &r.demo_sha256})
@@ -105,7 +159,15 @@ bool report_write(const MatchReport& r, std::vector<uint8_t>& out, std::string& 
                             p.ping_min, p.ping_avg, p.ping_max})
       put_int(w, v);
     for (const int64_t v : p.columns) put_int(w, v);
-    if (flagged) put_str(w, p.flagged);
+    if (flagged || rivals) put_str(w, p.flagged);
+    if (rivals) {
+      write_u8(w, static_cast<uint8_t>(p.rivals.size()));
+      for (const ReportRival& v : p.rivals) {
+        write_u8(w, v.player);
+        put_int(w, v.given);
+        put_int(w, v.taken);
+      }
+    }
   }
   out.resize(w.size);  // the limits keep it far under kMost
   return !w.overflow;
@@ -120,9 +182,9 @@ bool report_read(const uint8_t* data, size_t size, MatchReport& out, std::string
     return false;
   }
   const uint8_t version = read_u8(r);
-  if (!r.bad && version != kVersion && version != kVersionFlagged) {
+  if (!r.bad && (version < kVersion || version > kVersionRivals)) {
     error = "a match report of version " + std::to_string(version) + "; this reads versions " +
-            std::to_string(kVersion) + " and " + std::to_string(kVersionFlagged) +
+            std::to_string(kVersion) + " to " + std::to_string(kVersionRivals) +
             ". Update the reader";
     return false;
   }
@@ -163,8 +225,23 @@ bool report_read(const uint8_t* data, size_t size, MatchReport& out, std::string
       *v = get_int(r);
     p.columns.resize(out.columns.size());
     for (int64_t& v : p.columns) v = get_int(r);
-    if (version == kVersionFlagged) get_str(r, p.flagged);
+    if (version >= kVersionFlagged) get_str(r, p.flagged);
+    if (version >= kVersionRivals) {
+      p.rivals.resize(counted(kReportPlayers - 1, "rivals of one player"));
+      for (ReportRival& v : p.rivals) {
+        v.player = read_u8(r);
+        v.given = get_int(r);
+        v.taken = get_int(r);
+      }
+    }
   }
+  for (const ReportPlayer& p : out.players)
+    for (const ReportRival& v : p.rivals)
+      if (!r.bad && v.player >= out.players.size()) {
+        error = "the match report's player " + p.name + " names a rival at place " +
+                std::to_string(v.player) + " of " + std::to_string(out.players.size()) + " players";
+        r.bad = true;
+      }
   if (!r.bad && remaining(r) != 0) {
     error = "the match report has " + std::to_string(remaining(r)) + " bytes past its end";
     return false;
