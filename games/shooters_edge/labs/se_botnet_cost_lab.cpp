@@ -61,7 +61,7 @@ void run(ge::lab::Lab& lab) {
   for (std::string size; std::getline(sizes, size, ',');) {
     const size_t x = size.find('x');
     if (x == std::string::npos) {
-      lab.fail("the size " + size + " is not <width>x<depth>", "pass --sizes=256x3,768x4");
+      lab.fail("the size " + size + " is not <width>x<depth>", "next: pass --sizes=256x3,768x4");
       return;
     }
     const uint32_t width = static_cast<uint32_t>(std::stoul(size.substr(0, x)));

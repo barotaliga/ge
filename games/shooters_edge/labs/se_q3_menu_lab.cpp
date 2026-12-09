@@ -16,6 +16,7 @@
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -138,6 +139,14 @@ const Scene kScenes[] = {
      "SOUND, A SLIDER FOCUSED",
      "A slider is the packs' track and knob, its number after it.",
      "The knob stands on the track."},
+    {"controls",
+     {"options", "input", "controls"},
+     "c17",
+     false,
+     false,
+     "CUSTOMIZE CONTROLS IN THE GAME'S ORDER",
+     "Show scores and use item first, the moves, a row for each weapon, the gesture, the chats.",
+     "GAUNTLET is focused; each row's keys stand in the value column."},
     {"player",
      {"options", "setup"},
      "",
@@ -317,6 +326,17 @@ void run(gl::Lab& lab) {
       }
       if (ui::Item* friendly = host->find("g_friendlyfire"); friendly != nullptr)
         friendly->disabled = !flags;
+    }
+    // CUSTOMIZE CONTROLS' keys, as the game's own config binds them (`refresh` reads the binds).
+    if (ui::Page* keys = menu.page("controls"); keys != nullptr) {
+      constexpr const char* kKeys[] = {
+          "TAB", "ENTER",     "SHIFT",      "UPARROW", "DOWNARROW", ",",      ".", "SPACE",
+          "C",   "LEFTARROW", "RIGHTARROW", "ALT",     "PGDN",      "DEL",    "/", "END",
+          "---", "1",         "2",          "3",       "4",         "5",      "6", "7",
+          "8",   "9",         "CTRL",       "[",       "]",         "MOUSE3", "T", "---"};
+      for (size_t i = 0; i < std::size(kKeys); i++)
+        if (ui::Item* row = keys->find("c" + std::to_string(i)); row != nullptr)
+          row->choices = {kKeys[i]};
     }
     // CHOOSE LEVEL's rows, as the arena lists fill them.
     if (ui::Page* single = menu.page("single"); single != nullptr) {
