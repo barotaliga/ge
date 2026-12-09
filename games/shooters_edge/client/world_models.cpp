@@ -1539,6 +1539,22 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
         s.blend = gr::SpriteBlend::over;
         s.colour[3] = p.alpha;
       }
+      // Under filtered pictures its frames are drawn between (r_lerpmodels, as a model's are):
+      // the frame it is leaving, and the new one faded in over it as the game's step goes by.
+      // Added light shares itself out between the two; a crisp look steps as it always did.
+      if (smooth && p.lerp && p.frame_from >= 0 && p.frame_from != p.frame && p.frame_f < 1 &&
+          m.sprite_draws.size() + 1 < gr::kMaxSprites) {
+        const float f = std::clamp(p.frame_f, 0.0f, 1.0f);
+        gr::SpriteDraw leaving = s;
+        leaving.frame = k.first + models::frame_in(k.frames, p.frame_from, at);
+        if (s.blend == gr::SpriteBlend::add) {
+          for (int c = 0; c < 3; c++) leaving.colour[c] *= 1 - f, s.colour[c] *= f;
+        } else {
+          s.blend = gr::SpriteBlend::over;
+          s.colour[3] *= f;
+        }
+        m.sprite_draws.push_back(leaving);
+      }
       m.sprite_draws.push_back(s);
       continue;
     }

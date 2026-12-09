@@ -1312,6 +1312,44 @@ void quality_row(const Entry& e, ge::ui::Item& it, const Host& host) {
 
 }  // namespace
 
+namespace {
+
+// A setting typed in place on its page (a text row naming the setting it writes).
+bool typed_setting(const Entry& e) {
+  return e.kind == ItemKind::text && e.target == Target::client && !e.needs.empty();
+}
+
+// A typed setting's words written to it, when they differ from its value (the quotes the console
+// would read as the line's own are left out).
+void write_typed(const Entry& e, const ge::ui::Item& it, const Host& host,
+                 ge::console::Console& con) {
+  std::string v;
+  for (char c : it.entry)
+    if (c != '"') v += c;
+  if (v != host_value(host, e.needs)) con.execute(std::string(e.needs) + " \"" + v + "\"");
+}
+
+// Every typed setting of `page` read again from its setting (the page just opened), or written
+// (the page left).
+void typed_rows(ge::ui::Menu& menu, std::string_view page, const Host& host, bool write) {
+  ge::ui::Page* p = menu.page(page);
+  if (p == nullptr) return;
+  for (ge::ui::Item& it : p->items)
+    if (const Entry* e = find_entry(page, it.id, table_of(host));
+        e != nullptr && typed_setting(*e)) {
+      if (!write)
+        it.entry = host_value(host, e->needs);
+      else if (host.console != nullptr && !it.disabled)
+        write_typed(*e, it, host, *host.console);
+    }
+}
+
+}  // namespace
+
+void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host) {
+  typed_rows(menu, page, host, false);
+}
+
 void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
   for (const PageTitle& p : table_of(host).pages) {
     const std::string_view id = p.id;
@@ -1382,6 +1420,11 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         const int n =
             ge::console::parse_number(host_value(host, cvar_of(*e)), x) ? static_cast<int>(x) : 0;
         it.choice = n >= 0 && static_cast<size_t>(n) < it.choices.size() ? n : 0;
+        continue;
+      }
+      if (typed_setting(*e)) {  // left as typed while its page is up: written on leaving
+        if (menu.stack().empty() || menu.stack().back() != id)
+          it.entry = host_value(host, e->needs);
         continue;
       }
       if (e->field || e->id == "name" || e->id == "hostname" ||
@@ -1472,6 +1515,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (e.kind == ge::ui::EventKind::back_at_root) return Outcome::back_at_root;
   if (host.console == nullptr) return Outcome::none;
   ge::console::Console& con = *host.console;
+  // A page's typed settings: read when it opens, written when it is left.
+  if (e.kind == ge::ui::EventKind::opened) typed_rows(menu, e.page, host, false);
+  if (e.kind == ge::ui::EventKind::closed) typed_rows(menu, e.page, host, true);
   // A game's own figures' page (Quake II's) needs a figure to show: with none in the packs it does
   // not open.
   if (e.kind == ge::ui::EventKind::opened && e.page == "setup" &&
@@ -1493,11 +1539,18 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
                ? Outcome::bind_key
                : Outcome::none;
   }
+  // A page the game fills from what other pages picked is filled again as it opens.
+  if (e.kind == ge::ui::EventKind::opened && table_of(host).fill != nullptr)
+    if (ge::ui::Page* opened = menu.page(e.page)) table_of(host).fill(host, *opened);
   const Entry* entry = find_entry(e.page, e.item, table_of(host));
   ge::ui::Page* page = menu.page(e.page);
   if (entry == nullptr || page == nullptr) return Outcome::none;
   const ge::ui::Item* it = page->find(e.item);
   if (it == nullptr) return Outcome::none;
+  if (typed_setting(*entry)) {  // each key only edits the words; ENTER writes them
+    if (e.kind == ge::ui::EventKind::activated) write_typed(*entry, *it, host, con);
+    return Outcome::none;
+  }
   if (e.kind == ge::ui::EventKind::changed && !entry->bind.empty()) return Outcome::bind_key;
   if (e.kind == ge::ui::EventKind::changed && e.page == "host" &&
       (e.item == "episode" || e.item == "level" || e.item == "map")) {
@@ -1565,8 +1618,10 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   // NEW GAME with a game running: the question first (its YES runs `newgame`).
   if (e.page == "single" && e.item == "new" && host.server != nullptr && menu.open("newgame"))
     return Outcome::none;
-  if (e.page == "options" && e.item == "reset") {
+  // DEFAULTS, at once or on a game's question page (its YES): the question closes after.
+  if ((e.page == "options" || e.page == "defaults") && e.item == "reset") {
     reset_defaults(host);
+    if (e.page == "defaults") menu.close();
     refresh(menu, host);
     return Outcome::none;
   }
@@ -1585,6 +1640,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         else if (r->target == Target::host)  // the program's own name for it, quoted: a text's
           line += " " + std::string(r->id) + " " + console_word(host_setting(host, *r, row));
       }
+      if (const auto rules = table_of(host).host_rules)
+        for (const auto& [name, value] : rules(host, menu))
+          line += " " + name + " " + console_word(value);
       con.execute(line);
       return Outcome::close;
     }

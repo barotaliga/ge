@@ -60,6 +60,8 @@
 
 namespace ge::console {
 
+struct PresetTable;  // console/preset.hpp
+
 // A message trigger's levels: the game's print levels, and the team's own chat.
 inline constexpr int kTriggerLow = 0, kTriggerMedium = 1, kTriggerHigh = 2, kTriggerChat = 3,
                      kTriggerTeam = 4;
@@ -384,6 +386,12 @@ class Console {
   using UnboundKey = std::function<void(std::string_view key, BindMode mode)>;
   void on_unbound_key(UnboundKey fn) { unbound_key_ = std::move(fn); }
 
+  // PRESETS (console/preset.hpp): the tables `add_preset_command` registered, by command name, so
+  // `type <name>` can say what each level sets. A table outlives the console (it is static data).
+  void note_preset(const PresetTable& table);
+  const PresetTable* preset(std::string_view name) const;
+  const std::map<std::string, const PresetTable*, std::less<>>& presets() const { return presets_; }
+
   // ALIASES.
   struct Alias {
     std::string body;
@@ -549,6 +557,7 @@ class Console {
   std::map<std::string, CommandSynonym> command_synonyms_;
   ManualInfo manual_;
   std::map<std::string, Alias> aliases_;
+  std::map<std::string, const PresetTable*, std::less<>> presets_;
   std::map<std::string, Func> funcs_;
   std::map<std::string, std::string> vars_;  // the session's variables
   struct Frame {

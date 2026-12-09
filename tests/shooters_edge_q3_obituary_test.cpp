@@ -8,10 +8,14 @@
 // ge:skill shooter testing
 #include <array>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace gc = ge::classic;
 namespace cl = shooters_edge::client;
@@ -88,4 +92,32 @@ TEST(a_line_with_coloured_names_is_read) {
   CHECK(o.has_value());
   if (!o) return;
   CHECK_MSG(o->killer == "^2F^7red^2o" && o->victim == "Willits", o->killer + "|" + o->victim);
+}
+
+// A figure's voice is its table's `sex` line, read from the files the game screen hands over; a
+// figure with no table, or no files at all, speaks as the male voice.
+TEST(a_figures_voice_is_read_from_its_table) {
+  const auto table = [](const char* sex) {
+    std::string text = std::string("sex ") + sex + "\n";
+    for (int clip = 0; clip < 25; clip++) text += "0 1 0 10\n";
+    return std::vector<uint8_t>(text.begin(), text.end());
+  };
+  const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"models/players/major/animation.cfg", table("f")},
+      {"models/players/orbb/animation.cfg", table("n")},
+      {"models/players/sarge/animation.cfg", table("m")}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  ge::classic::content::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp.vfs, "pak0.pak", pak, "baseq3", &error), error);
+  using V = ge::classic::Q3Voice;
+  CHECK(cl::q3_figure_voice("major") == V::male);  // no files handed yet
+  cl::q3_read_voices_from(&sp);
+  CHECK(cl::q3_figure_voice("major") == V::female && cl::q3_figure_voice("orbb") == V::neuter);
+  CHECK(cl::q3_figure_voice("sarge") == V::male && cl::q3_figure_voice("nobody") == V::male);
+  CHECK(cl::q3_death_line(gc::kQ3MeansRocketSplash, "Major", "Major", true,
+                          cl::q3_figure_voice("major")) == "Major blew herself up.");
+  cl::q3_read_voices_from(nullptr);
+  CHECK(cl::q3_figure_voice("major") == V::male);
 }

@@ -448,6 +448,7 @@ void GameMenu::show(Host& host, std::string_view page) {
     server_page_.event({ui::EventKind::opened, std::string(kServerPage), ""}, main_, *host.console);
   }
   if (page != "main" && main_.top().id != page) main_.open(page);
+  read_typed(main_, main_.top().id, host);
   refresh_main(host);
   main_.top().focus = -1;
   main_.move_focus(0);

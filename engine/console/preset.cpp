@@ -128,6 +128,7 @@ void add_preset_command(Console& con, const PresetTable& table, std::string_view
             (changed == 1 ? " setting" : " settings") + " changed.");
   });
   if (!values.empty()) con.set_command_values(table.name, values);
+  con.note_preset(table);
 }
 
 }  // namespace ge::console
