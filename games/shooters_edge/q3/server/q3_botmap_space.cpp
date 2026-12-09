@@ -40,6 +40,7 @@ constexpr int32_t kStops = gc::kQ3Solid | kWindow | gc::kQ3PlayerClip | gc::kQ3B
 constexpr double kAxial = 0.99999, kBehind = 0.1, kSame = 0.01;
 // A leaf thinner than this has no room inside.
 constexpr double kFlat = 0.25;
+constexpr double kSlideWall = 64;  // a door that slides away on its own stands this tall to a bot
 // How far a seed is raised, a step at a time, to where a standing box fits.
 constexpr int kSeedRise = 32, kSeedStep = 8;
 
@@ -262,6 +263,12 @@ bool over_harm(const br::BrushTracer& tracer, const br::Model& md) {
     if (c & gc::kQ3Solid) return false;
   }
   return false;
+}
+
+// A solid's top lifted by `by` (a slab turned into a wall).
+void raise_top(Solid& s, double by) {
+  for (auto& side : s.sides)
+    if (side.n[2] > kAxial) side.d += by;
 }
 
 // An upright box as a solid, `lo` to `hi` about `at`.
@@ -508,16 +515,22 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
     int32_t kind = entity_kind(m, e);
     const int index = std::atoi(model.c_str() + 1);
     if (kind == 0 || index <= 0 || static_cast<size_t>(index) >= m.models.size()) continue;
-    // A door lying flat over lava or slime is a floor while it is shut (a trap that opens under
-    // whoever crosses it): a bot walks on it as a player does. Over a floor it is a hatch.
+    // A door lying flat over lava or slime is a floor while it is shut, when something else
+    // opens it (a button, a trigger, a shot: a trap sprung under whoever crosses it): a bot walks
+    // on it as a player does, and keeps off it while it is open. One that opens on its own when
+    // someone comes near slides away under whoever steps on it, carrying off whoever stands at its
+    // edge: a wall a bot keeps clear of. Over a floor it is a hatch.
     const br::Model& md = m.models[static_cast<size_t>(index)];
-    if (kind == kMover && md.maxs[2] - md.mins[2] <= 16 && md.maxs[0] - md.mins[0] >= 32 &&
-        md.maxs[1] - md.mins[1] >= 32 && over_harm(tracer, md))
-      kind = gc::kQ3Solid;
+    const bool sprung = !e.get("targetname").empty() || std::atoi(e.get("health").c_str()) > 0;
+    const bool trap = kind == kMover && md.maxs[2] - md.mins[2] <= 16 &&
+                      md.maxs[0] - md.mins[0] >= 32 && md.maxs[1] - md.mins[1] >= 32 &&
+                      over_harm(tracer, md);
+    if (trap) kind = gc::kQ3Solid;
     const V3 at = origin_of(e);
     for (const uint32_t b : model_brushes(m, static_cast<uint32_t>(index))) {
       Solid s = solid_of(m, b, at);
       if (kind != gc::kQ3Solid) s.contents = kind;
+      if (trap && !sprung) raise_top(s, kSlideWall);
       s.model = index;
       solids.push_back(std::move(s));
     }

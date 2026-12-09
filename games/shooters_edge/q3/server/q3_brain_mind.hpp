@@ -268,6 +268,17 @@ struct Q3Crusher {
   bool found = false;
 };
 
+// A trap floor (q3_brain_place.cpp): a door lying flat over lava or slime, which the bot map
+// walks on while it is shut; the areas standing on it, shut to routing while it is away or while
+// someone is a short walk from a button that opens it.
+struct Q3TrapFloor {
+  int32_t entity = 0;
+  std::vector<int32_t> areas;
+  std::vector<int32_t> buttons;  // the areas a body presses the buttons that open it from
+  uint64_t near = 0;             // who (by client bit) is a short walk from one of them
+  bool away = false, shut = false;
+};
+
 struct Q3Brains {
   Q3ModBots lib;
   Q3Game* game = nullptr;  // the match, as of the last call
@@ -306,6 +317,9 @@ struct Q3Brains {
   uint32_t air_goals = 0, crusher_shots = 0;  // goals of air and shots at a crusher's button
   uint32_t crusher_map = 0;  // the map start the crusher was looked for at (0: not yet)
   Q3Crusher crusher;
+  uint32_t traps_map = 0;  // the map start the trap floors were looked for at (0: not yet)
+  std::vector<Q3TrapFloor> traps;
+  uint32_t trap_shuts = 0;  // times a trap floor's areas were shut
   std::array<std::pair<std::string, int32_t>, gc::kQ3MaxClients> likes{};
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
   ge::core::Rng rng = ge::core::make_rng(0x0b7a1);
@@ -503,5 +517,18 @@ void q3_brain_map_script(Q3Brains& br, Q3Mind& m);
 bool q3_brain_go_for_air(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float range);
 // Whether it breathed within the last second.
 bool q3_brain_got_air(const Q3Brains& br, const Q3Mind& m);
+// Whether a door resting in `lo`..`hi` is shaped as a trap floor (thin, broad) and `sprung` by
+// something else (named by a button or a trigger, or shot); one that opens on its own when
+// someone comes near is no floor at all. The pit under it is the caller's to look for.
+bool q3_trap_shape(ge::shooter::Vec3f lo, ge::shooter::Vec3f hi, bool sprung);
+// Once a library frame: the areas on each trap floor shut while its door is away from where it
+// rests or anyone alive is within a short walk of a button that opens it (inside its cage or on
+// the stairs up to it), open again once neither holds.
+void q3_brain_watch_traps(Q3Brains& br);
+// Around a bot's thought (`own` true before, false after): a trap floor shut only because this
+// bot itself is near its button is open to it, so a bot in the cage is not shut in.
+void q3_brain_traps_for(Q3Brains& br, int32_t client, bool own);
+// Every trap floor's areas opened again and the traps forgotten (before a map starts afresh).
+void q3_brain_drop_traps(Q3Brains& br);
 
 }  // namespace shooters_edge::server
