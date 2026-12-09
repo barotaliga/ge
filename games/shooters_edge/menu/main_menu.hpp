@@ -148,9 +148,17 @@ struct MenuTable {
   // Called for every page when the menu is refreshed, and for a page when one of its rows that
   // writes no setting changes.
   void (*fill)(const Host& host, ge::ui::Page& page) = nullptr;
+  // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
+  // moves every game shares (`controls()`).
+  std::span<const Control> controls = {};
 };
 // The game's own table `t` is, or was read over.
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
+// The moves CUSTOMIZE CONTROLS shows for `t`: its game's own, else the shared ones.
+inline std::span<const Control> controls_of(const MenuTable& t) {
+  const std::span<const Control> own = game_table(t).controls;
+  return own.empty() ? controls() : own;
+}
 // Quake's (an empty slot "--- UNUSED SLOT ---", as the original's); Quake II's is its module's
 // (q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
