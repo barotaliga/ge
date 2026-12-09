@@ -166,7 +166,20 @@ void choose_lights(const Map& map, std::span<const LightOffer> offers, const Lig
   std::sort(picks.begin(), picks.end(),
             [](const Pick& a, const Pick& b) { return a.d < b.d || (a.d == b.d && a.at < b.at); });
   const int most = rules.overlay ? rules.overlay_most : std::clamp(rules.most, 0, kMaxFrameLights);
-  if (picks.size() > size_t(most)) picks.resize(size_t(most));
+  if (picks.size() > size_t(most)) {
+    // The cap leaves out the farthest, but never a moment's light that asks for its shadows while
+    // the frame has room for one: the nearest of those past the cap stay, after the rest (a
+    // fireball across the room keeps its cube with many lamps round the eye).
+    const auto moves = [](const Pick& p) { return p.o.dynamic && p.o.casts; };
+    int room = rules.moving - int(std::count_if(picks.begin(), picks.begin() + most, moves));
+    size_t end = size_t(most);
+    for (size_t k = size_t(most); k < picks.size() && room > 0; ++k)
+      if (moves(picks[k])) {
+        picks[end++] = picks[k];
+        --room;
+      }
+    picks.resize(end);
+  }
   int moving = 0;
   for (const Pick& p : picks) {
     // The map's own lights cast shadows (a pool's glow and a teleporter's are spread over their

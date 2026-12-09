@@ -1125,7 +1125,7 @@ const Entry* find_entry(std::string_view page, std::string_view id, const MenuTa
 std::string_view bind_command(const MenuTable& table, std::string_view page,
                               std::string_view item) {
   if (page == "controls") {
-    const Control* c = control_of(item);
+    const Control* c = control_of(item, controls_of(table));
     return c != nullptr ? c->command : std::string_view();
   }
   const Entry* e = find_entry(page, item, table);
@@ -1191,9 +1191,10 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game) {
   }
   {
     ge::ui::Page& page = m.add_page("controls", "CUSTOMIZE CONTROLS");
-    for (size_t i = 0; i < controls().size(); i++) {
+    const std::span<const Control> moves = controls_of(table);
+    for (size_t i = 0; i < moves.size(); i++) {
       ge::ui::Item it{
-          .id = control_id(i), .text = std::string(controls()[i].text), .kind = ItemKind::choice};
+          .id = control_id(i), .text = std::string(moves[i].text), .kind = ItemKind::choice};
       it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
       it.choices = {"---"};
       page.items.push_back(std::move(it));
@@ -1328,7 +1329,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       if (!e->bind.empty()) {
         it.disabled = it.disabled || host.console == nullptr ||
                       !host_knows(host, e->bind.substr(0, e->bind.find(' ')));
-        it.choices = {host.console != nullptr ? keys_or(bound_keys(host.console->binds(), e->bind))
+        it.choices = {host.console != nullptr ? keys_or(bound_keys(*host.console, e->bind))
                                               : std::string("???")};
         it.choice = 0;
         continue;
@@ -1430,14 +1431,13 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         it.disabled = hide_back;
         continue;
       }
-      const Control* c = control_of(it.id);
+      const Control* c = control_of(it.id, controls_of(table_of(host)));
       if (c == nullptr) continue;
       // The command's first word (`impulse` of `impulse 10`) is what the console must know.
       it.disabled =
           host.console == nullptr || !host_knows(host, c->command.substr(0, c->command.find(' ')));
-      it.choices = {host.console != nullptr
-                        ? keys_text(bound_keys(host.console->binds(), c->command))
-                        : std::string("---")};
+      it.choices = {host.console != nullptr ? keys_text(bound_keys(*host.console, c->command))
+                                            : std::string("---")};
       it.choice = 0;
     }
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;
@@ -1488,8 +1488,10 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
     return Outcome::close;
   }
   if (e.page == "controls") {
-    return e.kind == ge::ui::EventKind::changed && control_of(e.item) != nullptr ? Outcome::bind_key
-                                                                                 : Outcome::none;
+    return e.kind == ge::ui::EventKind::changed &&
+                   control_of(e.item, controls_of(table_of(host))) != nullptr
+               ? Outcome::bind_key
+               : Outcome::none;
   }
   // A page the game fills from what other pages picked is filled again as it opens.
   if (e.kind == ge::ui::EventKind::opened && table_of(host).fill != nullptr)

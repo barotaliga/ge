@@ -780,6 +780,7 @@ void read_snapshot(Demo& d, Play& p) {
           x.model = model_index(s, items[size_t(e.model)].models[0]);
           x.more[0] = model_index(s, items[size_t(e.model)].models[1]);
         }
+        x.own_drawn = true;  // the scene's item bobs and turns (q3_things.cpp); one copy only
         x.present = true;
         break;
       case gc::kQ3KindPlayer:

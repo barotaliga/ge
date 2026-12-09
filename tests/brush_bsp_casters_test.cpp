@@ -99,6 +99,21 @@ TEST(at_most_kcasterlights_lights_get_a_cube) {
   for (size_t i = 0; i < got.size(); ++i) CHECK(got[i] == i);  // the nearest in order
 }
 
+TEST(the_moments_lights_that_throw_a_figures_shadow_come_before_the_maps) {
+  // Two map lights by the figure, then a dim moving light further off: it goes first all the same.
+  std::vector<ba::GpuLight> lights{light_at(0, 2, 1, 10, 5, 0), light_at(0, 2, 2, 10, 5, 6),
+                                   light_at(0, 2, 4, 10, 0.2, 12), light_at(0, 2, 1, 10, 1, 18)};
+  for (ba::GpuLight& l : lights) l.more[2] = 1;
+  lights[3].more[2] = 0;  // a moving light that throws no figure's shadow: none
+  const std::vector<size_t> map{0, 1};
+  const std::vector<ba::CasterBox> boxes{figure_at(0, 0)};
+  const std::vector<size_t> got = ba::caster_order(lights, map, 2, boxes, kEye);
+  CHECK(got.size() == 3);
+  CHECK(got[0] == 2);
+  CHECK(got[1] == 0);
+  CHECK(got[2] == 1);
+}
+
 TEST(the_capsules_are_the_casters_nearest_the_eye_each_its_box_upright) {
   std::vector<ba::CasterBox> boxes;
   for (int i = 5; i >= 0; --i) boxes.push_back(figure_at(0, float(i * 2 + 1)));

@@ -113,6 +113,47 @@ TEST(every_row_s_page_and_door_exist_and_the_campaign_s_do_not) {
   CHECK(item(m, "single", "skirmish") != nullptr && item(m, "single", "skirmish")->opens == "host");
 }
 
+TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
+  World w;
+  for (const char* b : {"showscores", "use", "gesture", "attack"}) w.con.add_button(b, "");
+  w.command("weapon");
+  w.con.add_command_synonym("+scores", "+showscores");
+  w.con.add_command_synonym("+button2", "+use");
+  w.con.add_command_synonym("+button3", "+gesture");
+  w.con.execute("bind tab +scores; bind enter +button2; bind mouse3 +button3; bind 1 \"weapon 1\"");
+  w.con.cvars().add({.name = "cg_autoswitch", .fallback = "1"});
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "controls");
+  const Menu& m = g.main();
+  // The game's order: the scores and the held item first, the weapons by number, chat last.
+  CHECK(item(m, "controls", "c0")->text == "SHOW SCORES");
+  CHECK(item(m, "controls", "c0")->choices[0] == "TAB");  // bound by the game's own spelling
+  CHECK(item(m, "controls", "c1")->text == "USE ITEM");
+  CHECK(item(m, "controls", "c1")->choices[0] == "ENTER");
+  CHECK(item(m, "controls", "c16")->text == "ZOOM VIEW");
+  CHECK(item(m, "controls", "c17")->text == "GAUNTLET");
+  CHECK(item(m, "controls", "c17")->choices[0] == "1" && !item(m, "controls", "c17")->disabled);
+  CHECK(item(m, "controls", "c25")->text == "BFG");
+  CHECK(item(m, "controls", "c29")->text == "GESTURE");
+  CHECK(item(m, "controls", "c29")->choices[0] == "MOUSE3");
+  CHECK(item(m, "controls", "c31")->text == "CHAT - TEAM");
+  CHECK(item(m, "controls", "c32") == nullptr);
+  // A key the menu binds is ours; the move's keys under the game's spelling go with it.
+  CHECK(sm::bind_command(sm::q3_menu(), "controls", "c0") == "+showscores");
+  CHECK(sm::bind_control(w.con, "+showscores", "f1"));
+  CHECK(sm::bound_keys(w.con, "+showscores") == (std::vector<std::string>{"f1", "tab"}));
+  sm::unbind_control(w.con, "+showscores");
+  CHECK(sm::bound_keys(w.con, "+showscores").empty());
+  // Quake's own list stays Quake's.
+  CHECK(sm::controls_of(sm::classic_menu())[0].text == "ATTACK");
+  // The weapon picked up in hand at once: a switch beside the mouse's.
+  g.show(host, "input");
+  CHECK(item(g.main(), "input", "cg_autoswitch")->on);
+}
+
 TEST(a_game_option_is_its_setting_and_dims_until_it_is_known) {
   World w;
   w.con.cvars().add({.name = "cg_marks", .fallback = "1"});

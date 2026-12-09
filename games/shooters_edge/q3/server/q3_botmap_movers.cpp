@@ -271,9 +271,77 @@ void q3_botmap_lifts(const Q3BotMoverAsk& ask, const br::Map& map, std::vector<Q
   }
 }
 
+namespace {
+
+// A platform that travels along one axis (0 x, 1 y, 2 up) between two ends, its middle at
+// `ends[0]` and `ends[1]`: `mins`..`maxs` is its box anywhere (only its size counts). Every area
+// that boards its top at one end and every area it leaves at the other are joined as a bobbing
+// platform's way (up and down: carried up only; level: both ways), named by `flags` (whose low bits
+// give the axis) and `model`.
+void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t model, int32_t flags,
+           int axis, sh::Vec3f mins, sh::Vec3f maxs, std::array<sh::Vec3f, 2> ends) {
+  const Q3Aas& aas = ask.aas;
+  const sh::Vec3f mid = (mins + maxs) * 0.5f;
+  std::array<std::array<sh::Vec3f, 4>, 2> tops;
+  std::array<sh::Vec3f, 2> stand;
+  const float up = maxs.z - mid.z + kStandHeight;
+  for (size_t k = 0; k < 2; ++k) {
+    const sh::Vec3f c = ends[k];
+    const float z = c.z + up;
+    tops[k] = {{{maxs.x - mid.x + c.x, maxs.y - mid.y + c.y, z},
+                {maxs.x - mid.x + c.x, mins.y - mid.y + c.y, z},
+                {mins.x - mid.x + c.x, mins.y - mid.y + c.y, z},
+                {mins.x - mid.x + c.x, maxs.y - mid.y + c.y, z}}};
+    stand[k] = {c.x, c.y, z};
+  }
+  if (q3_aas_area_at(aas, stand[0]) == 0 || q3_aas_area_at(aas, stand[1]) == 0) return;
+  const int passes = axis == 2 ? 1 : 2;
+  for (int pass = 0; pass < passes; ++pass) {
+    const auto board = static_cast<size_t>(pass), leave = 1 - board;
+    const std::vector<Meeting> ons = meetings(ask, tops[board], true);
+    const std::vector<Meeting> offs = meetings(ask, tops[leave], false);
+    const int32_t edge = (static_cast<int32_t>(ends[board][axis]) << 16) |
+                         (static_cast<int32_t>(ends[leave][axis]) & 0xFFFF);
+    for (const Meeting& on : ons) {
+      // The start goes back from the edge into the boarding area, to where it crosses into the
+      // next area or 16 units.
+      // At a corner the way straight back may run into a wall: then back along the travel only.
+      sh::Vec3f start{};
+      bool inside = false;
+      const sh::Vec3f away = level(on.start - stand[board]);
+      sh::Vec3f side{};
+      const int along = axis < 2 ? axis : std::abs(away.x) >= std::abs(away.y) ? 0 : 1;
+      side[along] = away[along];
+      for (sh::Vec3f back : {away, side}) {
+        sh::normalize(back);
+        const sh::Vec3f a = on.start + back, b = on.start + back * 16;
+        const std::vector<Q3AasCrossing> crossed = q3_aas_trace_areas(aas, a, b, 10);
+        if (crossed.empty()) continue;
+        start = crossed.size() > 1 ? crossed[1].at : b;
+        inside = q3_aas_area_at(aas, start) != 0;
+        if (inside) break;
+      }
+      if (!inside) continue;
+      for (const Meeting& off : offs) {
+        if (off.area == on.area || q3_aas_area_at(aas, off.end) == 0) continue;
+        made(out, on.area, off.area, Q3Travel::func_bob, start, off.end, (flags << 16) | model,
+             edge, kCostBob);
+      }
+    }
+  }
+}
+
+const br::Entity* named(const br::Map& map, const std::string& name) {
+  if (name.empty()) return nullptr;
+  for (const br::Entity& e : map.entities)
+    if (e.get("targetname") == name) return &e;
+  return nullptr;
+}
+
+}  // namespace
+
 void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const br::Map& map,
                        std::vector<Q3BotWayMade>& out) {
-  const Q3Aas& aas = ask.aas;
   for (const br::Entity& e : map.entities) {
     if (e.get("classname") != "func_bobbing") continue;
     sh::Vec3f mins, maxs;
@@ -290,44 +358,36 @@ void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const br::Map& map,
     std::array<sh::Vec3f, 2> ends = {mid, mid};
     ends[0][axis] -= height;
     ends[1][axis] += height;
-    std::array<std::array<sh::Vec3f, 4>, 2> tops;
-    std::array<sh::Vec3f, 2> stand;
-    const float up = maxs.z - mid.z + kStandHeight;
-    for (size_t k = 0; k < 2; ++k) {
-      const sh::Vec3f c = ends[k];
-      const float z = c.z + up;
-      tops[k] = {{{maxs.x - mid.x + c.x, maxs.y - mid.y + c.y, z},
-                  {maxs.x - mid.x + c.x, mins.y - mid.y + c.y, z},
-                  {mins.x - mid.x + c.x, mins.y - mid.y + c.y, z},
-                  {mins.x - mid.x + c.x, maxs.y - mid.y + c.y, z}}};
-      stand[k] = {c.x, c.y, z};
+    carry(ask, out, model, flags, axis, mins, maxs, ends);
+  }
+}
+
+void q3_botmap_trains(const Q3BotMoverAsk& ask, const br::Map& map,
+                      std::vector<Q3BotWayMade>& out) {
+  // Quake's and Quake II's trains put the model's lowest corner on each path corner.
+  if (map.family == br::Family::v46) return;
+  for (const br::Entity& e : map.entities) {
+    if (e.get("classname") != "func_train") continue;
+    sh::Vec3f mins, maxs;
+    const int32_t model = model_box(map, e, mins, maxs);
+    if (model == 0) continue;
+    const br::Entity* first = named(map, e.get("target"));
+    const br::Entity* second = first ? named(map, first->get("target")) : nullptr;
+    if (second == nullptr || second == first || named(map, second->get("target")) != first)
+      continue;
+    const sh::Vec3f p = q3_botmap_point(first->get("origin")),
+                    q = q3_botmap_point(second->get("origin"));
+    const sh::Vec3f along = q - p;
+    int axis = -1;
+    for (int k = 0; k < 3; ++k) {
+      if (along[k] == 0) continue;
+      axis = axis < 0 ? k : 3;
     }
-    if (q3_aas_area_at(aas, stand[0]) == 0 || q3_aas_area_at(aas, stand[1]) == 0) continue;
-    // Up and down: carried up only. Level: both ways.
-    const int passes = axis == 2 ? 1 : 2;
-    for (int pass = 0; pass < passes; ++pass) {
-      const auto board = static_cast<size_t>(pass), leave = 1 - board;
-      const std::vector<Meeting> ons = meetings(ask, tops[board], true);
-      const std::vector<Meeting> offs = meetings(ask, tops[leave], false);
-      const int32_t edge = (static_cast<int32_t>(ends[board][axis]) << 16) |
-                           (static_cast<int32_t>(ends[leave][axis]) & 0xFFFF);
-      for (const Meeting& on : ons) {
-        // The start goes back from the edge into the boarding area, to where it crosses into the
-        // next area or 16 units.
-        sh::Vec3f back = level(on.start - stand[board]);
-        sh::normalize(back);
-        const sh::Vec3f a = on.start + back, b = on.start + back * 16;
-        const std::vector<Q3AasCrossing> crossed = q3_aas_trace_areas(aas, a, b, 10);
-        if (crossed.empty()) continue;
-        const sh::Vec3f start = crossed.size() > 1 ? crossed[1].at : b;
-        if (q3_aas_area_at(aas, start) == 0) continue;
-        for (const Meeting& off : offs) {
-          if (off.area == on.area || q3_aas_area_at(aas, off.end) == 0) continue;
-          made(out, on.area, off.area, Q3Travel::func_bob, start, off.end, (flags << 16) | model,
-               edge, kCostBob);
-        }
-      }
-    }
+    if (axis < 0 || axis > 2) continue;
+    const sh::Vec3f mid = (mins + maxs) * 0.5f;
+    const std::array<sh::Vec3f, 2> ends = {p - mins + mid, q - mins + mid};
+    const int32_t flags = axis == 0 ? 1 : axis == 1 ? 2 : 0;
+    carry(ask, out, model, flags, axis, mins, maxs, ends);
   }
 }
 

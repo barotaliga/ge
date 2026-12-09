@@ -56,6 +56,20 @@ std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
   return out;
 }
 
+std::vector<size_t> caster_order(std::span<const GpuLight> lights,
+                                 std::span<const size_t> map_lights, size_t moment_from,
+                                 std::span<const CasterBox> boxes, const double eye[3]) {
+  const auto figure = [&](size_t c) { return lights[c].more[2] > 0.5f; };
+  std::vector<size_t> moment, map;
+  for (size_t c = moment_from; c < lights.size(); ++c)
+    if (figure(c)) moment.push_back(c);
+  for (const size_t c : map_lights)
+    if (figure(c)) map.push_back(c);
+  std::vector<size_t> out = caster_lights(lights, moment, boxes, eye);
+  for (const size_t c : caster_lights(lights, map, boxes, eye)) out.push_back(c);
+  return out;
+}
+
 std::vector<Capsule> shadow_capsules(std::span<const CasterBox> boxes, const double eye[3]) {
   std::vector<std::pair<double, size_t>> near;
   for (size_t i = 0; i < boxes.size(); ++i) near.push_back({middle_d2(boxes[i], eye), i});
