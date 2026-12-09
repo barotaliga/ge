@@ -30,8 +30,10 @@
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_wounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
@@ -60,7 +62,11 @@ constexpr float kRingLift = 12;           // a power-up's ring over the power-up
 constexpr float kHiddenBoltDrop = 8;      // a bolt's start under the eye, own weapon hidden
 constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
 constexpr float kMarkLift = 48, kMarkRadius = 10;  // the mark over a figure's head, units
-constexpr size_t kMarkCount = 9;  // the lost connection, talking, six awards, a friend
+constexpr size_t kMarkCount = 9;
+// Wounds on a figure (q3_wounds.hpp): a hit pinned to skin this near where the blood was struck,
+// the most kept, and the hole and the stain round it (units).
+constexpr float kWoundReach = 16, kWoundHole = 1.6f, kWoundStain = 4.5f, kWoundLift = 0.35f;
+constexpr size_t kMostWounds = 64;  // the lost connection, talking, six awards, a friend
 constexpr float kFlagBehind = 16,
                 kFlagLift = 16;     // a carried flag from its carrier's origin, units
 constexpr float kFlashReach = 300;  // the muzzle's light, units
@@ -179,6 +185,7 @@ class Q3Things final : public WorldThings {
   void add_prop(const ThingsFrame& f, const Q3SceneProp& prop);
   void add_picture(const ba::SceneEye& eye, const Vec3f& at, float radius, int32_t material,
                    uint8_t shown, uint8_t tint = 0);
+  void add_wounds(const Q3Scene& scene);
 
   std::vector<Figure> figures_;
   std::vector<std::array<Thing, 2>> items_;  // by the item table's row
@@ -196,6 +203,22 @@ class Q3Things final : public WorldThings {
   Q3EffectMeshes effects_;
   ca::Q3MeshList list_;
   std::vector<ba::MovingLight> lights_;
+  std::vector<ThingsCaster> casters_;  // the figures' meshes, for their shadows
+  // Each caster's figure (by `casters_`' row): its entity and whether it lies dying or dead.
+  struct Cast {
+    int32_t client = -1, entity = 0;
+    bool dead = false;
+  };
+  std::vector<Cast> cast_;
+  // The wounds on the figures (q3_wounds.hpp), and where they are drawn this frame.
+  struct Wound {
+    int32_t entity = 0;
+    Q3WoundPin pin;
+    int32_t born_ms = 0;
+  };
+  std::vector<Wound> wounds_;
+  std::unordered_map<int32_t, bool> was_dead_;  // by entity, as last drawn
+  int32_t wound_hole_ = -1, wound_stain_ = -1;
   std::vector<size_t> order_;
   std::unordered_map<int32_t, Remembered> memory_;
   ca::Q3FrameEyes eyes_;
@@ -325,6 +348,8 @@ bool Q3Things::read(const ThingsRead& r) {
   }
   // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.
   effects_.read(r);
+  wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
+  wound_stain_ = q3_material_of(r, "bloodMark");
 
   // A figure may be drawn twice over (a shell, or a second view's level of detail).
   Size all = figure_size_;
@@ -335,6 +360,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += shot_size_.times(kShotRoom);
   all += prop_size_.times(kPropRoom);
   all += effects_.room();
+  all += Size{2, uint32_t(4 * kMostWounds), uint32_t(6 * kMostWounds)};  // a hole and a stain each
   room_.meshes = all.meshes;
   room_.vertices = all.vertices;
   room_.indices = all.indices;
@@ -669,11 +695,25 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     on.limp_positions = limp_positions_;
     on.limp_directions = limp_directions_;
   }
+  // Its meshes throw its shadow under the moving lights, as it lies or stands; an unseen one's
+  // shimmer throws none.
+  const auto first = uint32_t(list_.size());
+  const auto casts = [&] {
+    if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
+    casters_.push_back({first, uint32_t(list_.size()) - first});
+    const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+    cast_.push_back(
+        {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
+  };
   const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
                                                   look->look, pose, origin, on);
-  if (limp) return;  // the weapon fell from its hands: the game drops it as an item
+  if (limp) {
+    casts();
+    return;  // the weapon fell from its hands: the game drops it as an item
+  }
   add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
+  casts();
 }
 
 // A flag carried: its own model behind the carrier's back, upright, side on to the way they
@@ -793,6 +833,98 @@ void Q3Things::add_picture(const ba::SceneEye& eye, const Vec3f& at, float radiu
   mesh.shown = shown;
   for (uint8_t& c : mesh.colour) c = tint;
   add_q3_picture(list_, eye, at, radius, 0, mesh);
+}
+
+// The frame's fresh blood pinned to the skin of the figure it was struck from, and every wound
+// drawn where its figure's skin stands now: a dark hole, the blood stained round it. A figure that
+// got up again (a respawn) is whole.
+void Q3Things::add_wounds(const Q3Scene& scene) {
+  const std::span<const ba::PlacedMesh> placed = list_.placed();
+  const auto skin = [&](size_t row) {
+    const ThingsCaster& c = casters_[row];
+    return placed.subspan(c.first, c.count);
+  };
+  for (size_t row = 0; row < cast_.size(); ++row) {
+    const Cast& c = cast_[row];
+    bool& dead = was_dead_[c.entity];
+    if (dead && !c.dead)
+      std::erase_if(wounds_, [&](const Wound& w) { return w.entity == c.entity; });
+    dead = c.dead;
+  }
+  for (const Q3SceneEffect& e : scene.effects) {
+    if (e.kind != Q3EffectKind::blood || !e.fresh || e.owner < 0) continue;
+    for (size_t row = 0; row < cast_.size(); ++row) {
+      if (cast_[row].client != e.owner) continue;
+      const float at[3] = {e.at.x, e.at.y, e.at.z};
+      Wound w;
+      w.entity = cast_[row].entity;
+      w.born_ms = e.born_ms;
+      if (!q3_wound_pin(skin(row), at, kWoundReach, &w.pin)) break;
+      if (wounds_.size() >= kMostWounds) wounds_.erase(wounds_.begin());
+      wounds_.push_back(w);
+      break;
+    }
+  }
+  std::erase_if(wounds_, [&](const Wound& w) {
+    return scene.time_ms - w.born_ms > kQ3MarkLifeMs || w.born_ms > scene.time_ms;
+  });
+  // Where each is now, read before the list grows (its meshes move as it does).
+  struct Spot {
+    float at[3], facing[3];
+    int32_t age_ms;
+  };
+  std::vector<Spot> spots;
+  for (const Wound& w : wounds_) {
+    for (size_t row = 0; row < cast_.size(); ++row) {
+      if (cast_[row].entity != w.entity) continue;
+      Spot s{};
+      s.age_ms = scene.time_ms - w.born_ms;
+      if (q3_wound_place(skin(row), w.pin, s.at, s.facing)) spots.push_back(s);
+      break;
+    }
+  }
+  if (spots.empty()) return;
+  const auto lay = [&](int32_t material, float radius, bool stain) {
+    if (material < 0 || !fits(Size{1, uint32_t(4 * spots.size()), uint32_t(6 * spots.size())}))
+      return;
+    ba::PlacedMesh mesh;
+    mesh.material = uint32_t(material);
+    const ca::Q3MeshList::Open open =
+        list_.add(mesh, uint32_t(4 * spots.size()), uint32_t(6 * spots.size()));
+    for (size_t n = 0; n < spots.size(); ++n) {
+      const Spot& s = spots[n];
+      // Two ways along the skin, square to its facing.
+      const float* f = s.facing;
+      const float up[3] = {std::abs(f[2]) < 0.9f ? 0.0f : 1.0f, 0,
+                           std::abs(f[2]) < 0.9f ? 1.0f : 0};
+      float u[3] = {up[1] * f[2] - up[2] * f[1], up[2] * f[0] - up[0] * f[2],
+                    up[0] * f[1] - up[1] * f[0]};
+      const float ul = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+      for (float& c : u) c /= ul;
+      const float v[3] = {f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2],
+                          f[0] * u[1] - f[1] * u[0]};
+      const std::array<uint8_t, 4> rgba =
+          stain ? q3_stain_colour(s.age_ms) : q3_mark_colour(Q3Mark::bullet, s.age_ms, {1, 1, 1});
+      static constexpr float kCorner[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+      for (uint32_t c = 0; c < 4; ++c) {
+        ba::SceneVertex& out = open.vertices[n * 4 + c];
+        for (size_t k = 0; k < 3; ++k) {
+          out.pos[k] =
+              s.at[k] + f[k] * kWoundLift + radius * (kCorner[c][0] * u[k] + kCorner[c][1] * v[k]);
+          out.nrm[k] = f[k];
+        }
+        out.st[0] = 0.5f + 0.5f * kCorner[c][0];
+        out.st[1] = 0.5f + 0.5f * kCorner[c][1];
+        out.lm[0] = out.lm[1] = 0;
+        std::copy(rgba.begin(), rgba.end(), out.rgba);
+      }
+      const auto v0 = uint32_t(n * 4);
+      const uint32_t tri[6] = {v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3};
+      std::copy(std::begin(tri), std::end(tri), open.indices.begin() + std::ptrdiff_t(n * 6));
+    }
+  };
+  lay(wound_stain_, kWoundStain, true);
+  lay(wound_hole_, kWoundHole, false);
 }
 
 void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
@@ -920,6 +1052,8 @@ bool Q3Things::limp_pose(const Q3Scene& scene, const Q3SceneFigure& fig, const F
 ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   list_.clear();
   lights_.clear();
+  casters_.clear();
+  cast_.clear();
   stood_in_ = false;
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
@@ -965,6 +1099,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
     }
   }
   for (const Q3SceneProp& prop : scene->props) add_prop(f, prop);
+  add_wounds(*scene);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
   // A figure gone from the match is forgotten after a while.
@@ -973,7 +1108,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
   }
-  return {list_.placed(), lights_};
+  return {list_.placed(), lights_, casters_};
 }
 
 }  // namespace
