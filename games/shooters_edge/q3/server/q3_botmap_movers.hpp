@@ -14,7 +14,9 @@
 //   level ones both ways. Each costs 300.
 // - **Trains** (`func_train`) of Quake's and Quake II's maps that shuttle between two path corners
 //   along one axis: ridden as a bobbing platform along that axis (the game sets a train's model
-//   with its lowest corner on each path corner).
+//   with its lowest corner on each path corner). A train whose round has more stops, none where
+//   it waits for a trigger, is ridden leg by leg: each leg along one axis carries from its start
+//   to its end only (`kQ3BotTrainLeg`); a leg into a Quake II stop that jumps the train is none.
 // - **Blast jumps**: from every ordinary grounded area to an area worth one (an item whose part
 //   is a heavy weapon, a big armour or health, or a power, and every jump pad area), onto its
 //   floor at least 64 higher, when the blast's lift and a run under 300 land the body there
