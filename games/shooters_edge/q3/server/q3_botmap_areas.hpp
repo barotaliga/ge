@@ -5,6 +5,8 @@
 // - **Areas from leaves**: each open leaf an area, each portal of one a face. A face onto solid is
 //   a wall, and a floor when it faces up more steeply than a player can stand (0.7); a face from a
 //   liquid into open air is the liquid's top.
+// - **Ladder faces**: a face onto solid near upright whose middle a standing box at it would touch
+//   a ladder brush with (a version 38 map's) is a ladder face, and its area a ladder area.
 // - **Floors kept apart from drops**: an area that has both a floor and an opening below it (a
 //   face down into another area) is cut by an upright plane through an edge of one of them that
 //   leaves the floor on one side and the opening on the other, the cut that splits fewest faces
@@ -26,7 +28,7 @@
 //
 // ge:summary A bot map's areas built from its space: leaves to areas, floor cuts, joins, stored
 // ge:keywords q3 bot-map aas-build botmap areas gravity-cut area-merge face-merge ground-face
-// ge:keywords gap-face q3_botmap_areas q3_aas_bytes m83c
+// ge:keywords gap-face q3_botmap_areas q3_aas_bytes m83c ladder-face ladder-area
 // ge:skill bots shooter brush
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
@@ -45,8 +47,8 @@ struct Q3BotAreas {
   // left out as too small to keep.
   int32_t leaves = 0, cuts = 0, joins = 0, face_joins = 0, tiny = 0;
   // What came out (area 0 and face 0 not counted): floored areas, areas only a ducked box fits,
-  // floor faces.
-  int32_t areas = 0, grounded = 0, ducked_only = 0, faces = 0, floors = 0;
+  // floor faces, areas against a ladder (a version 38 map's).
+  int32_t areas = 0, grounded = 0, ducked_only = 0, faces = 0, floors = 0, ladders = 0;
 };
 
 // The bot map of `space` into `out` (its checksum `map_checksum`); false with why when the space
