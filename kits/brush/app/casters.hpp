@@ -33,7 +33,15 @@ inline constexpr double kCasterSeenM = 4;
 struct CasterBox {
   float lo[3], hi[3];
   uint32_t first = 0, count = 0;
+  bool lamp = false;  // it carries a light of the moment (mark_lamps): it casts no shadow at all
 };
+
+// A thing this near a light of the moment carries it (a fireball, a rocket, a glowing shot), m.
+inline constexpr float kLampMarginM = 0.25f;
+// Marks the boxes that carry one of the moment's lights (`points`, xyz a light, m: within
+// kLampMarginM of the box): a thrown lamp lights what is round it and throws no shadow of its
+// own, from its own light or any other's.
+void mark_lamps(std::span<CasterBox> boxes, std::span<const float> points);
 
 // Whether any of box `b` could fall in face `face` (cube_uv's order: +x, -x, +y, -y, +z, -z) of
 // the cube of the light at `pos` with reach `reach`: a test that never leaves out a box that

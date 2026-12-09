@@ -142,6 +142,20 @@ TEST(a_light_inside_a_casters_box_is_not_shadowed_by_it) {
   CHECK(ba::caster_lights(lights, shadowed, both, kEye).size() == 1);
 }
 
+TEST(a_thing_carrying_a_moments_light_is_a_lamp_and_casts_nothing) {
+  // A fireball 0.3 m across with its light at its middle, a figure 3 m off: the ball is a lamp.
+  std::vector<ba::CasterBox> boxes{{{-0.15f, 1, -0.15f}, {0.15f, 1.3f, 0.15f}}, figure_at(3, 0)};
+  const std::vector<float> points{0, 1.15f, 0};
+  ba::mark_lamps(boxes, points);
+  CHECK(boxes[0].lamp);
+  CHECK(!boxes[1].lamp);
+  // A map light by both: only the figure counts for it, and only the figure is a capsule.
+  const std::vector<ba::GpuLight> lights{light_at(0, 2, 0, 10, 1, 0)};
+  const std::vector<size_t> shadowed{0};
+  CHECK(ba::caster_lights(lights, shadowed, std::vector<ba::CasterBox>{boxes[0]}, kEye).empty());
+  CHECK(ba::shadow_capsules(boxes, kEye).size() == 1);
+}
+
 TEST(the_capsules_are_the_casters_nearest_the_eye_each_its_box_upright) {
   std::vector<ba::CasterBox> boxes;
   for (int i = 5; i >= 0; --i) boxes.push_back(figure_at(0, float(i * 2 + 1)));

@@ -673,6 +673,7 @@ struct BspDraw {
   std::vector<DynamicLight> dynamic;  // this frame's (set_dynamic_lights)
   std::vector<uint8_t> areas;  // the areas shown, one bit each (set_areas); empty: every area
   std::vector<PointLight> dynamic_points;  // the same as v2's point lights
+  std::vector<float> lamp_points;          // their places, xyz a light (mark_lamps)
   // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
   // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
   std::vector<std::array<float, 2>> dynamic_cubes;

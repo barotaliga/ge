@@ -27,6 +27,19 @@ double middle_d2(const CasterBox& b, const double p[3]) {
 
 }  // namespace
 
+void mark_lamps(std::span<CasterBox> boxes, std::span<const float> points) {
+  for (CasterBox& b : boxes) {
+    b.lamp = false;
+    for (size_t i = 0; i + 2 < points.size() && !b.lamp; i += 3) {
+      bool near = true;
+      for (size_t k = 0; k < 3; ++k)
+        near = near && points[i + k] >= b.lo[k] - kLampMarginM &&
+               points[i + k] <= b.hi[k] + kLampMarginM;
+      b.lamp = near;
+    }
+  }
+}
+
 bool box_holds(const CasterBox& b, const float pos[3]) {
   for (int k = 0; k < 3; ++k)
     if (pos[k] < b.lo[k] || pos[k] > b.hi[k]) return false;
@@ -45,6 +58,7 @@ std::vector<size_t> caster_lights(std::span<const GpuLight> lights,
     if (g.info[0] < 0 && g.info[2] < 0.5f) continue;
     double best = -1;
     for (const CasterBox& b : boxes) {
+      if (b.lamp) continue;
       double d2 = 0;
       for (int k = 0; k < 3; ++k) {
         const double e = std::max({double(b.lo[k]) - g.pos[k], 0.0, g.pos[k] - double(b.hi[k])});
@@ -88,7 +102,8 @@ std::vector<size_t> caster_order(std::span<const GpuLight> lights,
 
 std::vector<Capsule> shadow_capsules(std::span<const CasterBox> boxes, const double eye[3]) {
   std::vector<std::pair<double, size_t>> near;
-  for (size_t i = 0; i < boxes.size(); ++i) near.push_back({middle_d2(boxes[i], eye), i});
+  for (size_t i = 0; i < boxes.size(); ++i)
+    if (!boxes[i].lamp) near.push_back({middle_d2(boxes[i], eye), i});
   std::sort(near.begin(), near.end());
   std::vector<Capsule> out;
   for (size_t c = 0; c < near.size() && c < size_t(kShadowCapsules); ++c) {
@@ -169,6 +184,7 @@ CasterCones caster_cones(const GpuLight& light, std::span<const CasterBox> boxes
   std::vector<Cone> cones;
   bool everywhere = false;
   for (const CasterBox& b : boxes) {
+    if (b.lamp) continue;
     double to[3], r2 = 0, d2 = 0;
     for (int k = 0; k < 3; ++k) {
       to[k] = (double(b.lo[k]) + b.hi[k]) / 2 - light.pos[k];

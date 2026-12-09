@@ -156,16 +156,11 @@ void set4(float out[4], double a, double b, double c, double d) {
 // place and reach, m), as the shadow shader draws it.
 GpuJob cube_face_job(const float key[4], int f) {
   const int i = f / 2;
-  double ax[3] = {0, 0, 0}, ay[3] = {0, 0, 0}, az[3] = {0, 0, 0};
-  ax[(i + 1) % 3] = 1;
-  ay[(i + 2) % 3] = 1;
-  az[i] = f % 2 ? -1.0 : 1.0;
   GpuJob j{};
-  set4(j.o, key[0], key[1], key[2], key[3]);
-  set4(j.x, ax[0], ax[1], ax[2], 0);
-  set4(j.y, ay[0], ay[1], ay[2], 0);
-  set4(j.z, az[0], az[1], az[2], 0);
-  set4(j.info, 0, 0, 0, 0);
+  std::copy(key, key + 4, j.o);
+  j.x[(i + 1) % 3] = 1;
+  j.y[(i + 2) % 3] = 1;
+  j.z[i] = f % 2 ? -1.0f : 1.0f;
   return j;
 }
 
@@ -1163,6 +1158,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // then the pools', the teleporters' and the moment's.
   d.dynamic_points.clear();
   d.dynamic_cubes.assign(d.dynamic.size(), {-1.0f, 0.0f});
+  d.lamp_points.clear();  // a thing carrying a light of the moment casts no shadow (mark_lamps)
+  for (const DynamicLight& dl : d.dynamic)
+    d.lamp_points.insert(d.lamp_points.end(), dl.pos, dl.pos + 3);
+  mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
     const auto scaled = [](const std::vector<PointLight>& from, double k,
@@ -1195,11 +1194,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     for (const PointLight& l : s.lights) offers.push_back({&l, false});
   }
   if (overlay && o.moving_casters > 0) {
-    // Over the lightmaps the dynamic lights add to the map's own light in the shader; every one
-    // (a flash, a blast, a fireball going by) is offered for a cube of the walls alone, the
-    // nearest `moving_casters` taking one, so the map's own shapes throw their shadows from it
-    // and the walls keep its light in its room. The rest light through the walls, as the
-    // classic's did.
+    // Over the lightmaps every dynamic light (a flash, a blast, a fireball) is offered for a cube
+    // of the walls alone, the nearest `moving_casters` taking one: the map throws its shadows from
+    // it. The rest light through the walls, as the classic's did.
     for (size_t i = 0; i < d.dynamic_points.size(); ++i)
       offers.push_back({&d.dynamic_points[i], true, true});
   }
@@ -1396,7 +1393,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         }
         for (const CasterBox& b : d.caster_boxes) {
           const uint32_t end = std::min(b.first + b.count, d.caster_count);
-          if (b.first >= end || !box_in_face(b, g.pos, g.pos[3], f) || box_holds(b, g.pos))
+          if (b.first >= end || b.lamp || !box_in_face(b, g.pos, g.pos[3], f) ||
+              box_holds(b, g.pos))
             continue;
           // A run that follows the last one joins it.
           const size_t r = d.caster_runs.size();
@@ -1409,11 +1407,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         }
       }
       d.caster_face_first[n * 6 + 6] = uint32_t(d.caster_runs.size());
-      // The world cube's faces turned the same way (a moment's light with none: the same axes).
-      for (int f = 0; f < 6; ++f) {
-        GpuJob j = cube_face_job(g.pos, f);
-        d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] = j;
-      }
+      for (int f = 0; f < 6; ++f)  // turned as the world cube's (a moment's light may have none)
+        d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] =
+            cube_face_job(g.pos, f);
     }
   }
   // The sun's map and the zenith's over the whole map.
