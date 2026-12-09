@@ -29,13 +29,18 @@
 //   (`postgame ...`) is sent to the player it names, as a command, when they play on this machine
 //   (the window that started the server shows it); nobody else is told.
 // - **A player's ping** is the mean time his acknowledged snapshots took, 999 with none.
+// - **The menu's pause** (`menupause 1|0`, a command only a client on this machine is heard
+//   say, and only our window sends it): while that client's menu is up and nobody else but the
+//   server's own bots is in, the match stands as a game of one's own does under its menu: no
+//   rules' frame, no bot's thought, no snapshot, the clock held, nobody timed out. Another person
+//   coming in, the menu shut, or the one who asked leaving lets it run again (`Q3Serve::paused`).
 //
 // ge:summary Quake III Arena served: the rules behind the server end, levels, frames, what each
 // ge:summary client is sent, restarts, the rules' texts, commands and drops carried
 // ge:keywords q3 serve q3serve host server match rules q3game baseline snapshot visibility portal
 // ge:keywords broadcast single-client map-restart config-strings serverinfo systeminfo ping
 // ge:keywords q3_serve_open q3_serve_level q3_serve_frame q3_serve_view q3_serve_restart sv_fps
-// ge:keywords postgame single-player-report this-machine
+// ge:keywords postgame single-player-report this-machine menupause menu-pause sv_paused
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_serve_test.cpp
 #pragma once
@@ -85,6 +90,10 @@ struct Q3Serve {
   // ONLY BOTS LEFT (the core's `sv_bots_rest`): the level's clock stands and no frame of the
   // rules runs; the port is still read, so the next person's connection is taken.
   bool resting = false;
+  // THE MENU'S PAUSE: the slot whose window asked it (`menupause 1`; -1: none), and whether the
+  // match stands for it now (only that one person in). Standing, the clock is held as resting.
+  int held_by = -1;
+  bool paused = false;
   // The game's speed (the core's `timescale`), told in the system info: a client's clock follows.
   double timescale = 1;
   std::string map_name;

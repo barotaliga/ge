@@ -1137,6 +1137,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     // The moving models' shadows (M54): every model near the eye and the player himself.
     const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
     shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
+    // A 46 map's game draws its own figures (world_things.hpp): theirs join.
+    if (f.materials && (!f.picture || f.picture->draw_entities))
+      materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
     place_brushes(f.models, fx.models, view.time_s, f.movers);
     ba::set_movers(f.bsp, f.movers);
