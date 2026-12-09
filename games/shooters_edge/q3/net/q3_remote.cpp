@@ -351,7 +351,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
 int q3_people_in(const Q3ClientEnd& end) {
   int people = 0;
   for (int k = 0; k < gc::kQ3MaxClients; k++) {
-    const std::string& info = end.stream.game.strings[size_t(client::kQ3CsPlayers + k)];
+    const std::string& info = end.stream.game.strings[size_t(client::kQ3CsPlayers) + size_t(k)];
     if (!info.empty() && q3_info_value(info, "skill").empty()) people++;
   }
   return people;
