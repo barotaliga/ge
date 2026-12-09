@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
@@ -59,9 +60,11 @@ constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{452, 96, 160, 200};
 constexpr std::string_view kRights =
     "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved";
 constexpr std::string_view kPictures[] = {
-    "frame2_l",   "frame1_r",      "back_0",        "back_1",       "cut_frame", "switch_on",
-    "switch_off", "slider2",       "sliderbutt_0",  "sliderbutt_1", "refresh_0", "fight_0",
-    "fight_1",    "arrows_vert_0", "maps_selected", "unknownmap"};
+    "frame2_l",    "frame1_r",    "back_0",     "back_1",           "cut_frame",
+    "switch_on",   "switch_off",  "slider2",    "sliderbutt_0",     "sliderbutt_1",
+    "refresh_0",   "fight_0",     "fight_1",    "arrows_vert_0",    "maps_selected",
+    "unknownmap",  "accept_0",    "accept_1",   "opponents_select", "opponents_selected",
+    "gs_arrows_0", "gs_arrows_l", "gs_arrows_r"};
 // CHOOSE LEVEL's: the mark over an arena won at each skill, and the medals counted under the maps.
 constexpr int kSkills = 5;
 constexpr std::string_view kMedals[] = {"medal_accuracy", "medal_impressive", "medal_excellent",
@@ -72,6 +75,16 @@ constexpr float kMedalSize = 40, kMedalPitch = 44, kMedalsTop = 352;
 constexpr float kFoeSize = 48, kFoePitch = kFoeSize + kSmallW, kFoesTop = 280;
 constexpr size_t kFoeNameFit = 7;
 constexpr ui::Rect kPlayerHead{kMapsMiddle - 64, kFoesTop + kFoeSize + 24, 64, 64};
+// SELECT BOT: four heads a line, four lines, each name under its head; the ring of the focused
+// head reaches a quarter of a head round it. The arrows' halves under the grid, ACCEPT across
+// from BACK.
+constexpr float kBotHead = 64, kBotRing = kBotHead / 4, kBotStep = kBotHead + 6;
+constexpr float kBotLine = kBotHead + kSmallH + 6, kBotLeft = 180, kBotTop = 80;
+constexpr int kBotColumns = 4;
+constexpr ui::Rect kBotArrows{260, 440, 2 * kBotHead, kBotHead / 2};
+constexpr ui::Rect kBotPrev{kBotArrows.x, kBotArrows.y, kBotHead, kBotArrows.h};
+constexpr ui::Rect kBotNext{kBotArrows.x + kBotHead - 3, kBotArrows.y, kBotHead, kBotArrows.h};
+constexpr ui::Rect kBotAccept{kScreenW - kBack.w, kBack.y, kBack.w, kBack.h};
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kGrey = ui::hex(0x808080);
@@ -394,6 +407,11 @@ Q3LevelsShown& q3_levels_shown() {
   return shown;
 }
 
+Q3BotsShown& q3_bots_shown() {
+  static Q3BotsShown shown;
+  return shown;
+}
+
 std::string q3_medal_count(int n) {
   if (n >= 1000000) return std::to_string(n / 1000000) + "m";
   if (n >= 1000) return std::to_string(n / 1000) + "k";
@@ -516,6 +534,27 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
+  if (page.id == "selectbot") {  // SELECT BOT: the heads in a grid, the arrows, ACCEPT
+    l.bots = true;
+    for (size_t i = 0; i < page.items.size(); ++i) {
+      const std::string& id = page.items[i].id;
+      if (static_cast<int>(i) == l.back) continue;
+      if (id == "prev") {
+        l.items[i] = at(kBotPrev.x, kBotPrev.y, kBotPrev.w, kBotPrev.h);
+      } else if (id == "next") {
+        l.items[i] = at(kBotNext.x, kBotNext.y, kBotNext.w, kBotNext.h);
+      } else if (id == "accept") {
+        l.items[i] = at(kBotAccept.x, kBotAccept.y, kBotAccept.w, kBotAccept.h);
+      } else if (id.starts_with("pick") && !page.items[i].text.empty()) {
+        const int k = std::atoi(id.c_str() + 4) - 1;
+        const int across = k % kBotColumns, down = k / kBotColumns;
+        l.items[i] =
+            at(kBotLeft + kBotStep * static_cast<float>(across),
+               kBotTop + kBotLine * static_cast<float>(down), kBotHead, kBotHead + kSmallH);
+      }
+    }
+    return l;
+  }
   std::vector<size_t> rows;
   size_t focus = 0;
   for (size_t i = 0; i < page.items.size(); ++i) {
@@ -554,6 +593,52 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
   }
   return l;
 }
+
+namespace {
+
+// One of SELECT BOT's rows: a bot's head with its name under it (red when it already has a
+// place), the ring of the focused head and the mark of the picked one; the arrows' halves; ACCEPT.
+void draw_bot_row(const Q3Pen& pen, const Q3MenuArt& art, const ui::Item& it, bool focus,
+                  float pulse) {
+  const ui::Color lit = shade(kWhite, 1, pulse);
+  if (it.id == "prev" || it.id == "next") {
+    const bool prev = it.id == "prev";
+    if (prev) pen.picture(art.find("gs_arrows_0"), kBotArrows, it.disabled ? kGrey : kWhite);
+    if (focus && !it.disabled)
+      pen.picture(art.find(prev ? "gs_arrows_l" : "gs_arrows_r"), kBotArrows, lit);
+    return;
+  }
+  if (it.id == "accept") {
+    pen.picture(art.find("accept_0"), kBotAccept, it.disabled ? kGrey : kWhite);
+    if (focus && !it.disabled) pen.picture(art.find("accept_1"), kBotAccept, lit);
+    return;
+  }
+  const Q3BotsShown& shown = q3_bots_shown();
+  const size_t k = static_cast<size_t>(std::max(0, std::atoi(it.id.c_str() + 4) - 1));
+  const size_t column = k % kBotColumns, line = k / kBotColumns;
+  const float x = kBotLeft + kBotStep * static_cast<float>(column);
+  const float y = kBotTop + kBotLine * static_cast<float>(line);
+  const ui::Rect head{x, y, kBotHead, kBotHead};
+  const std::string& name = it.text;
+  if (const ui::Image* pic = k < shown.heads.size() ? art.loose(shown.heads[k].first) : nullptr) {
+    pen.picture(pic, head);
+  } else {
+    pen.dl.rect(pen.at(x, y, kBotHead, kBotHead), kBlack);
+    pen.small(art.small, "?", x + (kBotHead - kSmallW) / 2, y + (kBotHead - kSmallH) / 2, kOrange);
+  }
+  if (name == shown.picked) pen.picture(art.find("opponents_selected"), head);
+  if (focus)
+    pen.picture(art.find("opponents_select"),
+                {x - kBotRing, y - kBotRing, kBotHead + 2 * kBotRing, kBotHead + 2 * kBotRing},
+                lit);
+  const bool seated =
+      std::find(shown.seated.begin(), shown.seated.end(), name) != shown.seated.end();
+  const std::string_view words = std::string_view(name).substr(0, 15);
+  pen.small(art.small, words, x + (kBotHead - small_width(words)) / 2, y + kBotHead,
+            seated ? kRed : kOrange);
+}
+
+}  // namespace
 
 void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, const Q3Layout& layout,
              const OwnLookFrame& frame) {
@@ -621,6 +706,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       pen.picture(art.find("fight_0"), kSkillFight, it.disabled ? kGrey : kWhite);
       if (focus && !it.disabled)
         pen.picture(art.find("fight_1"), kSkillFight, shade(kWhite, 1, pulse));
+      continue;
+    }
+    if (layout.bots) {  // SELECT BOT
+      draw_bot_row(pen, art, it, focus, pulse);
       continue;
     }
     if (static_cast<int>(i) == layout.player) {  // CHOOSE LEVEL: the player's head and name
@@ -778,7 +867,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   }
   // The focused row's hint, centred between the way back and the screen's right edge, on two
   // lines when one does not hold it.
-  if (layout.kind == Kind::rows && page.focus >= 0 &&
+  if (layout.kind == Kind::rows && !layout.bots && page.focus >= 0 &&
       static_cast<size_t>(page.focus) < page.items.size()) {
     std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
     const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
