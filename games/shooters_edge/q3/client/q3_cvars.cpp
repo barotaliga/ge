@@ -795,14 +795,17 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .kind = con::CvarKind::text,
                  .related = "levelselect"});
   // The ladder's commands: the level select opened, and its record changed through the menu's
-  // own screen (q3/menu/q3_postgame.hpp's `q3_ladder_command`).
+  // own screen (q3/menu/q3_postgame.hpp's `q3_ladder_command`). Each runs its line next, ahead of
+  // what waits in the buffer, as an alias would (a cfg's later lines come after it).
   const auto order = [&c](const std::string& name, const std::string& help,
                           const std::string& line) {
     if (c.has_command(name)) return;
-    c.add_command(name, help, [line](con::Console& k, const con::Args&) { k.execute(line); });
+    c.add_command(name, help, [line](con::Console& k, const con::Args&) { k.insert(line); });
   };
   order("levelselect", "levelselect: Opens CHOOSE LEVEL, the single-player arenas.",
         "pushmenu single");
+  order("ui_cinematics", "ui_cinematics: Opens CINEMATICS, the game's films.",
+        "pushmenu cinematics");
   order("iamacheater", "iamacheater: Opens every single-player level at the first skill.",
         "menu_own iamacheater");
   order("iamamonkey", "iamamonkey: Gives you a hundred of every single-player medal.",
