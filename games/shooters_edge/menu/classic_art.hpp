@@ -27,12 +27,14 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "shooters_edge/hud/classic_art.hpp"
+#include "ui/console.hpp"
 #include "ui/image.hpp"
 
 namespace shooters_edge::menu {
@@ -47,6 +49,12 @@ struct ClassicArt {
   // `menudot1` .. `menudot6`, `help0` ..; index 255 drawn see-through.
   std::map<std::string, ge::ui::Image, std::less<>> pictures;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
+  // A game that draws its own menus and screen (Quake III) still writes its console in its own
+  // letters: their sheet (16 x 16 square cells) and the console's colours, its background the
+  // picture `conback`. Empty: the console takes `glyphs` in the classic colours.
+  ge::ui::Image console_glyphs;
+  std::optional<ge::ui::ConsoleStyle> console_style;
+  float console_glyph_width = 1;       // a console letter's width, a share of its cell's height
   std::array<uint8_t, 768> palette{};  // the pack's palette, RGB a colour (the scoreboard's fills)
   float density = 1;  // picture pixels a classic pixel: 1 the pack's own, 4 enhanced
   // Classic px a glyph is wide on the screen (each is 8 tall): 8, or less for a look whose

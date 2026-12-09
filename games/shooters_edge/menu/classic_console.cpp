@@ -6,16 +6,72 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/classic_console.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "ui/charset_font.hpp"
 
 namespace shooters_edge::menu {
 
 namespace ui = ge::ui;
 
+namespace {
+
+// A game's own console letters as a grid font: each pixel's ink its see-through times its
+// brightness (a sheet of white letters on clear), each cell drawn `width` of its height wide
+// (squeezed from its whole cell into the left of it) and stepped by that much, filtered at any
+// size. False when the sheet is not square in 16 x 16 cells.
+bool own_sheet_font(const ui::Image& sheet, float width, ui::Font& out) {
+  constexpr int kCells = 16;
+  if (sheet.empty() || sheet.width != sheet.height || sheet.width % kCells != 0) return false;
+  const int size = sheet.width;
+  const int cell = size / kCells;
+  const int drawn =
+      std::clamp(static_cast<int>(std::lround(static_cast<float>(cell) * width)), 1, cell);
+  const auto ink = [&sheet, size](int x, int y) {
+    const uint8_t* px =
+        &sheet.rgba[(static_cast<size_t>(y) * static_cast<size_t>(size) + static_cast<size_t>(x)) *
+                    4];
+    return static_cast<int>(px[3]) * std::max({px[0], px[1], px[2]}) / 255;
+  };
+  std::vector<uint8_t> coverage(static_cast<size_t>(size) * static_cast<size_t>(size));
+  for (int y = 0; y < size; ++y)
+    for (int cx = 0; cx < size; cx += cell)
+      for (int dx = 0; dx < drawn; ++dx) {
+        const int from = cx + dx * cell / drawn, to = cx + (dx + 1) * cell / drawn;
+        int sum = 0;
+        for (int x = from; x < to; ++x) sum += ink(x, y);
+        coverage[static_cast<size_t>(y) * static_cast<size_t>(size) +
+                 static_cast<size_t>(cx + dx)] = static_cast<uint8_t>(sum / std::max(1, to - from));
+      }
+  std::vector<ui::GridFace> faces;
+  faces.push_back({.size = size,
+                   .columns = kCells,
+                   .rows = kCells,
+                   .coverage = std::move(coverage),
+                   .baseline = 0.875f,
+                   .advance = static_cast<float>(drawn) / static_cast<float>(cell),
+                   .missing = '?'});
+  return out.load_grid(std::move(faces));
+}
+
+}  // namespace
+
 void classic_console(const ClassicArt& art, ClassicConsole& out) {
   out.font = ui::Font();
   out.style = {};
   out.back = nullptr;
+  if (!art.console_glyphs.empty() && art.console_style) {  // a game's own console look
+    if (!own_sheet_font(art.console_glyphs, art.console_glyph_width, out.font)) return;
+    out.style = *art.console_style;
+    out.style.font = &out.font;
+    out.back = art.find("conback");
+    return;
+  }
   if (art.glyphs.empty() || !ui::sheet_font(art.glyphs, out.font)) return;
   ui::ConsoleStyle& st = out.style;
   st.font = &out.font;
