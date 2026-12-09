@@ -150,6 +150,7 @@ TEST(bones_keep_their_length_through_a_blast) {
   const gr::World world = gr::world_of(w);
   gr::Body b = dead_biped({0, 0, 0});
   std::vector<double> len;
+  len.reserve(b.bones);
   for (int32_t i = 0; i < b.bones; ++i) len.push_back(dist(b.at[b.bone[i].a], b.at[b.bone[i].b]));
   gr::strike(b, {3, 11, 0}, {0, 380, 60});
   double worst = 0;
