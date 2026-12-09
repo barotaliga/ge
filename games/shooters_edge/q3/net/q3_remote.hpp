@@ -32,6 +32,12 @@
 // held. Until then nothing of the level is read, so the window loads it once, with its files.
 // A pack the server will not send, or one that cannot be kept, ends the join in words.
 //
+// THE MENU'S STAND: on a server of ours on this machine (the link taken, the address this
+// machine's), the menu going up or down is told to the server (`menupause 1|0`), which stands
+// while nobody else is in (q3_serve.hpp). The window then stands with it as a game of one's own
+// does: no move sent, the clock it times moves by held, the server's silence not counted
+// (`Remote::own_server`, `Remote::standing`).
+//
 // THE SINGLE-PLAYER REPORT a server of ours sends the player on its own machine (`postgame ...`)
 // is run on the window's console as the player's own line, which shows the screen after an arena.
 //
@@ -39,7 +45,7 @@
 // ge:summary hands, drawn through the recording reader
 // ge:keywords remote-client connect join-server q3 protocol-68 q3-join q3_remote_start
 // ge:keywords q3_remote_step q3remote hands usercmd weapon-key packs pure growing-recording
-// ge:keywords q3_remote_world prediction run-ahead postgame-report
+// ge:keywords q3_remote_world prediction run-ahead postgame-report menupause menu-stand
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_remote_test.cpp
 #pragma once
@@ -118,7 +124,12 @@ struct Q3Remote {
     int32_t size = 0, count = 0;
   } told_fetch;
   int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
+  bool told_menu = false;     // the server was last told the menu is up (`menupause 1`)
 };
+
+// The people in the game the server last told of (its players' texts), the server's own bots
+// (those with a skill) not counted.
+int q3_people_in(const Q3ClientEnd& end);
 
 // Quake III Arena's state on `r`, made on the first ask.
 Q3Remote& q3_remote(Remote& r);

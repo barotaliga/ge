@@ -205,8 +205,9 @@ from several cfg files in a fixed order, each later layer overriding an earlier 
 | 3 | The base game's `server.cfg` | `<root>/<base>/server.cfg` |
 | 4 | Each mod's `server.cfg`, lowest first | `<root>/<mod>/server.cfg`, in the search path's mount order (`engine/vfs/search`) |
 | 5 | A named profile | `--cfg=duel` runs `duel.cfg` from the same search path (the winning copy) |
-| 6 | The command line | `+set sv_hostname "..." +map dm2` and the flags below |
-| 7 | At run time | the server's console, rcon and the leader's lobby settings, never written back |
+| 6 | The port's own file | `servers/<port>.cfg`: the base game's (`<root>/<base>/servers/27500.cfg`), then each mod's, lowest first; the port is the command line's (`--port`, `+set net_port`), else what the files before set, else the game's default |
+| 7 | The command line | `+set sv_hostname "..." +map dm2` and the flags below |
+| 8 | At run time | the server's console, rcon and the leader's lobby settings, never written back |
 
 Every layer below 5 is read for EVERY game directory, not just the winning one, which is why the
 search path grows a `find_all(name)` that lists each directory's copy in mount order. A file that
@@ -223,6 +224,38 @@ sv_antilag    1               preset sv_modern 1   (arena/server.cfg:7)
 ```
 
 so an agent or an owner can answer "why is this server set like this" without reading the files.
+
+### Many servers from one process
+
+`--ports=27500,27501` (or a range, `27500-27503`, or both) starts a server on each port from one
+command, in one process: one folder, one `server.cfg`, one set of flags, and each port's own
+`servers/<port>.cfg` over them (layer 6 above), so `qw/servers/27501.cfg` holding
+`sv_hostname "Duel #2"` and `sv_maxclients 2` makes 27501 a duel server while 27500 stays the
+folder's deathmatch. It is the engine's (`engine/server/main.cpp`'s host), so every game's
+dedicated binary has it.
+
+- **Each server whole.** Its own console, settings, sockets, match, recordings and TV; `--explain`
+  explains each port's values in turn. A setting only one server can hold (a TV port, an HTTPS
+  file port, a server that is its own account master's `sv_accountport`, a log file's name) is set
+  per port in its file. The machine's one LAN discovery port goes to the first server.
+- **Taking turns.** Each server runs on a thread of its own, but only one runs a frame at a time:
+  a server holds the host's lock from its frame's start to its wait for the next one. The games'
+  code is never entered by two threads at once, so nothing they share needs guarding, and a
+  frame's cost adds up across the servers as it would on one core: 41 Shooter's Edge servers of
+  16 players fit in a core's frame budget (`docs/perf.md` § Shooter's Edge's server frame).
+- **Talking to them.** Every line a server prints starts with its port (`[27501] `). Lines typed
+  at the terminal go to one server: `@27501` picks it, `@27501 status` runs a line on one, `@all
+  quit` on every one, `@` alone lists them. A commands file (`--commands`) takes the same tags, an
+  untagged line going to every server. `quit` ends the server it runs on; the process ends with
+  the last, with the first failure's exit code.
+- **One server's flags.** `--port`, `--offline`, `--replay`, `--record`, `--log` and `--manual`
+  name one server's socket or file and are refused with `--ports`, saying so.
+
+Considered and not taken: a process per port under a supervisor (a crash takes one server down,
+not all, but each loads its own maps and the operator manages many processes, which is what this
+asks to avoid); servers stepped by one loop without threads (the run is written as one function
+that waits for its frames, and splitting it into steps touches every one of its parts for the
+same result as the lock).
 
 **The server's own cvars** (named with the console's prefixes, `docs/console.md`):
 

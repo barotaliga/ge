@@ -281,6 +281,82 @@ TEST(a_water_jump_climbs_out_under_a_floor_edge_that_overhangs_the_pool) {
   }
 }
 
+// A tall room: a platform 512 high, a lava pit 128 across at its foot, then a low floor.
+sv::Q3Aas lava_drop_room() {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -144, 528, 272, -128), box(-16, -16, 640, 528, 272, 656),
+      box(-16, -16, -128, 0, 272, 640),    box(512, -16, -128, 528, 272, 640),
+      box(0, -16, -128, 512, 0, 640),      box(0, 256, -128, 512, 272, 640),
+      box(0, 0, -128, 128, 256, 512),      box(256, 0, -128, 512, 256, 0),
+      box(128, 0, -128, 256, 256, -32, 8),
+  };
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "384 128 24"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  return areas.aas;
+}
+
+TEST(a_long_drop_over_lava_is_aimed_onto_the_floor_beyond_its_edge) {
+  const sv::Q3Aas a = lava_drop_room();
+  CHECK(way_kind(a, {64, 128, 540}, {384, 128, 30}) ==
+        static_cast<int32_t>(sv::Q3Travel::walk_off_ledge));
+}
+
+// A room split by a lava pit that a flat door (brush model 1) lies over, with `flags` as the
+// door's spawn flags; its areas built.
+sv::Q3Aas trap_door_room(const std::string& flags) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -144, 528, 272, -128), box(-16, -16, 256, 528, 272, 272),
+      box(-16, -16, -128, 0, 272, 256),    box(512, -16, -128, 528, 272, 256),
+      box(0, -16, -128, 512, 0, 256),      box(0, 256, -128, 512, 272, 256),
+      box(0, 0, -128, 128, 256, 0),        box(384, 0, -128, 512, 256, 0),
+      box(128, 0, -128, 384, 256, -32, 8),
+  };
+  w.models.push_back(world);
+  w.models.push_back({box(128, 0, -8, 384, 256, 0)});
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "64 128 24"}};
+  br::Entity door;
+  door.pairs = {{"classname", "func_door"}, {"model", "*1"}, {"spawnflags", flags}};
+  w.entities = {spawn, door};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  return areas.aas;
+}
+
+// A shut door lying flat over lava is a floor a bot walks; one left out of deathmatch is not
+// there at all, so the pit stays open.
+TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_of_deathmatch) {
+  const sv::Q3Aas shut = trap_door_room("0");
+  const int32_t on_door = sv::q3_aas_area_at(shut, {256, 128, 30});
+  CHECK(on_door > 0);
+  CHECK(sv::q3_aas_ground_face(shut, on_door, {256, 128, 30}) > 0);
+  const sv::Q3Aas gone = trap_door_room("2048");
+  const int32_t over_pit = sv::q3_aas_area_at(gone, {256, 128, 30});
+  CHECK(over_pit <= 0 || sv::q3_aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
+}
+
 // A tall room whose far part is a ledge 160 high, with `entities` beside the spawn and `model`
 // (when given) as brush model 1; its ways built.
 sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
@@ -386,7 +462,7 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
       entity({{"classname", "trigger_teleport"}, {"model", "*2"}, {"target", "there"}}),
       entity({{"classname", "misc_teleporter_dest"},
               {"targetname", "there"},
-              {"origin", "640 128 40"},
+              {"origin", "640 128 24"},
               {"angle", "0"}}),
   };
   std::vector<uint8_t> bytes;
@@ -405,7 +481,7 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::jump_pad)] > 0);
   CHECK(way_kind(a, {32, 128, 30}, {208, 128, 190}) == kind(sv::Q3Travel::jump_pad));
-  CHECK(way_kind(a, {88, 40, 30}, {640, 128, 30}) == kind(sv::Q3Travel::teleport));
+  CHECK(way_kind(a, {88, 40, 30}, {640, 128, 40}) == kind(sv::Q3Travel::teleport));
 }
 
 }  // namespace
@@ -483,6 +559,47 @@ bool said_has(const std::vector<std::string>& said, const std::string& words) {
   for (const std::string& line : said)
     if (line.find(words) != std::string::npos) return true;
   return false;
+}
+
+TEST(a_teleporter_standing_on_its_own_pad_sends_to_its_destination) {
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(-16, -16, -16, 272, 272, 0), box(-16, -16, 128, 272, 272, 144),
+      box(-16, -16, 0, 0, 272, 128),   box(256, -16, 0, 272, 272, 128),
+      box(0, -16, 0, 256, 0, 128),     box(0, 256, 0, 256, 272, 128),
+      box(496, -16, -16, 784, 272, 0), box(496, -16, 128, 784, 272, 144),
+      box(496, -16, 0, 512, 272, 128), box(768, -16, 0, 784, 272, 128),
+      box(512, -16, 0, 768, 0, 128),   box(512, 256, 0, 768, 272, 128),
+  };
+  w.models.push_back(world);
+  const auto entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    return e;
+  };
+  w.entities = {
+      entity({{"classname", "info_player_deathmatch"}, {"origin", "64 200 24"}}),
+      entity({{"classname", "info_player_deathmatch"}, {"origin", "640 200 24"}}),
+      entity({{"classname", "misc_teleporter"}, {"origin", "128 64 24"}, {"target", "there"}}),
+      entity({{"classname", "misc_teleporter_dest"},
+              {"targetname", "there"},
+              {"origin", "640 64 24"},
+              {"angle", "90"}}),
+  };
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  sv::Q3BotSpace s;
+  CHECK(sv::q3_botmap_space(map, s, error));
+  sv::Q3BotAreas areas;
+  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  sv::Q3BotWays ways;
+  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
+  CHECK(way_kind(areas.aas, {128, 64, 34}, {640, 200, 30}) ==
+        static_cast<int32_t>(sv::Q3Travel::teleport));
 }
 
 }  // namespace

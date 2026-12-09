@@ -7,7 +7,8 @@
 //    working directory; `--base`, default the game's);
 // 3. each mod's `server.cfg`, lowest first (`--mod=a,b`);
 // 4. a profile (`--cfg=duel`: duel.cfg from the highest directory that has one);
-// 5. the command line: the flags below, then any `+command args` (`+set sv_hostname "Arena"`).
+// 5. the port's own file, `servers/<port>.cfg`, the base game's then each mod's;
+// 6. the command line: the flags below, then any `+command args` (`+set sv_hostname "Arena"`).
 // A cfg's mistake is printed at its file and line and stops the server before it opens.
 // `--explain[=prefix]` prints every server value, where it was set and what it overrode, and
 // exits.
@@ -15,8 +16,22 @@
 // THE FLAGS (each a cvar, server.hpp): --name --description --ip --port --maxclients --map --bots
 // --seed --password --visibility --motd --admin; where the settings are read: --root --base --mod
 // --cfg --explain; and how the process runs: --for --status --realtime --offline --log --replay
-// --record --commands --manual --help (`--manual=PATH`: every setting, command and flag written
-// for the reference manual, console/manual.hpp, then quit).
+// --record --commands --ports --manual --help (`--manual=PATH`: every setting, command and flag
+// written for the reference manual, console/manual.hpp, then quit).
+//
+// MANY SERVERS IN ONE PROCESS (`--ports=27500,27501`, or `27500-27503`): a server on each port,
+// every one with its own console, settings, sockets and match, from the same flags and server.cfg,
+// each then reading its own `servers/<port>.cfg` (so `qw/servers/27501.cfg` makes 27501 a duel
+// server while 27500 stays the folder's deathmatch). Each runs on a thread of its own, but they
+// take turns (one runs a frame at a time, the others waiting for theirs), so the games share
+// nothing unguarded. Every line a server prints starts with its port (`[27501] `); the terminal's
+// typed lines go to one of them, `@PORT` picks which, `@PORT LINE` runs a line on one and `@all
+// LINE` on every one (a commands file's lines the same, an untagged one going to every server).
+// `quit` ends the server it runs on; the process ends with the last. The machine's one LAN
+// discovery port is the first server's. A setting one server takes alone (an own account
+// service's sv_accountport, sv_tvport, sv_http_port, a log file's name) is set per port in its
+// file. `--port`, `--offline`, `--replay`, `--record`, `--log` and `--manual` are one server's
+// and refused with `--ports`; `--explain` explains each port's values in turn.
 //
 // THE CONSOLE AT RUN TIME: with `--commands=PATH` the server runs each line added to that file
 // (a launcher's way in: spawn.hpp's hosted_command), a few times a second. `mod <dirs>` there
@@ -39,6 +54,7 @@
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
 // ge:keywords sync_created created-setting setting-changed game-told fraglimit set-at-run-time
+// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
 // ge:skill net
 // ge:test tests/server_core_test.cpp
 #pragma once

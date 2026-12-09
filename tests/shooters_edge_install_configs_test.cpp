@@ -249,6 +249,33 @@ TEST(q2_s_default_cfg_comes_from_its_pack_keeping_the_console_keys) {
   CHECK(m.con.binds().get(ge::console::BindMode::game, "x").empty());  // the pack's unbindall
 }
 
+// An install's own config that starts with `unbindall` (every classic game writes one) leaves
+// the console's key closing the console again, at start-up and on a game change; its own binds
+// stand.
+TEST(a_config_s_unbindall_keeps_the_console_key_in_the_console) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_unbindall";
+  ge::test::clear_dir(root);
+  write(root / "id1" / "pak0.pak", "");
+  write(root / kGame / "default.cfg", "unbindall\nbind ` toggleconsole\nmark default\n");
+  write(root / kClient / "configs" / "config.cfg", "unbindall\nbind x \"mark x\"\nmark main\n");
+  using ge::console::BindMode;
+  for (const bool change : {false, true}) {
+    Marks m;  // the console view's own keys, in both modes
+    for (const BindMode mode : {BindMode::game, BindMode::console})
+      for (const char* key : {"`", "nonus"}) m.con.binds().set(mode, key, "toggleconsole");
+    m.con.set_search_path(cl::config_dirs(root.string(), kGame, first()));
+    if (change)
+      cl::run_game_settings(m.con, root.string(), kGame, first());
+    else
+      cl::start_configs(m.con, root.string(), kGame, first(), {});
+    CHECK_MSG(!m.seen.empty(), joined(m.seen));
+    CHECK(m.con.binds().get(BindMode::console, "`") == "toggleconsole");
+    CHECK(m.con.binds().get(BindMode::console, "nonus") == "toggleconsole");
+    CHECK_MSG(m.con.binds().get(BindMode::game, "`") == "toggleconsole",
+              std::string(change ? "change: " : "start: ") + joined(m.seen));
+  }
+}
+
 // A pack's default.cfg that moves on the arrows (A looks up, the right button sidesteps) leaves
 // the window's move keys, its number keys and its lookspring as they were; its other keys and its
 // mouse speed stand.
@@ -497,4 +524,40 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(bound(q1.con, "1") == "use Blaster");
   CHECK(bound(q1.con, "f").empty());
   CHECK(q1.con.binds().changes().empty());
+}
+
+// A key the player bound to a game's own spelling of a held button (Quake II's and Quake III's
+// `+moveup`, their jump) is saved in our words (`+jump`), so Quake, whose `+moveup` only swims
+// up, still jumps on it; a key bound to a word of our own is saved as it is.
+TEST(a_bind_of_a_game_s_spelling_is_saved_as_the_command_it_runs) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_spelling";
+  ge::test::clear_dir(root);
+  const fs::path series = root / "series" / "config.cfg";
+  fs::create_directories(series.parent_path());
+  Marks q3;
+  q3.con.set_search_path({root});
+  q3.con.add_command("+jump", "", [](ge::console::Console&, const ge::console::Args&) {});
+  q3.con.add_command("-jump", "", [](ge::console::Console&, const ge::console::Args&) {});
+  q3.con.add_command("+moveup", "", [](ge::console::Console&, const ge::console::Args&) {});
+  q3.con.add_command("-moveup", "", [](ge::console::Console&, const ge::console::Args&) {});
+  q3.con.binds().keep_defaults();
+  {
+    ge::console::CvarLayer game(q3.con.cvars(), "q3");
+    q3.con.add_command_own("+moveup", "+jump");
+    q3.con.add_command_own("-moveup", "-jump");
+    q3.con.execute("bind space +moveup");
+    q3.con.execute("bind ctrl +moveup");
+    q3.con.execute("bind x \"mark x\"");
+    CHECK(cl::save_settings(q3.con, series));
+  }
+  std::string text;
+  {
+    std::ifstream in(series, std::ios::binary);
+    text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  CHECK_MSG(text.find("+moveup") == std::string::npos, text);
+  CHECK_MSG(text.find("bind space \"+jump\"") != std::string::npos, text);
+  CHECK_MSG(text.find("bind ctrl \"+jump\"") != std::string::npos, text);
+  CHECK_MSG(text.find("bind x \"mark x\"") != std::string::npos, text);
+  ge::test::clear_dir(root);
 }
