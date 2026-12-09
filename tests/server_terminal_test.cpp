@@ -83,9 +83,14 @@ TEST(tab_completes_the_word_and_lists_by_mode) {
   CHECK(t.line == "status ");
   t = {};
   t.mode = 0;
-  r = type(t, con, "ma\t");
-  CHECK(t.line == "map");
-  CHECK_MSG(r.out.find("]map\r\nmap\r\nmaplist\r\nmapname\r\n") != std::string::npos, r.out);
+  r = type(t, con, "mac\t");  // one name: the word completed
+  CHECK_MSG(t.line == "macro ", t.line);
+  t = {};
+  t.mode = 0;
+  r = type(t, con, "ma\t");  // macro and the three map words: the line stays, all listed
+  CHECK(t.line == "ma");
+  CHECK_MSG(r.out.find("]ma\r\nmacro\r\nmap\r\nmaplist\r\nmapname\r\n") != std::string::npos,
+            r.out);
   t = {};
   t.mode = 2;
   r = type(t, con, "map\t");
@@ -94,8 +99,9 @@ TEST(tab_completes_the_word_and_lists_by_mode) {
       r.out);
   t = {};
   t.threshold = 2;
-  r = type(t, con, "ma\t");
-  CHECK(r.out.find("Press TAB again to display all 3 possibilities.") != std::string::npos);
+  r = type(t, con, "map\t");
+  CHECK_MSG(r.out.find("Press TAB again to display all 3 possibilities.") != std::string::npos,
+            r.out);
   r = type(t, con, "\t");
   CHECK(r.out.find("maplist") != std::string::npos);
 }

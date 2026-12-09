@@ -8,6 +8,12 @@
 //   what is there and its ember adds its glow, one blend (src + dst * src.alpha), depth-tested
 //   against the surface they lie a millimetre off. Their mask is the game's atlas (`BeamSettings`'
 //   picture: a decal atlas's alpha the cover, green the relief).
+// - BURNS AND RIBBONS APART (`BeamParts`): a burn is part of the surface it lies on (a scorch, a
+//   pool of blood), so it belongs under everything see-through: particles, smoke, water. A frame
+//   that draws the ribbons after its smoke (so a beam is not hidden in a cloud it shines through)
+//   draws the burns on their own (`BeamParts::burns`, the "burns" pass) right after the opaque
+//   world and the ribbons later (`BeamParts::ribbons`); burns drawn after the smoke would be
+//   painted over it, a blood pool showing through a blast's smoke that hides the body that bled.
 // - THE BEAMS are additive ribbons (render/beams.wgsl), depth-tested, softened against the depth
 //   behind them, writing the motion target's reactive channel so TAA does not smear them.
 // - Up to kMaxBeamDraws beams a frame with their own looks, `max_segments` segments and
@@ -15,7 +21,8 @@
 //
 // ge:summary The beams' pass: lightning ribbons added over the picture, and their burns' soot and
 // ember ge:keywords render beams pass ribbon additive glow core sheath burn scorch ember soot decal
-// ge:keywords prepare_beams encode_beams create_beams lightning
+// ge:keywords prepare_beams encode_beams create_beams lightning beam-parts burns-pass
+// ge:keywords burns-under-smoke draw-order
 // ge:skill render
 // ge:test tests/render_beam_test.cpp
 #pragma once
@@ -133,8 +140,12 @@ void prepare_beams(gpu::Device& device, Beams& beams, std::span<const BeamDraw> 
                    std::span<const BurnVertex> burns, const FrameView& view, float hot_ember_cd,
                    float paint_mirror = 0);
 
+// Which of the pass's draws `encode_beams` records: both in one pass ("beams"), the burns alone
+// (a pass of their own, "burns", before anything see-through) or the ribbons alone ("beams").
+enum class BeamParts : uint8_t { all, burns, ribbons };
+
 void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                  const wgpu::BindGroup& frame);
+                  const wgpu::BindGroup& frame, BeamParts parts = BeamParts::all);
 
 }  // namespace ge::render
